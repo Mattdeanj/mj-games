@@ -310,3 +310,148 @@ export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
 
   return nextState;
 }
+
+// ---------------------------------------------------------------------------
+// Tower auto-attacks
+// ---------------------------------------------------------------------------
+
+export function processTowerAttacks(state: GameState): GameState {
+  const nextState = cloneGameState(state);
+  const towers = nextState.units.filter(u => u.type === 'tower');
+
+  for (const tower of towers) {
+    const towerRule = unitRules.tower;
+    const towerRange = towerRule.range ?? 0;
+    const towerDice = towerRule.attackDice ?? 0;
+    const canAttackSub = towerRule.canAttackSub ?? true;
+
+    const enemies = nextState.units.filter(u => {
+      if (u.owner === tower.owner) return false;
+      if (u.type === 'submarine' && !canAttackSub) return false;
+      return manhattanDistance(tower.row, tower.col, u.row, u.col) <= towerRange;
+    });
+
+    if (enemies.length === 0) continue;
+
+    const target = enemies[0];
+    let totalDamage = 0;
+
+    nextState.log.push(
+      `Tower ${tower.id} attacks Player ${target.owner} ${target.type} with ${towerDice} die${towerDice === 1 ? '' : 's'}.`,
+    );
+
+    for (let i = 0; i < towerDice; i++) {
+      const roll = Math.random();
+      const isHit = roll >= config.diceHitChance;
+      if (isHit) totalDamage += 1;
+      nextState.log.push(
+        `Tower attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`,
+      );
+    }
+
+    if (totalDamage > 0) {
+      target.hp -= totalDamage;
+      nextState.log.push(
+        `Tower ${tower.id} dealt ${totalDamage} damage to Player ${target.owner} ${target.type}.`,
+      );
+      if (target.hp <= 0) {
+        nextState.log.push(
+          `Player ${target.owner} ${target.type} was destroyed by tower.`,
+        );
+      }
+    } else {
+      nextState.log.push(`Tower ${tower.id} attack missed.`);
+    }
+
+    removeDestroyedUnits(nextState);
+  }
+
+  return nextState;
+}
+
+// ---------------------------------------------------------------------------
+// Island capture
+// ---------------------------------------------------------------------------
+
+export function captureIsland(
+  state: GameState,
+  islandRow: number,
+  islandCol: number,
+): GameState {
+  const nextState = cloneGameState(state);
+  const player = nextState.activePlayer;
+  const island = nextState.islands.find(
+    (i) => i.row === islandRow && i.col === islandCol,
+  );
+
+  if (!island) {
+    nextState.log.push(
+      `Cannot capture: no island at (${islandRow}, ${islandCol}).`,
+    );
+    return nextState;
+  }
+
+  // Step 1: Tower must be destroyed first via normal combat
+  const towerOnIsland = nextState.units.some(
+    (u) => u.type === 'tower' && u.row === islandRow && u.col === islandCol,
+  );
+
+  if (towerOnIsland || island.hasTower) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): tower must be destroyed first.`,
+    );
+    return nextState;
+  }
+
+  // Step 2: Enemy dock must be destroyed first
+  if (island.owner !== null && island.owner !== player && island.hasDock) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): enemy dock must be destroyed first.`,
+    );
+    return nextState;
+  }
+
+  // Step 3: Amphibious must be on an adjacent tile
+  const hasAdjacentAmphibious = nextState.units.some(
+    (u) =>
+      u.owner === player &&
+      u.type === 'amphibious' &&
+      manhattanDistance(u.row, u.col, islandRow, islandCol) === 1,
+  );
+
+  if (!hasAdjacentAmphibious) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): no adjacent amphibious unit.`,
+    );
+    return nextState;
+  }
+
+  // Step 4: Pay 2 resources to build a dock
+  const dockCost = 2;
+  if (nextState.players[player].bank < dockCost) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): insufficient resources (need ${dockCost}, have ${nextState.players[player].bank}).`,
+    );
+    return nextState;
+  }
+
+  nextState.players[player].bank -= dockCost;
+
+  // Step 5: Set owner
+  island.owner = player;
+
+  // Build dock
+  island.hasDock = true;
+
+  // Step 6: Raid — gain stored resources
+  const raided = island.storedResources;
+  nextState.players[player].bank += raided;
+
+  nextState.log.push(
+    `Player ${player} captured island (${islandRow}, ${islandCol}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
+  );
+
+  island.storedResources = 0;
+
+  return nextState;
+}

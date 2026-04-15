@@ -5,7 +5,8 @@ export type UnitType =
   | 'amphibious'
   | 'plane'
   | 'helicopter'
-  | 'tower';
+  | 'tower'
+  | 'dock';
 
 export interface Unit {
   id: string; // unique: e.g. "p1-carrier-0"
@@ -19,6 +20,7 @@ export interface Unit {
   hasActed: boolean; // reset to false at start of each turn
   isAircraft: boolean;
   remainingMove?: number; // aircraft remaining movement after split move
+  aircraftActionStage?: 'moved' | 'attacked';
 }
 
 export interface Island {

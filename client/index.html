@@ -84,6 +84,7 @@
       }
 
       .controls button,
+      .context-actions button,
       .build-menu button {
         width: 100%;
         padding: 10px 12px;
@@ -97,9 +98,16 @@
       }
 
       .controls button:disabled,
+      .context-actions button:disabled,
       .build-menu button:disabled {
         opacity: 0.5;
         cursor: default;
+      }
+
+      .context-actions {
+        margin-top: 16px;
+        display: grid;
+        gap: 10px;
       }
 
       .error-banner {
@@ -143,6 +151,16 @@
         border-color: var(--island-border);
       }
 
+      td.island.owner-1 {
+        background: #3f8a78;
+        border-color: #24584c;
+      }
+
+      td.island.owner-2 {
+        background: #8f5a52;
+        border-color: #5a2f29;
+      }
+
       td.shipyard {
         box-shadow: inset 0 0 0 4px var(--shipyard);
       }
@@ -170,6 +188,32 @@
         color: #ffffff;
         font-size: 0.7rem;
         line-height: 1;
+      }
+
+      .tile-structures {
+        position: absolute;
+        top: 28px;
+        left: 8px;
+        right: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .tile-structure,
+      .tile-resource-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.88);
+        color: #12304d;
+        font-size: 0.68rem;
+        font-weight: 700;
       }
 
       .tile-units {
@@ -306,6 +350,7 @@
           <button id="end-phase-button" type="button">End Phase</button>
           <button id="end-turn-button" type="button">End Turn</button>
         </div>
+        <div id="context-actions" class="context-actions"></div>
         <div id="error-banner" class="error-banner"></div>
         <section id="build-menu" class="build-menu">
           <h2>Build Menu</h2>
@@ -333,6 +378,7 @@
       const logList = document.getElementById('log-list');
       const endPhaseButton = document.getElementById('end-phase-button');
       const endTurnButton = document.getElementById('end-turn-button');
+      const contextActions = document.getElementById('context-actions');
       const errorBanner = document.getElementById('error-banner');
       const buildMenu = document.getElementById('build-menu');
       const buildMenuList = document.getElementById('build-menu-list');
@@ -352,6 +398,18 @@
         plane: 'PL',
         helicopter: 'HE',
         tower: 'TW',
+        dock: 'DK',
+      };
+
+      const EXTRA_UNIT_RULES = {
+        dock: {
+          hp: 2,
+          cost: 2,
+          range: 0,
+          attackDice: 0,
+          counterattackDice: 0,
+          isStructure: true,
+        },
       };
 
       async function loadJson(path) {
@@ -495,6 +553,7 @@
         buildMenu.style.display = isBuildPhase ? 'block' : 'none';
         endPhaseButton.disabled = gameState.winner !== null || gameState.phase !== 'action';
         endTurnButton.disabled = gameState.winner !== null || gameState.phase !== 'build';
+        renderContextActions(gameState);
 
         if (isBuildPhase) {
           renderBuildMenu(gameState);
@@ -505,6 +564,22 @@
 
       function getTileUnits(state, row, col) {
         return state.units.filter((unit) => unit.row === row && unit.col === col);
+      }
+
+      function findIslandAt(state, row, col) {
+        return state.islands.find((island) => island.row === row && island.col === col) || null;
+      }
+
+      function getUnitRule(unitType) {
+        return currentUnitRules[unitType] || EXTRA_UNIT_RULES[unitType];
+      }
+
+      function getSelectedUnit(state) {
+        if (!selectedUnitId) {
+          return null;
+        }
+
+        return state.units.find((unit) => unit.id === selectedUnitId) || null;
       }
 
       function isEnemyOccupied(state, unit, row, col) {
@@ -528,19 +603,19 @@
           return unit.remainingMove;
         }
 
-        return currentUnitRules[unit.type].move || 0;
+        return getUnitRule(unit.type).move || 0;
       }
 
       function getAttackRange(unit) {
-        return currentUnitRules[unit.type].range || 0;
+        return getUnitRule(unit.type).range || 0;
       }
 
       function getAttackDice(unit) {
-        return currentUnitRules[unit.type].attackDice || 0;
+        return getUnitRule(unit.type).attackDice || 0;
       }
 
       function getCounterattackDice(unit) {
-        return currentUnitRules[unit.type].counterattackDice || 0;
+        return getUnitRule(unit.type).counterattackDice || 0;
       }
 
       function manhattanDistance(rowA, colA, rowB, colB) {
@@ -652,7 +727,7 @@
       }
 
       function createUnitFromRules(state, owner, type, row, col) {
-        const rule = currentUnitRules[type];
+        const rule = getUnitRule(type);
 
         return {
           id: getNextUnitId(state, owner, type),
@@ -714,6 +789,10 @@
           return false;
         }
 
+        if (unit.type === 'tower' || unit.type === 'dock') {
+          return false;
+        }
+
         if (!unit.hasActed && unit.aircraftActionStage !== 'attacked') {
           return true;
         }
@@ -724,6 +803,24 @@
           typeof unit.remainingMove === 'number' &&
           unit.remainingMove > 0
         );
+      }
+
+      function getCapturableIslandsForUnit(unit, state) {
+        if (!unit || unit.type !== 'amphibious' || unit.owner !== state.activePlayer) {
+          return [];
+        }
+
+        return state.islands.filter((island) => {
+          if (island.owner === state.activePlayer) {
+            return false;
+          }
+
+          if (manhattanDistance(unit.row, unit.col, island.row, island.col) !== 1) {
+            return false;
+          }
+
+          return !island.hasTower && !island.hasDock;
+        });
       }
 
       function getAttackableTargets(unit, state) {
@@ -756,6 +853,7 @@
         return getTileUnits(state, originUnit.row, originUnit.col)
           .filter((candidate) => candidate.owner === originUnit.owner)
           .filter((candidate) => !candidate.hasActed || candidate.id === originUnit.id)
+          .filter((candidate) => !getUnitRule(candidate.type).isStructure)
           .filter((candidate) => getAttackDice(candidate) > 0)
           .filter((candidate) => getAttackRange(candidate) >= distance)
           .map((candidate) => candidate.id);
@@ -830,6 +928,117 @@
         return nextState;
       }
 
+      function applyAutomaticTowerAttacks(movedUnitId, state) {
+        let nextState = state;
+        let movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
+
+        if (!movedUnit || movedUnit.type === 'submarine') {
+          return nextState;
+        }
+
+        const enemyTowers = nextState.units.filter((unit) => {
+          if (unit.type !== 'tower' || unit.owner === movedUnit.owner) {
+            return false;
+          }
+
+          return (
+            manhattanDistance(unit.row, unit.col, movedUnit.row, movedUnit.col) <= getAttackRange(unit)
+          );
+        });
+
+        enemyTowers.forEach((tower) => {
+          movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
+          if (!movedUnit) {
+            return;
+          }
+
+          nextState.log.push(
+            `Tower ${tower.id} automatically attacks ${movedUnit.id} after movement.`
+          );
+          nextState = resolveAttack([tower.id], movedUnitId, nextState);
+        });
+
+        return nextState;
+      }
+
+      function captureIsland(amphibUnitId, islandRow, islandCol, state) {
+        const nextState = cloneGameState(state);
+        const amphibUnit = nextState.units.find((unit) => unit.id === amphibUnitId);
+        const island = findIslandAt(nextState, islandRow, islandCol);
+
+        function fail(message) {
+          nextState.log.push(message);
+          return nextState;
+        }
+
+        if (!amphibUnit) {
+          return fail('Capture failed: amphibious unit not found.');
+        }
+
+        if (amphibUnit.type !== 'amphibious') {
+          return fail('Capture failed: only amphibious units can capture islands.');
+        }
+
+        if (amphibUnit.owner !== nextState.activePlayer) {
+          return fail('Capture failed: only the active player can capture an island.');
+        }
+
+        if (amphibUnit.hasActed) {
+          return fail('Capture failed: that amphibious unit has already acted.');
+        }
+
+        if (!island) {
+          return fail('Capture failed: island not found.');
+        }
+
+        if (manhattanDistance(amphibUnit.row, amphibUnit.col, island.row, island.col) !== 1) {
+          return fail('Capture failed: amphibious unit must be adjacent to the island.');
+        }
+
+        if (amphibUnit.row === island.row && amphibUnit.col === island.col) {
+          return fail('Capture failed: amphibious unit cannot capture from the island tile.');
+        }
+
+        if (island.hasTower) {
+          return fail('Capture failed: destroy the tower first.');
+        }
+
+        if (island.hasDock) {
+          return fail('Capture failed: destroy the dock first.');
+        }
+
+        if (nextState.players[nextState.activePlayer].bank < 2) {
+          return fail('Capture failed: not enough resources to build a dock.');
+        }
+
+        if (island.owner === nextState.activePlayer) {
+          return fail('Capture failed: island is already owned by the active player.');
+        }
+
+        const raidedResources = island.storedResources;
+        island.owner = nextState.activePlayer;
+        island.hasDock = true;
+        island.storedResources = 0;
+        nextState.players[nextState.activePlayer].bank -= 2;
+        nextState.players[nextState.activePlayer].bank += raidedResources;
+        amphibUnit.hasActed = true;
+        amphibUnit.aircraftActionStage = undefined;
+        amphibUnit.remainingMove = undefined;
+        nextState.units.push(
+          createUnitFromRules(
+            nextState,
+            nextState.activePlayer,
+            'dock',
+            island.row,
+            island.col
+          )
+        );
+        nextState.log.push(
+          `Player ${nextState.activePlayer} captured island at (${island.row}, ${island.col}) and raided ${raidedResources} resources.`
+        );
+        return nextState;
+      }
+
       function moveSelectedUnitTo(row, col) {
         if (!selectedUnitId || !isHighlightedTile(row, col)) {
           clearSelection();
@@ -838,6 +1047,13 @@
         }
 
         currentGameState = applyMoveToState(selectedUnitId, row, col, currentGameState);
+        currentGameState = applyAutomaticTowerAttacks(selectedUnitId, currentGameState);
+        if (!currentGameState.units.some((unit) => unit.id === selectedUnitId)) {
+          clearSelection();
+          render();
+          return;
+        }
+
         updateSelectionState(selectedUnitId, currentGameState);
         render();
       }
@@ -934,6 +1150,16 @@
 
         if (target.hp <= 0) {
           nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+          const island = findIslandAt(nextState, target.row, target.col);
+          if (island) {
+            if (target.type === 'dock') {
+              island.hasDock = false;
+            }
+
+            if (target.type === 'tower') {
+              island.hasTower = false;
+            }
+          }
         }
 
         removeDestroyedUnits(nextState);
@@ -1159,6 +1385,9 @@
         const entries = Object.entries(currentUnitRules).filter(
           ([unitType]) => unitType !== 'tower'
         );
+        const ownedIslands = gameState.islands.filter(
+          (island) => island.owner === gameState.activePlayer
+        );
 
         buildMenuList.replaceChildren(
           ...entries.map(([unitType, rules]) => {
@@ -1167,6 +1396,118 @@
             button.textContent = `${UNIT_LABELS[unitType] || unitType} - Cost ${rules.cost}`;
             button.addEventListener('click', () => {
               buildUnit(unitType);
+            });
+            return button;
+          }),
+          ...ownedIslands.flatMap((island) => {
+            const buttons = [];
+
+            if (!island.hasDock) {
+              const dockButton = document.createElement('button');
+              dockButton.type = 'button';
+              dockButton.textContent = `Build Dock (${island.row}, ${island.col}) - Cost 2`;
+              dockButton.addEventListener('click', () => {
+                buildIslandStructure('dock', island.row, island.col);
+              });
+              buttons.push(dockButton);
+            }
+
+            if (!island.hasTower) {
+              const towerButton = document.createElement('button');
+              towerButton.type = 'button';
+              towerButton.textContent = `Build Tower (${island.row}, ${island.col}) - Cost 3`;
+              towerButton.addEventListener('click', () => {
+                buildIslandStructure('tower', island.row, island.col);
+              });
+              buttons.push(towerButton);
+            }
+
+            return buttons;
+          })
+        );
+      }
+
+      function buildIslandStructure(structureType, row, col) {
+        if (!currentGameState || currentGameState.phase !== 'build' || currentGameState.winner) {
+          return;
+        }
+
+        const activePlayer = currentGameState.activePlayer;
+        const cost = structureType === 'dock' ? 2 : 3;
+        const island = findIslandAt(currentGameState, row, col);
+
+        clearSelection();
+
+        if (!island || island.owner !== activePlayer) {
+          setUiError('You can only build structures on owned islands.');
+          render();
+          return;
+        }
+
+        if (structureType === 'dock' && island.hasDock) {
+          setUiError('That island already has a dock.');
+          render();
+          return;
+        }
+
+        if (structureType === 'tower' && island.hasTower) {
+          setUiError('That island already has a tower.');
+          render();
+          return;
+        }
+
+        if (currentGameState.players[activePlayer].bank < cost) {
+          setUiError(`Not enough resources to build ${structureType}.`);
+          render();
+          return;
+        }
+
+        clearUiError();
+        const nextState = cloneGameState(currentGameState);
+        const nextIsland = findIslandAt(nextState, row, col);
+        nextState.players[activePlayer].bank -= cost;
+
+        if (structureType === 'dock') {
+          nextIsland.hasDock = true;
+        } else {
+          nextIsland.hasTower = true;
+        }
+
+        nextState.units.push(
+          createUnitFromRules(nextState, activePlayer, structureType, row, col)
+        );
+        nextState.log.push(
+          `Player ${activePlayer} built ${structureType} on island (${row}, ${col}).`
+        );
+        currentGameState = nextState;
+        render();
+      }
+
+      function captureSelectedIsland(row, col) {
+        const selectedUnit = getSelectedUnit(currentGameState);
+        if (!selectedUnit) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        clearUiError();
+        currentGameState = captureIsland(selectedUnit.id, row, col, currentGameState);
+        clearSelection();
+        render();
+      }
+
+      function renderContextActions(gameState) {
+        const selectedUnit = getSelectedUnit(gameState);
+        const capturableIslands = getCapturableIslandsForUnit(selectedUnit, gameState);
+
+        contextActions.replaceChildren(
+          ...capturableIslands.map((island) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `Capture Island (${island.row}, ${island.col})`;
+            button.addEventListener('click', () => {
+              captureSelectedIsland(island.row, island.col);
             });
             return button;
           })
@@ -1181,6 +1522,9 @@
       function renderBoard(gameState, mapData) {
         const islandKeys = new Set(
           mapData.islands.map((island) => `${island.row},${island.col}`)
+        );
+        const islandByKey = new Map(
+          gameState.islands.map((island) => [`${island.row},${island.col}`, island])
         );
         const shipyardOwners = new Map(
           mapData.shipyards.map((shipyard) => [
@@ -1201,6 +1545,10 @@
 
             if (islandKeys.has(key)) {
               td.classList.add('island');
+              const island = islandByKey.get(key);
+              if (island && island.owner) {
+                td.classList.add(`owner-${island.owner}`);
+              }
             }
 
             if (selectedUnitId) {
@@ -1228,6 +1576,44 @@
             coord.className = 'tile-coord';
             coord.textContent = `(${row}, ${col})`;
             td.appendChild(coord);
+
+            const island = islandByKey.get(key);
+            if (island) {
+              const structures = document.createElement('div');
+              structures.className = 'tile-structures';
+
+              const left = document.createElement('div');
+              left.style.display = 'flex';
+              left.style.gap = '4px';
+
+              if (island.hasDock) {
+                const dockMarker = document.createElement('span');
+                dockMarker.className = 'tile-structure';
+                dockMarker.textContent = 'D';
+                dockMarker.title = 'Dock';
+                left.appendChild(dockMarker);
+              }
+
+              if (island.hasTower) {
+                const towerMarker = document.createElement('span');
+                towerMarker.className = 'tile-structure';
+                towerMarker.textContent = 'T';
+                towerMarker.title = 'Tower';
+                left.appendChild(towerMarker);
+              }
+
+              structures.appendChild(left);
+
+              if (island.storedResources > 0) {
+                const resourceCount = document.createElement('span');
+                resourceCount.className = 'tile-resource-count';
+                resourceCount.textContent = `${island.storedResources}`;
+                resourceCount.title = `Stored resources: ${island.storedResources}`;
+                structures.appendChild(resourceCount);
+              }
+
+              td.appendChild(structures);
+            }
 
             const unitsContainer = document.createElement('div');
             unitsContainer.className = 'tile-units';
