@@ -54,6 +54,20 @@
         font-size: 1.25rem;
       }
 
+      .winner-banner {
+        display: none;
+        margin: 0 0 16px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #b32b2b;
+        color: #ffffff;
+        font-weight: 700;
+      }
+
+      .winner-banner.visible {
+        display: block;
+      }
+
       .status {
         margin: 0;
         padding: 0;
@@ -61,6 +75,45 @@
         display: grid;
         gap: 10px;
         font-size: 1rem;
+      }
+
+      .controls {
+        margin-top: 16px;
+        display: grid;
+        gap: 10px;
+      }
+
+      .controls button,
+      .build-menu button {
+        width: 100%;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 10px;
+        background: #184f87;
+        color: #ffffff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .controls button:disabled,
+      .build-menu button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      .error-banner {
+        display: none;
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(140, 25, 25, 0.14);
+        color: #7a1212;
+        font-size: 0.92rem;
+      }
+
+      .error-banner.visible {
+        display: block;
       }
 
       .board-wrap {
@@ -167,6 +220,50 @@
           0 2px 6px rgba(0, 0, 0, 0.35);
       }
 
+      .unit-chip.attackable {
+        box-shadow:
+          0 0 0 2px #f5de74,
+          0 2px 6px rgba(0, 0, 0, 0.35);
+        cursor: crosshair;
+      }
+
+      .log-panel {
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(16, 36, 58, 0.16);
+      }
+
+      .build-menu {
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(16, 36, 58, 0.16);
+      }
+
+      .build-menu h2 {
+        margin: 0 0 10px;
+        font-size: 1rem;
+      }
+
+      .build-menu-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .log-panel h2 {
+        margin: 0 0 10px;
+        font-size: 1rem;
+      }
+
+      .log-list {
+        margin: 0;
+        padding-left: 18px;
+        display: grid;
+        gap: 8px;
+        font-size: 0.9rem;
+        max-height: 260px;
+        overflow: auto;
+      }
+
       .error {
         padding: 16px;
         border-radius: 12px;
@@ -197,12 +294,27 @@
     <div class="layout">
       <aside class="sidebar">
         <h1>Naval Warfare: Strike Groups</h1>
+        <div id="winner-banner" class="winner-banner"></div>
         <ul class="status">
           <li id="player-1-bank">Player 1 Bank: 0</li>
           <li id="player-2-bank">Player 2 Bank: 0</li>
           <li id="turn-label">Turn: 1</li>
+          <li id="active-player-label">Active Player: 1</li>
           <li id="phase-label">Phase: Action</li>
         </ul>
+        <div class="controls">
+          <button id="end-phase-button" type="button">End Phase</button>
+          <button id="end-turn-button" type="button">End Turn</button>
+        </div>
+        <div id="error-banner" class="error-banner"></div>
+        <section id="build-menu" class="build-menu">
+          <h2>Build Menu</h2>
+          <div id="build-menu-list" class="build-menu-list"></div>
+        </section>
+        <section class="log-panel">
+          <h2>Event Log</h2>
+          <ol id="log-list" class="log-list"></ol>
+        </section>
       </aside>
 
       <main class="board-wrap">
@@ -215,13 +327,23 @@
       const player1BankLabel = document.getElementById('player-1-bank');
       const player2BankLabel = document.getElementById('player-2-bank');
       const turnLabel = document.getElementById('turn-label');
+      const activePlayerLabel = document.getElementById('active-player-label');
       const phaseLabel = document.getElementById('phase-label');
+      const winnerBanner = document.getElementById('winner-banner');
+      const logList = document.getElementById('log-list');
+      const endPhaseButton = document.getElementById('end-phase-button');
+      const endTurnButton = document.getElementById('end-turn-button');
+      const errorBanner = document.getElementById('error-banner');
+      const buildMenu = document.getElementById('build-menu');
+      const buildMenuList = document.getElementById('build-menu-list');
       let currentMapData = null;
       let currentUnitRules = null;
       let currentConfig = null;
       let currentGameState = null;
       let selectedUnitId = null;
       let highlightedMoves = [];
+      let attackableTargetIds = [];
+      let uiError = '';
       const UNIT_LABELS = {
         carrier: 'CV',
         destroyer: 'DD',
@@ -339,8 +461,46 @@
         player1BankLabel.textContent = `Player 1 Bank: ${gameState.players[1].bank}`;
         player2BankLabel.textContent = `Player 2 Bank: ${gameState.players[2].bank}`;
         turnLabel.textContent = `Turn: ${gameState.turn}`;
+        activePlayerLabel.textContent = `Active Player: ${gameState.activePlayer}`;
         phaseLabel.textContent =
           `Phase: ${gameState.phase.charAt(0).toUpperCase()}${gameState.phase.slice(1)}`;
+
+        if (gameState.winner) {
+          winnerBanner.textContent = `Player ${gameState.winner} Wins`;
+          winnerBanner.classList.add('visible');
+        } else {
+          winnerBanner.textContent = '';
+          winnerBanner.classList.remove('visible');
+        }
+
+        logList.replaceChildren(
+          ...gameState.log
+            .slice(-10)
+            .map((entry) => {
+              const item = document.createElement('li');
+              item.textContent = entry;
+              return item;
+            })
+        );
+
+        if (uiError) {
+          errorBanner.textContent = uiError;
+          errorBanner.classList.add('visible');
+        } else {
+          errorBanner.textContent = '';
+          errorBanner.classList.remove('visible');
+        }
+
+        const isBuildPhase = gameState.phase === 'build';
+        buildMenu.style.display = isBuildPhase ? 'block' : 'none';
+        endPhaseButton.disabled = gameState.winner !== null || gameState.phase === 'build';
+        endTurnButton.disabled = gameState.winner !== null;
+
+        if (isBuildPhase) {
+          renderBuildMenu(gameState);
+        } else {
+          buildMenuList.replaceChildren();
+        }
       }
 
       function getTileUnits(state, row, col) {
@@ -365,6 +525,44 @@
         }
 
         return currentUnitRules[unit.type].move || 0;
+      }
+
+      function getAttackRange(unit) {
+        return currentUnitRules[unit.type].range || 0;
+      }
+
+      function getAttackDice(unit) {
+        return currentUnitRules[unit.type].attackDice || 0;
+      }
+
+      function getCounterattackDice(unit) {
+        return currentUnitRules[unit.type].counterattackDice || 0;
+      }
+
+      function manhattanDistance(rowA, colA, rowB, colB) {
+        return Math.abs(rowA - rowB) + Math.abs(colA - colB);
+      }
+
+      function setUiError(message) {
+        uiError = message;
+      }
+
+      function clearUiError() {
+        uiError = '';
+      }
+
+      function cloneGameState(state) {
+        return {
+          ...state,
+          players: {
+            1: { ...state.players[1] },
+            2: { ...state.players[2] },
+          },
+          units: state.units.map((unit) => ({ ...unit })),
+          islands: state.islands.map((island) => ({ ...island })),
+          grid: state.grid.map((row) => [...row]),
+          log: [...state.log],
+        };
       }
 
       function getValidMoves(unit, state) {
@@ -426,48 +624,366 @@
       function clearSelection() {
         selectedUnitId = null;
         highlightedMoves = [];
+        attackableTargetIds = [];
+      }
+
+      function getShipyardForPlayer(player) {
+        return currentMapData.shipyards.find((shipyard) => shipyard.player === player);
+      }
+
+      function getNextUnitId(state, owner, type) {
+        let maxIndex = -1;
+
+        state.units.forEach((unit) => {
+          const prefix = `p${owner}-${type}-`;
+          if (unit.id.startsWith(prefix)) {
+            const parsed = Number(unit.id.slice(prefix.length));
+            if (Number.isFinite(parsed)) {
+              maxIndex = Math.max(maxIndex, parsed);
+            }
+          }
+        });
+
+        return `p${owner}-${type}-${maxIndex + 1}`;
+      }
+
+      function createUnitFromRules(state, owner, type, row, col) {
+        const rule = currentUnitRules[type];
+
+        return {
+          id: getNextUnitId(state, owner, type),
+          type,
+          owner,
+          hp: rule.hp,
+          maxHp: rule.hp,
+          row,
+          col,
+          cargo: 0,
+          hasActed: true,
+          isAircraft: Boolean(rule.isAircraft),
+        };
+      }
+
+      function playerHasRequiredBuilder(state, player, type) {
+        if (type === 'plane') {
+          return state.units.some((unit) => unit.owner === player && unit.type === 'carrier');
+        }
+
+        if (type === 'helicopter') {
+          return state.units.some((unit) => unit.owner === player && unit.type === 'amphibious');
+        }
+
+        return true;
+      }
+
+      function applyResourcePhase(state, player) {
+        const nextState = cloneGameState(state);
+        nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
+        nextState.log.push(
+          `Player ${player} gained ${currentConfig.shipyardIncomePerTurn} shipyard income.`
+        );
+
+        nextState.islands.forEach((island) => {
+          if (island.owner === player && island.hasDock) {
+            island.storedResources += island.value;
+            nextState.players[player].bank += island.storedResources;
+            nextState.log.push(
+              `Player ${player} collected ${island.storedResources} resources from island (${island.row}, ${island.col}).`
+            );
+            island.storedResources = 0;
+          }
+        });
+
+        return nextState;
       }
 
       function isHighlightedTile(row, col) {
         return highlightedMoves.some(([moveRow, moveCol]) => moveRow === row && moveCol === col);
       }
 
+      function isAttackableTarget(unitId) {
+        return attackableTargetIds.includes(unitId);
+      }
+
+      function getAttackableTargets(unit, state) {
+        const attackRange = getAttackRange(unit);
+        if (attackRange <= 0) {
+          return [];
+        }
+
+        return state.units
+          .filter((candidate) => candidate.owner !== unit.owner)
+          .filter(
+            (candidate) =>
+              manhattanDistance(unit.row, unit.col, candidate.row, candidate.col) <= attackRange
+          )
+          .map((candidate) => candidate.id);
+      }
+
+      function getAttackerIdsForTarget(originUnit, targetId, state) {
+        const target = state.units.find((candidate) => candidate.id === targetId);
+        if (!target) {
+          return [];
+        }
+
+        const distance = manhattanDistance(originUnit.row, originUnit.col, target.row, target.col);
+
+        return getTileUnits(state, originUnit.row, originUnit.col)
+          .filter((candidate) => candidate.owner === originUnit.owner)
+          .filter((candidate) => !candidate.hasActed || candidate.id === originUnit.id)
+          .filter((candidate) => getAttackDice(candidate) > 0)
+          .filter((candidate) => getAttackRange(candidate) >= distance)
+          .map((candidate) => candidate.id);
+      }
+
+      function updateSelectionState(unitId, state) {
+        const unit = state.units.find((candidate) => candidate.id === unitId);
+        if (!unit) {
+          clearSelection();
+          return;
+        }
+
+        selectedUnitId = unit.id;
+        highlightedMoves = unit.hasActed ? [] : getValidMoves(unit, state);
+        attackableTargetIds = getAttackableTargets(unit, state);
+      }
+
       function selectUnit(unitId) {
         const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
-        if (!unit || unit.owner !== currentGameState.activePlayer || unit.hasActed) {
+        if (
+          !unit ||
+          currentGameState.phase !== 'action' ||
+          unit.owner !== currentGameState.activePlayer ||
+          unit.hasActed
+        ) {
           clearSelection();
           render();
           return;
         }
 
-        selectedUnitId = unitId;
-        highlightedMoves = getValidMoves(unit, currentGameState);
+        updateSelectionState(unitId, currentGameState);
         render();
       }
 
-      function moveSelectedUnitTo(row, col) {
-        const unit = currentGameState.units.find((candidate) => candidate.id === selectedUnitId);
-        if (!unit || !isHighlightedTile(row, col)) {
-          clearSelection();
-          render();
-          return;
+      function applyMoveToState(unitId, row, col, state) {
+        const nextState = cloneGameState(state);
+        const unit = nextState.units.find((candidate) => candidate.id === unitId);
+
+        if (!unit) {
+          return nextState;
         }
 
-        const moveDistance = Math.abs(unit.row - row) + Math.abs(unit.col - col);
+        const moveDistance = manhattanDistance(unit.row, unit.col, row, col);
+        const movementAllowance = getMovementAllowance(unit);
+
         unit.row = row;
         unit.col = col;
         unit.hasActed = true;
 
         if (unit.isAircraft) {
-          const remaining = getMovementAllowance(unit) - moveDistance;
-          unit.remainingMove = Math.max(remaining, 0);
+          unit.remainingMove = Math.max(movementAllowance - moveDistance, 0);
         }
 
+        nextState.log.push(
+          `Player ${unit.owner} ${unit.type} moved to (${row}, ${col}).`
+        );
+
+        return nextState;
+      }
+
+      function moveSelectedUnitTo(row, col) {
+        if (!selectedUnitId || !isHighlightedTile(row, col)) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        currentGameState = applyMoveToState(selectedUnitId, row, col, currentGameState);
+        updateSelectionState(selectedUnitId, currentGameState);
+        render();
+      }
+
+      function removeDestroyedUnits(state) {
+        state.units = state.units.filter((unit) => unit.hp > 0);
+      }
+
+      function updateWinner(state) {
+        const player1CarrierAlive = state.units.some(
+          (unit) => unit.owner === 1 && unit.type === 'carrier'
+        );
+        const player2CarrierAlive = state.units.some(
+          (unit) => unit.owner === 2 && unit.type === 'carrier'
+        );
+
+        if (!player1CarrierAlive && player2CarrierAlive) {
+          state.winner = 2;
+        } else if (!player2CarrierAlive && player1CarrierAlive) {
+          state.winner = 1;
+        } else if (!player1CarrierAlive && !player2CarrierAlive) {
+          state.winner = null;
+        }
+      }
+
+      function resolveAttack(attackerIds, targetId, state) {
+        const nextState = cloneGameState(state);
+        const attackers = attackerIds
+          .map((attackerId) => nextState.units.find((unit) => unit.id === attackerId))
+          .filter(Boolean);
+        const target = nextState.units.find((unit) => unit.id === targetId);
+
+        if (attackers.length === 0 || !target || nextState.winner) {
+          return nextState;
+        }
+
+        const primaryAttacker = attackers[0];
+        const totalAttackDice = attackers.reduce(
+          (sum, attacker) => sum + getAttackDice(attacker),
+          0
+        );
+        let totalDamage = 0;
+
+        nextState.log.push(
+          `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`
+        );
+
+        for (let dieIndex = 0; dieIndex < totalAttackDice; dieIndex += 1) {
+          const roll = Math.random();
+          const isHit = roll >= 0.5;
+          if (isHit) {
+            totalDamage += 1;
+          }
+
+          nextState.log.push(
+            `Attack roll ${dieIndex + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`
+          );
+        }
+
+        let damageForTarget = totalDamage;
+        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === target.owner && unit.type === 'destroyer'
+        );
+
+        if (escortDestroyers.length > 0 && totalDamage > 0) {
+          let remainingDamage = totalDamage;
+          escortDestroyers.forEach((destroyer, index) => {
+            const remainingDestroyers = escortDestroyers.length - index;
+            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+            destroyer.hp -= appliedDamage;
+            remainingDamage -= assignedDamage;
+            damageForTarget -= appliedDamage;
+
+            nextState.log.push(
+              `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`
+            );
+          });
+
+          damageForTarget = Math.max(damageForTarget, 0);
+
+          if (target.type === 'destroyer') {
+            damageForTarget = 0;
+          }
+        }
+
+        if (target.hp > 0 && damageForTarget > 0) {
+          target.hp -= damageForTarget;
+        }
+
+        nextState.log.push(
+          `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`
+        );
+
+        if (target.hp <= 0) {
+          nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+        }
+
+        removeDestroyedUnits(nextState);
+
+        const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
+        const noCounterattack =
+          !survivingTarget ||
+          (primaryAttacker.isAircraft && target.type === 'submarine') ||
+          getCounterattackDice(target) === 0;
+
+        if (noCounterattack) {
+          if (survivingTarget) {
+            nextState.log.push('Counterattack: none.');
+          } else {
+            nextState.log.push('Counterattack: defender destroyed.');
+          }
+        } else {
+          const counterRoll = Math.random();
+          const counterHit = counterRoll >= 0.5;
+          const updatedPrimaryAttacker = nextState.units.find(
+            (unit) => unit.id === primaryAttacker.id
+          );
+
+          nextState.log.push(
+            `Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`
+          );
+
+          if (counterHit && updatedPrimaryAttacker) {
+            updatedPrimaryAttacker.hp -= 1;
+            nextState.log.push(
+              `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`
+            );
+
+            if (updatedPrimaryAttacker.hp <= 0) {
+              nextState.log.push(
+                `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`
+              );
+            }
+          } else {
+            nextState.log.push('Counterattack: miss.');
+          }
+
+          removeDestroyedUnits(nextState);
+        }
+
+        attackerIds.forEach((attackerId) => {
+          const attacker = nextState.units.find((unit) => unit.id === attackerId);
+          if (attacker) {
+            attacker.hasActed = true;
+          }
+        });
+
+        updateWinner(nextState);
+        return nextState;
+      }
+
+      function attackSelectedTarget(targetId) {
+        if (currentGameState.phase !== 'action') {
+          clearSelection();
+          render();
+          return;
+        }
+
+        const selectedUnit = currentGameState.units.find((unit) => unit.id === selectedUnitId);
+        if (!selectedUnit || !isAttackableTarget(targetId)) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        const attackerIds = getAttackerIdsForTarget(selectedUnit, targetId, currentGameState);
+        if (attackerIds.length === 0) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        currentGameState = resolveAttack(attackerIds, targetId, currentGameState);
         clearSelection();
         render();
       }
 
       function handleTileClick(row, col) {
+        if (currentGameState.phase !== 'action') {
+          clearSelection();
+          render();
+          return;
+        }
+
         if (selectedUnitId && isHighlightedTile(row, col)) {
           moveSelectedUnitTo(row, col);
           return;
@@ -475,6 +991,125 @@
 
         clearSelection();
         render();
+      }
+
+      function endPhase() {
+        if (!currentGameState || currentGameState.winner || currentGameState.phase !== 'action') {
+          return;
+        }
+
+        clearSelection();
+        clearUiError();
+        currentGameState = {
+          ...currentGameState,
+          phase: 'build',
+          log: [...currentGameState.log, `Player ${currentGameState.activePlayer} entered build phase.`],
+        };
+        render();
+      }
+
+      function endTurn() {
+        if (!currentGameState || currentGameState.winner) {
+          return;
+        }
+
+        clearSelection();
+        clearUiError();
+        const previousPlayer = currentGameState.activePlayer;
+        const nextPlayer = previousPlayer === 1 ? 2 : 1;
+        const resetState = cloneGameState(currentGameState);
+
+        resetState.units = resetState.units.map((unit) =>
+          unit.owner === previousPlayer
+            ? { ...unit, hasActed: false, remainingMove: undefined }
+            : unit
+        );
+        resetState.activePlayer = nextPlayer;
+        resetState.turn = nextPlayer === 1 ? resetState.turn + 1 : resetState.turn;
+        resetState.phase = 'resource';
+        resetState.log.push(`Player ${previousPlayer} ended their turn.`);
+
+        const resourceState = applyResourcePhase(resetState, nextPlayer);
+        currentGameState = {
+          ...resourceState,
+          phase: 'action',
+          log: [...resourceState.log, `Player ${nextPlayer} began the action phase.`],
+        };
+        render();
+      }
+
+      function buildUnit(unitType) {
+        if (!currentGameState || currentGameState.phase !== 'build' || currentGameState.winner) {
+          return;
+        }
+
+        const activePlayer = currentGameState.activePlayer;
+        const unitRule = currentUnitRules[unitType];
+        const shipyard = getShipyardForPlayer(activePlayer);
+
+        clearSelection();
+
+        if (!unitRule || !shipyard) {
+          setUiError('Unable to build that unit right now.');
+          render();
+          return;
+        }
+
+        if (currentGameState.players[activePlayer].bank < unitRule.cost) {
+          setUiError(`Not enough resources to build ${unitType}.`);
+          render();
+          return;
+        }
+
+        if (!playerHasRequiredBuilder(currentGameState, activePlayer, unitType)) {
+          setUiError(
+            unitType === 'plane'
+              ? 'You need a carrier to build planes.'
+              : 'You need an amphibious ship to build helicopters.'
+          );
+          render();
+          return;
+        }
+
+        const friendlyUnitsAtShipyard = getTileUnits(
+          currentGameState,
+          shipyard.row,
+          shipyard.col
+        ).filter((unit) => unit.owner === activePlayer);
+
+        if (friendlyUnitsAtShipyard.length >= currentConfig.maxUnitsPerTile) {
+          setUiError('Shipyard tile is full.');
+          render();
+          return;
+        }
+
+        clearUiError();
+        const nextState = cloneGameState(currentGameState);
+        nextState.players[activePlayer].bank -= unitRule.cost;
+        nextState.units.push(
+          createUnitFromRules(nextState, activePlayer, unitType, shipyard.row, shipyard.col)
+        );
+        nextState.log.push(
+          `Player ${activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`
+        );
+        currentGameState = nextState;
+        render();
+      }
+
+      function renderBuildMenu(gameState) {
+        const entries = Object.entries(currentUnitRules);
+
+        buildMenuList.replaceChildren(
+          ...entries.map(([unitType, rules]) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `${UNIT_LABELS[unitType] || unitType} - Cost ${rules.cost}`;
+            button.addEventListener('click', () => {
+              buildUnit(unitType);
+            });
+            return button;
+          })
+        );
       }
 
       function render() {
@@ -545,10 +1180,24 @@
                 if (unit.id === selectedUnitId) {
                   chip.classList.add('active-selection');
                 }
+                if (isAttackableTarget(unit.id)) {
+                  chip.classList.add('attackable');
+                }
                 chip.textContent = UNIT_LABELS[unit.type] || unit.type.slice(0, 2).toUpperCase();
                 chip.title = `${unit.id} (${unit.type})`;
                 chip.addEventListener('click', (event) => {
                   event.stopPropagation();
+                  if (gameState.phase !== 'action') {
+                    clearSelection();
+                    render();
+                    return;
+                  }
+
+                  if (unit.owner !== gameState.activePlayer && isAttackableTarget(unit.id)) {
+                    attackSelectedTarget(unit.id);
+                    return;
+                  }
+
                   if (unit.owner !== gameState.activePlayer || unit.hasActed) {
                     clearSelection();
                     render();
@@ -574,6 +1223,12 @@
       initGameState()
         .then((gameState) => {
           currentGameState = gameState;
+          endPhaseButton.addEventListener('click', () => {
+            endPhase();
+          });
+          endTurnButton.addEventListener('click', () => {
+            endTurn();
+          });
           render();
         })
         .catch((error) => {
