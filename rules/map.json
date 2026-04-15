@@ -1,0 +1,35 @@
+{
+  "gridSize": 9,
+  "islands": [
+    { "row": 4, "col": 1, "value": 1 },
+    { "row": 4, "col": 2, "value": 1 },
+    { "row": 4, "col": 3, "value": 2 },
+    { "row": 4, "col": 4, "value": 3 },
+    { "row": 4, "col": 5, "value": 2 },
+    { "row": 4, "col": 6, "value": 1 },
+    { "row": 4, "col": 7, "value": 1 },
+    { "row": 2, "col": 4, "value": 2 },
+    { "row": 6, "col": 4, "value": 2 },
+    { "row": 3, "col": 3, "value": 2 },
+    { "row": 3, "col": 5, "value": 2 },
+    { "row": 5, "col": 3, "value": 2 },
+    { "row": 5, "col": 5, "value": 2 }
+  ],
+  "shipyards": [
+    { "player": 1, "row": 4, "col": 0 },
+    { "player": 2, "row": 4, "col": 8 }
+  ],
+  "startingUnits": {
+    "player1": [
+      { "type": "carrier", "row": 4, "col": 0 },
+      { "type": "amphibious", "row": 4, "col": 0 }
+    ],
+    "player2": [
+      { "type": "carrier", "row": 4, "col": 8 },
+      { "type": "amphibious", "row": 4, "col": 8 }
+    ]
+  },
+  "startingResources": 2,
+  "carrierStartingPlanes": 3,
+  "amphStartingHelicopters": 1
+}

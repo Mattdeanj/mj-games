@@ -1,0 +1,9 @@
+{
+  "diceHitChance": 0.5,
+  "maxUnitsPerTile": 3,
+  "repairCostPerHp": 1,
+  "shipyardIncomePerTurn": 1,
+  "islandCaptureRequiresAmphibious": true,
+  "counterattackEnabled": true,
+  "convoyMovesAtSlowestSpeed": true
+}

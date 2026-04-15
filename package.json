@@ -1,0 +1,14 @@
+{
+  "name": "naval-warfare-strike-groups",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "nodemon --watch server --watch shared --ext ts --exec ts-node server/types.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.0"
+  }
+}

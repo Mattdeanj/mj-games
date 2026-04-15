@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Naval Warfare: Strike Groups</title>
+    <style>
+      :root {
+        --water: #2f6fb4;
+        --water-border: #1e4d82;
+        --island: #4d8f3a;
+        --island-border: #2d5d21;
+        --shipyard: #f0c84c;
+        --panel-bg: #f4f1e8;
+        --page-bg: #d9e6f2;
+        --text: #10243a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(circle at top, rgba(255, 255, 255, 0.65), transparent 35%),
+          linear-gradient(180deg, #e8f1f9 0%, var(--page-bg) 100%);
+        color: var(--text);
+        font-family: "Trebuchet MS", Verdana, sans-serif;
+      }
+
+      .layout {
+        width: min(1320px, calc(100vw - 32px));
+        display: grid;
+        grid-template-columns: minmax(220px, 260px) 1fr;
+        gap: 24px;
+        align-items: center;
+      }
+
+      .sidebar {
+        padding: 20px;
+        border: 2px solid rgba(16, 36, 58, 0.15);
+        border-radius: 16px;
+        background: var(--panel-bg);
+        box-shadow: 0 14px 30px rgba(16, 36, 58, 0.12);
+      }
+
+      .sidebar h1 {
+        margin: 0 0 16px;
+        font-size: 1.25rem;
+      }
+
+      .status {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 10px;
+        font-size: 1rem;
+      }
+
+      .board-wrap {
+        display: flex;
+        justify-content: center;
+      }
+
+      table {
+        border-collapse: collapse;
+        box-shadow: 0 18px 36px rgba(16, 36, 58, 0.18);
+      }
+
+      td {
+        position: relative;
+        width: 84px;
+        height: 84px;
+        min-width: 84px;
+        min-height: 84px;
+        border: 1px solid var(--water-border);
+        background: var(--water);
+        padding: 8px;
+        vertical-align: top;
+      }
+
+      td.island {
+        background: var(--island);
+        border-color: var(--island-border);
+      }
+
+      td.shipyard {
+        box-shadow: inset 0 0 0 4px var(--shipyard);
+      }
+
+      td.highlight {
+        background: #d6b732;
+        border-color: #8d7315;
+      }
+
+      td.island.highlight {
+        background: #b1a42d;
+        border-color: #756318;
+      }
+
+      td.selected {
+        outline: 3px solid #ffffff;
+        outline-offset: -3px;
+      }
+
+      .tile-coord {
+        display: inline-block;
+        padding: 2px 4px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        font-size: 0.7rem;
+        line-height: 1;
+      }
+
+      .tile-units {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: flex-end;
+      }
+
+      .unit-chip {
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        color: #ffffff;
+        font-size: 0.52rem;
+        font-weight: 700;
+        line-height: 1;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+      }
+
+      .unit-chip.player-1 {
+        background: #2563c9;
+      }
+
+      .unit-chip.player-2 {
+        background: #c63d3d;
+      }
+
+      .unit-chip.acted {
+        background: #7d8792;
+        color: rgba(255, 255, 255, 0.8);
+        border-color: rgba(255, 255, 255, 0.55);
+        cursor: default;
+      }
+
+      .unit-chip.active-selection {
+        box-shadow:
+          0 0 0 2px #ffffff,
+          0 2px 6px rgba(0, 0, 0, 0.35);
+      }
+
+      .error {
+        padding: 16px;
+        border-radius: 12px;
+        background: rgba(140, 25, 25, 0.1);
+        color: #7a1212;
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+          justify-items: center;
+        }
+
+        .sidebar {
+          width: min(100%, 520px);
+        }
+
+        td {
+          width: 68px;
+          height: 68px;
+          min-width: 68px;
+          min-height: 68px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar">
+        <h1>Naval Warfare: Strike Groups</h1>
+        <ul class="status">
+          <li id="player-1-bank">Player 1 Bank: 0</li>
+          <li id="player-2-bank">Player 2 Bank: 0</li>
+          <li id="turn-label">Turn: 1</li>
+          <li id="phase-label">Phase: Action</li>
+        </ul>
+      </aside>
+
+      <main class="board-wrap">
+        <div id="board-root">Loading map...</div>
+      </main>
+    </div>
+
+    <script>
+      const boardRoot = document.getElementById('board-root');
+      const player1BankLabel = document.getElementById('player-1-bank');
+      const player2BankLabel = document.getElementById('player-2-bank');
+      const turnLabel = document.getElementById('turn-label');
+      const phaseLabel = document.getElementById('phase-label');
+      let currentMapData = null;
+      let currentUnitRules = null;
+      let currentConfig = null;
+      let currentGameState = null;
+      let selectedUnitId = null;
+      let highlightedMoves = [];
+      const UNIT_LABELS = {
+        carrier: 'CV',
+        destroyer: 'DD',
+        submarine: 'SS',
+        amphibious: 'AP',
+        plane: 'PL',
+        helicopter: 'HE',
+        tower: 'TW',
+      };
+
+      async function loadJson(path) {
+        const response = await fetch(path);
+        if (!response.ok) {
+          throw new Error(`Unable to load ${path} (${response.status})`);
+        }
+
+        return response.json();
+      }
+
+      async function initGameState() {
+        const [mapData, unitRules, config] = await Promise.all([
+          loadJson('../rules/map.json'),
+          loadJson('../rules/units.json'),
+          loadJson('../rules/config.json'),
+        ]);
+        currentMapData = mapData;
+        currentUnitRules = unitRules;
+        currentConfig = config;
+        const counters = new Map();
+        const units = [];
+
+        function nextUnitId(owner, type) {
+          const counterKey = `${owner}-${type}`;
+          const index = counters.get(counterKey) || 0;
+          counters.set(counterKey, index + 1);
+          return `p${owner}-${type}-${index}`;
+        }
+
+        function createUnit(owner, type, row, col) {
+          const rule = unitRules[type];
+          if (!rule) {
+            throw new Error(`Missing unit rule for "${type}"`);
+          }
+
+          return {
+            id: nextUnitId(owner, type),
+            type,
+            owner,
+            hp: rule.hp,
+            maxHp: rule.hp,
+            row,
+            col,
+            cargo: 0,
+            hasActed: false,
+            isAircraft: Boolean(rule.isAircraft),
+          };
+        }
+
+        function addStartingForce(owner, entries) {
+          entries.forEach((entry) => {
+            units.push(createUnit(owner, entry.type, entry.row, entry.col));
+
+            if (entry.type === 'carrier') {
+              for (let index = 0; index < mapData.carrierStartingPlanes; index += 1) {
+                units.push(createUnit(owner, 'plane', entry.row, entry.col));
+              }
+            }
+
+            if (entry.type === 'amphibious') {
+              for (let index = 0; index < mapData.amphStartingHelicopters; index += 1) {
+                units.push(createUnit(owner, 'helicopter', entry.row, entry.col));
+              }
+            }
+          });
+        }
+
+        addStartingForce(1, mapData.startingUnits.player1);
+        addStartingForce(2, mapData.startingUnits.player2);
+
+        const grid = Array.from({ length: mapData.gridSize }, () =>
+          Array.from({ length: mapData.gridSize }, () => 0)
+        );
+
+        const islands = mapData.islands.map((island) => {
+          grid[island.row][island.col] = 1;
+
+          return {
+            row: island.row,
+            col: island.col,
+            value: island.value,
+            owner: null,
+            hasDock: false,
+            hasTower: false,
+            storedResources: 0,
+          };
+        });
+
+        return {
+          turn: 1,
+          activePlayer: 1,
+          phase: 'action',
+          players: {
+            1: { bank: mapData.startingResources },
+            2: { bank: mapData.startingResources },
+          },
+          units,
+          islands,
+          grid,
+          log: [],
+          winner: null,
+        };
+      }
+
+      function renderSidebar(gameState) {
+        player1BankLabel.textContent = `Player 1 Bank: ${gameState.players[1].bank}`;
+        player2BankLabel.textContent = `Player 2 Bank: ${gameState.players[2].bank}`;
+        turnLabel.textContent = `Turn: ${gameState.turn}`;
+        phaseLabel.textContent =
+          `Phase: ${gameState.phase.charAt(0).toUpperCase()}${gameState.phase.slice(1)}`;
+      }
+
+      function getTileUnits(state, row, col) {
+        return state.units.filter((unit) => unit.row === row && unit.col === col);
+      }
+
+      function isEnemyOccupied(state, unit, row, col) {
+        return getTileUnits(state, row, col).some((occupant) => occupant.owner !== unit.owner);
+      }
+
+      function hasFriendlyCapacity(state, unit, row, col) {
+        const friendlyCount = getTileUnits(state, row, col).filter(
+          (occupant) => occupant.owner === unit.owner && occupant.id !== unit.id
+        ).length;
+
+        return friendlyCount < currentConfig.maxUnitsPerTile;
+      }
+
+      function getMovementAllowance(unit) {
+        if (unit.isAircraft && typeof unit.remainingMove === 'number') {
+          return unit.remainingMove;
+        }
+
+        return currentUnitRules[unit.type].move || 0;
+      }
+
+      function getValidMoves(unit, state) {
+        const maxDistance = getMovementAllowance(unit);
+        const queue = [{ row: unit.row, col: unit.col, distance: 0 }];
+        const visited = new Set([`${unit.row},${unit.col}`]);
+        const validMoves = [];
+        const directions = [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ];
+
+        while (queue.length > 0) {
+          const current = queue.shift();
+
+          if (!current || current.distance >= maxDistance) {
+            continue;
+          }
+
+          directions.forEach(([rowDelta, colDelta]) => {
+            const nextRow = current.row + rowDelta;
+            const nextCol = current.col + colDelta;
+            const key = `${nextRow},${nextCol}`;
+
+            if (
+              nextRow < 0 ||
+              nextCol < 0 ||
+              nextRow >= state.grid.length ||
+              nextCol >= state.grid[0].length ||
+              visited.has(key)
+            ) {
+              return;
+            }
+
+            visited.add(key);
+
+            if (isEnemyOccupied(state, unit, nextRow, nextCol)) {
+              return;
+            }
+
+            if (!hasFriendlyCapacity(state, unit, nextRow, nextCol)) {
+              return;
+            }
+
+            validMoves.push([nextRow, nextCol]);
+            queue.push({
+              row: nextRow,
+              col: nextCol,
+              distance: current.distance + 1,
+            });
+          });
+        }
+
+        return validMoves;
+      }
+
+      function clearSelection() {
+        selectedUnitId = null;
+        highlightedMoves = [];
+      }
+
+      function isHighlightedTile(row, col) {
+        return highlightedMoves.some(([moveRow, moveCol]) => moveRow === row && moveCol === col);
+      }
+
+      function selectUnit(unitId) {
+        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        if (!unit || unit.owner !== currentGameState.activePlayer || unit.hasActed) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        selectedUnitId = unitId;
+        highlightedMoves = getValidMoves(unit, currentGameState);
+        render();
+      }
+
+      function moveSelectedUnitTo(row, col) {
+        const unit = currentGameState.units.find((candidate) => candidate.id === selectedUnitId);
+        if (!unit || !isHighlightedTile(row, col)) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        const moveDistance = Math.abs(unit.row - row) + Math.abs(unit.col - col);
+        unit.row = row;
+        unit.col = col;
+        unit.hasActed = true;
+
+        if (unit.isAircraft) {
+          const remaining = getMovementAllowance(unit) - moveDistance;
+          unit.remainingMove = Math.max(remaining, 0);
+        }
+
+        clearSelection();
+        render();
+      }
+
+      function handleTileClick(row, col) {
+        if (selectedUnitId && isHighlightedTile(row, col)) {
+          moveSelectedUnitTo(row, col);
+          return;
+        }
+
+        clearSelection();
+        render();
+      }
+
+      function render() {
+        renderSidebar(currentGameState);
+        renderBoard(currentGameState, currentMapData);
+      }
+
+      function renderBoard(gameState, mapData) {
+        const islandKeys = new Set(
+          mapData.islands.map((island) => `${island.row},${island.col}`)
+        );
+        const shipyardOwners = new Map(
+          mapData.shipyards.map((shipyard) => [
+            `${shipyard.row},${shipyard.col}`,
+            shipyard.player,
+          ])
+        );
+
+        const table = document.createElement('table');
+        const tbody = document.createElement('tbody');
+
+        for (let row = 0; row < mapData.gridSize; row += 1) {
+          const tr = document.createElement('tr');
+
+          for (let col = 0; col < mapData.gridSize; col += 1) {
+            const td = document.createElement('td');
+            const key = `${row},${col}`;
+
+            if (islandKeys.has(key)) {
+              td.classList.add('island');
+            }
+
+            if (selectedUnitId) {
+              const selectedUnit = gameState.units.find((unit) => unit.id === selectedUnitId);
+              if (selectedUnit && selectedUnit.row === row && selectedUnit.col === col) {
+                td.classList.add('selected');
+              }
+            }
+
+            if (isHighlightedTile(row, col)) {
+              td.classList.add('highlight');
+            }
+
+            if (shipyardOwners.has(key)) {
+              td.classList.add('shipyard');
+              td.title = `Player ${shipyardOwners.get(key)} Shipyard`;
+            }
+
+            td.addEventListener('click', (event) => {
+              event.stopPropagation();
+              handleTileClick(row, col);
+            });
+
+            const coord = document.createElement('span');
+            coord.className = 'tile-coord';
+            coord.textContent = `(${row}, ${col})`;
+            td.appendChild(coord);
+
+            const unitsContainer = document.createElement('div');
+            unitsContainer.className = 'tile-units';
+
+            getTileUnits(gameState, row, col).forEach((unit) => {
+                const chip = document.createElement('span');
+                chip.className = `unit-chip player-${unit.owner}`;
+                if (unit.hasActed) {
+                  chip.classList.add('acted');
+                }
+                if (unit.id === selectedUnitId) {
+                  chip.classList.add('active-selection');
+                }
+                chip.textContent = UNIT_LABELS[unit.type] || unit.type.slice(0, 2).toUpperCase();
+                chip.title = `${unit.id} (${unit.type})`;
+                chip.addEventListener('click', (event) => {
+                  event.stopPropagation();
+                  if (unit.owner !== gameState.activePlayer || unit.hasActed) {
+                    clearSelection();
+                    render();
+                    return;
+                  }
+
+                  selectUnit(unit.id);
+                });
+                unitsContainer.appendChild(chip);
+              });
+
+            td.appendChild(unitsContainer);
+            tr.appendChild(td);
+          }
+
+          tbody.appendChild(tr);
+        }
+
+        table.appendChild(tbody);
+        boardRoot.replaceChildren(table);
+      }
+
+      initGameState()
+        .then((gameState) => {
+          currentGameState = gameState;
+          render();
+        })
+        .catch((error) => {
+          const message = document.createElement('div');
+          message.className = 'error';
+          message.textContent = `Failed to initialize game: ${error.message}`;
+          boardRoot.replaceChildren(message);
+        });
+
+      document.addEventListener('click', () => {
+        if (!selectedUnitId) {
+          return;
+        }
+
+        clearSelection();
+        render();
+      });
+    </script>
+  </body>
+</html>
