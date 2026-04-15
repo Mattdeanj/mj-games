@@ -18,6 +18,7 @@ export interface Unit {
   cargo: number; // resources being carried
   hasActed: boolean; // reset to false at start of each turn
   isAircraft: boolean;
+  remainingMove?: number; // aircraft remaining movement after split move
 }
 
 export interface Island {
@@ -43,4 +44,48 @@ export interface GameState {
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
   log: string[]; // human-readable event log for debugging
   winner: 1 | 2 | null;
+}
+
+export interface UnitRule {
+  hp: number;
+  move?: number;
+  range?: number;
+  attackDice?: number;
+  cost: number;
+  isEscort?: boolean;
+  isAircraft?: boolean;
+  isStructure?: boolean;
+  canAttackAir?: boolean;
+  canAttackSub?: boolean;
+  canSplitMove?: boolean;
+  canCapture?: boolean;
+  counterattackDice?: number;
+  counterattackVsAircraft?: boolean;
+  waterAttackDice?: number;
+  waterAttackRange?: number;
+  landAttackDice?: number;
+  landAttackRange?: number;
+}
+
+export interface GameConfig {
+  diceHitChance: number;
+  maxUnitsPerTile: number;
+  repairCostPerHp: number;
+  shipyardIncomePerTurn: number;
+  islandCaptureRequiresAmphibious: boolean;
+  counterattackEnabled: boolean;
+  convoyMovesAtSlowestSpeed: boolean;
+}
+
+export interface MapData {
+  gridSize: number;
+  islands: Array<{ row: number; col: number; value: number }>;
+  shipyards: Array<{ player: 1 | 2; row: number; col: number }>;
+  startingUnits: {
+    player1: Array<{ type: string; row: number; col: number }>;
+    player2: Array<{ type: string; row: number; col: number }>;
+  };
+  startingResources: number;
+  carrierStartingPlanes: number;
+  amphStartingHelicopters: number;
 }

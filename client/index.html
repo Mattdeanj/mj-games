@@ -493,8 +493,8 @@
 
         const isBuildPhase = gameState.phase === 'build';
         buildMenu.style.display = isBuildPhase ? 'block' : 'none';
-        endPhaseButton.disabled = gameState.winner !== null || gameState.phase === 'build';
-        endTurnButton.disabled = gameState.winner !== null;
+        endPhaseButton.disabled = gameState.winner !== null || gameState.phase !== 'action';
+        endTurnButton.disabled = gameState.winner !== null || gameState.phase !== 'build';
 
         if (isBuildPhase) {
           renderBuildMenu(gameState);
@@ -520,7 +520,11 @@
       }
 
       function getMovementAllowance(unit) {
-        if (unit.isAircraft && typeof unit.remainingMove === 'number') {
+        if (
+          unit.isAircraft &&
+          unit.aircraftActionStage === 'attacked' &&
+          typeof unit.remainingMove === 'number'
+        ) {
           return unit.remainingMove;
         }
 
@@ -705,7 +709,28 @@
         return attackableTargetIds.includes(unitId);
       }
 
+      function canSelectUnit(unit, state) {
+        if (!unit || state.phase !== 'action' || unit.owner !== state.activePlayer) {
+          return false;
+        }
+
+        if (!unit.hasActed && unit.aircraftActionStage !== 'attacked') {
+          return true;
+        }
+
+        return (
+          unit.isAircraft &&
+          unit.aircraftActionStage === 'attacked' &&
+          typeof unit.remainingMove === 'number' &&
+          unit.remainingMove > 0
+        );
+      }
+
       function getAttackableTargets(unit, state) {
+        if (unit.aircraftActionStage === 'attacked') {
+          return [];
+        }
+
         const attackRange = getAttackRange(unit);
         if (attackRange <= 0) {
           return [];
@@ -744,18 +769,20 @@
         }
 
         selectedUnitId = unit.id;
-        highlightedMoves = unit.hasActed ? [] : getValidMoves(unit, state);
+        if (unit.isAircraft && unit.aircraftActionStage === 'attacked') {
+          highlightedMoves = getValidMoves(unit, state);
+        } else if (unit.aircraftActionStage === 'moved' || unit.hasActed) {
+          highlightedMoves = [];
+        } else {
+          highlightedMoves = getValidMoves(unit, state);
+        }
+
         attackableTargetIds = getAttackableTargets(unit, state);
       }
 
       function selectUnit(unitId) {
         const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
-        if (
-          !unit ||
-          currentGameState.phase !== 'action' ||
-          unit.owner !== currentGameState.activePlayer ||
-          unit.hasActed
-        ) {
+        if (!canSelectUnit(unit, currentGameState)) {
           clearSelection();
           render();
           return;
@@ -775,13 +802,25 @@
 
         const moveDistance = manhattanDistance(unit.row, unit.col, row, col);
         const movementAllowance = getMovementAllowance(unit);
+        const isAircraftSecondMove =
+          unit.isAircraft && unit.aircraftActionStage === 'attacked';
 
         unit.row = row;
         unit.col = col;
-        unit.hasActed = true;
 
         if (unit.isAircraft) {
           unit.remainingMove = Math.max(movementAllowance - moveDistance, 0);
+
+          if (isAircraftSecondMove) {
+            unit.hasActed = true;
+            unit.remainingMove = undefined;
+            unit.aircraftActionStage = undefined;
+          } else {
+            unit.hasActed = false;
+            unit.aircraftActionStage = 'moved';
+          }
+        } else {
+          unit.hasActed = true;
         }
 
         nextState.log.push(
@@ -943,7 +982,18 @@
         attackerIds.forEach((attackerId) => {
           const attacker = nextState.units.find((unit) => unit.id === attackerId);
           if (attacker) {
-            attacker.hasActed = true;
+            if (
+              attacker.id === primaryAttacker.id &&
+              attacker.isAircraft &&
+              attacker.aircraftActionStage === 'moved'
+            ) {
+              attacker.hasActed = false;
+              attacker.aircraftActionStage = 'attacked';
+            } else {
+              attacker.hasActed = true;
+              attacker.aircraftActionStage = undefined;
+              attacker.remainingMove = undefined;
+            }
           }
         });
 
@@ -1009,7 +1059,11 @@
       }
 
       function endTurn() {
-        if (!currentGameState || currentGameState.winner) {
+        if (
+          !currentGameState ||
+          currentGameState.winner ||
+          currentGameState.phase !== 'build'
+        ) {
           return;
         }
 
@@ -1021,7 +1075,12 @@
 
         resetState.units = resetState.units.map((unit) =>
           unit.owner === previousPlayer
-            ? { ...unit, hasActed: false, remainingMove: undefined }
+            ? {
+                ...unit,
+                hasActed: false,
+                remainingMove: undefined,
+                aircraftActionStage: undefined,
+              }
             : unit
         );
         resetState.activePlayer = nextPlayer;
@@ -1097,7 +1156,9 @@
       }
 
       function renderBuildMenu(gameState) {
-        const entries = Object.entries(currentUnitRules);
+        const entries = Object.entries(currentUnitRules).filter(
+          ([unitType]) => unitType !== 'tower'
+        );
 
         buildMenuList.replaceChildren(
           ...entries.map(([unitType, rules]) => {
@@ -1198,7 +1259,7 @@
                     return;
                   }
 
-                  if (unit.owner !== gameState.activePlayer || unit.hasActed) {
+                  if (!canSelectUnit(unit, gameState)) {
                     clearSelection();
                     render();
                     return;

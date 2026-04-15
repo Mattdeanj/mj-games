@@ -1,0 +1,182 @@
+import { describe, it, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  cloneGameState,
+  getValidMoves,
+  resolveAttack,
+  applyResourcePhase,
+  getTileUnits,
+  updateWinner,
+  unitRules,
+  config,
+} from '../gameEngine';
+import type { Unit, GameState, Island, UnitType } from '../../shared/types';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function makeUnit(
+  overrides: Partial<Unit> & { id: string; type: UnitType; owner: 1 | 2 },
+): Unit {
+  const rule = unitRules[overrides.type];
+  return {
+    hp: rule.hp,
+    maxHp: rule.hp,
+    row: 0,
+    col: 0,
+    cargo: 0,
+    hasActed: false,
+    isAircraft: Boolean(rule.isAircraft),
+    ...overrides,
+  };
+}
+
+function makeEmptyState(overrides?: Partial<GameState>): GameState {
+  return {
+    turn: 1,
+    activePlayer: 1,
+    phase: 'action',
+    players: { 1: { bank: 0 }, 2: { bank: 0 } },
+    units: [],
+    islands: [],
+    grid: Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0)),
+    log: [],
+    winner: null,
+    ...overrides,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe('Phase 1 — Game Logic', () => {
+  // -----------------------------------------------------------------------
+  // TEST 1 — Escort damage absorption
+  // -----------------------------------------------------------------------
+  it('escorts absorb all damage, carrier untouched', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        // Player 1 attackers at (4,7) — 2 subs (2 dice each) + 1 DD (1 die) = 5 dice
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p1-submarine-1', type: 'submarine', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 7 }),
+        // Player 2 targets at (4,8) — 2 DDs escorting a carrier
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 8 }),
+        makeUnit({ id: 'p2-destroyer-1', type: 'destroyer', owner: 2, row: 4, col: 8 }),
+        makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 4, col: 8 }),
+      ],
+    });
+
+    const result = resolveAttack(
+      ['p1-submarine-0', 'p1-submarine-1', 'p1-destroyer-0'],
+      'p2-carrier-0',
+      state,
+    );
+
+    const survivingDDs = result.units.filter(
+      (u) => u.type === 'destroyer' && u.owner === 2,
+    );
+    const carrier = result.units.find((u) => u.id === 'p2-carrier-0');
+
+    assert.strictEqual(survivingDDs.length, 0, 'both destroyers should be destroyed');
+    assert.ok(carrier, 'carrier should survive');
+    assert.strictEqual(carrier.hp, 5, 'carrier hp should be unchanged at 5');
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 2 — Counterattack exception (aircraft vs submarine)
+  // -----------------------------------------------------------------------
+  it('submarine does not counterattack aircraft', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 8 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-plane-0'], 'p2-submarine-0', state);
+
+    const plane = result.units.find((u) => u.id === 'p1-plane-0');
+    const sub = result.units.find((u) => u.id === 'p2-submarine-0');
+
+    assert.ok(plane, 'plane should survive');
+    assert.strictEqual(plane.hp, 1, 'plane should take 0 counterattack damage');
+
+    assert.ok(sub, 'submarine should survive');
+    assert.strictEqual(sub.hp, 1, 'submarine should have taken 1 attack damage');
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 3 — Movement BFS blocks enemy tiles
+  // -----------------------------------------------------------------------
+  it('BFS does not traverse or include enemy-occupied tiles', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 3 }),
+      ],
+    });
+
+    const p1DD = state.units.find((u) => u.id === 'p1-destroyer-0')!;
+    const moves = getValidMoves(p1DD, state);
+
+    const key = (r: number, c: number) => `${r},${c}`;
+    const moveKeys = new Set(moves.map(([r, c]) => key(r, c)));
+
+    assert.ok(!moveKeys.has(key(4, 3)), '(4,3) should NOT be in valid moves (enemy)');
+    assert.ok(!moveKeys.has(key(4, 4)), '(4,4) should NOT be reachable (beyond enemy)');
+    assert.ok(!moveKeys.has(key(4, 5)), '(4,5) should NOT be reachable (beyond enemy)');
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 4 — Win condition
+  // -----------------------------------------------------------------------
+  it('destroying enemy carrier sets winner', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        // Player 1 needs a carrier alive for the winner check
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 7 }),
+        // Player 2 carrier at 1 HP
+        makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 4, col: 8, hp: 1, maxHp: 5 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-carrier-0', state);
+
+    assert.strictEqual(result.winner, 1, 'player 1 should win after destroying P2 carrier');
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 5 — Resource phase
+  // -----------------------------------------------------------------------
+  it('resource phase adds shipyard + island income', () => {
+    const state = makeEmptyState({
+      activePlayer: 1,
+      players: { 1: { bank: 2 }, 2: { bank: 0 } },
+      islands: [
+        {
+          row: 4,
+          col: 1,
+          value: 1,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 0,
+        },
+      ],
+    });
+
+    const result = applyResourcePhase(state, 1);
+
+    assert.strictEqual(result.players[1].bank, 4, 'bank should be 4 (2 start + 1 shipyard + 1 island)');
+  });
+});

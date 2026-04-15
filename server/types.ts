@@ -1,1 +1,9 @@
-export type { GameState, Island, Unit, UnitType } from '../shared/types';
+export type {
+  GameState,
+  Island,
+  Unit,
+  UnitType,
+  UnitRule,
+  GameConfig,
+  MapData,
+} from '../shared/types';
