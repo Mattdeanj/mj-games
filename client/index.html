@@ -24,8 +24,9 @@
         margin: 0;
         min-height: 100vh;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: center;
+        padding: 16px 0;
         background:
           radial-gradient(circle at top, rgba(255, 255, 255, 0.65), transparent 35%),
           linear-gradient(180deg, #e8f1f9 0%, var(--page-bg) 100%);
@@ -38,7 +39,7 @@
         display: grid;
         grid-template-columns: minmax(220px, 260px) 1fr;
         gap: 24px;
-        align-items: center;
+        align-items: start;
       }
 
       .sidebar {
@@ -85,7 +86,10 @@
 
       .controls button,
       .context-actions button,
-      .build-menu button {
+      .build-menu button,
+      .selection-panel button,
+      .log-toggle,
+      .modal-close {
         width: 100%;
         padding: 10px 12px;
         border: 0;
@@ -99,7 +103,10 @@
 
       .controls button:disabled,
       .context-actions button:disabled,
-      .build-menu button:disabled {
+      .build-menu button:disabled,
+      .selection-panel button:disabled,
+      .log-toggle:disabled,
+      .modal-close:disabled {
         opacity: 0.5;
         cursor: default;
       }
@@ -122,6 +129,90 @@
 
       .error-banner.visible {
         display: block;
+      }
+
+      .panel {
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(16, 36, 58, 0.16);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .panel-header h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .panel-subtle {
+        margin: 0;
+        font-size: 0.88rem;
+        color: rgba(16, 36, 58, 0.76);
+      }
+
+      .log-toggle,
+      .modal-close {
+        width: auto;
+      }
+
+      .selection-card {
+        padding: 12px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(16, 36, 58, 0.1);
+      }
+
+      .selection-title {
+        margin: 0;
+        font-size: 0.96rem;
+        font-weight: 700;
+      }
+
+      .selection-text {
+        margin: 6px 0 0;
+        font-size: 0.9rem;
+        line-height: 1.4;
+      }
+
+      .selection-meta {
+        margin-top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .stat-pill,
+      .action-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 28px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 700;
+      }
+
+      .stat-pill {
+        background: rgba(24, 79, 135, 0.12);
+        color: #184f87;
+      }
+
+      .action-pill {
+        background: rgba(16, 36, 58, 0.08);
+        color: rgba(16, 36, 58, 0.88);
+      }
+
+      .selection-actions {
+        margin-top: 12px;
+        display: grid;
+        gap: 10px;
       }
 
       .board-wrap {
@@ -323,10 +414,10 @@
         cursor: crosshair;
       }
 
-      .log-panel {
-        margin-top: 18px;
-        padding-top: 14px;
-        border-top: 1px solid rgba(16, 36, 58, 0.16);
+      .selection-empty {
+        margin: 0;
+        font-size: 0.9rem;
+        color: rgba(16, 36, 58, 0.76);
       }
 
       .build-menu {
@@ -360,6 +451,74 @@
         overflow: auto;
       }
 
+      .log-list.hidden {
+        display: none;
+      }
+
+      .modal-shell {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(9, 22, 37, 0.55);
+      }
+
+      .modal-shell.visible {
+        display: flex;
+      }
+
+      .modal-card {
+        width: min(720px, 100%);
+        max-height: min(80vh, 860px);
+        overflow: auto;
+        padding: 20px;
+        border-radius: 18px;
+        background: var(--panel-bg);
+        box-shadow: 0 24px 48px rgba(9, 22, 37, 0.28);
+      }
+
+      .modal-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .modal-top h2 {
+        margin: 0;
+        font-size: 1.15rem;
+      }
+
+      .rules-grid {
+        margin-top: 16px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .rules-card {
+        padding: 12px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.76);
+        border: 1px solid rgba(16, 36, 58, 0.1);
+      }
+
+      .rules-card h3 {
+        margin: 0 0 8px;
+        font-size: 0.98rem;
+      }
+
+      .rules-card p {
+        margin: 0;
+        font-size: 0.88rem;
+        line-height: 1.45;
+      }
+
+      .rules-card p + p {
+        margin-top: 6px;
+      }
+
       .error {
         padding: 16px;
         border-radius: 12px;
@@ -389,7 +548,7 @@
   <body>
     <div class="layout">
       <aside class="sidebar">
-        <h1>Naval Warfare: Strike Groups</h1>
+        <h1>Naval Warfare</h1>
         <div id="winner-banner" class="winner-banner"></div>
         <ul class="status">
           <li id="player-1-bank">Player 1 Bank: 0</li>
@@ -398,25 +557,49 @@
           <li id="active-player-label">Active Player: 1</li>
           <li id="phase-label">Phase: Action</li>
         </ul>
-        <div class="controls">
-          <button id="end-phase-button" type="button">End Phase</button>
-          <button id="end-turn-button" type="button">End Turn</button>
+        <div class="controls panel">
+          <div class="panel-header">
+            <h2>Turn Controls</h2>
+          </div>
+          <button id="phase-advance-button" type="button">Proceed to Build Phase</button>
         </div>
-        <div id="context-actions" class="context-actions"></div>
         <div id="error-banner" class="error-banner"></div>
+        <section class="selection-panel panel">
+          <div class="panel-header">
+            <h2>Selected Unit</h2>
+          </div>
+          <div id="selection-help"></div>
+        </section>
+        <div id="context-actions" class="context-actions"></div>
         <section id="build-menu" class="build-menu">
           <h2>Build Menu</h2>
           <div id="build-menu-list" class="build-menu-list"></div>
         </section>
-        <section class="log-panel">
-          <h2>Event Log</h2>
+        <section class="log-panel panel">
+          <div class="panel-header">
+            <h2>Report Log</h2>
+            <button id="toggle-log-button" class="log-toggle" type="button">Show Log</button>
+          </div>
           <ol id="log-list" class="log-list"></ol>
         </section>
+        <button id="open-rules-button" type="button" style="margin-top:16px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:#184f87;color:#ffffff;font:inherit;font-weight:700;cursor:pointer;">See Rules</button>
       </aside>
 
       <main class="board-wrap">
         <div id="board-root">Loading map...</div>
       </main>
+    </div>
+    <div id="rules-modal" class="modal-shell" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+        <div class="modal-top">
+          <div>
+            <h2 id="rules-modal-title">Rules Reference</h2>
+            <p class="panel-subtle">Quick reminders for pieces, movement, cargo, capture, and attack flow.</p>
+          </div>
+          <button id="close-rules-button" class="modal-close" type="button">Close</button>
+        </div>
+        <div id="rules-content" class="rules-grid"></div>
+      </div>
     </div>
 
     <script src="../shared/movement.js"></script>
@@ -430,12 +613,17 @@
       const phaseLabel = document.getElementById('phase-label');
       const winnerBanner = document.getElementById('winner-banner');
       const logList = document.getElementById('log-list');
-      const endPhaseButton = document.getElementById('end-phase-button');
-      const endTurnButton = document.getElementById('end-turn-button');
+      const phaseAdvanceButton = document.getElementById('phase-advance-button');
       const contextActions = document.getElementById('context-actions');
       const errorBanner = document.getElementById('error-banner');
+      const selectionHelp = document.getElementById('selection-help');
       const buildMenu = document.getElementById('build-menu');
       const buildMenuList = document.getElementById('build-menu-list');
+      const toggleLogButton = document.getElementById('toggle-log-button');
+      const openRulesButton = document.getElementById('open-rules-button');
+      const rulesModal = document.getElementById('rules-modal');
+      const closeRulesButton = document.getElementById('close-rules-button');
+      const rulesContent = document.getElementById('rules-content');
       const movement = globalThis.NavalMovement;
       let currentMapData = null;
       let currentUnitRules = null;
@@ -446,6 +634,8 @@
       let highlightedMoves = [];
       let attackableTargetIds = [];
       let uiError = '';
+      let isReportLogVisible = false;
+      let convoyMode = false;
       const UNIT_LABELS = {
         carrier: 'CV',
         destroyer: 'DD',
@@ -455,6 +645,17 @@
         helicopter: 'HE',
         tower: 'TW',
         dock: 'DK',
+      };
+
+      const UNIT_FULL_NAMES = {
+        carrier: 'Carrier',
+        destroyer: 'Destroyer',
+        submarine: 'Submarine',
+        amphibious: 'Amphibious',
+        plane: 'Plane',
+        helicopter: 'Helicopter',
+        tower: 'Tower',
+        dock: 'Dock',
       };
 
       const EXTRA_UNIT_RULES = {
@@ -588,6 +789,8 @@
           winnerBanner.classList.remove('visible');
         }
 
+        toggleLogButton.textContent = isReportLogVisible ? 'Hide Log' : 'Show Log';
+        logList.classList.toggle('hidden', !isReportLogVisible);
         logList.replaceChildren(
           ...gameState.log
             .slice(-10)
@@ -608,8 +811,10 @@
 
         const isBuildPhase = gameState.phase === 'build';
         buildMenu.style.display = isBuildPhase ? 'block' : 'none';
-        endPhaseButton.disabled = gameState.winner !== null || gameState.phase !== 'action';
-        endTurnButton.disabled = gameState.winner !== null || gameState.phase !== 'build';
+        phaseAdvanceButton.disabled = gameState.winner !== null;
+        phaseAdvanceButton.textContent =
+          gameState.phase === 'build' ? 'End Turn' : 'Proceed to Build Phase';
+        renderSelectionHelp(gameState);
         renderContextActions(gameState);
 
         if (isBuildPhase) {
@@ -617,6 +822,10 @@
         } else {
           buildMenuList.replaceChildren();
         }
+      }
+
+      function titleCase(value) {
+        return value.charAt(0).toUpperCase() + value.slice(1);
       }
 
       function getTileUnits(state, row, col) {
@@ -637,6 +846,166 @@
         }
 
         return state.units.find((unit) => unit.id === selectedUnitId) || null;
+      }
+
+      function describeUnit(unit) {
+        const rule = getUnitRule(unit.type);
+        const moveValue = getMovementAllowance(unit);
+        const rangeValue = getAttackRange(unit);
+        const attackValue = getAttackDice(unit);
+        const stats = [
+          `Move ${moveValue}`,
+          `Range ${rangeValue}`,
+          `Attack ${attackValue}`,
+          `HP ${unit.hp}/${unit.maxHp}`,
+        ];
+        if (unit.cargo > 0) {
+          stats.push(`Cargo ${unit.cargo}`);
+        }
+        return {
+          title: `${UNIT_LABELS[unit.type] || unit.type} (${unit.id})`,
+          stats,
+        };
+      }
+
+      function renderSelectionHelp(gameState) {
+        const selectedUnit = getSelectedUnit(gameState);
+
+        if (!selectedUnit) {
+          const card = document.createElement('div');
+          card.className = 'selection-card';
+          const empty = document.createElement('p');
+          empty.className = 'selection-empty';
+          empty.textContent =
+            gameState.phase === 'build'
+              ? 'You are in build phase. Use the build menu or end the turn.'
+              : 'Select a friendly unit to see movement, attack, capture, and convoy options.';
+          card.appendChild(empty);
+          selectionHelp.replaceChildren(card);
+          return;
+        }
+
+        const description = describeUnit(selectedUnit);
+        const card = document.createElement('div');
+        card.className = 'selection-card';
+
+        const title = document.createElement('p');
+        title.className = 'selection-title';
+        title.textContent = description.title;
+
+        const meta = document.createElement('div');
+        meta.className = 'selection-meta';
+        description.stats.forEach((line) => {
+          const pill = document.createElement('span');
+          pill.className = 'stat-pill';
+          pill.textContent = line;
+          meta.appendChild(pill);
+        });
+
+        card.append(title, meta);
+        selectionHelp.replaceChildren(card);
+      }
+
+      function getUnitRoleText(unitType) {
+        switch (unitType) {
+          case 'carrier':
+            return 'Flagship that launches planes and projects force.';
+          case 'destroyer':
+            return 'Escort ship that protects stacked allies from incoming damage.';
+          case 'submarine':
+            return 'Silent attacker that slips under some return fire.';
+          case 'amphibious':
+            return 'Transport and island-capture specialist.';
+          case 'plane':
+            return 'Fast aircraft that can move, strike, then move again.';
+          case 'helicopter':
+            return 'Aircraft with flexible mobility and short-range attacks.';
+          case 'tower':
+            return 'Static island defense with automatic attack coverage.';
+          case 'dock':
+            return 'Structure that enables island income and supply links.';
+          default:
+            return 'Naval unit.';
+        }
+      }
+
+      function getUnitRuleSummary(unitType) {
+        const rule = getUnitRule(unitType);
+        const movementValue = rule.isStructure ? 0 : rule.move || 0;
+        return [
+          `Move ${movementValue}, range ${rule.range || 0}, HP ${rule.hp}, attack dice ${rule.attackDice || 0}.`,
+          rule.counterattackDice ? `Counterattack dice ${rule.counterattackDice}.` : 'No counterattack.',
+          rule.terrainAllowed?.length
+            ? `Terrain: ${rule.terrainAllowed.join(', ')}.`
+            : 'No movement terrain rules.',
+        ];
+      }
+
+      function populateRulesReference() {
+        const cards = [];
+        const overview = document.createElement('div');
+        overview.className = 'rules-card';
+        overview.innerHTML = `
+          <h3>Core Flow</h3>
+          <p>Action phase: select a friendly unit, move on yellow tiles, then attack highlighted enemies if available.</p>
+          <p>Build phase: spend resources at your shipyard, add docks and towers on owned islands, then end the turn.</p>
+          <p>Resources auto-pickup on islands or dropped piles, and auto-deliver at your shipyard.</p>
+        `;
+        cards.push(overview);
+
+        ['carrier', 'destroyer', 'submarine', 'amphibious', 'plane', 'helicopter', 'tower', 'dock']
+          .forEach((unitType) => {
+            const card = document.createElement('div');
+            card.className = 'rules-card';
+            const paragraphs = getUnitRuleSummary(unitType)
+              .map((line) => `<p>${line}</p>`)
+              .join('');
+            card.innerHTML = `
+              <h3>${titleCase(unitType)} (${UNIT_LABELS[unitType] || unitType})</h3>
+              <p>${getUnitRoleText(unitType)}</p>
+              ${paragraphs}
+            `;
+            cards.push(card);
+          });
+
+        const tactics = document.createElement('div');
+        tactics.className = 'rules-card';
+        tactics.innerHTML = `
+          <h3>Aircraft &amp; Split Move</h3>
+          <p>Planes and helicopters can move, attack once, then use their remaining movement to fly to a second position — all in one turn.</p>
+          <p>Example: a plane with move 10 flies 4 tiles, attacks a nearby target, then uses its remaining 6 movement to reposition.</p>
+        `;
+        cards.push(tactics);
+
+        const convoy = document.createElement('div');
+        convoy.className = 'rules-card';
+        convoy.innerHTML = `
+          <h3>Convoy Movement</h3>
+          <p>When friendly ships share a tile, you can toggle "Include Convoy" to move them together. Solo move is the default.</p>
+          <p>Convoy speed is limited by the slowest ship in the group.</p>
+        `;
+        cards.push(convoy);
+
+        const capture = document.createElement('div');
+        capture.className = 'rules-card';
+        capture.innerHTML = `
+          <h3>Island Capture</h3>
+          <p>Amphibious ships capture from an adjacent water tile only after the island dock and tower are gone.</p>
+        `;
+        cards.push(capture);
+
+        rulesContent.replaceChildren(...cards);
+      }
+
+      function openRulesReference() {
+        populateRulesReference();
+        rulesModal.classList.add('visible');
+        rulesModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeRulesReference() {
+        rulesModal.classList.remove('visible');
+        rulesModal.setAttribute('aria-hidden', 'true');
       }
 
       function isEnemyOccupied(state, unit, row, col) {
@@ -713,6 +1082,7 @@
         selectedMoveGroupIds = null;
         highlightedMoves = [];
         attackableTargetIds = [];
+        convoyMode = false;
       }
 
       function getShipyardForPlayer(player) {
@@ -1076,17 +1446,12 @@
         }
 
         selectedUnitId = unit.id;
-        const sameTileFriendlies = getTileUnits(state, unit.row, unit.col).filter(
-          (candidate) => candidate.owner === unit.owner
-        );
+        convoyMode = false;
 
         if (unit.isAircraft && unit.aircraftActionStage === 'attacked') {
           selectedMoveGroupIds = [unit.id];
           highlightedMoves = getValidMoves(unit, state);
         } else if (unit.aircraftActionStage === 'moved' || unit.hasActed) {
-          selectedMoveGroupIds = null;
-          highlightedMoves = [];
-        } else if (sameTileFriendlies.length > 1) {
           selectedMoveGroupIds = null;
           highlightedMoves = [];
         } else {
@@ -1107,7 +1472,7 @@
           .filter(Boolean);
       }
 
-      function chooseMoveMode(mode) {
+      function toggleConvoy() {
         const selectedUnit = getSelectedUnit(currentGameState);
         if (!selectedUnit) {
           clearSelection();
@@ -1115,29 +1480,34 @@
           return;
         }
 
-        const sameTileFriendlies = getTileUnits(
-          currentGameState,
-          selectedUnit.row,
-          selectedUnit.col
-        ).filter((unit) => unit.owner === selectedUnit.owner);
-
-        const group =
-          mode === 'convoy' ? sameTileFriendlies : [selectedUnit];
-
         clearUiError();
+        convoyMode = !convoyMode;
 
-        if (mode === 'convoy' && group.length > currentConfig.maxUnitsPerTile) {
-          selectedMoveGroupIds = null;
-          highlightedMoves = [];
-          setUiError(
-            `Convoy move unavailable: this tile has ${group.length} units and convoys are limited to ${currentConfig.maxUnitsPerTile}. Move units off individually first.`
-          );
-          render();
-          return;
+        if (convoyMode) {
+          const sameTileFriendlies = getTileUnits(
+            currentGameState,
+            selectedUnit.row,
+            selectedUnit.col
+          ).filter((unit) => unit.owner === selectedUnit.owner);
+
+          if (sameTileFriendlies.length > currentConfig.maxUnitsPerTile) {
+            convoyMode = false;
+            selectedMoveGroupIds = [selectedUnit.id];
+            highlightedMoves = getValidMoves([selectedUnit], currentGameState);
+            setUiError(
+              `Convoy unavailable: ${sameTileFriendlies.length} units exceeds the ${currentConfig.maxUnitsPerTile} per tile limit.`
+            );
+            render();
+            return;
+          }
+
+          selectedMoveGroupIds = sameTileFriendlies.map((unit) => unit.id);
+          highlightedMoves = getValidMoves(sameTileFriendlies, currentGameState);
+        } else {
+          selectedMoveGroupIds = [selectedUnit.id];
+          highlightedMoves = getValidMoves([selectedUnit], currentGameState);
         }
 
-        selectedMoveGroupIds = group.map((unit) => unit.id);
-        highlightedMoves = getValidMoves(group, currentGameState);
         render();
       }
 
@@ -1692,43 +2062,69 @@
       }
 
       function renderBuildMenu(gameState) {
+        const activePlayer = gameState.activePlayer;
+        const bank = gameState.players[activePlayer].bank;
+        const shipyard = getShipyardForPlayer(activePlayer);
+        const shipyardFull = shipyard
+          ? getTileUnits(gameState, shipyard.row, shipyard.col).filter(
+              (unit) => unit.owner === activePlayer
+            ).length >= currentConfig.maxUnitsPerTile
+          : true;
+
         const entries = Object.entries(currentUnitRules).filter(
           ([unitType]) => unitType !== 'tower'
         );
         const ownedIslands = gameState.islands.filter(
-          (island) => island.owner === gameState.activePlayer
+          (island) => island.owner === activePlayer
         );
 
         buildMenuList.replaceChildren(
           ...entries.map(([unitType, rules]) => {
+            const cantAfford = bank < rules.cost;
+            const noBuilder = !playerHasRequiredBuilder(gameState, activePlayer, unitType);
+            const disabled = cantAfford || noBuilder || shipyardFull;
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = `${UNIT_LABELS[unitType] || unitType} - Cost ${rules.cost}`;
-            button.addEventListener('click', () => {
-              buildUnit(unitType);
-            });
+            button.disabled = disabled;
+            button.title = UNIT_FULL_NAMES[unitType] || unitType;
+            if (!disabled) {
+              button.addEventListener('click', () => {
+                buildUnit(unitType);
+              });
+            }
             return button;
           }),
           ...ownedIslands.flatMap((island) => {
             const buttons = [];
 
             if (!island.hasDock) {
+              const cantAfford = bank < 2;
               const dockButton = document.createElement('button');
               dockButton.type = 'button';
               dockButton.textContent = `Build Dock (${island.row}, ${island.col}) - Cost 2`;
-              dockButton.addEventListener('click', () => {
-                buildIslandStructure('dock', island.row, island.col);
-              });
+              dockButton.disabled = cantAfford;
+              dockButton.title = 'Dock — Enables island income and supply chain';
+              if (!cantAfford) {
+                dockButton.addEventListener('click', () => {
+                  buildIslandStructure('dock', island.row, island.col);
+                });
+              }
               buttons.push(dockButton);
             }
 
             if (!island.hasTower) {
+              const cantAfford = bank < 3;
               const towerButton = document.createElement('button');
               towerButton.type = 'button';
               towerButton.textContent = `Build Tower (${island.row}, ${island.col}) - Cost 3`;
-              towerButton.addEventListener('click', () => {
-                buildIslandStructure('tower', island.row, island.col);
-              });
+              towerButton.disabled = cantAfford;
+              towerButton.title = 'Tower — Automatically attacks nearby enemy units';
+              if (!cantAfford) {
+                towerButton.addEventListener('click', () => {
+                  buildIslandStructure('tower', island.row, island.col);
+                });
+              }
               buttons.push(towerButton);
             }
 
@@ -1815,37 +2211,28 @@
               (unit) => unit.owner === selectedUnit.owner
             )
           : [];
-        const convoyUnavailable =
-          sameTileFriendlies.length > currentConfig.maxUnitsPerTile;
-        const convoyButtons =
-          selectedUnit && sameTileFriendlies.length > 1 && selectedUnit.aircraftActionStage !== 'attacked'
-            ? [
-                (() => {
-                  const button = document.createElement('button');
-                  button.type = 'button';
-                  button.textContent = convoyUnavailable
-                    ? `Move convoy (${sameTileFriendlies.length}/${currentConfig.maxUnitsPerTile} max)`
-                    : 'Move convoy';
-                  button.disabled = convoyUnavailable;
-                  button.addEventListener('click', () => {
-                    chooseMoveMode('convoy');
-                  });
-                  return button;
-                })(),
-                (() => {
-                  const button = document.createElement('button');
-                  button.type = 'button';
-                  button.textContent = 'Move alone';
-                  button.addEventListener('click', () => {
-                    chooseMoveMode('alone');
-                  });
-                  return button;
-                })(),
-              ]
-            : [];
+        const canConvoy =
+          selectedUnit &&
+          sameTileFriendlies.length > 1 &&
+          !selectedUnit.hasActed &&
+          selectedUnit.aircraftActionStage !== 'attacked';
+
+        const convoyToggle = canConvoy
+          ? (() => {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = convoyMode
+                ? `Solo Move (${sameTileFriendlies.length} on tile)`
+                : `Include Convoy (${sameTileFriendlies.length} ships)`;
+              button.addEventListener('click', () => {
+                toggleConvoy();
+              });
+              return button;
+            })()
+          : null;
 
         contextActions.replaceChildren(
-          ...convoyButtons,
+          ...(convoyToggle ? [convoyToggle] : []),
           ...capturableIslands.map((island) => {
             const button = document.createElement('button');
             button.type = 'button';
@@ -2043,11 +2430,27 @@
       initGameState()
         .then((gameState) => {
           currentGameState = gameState;
-          endPhaseButton.addEventListener('click', () => {
-            endPhase();
+          phaseAdvanceButton.addEventListener('click', () => {
+            if (currentGameState.phase === 'build') {
+              endTurn();
+            } else {
+              endPhase();
+            }
           });
-          endTurnButton.addEventListener('click', () => {
-            endTurn();
+          toggleLogButton.addEventListener('click', () => {
+            isReportLogVisible = !isReportLogVisible;
+            render();
+          });
+          openRulesButton.addEventListener('click', () => {
+            openRulesReference();
+          });
+          closeRulesButton.addEventListener('click', () => {
+            closeRulesReference();
+          });
+          rulesModal.addEventListener('click', (event) => {
+            if (event.target === rulesModal) {
+              closeRulesReference();
+            }
           });
           render();
         })
@@ -2069,6 +2472,12 @@
 
       sidebar.addEventListener('click', (event) => {
         event.stopPropagation();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && rulesModal.classList.contains('visible')) {
+          closeRulesReference();
+        }
       });
     </script>
   </body>
