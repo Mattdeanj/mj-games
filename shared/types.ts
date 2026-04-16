@@ -51,6 +51,7 @@ export interface GameState {
 export interface UnitRule {
   hp: number;
   move?: number;
+  terrainAllowed?: Array<'water' | 'island'>;
   range?: number;
   attackDice?: number;
   cost: number;

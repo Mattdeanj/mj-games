@@ -2,6 +2,35 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Unit, GameState, UnitRule, GameConfig, MapData, UnitType } from '../shared/types';
 
+type MovementApi = {
+  getUnitMovementAllowance: (unit: Unit, unitRules: Record<string, UnitRule>) => number;
+  getGroupMovementAllowance: (
+    unitOrGroup: Unit | Unit[],
+    unitRules: Record<string, UnitRule>,
+  ) => number;
+  canUnitInitiateMovement: (unitOrGroup: Unit | Unit[]) => boolean;
+  canUnitEndOnTile: (
+    unitOrGroup: Unit | Unit[],
+    row: number,
+    col: number,
+    state: GameState,
+    options: { unitRules: Record<string, UnitRule>; config: GameConfig },
+  ) => boolean;
+  getValidMoves: (
+    unitOrGroup: Unit | Unit[],
+    state: GameState,
+    options: { unitRules: Record<string, UnitRule>; config: GameConfig },
+  ) => [number, number][];
+  applyPostMoveEffects: (
+    state: GameState,
+    unitOrGroup: Unit | Unit[],
+    mapData: MapData,
+  ) => GameState;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const movement: MovementApi = require('../shared/movement.js');
+
 // ---------------------------------------------------------------------------
 // Rules loaded at module level — all game functions read from these.
 // ---------------------------------------------------------------------------
@@ -39,22 +68,8 @@ export function getTileUnits(state: GameState, row: number, col: number): Unit[]
   return state.units.filter((unit) => unit.row === row && unit.col === col);
 }
 
-function isEnemyOccupied(state: GameState, unit: Unit, row: number, col: number): boolean {
-  return getTileUnits(state, row, col).some((occupant) => occupant.owner !== unit.owner);
-}
-
-function hasFriendlyCapacity(state: GameState, unit: Unit, row: number, col: number): boolean {
-  const friendlyCount = getTileUnits(state, row, col).filter(
-    (occupant) => occupant.owner === unit.owner && occupant.id !== unit.id,
-  ).length;
-  return friendlyCount < config.maxUnitsPerTile;
-}
-
 export function getMovementAllowance(unit: Unit): number {
-  if (unit.isAircraft && typeof unit.remainingMove === 'number') {
-    return unit.remainingMove;
-  }
-  return unitRules[unit.type]?.move ?? 0;
+  return movement.getUnitMovementAllowance(unit, unitRules);
 }
 
 function getAttackRange(unit: Unit): number {
@@ -82,58 +97,76 @@ export function manhattanDistance(
 // Movement — BFS
 // ---------------------------------------------------------------------------
 
-export function getValidMoves(unit: Unit, state: GameState): [number, number][] {
-  const maxDistance = getMovementAllowance(unit);
-  const queue: Array<{ row: number; col: number; distance: number }> = [
-    { row: unit.row, col: unit.col, distance: 0 },
-  ];
-  const visited = new Set<string>([`${unit.row},${unit.col}`]);
-  const validMoves: [number, number][] = [];
-  const directions = [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
-  ];
+export function canUnitEndOnTile(
+  unitOrGroup: Unit | Unit[],
+  row: number,
+  col: number,
+  state: GameState,
+): boolean {
+  return movement.canUnitEndOnTile(unitOrGroup, row, col, state, { unitRules, config });
+}
 
-  while (queue.length > 0) {
-    const current = queue.shift();
+export function getValidMoves(unitOrGroup: Unit | Unit[], state: GameState): [number, number][] {
+  return movement.getValidMoves(unitOrGroup, state, { unitRules, config });
+}
 
-    if (!current || current.distance >= maxDistance) {
-      continue;
-    }
+export function applyMove(
+  unitOrGroup: Unit | Unit[],
+  row: number,
+  col: number,
+  state: GameState,
+): GameState {
+  const group = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
+  const nextState = cloneGameState(state);
+  const units = group
+    .map((unit) => nextState.units.find((candidate) => candidate.id === unit.id))
+    .filter((unit): unit is Unit => Boolean(unit));
 
-    for (const [rowDelta, colDelta] of directions) {
-      const nextRow = current.row + rowDelta;
-      const nextCol = current.col + colDelta;
-      const key = `${nextRow},${nextCol}`;
-
-      if (
-        nextRow < 0 ||
-        nextCol < 0 ||
-        nextRow >= state.grid.length ||
-        nextCol >= state.grid[0].length ||
-        visited.has(key)
-      ) {
-        continue;
-      }
-
-      visited.add(key);
-
-      if (isEnemyOccupied(state, unit, nextRow, nextCol)) {
-        continue;
-      }
-
-      if (!hasFriendlyCapacity(state, unit, nextRow, nextCol)) {
-        continue;
-      }
-
-      validMoves.push([nextRow, nextCol]);
-      queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
-    }
+  if (
+    units.length !== group.length ||
+    !movement.canUnitInitiateMovement(units) ||
+    !canUnitEndOnTile(units, row, col, nextState) ||
+    !getValidMoves(units, nextState).some(([moveRow, moveCol]) => moveRow === row && moveCol === col)
+  ) {
+    nextState.log.push(`Illegal move rejected at (${row}, ${col}).`);
+    return nextState;
   }
 
-  return validMoves;
+  const sameTile = units.every((unit) => unit.row === row && unit.col === col);
+  if (sameTile) {
+    return nextState;
+  }
+
+  const movementAllowance =
+    units.length === 1
+      ? movement.getUnitMovementAllowance(units[0], unitRules)
+      : movement.getGroupMovementAllowance(units, unitRules);
+  const distance = manhattanDistance(units[0].row, units[0].col, row, col);
+
+  units.forEach((unit) => {
+    unit.row = row;
+    unit.col = col;
+
+    if (units.length === 1 && unit.isAircraft) {
+      if (unit.aircraftActionStage === 'attacked') {
+        unit.hasActed = true;
+        unit.remainingMove = undefined;
+        unit.aircraftActionStage = undefined;
+      } else {
+        unit.hasActed = false;
+        unit.remainingMove = Math.max(movementAllowance - distance, 0);
+        unit.aircraftActionStage = 'moved';
+      }
+    } else {
+      unit.hasActed = true;
+    }
+  });
+
+  nextState.log.push(
+    `${units.map((unit) => unit.id).join(', ')} moved to (${row}, ${col}).`,
+  );
+
+  return movement.applyPostMoveEffects(nextState, units, mapData);
 }
 
 // ---------------------------------------------------------------------------

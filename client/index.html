@@ -367,6 +367,7 @@
       </main>
     </div>
 
+    <script src="../shared/movement.js"></script>
     <script>
       const boardRoot = document.getElementById('board-root');
       const player1BankLabel = document.getElementById('player-1-bank');
@@ -382,6 +383,7 @@
       const errorBanner = document.getElementById('error-banner');
       const buildMenu = document.getElementById('build-menu');
       const buildMenuList = document.getElementById('build-menu-list');
+      const movement = globalThis.NavalMovement;
       let currentMapData = null;
       let currentUnitRules = null;
       let currentConfig = null;
@@ -595,15 +597,7 @@
       }
 
       function getMovementAllowance(unit) {
-        if (
-          unit.isAircraft &&
-          unit.aircraftActionStage === 'attacked' &&
-          typeof unit.remainingMove === 'number'
-        ) {
-          return unit.remainingMove;
-        }
-
-        return getUnitRule(unit.type).move || 0;
+        return movement.getUnitMovementAllowance(unit, currentUnitRules);
       }
 
       function getAttackRange(unit) {
@@ -644,60 +638,18 @@
         };
       }
 
-      function getValidMoves(unit, state) {
-        const maxDistance = getMovementAllowance(unit);
-        const queue = [{ row: unit.row, col: unit.col, distance: 0 }];
-        const visited = new Set([`${unit.row},${unit.col}`]);
-        const validMoves = [];
-        const directions = [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ];
+      function canUnitEndOnTile(unitOrGroup, row, col, state) {
+        return movement.canUnitEndOnTile(unitOrGroup, row, col, state, {
+          unitRules: currentUnitRules,
+          config: currentConfig,
+        });
+      }
 
-        while (queue.length > 0) {
-          const current = queue.shift();
-
-          if (!current || current.distance >= maxDistance) {
-            continue;
-          }
-
-          directions.forEach(([rowDelta, colDelta]) => {
-            const nextRow = current.row + rowDelta;
-            const nextCol = current.col + colDelta;
-            const key = `${nextRow},${nextCol}`;
-
-            if (
-              nextRow < 0 ||
-              nextCol < 0 ||
-              nextRow >= state.grid.length ||
-              nextCol >= state.grid[0].length ||
-              visited.has(key)
-            ) {
-              return;
-            }
-
-            visited.add(key);
-
-            if (isEnemyOccupied(state, unit, nextRow, nextCol)) {
-              return;
-            }
-
-            if (!hasFriendlyCapacity(state, unit, nextRow, nextCol)) {
-              return;
-            }
-
-            validMoves.push([nextRow, nextCol]);
-            queue.push({
-              row: nextRow,
-              col: nextCol,
-              distance: current.distance + 1,
-            });
-          });
-        }
-
-        return validMoves;
+      function getValidMoves(unitOrGroup, state) {
+        return movement.getValidMoves(unitOrGroup, state, {
+          unitRules: currentUnitRules,
+          config: currentConfig,
+        });
       }
 
       function clearSelection() {
@@ -898,6 +850,16 @@
           return nextState;
         }
 
+        if (
+          !canUnitEndOnTile(unit, row, col, nextState) ||
+          !getValidMoves(unit, nextState).some(
+            ([moveRow, moveCol]) => moveRow === row && moveCol === col,
+          )
+        ) {
+          nextState.log.push(`Illegal move rejected at (${row}, ${col}).`);
+          return nextState;
+        }
+
         const moveDistance = manhattanDistance(unit.row, unit.col, row, col);
         const movementAllowance = getMovementAllowance(unit);
         const isAircraftSecondMove =
@@ -925,7 +887,7 @@
           `Player ${unit.owner} ${unit.type} moved to (${row}, ${col}).`
         );
 
-        return nextState;
+        return movement.applyPostMoveEffects(nextState, unit, currentMapData);
       }
 
       function applyAutomaticTowerAttacks(movedUnitId, state) {

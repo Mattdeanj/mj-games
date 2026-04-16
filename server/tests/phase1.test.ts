@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   cloneGameState,
   getValidMoves,
+  canUnitEndOnTile,
+  applyMove,
   resolveAttack,
   applyResourcePhase,
   getTileUnits,
@@ -178,5 +180,146 @@ describe('Phase 1 — Game Logic', () => {
     const result = applyResourcePhase(state, 1);
 
     assert.strictEqual(result.players[1].bank, 4, 'bank should be 4 (2 start + 1 shipyard + 1 island)');
+  });
+
+  it('carrier cannot move onto island tile', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][1] = 1;
+
+    const state = makeEmptyState({
+      grid,
+      units: [makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 })],
+    });
+
+    const carrier = state.units[0];
+    const moves = getValidMoves(carrier, state);
+
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 1));
+    assert.strictEqual(canUnitEndOnTile(carrier, 4, 1, state), false);
+  });
+
+  it('amphibious ship cannot move onto island tile', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][1] = 1;
+
+    const state = makeEmptyState({
+      grid,
+      units: [makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 0 })],
+    });
+
+    const amphib = state.units[0];
+    const moves = getValidMoves(amphib, state);
+
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 1));
+    assert.strictEqual(canUnitEndOnTile(amphib, 4, 1, state), false);
+  });
+
+  it('plane can move onto island tile', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][1] = 1;
+
+    const state = makeEmptyState({
+      grid,
+      units: [makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 })],
+    });
+
+    const plane = state.units[0];
+    const moves = getValidMoves(plane, state);
+
+    assert.ok(moves.some(([row, col]) => row === 4 && col === 1));
+    assert.strictEqual(canUnitEndOnTile(plane, 4, 1, state), true);
+  });
+
+  it('plane can path over enemy tile but cannot end on it', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 1 }),
+      ],
+    });
+
+    const plane = state.units[0];
+    const moves = getValidMoves(plane, state);
+
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 1));
+    assert.ok(moves.some(([row, col]) => row === 4 && col === 2));
+  });
+
+  it('convoy uses slowest movement value', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+      ],
+    });
+
+    const convoy = state.units;
+    const moves = getValidMoves(convoy, state);
+
+    assert.ok(moves.some(([row, col]) => row === 4 && col === 2));
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 3));
+  });
+
+  it('convoy move is rejected if destination exceeds max stack size', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 1 }),
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 1 }),
+      ],
+    });
+
+    const convoy = state.units.slice(0, 2);
+    const moves = getValidMoves(convoy, state);
+
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 1));
+    assert.strictEqual(canUnitEndOnTile(convoy, 4, 1, state), false);
+  });
+
+  it('movement off-grid is rejected', () => {
+    const state = makeEmptyState({
+      units: [makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 0, col: 0 })],
+    });
+
+    const destroyer = state.units[0];
+    assert.strictEqual(canUnitEndOnTile(destroyer, -1, 0, state), false);
+    assert.strictEqual(canUnitEndOnTile(destroyer, 0, -1, state), false);
+  });
+
+  it('a unit with hasActed true cannot move', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({
+          id: 'p1-destroyer-0',
+          type: 'destroyer',
+          owner: 1,
+          row: 4,
+          col: 0,
+          hasActed: true,
+        }),
+      ],
+    });
+
+    const destroyer = state.units[0];
+    assert.deepStrictEqual(getValidMoves(destroyer, state), []);
+  });
+
+  it('server-side move validation rejects illegal move even if attempted directly', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][1] = 1;
+
+    const state = makeEmptyState({
+      grid,
+      units: [makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 })],
+    });
+
+    const result = applyMove(state.units[0], 4, 1, state);
+
+    const carrier = result.units.find((unit) => unit.id === 'p1-carrier-0');
+    assert.ok(carrier);
+    assert.strictEqual(carrier.row, 4);
+    assert.strictEqual(carrier.col, 0);
+    assert.ok(result.log.some((entry) => entry.includes('Illegal move rejected')));
   });
 });
