@@ -35,19 +35,15 @@
       }
 
       .layout {
-        width: min(1320px, calc(100vw - 32px));
+        width: min(1560px, calc(100vw - 32px));
         display: grid;
-        grid-template-columns: minmax(220px, 260px) 1fr;
-        gap: 24px;
+        grid-template-columns: 1fr;
+        gap: 16px;
         align-items: start;
       }
 
       .sidebar {
-        padding: 20px;
-        border: 2px solid rgba(16, 36, 58, 0.15);
-        border-radius: 16px;
-        background: var(--panel-bg);
-        box-shadow: 0 14px 30px rgba(16, 36, 58, 0.12);
+        display: none;
       }
 
       .sidebar h1 {
@@ -69,27 +65,20 @@
         display: block;
       }
 
-      .status {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        gap: 10px;
-        font-size: 1rem;
-      }
-
       .controls {
-        margin-top: 16px;
+        margin-top: 0;
         display: grid;
         gap: 10px;
+        grid-auto-flow: column;
+        align-items: center;
       }
 
       .controls button,
       .context-actions button,
       .build-menu button,
-      .selection-panel button,
       .log-toggle,
-      .modal-close {
+      .modal-close,
+      .utility-button {
         width: 100%;
         padding: 10px 12px;
         border: 0;
@@ -104,17 +93,19 @@
       .controls button:disabled,
       .context-actions button:disabled,
       .build-menu button:disabled,
-      .selection-panel button:disabled,
       .log-toggle:disabled,
-      .modal-close:disabled {
+      .modal-close:disabled,
+      .utility-button:disabled {
         opacity: 0.5;
         cursor: default;
       }
 
       .context-actions {
-        margin-top: 16px;
+        margin-top: 0;
         display: grid;
         gap: 10px;
+        grid-auto-flow: column;
+        align-items: center;
       }
 
       .error-banner {
@@ -132,9 +123,9 @@
       }
 
       .panel {
-        margin-top: 18px;
-        padding-top: 14px;
-        border-top: 1px solid rgba(16, 36, 58, 0.16);
+        margin-top: 0;
+        padding-top: 0;
+        border-top: 0;
       }
 
       .panel-header {
@@ -156,68 +147,136 @@
         color: rgba(16, 36, 58, 0.76);
       }
 
-      .log-toggle,
-      .modal-close {
-        width: auto;
-      }
-
-      .selection-card {
-        padding: 12px;
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.72);
-        border: 1px solid rgba(16, 36, 58, 0.1);
-      }
-
-      .selection-title {
-        margin: 0;
-        font-size: 0.96rem;
-        font-weight: 700;
-      }
-
-      .selection-text {
-        margin: 6px 0 0;
-        font-size: 0.9rem;
-        line-height: 1.4;
-      }
-
-      .selection-meta {
-        margin-top: 10px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .stat-pill,
-      .action-pill {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 28px;
-        padding: 6px 10px;
+      .sidebar-handle {
+        display: none;
+        width: 48px;
+        height: 5px;
+        margin: 0 auto 10px;
         border-radius: 999px;
-        font-size: 0.82rem;
-        font-weight: 700;
+        background: rgba(16, 36, 58, 0.18);
       }
 
-      .stat-pill {
-        background: rgba(24, 79, 135, 0.12);
-        color: #184f87;
-      }
-
-      .action-pill {
-        background: rgba(16, 36, 58, 0.08);
-        color: rgba(16, 36, 58, 0.88);
-      }
-
-      .selection-actions {
-        margin-top: 12px;
+      .utility-row {
+        margin-top: 10px;
         display: grid;
+        grid-template-columns: 1fr 1fr;
         gap: 10px;
       }
 
+      .log-toggle,
+      .modal-close,
+      .utility-button {
+        width: auto;
+      }
+
       .board-wrap {
+        position: relative;
         display: flex;
         justify-content: center;
+      }
+
+      .bank-badge {
+        position: absolute;
+        top: 0;
+        z-index: 3;
+        min-width: 148px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: rgba(244, 241, 232, 0.92);
+        border: 1px solid rgba(16, 36, 58, 0.14);
+        box-shadow: 0 10px 24px rgba(16, 36, 58, 0.12);
+        font-size: 0.92rem;
+        font-weight: 700;
+        text-align: center;
+        color: rgba(16, 36, 58, 0.8);
+      }
+
+      .bank-badge.player-1 {
+        left: 0;
+      }
+
+      .bank-badge.player-2 {
+        right: 0;
+      }
+
+      .bank-badge.active {
+        background: #184f87;
+        color: #ffffff;
+        border-color: rgba(24, 79, 135, 0.5);
+      }
+
+      .board-root {
+        margin-top: 54px;
+      }
+
+      .mobile-phase-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 12;
+        min-width: 168px;
+        padding: 14px 18px;
+        border: 0;
+        border-radius: 999px;
+        background: #184f87;
+        color: #ffffff;
+        font: inherit;
+        font-weight: 700;
+        box-shadow: 0 14px 28px rgba(16, 36, 58, 0.24);
+        cursor: pointer;
+      }
+
+      .floating-utilities {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        z-index: 11;
+        display: flex;
+        gap: 10px;
+      }
+
+      .floating-utilities button {
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(244, 241, 232, 0.96);
+        color: var(--text);
+        font: inherit;
+        font-weight: 700;
+        box-shadow: 0 10px 24px rgba(16, 36, 58, 0.16);
+        cursor: pointer;
+      }
+
+      .floating-banner {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 11;
+        min-width: 220px;
+        max-width: min(80vw, 560px);
+      }
+
+      .winner-banner,
+      .error-banner {
+        margin: 0;
+      }
+
+      .winner-banner.floating-banner {
+        top: 16px;
+      }
+
+      .error-banner.floating-banner {
+        top: 64px;
+      }
+
+      .stack-picker-list,
+      .mobile-build-menu-list {
+        margin-top: 16px;
+        display: grid;
+        gap: 10px;
       }
 
       table {
@@ -414,16 +473,36 @@
         cursor: crosshair;
       }
 
-      .selection-empty {
-        margin: 0;
-        font-size: 0.9rem;
-        color: rgba(16, 36, 58, 0.76);
+      .stack-chip {
+        min-width: 36px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        color: #ffffff;
+        font-size: 0.58rem;
+        font-weight: 700;
+        line-height: 1;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+      }
+
+      .stack-chip.player-1 {
+        background: #2563c9;
+      }
+
+      .stack-chip.player-2 {
+        background: #c63d3d;
       }
 
       .build-menu {
-        margin-top: 18px;
-        padding-top: 14px;
-        border-top: 1px solid rgba(16, 36, 58, 0.16);
+        margin-top: 0;
+        padding-top: 0;
+        border-top: 0;
+        min-width: 260px;
       }
 
       .build-menu h2 {
@@ -452,6 +531,10 @@
       }
 
       .log-list.hidden {
+        display: none;
+      }
+
+      .log-title.hidden {
         display: none;
       }
 
@@ -529,18 +612,85 @@
       @media (max-width: 900px) {
         .layout {
           grid-template-columns: 1fr;
-          justify-items: center;
+          gap: 12px;
+          width: min(100vw, 760px);
         }
 
-        .sidebar {
-          width: min(100%, 520px);
+        .board-wrap {
+          width: 100%;
+          overflow: auto;
+          justify-content: flex-start;
+          padding-bottom: 72px;
+        }
+
+        .bank-badge {
+          min-width: 104px;
+          padding: 7px 9px;
+          font-size: 0.72rem;
+        }
+
+        .board-root {
+          margin-top: 40px;
+        }
+
+        table {
+          margin: 0 auto;
         }
 
         td {
-          width: 68px;
-          height: 68px;
-          min-width: 68px;
-          min-height: 68px;
+          width: 44px;
+          height: 44px;
+          min-width: 44px;
+          min-height: 44px;
+          padding: 4px;
+        }
+
+        .tile-coord,
+        .tile-structures,
+        .tile-dropped-resources,
+        .tile-stack-badge {
+          display: none;
+        }
+
+        .tile-units {
+          left: 4px;
+          right: 4px;
+          bottom: 4px;
+          gap: 3px;
+        }
+
+        .unit-chip {
+          width: 18px;
+          height: 18px;
+          font-size: 0.42rem;
+        }
+
+        .unit-chip[data-cargo]:after {
+          top: -4px;
+          right: -4px;
+          min-width: 10px;
+          height: 10px;
+          padding: 0 2px;
+          font-size: 0.38rem;
+          line-height: 10px;
+        }
+
+        .mobile-phase-button {
+          min-width: 156px;
+          padding: 12px 16px;
+        }
+
+        .floating-utilities {
+          display: none;
+        }
+
+        .floating-banner {
+          top: 10px;
+          max-width: calc(100vw - 24px);
+        }
+
+        .error-banner.floating-banner {
+          top: 56px;
         }
       }
     </style>
@@ -548,28 +698,15 @@
   <body>
     <div class="layout">
       <aside class="sidebar">
+        <div class="sidebar-handle" aria-hidden="true"></div>
         <h1>Naval Warfare</h1>
-        <div id="winner-banner" class="winner-banner"></div>
-        <ul class="status">
-          <li id="player-1-bank">Player 1 Bank: 0</li>
-          <li id="player-2-bank">Player 2 Bank: 0</li>
-          <li id="turn-label">Turn: 1</li>
-          <li id="active-player-label">Active Player: 1</li>
-          <li id="phase-label">Phase: Action</li>
-        </ul>
         <div class="controls panel">
-          <div class="panel-header">
-            <h2>Turn Controls</h2>
-          </div>
           <button id="phase-advance-button" type="button">Proceed to Build Phase</button>
-        </div>
-        <div id="error-banner" class="error-banner"></div>
-        <section class="selection-panel panel">
-          <div class="panel-header">
-            <h2>Selected Unit</h2>
+          <div class="utility-row">
+            <button id="toggle-log-button" class="utility-button" type="button">Show Log</button>
+            <button id="open-rules-button" class="utility-button" type="button">Rules</button>
           </div>
-          <div id="selection-help"></div>
-        </section>
+        </div>
         <div id="context-actions" class="context-actions"></div>
         <section id="build-menu" class="build-menu">
           <h2>Build Menu</h2>
@@ -577,18 +714,23 @@
         </section>
         <section class="log-panel panel">
           <div class="panel-header">
-            <h2>Report Log</h2>
-            <button id="toggle-log-button" class="log-toggle" type="button">Show Log</button>
+            <h2 id="log-title" class="log-title hidden">Report Log</h2>
           </div>
           <ol id="log-list" class="log-list"></ol>
         </section>
-        <button id="open-rules-button" type="button" style="margin-top:16px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:#184f87;color:#ffffff;font:inherit;font-weight:700;cursor:pointer;">See Rules</button>
       </aside>
 
       <main class="board-wrap">
-        <div id="board-root">Loading map...</div>
+        <div id="player-1-bank" class="bank-badge player-1">Player 1: 0 coins</div>
+        <div id="player-2-bank" class="bank-badge player-2">Player 2: 0 coins</div>
+        <div id="board-root" class="board-root">Loading map...</div>
       </main>
     </div>
+    <div class="floating-utilities">
+      <button id="floating-log-button" type="button">Show Log</button>
+      <button id="floating-rules-button" type="button">Rules</button>
+    </div>
+    <button id="mobile-phase-button" class="mobile-phase-button" type="button">Proceed to Build Phase</button>
     <div id="rules-modal" class="modal-shell" aria-hidden="true">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
         <div class="modal-top">
@@ -601,6 +743,42 @@
         <div id="rules-content" class="rules-grid"></div>
       </div>
     </div>
+    <div id="build-modal" class="modal-shell" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="build-modal-title">
+        <div class="modal-top">
+          <div>
+            <h2 id="build-modal-title">Build</h2>
+            <p class="panel-subtle">Choose what to build, then end the turn with the floating button.</p>
+          </div>
+        </div>
+        <div id="mobile-build-menu-list" class="mobile-build-menu-list"></div>
+      </div>
+    </div>
+    <div id="log-modal" class="modal-shell" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="log-modal-title">
+        <div class="modal-top">
+          <div>
+            <h2 id="log-modal-title">Report Log</h2>
+          </div>
+          <button id="close-log-button" class="modal-close" type="button">Close</button>
+        </div>
+        <ol id="log-modal-list" class="log-list"></ol>
+      </div>
+    </div>
+    <div id="stack-picker-modal" class="modal-shell" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stack-picker-title">
+        <div class="modal-top">
+          <div>
+            <h2 id="stack-picker-title">Choose Piece</h2>
+            <p id="stack-picker-subtitle" class="panel-subtle">Tap a piece from this stack.</p>
+          </div>
+          <button id="close-stack-picker-button" class="modal-close" type="button">Close</button>
+        </div>
+        <div id="stack-picker-list" class="stack-picker-list"></div>
+      </div>
+    </div>
+    <div id="winner-banner" class="winner-banner floating-banner"></div>
+    <div id="error-banner" class="error-banner floating-banner"></div>
 
     <script src="../shared/movement.js"></script>
     <script>
@@ -608,15 +786,15 @@
       const sidebar = document.querySelector('.sidebar');
       const player1BankLabel = document.getElementById('player-1-bank');
       const player2BankLabel = document.getElementById('player-2-bank');
-      const turnLabel = document.getElementById('turn-label');
-      const activePlayerLabel = document.getElementById('active-player-label');
-      const phaseLabel = document.getElementById('phase-label');
       const winnerBanner = document.getElementById('winner-banner');
       const logList = document.getElementById('log-list');
+      const logTitle = document.getElementById('log-title');
       const phaseAdvanceButton = document.getElementById('phase-advance-button');
+      const mobilePhaseButton = document.getElementById('mobile-phase-button');
+      const floatingLogButton = document.getElementById('floating-log-button');
+      const floatingRulesButton = document.getElementById('floating-rules-button');
       const contextActions = document.getElementById('context-actions');
       const errorBanner = document.getElementById('error-banner');
-      const selectionHelp = document.getElementById('selection-help');
       const buildMenu = document.getElementById('build-menu');
       const buildMenuList = document.getElementById('build-menu-list');
       const toggleLogButton = document.getElementById('toggle-log-button');
@@ -624,6 +802,15 @@
       const rulesModal = document.getElementById('rules-modal');
       const closeRulesButton = document.getElementById('close-rules-button');
       const rulesContent = document.getElementById('rules-content');
+      const buildModal = document.getElementById('build-modal');
+      const mobileBuildMenuList = document.getElementById('mobile-build-menu-list');
+      const logModal = document.getElementById('log-modal');
+      const closeLogButton = document.getElementById('close-log-button');
+      const logModalList = document.getElementById('log-modal-list');
+      const stackPickerModal = document.getElementById('stack-picker-modal');
+      const stackPickerSubtitle = document.getElementById('stack-picker-subtitle');
+      const stackPickerList = document.getElementById('stack-picker-list');
+      const closeStackPickerButton = document.getElementById('close-stack-picker-button');
       const movement = globalThis.NavalMovement;
       let currentMapData = null;
       let currentUnitRules = null;
@@ -645,17 +832,6 @@
         helicopter: 'HE',
         tower: 'TW',
         dock: 'DK',
-      };
-
-      const UNIT_FULL_NAMES = {
-        carrier: 'Carrier',
-        destroyer: 'Destroyer',
-        submarine: 'Submarine',
-        amphibious: 'Amphibious',
-        plane: 'Plane',
-        helicopter: 'Helicopter',
-        tower: 'Tower',
-        dock: 'Dock',
       };
 
       const EXTRA_UNIT_RULES = {
@@ -774,12 +950,10 @@
       }
 
       function renderSidebar(gameState) {
-        player1BankLabel.textContent = `Player 1 Bank: ${gameState.players[1].bank}`;
-        player2BankLabel.textContent = `Player 2 Bank: ${gameState.players[2].bank}`;
-        turnLabel.textContent = `Turn: ${gameState.turn}`;
-        activePlayerLabel.textContent = `Active Player: ${gameState.activePlayer}`;
-        phaseLabel.textContent =
-          `Phase: ${gameState.phase.charAt(0).toUpperCase()}${gameState.phase.slice(1)}`;
+        player1BankLabel.textContent = `Player 1: ${gameState.players[1].bank} coins`;
+        player2BankLabel.textContent = `Player 2: ${gameState.players[2].bank} coins`;
+        player1BankLabel.classList.toggle('active', gameState.activePlayer === 1);
+        player2BankLabel.classList.toggle('active', gameState.activePlayer === 2);
 
         if (gameState.winner) {
           winnerBanner.textContent = `Player ${gameState.winner} Wins`;
@@ -790,16 +964,18 @@
         }
 
         toggleLogButton.textContent = isReportLogVisible ? 'Hide Log' : 'Show Log';
+        floatingLogButton.textContent = toggleLogButton.textContent;
         logList.classList.toggle('hidden', !isReportLogVisible);
-        logList.replaceChildren(
-          ...gameState.log
-            .slice(-10)
-            .map((entry) => {
-              const item = document.createElement('li');
-              item.textContent = entry;
-              return item;
-            })
-        );
+        logTitle.classList.toggle('hidden', !isReportLogVisible);
+        const logItems = gameState.log
+          .slice(-10)
+          .map((entry) => {
+            const item = document.createElement('li');
+            item.textContent = entry;
+            return item;
+          });
+        logList.replaceChildren(...logItems.map((item) => item.cloneNode(true)));
+        logModalList.replaceChildren(...logItems);
 
         if (uiError) {
           errorBanner.textContent = uiError;
@@ -812,20 +988,81 @@
         const isBuildPhase = gameState.phase === 'build';
         buildMenu.style.display = isBuildPhase ? 'block' : 'none';
         phaseAdvanceButton.disabled = gameState.winner !== null;
+        mobilePhaseButton.disabled = gameState.winner !== null;
         phaseAdvanceButton.textContent =
           gameState.phase === 'build' ? 'End Turn' : 'Proceed to Build Phase';
-        renderSelectionHelp(gameState);
+        mobilePhaseButton.textContent = phaseAdvanceButton.textContent;
         renderContextActions(gameState);
 
         if (isBuildPhase) {
           renderBuildMenu(gameState);
+          if (isMobileView()) {
+            openBuildModal();
+          }
         } else {
           buildMenuList.replaceChildren();
+          mobileBuildMenuList.replaceChildren();
+          closeBuildModal();
         }
       }
 
       function titleCase(value) {
         return value.charAt(0).toUpperCase() + value.slice(1);
+      }
+
+      function isMobileView() {
+        return window.matchMedia('(max-width: 900px)').matches;
+      }
+
+      function openBuildModal() {
+        buildModal.classList.add('visible');
+        buildModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeBuildModal() {
+        buildModal.classList.remove('visible');
+        buildModal.setAttribute('aria-hidden', 'true');
+      }
+
+      function openLogModal() {
+        logModal.classList.add('visible');
+        logModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeLogModal() {
+        logModal.classList.remove('visible');
+        logModal.setAttribute('aria-hidden', 'true');
+      }
+
+      function openStackPicker(title, units) {
+        stackPickerSubtitle.textContent = title;
+        const buttons = units.map((unit) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = `${UNIT_LABELS[unit.type] || unit.type} ${unit.id}`;
+          button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            closeStackPicker();
+            if (unit.owner !== currentGameState.activePlayer && isAttackableTarget(unit.id)) {
+              attackSelectedTarget(unit.id);
+              return;
+            }
+
+            if (canSelectUnit(unit, currentGameState)) {
+              selectUnit(unit.id);
+            }
+          });
+          return button;
+        });
+
+        stackPickerList.replaceChildren(...buttons);
+        stackPickerModal.classList.add('visible');
+        stackPickerModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeStackPicker() {
+        stackPickerModal.classList.remove('visible');
+        stackPickerModal.setAttribute('aria-hidden', 'true');
       }
 
       function getTileUnits(state, row, col) {
@@ -846,64 +1083,6 @@
         }
 
         return state.units.find((unit) => unit.id === selectedUnitId) || null;
-      }
-
-      function describeUnit(unit) {
-        const rule = getUnitRule(unit.type);
-        const moveValue = getMovementAllowance(unit);
-        const rangeValue = getAttackRange(unit);
-        const attackValue = getAttackDice(unit);
-        const stats = [
-          `Move ${moveValue}`,
-          `Range ${rangeValue}`,
-          `Attack ${attackValue}`,
-          `HP ${unit.hp}/${unit.maxHp}`,
-        ];
-        if (unit.cargo > 0) {
-          stats.push(`Cargo ${unit.cargo}`);
-        }
-        return {
-          title: `${UNIT_LABELS[unit.type] || unit.type} (${unit.id})`,
-          stats,
-        };
-      }
-
-      function renderSelectionHelp(gameState) {
-        const selectedUnit = getSelectedUnit(gameState);
-
-        if (!selectedUnit) {
-          const card = document.createElement('div');
-          card.className = 'selection-card';
-          const empty = document.createElement('p');
-          empty.className = 'selection-empty';
-          empty.textContent =
-            gameState.phase === 'build'
-              ? 'You are in build phase. Use the build menu or end the turn.'
-              : 'Select a friendly unit to see movement, attack, capture, and convoy options.';
-          card.appendChild(empty);
-          selectionHelp.replaceChildren(card);
-          return;
-        }
-
-        const description = describeUnit(selectedUnit);
-        const card = document.createElement('div');
-        card.className = 'selection-card';
-
-        const title = document.createElement('p');
-        title.className = 'selection-title';
-        title.textContent = description.title;
-
-        const meta = document.createElement('div');
-        meta.className = 'selection-meta';
-        description.stats.forEach((line) => {
-          const pill = document.createElement('span');
-          pill.className = 'stat-pill';
-          pill.textContent = line;
-          meta.appendChild(pill);
-        });
-
-        card.append(title, meta);
-        selectionHelp.replaceChildren(card);
       }
 
       function getUnitRoleText(unitType) {
@@ -1962,6 +2141,9 @@
           log: [...currentGameState.log, `Player ${currentGameState.activePlayer} entered build phase.`],
         };
         render();
+        if (isMobileView()) {
+          openBuildModal();
+        }
       }
 
       function endTurn() {
@@ -2000,6 +2182,7 @@
           phase: 'action',
           log: [...resourceState.log, `Player ${nextPlayer} began the action phase.`],
         };
+        closeBuildModal();
         render();
       }
 
@@ -2067,7 +2250,7 @@
         const shipyard = getShipyardForPlayer(activePlayer);
         const shipyardFull = shipyard
           ? getTileUnits(gameState, shipyard.row, shipyard.col).filter(
-              (unit) => unit.owner === activePlayer
+              (unit) => unit.owner === activePlayer && !getUnitRule(unit.type).isStructure
             ).length >= currentConfig.maxUnitsPerTile
           : true;
 
@@ -2078,16 +2261,15 @@
           (island) => island.owner === activePlayer
         );
 
-        buildMenuList.replaceChildren(
+        const buildButtons = [
           ...entries.map(([unitType, rules]) => {
             const cantAfford = bank < rules.cost;
             const noBuilder = !playerHasRequiredBuilder(gameState, activePlayer, unitType);
             const disabled = cantAfford || noBuilder || shipyardFull;
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${UNIT_LABELS[unitType] || unitType} - Cost ${rules.cost}`;
+            button.textContent = `${UNIT_LABELS[unitType] || unitType} ${rules.cost}`;
             button.disabled = disabled;
-            button.title = UNIT_FULL_NAMES[unitType] || unitType;
             if (!disabled) {
               button.addEventListener('click', () => {
                 buildUnit(unitType);
@@ -2102,7 +2284,7 @@
               const cantAfford = bank < 2;
               const dockButton = document.createElement('button');
               dockButton.type = 'button';
-              dockButton.textContent = `Build Dock (${island.row}, ${island.col}) - Cost 2`;
+              dockButton.textContent = `Dock ${island.row},${island.col} 2`;
               dockButton.disabled = cantAfford;
               dockButton.title = 'Dock — Enables island income and supply chain';
               if (!cantAfford) {
@@ -2117,7 +2299,7 @@
               const cantAfford = bank < 3;
               const towerButton = document.createElement('button');
               towerButton.type = 'button';
-              towerButton.textContent = `Build Tower (${island.row}, ${island.col}) - Cost 3`;
+              towerButton.textContent = `Tower ${island.row},${island.col} 3`;
               towerButton.disabled = cantAfford;
               towerButton.title = 'Tower — Automatically attacks nearby enemy units';
               if (!cantAfford) {
@@ -2129,8 +2311,22 @@
             }
 
             return buttons;
-          })
-        );
+          }),
+        ];
+
+        buildMenuList.replaceChildren(...buildButtons);
+
+        const mobileButtons = buildButtons.map((button) => button.cloneNode(true));
+        mobileButtons.forEach((button, index) => {
+          if (buildButtons[index].disabled) {
+            button.disabled = true;
+          } else {
+            button.addEventListener('click', () => {
+              buildButtons[index].click();
+            });
+          }
+        });
+        mobileBuildMenuList.replaceChildren(...mobileButtons);
       }
 
       function buildIslandStructure(structureType, row, col) {
@@ -2222,8 +2418,8 @@
               const button = document.createElement('button');
               button.type = 'button';
               button.textContent = convoyMode
-                ? `Solo Move (${sameTileFriendlies.length} on tile)`
-                : `Include Convoy (${sameTileFriendlies.length} ships)`;
+                ? 'Solo'
+                : `Convoy ${sameTileFriendlies.length}`;
               button.addEventListener('click', () => {
                 toggleConvoy();
               });
@@ -2236,7 +2432,7 @@
           ...capturableIslands.map((island) => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `Capture Island (${island.row}, ${island.col})`;
+            button.textContent = `Cap ${island.row},${island.col}`;
             button.addEventListener('click', () => {
               captureSelectedIsland(island.row, island.col);
             });
@@ -2251,6 +2447,7 @@
       }
 
       function renderBoard(gameState, mapData) {
+        const mobileView = isMobileView();
         const islandKeys = new Set(
           mapData.islands.map((island) => `${island.row},${island.col}`)
         );
@@ -2375,7 +2572,19 @@
               td.appendChild(stackBadge);
             }
 
-            tileUnits.forEach((unit) => {
+            if (mobileView && tileUnits.length > 1) {
+              const firstUnit = tileUnits[0];
+              const stackChip = document.createElement('button');
+              stackChip.type = 'button';
+              stackChip.className = `stack-chip player-${firstUnit.owner}`;
+              stackChip.textContent = `${UNIT_LABELS[firstUnit.type] || firstUnit.type}+${tileUnits.length - 1}`;
+              stackChip.addEventListener('click', (event) => {
+                event.stopPropagation();
+                openStackPicker(`Tile ${row},${col}`, tileUnits);
+              });
+              unitsContainer.appendChild(stackChip);
+            } else {
+              tileUnits.forEach((unit) => {
                 const chip = document.createElement('span');
                 chip.className = `unit-chip player-${unit.owner}`;
                 if (unit.hasActed) {
@@ -2415,6 +2624,7 @@
                 });
                 unitsContainer.appendChild(chip);
               });
+            }
 
             td.appendChild(unitsContainer);
             tr.appendChild(td);
@@ -2430,26 +2640,66 @@
       initGameState()
         .then((gameState) => {
           currentGameState = gameState;
-          phaseAdvanceButton.addEventListener('click', () => {
+          const handlePhaseAdvance = () => {
             if (currentGameState.phase === 'build') {
               endTurn();
             } else {
               endPhase();
             }
-          });
-          toggleLogButton.addEventListener('click', () => {
+          };
+
+          phaseAdvanceButton.addEventListener('click', handlePhaseAdvance);
+          mobilePhaseButton.addEventListener('click', handlePhaseAdvance);
+          const handleLogToggle = () => {
             isReportLogVisible = !isReportLogVisible;
+            if (isReportLogVisible) {
+              openLogModal();
+            } else {
+              closeLogModal();
+            }
             render();
-          });
-          openRulesButton.addEventListener('click', () => {
+          };
+
+          toggleLogButton.addEventListener('click', handleLogToggle);
+          floatingLogButton.addEventListener('click', handleLogToggle);
+          const handleOpenRules = () => {
             openRulesReference();
-          });
+          };
+
+          openRulesButton.addEventListener('click', handleOpenRules);
+          floatingRulesButton.addEventListener('click', handleOpenRules);
           closeRulesButton.addEventListener('click', () => {
             closeRulesReference();
           });
           rulesModal.addEventListener('click', (event) => {
             if (event.target === rulesModal) {
               closeRulesReference();
+            }
+          });
+          buildModal.addEventListener('click', (event) => {
+            event.stopPropagation();
+          });
+          stackPickerList.addEventListener('click', (event) => {
+            event.stopPropagation();
+          });
+          closeLogButton.addEventListener('click', () => {
+            isReportLogVisible = false;
+            closeLogModal();
+            render();
+          });
+          logModal.addEventListener('click', (event) => {
+            if (event.target === logModal) {
+              isReportLogVisible = false;
+              closeLogModal();
+              render();
+            }
+          });
+          closeStackPickerButton.addEventListener('click', () => {
+            closeStackPicker();
+          });
+          stackPickerModal.addEventListener('click', (event) => {
+            if (event.target === stackPickerModal) {
+              closeStackPicker();
             }
           });
           render();
@@ -2477,6 +2727,14 @@
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && rulesModal.classList.contains('visible')) {
           closeRulesReference();
+        }
+        if (event.key === 'Escape' && logModal.classList.contains('visible')) {
+          isReportLogVisible = false;
+          closeLogModal();
+          render();
+        }
+        if (event.key === 'Escape' && stackPickerModal.classList.contains('visible')) {
+          closeStackPicker();
         }
       });
     </script>
