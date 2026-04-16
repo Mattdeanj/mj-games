@@ -173,6 +173,33 @@
     const group = normalizeGroup(unitOrGroup);
 
     for (const unit of group) {
+      const island = state.islands.find(
+        (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+      );
+
+      if (island && island.storedResources > 0) {
+        const pickedUp = island.storedResources;
+        unit.cargo += island.storedResources;
+        state.log.push(
+          `Unit picked up ${pickedUp} resources from island at (${unit.row}, ${unit.col}).`,
+        );
+        island.storedResources = 0;
+      }
+
+      const droppedPile = state.droppedResources.find(
+        (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+      );
+
+      if (droppedPile && droppedPile.amount > 0) {
+        unit.cargo += droppedPile.amount;
+        state.log.push(
+          `Unit picked up ${droppedPile.amount} dropped resources at (${unit.row}, ${unit.col}).`,
+        );
+        state.droppedResources = state.droppedResources.filter(
+          (candidate) => candidate !== droppedPile,
+        );
+      }
+
       const shipyard = mapData.shipyards.find(
         (candidate) =>
           candidate.player === unit.owner &&
@@ -181,23 +208,10 @@
       );
 
       if (shipyard && unit.cargo > 0) {
-        state.players[unit.owner].bank += unit.cargo;
-        state.log.push(
-          `Player ${unit.owner} delivered ${unit.cargo} cargo to shipyard (${unit.row}, ${unit.col}).`,
-        );
+        const delivered = unit.cargo;
+        state.players[unit.owner].bank += delivered;
+        state.log.push(`Unit delivered ${delivered} resources to shipyard.`);
         unit.cargo = 0;
-      }
-
-      const island = state.islands.find(
-        (candidate) => candidate.row === unit.row && candidate.col === unit.col,
-      );
-
-      if (island && island.storedResources > 0) {
-        unit.cargo += island.storedResources;
-        state.log.push(
-          `${unit.id} picked up ${island.storedResources} resources at island (${unit.row}, ${unit.col}).`,
-        );
-        island.storedResources = 0;
       }
     }
 

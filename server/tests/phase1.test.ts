@@ -42,6 +42,7 @@ function makeEmptyState(overrides?: Partial<GameState>): GameState {
     players: { 1: { bank: 0 }, 2: { bank: 0 } },
     units: [],
     islands: [],
+    droppedResources: [],
     grid: Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0)),
     log: [],
     winner: null,
@@ -321,5 +322,94 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(carrier.row, 4);
     assert.strictEqual(carrier.col, 0);
     assert.ok(result.log.some((entry) => entry.includes('Illegal move rejected')));
+  });
+
+  it('unit picks up island resources after moving onto island', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][1] = 1;
+
+    const state = makeEmptyState({
+      islands: [
+        {
+          row: 4,
+          col: 1,
+          value: 1,
+          owner: null,
+          hasDock: false,
+          hasTower: false,
+          storedResources: 3,
+        },
+      ],
+      grid,
+      units: [makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 })],
+    });
+
+    const result = applyMove(state.units[0], 4, 1, state);
+    const plane = result.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(plane);
+    assert.strictEqual(plane.cargo, 3);
+    assert.strictEqual(result.islands[0].storedResources, 0);
+  });
+
+  it('unit delivers cargo after moving onto its shipyard', () => {
+    const state = makeEmptyState({
+      players: { 1: { bank: 2 }, 2: { bank: 0 } },
+      units: [
+        makeUnit({
+          id: 'p1-destroyer-0',
+          type: 'destroyer',
+          owner: 1,
+          row: 4,
+          col: 1,
+          cargo: 4,
+        }),
+      ],
+    });
+
+    const result = applyMove(state.units[0], 4, 0, state);
+    const destroyer = result.units.find((unit) => unit.id === 'p1-destroyer-0');
+
+    assert.ok(destroyer);
+    assert.strictEqual(destroyer.cargo, 0);
+    assert.strictEqual(result.players[1].bank, 6);
+  });
+
+  it('destroyed unit drops cargo onto its tile', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 7 }),
+        makeUnit({
+          id: 'p2-destroyer-0',
+          type: 'destroyer',
+          owner: 2,
+          row: 4,
+          col: 8,
+          hp: 1,
+          cargo: 5,
+        }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+
+    assert.deepStrictEqual(result.droppedResources, [{ row: 4, col: 8, amount: 5 }]);
+    assert.ok(result.log.some((entry) => entry.includes('5 resources dropped at (4, 8).')));
+  });
+
+  it('unit picks up dropped resources after entering the tile', () => {
+    const state = makeEmptyState({
+      droppedResources: [{ row: 4, col: 1, amount: 6 }],
+      units: [makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 })],
+    });
+
+    const result = applyMove(state.units[0], 4, 1, state);
+    const destroyer = result.units.find((unit) => unit.id === 'p1-destroyer-0');
+
+    assert.ok(destroyer);
+    assert.strictEqual(destroyer.cargo, 6);
+    assert.deepStrictEqual(result.droppedResources, []);
   });
 });

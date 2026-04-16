@@ -59,6 +59,7 @@ export function cloneGameState(state: GameState): GameState {
     },
     units: state.units.map((unit) => ({ ...unit })),
     islands: state.islands.map((island) => ({ ...island })),
+    droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
     grid: state.grid.map((row) => [...row]),
     log: [...state.log],
   };
@@ -174,6 +175,26 @@ export function applyMove(
 // ---------------------------------------------------------------------------
 
 function removeDestroyedUnits(state: GameState): void {
+  state.units
+    .filter((unit) => unit.hp <= 0 && unit.cargo > 0)
+    .forEach((unit) => {
+      const existingPile = state.droppedResources.find(
+        (pile) => pile.row === unit.row && pile.col === unit.col,
+      );
+
+      if (existingPile) {
+        existingPile.amount += unit.cargo;
+      } else {
+        state.droppedResources.push({
+          row: unit.row,
+          col: unit.col,
+          amount: unit.cargo,
+        });
+      }
+
+      state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
+    });
+
   state.units = state.units.filter((unit) => unit.hp > 0);
 }
 
@@ -323,8 +344,227 @@ export function resolveAttack(
 // Resource phase
 // ---------------------------------------------------------------------------
 
-export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
+function getShipyardNode(player: 1 | 2): { row: number; col: number } {
+  const shipyard = mapData.shipyards.find((candidate) => candidate.player === player);
+
+  if (!shipyard) {
+    throw new Error(`Shipyard not found for player ${player}`);
+  }
+
+  return { row: shipyard.row, col: shipyard.col };
+}
+
+function getOrthogonalNeighbors(row: number, col: number, state: GameState): Array<{ row: number; col: number }> {
+  return [
+    { row: row - 1, col },
+    { row: row + 1, col },
+    { row, col: col - 1 },
+    { row, col: col + 1 },
+  ].filter(
+    (candidate) =>
+      candidate.row >= 0 &&
+      candidate.col >= 0 &&
+      candidate.row < state.grid.length &&
+      candidate.col < state.grid[0].length,
+  );
+}
+
+function findShortestGridDistanceToShipyard(
+  startRow: number,
+  startCol: number,
+  shipyard: { row: number; col: number },
+  state: GameState,
+): number {
+  const queue: Array<{ row: number; col: number; distance: number }> = [
+    { row: startRow, col: startCol, distance: 0 },
+  ];
+  const visited = new Set<string>([`${startRow},${startCol}`]);
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+
+    if (!current) {
+      continue;
+    }
+
+    if (current.row === shipyard.row && current.col === shipyard.col) {
+      return current.distance;
+    }
+
+    for (const neighbor of getOrthogonalNeighbors(current.row, current.col, state)) {
+      const key = `${neighbor.row},${neighbor.col}`;
+      if (visited.has(key)) {
+        continue;
+      }
+
+      visited.add(key);
+      queue.push({
+        row: neighbor.row,
+        col: neighbor.col,
+        distance: current.distance + 1,
+      });
+    }
+  }
+
+  return Number.POSITIVE_INFINITY;
+}
+
+export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameState {
   const nextState = cloneGameState(state);
+  const shipyard = getShipyardNode(playerNumber);
+  const dockedIslands = nextState.islands.filter(
+    (island) => island.owner === playerNumber && island.hasDock,
+  );
+  const islandByKey = new Map<string, (typeof dockedIslands)[number]>(
+    dockedIslands.map((island) => [`${island.row},${island.col}`, island] as const),
+  );
+  const adjacency = new Map<string, string[]>();
+  const shipyardKey = `${shipyard.row},${shipyard.col}`;
+
+  adjacency.set(shipyardKey, []);
+
+  for (const island of dockedIslands) {
+    const islandKey = `${island.row},${island.col}`;
+    adjacency.set(islandKey, []);
+  }
+
+  for (const island of dockedIslands) {
+    const islandKey = `${island.row},${island.col}`;
+
+    if (manhattanDistance(island.row, island.col, shipyard.row, shipyard.col) === 1) {
+      adjacency.get(shipyardKey)?.push(islandKey);
+      adjacency.get(islandKey)?.push(shipyardKey);
+    }
+
+    for (const neighbor of getOrthogonalNeighbors(island.row, island.col, nextState)) {
+      const neighborKey = `${neighbor.row},${neighbor.col}`;
+      if (!islandByKey.has(neighborKey)) {
+        continue;
+      }
+
+      adjacency.get(islandKey)?.push(neighborKey);
+    }
+  }
+
+  const connected = new Set<string>();
+  const bfsQueue = [shipyardKey];
+  connected.add(shipyardKey);
+
+  while (bfsQueue.length > 0) {
+    const currentKey = bfsQueue.shift();
+    if (!currentKey) {
+      continue;
+    }
+
+    for (const neighborKey of adjacency.get(currentKey) ?? []) {
+      if (connected.has(neighborKey)) {
+        continue;
+      }
+
+      connected.add(neighborKey);
+      bfsQueue.push(neighborKey);
+    }
+  }
+
+  for (const island of dockedIslands) {
+    const islandKey = `${island.row},${island.col}`;
+    if (!connected.has(islandKey)) {
+      continue;
+    }
+
+    if (island.storedResources > 0) {
+      nextState.players[playerNumber].bank += island.storedResources;
+      island.storedResources = 0;
+    }
+  }
+
+  const disconnectedKeys = new Set(
+    dockedIslands
+      .map((island) => `${island.row},${island.col}`)
+      .filter((islandKey) => !connected.has(islandKey)),
+  );
+  const visitedDisconnected = new Set<string>();
+
+  for (const islandKey of disconnectedKeys) {
+    if (visitedDisconnected.has(islandKey)) {
+      continue;
+    }
+
+    const clusterKeys: string[] = [];
+    const clusterQueue = [islandKey];
+    visitedDisconnected.add(islandKey);
+
+    while (clusterQueue.length > 0) {
+      const currentKey = clusterQueue.shift();
+      if (!currentKey) {
+        continue;
+      }
+
+      clusterKeys.push(currentKey);
+
+      for (const neighborKey of adjacency.get(currentKey) ?? []) {
+        if (
+          neighborKey === shipyardKey ||
+          !disconnectedKeys.has(neighborKey) ||
+          visitedDisconnected.has(neighborKey)
+        ) {
+          continue;
+        }
+
+        visitedDisconnected.add(neighborKey);
+        clusterQueue.push(neighborKey);
+      }
+    }
+
+    const clusterIslands = clusterKeys
+      .map((key) => islandByKey.get(key))
+      .filter((island): island is NonNullable<typeof island> => Boolean(island));
+
+    if (clusterIslands.length === 0) {
+      continue;
+    }
+
+    let stockpileIsland = clusterIslands[0];
+    let bestDistance = findShortestGridDistanceToShipyard(
+      stockpileIsland.row,
+      stockpileIsland.col,
+      shipyard,
+      nextState,
+    );
+
+    for (const island of clusterIslands.slice(1)) {
+      const distance = findShortestGridDistanceToShipyard(
+        island.row,
+        island.col,
+        shipyard,
+        nextState,
+      );
+
+      if (distance < bestDistance) {
+        stockpileIsland = island;
+        bestDistance = distance;
+      }
+    }
+
+    const clusterResources = clusterIslands.reduce(
+      (sum, island) => sum + island.storedResources,
+      0,
+    );
+
+    clusterIslands.forEach((island) => {
+      island.storedResources = island === stockpileIsland ? clusterResources : 0;
+    });
+
+    nextState.log.push(
+      `Supply chain broken. Stockpile at (${stockpileIsland.row}, ${stockpileIsland.col}): ${clusterResources} resources.`,
+    );
+  }
+
+  return nextState;
+}
+
+export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
+  let nextState = cloneGameState(state);
   nextState.players[player].bank += config.shipyardIncomePerTurn;
   nextState.log.push(
     `Player ${player} gained ${config.shipyardIncomePerTurn} shipyard income.`,
@@ -333,13 +573,10 @@ export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   nextState.islands.forEach((island) => {
     if (island.owner === player && island.hasDock) {
       island.storedResources += island.value;
-      nextState.players[player].bank += island.storedResources;
-      nextState.log.push(
-        `Player ${player} collected ${island.storedResources} resources from island (${island.row}, ${island.col}).`,
-      );
-      island.storedResources = 0;
     }
   });
+
+  nextState = resolveSupplyChain(player, nextState);
 
   return nextState;
 }

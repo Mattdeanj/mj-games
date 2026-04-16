@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon --watch server --watch shared --ext ts --exec ts-node server/types.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test server/tests/phase1.test.ts server/tests/phase2.test.ts"
+    "test": "tsx --test server/tests/phase1.test.ts server/tests/phase2.test.ts server/tests/phase3.test.ts"
   },
   "devDependencies": {
     "nodemon": "^3.1.0",

@@ -35,6 +35,7 @@ function makeEmptyState(overrides?: Partial<GameState>): GameState {
     players: { 1: { bank: 0 }, 2: { bank: 0 } },
     units: [],
     islands: [],
+    droppedResources: [],
     grid: Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0)),
     log: [],
     winner: null,
