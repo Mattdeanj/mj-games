@@ -324,6 +324,29 @@ describe('Phase 1 — Game Logic', () => {
     assert.ok(result.log.some((entry) => entry.includes('Illegal move rejected')));
   });
 
+  it('server-side convoy move moves all units on the tile together', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+      ],
+    });
+
+    const convoy = state.units;
+    const result = applyMove(convoy, 4, 2, state);
+    const destroyer = result.units.find((unit) => unit.id === 'p1-destroyer-0');
+    const carrier = result.units.find((unit) => unit.id === 'p1-carrier-0');
+
+    assert.ok(destroyer);
+    assert.ok(carrier);
+    assert.strictEqual(destroyer.row, 4);
+    assert.strictEqual(destroyer.col, 2);
+    assert.strictEqual(carrier.row, 4);
+    assert.strictEqual(carrier.col, 2);
+    assert.strictEqual(destroyer.hasActed, true);
+    assert.strictEqual(carrier.hasActed, true);
+  });
+
   it('unit picks up island resources after moving onto island', () => {
     const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
     grid[4][1] = 1;

@@ -1,10 +1,34 @@
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyResourcePhase,
   resolveSupplyChain,
+  resolveAttack,
+  applyMove,
+  getValidMoves,
+  unitRules,
 } from '../gameEngine';
-import type { GameState } from '../../shared/types';
+import type { Unit, GameState, UnitType } from '../../shared/types';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function makeUnit(
+  overrides: Partial<Unit> & { id: string; type: UnitType; owner: 1 | 2 },
+): Unit {
+  const rule = unitRules[overrides.type];
+  return {
+    hp: rule.hp,
+    maxHp: rule.hp,
+    row: 0,
+    col: 0,
+    cargo: 0,
+    hasActed: false,
+    isAircraft: Boolean(rule.isAircraft),
+    ...overrides,
+  };
+}
 
 function makeEmptyState(overrides?: Partial<GameState>): GameState {
   return {
@@ -22,7 +46,15 @@ function makeEmptyState(overrides?: Partial<GameState>): GameState {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
 describe('Phase 3 — Supply Chain BFS', () => {
+  // -----------------------------------------------------------------------
+  // Existing tests
+  // -----------------------------------------------------------------------
+
   it('connected docked islands pay stored resources to the bank', () => {
     const state = makeEmptyState({
       players: { 1: { bank: 2 }, 2: { bank: 0 } },
@@ -119,5 +151,167 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(result.players[1].bank, 4);
     assert.strictEqual(connectedIsland.storedResources, 0);
     assert.strictEqual(disconnectedIsland.storedResources, 6);
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 1 — Connected supply chain with multiple islands
+  // -----------------------------------------------------------------------
+  it('connected chain of islands transfers all resources to bank', () => {
+    const state = makeEmptyState({
+      players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      islands: [
+        {
+          row: 4,
+          col: 1,
+          value: 1,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 3,
+        },
+        {
+          row: 4,
+          col: 2,
+          value: 1,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 2,
+        },
+      ],
+    });
+
+    const result = resolveSupplyChain(1, state);
+
+    assert.strictEqual(result.players[1].bank, 5, 'bank should be 5 (3 + 2 from connected islands)');
+    const island1 = result.islands.find((i) => i.row === 4 && i.col === 1);
+    const island2 = result.islands.find((i) => i.row === 4 && i.col === 2);
+    assert.ok(island1);
+    assert.ok(island2);
+    assert.strictEqual(island1.storedResources, 0, 'island (4,1) storedResources should be 0');
+    assert.strictEqual(island2.storedResources, 0, 'island (4,2) storedResources should be 0');
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 2 — Broken chain creates stockpile
+  // -----------------------------------------------------------------------
+  it('broken chain creates stockpile on disconnected island', () => {
+    const state = makeEmptyState({
+      players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      islands: [
+        {
+          row: 4,
+          col: 1,
+          value: 1,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 2,
+        },
+        {
+          row: 4,
+          col: 3,
+          value: 1,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 4,
+        },
+      ],
+    });
+
+    const result = resolveSupplyChain(1, state);
+
+    // Island (4,1) is adjacent to shipyard at (4,0) — connected
+    assert.strictEqual(
+      result.players[1].bank,
+      2,
+      'bank should include resources from connected island (4,1) only',
+    );
+
+    const connectedIsland = result.islands.find((i) => i.row === 4 && i.col === 1);
+    assert.ok(connectedIsland);
+    assert.strictEqual(connectedIsland.storedResources, 0, 'connected island (4,1) should be emptied');
+
+    // Island (4,3) is disconnected — becomes stockpile
+    const stockpileIsland = result.islands.find((i) => i.row === 4 && i.col === 3);
+    assert.ok(stockpileIsland);
+    assert.strictEqual(
+      stockpileIsland.storedResources,
+      4,
+      'disconnected island (4,3) should stockpile its 4 resources',
+    );
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 3 — Unit picks up dropped resources
+  // -----------------------------------------------------------------------
+  it('unit picks up dropped resources from destroyed unit', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    // Part A: Destroy a unit carrying cargo
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 3 }),
+        makeUnit({
+          id: 'p2-destroyer-0',
+          type: 'destroyer',
+          owner: 2,
+          row: 4,
+          col: 4,
+          hp: 1,
+          cargo: 3,
+        }),
+      ],
+    });
+
+    const destroyed = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+
+    assert.deepStrictEqual(
+      destroyed.droppedResources,
+      [{ row: 4, col: 4, amount: 3 }],
+      'destroyed unit should drop 3 resources at (4,4)',
+    );
+
+    // Part B: Move another unit to pick them up
+    const pickupState = makeEmptyState({
+      droppedResources: [{ row: 4, col: 4, amount: 3 }],
+      units: [
+        makeUnit({ id: 'p1-destroyer-1', type: 'destroyer', owner: 1, row: 4, col: 3 }),
+      ],
+    });
+
+    const pickupResult = applyMove(pickupState.units[0], 4, 4, pickupState);
+    const destroyer = pickupResult.units.find((u) => u.id === 'p1-destroyer-1');
+
+    assert.ok(destroyer);
+    assert.strictEqual(destroyer.cargo, 3, 'unit should have picked up 3 resources');
+    assert.deepStrictEqual(pickupResult.droppedResources, [], 'dropped resources should be cleared');
+  });
+
+  // -----------------------------------------------------------------------
+  // TEST 4 — Convoy moves at slowest speed
+  // -----------------------------------------------------------------------
+  it('convoy moves at slowest unit speed', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+      ],
+    });
+
+    const convoy = state.units;
+    const moves = getValidMoves(convoy, state);
+
+    // Carrier has move: 2, destroyer has move: 4
+    // Convoy uses slowest = 2
+    assert.ok(
+      moves.some(([r, c]) => r === 4 && c === 2),
+      'convoy should reach distance 2 (carrier speed)',
+    );
+    assert.ok(
+      !moves.some(([r, c]) => r === 4 && c === 3),
+      'convoy should NOT reach distance 3 (exceeds carrier speed)',
+    );
   });
 });

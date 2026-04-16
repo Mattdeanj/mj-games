@@ -234,6 +234,23 @@
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
       }
 
+      .tile-stack-badge {
+        position: absolute;
+        top: 54px;
+        left: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: rgba(16, 36, 58, 0.82);
+        color: #ffffff;
+        font-size: 0.62rem;
+        font-weight: 700;
+      }
+
       .tile-units {
         position: absolute;
         left: 8px;
@@ -405,6 +422,7 @@
     <script src="../shared/movement.js"></script>
     <script>
       const boardRoot = document.getElementById('board-root');
+      const sidebar = document.querySelector('.sidebar');
       const player1BankLabel = document.getElementById('player-1-bank');
       const player2BankLabel = document.getElementById('player-2-bank');
       const turnLabel = document.getElementById('turn-label');
@@ -424,6 +442,7 @@
       let currentConfig = null;
       let currentGameState = null;
       let selectedUnitId = null;
+      let selectedMoveGroupIds = null;
       let highlightedMoves = [];
       let attackableTargetIds = [];
       let uiError = '';
@@ -691,6 +710,7 @@
 
       function clearSelection() {
         selectedUnitId = null;
+        selectedMoveGroupIds = null;
         highlightedMoves = [];
         attackableTargetIds = [];
       }
@@ -1056,15 +1076,69 @@
         }
 
         selectedUnitId = unit.id;
+        const sameTileFriendlies = getTileUnits(state, unit.row, unit.col).filter(
+          (candidate) => candidate.owner === unit.owner
+        );
+
         if (unit.isAircraft && unit.aircraftActionStage === 'attacked') {
+          selectedMoveGroupIds = [unit.id];
           highlightedMoves = getValidMoves(unit, state);
         } else if (unit.aircraftActionStage === 'moved' || unit.hasActed) {
+          selectedMoveGroupIds = null;
+          highlightedMoves = [];
+        } else if (sameTileFriendlies.length > 1) {
+          selectedMoveGroupIds = null;
           highlightedMoves = [];
         } else {
+          selectedMoveGroupIds = [unit.id];
           highlightedMoves = getValidMoves(unit, state);
         }
 
         attackableTargetIds = getAttackableTargets(unit, state);
+      }
+
+      function getSelectedMoveGroup(state) {
+        if (!selectedMoveGroupIds || selectedMoveGroupIds.length === 0) {
+          return [];
+        }
+
+        return selectedMoveGroupIds
+          .map((unitId) => state.units.find((unit) => unit.id === unitId))
+          .filter(Boolean);
+      }
+
+      function chooseMoveMode(mode) {
+        const selectedUnit = getSelectedUnit(currentGameState);
+        if (!selectedUnit) {
+          clearSelection();
+          render();
+          return;
+        }
+
+        const sameTileFriendlies = getTileUnits(
+          currentGameState,
+          selectedUnit.row,
+          selectedUnit.col
+        ).filter((unit) => unit.owner === selectedUnit.owner);
+
+        const group =
+          mode === 'convoy' ? sameTileFriendlies : [selectedUnit];
+
+        clearUiError();
+
+        if (mode === 'convoy' && group.length > currentConfig.maxUnitsPerTile) {
+          selectedMoveGroupIds = null;
+          highlightedMoves = [];
+          setUiError(
+            `Convoy move unavailable: this tile has ${group.length} units and convoys are limited to ${currentConfig.maxUnitsPerTile}. Move units off individually first.`
+          );
+          render();
+          return;
+        }
+
+        selectedMoveGroupIds = group.map((unit) => unit.id);
+        highlightedMoves = getValidMoves(group, currentGameState);
+        render();
       }
 
       function selectUnit(unitId) {
@@ -1079,17 +1153,20 @@
         render();
       }
 
-      function applyMoveToState(unitId, row, col, state) {
+      function applyMoveToState(unitIds, row, col, state) {
         const nextState = cloneGameState(state);
-        const unit = nextState.units.find((candidate) => candidate.id === unitId);
+        const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
+        const units = ids
+          .map((unitId) => nextState.units.find((candidate) => candidate.id === unitId))
+          .filter(Boolean);
 
-        if (!unit) {
+        if (units.length !== ids.length || units.length === 0) {
           return nextState;
         }
 
         if (
-          !canUnitEndOnTile(unit, row, col, nextState) ||
-          !getValidMoves(unit, nextState).some(
+          !canUnitEndOnTile(units, row, col, nextState) ||
+          !getValidMoves(units, nextState).some(
             ([moveRow, moveCol]) => moveRow === row && moveCol === col,
           )
         ) {
@@ -1097,64 +1174,76 @@
           return nextState;
         }
 
-        const moveDistance = manhattanDistance(unit.row, unit.col, row, col);
-        const movementAllowance = getMovementAllowance(unit);
-        const isAircraftSecondMove =
-          unit.isAircraft && unit.aircraftActionStage === 'attacked';
+        const moveDistance = manhattanDistance(units[0].row, units[0].col, row, col);
+        const groupIsSingle = units.length === 1;
+        const movementAllowance = groupIsSingle
+          ? getMovementAllowance(units[0])
+          : units.reduce((slowest, unit) => Math.min(slowest, getMovementAllowance(unit)), Infinity);
 
-        unit.row = row;
-        unit.col = col;
+        units.forEach((unit) => {
+          const isAircraftSecondMove =
+            groupIsSingle && unit.isAircraft && unit.aircraftActionStage === 'attacked';
 
-        if (unit.isAircraft) {
-          unit.remainingMove = Math.max(movementAllowance - moveDistance, 0);
+          unit.row = row;
+          unit.col = col;
 
-          if (isAircraftSecondMove) {
+          if (groupIsSingle && unit.isAircraft) {
+            unit.remainingMove = Math.max(movementAllowance - moveDistance, 0);
+
+            if (isAircraftSecondMove) {
+              unit.hasActed = true;
+              unit.remainingMove = undefined;
+              unit.aircraftActionStage = undefined;
+            } else {
+              unit.hasActed = false;
+              unit.aircraftActionStage = 'moved';
+            }
+          } else {
             unit.hasActed = true;
             unit.remainingMove = undefined;
             unit.aircraftActionStage = undefined;
-          } else {
-            unit.hasActed = false;
-            unit.aircraftActionStage = 'moved';
           }
-        } else {
-          unit.hasActed = true;
-        }
-
-        nextState.log.push(
-          `Player ${unit.owner} ${unit.type} moved to (${row}, ${col}).`
-        );
-
-        return movement.applyPostMoveEffects(nextState, unit, currentMapData);
-      }
-
-      function applyAutomaticTowerAttacks(movedUnitId, state) {
-        let nextState = state;
-        let movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
-
-        if (!movedUnit || movedUnit.type === 'submarine') {
-          return nextState;
-        }
-
-        const enemyTowers = nextState.units.filter((unit) => {
-          if (unit.type !== 'tower' || unit.owner === movedUnit.owner) {
-            return false;
-          }
-
-          return (
-            manhattanDistance(unit.row, unit.col, movedUnit.row, movedUnit.col) <= getAttackRange(unit)
-          );
         });
 
-        enemyTowers.forEach((tower) => {
-          movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
-          if (!movedUnit) {
+        nextState.log.push(
+          `${units.map((unit) => `${unit.id}`).join(', ')} moved to (${row}, ${col}).`
+        );
+
+        return movement.applyPostMoveEffects(nextState, units, currentMapData);
+      }
+
+      function applyAutomaticTowerAttacks(movedUnitIds, state) {
+        let nextState = state;
+        const ids = Array.isArray(movedUnitIds) ? movedUnitIds : [movedUnitIds];
+
+        ids.forEach((movedUnitId) => {
+          let movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
+
+          if (!movedUnit || movedUnit.type === 'submarine') {
             return;
           }
 
-          nextState.log.push(
-            `Tower ${tower.id} automatically attacks ${movedUnit.id} after movement.`
-          );
-          nextState = resolveAttack([tower.id], movedUnitId, nextState);
+          const enemyTowers = nextState.units.filter((unit) => {
+            if (unit.type !== 'tower' || unit.owner === movedUnit.owner) {
+              return false;
+            }
+
+            return (
+              manhattanDistance(unit.row, unit.col, movedUnit.row, movedUnit.col) <= getAttackRange(unit)
+            );
+          });
+
+          enemyTowers.forEach((tower) => {
+            movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
+            if (!movedUnit) {
+              return;
+            }
+
+            nextState.log.push(
+              `Tower ${tower.id} automatically attacks ${movedUnit.id} after movement.`
+            );
+            nextState = resolveAttack([tower.id], movedUnitId, nextState);
+          });
         });
 
         return nextState;
@@ -1239,14 +1328,16 @@
       }
 
       function moveSelectedUnitTo(row, col) {
-        if (!selectedUnitId || !isHighlightedTile(row, col)) {
+        const moveGroup = getSelectedMoveGroup(currentGameState);
+        if (!selectedUnitId || moveGroup.length === 0 || !isHighlightedTile(row, col)) {
           clearSelection();
           render();
           return;
         }
 
-        currentGameState = applyMoveToState(selectedUnitId, row, col, currentGameState);
-        currentGameState = applyAutomaticTowerAttacks(selectedUnitId, currentGameState);
+        const movedIds = moveGroup.map((unit) => unit.id);
+        currentGameState = applyMoveToState(movedIds, row, col, currentGameState);
+        currentGameState = applyAutomaticTowerAttacks(movedIds, currentGameState);
         if (!currentGameState.units.some((unit) => unit.id === selectedUnitId)) {
           clearSelection();
           render();
@@ -1719,8 +1810,42 @@
       function renderContextActions(gameState) {
         const selectedUnit = getSelectedUnit(gameState);
         const capturableIslands = getCapturableIslandsForUnit(selectedUnit, gameState);
+        const sameTileFriendlies = selectedUnit
+          ? getTileUnits(gameState, selectedUnit.row, selectedUnit.col).filter(
+              (unit) => unit.owner === selectedUnit.owner
+            )
+          : [];
+        const convoyUnavailable =
+          sameTileFriendlies.length > currentConfig.maxUnitsPerTile;
+        const convoyButtons =
+          selectedUnit && sameTileFriendlies.length > 1 && selectedUnit.aircraftActionStage !== 'attacked'
+            ? [
+                (() => {
+                  const button = document.createElement('button');
+                  button.type = 'button';
+                  button.textContent = convoyUnavailable
+                    ? `Move convoy (${sameTileFriendlies.length}/${currentConfig.maxUnitsPerTile} max)`
+                    : 'Move convoy';
+                  button.disabled = convoyUnavailable;
+                  button.addEventListener('click', () => {
+                    chooseMoveMode('convoy');
+                  });
+                  return button;
+                })(),
+                (() => {
+                  const button = document.createElement('button');
+                  button.type = 'button';
+                  button.textContent = 'Move alone';
+                  button.addEventListener('click', () => {
+                    chooseMoveMode('alone');
+                  });
+                  return button;
+                })(),
+              ]
+            : [];
 
         contextActions.replaceChildren(
+          ...convoyButtons,
           ...capturableIslands.map((island) => {
             const button = document.createElement('button');
             button.type = 'button';
@@ -1848,8 +1973,22 @@
 
             const unitsContainer = document.createElement('div');
             unitsContainer.className = 'tile-units';
+            const tileUnits = getTileUnits(gameState, row, col);
 
-            getTileUnits(gameState, row, col).forEach((unit) => {
+            if (tileUnits.length > 1) {
+              td.title = tileUnits
+                .map((unit) => `${UNIT_LABELS[unit.type] || unit.type} (${unit.id})`)
+                .join(', ');
+              const stackBadge = document.createElement('span');
+              stackBadge.className = 'tile-stack-badge';
+              stackBadge.textContent = `${tileUnits
+                .slice(0, 2)
+                .map((unit) => UNIT_LABELS[unit.type] || unit.type)
+                .join('+')}${tileUnits.length > 2 ? `+${tileUnits.length - 2}` : ''}`;
+              td.appendChild(stackBadge);
+            }
+
+            tileUnits.forEach((unit) => {
                 const chip = document.createElement('span');
                 chip.className = `unit-chip player-${unit.owner}`;
                 if (unit.hasActed) {
@@ -1926,6 +2065,10 @@
 
         clearSelection();
         render();
+      });
+
+      sidebar.addEventListener('click', (event) => {
+        event.stopPropagation();
       });
     </script>
   </body>
