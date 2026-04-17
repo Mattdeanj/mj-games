@@ -549,6 +549,18 @@
         border-color: var(--island-border);
       }
 
+      .tile.island.owned-player-1 {
+        background:
+          linear-gradient(0deg, rgba(37, 99, 201, 0.24), rgba(37, 99, 201, 0.24)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+      }
+
+      .tile.island.owned-player-2 {
+        background:
+          linear-gradient(0deg, rgba(198, 61, 61, 0.24), rgba(198, 61, 61, 0.24)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+      }
+
       .tile.shipyard {
         box-shadow: inset 0 0 0 3px var(--shipyard);
       }
@@ -568,6 +580,16 @@
 
       .tile.attack-target {
         border-color: rgba(255, 255, 255, 0.92);
+      }
+
+      .tile.capturable-player-1 {
+        border-color: rgba(37, 99, 201, 0.95);
+        box-shadow: inset 0 0 0 2px rgba(37, 99, 201, 0.45);
+      }
+
+      .tile.capturable-player-2 {
+        border-color: rgba(198, 61, 61, 0.95);
+        box-shadow: inset 0 0 0 2px rgba(198, 61, 61, 0.45);
       }
 
       .tile.clickable {
@@ -604,6 +626,14 @@
         font-weight: 700;
       }
 
+      .marker.player-1 {
+        background: rgba(37, 99, 201, 0.78);
+      }
+
+      .marker.player-2 {
+        background: rgba(198, 61, 61, 0.78);
+      }
+
       .tile-unit-area {
         min-height: 0;
       }
@@ -631,6 +661,12 @@
         background: rgba(198, 61, 61, 0.84);
       }
 
+      .unit-chip.acted {
+        background: rgba(125, 135, 146, 0.82);
+        border-color: rgba(255, 255, 255, 0.42);
+        color: rgba(255, 255, 255, 0.78);
+      }
+
       .unit-chip.selected {
         box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.95);
       }
@@ -649,6 +685,20 @@
         display: grid;
         gap: 3px;
         background: rgba(16, 36, 58, 0.62);
+      }
+
+      .tile-group-button.player-1 {
+        background: rgba(37, 99, 201, 0.84);
+      }
+
+      .tile-group-button.player-2 {
+        background: rgba(198, 61, 61, 0.84);
+      }
+
+      .tile-group-button.acted {
+        background: rgba(125, 135, 146, 0.82);
+        border-color: rgba(255, 255, 255, 0.42);
+        color: rgba(255, 255, 255, 0.78);
       }
 
       .tile-group-button.attackable {
@@ -2074,6 +2124,10 @@
         });
       }
 
+      function getTeamClass(owner) {
+        return owner ? `player-${owner}` : '';
+      }
+
       function canUnitEndOnTile(unit, state, row, col) {
         if (!currentConfig || !isWithinBounds(state, row, col)) {
           return false;
@@ -2227,6 +2281,10 @@
         }
 
         return unit.hasActed ? 'Acted' : 'Ready';
+      }
+
+      function isUnitFullySpent(unit) {
+        return unit.hasActed && unit.aircraftActionStage !== 'attacked';
       }
 
       function canInteract(state) {
@@ -2515,6 +2573,11 @@
 
         const gridSize = state.grid.length;
         const selectionModel = getSelectionModel(state);
+        const capturableIslandKeys = new Set(
+          getCapturableIslandsForUnit(selectionModel.selectedUnit, state).map((island) =>
+            getTileKey(island.row, island.col),
+          ),
+        );
         const focusedTileKey = focusedTile ? getTileKey(focusedTile.row, focusedTile.col) : null;
         const shipyardLookup = new Map(
           currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
@@ -2536,10 +2599,14 @@
               selectionModel.selectedUnit.col === colIndex;
             const isMoveTarget = selectionModel.validMoveKeys.has(tileKey);
             const isAttackTarget = selectionModel.attackableTileKeys.has(tileKey);
+            const isCapturableTarget = capturableIslandKeys.has(tileKey);
 
             tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
             if (shipyardOwner) {
               tile.classList.add('shipyard');
+            }
+            if (island?.owner) {
+              tile.classList.add(`owned-player-${island.owner}`);
             }
             if (tileSelected) {
               tile.classList.add('selected');
@@ -2553,12 +2620,17 @@
             if (isAttackTarget) {
               tile.classList.add('attack-target');
             }
-            if (canInteract(state) && (isMoveTarget || tileUnits.length > 0)) {
+            if (isCapturableTarget && localPlayerNumber) {
+              tile.classList.add(`capturable-player-${localPlayerNumber}`);
+            }
+            if (canInteract(state) && (isMoveTarget || isCapturableTarget || tileUnits.length > 0)) {
               tile.classList.add('clickable');
             }
             tile.addEventListener('click', () => {
               if (tileUnits.length > 1) {
                 openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
+              } else if (isCapturableTarget) {
+                captureSelectedIsland(rowIndex, colIndex);
               } else if (isMoveTarget) {
                 handleTileClick(rowIndex, colIndex);
               } else if (tileUnits.length === 1) {
@@ -2587,19 +2659,18 @@
               const islandMarker = document.createElement('span');
               islandMarker.className = 'marker';
               islandMarker.textContent = `I${island.value}`;
-              markers.append(islandMarker);
-
               if (island.owner) {
-                const ownerMarker = document.createElement('span');
-                ownerMarker.className = 'marker';
-                ownerMarker.textContent = `P${island.owner}`;
-                markers.append(ownerMarker);
+                islandMarker.classList.add(getTeamClass(island.owner));
               }
+              markers.append(islandMarker);
 
               if (island.hasDock) {
                 const dockMarker = document.createElement('span');
                 dockMarker.className = 'marker';
                 dockMarker.textContent = 'Dock';
+                if (island.owner) {
+                  dockMarker.classList.add(getTeamClass(island.owner));
+                }
                 markers.append(dockMarker);
               }
 
@@ -2621,6 +2692,9 @@
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
               unitButton.className = `unit-chip player-${unit.owner}`;
+              if (isUnitFullySpent(unit)) {
+                unitButton.classList.add('acted');
+              }
               if (selectedUnitId === unit.id) {
                 unitButton.classList.add('selected');
               }
@@ -2638,7 +2712,10 @@
             } else if (tileUnits.length > 1) {
               const groupButton = document.createElement('button');
               groupButton.type = 'button';
-              groupButton.className = 'tile-group-button';
+              groupButton.className = `tile-group-button player-${tileUnits[0].owner}`;
+              if (tileUnits.every((unit) => isUnitFullySpent(unit))) {
+                groupButton.classList.add('acted');
+              }
               if (isAttackTarget) {
                 groupButton.classList.add('attackable');
               }
