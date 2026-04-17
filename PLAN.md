@@ -294,6 +294,32 @@ STEP 3 (simplified — no supply chain yet):
 
 Note: The full BFS supply chain (Phase 3) replaces Step 3.
 
+### Dock & Resource Rules Summary
+
+**Island Values** (defined in `rules/map.json`, manually assigned per island — not calculated):
+- Central island (4,4): **3** — most valuable, contested territory
+- Inner ring (3,3), (3,5), (5,3), (5,5), (2,4), (6,4): **2**
+- Near shipyards (4,1), (4,2), (4,6), (4,7): **1**
+
+Design principle: closer to center = higher value, incentivizing contested territory.
+
+**Per-Turn Resource Production:**
+| Source | Resources |
+|---|---|
+| Shipyard base income (`shipyardIncomePerTurn` in config.json) | 1 |
+| Each docked, connected island | `island.value` (1–3) |
+| Each docked, disconnected island | produces `island.value` but stockpiles locally |
+
+**Supply Chain (BFS):**
+- ALL docked islands connected to the shipyard via a chain of orthogonally adjacent docked islands (same owner) automatically transfer `storedResources` to the player's bank
+- It's not just the dock next to the shipyard — any reachable dock in the chain counts
+- Disconnected islands: resources consolidate onto the island closest to the shipyard (the "stockpile island"), waiting for the chain to be repaired or manual pickup
+
+**Manual Resource Transport:**
+- A unit on a disconnected island picks up `island.storedResources` into `unit.cargo`
+- Deliver to shipyard: `player.bank += unit.cargo`, `unit.cargo = 0`
+- If a cargo-carrying unit is destroyed, resources drop on the tile for any unit to pick up
+
 ***
 
 ## Phase 3 — Supply Chain + Convoy System
