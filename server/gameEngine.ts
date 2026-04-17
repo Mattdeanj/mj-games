@@ -119,6 +119,8 @@ export function applyMove(
 ): GameState {
   const group = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
   const nextState = cloneGameState(state);
+  const originRow = group[0]?.row;
+  const originCol = group[0]?.col;
   const units = group
     .map((unit) => nextState.units.find((candidate) => candidate.id === unit.id))
     .filter((unit): unit is Unit => Boolean(unit));
@@ -163,9 +165,15 @@ export function applyMove(
     }
   });
 
-  nextState.log.push(
-    `${units.map((unit) => unit.id).join(', ')} moved to (${row}, ${col}).`,
-  );
+  if (units.length === 1 && typeof originRow === 'number' && typeof originCol === 'number') {
+    nextState.log.push(
+      `Player ${units[0].owner} ${units[0].type} moved from (${originRow}, ${originCol}) to (${row}, ${col}).`,
+    );
+  } else if (typeof originRow === 'number' && typeof originCol === 'number') {
+    nextState.log.push(
+      `Player ${units[0]?.owner ?? state.activePlayer} moved ${units.length} units from (${originRow}, ${originCol}) to (${row}, ${col}).`,
+    );
+  }
 
   return movement.applyPostMoveEffects(nextState, units, mapData);
 }

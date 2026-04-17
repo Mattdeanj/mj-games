@@ -417,8 +417,7 @@
       }
 
       .bank-card {
-        position: absolute;
-        top: 0;
+        position: relative;
         z-index: 3;
         min-width: 148px;
         padding: 10px 14px;
@@ -438,11 +437,20 @@
         border-color: rgba(24, 79, 135, 0.5);
       }
 
-      .bank-card.player-1 {
+      .bank-slot {
+        position: absolute;
+        top: 0;
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        width: max-content;
+      }
+
+      .bank-slot.player-1 {
         left: 0;
       }
 
-      .bank-card.player-2 {
+      .bank-slot.player-2 {
         right: 0;
       }
 
@@ -464,34 +472,39 @@
       .bank-phase-row {
         display: flex;
         justify-content: center;
-        gap: 6px;
-        margin-top: 8px;
+        gap: 8px;
+        width: 100%;
       }
 
       .phase-chip {
-        padding: 3px 8px;
+        padding: 6px 14px;
         border-radius: 999px;
-        background: rgba(16, 36, 58, 0.16);
-        color: rgba(16, 36, 58, 0.6);
-        font-size: 0.66rem;
+        background: rgba(244, 241, 232, 0.82);
+        border: 1px solid rgba(16, 36, 58, 0.1);
+        box-shadow: 0 8px 18px rgba(16, 36, 58, 0.1);
+        color: rgba(16, 36, 58, 0.55);
+        font-size: 0.72rem;
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
       }
 
-      .bank-card.active .phase-chip {
-        background: rgba(255, 255, 255, 0.22);
-        color: rgba(255, 255, 255, 0.62);
+      .phase-chip.current {
+        background: #184f87;
+        border-color: rgba(24, 79, 135, 0.18);
+        box-shadow: 0 10px 22px rgba(24, 79, 135, 0.2);
+        color: #f9fbfd;
       }
 
-      .bank-card .phase-chip.current {
-        background: rgba(16, 36, 58, 0.2);
+      .bank-card.active + .bank-phase-row .phase-chip.current {
+        background: #184f87;
+        color: #f9fbfd;
+        border-color: rgba(24, 79, 135, 0.18);
+      }
+
+      .bank-card.active + .bank-phase-row .phase-chip {
+        background: rgba(244, 241, 232, 0.88);
         color: rgba(16, 36, 58, 0.92);
-      }
-
-      .bank-card.active .phase-chip.current {
-        background: rgba(255, 255, 255, 0.96);
-        color: #184f87;
       }
 
       .board-grid {
@@ -690,6 +703,10 @@
         box-shadow: 0 24px 48px rgba(9, 22, 37, 0.28);
       }
 
+      .settings-modal-card {
+        overflow: auto;
+      }
+
       .modal-top {
         display: flex;
         align-items: flex-start;
@@ -815,6 +832,38 @@
         display: none;
       }
 
+      .report-banner {
+        display: none;
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 15;
+        width: min(560px, calc(100vw - 180px));
+        padding: 12px 18px;
+        border-radius: 18px;
+        background: rgba(244, 241, 232, 0.96);
+        border: 1px solid rgba(16, 36, 58, 0.12);
+        box-shadow: 0 12px 28px rgba(16, 36, 58, 0.18);
+        color: var(--text);
+        text-align: center;
+      }
+
+      .report-banner.visible {
+        display: block;
+      }
+
+      .report-banner:hover:not(:disabled) {
+        background: rgba(244, 241, 232, 0.96);
+        transform: translateX(-50%);
+      }
+
+      .report-banner span {
+        display: block;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
       body[data-screen="game"] .topbar,
       body[data-screen="game"] .banner-stack {
         display: none;
@@ -853,6 +902,7 @@
 
       body[data-screen="game"] .game-rules-button,
       body[data-screen="game"] .game-settings-button,
+      body[data-screen="game"] .report-banner,
       body[data-screen="game"] .actions-grid,
       body[data-screen="game"] .floating-build-panel,
       body[data-screen="game"] #winner-box {
@@ -999,6 +1049,19 @@
           font-size: 0.72rem;
         }
 
+        .bank-slot {
+          gap: 8px;
+        }
+
+        .bank-phase-row {
+          gap: 6px;
+        }
+
+        .phase-chip {
+          padding: 5px 10px;
+          font-size: 0.64rem;
+        }
+
         .tile {
           padding: 5px;
         }
@@ -1026,6 +1089,11 @@
           left: 16px;
           right: auto;
           top: 10px;
+        }
+
+        body[data-screen="game"] .report-banner {
+          top: 56px;
+          width: min(calc(100vw - 32px), 520px);
         }
 
         body[data-screen="game"] .floating-build-panel {
@@ -1156,17 +1224,21 @@
 
             <div class="board-wrap">
               <div class="bank-row">
-                <div id="player1-bank-card" class="bank-card player-1">
-                  <strong>Player 1 Bank</strong>
-                  <span id="player1-bank-label">0</span>
+                <div class="bank-slot player-1">
+                  <div id="player1-bank-card" class="bank-card">
+                    <strong>Player 1 Bank</strong>
+                    <span id="player1-bank-label">0</span>
+                  </div>
                   <div class="bank-phase-row">
                     <span id="player1-action-phase" class="phase-chip">Action</span>
                     <span id="player1-build-phase" class="phase-chip">Build</span>
                   </div>
                 </div>
-                <div id="player2-bank-card" class="bank-card player-2">
-                  <strong>Player 2 Bank</strong>
-                  <span id="player2-bank-label">0</span>
+                <div class="bank-slot player-2">
+                  <div id="player2-bank-card" class="bank-card">
+                    <strong>Player 2 Bank</strong>
+                    <span id="player2-bank-label">0</span>
+                  </div>
                   <div class="bank-phase-row">
                     <span id="player2-action-phase" class="phase-chip">Action</span>
                     <span id="player2-build-phase" class="phase-chip">Build</span>
@@ -1203,6 +1275,10 @@
         </div>
       </section>
 
+      <button id="report-banner" class="report-banner" type="button">
+        <span id="report-banner-text">Waiting for the first move...</span>
+      </button>
+
       <button id="game-rules-button" class="game-rules-button secondary-button" type="button">
         Rules
       </button>
@@ -1229,18 +1305,18 @@
       </div>
 
       <div id="settings-modal" class="modal-shell" aria-hidden="true">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div class="modal-top">
             <div>
               <h2 id="settings-title">Settings</h2>
-              <p class="hint">Quick controls and recent events.</p>
+              <p class="hint">Quick controls and the full match report.</p>
             </div>
             <button id="close-settings-button" class="secondary-button" type="button">Close</button>
           </div>
           <div class="stack-picker-list">
             <button id="settings-return-lobby-button" class="secondary-button" type="button">Return to Lobby</button>
             <div>
-              <h3 style="margin: 0 0 10px">Recent Log</h3>
+              <h3 style="margin: 0 0 10px">Report Log</h3>
               <ol id="log-list" class="log-list"></ol>
             </div>
           </div>
@@ -1297,6 +1373,8 @@
       const toastBanner = document.getElementById('toast-banner');
       const connectionBanner = document.getElementById('connection-banner');
       const playerLeftBanner = document.getElementById('player-left-banner');
+      const reportBanner = document.getElementById('report-banner');
+      const reportBannerText = document.getElementById('report-banner-text');
       const createRoomButton = document.getElementById('create-room-button');
       const joinRoomInput = document.getElementById('join-room-input');
       const joinRoomButton = document.getElementById('join-room-button');
@@ -1351,6 +1429,9 @@
       let selectedUnitId = null;
       let focusedTile = null;
       let toastTimer = null;
+      let reportQueue = [];
+      let reportPlaybackTimer = null;
+      let formattedLogEntries = [];
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
 
       function showScreen(screenName) {
@@ -1358,8 +1439,22 @@
         loginScreen.classList.toggle('visible', screenName === 'login');
         lobbyScreen.classList.toggle('visible', screenName === 'lobby');
         gameScreen.classList.toggle('visible', screenName === 'game');
+        if (screenName === 'game') {
+          reportBanner.classList.add('visible');
+          if (!reportBannerText.textContent) {
+            reportBannerText.textContent = 'Waiting for the first move...';
+          }
+        }
         if (screenName !== 'game') {
           currentPlayerNames = { 1: null, 2: null };
+          formattedLogEntries = [];
+          reportQueue = [];
+          if (reportPlaybackTimer) {
+            window.clearTimeout(reportPlaybackTimer);
+            reportPlaybackTimer = null;
+          }
+          reportBanner.classList.remove('visible');
+          reportBannerText.textContent = 'Waiting for the first move...';
           closeRulesModal();
           closeSettingsModal();
           closeStackPicker();
@@ -1402,6 +1497,122 @@
       function setPlayerLeftBanner(message) {
         playerLeftBanner.textContent = message || '';
         playerLeftBanner.classList.toggle('visible', Boolean(message));
+      }
+
+      function getPlayerDisplayName(playerNumber) {
+        return currentPlayerNames[playerNumber] || `Player ${playerNumber}`;
+      }
+
+      function getPossessiveName(name) {
+        return name.endsWith('s') ? `${name}'` : `${name}'s`;
+      }
+
+      function formatLogEntries(entries) {
+        let attackContext = null;
+
+        return entries.map((entry) => {
+          const moveMatch = entry.match(
+            /^Player (\d) (\w+) moved from \((\d+), (\d+)\) to \((\d+), (\d+)\)\.$/,
+          );
+          if (moveMatch) {
+            return `${getPlayerDisplayName(Number(moveMatch[1]))} moved ${UNIT_LABELS[moveMatch[2]] || moveMatch[2]} from ${moveMatch[3]},${moveMatch[4]} to ${moveMatch[5]},${moveMatch[6]}.`;
+          }
+
+          const attackStartMatch = entry.match(
+            /^Player (\d) attacks Player (\d) (\w+) with (\d+) die(?:s)?\.$/,
+          );
+          if (attackStartMatch) {
+            attackContext = {
+              attacker: Number(attackStartMatch[1]),
+              defender: Number(attackStartMatch[2]),
+              defenderType: attackStartMatch[3],
+            };
+            return `${getPlayerDisplayName(Number(attackStartMatch[1]))} attacked ${getPossessiveName(getPlayerDisplayName(Number(attackStartMatch[2])))} ${UNIT_LABELS[attackStartMatch[3]] || attackStartMatch[3]}.`;
+          }
+
+          const attackRollMatch = entry.match(/^Attack roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/);
+          if (attackRollMatch && attackContext) {
+            return `${getPlayerDisplayName(attackContext.attacker)} rolled a ${attackRollMatch[3]}${attackRollMatch[2] === 'hit' ? ' for a hit.' : '.'}`;
+          }
+
+          const damageMatch = entry.match(
+            /^Player (\d) (\w+) attacked Player (\d) (\w+) for (\d+) damage\.$/,
+          );
+          if (damageMatch) {
+            return `${getPossessiveName(getPlayerDisplayName(Number(damageMatch[1])))} ${UNIT_LABELS[damageMatch[2]] || damageMatch[2]} hit ${getPossessiveName(getPlayerDisplayName(Number(damageMatch[3])))} ${UNIT_LABELS[damageMatch[4]] || damageMatch[4]} for ${damageMatch[5]} damage.`;
+          }
+
+          const destroyMatch = entry.match(/^Player (\d) (\w+) was destroyed(?: by counterattack| by tower)?\.$/);
+          if (destroyMatch) {
+            return `${getPossessiveName(getPlayerDisplayName(Number(destroyMatch[1])))} ${UNIT_LABELS[destroyMatch[2]] || destroyMatch[2]} was destroyed.`;
+          }
+
+          const counterRollMatch = entry.match(/^Counterattack roll: (hit|miss) \((0?\.\d+)\)\.$/);
+          if (counterRollMatch && attackContext) {
+            return `${getPlayerDisplayName(attackContext.defender)} rolled a ${counterRollMatch[2]} on counterattack${counterRollMatch[1] === 'hit' ? ' for a hit.' : '.'}`;
+          }
+
+          const counterHitMatch = entry.match(
+            /^Counterattack: Player (\d) (\w+) hit Player (\d) (\w+) for (\d+) damage\.$/,
+          );
+          if (counterHitMatch) {
+            return `${getPossessiveName(getPlayerDisplayName(Number(counterHitMatch[1])))} ${UNIT_LABELS[counterHitMatch[2]] || counterHitMatch[2]} hit ${getPossessiveName(getPlayerDisplayName(Number(counterHitMatch[3])))} ${UNIT_LABELS[counterHitMatch[4]] || counterHitMatch[4]} for ${counterHitMatch[5]} damage.`;
+          }
+
+          const builtMatch = entry.match(/^Player (\d) built (\w+) at shipyard \((\d+), (\d+)\)\.$/);
+          if (builtMatch) {
+            return `${getPlayerDisplayName(Number(builtMatch[1]))} built ${UNIT_LABELS[builtMatch[2]] || builtMatch[2]} at shipyard ${builtMatch[3]},${builtMatch[4]}.`;
+          }
+
+          const structureMatch = entry.match(/^Player (\d) built (\w+) on island \((\d+), (\d+)\)\.$/);
+          if (structureMatch) {
+            return `${getPlayerDisplayName(Number(structureMatch[1]))} built ${UNIT_LABELS[structureMatch[2]] || structureMatch[2]} on island ${structureMatch[3]},${structureMatch[4]}.`;
+          }
+
+          return entry.replace(/Player ([12])/g, (_match, player) =>
+            getPlayerDisplayName(Number(player)),
+          );
+        });
+      }
+
+      function isRollReportEntry(entry) {
+        return entry.includes(' rolled a ');
+      }
+
+      function setReportMessage(message) {
+        reportBannerText.textContent = message;
+        reportBanner.classList.add('visible');
+      }
+
+      function playNextReportEntry() {
+        if (reportPlaybackTimer || reportQueue.length === 0) {
+          return;
+        }
+
+        const nextEntry = reportQueue.shift();
+        if (!nextEntry) {
+          return;
+        }
+
+        setReportMessage(nextEntry.message);
+        reportPlaybackTimer = window.setTimeout(() => {
+          reportPlaybackTimer = null;
+          playNextReportEntry();
+        }, nextEntry.delayMs);
+      }
+
+      function enqueueReportEntries(entries) {
+        entries.forEach((entry) => {
+          if (isRollReportEntry(entry)) {
+            reportQueue.push({ message: 'Rolling...', delayMs: 1200 });
+            reportQueue.push({ message: entry, delayMs: 1600 });
+            return;
+          }
+
+          reportQueue.push({ message: entry, delayMs: 1800 });
+        });
+
+        playNextReportEntry();
       }
 
       function generateRoomId() {
@@ -1582,8 +1793,16 @@
         });
 
         socket.on('game_state', ({ state, playerNames }) => {
+          const previousLogLength = currentGameState?.log.length ?? 0;
           currentGameState = state;
           currentPlayerNames = playerNames || currentPlayerNames;
+          formattedLogEntries = formatLogEntries(state.log);
+
+          if (previousLogLength === 0 && formattedLogEntries.length > 0 && !reportPlaybackTimer) {
+            setReportMessage(formattedLogEntries[formattedLogEntries.length - 1]);
+          } else if (formattedLogEntries.length > previousLogLength) {
+            enqueueReportEntries(formattedLogEntries.slice(previousLogLength));
+          }
 
           if (
             selectedUnitId &&
@@ -2452,7 +2671,7 @@
       }
 
       function renderLog(state) {
-        const entries = state.log.slice(-6);
+        const entries = formattedLogEntries.length > 0 ? formattedLogEntries : formatLogEntries(state.log);
 
         if (entries.length === 0) {
           const empty = document.createElement('div');
@@ -2542,6 +2761,10 @@
       });
 
       gameSettingsButton.addEventListener('click', () => {
+        openSettingsModal();
+      });
+
+      reportBanner.addEventListener('click', () => {
         openSettingsModal();
       });
 
