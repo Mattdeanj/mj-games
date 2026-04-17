@@ -1843,8 +1843,8 @@
 
       function startLocalGame(restoredGame) {
         resetGameSessionState();
-        setGameMode('local');
         localExitScreen = restoredGame?.localExitScreen || (authToken ? 'lobby' : 'login');
+        setGameMode('local');
         localPlayerNumber = restoredGame?.localPlayerNumber || 1;
         currentPlayerNames = restoredGame?.currentPlayerNames || { ...LOCAL_PLAYER_NAMES };
         showScreen('game');
@@ -2083,7 +2083,7 @@
         localStorage.removeItem(AUTH_STORAGE_KEY);
       }
 
-      async function restoreSession() {
+      function hydratePersistedAuth() {
         const saved = localStorage.getItem(AUTH_STORAGE_KEY);
         if (!saved) {
           return false;
@@ -2098,10 +2098,26 @@
 
           authToken = parsed.token;
           authUsername = parsed.username;
+          return true;
+        } catch {
+          clearPersistedAuth();
+          return false;
+        }
+      }
+
+      async function restoreSession() {
+        if (!authToken || !authUsername) {
+          if (!hydratePersistedAuth()) {
+            return false;
+          }
+        }
+
+        try {
           const session = await fetchJson(withBasePath('/session'));
           authUsername = session.username;
           persistAuth();
           setAccountPill();
+          setGameMode(null);
           showScreen('lobby');
           await loadOpenRooms();
           return true;
@@ -2143,6 +2159,7 @@
           authUsername = data.username;
           persistAuth();
           setAccountPill();
+          setGameMode(null);
           showScreen('lobby');
           await loadOpenRooms();
         } catch (error) {
@@ -2187,14 +2204,12 @@
             : `Connection failed: ${error?.message || 'Unknown error'}`;
 
           if (error?.message === 'Unauthorized') {
+            clearLocalGameStorage();
             authToken = null;
             authUsername = null;
-            localPlayerNumber = null;
-            currentRoomId = null;
-            pendingJoinRoomId = null;
-            currentGameState = null;
-            focusedTile = null;
             clearPersistedAuth();
+            resetGameSessionState();
+            setGameMode(null);
             setAccountPill();
             setAuthError('Your session expired. Please log in again.');
             showScreen('login');
@@ -2204,6 +2219,7 @@
         });
 
         socket.on('room_ready', ({ playerNumber, roomId, playerNames }) => {
+          setGameMode('multiplayer');
           localPlayerNumber = playerNumber;
           currentRoomId = roomId || pendingJoinRoomId;
           pendingJoinRoomId = currentRoomId;
@@ -2216,42 +2232,7 @@
         });
 
         socket.on('game_state', ({ state, playerNames }) => {
-          const previousLogLength = currentGameState?.log.length ?? 0;
-          currentGameState = state;
-          currentPlayerNames = playerNames || currentPlayerNames;
-          formattedLogEntries = formatLogEntries(state.log);
-
-          if (previousLogLength === 0 && formattedLogEntries.length > 0 && !reportPlaybackTimer) {
-            setReportMessage(formattedLogEntries[formattedLogEntries.length - 1]);
-          } else if (formattedLogEntries.length > previousLogLength) {
-            enqueueReportEntries(formattedLogEntries.slice(previousLogLength));
-          }
-
-          if (
-            selectedUnitId &&
-            !state.units.some((unit) => unit.id === selectedUnitId && unit.owner === localPlayerNumber)
-          ) {
-            selectedUnitId = null;
-          }
-
-          if (
-            selectedConvoyUnitIds &&
-            !selectedConvoyUnitIds.every((unitId) =>
-              state.units.some((unit) => unit.id === unitId && unit.owner === localPlayerNumber),
-            )
-          ) {
-            selectedConvoyUnitIds = null;
-          }
-
-          if (
-            focusedTile &&
-            !state.units.some((unit) => unit.row === focusedTile.row && unit.col === focusedTile.col)
-          ) {
-            focusedTile = null;
-          }
-
-          setPlayerLeftBanner('');
-          renderGame(state);
+          applyGameState(state, playerNames);
         });
 
         socket.on('game_error', ({ message }) => {
@@ -2369,6 +2350,7 @@
 
         pendingJoinRoomId = normalizedRoomId;
         currentRoomId = normalizedRoomId;
+        setGameMode('multiplayer');
         shareRoomCode.textContent = normalizedRoomId;
         shareRoomBox.style.display = 'block';
         ensureSocket();
@@ -2377,25 +2359,37 @@
         }
       }
 
-      function leaveToLobby() {
-        selectedUnitId = null;
-        selectedConvoyUnitIds = null;
-        focusedTile = null;
-        localPlayerNumber = null;
-        currentRoomId = null;
-        pendingJoinRoomId = null;
-        currentGameState = null;
-        shareRoomBox.style.display = 'none';
-        setPlayerLeftBanner('');
-        setConnectionBanner('');
+      function leaveCurrentGame() {
+        const destination = getExitScreen();
 
-        if (socket) {
-          socket.disconnect();
-          socket = null;
+        if (isLocalMode()) {
+          clearLocalGameStorage();
         }
 
-        showScreen('lobby');
-        loadOpenRooms();
+        resetGameSessionState();
+        setGameMode(null);
+        showScreen(destination);
+
+        if (destination === 'lobby' && authToken) {
+          loadOpenRooms();
+        }
+      }
+
+      function logout() {
+        clearLocalGameStorage();
+        clearPersistedAuth();
+        resetGameSessionState();
+        authToken = null;
+        authUsername = null;
+        setGameMode(null);
+        setAccountPill();
+        setAuthError('');
+        showScreen('login');
+      }
+
+      function startFreshLocalGame() {
+        clearLocalGameStorage();
+        startLocalGame();
       }
 
       function openSettingsModal() {
@@ -2539,6 +2533,718 @@
 
       function getTeamClass(owner) {
         return owner ? `player-${owner}` : '';
+      }
+
+      function getUnitAttackRange(unit) {
+        return currentUnitRules?.[unit.type]?.range || 0;
+      }
+
+      function getUnitAttackDice(unit) {
+        return currentUnitRules?.[unit.type]?.attackDice || 0;
+      }
+
+      function getCounterattackDice(unit) {
+        return currentUnitRules?.[unit.type]?.counterattackDice || 0;
+      }
+
+      function removeDestroyedUnits(state) {
+        state.units
+          .filter((unit) => unit.hp <= 0 && unit.cargo > 0)
+          .forEach((unit) => {
+            const existingPile = state.droppedResources.find(
+              (pile) => pile.row === unit.row && pile.col === unit.col,
+            );
+
+            if (existingPile) {
+              existingPile.amount += unit.cargo;
+            } else {
+              state.droppedResources.push({
+                row: unit.row,
+                col: unit.col,
+                amount: unit.cargo,
+              });
+            }
+
+            state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
+          });
+
+        state.units = state.units.filter((unit) => unit.hp > 0);
+      }
+
+      function updateWinner(state) {
+        const player1CarrierAlive = state.units.some((unit) => unit.owner === 1 && unit.type === 'carrier');
+        const player2CarrierAlive = state.units.some((unit) => unit.owner === 2 && unit.type === 'carrier');
+
+        if (!player1CarrierAlive && player2CarrierAlive) {
+          state.winner = 2;
+        } else if (!player2CarrierAlive && player1CarrierAlive) {
+          state.winner = 1;
+        } else if (!player1CarrierAlive && !player2CarrierAlive) {
+          state.winner = null;
+        }
+      }
+
+      function getOrthogonalNeighbors(row, col, state) {
+        return [
+          { row: row - 1, col },
+          { row: row + 1, col },
+          { row, col: col - 1 },
+          { row, col: col + 1 },
+        ].filter(
+          (candidate) =>
+            candidate.row >= 0 &&
+            candidate.col >= 0 &&
+            candidate.row < state.grid.length &&
+            candidate.col < state.grid[0].length,
+        );
+      }
+
+      function getShipyardNode(player) {
+        const shipyard = getShipyardForPlayer(player);
+        if (!shipyard) {
+          throw new Error(`Shipyard not found for player ${player}`);
+        }
+
+        return shipyard;
+      }
+
+      function applyPostMoveEffects(state, unitOrGroup) {
+        const group = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
+
+        group.forEach((unit) => {
+          const island = state.islands.find(
+            (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+          );
+
+          if (island && island.storedResources > 0) {
+            const pickedUp = island.storedResources;
+            unit.cargo += island.storedResources;
+            state.log.push(
+              `Unit picked up ${pickedUp} resources from island at (${unit.row}, ${unit.col}).`,
+            );
+            island.storedResources = 0;
+          }
+
+          const droppedPile = state.droppedResources.find(
+            (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+          );
+
+          if (droppedPile && droppedPile.amount > 0) {
+            unit.cargo += droppedPile.amount;
+            state.log.push(
+              `Unit picked up ${droppedPile.amount} dropped resources at (${unit.row}, ${unit.col}).`,
+            );
+            state.droppedResources = state.droppedResources.filter(
+              (candidate) => candidate !== droppedPile,
+            );
+          }
+
+          const shipyard = currentMapData.shipyards.find(
+            (candidate) =>
+              candidate.player === unit.owner &&
+              candidate.row === unit.row &&
+              candidate.col === unit.col,
+          );
+
+          if (shipyard && unit.cargo > 0) {
+            const delivered = unit.cargo;
+            state.players[unit.owner].bank += delivered;
+            state.log.push(`Unit delivered ${delivered} resources to shipyard.`);
+            unit.cargo = 0;
+          }
+        });
+
+        return state;
+      }
+
+      function applyLocalMove(payload) {
+        const groupIds = Array.isArray(payload.unitIds) && payload.unitIds.length > 0
+          ? payload.unitIds
+          : payload.unitId
+            ? [payload.unitId]
+            : [];
+
+        const group = groupIds
+          .map((unitId) => currentGameState.units.find((candidate) => candidate.id === unitId))
+          .filter((unit) => Boolean(unit));
+
+        if (group.length === 0 || group.length !== groupIds.length) {
+          showToast('One or more units were not found.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const units = group
+          .map((unit) => nextState.units.find((candidate) => candidate.id === unit.id))
+          .filter((unit) => Boolean(unit));
+        const originRow = units[0].row;
+        const originCol = units[0].col;
+        const mover = units.length === 1 ? units[0] : units;
+        const validMoves = units.length === 1
+          ? getValidMovesForUnit(units[0], nextState)
+          : getValidMovesForGroup(units, nextState);
+        const isValidDestination = validMoves.some(
+          ([row, col]) => row === payload.toRow && col === payload.toCol,
+        );
+
+        if (!isValidDestination) {
+          showToast('Destination is not a valid move.');
+          return;
+        }
+
+        const movementAllowance = units.length === 1
+          ? getMovementAllowance(units[0])
+          : units.reduce(
+            (slowest, unit) => Math.min(slowest, getMovementAllowance(unit)),
+            Number.POSITIVE_INFINITY,
+          );
+        const distance = getDistance(originRow, originCol, payload.toRow, payload.toCol);
+
+        units.forEach((unit) => {
+          unit.row = payload.toRow;
+          unit.col = payload.toCol;
+
+          if (units.length === 1 && unit.isAircraft) {
+            if (unit.aircraftActionStage === 'attacked') {
+              unit.hasActed = true;
+              unit.remainingMove = undefined;
+              unit.aircraftActionStage = undefined;
+            } else {
+              unit.hasActed = false;
+              unit.remainingMove = Math.max(movementAllowance - distance, 0);
+              unit.aircraftActionStage = 'moved';
+            }
+          } else {
+            unit.hasActed = true;
+          }
+        });
+
+        if (units.length === 1) {
+          nextState.log.push(
+            `Player ${units[0].owner} ${units[0].type} moved from (${originRow}, ${originCol}) to (${payload.toRow}, ${payload.toCol}).`,
+          );
+        } else {
+          nextState.log.push(
+            `Player ${units[0].owner} moved ${units.length} units from (${originRow}, ${originCol}) to (${payload.toRow}, ${payload.toCol}).`,
+          );
+        }
+
+        clearSelectionState();
+        applyGameState(applyPostMoveEffects(nextState, mover), { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalAttack(payload) {
+        const attackerIds = Array.isArray(payload.attackerIds) ? payload.attackerIds : [];
+        const nextState = cloneGameState(currentGameState);
+        const attackers = attackerIds
+          .map((attackerId) => nextState.units.find((candidate) => candidate.id === attackerId))
+          .filter((unit) => Boolean(unit));
+        const target = nextState.units.find((candidate) => candidate.id === payload.targetId);
+
+        if (attackers.length === 0 || attackers.length !== attackerIds.length || !target) {
+          showToast('Attack payload is invalid.');
+          return;
+        }
+
+        const [origin] = attackers;
+        const sameTile = attackers.every((unit) => unit.row === origin.row && unit.col === origin.col);
+        const allValidAttackers = attackers.every((unit) => {
+          const distance = getDistance(unit.row, unit.col, target.row, target.col);
+
+          return (
+            unit.owner === currentGameState.activePlayer &&
+            !unit.hasActed &&
+            unit.aircraftActionStage !== 'attacked' &&
+            getUnitAttackDice(unit) > 0 &&
+            distance <= getUnitAttackRange(unit)
+          );
+        });
+
+        if (!sameTile || !allValidAttackers || target.owner === currentGameState.activePlayer) {
+          showToast('Attackers must belong to you, be ready to act, and be in range.');
+          return;
+        }
+
+        const primaryAttacker = attackers[0];
+        const totalAttackDice = attackers.reduce((sum, attacker) => sum + getUnitAttackDice(attacker), 0);
+        let totalDamage = 0;
+
+        nextState.log.push(
+          `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+        );
+
+        for (let index = 0; index < totalAttackDice; index += 1) {
+          const roll = Math.random();
+          const isHit = roll >= currentConfig.diceHitChance;
+          if (isHit) {
+            totalDamage += 1;
+          }
+          nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+        }
+
+        let damageForTarget = totalDamage;
+        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+        );
+
+        if (escortDestroyers.length > 0 && totalDamage > 0) {
+          let remainingDamage = totalDamage;
+          escortDestroyers.forEach((destroyer, index) => {
+            const remainingDestroyers = escortDestroyers.length - index;
+            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+            destroyer.hp -= appliedDamage;
+            remainingDamage -= assignedDamage;
+            nextState.log.push(
+              `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
+            );
+          });
+
+          damageForTarget = 0;
+        }
+
+        if (target.hp > 0 && damageForTarget > 0) {
+          target.hp -= damageForTarget;
+        }
+
+        nextState.log.push(
+          `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+        );
+
+        if (target.hp <= 0) {
+          nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+        }
+
+        removeDestroyedUnits(nextState);
+
+        const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
+        const noCounterattack =
+          !survivingTarget ||
+          (primaryAttacker.isAircraft && target.type === 'submarine') ||
+          getCounterattackDice(target) === 0;
+
+        if (noCounterattack) {
+          nextState.log.push(survivingTarget ? 'Counterattack: none.' : 'Counterattack: defender destroyed.');
+        } else {
+          const counterRoll = Math.random();
+          const counterHit = counterRoll >= currentConfig.diceHitChance;
+          const updatedPrimaryAttacker = nextState.units.find((unit) => unit.id === primaryAttacker.id);
+
+          nextState.log.push(
+            `Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`,
+          );
+
+          if (counterHit && updatedPrimaryAttacker) {
+            updatedPrimaryAttacker.hp -= 1;
+            nextState.log.push(
+              `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
+            );
+
+            if (updatedPrimaryAttacker.hp <= 0) {
+              nextState.log.push(
+                `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`,
+              );
+            }
+          } else {
+            nextState.log.push('Counterattack: miss.');
+          }
+
+          removeDestroyedUnits(nextState);
+        }
+
+        attackerIds.forEach((attackerId) => {
+          const attacker = nextState.units.find((unit) => unit.id === attackerId);
+          if (!attacker) {
+            return;
+          }
+
+          if (attacker.isAircraft) {
+            attacker.hasActed = false;
+            attacker.remainingMove = typeof attacker.remainingMove === 'number'
+              ? attacker.remainingMove
+              : getMovementAllowance(attacker);
+            attacker.aircraftActionStage = 'attacked';
+          } else {
+            attacker.hasActed = true;
+          }
+        });
+
+        updateWinner(nextState);
+        clearSelectionState();
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function findShortestGridDistanceToShipyard(startRow, startCol, shipyard, state) {
+        const queue = [{ row: startRow, col: startCol, distance: 0 }];
+        const visited = new Set([`${startRow},${startCol}`]);
+
+        while (queue.length > 0) {
+          const current = queue.shift();
+          if (!current) {
+            continue;
+          }
+
+          if (current.row === shipyard.row && current.col === shipyard.col) {
+            return current.distance;
+          }
+
+          getOrthogonalNeighbors(current.row, current.col, state).forEach((neighbor) => {
+            const key = `${neighbor.row},${neighbor.col}`;
+            if (visited.has(key)) {
+              return;
+            }
+
+            visited.add(key);
+            queue.push({
+              row: neighbor.row,
+              col: neighbor.col,
+              distance: current.distance + 1,
+            });
+          });
+        }
+
+        return Number.POSITIVE_INFINITY;
+      }
+
+      function resolveSupplyChain(playerNumber, state) {
+        const nextState = cloneGameState(state);
+        const shipyard = getShipyardNode(playerNumber);
+        const dockedIslands = nextState.islands.filter(
+          (island) => island.owner === playerNumber && island.hasDock,
+        );
+        const islandByKey = new Map(
+          dockedIslands.map((island) => [`${island.row},${island.col}`, island]),
+        );
+        const adjacency = new Map();
+        const shipyardKey = `${shipyard.row},${shipyard.col}`;
+
+        adjacency.set(shipyardKey, []);
+        dockedIslands.forEach((island) => {
+          adjacency.set(`${island.row},${island.col}`, []);
+        });
+
+        dockedIslands.forEach((island) => {
+          const islandKey = `${island.row},${island.col}`;
+
+          if (getDistance(island.row, island.col, shipyard.row, shipyard.col) === 1) {
+            adjacency.get(shipyardKey).push(islandKey);
+            adjacency.get(islandKey).push(shipyardKey);
+          }
+
+          getOrthogonalNeighbors(island.row, island.col, nextState).forEach((neighbor) => {
+            const neighborKey = `${neighbor.row},${neighbor.col}`;
+            if (!islandByKey.has(neighborKey)) {
+              return;
+            }
+
+            adjacency.get(islandKey).push(neighborKey);
+          });
+        });
+
+        const connected = new Set([shipyardKey]);
+        const bfsQueue = [shipyardKey];
+
+        while (bfsQueue.length > 0) {
+          const currentKey = bfsQueue.shift();
+          if (!currentKey) {
+            continue;
+          }
+
+          (adjacency.get(currentKey) || []).forEach((neighborKey) => {
+            if (connected.has(neighborKey)) {
+              return;
+            }
+
+            connected.add(neighborKey);
+            bfsQueue.push(neighborKey);
+          });
+        }
+
+        dockedIslands.forEach((island) => {
+          const islandKey = `${island.row},${island.col}`;
+          if (!connected.has(islandKey)) {
+            return;
+          }
+
+          if (island.storedResources > 0) {
+            nextState.players[playerNumber].bank += island.storedResources;
+            island.storedResources = 0;
+          }
+        });
+
+        const disconnectedKeys = new Set(
+          dockedIslands
+            .map((island) => `${island.row},${island.col}`)
+            .filter((islandKey) => !connected.has(islandKey)),
+        );
+        const visitedDisconnected = new Set();
+
+        disconnectedKeys.forEach((islandKey) => {
+          if (visitedDisconnected.has(islandKey)) {
+            return;
+          }
+
+          const clusterKeys = [];
+          const clusterQueue = [islandKey];
+          visitedDisconnected.add(islandKey);
+
+          while (clusterQueue.length > 0) {
+            const currentKey = clusterQueue.shift();
+            if (!currentKey) {
+              continue;
+            }
+
+            clusterKeys.push(currentKey);
+
+            (adjacency.get(currentKey) || []).forEach((neighborKey) => {
+              if (
+                neighborKey === shipyardKey ||
+                !disconnectedKeys.has(neighborKey) ||
+                visitedDisconnected.has(neighborKey)
+              ) {
+                return;
+              }
+
+              visitedDisconnected.add(neighborKey);
+              clusterQueue.push(neighborKey);
+            });
+          }
+
+          const clusterIslands = clusterKeys
+            .map((key) => islandByKey.get(key))
+            .filter((island) => Boolean(island));
+
+          if (clusterIslands.length === 0) {
+            return;
+          }
+
+          let stockpileIsland = clusterIslands[0];
+          let bestDistance = findShortestGridDistanceToShipyard(
+            stockpileIsland.row,
+            stockpileIsland.col,
+            shipyard,
+            nextState,
+          );
+
+          clusterIslands.slice(1).forEach((island) => {
+            const distance = findShortestGridDistanceToShipyard(
+              island.row,
+              island.col,
+              shipyard,
+              nextState,
+            );
+
+            if (distance < bestDistance) {
+              stockpileIsland = island;
+              bestDistance = distance;
+            }
+          });
+
+          const clusterResources = clusterIslands.reduce(
+            (sum, island) => sum + island.storedResources,
+            0,
+          );
+
+          clusterIslands.forEach((island) => {
+            island.storedResources = island === stockpileIsland ? clusterResources : 0;
+          });
+
+          nextState.log.push(
+            `Supply chain broken. Stockpile at (${stockpileIsland.row}, ${stockpileIsland.col}): ${clusterResources} resources.`,
+          );
+        });
+
+        return nextState;
+      }
+
+      function applyResourcePhase(state, player) {
+        let nextState = cloneGameState(state);
+        nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
+        nextState.log.push(
+          `Player ${player} gained ${currentConfig.shipyardIncomePerTurn} shipyard income.`,
+        );
+
+        nextState.islands.forEach((island) => {
+          if (island.owner === player && island.hasDock) {
+            island.storedResources += island.value;
+          }
+        });
+
+        nextState = resolveSupplyChain(player, nextState);
+        return nextState;
+      }
+
+      function applyLocalBuildUnit(unitType) {
+        const shipyard = getShipyardForPlayer(currentGameState.activePlayer);
+        if (!shipyard || !currentUnitRules?.[unitType]) {
+          showToast('Unable to build that unit.');
+          return;
+        }
+
+        if (currentGameState.phase !== 'build') {
+          showToast('Units can only be built during the build phase.');
+          return;
+        }
+
+        if (currentGameState.players[currentGameState.activePlayer].bank < currentUnitRules[unitType].cost) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        nextState.players[currentGameState.activePlayer].bank -= currentUnitRules[unitType].cost;
+        nextState.units.push(
+          createUnitFromRules(
+            nextState,
+            currentGameState.activePlayer,
+            unitType,
+            shipyard.row,
+            shipyard.col,
+            true,
+          ),
+        );
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        );
+
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalBuildStructure(structureType, islandRow, islandCol) {
+        if (currentGameState.phase !== 'build') {
+          showToast('Structures can only be built during the build phase.');
+          return;
+        }
+
+        const island = currentGameState.islands.find(
+          (candidate) => candidate.row === islandRow && candidate.col === islandCol,
+        );
+        if (!island || island.owner !== currentGameState.activePlayer) {
+          showToast('You can only build on islands you own.');
+          return;
+        }
+
+        if ((structureType === 'dock' && island.hasDock) || (structureType === 'tower' && island.hasTower)) {
+          showToast(`That island already has a ${structureType}.`);
+          return;
+        }
+
+        const cost = structureType === 'dock' ? 2 : 3;
+        if (currentGameState.players[currentGameState.activePlayer].bank < cost) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const nextIsland = nextState.islands.find(
+          (candidate) => candidate.row === islandRow && candidate.col === islandCol,
+        );
+        nextState.players[currentGameState.activePlayer].bank -= cost;
+
+        if (structureType === 'dock') {
+          nextIsland.hasDock = true;
+        } else {
+          nextIsland.hasTower = true;
+          nextState.units.push(
+            createUnitFromRules(nextState, currentGameState.activePlayer, 'tower', islandRow, islandCol, true),
+          );
+        }
+
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} built ${structureType} on island (${islandRow}, ${islandCol}).`,
+        );
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalCaptureIsland(islandRow, islandCol) {
+        if (currentGameState.phase !== 'action') {
+          showToast('Island capture is only available during the action phase.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const player = nextState.activePlayer;
+        const island = nextState.islands.find(
+          (candidate) => candidate.row === islandRow && candidate.col === islandCol,
+        );
+
+        if (!island) {
+          showToast('Island not found.');
+          return;
+        }
+
+        const towerOnIsland = nextState.units.some(
+          (unit) => unit.type === 'tower' && unit.row === islandRow && unit.col === islandCol,
+        );
+        if (towerOnIsland || island.hasTower) {
+          showToast('Tower must be destroyed first.');
+          return;
+        }
+
+        if (island.owner !== null && island.owner !== player && island.hasDock) {
+          showToast('Enemy dock must be destroyed first.');
+          return;
+        }
+
+        const hasAdjacentAmphibious = nextState.units.some(
+          (unit) =>
+            unit.owner === player &&
+            unit.type === 'amphibious' &&
+            getDistance(unit.row, unit.col, islandRow, islandCol) === 1,
+        );
+        if (!hasAdjacentAmphibious) {
+          showToast('No adjacent amphibious unit.');
+          return;
+        }
+
+        const dockCost = 2;
+        if (nextState.players[player].bank < dockCost) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        nextState.players[player].bank -= dockCost;
+        island.owner = player;
+        island.hasDock = true;
+        const raided = island.storedResources;
+        nextState.players[player].bank += raided;
+        island.storedResources = 0;
+        nextState.log.push(
+          `Player ${player} captured island (${islandRow}, ${islandCol}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
+        );
+
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalEndTurn() {
+        if (currentGameState.phase === 'action') {
+          const nextState = cloneGameState(currentGameState);
+          nextState.phase = 'build';
+          nextState.log.push(`Player ${nextState.activePlayer} entered build phase.`);
+          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          return;
+        }
+
+        const player = currentGameState.activePlayer;
+        const nextPlayer = player === 1 ? 2 : 1;
+        const nextState = cloneGameState(currentGameState);
+
+        nextState.units = nextState.units.map((unit) =>
+          unit.owner === player
+            ? {
+                ...unit,
+                hasActed: false,
+                remainingMove: undefined,
+                aircraftActionStage: undefined,
+              }
+            : unit,
+        );
+        nextState.activePlayer = nextPlayer;
+        nextState.turn = nextPlayer === 1 ? nextState.turn + 1 : nextState.turn;
+        nextState.phase = 'action';
+        nextState.log.push(`Player ${player} ended their turn.`);
+
+        applyGameState(applyResourcePhase(nextState, nextPlayer), { ...LOCAL_PLAYER_NAMES });
       }
 
       function canUnitEndOnTile(unit, state, row, col) {
@@ -2788,8 +3494,7 @@
             localPlayerNumber &&
             state.activePlayer === localPlayerNumber &&
             !state.winner &&
-            socket &&
-            socket.connected,
+            (isLocalMode() || (socket && socket.connected)),
         );
       }
 
@@ -2900,10 +3605,12 @@
         }
 
         focusedTile = null;
-        ensureSocket().emit('attack', {
-          attackerIds: [selectedUnit.id],
-          targetId: unit.id,
-        });
+        if (isLocalMode()) {
+          applyLocalAttack({ attackerIds: [selectedUnit.id], targetId: unit.id });
+          return;
+        }
+
+        ensureSocket().emit('attack', { attackerIds: [selectedUnit.id], targetId: unit.id });
       }
 
       function handleTileClick(row, col) {
@@ -2927,6 +3634,12 @@
         const payload = Array.isArray(selectedMover)
           ? { unitIds: selectedMover.map((unit) => unit.id), toRow: row, toCol: col }
           : { unitId: selectedMover.id, toRow: row, toCol: col };
+
+        if (isLocalMode()) {
+          applyLocalMove(payload);
+          return;
+        }
+
         ensureSocket().emit('move_unit', payload);
       }
 
@@ -2941,11 +3654,12 @@
           return;
         }
 
-        ensureSocket().emit('build_unit', {
-          unitType,
-          atRow: shipyard.row,
-          atCol: shipyard.col,
-        });
+        if (isLocalMode()) {
+          applyLocalBuildUnit(unitType);
+          return;
+        }
+
+        ensureSocket().emit('build_unit', { unitType, atRow: shipyard.row, atCol: shipyard.col });
       }
 
       function buildStructure(structureType, islandRow, islandCol) {
@@ -2953,11 +3667,12 @@
           return;
         }
 
-        ensureSocket().emit('build_structure', {
-          structureType,
-          islandRow,
-          islandCol,
-        });
+        if (isLocalMode()) {
+          applyLocalBuildStructure(structureType, islandRow, islandCol);
+          return;
+        }
+
+        ensureSocket().emit('build_structure', { structureType, islandRow, islandCol });
       }
 
       function captureSelectedIsland(islandRow, islandCol) {
@@ -2965,14 +3680,21 @@
           return;
         }
 
-        ensureSocket().emit('capture_island', {
-          islandRow,
-          islandCol,
-        });
+        if (isLocalMode()) {
+          applyLocalCaptureIsland(islandRow, islandCol);
+          return;
+        }
+
+        ensureSocket().emit('capture_island', { islandRow, islandCol });
       }
 
       function endTurn() {
         if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalEndTurn();
           return;
         }
 
@@ -3334,9 +4056,22 @@
         authenticate('register');
       });
 
+      playLocalLoginButton.addEventListener('click', () => {
+        setAuthError('');
+        startFreshLocalGame();
+      });
+
       createRoomButton.addEventListener('click', () => {
         const newRoomId = generateRoomId();
         joinRoom(newRoomId);
+      });
+
+      playLocalLobbyButton.addEventListener('click', () => {
+        startFreshLocalGame();
+      });
+
+      logoutButton.addEventListener('click', () => {
+        logout();
       });
 
       joinRoomButton.addEventListener('click', () => {
@@ -3352,7 +4087,7 @@
       });
 
       returnLobbyButton.addEventListener('click', () => {
-        leaveToLobby();
+        leaveCurrentGame();
       });
 
       gameRulesButton.addEventListener('click', () => {
@@ -3383,7 +4118,12 @@
 
       settingsReturnLobbyButton.addEventListener('click', () => {
         closeSettingsModal();
-        leaveToLobby();
+        leaveCurrentGame();
+      });
+
+      settingsLogoutButton.addEventListener('click', () => {
+        closeSettingsModal();
+        logout();
       });
 
       settingsModal.addEventListener('click', (event) => {
@@ -3393,7 +4133,7 @@
       });
 
       winnerReturnButton.addEventListener('click', () => {
-        leaveToLobby();
+        leaveCurrentGame();
       });
 
       closeStackPickerButton.addEventListener('click', () => {
@@ -3439,8 +4179,9 @@
       });
 
       await loadRules();
+      hydratePersistedAuth();
       setAccountPill();
-      if (!(await restoreSession())) {
+      if (!(restoreLocalGame() || (await restoreSession()))) {
         showScreen('login');
       }
     </script>
