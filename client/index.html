@@ -540,22 +540,30 @@
       }
 
       .tile.water {
+        --tile-base-background: linear-gradient(180deg, #3d82c8 0%, var(--water) 100%);
         background: linear-gradient(180deg, #3d82c8 0%, var(--water) 100%);
         border-color: var(--water-border);
       }
 
       .tile.island {
+        --tile-base-background: linear-gradient(180deg, #619f54 0%, var(--island) 100%);
         background: linear-gradient(180deg, #619f54 0%, var(--island) 100%);
         border-color: var(--island-border);
       }
 
       .tile.island.owned-player-1 {
+        --tile-base-background:
+          linear-gradient(0deg, rgba(37, 99, 201, 0.24), rgba(37, 99, 201, 0.24)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
         background:
           linear-gradient(0deg, rgba(37, 99, 201, 0.24), rgba(37, 99, 201, 0.24)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
       }
 
       .tile.island.owned-player-2 {
+        --tile-base-background:
+          linear-gradient(0deg, rgba(198, 61, 61, 0.24), rgba(198, 61, 61, 0.24)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
         background:
           linear-gradient(0deg, rgba(198, 61, 61, 0.24), rgba(198, 61, 61, 0.24)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
@@ -566,7 +574,10 @@
       }
 
       .tile.selected {
-        outline: 3px solid rgba(240, 200, 76, 0.95);
+        background:
+          linear-gradient(0deg, rgba(240, 200, 76, 0.42), rgba(240, 200, 76, 0.42)),
+          var(--tile-base-background);
+        border-color: rgba(240, 200, 76, 0.95);
       }
 
       .tile.focused {
@@ -574,22 +585,31 @@
       }
 
       .tile.move-target {
+        background:
+          linear-gradient(0deg, rgba(240, 200, 76, 0.34), rgba(240, 200, 76, 0.34)),
+          var(--tile-base-background);
         border-color: rgba(240, 200, 76, 0.95);
-        box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.55);
       }
 
       .tile.attack-target {
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.26)),
+          var(--tile-base-background);
         border-color: rgba(255, 255, 255, 0.92);
       }
 
       .tile.capturable-player-1 {
+        background:
+          linear-gradient(0deg, rgba(37, 99, 201, 0.34), rgba(37, 99, 201, 0.34)),
+          var(--tile-base-background);
         border-color: rgba(37, 99, 201, 0.95);
-        box-shadow: inset 0 0 0 2px rgba(37, 99, 201, 0.45);
       }
 
       .tile.capturable-player-2 {
+        background:
+          linear-gradient(0deg, rgba(198, 61, 61, 0.34), rgba(198, 61, 61, 0.34)),
+          var(--tile-base-background);
         border-color: rgba(198, 61, 61, 0.95);
-        box-shadow: inset 0 0 0 2px rgba(198, 61, 61, 0.45);
       }
 
       .tile.clickable {
@@ -668,11 +688,31 @@
       }
 
       .unit-chip.selected {
-        box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.95);
+        background:
+          linear-gradient(0deg, rgba(240, 200, 76, 0.38), rgba(240, 200, 76, 0.38)),
+          rgba(37, 99, 201, 0.84);
+        border-color: rgba(240, 200, 76, 0.95);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+      }
+
+      .unit-chip.player-2.selected {
+        background:
+          linear-gradient(0deg, rgba(240, 200, 76, 0.38), rgba(240, 200, 76, 0.38)),
+          rgba(198, 61, 61, 0.84);
       }
 
       .unit-chip.attackable {
-        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
+          rgba(37, 99, 201, 0.84);
+        border-color: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+      }
+
+      .unit-chip.player-2.attackable {
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
+          rgba(198, 61, 61, 0.84);
       }
 
       .unit-chip:disabled,
@@ -702,7 +742,20 @@
       }
 
       .tile-group-button.attackable {
-        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+        border-color: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+      }
+
+      .tile-group-button.player-1.attackable {
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
+          rgba(37, 99, 201, 0.84);
+      }
+
+      .tile-group-button.player-2.attackable {
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
+          rgba(198, 61, 61, 0.84);
       }
 
       .tile-group-count {
@@ -825,11 +878,37 @@
       }
 
       .picker-unit-button.selected {
-        box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.95);
+        border-color: rgba(240, 200, 76, 0.95);
+        box-shadow: 0 10px 20px rgba(16, 36, 58, 0.18);
+      }
+
+      .picker-unit-button.player-1.selected {
+        background:
+          linear-gradient(0deg, rgba(240, 200, 76, 0.32), rgba(240, 200, 76, 0.32)),
+          rgba(37, 99, 201, 0.88);
+      }
+
+      .picker-unit-button.player-2.selected {
+        background:
+          linear-gradient(0deg, rgba(240, 200, 76, 0.32), rgba(240, 200, 76, 0.32)),
+          rgba(198, 61, 61, 0.88);
       }
 
       .picker-unit-button.attackable {
-        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+        border-color: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 10px 20px rgba(16, 36, 58, 0.18);
+      }
+
+      .picker-unit-button.player-1.attackable {
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22)),
+          rgba(37, 99, 201, 0.88);
+      }
+
+      .picker-unit-button.player-2.attackable {
+        background:
+          linear-gradient(0deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22)),
+          rgba(198, 61, 61, 0.88);
       }
 
       .picker-unit-button:disabled {
@@ -1019,10 +1098,6 @@
         box-shadow: 0 16px 32px rgba(16, 36, 58, 0.18);
       }
 
-      body[data-screen="game"] .floating-build-panel + .floating-build-panel {
-        bottom: 196px;
-      }
-
       body[data-screen="game"] .floating-build-panel .section-label {
         display: block;
         margin-bottom: 10px;
@@ -1151,10 +1226,6 @@
           left: 16px;
           right: 16px;
           bottom: 86px;
-        }
-
-        body[data-screen="game"] .floating-build-panel + .floating-build-panel {
-          bottom: 248px;
         }
 
         body[data-screen="game"] .actions-grid {
@@ -1310,9 +1381,6 @@
           <div id="build-units-panel" class="floating-build-panel hidden">
             <div class="section-label">Build Units</div>
             <div id="build-unit-list" class="build-grid"></div>
-          </div>
-
-          <div id="build-structures-panel" class="floating-build-panel hidden">
             <div class="section-label">Build Structures</div>
             <div id="build-structure-list" class="build-grid"></div>
           </div>
@@ -1439,7 +1507,6 @@
       const buildUnitList = document.getElementById('build-unit-list');
       const buildStructureList = document.getElementById('build-structure-list');
       const buildUnitsPanel = document.getElementById('build-units-panel');
-      const buildStructuresPanel = document.getElementById('build-structures-panel');
       const winnerBox = document.getElementById('winner-box');
       const winnerText = document.getElementById('winner-text');
       const winnerReturnButton = document.getElementById('winner-return-button');
@@ -2490,11 +2557,6 @@
           buildUnitList.replaceChildren(...unitButtons);
         }
 
-        buildUnitsPanel.classList.toggle(
-          'hidden',
-          !interactionEnabled || !inBuildPhase || unitButtons.length === 0,
-        );
-
         const ownedIslands = localPlayerNumber
           ? state.islands.filter((island) => island.owner === localPlayerNumber)
           : [];
@@ -2534,9 +2596,10 @@
           buildStructureList.replaceChildren(...structureButtons);
         }
 
-        buildStructuresPanel.classList.toggle(
+        const hasAnyBuildOptions = unitButtons.length > 0 || structureButtons.length > 0;
+        buildUnitsPanel.classList.toggle(
           'hidden',
-          !interactionEnabled || !inBuildPhase || structureButtons.length === 0,
+          !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions,
         );
       }
 
