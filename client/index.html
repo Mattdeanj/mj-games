@@ -1544,6 +1544,7 @@
       let currentUnitRules = null;
       let socket = null;
       let selectedUnitId = null;
+      let selectedConvoyUnitIds = null;
       let focusedTile = null;
       let toastTimer = null;
       let reportQueue = [];
@@ -1566,6 +1567,7 @@
           currentPlayerNames = { 1: null, 2: null };
           formattedLogEntries = [];
           reportQueue = [];
+          selectedConvoyUnitIds = null;
           if (reportPlaybackTimer) {
             window.clearTimeout(reportPlaybackTimer);
             reportPlaybackTimer = null;
@@ -1929,6 +1931,15 @@
           }
 
           if (
+            selectedConvoyUnitIds &&
+            !selectedConvoyUnitIds.every((unitId) =>
+              state.units.some((unit) => unit.id === unitId && unit.owner === localPlayerNumber),
+            )
+          ) {
+            selectedConvoyUnitIds = null;
+          }
+
+          if (
             focusedTile &&
             !state.units.some((unit) => unit.row === focusedTile.row && unit.col === focusedTile.col)
           ) {
@@ -2064,6 +2075,7 @@
 
       function leaveToLobby() {
         selectedUnitId = null;
+        selectedConvoyUnitIds = null;
         focusedTile = null;
         localPlayerNumber = null;
         currentRoomId = null;
@@ -2107,11 +2119,31 @@
       }
 
       function getSelectedUnit(state) {
+        if (selectedConvoyUnitIds?.length) {
+          return null;
+        }
+
         if (!selectedUnitId) {
           return null;
         }
 
         return state.units.find((unit) => unit.id === selectedUnitId) || null;
+      }
+
+      function getSelectedConvoyUnits(state) {
+        if (!selectedConvoyUnitIds?.length) {
+          return null;
+        }
+
+        const units = selectedConvoyUnitIds
+          .map((unitId) => state.units.find((unit) => unit.id === unitId))
+          .filter((unit) => Boolean(unit));
+
+        if (units.length !== selectedConvoyUnitIds.length) {
+          return null;
+        }
+
+        return units;
       }
 
       function getTileKey(row, col) {
@@ -2161,6 +2193,16 @@
         return {
           enemyOccupants: occupants.filter((candidate) => candidate.owner !== unit.owner),
           friendlyOccupants: occupants.filter((candidate) => candidate.owner === unit.owner),
+        };
+      }
+
+      function getDestinationOccupancyForGroup(units, state, row, col) {
+        const movingIds = new Set(units.map((unit) => unit.id));
+        const occupants = getTileUnits(state, row, col).filter((candidate) => !movingIds.has(candidate.id));
+
+        return {
+          enemyOccupants: occupants.filter((candidate) => candidate.owner !== units[0].owner),
+          friendlyOccupants: occupants.filter((candidate) => candidate.owner === units[0].owner),
         };
       }
 
@@ -2214,6 +2256,77 @@
         }
 
         return occupancy.friendlyOccupants.length + 1 <= currentConfig.maxUnitsPerTile;
+      }
+
+      function getValidMovesForGroup(units, state) {
+        if (
+          !currentConfig ||
+          units.length === 0 ||
+          !units.every((unit) => !unit.hasActed) ||
+          !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
+        ) {
+          return [];
+        }
+
+        const originRow = units[0].row;
+        const originCol = units[0].col;
+        const maxDistance = units.reduce(
+          (slowest, unit) => Math.min(slowest, getMovementAllowance(unit)),
+          Number.POSITIVE_INFINITY,
+        );
+        const allAircraft = units.every((unit) => unit.isAircraft);
+        const queue = [{ row: originRow, col: originCol, distance: 0 }];
+        const visited = new Set([getTileKey(originRow, originCol)]);
+        const validMoves = [[originRow, originCol]];
+        const directions = [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ];
+
+        while (queue.length > 0) {
+          const current = queue.shift();
+          if (!current || current.distance >= maxDistance) {
+            continue;
+          }
+
+          for (const [rowDelta, colDelta] of directions) {
+            const nextRow = current.row + rowDelta;
+            const nextCol = current.col + colDelta;
+            const nextKey = getTileKey(nextRow, nextCol);
+
+            if (!isWithinBounds(state, nextRow, nextCol) || visited.has(nextKey)) {
+              continue;
+            }
+
+            visited.add(nextKey);
+
+            if (!units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol))) {
+              continue;
+            }
+
+            const occupancy = getDestinationOccupancyForGroup(units, state, nextRow, nextCol);
+            const exceedsCapacity =
+              occupancy.friendlyOccupants.length + units.length > currentConfig.maxUnitsPerTile;
+
+            if (occupancy.enemyOccupants.length > 0) {
+              if (allAircraft) {
+                queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+              }
+              continue;
+            }
+
+            if (exceedsCapacity) {
+              continue;
+            }
+
+            validMoves.push([nextRow, nextCol]);
+            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+          }
+        }
+
+        return validMoves;
       }
 
       function getValidMovesForUnit(unit, state) {
@@ -2299,25 +2412,36 @@
 
       function getSelectionModel(state) {
         const selectedUnit = getSelectedUnit(state);
+        const selectedConvoyUnits = getSelectedConvoyUnits(state);
+        const selectedMover = selectedConvoyUnits ?? selectedUnit;
         const validMoveKeys = new Set();
         const attackableTargetIds = new Set();
         const attackableTileKeys = new Set();
 
-        if (selectedUnit && canInteract(state)) {
-          getValidMovesForUnit(selectedUnit, state).forEach(([row, col]) => {
-            if (row !== selectedUnit.row || col !== selectedUnit.col) {
+        if (selectedMover && canInteract(state)) {
+          const originRow = Array.isArray(selectedMover) ? selectedMover[0].row : selectedMover.row;
+          const originCol = Array.isArray(selectedMover) ? selectedMover[0].col : selectedMover.col;
+          const validMoves = Array.isArray(selectedMover)
+            ? getValidMovesForGroup(selectedMover, state)
+            : getValidMovesForUnit(selectedMover, state);
+
+          validMoves.forEach(([row, col]) => {
+            if (row !== originRow || col !== originCol) {
               validMoveKeys.add(getTileKey(row, col));
             }
           });
 
-          getAttackableTargets(selectedUnit, state).forEach((target) => {
-            attackableTargetIds.add(target.id);
-            attackableTileKeys.add(getTileKey(target.row, target.col));
-          });
+          if (!Array.isArray(selectedMover)) {
+            getAttackableTargets(selectedMover, state).forEach((target) => {
+              attackableTargetIds.add(target.id);
+              attackableTileKeys.add(getTileKey(target.row, target.col));
+            });
+          }
         }
 
         return {
           selectedUnit,
+          selectedConvoyUnits,
           validMoveKeys,
           attackableTargetIds,
           attackableTileKeys,
@@ -2380,6 +2504,39 @@
       function openStackPicker(row, col, tileUnits, selectionModel) {
         focusedTile = { row, col };
         stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
+        const stackActions = [];
+        const ownUnits = tileUnits.filter((unit) => isOwnUnit(unit));
+        const canOfferConvoy =
+          canInteract(currentGameState) &&
+          currentGameState?.phase === 'action' &&
+          ownUnits.length > 1;
+
+        if (canOfferConvoy) {
+          const convoyButton = document.createElement('button');
+          convoyButton.type = 'button';
+          convoyButton.className = 'secondary-button';
+          const maxUnitsPerTile = currentConfig?.maxUnitsPerTile ?? 3;
+          convoyButton.textContent = `Move as Convoy (${ownUnits.length}/${maxUnitsPerTile})`;
+          const exceedsLimit = ownUnits.length > maxUnitsPerTile;
+          const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
+          convoyButton.disabled = exceedsLimit || someSpent;
+          if (exceedsLimit) {
+            convoyButton.title = 'Convoys can include at most 3 units.';
+          } else if (someSpent) {
+            convoyButton.title = 'All convoy units must still be able to move.';
+          }
+          convoyButton.addEventListener('click', () => {
+            if (convoyButton.disabled) {
+              return;
+            }
+
+            selectedUnitId = null;
+            selectedConvoyUnitIds = ownUnits.map((unit) => unit.id);
+            closeStackPicker();
+            renderGame(currentGameState);
+          });
+          stackActions.push(convoyButton);
+        }
 
         const buttons = tileUnits.map((unit) => {
           const button = document.createElement('button');
@@ -2407,7 +2564,7 @@
           return button;
         });
 
-        stackPickerList.replaceChildren(...buttons);
+        stackPickerList.replaceChildren(...stackActions, ...buttons);
         stackPickerModal.classList.add('visible');
         stackPickerModal.setAttribute('aria-hidden', 'false');
       }
@@ -2424,6 +2581,7 @@
         }
 
         if (isOwnUnit(unit)) {
+          selectedConvoyUnitIds = null;
           focusedTile = { row: unit.row, col: unit.col };
           selectedUnitId = selectedUnitId === unit.id ? null : unit.id;
           renderGame(currentGameState);
@@ -2450,7 +2608,9 @@
         }
 
         const selectedUnit = getSelectedUnit(currentGameState);
-        if (!selectedUnit) {
+        const selectedConvoyUnits = getSelectedConvoyUnits(currentGameState);
+        const selectedMover = selectedConvoyUnits ?? selectedUnit;
+        if (!selectedMover) {
           return;
         }
 
@@ -2460,11 +2620,10 @@
         }
 
         focusedTile = null;
-        ensureSocket().emit('move_unit', {
-          unitId: selectedUnit.id,
-          toRow: row,
-          toCol: col,
-        });
+        const payload = Array.isArray(selectedMover)
+          ? { unitIds: selectedMover.map((unit) => unit.id), toRow: row, toCol: col }
+          : { unitId: selectedMover.id, toRow: row, toCol: col };
+        ensureSocket().emit('move_unit', payload);
       }
 
       function buildUnit(unitType) {
@@ -2657,9 +2816,15 @@
             const tileKey = `${rowIndex},${colIndex}`;
             const shipyardOwner = shipyardLookup.get(tileKey);
             const tileSelected =
-              selectionModel.selectedUnit &&
-              selectionModel.selectedUnit.row === rowIndex &&
-              selectionModel.selectedUnit.col === colIndex;
+              (
+                selectionModel.selectedConvoyUnits?.[0] &&
+                selectionModel.selectedConvoyUnits[0].row === rowIndex &&
+                selectionModel.selectedConvoyUnits[0].col === colIndex
+              ) || (
+                selectionModel.selectedUnit &&
+                selectionModel.selectedUnit.row === rowIndex &&
+                selectionModel.selectedUnit.col === colIndex
+              );
             const isMoveTarget = selectionModel.validMoveKeys.has(tileKey);
             const isAttackTarget = selectionModel.attackableTileKeys.has(tileKey);
             const isCapturableTarget = capturableIslandKeys.has(tileKey);
@@ -2947,6 +3112,7 @@
 
         if (!clickedTile || (!clickedInteractive && !clickedTile.classList.contains('move-target'))) {
           selectedUnitId = null;
+          selectedConvoyUnitIds = null;
           focusedTile = null;
           renderGame(currentGameState);
         }

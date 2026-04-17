@@ -440,7 +440,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
     });
 
-    socket.on('move_unit', (payload: { unitId?: string; toRow?: number; toCol?: number }) => {
+    socket.on('move_unit', (payload: { unitId?: string; unitIds?: string[]; toRow?: number; toCol?: number }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
         return;
@@ -458,19 +458,45 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
-      if (!unit) {
+      const requestedIds = Array.isArray(payload.unitIds) && payload.unitIds.length > 0
+        ? payload.unitIds
+        : typeof payload.unitId === 'string'
+          ? [payload.unitId]
+          : [];
+
+      if (requestedIds.length === 0) {
         emitGameError(socket, 'Unit not found.');
         return;
       }
 
-      if (unit.owner !== player) {
+      if (requestedIds.length > 3) {
+        emitGameError(socket, 'Convoys can include at most 3 units.');
+        return;
+      }
+
+      const movingUnits = requestedIds
+        .map((unitId) => room.state.units.find((candidate) => candidate.id === unitId))
+        .filter((unit): unit is Unit => Boolean(unit));
+
+      if (movingUnits.length !== requestedIds.length) {
+        emitGameError(socket, 'One or more units were not found.');
+        return;
+      }
+
+      if (!movingUnits.every((unit) => unit.owner === player)) {
         emitGameError(socket, 'You can only move your own units.');
         return;
       }
 
-      if (unit.hasActed) {
-        emitGameError(socket, 'That unit has already acted this turn.');
+      if (!movingUnits.every((unit) => !unit.hasActed)) {
+        emitGameError(socket, 'One or more units have already acted this turn.');
+        return;
+      }
+
+      const originRow = movingUnits[0].row;
+      const originCol = movingUnits[0].col;
+      if (!movingUnits.every((unit) => unit.row === originRow && unit.col === originCol)) {
+        emitGameError(socket, 'Convoy units must start on the same tile.');
         return;
       }
 
@@ -479,7 +505,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const validMoves = getValidMoves(unit, room.state);
+      const validMoves = getValidMoves(movingUnits.length === 1 ? movingUnits[0] : movingUnits, room.state);
       const isValidDestination = validMoves.some(
         ([row, col]) => row === payload.toRow && col === payload.toCol,
       );
@@ -489,7 +515,12 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const nextState = applyMove(unit, payload.toRow, payload.toCol, room.state);
+      const nextState = applyMove(
+        movingUnits.length === 1 ? movingUnits[0] : movingUnits,
+        payload.toRow,
+        payload.toCol,
+        room.state,
+      );
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
