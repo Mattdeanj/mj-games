@@ -7,8 +7,16 @@ This document is a phased build specification for **Naval Warfare: Strike Groups
 **Stack:**
 - Frontend: Vanilla TypeScript + HTML/CSS (single file per phase, no build step)
 - Backend: Node.js + TypeScript + Socket.IO
-- Database: PostgreSQL (or SQLite for local dev) on your own server
+- Database: SQLite via `better-sqlite3`
 - Rules/balance: `rules/` directory with JSON config files
+
+> **Database: SQLite (not PostgreSQL)**
+> We are using SQLite via the `better-sqlite3` package instead of PostgreSQL.
+> Rationale: SQLite is a single file, requires no separate server process, handles
+> concurrent writes correctly for a single-server multiplayer game, and is trivially
+> portable. We keep active game state in memory (`roomManager`) for speed, and write
+> to SQLite only for persistence (server restarts, rejoin support).
+> The schema is identical to the original PostgreSQL design — only the driver changes.
 
 **Guiding principle:** Build the smallest playable slice first. Add complexity only after each phase is confirmed working.
 
@@ -443,25 +451,25 @@ Tell the AI to implement exactly these events:
 'player_left'    {}
 ```
 
-### Database Schema (PostgreSQL or SQLite)
+### Database Schema (SQLite via `better-sqlite3`)
 
 ```sql
 CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT NOW()
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE rooms (
   id TEXT PRIMARY KEY,           -- short random ID e.g. "abc123"
   player1_id INTEGER REFERENCES users(id),
   player2_id INTEGER REFERENCES users(id),
-  game_state JSONB NOT NULL,     -- full GameState serialized as JSON
+  game_state TEXT NOT NULL,      -- JSON.stringify(GameState)
   status TEXT DEFAULT 'waiting', -- 'waiting' | 'active' | 'finished'
   winner INTEGER,
-  created_at TIMESTAMP DEFAULT NOW(),
-  updated_at TIMESTAMP DEFAULT NOW()
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
 );
 ```
 
@@ -472,6 +480,13 @@ CREATE TABLE rooms (
 3. Apply action to game state in memory
 4. Write updated game state back to rooms.game_state
 5. Broadcast new state to both sockets
+```
+
+**SQLite notes:**
+```
+- Database file lives at ./data/naval_warfare.db
+- No DATABASE_URL is needed
+- better-sqlite3 is synchronous, so DB calls do not use async/await
 ```
 
 ### Auth (Simple Username/Password)

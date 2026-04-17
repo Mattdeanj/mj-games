@@ -309,6 +309,26 @@
         gap: 10px;
       }
 
+      .stack-picker-list button,
+      .mobile-build-menu-list button,
+      .build-menu-list button {
+        padding: 14px 16px;
+        font-size: 1.05rem;
+      }
+
+      .build-label-short {
+        display: none;
+      }
+
+      @media (max-width: 480px) {
+        .build-label-full {
+          display: none;
+        }
+        .build-label-short {
+          display: inline;
+        }
+      }
+
       .settings-section {
         padding: 12px;
         border-radius: 14px;
@@ -910,6 +930,17 @@
         dock: 'DK',
       };
 
+      const UNIT_FULL_NAMES = {
+        carrier: 'Carrier',
+        destroyer: 'Destroyer',
+        submarine: 'Submarine',
+        amphibious: 'Amphibious',
+        plane: 'Plane',
+        helicopter: 'Helicopter',
+        tower: 'Tower',
+        dock: 'Dock',
+      };
+
       const EXTRA_UNIT_RULES = {
         dock: {
           hp: 2,
@@ -1478,6 +1509,9 @@
         nextState.islands.forEach((island) => {
           if (island.owner === player && island.hasDock) {
             island.storedResources += island.value;
+            nextState.log.push(
+              `Island (${island.row}, ${island.col}) generated ${island.value} resources.`
+            );
           }
         });
 
@@ -2372,13 +2406,13 @@
           return;
         }
 
-        const friendlyUnitsAtShipyard = getTileUnits(
+        const friendlyNonAircraftAtShipyard = getTileUnits(
           currentGameState,
           shipyard.row,
           shipyard.col
-        ).filter((unit) => unit.owner === activePlayer);
+        ).filter((unit) => unit.owner === activePlayer && !unit.isAircraft);
 
-        if (friendlyUnitsAtShipyard.length >= currentConfig.maxUnitsPerTile) {
+        if (friendlyNonAircraftAtShipyard.length >= currentConfig.maxUnitsPerTile) {
           setUiError('Shipyard tile is full.');
           render();
           return;
@@ -2403,7 +2437,10 @@
         const shipyard = getShipyardForPlayer(activePlayer);
         const shipyardFull = shipyard
           ? getTileUnits(gameState, shipyard.row, shipyard.col).filter(
-              (unit) => unit.owner === activePlayer && !getUnitRule(unit.type).isStructure
+              (unit) =>
+                unit.owner === activePlayer &&
+                !getUnitRule(unit.type).isStructure &&
+                !getUnitRule(unit.type).isAircraft
             ).length >= currentConfig.maxUnitsPerTile
           : true;
 
@@ -2421,7 +2458,10 @@
             const disabled = cantAfford || noBuilder || shipyardFull;
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${UNIT_LABELS[unitType] || unitType} ${rules.cost}`;
+            const fullName = UNIT_FULL_NAMES[unitType] || unitType;
+            const acronym = UNIT_LABELS[unitType] || unitType;
+            button.innerHTML = `<span class="build-label-full">${fullName} (${acronym}) ${rules.cost}</span><span class="build-label-short">${acronym} ${rules.cost}</span>`;
+            button.title = `${fullName} — Cost ${rules.cost}`;
             button.disabled = disabled;
             if (!disabled) {
               button.addEventListener('click', () => {
@@ -2437,9 +2477,9 @@
               const cantAfford = bank < 2;
               const dockButton = document.createElement('button');
               dockButton.type = 'button';
-              dockButton.textContent = `Dock ${island.row},${island.col} 2`;
-              dockButton.disabled = cantAfford;
+              dockButton.innerHTML = `<span class="build-label-full">Dock (${island.row},${island.col}) 2</span><span class="build-label-short">DK ${island.row},${island.col} 2</span>`;
               dockButton.title = 'Dock — Enables island income and supply chain';
+              dockButton.disabled = cantAfford;
               if (!cantAfford) {
                 dockButton.addEventListener('click', () => {
                   buildIslandStructure('dock', island.row, island.col);
@@ -2452,8 +2492,7 @@
               const cantAfford = bank < 3;
               const towerButton = document.createElement('button');
               towerButton.type = 'button';
-              towerButton.textContent = `Tower ${island.row},${island.col} 3`;
-              towerButton.disabled = cantAfford;
+              towerButton.innerHTML = `<span class="build-label-full">Tower (${island.row},${island.col}) 3</span><span class="build-label-short">TW ${island.row},${island.col} 3</span>`;
               towerButton.title = 'Tower — Automatically attacks nearby enemy units';
               if (!cantAfford) {
                 towerButton.addEventListener('click', () => {
