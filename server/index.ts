@@ -1,21 +1,227 @@
 import http from 'node:http';
 import path from 'node:path';
+import { loadEnvFile } from 'node:process';
+import bcrypt from 'bcrypt';
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
-import { init as initDb } from './db';
+import { db, init as initDb } from './db';
 import { attachRoomManager } from './roomManager';
+
+type AuthUserRow = {
+  id: number;
+  username: string;
+  password_hash: string;
+};
+
+type WaitingRoomRow = {
+  id: string;
+  player1_id: number | null;
+  player2_id: number | null;
+  status: string;
+  created_at: string;
+};
+
+type ActiveGameRow = {
+  id: string;
+  status: string;
+  updated_at: string;
+  player1_username: string | null;
+  player2_username: string | null;
+};
+
+type JwtPayload = {
+  userId: number;
+  username: string;
+};
+
+type AuthenticatedSocket = {
+  userId?: number;
+  username?: string;
+  handshake: { auth?: { token?: unknown } };
+};
+
+try {
+  loadEnvFile('.env');
+} catch {
+  // Local development can still rely on shell-provided env vars.
+}
 
 const app = express();
 const server = http.createServer(app);
 const io = new SocketIOServer(server);
 const port = Number(process.env.PORT ?? 3000);
 const rootDir = path.join(__dirname, '..');
+const jwtSecret: string = process.env.JWT_SECRET ?? '';
+
+if (!jwtSecret) {
+  throw new Error('JWT_SECRET must be set before starting the server.');
+}
+
+const selectUserByUsernameStmt = db.prepare(
+  'SELECT id, username, password_hash FROM users WHERE username = ?',
+) as { get: (username: string) => AuthUserRow | undefined };
+
+const insertUserStmt = db.prepare(
+  'INSERT INTO users (username, password_hash) VALUES (?, ?)',
+) as { run: (username: string, passwordHash: string) => { lastInsertRowid: number | bigint } };
+
+const selectWaitingRoomsStmt = db.prepare(`
+  SELECT id, player1_id, player2_id, status, created_at
+  FROM rooms
+  WHERE status = 'waiting'
+  ORDER BY created_at ASC
+`) as { all: () => WaitingRoomRow[] };
+
+const selectActiveGamesForUserStmt = db.prepare(`
+  SELECT
+    rooms.id,
+    rooms.status,
+    rooms.updated_at,
+    player1.username AS player1_username,
+    player2.username AS player2_username
+  FROM rooms
+  LEFT JOIN users AS player1 ON player1.id = rooms.player1_id
+  LEFT JOIN users AS player2 ON player2.id = rooms.player2_id
+  WHERE
+    (rooms.player1_id = ? OR rooms.player2_id = ?)
+    AND rooms.status IN ('waiting', 'active')
+  ORDER BY rooms.updated_at DESC
+`) as { all: (userIdA: number, userIdB: number) => ActiveGameRow[] };
 
 initDb();
 
 app.use(express.json());
 app.use(express.static(path.join(rootDir, 'client')));
 app.use('/rules', express.static(path.join(rootDir, 'rules')));
+
+function getBearerToken(req: express.Request): string | null {
+  const header = req.header('authorization');
+  if (!header?.startsWith('Bearer ')) {
+    return null;
+  }
+
+  return header.slice('Bearer '.length).trim() || null;
+}
+
+function getAuthenticatedRequestUser(
+  req: express.Request,
+): { userId: number; username: string } | null {
+  const token = getBearerToken(req);
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const decoded = jwt.verify(token, jwtSecret) as unknown as JwtPayload;
+    return { userId: decoded.userId, username: decoded.username };
+  } catch {
+    return null;
+  }
+}
+
+app.post('/register', (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (username.length < 3 || username.length > 20) {
+    res.status(400).json({ error: 'Username must be 3-20 characters' });
+    return;
+  }
+
+  if (password.length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return;
+  }
+
+  if (selectUserByUsernameStmt.get(username)) {
+    res.status(400).json({ error: 'Username already taken' });
+    return;
+  }
+
+  const passwordHash = bcrypt.hashSync(password, 12);
+  const result = insertUserStmt.run(username, passwordHash);
+  const userId =
+    typeof result.lastInsertRowid === 'bigint'
+      ? Number(result.lastInsertRowid)
+      : result.lastInsertRowid;
+  const token = jwt.sign({ userId, username }, jwtSecret, { expiresIn: '7d' });
+
+  res.status(201).json({ token, username });
+});
+
+app.post('/login', (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const user = selectUserByUsernameStmt.get(username);
+
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    res.status(401).json({ error: 'Invalid credentials' });
+    return;
+  }
+
+  const token = jwt.sign({ userId: user.id, username: user.username }, jwtSecret, {
+    expiresIn: '7d',
+  });
+
+  res.status(200).json({ token, username: user.username });
+});
+
+app.get('/rooms', (_req, res) => {
+  res.json(selectWaitingRoomsStmt.all());
+});
+
+app.get('/session', (req, res) => {
+  const auth = getAuthenticatedRequestUser(req);
+
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  res.json({ username: auth.username });
+});
+
+app.get('/my-games', (req, res) => {
+  const auth = getAuthenticatedRequestUser(req);
+
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  res.json(
+    selectActiveGamesForUserStmt.all(auth.userId, auth.userId).map((row) => ({
+      id: row.id,
+      status: row.status,
+      updated_at: row.updated_at,
+      player1_username: row.player1_username,
+      player2_username: row.player2_username,
+    })),
+  );
+});
+
+io.use((socket, next) => {
+  const authenticatedSocket = socket as typeof socket & AuthenticatedSocket;
+  const token =
+    typeof authenticatedSocket.handshake.auth?.token === 'string'
+      ? authenticatedSocket.handshake.auth.token
+      : undefined;
+
+  if (!token) {
+    next(new Error('Unauthorized'));
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, jwtSecret) as unknown as JwtPayload;
+    authenticatedSocket.userId = decoded.userId;
+    authenticatedSocket.username = decoded.username;
+    next();
+  } catch {
+    next(new Error('Unauthorized'));
+  }
+});
 
 attachRoomManager(io);
 

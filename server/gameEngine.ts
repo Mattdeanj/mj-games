@@ -332,7 +332,15 @@ export function resolveAttack(
   attackerIds.forEach((id) => {
     const attacker = nextState.units.find((u) => u.id === id);
     if (attacker) {
-      attacker.hasActed = true;
+      if (attacker.isAircraft) {
+        attacker.hasActed = false;
+        attacker.remainingMove = typeof attacker.remainingMove === 'number'
+          ? attacker.remainingMove
+          : getMovementAllowance(attacker);
+        attacker.aircraftActionStage = 'attacked';
+      } else {
+        attacker.hasActed = true;
+      }
     }
   });
 

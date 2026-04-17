@@ -347,6 +347,61 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(carrier.hasActed, true);
   });
 
+  it('aircraft can still move after attacking before their final move', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 4 }),
+        makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 5 }),
+      ],
+    });
+
+    const attackedState = resolveAttack(['p1-plane-0'], 'p2-submarine-0', state);
+    const planeAfterAttack = attackedState.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(planeAfterAttack);
+    assert.strictEqual(planeAfterAttack.hasActed, false);
+    assert.strictEqual(planeAfterAttack.aircraftActionStage, 'attacked');
+    assert.strictEqual(planeAfterAttack.remainingMove, unitRules.plane.move);
+
+    const movedState = applyMove(planeAfterAttack, 2, 4, attackedState);
+    const planeAfterMove = movedState.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(planeAfterMove);
+    assert.strictEqual(planeAfterMove.row, 2);
+    assert.strictEqual(planeAfterMove.col, 4);
+    assert.strictEqual(planeAfterMove.hasActed, true);
+    assert.strictEqual(planeAfterMove.aircraftActionStage, undefined);
+    assert.strictEqual(planeAfterMove.remainingMove, undefined);
+  });
+
+  it('aircraft keep their remaining movement when they attack after moving first', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 3 }),
+      ],
+    });
+
+    const movedState = applyMove(state.units[0], 4, 2, state);
+    const planeAfterMove = movedState.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(planeAfterMove);
+    assert.strictEqual(planeAfterMove.remainingMove, 8);
+    assert.strictEqual(planeAfterMove.aircraftActionStage, 'moved');
+
+    const attackedState = resolveAttack(['p1-plane-0'], 'p2-submarine-0', movedState);
+    const planeAfterAttack = attackedState.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(planeAfterAttack);
+    assert.strictEqual(planeAfterAttack.hasActed, false);
+    assert.strictEqual(planeAfterAttack.aircraftActionStage, 'attacked');
+    assert.strictEqual(planeAfterAttack.remainingMove, 8);
+  });
+
   it('unit picks up island resources after moving onto island', () => {
     const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
     grid[4][1] = 1;

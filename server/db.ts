@@ -1,9 +1,18 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadEnvFile } from 'node:process';
 import Database from 'better-sqlite3';
 
-const dataDirectory = join(__dirname, '..', 'data');
-const databasePath = join(dataDirectory, 'naval_warfare.db');
+try {
+  loadEnvFile('.env');
+} catch {
+  // Local development can still rely on shell-provided env vars.
+}
+
+const defaultDatabasePath = './data/naval_warfare.db';
+const resolvedDatabasePath = process.env.DB_PATH ?? defaultDatabasePath;
+const databasePath = join(__dirname, '..', resolvedDatabasePath);
+const dataDirectory = join(databasePath, '..');
 
 mkdirSync(dataDirectory, { recursive: true });
 
@@ -33,3 +42,5 @@ export function init(): void {
     );
   `);
 }
+
+init();

@@ -7,13 +7,21 @@
     <style>
       :root {
         --water: #2f6fb4;
-        --water-border: #1e4d82;
-        --island: #4d8f3a;
-        --island-border: #2d5d21;
+        --water-border: #1c4670;
+        --island: #4a8b3d;
+        --island-border: #2d5726;
         --shipyard: #f0c84c;
-        --panel-bg: #f4f1e8;
+        --panel: rgba(255, 252, 247, 0.92);
+        --panel-border: rgba(16, 36, 58, 0.12);
         --page-bg: #d9e6f2;
         --text: #10243a;
+        --muted: rgba(16, 36, 58, 0.72);
+        --accent: #184f87;
+        --accent-strong: #123d69;
+        --danger: #9f2727;
+        --success: #2b7b52;
+        --shadow: 0 18px 36px rgba(16, 36, 58, 0.14);
+        --tile-size: 72px;
       }
 
       * {
@@ -23,159 +31,392 @@
       body {
         margin: 0;
         min-height: 100vh;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        padding: 16px 0;
         background:
-          radial-gradient(circle at top, rgba(255, 255, 255, 0.65), transparent 35%),
-          linear-gradient(180deg, #e8f1f9 0%, var(--page-bg) 100%);
+          radial-gradient(circle at top, rgba(255, 255, 255, 0.7), transparent 34%),
+          linear-gradient(180deg, #edf4fb 0%, var(--page-bg) 100%);
         color: var(--text);
         font-family: "Trebuchet MS", Verdana, sans-serif;
       }
 
-      .layout {
-        width: min(1560px, calc(100vw - 32px));
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 16px;
-        align-items: start;
+      button,
+      input {
+        font: inherit;
       }
 
-      .sidebar {
-        display: none;
-      }
-
-      .sidebar h1 {
-        margin: 0 0 16px;
-        font-size: 1.25rem;
-      }
-
-      .winner-banner {
-        display: none;
-        margin: 0 0 16px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        background: #b32b2b;
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: var(--accent);
         color: #ffffff;
+        cursor: pointer;
+        font-weight: 700;
+        transition: background 0.15s ease, transform 0.15s ease;
+      }
+
+      button:hover:not(:disabled) {
+        background: var(--accent-strong);
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+        transform: none;
+      }
+
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid rgba(16, 36, 58, 0.16);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--text);
+      }
+
+      .app-shell {
+        width: min(1520px, calc(100vw - 24px));
+        margin: 0 auto;
+        padding: 24px 0 40px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: clamp(1.5rem, 3vw, 2.25rem);
+      }
+
+      .brand p {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
+
+      .account-pill {
+        display: none;
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.74);
+        border: 1px solid var(--panel-border);
+        box-shadow: var(--shadow);
         font-weight: 700;
       }
 
-      .winner-banner.visible {
+      .account-pill.visible {
+        display: inline-flex;
+      }
+
+      .banner-stack {
+        display: grid;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .banner {
+        display: none;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: 1px solid transparent;
+        box-shadow: var(--shadow);
+      }
+
+      .banner.visible {
         display: block;
       }
 
-      .controls {
-        margin-top: 0;
-        display: grid;
-        gap: 10px;
-        grid-auto-flow: column;
-        align-items: center;
+      .banner.toast {
+        background: rgba(159, 39, 39, 0.14);
+        border-color: rgba(159, 39, 39, 0.22);
+        color: #7f1616;
       }
 
-      .controls button,
-      .context-actions button,
-      .build-menu button,
-      .log-toggle,
-      .modal-close,
-      .utility-button {
-        width: 100%;
-        padding: 10px 12px;
-        border: 0;
-        border-radius: 10px;
-        background: #184f87;
-        color: #ffffff;
-        font: inherit;
-        font-weight: 700;
-        cursor: pointer;
+      .banner.notice {
+        background: rgba(24, 79, 135, 0.12);
+        border-color: rgba(24, 79, 135, 0.2);
+        color: #123d69;
       }
 
-      .controls button:disabled,
-      .context-actions button:disabled,
-      .build-menu button:disabled,
-      .log-toggle:disabled,
-      .modal-close:disabled,
-      .utility-button:disabled {
-        opacity: 0.5;
-        cursor: default;
+      .banner.warning {
+        background: rgba(176, 97, 12, 0.14);
+        border-color: rgba(176, 97, 12, 0.22);
+        color: #7c4506;
       }
 
-      .context-actions {
-        margin-top: 0;
-        display: grid;
-        gap: 10px;
-        grid-auto-flow: column;
-        align-items: center;
-      }
-
-      .error-banner {
+      .screen {
         display: none;
-        margin-top: 12px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        background: rgba(140, 25, 25, 0.14);
-        color: #7a1212;
-        font-size: 0.92rem;
       }
 
-      .error-banner.visible {
+      .screen.visible {
         display: block;
       }
 
       .panel {
-        margin-top: 0;
-        padding-top: 0;
-        border-top: 0;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
       }
 
-      .panel-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 10px;
+      .login-panel {
+        width: min(480px, 100%);
+        margin: 40px auto 0;
+        padding: 28px;
       }
 
-      .panel-header h2 {
+      .login-panel h2,
+      .lobby-panel h2,
+      .sidebar-panel h2,
+      .board-panel h2 {
+        margin: 0 0 10px;
+      }
+
+      .login-panel p,
+      .lobby-panel p,
+      .sidebar-panel p,
+      .board-panel p {
         margin: 0;
-        font-size: 1rem;
+        color: var(--muted);
       }
 
-      .panel-subtle {
-        margin: 0;
-        font-size: 0.88rem;
-        color: rgba(16, 36, 58, 0.76);
+      .form-grid {
+        display: grid;
+        gap: 12px;
+        margin-top: 18px;
       }
 
-      .sidebar-handle {
-        display: none;
-        width: 48px;
-        height: 5px;
-        margin: 0 auto 10px;
-        border-radius: 999px;
-        background: rgba(16, 36, 58, 0.18);
-      }
-
-      .utility-row {
-        margin-top: 10px;
+      .button-row {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 10px;
       }
 
-      .log-toggle,
-      .modal-close,
-      .utility-button {
-        width: auto;
+      .form-error {
+        min-height: 20px;
+        margin-top: 12px;
+        color: #8d1e1e;
+        font-size: 0.94rem;
+      }
+
+      .lobby-layout {
+        display: grid;
+        grid-template-columns: minmax(320px, 420px) minmax(320px, 1fr);
+        gap: 18px;
+      }
+
+      .lobby-panel {
+        padding: 24px;
+      }
+
+      .stack {
+        display: grid;
+        gap: 14px;
+      }
+
+      .room-code {
+        padding: 16px;
+        border-radius: 16px;
+        background: rgba(24, 79, 135, 0.08);
+        border: 1px dashed rgba(24, 79, 135, 0.22);
+      }
+
+      .room-code strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 0.9rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .room-code span {
+        font-size: 1.8rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+      }
+
+      .section-label {
+        margin: 0 0 8px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .open-room-list {
+        display: grid;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .open-room {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(16, 36, 58, 0.1);
+      }
+
+      .open-room strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .open-room small {
+        color: var(--muted);
+      }
+
+      .refresh-button,
+      .secondary-button {
+        background: rgba(16, 36, 58, 0.12);
+        color: var(--text);
+      }
+
+      .refresh-button:hover:not(:disabled),
+      .secondary-button:hover:not(:disabled) {
+        background: rgba(16, 36, 58, 0.18);
+      }
+
+      .game-layout {
+        display: grid;
+        grid-template-columns: minmax(320px, 1fr) minmax(780px, 2.4fr);
+        gap: 18px;
+        align-items: start;
+      }
+
+      .sidebar-panel {
+        padding: 20px;
+      }
+
+      .sidebar-section {
+        display: grid;
+        gap: 10px;
+        padding-top: 14px;
+        margin-top: 14px;
+        border-top: 1px solid rgba(16, 36, 58, 0.08);
+      }
+
+      .stat-chip-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .stat-chip {
+        padding: 12px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.76);
+        border: 1px solid rgba(16, 36, 58, 0.08);
+      }
+
+      .stat-chip strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 0.84rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+
+      .stat-chip span {
+        font-size: 1.2rem;
+        font-weight: 700;
+      }
+
+      .player-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 999px;
+        background: rgba(24, 79, 135, 0.1);
+        color: #123d69;
+        font-weight: 700;
+      }
+
+      .status-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(16, 36, 58, 0.08);
+        font-weight: 700;
+      }
+
+      .status-tag.active {
+        background: rgba(43, 123, 82, 0.14);
+        color: #1f6744;
+      }
+
+      .status-tag.waiting {
+        background: rgba(176, 97, 12, 0.12);
+        color: #7c4506;
+      }
+
+      .actions-grid,
+      .build-grid {
+        display: grid;
+        gap: 10px;
+      }
+
+      .actions-grid button,
+      .build-grid button,
+      .open-room button,
+      .button-row button,
+      .stack button {
+        padding: 12px 14px;
+      }
+
+      .board-panel {
+        padding: 20px;
+        display: grid;
+        gap: 14px;
       }
 
       .board-wrap {
         position: relative;
         display: flex;
         justify-content: center;
+        padding-top: 54px;
       }
 
-      .bank-badge {
+      .board-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+
+      .board-header-meta {
+        display: grid;
+        gap: 8px;
+      }
+
+      .board-header-meta h2 {
+        margin-bottom: 0;
+      }
+
+      .bank-row {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: block;
+        pointer-events: none;
+      }
+
+      .bank-card {
         position: absolute;
         top: 0;
         z-index: 3;
@@ -191,422 +432,237 @@
         color: rgba(16, 36, 58, 0.8);
       }
 
-      .bank-badge.player-1 {
-        left: 0;
-      }
-
-      .bank-badge.player-2 {
-        right: 0;
-      }
-
-      .bank-badge.active {
+      .bank-card.active {
         background: #184f87;
         color: #ffffff;
         border-color: rgba(24, 79, 135, 0.5);
       }
 
-      .board-root {
-        margin-top: 54px;
+      .bank-card.player-1 {
+        left: 0;
       }
 
-      .mobile-bottom-bar {
-        position: fixed;
-        right: 16px;
-        bottom: calc(16px + env(safe-area-inset-bottom));
-        z-index: 12;
-        display: flex;
-        align-items: center;
-        gap: 10px;
+      .bank-card.player-2 {
+        right: 0;
       }
 
-      .mobile-action-buttons {
-        display: flex;
-        gap: 8px;
+      .bank-card strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: inherit;
+        opacity: 0.85;
       }
 
-      .mobile-action-buttons button {
-        padding: 12px 16px;
-        border: 0;
-        border-radius: 999px;
-        background: #6b3fa0;
-        color: #ffffff;
-        font: inherit;
+      .bank-card span {
+        font-size: 1rem;
         font-weight: 700;
-        box-shadow: 0 10px 24px rgba(16, 36, 58, 0.24);
-        cursor: pointer;
-        white-space: nowrap;
       }
 
-      .mobile-action-buttons button:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-
-      .mobile-phase-button {
-        display: inline-flex;
-        align-items: center;
+      .bank-phase-row {
+        display: flex;
         justify-content: center;
-        min-width: 168px;
-        padding: 14px 18px;
-        border: 0;
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .phase-chip {
+        padding: 3px 8px;
         border-radius: 999px;
-        background: #184f87;
-        color: #ffffff;
-        font: inherit;
+        background: rgba(16, 36, 58, 0.16);
+        color: rgba(16, 36, 58, 0.6);
+        font-size: 0.66rem;
         font-weight: 700;
-        box-shadow: 0 14px 28px rgba(16, 36, 58, 0.24);
-        cursor: pointer;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
       }
 
-      .floating-utilities {
-        position: fixed;
-        top: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 11;
-        display: flex;
-        gap: 10px;
+      .bank-card.active .phase-chip {
+        background: rgba(255, 255, 255, 0.22);
+        color: rgba(255, 255, 255, 0.62);
       }
 
-      .floating-utilities button {
-        padding: 10px 16px;
-        border: 0;
-        border-radius: 999px;
-        background: rgba(244, 241, 232, 0.96);
-        color: var(--text);
-        font: inherit;
-        font-weight: 700;
-        box-shadow: 0 10px 24px rgba(16, 36, 58, 0.16);
-        cursor: pointer;
+      .bank-card .phase-chip.current {
+        background: rgba(16, 36, 58, 0.2);
+        color: rgba(16, 36, 58, 0.92);
       }
 
-      .floating-banner {
-        position: fixed;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 11;
-        min-width: 220px;
-        max-width: min(80vw, 560px);
+      .bank-card.active .phase-chip.current {
+        background: rgba(255, 255, 255, 0.96);
+        color: #184f87;
       }
 
-      .winner-banner,
-      .error-banner {
-        margin: 0;
-      }
-
-      .winner-banner.floating-banner {
-        top: 16px;
-      }
-
-      .error-banner.floating-banner {
-        top: 64px;
-      }
-
-      .stack-picker-list,
-      .mobile-build-menu-list {
-        margin-top: 16px;
+      .board-grid {
         display: grid;
-        gap: 10px;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.32);
+        padding: 10px;
+        border-radius: 20px;
+        width: fit-content;
+        max-width: 100%;
+        margin: 0 auto;
       }
 
-      .stack-picker-list button,
-      .mobile-build-menu-list button,
-      .build-menu-list button {
-        padding: 14px 16px;
-        font-size: 1.05rem;
-      }
-
-      .build-label-short {
-        display: none;
-      }
-
-      @media (max-width: 480px) {
-        .build-label-full {
-          display: none;
-        }
-        .build-label-short {
-          display: inline;
-        }
-      }
-
-      .settings-section {
-        padding: 12px;
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.76);
-        border: 1px solid rgba(16, 36, 58, 0.1);
-      }
-
-      .settings-section h3 {
-        margin: 0 0 8px;
-        font-size: 0.98rem;
-      }
-
-      .settings-section .log-list {
-        max-height: 200px;
-      }
-
-      #settings-rules-content {
+      .board-row {
         display: grid;
-        gap: 12px;
-      }
-
-      table {
-        border-collapse: collapse;
-        box-shadow: 0 18px 36px rgba(16, 36, 58, 0.18);
-      }
-
-      td {
-        position: relative;
-        width: 84px;
-        height: 84px;
-        min-width: 84px;
-        min-height: 84px;
-        border: 1px solid var(--water-border);
-        background: var(--water);
-        padding: 8px;
-        vertical-align: top;
-      }
-
-      td.island {
-        background: var(--island);
-        border-color: var(--island-border);
-      }
-
-      td.island.owner-1 {
-        background: #3f8a78;
-        border-color: #24584c;
-      }
-
-      td.island.owner-2 {
-        background: #8f5a52;
-        border-color: #5a2f29;
-      }
-
-      td.shipyard {
-        box-shadow: inset 0 0 0 4px var(--shipyard);
-      }
-
-      td.highlight {
-        background: #d6b732;
-        border-color: #8d7315;
-      }
-
-      td.island.highlight {
-        background: #b1a42d;
-        border-color: #756318;
-      }
-
-      td.selected {
-        outline: 3px solid #ffffff;
-        outline-offset: -3px;
-      }
-
-      .tile-coord {
-        display: inline-block;
-        padding: 2px 4px;
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.2);
-        color: #ffffff;
-        font-size: 0.7rem;
-        line-height: 1;
-      }
-
-      .tile-structures {
-        position: absolute;
-        top: 28px;
-        left: 8px;
-        right: 8px;
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
+        grid-template-columns: repeat(9, var(--tile-size));
         gap: 6px;
       }
 
-      .tile-structure,
-      .tile-resource-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 20px;
-        height: 20px;
-        padding: 0 6px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.88);
-        color: #12304d;
-        font-size: 0.68rem;
-        font-weight: 700;
-      }
-
-      .tile-dropped-resources {
-        position: absolute;
-        top: 54px;
-        right: 8px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 22px;
-        height: 22px;
-        padding: 0 6px;
-        border-radius: 999px;
-        background: #f7efe1;
-        color: #7c4d12;
-        font-size: 0.68rem;
-        font-weight: 700;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
-      }
-
-      .tile-stack-badge {
-        position: absolute;
-        top: 54px;
-        left: 8px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 24px;
-        height: 22px;
-        padding: 0 6px;
-        border-radius: 999px;
-        background: rgba(16, 36, 58, 0.82);
+      .tile {
+        width: var(--tile-size);
+        height: var(--tile-size);
+        padding: 6px;
+        border: 2px solid transparent;
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 4px;
         color: #ffffff;
-        font-size: 0.62rem;
-        font-weight: 700;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        overflow: hidden;
       }
 
-      .tile-units {
-        position: absolute;
-        left: 8px;
-        right: 8px;
-        bottom: 8px;
+      .tile.water {
+        background: linear-gradient(180deg, #3d82c8 0%, var(--water) 100%);
+        border-color: var(--water-border);
+      }
+
+      .tile.island {
+        background: linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+        border-color: var(--island-border);
+      }
+
+      .tile.shipyard {
+        box-shadow: inset 0 0 0 3px var(--shipyard);
+      }
+
+      .tile.selected {
+        outline: 3px solid rgba(240, 200, 76, 0.95);
+      }
+
+      .tile.focused {
+        outline: 3px solid rgba(255, 255, 255, 0.92);
+      }
+
+      .tile.move-target {
+        border-color: rgba(240, 200, 76, 0.95);
+        box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.55);
+      }
+
+      .tile.attack-target {
+        border-color: rgba(255, 255, 255, 0.92);
+      }
+
+      .tile.clickable {
+        cursor: pointer;
+      }
+
+      .tile.clickable:hover {
+        transform: translateY(-1px);
+      }
+
+      .tile-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 0.68rem;
+      }
+
+      .tile-top strong {
+        font-size: 0.72rem;
+      }
+
+      .tile-markers {
         display: flex;
         flex-wrap: wrap;
-        gap: 4px;
-        align-items: flex-end;
+        gap: 3px;
       }
 
-      .unit-chip {
-        width: 24px;
-        height: 24px;
+      .marker {
+        padding: 1px 5px;
         border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid rgba(255, 255, 255, 0.85);
-        color: #ffffff;
-        font-size: 0.52rem;
+        background: rgba(255, 255, 255, 0.18);
+        font-size: 0.58rem;
         font-weight: 700;
-        line-height: 1;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-        cursor: pointer;
+      }
+
+      .tile-unit-area {
+        min-height: 0;
+      }
+
+      .unit-chip,
+      .tile-group-button {
+        width: 100%;
+        min-height: 34px;
+        padding: 6px 7px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        text-align: left;
+        font-size: 0.7rem;
+        font-weight: 700;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
       }
 
       .unit-chip.player-1 {
-        background: #2563c9;
+        background: rgba(37, 99, 201, 0.84);
       }
 
       .unit-chip.player-2 {
-        background: #c63d3d;
+        background: rgba(198, 61, 61, 0.84);
       }
 
-      .unit-chip.acted {
-        background: #7d8792;
-        color: rgba(255, 255, 255, 0.8);
-        border-color: rgba(255, 255, 255, 0.55);
-        cursor: default;
-      }
-
-      .unit-chip.active-selection {
-        box-shadow:
-          0 0 0 2px #ffffff,
-          0 2px 6px rgba(0, 0, 0, 0.35);
-      }
-
-      .unit-chip[data-cargo]:after {
-        content: attr(data-cargo);
-        position: absolute;
-        top: -6px;
-        right: -6px;
-        min-width: 14px;
-        height: 14px;
-        padding: 0 3px;
-        border-radius: 999px;
-        background: #f7efe1;
-        color: #7c4d12;
-        font-size: 0.48rem;
-        line-height: 14px;
-        text-align: center;
-        border: 1px solid rgba(0, 0, 0, 0.15);
+      .unit-chip.selected {
+        box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.95);
       }
 
       .unit-chip.attackable {
-        box-shadow:
-          0 0 0 2px #f5de74,
-          0 2px 6px rgba(0, 0, 0, 0.35);
-        cursor: crosshair;
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
       }
 
-      .stack-chip {
-        min-width: 36px;
-        height: 24px;
-        padding: 0 8px;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid rgba(255, 255, 255, 0.85);
-        color: #ffffff;
+      .unit-chip:disabled,
+      .tile-group-button:disabled {
+        opacity: 1;
+        cursor: default;
+      }
+
+      .tile-group-button {
+        display: grid;
+        gap: 3px;
+        background: rgba(16, 36, 58, 0.62);
+      }
+
+      .tile-group-button.attackable {
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+      }
+
+      .tile-group-count {
+        font-size: 0.74rem;
+      }
+
+      .tile-group-summary,
+      .tile-unit-meta {
         font-size: 0.58rem;
-        font-weight: 700;
-        line-height: 1;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-        cursor: pointer;
+        opacity: 0.9;
       }
 
-      .stack-chip.player-1 {
-        background: #2563c9;
-      }
-
-      .stack-chip.player-2 {
-        background: #c63d3d;
-      }
-
-      .build-menu {
-        margin-top: 0;
-        padding-top: 0;
-        border-top: 0;
-        min-width: 260px;
-      }
-
-      .build-menu h2 {
-        margin: 0 0 10px;
-        font-size: 1rem;
-      }
-
-      .build-menu-list {
-        display: grid;
-        gap: 8px;
-      }
-
-      .log-panel h2 {
-        margin: 0 0 10px;
-        font-size: 1rem;
-      }
-
-      .log-list {
-        margin: 0;
-        padding-left: 18px;
-        display: grid;
-        gap: 8px;
-        font-size: 0.9rem;
-        max-height: 260px;
-        overflow: auto;
-      }
-
-      .log-list.hidden {
+      .tile-picker {
         display: none;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.7);
+        border: 1px solid rgba(16, 36, 58, 0.1);
       }
 
-      .log-title.hidden {
-        display: none;
+      .tile-picker.visible {
+        display: grid;
       }
 
       .modal-shell {
@@ -617,6 +673,7 @@
         justify-content: center;
         padding: 20px;
         background: rgba(9, 22, 37, 0.55);
+        z-index: 30;
       }
 
       .modal-shell.visible {
@@ -626,10 +683,10 @@
       .modal-card {
         width: min(720px, 100%);
         max-height: min(80vh, 860px);
-        overflow: auto;
+        overflow: hidden;
         padding: 20px;
         border-radius: 18px;
-        background: var(--panel-bg);
+        background: rgba(244, 241, 232, 0.98);
         box-shadow: 0 24px 48px rgba(9, 22, 37, 0.28);
       }
 
@@ -645,292 +702,568 @@
         font-size: 1.15rem;
       }
 
-      .rules-grid {
+      .stack-picker-list {
         margin-top: 16px;
         display: grid;
+        gap: 10px;
+      }
+
+      .stack-picker-list button {
+        padding: 14px 16px;
+      }
+
+      .tile-picker-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         gap: 12px;
       }
 
-      .rules-card {
-        padding: 12px;
+      .tile-picker-title {
+        display: grid;
+        gap: 4px;
+      }
+
+      .tile-picker-title strong {
+        font-size: 0.96rem;
+      }
+
+      .tile-picker-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+      }
+
+      .picker-unit-button {
+        padding: 10px 12px;
         border-radius: 14px;
-        background: rgba(255, 255, 255, 0.76);
-        border: 1px solid rgba(16, 36, 58, 0.1);
+        text-align: left;
       }
 
-      .rules-card h3 {
-        margin: 0 0 8px;
-        font-size: 0.98rem;
+      .picker-unit-button.player-1 {
+        background: rgba(37, 99, 201, 0.88);
       }
 
-      .rules-card p {
+      .picker-unit-button.player-2 {
+        background: rgba(198, 61, 61, 0.88);
+      }
+
+      .capture-action-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .capture-action-list.hidden {
+        display: none;
+      }
+
+      .picker-unit-button.selected {
+        box-shadow: inset 0 0 0 2px rgba(240, 200, 76, 0.95);
+      }
+
+      .picker-unit-button.attackable {
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+      }
+
+      .picker-unit-button:disabled {
+        opacity: 0.7;
+      }
+
+      .log-list {
         margin: 0;
-        font-size: 0.88rem;
-        line-height: 1.45;
+        padding-left: 18px;
+        display: grid;
+        gap: 8px;
       }
 
-      .rules-card p + p {
-        margin-top: 6px;
+      .log-list li {
+        color: var(--muted);
       }
 
-      .error {
+      .empty-state {
         padding: 16px;
-        border-radius: 12px;
-        background: rgba(140, 25, 25, 0.1);
-        color: #7a1212;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.66);
+        border: 1px dashed rgba(16, 36, 58, 0.14);
+        color: var(--muted);
       }
 
-      @media (max-width: 900px) {
-        .layout {
+      .winner-box {
+        display: none;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 16px;
+        background: rgba(159, 39, 39, 0.12);
+        border: 1px solid rgba(159, 39, 39, 0.18);
+      }
+
+      .winner-box.visible {
+        display: grid;
+      }
+
+      .winner-box strong {
+        font-size: 1.1rem;
+      }
+
+      .hint {
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+
+      #game-rules-button,
+      #game-settings-button {
+        display: none;
+      }
+
+      body[data-screen="game"] .topbar,
+      body[data-screen="game"] .banner-stack {
+        display: none;
+      }
+
+      body[data-screen="game"] .app-shell {
+        width: min(1560px, calc(100vw - 32px));
+        padding: 16px 0;
+      }
+
+      body[data-screen="game"] .game-layout {
+        grid-template-columns: 1fr;
+      }
+
+      body[data-screen="game"] .sidebar-panel {
+        position: static;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        pointer-events: none;
+      }
+
+      body[data-screen="game"] .sidebar-panel > .stack {
+        display: contents;
+      }
+
+      body[data-screen="game"] .sidebar-panel h2,
+      body[data-screen="game"] .sidebar-panel .section-label,
+      body[data-screen="game"] #room-label,
+      body[data-screen="game"] .stat-chip-row,
+      body[data-screen="game"] .player-indicator,
+      body[data-screen="game"] .status-tag {
+        display: none;
+      }
+
+      body[data-screen="game"] .game-rules-button,
+      body[data-screen="game"] .game-settings-button,
+      body[data-screen="game"] .actions-grid,
+      body[data-screen="game"] .floating-build-panel,
+      body[data-screen="game"] #winner-box {
+        position: fixed;
+        z-index: 14;
+        pointer-events: auto;
+      }
+
+      body[data-screen="game"] .game-rules-button,
+      body[data-screen="game"] .game-settings-button {
+        top: 16px;
+        box-shadow: 0 10px 24px rgba(16, 36, 58, 0.16);
+        background: rgba(244, 241, 232, 0.94);
+        border: 1px solid rgba(16, 36, 58, 0.12);
+      }
+
+      body[data-screen="game"] .game-rules-button {
+        right: 126px;
+        color: var(--text);
+        border-radius: 999px;
+        padding: 10px 14px;
+      }
+
+      body[data-screen="game"] .game-settings-button {
+        right: 16px;
+        color: var(--text);
+        border-radius: 999px;
+        padding: 10px 14px;
+      }
+
+      body[data-screen="game"] .actions-grid {
+        right: 16px;
+        bottom: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: auto;
+      }
+
+      body[data-screen="game"] .actions-grid button {
+        width: auto;
+        min-width: 160px;
+        border-radius: 999px;
+        box-shadow: 0 12px 24px rgba(16, 36, 58, 0.18);
+      }
+
+      body[data-screen="game"] .actions-grid .secondary-button {
+        background: rgba(244, 241, 232, 0.96);
+        color: var(--text);
+      }
+
+      body[data-screen="game"] .actions-grid .secondary-button:hover:not(:disabled) {
+        background: rgba(232, 225, 214, 0.98);
+      }
+
+      body[data-screen="game"] .floating-build-panel {
+        left: 16px;
+        bottom: 16px;
+        width: min(320px, calc(100vw - 32px));
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(244, 241, 232, 0.96);
+        border: 1px solid rgba(16, 36, 58, 0.12);
+        box-shadow: 0 16px 32px rgba(16, 36, 58, 0.18);
+      }
+
+      body[data-screen="game"] .floating-build-panel + .floating-build-panel {
+        bottom: 196px;
+      }
+
+      body[data-screen="game"] .floating-build-panel .section-label {
+        display: block;
+        margin-bottom: 10px;
+      }
+
+      body[data-screen="game"] .floating-build-panel.hidden {
+        display: none;
+      }
+
+      body[data-screen="game"] #winner-box {
+        top: 112px;
+        right: 16px;
+        width: min(320px, calc(100vw - 32px));
+        background: rgba(255, 247, 247, 0.96);
+      }
+
+      body[data-screen="game"] .board-panel {
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+      }
+
+      body[data-screen="game"] {
+        overflow: hidden;
+      }
+
+      body[data-screen="game"] .board-header {
+        display: none;
+      }
+
+      @media (max-width: 1120px) {
+        :root {
+          --tile-size: 64px;
+        }
+
+        .lobby-layout,
+        .game-layout {
           grid-template-columns: 1fr;
-          gap: 12px;
-          width: min(100vw, 760px);
+        }
+      }
+
+      @media (max-width: 720px) {
+        :root {
+          --tile-size: 52px;
         }
 
-        .board-wrap {
-          width: 100%;
-          overflow: auto;
-          justify-content: flex-start;
-          padding-bottom: 72px;
+        .app-shell {
+          width: min(100vw - 16px, 100%);
+          padding-top: 16px;
         }
 
-        .bank-badge {
+        .topbar {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .login-panel,
+        .lobby-panel,
+        .sidebar-panel,
+        .board-panel {
+          padding: 18px;
+        }
+
+        .button-row,
+        .bank-row,
+        .stat-chip-row {
+          grid-template-columns: 1fr;
+        }
+
+        .bank-card {
           min-width: 104px;
           padding: 7px 9px;
           font-size: 0.72rem;
         }
 
-        .board-root {
-          margin-top: 40px;
+        .tile {
+          padding: 5px;
         }
 
-        table {
-          margin: 0 auto;
+        .marker {
+          font-size: 0.54rem;
         }
 
-        td {
-          width: 44px;
-          height: 44px;
-          min-width: 44px;
-          min-height: 44px;
-          padding: 4px;
+        .tile-picker-grid {
+          grid-template-columns: 1fr;
         }
 
-        .tile-coord,
-        .tile-structures,
-        .tile-dropped-resources,
-        .tile-stack-badge {
-          display: none;
+        body[data-screen="game"] .app-shell {
+          width: min(100vw, calc(100vw - 16px));
+          padding-top: 10px;
         }
 
-        .tile-units {
-          left: 4px;
-          right: 4px;
-          bottom: 4px;
-          gap: 3px;
-        }
-
-        .unit-chip {
-          width: 18px;
-          height: 18px;
-          font-size: 0.42rem;
-        }
-
-        .unit-chip[data-cargo]:after {
-          top: -4px;
-          right: -4px;
-          min-width: 10px;
-          height: 10px;
-          padding: 0 2px;
-          font-size: 0.38rem;
-          line-height: 10px;
-        }
-
-        .mobile-phase-button {
-          min-width: 156px;
-          padding: 12px 16px;
-        }
-
-        .floating-utilities {
-          display: none;
-        }
-
-        .floating-banner {
+        body[data-screen="game"] .game-rules-button {
+          left: 114px;
+          right: auto;
           top: 10px;
-          max-width: calc(100vw - 24px);
         }
 
-        .error-banner.floating-banner {
-          top: 56px;
+        body[data-screen="game"] .game-settings-button {
+          left: 16px;
+          right: auto;
+          top: 10px;
+        }
+
+        body[data-screen="game"] .floating-build-panel {
+          width: calc(100vw - 32px);
+          left: 16px;
+          right: 16px;
+          bottom: 86px;
+        }
+
+        body[data-screen="game"] .floating-build-panel + .floating-build-panel {
+          bottom: 248px;
+        }
+
+        body[data-screen="game"] .actions-grid {
+          left: 16px;
+          right: 16px;
+          bottom: 12px;
+          flex-direction: row;
+          justify-content: space-between;
+        }
+
+        body[data-screen="game"] .actions-grid button {
+          min-width: 0;
+          flex: 1;
+        }
+
+        body[data-screen="game"] #winner-box {
+          top: 104px;
+          left: 16px;
+          right: 16px;
+          width: auto;
         }
       }
     </style>
   </head>
   <body>
-    <div class="layout">
-      <aside class="sidebar">
-        <div class="sidebar-handle" aria-hidden="true"></div>
-        <h1>Naval Warfare</h1>
-        <div class="controls panel">
-          <button id="phase-advance-button" type="button">Proceed to Build Phase</button>
-          <div class="utility-row">
-            <button id="toggle-log-button" class="utility-button" type="button">Show Log</button>
-            <button id="open-rules-button" class="utility-button" type="button">Rules</button>
-          </div>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>Naval Warfare: Strike Groups</h1>
+          <p>Server-authoritative multiplayer. The browser renders state and sends player intent.</p>
         </div>
-        <div id="context-actions" class="context-actions"></div>
-        <section id="build-menu" class="build-menu">
-          <h2>Build Menu</h2>
-          <div id="build-menu-list" class="build-menu-list"></div>
-        </section>
-        <section class="log-panel panel">
-          <div class="panel-header">
-            <h2 id="log-title" class="log-title hidden">Report Log</h2>
-          </div>
-          <ol id="log-list" class="log-list"></ol>
-        </section>
-      </aside>
+        <div id="account-pill" class="account-pill"></div>
+      </header>
 
-      <main class="board-wrap">
-        <div id="player-1-bank" class="bank-badge player-1">Player 1: 0 coins</div>
-        <div id="player-2-bank" class="bank-badge player-2">Player 2: 0 coins</div>
-        <div id="board-root" class="board-root">Loading map...</div>
-      </main>
-    </div>
-    <div class="floating-utilities">
-      <button id="floating-settings-button" type="button">Settings</button>
-    </div>
-    <div class="mobile-bottom-bar">
-      <div id="mobile-action-buttons" class="mobile-action-buttons"></div>
-      <button id="mobile-phase-button" class="mobile-phase-button" type="button">Proceed to Build Phase</button>
-    </div>
-    <div id="rules-modal" class="modal-shell" aria-hidden="true">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
-        <div class="modal-top">
-          <div>
-            <h2 id="rules-modal-title">Rules Reference</h2>
-            <p class="panel-subtle">Quick reminders for pieces, movement, cargo, capture, and attack flow.</p>
-          </div>
-          <button id="close-rules-button" class="modal-close" type="button">Close</button>
-        </div>
-        <div id="rules-content" class="rules-grid"></div>
+      <div class="banner-stack">
+        <div id="toast-banner" class="banner toast"></div>
+        <div id="connection-banner" class="banner warning"></div>
+        <div id="player-left-banner" class="banner notice"></div>
       </div>
-    </div>
-    <div id="build-modal" class="modal-shell" aria-hidden="true">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="build-modal-title">
-        <div class="modal-top">
-          <div>
-            <h2 id="build-modal-title">Build</h2>
-            <p class="panel-subtle">Choose what to build, then end the turn with the floating button.</p>
-          </div>
-        </div>
-        <div id="mobile-build-menu-list" class="mobile-build-menu-list"></div>
-      </div>
-    </div>
-    <div id="settings-modal" class="modal-shell" aria-hidden="true">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
-        <div class="modal-top">
-          <h2 id="settings-modal-title">Settings</h2>
-          <button id="close-settings-button" class="modal-close" type="button">Close</button>
-        </div>
-        <div id="settings-content" class="rules-grid">
-          <div class="settings-section">
-            <h3>Report Log</h3>
-            <ol id="settings-log-list" class="log-list"></ol>
-          </div>
-          <div class="settings-section">
-            <h3>Rules Reference</h3>
-            <p class="panel-subtle">Quick reminders for pieces, movement, cargo, capture, and attack flow.</p>
-          </div>
-          <div id="settings-rules-content"></div>
-        </div>
-      </div>
-    </div>
-    <div id="log-modal" class="modal-shell" aria-hidden="true">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="log-modal-title">
-        <div class="modal-top">
-          <div>
-            <h2 id="log-modal-title">Report Log</h2>
-          </div>
-          <button id="close-log-button" class="modal-close" type="button">Close</button>
-        </div>
-        <ol id="log-modal-list" class="log-list"></ol>
-      </div>
-    </div>
-    <div id="stack-picker-modal" class="modal-shell" aria-hidden="true">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stack-picker-title">
-        <div class="modal-top">
-          <div>
-            <h2 id="stack-picker-title">Choose Piece</h2>
-            <p id="stack-picker-subtitle" class="panel-subtle">Tap a piece from this stack.</p>
-          </div>
-          <button id="close-stack-picker-button" class="modal-close" type="button">Close</button>
-        </div>
-        <div id="stack-picker-list" class="stack-picker-list"></div>
-      </div>
-    </div>
-    <div id="winner-banner" class="winner-banner floating-banner"></div>
-    <div id="error-banner" class="error-banner floating-banner"></div>
 
-    <script src="../shared/movement.js"></script>
-    <script>
-      const boardRoot = document.getElementById('board-root');
-      const sidebar = document.querySelector('.sidebar');
-      const player1BankLabel = document.getElementById('player-1-bank');
-      const player2BankLabel = document.getElementById('player-2-bank');
-      const winnerBanner = document.getElementById('winner-banner');
-      const logList = document.getElementById('log-list');
-      const logTitle = document.getElementById('log-title');
-      const phaseAdvanceButton = document.getElementById('phase-advance-button');
-      const mobilePhaseButton = document.getElementById('mobile-phase-button');
-      const mobileActionButtons = document.getElementById('mobile-action-buttons');
-      const floatingSettingsButton = document.getElementById('floating-settings-button');
-      const settingsModal = document.getElementById('settings-modal');
-      const closeSettingsButton = document.getElementById('close-settings-button');
-      const settingsLogList = document.getElementById('settings-log-list');
-      const settingsRulesContent = document.getElementById('settings-rules-content');
-      const contextActions = document.getElementById('context-actions');
-      const errorBanner = document.getElementById('error-banner');
-      const buildMenu = document.getElementById('build-menu');
-      const buildMenuList = document.getElementById('build-menu-list');
-      const toggleLogButton = document.getElementById('toggle-log-button');
-      const openRulesButton = document.getElementById('open-rules-button');
-      const rulesModal = document.getElementById('rules-modal');
-      const closeRulesButton = document.getElementById('close-rules-button');
-      const rulesContent = document.getElementById('rules-content');
-      const buildModal = document.getElementById('build-modal');
-      const mobileBuildMenuList = document.getElementById('mobile-build-menu-list');
-      const logModal = document.getElementById('log-modal');
-      const closeLogButton = document.getElementById('close-log-button');
-      const logModalList = document.getElementById('log-modal-list');
-      const stackPickerModal = document.getElementById('stack-picker-modal');
-      const stackPickerSubtitle = document.getElementById('stack-picker-subtitle');
-      const stackPickerList = document.getElementById('stack-picker-list');
-      const closeStackPickerButton = document.getElementById('close-stack-picker-button');
-      const movement = globalThis.NavalMovement;
-      let currentMapData = null;
-      let currentUnitRules = null;
-      let currentConfig = null;
-      let currentGameState = null;
-      let selectedUnitId = null;
-      let selectedMoveGroupIds = null;
-      let highlightedMoves = [];
-      let attackableTargetIds = [];
-      let uiError = '';
-      let isReportLogVisible = false;
-      let convoyMode = false;
+      <section id="login-screen" class="screen visible">
+        <div class="panel login-panel">
+          <h2>Login</h2>
+          <p>Sign in or create an account to enter the multiplayer lobby.</p>
+
+          <div class="form-grid">
+            <input id="username-input" type="text" placeholder="Username" maxlength="20" />
+            <input id="password-input" type="password" placeholder="Password" maxlength="128" />
+            <div class="button-row">
+              <button id="login-button" type="button">Login</button>
+              <button id="register-button" type="button">Register</button>
+            </div>
+          </div>
+
+          <div id="auth-error" class="form-error"></div>
+        </div>
+      </section>
+
+      <section id="lobby-screen" class="screen">
+        <div class="lobby-layout">
+          <div class="panel lobby-panel">
+            <div class="stack">
+              <div>
+                <h2>Lobby</h2>
+                <p>Create a room, join by code, or jump into an open room.</p>
+              </div>
+
+              <button id="create-room-button" type="button">Create Room</button>
+
+              <div id="share-room-box" class="room-code" style="display: none">
+                <strong>Share this code</strong>
+                <span id="share-room-code"></span>
+              </div>
+
+              <div>
+                <div class="section-label">Join by Code</div>
+                <div class="form-grid">
+                  <input
+                    id="join-room-input"
+                    type="text"
+                    maxlength="6"
+                    placeholder="Enter room code"
+                    style="text-transform: uppercase"
+                  />
+                  <div class="button-row">
+                    <button id="join-room-button" type="button">Join Room</button>
+                    <button id="refresh-rooms-button" class="refresh-button" type="button">
+                      Refresh Rooms
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel lobby-panel">
+            <div class="section-label">Your Games</div>
+            <p>Jump back into any match you already have going.</p>
+            <div id="active-game-list" class="open-room-list"></div>
+
+            <div class="section-label" style="margin-top: 18px">Open Rooms</div>
+            <p>Waiting rooms are public and do not include full game state.</p>
+            <div id="open-room-list" class="open-room-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="game-screen" class="screen">
+        <div class="game-layout">
+          <main class="panel board-panel">
+            <div class="board-header">
+              <div class="board-header-meta">
+                <h2>Battlefield</h2>
+                <p>The client renders server state and sends intent. Invalid actions are rejected by the server.</p>
+              </div>
+            </div>
+
+            <div class="board-wrap">
+              <div class="bank-row">
+                <div id="player1-bank-card" class="bank-card player-1">
+                  <strong>Player 1 Bank</strong>
+                  <span id="player1-bank-label">0</span>
+                  <div class="bank-phase-row">
+                    <span id="player1-action-phase" class="phase-chip">Action</span>
+                    <span id="player1-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+                <div id="player2-bank-card" class="bank-card player-2">
+                  <strong>Player 2 Bank</strong>
+                  <span id="player2-bank-label">0</span>
+                  <div class="bank-phase-row">
+                    <span id="player2-action-phase" class="phase-chip">Action</span>
+                    <span id="player2-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+              </div>
+              <div id="board-grid" class="board-grid"></div>
+            </div>
+          </main>
+
+          <div class="actions-grid">
+            <div id="capture-action-list" class="capture-action-list hidden"></div>
+            <button id="end-turn-button" type="button">End Phase</button>
+            <button id="return-lobby-button" class="secondary-button" type="button">
+              Return to Lobby
+            </button>
+          </div>
+
+          <div id="build-units-panel" class="floating-build-panel hidden">
+            <div class="section-label">Build Units</div>
+            <div id="build-unit-list" class="build-grid"></div>
+          </div>
+
+          <div id="build-structures-panel" class="floating-build-panel hidden">
+            <div class="section-label">Build Structures</div>
+            <div id="build-structure-list" class="build-grid"></div>
+          </div>
+
+          <div id="winner-box" class="winner-box">
+            <strong id="winner-text"></strong>
+            <p>Play Again?</p>
+            <button id="winner-return-button" type="button">Back to Lobby</button>
+          </div>
+        </div>
+      </section>
+
+      <button id="game-rules-button" class="game-rules-button secondary-button" type="button">
+        Rules
+      </button>
+      <button id="game-settings-button" class="game-settings-button secondary-button" type="button">
+        Settings
+      </button>
+
+      <div id="rules-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="rules-title">Rules</h2>
+              <p class="hint">Quick reminders for the flow.</p>
+            </div>
+            <button id="close-rules-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="stack-picker-list">
+            <div class="empty-state">Select a unit, move on highlighted tiles, then attack highlighted enemies if available.</div>
+            <div class="empty-state">Aircraft can move, attack once, then finish their remaining movement.</div>
+            <div class="empty-state">Stacked tiles open a chooser so you can pick exactly which unit to act with.</div>
+            <div class="empty-state">Build units at your shipyard and build docks or towers on islands you own.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="settings-title">Settings</h2>
+              <p class="hint">Quick controls and recent events.</p>
+            </div>
+            <button id="close-settings-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="stack-picker-list">
+            <button id="settings-return-lobby-button" class="secondary-button" type="button">Return to Lobby</button>
+            <div>
+              <h3 style="margin: 0 0 10px">Recent Log</h3>
+              <ol id="log-list" class="log-list"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="stack-picker-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stack-picker-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="stack-picker-title">Choose Piece</h2>
+              <p id="stack-picker-subtitle" class="hint">Pick one unit from this group.</p>
+            </div>
+            <button id="close-stack-picker-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div id="stack-picker-list" class="stack-picker-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module">
       const UNIT_LABELS = {
-        carrier: 'CV',
-        destroyer: 'DD',
-        submarine: 'SS',
-        amphibious: 'AP',
-        plane: 'PL',
-        helicopter: 'HE',
-        tower: 'TW',
-        dock: 'DK',
-      };
-
-      const UNIT_FULL_NAMES = {
         carrier: 'Carrier',
         destroyer: 'Destroyer',
         submarine: 'Submarine',
@@ -941,196 +1274,479 @@
         dock: 'Dock',
       };
 
-      const EXTRA_UNIT_RULES = {
-        dock: {
-          hp: 2,
-          cost: 2,
-          range: 0,
-          attackDice: 0,
-          counterattackDice: 0,
-          isStructure: true,
-        },
+      const UNIT_ABBREVIATIONS = {
+        carrier: 'CV',
+        destroyer: 'DD',
+        submarine: 'SS',
+        amphibious: 'AP',
+        plane: 'PL',
+        helicopter: 'HE',
+        tower: 'TW',
+        dock: 'DK',
       };
 
-      async function loadJson(path) {
-        const response = await fetch(path);
-        if (!response.ok) {
-          throw new Error(`Unable to load ${path} (${response.status})`);
-        }
+      const loginScreen = document.getElementById('login-screen');
+      const lobbyScreen = document.getElementById('lobby-screen');
+      const gameScreen = document.getElementById('game-screen');
+      const accountPill = document.getElementById('account-pill');
+      const authError = document.getElementById('auth-error');
+      const usernameInput = document.getElementById('username-input');
+      const passwordInput = document.getElementById('password-input');
+      const loginButton = document.getElementById('login-button');
+      const registerButton = document.getElementById('register-button');
+      const toastBanner = document.getElementById('toast-banner');
+      const connectionBanner = document.getElementById('connection-banner');
+      const playerLeftBanner = document.getElementById('player-left-banner');
+      const createRoomButton = document.getElementById('create-room-button');
+      const joinRoomInput = document.getElementById('join-room-input');
+      const joinRoomButton = document.getElementById('join-room-button');
+      const refreshRoomsButton = document.getElementById('refresh-rooms-button');
+      const activeGameList = document.getElementById('active-game-list');
+      const openRoomList = document.getElementById('open-room-list');
+      const shareRoomBox = document.getElementById('share-room-box');
+      const shareRoomCode = document.getElementById('share-room-code');
+      const captureActionList = document.getElementById('capture-action-list');
+      const endTurnButton = document.getElementById('end-turn-button');
+      const returnLobbyButton = document.getElementById('return-lobby-button');
+      const buildUnitList = document.getElementById('build-unit-list');
+      const buildStructureList = document.getElementById('build-structure-list');
+      const buildUnitsPanel = document.getElementById('build-units-panel');
+      const buildStructuresPanel = document.getElementById('build-structures-panel');
+      const winnerBox = document.getElementById('winner-box');
+      const winnerText = document.getElementById('winner-text');
+      const winnerReturnButton = document.getElementById('winner-return-button');
+      const player1BankCard = document.getElementById('player1-bank-card');
+      const player2BankCard = document.getElementById('player2-bank-card');
+      const player1BankLabel = document.getElementById('player1-bank-label');
+      const player2BankLabel = document.getElementById('player2-bank-label');
+      const player1ActionPhase = document.getElementById('player1-action-phase');
+      const player1BuildPhase = document.getElementById('player1-build-phase');
+      const player2ActionPhase = document.getElementById('player2-action-phase');
+      const player2BuildPhase = document.getElementById('player2-build-phase');
+      const boardGrid = document.getElementById('board-grid');
+      const gameRulesButton = document.getElementById('game-rules-button');
+      const gameSettingsButton = document.getElementById('game-settings-button');
+      const rulesModal = document.getElementById('rules-modal');
+      const closeRulesButton = document.getElementById('close-rules-button');
+      const settingsModal = document.getElementById('settings-modal');
+      const closeSettingsButton = document.getElementById('close-settings-button');
+      const settingsReturnLobbyButton = document.getElementById('settings-return-lobby-button');
+      const stackPickerModal = document.getElementById('stack-picker-modal');
+      const stackPickerSubtitle = document.getElementById('stack-picker-subtitle');
+      const stackPickerList = document.getElementById('stack-picker-list');
+      const closeStackPickerButton = document.getElementById('close-stack-picker-button');
+      const logList = document.getElementById('log-list');
 
-        return response.json();
+      let authToken = null;
+      let authUsername = null;
+      let localPlayerNumber = null;
+      let currentRoomId = null;
+      let pendingJoinRoomId = null;
+      let currentGameState = null;
+      let currentPlayerNames = { 1: null, 2: null };
+      let currentMapData = null;
+      let currentConfig = null;
+      let currentUnitRules = null;
+      let socket = null;
+      let selectedUnitId = null;
+      let focusedTile = null;
+      let toastTimer = null;
+      const AUTH_STORAGE_KEY = 'naval-warfare-auth';
+
+      function showScreen(screenName) {
+        document.body.dataset.screen = screenName;
+        loginScreen.classList.toggle('visible', screenName === 'login');
+        lobbyScreen.classList.toggle('visible', screenName === 'lobby');
+        gameScreen.classList.toggle('visible', screenName === 'game');
+        if (screenName !== 'game') {
+          currentPlayerNames = { 1: null, 2: null };
+          closeRulesModal();
+          closeSettingsModal();
+          closeStackPicker();
+        }
       }
 
-      async function initGameState() {
+      function setAccountPill() {
+        if (authUsername) {
+          accountPill.textContent = authUsername;
+          accountPill.classList.add('visible');
+        } else {
+          accountPill.textContent = '';
+          accountPill.classList.remove('visible');
+        }
+      }
+
+      function setAuthError(message) {
+        authError.textContent = message || '';
+      }
+
+      function showToast(message) {
+        if (toastTimer) {
+          window.clearTimeout(toastTimer);
+        }
+
+        toastBanner.textContent = message;
+        toastBanner.classList.add('visible');
+
+        toastTimer = window.setTimeout(() => {
+          toastBanner.classList.remove('visible');
+          toastBanner.textContent = '';
+        }, 3000);
+      }
+
+      function setConnectionBanner(message) {
+        connectionBanner.textContent = message || '';
+        connectionBanner.classList.toggle('visible', Boolean(message));
+      }
+
+      function setPlayerLeftBanner(message) {
+        playerLeftBanner.textContent = message || '';
+        playerLeftBanner.classList.toggle('visible', Boolean(message));
+      }
+
+      function generateRoomId() {
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let roomId = '';
+
+        for (let index = 0; index < 6; index += 1) {
+          roomId += alphabet[Math.floor(Math.random() * alphabet.length)];
+        }
+
+        return roomId;
+      }
+
+      async function fetchJson(url, options) {
+        const headers = new Headers(options?.headers || {});
+        if (authToken && !headers.has('Authorization')) {
+          headers.set('Authorization', `Bearer ${authToken}`);
+        }
+
+        const response = await fetch(url, {
+          ...options,
+          headers,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Request failed');
+        }
+
+        return data;
+      }
+
+      function persistAuth() {
+        if (authToken && authUsername) {
+          localStorage.setItem(
+            AUTH_STORAGE_KEY,
+            JSON.stringify({ token: authToken, username: authUsername }),
+          );
+          return;
+        }
+
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+
+      function clearPersistedAuth() {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+
+      async function restoreSession() {
+        const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+        if (!saved) {
+          return false;
+        }
+
+        try {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed?.token !== 'string' || typeof parsed?.username !== 'string') {
+            clearPersistedAuth();
+            return false;
+          }
+
+          authToken = parsed.token;
+          authUsername = parsed.username;
+          const session = await fetchJson('/session');
+          authUsername = session.username;
+          persistAuth();
+          setAccountPill();
+          showScreen('lobby');
+          await loadOpenRooms();
+          return true;
+        } catch {
+          authToken = null;
+          authUsername = null;
+          clearPersistedAuth();
+          setAccountPill();
+          return false;
+        }
+      }
+
+      async function loadRules() {
         const [mapData, unitRules, config] = await Promise.all([
-          loadJson('../rules/map.json'),
-          loadJson('../rules/units.json'),
-          loadJson('../rules/config.json'),
+          fetchJson('/rules/map.json'),
+          fetchJson('/rules/units.json'),
+          fetchJson('/rules/config.json'),
         ]);
+
         currentMapData = mapData;
         currentUnitRules = unitRules;
         currentConfig = config;
-        const counters = new Map();
-        const units = [];
+      }
 
-        function nextUnitId(owner, type) {
-          const counterKey = `${owner}-${type}`;
-          const index = counters.get(counterKey) || 0;
-          counters.set(counterKey, index + 1);
-          return `p${owner}-${type}-${index}`;
-        }
+      async function authenticate(endpoint) {
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value;
 
-        function createUnit(owner, type, row, col) {
-          const rule = unitRules[type];
-          if (!rule) {
-            throw new Error(`Missing unit rule for "${type}"`);
-          }
+        setAuthError('');
 
-          return {
-            id: nextUnitId(owner, type),
-            type,
-            owner,
-            hp: rule.hp,
-            maxHp: rule.hp,
-            row,
-            col,
-            cargo: 0,
-            hasActed: false,
-            isAircraft: Boolean(rule.isAircraft),
-          };
-        }
-
-        function addStartingForce(owner, entries) {
-          entries.forEach((entry) => {
-            units.push(createUnit(owner, entry.type, entry.row, entry.col));
-
-            if (entry.type === 'carrier') {
-              for (let index = 0; index < mapData.carrierStartingPlanes; index += 1) {
-                units.push(createUnit(owner, 'plane', entry.row, entry.col));
-              }
-            }
-
-            if (entry.type === 'amphibious') {
-              for (let index = 0; index < mapData.amphStartingHelicopters; index += 1) {
-                units.push(createUnit(owner, 'helicopter', entry.row, entry.col));
-              }
-            }
+        try {
+          const data = await fetchJson(`/${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
           });
+
+          authToken = data.token;
+          authUsername = data.username;
+          persistAuth();
+          setAccountPill();
+          showScreen('lobby');
+          await loadOpenRooms();
+        } catch (error) {
+          setAuthError(error.message);
+        }
+      }
+
+      function ensureSocket() {
+        if (socket) {
+          socket.auth = { token: authToken };
+          if (!socket.connected) {
+            socket.connect();
+          }
+          return socket;
         }
 
-        addStartingForce(1, mapData.startingUnits.player1);
-        addStartingForce(2, mapData.startingUnits.player2);
-
-        const grid = Array.from({ length: mapData.gridSize }, () =>
-          Array.from({ length: mapData.gridSize }, () => 0)
-        );
-
-        const islands = mapData.islands.map((island) => {
-          grid[island.row][island.col] = 1;
-
-          return {
-            row: island.row,
-            col: island.col,
-            value: island.value,
-            owner: null,
-            hasDock: false,
-            hasTower: false,
-            storedResources: 0,
-          };
+        socket = io({
+          autoConnect: false,
+          auth: { token: authToken },
+          reconnection: true,
         });
 
-        return {
-          turn: 1,
-          activePlayer: 1,
-          phase: 'action',
-          players: {
-            1: { bank: mapData.startingResources },
-            2: { bank: mapData.startingResources },
-          },
-          units,
-          islands,
-          droppedResources: [],
-          grid,
-          log: [],
-          winner: null,
-        };
+        socket.on('connect', () => {
+          setConnectionBanner('');
+
+          if (pendingJoinRoomId) {
+            socket.emit('join_room', { roomId: pendingJoinRoomId });
+          }
+        });
+
+        socket.on('disconnect', () => {
+          if (currentRoomId) {
+            setConnectionBanner('Connection lost. Attempting to reconnect...');
+            pendingJoinRoomId = currentRoomId;
+          }
+        });
+
+        socket.on('connect_error', (error) => {
+          const message = error?.message === 'Unauthorized'
+            ? 'Unauthorized. Please log in again.'
+            : `Connection failed: ${error?.message || 'Unknown error'}`;
+
+          if (error?.message === 'Unauthorized') {
+            authToken = null;
+            authUsername = null;
+            localPlayerNumber = null;
+            currentRoomId = null;
+            pendingJoinRoomId = null;
+            currentGameState = null;
+            focusedTile = null;
+            clearPersistedAuth();
+            setAccountPill();
+            setAuthError('Your session expired. Please log in again.');
+            showScreen('login');
+          }
+
+          setConnectionBanner(message);
+        });
+
+        socket.on('room_ready', ({ playerNumber, roomId, playerNames }) => {
+          localPlayerNumber = playerNumber;
+          currentRoomId = roomId || pendingJoinRoomId;
+          pendingJoinRoomId = currentRoomId;
+          currentPlayerNames = playerNames || currentPlayerNames;
+          shareRoomCode.textContent = currentRoomId;
+          shareRoomBox.style.display = currentRoomId ? 'block' : 'none';
+          setPlayerLeftBanner('');
+          showToast('Room Ready.');
+          showScreen('game');
+        });
+
+        socket.on('game_state', ({ state, playerNames }) => {
+          currentGameState = state;
+          currentPlayerNames = playerNames || currentPlayerNames;
+
+          if (
+            selectedUnitId &&
+            !state.units.some((unit) => unit.id === selectedUnitId && unit.owner === localPlayerNumber)
+          ) {
+            selectedUnitId = null;
+          }
+
+          if (
+            focusedTile &&
+            !state.units.some((unit) => unit.row === focusedTile.row && unit.col === focusedTile.col)
+          ) {
+            focusedTile = null;
+          }
+
+          setPlayerLeftBanner('');
+          renderGame(state);
+        });
+
+        socket.on('game_error', ({ message }) => {
+          showToast(message);
+        });
+
+        socket.on('player_left', () => {
+          setPlayerLeftBanner('Opponent disconnected. Waiting for them to rejoin...');
+        });
+
+        socket.connect();
+        return socket;
       }
 
-      function renderSidebar(gameState) {
-        player1BankLabel.textContent = `Player 1: ${gameState.players[1].bank} coins`;
-        player2BankLabel.textContent = `Player 2: ${gameState.players[2].bank} coins`;
-        player1BankLabel.classList.toggle('active', gameState.activePlayer === 1);
-        player2BankLabel.classList.toggle('active', gameState.activePlayer === 2);
-
-        if (gameState.winner) {
-          winnerBanner.textContent = `Player ${gameState.winner} Wins`;
-          winnerBanner.classList.add('visible');
-        } else {
-          winnerBanner.textContent = '';
-          winnerBanner.classList.remove('visible');
+      async function loadOpenRooms() {
+        if (!authToken) {
+          activeGameList.replaceChildren();
+          openRoomList.replaceChildren();
+          return;
         }
 
-        toggleLogButton.textContent = isReportLogVisible ? 'Hide Log' : 'Show Log';
-        logList.classList.toggle('hidden', !isReportLogVisible);
-        logTitle.classList.toggle('hidden', !isReportLogVisible);
-        const logItems = gameState.log
-          .slice(-10)
-          .map((entry) => {
-            const item = document.createElement('li');
-            item.textContent = entry;
-            return item;
-          });
-        logList.replaceChildren(...logItems.map((item) => item.cloneNode(true)));
-        logModalList.replaceChildren(...logItems);
-        settingsLogList.replaceChildren(...logItems.map((item) => item.cloneNode(true)));
+        try {
+          const [rooms, activeGames] = await Promise.all([
+            fetchJson('/rooms'),
+            fetchJson('/my-games'),
+          ]);
 
-        if (uiError) {
-          errorBanner.textContent = uiError;
-          errorBanner.classList.add('visible');
-        } else {
-          errorBanner.textContent = '';
-          errorBanner.classList.remove('visible');
+          if (!rooms.length) {
+            const emptyState = document.createElement('div');
+            emptyState.className = 'empty-state';
+            emptyState.textContent = 'No open rooms right now. Create one and invite a friend.';
+            openRoomList.replaceChildren(emptyState);
+          } else {
+            const roomCards = rooms.map((room) => {
+              const item = document.createElement('div');
+              item.className = 'open-room';
+
+              const meta = document.createElement('div');
+              const title = document.createElement('strong');
+              title.textContent = room.id;
+              const subtitle = document.createElement('small');
+              subtitle.textContent = `Status: ${room.status} • Created ${new Date(room.created_at).toLocaleString()}`;
+              meta.append(title, subtitle);
+
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = 'Join';
+              button.addEventListener('click', () => {
+                joinRoom(room.id);
+              });
+
+              item.append(meta, button);
+              return item;
+            });
+
+            openRoomList.replaceChildren(...roomCards);
+          }
+
+          if (!activeGames.length) {
+            const emptyState = document.createElement('div');
+            emptyState.className = 'empty-state';
+            emptyState.textContent = 'No active games yet.';
+            activeGameList.replaceChildren(emptyState);
+          } else {
+            const activeCards = activeGames.map((game) => {
+              const item = document.createElement('div');
+              item.className = 'open-room';
+
+              const meta = document.createElement('div');
+              const title = document.createElement('strong');
+              title.textContent = game.id;
+              const subtitle = document.createElement('small');
+              const opponent =
+                [game.player1_username, game.player2_username]
+                  .filter((name) => name && name !== authUsername)
+                  .join(' vs ') || 'Waiting for opponent';
+              subtitle.textContent =
+                `${game.status} • ${opponent} • Updated ${new Date(game.updated_at).toLocaleString()}`;
+              meta.append(title, subtitle);
+
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = 'Resume';
+              button.addEventListener('click', () => {
+                joinRoom(game.id);
+              });
+
+              item.append(meta, button);
+              return item;
+            });
+
+            activeGameList.replaceChildren(...activeCards);
+          }
+        } catch (error) {
+          const emptyState = document.createElement('div');
+          emptyState.className = 'empty-state';
+          emptyState.textContent = error.message || 'Unable to load open rooms.';
+          openRoomList.replaceChildren(emptyState);
+          activeGameList.replaceChildren(emptyState.cloneNode(true));
+        }
+      }
+
+      function joinRoom(roomId) {
+        if (!authToken) {
+          showToast('Log in before joining a room.');
+          return;
         }
 
-        const isBuildPhase = gameState.phase === 'build';
-        buildMenu.style.display = isBuildPhase ? 'block' : 'none';
-        phaseAdvanceButton.disabled = gameState.winner !== null;
-        mobilePhaseButton.disabled = gameState.winner !== null;
-        phaseAdvanceButton.textContent =
-          gameState.phase === 'build' ? 'End Turn' : 'Proceed to Build Phase';
-        mobilePhaseButton.textContent = phaseAdvanceButton.textContent;
-        renderContextActions(gameState);
+        const normalizedRoomId = roomId.trim().toUpperCase();
 
-        if (isBuildPhase) {
-          renderBuildMenu(gameState);
-          openBuildModal();
-        } else {
-          buildMenuList.replaceChildren();
-          mobileBuildMenuList.replaceChildren();
-          closeBuildModal();
+        if (!normalizedRoomId) {
+          showToast('Enter a room code first.');
+          return;
+        }
+
+        pendingJoinRoomId = normalizedRoomId;
+        currentRoomId = normalizedRoomId;
+        shareRoomCode.textContent = normalizedRoomId;
+        shareRoomBox.style.display = 'block';
+        ensureSocket();
+        if (socket.connected) {
+          socket.emit('join_room', { roomId: normalizedRoomId });
         }
       }
 
-      function titleCase(value) {
-        return value.charAt(0).toUpperCase() + value.slice(1);
-      }
+      function leaveToLobby() {
+        selectedUnitId = null;
+        focusedTile = null;
+        localPlayerNumber = null;
+        currentRoomId = null;
+        pendingJoinRoomId = null;
+        currentGameState = null;
+        shareRoomBox.style.display = 'none';
+        setPlayerLeftBanner('');
+        setConnectionBanner('');
 
-      function isMobileView() {
-        return window.matchMedia('(max-width: 900px)').matches;
-      }
+        if (socket) {
+          socket.disconnect();
+          socket = null;
+        }
 
-      function openBuildModal() {
-        buildModal.classList.add('visible');
-        buildModal.setAttribute('aria-hidden', 'false');
-      }
-
-      function closeBuildModal() {
-        buildModal.classList.remove('visible');
-        buildModal.setAttribute('aria-hidden', 'true');
+        showScreen('lobby');
+        loadOpenRooms();
       }
 
       function openSettingsModal() {
-        populateSettingsRules();
         settingsModal.classList.add('visible');
         settingsModal.setAttribute('aria-hidden', 'false');
       }
@@ -1140,92 +1756,310 @@
         settingsModal.setAttribute('aria-hidden', 'true');
       }
 
-      function populateSettingsRules() {
-        const cards = [];
-        ['carrier', 'destroyer', 'submarine', 'amphibious', 'plane', 'helicopter', 'tower', 'dock']
-          .forEach((unitType) => {
-            const card = document.createElement('div');
-            card.className = 'rules-card';
-            const paragraphs = getUnitRuleSummary(unitType)
-              .map((line) => `<p>${line}</p>`)
-              .join('');
-            card.innerHTML = `
-              <h3>${titleCase(unitType)} (${UNIT_LABELS[unitType] || unitType})</h3>
-              <p>${getUnitRoleText(unitType)}</p>
-              ${paragraphs}
-            `;
-            cards.push(card);
+      function openRulesModal() {
+        rulesModal.classList.add('visible');
+        rulesModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeRulesModal() {
+        rulesModal.classList.remove('visible');
+        rulesModal.setAttribute('aria-hidden', 'true');
+      }
+
+      function getShipyardForPlayer(playerNumber) {
+        return currentMapData?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
+      }
+
+      function getSelectedUnit(state) {
+        if (!selectedUnitId) {
+          return null;
+        }
+
+        return state.units.find((unit) => unit.id === selectedUnitId) || null;
+      }
+
+      function getTileKey(row, col) {
+        return `${row},${col}`;
+      }
+
+      function getDistance(rowA, colA, rowB, colB) {
+        return Math.abs(rowA - rowB) + Math.abs(colA - colB);
+      }
+
+      function getTileUnits(state, row, col) {
+        return state.units.filter((unit) => unit.row === row && unit.col === col);
+      }
+
+      function getUnitRule(unit) {
+        return currentUnitRules?.[unit.type] || {};
+      }
+
+      function getTerrainType(state, row, col) {
+        return state.grid[row]?.[col] === 1 ? 'island' : 'water';
+      }
+
+      function isWithinBounds(state, row, col) {
+        return row >= 0 && col >= 0 && row < state.grid.length && col < state.grid[0].length;
+      }
+
+      function getMovementAllowance(unit) {
+        if (unit.isAircraft && typeof unit.remainingMove === 'number') {
+          return unit.remainingMove;
+        }
+
+        return getUnitRule(unit).move || 0;
+      }
+
+      function canUnitInitiateMovement(unit) {
+        return !unit.hasActed;
+      }
+
+      function canUnitUseTerrain(unit, state, row, col) {
+        const terrainAllowed = getUnitRule(unit).terrainAllowed || [];
+        return terrainAllowed.includes(getTerrainType(state, row, col));
+      }
+
+      function getDestinationOccupancy(unit, state, row, col) {
+        const occupants = getTileUnits(state, row, col).filter((candidate) => candidate.id !== unit.id);
+
+        return {
+          enemyOccupants: occupants.filter((candidate) => candidate.owner !== unit.owner),
+          friendlyOccupants: occupants.filter((candidate) => candidate.owner === unit.owner),
+        };
+      }
+
+      function getCapturableIslandsForUnit(unit, state) {
+        if (!unit || !state || unit.type !== 'amphibious' || !isOwnUnit(unit)) {
+          return [];
+        }
+
+        const bank = localPlayerNumber ? state.players[localPlayerNumber].bank : 0;
+        if (bank < 2) {
+          return [];
+        }
+
+        return state.islands.filter((island) => {
+          if (island.owner === localPlayerNumber) {
+            return false;
+          }
+
+          if (getDistance(unit.row, unit.col, island.row, island.col) !== 1) {
+            return false;
+          }
+
+          if (island.hasTower) {
+            return false;
+          }
+
+          return !(island.owner && island.owner !== localPlayerNumber && island.hasDock);
+        });
+      }
+
+      function canUnitEndOnTile(unit, state, row, col) {
+        if (!currentConfig || !isWithinBounds(state, row, col)) {
+          return false;
+        }
+
+        if (unit.row === row && unit.col === col) {
+          return true;
+        }
+
+        if (!canUnitUseTerrain(unit, state, row, col)) {
+          return false;
+        }
+
+        const occupancy = getDestinationOccupancy(unit, state, row, col);
+        if (occupancy.enemyOccupants.length > 0) {
+          return false;
+        }
+
+        return occupancy.friendlyOccupants.length + 1 <= currentConfig.maxUnitsPerTile;
+      }
+
+      function getValidMovesForUnit(unit, state) {
+        if (!currentConfig || !canUnitInitiateMovement(unit)) {
+          return [];
+        }
+
+        const originRow = unit.row;
+        const originCol = unit.col;
+        const maxDistance = getMovementAllowance(unit);
+        const canFlyOverEnemies = Boolean(unit.isAircraft);
+        const queue = [{ row: originRow, col: originCol, distance: 0 }];
+        const visited = new Set([getTileKey(originRow, originCol)]);
+        const validMoves = [[originRow, originCol]];
+        const directions = [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ];
+
+        while (queue.length > 0) {
+          const current = queue.shift();
+          if (!current || current.distance >= maxDistance) {
+            continue;
+          }
+
+          for (const [rowDelta, colDelta] of directions) {
+            const nextRow = current.row + rowDelta;
+            const nextCol = current.col + colDelta;
+            const nextKey = getTileKey(nextRow, nextCol);
+
+            if (!isWithinBounds(state, nextRow, nextCol) || visited.has(nextKey)) {
+              continue;
+            }
+
+            visited.add(nextKey);
+
+            if (!canUnitUseTerrain(unit, state, nextRow, nextCol)) {
+              continue;
+            }
+
+            const occupancy = getDestinationOccupancy(unit, state, nextRow, nextCol);
+            const exceedsCapacity =
+              occupancy.friendlyOccupants.length + 1 > currentConfig.maxUnitsPerTile;
+
+            if (occupancy.enemyOccupants.length > 0) {
+              if (canFlyOverEnemies) {
+                queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+              }
+              continue;
+            }
+
+            if (exceedsCapacity) {
+              continue;
+            }
+
+            validMoves.push([nextRow, nextCol]);
+            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+          }
+        }
+
+        return validMoves;
+      }
+
+      function getAttackableTargets(unit, state) {
+        const range = getUnitRule(unit).range || 0;
+        const attackDice = getUnitRule(unit).attackDice || 0;
+
+        if (unit.hasActed || unit.aircraftActionStage === 'attacked' || attackDice <= 0) {
+          return [];
+        }
+
+        return state.units.filter((candidate) => {
+          if (candidate.owner === unit.owner) {
+            return false;
+          }
+
+          const distance = Math.abs(candidate.row - unit.row) + Math.abs(candidate.col - unit.col);
+          return distance <= range;
+        });
+      }
+
+      function getSelectionModel(state) {
+        const selectedUnit = getSelectedUnit(state);
+        const validMoveKeys = new Set();
+        const attackableTargetIds = new Set();
+        const attackableTileKeys = new Set();
+
+        if (selectedUnit && canInteract(state)) {
+          getValidMovesForUnit(selectedUnit, state).forEach(([row, col]) => {
+            if (row !== selectedUnit.row || col !== selectedUnit.col) {
+              validMoveKeys.add(getTileKey(row, col));
+            }
           });
 
-        const aircraftCard = document.createElement('div');
-        aircraftCard.className = 'rules-card';
-        aircraftCard.innerHTML = `
-          <h3>Aircraft &amp; Split Move</h3>
-          <p>Planes and helicopters can move, attack once, then use their remaining movement to fly to a second position — all in one turn.</p>
-          <p>Example: a plane with move 10 flies 4 tiles, attacks a nearby target, then uses its remaining 6 movement to reposition.</p>
-        `;
-        cards.push(aircraftCard);
+          getAttackableTargets(selectedUnit, state).forEach((target) => {
+            attackableTargetIds.add(target.id);
+            attackableTileKeys.add(getTileKey(target.row, target.col));
+          });
+        }
 
-        const convoyCard = document.createElement('div');
-        convoyCard.className = 'rules-card';
-        convoyCard.innerHTML = `
-          <h3>Convoy Movement</h3>
-          <p>When friendly ships share a tile, you can toggle "Include Convoy" to move them together. Solo move is the default.</p>
-          <p>Convoy speed is limited by the slowest ship in the group.</p>
-        `;
-        cards.push(convoyCard);
-
-        const supplyCard = document.createElement('div');
-        supplyCard.className = 'rules-card';
-        supplyCard.innerHTML = `
-          <h3>Resources &amp; Supply Chain</h3>
-          <p>Each turn your shipyard generates 1 resource. Each docked island you own produces resources equal to its value (1-3).</p>
-          <p>Island values: center = 3, inner ring = 2, edges = 1.</p>
-          <p><strong>Supply chain:</strong> docked islands connected to your shipyard via a chain of orthogonally adjacent docked islands automatically deposit resources into your bank.</p>
-          <p><strong>Disconnected islands:</strong> resources stockpile locally until the chain is repaired or a unit manually picks them up.</p>
-          <p><strong>Manual transport:</strong> move a unit onto a stockpiled island to pick up resources, then deliver them at your shipyard.</p>
-        `;
-        cards.push(supplyCard);
-
-        const captureCard = document.createElement('div');
-        captureCard.className = 'rules-card';
-        captureCard.innerHTML = `
-          <h3>Island Capture</h3>
-          <p>Amphibious ships capture from an adjacent water tile only after the island dock and tower are gone.</p>
-        `;
-        cards.push(captureCard);
-
-        settingsRulesContent.replaceChildren(...cards);
+        return {
+          selectedUnit,
+          validMoveKeys,
+          attackableTargetIds,
+          attackableTileKeys,
+        };
       }
 
-      function openLogModal() {
-        logModal.classList.add('visible');
-        logModal.setAttribute('aria-hidden', 'false');
+      function getGroupSummary(tileUnits) {
+        const counts = new Map();
+
+        tileUnits.forEach((unit) => {
+          const label = `${unit.owner === localPlayerNumber ? 'Y' : `P${unit.owner}`} ${UNIT_ABBREVIATIONS[unit.type] || unit.type}`;
+          counts.set(label, (counts.get(label) || 0) + 1);
+        });
+
+        return Array.from(counts.entries())
+          .slice(0, 2)
+          .map(([label, count]) => (count > 1 ? `${label}x${count}` : label))
+          .join(' • ');
       }
 
-      function closeLogModal() {
-        logModal.classList.remove('visible');
-        logModal.setAttribute('aria-hidden', 'true');
+      function getUnitStatusLabel(unit) {
+        if (unit.aircraftActionStage === 'attacked') {
+          return 'Move';
+        }
+
+        if (unit.aircraftActionStage === 'moved') {
+          return 'Attack';
+        }
+
+        return unit.hasActed ? 'Acted' : 'Ready';
       }
 
-      function openStackPicker(title, units) {
-        stackPickerSubtitle.textContent = title;
-        const buttons = units.map((unit) => {
+      function canInteract(state) {
+        return Boolean(
+          state &&
+            localPlayerNumber &&
+            state.activePlayer === localPlayerNumber &&
+            !state.winner &&
+            socket &&
+            socket.connected,
+        );
+      }
+
+      function isOwnUnit(unit) {
+        return localPlayerNumber !== null && unit.owner === localPlayerNumber;
+      }
+
+      function focusTile(row, col) {
+        if (focusedTile && focusedTile.row === row && focusedTile.col === col) {
+          focusedTile = null;
+        } else {
+          focusedTile = { row, col };
+        }
+      }
+
+      function openStackPicker(row, col, tileUnits, selectionModel) {
+        focusedTile = { row, col };
+        stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
+
+        const buttons = tileUnits.map((unit) => {
           const button = document.createElement('button');
           button.type = 'button';
-          button.textContent = `${UNIT_LABELS[unit.type] || unit.type} ${unit.id}`;
-          button.addEventListener('click', (event) => {
-            event.stopPropagation();
-            closeStackPicker();
-            if (unit.owner !== currentGameState.activePlayer && isAttackableTarget(unit.id)) {
-              attackSelectedTarget(unit.id);
-              return;
-            }
+          button.className = `picker-unit-button player-${unit.owner}`;
 
-            if (canSelectUnit(unit, currentGameState)) {
-              selectUnit(unit.id);
-            }
+          if (selectedUnitId === unit.id) {
+            button.classList.add('selected');
+          }
+
+          if (selectionModel.attackableTargetIds.has(unit.id)) {
+            button.classList.add('attackable');
+          }
+
+          const canChooseEnemy = selectionModel.attackableTargetIds.has(unit.id);
+          const canChooseOwn = isOwnUnit(unit);
+          button.disabled = !canChooseEnemy && !canChooseOwn;
+          button.textContent =
+            `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+          button.addEventListener('click', () => {
+            closeStackPicker();
+            handleUnitClick(unit);
           });
+
           return button;
         });
 
@@ -1237,1721 +2071,545 @@
       function closeStackPicker() {
         stackPickerModal.classList.remove('visible');
         stackPickerModal.setAttribute('aria-hidden', 'true');
+        stackPickerList.replaceChildren();
       }
 
-      function getTileUnits(state, row, col) {
-        return state.units.filter((unit) => unit.row === row && unit.col === col);
-      }
-
-      function findIslandAt(state, row, col) {
-        return state.islands.find((island) => island.row === row && island.col === col) || null;
-      }
-
-      function getUnitRule(unitType) {
-        return currentUnitRules[unitType] || EXTRA_UNIT_RULES[unitType];
-      }
-
-      function getSelectedUnit(state) {
-        if (!selectedUnitId) {
-          return null;
-        }
-
-        return state.units.find((unit) => unit.id === selectedUnitId) || null;
-      }
-
-      function getUnitRoleText(unitType) {
-        switch (unitType) {
-          case 'carrier':
-            return 'Flagship that launches planes and projects force.';
-          case 'destroyer':
-            return 'Escort ship that protects stacked allies from incoming damage.';
-          case 'submarine':
-            return 'Silent attacker that slips under some return fire.';
-          case 'amphibious':
-            return 'Transport and island-capture specialist.';
-          case 'plane':
-            return 'Fast aircraft that can move, strike, then move again.';
-          case 'helicopter':
-            return 'Aircraft with flexible mobility and short-range attacks.';
-          case 'tower':
-            return 'Static island defense with automatic attack coverage.';
-          case 'dock':
-            return 'Structure that enables island income and supply links.';
-          default:
-            return 'Naval unit.';
-        }
-      }
-
-      function getUnitRuleSummary(unitType) {
-        const rule = getUnitRule(unitType);
-        const movementValue = rule.isStructure ? 0 : rule.move || 0;
-        return [
-          `Move ${movementValue}, range ${rule.range || 0}, HP ${rule.hp}, attack dice ${rule.attackDice || 0}.`,
-          rule.counterattackDice ? `Counterattack dice ${rule.counterattackDice}.` : 'No counterattack.',
-          rule.terrainAllowed?.length
-            ? `Terrain: ${rule.terrainAllowed.join(', ')}.`
-            : 'No movement terrain rules.',
-        ];
-      }
-
-      function populateRulesReference() {
-        const cards = [];
-        const overview = document.createElement('div');
-        overview.className = 'rules-card';
-        overview.innerHTML = `
-          <h3>Core Flow</h3>
-          <p>Action phase: select a friendly unit, move on yellow tiles, then attack highlighted enemies if available.</p>
-          <p>Build phase: spend resources at your shipyard, add docks and towers on owned islands, then end the turn.</p>
-          <p>Resources auto-pickup on islands or dropped piles, and auto-deliver at your shipyard.</p>
-        `;
-        cards.push(overview);
-
-        ['carrier', 'destroyer', 'submarine', 'amphibious', 'plane', 'helicopter', 'tower', 'dock']
-          .forEach((unitType) => {
-            const card = document.createElement('div');
-            card.className = 'rules-card';
-            const paragraphs = getUnitRuleSummary(unitType)
-              .map((line) => `<p>${line}</p>`)
-              .join('');
-            card.innerHTML = `
-              <h3>${titleCase(unitType)} (${UNIT_LABELS[unitType] || unitType})</h3>
-              <p>${getUnitRoleText(unitType)}</p>
-              ${paragraphs}
-            `;
-            cards.push(card);
-          });
-
-        const tactics = document.createElement('div');
-        tactics.className = 'rules-card';
-        tactics.innerHTML = `
-          <h3>Aircraft &amp; Split Move</h3>
-          <p>Planes and helicopters can move, attack once, then use their remaining movement to fly to a second position — all in one turn.</p>
-          <p>Example: a plane with move 10 flies 4 tiles, attacks a nearby target, then uses its remaining 6 movement to reposition.</p>
-        `;
-        cards.push(tactics);
-
-        const convoy = document.createElement('div');
-        convoy.className = 'rules-card';
-        convoy.innerHTML = `
-          <h3>Convoy Movement</h3>
-          <p>When friendly ships share a tile, you can toggle "Include Convoy" to move them together. Solo move is the default.</p>
-          <p>Convoy speed is limited by the slowest ship in the group.</p>
-        `;
-        cards.push(convoy);
-
-        const supply = document.createElement('div');
-        supply.className = 'rules-card';
-        supply.innerHTML = `
-          <h3>Resources &amp; Supply Chain</h3>
-          <p>Each turn your shipyard generates 1 resource. Each docked island you own produces resources equal to its value (1-3).</p>
-          <p>Island values: center = 3, inner ring = 2, edges = 1.</p>
-          <p><strong>Supply chain:</strong> docked islands connected to your shipyard via a chain of orthogonally adjacent docked islands automatically deposit resources into your bank.</p>
-          <p><strong>Disconnected islands:</strong> resources stockpile locally until the chain is repaired or a unit manually picks them up.</p>
-          <p><strong>Manual transport:</strong> move a unit onto a stockpiled island to pick up resources, then deliver them at your shipyard.</p>
-        `;
-        cards.push(supply);
-
-        const capture = document.createElement('div');
-        capture.className = 'rules-card';
-        capture.innerHTML = `
-          <h3>Island Capture</h3>
-          <p>Amphibious ships capture from an adjacent water tile only after the island dock and tower are gone.</p>
-        `;
-        cards.push(capture);
-
-        rulesContent.replaceChildren(...cards);
-      }
-
-      function openRulesReference() {
-        populateRulesReference();
-        rulesModal.classList.add('visible');
-        rulesModal.setAttribute('aria-hidden', 'false');
-      }
-
-      function closeRulesReference() {
-        rulesModal.classList.remove('visible');
-        rulesModal.setAttribute('aria-hidden', 'true');
-      }
-
-      function isEnemyOccupied(state, unit, row, col) {
-        return getTileUnits(state, row, col).some((occupant) => occupant.owner !== unit.owner);
-      }
-
-      function hasFriendlyCapacity(state, unit, row, col) {
-        const friendlyCount = getTileUnits(state, row, col).filter(
-          (occupant) => occupant.owner === unit.owner && occupant.id !== unit.id
-        ).length;
-
-        return friendlyCount < currentConfig.maxUnitsPerTile;
-      }
-
-      function getMovementAllowance(unit) {
-        return movement.getUnitMovementAllowance(unit, currentUnitRules);
-      }
-
-      function getAttackRange(unit) {
-        return getUnitRule(unit.type).range || 0;
-      }
-
-      function getAttackDice(unit) {
-        return getUnitRule(unit.type).attackDice || 0;
-      }
-
-      function getCounterattackDice(unit) {
-        return getUnitRule(unit.type).counterattackDice || 0;
-      }
-
-      function manhattanDistance(rowA, colA, rowB, colB) {
-        return Math.abs(rowA - rowB) + Math.abs(colA - colB);
-      }
-
-      function setUiError(message) {
-        uiError = message;
-      }
-
-      function clearUiError() {
-        uiError = '';
-      }
-
-      function cloneGameState(state) {
-        return {
-          ...state,
-          players: {
-            1: { ...state.players[1] },
-            2: { ...state.players[2] },
-          },
-          units: state.units.map((unit) => ({ ...unit })),
-          islands: state.islands.map((island) => ({ ...island })),
-          droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
-          grid: state.grid.map((row) => [...row]),
-          log: [...state.log],
-        };
-      }
-
-      function canUnitEndOnTile(unitOrGroup, row, col, state) {
-        return movement.canUnitEndOnTile(unitOrGroup, row, col, state, {
-          unitRules: currentUnitRules,
-          config: currentConfig,
-        });
-      }
-
-      function getValidMoves(unitOrGroup, state) {
-        return movement.getValidMoves(unitOrGroup, state, {
-          unitRules: currentUnitRules,
-          config: currentConfig,
-        });
-      }
-
-      function clearSelection() {
-        selectedUnitId = null;
-        selectedMoveGroupIds = null;
-        highlightedMoves = [];
-        attackableTargetIds = [];
-        convoyMode = false;
-      }
-
-      function getShipyardForPlayer(player) {
-        return currentMapData.shipyards.find((shipyard) => shipyard.player === player);
-      }
-
-      function getNextUnitId(state, owner, type) {
-        let maxIndex = -1;
-
-        state.units.forEach((unit) => {
-          const prefix = `p${owner}-${type}-`;
-          if (unit.id.startsWith(prefix)) {
-            const parsed = Number(unit.id.slice(prefix.length));
-            if (Number.isFinite(parsed)) {
-              maxIndex = Math.max(maxIndex, parsed);
-            }
-          }
-        });
-
-        return `p${owner}-${type}-${maxIndex + 1}`;
-      }
-
-      function createUnitFromRules(state, owner, type, row, col) {
-        const rule = getUnitRule(type);
-
-        return {
-          id: getNextUnitId(state, owner, type),
-          type,
-          owner,
-          hp: rule.hp,
-          maxHp: rule.hp,
-          row,
-          col,
-          cargo: 0,
-          hasActed: true,
-          isAircraft: Boolean(rule.isAircraft),
-        };
-      }
-
-      function playerHasRequiredBuilder(state, player, type) {
-        if (type === 'plane') {
-          return state.units.some((unit) => unit.owner === player && unit.type === 'carrier');
-        }
-
-        if (type === 'helicopter') {
-          return state.units.some((unit) => unit.owner === player && unit.type === 'amphibious');
-        }
-
-        return true;
-      }
-
-      function applyResourcePhase(state, player) {
-        let nextState = cloneGameState(state);
-        nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
-        nextState.log.push(
-          `Player ${player} gained ${currentConfig.shipyardIncomePerTurn} shipyard income.`
-        );
-
-        nextState.islands.forEach((island) => {
-          if (island.owner === player && island.hasDock) {
-            island.storedResources += island.value;
-            nextState.log.push(
-              `Island (${island.row}, ${island.col}) generated ${island.value} resources.`
-            );
-          }
-        });
-
-        nextState = resolveSupplyChain(player, nextState);
-        return nextState;
-      }
-
-      function getShipyardNode(player) {
-        const shipyard = currentMapData.shipyards.find((candidate) => candidate.player === player);
-        return { row: shipyard.row, col: shipyard.col };
-      }
-
-      function getOrthogonalNeighbors(row, col, state) {
-        return [
-          { row: row - 1, col },
-          { row: row + 1, col },
-          { row, col: col - 1 },
-          { row, col: col + 1 },
-        ].filter(
-          (candidate) =>
-            candidate.row >= 0 &&
-            candidate.col >= 0 &&
-            candidate.row < state.grid.length &&
-            candidate.col < state.grid[0].length
-        );
-      }
-
-      function findShortestGridDistanceToShipyard(startRow, startCol, shipyard, state) {
-        const queue = [{ row: startRow, col: startCol, distance: 0 }];
-        const visited = new Set([`${startRow},${startCol}`]);
-
-        while (queue.length > 0) {
-          const current = queue.shift();
-
-          if (!current) {
-            continue;
-          }
-
-          if (current.row === shipyard.row && current.col === shipyard.col) {
-            return current.distance;
-          }
-
-          getOrthogonalNeighbors(current.row, current.col, state).forEach((neighbor) => {
-            const key = `${neighbor.row},${neighbor.col}`;
-            if (visited.has(key)) {
-              return;
-            }
-
-            visited.add(key);
-            queue.push({
-              row: neighbor.row,
-              col: neighbor.col,
-              distance: current.distance + 1,
-            });
-          });
-        }
-
-        return Number.POSITIVE_INFINITY;
-      }
-
-      function resolveSupplyChain(playerNumber, state) {
-        const nextState = cloneGameState(state);
-        const shipyard = getShipyardNode(playerNumber);
-        const dockedIslands = nextState.islands.filter(
-          (island) => island.owner === playerNumber && island.hasDock
-        );
-        const islandByKey = new Map(
-          dockedIslands.map((island) => [`${island.row},${island.col}`, island])
-        );
-        const adjacency = new Map();
-        const shipyardKey = `${shipyard.row},${shipyard.col}`;
-
-        adjacency.set(shipyardKey, []);
-        dockedIslands.forEach((island) => {
-          adjacency.set(`${island.row},${island.col}`, []);
-        });
-
-        dockedIslands.forEach((island) => {
-          const islandKey = `${island.row},${island.col}`;
-
-          if (manhattanDistance(island.row, island.col, shipyard.row, shipyard.col) === 1) {
-            adjacency.get(shipyardKey).push(islandKey);
-            adjacency.get(islandKey).push(shipyardKey);
-          }
-
-          getOrthogonalNeighbors(island.row, island.col, nextState).forEach((neighbor) => {
-            const neighborKey = `${neighbor.row},${neighbor.col}`;
-            if (!islandByKey.has(neighborKey)) {
-              return;
-            }
-
-            adjacency.get(islandKey).push(neighborKey);
-          });
-        });
-
-        const connected = new Set([shipyardKey]);
-        const queue = [shipyardKey];
-
-        while (queue.length > 0) {
-          const currentKey = queue.shift();
-          if (!currentKey) {
-            continue;
-          }
-
-          (adjacency.get(currentKey) || []).forEach((neighborKey) => {
-            if (connected.has(neighborKey)) {
-              return;
-            }
-
-            connected.add(neighborKey);
-            queue.push(neighborKey);
-          });
-        }
-
-        dockedIslands.forEach((island) => {
-          const islandKey = `${island.row},${island.col}`;
-          if (!connected.has(islandKey)) {
-            return;
-          }
-
-          if (island.storedResources > 0) {
-            nextState.players[playerNumber].bank += island.storedResources;
-            island.storedResources = 0;
-          }
-        });
-
-        const disconnectedKeys = new Set(
-          dockedIslands
-            .map((island) => `${island.row},${island.col}`)
-            .filter((islandKey) => !connected.has(islandKey))
-        );
-        const visitedDisconnected = new Set();
-
-        disconnectedKeys.forEach((islandKey) => {
-          if (visitedDisconnected.has(islandKey)) {
-            return;
-          }
-
-          const clusterKeys = [];
-          const clusterQueue = [islandKey];
-          visitedDisconnected.add(islandKey);
-
-          while (clusterQueue.length > 0) {
-            const currentKey = clusterQueue.shift();
-            if (!currentKey) {
-              continue;
-            }
-
-            clusterKeys.push(currentKey);
-
-            (adjacency.get(currentKey) || []).forEach((neighborKey) => {
-              if (
-                neighborKey === shipyardKey ||
-                !disconnectedKeys.has(neighborKey) ||
-                visitedDisconnected.has(neighborKey)
-              ) {
-                return;
-              }
-
-              visitedDisconnected.add(neighborKey);
-              clusterQueue.push(neighborKey);
-            });
-          }
-
-          const clusterIslands = clusterKeys
-            .map((key) => islandByKey.get(key))
-            .filter(Boolean);
-
-          if (clusterIslands.length === 0) {
-            return;
-          }
-
-          let stockpileIsland = clusterIslands[0];
-          let bestDistance = findShortestGridDistanceToShipyard(
-            stockpileIsland.row,
-            stockpileIsland.col,
-            shipyard,
-            nextState
-          );
-
-          clusterIslands.slice(1).forEach((island) => {
-            const distance = findShortestGridDistanceToShipyard(
-              island.row,
-              island.col,
-              shipyard,
-              nextState
-            );
-
-            if (distance < bestDistance) {
-              stockpileIsland = island;
-              bestDistance = distance;
-            }
-          });
-
-          const clusterResources = clusterIslands.reduce(
-            (sum, island) => sum + island.storedResources,
-            0
-          );
-
-          clusterIslands.forEach((island) => {
-            island.storedResources = island === stockpileIsland ? clusterResources : 0;
-          });
-
-          nextState.log.push(
-            `Supply chain broken. Stockpile at (${stockpileIsland.row}, ${stockpileIsland.col}): ${clusterResources} resources.`
-          );
-        });
-
-        return nextState;
-      }
-
-      function isHighlightedTile(row, col) {
-        return highlightedMoves.some(([moveRow, moveCol]) => moveRow === row && moveCol === col);
-      }
-
-      function isAttackableTarget(unitId) {
-        return attackableTargetIds.includes(unitId);
-      }
-
-      function canSelectUnit(unit, state) {
-        if (!unit || state.phase !== 'action' || unit.owner !== state.activePlayer) {
-          return false;
-        }
-
-        if (unit.type === 'tower' || unit.type === 'dock') {
-          return false;
-        }
-
-        if (!unit.hasActed && unit.aircraftActionStage !== 'attacked') {
-          return true;
-        }
-
-        return (
-          unit.isAircraft &&
-          unit.aircraftActionStage === 'attacked' &&
-          typeof unit.remainingMove === 'number' &&
-          unit.remainingMove > 0
-        );
-      }
-
-      function getCapturableIslandsForUnit(unit, state) {
-        if (!unit || unit.type !== 'amphibious' || unit.owner !== state.activePlayer) {
-          return [];
-        }
-
-        return state.islands.filter((island) => {
-          if (island.owner === state.activePlayer) {
-            return false;
-          }
-
-          if (manhattanDistance(unit.row, unit.col, island.row, island.col) !== 1) {
-            return false;
-          }
-
-          return !island.hasTower && !island.hasDock;
-        });
-      }
-
-      function getAttackableTargets(unit, state) {
-        if (unit.aircraftActionStage === 'attacked') {
-          return [];
-        }
-
-        const attackRange = getAttackRange(unit);
-        if (attackRange <= 0) {
-          return [];
-        }
-
-        return state.units
-          .filter((candidate) => candidate.owner !== unit.owner)
-          .filter(
-            (candidate) =>
-              manhattanDistance(unit.row, unit.col, candidate.row, candidate.col) <= attackRange
-          )
-          .map((candidate) => candidate.id);
-      }
-
-      function getAttackerIdsForTarget(originUnit, targetId, state) {
-        const target = state.units.find((candidate) => candidate.id === targetId);
-        if (!target) {
-          return [];
-        }
-
-        const distance = manhattanDistance(originUnit.row, originUnit.col, target.row, target.col);
-
-        return getTileUnits(state, originUnit.row, originUnit.col)
-          .filter((candidate) => candidate.owner === originUnit.owner)
-          .filter((candidate) => !candidate.hasActed || candidate.id === originUnit.id)
-          .filter((candidate) => !getUnitRule(candidate.type).isStructure)
-          .filter((candidate) => getAttackDice(candidate) > 0)
-          .filter((candidate) => getAttackRange(candidate) >= distance)
-          .map((candidate) => candidate.id);
-      }
-
-      function updateSelectionState(unitId, state) {
-        const unit = state.units.find((candidate) => candidate.id === unitId);
-        if (!unit) {
-          clearSelection();
+      function handleUnitClick(unit) {
+        if (!currentGameState || !canInteract(currentGameState)) {
           return;
         }
 
-        selectedUnitId = unit.id;
-        convoyMode = false;
-
-        if (unit.isAircraft && unit.aircraftActionStage === 'attacked') {
-          selectedMoveGroupIds = [unit.id];
-          highlightedMoves = getValidMoves(unit, state);
-        } else if (unit.aircraftActionStage === 'moved' || unit.hasActed) {
-          selectedMoveGroupIds = null;
-          highlightedMoves = [];
-        } else {
-          selectedMoveGroupIds = [unit.id];
-          highlightedMoves = getValidMoves(unit, state);
+        if (isOwnUnit(unit)) {
+          focusedTile = { row: unit.row, col: unit.col };
+          selectedUnitId = selectedUnitId === unit.id ? null : unit.id;
+          renderGame(currentGameState);
+          return;
         }
 
-        attackableTargetIds = getAttackableTargets(unit, state);
-      }
-
-      function getSelectedMoveGroup(state) {
-        if (!selectedMoveGroupIds || selectedMoveGroupIds.length === 0) {
-          return [];
-        }
-
-        return selectedMoveGroupIds
-          .map((unitId) => state.units.find((unit) => unit.id === unitId))
-          .filter(Boolean);
-      }
-
-      function toggleConvoy() {
         const selectedUnit = getSelectedUnit(currentGameState);
-        if (!selectedUnit) {
-          clearSelection();
-          render();
+        const selectionModel = getSelectionModel(currentGameState);
+
+        if (!selectedUnit || !selectionModel.attackableTargetIds.has(unit.id)) {
           return;
         }
 
-        clearUiError();
-        convoyMode = !convoyMode;
-
-        if (convoyMode) {
-          const sameTileFriendlies = getTileUnits(
-            currentGameState,
-            selectedUnit.row,
-            selectedUnit.col
-          ).filter((unit) => unit.owner === selectedUnit.owner);
-
-          if (sameTileFriendlies.length > currentConfig.maxUnitsPerTile) {
-            convoyMode = false;
-            selectedMoveGroupIds = [selectedUnit.id];
-            highlightedMoves = getValidMoves([selectedUnit], currentGameState);
-            setUiError(
-              `Convoy unavailable: ${sameTileFriendlies.length} units exceeds the ${currentConfig.maxUnitsPerTile} per tile limit.`
-            );
-            render();
-            return;
-          }
-
-          selectedMoveGroupIds = sameTileFriendlies.map((unit) => unit.id);
-          highlightedMoves = getValidMoves(sameTileFriendlies, currentGameState);
-        } else {
-          selectedMoveGroupIds = [selectedUnit.id];
-          highlightedMoves = getValidMoves([selectedUnit], currentGameState);
-        }
-
-        render();
-      }
-
-      function selectUnit(unitId) {
-        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
-        if (!canSelectUnit(unit, currentGameState)) {
-          clearSelection();
-          render();
-          return;
-        }
-
-        updateSelectionState(unitId, currentGameState);
-        render();
-      }
-
-      function applyMoveToState(unitIds, row, col, state) {
-        const nextState = cloneGameState(state);
-        const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
-        const units = ids
-          .map((unitId) => nextState.units.find((candidate) => candidate.id === unitId))
-          .filter(Boolean);
-
-        if (units.length !== ids.length || units.length === 0) {
-          return nextState;
-        }
-
-        if (
-          !canUnitEndOnTile(units, row, col, nextState) ||
-          !getValidMoves(units, nextState).some(
-            ([moveRow, moveCol]) => moveRow === row && moveCol === col,
-          )
-        ) {
-          nextState.log.push(`Illegal move rejected at (${row}, ${col}).`);
-          return nextState;
-        }
-
-        const moveDistance = manhattanDistance(units[0].row, units[0].col, row, col);
-        const groupIsSingle = units.length === 1;
-        const movementAllowance = groupIsSingle
-          ? getMovementAllowance(units[0])
-          : units.reduce((slowest, unit) => Math.min(slowest, getMovementAllowance(unit)), Infinity);
-
-        units.forEach((unit) => {
-          const isAircraftSecondMove =
-            groupIsSingle && unit.isAircraft && unit.aircraftActionStage === 'attacked';
-
-          unit.row = row;
-          unit.col = col;
-
-          if (groupIsSingle && unit.isAircraft) {
-            unit.remainingMove = Math.max(movementAllowance - moveDistance, 0);
-
-            if (isAircraftSecondMove) {
-              unit.hasActed = true;
-              unit.remainingMove = undefined;
-              unit.aircraftActionStage = undefined;
-            } else {
-              unit.hasActed = false;
-              unit.aircraftActionStage = 'moved';
-            }
-          } else {
-            unit.hasActed = true;
-            unit.remainingMove = undefined;
-            unit.aircraftActionStage = undefined;
-          }
+        focusedTile = null;
+        ensureSocket().emit('attack', {
+          attackerIds: [selectedUnit.id],
+          targetId: unit.id,
         });
-
-        nextState.log.push(
-          `${units.map((unit) => `${unit.id}`).join(', ')} moved to (${row}, ${col}).`
-        );
-
-        return movement.applyPostMoveEffects(nextState, units, currentMapData);
-      }
-
-      function applyAutomaticTowerAttacks(movedUnitIds, state) {
-        let nextState = state;
-        const ids = Array.isArray(movedUnitIds) ? movedUnitIds : [movedUnitIds];
-
-        ids.forEach((movedUnitId) => {
-          let movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
-
-          if (!movedUnit || movedUnit.type === 'submarine') {
-            return;
-          }
-
-          const enemyTowers = nextState.units.filter((unit) => {
-            if (unit.type !== 'tower' || unit.owner === movedUnit.owner) {
-              return false;
-            }
-
-            return (
-              manhattanDistance(unit.row, unit.col, movedUnit.row, movedUnit.col) <= getAttackRange(unit)
-            );
-          });
-
-          enemyTowers.forEach((tower) => {
-            movedUnit = nextState.units.find((unit) => unit.id === movedUnitId);
-            if (!movedUnit) {
-              return;
-            }
-
-            nextState.log.push(
-              `Tower ${tower.id} automatically attacks ${movedUnit.id} after movement.`
-            );
-            nextState = resolveAttack([tower.id], movedUnitId, nextState);
-          });
-        });
-
-        return nextState;
-      }
-
-      function captureIsland(amphibUnitId, islandRow, islandCol, state) {
-        const nextState = cloneGameState(state);
-        const amphibUnit = nextState.units.find((unit) => unit.id === amphibUnitId);
-        const island = findIslandAt(nextState, islandRow, islandCol);
-
-        function fail(message) {
-          nextState.log.push(message);
-          return nextState;
-        }
-
-        if (!amphibUnit) {
-          return fail('Capture failed: amphibious unit not found.');
-        }
-
-        if (amphibUnit.type !== 'amphibious') {
-          return fail('Capture failed: only amphibious units can capture islands.');
-        }
-
-        if (amphibUnit.owner !== nextState.activePlayer) {
-          return fail('Capture failed: only the active player can capture an island.');
-        }
-
-        if (amphibUnit.hasActed) {
-          return fail('Capture failed: that amphibious unit has already acted.');
-        }
-
-        if (!island) {
-          return fail('Capture failed: island not found.');
-        }
-
-        if (manhattanDistance(amphibUnit.row, amphibUnit.col, island.row, island.col) !== 1) {
-          return fail('Capture failed: amphibious unit must be adjacent to the island.');
-        }
-
-        if (amphibUnit.row === island.row && amphibUnit.col === island.col) {
-          return fail('Capture failed: amphibious unit cannot capture from the island tile.');
-        }
-
-        if (island.hasTower) {
-          return fail('Capture failed: destroy the tower first.');
-        }
-
-        if (island.hasDock) {
-          return fail('Capture failed: destroy the dock first.');
-        }
-
-        if (nextState.players[nextState.activePlayer].bank < 2) {
-          return fail('Capture failed: not enough resources to build a dock.');
-        }
-
-        if (island.owner === nextState.activePlayer) {
-          return fail('Capture failed: island is already owned by the active player.');
-        }
-
-        const raidedResources = island.storedResources;
-        island.owner = nextState.activePlayer;
-        island.hasDock = true;
-        island.storedResources = 0;
-        nextState.players[nextState.activePlayer].bank -= 2;
-        nextState.players[nextState.activePlayer].bank += raidedResources;
-        amphibUnit.hasActed = true;
-        amphibUnit.aircraftActionStage = undefined;
-        amphibUnit.remainingMove = undefined;
-        nextState.units.push(
-          createUnitFromRules(
-            nextState,
-            nextState.activePlayer,
-            'dock',
-            island.row,
-            island.col
-          )
-        );
-        nextState.log.push(
-          `Player ${nextState.activePlayer} captured island at (${island.row}, ${island.col}) and raided ${raidedResources} resources.`
-        );
-        return nextState;
-      }
-
-      function moveSelectedUnitTo(row, col) {
-        const moveGroup = getSelectedMoveGroup(currentGameState);
-        if (!selectedUnitId || moveGroup.length === 0 || !isHighlightedTile(row, col)) {
-          clearSelection();
-          render();
-          return;
-        }
-
-        const movedIds = moveGroup.map((unit) => unit.id);
-        currentGameState = applyMoveToState(movedIds, row, col, currentGameState);
-        currentGameState = applyAutomaticTowerAttacks(movedIds, currentGameState);
-        if (!currentGameState.units.some((unit) => unit.id === selectedUnitId)) {
-          clearSelection();
-          render();
-          return;
-        }
-
-        updateSelectionState(selectedUnitId, currentGameState);
-        render();
-      }
-
-      function removeDestroyedUnits(state) {
-        state.units
-          .filter((unit) => unit.hp <= 0 && unit.cargo > 0)
-          .forEach((unit) => {
-            const existingPile = state.droppedResources.find(
-              (pile) => pile.row === unit.row && pile.col === unit.col
-            );
-
-            if (existingPile) {
-              existingPile.amount += unit.cargo;
-            } else {
-              state.droppedResources.push({
-                row: unit.row,
-                col: unit.col,
-                amount: unit.cargo,
-              });
-            }
-
-            state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
-          });
-
-        state.units = state.units.filter((unit) => unit.hp > 0);
-      }
-
-      function updateWinner(state) {
-        const player1CarrierAlive = state.units.some(
-          (unit) => unit.owner === 1 && unit.type === 'carrier'
-        );
-        const player2CarrierAlive = state.units.some(
-          (unit) => unit.owner === 2 && unit.type === 'carrier'
-        );
-
-        if (!player1CarrierAlive && player2CarrierAlive) {
-          state.winner = 2;
-        } else if (!player2CarrierAlive && player1CarrierAlive) {
-          state.winner = 1;
-        } else if (!player1CarrierAlive && !player2CarrierAlive) {
-          state.winner = null;
-        }
-      }
-
-      function resolveAttack(attackerIds, targetId, state) {
-        const nextState = cloneGameState(state);
-        const attackers = attackerIds
-          .map((attackerId) => nextState.units.find((unit) => unit.id === attackerId))
-          .filter(Boolean);
-        const target = nextState.units.find((unit) => unit.id === targetId);
-
-        if (attackers.length === 0 || !target || nextState.winner) {
-          return nextState;
-        }
-
-        const primaryAttacker = attackers[0];
-        const totalAttackDice = attackers.reduce(
-          (sum, attacker) => sum + getAttackDice(attacker),
-          0
-        );
-        let totalDamage = 0;
-
-        nextState.log.push(
-          `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`
-        );
-
-        for (let dieIndex = 0; dieIndex < totalAttackDice; dieIndex += 1) {
-          const roll = Math.random();
-          const isHit = roll >= 0.5;
-          if (isHit) {
-            totalDamage += 1;
-          }
-
-          nextState.log.push(
-            `Attack roll ${dieIndex + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`
-          );
-        }
-
-        let damageForTarget = totalDamage;
-        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-          (unit) => unit.owner === target.owner && unit.type === 'destroyer'
-        );
-
-        if (escortDestroyers.length > 0 && totalDamage > 0) {
-          let remainingDamage = totalDamage;
-          escortDestroyers.forEach((destroyer, index) => {
-            const remainingDestroyers = escortDestroyers.length - index;
-            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-            destroyer.hp -= appliedDamage;
-            remainingDamage -= assignedDamage;
-            damageForTarget -= appliedDamage;
-
-            nextState.log.push(
-              `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`
-            );
-          });
-
-          damageForTarget = Math.max(damageForTarget, 0);
-
-          if (target.type === 'destroyer') {
-            damageForTarget = 0;
-          }
-        }
-
-        if (target.hp > 0 && damageForTarget > 0) {
-          target.hp -= damageForTarget;
-        }
-
-        nextState.log.push(
-          `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`
-        );
-
-        if (target.hp <= 0) {
-          nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
-          const island = findIslandAt(nextState, target.row, target.col);
-          if (island) {
-            if (target.type === 'dock') {
-              island.hasDock = false;
-            }
-
-            if (target.type === 'tower') {
-              island.hasTower = false;
-            }
-          }
-        }
-
-        removeDestroyedUnits(nextState);
-
-        const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
-        const noCounterattack =
-          !survivingTarget ||
-          (primaryAttacker.isAircraft && target.type === 'submarine') ||
-          getCounterattackDice(target) === 0;
-
-        if (noCounterattack) {
-          if (survivingTarget) {
-            nextState.log.push('Counterattack: none.');
-          } else {
-            nextState.log.push('Counterattack: defender destroyed.');
-          }
-        } else {
-          const counterRoll = Math.random();
-          const counterHit = counterRoll >= 0.5;
-          const updatedPrimaryAttacker = nextState.units.find(
-            (unit) => unit.id === primaryAttacker.id
-          );
-
-          nextState.log.push(
-            `Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`
-          );
-
-          if (counterHit && updatedPrimaryAttacker) {
-            updatedPrimaryAttacker.hp -= 1;
-            nextState.log.push(
-              `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`
-            );
-
-            if (updatedPrimaryAttacker.hp <= 0) {
-              nextState.log.push(
-                `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`
-              );
-            }
-          } else {
-            nextState.log.push('Counterattack: miss.');
-          }
-
-          removeDestroyedUnits(nextState);
-        }
-
-        attackerIds.forEach((attackerId) => {
-          const attacker = nextState.units.find((unit) => unit.id === attackerId);
-          if (attacker) {
-            if (
-              attacker.id === primaryAttacker.id &&
-              attacker.isAircraft &&
-              attacker.aircraftActionStage === 'moved'
-            ) {
-              attacker.hasActed = false;
-              attacker.aircraftActionStage = 'attacked';
-            } else {
-              attacker.hasActed = true;
-              attacker.aircraftActionStage = undefined;
-              attacker.remainingMove = undefined;
-            }
-          }
-        });
-
-        updateWinner(nextState);
-        return nextState;
-      }
-
-      function attackSelectedTarget(targetId) {
-        if (currentGameState.phase !== 'action') {
-          clearSelection();
-          render();
-          return;
-        }
-
-        const selectedUnit = currentGameState.units.find((unit) => unit.id === selectedUnitId);
-        if (!selectedUnit || !isAttackableTarget(targetId)) {
-          clearSelection();
-          render();
-          return;
-        }
-
-        const attackerIds = getAttackerIdsForTarget(selectedUnit, targetId, currentGameState);
-        if (attackerIds.length === 0) {
-          clearSelection();
-          render();
-          return;
-        }
-
-        currentGameState = resolveAttack(attackerIds, targetId, currentGameState);
-        clearSelection();
-        render();
       }
 
       function handleTileClick(row, col) {
-        if (currentGameState.phase !== 'action') {
-          clearSelection();
-          render();
+        if (!currentGameState || !canInteract(currentGameState)) {
           return;
         }
 
-        if (selectedUnitId && isHighlightedTile(row, col)) {
-          moveSelectedUnitTo(row, col);
+        const selectedUnit = getSelectedUnit(currentGameState);
+        if (!selectedUnit) {
           return;
         }
 
-        clearSelection();
-        render();
-      }
-
-      function endPhase() {
-        if (!currentGameState || currentGameState.winner || currentGameState.phase !== 'action') {
+        const selectionModel = getSelectionModel(currentGameState);
+        if (!selectionModel.validMoveKeys.has(getTileKey(row, col))) {
           return;
         }
 
-        clearSelection();
-        clearUiError();
-        currentGameState = {
-          ...currentGameState,
-          phase: 'build',
-          log: [...currentGameState.log, `Player ${currentGameState.activePlayer} entered build phase.`],
-        };
-        render();
-        openBuildModal();
-      }
-
-      function endTurn() {
-        if (
-          !currentGameState ||
-          currentGameState.winner ||
-          currentGameState.phase !== 'build'
-        ) {
-          return;
-        }
-
-        clearSelection();
-        clearUiError();
-        const previousPlayer = currentGameState.activePlayer;
-        const nextPlayer = previousPlayer === 1 ? 2 : 1;
-        const resetState = cloneGameState(currentGameState);
-
-        resetState.units = resetState.units.map((unit) =>
-          unit.owner === previousPlayer
-            ? {
-                ...unit,
-                hasActed: false,
-                remainingMove: undefined,
-                aircraftActionStage: undefined,
-              }
-            : unit
-        );
-        resetState.activePlayer = nextPlayer;
-        resetState.turn = nextPlayer === 1 ? resetState.turn + 1 : resetState.turn;
-        resetState.phase = 'resource';
-        resetState.log.push(`Player ${previousPlayer} ended their turn.`);
-
-        const resourceState = applyResourcePhase(resetState, nextPlayer);
-        currentGameState = {
-          ...resourceState,
-          phase: 'action',
-          log: [...resourceState.log, `Player ${nextPlayer} began the action phase.`],
-        };
-        closeBuildModal();
-        render();
+        focusedTile = null;
+        ensureSocket().emit('move_unit', {
+          unitId: selectedUnit.id,
+          toRow: row,
+          toCol: col,
+        });
       }
 
       function buildUnit(unitType) {
-        if (!currentGameState || currentGameState.phase !== 'build' || currentGameState.winner) {
+        if (!currentGameState || !canInteract(currentGameState)) {
           return;
         }
 
-        const activePlayer = currentGameState.activePlayer;
-        const unitRule = currentUnitRules[unitType];
-        const shipyard = getShipyardForPlayer(activePlayer);
-
-        clearSelection();
-
-        if (!unitRule || !shipyard) {
-          setUiError('Unable to build that unit right now.');
-          render();
+        const shipyard = getShipyardForPlayer(localPlayerNumber);
+        if (!shipyard) {
+          showToast('Shipyard not found for your player.');
           return;
         }
 
-        if (currentGameState.players[activePlayer].bank < unitRule.cost) {
-          setUiError(`Not enough resources to build ${unitType}.`);
-          render();
-          return;
-        }
-
-        if (!playerHasRequiredBuilder(currentGameState, activePlayer, unitType)) {
-          setUiError(
-            unitType === 'plane'
-              ? 'You need a carrier to build planes.'
-              : 'You need an amphibious ship to build helicopters.'
-          );
-          render();
-          return;
-        }
-
-        const friendlyNonAircraftAtShipyard = getTileUnits(
-          currentGameState,
-          shipyard.row,
-          shipyard.col
-        ).filter((unit) => unit.owner === activePlayer && !unit.isAircraft);
-
-        if (friendlyNonAircraftAtShipyard.length >= currentConfig.maxUnitsPerTile) {
-          setUiError('Shipyard tile is full.');
-          render();
-          return;
-        }
-
-        clearUiError();
-        const nextState = cloneGameState(currentGameState);
-        nextState.players[activePlayer].bank -= unitRule.cost;
-        nextState.units.push(
-          createUnitFromRules(nextState, activePlayer, unitType, shipyard.row, shipyard.col)
-        );
-        nextState.log.push(
-          `Player ${activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`
-        );
-        currentGameState = nextState;
-        render();
+        ensureSocket().emit('build_unit', {
+          unitType,
+          atRow: shipyard.row,
+          atCol: shipyard.col,
+        });
       }
 
-      function renderBuildMenu(gameState) {
-        const activePlayer = gameState.activePlayer;
-        const bank = gameState.players[activePlayer].bank;
-        const shipyard = getShipyardForPlayer(activePlayer);
-        const shipyardFull = shipyard
-          ? getTileUnits(gameState, shipyard.row, shipyard.col).filter(
-              (unit) =>
-                unit.owner === activePlayer &&
-                !getUnitRule(unit.type).isStructure &&
-                !getUnitRule(unit.type).isAircraft
-            ).length >= currentConfig.maxUnitsPerTile
-          : true;
+      function buildStructure(structureType, islandRow, islandCol) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
 
-        const entries = Object.entries(currentUnitRules).filter(
-          ([unitType]) => unitType !== 'tower'
+        ensureSocket().emit('build_structure', {
+          structureType,
+          islandRow,
+          islandCol,
+        });
+      }
+
+      function captureSelectedIsland(islandRow, islandCol) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        ensureSocket().emit('capture_island', {
+          islandRow,
+          islandCol,
+        });
+      }
+
+      function endTurn() {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        ensureSocket().emit(currentGameState.phase === 'build' ? 'end_turn' : 'end_phase');
+      }
+
+      function syncPhaseBadges(state) {
+        const player1IsActive = state.activePlayer === 1;
+        const player2IsActive = state.activePlayer === 2;
+
+        player1ActionPhase.classList.toggle('current', player1IsActive && state.phase === 'action');
+        player1BuildPhase.classList.toggle('current', player1IsActive && state.phase === 'build');
+        player2ActionPhase.classList.toggle('current', player2IsActive && state.phase === 'action');
+        player2BuildPhase.classList.toggle('current', player2IsActive && state.phase === 'build');
+      }
+
+      function renderBuildButtons(state) {
+        const interactionEnabled = canInteract(state);
+        const inBuildPhase = state.phase === 'build';
+        const shipyard = getShipyardForPlayer(localPlayerNumber);
+        const bank = localPlayerNumber ? state.players[localPlayerNumber].bank : 0;
+
+        const buildableUnitTypes = currentUnitRules
+          ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock')
+          : [];
+
+        const unitButtons = buildableUnitTypes.map((unitType) => {
+          const button = document.createElement('button');
+          const cost = currentUnitRules[unitType].cost;
+          button.type = 'button';
+          button.textContent = `${UNIT_LABELS[unitType] || unitType} (${cost})`;
+          button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost;
+          button.addEventListener('click', () => {
+            buildUnit(unitType);
+          });
+          return button;
+        });
+
+        if (unitButtons.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'Unit build options will appear after the rules finish loading.';
+          buildUnitList.replaceChildren(empty);
+        } else {
+          buildUnitList.replaceChildren(...unitButtons);
+        }
+
+        buildUnitsPanel.classList.toggle(
+          'hidden',
+          !interactionEnabled || !inBuildPhase || unitButtons.length === 0,
         );
-        const ownedIslands = gameState.islands.filter(
-          (island) => island.owner === activePlayer
-        );
 
-        const buildButtons = [
-          ...entries.map(([unitType, rules]) => {
-            const cantAfford = bank < rules.cost;
-            const noBuilder = !playerHasRequiredBuilder(gameState, activePlayer, unitType);
-            const disabled = cantAfford || noBuilder || shipyardFull;
-            const button = document.createElement('button');
-            button.type = 'button';
-            const fullName = UNIT_FULL_NAMES[unitType] || unitType;
-            const acronym = UNIT_LABELS[unitType] || unitType;
-            button.innerHTML = `<span class="build-label-full">${fullName} (${acronym}) ${rules.cost}</span><span class="build-label-short">${acronym} ${rules.cost}</span>`;
-            button.title = `${fullName} — Cost ${rules.cost}`;
-            button.disabled = disabled;
-            if (!disabled) {
-              button.addEventListener('click', () => {
-                buildUnit(unitType);
-              });
-            }
-            return button;
-          }),
-          ...ownedIslands.flatMap((island) => {
-            const buttons = [];
+        const ownedIslands = localPlayerNumber
+          ? state.islands.filter((island) => island.owner === localPlayerNumber)
+          : [];
 
-            if (!island.hasDock) {
-              const cantAfford = bank < 2;
-              const dockButton = document.createElement('button');
-              dockButton.type = 'button';
-              dockButton.innerHTML = `<span class="build-label-full">Dock (${island.row},${island.col}) 2</span><span class="build-label-short">DK ${island.row},${island.col} 2</span>`;
-              dockButton.title = 'Dock — Enables island income and supply chain';
-              dockButton.disabled = cantAfford;
-              if (!cantAfford) {
-                dockButton.addEventListener('click', () => {
-                  buildIslandStructure('dock', island.row, island.col);
-                });
-              }
-              buttons.push(dockButton);
-            }
+        const structureButtons = [];
 
-            if (!island.hasTower) {
-              const cantAfford = bank < 3;
-              const towerButton = document.createElement('button');
-              towerButton.type = 'button';
-              towerButton.innerHTML = `<span class="build-label-full">Tower (${island.row},${island.col}) 3</span><span class="build-label-short">TW ${island.row},${island.col} 3</span>`;
-              towerButton.title = 'Tower — Automatically attacks nearby enemy units';
-              if (!cantAfford) {
-                towerButton.addEventListener('click', () => {
-                  buildIslandStructure('tower', island.row, island.col);
-                });
-              }
-              buttons.push(towerButton);
-            }
-
-            return buttons;
-          }),
-        ];
-
-        buildMenuList.replaceChildren(...buildButtons);
-
-        const mobileButtons = buildButtons.map((button) => button.cloneNode(true));
-        mobileButtons.forEach((button, index) => {
-          if (buildButtons[index].disabled) {
-            button.disabled = true;
-          } else {
-            button.addEventListener('click', () => {
-              buildButtons[index].click();
+        ownedIslands.forEach((island) => {
+          if (!island.hasDock) {
+            const dockButton = document.createElement('button');
+            dockButton.type = 'button';
+            dockButton.textContent = `Dock ${island.row},${island.col} (2)`;
+            dockButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+            dockButton.addEventListener('click', () => {
+              buildStructure('dock', island.row, island.col);
             });
+            structureButtons.push(dockButton);
+          }
+
+          if (!island.hasTower) {
+            const towerButton = document.createElement('button');
+            towerButton.type = 'button';
+            towerButton.textContent = `Tower ${island.row},${island.col} (3)`;
+            towerButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
+            towerButton.addEventListener('click', () => {
+              buildStructure('tower', island.row, island.col);
+            });
+            structureButtons.push(towerButton);
           }
         });
-        mobileBuildMenuList.replaceChildren(...mobileButtons);
-      }
 
-      function buildIslandStructure(structureType, row, col) {
-        if (!currentGameState || currentGameState.phase !== 'build' || currentGameState.winner) {
-          return;
-        }
-
-        const activePlayer = currentGameState.activePlayer;
-        const cost = structureType === 'dock' ? 2 : 3;
-        const island = findIslandAt(currentGameState, row, col);
-
-        clearSelection();
-
-        if (!island || island.owner !== activePlayer) {
-          setUiError('You can only build structures on owned islands.');
-          render();
-          return;
-        }
-
-        if (structureType === 'dock' && island.hasDock) {
-          setUiError('That island already has a dock.');
-          render();
-          return;
-        }
-
-        if (structureType === 'tower' && island.hasTower) {
-          setUiError('That island already has a tower.');
-          render();
-          return;
-        }
-
-        if (currentGameState.players[activePlayer].bank < cost) {
-          setUiError(`Not enough resources to build ${structureType}.`);
-          render();
-          return;
-        }
-
-        clearUiError();
-        const nextState = cloneGameState(currentGameState);
-        const nextIsland = findIslandAt(nextState, row, col);
-        nextState.players[activePlayer].bank -= cost;
-
-        if (structureType === 'dock') {
-          nextIsland.hasDock = true;
+        if (structureButtons.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No available structure builds right now.';
+          buildStructureList.replaceChildren(empty);
         } else {
-          nextIsland.hasTower = true;
+          buildStructureList.replaceChildren(...structureButtons);
         }
 
-        nextState.units.push(
-          createUnitFromRules(nextState, activePlayer, structureType, row, col)
+        buildStructuresPanel.classList.toggle(
+          'hidden',
+          !interactionEnabled || !inBuildPhase || structureButtons.length === 0,
         );
-        nextState.log.push(
-          `Player ${activePlayer} built ${structureType} on island (${row}, ${col}).`
-        );
-        currentGameState = nextState;
-        render();
       }
 
-      function captureSelectedIsland(row, col) {
-        const selectedUnit = getSelectedUnit(currentGameState);
-        if (!selectedUnit) {
-          clearSelection();
-          render();
+      function renderCaptureActions(state) {
+        const selectedUnit = getSelectedUnit(state);
+        const capturableIslands = getCapturableIslandsForUnit(selectedUnit, state);
+
+        if (!canInteract(state) || state.phase !== 'action' || capturableIslands.length === 0) {
+          captureActionList.replaceChildren();
+          captureActionList.classList.add('hidden');
           return;
         }
 
-        clearUiError();
-        currentGameState = captureIsland(selectedUnit.id, row, col, currentGameState);
-        clearSelection();
-        render();
+        const buttons = capturableIslands.map((island) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = `Capture ${island.row},${island.col}`;
+          button.addEventListener('click', () => {
+            captureSelectedIsland(island.row, island.col);
+          });
+          return button;
+        });
+
+        captureActionList.replaceChildren(...buttons);
+        captureActionList.classList.remove('hidden');
       }
 
-      function renderContextActions(gameState) {
-        const selectedUnit = getSelectedUnit(gameState);
-        const capturableIslands = getCapturableIslandsForUnit(selectedUnit, gameState);
-        const sameTileFriendlies = selectedUnit
-          ? getTileUnits(gameState, selectedUnit.row, selectedUnit.col).filter(
-              (unit) => unit.owner === selectedUnit.owner
-            )
-          : [];
-        const canConvoy =
-          selectedUnit &&
-          sameTileFriendlies.length > 1 &&
-          !selectedUnit.hasActed &&
-          selectedUnit.aircraftActionStage !== 'attacked';
+      function renderBoard(state) {
+        if (!currentMapData || !currentConfig) {
+          boardGrid.replaceChildren();
+          closeStackPicker();
+          return;
+        }
 
-        const convoyToggle = canConvoy
-          ? (() => {
-              const button = document.createElement('button');
-              button.type = 'button';
-              button.textContent = convoyMode
-                ? 'Solo'
-                : `Convoy ${sameTileFriendlies.length}`;
-              button.addEventListener('click', () => {
-                toggleConvoy();
-              });
-              return button;
-            })()
-          : null;
-
-        contextActions.replaceChildren(
-          ...(convoyToggle ? [convoyToggle] : []),
-          ...capturableIslands.map((island) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = `Cap ${island.row},${island.col}`;
-            button.addEventListener('click', () => {
-              captureSelectedIsland(island.row, island.col);
-            });
-            return button;
-          })
+        const gridSize = state.grid.length;
+        const selectionModel = getSelectionModel(state);
+        const focusedTileKey = focusedTile ? getTileKey(focusedTile.row, focusedTile.col) : null;
+        const shipyardLookup = new Map(
+          currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
         );
 
-        mobileActionButtons.replaceChildren(
-          ...capturableIslands.map((island) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = `Capture ${island.row},${island.col}`;
-            button.addEventListener('click', () => {
-              captureSelectedIsland(island.row, island.col);
-            });
-            return button;
-          })
-        );
-      }
+        const rows = Array.from({ length: gridSize }, (_, rowIndex) => {
+          const rowElement = document.createElement('div');
+          rowElement.className = 'board-row';
 
-      function render() {
-        renderSidebar(currentGameState);
-        renderBoard(currentGameState, currentMapData);
-      }
+          const cells = Array.from({ length: gridSize }, (_, colIndex) => {
+            const tile = document.createElement('div');
+            const tileUnits = getTileUnits(state, rowIndex, colIndex);
+            const island = state.islands.find((candidate) => candidate.row === rowIndex && candidate.col === colIndex);
+            const tileKey = `${rowIndex},${colIndex}`;
+            const shipyardOwner = shipyardLookup.get(tileKey);
+            const tileSelected =
+              selectionModel.selectedUnit &&
+              selectionModel.selectedUnit.row === rowIndex &&
+              selectionModel.selectedUnit.col === colIndex;
+            const isMoveTarget = selectionModel.validMoveKeys.has(tileKey);
+            const isAttackTarget = selectionModel.attackableTileKeys.has(tileKey);
 
-      function renderBoard(gameState, mapData) {
-        const mobileView = isMobileView();
-        const islandKeys = new Set(
-          mapData.islands.map((island) => `${island.row},${island.col}`)
-        );
-        const islandByKey = new Map(
-          gameState.islands.map((island) => [`${island.row},${island.col}`, island])
-        );
-        const droppedResourcesByKey = new Map(
-          gameState.droppedResources.map((pile) => [`${pile.row},${pile.col}`, pile])
-        );
-        const shipyardOwners = new Map(
-          mapData.shipyards.map((shipyard) => [
-            `${shipyard.row},${shipyard.col}`,
-            shipyard.player,
-          ])
-        );
-
-        const table = document.createElement('table');
-        const tbody = document.createElement('tbody');
-
-        for (let row = 0; row < mapData.gridSize; row += 1) {
-          const tr = document.createElement('tr');
-
-          for (let col = 0; col < mapData.gridSize; col += 1) {
-            const td = document.createElement('td');
-            const key = `${row},${col}`;
-
-            if (islandKeys.has(key)) {
-              td.classList.add('island');
-              const island = islandByKey.get(key);
-              if (island && island.owner) {
-                td.classList.add(`owner-${island.owner}`);
+            tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
+            if (shipyardOwner) {
+              tile.classList.add('shipyard');
+            }
+            if (tileSelected) {
+              tile.classList.add('selected');
+            }
+            if (tileKey === focusedTileKey) {
+              tile.classList.add('focused');
+            }
+            if (isMoveTarget) {
+              tile.classList.add('move-target');
+            }
+            if (isAttackTarget) {
+              tile.classList.add('attack-target');
+            }
+            if (canInteract(state) && (isMoveTarget || tileUnits.length > 0)) {
+              tile.classList.add('clickable');
+            }
+            tile.addEventListener('click', () => {
+              if (tileUnits.length > 1) {
+                openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
+              } else if (isMoveTarget) {
+                handleTileClick(rowIndex, colIndex);
+              } else if (tileUnits.length === 1) {
+                handleUnitClick(tileUnits[0]);
               }
-            }
-
-            if (selectedUnitId) {
-              const selectedUnit = gameState.units.find((unit) => unit.id === selectedUnitId);
-              if (selectedUnit && selectedUnit.row === row && selectedUnit.col === col) {
-                td.classList.add('selected');
-              }
-            }
-
-            if (isHighlightedTile(row, col)) {
-              td.classList.add('highlight');
-            }
-
-            if (shipyardOwners.has(key)) {
-              td.classList.add('shipyard');
-              td.title = `Player ${shipyardOwners.get(key)} Shipyard`;
-            }
-
-            td.addEventListener('click', (event) => {
-              event.stopPropagation();
-              handleTileClick(row, col);
             });
 
-            const coord = document.createElement('span');
-            coord.className = 'tile-coord';
-            coord.textContent = `(${row}, ${col})`;
-            td.appendChild(coord);
+            const top = document.createElement('div');
+            top.className = 'tile-top';
 
-            const island = islandByKey.get(key);
+            const coords = document.createElement('strong');
+            coords.textContent = `${rowIndex},${colIndex}`;
+            top.append(coords);
+
+            const markers = document.createElement('div');
+            markers.className = 'tile-markers';
+
+            if (shipyardOwner) {
+              const marker = document.createElement('span');
+              marker.className = 'marker';
+              marker.textContent = `Yard P${shipyardOwner}`;
+              markers.append(marker);
+            }
+
             if (island) {
-              const structures = document.createElement('div');
-              structures.className = 'tile-structures';
+              const islandMarker = document.createElement('span');
+              islandMarker.className = 'marker';
+              islandMarker.textContent = `I${island.value}`;
+              markers.append(islandMarker);
 
-              const left = document.createElement('div');
-              left.style.display = 'flex';
-              left.style.gap = '4px';
+              if (island.owner) {
+                const ownerMarker = document.createElement('span');
+                ownerMarker.className = 'marker';
+                ownerMarker.textContent = `P${island.owner}`;
+                markers.append(ownerMarker);
+              }
 
               if (island.hasDock) {
                 const dockMarker = document.createElement('span');
-                dockMarker.className = 'tile-structure';
-                dockMarker.textContent = 'D';
-                dockMarker.title = 'Dock';
-                left.appendChild(dockMarker);
+                dockMarker.className = 'marker';
+                dockMarker.textContent = 'Dock';
+                markers.append(dockMarker);
               }
 
               if (island.hasTower) {
                 const towerMarker = document.createElement('span');
-                towerMarker.className = 'tile-structure';
-                towerMarker.textContent = 'T';
-                towerMarker.title = 'Tower';
-                left.appendChild(towerMarker);
+                towerMarker.className = 'marker';
+                towerMarker.textContent = 'Tower';
+                markers.append(towerMarker);
+              }
+            }
+
+            top.append(markers);
+
+            const unitArea = document.createElement('div');
+            unitArea.className = 'tile-unit-area';
+
+            if (tileUnits.length === 1) {
+              const [unit] = tileUnits;
+              const unitButton = document.createElement('button');
+              unitButton.type = 'button';
+              unitButton.className = `unit-chip player-${unit.owner}`;
+              if (selectedUnitId === unit.id) {
+                unitButton.classList.add('selected');
+              }
+              if (selectionModel.attackableTargetIds.has(unit.id)) {
+                unitButton.classList.add('attackable');
               }
 
-              structures.appendChild(left);
-
-              if (island.storedResources > 0) {
-                const resourceCount = document.createElement('span');
-                resourceCount.className = 'tile-resource-count';
-                resourceCount.textContent = `${island.storedResources}`;
-                resourceCount.title = `Stored resources: ${island.storedResources}`;
-                structures.appendChild(resourceCount);
-              }
-
-              td.appendChild(structures);
-            }
-
-            const droppedPile = droppedResourcesByKey.get(key);
-            if (droppedPile && droppedPile.amount > 0) {
-              const droppedMarker = document.createElement('span');
-              droppedMarker.className = 'tile-dropped-resources';
-              droppedMarker.textContent = `${droppedPile.amount}`;
-              droppedMarker.title = `Dropped resources: ${droppedPile.amount}`;
-              td.appendChild(droppedMarker);
-            }
-
-            const unitsContainer = document.createElement('div');
-            unitsContainer.className = 'tile-units';
-            const tileUnits = getTileUnits(gameState, row, col);
-
-            if (tileUnits.length > 1) {
-              td.title = tileUnits
-                .map((unit) => `${UNIT_LABELS[unit.type] || unit.type} (${unit.id})`)
-                .join(', ');
-              const stackBadge = document.createElement('span');
-              stackBadge.className = 'tile-stack-badge';
-              stackBadge.textContent = `${tileUnits
-                .slice(0, 2)
-                .map((unit) => UNIT_LABELS[unit.type] || unit.type)
-                .join('+')}${tileUnits.length > 2 ? `+${tileUnits.length - 2}` : ''}`;
-              td.appendChild(stackBadge);
-            }
-
-            if (mobileView && tileUnits.length > 1) {
-              const firstUnit = tileUnits[0];
-              const stackChip = document.createElement('button');
-              stackChip.type = 'button';
-              stackChip.className = `stack-chip player-${firstUnit.owner}`;
-              stackChip.textContent = `${UNIT_LABELS[firstUnit.type] || firstUnit.type}+${tileUnits.length - 1}`;
-              stackChip.addEventListener('click', (event) => {
+              unitButton.textContent = `${UNIT_ABBREVIATIONS[unit.type] || unit.type} ${unit.hp}/${unit.maxHp}`;
+              unitButton.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+              unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
-                openStackPicker(`Tile ${row},${col}`, tileUnits);
+                handleUnitClick(unit);
               });
-              unitsContainer.appendChild(stackChip);
-            } else {
-              tileUnits.forEach((unit) => {
-                const chip = document.createElement('span');
-                chip.className = `unit-chip player-${unit.owner}`;
-                if (unit.hasActed) {
-                  chip.classList.add('acted');
-                }
-                if (unit.id === selectedUnitId) {
-                  chip.classList.add('active-selection');
-                }
-                if (isAttackableTarget(unit.id)) {
-                  chip.classList.add('attackable');
-                }
-                chip.textContent = UNIT_LABELS[unit.type] || unit.type.slice(0, 2).toUpperCase();
-                if (unit.cargo > 0) {
-                  chip.dataset.cargo = `${unit.cargo}`;
-                }
-                chip.title = `${unit.id} (${unit.type})`;
-                chip.addEventListener('click', (event) => {
-                  event.stopPropagation();
-                  if (gameState.phase !== 'action') {
-                    clearSelection();
-                    render();
-                    return;
-                  }
-
-                  if (unit.owner !== gameState.activePlayer && isAttackableTarget(unit.id)) {
-                    attackSelectedTarget(unit.id);
-                    return;
-                  }
-
-                  if (!canSelectUnit(unit, gameState)) {
-                    clearSelection();
-                    render();
-                    return;
-                  }
-
-                  selectUnit(unit.id);
-                });
-                unitsContainer.appendChild(chip);
+              unitArea.append(unitButton);
+            } else if (tileUnits.length > 1) {
+              const groupButton = document.createElement('button');
+              groupButton.type = 'button';
+              groupButton.className = 'tile-group-button';
+              if (isAttackTarget) {
+                groupButton.classList.add('attackable');
+              }
+              groupButton.addEventListener('click', (event) => {
+                event.stopPropagation();
+                openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
               });
+
+              const count = document.createElement('span');
+              count.className = 'tile-group-count';
+              count.textContent = `${tileUnits.length} units`;
+
+              const summary = document.createElement('span');
+              summary.className = 'tile-group-summary';
+              summary.textContent = getGroupSummary(tileUnits);
+
+              groupButton.append(count, summary);
+              unitArea.append(groupButton);
             }
 
-            td.appendChild(unitsContainer);
-            tr.appendChild(td);
-          }
+            tile.append(top, unitArea);
+            return tile;
+          });
 
-          tbody.appendChild(tr);
-        }
-
-        table.appendChild(tbody);
-        boardRoot.replaceChildren(table);
-      }
-
-      initGameState()
-        .then((gameState) => {
-          currentGameState = gameState;
-          const handlePhaseAdvance = () => {
-            if (currentGameState.phase === 'build') {
-              endTurn();
-            } else {
-              endPhase();
-            }
-          };
-
-          phaseAdvanceButton.addEventListener('click', handlePhaseAdvance);
-          mobilePhaseButton.addEventListener('click', handlePhaseAdvance);
-          const handleLogToggle = () => {
-            isReportLogVisible = !isReportLogVisible;
-            if (isReportLogVisible) {
-              openLogModal();
-            } else {
-              closeLogModal();
-            }
-            render();
-          };
-
-          toggleLogButton.addEventListener('click', handleLogToggle);
-          const handleOpenRules = () => {
-            openRulesReference();
-          };
-          openRulesButton.addEventListener('click', handleOpenRules);
-          closeRulesButton.addEventListener('click', () => {
-            closeRulesReference();
-          });
-          rulesModal.addEventListener('click', (event) => {
-            if (event.target === rulesModal) {
-              closeRulesReference();
-            }
-          });
-          floatingSettingsButton.addEventListener('click', () => {
-            openSettingsModal();
-          });
-          closeSettingsButton.addEventListener('click', () => {
-            closeSettingsModal();
-          });
-          settingsModal.addEventListener('click', (event) => {
-            if (event.target === settingsModal) {
-              closeSettingsModal();
-            }
-          });
-          buildModal.addEventListener('click', (event) => {
-            event.stopPropagation();
-          });
-          stackPickerList.addEventListener('click', (event) => {
-            event.stopPropagation();
-          });
-          closeLogButton.addEventListener('click', () => {
-            isReportLogVisible = false;
-            closeLogModal();
-            render();
-          });
-          logModal.addEventListener('click', (event) => {
-            if (event.target === logModal) {
-              isReportLogVisible = false;
-              closeLogModal();
-              render();
-            }
-          });
-          closeStackPickerButton.addEventListener('click', () => {
-            closeStackPicker();
-          });
-          stackPickerModal.addEventListener('click', (event) => {
-            if (event.target === stackPickerModal) {
-              closeStackPicker();
-            }
-          });
-          render();
-        })
-        .catch((error) => {
-          const message = document.createElement('div');
-          message.className = 'error';
-          message.textContent = `Failed to initialize game: ${error.message}`;
-          boardRoot.replaceChildren(message);
+          rowElement.append(...cells);
+          return rowElement;
         });
 
-      document.addEventListener('click', () => {
-        if (!selectedUnitId) {
+        boardGrid.replaceChildren(...rows);
+      }
+
+      function renderLog(state) {
+        const entries = state.log.slice(-6);
+
+        if (entries.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No events yet.';
+          logList.replaceChildren(empty);
           return;
         }
 
-        clearSelection();
-        render();
+        const items = entries.map((entry) => {
+          const item = document.createElement('li');
+          item.textContent = entry;
+          return item;
+        });
+
+        logList.replaceChildren(...items);
+      }
+
+      function renderGame(state) {
+        const interactionEnabled = canInteract(state);
+        player1BankLabel.textContent = `${state.players[1].bank}`;
+        player2BankLabel.textContent = `${state.players[2].bank}`;
+        player1BankCard.querySelector('strong').textContent = currentPlayerNames[1] || 'Player 1';
+        player2BankCard.querySelector('strong').textContent = currentPlayerNames[2] || 'Player 2';
+        player1BankCard.classList.toggle('active', state.activePlayer === 1);
+        player2BankCard.classList.toggle('active', state.activePlayer === 2);
+        syncPhaseBadges(state);
+
+        endTurnButton.disabled = !interactionEnabled;
+        endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+        renderCaptureActions(state);
+        renderBuildButtons(state);
+        renderBoard(state);
+        renderLog(state);
+
+        if (state.winner) {
+          winnerText.textContent =
+            `${currentPlayerNames[state.winner] || `Player ${state.winner}`} wins the battle.`;
+          winnerBox.classList.add('visible');
+        } else {
+          winnerText.textContent = '';
+          winnerBox.classList.remove('visible');
+        }
+      }
+
+      loginButton.addEventListener('click', () => {
+        authenticate('login');
       });
 
-      sidebar.addEventListener('click', (event) => {
-        event.stopPropagation();
+      registerButton.addEventListener('click', () => {
+        authenticate('register');
       });
 
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && rulesModal.classList.contains('visible')) {
-          closeRulesReference();
+      createRoomButton.addEventListener('click', () => {
+        const newRoomId = generateRoomId();
+        joinRoom(newRoomId);
+      });
+
+      joinRoomButton.addEventListener('click', () => {
+        joinRoom(joinRoomInput.value);
+      });
+
+      refreshRoomsButton.addEventListener('click', () => {
+        loadOpenRooms();
+      });
+
+      endTurnButton.addEventListener('click', () => {
+        endTurn();
+      });
+
+      returnLobbyButton.addEventListener('click', () => {
+        leaveToLobby();
+      });
+
+      gameRulesButton.addEventListener('click', () => {
+        openRulesModal();
+      });
+
+      closeRulesButton.addEventListener('click', () => {
+        closeRulesModal();
+      });
+
+      rulesModal.addEventListener('click', (event) => {
+        if (event.target === rulesModal) {
+          closeRulesModal();
         }
-        if (event.key === 'Escape' && logModal.classList.contains('visible')) {
-          isReportLogVisible = false;
-          closeLogModal();
-          render();
-        }
-        if (event.key === 'Escape' && stackPickerModal.classList.contains('visible')) {
-          closeStackPicker();
-        }
-        if (event.key === 'Escape' && settingsModal.classList.contains('visible')) {
+      });
+
+      gameSettingsButton.addEventListener('click', () => {
+        openSettingsModal();
+      });
+
+      closeSettingsButton.addEventListener('click', () => {
+        closeSettingsModal();
+      });
+
+      settingsReturnLobbyButton.addEventListener('click', () => {
+        closeSettingsModal();
+        leaveToLobby();
+      });
+
+      settingsModal.addEventListener('click', (event) => {
+        if (event.target === settingsModal) {
           closeSettingsModal();
         }
       });
+
+      winnerReturnButton.addEventListener('click', () => {
+        leaveToLobby();
+      });
+
+      closeStackPickerButton.addEventListener('click', () => {
+        closeStackPicker();
+      });
+
+      stackPickerModal.addEventListener('click', (event) => {
+        if (event.target === stackPickerModal) {
+          closeStackPicker();
+        }
+      });
+
+      boardGrid.addEventListener('click', (event) => {
+        if (!currentGameState) {
+          return;
+        }
+
+        const clickedTile = event.target.closest('.tile');
+        const clickedInteractive = event.target.closest('.unit-chip, .tile-group-button');
+
+        if (!clickedTile || (!clickedInteractive && !clickedTile.classList.contains('move-target'))) {
+          selectedUnitId = null;
+          focusedTile = null;
+          renderGame(currentGameState);
+        }
+      });
+
+      usernameInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          authenticate('login');
+        }
+      });
+
+      passwordInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          authenticate('login');
+        }
+      });
+
+      joinRoomInput.addEventListener('input', () => {
+        joinRoomInput.value = joinRoomInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      });
+
+      await loadRules();
+      setAccountPill();
+      if (!(await restoreSession())) {
+        showScreen('login');
+      }
     </script>
   </body>
 </html>

@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["server/**/*.ts", "shared/**/*.ts"],
+  "include": ["server/**/*.ts", "server/**/*.d.ts", "shared/**/*.ts", "shared/**/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

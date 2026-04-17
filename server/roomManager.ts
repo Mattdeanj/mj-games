@@ -1,13 +1,12 @@
-import bcrypt from 'bcrypt';
 import type { Server as SocketIOServer, Socket } from 'socket.io';
 import {
   applyMove,
   applyResourcePhase,
+  captureIsland,
   cloneGameState,
   getValidMoves,
   mapData,
   resolveAttack,
-  resolveSupplyChain,
   unitRules,
 } from './gameEngine';
 import { db } from './db';
@@ -20,7 +19,12 @@ type RoomRecord = {
   sockets: { 1?: string; 2?: string };
 };
 
-type RoomUserRecord = {
+type RoomPlayers = {
+  1?: number;
+  2?: number;
+};
+
+type RoomPlayerNames = {
   1?: string;
   2?: string;
 };
@@ -30,17 +34,19 @@ type RoomRow = {
   player1_id: number | null;
   player2_id: number | null;
   game_state: string;
-  status: string;
-  winner: number | null;
+};
+
+type AuthenticatedSocket = Socket & {
+  userId?: number;
+  username?: string;
 };
 
 const roomMap = new Map<string, RoomRecord>();
-const roomUsers = new Map<string, RoomUserRecord>();
+const roomPlayersMap = new Map<string, RoomPlayers>();
 const socketToRoom = new Map<string, string>();
-const placeholderPassword = bcrypt.hashSync('naval-warfare-placeholder', 10);
 
 const selectRoomStmt = db.prepare(
-  'SELECT id, player1_id, player2_id, game_state, status, winner FROM rooms WHERE id = ?',
+  'SELECT id, player1_id, player2_id, game_state FROM rooms WHERE id = ?',
 ) as { get: (roomId: string) => RoomRow | undefined };
 
 const insertRoomStmt = db.prepare(`
@@ -60,17 +66,9 @@ const updateRoomStateStmt = db.prepare(`
   WHERE id = ?
 `);
 
-const selectUserByUsernameStmt = db.prepare(
-  'SELECT id, username FROM users WHERE username = ?',
-) as { get: (username: string) => { id: number; username: string } | undefined };
-
 const selectUsernameByIdStmt = db.prepare(
   'SELECT username FROM users WHERE id = ?',
 ) as { get: (id: number) => { username: string } | undefined };
-
-const insertUserStmt = db.prepare(
-  'INSERT INTO users (username, password_hash) VALUES (?, ?)',
-) as { run: (username: string, passwordHash: string) => { lastInsertRowid: number | bigint } };
 
 export function generateRoomId(): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -86,6 +84,46 @@ export function generateRoomId(): string {
       return candidate;
     }
   }
+}
+
+function getSocketAuth(socket: Socket): { userId: number; username: string } | null {
+  const authenticatedSocket = socket as AuthenticatedSocket;
+
+  if (
+    typeof authenticatedSocket.userId !== 'number' ||
+    typeof authenticatedSocket.username !== 'string'
+  ) {
+    socket.emit('game_error', { message: 'Unauthorized' });
+    return null;
+  }
+
+  return { userId: authenticatedSocket.userId, username: authenticatedSocket.username };
+}
+
+function getPlayerLabel(player: PlayerNumber): string {
+  return `Player ${player}`;
+}
+
+function getRoomStatus(state: GameState, players: RoomPlayers): 'waiting' | 'active' | 'finished' {
+  if (state.winner) {
+    return 'finished';
+  }
+
+  return players[1] && players[2] ? 'active' : 'waiting';
+}
+
+function loadRoomPlayers(row: RoomRow): RoomPlayers {
+  return {
+    1: row.player1_id ?? undefined,
+    2: row.player2_id ?? undefined,
+  };
+}
+
+function getRoomPlayerNames(players: RoomPlayers): RoomPlayerNames {
+  return {
+    1: players[1] ? selectUsernameByIdStmt.get(players[1])?.username : undefined,
+    2: players[2] ? selectUsernameByIdStmt.get(players[2])?.username : undefined,
+  };
 }
 
 function getNextUnitId(state: GameState, owner: PlayerNumber, type: UnitType): string {
@@ -200,78 +238,31 @@ function createInitialGameState(): GameState {
   return state;
 }
 
-function emitGameError(socket: Socket, message: string): void {
-  socket.emit('game_error', { message });
-}
+function persistRoomPlayers(roomId: string, players: RoomPlayers, state: GameState): void {
+  const status = getRoomStatus(state, players);
 
-function getShipyardForPlayer(player: PlayerNumber): { row: number; col: number } | undefined {
-  return mapData.shipyards.find((shipyard) => shipyard.player === player);
-}
-
-function getSocketPlayerNumber(room: RoomRecord, socketId: string): PlayerNumber | null {
-  if (room.sockets[1] === socketId) {
-    return 1;
-  }
-
-  if (room.sockets[2] === socketId) {
-    return 2;
-  }
-
-  return null;
-}
-
-function getUnitAttackRange(unit: Unit): number {
-  return unitRules[unit.type]?.range ?? 0;
-}
-
-function getUnitAttackDice(unit: Unit): number {
-  return unitRules[unit.type]?.attackDice ?? 0;
-}
-
-function getPlayerLabel(player: PlayerNumber): string {
-  return `Player ${player}`;
-}
-
-function ensureUser(username: string): number {
-  const existingUser = selectUserByUsernameStmt.get(username);
-  if (existingUser) {
-    return existingUser.id;
-  }
-
-  const result = insertUserStmt.run(username, placeholderPassword);
-  return typeof result.lastInsertRowid === 'bigint'
-    ? Number(result.lastInsertRowid)
-    : result.lastInsertRowid;
-}
-
-function loadRoomUsersFromRow(row: RoomRow): RoomUserRecord {
-  return {
-    1: row.player1_id ? selectUsernameByIdStmt.get(row.player1_id)?.username : undefined,
-    2: row.player2_id ? selectUsernameByIdStmt.get(row.player2_id)?.username : undefined,
-  };
-}
-
-function persistRoomPlayers(roomId: string, users: RoomUserRecord, state: GameState): void {
-  const player1Id = users[1] ? ensureUser(users[1]) : null;
-  const player2Id = users[2] ? ensureUser(users[2]) : null;
-  const status = state.winner ? 'finished' : users[2] ? 'active' : 'waiting';
-
-  updateRoomPlayersStmt.run(player1Id, player2Id, status, state.winner, roomId);
+  updateRoomPlayersStmt.run(
+    players[1] ?? null,
+    players[2] ?? null,
+    status,
+    state.winner,
+    roomId,
+  );
 }
 
 function persistRoomState(roomId: string, state: GameState): void {
-  const users = roomUsers.get(roomId) ?? {};
-  const status = state.winner ? 'finished' : users[2] ? 'active' : 'waiting';
+  const players = roomPlayersMap.get(roomId) ?? {};
+  const status = getRoomStatus(state, players);
 
   updateRoomStateStmt.run(JSON.stringify(state), status, state.winner, roomId);
 }
 
-function loadRoom(roomId: string): { room: RoomRecord; users: RoomUserRecord } | null {
+function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | null {
   const existingRoom = roomMap.get(roomId);
   if (existingRoom) {
     return {
       room: existingRoom,
-      users: roomUsers.get(roomId) ?? {},
+      players: roomPlayersMap.get(roomId) ?? {},
     };
   }
 
@@ -284,19 +275,59 @@ function loadRoom(roomId: string): { room: RoomRecord; users: RoomUserRecord } |
     state: JSON.parse(row.game_state) as GameState,
     sockets: {},
   };
-  const users = loadRoomUsersFromRow(row);
+  const players = loadRoomPlayers(row);
 
   roomMap.set(roomId, room);
-  roomUsers.set(roomId, users);
+  roomPlayersMap.set(roomId, players);
 
-  return { room, users };
+  return { room, players };
 }
 
-function broadcastState(io: SocketIOServer, roomId: string, state: GameState): void {
-  io.to(roomId).emit('game_state', { state });
+function getPlayerNumberForUser(players: RoomPlayers, userId: number): PlayerNumber | null {
+  if (players[1] === userId) {
+    return 1;
+  }
+
+  if (players[2] === userId) {
+    return 2;
+  }
+
+  return null;
 }
 
-function loadRoomForAction(socket: Socket): { roomId: string; room: RoomRecord; player: PlayerNumber } | null {
+function emitGameError(socket: Socket, message: string): void {
+  socket.emit('game_error', { message });
+}
+
+function getShipyardForPlayer(player: PlayerNumber): { row: number; col: number } | undefined {
+  return mapData.shipyards.find((shipyard) => shipyard.player === player);
+}
+
+function getUnitAttackRange(unit: Unit): number {
+  return unitRules[unit.type]?.range ?? 0;
+}
+
+function getUnitAttackDice(unit: Unit): number {
+  return unitRules[unit.type]?.attackDice ?? 0;
+}
+
+function broadcastState(
+  io: SocketIOServer,
+  roomId: string,
+  state: GameState,
+  players: RoomPlayers,
+): void {
+  io.to(roomId).emit('game_state', { state, playerNames: getRoomPlayerNames(players) });
+}
+
+function loadRoomForAction(
+  socket: Socket,
+): { roomId: string; room: RoomRecord; player: PlayerNumber } | null {
+  const auth = getSocketAuth(socket);
+  if (!auth) {
+    return null;
+  }
+
   const roomId = socketToRoom.get(socket.id);
   if (!roomId) {
     emitGameError(socket, 'Join a room before taking actions.');
@@ -309,7 +340,7 @@ function loadRoomForAction(socket: Socket): { roomId: string; room: RoomRecord; 
     return null;
   }
 
-  const player = getSocketPlayerNumber(loaded.room, socket.id);
+  const player = getPlayerNumberForUser(loaded.players, auth.userId);
   if (!player) {
     emitGameError(socket, 'You are not an active player in this room.');
     return null;
@@ -332,50 +363,60 @@ function findRoomBySocket(socketId: string): { roomId: string; room: RoomRecord 
   return { roomId, room };
 }
 
+function emitRoomReady(io: SocketIOServer, roomId: string, room: RoomRecord): void {
+  const players = roomPlayersMap.get(roomId) ?? {};
+  const playerNames = getRoomPlayerNames(players);
+
+  if (room.sockets[1]) {
+    io.to(room.sockets[1]).emit('room_ready', { playerNumber: 1, roomId, playerNames });
+  }
+
+  if (room.sockets[2]) {
+    io.to(room.sockets[2]).emit('room_ready', { playerNumber: 2, roomId, playerNames });
+  }
+}
+
 export function attachRoomManager(io: SocketIOServer): void {
   io.on('connection', (socket) => {
-    socket.on('join_room', (payload: { roomId?: string; username?: string }) => {
-      const username = payload.username?.trim();
-      const requestedRoomId = payload.roomId?.trim().toUpperCase();
-      const roomId = requestedRoomId && requestedRoomId.length > 0 ? requestedRoomId : generateRoomId();
-
-      if (!username) {
-        emitGameError(socket, 'Username is required.');
+    socket.on('join_room', (payload: { roomId?: string }) => {
+      const auth = getSocketAuth(socket);
+      if (!auth) {
         return;
       }
 
+      const requestedRoomId = payload.roomId?.trim().toUpperCase();
+      const roomId = requestedRoomId && requestedRoomId.length > 0 ? requestedRoomId : generateRoomId();
       const loaded = loadRoom(roomId);
 
       if (!loaded) {
-        const player1Id = ensureUser(username);
         const state = createInitialGameState();
         const room: RoomRecord = {
           state,
           sockets: { 1: socket.id },
         };
-        const users: RoomUserRecord = { 1: username };
+        const players: RoomPlayers = { 1: auth.userId };
 
-        insertRoomStmt.run(roomId, player1Id, null, JSON.stringify(state), 'waiting', null);
+        insertRoomStmt.run(roomId, auth.userId, null, JSON.stringify(state), 'waiting', null);
         roomMap.set(roomId, room);
-        roomUsers.set(roomId, users);
+        roomPlayersMap.set(roomId, players);
         socketToRoom.set(socket.id, roomId);
         socket.join(roomId);
-        socket.emit('room_ready', { playerNumber: 1, roomId });
+        socket.emit('room_ready', {
+          playerNumber: 1,
+          roomId,
+          playerNames: { 1: auth.username },
+        });
         return;
       }
 
-      const { room, users } = loaded;
-      let playerNumber: PlayerNumber | null = null;
+      const { room, players } = loaded;
+      let playerNumber = getPlayerNumberForUser(players, auth.userId);
 
-      if (users[1] === username && !room.sockets[1]) {
+      if (!playerNumber && !players[1]) {
+        players[1] = auth.userId;
         playerNumber = 1;
-      } else if (users[2] === username && !room.sockets[2]) {
-        playerNumber = 2;
-      } else if (!users[1]) {
-        users[1] = username;
-        playerNumber = 1;
-      } else if (!users[2]) {
-        users[2] = username;
+      } else if (!playerNumber && !players[2]) {
+        players[2] = auth.userId;
         playerNumber = 2;
       }
 
@@ -385,20 +426,18 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       room.sockets[playerNumber] = socket.id;
-      roomUsers.set(roomId, users);
-      persistRoomPlayers(roomId, users, room.state);
+      roomPlayersMap.set(roomId, players);
+      persistRoomPlayers(roomId, players, room.state);
       socketToRoom.set(socket.id, roomId);
       socket.join(roomId);
 
-      if (room.sockets[1] && room.sockets[2]) {
-        io.to(room.sockets[1]).emit('room_ready', { playerNumber: 1, roomId });
-        io.to(room.sockets[2]).emit('room_ready', { playerNumber: 2, roomId });
-        broadcastState(io, roomId, room.state);
-        return;
-      }
+      emitRoomReady(io, roomId, room);
 
-      socket.emit('room_ready', { playerNumber, roomId });
-      socket.emit('game_state', { state: room.state });
+      if (room.sockets[1] && room.sockets[2]) {
+        broadcastState(io, roomId, room.state, players);
+      } else {
+        socket.emit('game_state', { state: room.state, playerNames: getRoomPlayerNames(players) });
+      }
     });
 
     socket.on('move_unit', (payload: { unitId?: string; toRow?: number; toCol?: number }) => {
@@ -411,6 +450,11 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       if (room.state.activePlayer !== player) {
         emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Movement is only available during the action phase.');
         return;
       }
 
@@ -448,7 +492,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       const nextState = applyMove(unit, payload.toRow, payload.toCol, room.state);
       persistRoomState(roomId, nextState);
       room.state = nextState;
-      broadcastState(io, roomId, room.state);
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
     socket.on('attack', (payload: { attackerIds?: string[]; targetId?: string }) => {
@@ -461,6 +505,11 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       if (room.state.activePlayer !== player) {
         emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Attacks are only available during the action phase.');
         return;
       }
 
@@ -494,6 +543,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return (
           unit.owner === player &&
           !unit.hasActed &&
+          unit.aircraftActionStage !== 'attacked' &&
           getUnitAttackDice(unit) > 0 &&
           distance <= getUnitAttackRange(unit)
         );
@@ -507,69 +557,66 @@ export function attachRoomManager(io: SocketIOServer): void {
       const nextState = resolveAttack(attackerIds, target.id, room.state);
       persistRoomState(roomId, nextState);
       room.state = nextState;
-      broadcastState(io, roomId, room.state);
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('build_unit', (payload: { unitType?: string; atRow?: number; atCol?: number }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      const shipyard = getShipyardForPlayer(player);
+      const unitType = payload.unitType as UnitType | undefined;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Units can only be built during the build phase.');
+        return;
+      }
+
+      if (!shipyard || !unitType || !unitRules[unitType]) {
+        emitGameError(socket, 'Unable to build that unit.');
+        return;
+      }
+
+      if (typeof payload.atRow !== 'number' || typeof payload.atCol !== 'number') {
+        emitGameError(socket, 'Build location is invalid.');
+        return;
+      }
+
+      if (payload.atRow !== shipyard.row || payload.atCol !== shipyard.col) {
+        emitGameError(socket, 'Units can only be built at your shipyard.');
+        return;
+      }
+
+      if (room.state.players[player].bank < unitRules[unitType].cost) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+
+      const nextState = cloneGameState(room.state);
+      nextState.players[player].bank -= unitRules[unitType].cost;
+      nextState.units.push(
+        createUnitFromRules(nextState, player, unitType, shipyard.row, shipyard.col, true),
+      );
+      nextState.log.push(
+        `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+      );
+
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
     socket.on(
-      'build_unit',
-      (payload: { unitType?: string; atRow?: number; atCol?: number }) => {
-        const loaded = loadRoomForAction(socket);
-        if (!loaded) {
-          return;
-        }
-
-        const { roomId, room, player } = loaded;
-        const shipyard = getShipyardForPlayer(player);
-        const unitType = payload.unitType as UnitType | undefined;
-
-        if (room.state.activePlayer !== player) {
-          emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
-          return;
-        }
-
-        if (!shipyard || !unitType || !unitRules[unitType]) {
-          emitGameError(socket, 'Unable to build that unit.');
-          return;
-        }
-
-        if (typeof payload.atRow !== 'number' || typeof payload.atCol !== 'number') {
-          emitGameError(socket, 'Build location is invalid.');
-          return;
-        }
-
-        if (payload.atRow !== shipyard.row || payload.atCol !== shipyard.col) {
-          emitGameError(socket, 'Units can only be built at your shipyard.');
-          return;
-        }
-
-        const cost = unitRules[unitType].cost;
-        if (room.state.players[player].bank < cost) {
-          emitGameError(socket, 'Not enough resources.');
-          return;
-        }
-
-        const nextState = cloneGameState(room.state);
-        nextState.players[player].bank -= cost;
-        nextState.units.push(
-          createUnitFromRules(nextState, player, unitType, shipyard.row, shipyard.col, true),
-        );
-        nextState.log.push(
-          `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
-        );
-
-        persistRoomState(roomId, nextState);
-        room.state = nextState;
-        broadcastState(io, roomId, room.state);
-      },
-    );
-
-    socket.on(
       'build_structure',
-      (payload: {
-        structureType?: 'dock' | 'tower';
-        islandRow?: number;
-        islandCol?: number;
-      }) => {
+      (payload: { structureType?: 'dock' | 'tower'; islandRow?: number; islandCol?: number }) => {
         const loaded = loadRoomForAction(socket);
         if (!loaded) {
           return;
@@ -579,6 +626,11 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         if (room.state.activePlayer !== player) {
           emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+          return;
+        }
+
+        if (room.state.phase !== 'build') {
+          emitGameError(socket, 'Structures can only be built during the build phase.');
           return;
         }
 
@@ -650,9 +702,69 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         persistRoomState(roomId, nextState);
         room.state = nextState;
-        broadcastState(io, roomId, room.state);
+        broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
       },
     );
+
+    socket.on(
+      'capture_island',
+      (payload: { islandRow?: number; islandCol?: number }) => {
+        const loaded = loadRoomForAction(socket);
+        if (!loaded) {
+          return;
+        }
+
+        const { roomId, room, player } = loaded;
+
+        if (room.state.activePlayer !== player) {
+          emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+          return;
+        }
+
+        if (room.state.phase !== 'action') {
+          emitGameError(socket, 'Island capture is only available during the action phase.');
+          return;
+        }
+
+        if (typeof payload.islandRow !== 'number' || typeof payload.islandCol !== 'number') {
+          emitGameError(socket, 'Capture payload is invalid.');
+          return;
+        }
+
+        const nextState = captureIsland(room.state, payload.islandRow, payload.islandCol);
+
+        persistRoomState(roomId, nextState);
+        room.state = nextState;
+        broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+      },
+    );
+
+    socket.on('end_phase', () => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'You can only advance from the action phase.');
+        return;
+      }
+
+      const nextState = cloneGameState(room.state);
+      nextState.phase = 'build';
+      nextState.log.push(`${getPlayerLabel(player)} entered build phase.`);
+
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
 
     socket.on('end_turn', () => {
       const loaded = loadRoomForAction(socket);
@@ -667,8 +779,13 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Finish the action phase before ending your turn.');
+        return;
+      }
+
       const nextPlayer: PlayerNumber = player === 1 ? 2 : 1;
-      let nextState = cloneGameState(room.state);
+      const nextState = cloneGameState(room.state);
 
       nextState.units = nextState.units.map((unit) =>
         unit.owner === player
@@ -684,12 +801,12 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.turn = nextPlayer === 1 ? nextState.turn + 1 : nextState.turn;
       nextState.phase = 'action';
       nextState.log.push(`${getPlayerLabel(player)} ended their turn.`);
-      nextState = resolveSupplyChain(nextPlayer, nextState);
-      nextState = applyResourcePhase(nextState, nextPlayer);
 
-      persistRoomState(roomId, nextState);
-      room.state = nextState;
-      broadcastState(io, roomId, room.state);
+      const resolvedState = applyResourcePhase(nextState, nextPlayer);
+
+      persistRoomState(roomId, resolvedState);
+      room.state = resolvedState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
     socket.on('disconnect', () => {
