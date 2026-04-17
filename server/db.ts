@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import path from 'node:path';
 import { loadEnvFile } from 'node:process';
 import Database from 'better-sqlite3';
+import { resolveProjectPath } from './paths';
 
 try {
   loadEnvFile('.env');
@@ -11,8 +12,10 @@ try {
 
 const defaultDatabasePath = './data/naval_warfare.db';
 const resolvedDatabasePath = process.env.DB_PATH ?? defaultDatabasePath;
-const databasePath = join(__dirname, '..', resolvedDatabasePath);
-const dataDirectory = join(databasePath, '..');
+const databasePath = path.isAbsolute(resolvedDatabasePath)
+  ? resolvedDatabasePath
+  : resolveProjectPath(resolvedDatabasePath);
+const dataDirectory = path.dirname(databasePath);
 
 mkdirSync(dataDirectory, { recursive: true });
 

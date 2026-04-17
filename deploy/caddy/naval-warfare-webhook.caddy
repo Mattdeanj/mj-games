@@ -1,0 +1,4 @@
+handle /hooks/naval-warfare* {
+    uri strip_prefix /hooks/naval-warfare
+    reverse_proxy localhost:3010
+}

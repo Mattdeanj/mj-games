@@ -1455,8 +1455,22 @@
       </div>
     </div>
 
-    <script src="/socket.io/socket.io.js"></script>
+    <script src="__APP_BASE_PATH__/socket.io/socket.io.js"></script>
     <script type="module">
+      const BASE_PATH = "__APP_BASE_PATH__";
+
+      function withBasePath(routePath) {
+        if (!BASE_PATH) {
+          return routePath;
+        }
+
+        if (routePath === '/') {
+          return BASE_PATH;
+        }
+
+        return `${BASE_PATH}${routePath}`;
+      }
+
       const UNIT_LABELS = {
         carrier: 'Carrier',
         destroyer: 'Destroyer',
@@ -1795,7 +1809,7 @@
 
           authToken = parsed.token;
           authUsername = parsed.username;
-          const session = await fetchJson('/session');
+          const session = await fetchJson(withBasePath('/session'));
           authUsername = session.username;
           persistAuth();
           setAccountPill();
@@ -1813,9 +1827,9 @@
 
       async function loadRules() {
         const [mapData, unitRules, config] = await Promise.all([
-          fetchJson('/rules/map.json'),
-          fetchJson('/rules/units.json'),
-          fetchJson('/rules/config.json'),
+          fetchJson(withBasePath('/rules/map.json')),
+          fetchJson(withBasePath('/rules/units.json')),
+          fetchJson(withBasePath('/rules/config.json')),
         ]);
 
         currentMapData = mapData;
@@ -1830,7 +1844,7 @@
         setAuthError('');
 
         try {
-          const data = await fetchJson(`/${endpoint}`, {
+          const data = await fetchJson(withBasePath(`/${endpoint}`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password }),
@@ -1859,6 +1873,7 @@
         socket = io({
           autoConnect: false,
           auth: { token: authToken },
+          path: withBasePath('/socket.io'),
           reconnection: true,
         });
 
@@ -1971,8 +1986,8 @@
 
         try {
           const [rooms, activeGames] = await Promise.all([
-            fetchJson('/rooms'),
-            fetchJson('/my-games'),
+            fetchJson(withBasePath('/rooms')),
+            fetchJson(withBasePath('/my-games')),
           ]);
 
           if (!rooms.length) {
@@ -2511,17 +2526,17 @@
           currentGameState?.phase === 'action' &&
           ownUnits.length > 1;
 
-        if (canOfferConvoy) {
+        if (canOfferConvoy && typeof currentConfig?.maxUnitsPerTile === 'number') {
+          const maxUnitsPerTile = currentConfig?.maxUnitsPerTile;
           const convoyButton = document.createElement('button');
           convoyButton.type = 'button';
           convoyButton.className = 'secondary-button';
-          const maxUnitsPerTile = currentConfig?.maxUnitsPerTile ?? 3;
           convoyButton.textContent = `Move as Convoy (${ownUnits.length}/${maxUnitsPerTile})`;
           const exceedsLimit = ownUnits.length > maxUnitsPerTile;
           const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
           convoyButton.disabled = exceedsLimit || someSpent;
           if (exceedsLimit) {
-            convoyButton.title = 'Convoys can include at most 3 units.';
+            convoyButton.title = `Convoys can include at most ${maxUnitsPerTile} units.`;
           } else if (someSpent) {
             convoyButton.title = 'All convoy units must still be able to move.';
           }

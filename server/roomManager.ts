@@ -4,6 +4,7 @@ import {
   applyResourcePhase,
   captureIsland,
   cloneGameState,
+  config,
   getValidMoves,
   mapData,
   resolveAttack,
@@ -469,8 +470,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (requestedIds.length > 3) {
-        emitGameError(socket, 'Convoys can include at most 3 units.');
+      if (requestedIds.length > config.maxUnitsPerTile) {
+        emitGameError(
+          socket,
+          `Convoys can include at most ${config.maxUnitsPerTile} units.`,
+        );
         return;
       }
 

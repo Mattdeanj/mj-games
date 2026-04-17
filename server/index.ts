@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadEnvFile } from 'node:process';
 import bcrypt from 'bcrypt';
@@ -6,6 +7,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
 import { db, init as initDb } from './db';
+import { resolveProjectPath } from './paths';
 import { attachRoomManager } from './roomManager';
 
 type AuthUserRow = {
@@ -48,14 +50,44 @@ try {
 }
 
 const app = express();
-const server = http.createServer(app);
-const io = new SocketIOServer(server);
 const port = Number(process.env.PORT ?? 3000);
-const rootDir = path.join(__dirname, '..');
+const basePath = normalizeBasePath(process.env.BASE_PATH);
+const socketPath = `${basePath}/socket.io`;
+const clientDir = resolveProjectPath('client');
+const rulesDir = resolveProjectPath('rules');
+const clientHtmlTemplate = readFileSync(path.join(clientDir, 'index.html'), 'utf8');
+const server = http.createServer(app);
+const io = new SocketIOServer(server, { path: socketPath });
 const jwtSecret: string = process.env.JWT_SECRET ?? '';
 
 if (!jwtSecret) {
   throw new Error('JWT_SECRET must be set before starting the server.');
+}
+
+function normalizeBasePath(value: string | undefined): string {
+  if (!value || value === '/') {
+    return '';
+  }
+
+  const prefixed = value.startsWith('/') ? value : `/${value}`;
+  return prefixed.endsWith('/') ? prefixed.slice(0, -1) : prefixed;
+}
+
+function withBasePath(routePath: string): string {
+  if (!basePath) {
+    return routePath;
+  }
+
+  if (routePath === '/') {
+    return basePath;
+  }
+
+  return `${basePath}${routePath}`;
+}
+
+function renderClientHtml(): string {
+  const renderedBasePath = basePath || '';
+  return clientHtmlTemplate.replaceAll('__APP_BASE_PATH__', renderedBasePath);
 }
 
 const selectUserByUsernameStmt = db.prepare(
@@ -92,8 +124,11 @@ const selectActiveGamesForUserStmt = db.prepare(`
 initDb();
 
 app.use(express.json());
-app.use(express.static(path.join(rootDir, 'client')));
-app.use('/rules', express.static(path.join(rootDir, 'rules')));
+app.get(withBasePath('/'), (_req, res) => {
+  res.type('html').send(renderClientHtml());
+});
+app.use(withBasePath('/client'), express.static(clientDir));
+app.use(withBasePath('/rules'), express.static(rulesDir));
 
 function getBearerToken(req: express.Request): string | null {
   const header = req.header('authorization');
@@ -120,7 +155,7 @@ function getAuthenticatedRequestUser(
   }
 }
 
-app.post('/register', (req, res) => {
+app.post(withBasePath('/register'), (req, res) => {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
@@ -150,7 +185,7 @@ app.post('/register', (req, res) => {
   res.status(201).json({ token, username });
 });
 
-app.post('/login', (req, res) => {
+app.post(withBasePath('/login'), (req, res) => {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const user = selectUserByUsernameStmt.get(username);
@@ -167,11 +202,11 @@ app.post('/login', (req, res) => {
   res.status(200).json({ token, username: user.username });
 });
 
-app.get('/rooms', (_req, res) => {
+app.get(withBasePath('/rooms'), (_req, res) => {
   res.json(selectWaitingRoomsStmt.all());
 });
 
-app.get('/session', (req, res) => {
+app.get(withBasePath('/session'), (req, res) => {
   const auth = getAuthenticatedRequestUser(req);
 
   if (!auth) {
@@ -182,7 +217,7 @@ app.get('/session', (req, res) => {
   res.json({ username: auth.username });
 });
 
-app.get('/my-games', (req, res) => {
+app.get(withBasePath('/my-games'), (req, res) => {
   const auth = getAuthenticatedRequestUser(req);
 
   if (!auth) {

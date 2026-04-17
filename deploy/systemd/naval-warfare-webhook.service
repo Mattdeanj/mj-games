@@ -1,0 +1,15 @@
+[Unit]
+Description=Naval Warfare Deploy Webhook
+After=network.target
+
+[Service]
+Type=simple
+User=teapot
+WorkingDirectory=/opt/naval-warfare
+EnvironmentFile=/opt/naval-warfare/deploy/webhook.env
+ExecStart=/usr/bin/npm run deploy:webhook
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
