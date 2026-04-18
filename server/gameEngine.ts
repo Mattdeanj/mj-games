@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Unit, GameState, UnitRule, GameConfig, MapData, UnitType } from '../shared/types';
+import { resolveProjectPath } from './paths';
 
 type MovementApi = {
   getUnitMovementAllowance: (unit: Unit, unitRules: Record<string, UnitRule>) => number;
@@ -35,13 +35,13 @@ const movement: MovementApi = require('../shared/movement.js');
 // Rules loaded at module level — all game functions read from these.
 // ---------------------------------------------------------------------------
 const unitRules: Record<string, UnitRule> = JSON.parse(
-  readFileSync(join(__dirname, '..', 'rules', 'units.json'), 'utf-8'),
+  readFileSync(resolveProjectPath('rules', 'units.json'), 'utf-8'),
 );
 const config: GameConfig = JSON.parse(
-  readFileSync(join(__dirname, '..', 'rules', 'config.json'), 'utf-8'),
+  readFileSync(resolveProjectPath('rules', 'config.json'), 'utf-8'),
 );
 const mapData: MapData = JSON.parse(
-  readFileSync(join(__dirname, '..', 'rules', 'map.json'), 'utf-8'),
+  readFileSync(resolveProjectPath('rules', 'map.json'), 'utf-8'),
 );
 
 export { unitRules, config, mapData };
