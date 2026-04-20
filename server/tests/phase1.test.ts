@@ -335,6 +335,58 @@ describe('Phase 1 — Game Logic', () => {
     assert.ok(moves.some(([row, col]) => row === 4 && col === 2));
   });
 
+  it('diagonal movement costs 2 (double cardinal)', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 4 }),
+      ],
+    });
+
+    const sub = state.units[0];
+    const moves = getValidMoves(sub, state);
+    const moveSet = new Set(moves.map(([r, c]) => `${r},${c}`));
+
+    // Submarine has move=3
+    // Cardinal: can reach 3 tiles away (cost 1 each)
+    assert.ok(moveSet.has('4,7'), 'should reach 3 east (cost: 1+1+1=3)');
+    assert.ok(moveSet.has('1,4'), 'should reach 3 north (cost: 1+1+1=3)');
+    // Diagonal: can reach 1 diagonal (cost 2) + 1 cardinal (cost 1) = 3 total
+    assert.ok(moveSet.has('3,3'), 'should reach 1 SW diagonal (cost: 2)');
+    assert.ok(moveSet.has('3,5'), 'should reach 1 SE diagonal (cost: 2)');
+    assert.ok(moveSet.has('5,3'), 'should reach 1 NW diagonal (cost: 2)');
+    assert.ok(moveSet.has('5,5'), 'should reach 1 NE diagonal (cost: 2)');
+    // From diagonal (3,3), can reach 1 more cardinal (e.g., 2,3)
+    assert.ok(moveSet.has('2,3'), 'should reach diagonal + 1 N (cost: 2+1=3)');
+    // But cannot reach 2 diagonals away (would cost 4 > 3)
+    assert.ok(!moveSet.has('2,2'), 'should NOT reach 2 SW diagonals (cost: 2+2=4 > 3)');
+    assert.ok(!moveSet.has('2,6'), 'should NOT reach 2 SE diagonals (cost: 2+2=4 > 3)');
+  });
+
+  it('unit with move 2 can reach diagonally but not 2 diagonals', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 4 }),
+      ],
+    });
+
+    const carrier = state.units[0];
+    const moves = getValidMoves(carrier, state);
+    const moveSet = new Set(moves.map(([r, c]) => `${r},${c}`));
+
+    // Carrier has move=2
+    // Cardinal: can reach 2 tiles away (cost 1 each)
+    assert.ok(moveSet.has('4,6'), 'should reach 2 east (cost: 1+1=2)');
+    assert.ok(moveSet.has('2,4'), 'should reach 2 north (cost: 1+1=2)');
+    // Diagonal: can reach 1 diagonal (cost 2)
+    assert.ok(moveSet.has('3,3'), 'should reach 1 SW diagonal (cost: 2)');
+    assert.ok(moveSet.has('3,5'), 'should reach 1 SE diagonal (cost: 2)');
+    assert.ok(moveSet.has('5,3'), 'should reach 1 NW diagonal (cost: 2)');
+    assert.ok(moveSet.has('5,5'), 'should reach 1 NE diagonal (cost: 2)');
+    // But cannot reach 2 diagonals away (would cost 4 > 2)
+    assert.ok(!moveSet.has('2,2'), 'should NOT reach 2 SW diagonals (cost: 2+2=4 > 2)');
+    assert.ok(!moveSet.has('2,6'), 'should NOT reach 2 SE diagonals (cost: 2+2=4 > 2)');
+  });
+
   it('convoy uses slowest movement value', () => {
     const state = makeEmptyState({
       units: [
