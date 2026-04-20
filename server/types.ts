@@ -1,4 +1,5 @@
 export type {
+  BoardLayoutMode,
   GameSetupSettings,
   GameState,
   Island,

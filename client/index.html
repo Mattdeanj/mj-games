@@ -274,6 +274,61 @@
         transform: scale(1.2);
       }
 
+      .layout-option-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .layout-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.62);
+        border: 1px solid rgba(16, 36, 58, 0.08);
+      }
+
+      .layout-option input {
+        width: auto;
+        margin-top: 2px;
+      }
+
+      .layout-option-copy {
+        display: grid;
+        gap: 4px;
+      }
+
+      .layout-option-copy strong {
+        font-size: 0.98rem;
+      }
+
+      .layout-option-copy small {
+        color: var(--muted);
+      }
+
+      .custom-layout-controls {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 4px;
+      }
+
+      .custom-layout-controls.visible {
+        display: flex;
+      }
+
+      .custom-layout-status {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .custom-layout-status.ready {
+        color: #1f6744;
+        font-weight: 700;
+      }
+
       .section-label {
         margin: 0 0 8px;
         font-size: 0.9rem;
@@ -845,6 +900,11 @@
         overflow: auto;
       }
 
+      .custom-board-modal-card {
+        width: min(980px, 100%);
+        overflow: auto;
+      }
+
       .modal-top {
         display: flex;
         align-items: flex-start;
@@ -865,6 +925,42 @@
 
       .stack-picker-list button {
         padding: 14px 16px;
+      }
+
+      .custom-board-shell {
+        margin-top: 16px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .custom-board-copy {
+        display: grid;
+        gap: 8px;
+      }
+
+      .custom-board-grid-wrap {
+        display: flex;
+        justify-content: center;
+      }
+
+      .custom-board-actions {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .custom-board-board .tile {
+        transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      }
+
+      .custom-board-board .tile.clickable:hover {
+        transform: translateY(-1px);
+      }
+
+      .custom-board-board .tile.disabled {
+        opacity: 0.72;
+        cursor: not-allowed;
       }
 
       .tile-picker-header {
@@ -1344,13 +1440,35 @@
                   <div class="section-label">Game Settings</div>
                   <p>These options apply only to newly created local or multiplayer matches.</p>
                 </div>
-                <label class="toggle-row" for="randomize-terrain-toggle">
-                  <span class="toggle-copy">
-                    <strong>Randomize terrain</strong>
-                    <small>Shuffle island locations for future games while keeping the same island values.</small>
-                  </span>
-                  <input id="randomize-terrain-toggle" class="toggle-input" type="checkbox" />
-                </label>
+                <div class="layout-option-list">
+                  <label class="layout-option" for="board-layout-default">
+                    <input id="board-layout-default" type="radio" name="board-layout-mode" value="default" />
+                    <span class="layout-option-copy">
+                      <strong>Default board</strong>
+                      <small>Use the built-in island layout.</small>
+                    </span>
+                  </label>
+                  <label class="layout-option" for="board-layout-random">
+                    <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
+                    <span class="layout-option-copy">
+                      <strong>Random board</strong>
+                      <small>Shuffle island locations while keeping the same island values.</small>
+                    </span>
+                  </label>
+                  <label class="layout-option" for="board-layout-custom">
+                    <input id="board-layout-custom" type="radio" name="board-layout-mode" value="custom" />
+                    <span class="layout-option-copy">
+                      <strong>Custom board</strong>
+                      <small>Place each island yourself before the match starts.</small>
+                    </span>
+                  </label>
+                </div>
+                <div id="custom-layout-controls" class="custom-layout-controls">
+                  <span id="custom-layout-status" class="custom-layout-status"></span>
+                  <button id="edit-custom-board-button" class="secondary-button" type="button">
+                    Customize Board
+                  </button>
+                </div>
               </div>
 
               <div id="share-room-box" class="room-code" style="display: none">
@@ -1512,6 +1630,31 @@
           <div id="stack-picker-list" class="stack-picker-list"></div>
         </div>
       </div>
+
+      <div id="custom-board-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card custom-board-modal-card" role="dialog" aria-modal="true" aria-labelledby="custom-board-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="custom-board-title">Custom Board</h2>
+              <p id="custom-board-subtitle" class="hint">Choose where each island goes before creating the game.</p>
+            </div>
+            <button id="close-custom-board-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="custom-board-shell">
+            <div class="custom-board-copy">
+              <strong id="custom-board-count-label"></strong>
+              <p class="hint">Tap tiles to switch them between water and island. Island values are assigned in the order you select tiles.</p>
+            </div>
+            <div class="custom-board-grid-wrap">
+              <div id="custom-board-grid" class="board-grid custom-board-board"></div>
+            </div>
+            <div class="custom-board-actions">
+              <button id="reset-custom-board-button" class="secondary-button" type="button">Reset Board</button>
+              <button id="save-custom-board-button" type="button">Save Board</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <script src="__APP_BASE_PATH__/socket.io/socket.io.js"></script>
@@ -1570,7 +1713,12 @@
       const createRoomButton = document.getElementById('create-room-button');
       const playLocalLobbyButton = document.getElementById('play-local-lobby-button');
       const logoutButton = document.getElementById('logout-button');
-      const randomizeTerrainToggle = document.getElementById('randomize-terrain-toggle');
+      const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
+      const boardLayoutRandomRadio = document.getElementById('board-layout-random');
+      const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
+      const customLayoutControls = document.getElementById('custom-layout-controls');
+      const customLayoutStatus = document.getElementById('custom-layout-status');
+      const editCustomBoardButton = document.getElementById('edit-custom-board-button');
       const joinRoomInput = document.getElementById('join-room-input');
       const joinRoomButton = document.getElementById('join-room-button');
       const refreshRoomsButton = document.getElementById('refresh-rooms-button');
@@ -1608,6 +1756,13 @@
       const stackPickerSubtitle = document.getElementById('stack-picker-subtitle');
       const stackPickerList = document.getElementById('stack-picker-list');
       const closeStackPickerButton = document.getElementById('close-stack-picker-button');
+      const customBoardModal = document.getElementById('custom-board-modal');
+      const customBoardSubtitle = document.getElementById('custom-board-subtitle');
+      const customBoardCountLabel = document.getElementById('custom-board-count-label');
+      const customBoardGrid = document.getElementById('custom-board-grid');
+      const closeCustomBoardButton = document.getElementById('close-custom-board-button');
+      const resetCustomBoardButton = document.getElementById('reset-custom-board-button');
+      const saveCustomBoardButton = document.getElementById('save-custom-board-button');
       const logList = document.getElementById('log-list');
 
       let authToken = null;
@@ -1636,9 +1791,13 @@
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
       const LOCAL_PLAYER_NAMES = { 1: 'Local Player 1', 2: 'Local Player 2' };
       const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
+        boardLayoutMode: 'default',
         randomizeTerrain: false,
+        customIslandCells: [],
       });
       let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
+      let customBoardDraft = [];
+      let pendingCustomBoardAction = null;
 
       function showScreen(screenName) {
         document.body.dataset.screen = screenName;
@@ -1665,6 +1824,7 @@
           closeRulesModal();
           closeSettingsModal();
           closeStackPicker();
+          closeCustomBoardModal();
         }
       }
 
@@ -1695,9 +1855,24 @@
       }
 
       function normalizeGameSetupSettings(settings) {
+        const explicitMode = settings?.boardLayoutMode;
+        const boardLayoutMode =
+          explicitMode === 'random' || explicitMode === 'custom'
+            ? explicitMode
+            : settings?.randomizeTerrain
+              ? 'random'
+              : 'default';
+        const customIslandCells = Array.isArray(settings?.customIslandCells)
+          ? settings.customIslandCells
+            .filter((cell) => Number.isInteger(cell?.row) && Number.isInteger(cell?.col))
+            .map((cell) => ({ row: cell.row, col: cell.col }))
+          : [];
+
         return {
           ...DEFAULT_GAME_SETUP_SETTINGS,
-          randomizeTerrain: Boolean(settings?.randomizeTerrain),
+          boardLayoutMode,
+          randomizeTerrain: boardLayoutMode === 'random',
+          customIslandCells,
         };
       }
 
@@ -1709,7 +1884,19 @@
       }
 
       function syncLobbySettingsForm() {
-        randomizeTerrainToggle.checked = Boolean(gameSetupSettings.randomizeTerrain);
+        boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
+        boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
+        boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
+
+        const requiredIslands = currentMapData?.islands?.length ?? 0;
+        const selectedCount = gameSetupSettings.customIslandCells?.length ?? 0;
+        const isReady = isCustomBoardReady(gameSetupSettings);
+        customLayoutControls.classList.toggle('visible', gameSetupSettings.boardLayoutMode === 'custom');
+        customLayoutStatus.textContent =
+          selectedCount === 0
+            ? `No custom board saved yet. Select ${requiredIslands} island tiles.`
+            : `${selectedCount}/${requiredIslands} island tiles selected.`;
+        customLayoutStatus.classList.toggle('ready', isReady);
       }
 
       function hydrateLobbySettings() {
@@ -1846,8 +2033,52 @@
         return reserved;
       }
 
+      function getRequiredCustomIslandCount() {
+        return currentMapData?.islands?.length ?? 0;
+      }
+
+      function isReservedCustomTile(row, col) {
+        return getReservedStartingKeys().has(`${row},${col}`);
+      }
+
+      function isCustomBoardReady(settings = gameSetupSettings) {
+        const normalizedSettings = normalizeGameSetupSettings(settings);
+        if (normalizedSettings.boardLayoutMode !== 'custom') {
+          return false;
+        }
+
+        const requiredCount = getRequiredCustomIslandCount();
+        if (normalizedSettings.customIslandCells.length !== requiredCount) {
+          return false;
+        }
+
+        const seen = new Set();
+        return normalizedSettings.customIslandCells.every((cell) => {
+          const inBounds =
+            cell.row >= 0 &&
+            cell.row < currentMapData.gridSize &&
+            cell.col >= 0 &&
+            cell.col < currentMapData.gridSize;
+          const key = `${cell.row},${cell.col}`;
+          if (!inBounds || isReservedCustomTile(cell.row, cell.col) || seen.has(key)) {
+            return false;
+          }
+
+          seen.add(key);
+          return true;
+        });
+      }
+
       function createIslandLayout(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
+
+        if (normalizedSettings.boardLayoutMode === 'custom') {
+          return currentMapData.islands.map((island, index) => ({
+            row: normalizedSettings.customIslandCells[index].row,
+            col: normalizedSettings.customIslandCells[index].col,
+            value: island.value,
+          }));
+        }
 
         if (!normalizedSettings.randomizeTerrain) {
           return currentMapData.islands.map((island) => ({ ...island }));
@@ -2540,6 +2771,137 @@
       function startFreshLocalGame(settings = gameSetupSettings) {
         clearLocalGameStorage();
         startLocalGame(undefined, settings);
+      }
+
+      function renderCustomBoardEditor() {
+        if (!currentMapData) {
+          customBoardGrid.replaceChildren();
+          return;
+        }
+
+        const selectedLookup = new Map(
+          customBoardDraft.map((cell, index) => [`${cell.row},${cell.col}`, index]),
+        );
+        const shipyardLookup = new Map(
+          currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
+        );
+
+        customBoardCountLabel.textContent =
+          `${customBoardDraft.length}/${getRequiredCustomIslandCount()} island tiles selected`;
+        saveCustomBoardButton.disabled = customBoardDraft.length !== getRequiredCustomIslandCount();
+
+        const rows = Array.from({ length: currentMapData.gridSize }, (_, rowIndex) => {
+          const rowElement = document.createElement('div');
+          rowElement.className = 'board-row';
+
+          const cells = Array.from({ length: currentMapData.gridSize }, (_, colIndex) => {
+            const tile = document.createElement('button');
+            tile.type = 'button';
+
+            const tileKey = `${rowIndex},${colIndex}`;
+            const selectedIndex = selectedLookup.get(tileKey);
+            const isSelected = selectedIndex !== undefined;
+            const isReserved = isReservedCustomTile(rowIndex, colIndex);
+            const shipyardOwner = shipyardLookup.get(tileKey);
+
+            tile.className = `tile ${isSelected ? 'island' : 'water'}`;
+            if (shipyardOwner) {
+              tile.classList.add('shipyard', 'disabled');
+            } else {
+              tile.classList.add('clickable');
+            }
+
+            tile.disabled = isReserved;
+            tile.addEventListener('click', () => {
+              const existingIndex = customBoardDraft.findIndex(
+                (cell) => cell.row === rowIndex && cell.col === colIndex,
+              );
+
+              if (existingIndex >= 0) {
+                customBoardDraft.splice(existingIndex, 1);
+              } else if (customBoardDraft.length < getRequiredCustomIslandCount()) {
+                customBoardDraft.push({ row: rowIndex, col: colIndex });
+              }
+
+              renderCustomBoardEditor();
+            });
+
+            const top = document.createElement('div');
+            top.className = 'tile-top';
+
+            const coords = document.createElement('strong');
+            coords.textContent = `${rowIndex},${colIndex}`;
+            top.append(coords);
+
+            const markers = document.createElement('div');
+            markers.className = 'tile-markers';
+
+            if (shipyardOwner) {
+              const marker = document.createElement('span');
+              marker.className = 'marker';
+              marker.textContent = `Yard P${shipyardOwner}`;
+              markers.append(marker);
+            }
+
+            if (isSelected) {
+              const islandMarker = document.createElement('span');
+              islandMarker.className = 'marker';
+              islandMarker.textContent = `I${currentMapData.islands[selectedIndex].value}`;
+              markers.append(islandMarker);
+            }
+
+            top.append(markers);
+            tile.append(top, document.createElement('div'));
+            return tile;
+          });
+
+          rowElement.append(...cells);
+          return rowElement;
+        });
+
+        customBoardGrid.replaceChildren(...rows);
+      }
+
+      function openCustomBoardModal(action = null) {
+        customBoardDraft = normalizeGameSetupSettings(gameSetupSettings).customIslandCells.map((cell) => ({ ...cell }));
+        pendingCustomBoardAction = action;
+        customBoardSubtitle.textContent = action
+          ? 'Tap tiles to place islands, then create the game from this board.'
+          : 'Tap tiles to place islands, then save this custom board for later.';
+        saveCustomBoardButton.textContent = action ? 'Create Game' : 'Save Board';
+        customBoardModal.classList.add('visible');
+        customBoardModal.setAttribute('aria-hidden', 'false');
+        renderCustomBoardEditor();
+      }
+
+      function closeCustomBoardModal() {
+        customBoardModal.classList.remove('visible');
+        customBoardModal.setAttribute('aria-hidden', 'true');
+        pendingCustomBoardAction = null;
+      }
+
+      function applyBoardLayoutMode(mode) {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          boardLayoutMode: mode,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+      }
+
+      function startCreateGameFlow(mode) {
+        if (gameSetupSettings.boardLayoutMode === 'custom') {
+          openCustomBoardModal(mode);
+          return;
+        }
+
+        if (mode === 'multiplayer') {
+          const newRoomId = generateRoomId();
+          joinRoom(newRoomId, gameSetupSettings);
+          return;
+        }
+
+        startFreshLocalGame(gameSetupSettings);
       }
 
       function openSettingsModal() {
@@ -4208,29 +4570,42 @@
 
       playLocalLoginButton.addEventListener('click', () => {
         setAuthError('');
-        startFreshLocalGame();
+        setGameMode(null);
+        showScreen('lobby');
       });
 
       createRoomButton.addEventListener('click', () => {
-        const newRoomId = generateRoomId();
-        joinRoom(newRoomId, gameSetupSettings);
+        startCreateGameFlow('multiplayer');
       });
 
       playLocalLobbyButton.addEventListener('click', () => {
-        startFreshLocalGame(gameSetupSettings);
+        startCreateGameFlow('local');
       });
 
       logoutButton.addEventListener('click', () => {
         logout();
       });
 
-      randomizeTerrainToggle.addEventListener('change', () => {
-        gameSetupSettings = normalizeGameSetupSettings({
-          ...gameSetupSettings,
-          randomizeTerrain: randomizeTerrainToggle.checked,
-        });
-        persistLobbySettings();
-        syncLobbySettingsForm();
+      boardLayoutDefaultRadio.addEventListener('change', () => {
+        if (boardLayoutDefaultRadio.checked) {
+          applyBoardLayoutMode('default');
+        }
+      });
+
+      boardLayoutRandomRadio.addEventListener('change', () => {
+        if (boardLayoutRandomRadio.checked) {
+          applyBoardLayoutMode('random');
+        }
+      });
+
+      boardLayoutCustomRadio.addEventListener('change', () => {
+        if (boardLayoutCustomRadio.checked) {
+          applyBoardLayoutMode('custom');
+        }
+      });
+
+      editCustomBoardButton.addEventListener('click', () => {
+        openCustomBoardModal();
       });
 
       joinRoomButton.addEventListener('click', () => {
@@ -4299,9 +4674,49 @@
         closeStackPicker();
       });
 
+      closeCustomBoardButton.addEventListener('click', () => {
+        closeCustomBoardModal();
+      });
+
+      resetCustomBoardButton.addEventListener('click', () => {
+        customBoardDraft = [];
+        renderCustomBoardEditor();
+      });
+
+      saveCustomBoardButton.addEventListener('click', () => {
+        if (customBoardDraft.length !== getRequiredCustomIslandCount()) {
+          showToast(`Select exactly ${getRequiredCustomIslandCount()} island tiles.`);
+          return;
+        }
+
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          boardLayoutMode: 'custom',
+          customIslandCells: customBoardDraft,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+
+        const action = pendingCustomBoardAction;
+        closeCustomBoardModal();
+
+        if (action === 'multiplayer') {
+          const newRoomId = generateRoomId();
+          joinRoom(newRoomId, gameSetupSettings);
+        } else if (action === 'local') {
+          startFreshLocalGame(gameSetupSettings);
+        }
+      });
+
       stackPickerModal.addEventListener('click', (event) => {
         if (event.target === stackPickerModal) {
           closeStackPicker();
+        }
+      });
+
+      customBoardModal.addEventListener('click', (event) => {
+        if (event.target === customBoardModal) {
+          closeCustomBoardModal();
         }
       });
 

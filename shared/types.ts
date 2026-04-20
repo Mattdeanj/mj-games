@@ -81,8 +81,12 @@ export interface GameConfig {
   convoyMovesAtSlowestSpeed: boolean;
 }
 
+export type BoardLayoutMode = 'default' | 'random' | 'custom';
+
 export interface GameSetupSettings {
+  boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
+  customIslandCells?: Array<{ row: number; col: number }>;
 }
 
 export interface MapIslandLayout {

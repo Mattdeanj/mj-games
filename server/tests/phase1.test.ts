@@ -62,9 +62,15 @@ describe('Phase 1 — Game Logic', () => {
   });
 
   it('normalizes missing game setup settings to fixed terrain', () => {
-    assert.deepStrictEqual(normalizeGameSetupSettings(), { randomizeTerrain: false });
+    assert.deepStrictEqual(normalizeGameSetupSettings(), {
+      boardLayoutMode: 'default',
+      randomizeTerrain: false,
+      customIslandCells: [],
+    });
     assert.deepStrictEqual(normalizeGameSetupSettings({ randomizeTerrain: true }), {
+      boardLayoutMode: 'random',
       randomizeTerrain: true,
+      customIslandCells: [],
     });
   });
 
@@ -104,6 +110,38 @@ describe('Phase 1 — Game Logic', () => {
       assert.ok(island.col >= 0 && island.col < mapData.gridSize);
       assert.ok(!reserved.has(`${island.row},${island.col}`), 'reserved starting tiles must stay open');
     });
+  });
+
+  it('custom terrain preserves island values using the selected tile order', () => {
+    const customCells = [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+      { row: 0, col: 3 },
+      { row: 0, col: 4 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+      { row: 1, col: 3 },
+      { row: 1, col: 4 },
+      { row: 2, col: 0 },
+      { row: 2, col: 1 },
+      { row: 2, col: 2 },
+    ];
+
+    const layout = createIslandLayout(mapData, {
+      boardLayoutMode: 'custom',
+      customIslandCells: customCells,
+    });
+
+    assert.deepStrictEqual(
+      layout,
+      mapData.islands.map((island, index) => ({
+        row: customCells[index].row,
+        col: customCells[index].col,
+        value: island.value,
+      })),
+    );
   });
 
   // -----------------------------------------------------------------------

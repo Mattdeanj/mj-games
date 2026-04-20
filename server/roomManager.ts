@@ -12,6 +12,7 @@ import {
 } from './gameEngine';
 import { db } from './db';
 import type {
+  BoardLayoutMode,
   GameSetupSettings,
   GameState,
   Island,
@@ -51,7 +52,9 @@ type AuthenticatedSocket = Socket & {
 };
 
 const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
+  boardLayoutMode: 'default',
   randomizeTerrain: false,
+  customIslandCells: [],
 };
 
 const roomMap = new Map<string, RoomRecord>();
@@ -188,10 +191,30 @@ function createUnitFromRules(
 export function normalizeGameSetupSettings(
   settings?: Partial<GameSetupSettings> | null,
 ): GameSetupSettings {
+  const explicitMode = settings?.boardLayoutMode;
+  const boardLayoutMode: BoardLayoutMode =
+    explicitMode === 'random' || explicitMode === 'custom'
+      ? explicitMode
+      : settings?.randomizeTerrain
+        ? 'random'
+        : 'default';
+  const customIslandCells = Array.isArray(settings?.customIslandCells)
+    ? settings.customIslandCells
+        .filter(
+          (cell): cell is { row: number; col: number } =>
+            Boolean(cell) &&
+            Number.isInteger(cell.row) &&
+            Number.isInteger(cell.col),
+        )
+        .map((cell) => ({ row: cell.row, col: cell.col }))
+    : [];
+
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
     ...(settings ?? {}),
-    randomizeTerrain: Boolean(settings?.randomizeTerrain),
+    boardLayoutMode,
+    randomizeTerrain: boardLayoutMode === 'random',
+    customIslandCells,
   };
 }
 
@@ -217,6 +240,44 @@ export function createIslandLayout(
   random: () => number = Math.random,
 ): MapIslandLayout[] {
   const normalizedSettings = normalizeGameSetupSettings(settings);
+
+  if (normalizedSettings.boardLayoutMode === 'custom') {
+    const reserved = getReservedStartingKeys(map);
+    const selectedCells = normalizedSettings.customIslandCells ?? [];
+
+    if (selectedCells.length !== map.islands.length) {
+      throw new Error(`Custom boards must contain exactly ${map.islands.length} islands.`);
+    }
+
+    const uniqueKeys = new Set<string>();
+    selectedCells.forEach((cell) => {
+      if (
+        cell.row < 0 ||
+        cell.row >= map.gridSize ||
+        cell.col < 0 ||
+        cell.col >= map.gridSize
+      ) {
+        throw new Error('Custom boards must stay within the board.');
+      }
+
+      const key = `${cell.row},${cell.col}`;
+      if (reserved.has(key)) {
+        throw new Error('Custom islands cannot be placed on starting tiles.');
+      }
+
+      if (uniqueKeys.has(key)) {
+        throw new Error('Custom islands cannot overlap.');
+      }
+
+      uniqueKeys.add(key);
+    });
+
+    return map.islands.map((island, index) => ({
+      row: selectedCells[index].row,
+      col: selectedCells[index].col,
+      value: island.value,
+    }));
+  }
 
   if (!normalizedSettings.randomizeTerrain) {
     return map.islands.map((island) => ({ ...island }));
@@ -465,7 +526,17 @@ export function attachRoomManager(io: SocketIOServer): void {
       const loaded = loadRoom(roomId);
 
       if (!loaded) {
-        const state = createInitialGameState(payload.settings);
+        let state: GameState;
+        try {
+          state = createInitialGameState(payload.settings);
+        } catch (error) {
+          emitGameError(
+            socket,
+            error instanceof Error ? error.message : 'Unable to create game with those board settings.',
+          );
+          return;
+        }
+
         const room: RoomRecord = {
           state,
           sockets: { 1: socket.id },
