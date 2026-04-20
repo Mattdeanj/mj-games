@@ -3324,7 +3324,9 @@
             (slowest, unit) => Math.min(slowest, getMovementAllowance(unit)),
             Number.POSITIVE_INFINITY,
           );
-        const distance = getDistance(originRow, originCol, payload.toRow, payload.toCol);
+        const distance = units.length === 1
+          ? getShortestMoveDistanceForUnit(units[0], nextState, payload.toRow, payload.toCol)
+          : getShortestMoveDistanceForGroup(units, nextState, payload.toRow, payload.toCol);
 
         units.forEach((unit) => {
           unit.row = payload.toRow;
@@ -3895,14 +3897,16 @@
         return occupancy.friendlyOccupants.length + 1 <= currentConfig.maxUnitsPerTile;
       }
 
-      function getValidMovesForGroup(units, state) {
+      function findReachableTiles(unitOrGroup, state) {
+        const units = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
+
         if (
           !currentConfig ||
           units.length === 0 ||
           !units.every((unit) => !unit.hasActed) ||
           !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
         ) {
-          return [];
+          return { validMoves: [], minDistanceToTile: new Map() };
         }
 
         const originRow = units[0].row;
@@ -3913,13 +3917,17 @@
         );
         const allAircraft = units.every((unit) => unit.isAircraft);
         const queue = [{ row: originRow, col: originCol, distance: 0 }];
-        const visited = new Set([getTileKey(originRow, originCol)]);
+        const minDistanceToTile = new Map([[getTileKey(originRow, originCol), 0]]);
         const validMoves = [[originRow, originCol]];
         const directions = [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
+          { rowDelta: -1, colDelta: 0, cost: 1 },
+          { rowDelta: 1, colDelta: 0, cost: 1 },
+          { rowDelta: 0, colDelta: -1, cost: 1 },
+          { rowDelta: 0, colDelta: 1, cost: 1 },
+          { rowDelta: -1, colDelta: -1, cost: 2 },
+          { rowDelta: -1, colDelta: 1, cost: 2 },
+          { rowDelta: 1, colDelta: -1, cost: 2 },
+          { rowDelta: 1, colDelta: 1, cost: 2 },
         ];
 
         while (queue.length > 0) {
@@ -3928,105 +3936,69 @@
             continue;
           }
 
-          for (const [rowDelta, colDelta] of directions) {
+          directions.forEach(({ rowDelta, colDelta, cost }) => {
             const nextRow = current.row + rowDelta;
             const nextCol = current.col + colDelta;
+            const newDistance = current.distance + cost;
             const nextKey = getTileKey(nextRow, nextCol);
 
-            if (!isWithinBounds(state, nextRow, nextCol) || visited.has(nextKey)) {
-              continue;
+            if (!isWithinBounds(state, nextRow, nextCol) || newDistance > maxDistance) {
+              return;
             }
 
-            visited.add(nextKey);
-
-            if (!units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol))) {
-              continue;
+            const existingDistance = minDistanceToTile.get(nextKey);
+            if (existingDistance !== undefined && existingDistance <= newDistance) {
+              return;
             }
 
-            const occupancy = getDestinationOccupancyForGroup(units, state, nextRow, nextCol);
+            minDistanceToTile.set(nextKey, newDistance);
+
+            const terrainAllowed = units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol));
+            if (!terrainAllowed) {
+              return;
+            }
+
+            const occupancy = Array.isArray(unitOrGroup)
+              ? getDestinationOccupancyForGroup(units, state, nextRow, nextCol)
+              : getDestinationOccupancy(units[0], state, nextRow, nextCol);
             const exceedsCapacity =
               occupancy.friendlyOccupants.length + units.length > currentConfig.maxUnitsPerTile;
 
             if (occupancy.enemyOccupants.length > 0) {
               if (allAircraft) {
-                queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+                queue.push({ row: nextRow, col: nextCol, distance: newDistance });
               }
-              continue;
+              return;
             }
 
             if (exceedsCapacity) {
-              continue;
+              return;
             }
 
-            validMoves.push([nextRow, nextCol]);
-            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
-          }
+            if (!validMoves.some(([row, col]) => row === nextRow && col === nextCol)) {
+              validMoves.push([nextRow, nextCol]);
+            }
+            queue.push({ row: nextRow, col: nextCol, distance: newDistance });
+          });
         }
 
-        return validMoves;
+        return { validMoves, minDistanceToTile };
+      }
+
+      function getShortestMoveDistanceForUnit(unit, state, row, col) {
+        return findReachableTiles(unit, state).minDistanceToTile.get(getTileKey(row, col));
+      }
+
+      function getShortestMoveDistanceForGroup(units, state, row, col) {
+        return findReachableTiles(units, state).minDistanceToTile.get(getTileKey(row, col));
+      }
+
+      function getValidMovesForGroup(units, state) {
+        return findReachableTiles(units, state).validMoves;
       }
 
       function getValidMovesForUnit(unit, state) {
-        if (!currentConfig || !canUnitInitiateMovement(unit)) {
-          return [];
-        }
-
-        const originRow = unit.row;
-        const originCol = unit.col;
-        const maxDistance = getMovementAllowance(unit);
-        const canFlyOverEnemies = Boolean(unit.isAircraft);
-        const queue = [{ row: originRow, col: originCol, distance: 0 }];
-        const visited = new Set([getTileKey(originRow, originCol)]);
-        const validMoves = [[originRow, originCol]];
-        const directions = [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ];
-
-        while (queue.length > 0) {
-          const current = queue.shift();
-          if (!current || current.distance >= maxDistance) {
-            continue;
-          }
-
-          for (const [rowDelta, colDelta] of directions) {
-            const nextRow = current.row + rowDelta;
-            const nextCol = current.col + colDelta;
-            const nextKey = getTileKey(nextRow, nextCol);
-
-            if (!isWithinBounds(state, nextRow, nextCol) || visited.has(nextKey)) {
-              continue;
-            }
-
-            visited.add(nextKey);
-
-            if (!canUnitUseTerrain(unit, state, nextRow, nextCol)) {
-              continue;
-            }
-
-            const occupancy = getDestinationOccupancy(unit, state, nextRow, nextCol);
-            const exceedsCapacity =
-              occupancy.friendlyOccupants.length + 1 > currentConfig.maxUnitsPerTile;
-
-            if (occupancy.enemyOccupants.length > 0) {
-              if (canFlyOverEnemies) {
-                queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
-              }
-              continue;
-            }
-
-            if (exceedsCapacity) {
-              continue;
-            }
-
-            validMoves.push([nextRow, nextCol]);
-            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
-          }
-        }
-
-        return validMoves;
+        return findReachableTiles(unit, state).validMoves;
       }
 
       function getAttackableTargets(unit, state) {

@@ -55,7 +55,6 @@ const basePath = normalizeBasePath(process.env.BASE_PATH);
 const socketPath = `${basePath}/socket.io`;
 const clientDir = resolveProjectPath('client');
 const rulesDir = resolveProjectPath('rules');
-const clientHtmlTemplate = readFileSync(path.join(clientDir, 'index.html'), 'utf8');
 const server = http.createServer(app);
 const io = new SocketIOServer(server, { path: socketPath });
 const jwtSecret: string = process.env.JWT_SECRET ?? '';
@@ -87,6 +86,7 @@ function withBasePath(routePath: string): string {
 
 function renderClientHtml(): string {
   const renderedBasePath = basePath || '';
+  const clientHtmlTemplate = readFileSync(path.join(clientDir, 'index.html'), 'utf8');
   return clientHtmlTemplate.replaceAll('__APP_BASE_PATH__', renderedBasePath);
 }
 
