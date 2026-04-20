@@ -115,13 +115,18 @@
     const maxDistance = getGroupMovementAllowance(group, unitRules);
     const allAircraft = group.every((unit) => unit.isAircraft);
     const queue = [{ row: originRow, col: originCol, distance: 0 }];
-    const visited = new Set([`${originRow},${originCol}`]);
+    const minDistanceToTile = new Map();
+    minDistanceToTile.set(`${originRow},${originCol}`, 0);
     const validMoves = [[originRow, originCol]];
     const directions = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
+      { rowDelta: -1, colDelta: 0, cost: 1 },  // north
+      { rowDelta: 1, colDelta: 0, cost: 1 },   // south
+      { rowDelta: 0, colDelta: -1, cost: 1 },  // west
+      { rowDelta: 0, colDelta: 1, cost: 1 },   // east
+      { rowDelta: -1, colDelta: -1, cost: 2 }, // northwest
+      { rowDelta: -1, colDelta: 1, cost: 2 },  // northeast
+      { rowDelta: 1, colDelta: -1, cost: 2 },  // southwest
+      { rowDelta: 1, colDelta: 1, cost: 2 },   // southeast
     ];
 
     while (queue.length > 0) {
@@ -131,16 +136,27 @@
         continue;
       }
 
-      for (const [rowDelta, colDelta] of directions) {
+      for (const { rowDelta, colDelta, cost } of directions) {
         const nextRow = current.row + rowDelta;
         const nextCol = current.col + colDelta;
-        const key = `${nextRow},${nextCol}`;
+        const newDistance = current.distance + cost;
 
-        if (!isWithinBounds(nextRow, nextCol, state) || visited.has(key)) {
+        if (newDistance > maxDistance) {
           continue;
         }
 
-        visited.add(key);
+        const tileKey = `${nextRow},${nextCol}`;
+
+        if (!isWithinBounds(nextRow, nextCol, state)) {
+          continue;
+        }
+
+        const existingDistance = minDistanceToTile.get(tileKey);
+        if (existingDistance !== undefined && existingDistance <= newDistance) {
+          continue;
+        }
+
+        minDistanceToTile.set(tileKey, newDistance);
 
         if (!canGroupUseTerrain(group, nextRow, nextCol, state, unitRules)) {
           continue;
@@ -152,7 +168,7 @@
 
         if (occupancy.enemyOccupants.length > 0) {
           if (allAircraft) {
-            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+            queue.push({ row: nextRow, col: nextCol, distance: newDistance });
           }
           continue;
         }
@@ -161,8 +177,11 @@
           continue;
         }
 
-        validMoves.push([nextRow, nextCol]);
-        queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+        const alreadyInValidMoves = validMoves.some(([r, c]) => r === nextRow && c === nextCol);
+        if (!alreadyInValidMoves) {
+          validMoves.push([nextRow, nextCol]);
+        }
+        queue.push({ row: nextRow, col: nextCol, distance: newDistance });
       }
     }
 

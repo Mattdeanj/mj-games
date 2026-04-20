@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "nodemon --watch server --watch shared --ext ts --exec ts-node server/index.ts",
+    "dev": "nodemon --watch server --watch shared --watch client --ext ts,html --exec ts-node server/index.ts",
     "build": "tsc",
     "start": "node dist/server/index.js",
     "deploy:webhook": "node scripts/deploy-webhook.mjs",
