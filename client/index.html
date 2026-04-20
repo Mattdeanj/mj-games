@@ -536,11 +536,11 @@
         width: max-content;
       }
 
-      .bank-slot.player-1 {
+      .bank-slot.team-black {
         left: 0;
       }
 
-      .bank-slot.player-2 {
+      .bank-slot.team-grey {
         right: 0;
       }
 
@@ -641,21 +641,21 @@
         border-color: var(--island-border);
       }
 
-      .tile.island.owned-player-1 {
+      .tile.island.owned-team-black {
         --tile-base-background:
-          linear-gradient(0deg, rgba(37, 99, 201, 0.24), rgba(37, 99, 201, 0.24)),
+          linear-gradient(0deg, rgba(16, 16, 16, 0.34), rgba(16, 16, 16, 0.34)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
         background:
-          linear-gradient(0deg, rgba(37, 99, 201, 0.24), rgba(37, 99, 201, 0.24)),
+          linear-gradient(0deg, rgba(16, 16, 16, 0.34), rgba(16, 16, 16, 0.34)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
       }
 
-      .tile.island.owned-player-2 {
+      .tile.island.owned-team-grey {
         --tile-base-background:
-          linear-gradient(0deg, rgba(198, 61, 61, 0.24), rgba(198, 61, 61, 0.24)),
+          linear-gradient(0deg, rgba(128, 128, 128, 0.34), rgba(128, 128, 128, 0.34)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
         background:
-          linear-gradient(0deg, rgba(198, 61, 61, 0.24), rgba(198, 61, 61, 0.24)),
+          linear-gradient(0deg, rgba(128, 128, 128, 0.34), rgba(128, 128, 128, 0.34)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
       }
 
@@ -688,18 +688,18 @@
         border-color: rgba(255, 255, 255, 0.92);
       }
 
-      .tile.capturable-player-1 {
+      .tile.capturable-team-black {
         background:
-          linear-gradient(0deg, rgba(37, 99, 201, 0.34), rgba(37, 99, 201, 0.34)),
+          linear-gradient(0deg, rgba(16, 16, 16, 0.44), rgba(16, 16, 16, 0.44)),
           var(--tile-base-background);
-        border-color: rgba(37, 99, 201, 0.95);
+        border-color: rgba(16, 16, 16, 0.95);
       }
 
-      .tile.capturable-player-2 {
+      .tile.capturable-team-grey {
         background:
-          linear-gradient(0deg, rgba(198, 61, 61, 0.34), rgba(198, 61, 61, 0.34)),
+          linear-gradient(0deg, rgba(128, 128, 128, 0.44), rgba(128, 128, 128, 0.44)),
           var(--tile-base-background);
-        border-color: rgba(198, 61, 61, 0.95);
+        border-color: rgba(128, 128, 128, 0.95);
       }
 
       .tile.clickable {
@@ -736,12 +736,12 @@
         font-weight: 700;
       }
 
-      .marker.player-1 {
-        background: rgba(37, 99, 201, 0.78);
+      .marker.team-black {
+        background: rgba(16, 16, 16, 0.78);
       }
 
-      .marker.player-2 {
-        background: rgba(198, 61, 61, 0.78);
+      .marker.team-grey {
+        background: rgba(128, 128, 128, 0.78);
       }
 
       .tile-unit-area {
@@ -752,57 +752,44 @@
       .tile-group-button {
         width: 100%;
         min-height: 34px;
-        padding: 6px 7px;
+        padding: 4px;
         border-radius: 10px;
-        background: rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.12);
         color: #ffffff;
-        border: 1px solid rgba(255, 255, 255, 0.72);
+        border: 2px solid rgba(255, 255, 255, 0.3);
         text-align: left;
         font-size: 0.7rem;
         font-weight: 700;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
 
-      .unit-chip.player-1 {
-        background: rgba(37, 99, 201, 0.84);
+      .unit-chip.team-black {
+        border-color: rgba(32, 32, 32, 0.7);
+        background: rgba(32, 32, 32, 0.5);
       }
 
-      .unit-chip.player-2 {
-        background: rgba(198, 61, 61, 0.84);
+      .unit-chip.team-grey {
+        border-color: rgba(128, 128, 128, 0.7);
+        background: rgba(128, 128, 128, 0.5);
       }
 
       .unit-chip.acted {
-        background: rgba(125, 135, 146, 0.82);
-        border-color: rgba(255, 255, 255, 0.42);
-        color: rgba(255, 255, 255, 0.78);
+        opacity: 0.75;
+        border-color: rgba(255, 255, 255, 0.25);
       }
 
       .unit-chip.selected {
-        background:
-          linear-gradient(0deg, rgba(240, 200, 76, 0.38), rgba(240, 200, 76, 0.38)),
-          rgba(37, 99, 201, 0.84);
         border-color: rgba(240, 200, 76, 0.95);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
-      }
-
-      .unit-chip.player-2.selected {
-        background:
-          linear-gradient(0deg, rgba(240, 200, 76, 0.38), rgba(240, 200, 76, 0.38)),
-          rgba(198, 61, 61, 0.84);
+        box-shadow: 0 0 0 2px rgba(240, 200, 76, 0.4), 0 2px 4px rgba(0, 0, 0, 0.18);
       }
 
       .unit-chip.attackable {
-        background:
-          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
-          rgba(37, 99, 201, 0.84);
         border-color: rgba(255, 255, 255, 0.9);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
-      }
-
-      .unit-chip.player-2.attackable {
-        background:
-          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
-          rgba(198, 61, 61, 0.84);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3), 0 2px 4px rgba(0, 0, 0, 0.18);
       }
 
       .unit-chip:disabled,
@@ -812,50 +799,115 @@
       }
 
       .tile-group-button {
-        display: grid;
-        gap: 3px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 4px;
         background: rgba(16, 36, 58, 0.62);
+        align-items: center;
       }
 
-      .tile-group-button.player-1 {
-        background: rgba(37, 99, 201, 0.84);
+      .tile-group-button.team-black {
+        background: rgba(32, 32, 32, 0.5);
+        border-color: rgba(32, 32, 32, 0.7);
       }
 
-      .tile-group-button.player-2 {
-        background: rgba(198, 61, 61, 0.84);
+      .tile-group-button.team-grey {
+        background: rgba(128, 128, 128, 0.5);
+        border-color: rgba(128, 128, 128, 0.7);
       }
 
       .tile-group-button.acted {
-        background: rgba(125, 135, 146, 0.82);
-        border-color: rgba(255, 255, 255, 0.42);
-        color: rgba(255, 255, 255, 0.78);
+        opacity: 0.75;
       }
 
       .tile-group-button.attackable {
         border-color: rgba(255, 255, 255, 0.9);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
       }
 
-      .tile-group-button.player-1.attackable {
-        background:
-          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
-          rgba(37, 99, 201, 0.84);
+      .tile-group-icons {
+        display: flex;
+        gap: 2px;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
       }
 
-      .tile-group-button.player-2.attackable {
-        background:
-          linear-gradient(0deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)),
-          rgba(198, 61, 61, 0.84);
+      .tile-group-count-badge {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        background: rgba(240, 200, 76, 0.9);
+        color: #10243a;
+        font-size: 0.6rem;
+        font-weight: 700;
+        padding: 1px 4px;
+        border-radius: 8px;
       }
 
       .tile-group-count {
-        font-size: 0.74rem;
+        font-size: 0.7rem;
+        font-weight: 600;
       }
 
       .tile-group-summary,
       .tile-unit-meta {
         font-size: 0.58rem;
         opacity: 0.9;
+      }
+
+      .unit-chip-icon-wrap {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .unit-icon {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+
+      .unit-icon-normal {
+        width: 56px;
+        height: 56px;
+      }
+
+      .unit-icon-small {
+        width: 20px;
+        height: 20px;
+      }
+
+      .unit-icon-tiny {
+        width: 16px;
+        height: 16px;
+      }
+
+      .unit-icon-fallback {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: #ffffff;
+      }
+
+      .unit-chip-meta {
+        position: absolute;
+        bottom: 1px;
+        right: 1px;
+        background: rgba(16, 36, 58, 0.85);
+        color: #ffffff;
+        font-size: 0.55rem;
+        font-weight: 700;
+        padding: 1px 3px;
+        border-radius: 4px;
+        white-space: nowrap;
       }
 
       .tile-picker {
@@ -986,17 +1038,23 @@
       }
 
       .picker-unit-button {
-        padding: 10px 12px;
+        padding: 8px 10px;
         border-radius: 14px;
         text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 2px solid transparent;
       }
 
-      .picker-unit-button.player-1 {
-        background: rgba(37, 99, 201, 0.88);
+      .picker-unit-button.team-black {
+        background: rgba(32, 32, 32, 0.7);
+        border-color: rgba(32, 32, 32, 0.5);
       }
 
-      .picker-unit-button.player-2 {
-        background: rgba(198, 61, 61, 0.88);
+      .picker-unit-button.team-grey {
+        background: rgba(128, 128, 128, 0.7);
+        border-color: rgba(128, 128, 128, 0.5);
       }
 
       .capture-action-list {
@@ -1013,33 +1071,9 @@
         box-shadow: 0 10px 20px rgba(16, 36, 58, 0.18);
       }
 
-      .picker-unit-button.player-1.selected {
-        background:
-          linear-gradient(0deg, rgba(240, 200, 76, 0.32), rgba(240, 200, 76, 0.32)),
-          rgba(37, 99, 201, 0.88);
-      }
-
-      .picker-unit-button.player-2.selected {
-        background:
-          linear-gradient(0deg, rgba(240, 200, 76, 0.32), rgba(240, 200, 76, 0.32)),
-          rgba(198, 61, 61, 0.88);
-      }
-
       .picker-unit-button.attackable {
         border-color: rgba(255, 255, 255, 0.9);
         box-shadow: 0 10px 20px rgba(16, 36, 58, 0.18);
-      }
-
-      .picker-unit-button.player-1.attackable {
-        background:
-          linear-gradient(0deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22)),
-          rgba(37, 99, 201, 0.88);
-      }
-
-      .picker-unit-button.player-2.attackable {
-        background:
-          linear-gradient(0deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22)),
-          rgba(198, 61, 61, 0.88);
       }
 
       .picker-unit-button:disabled {
@@ -1523,7 +1557,7 @@
               <div class="bank-row">
                 <div class="bank-slot player-1">
                   <div id="player1-bank-card" class="bank-card">
-                    <strong>Player 1 Bank</strong>
+                    <strong>Black Bank</strong>
                     <span id="player1-bank-label">0</span>
                   </div>
                   <div class="bank-phase-row">
@@ -1533,7 +1567,7 @@
                 </div>
                 <div class="bank-slot player-2">
                   <div id="player2-bank-card" class="bank-card">
-                    <strong>Player 2 Bank</strong>
+                    <strong>Grey Bank</strong>
                     <span id="player2-bank-label">0</span>
                   </div>
                   <div class="bank-phase-row">
@@ -1694,6 +1728,80 @@
         tower: 'TW',
         dock: 'DK',
       };
+
+      // Team configuration
+      const TEAM_NAMES = {
+        1: 'Black',
+        2: 'Grey',
+      };
+
+      const TEAM_CLASSES = {
+        1: 'team-black',
+        2: 'team-grey',
+      };
+
+      // Unit icon paths
+      const UNIT_ICON_PATHS = {
+        1: {
+          carrier: withBasePath('/client/assets/units/black/carrier.png'),
+          destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
+          amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
+          plane: withBasePath('/client/assets/units/black/plane.png'),
+          helicopter: withBasePath('/client/assets/units/black/helicopter.png'),
+          dock: withBasePath('/client/assets/units/black/dock.png'),
+          tower: withBasePath('/client/assets/units/black/tower.png'),
+        },
+        2: {
+          carrier: withBasePath('/client/assets/units/grey/carrier.png'),
+          destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
+          amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
+          plane: withBasePath('/client/assets/units/grey/plane.png'),
+          helicopter: withBasePath('/client/assets/units/grey/helicopter.png'),
+          dock: withBasePath('/client/assets/units/grey/dock.png'),
+          tower: withBasePath('/client/assets/units/grey/tower.png'),
+        },
+      };
+
+      // Helper functions for team styling and icons
+      function getTeamClass(owner) {
+        return TEAM_CLASSES[owner] || '';
+      }
+
+      function getTeamName(owner) {
+        return TEAM_NAMES[owner] || `Player ${owner}`;
+      }
+
+      function getUnitIconPath(type, owner) {
+        return UNIT_ICON_PATHS[owner]?.[type] || null;
+      }
+
+      function createUnitIcon(options) {
+        const { type, owner, size = 'normal', alt = '' } = options;
+        const iconPath = getUnitIconPath(type, owner);
+
+        if (!iconPath) {
+          // Fallback for submarines or missing icons
+          const fallback = document.createElement('span');
+          fallback.className = 'unit-icon-fallback';
+          fallback.textContent = UNIT_ABBREVIATIONS[type] || type;
+          return fallback;
+        }
+
+        const img = document.createElement('img');
+        img.src = iconPath;
+        img.alt = alt || `${UNIT_LABELS[type] || type}`;
+        img.className = `unit-icon unit-icon-${size}`;
+
+        // Add error handler for fallback
+        img.onerror = () => {
+          const fallback = document.createElement('span');
+          fallback.className = 'unit-icon-fallback';
+          fallback.textContent = UNIT_ABBREVIATIONS[type] || type;
+          img.replaceWith(fallback);
+        };
+
+        return img;
+      }
 
       const loginScreen = document.getElementById('login-screen');
       const lobbyScreen = document.getElementById('lobby-screen');
@@ -2839,7 +2947,8 @@
             if (shipyardOwner) {
               const marker = document.createElement('span');
               marker.className = 'marker';
-              marker.textContent = `Yard P${shipyardOwner}`;
+              marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+              marker.classList.add(getTeamClass(shipyardOwner));
               markers.append(marker);
             }
 
@@ -3035,14 +3144,23 @@
             return false;
           }
 
-          if (island.hasTower) {
-            return false;
-          }
-
-          return !(island.owner && island.owner !== localPlayerNumber && island.hasDock);
-        });
-      }
-
+	              if (island.hasTower) {
+	                const towerMarker = document.createElement('span');
+	                towerMarker.className = 'marker';
+	                const towerIcon = createUnitIcon({
+	                  type: 'tower',
+	                  owner: island.owner || 1,
+	                  size: 'tiny',
+	                  alt: 'Tower'
+	                });
+	                towerMarker.append(towerIcon);
+	                markers.append(towerMarker);
+	              }
+	                  alt: 'Tower'
+	                });
+	                towerMarker.append(towerIcon);
+	                markers.append(towerMarker);
+	              }
       function getTeamClass(owner) {
         return owner ? `player-${owner}` : '';
       }
@@ -4080,7 +4198,7 @@
         const buttons = tileUnits.map((unit) => {
           const button = document.createElement('button');
           button.type = 'button';
-          button.className = `picker-unit-button player-${unit.owner}`;
+          button.className = `picker-unit-button ${getTeamClass(unit.owner)}`;
 
           if (selectedUnitId === unit.id) {
             button.classList.add('selected');
@@ -4093,8 +4211,41 @@
           const canChooseEnemy = selectionModel.attackableTargetIds.has(unit.id);
           const canChooseOwn = isOwnUnit(unit);
           button.disabled = !canChooseEnemy && !canChooseOwn;
-          button.textContent =
-            `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+
+          // Create icon + text layout
+          const iconWrap = document.createElement('div');
+          iconWrap.style.display = 'flex';
+          iconWrap.style.alignItems = 'center';
+          iconWrap.style.gap = '10px';
+          iconWrap.style.width = '100%';
+
+          const unitIcon = createUnitIcon({
+            type: unit.type,
+            owner: unit.owner,
+            size: 'small',
+            alt: `${UNIT_LABELS[unit.type] || unit.type}`
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `${UNIT_LABELS[unit.type] || unit.type}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = `HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+
+          textWrap.append(primaryText, secondaryText);
+          iconWrap.append(unitIcon, textWrap);
+          button.append(iconWrap);
+
+          button.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
           button.addEventListener('click', () => {
             closeStackPicker();
             handleUnitClick(unit);
@@ -4255,27 +4406,116 @@
           const button = document.createElement('button');
           const cost = currentUnitRules[unitType].cost;
           button.type = 'button';
-          button.textContent = `${UNIT_LABELS[unitType] || unitType} (${cost})`;
           button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost;
-          button.addEventListener('click', () => {
-            buildUnit(unitType);
+
+          // Create icon + text layout
+          button.style.display = 'flex';
+          button.style.alignItems = 'center';
+          button.style.gap = '10px';
+          button.style.textAlign = 'left';
+
+          const unitIcon = createUnitIcon({
+            type: unitType,
+            owner: localPlayerNumber || 1,
+            size: 'small',
+            alt: `${UNIT_LABELS[unitType] || unitType}`
           });
-          return button;
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `${UNIT_LABELS[unitType] || unitType}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+        ownedIslands.forEach((island) => {
+          if (!island.hasDock) {
+            const dockButton = document.createElement('button');
+            dockButton.type = 'button';
+            dockButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+
+            dockButton.style.display = 'flex';
+            dockButton.style.alignItems = 'center';
+            dockButton.style.gap = '10px';
+            dockButton.style.textAlign = 'left';
+
+            const dockIcon = createUnitIcon({
+              type: 'dock',
+              owner: localPlayerNumber || 1,
+              size: 'small',
+              alt: 'Dock'
+            });
+
+            const textWrap = document.createElement('div');
+            textWrap.style.display = 'flex';
+            textWrap.style.flexDirection = 'column';
+            textWrap.style.gap = '2px';
+
+            const primaryText = document.createElement('span');
+            primaryText.style.fontWeight = '700';
+            primaryText.style.fontSize = '0.8rem';
+            primaryText.textContent = `Dock ${island.row},${island.col}`;
+
+            const secondaryText = document.createElement('span');
+            secondaryText.style.fontSize = '0.7rem';
+            secondaryText.style.opacity = '0.9';
+            secondaryText.textContent = `Cost: 2`;
+
+            textWrap.append(primaryText, secondaryText);
+            dockButton.append(dockIcon, textWrap);
+
+            dockButton.addEventListener('click', () => {
+              buildStructure('dock', island.row, island.col);
+            });
+            structureButtons.push(dockButton);
+          }
+
+          if (!island.hasTower) {
+            const towerButton = document.createElement('button');
+            towerButton.type = 'button';
+            towerButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
+
+            towerButton.style.display = 'flex';
+            towerButton.style.alignItems = 'center';
+            towerButton.style.gap = '10px';
+            towerButton.style.textAlign = 'left';
+
+            const towerIcon = createUnitIcon({
+              type: 'tower',
+              owner: localPlayerNumber || 1,
+              size: 'small',
+              alt: 'Tower'
+            });
+
+            const textWrap = document.createElement('div');
+            textWrap.style.display = 'flex';
+            textWrap.style.flexDirection = 'column';
+            textWrap.style.gap = '2px';
+
+            const primaryText = document.createElement('span');
+            primaryText.style.fontWeight = '700';
+            primaryText.style.fontSize = '0.8rem';
+            primaryText.textContent = `Tower ${island.row},${island.col}`;
+
+            const secondaryText = document.createElement('span');
+            secondaryText.style.fontSize = '0.7rem';
+            secondaryText.style.opacity = '0.9';
+            secondaryText.textContent = `Cost: 3`;
+
+            textWrap.append(primaryText, secondaryText);
+            towerButton.append(towerIcon, textWrap);
+
+            towerButton.addEventListener('click', () => {
+              buildStructure('tower', island.row, island.col);
+            });
+            structureButtons.push(towerButton);
+          }
         });
-
-        if (unitButtons.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = 'Unit build options will appear after the rules finish loading.';
-          buildUnitList.replaceChildren(empty);
-        } else {
-          buildUnitList.replaceChildren(...unitButtons);
-        }
-
-        const ownedIslands = localPlayerNumber
-          ? state.islands.filter((island) => island.owner === localPlayerNumber)
-          : [];
-
         const structureButtons = [];
 
         ownedIslands.forEach((island) => {
@@ -4435,7 +4675,8 @@
             if (shipyardOwner) {
               const marker = document.createElement('span');
               marker.className = 'marker';
-              marker.textContent = `Yard P${shipyardOwner}`;
+              marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+              marker.classList.add(getTeamClass(shipyardOwner));
               markers.append(marker);
             }
 
@@ -4448,23 +4689,31 @@
               }
               markers.append(islandMarker);
 
-              if (island.hasDock) {
-                const dockMarker = document.createElement('span');
-                dockMarker.className = 'marker';
-                dockMarker.textContent = 'Dock';
-                if (island.owner) {
-                  dockMarker.classList.add(getTeamClass(island.owner));
-                }
-                markers.append(dockMarker);
-              }
+	              if (island.hasDock) {
+	                const dockMarker = document.createElement('span');
+	                dockMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
+	                const dockIcon = createUnitIcon({
+	                  type: 'dock',
+	                  owner: island.owner || 1,
+	                  size: 'tiny',
+	                  alt: 'Dock'
+	                });
+	                dockMarker.append(dockIcon);
+	                markers.append(dockMarker);
+	              }
 
-              if (island.hasTower) {
-                const towerMarker = document.createElement('span');
-                towerMarker.className = 'marker';
-                towerMarker.textContent = 'Tower';
-                markers.append(towerMarker);
-              }
-            }
+	              if (island.hasTower) {
+	                const towerMarker = document.createElement('span');
+	                towerMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
+	                const towerIcon = createUnitIcon({
+	                  type: 'tower',
+	                  owner: island.owner || 1,
+	                  size: 'tiny',
+	                  alt: 'Tower'
+	                });
+	                towerMarker.append(towerIcon);
+	                markers.append(towerMarker);
+	              }
 
             top.append(markers);
 
@@ -4475,7 +4724,7 @@
               const [unit] = tileUnits;
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
-              unitButton.className = `unit-chip player-${unit.owner}`;
+              unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
               if (isUnitFullySpent(unit)) {
                 unitButton.classList.add('acted');
               }
@@ -4486,7 +4735,25 @@
                 unitButton.classList.add('attackable');
               }
 
-              unitButton.textContent = `${UNIT_ABBREVIATIONS[unit.type] || unit.type} ${unit.hp}/${unit.maxHp}`;
+              // Create icon wrapper
+              const iconWrap = document.createElement('div');
+              iconWrap.className = 'unit-chip-icon-wrap';
+
+              // Add unit icon
+              const unitIcon = createUnitIcon({
+                type: unit.type,
+                owner: unit.owner,
+                size: 'normal',
+                alt: `${UNIT_LABELS[unit.type] || unit.type}`
+              });
+              iconWrap.append(unitIcon);
+
+              // Add HP badge
+              const hpBadge = document.createElement('div');
+              hpBadge.className = 'unit-chip-meta';
+              hpBadge.textContent = `${unit.hp}/${unit.maxHp}`;
+
+              unitButton.append(iconWrap, hpBadge);
               unitButton.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
               unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
@@ -4496,7 +4763,7 @@
             } else if (tileUnits.length > 1) {
               const groupButton = document.createElement('button');
               groupButton.type = 'button';
-              groupButton.className = `tile-group-button player-${tileUnits[0].owner}`;
+              groupButton.className = `tile-group-button ${getTeamClass(tileUnits[0].owner)}`;
               if (tileUnits.every((unit) => isUnitFullySpent(unit))) {
                 groupButton.classList.add('acted');
               }
@@ -4508,15 +4775,35 @@
                 openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
               });
 
-              const count = document.createElement('span');
-              count.className = 'tile-group-count';
-              count.textContent = `${tileUnits.length} units`;
+	              // Create icon strip showing up to 3 unit icons
+	              const iconsContainer = document.createElement('div');
+	              iconsContainer.className = 'tile-group-icons';
 
-              const summary = document.createElement('span');
-              summary.className = 'tile-group-summary';
-              summary.textContent = getGroupSummary(tileUnits);
+	              const displayCount = Math.min(3, tileUnits.length);
+	              for (let i = 0; i < displayCount; i++) {
+	                const unit = tileUnits[i];
+	                const unitIcon = createUnitIcon({
+	                  type: unit.type,
+	                  owner: unit.owner,
+	                  size: 'tiny',
+	                  alt: `${UNIT_LABELS[unit.type] || unit.type}`
+	                });
+	                iconsContainer.append(unitIcon);
+	              }
 
-              groupButton.append(count, summary);
+	              // Add count badge if more than 3 units
+	              if (tileUnits.length > 3) {
+	                const countBadge = document.createElement('div');
+	                countBadge.className = 'tile-group-count-badge';
+	                countBadge.textContent = `+${tileUnits.length - 3}`;
+	                groupButton.append(countBadge);
+	              }
+
+	              const summary = document.createElement('span');
+	              summary.className = 'tile-group-summary';
+	              summary.textContent = getGroupSummary(tileUnits);
+
+	              groupButton.append(iconsContainer, summary);
               unitArea.append(groupButton);
             }
 
@@ -4555,8 +4842,8 @@
         const interactionEnabled = canInteract(state);
         player1BankLabel.textContent = `${state.players[1].bank}`;
         player2BankLabel.textContent = `${state.players[2].bank}`;
-        player1BankCard.querySelector('strong').textContent = currentPlayerNames[1] || 'Player 1';
-        player2BankCard.querySelector('strong').textContent = currentPlayerNames[2] || 'Player 2';
+        player1BankCard.querySelector('strong').textContent = currentPlayerNames[1] || getTeamName(1);
+        player2BankCard.querySelector('strong').textContent = currentPlayerNames[2] || getTeamName(2);
         player1BankCard.classList.toggle('active', state.activePlayer === 1);
         player2BankCard.classList.toggle('active', state.activePlayer === 2);
         syncPhaseBadges(state);
