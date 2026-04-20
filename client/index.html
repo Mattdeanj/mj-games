@@ -3144,25 +3144,8 @@
             return false;
           }
 
-	              if (island.hasTower) {
-	                const towerMarker = document.createElement('span');
-	                towerMarker.className = 'marker';
-	                const towerIcon = createUnitIcon({
-	                  type: 'tower',
-	                  owner: island.owner || 1,
-	                  size: 'tiny',
-	                  alt: 'Tower'
-	                });
-	                towerMarker.append(towerIcon);
-	                markers.append(towerMarker);
-	              }
-	                  alt: 'Tower'
-	                });
-	                towerMarker.append(towerIcon);
-	                markers.append(towerMarker);
-	              }
-      function getTeamClass(owner) {
-        return owner ? `player-${owner}` : '';
+          return true;
+        });
       }
 
       function getUnitAttackRange(unit) {
@@ -4408,7 +4391,6 @@
           button.type = 'button';
           button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost;
 
-          // Create icon + text layout
           button.style.display = 'flex';
           button.style.alignItems = 'center';
           button.style.gap = '10px';
@@ -4433,6 +4415,23 @@
 
           const secondaryText = document.createElement('span');
           secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = `Cost: ${cost}`;
+
+          textWrap.append(primaryText, secondaryText);
+          button.append(unitIcon, textWrap);
+
+          button.addEventListener('click', () => {
+            buildUnit(unitType);
+          });
+          return button;
+        });
+
+        buildUnitList.replaceChildren(...unitButtons);
+
+        const ownedIslands = state.islands.filter((island) => island.owner === localPlayerNumber);
+        const structureButtons = [];
+
         ownedIslands.forEach((island) => {
           if (!island.hasDock) {
             const dockButton = document.createElement('button');
@@ -4510,31 +4509,6 @@
             textWrap.append(primaryText, secondaryText);
             towerButton.append(towerIcon, textWrap);
 
-            towerButton.addEventListener('click', () => {
-              buildStructure('tower', island.row, island.col);
-            });
-            structureButtons.push(towerButton);
-          }
-        });
-        const structureButtons = [];
-
-        ownedIslands.forEach((island) => {
-          if (!island.hasDock) {
-            const dockButton = document.createElement('button');
-            dockButton.type = 'button';
-            dockButton.textContent = `Dock ${island.row},${island.col} (2)`;
-            dockButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
-            dockButton.addEventListener('click', () => {
-              buildStructure('dock', island.row, island.col);
-            });
-            structureButtons.push(dockButton);
-          }
-
-          if (!island.hasTower) {
-            const towerButton = document.createElement('button');
-            towerButton.type = 'button';
-            towerButton.textContent = `Tower ${island.row},${island.col} (3)`;
-            towerButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
             towerButton.addEventListener('click', () => {
               buildStructure('tower', island.row, island.col);
             });
@@ -4689,31 +4663,32 @@
               }
               markers.append(islandMarker);
 
-	              if (island.hasDock) {
-	                const dockMarker = document.createElement('span');
-	                dockMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
-	                const dockIcon = createUnitIcon({
-	                  type: 'dock',
-	                  owner: island.owner || 1,
-	                  size: 'tiny',
-	                  alt: 'Dock'
-	                });
-	                dockMarker.append(dockIcon);
-	                markers.append(dockMarker);
-	              }
+              if (island.hasDock) {
+                const dockMarker = document.createElement('span');
+                dockMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
+                const dockIcon = createUnitIcon({
+                  type: 'dock',
+                  owner: island.owner || 1,
+                  size: 'tiny',
+                  alt: 'Dock'
+                });
+                dockMarker.append(dockIcon);
+                markers.append(dockMarker);
+              }
 
-	              if (island.hasTower) {
-	                const towerMarker = document.createElement('span');
-	                towerMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
-	                const towerIcon = createUnitIcon({
-	                  type: 'tower',
-	                  owner: island.owner || 1,
-	                  size: 'tiny',
-	                  alt: 'Tower'
-	                });
-	                towerMarker.append(towerIcon);
-	                markers.append(towerMarker);
-	              }
+              if (island.hasTower) {
+                const towerMarker = document.createElement('span');
+                towerMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
+                const towerIcon = createUnitIcon({
+                  type: 'tower',
+                  owner: island.owner || 1,
+                  size: 'tiny',
+                  alt: 'Tower'
+                });
+                towerMarker.append(towerIcon);
+                markers.append(towerMarker);
+              }
+            }
 
             top.append(markers);
 
@@ -4775,35 +4750,35 @@
                 openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
               });
 
-	              // Create icon strip showing up to 3 unit icons
-	              const iconsContainer = document.createElement('div');
-	              iconsContainer.className = 'tile-group-icons';
+                          // Create icon strip showing up to 3 unit icons
+                          const iconsContainer = document.createElement('div');
+                          iconsContainer.className = 'tile-group-icons';
 
-	              const displayCount = Math.min(3, tileUnits.length);
-	              for (let i = 0; i < displayCount; i++) {
-	                const unit = tileUnits[i];
-	                const unitIcon = createUnitIcon({
-	                  type: unit.type,
-	                  owner: unit.owner,
-	                  size: 'tiny',
-	                  alt: `${UNIT_LABELS[unit.type] || unit.type}`
-	                });
-	                iconsContainer.append(unitIcon);
-	              }
+                          const displayCount = Math.min(3, tileUnits.length);
+                          for (let i = 0; i < displayCount; i++) {
+                            const unit = tileUnits[i];
+                            const unitIcon = createUnitIcon({
+                              type: unit.type,
+                              owner: unit.owner,
+                              size: 'tiny',
+                              alt: `${UNIT_LABELS[unit.type] || unit.type}`
+                            });
+                            iconsContainer.append(unitIcon);
+                          }
 
-	              // Add count badge if more than 3 units
-	              if (tileUnits.length > 3) {
-	                const countBadge = document.createElement('div');
-	                countBadge.className = 'tile-group-count-badge';
-	                countBadge.textContent = `+${tileUnits.length - 3}`;
-	                groupButton.append(countBadge);
-	              }
+                          // Add count badge if more than 3 units
+                          if (tileUnits.length > 3) {
+                            const countBadge = document.createElement('div');
+                            countBadge.className = 'tile-group-count-badge';
+                            countBadge.textContent = `+${tileUnits.length - 3}`;
+                            groupButton.append(countBadge);
+                          }
 
-	              const summary = document.createElement('span');
-	              summary.className = 'tile-group-summary';
-	              summary.textContent = getGroupSummary(tileUnits);
+                          const summary = document.createElement('span');
+                          summary.className = 'tile-group-summary';
+                          summary.textContent = getGroupSummary(tileUnits);
 
-	              groupButton.append(iconsContainer, summary);
+                          groupButton.append(iconsContainer, summary);
               unitArea.append(groupButton);
             }
 
