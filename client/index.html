@@ -239,6 +239,41 @@
         letter-spacing: 0.14em;
       }
 
+      .lobby-settings-card {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 16px;
+        background: rgba(24, 79, 135, 0.08);
+        border: 1px solid rgba(24, 79, 135, 0.16);
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .toggle-copy {
+        display: grid;
+        gap: 4px;
+      }
+
+      .toggle-copy strong {
+        font-size: 0.98rem;
+      }
+
+      .toggle-copy small {
+        color: var(--muted);
+      }
+
+      .toggle-input {
+        width: auto;
+        margin-top: 2px;
+        transform: scale(1.2);
+      }
+
       .section-label {
         margin: 0 0 8px;
         font-size: 0.9rem;
@@ -1304,6 +1339,20 @@
                 <button id="logout-button" class="secondary-button" type="button">Logout</button>
               </div>
 
+              <div class="lobby-settings-card">
+                <div>
+                  <div class="section-label">Game Settings</div>
+                  <p>These options apply only to newly created local or multiplayer matches.</p>
+                </div>
+                <label class="toggle-row" for="randomize-terrain-toggle">
+                  <span class="toggle-copy">
+                    <strong>Randomize terrain</strong>
+                    <small>Shuffle island locations for future games while keeping the same island values.</small>
+                  </span>
+                  <input id="randomize-terrain-toggle" class="toggle-input" type="checkbox" />
+                </label>
+              </div>
+
               <div id="share-room-box" class="room-code" style="display: none">
                 <strong>Share this code</strong>
                 <span id="share-room-code"></span>
@@ -1521,6 +1570,7 @@
       const createRoomButton = document.getElementById('create-room-button');
       const playLocalLobbyButton = document.getElementById('play-local-lobby-button');
       const logoutButton = document.getElementById('logout-button');
+      const randomizeTerrainToggle = document.getElementById('randomize-terrain-toggle');
       const joinRoomInput = document.getElementById('join-room-input');
       const joinRoomButton = document.getElementById('join-room-button');
       const refreshRoomsButton = document.getElementById('refresh-rooms-button');
@@ -1567,6 +1617,7 @@
       let localPlayerNumber = null;
       let currentRoomId = null;
       let pendingJoinRoomId = null;
+      let pendingJoinSettings = null;
       let currentGameState = null;
       let currentPlayerNames = { 1: null, 2: null };
       let currentMapData = null;
@@ -1581,8 +1632,13 @@
       let reportPlaybackTimer = null;
       let formattedLogEntries = [];
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
+      const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
       const LOCAL_PLAYER_NAMES = { 1: 'Local Player 1', 2: 'Local Player 2' };
+      const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
+        randomizeTerrain: false,
+      });
+      let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
 
       function showScreen(screenName) {
         document.body.dataset.screen = screenName;
@@ -1638,6 +1694,41 @@
         return gameMode === 'local';
       }
 
+      function normalizeGameSetupSettings(settings) {
+        return {
+          ...DEFAULT_GAME_SETUP_SETTINGS,
+          randomizeTerrain: Boolean(settings?.randomizeTerrain),
+        };
+      }
+
+      function persistLobbySettings() {
+        localStorage.setItem(
+          LOBBY_SETTINGS_STORAGE_KEY,
+          JSON.stringify(gameSetupSettings),
+        );
+      }
+
+      function syncLobbySettingsForm() {
+        randomizeTerrainToggle.checked = Boolean(gameSetupSettings.randomizeTerrain);
+      }
+
+      function hydrateLobbySettings() {
+        const saved = localStorage.getItem(LOBBY_SETTINGS_STORAGE_KEY);
+        if (!saved) {
+          gameSetupSettings = normalizeGameSetupSettings();
+          syncLobbySettingsForm();
+          return;
+        }
+
+        try {
+          gameSetupSettings = normalizeGameSetupSettings(JSON.parse(saved));
+        } catch {
+          gameSetupSettings = normalizeGameSetupSettings();
+        }
+
+        syncLobbySettingsForm();
+      }
+
       function clearLocalGameStorage() {
         localStorage.removeItem(LOCAL_GAME_STORAGE_KEY);
       }
@@ -1670,6 +1761,7 @@
         localPlayerNumber = null;
         currentRoomId = null;
         pendingJoinRoomId = null;
+        pendingJoinSettings = null;
         currentGameState = null;
         currentPlayerNames = { 1: null, 2: null };
         formattedLogEntries = [];
@@ -1736,13 +1828,63 @@
         };
       }
 
-      function createInitialLocalGameState() {
+      function getReservedStartingKeys() {
+        const reserved = new Set();
+
+        currentMapData.shipyards.forEach((shipyard) => {
+          reserved.add(`${shipyard.row},${shipyard.col}`);
+        });
+
+        [currentMapData.startingUnits.player1, currentMapData.startingUnits.player2].forEach(
+          (entries) => {
+            entries.forEach((entry) => {
+              reserved.add(`${entry.row},${entry.col}`);
+            });
+          },
+        );
+
+        return reserved;
+      }
+
+      function createIslandLayout(settings = gameSetupSettings) {
+        const normalizedSettings = normalizeGameSetupSettings(settings);
+
+        if (!normalizedSettings.randomizeTerrain) {
+          return currentMapData.islands.map((island) => ({ ...island }));
+        }
+
+        const reserved = getReservedStartingKeys();
+        const availableCells = [];
+
+        for (let row = 0; row < currentMapData.gridSize; row += 1) {
+          for (let col = 0; col < currentMapData.gridSize; col += 1) {
+            const key = `${row},${col}`;
+            if (!reserved.has(key)) {
+              availableCells.push({ row, col });
+            }
+          }
+        }
+
+        const shuffledCells = [...availableCells];
+        for (let index = shuffledCells.length - 1; index > 0; index -= 1) {
+          const swapIndex = Math.floor(Math.random() * (index + 1));
+          [shuffledCells[index], shuffledCells[swapIndex]] = [shuffledCells[swapIndex], shuffledCells[index]];
+        }
+
+        return currentMapData.islands.map((island, index) => ({
+          row: shuffledCells[index].row,
+          col: shuffledCells[index].col,
+          value: island.value,
+        }));
+      }
+
+      function createInitialLocalGameState(settings = gameSetupSettings) {
         const units = [];
         const grid = Array.from({ length: currentMapData.gridSize }, () =>
           Array.from({ length: currentMapData.gridSize }, () => 0),
         );
 
-        const islands = currentMapData.islands.map((island) => {
+        const islands = createIslandLayout(settings).map((island) => {
           grid[island.row][island.col] = 1;
 
           return {
@@ -1841,7 +1983,7 @@
         renderGame(state);
       }
 
-      function startLocalGame(restoredGame) {
+      function startLocalGame(restoredGame, settings = gameSetupSettings) {
         resetGameSessionState();
         localExitScreen = restoredGame?.localExitScreen || (authToken ? 'lobby' : 'login');
         setGameMode('local');
@@ -1849,7 +1991,7 @@
         currentPlayerNames = restoredGame?.currentPlayerNames || { ...LOCAL_PLAYER_NAMES };
         showScreen('game');
         applyGameState(
-          restoredGame?.state ? cloneGameState(restoredGame.state) : createInitialLocalGameState(),
+          restoredGame?.state ? cloneGameState(restoredGame.state) : createInitialLocalGameState(settings),
           currentPlayerNames,
         );
         showToast(restoredGame ? 'Restored local game.' : 'Local game started.');
@@ -2167,6 +2309,13 @@
         }
       }
 
+      function createJoinRoomPayload(roomId) {
+        return {
+          roomId,
+          settings: normalizeGameSetupSettings(pendingJoinSettings ?? gameSetupSettings),
+        };
+      }
+
       function ensureSocket() {
         if (socket) {
           socket.auth = { token: authToken };
@@ -2187,7 +2336,7 @@
           setConnectionBanner('');
 
           if (pendingJoinRoomId) {
-            socket.emit('join_room', { roomId: pendingJoinRoomId });
+            socket.emit('join_room', createJoinRoomPayload(pendingJoinRoomId));
           }
         });
 
@@ -2335,7 +2484,7 @@
         }
       }
 
-      function joinRoom(roomId) {
+      function joinRoom(roomId, settings = gameSetupSettings) {
         if (!authToken) {
           showToast('Log in before joining a room.');
           return;
@@ -2349,13 +2498,14 @@
         }
 
         pendingJoinRoomId = normalizedRoomId;
+        pendingJoinSettings = normalizeGameSetupSettings(settings);
         currentRoomId = normalizedRoomId;
         setGameMode('multiplayer');
         shareRoomCode.textContent = normalizedRoomId;
         shareRoomBox.style.display = 'block';
         ensureSocket();
         if (socket.connected) {
-          socket.emit('join_room', { roomId: normalizedRoomId });
+          socket.emit('join_room', createJoinRoomPayload(normalizedRoomId));
         }
       }
 
@@ -2387,9 +2537,9 @@
         showScreen('login');
       }
 
-      function startFreshLocalGame() {
+      function startFreshLocalGame(settings = gameSetupSettings) {
         clearLocalGameStorage();
-        startLocalGame();
+        startLocalGame(undefined, settings);
       }
 
       function openSettingsModal() {
@@ -4063,15 +4213,24 @@
 
       createRoomButton.addEventListener('click', () => {
         const newRoomId = generateRoomId();
-        joinRoom(newRoomId);
+        joinRoom(newRoomId, gameSetupSettings);
       });
 
       playLocalLobbyButton.addEventListener('click', () => {
-        startFreshLocalGame();
+        startFreshLocalGame(gameSetupSettings);
       });
 
       logoutButton.addEventListener('click', () => {
         logout();
+      });
+
+      randomizeTerrainToggle.addEventListener('change', () => {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          randomizeTerrain: randomizeTerrainToggle.checked,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
       });
 
       joinRoomButton.addEventListener('click', () => {
@@ -4179,6 +4338,7 @@
       });
 
       await loadRules();
+      hydrateLobbySettings();
       hydratePersistedAuth();
       setAccountPill();
       if (!(restoreLocalGame() || (await restoreSession()))) {

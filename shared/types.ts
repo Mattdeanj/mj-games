@@ -81,9 +81,19 @@ export interface GameConfig {
   convoyMovesAtSlowestSpeed: boolean;
 }
 
+export interface GameSetupSettings {
+  randomizeTerrain: boolean;
+}
+
+export interface MapIslandLayout {
+  row: number;
+  col: number;
+  value: number;
+}
+
 export interface MapData {
   gridSize: number;
-  islands: Array<{ row: number; col: number; value: number }>;
+  islands: MapIslandLayout[];
   shipyards: Array<{ player: 1 | 2; row: number; col: number }>;
   startingUnits: {
     player1: Array<{ type: string; row: number; col: number }>;

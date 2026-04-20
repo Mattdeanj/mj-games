@@ -11,7 +11,15 @@ import {
   unitRules,
 } from './gameEngine';
 import { db } from './db';
-import type { GameState, Island, Unit, UnitType } from './types';
+import type {
+  GameSetupSettings,
+  GameState,
+  Island,
+  MapData,
+  MapIslandLayout,
+  Unit,
+  UnitType,
+} from './types';
 
 type PlayerNumber = 1 | 2;
 
@@ -40,6 +48,10 @@ type RoomRow = {
 type AuthenticatedSocket = Socket & {
   userId?: number;
   username?: string;
+};
+
+const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
+  randomizeTerrain: false,
 };
 
 const roomMap = new Map<string, RoomRecord>();
@@ -173,13 +185,76 @@ function createUnitFromRules(
   };
 }
 
-function createInitialGameState(): GameState {
+export function normalizeGameSetupSettings(
+  settings?: Partial<GameSetupSettings> | null,
+): GameSetupSettings {
+  return {
+    ...DEFAULT_GAME_SETUP_SETTINGS,
+    ...(settings ?? {}),
+    randomizeTerrain: Boolean(settings?.randomizeTerrain),
+  };
+}
+
+function getReservedStartingKeys(map: MapData): Set<string> {
+  const reserved = new Set<string>();
+
+  map.shipyards.forEach((shipyard) => {
+    reserved.add(`${shipyard.row},${shipyard.col}`);
+  });
+
+  [map.startingUnits.player1, map.startingUnits.player2].forEach((entries) => {
+    entries.forEach((entry) => {
+      reserved.add(`${entry.row},${entry.col}`);
+    });
+  });
+
+  return reserved;
+}
+
+export function createIslandLayout(
+  map: MapData,
+  settings?: Partial<GameSetupSettings>,
+  random: () => number = Math.random,
+): MapIslandLayout[] {
+  const normalizedSettings = normalizeGameSetupSettings(settings);
+
+  if (!normalizedSettings.randomizeTerrain) {
+    return map.islands.map((island) => ({ ...island }));
+  }
+
+  const reserved = getReservedStartingKeys(map);
+  const availableCells: Array<{ row: number; col: number }> = [];
+
+  for (let row = 0; row < map.gridSize; row += 1) {
+    for (let col = 0; col < map.gridSize; col += 1) {
+      const key = `${row},${col}`;
+      if (!reserved.has(key)) {
+        availableCells.push({ row, col });
+      }
+    }
+  }
+
+  const shuffledCells = [...availableCells];
+  for (let index = shuffledCells.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [shuffledCells[index], shuffledCells[swapIndex]] = [shuffledCells[swapIndex], shuffledCells[index]];
+  }
+
+  return map.islands.map((island, index) => ({
+    row: shuffledCells[index].row,
+    col: shuffledCells[index].col,
+    value: island.value,
+  }));
+}
+
+function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
   const units: Unit[] = [];
   const grid = Array.from({ length: mapData.gridSize }, () =>
     Array.from({ length: mapData.gridSize }, () => 0),
   );
 
-  const islands: Island[] = mapData.islands.map((island) => {
+  const islandLayout = createIslandLayout(mapData, settings);
+  const islands: Island[] = islandLayout.map((island) => {
     grid[island.row][island.col] = 1;
 
     return {
@@ -379,7 +454,7 @@ function emitRoomReady(io: SocketIOServer, roomId: string, room: RoomRecord): vo
 
 export function attachRoomManager(io: SocketIOServer): void {
   io.on('connection', (socket) => {
-    socket.on('join_room', (payload: { roomId?: string }) => {
+    socket.on('join_room', (payload: { roomId?: string; settings?: Partial<GameSetupSettings> }) => {
       const auth = getSocketAuth(socket);
       if (!auth) {
         return;
@@ -390,7 +465,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       const loaded = loadRoom(roomId);
 
       if (!loaded) {
-        const state = createInitialGameState();
+        const state = createInitialGameState(payload.settings);
         const room: RoomRecord = {
           state,
           sockets: { 1: socket.id },

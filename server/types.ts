@@ -1,6 +1,8 @@
 export type {
+  GameSetupSettings,
   GameState,
   Island,
+  MapIslandLayout,
   Unit,
   UnitType,
   UnitRule,

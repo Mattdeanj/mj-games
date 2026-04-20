@@ -11,7 +11,9 @@ import {
   updateWinner,
   unitRules,
   config,
+  mapData,
 } from '../gameEngine';
+import { createIslandLayout, normalizeGameSetupSettings } from '../roomManager';
 import type { Unit, GameState, Island, UnitType } from '../../shared/types';
 
 // ---------------------------------------------------------------------------
@@ -55,6 +57,55 @@ function makeEmptyState(overrides?: Partial<GameState>): GameState {
 // ---------------------------------------------------------------------------
 
 describe('Phase 1 — Game Logic', () => {
+  beforeEach(() => {
+    mock.restoreAll();
+  });
+
+  it('normalizes missing game setup settings to fixed terrain', () => {
+    assert.deepStrictEqual(normalizeGameSetupSettings(), { randomizeTerrain: false });
+    assert.deepStrictEqual(normalizeGameSetupSettings({ randomizeTerrain: true }), {
+      randomizeTerrain: true,
+    });
+  });
+
+  it('returns the fixed island layout when terrain randomization is disabled', () => {
+    const layout = createIslandLayout(mapData, { randomizeTerrain: false });
+
+    assert.deepStrictEqual(layout, mapData.islands);
+  });
+
+  it('randomized terrain preserves island values and avoids reserved starting tiles', () => {
+    let callCount = 0;
+    mock.method(Math, 'random', () => {
+      callCount += 1;
+      return 0;
+    });
+
+    const layout = createIslandLayout(mapData, { randomizeTerrain: true }, Math.random);
+    const reserved = new Set(
+      [
+        ...mapData.shipyards.map((shipyard) => `${shipyard.row},${shipyard.col}`),
+        ...mapData.startingUnits.player1.map((entry) => `${entry.row},${entry.col}`),
+        ...mapData.startingUnits.player2.map((entry) => `${entry.row},${entry.col}`),
+      ],
+    );
+    const layoutKeys = new Set(layout.map((island) => `${island.row},${island.col}`));
+
+    assert.ok(callCount > 0, 'random terrain should use the provided rng');
+    assert.strictEqual(layout.length, mapData.islands.length, 'island count should stay the same');
+    assert.deepStrictEqual(
+      layout.map((island) => island.value).sort((a, b) => a - b),
+      mapData.islands.map((island) => island.value).sort((a, b) => a - b),
+      'island values should be preserved',
+    );
+    assert.strictEqual(layoutKeys.size, layout.length, 'randomized islands should not overlap');
+    layout.forEach((island) => {
+      assert.ok(island.row >= 0 && island.row < mapData.gridSize);
+      assert.ok(island.col >= 0 && island.col < mapData.gridSize);
+      assert.ok(!reserved.has(`${island.row},${island.col}`), 'reserved starting tiles must stay open');
+    });
+  });
+
   // -----------------------------------------------------------------------
   // TEST 1 — Escort damage absorption
   // -----------------------------------------------------------------------
