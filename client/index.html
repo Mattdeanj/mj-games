@@ -746,50 +746,44 @@
 
       .tile-unit-area {
         min-height: 0;
-      }
-
-      .unit-chip,
-      .tile-group-button {
-        width: 100%;
-        min-height: 34px;
-        padding: 4px;
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.12);
-        color: #ffffff;
-        border: 2px solid rgba(255, 255, 255, 0.3);
-        text-align: left;
-        font-size: 0.7rem;
-        font-weight: 700;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
-        position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
       }
 
-      .unit-chip.team-black {
-        border-color: rgba(32, 32, 32, 0.7);
-        background: rgba(32, 32, 32, 0.5);
+      .unit-chip {
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: #ffffff;
+        text-align: center;
+        font-size: 0.7rem;
+        font-weight: 700;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
       }
 
+      .unit-chip.team-black,
       .unit-chip.team-grey {
-        border-color: rgba(128, 128, 128, 0.7);
-        background: rgba(128, 128, 128, 0.5);
+        border: none;
+        background: transparent;
       }
 
       .unit-chip.acted {
-        opacity: 0.75;
-        border-color: rgba(255, 255, 255, 0.25);
+        opacity: 0.7;
       }
 
       .unit-chip.selected {
-        border-color: rgba(240, 200, 76, 0.95);
-        box-shadow: 0 0 0 2px rgba(240, 200, 76, 0.4), 0 2px 4px rgba(0, 0, 0, 0.18);
+        filter: drop-shadow(0 0 4px rgba(240, 200, 76, 0.8));
       }
 
       .unit-chip.attackable {
-        border-color: rgba(255, 255, 255, 0.9);
-        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3), 0 2px 4px rgba(0, 0, 0, 0.18);
+        filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
       }
 
       .unit-chip:disabled,
@@ -858,7 +852,6 @@
       }
 
       .unit-chip-icon-wrap {
-        position: relative;
         width: 100%;
         height: 100%;
         display: flex;
@@ -874,8 +867,8 @@
       }
 
       .unit-icon-normal {
-        width: 56px;
-        height: 56px;
+        width: 64px;
+        height: 64px;
       }
 
       .unit-icon-small {
@@ -899,15 +892,16 @@
 
       .unit-chip-meta {
         position: absolute;
-        bottom: 1px;
-        right: 1px;
-        background: rgba(16, 36, 58, 0.85);
+        bottom: 2px;
+        right: 2px;
+        background: rgba(0, 0, 0, 0.7);
         color: #ffffff;
-        font-size: 0.55rem;
+        font-size: 0.6rem;
         font-weight: 700;
-        padding: 1px 3px;
-        border-radius: 4px;
+        padding: 2px 4px;
+        border-radius: 6px;
         white-space: nowrap;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
       }
 
       .tile-picker {
@@ -4665,14 +4659,14 @@
               tile.classList.add('clickable');
             }
             tile.addEventListener('click', () => {
-              if (tileUnits.length > 1) {
-                openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
-              } else if (isCapturableTarget) {
+              if (isCapturableTarget) {
                 captureSelectedIsland(rowIndex, colIndex);
               } else if (isMoveTarget) {
                 handleTileClick(rowIndex, colIndex);
               } else if (tileUnits.length === 1) {
                 handleUnitClick(tileUnits[0]);
+              } else if (tileUnits.length > 1) {
+                openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
               }
             });
 
@@ -4705,20 +4699,28 @@
 
               if (island.hasDock) {
                 const dockMarker = document.createElement('span');
-                dockMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
+                dockMarker.className = `marker marker-icon ${island.owner ? getTeamClass(island.owner) : ''}`;
+                dockMarker.style.padding = '0';
+                dockMarker.style.background = 'transparent';
+                dockMarker.style.borderRadius = '0';
                 const dockIcon = createUnitIcon({
                   type: 'dock',
                   owner: island.owner || 1,
-                  size: 'tiny',
+                  size: 'small',
                   alt: 'Dock'
                 });
+                dockIcon.style.width = '40px';
+                dockIcon.style.height = '40px';
                 dockMarker.append(dockIcon);
                 markers.append(dockMarker);
               }
 
               if (island.hasTower) {
                 const towerMarker = document.createElement('span');
-                towerMarker.className = `marker ${island.owner ? getTeamClass(island.owner) : ''}`;
+                towerMarker.className = `marker marker-icon ${island.owner ? getTeamClass(island.owner) : ''}`;
+                towerMarker.style.padding = '0';
+                towerMarker.style.background = 'transparent';
+                towerMarker.style.borderRadius = '0';
                 const towerIcon = createUnitIcon({
                   type: 'tower',
                   owner: island.owner || 1,
@@ -4776,50 +4778,78 @@
               });
               unitArea.append(unitButton);
             } else if (tileUnits.length > 1) {
-              const groupButton = document.createElement('button');
-              groupButton.type = 'button';
-              groupButton.className = `tile-group-button ${getTeamClass(tileUnits[0].owner)}`;
-              if (tileUnits.every((unit) => isUnitFullySpent(unit))) {
-                groupButton.classList.add('acted');
-              }
-              if (isAttackTarget) {
-                groupButton.classList.add('attackable');
-              }
-              groupButton.addEventListener('click', (event) => {
-                event.stopPropagation();
-                openStackPicker(rowIndex, colIndex, tileUnits, selectionModel);
+              // Show each unit individually in the tile
+              const unitsContainer = document.createElement('div');
+              unitsContainer.style.display = 'grid';
+              unitsContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
+              unitsContainer.style.gap = '2px';
+              unitsContainer.style.width = '100%';
+              unitsContainer.style.height = '100%';
+              unitsContainer.style.padding = '2px';
+
+              tileUnits.forEach((unit) => {
+                const unitButton = document.createElement('button');
+                unitButton.type = 'button';
+                unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
+                unitButton.style.background = 'transparent';
+                unitButton.style.border = 'none';
+                unitButton.style.padding = '0';
+                unitButton.style.position = 'relative';
+                unitButton.style.display = 'flex';
+                unitButton.style.alignItems = 'center';
+                unitButton.style.justifyContent = 'center';
+                unitButton.style.cursor = 'pointer';
+
+                if (isUnitFullySpent(unit)) {
+                  unitButton.classList.add('acted');
+                  unitButton.style.opacity = '0.6';
+                }
+                if (selectedUnitId === unit.id) {
+                  unitButton.classList.add('selected');
+                  unitButton.style.filter = 'drop-shadow(0 0 2px rgba(240, 200, 76, 0.9))';
+                }
+                if (selectionModel.attackableTargetIds.has(unit.id)) {
+                  unitButton.classList.add('attackable');
+                  unitButton.style.filter = 'drop-shadow(0 0 2px rgba(255, 255, 255, 0.8))';
+                }
+
+                const unitIcon = createUnitIcon({
+                  type: unit.type,
+                  owner: unit.owner,
+                  size: 'tiny',
+                  alt: `${UNIT_LABELS[unit.type] || unit.type}`
+                });
+                unitButton.style.width = '28px';
+                unitButton.style.height = '28px';
+                unitIcon.style.width = '24px';
+                unitIcon.style.height = '24px';
+
+                // HP badge in corner
+                const hpBadge = document.createElement('div');
+                hpBadge.className = 'unit-chip-meta-mini';
+                hpBadge.style.position = 'absolute';
+                hpBadge.style.bottom = '0';
+                hpBadge.style.right = '0';
+                hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
+                hpBadge.style.color = '#fff';
+                hpBadge.style.fontSize = '0.5rem';
+                hpBadge.style.fontWeight = '700';
+                hpBadge.style.padding = '1px 2px';
+                hpBadge.style.borderRadius = '3px';
+                hpBadge.style.lineHeight = '1';
+                hpBadge.textContent = unit.hp;
+
+                unitButton.append(unitIcon, hpBadge);
+                unitButton.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+                unitButton.addEventListener('click', (event) => {
+                  event.stopPropagation();
+                  handleUnitClick(unit);
+                });
+
+                unitsContainer.append(unitButton);
               });
 
-                          // Create icon strip showing up to 3 unit icons
-                          const iconsContainer = document.createElement('div');
-                          iconsContainer.className = 'tile-group-icons';
-
-                          const displayCount = Math.min(3, tileUnits.length);
-                          for (let i = 0; i < displayCount; i++) {
-                            const unit = tileUnits[i];
-                            const unitIcon = createUnitIcon({
-                              type: unit.type,
-                              owner: unit.owner,
-                              size: 'tiny',
-                              alt: `${UNIT_LABELS[unit.type] || unit.type}`
-                            });
-                            iconsContainer.append(unitIcon);
-                          }
-
-                          // Add count badge if more than 3 units
-                          if (tileUnits.length > 3) {
-                            const countBadge = document.createElement('div');
-                            countBadge.className = 'tile-group-count-badge';
-                            countBadge.textContent = `+${tileUnits.length - 3}`;
-                            groupButton.append(countBadge);
-                          }
-
-                          const summary = document.createElement('span');
-                          summary.className = 'tile-group-summary';
-                          summary.textContent = getGroupSummary(tileUnits);
-
-                          groupButton.append(iconsContainer, summary);
-              unitArea.append(groupButton);
+              unitArea.append(unitsContainer);
             }
 
             tile.append(top, unitArea);
