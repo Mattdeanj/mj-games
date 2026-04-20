@@ -3913,14 +3913,20 @@
         );
         const allAircraft = units.every((unit) => unit.isAircraft);
         const queue = [{ row: originRow, col: originCol, distance: 0 }];
-        const visited = new Set([getTileKey(originRow, originCol)]);
+        const minDistanceToTile = new Map();
+        minDistanceToTile.set(getTileKey(originRow, originCol), 0);
         const validMoves = [[originRow, originCol]];
         const directions = [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
+          { rowDelta: -1, colDelta: 0, cost: 1 },
+          { rowDelta: 1, colDelta: 0, cost: 1 },
+          { rowDelta: 0, colDelta: -1, cost: 1 },
+          { rowDelta: 0, colDelta: 1, cost: 1 },
+          { rowDelta: -1, colDelta: -1, cost: 2 },
+          { rowDelta: -1, colDelta: 1, cost: 2 },
+          { rowDelta: 1, colDelta: -1, cost: 2 },
+          { rowDelta: 1, colDelta: 1, cost: 2 },
         ];
+        console.log('getValidMovesForUnit:', unit.type, 'move:', maxDistance, 'at', originRow, originCol);
 
         while (queue.length > 0) {
           const current = queue.shift();
@@ -3928,16 +3934,27 @@
             continue;
           }
 
-          for (const [rowDelta, colDelta] of directions) {
+          for (const { rowDelta, colDelta, cost } of directions) {
             const nextRow = current.row + rowDelta;
             const nextCol = current.col + colDelta;
-            const nextKey = getTileKey(nextRow, nextCol);
+            const newDistance = current.distance + cost;
 
-            if (!isWithinBounds(state, nextRow, nextCol) || visited.has(nextKey)) {
+            if (newDistance > maxDistance) {
               continue;
             }
 
-            visited.add(nextKey);
+            const nextKey = getTileKey(nextRow, nextCol);
+
+            if (!isWithinBounds(state, nextRow, nextCol)) {
+              continue;
+            }
+
+            const existingDistance = minDistanceToTile.get(nextKey);
+            if (existingDistance !== undefined && existingDistance <= newDistance) {
+              continue;
+            }
+
+            minDistanceToTile.set(nextKey, newDistance);
 
             if (!units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol))) {
               continue;
@@ -3949,7 +3966,7 @@
 
             if (occupancy.enemyOccupants.length > 0) {
               if (allAircraft) {
-                queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+                queue.push({ row: nextRow, col: nextCol, distance: newDistance });
               }
               continue;
             }
@@ -3958,11 +3975,14 @@
               continue;
             }
 
-            validMoves.push([nextRow, nextCol]);
-            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+            if (!validMoves.some(([r, c]) => r === nextRow && c === nextCol)) {
+              validMoves.push([nextRow, nextCol]);
+            }
+            queue.push({ row: nextRow, col: nextCol, distance: newDistance });
           }
         }
 
+        console.log('validMoves:', validMoves);
         return validMoves;
       }
 
@@ -3976,14 +3996,20 @@
         const maxDistance = getMovementAllowance(unit);
         const canFlyOverEnemies = Boolean(unit.isAircraft);
         const queue = [{ row: originRow, col: originCol, distance: 0 }];
-        const visited = new Set([getTileKey(originRow, originCol)]);
+        const minDistanceToTile = new Map();
+        minDistanceToTile.set(getTileKey(originRow, originCol), 0);
         const validMoves = [[originRow, originCol]];
         const directions = [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
+          { rowDelta: -1, colDelta: 0, cost: 1 },
+          { rowDelta: 1, colDelta: 0, cost: 1 },
+          { rowDelta: 0, colDelta: -1, cost: 1 },
+          { rowDelta: 0, colDelta: 1, cost: 1 },
+          { rowDelta: -1, colDelta: -1, cost: 2 },
+          { rowDelta: -1, colDelta: 1, cost: 2 },
+          { rowDelta: 1, colDelta: -1, cost: 2 },
+          { rowDelta: 1, colDelta: 1, cost: 2 },
         ];
+        console.log('getValidMovesForUnit:', unit.type, 'move:', maxDistance, 'at', originRow, originCol);
 
         while (queue.length > 0) {
           const current = queue.shift();
@@ -3991,16 +4017,27 @@
             continue;
           }
 
-          for (const [rowDelta, colDelta] of directions) {
+          for (const { rowDelta, colDelta, cost } of directions) {
             const nextRow = current.row + rowDelta;
             const nextCol = current.col + colDelta;
-            const nextKey = getTileKey(nextRow, nextCol);
+            const newDistance = current.distance + cost;
 
-            if (!isWithinBounds(state, nextRow, nextCol) || visited.has(nextKey)) {
+            if (newDistance > maxDistance) {
               continue;
             }
 
-            visited.add(nextKey);
+            const nextKey = getTileKey(nextRow, nextCol);
+
+            if (!isWithinBounds(state, nextRow, nextCol)) {
+              continue;
+            }
+
+            const existingDistance = minDistanceToTile.get(nextKey);
+            if (existingDistance !== undefined && existingDistance <= newDistance) {
+              continue;
+            }
+
+            minDistanceToTile.set(nextKey, newDistance);
 
             if (!canUnitUseTerrain(unit, state, nextRow, nextCol)) {
               continue;
@@ -4012,7 +4049,7 @@
 
             if (occupancy.enemyOccupants.length > 0) {
               if (canFlyOverEnemies) {
-                queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+                queue.push({ row: nextRow, col: nextCol, distance: newDistance });
               }
               continue;
             }
@@ -4021,11 +4058,14 @@
               continue;
             }
 
-            validMoves.push([nextRow, nextCol]);
-            queue.push({ row: nextRow, col: nextCol, distance: current.distance + 1 });
+            if (!validMoves.some(([r, c]) => r === nextRow && c === nextCol)) {
+              validMoves.push([nextRow, nextCol]);
+            }
+            queue.push({ row: nextRow, col: nextCol, distance: newDistance });
           }
         }
 
+        console.log('validMoves:', validMoves);
         return validMoves;
       }
 
