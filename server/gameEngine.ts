@@ -77,6 +77,19 @@ function getAttackRange(unit: Unit): number {
   return unitRules[unit.type]?.range ?? 0;
 }
 
+export function canTargetUnit(attacker: Unit, target: Unit): boolean {
+  if (target.type === 'submarine') {
+    const rule = unitRules[attacker.type];
+    if (rule?.canAttackSub === false) {
+      return false;
+    }
+    if (manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function getAttackDice(unit: Unit): number {
   return unitRules[unit.type]?.attackDice ?? 0;
 }
@@ -613,7 +626,7 @@ export function processTowerAttacks(state: GameState): GameState {
 
     const enemies = nextState.units.filter(u => {
       if (u.owner === tower.owner) return false;
-      if (u.type === 'submarine' && !canAttackSub) return false;
+      if (!canTargetUnit(tower, u)) return false;
       return manhattanDistance(tower.row, tower.col, u.row, u.col) <= towerRange;
     });
 

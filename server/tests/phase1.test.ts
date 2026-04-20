@@ -9,6 +9,7 @@ import {
   applyResourcePhase,
   getTileUnits,
   updateWinner,
+  canTargetUnit,
   unitRules,
   config,
   mapData,
@@ -630,5 +631,44 @@ describe('Phase 1 — Game Logic', () => {
     assert.ok(destroyer);
     assert.strictEqual(destroyer.cargo, 6);
     assert.deepStrictEqual(result.droppedResources, []);
+  });
+
+  // -----------------------------------------------------------------------
+  // Submarine stealth — canTargetUnit
+  // -----------------------------------------------------------------------
+
+  it('canTargetUnit rejects long-range attack on submarine', () => {
+    const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const sub = makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 3 });
+
+    assert.strictEqual(canTargetUnit(destroyer, sub), false, 'destroyer 3 tiles away should not see sub');
+  });
+
+  it('canTargetUnit allows adjacent attack on submarine', () => {
+    const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const sub = makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 1 });
+
+    assert.strictEqual(canTargetUnit(destroyer, sub), true, 'destroyer 1 tile away should see sub');
+  });
+
+  it('canTargetUnit rejects submarine attacking another submarine beyond 1 tile', () => {
+    const attacker = makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 0 });
+    const target = makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 3 });
+
+    assert.strictEqual(canTargetUnit(attacker, target), false, 'sub 3 tiles away should not see enemy sub');
+  });
+
+  it('canTargetUnit blocks unit with canAttackSub false even when adjacent', () => {
+    const tower = makeUnit({ id: 'p1-tower-0', type: 'tower', owner: 1, row: 4, col: 0 });
+    const sub = makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 1 });
+
+    assert.strictEqual(canTargetUnit(tower, sub), false, 'tower should never target a submarine');
+  });
+
+  it('canTargetUnit allows non-submarine targets regardless of distance', () => {
+    const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const carrier = makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 4, col: 5 });
+
+    assert.strictEqual(canTargetUnit(destroyer, carrier), true, 'non-sub targets have no proximity restriction');
   });
 });
