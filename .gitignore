@@ -1,3 +1,5 @@
 .env
 dist/
 node_modules/
+data/*.db-shm
+data/*.db-wal
