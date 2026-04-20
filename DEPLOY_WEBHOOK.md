@@ -21,6 +21,22 @@ You do not need one webhook for "push from your Mac" and another for "push from 
 If your Mac pushes to GitHub, GitHub fires the webhook.
 That also covers merges and edits done directly on GitHub.
 
+## Fast path
+
+If the app is already running on the server, the fastest way to set up the webhook now is:
+
+```bash
+cd /opt/naval-warfare
+sudo ./scripts/add-deploy-hook.sh \
+  --public-host atlas.tail62dc5f.ts.net \
+  --service naval-warfare \
+  --repo /opt/naval-warfare \
+  --app-port 3000 \
+  --app-base-path /navalwarfare
+```
+
+That sets up the webhook env, installs the webhook systemd unit, installs the Caddy route, adds the sudoers permission needed for restart, reloads services, and prints the GitHub webhook values to copy.
+
 ## Files included in this repo
 
 - `deploy/systemd/naval-warfare.service`
