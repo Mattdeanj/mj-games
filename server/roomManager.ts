@@ -4,6 +4,7 @@ import {
   applyResourcePhase,
   captureIsland,
   cloneGameState,
+  canTargetUnit,
   config,
   getValidMoves,
   mapData,
@@ -726,6 +727,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           !unit.hasActed &&
           unit.aircraftActionStage !== 'attacked' &&
           getUnitAttackDice(unit) > 0 &&
+          canTargetUnit(unit, target) &&
           distance <= getUnitAttackRange(unit)
         );
       });

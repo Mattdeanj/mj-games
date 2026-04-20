@@ -3055,6 +3055,19 @@
         return currentUnitRules?.[unit.type]?.attackDice || 0;
       }
 
+      function canTargetUnit(attacker, target) {
+        if (target.type === 'submarine') {
+          const rule = currentUnitRules?.[attacker.type];
+          if (rule?.canAttackSub === false) {
+            return false;
+          }
+          if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
+            return false;
+          }
+        }
+        return true;
+      }
+
       function getCounterattackDice(unit) {
         return currentUnitRules?.[unit.type]?.counterattackDice || 0;
       }
@@ -3268,6 +3281,7 @@
             !unit.hasActed &&
             unit.aircraftActionStage !== 'attacked' &&
             getUnitAttackDice(unit) > 0 &&
+            canTargetUnit(unit, target) &&
             distance <= getUnitAttackRange(unit)
           );
         });
@@ -3924,6 +3938,10 @@
 
         return state.units.filter((candidate) => {
           if (candidate.owner === unit.owner) {
+            return false;
+          }
+
+          if (!canTargetUnit(unit, candidate)) {
             return false;
           }
 
