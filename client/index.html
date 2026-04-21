@@ -3443,13 +3443,23 @@
         removeDestroyedUnits(nextState);
 
         const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
+        const attackDistance = Math.abs(primaryAttacker.row - target.row) + Math.abs(primaryAttacker.col - target.col);
         const noCounterattack =
           !survivingTarget ||
           (primaryAttacker.isAircraft && target.type === 'submarine') ||
-          getCounterattackDice(target) === 0;
+          getCounterattackDice(target) === 0 ||
+          attackDistance > 1;
 
         if (noCounterattack) {
-          nextState.log.push(survivingTarget ? 'Counterattack: none.' : 'Counterattack: defender destroyed.');
+          if (survivingTarget) {
+            if (attackDistance > 1) {
+              nextState.log.push('Counterattack: none (attacker out of range).');
+            } else {
+              nextState.log.push('Counterattack: none.');
+            }
+          } else {
+            nextState.log.push('Counterattack: defender destroyed.');
+          }
         } else {
           const counterRoll = Math.random();
           const counterHit = counterRoll >= currentConfig.diceHitChance;

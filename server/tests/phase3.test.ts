@@ -314,4 +314,105 @@ describe('Phase 3 — Supply Chain BFS', () => {
       'convoy should NOT reach distance 3 (exceeds carrier speed)',
     );
   });
+
+  // -----------------------------------------------------------------------
+  // Counterattack distance tests
+  // -----------------------------------------------------------------------
+
+  it('long-range attack from submarine does not trigger destroyer counterattack', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 1 }),
+        makeUnit({
+          id: 'p2-destroyer-0',
+          type: 'destroyer',
+          owner: 2,
+          row: 4,
+          col: 4,
+          hp: 3,
+          maxHp: 3,
+        }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+
+    const sub = result.units.find((u) => u.id === 'p1-submarine-0');
+    const destroyer = result.units.find((u) => u.id === 'p2-destroyer-0');
+
+    assert.ok(sub, 'submarine should survive');
+    assert.strictEqual(sub.hp, 2, 'submarine should take 0 counterattack damage');
+
+    assert.ok(destroyer, 'destroyer should survive');
+    assert.strictEqual(destroyer.hp, 1, 'destroyer should have taken 2 attack damage (3-2=1)');
+
+    assert.ok(
+      result.log.some((entry) => entry.includes('Counterattack: none (attacker out of range).')),
+      'should log that counterattack was skipped due to distance',
+    );
+  });
+
+  it('adjacent attack allows defender counterattack when defender survives', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 3 }),
+        makeUnit({
+          id: 'p2-destroyer-0',
+          type: 'destroyer',
+          owner: 2,
+          row: 4,
+          col: 4,
+          hp: 3,
+          maxHp: 3,
+        }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+
+    const sub = result.units.find((u) => u.id === 'p1-submarine-0');
+    const destroyer = result.units.find((u) => u.id === 'p2-destroyer-0');
+
+    assert.ok(sub, 'submarine should survive');
+    assert.strictEqual(sub.hp, 1, 'submarine should have taken 1 counterattack damage (2-1=1)');
+
+    assert.ok(destroyer, 'destroyer should survive');
+    assert.strictEqual(destroyer.hp, 1, 'destroyer should have taken 2 attack damage (3-2=1)');
+
+    assert.ok(
+      result.log.some((entry) => entry.includes('Counterattack roll:')),
+      'should have a counterattack roll at adjacent distance',
+    );
+  });
+
+  it('aircraft attacking submarine is exempt from submarine counterattack', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 8 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-plane-0'], 'p2-submarine-0', state);
+
+    const plane = result.units.find((u) => u.id === 'p1-plane-0');
+    const sub = result.units.find((u) => u.id === 'p2-submarine-0');
+
+    assert.ok(plane, 'plane should survive');
+    assert.strictEqual(plane.hp, 1, 'plane should take 0 counterattack damage');
+
+    assert.ok(sub, 'submarine should survive');
+    assert.strictEqual(sub.hp, 1, 'submarine should have taken 1 attack damage');
+
+    assert.ok(
+      result.log.some((entry) => entry.includes('Counterattack: none.')),
+      'should have no counterattack for aircraft vs submarine',
+    );
+  });
 });

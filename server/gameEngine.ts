@@ -311,14 +311,20 @@ export function resolveAttack(
 
   // Counterattack
   const survivingTarget = nextState.units.find((u) => u.id === targetId);
+  const attackDistance = manhattanDistance(primaryAttacker.row, primaryAttacker.col, target.row, target.col);
   const noCounterattack =
     !survivingTarget ||
     (primaryAttacker.isAircraft && target.type === 'submarine') ||
-    getCounterattackDice(target) === 0;
+    getCounterattackDice(target) === 0 ||
+    attackDistance > 1;
 
   if (noCounterattack) {
     if (survivingTarget) {
-      nextState.log.push('Counterattack: none.');
+      if (attackDistance > 1) {
+        nextState.log.push('Counterattack: none (attacker out of range).');
+      } else {
+        nextState.log.push('Counterattack: none.');
+      }
     } else {
       nextState.log.push('Counterattack: defender destroyed.');
     }
