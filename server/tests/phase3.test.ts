@@ -389,6 +389,37 @@ describe('Phase 3 — Supply Chain BFS', () => {
     );
   });
 
+  it('same-tile attack does not trigger counterattack because units are not adjacent', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 4 }),
+        makeUnit({
+          id: 'p2-destroyer-0',
+          type: 'destroyer',
+          owner: 2,
+          row: 4,
+          col: 4,
+          hp: 3,
+          maxHp: 3,
+        }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+
+    const sub = result.units.find((u) => u.id === 'p1-submarine-0');
+
+    assert.ok(sub, 'submarine should survive');
+    assert.strictEqual(sub.hp, 2, 'submarine should take 0 counterattack damage');
+
+    assert.ok(
+      result.log.some((entry) => entry.includes('Counterattack: none (attacker out of range).')),
+      'should log that counterattack was skipped because units are not adjacent',
+    );
+  });
+
   it('aircraft attacking submarine is exempt from submarine counterattack', () => {
     mock.method(Math, 'random', () => 0.9);
 

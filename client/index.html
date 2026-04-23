@@ -3169,6 +3169,10 @@
         return currentUnitRules?.[unit.type]?.counterattackDice || 0;
       }
 
+      function isOrthogonallyAdjacent(unitA, unitB) {
+        return Math.abs(unitA.row - unitB.row) + Math.abs(unitA.col - unitB.col) === 1;
+      }
+
       function removeDestroyedUnits(state) {
         state.units
           .filter((unit) => unit.hp <= 0 && unit.cargo > 0)
@@ -3443,16 +3447,16 @@
         removeDestroyedUnits(nextState);
 
         const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
-        const attackDistance = Math.abs(primaryAttacker.row - target.row) + Math.abs(primaryAttacker.col - target.col);
+        const canCounterattack = isOrthogonallyAdjacent(primaryAttacker, target);
         const noCounterattack =
           !survivingTarget ||
           (primaryAttacker.isAircraft && target.type === 'submarine') ||
           getCounterattackDice(target) === 0 ||
-          attackDistance > 1;
+          !canCounterattack;
 
         if (noCounterattack) {
           if (survivingTarget) {
-            if (attackDistance > 1) {
+            if (!canCounterattack) {
               nextState.log.push('Counterattack: none (attacker out of range).');
             } else {
               nextState.log.push('Counterattack: none.');

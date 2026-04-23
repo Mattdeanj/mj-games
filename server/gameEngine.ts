@@ -107,6 +107,15 @@ export function manhattanDistance(
   return Math.abs(rowA - rowB) + Math.abs(colA - colB);
 }
 
+export function isOrthogonallyAdjacent(
+  rowA: number,
+  colA: number,
+  rowB: number,
+  colB: number,
+): boolean {
+  return manhattanDistance(rowA, colA, rowB, colB) === 1;
+}
+
 // ---------------------------------------------------------------------------
 // Movement — BFS
 // ---------------------------------------------------------------------------
@@ -311,16 +320,21 @@ export function resolveAttack(
 
   // Counterattack
   const survivingTarget = nextState.units.find((u) => u.id === targetId);
-  const attackDistance = manhattanDistance(primaryAttacker.row, primaryAttacker.col, target.row, target.col);
+  const canCounterattack = isOrthogonallyAdjacent(
+    primaryAttacker.row,
+    primaryAttacker.col,
+    target.row,
+    target.col,
+  );
   const noCounterattack =
     !survivingTarget ||
     (primaryAttacker.isAircraft && target.type === 'submarine') ||
     getCounterattackDice(target) === 0 ||
-    attackDistance > 1;
+    !canCounterattack;
 
   if (noCounterattack) {
     if (survivingTarget) {
-      if (attackDistance > 1) {
+      if (!canCounterattack) {
         nextState.log.push('Counterattack: none (attacker out of range).');
       } else {
         nextState.log.push('Counterattack: none.');
