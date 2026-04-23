@@ -192,12 +192,64 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(island2.storedResources, 0, 'island (4,2) storedResources should be 0');
   });
 
+  it('same-row harbor lane connects across water when no island blocks the route', () => {
+    const state = makeEmptyState({
+      players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 3,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 5,
+        },
+      ],
+    });
+
+    const result = resolveSupplyChain(1, state);
+    const island = result.islands.find((i) => i.row === 4 && i.col === 4);
+
+    assert.ok(island);
+    assert.strictEqual(result.players[1].bank, 5, 'bank should receive resources across open water');
+    assert.strictEqual(island.storedResources, 0, 'connected harbor should not stockpile');
+  });
+
+  it('diagonal harbor lane connects across water when no island blocks the route', () => {
+    const state = makeEmptyState({
+      players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      islands: [
+        {
+          row: 3,
+          col: 1,
+          value: 2,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 4,
+        },
+      ],
+    });
+
+    const result = resolveSupplyChain(1, state);
+    const island = result.islands.find((i) => i.row === 3 && i.col === 1);
+
+    assert.ok(island);
+    assert.strictEqual(result.players[1].bank, 4, 'bank should receive resources across diagonal water');
+    assert.strictEqual(island.storedResources, 0, 'diagonally connected harbor should not stockpile');
+  });
+
   // -----------------------------------------------------------------------
   // TEST 2 — Broken chain creates stockpile
   // -----------------------------------------------------------------------
   it('broken chain creates stockpile on disconnected island', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][2] = 1;
+
     const state = makeEmptyState({
       players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      grid,
       islands: [
         {
           row: 4,
@@ -240,6 +292,48 @@ describe('Phase 3 — Supply Chain BFS', () => {
       stockpileIsland.storedResources,
       4,
       'disconnected island (4,3) should stockpile its 4 resources',
+    );
+  });
+
+  it('island between shipyard and harbor blocks automatic transport', () => {
+    const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0));
+    grid[4][2] = 1;
+
+    const state = makeEmptyState({
+      players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      grid,
+      islands: [
+        {
+          row: 4,
+          col: 2,
+          value: 1,
+          owner: null,
+          hasDock: false,
+          hasTower: false,
+          storedResources: 0,
+        },
+        {
+          row: 4,
+          col: 3,
+          value: 2,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 6,
+        },
+      ],
+    });
+
+    const result = resolveSupplyChain(1, state);
+    const island = result.islands.find((i) => i.row === 4 && i.col === 3);
+
+    assert.ok(island);
+    assert.strictEqual(result.players[1].bank, 0, 'blocked harbor should not pay into the bank');
+    assert.strictEqual(island.storedResources, 6, 'blocked harbor should keep its stockpile');
+    assert.ok(
+      result.log.some((entry) =>
+        entry.includes('Supply chain broken. Stockpile at (4, 3): 6 resources.'),
+      ),
     );
   });
 

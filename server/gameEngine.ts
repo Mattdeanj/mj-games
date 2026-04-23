@@ -418,6 +418,59 @@ function getOrthogonalNeighbors(row: number, col: number, state: GameState): Arr
   );
 }
 
+function areTilesAlignedForSupplyChain(
+  rowA: number,
+  colA: number,
+  rowB: number,
+  colB: number,
+): boolean {
+  const rowDelta = rowB - rowA;
+  const colDelta = colB - colA;
+
+  return rowDelta === 0 || colDelta === 0 || Math.abs(rowDelta) === Math.abs(colDelta);
+}
+
+function hasIslandBetweenTiles(
+  rowA: number,
+  colA: number,
+  rowB: number,
+  colB: number,
+  state: GameState,
+): boolean {
+  if (!areTilesAlignedForSupplyChain(rowA, colA, rowB, colB)) {
+    return true;
+  }
+
+  const rowStep = Math.sign(rowB - rowA);
+  const colStep = Math.sign(colB - colA);
+  let currentRow = rowA + rowStep;
+  let currentCol = colA + colStep;
+
+  while (currentRow !== rowB || currentCol !== colB) {
+    if (state.grid[currentRow]?.[currentCol] === 1) {
+      return true;
+    }
+
+    currentRow += rowStep;
+    currentCol += colStep;
+  }
+
+  return false;
+}
+
+function canConnectSupplyChainNodes(
+  rowA: number,
+  colA: number,
+  rowB: number,
+  colB: number,
+  state: GameState,
+): boolean {
+  return (
+    areTilesAlignedForSupplyChain(rowA, colA, rowB, colB) &&
+    !hasIslandBetweenTiles(rowA, colA, rowB, colB, state)
+  );
+}
+
 function findShortestGridDistanceToShipyard(
   startRow: number,
   startCol: number,
@@ -479,15 +532,35 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
 
   for (const island of dockedIslands) {
     const islandKey = `${island.row},${island.col}`;
-
-    if (manhattanDistance(island.row, island.col, shipyard.row, shipyard.col) === 1) {
+    if (
+      canConnectSupplyChainNodes(
+        island.row,
+        island.col,
+        shipyard.row,
+        shipyard.col,
+        nextState,
+      )
+    ) {
       adjacency.get(shipyardKey)?.push(islandKey);
       adjacency.get(islandKey)?.push(shipyardKey);
     }
 
-    for (const neighbor of getOrthogonalNeighbors(island.row, island.col, nextState)) {
-      const neighborKey = `${neighbor.row},${neighbor.col}`;
-      if (!islandByKey.has(neighborKey)) {
+    for (const neighborIsland of dockedIslands) {
+      if (neighborIsland === island) {
+        continue;
+      }
+
+      const neighborKey = `${neighborIsland.row},${neighborIsland.col}`;
+      if (
+        !islandByKey.has(neighborKey) ||
+        !canConnectSupplyChainNodes(
+          island.row,
+          island.col,
+          neighborIsland.row,
+          neighborIsland.col,
+          nextState,
+        )
+      ) {
         continue;
       }
 
