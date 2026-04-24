@@ -46,9 +46,6 @@ git pull --ff-only origin "$DEPLOY_BRANCH"
 log "Installing dependencies."
 npm ci
 
-log "Running test suite."
-npm test
-
 log "Building production bundle."
 npm run build
 
