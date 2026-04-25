@@ -65,6 +65,106 @@ export function cloneGameState(state: GameState): GameState {
   };
 }
 
+export function getNextUnitId(state: GameState, owner: 1 | 2, type: UnitType): string {
+  let maxIndex = -1;
+
+  state.units.forEach((unit) => {
+    const prefix = `p${owner}-${type}-`;
+    if (!unit.id.startsWith(prefix)) {
+      return;
+    }
+
+    const parsedIndex = Number(unit.id.slice(prefix.length));
+    if (Number.isFinite(parsedIndex)) {
+      maxIndex = Math.max(maxIndex, parsedIndex);
+    }
+  });
+
+  return `p${owner}-${type}-${maxIndex + 1}`;
+}
+
+export function createUnitFromRules(
+  state: GameState,
+  owner: 1 | 2,
+  type: UnitType,
+  row: number,
+  col: number,
+  hasActed: boolean,
+): Unit {
+  const rule = unitRules[type];
+
+  if (!rule) {
+    throw new Error(`Missing unit rule for "${type}"`);
+  }
+
+  return {
+    id: getNextUnitId(state, owner, type),
+    type,
+    owner,
+    hp: rule.hp,
+    maxHp: rule.hp,
+    row,
+    col,
+    cargo: 0,
+    hasActed,
+    isAircraft: Boolean(rule.isAircraft),
+  };
+}
+
+export function normalizeStructureUnits(state: GameState): GameState {
+  const structureTypes = new Set<UnitType>(['dock', 'tower']);
+
+  state.units = state.units.filter((unit) => {
+    if (!structureTypes.has(unit.type)) {
+      return true;
+    }
+
+    const island = state.islands.find(
+      (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+    );
+
+    if (!island || island.owner !== unit.owner) {
+      return false;
+    }
+
+    return unit.type === 'dock' ? island.hasDock : island.hasTower;
+  });
+
+  state.islands.forEach((island) => {
+    if (!island.owner) {
+      return;
+    }
+
+    if (
+      island.hasDock &&
+      !state.units.some(
+        (unit) =>
+          unit.type === 'dock' &&
+          unit.owner === island.owner &&
+          unit.row === island.row &&
+          unit.col === island.col,
+      )
+    ) {
+      state.units.push(createUnitFromRules(state, island.owner, 'dock', island.row, island.col, true));
+    }
+
+    if (
+      island.hasTower &&
+      !state.units.some(
+        (unit) =>
+          unit.type === 'tower' &&
+          unit.owner === island.owner &&
+          unit.row === island.row &&
+          unit.col === island.col,
+      )
+    ) {
+      state.units.push(createUnitFromRules(state, island.owner, 'tower', island.row, island.col, true));
+    }
+  });
+
+  return state;
+}
+
 export function getTileUnits(state: GameState, row: number, col: number): Unit[] {
   return state.units.filter((unit) => unit.row === row && unit.col === col);
 }
@@ -78,8 +178,13 @@ function getAttackRange(unit: Unit): number {
 }
 
 export function canTargetUnit(attacker: Unit, target: Unit): boolean {
+  const rule = unitRules[attacker.type];
+
+  if (target.isAircraft && rule?.canAttackAir === false) {
+    return false;
+  }
+
   if (target.type === 'submarine') {
-    const rule = unitRules[attacker.type];
     if (rule?.canAttackSub === false) {
       return false;
     }
@@ -90,12 +195,58 @@ export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   return true;
 }
 
+export function isDockProtectedByTower(target: Unit, state: GameState): boolean {
+  if (target.type !== 'dock') {
+    return false;
+  }
+
+  const island = state.islands.find(
+    (candidate) => candidate.row === target.row && candidate.col === target.col,
+  );
+
+  if (!island) {
+    return false;
+  }
+
+  return (
+    island.hasTower ||
+    state.units.some(
+      (unit) =>
+        unit.owner === target.owner &&
+        unit.type === 'tower' &&
+        unit.row === target.row &&
+        unit.col === target.col,
+    )
+  );
+}
+
+export function canAttackTarget(attacker: Unit, target: Unit, state: GameState): boolean {
+  return canTargetUnit(attacker, target) && !isDockProtectedByTower(target, state);
+}
+
 function getAttackDice(unit: Unit): number {
   return unitRules[unit.type]?.attackDice ?? 0;
 }
 
+export function canUnitInitiateManualAttack(unit: Unit): boolean {
+  return getAttackDice(unit) > 0;
+}
+
 function getCounterattackDice(unit: Unit): number {
   return unitRules[unit.type]?.counterattackDice ?? 0;
+}
+
+function canUnitCounterattackAgainst(defender: Unit, attacker: Unit): boolean {
+  const rule = unitRules[defender.type];
+  if (!rule || getCounterattackDice(defender) === 0) {
+    return false;
+  }
+
+  if (attacker.isAircraft && rule.counterattackVsAircraft === false) {
+    return false;
+  }
+
+  return true;
 }
 
 export function manhattanDistance(
@@ -205,8 +356,10 @@ export function applyMove(
 // ---------------------------------------------------------------------------
 
 function removeDestroyedUnits(state: GameState): void {
-  state.units
-    .filter((unit) => unit.hp <= 0 && unit.cargo > 0)
+  const destroyedUnits = state.units.filter((unit) => unit.hp <= 0);
+
+  destroyedUnits
+    .filter((unit) => unit.cargo > 0)
     .forEach((unit) => {
       const existingPile = state.droppedResources.find(
         (pile) => pile.row === unit.row && pile.col === unit.col,
@@ -224,6 +377,26 @@ function removeDestroyedUnits(state: GameState): void {
 
       state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
     });
+
+  destroyedUnits.forEach((unit) => {
+    if (unit.type !== 'dock' && unit.type !== 'tower') {
+      return;
+    }
+
+    const island = state.islands.find(
+      (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+    );
+
+    if (!island) {
+      return;
+    }
+
+    if (unit.type === 'dock') {
+      island.hasDock = false;
+    } else {
+      island.hasTower = false;
+    }
+  });
 
   state.units = state.units.filter((unit) => unit.hp > 0);
 }
@@ -259,6 +432,13 @@ export function resolveAttack(
   const target = nextState.units.find((u) => u.id === targetId);
 
   if (attackers.length === 0 || !target || nextState.winner) {
+    return nextState;
+  }
+
+  if (isDockProtectedByTower(target, nextState)) {
+    nextState.log.push(
+      `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
+    );
     return nextState;
   }
 
@@ -328,8 +508,7 @@ export function resolveAttack(
   );
   const noCounterattack =
     !survivingTarget ||
-    (primaryAttacker.isAircraft && target.type === 'submarine') ||
-    getCounterattackDice(target) === 0 ||
+    !canUnitCounterattackAgainst(target, primaryAttacker) ||
     !canCounterattack;
 
   if (noCounterattack) {
@@ -513,173 +692,15 @@ function findShortestGridDistanceToShipyard(
 
 export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameState {
   const nextState = cloneGameState(state);
-  const shipyard = getShipyardNode(playerNumber);
   const dockedIslands = nextState.islands.filter(
     (island) => island.owner === playerNumber && island.hasDock,
   );
-  const islandByKey = new Map<string, (typeof dockedIslands)[number]>(
-    dockedIslands.map((island) => [`${island.row},${island.col}`, island] as const),
-  );
-  const adjacency = new Map<string, string[]>();
-  const shipyardKey = `${shipyard.row},${shipyard.col}`;
-
-  adjacency.set(shipyardKey, []);
 
   for (const island of dockedIslands) {
-    const islandKey = `${island.row},${island.col}`;
-    adjacency.set(islandKey, []);
-  }
-
-  for (const island of dockedIslands) {
-    const islandKey = `${island.row},${island.col}`;
-    if (
-      canConnectSupplyChainNodes(
-        island.row,
-        island.col,
-        shipyard.row,
-        shipyard.col,
-        nextState,
-      )
-    ) {
-      adjacency.get(shipyardKey)?.push(islandKey);
-      adjacency.get(islandKey)?.push(shipyardKey);
-    }
-
-    for (const neighborIsland of dockedIslands) {
-      if (neighborIsland === island) {
-        continue;
-      }
-
-      const neighborKey = `${neighborIsland.row},${neighborIsland.col}`;
-      if (
-        !islandByKey.has(neighborKey) ||
-        !canConnectSupplyChainNodes(
-          island.row,
-          island.col,
-          neighborIsland.row,
-          neighborIsland.col,
-          nextState,
-        )
-      ) {
-        continue;
-      }
-
-      adjacency.get(islandKey)?.push(neighborKey);
-    }
-  }
-
-  const connected = new Set<string>();
-  const bfsQueue = [shipyardKey];
-  connected.add(shipyardKey);
-
-  while (bfsQueue.length > 0) {
-    const currentKey = bfsQueue.shift();
-    if (!currentKey) {
-      continue;
-    }
-
-    for (const neighborKey of adjacency.get(currentKey) ?? []) {
-      if (connected.has(neighborKey)) {
-        continue;
-      }
-
-      connected.add(neighborKey);
-      bfsQueue.push(neighborKey);
-    }
-  }
-
-  for (const island of dockedIslands) {
-    const islandKey = `${island.row},${island.col}`;
-    if (!connected.has(islandKey)) {
-      continue;
-    }
-
     if (island.storedResources > 0) {
       nextState.players[playerNumber].bank += island.storedResources;
       island.storedResources = 0;
     }
-  }
-
-  const disconnectedKeys = new Set(
-    dockedIslands
-      .map((island) => `${island.row},${island.col}`)
-      .filter((islandKey) => !connected.has(islandKey)),
-  );
-  const visitedDisconnected = new Set<string>();
-
-  for (const islandKey of disconnectedKeys) {
-    if (visitedDisconnected.has(islandKey)) {
-      continue;
-    }
-
-    const clusterKeys: string[] = [];
-    const clusterQueue = [islandKey];
-    visitedDisconnected.add(islandKey);
-
-    while (clusterQueue.length > 0) {
-      const currentKey = clusterQueue.shift();
-      if (!currentKey) {
-        continue;
-      }
-
-      clusterKeys.push(currentKey);
-
-      for (const neighborKey of adjacency.get(currentKey) ?? []) {
-        if (
-          neighborKey === shipyardKey ||
-          !disconnectedKeys.has(neighborKey) ||
-          visitedDisconnected.has(neighborKey)
-        ) {
-          continue;
-        }
-
-        visitedDisconnected.add(neighborKey);
-        clusterQueue.push(neighborKey);
-      }
-    }
-
-    const clusterIslands = clusterKeys
-      .map((key) => islandByKey.get(key))
-      .filter((island): island is NonNullable<typeof island> => Boolean(island));
-
-    if (clusterIslands.length === 0) {
-      continue;
-    }
-
-    let stockpileIsland = clusterIslands[0];
-    let bestDistance = findShortestGridDistanceToShipyard(
-      stockpileIsland.row,
-      stockpileIsland.col,
-      shipyard,
-      nextState,
-    );
-
-    for (const island of clusterIslands.slice(1)) {
-      const distance = findShortestGridDistanceToShipyard(
-        island.row,
-        island.col,
-        shipyard,
-        nextState,
-      );
-
-      if (distance < bestDistance) {
-        stockpileIsland = island;
-        bestDistance = distance;
-      }
-    }
-
-    const clusterResources = clusterIslands.reduce(
-      (sum, island) => sum + island.storedResources,
-      0,
-    );
-
-    clusterIslands.forEach((island) => {
-      island.storedResources = island === stockpileIsland ? clusterResources : 0;
-    });
-
-    nextState.log.push(
-      `Supply chain broken. Stockpile at (${stockpileIsland.row}, ${stockpileIsland.col}): ${clusterResources} resources.`,
-    );
   }
 
   return nextState;
@@ -719,7 +740,7 @@ export function processTowerAttacks(state: GameState): GameState {
 
     const enemies = nextState.units.filter(u => {
       if (u.owner === tower.owner) return false;
-      if (!canTargetUnit(tower, u)) return false;
+      if (!canAttackTarget(tower, u, nextState)) return false;
       return manhattanDistance(tower.row, tower.col, u.row, u.col) <= towerRange;
     });
 
@@ -834,6 +855,9 @@ export function captureIsland(
 
   // Build dock
   island.hasDock = true;
+  nextState.units.push(
+    createUnitFromRules(nextState, player, 'dock', islandRow, islandCol, true),
+  );
 
   // Step 6: Raid — gain stored resources
   const raided = island.storedResources;

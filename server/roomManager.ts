@@ -2,12 +2,14 @@ import type { Server as SocketIOServer, Socket } from 'socket.io';
 import {
   applyMove,
   applyResourcePhase,
+  canAttackTarget,
+  canUnitInitiateManualAttack,
   captureIsland,
   cloneGameState,
-  canTargetUnit,
   config,
   getValidMoves,
   mapData,
+  normalizeStructureUnits,
   resolveAttack,
   unitRules,
 } from './gameEngine';
@@ -69,19 +71,43 @@ const selectRoomStmt = db.prepare(
 const insertRoomStmt = db.prepare(`
   INSERT INTO rooms (id, player1_id, player2_id, game_state, status, winner)
   VALUES (?, ?, ?, ?, ?, ?)
-`);
+`) as {
+  run: (
+    id: string,
+    player1Id: number | null,
+    player2Id: number | null,
+    gameState: string,
+    status: string,
+    winner: number | null,
+  ) => { changes?: number };
+};
 
 const updateRoomPlayersStmt = db.prepare(`
   UPDATE rooms
   SET player1_id = ?, player2_id = ?, status = ?, winner = ?, updated_at = datetime('now')
   WHERE id = ?
-`);
+`) as {
+  run: (
+    player1Id: number | null,
+    player2Id: number | null,
+    status: string,
+    winner: number | null,
+    roomId: string,
+  ) => { changes?: number };
+};
 
 const updateRoomStateStmt = db.prepare(`
   UPDATE rooms
   SET game_state = ?, status = ?, winner = ?, updated_at = datetime('now')
   WHERE id = ?
-`);
+`) as {
+  run: (
+    gameState: string,
+    status: string,
+    winner: number | null,
+    roomId: string,
+  ) => { changes?: number };
+};
 
 const selectUsernameByIdStmt = db.prepare(
   'SELECT username FROM users WHERE id = ?',
@@ -410,7 +436,7 @@ function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | 
   }
 
   const room: RoomRecord = {
-    state: JSON.parse(row.game_state) as GameState,
+    state: normalizeStructureUnits(JSON.parse(row.game_state) as GameState),
     sockets: {},
   };
   const players = loadRoomPlayers(row);
@@ -726,11 +752,11 @@ export function attachRoomManager(io: SocketIOServer): void {
           unit.owner === player &&
           !unit.hasActed &&
           unit.aircraftActionStage !== 'attacked' &&
-          getUnitAttackDice(unit) > 0 &&
-          canTargetUnit(unit, target) &&
-          distance <= getUnitAttackRange(unit)
-        );
-      });
+            canUnitInitiateManualAttack(unit) &&
+            canAttackTarget(unit, target, room.state) &&
+            distance <= getUnitAttackRange(unit)
+          );
+        });
 
       if (!sameTile || !allValidAttackers) {
         emitGameError(socket, 'Attackers must belong to you, be ready to act, and be in range.');
@@ -865,6 +891,16 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         if (payload.structureType === 'dock') {
           nextIsland.hasDock = true;
+          nextState.units.push(
+            createUnitFromRules(
+              nextState,
+              player,
+              'dock',
+              payload.islandRow,
+              payload.islandCol,
+              true,
+            ),
+          );
         } else {
           nextIsland.hasTower = true;
           nextState.units.push(

@@ -10,7 +10,7 @@
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "submarine": {
-    "hp": 2, "move": 3, "range": 8, "attackDice": 2, "cost": 5,
+    "hp": 2, "move": 3, "range": 8, "attackDice": 1, "cost": 5,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -33,6 +33,10 @@
   },
   "tower": {
     "hp": 2, "range": 5, "attackDice": 1, "cost": 3,
+    "isStructure": true, "canAttackSub": false, "counterattackDice": 0
+  },
+  "dock": {
+    "hp": 2, "range": 0, "attackDice": 0, "cost": 2,
     "isStructure": true, "canAttackSub": false, "counterattackDice": 0
   }
 }

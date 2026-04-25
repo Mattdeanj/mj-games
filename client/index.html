@@ -1062,6 +1062,31 @@
         display: none;
       }
 
+      .inline-action-panel {
+        display: none;
+        margin-top: 14px;
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(244, 241, 232, 0.96);
+        border: 1px solid rgba(16, 36, 58, 0.12);
+        box-shadow: 0 12px 24px rgba(16, 36, 58, 0.12);
+      }
+
+      .inline-action-panel.visible {
+        display: grid;
+        gap: 10px;
+      }
+
+      .inline-action-panel .section-label {
+        display: block;
+        margin-bottom: 0;
+      }
+
+      .inline-action-hint {
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+
       .picker-unit-button.selected {
         border-color: rgba(240, 200, 76, 0.95);
         box-shadow: 0 10px 20px rgba(16, 36, 58, 0.18);
@@ -1161,7 +1186,7 @@
 
       body[data-screen="game"] .app-shell {
         width: min(1560px, calc(100vw - 32px));
-        padding: 16px 0;
+        padding: 16px 0 180px;
       }
 
       body[data-screen="game"] .game-layout {
@@ -1283,7 +1308,8 @@
       }
 
       body[data-screen="game"] {
-        overflow: hidden;
+        overflow-x: hidden;
+        overflow-y: auto;
       }
 
       body[data-screen="game"] .board-header {
@@ -1574,10 +1600,16 @@
               </div>
               <div id="board-grid" class="board-grid"></div>
             </div>
+            <div id="capture-inline-panel" class="inline-action-panel">
+              <div class="section-label">Capture Island</div>
+              <div class="inline-action-hint">Use the capture action button in the lower-right controls when an amphibious unit is selected next to an island.</div>
+              <div id="capture-inline-target" class="inline-action-hint"></div>
+            </div>
           </main>
 
           <div class="actions-grid">
             <div id="capture-action-list" class="capture-action-list hidden"></div>
+            <button id="capture-action-button" type="button" class="hidden">Capture</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
               Return to Lobby
@@ -1831,6 +1863,9 @@
       const shareRoomBox = document.getElementById('share-room-box');
       const shareRoomCode = document.getElementById('share-room-code');
       const captureActionList = document.getElementById('capture-action-list');
+      const captureInlinePanel = document.getElementById('capture-inline-panel');
+      const captureInlineTarget = document.getElementById('capture-inline-target');
+      const captureActionButton = document.getElementById('capture-action-button');
       const endTurnButton = document.getElementById('end-turn-button');
       const returnLobbyButton = document.getElementById('return-lobby-button');
       const buildUnitList = document.getElementById('build-unit-list');
@@ -1886,6 +1921,7 @@
       let selectedUnitId = null;
       let selectedConvoyUnitIds = null;
       let focusedTile = null;
+      let currentCaptureTarget = null;
       let toastTimer = null;
       let reportQueue = [];
       let reportPlaybackTimer = null;
@@ -2277,9 +2313,9 @@
 
       function applyGameState(state, playerNames) {
         const previousLogLength = currentGameState?.log.length ?? 0;
-        currentGameState = state;
+        currentGameState = normalizeStructureUnits(state);
         currentPlayerNames = playerNames || currentPlayerNames;
-        formattedLogEntries = formatLogEntries(state.log);
+        formattedLogEntries = formatLogEntries(currentGameState.log);
 
         if (previousLogLength === 0 && formattedLogEntries.length > 0 && !reportPlaybackTimer) {
           setReportMessage(formattedLogEntries[formattedLogEntries.length - 1]);
@@ -2289,7 +2325,7 @@
 
         if (
           selectedUnitId &&
-          !state.units.some((unit) => unit.id === selectedUnitId && unit.owner === localPlayerNumber)
+          !currentGameState.units.some((unit) => unit.id === selectedUnitId && unit.owner === localPlayerNumber)
         ) {
           selectedUnitId = null;
         }
@@ -2297,7 +2333,7 @@
         if (
           selectedConvoyUnitIds &&
           !selectedConvoyUnitIds.every((unitId) =>
-            state.units.some((unit) => unit.id === unitId && unit.owner === localPlayerNumber),
+            currentGameState.units.some((unit) => unit.id === unitId && unit.owner === localPlayerNumber),
           )
         ) {
           selectedConvoyUnitIds = null;
@@ -2305,17 +2341,17 @@
 
         if (
           focusedTile &&
-          !state.units.some((unit) => unit.row === focusedTile.row && unit.col === focusedTile.col)
+          !currentGameState.units.some((unit) => unit.row === focusedTile.row && unit.col === focusedTile.col)
         ) {
           focusedTile = null;
         }
 
         setPlayerLeftBanner('');
         if (isLocalMode()) {
-          localPlayerNumber = state.activePlayer;
+          localPlayerNumber = currentGameState.activePlayer;
           persistLocalGame();
         }
-        renderGame(state);
+        renderGame(currentGameState);
       }
 
       function startLocalGame(restoredGame, settings = gameSetupSettings) {
@@ -3149,37 +3185,90 @@
       }
 
       function getUnitAttackDice(unit) {
-        return currentUnitRules?.[unit.type]?.attackDice || 0;
-      }
+          return currentUnitRules?.[unit.type]?.attackDice || 0;
+        }
 
-      function canTargetUnit(attacker, target) {
-        if (target.type === 'submarine') {
+        function canUnitInitiateManualAttack(unit) {
+          return getUnitAttackDice(unit) > 0;
+        }
+
+        function canTargetUnit(attacker, target) {
           const rule = currentUnitRules?.[attacker.type];
+
+        if (target.isAircraft && rule?.canAttackAir === false) {
+          return false;
+        }
+
+        if (target.type === 'submarine') {
           if (rule?.canAttackSub === false) {
             return false;
           }
           if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
             return false;
           }
+          }
+          return true;
         }
-        return true;
-      }
+
+        function isDockProtectedByTower(target, state) {
+          if (target.type !== 'dock') {
+            return false;
+          }
+
+          const island = state.islands.find(
+            (candidate) => candidate.row === target.row && candidate.col === target.col,
+          );
+
+          if (!island) {
+            return false;
+          }
+
+          return (
+            island.hasTower ||
+            state.units.some(
+              (unit) =>
+                unit.owner === target.owner &&
+                unit.type === 'tower' &&
+                unit.row === target.row &&
+                unit.col === target.col,
+            )
+          );
+        }
+
+        function canAttackTarget(attacker, target, state) {
+          return canTargetUnit(attacker, target) && !isDockProtectedByTower(target, state);
+        }
 
       function getCounterattackDice(unit) {
         return currentUnitRules?.[unit.type]?.counterattackDice || 0;
+      }
+
+      function canUnitCounterattackAgainst(defender, attacker) {
+        const rule = currentUnitRules?.[defender.type];
+        if (!rule || getCounterattackDice(defender) === 0) {
+          return false;
+        }
+
+        if (attacker.isAircraft && rule.counterattackVsAircraft === false) {
+          return false;
+        }
+
+        return true;
       }
 
       function isOrthogonallyAdjacent(unitA, unitB) {
         return Math.abs(unitA.row - unitB.row) + Math.abs(unitA.col - unitB.col) === 1;
       }
 
-      function removeDestroyedUnits(state) {
-        state.units
-          .filter((unit) => unit.hp <= 0 && unit.cargo > 0)
-          .forEach((unit) => {
-            const existingPile = state.droppedResources.find(
-              (pile) => pile.row === unit.row && pile.col === unit.col,
-            );
+        function removeDestroyedUnits(state) {
+          const destroyedUnits = state.units.filter((unit) => unit.hp <= 0);
+
+          destroyedUnits
+            .filter((unit) => unit.cargo > 0)
+            .forEach((unit) => {
+              const existingPile = state.droppedResources.find(
+                (pile) => pile.row === unit.row && pile.col === unit.col,
+              );
 
             if (existingPile) {
               existingPile.amount += unit.cargo;
@@ -3191,11 +3280,31 @@
               });
             }
 
-            state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
+              state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
+            });
+
+          destroyedUnits.forEach((unit) => {
+            if (unit.type !== 'dock' && unit.type !== 'tower') {
+              return;
+            }
+
+            const island = state.islands.find(
+              (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+            );
+
+            if (!island) {
+              return;
+            }
+
+            if (unit.type === 'dock') {
+              island.hasDock = false;
+            } else {
+              island.hasTower = false;
+            }
           });
 
-        state.units = state.units.filter((unit) => unit.hp > 0);
-      }
+          state.units = state.units.filter((unit) => unit.hp > 0);
+        }
 
       function updateWinner(state) {
         const player1CarrierAlive = state.units.some((unit) => unit.owner === 1 && unit.type === 'carrier');
@@ -3223,6 +3332,60 @@
             candidate.row < state.grid.length &&
             candidate.col < state.grid[0].length,
         );
+      }
+
+      function normalizeStructureUnits(state) {
+        const structureTypes = new Set(['dock', 'tower']);
+
+        state.units = state.units.filter((unit) => {
+          if (!structureTypes.has(unit.type)) {
+            return true;
+          }
+
+          const island = state.islands.find(
+            (candidate) => candidate.row === unit.row && candidate.col === unit.col,
+          );
+
+          if (!island || island.owner !== unit.owner) {
+            return false;
+          }
+
+          return unit.type === 'dock' ? island.hasDock : island.hasTower;
+        });
+
+        state.islands.forEach((island) => {
+          if (!island.owner) {
+            return;
+          }
+
+          if (
+            island.hasDock &&
+            !state.units.some(
+              (unit) =>
+                unit.type === 'dock' &&
+                unit.owner === island.owner &&
+                unit.row === island.row &&
+                unit.col === island.col,
+            )
+          ) {
+            state.units.push(createUnitFromRules(state, island.owner, 'dock', island.row, island.col, true));
+          }
+
+          if (
+            island.hasTower &&
+            !state.units.some(
+              (unit) =>
+                unit.type === 'tower' &&
+                unit.owner === island.owner &&
+                unit.row === island.row &&
+                unit.col === island.col,
+            )
+          ) {
+            state.units.push(createUnitFromRules(state, island.owner, 'tower', island.row, island.col, true));
+          }
+        });
+
+        return state;
       }
 
       function areTilesAlignedForSupplyChain(rowA, colA, rowB, colB) {
@@ -3418,16 +3581,25 @@
             unit.owner === currentGameState.activePlayer &&
             !unit.hasActed &&
             unit.aircraftActionStage !== 'attacked' &&
-            getUnitAttackDice(unit) > 0 &&
-            canTargetUnit(unit, target) &&
-            distance <= getUnitAttackRange(unit)
-          );
-        });
+              canUnitInitiateManualAttack(unit) &&
+              canAttackTarget(unit, target, nextState) &&
+              distance <= getUnitAttackRange(unit)
+            );
+          });
 
-        if (!sameTile || !allValidAttackers || target.owner === currentGameState.activePlayer) {
-          showToast('Attackers must belong to you, be ready to act, and be in range.');
-          return;
-        }
+          if (!sameTile || !allValidAttackers || target.owner === currentGameState.activePlayer) {
+            showToast('Attackers must belong to you, be ready to act, and be in range.');
+            return;
+          }
+
+          if (isDockProtectedByTower(target, nextState)) {
+            showToast('Destroy the island tower before attacking the harbor.');
+            nextState.log.push(
+              `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
+            );
+            applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+            return;
+          }
 
         const primaryAttacker = attackers[0];
         const totalAttackDice = attackers.reduce((sum, attacker) => sum + getUnitAttackDice(attacker), 0);
@@ -3485,8 +3657,7 @@
         const canCounterattack = isOrthogonallyAdjacent(primaryAttacker, target);
         const noCounterattack =
           !survivingTarget ||
-          (primaryAttacker.isAircraft && target.type === 'submarine') ||
-          getCounterattackDice(target) === 0 ||
+          !canUnitCounterattackAgainst(target, primaryAttacker) ||
           !canCounterattack;
 
         if (noCounterattack) {
@@ -3582,179 +3753,22 @@
 
       function resolveSupplyChain(playerNumber, state) {
         const nextState = cloneGameState(state);
-        const shipyard = getShipyardNode(playerNumber);
         const dockedIslands = nextState.islands.filter(
           (island) => island.owner === playerNumber && island.hasDock,
         );
-        const islandByKey = new Map(
-          dockedIslands.map((island) => [`${island.row},${island.col}`, island]),
-        );
-        const adjacency = new Map();
-        const shipyardKey = `${shipyard.row},${shipyard.col}`;
-
-        adjacency.set(shipyardKey, []);
         dockedIslands.forEach((island) => {
-          adjacency.set(`${island.row},${island.col}`, []);
-        });
-
-        dockedIslands.forEach((island) => {
-          const islandKey = `${island.row},${island.col}`;
-
-          if (
-            canConnectSupplyChainNodes(
-              island.row,
-              island.col,
-              shipyard.row,
-              shipyard.col,
-              nextState,
-            )
-          ) {
-            adjacency.get(shipyardKey).push(islandKey);
-            adjacency.get(islandKey).push(shipyardKey);
-          }
-
-          dockedIslands.forEach((neighborIsland) => {
-            if (neighborIsland === island) {
-              return;
-            }
-
-            const neighborKey = `${neighborIsland.row},${neighborIsland.col}`;
-            if (
-              !islandByKey.has(neighborKey) ||
-              !canConnectSupplyChainNodes(
-                island.row,
-                island.col,
-                neighborIsland.row,
-                neighborIsland.col,
-                nextState,
-              )
-            ) {
-              return;
-            }
-
-            adjacency.get(islandKey).push(neighborKey);
-          });
-        });
-
-        const connected = new Set([shipyardKey]);
-        const bfsQueue = [shipyardKey];
-
-        while (bfsQueue.length > 0) {
-          const currentKey = bfsQueue.shift();
-          if (!currentKey) {
-            continue;
-          }
-
-          (adjacency.get(currentKey) || []).forEach((neighborKey) => {
-            if (connected.has(neighborKey)) {
-              return;
-            }
-
-            connected.add(neighborKey);
-            bfsQueue.push(neighborKey);
-          });
-        }
-
-        dockedIslands.forEach((island) => {
-          const islandKey = `${island.row},${island.col}`;
-          if (!connected.has(islandKey)) {
-            return;
-          }
-
           if (island.storedResources > 0) {
             nextState.players[playerNumber].bank += island.storedResources;
             island.storedResources = 0;
           }
         });
 
-        const disconnectedKeys = new Set(
-          dockedIslands
-            .map((island) => `${island.row},${island.col}`)
-            .filter((islandKey) => !connected.has(islandKey)),
-        );
-        const visitedDisconnected = new Set();
-
-        disconnectedKeys.forEach((islandKey) => {
-          if (visitedDisconnected.has(islandKey)) {
-            return;
-          }
-
-          const clusterKeys = [];
-          const clusterQueue = [islandKey];
-          visitedDisconnected.add(islandKey);
-
-          while (clusterQueue.length > 0) {
-            const currentKey = clusterQueue.shift();
-            if (!currentKey) {
-              continue;
-            }
-
-            clusterKeys.push(currentKey);
-
-            (adjacency.get(currentKey) || []).forEach((neighborKey) => {
-              if (
-                neighborKey === shipyardKey ||
-                !disconnectedKeys.has(neighborKey) ||
-                visitedDisconnected.has(neighborKey)
-              ) {
-                return;
-              }
-
-              visitedDisconnected.add(neighborKey);
-              clusterQueue.push(neighborKey);
-            });
-          }
-
-          const clusterIslands = clusterKeys
-            .map((key) => islandByKey.get(key))
-            .filter((island) => Boolean(island));
-
-          if (clusterIslands.length === 0) {
-            return;
-          }
-
-          let stockpileIsland = clusterIslands[0];
-          let bestDistance = findShortestGridDistanceToShipyard(
-            stockpileIsland.row,
-            stockpileIsland.col,
-            shipyard,
-            nextState,
-          );
-
-          clusterIslands.slice(1).forEach((island) => {
-            const distance = findShortestGridDistanceToShipyard(
-              island.row,
-              island.col,
-              shipyard,
-              nextState,
-            );
-
-            if (distance < bestDistance) {
-              stockpileIsland = island;
-              bestDistance = distance;
-            }
-          });
-
-          const clusterResources = clusterIslands.reduce(
-            (sum, island) => sum + island.storedResources,
-            0,
-          );
-
-          clusterIslands.forEach((island) => {
-            island.storedResources = island === stockpileIsland ? clusterResources : 0;
-          });
-
-          nextState.log.push(
-            `Supply chain broken. Stockpile at (${stockpileIsland.row}, ${stockpileIsland.col}): ${clusterResources} resources.`,
-          );
-        });
-
         return nextState;
       }
 
-      function applyResourcePhase(state, player) {
-        let nextState = cloneGameState(state);
-        nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
+        function applyResourcePhase(state, player) {
+          let nextState = cloneGameState(state);
+          nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
         nextState.log.push(
           `Player ${player} gained ${currentConfig.shipyardIncomePerTurn} shipyard income.`,
         );
@@ -3765,11 +3779,11 @@
           }
         });
 
-        nextState = resolveSupplyChain(player, nextState);
-        return nextState;
-      }
+          nextState = resolveSupplyChain(player, nextState);
+          return nextState;
+        }
 
-      function applyLocalBuildUnit(unitType) {
+        function applyLocalBuildUnit(unitType) {
         const shipyard = getShipyardForPlayer(currentGameState.activePlayer);
         if (!shipyard || !currentUnitRules?.[unitType]) {
           showToast('Unable to build that unit.');
@@ -3806,112 +3820,127 @@
       }
 
       function applyLocalBuildStructure(structureType, islandRow, islandCol) {
-        if (currentGameState.phase !== 'build') {
-          showToast('Structures can only be built during the build phase.');
-          return;
-        }
+        try {
+          if (currentGameState.phase !== 'build') {
+            showToast('Structures can only be built during the build phase.');
+            return;
+          }
 
-        const island = currentGameState.islands.find(
-          (candidate) => candidate.row === islandRow && candidate.col === islandCol,
-        );
-        if (!island || island.owner !== currentGameState.activePlayer) {
-          showToast('You can only build on islands you own.');
-          return;
-        }
-
-        if ((structureType === 'dock' && island.hasDock) || (structureType === 'tower' && island.hasTower)) {
-          showToast(`That island already has a ${structureType}.`);
-          return;
-        }
-
-        const cost = structureType === 'dock' ? 2 : 3;
-        if (currentGameState.players[currentGameState.activePlayer].bank < cost) {
-          showToast('Not enough resources.');
-          return;
-        }
-
-        const nextState = cloneGameState(currentGameState);
-        const nextIsland = nextState.islands.find(
-          (candidate) => candidate.row === islandRow && candidate.col === islandCol,
-        );
-        nextState.players[currentGameState.activePlayer].bank -= cost;
-
-        if (structureType === 'dock') {
-          nextIsland.hasDock = true;
-        } else {
-          nextIsland.hasTower = true;
-          nextState.units.push(
-            createUnitFromRules(nextState, currentGameState.activePlayer, 'tower', islandRow, islandCol, true),
+          const island = currentGameState.islands.find(
+            (candidate) => candidate.row === islandRow && candidate.col === islandCol,
           );
-        }
+          if (!island || island.owner !== currentGameState.activePlayer) {
+            showToast('You can only build on islands you own.');
+            return;
+          }
 
-        nextState.log.push(
-          `Player ${currentGameState.activePlayer} built ${structureType} on island (${islandRow}, ${islandCol}).`,
-        );
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          if ((structureType === 'dock' && island.hasDock) || (structureType === 'tower' && island.hasTower)) {
+            showToast(`That island already has a ${structureType}.`);
+            return;
+          }
+
+          const cost = structureType === 'dock' ? 2 : 3;
+          if (currentGameState.players[currentGameState.activePlayer].bank < cost) {
+            showToast('Not enough resources.');
+            return;
+          }
+
+          const nextState = cloneGameState(currentGameState);
+          const nextIsland = nextState.islands.find(
+            (candidate) => candidate.row === islandRow && candidate.col === islandCol,
+          );
+          nextState.players[currentGameState.activePlayer].bank -= cost;
+
+          if (structureType === 'dock') {
+            nextIsland.hasDock = true;
+            nextState.units.push(
+              createUnitFromRules(nextState, currentGameState.activePlayer, 'dock', islandRow, islandCol, true),
+            );
+          } else {
+            nextIsland.hasTower = true;
+            nextState.units.push(
+              createUnitFromRules(nextState, currentGameState.activePlayer, 'tower', islandRow, islandCol, true),
+            );
+          }
+
+          nextState.log.push(
+            `Player ${currentGameState.activePlayer} built ${structureType} on island (${islandRow}, ${islandCol}).`,
+          );
+          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        } catch (error) {
+          console.error(error);
+          showToast(error instanceof Error ? error.message : 'Structure build failed.');
+        }
       }
 
       function applyLocalCaptureIsland(islandRow, islandCol) {
-        if (currentGameState.phase !== 'action') {
-          showToast('Island capture is only available during the action phase.');
-          return;
+        try {
+          if (currentGameState.phase !== 'action') {
+            showToast('Island capture is only available during the action phase.');
+            return;
+          }
+
+          const nextState = cloneGameState(currentGameState);
+          const player = nextState.activePlayer;
+          const island = nextState.islands.find(
+            (candidate) => candidate.row === islandRow && candidate.col === islandCol,
+          );
+
+          if (!island) {
+            showToast('Island not found.');
+            return;
+          }
+
+          const towerOnIsland = nextState.units.some(
+            (unit) => unit.type === 'tower' && unit.row === islandRow && unit.col === islandCol,
+          );
+          if (towerOnIsland || island.hasTower) {
+            showToast('Tower must be destroyed first.');
+            return;
+          }
+
+          if (island.owner !== null && island.owner !== player && island.hasDock) {
+            showToast('Enemy dock must be destroyed first.');
+            return;
+          }
+
+          const hasAdjacentAmphibious = nextState.units.some(
+            (unit) =>
+              unit.owner === player &&
+              unit.type === 'amphibious' &&
+              getDistance(unit.row, unit.col, islandRow, islandCol) === 1,
+          );
+          if (!hasAdjacentAmphibious) {
+            showToast('No adjacent amphibious unit.');
+            return;
+          }
+
+          const dockCost = 2;
+          if (nextState.players[player].bank < dockCost) {
+            showToast('Not enough resources.');
+            return;
+          }
+
+          nextState.players[player].bank -= dockCost;
+          island.owner = player;
+          island.hasDock = true;
+          nextState.units.push(
+            createUnitFromRules(nextState, player, 'dock', islandRow, islandCol, true),
+          );
+          const raided = island.storedResources;
+          nextState.players[player].bank += raided;
+          island.storedResources = 0;
+          nextState.log.push(
+            `Player ${player} captured island (${islandRow}, ${islandCol}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
+          );
+          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        } catch (error) {
+          console.error(error);
+          showToast(error instanceof Error ? error.message : 'Island capture failed.');
         }
-
-        const nextState = cloneGameState(currentGameState);
-        const player = nextState.activePlayer;
-        const island = nextState.islands.find(
-          (candidate) => candidate.row === islandRow && candidate.col === islandCol,
-        );
-
-        if (!island) {
-          showToast('Island not found.');
-          return;
-        }
-
-        const towerOnIsland = nextState.units.some(
-          (unit) => unit.type === 'tower' && unit.row === islandRow && unit.col === islandCol,
-        );
-        if (towerOnIsland || island.hasTower) {
-          showToast('Tower must be destroyed first.');
-          return;
-        }
-
-        if (island.owner !== null && island.owner !== player && island.hasDock) {
-          showToast('Enemy dock must be destroyed first.');
-          return;
-        }
-
-        const hasAdjacentAmphibious = nextState.units.some(
-          (unit) =>
-            unit.owner === player &&
-            unit.type === 'amphibious' &&
-            getDistance(unit.row, unit.col, islandRow, islandCol) === 1,
-        );
-        if (!hasAdjacentAmphibious) {
-          showToast('No adjacent amphibious unit.');
-          return;
-        }
-
-        const dockCost = 2;
-        if (nextState.players[player].bank < dockCost) {
-          showToast('Not enough resources.');
-          return;
-        }
-
-        nextState.players[player].bank -= dockCost;
-        island.owner = player;
-        island.hasDock = true;
-        const raided = island.storedResources;
-        nextState.players[player].bank += raided;
-        island.storedResources = 0;
-        nextState.log.push(
-          `Player ${player} captured island (${islandRow}, ${islandCol}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
-        );
-
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
-      function applyLocalEndTurn() {
+        function applyLocalEndTurn() {
         if (currentGameState.phase === 'action') {
           const nextState = cloneGameState(currentGameState);
           nextState.phase = 'build';
@@ -3934,13 +3963,13 @@
               }
             : unit,
         );
-        nextState.activePlayer = nextPlayer;
-        nextState.turn = nextPlayer === 1 ? nextState.turn + 1 : nextState.turn;
-        nextState.phase = 'action';
-        nextState.log.push(`Player ${player} ended their turn.`);
+          nextState.activePlayer = nextPlayer;
+          nextState.turn = nextPlayer === 1 ? nextState.turn + 1 : nextState.turn;
+          nextState.phase = 'action';
+          nextState.log.push(`Player ${player} ended their turn.`);
 
-        applyGameState(applyResourcePhase(nextState, nextPlayer), { ...LOCAL_PLAYER_NAMES });
-      }
+          applyGameState(applyResourcePhase(nextState, nextPlayer), { ...LOCAL_PLAYER_NAMES });
+        }
 
       function canUnitEndOnTile(unit, state, row, col) {
         if (!currentConfig || !isWithinBounds(state, row, col)) {
@@ -4067,22 +4096,24 @@
         return findReachableTiles(unit, state).validMoves;
       }
 
-      function getAttackableTargets(unit, state) {
-        const range = getUnitRule(unit).range || 0;
-        const attackDice = getUnitRule(unit).attackDice || 0;
-
-        if (unit.hasActed || unit.aircraftActionStage === 'attacked' || attackDice <= 0) {
-          return [];
-        }
+        function getAttackableTargets(unit, state) {
+          const range = getUnitRule(unit).range || 0;
+          if (
+            unit.hasActed ||
+            unit.aircraftActionStage === 'attacked' ||
+            !canUnitInitiateManualAttack(unit)
+          ) {
+            return [];
+          }
 
         return state.units.filter((candidate) => {
           if (candidate.owner === unit.owner) {
             return false;
           }
 
-          if (!canTargetUnit(unit, candidate)) {
-            return false;
-          }
+            if (!canAttackTarget(unit, candidate, state)) {
+              return false;
+            }
 
           const distance = Math.abs(candidate.row - unit.row) + Math.abs(candidate.col - unit.col);
           return distance <= range;
@@ -4390,6 +4421,28 @@
         ensureSocket().emit('capture_island', { islandRow, islandCol });
       }
 
+      function tryKeyboardCapture() {
+        if (!currentGameState || document.body.dataset.screen !== 'game') {
+          return false;
+        }
+
+        if (!canInteract(currentGameState) || currentGameState.phase !== 'action') {
+          showToast('Capture is only available during your action phase.');
+          return true;
+        }
+
+        const selectedUnit = getSelectedUnit(currentGameState);
+        const capturableIslands = getCapturableIslandsForUnit(selectedUnit, currentGameState);
+        if (capturableIslands.length === 0) {
+          showToast('Select an amphibious unit next to an island you can capture.');
+          return true;
+        }
+
+        const island = capturableIslands[0];
+        captureSelectedIsland(island.row, island.col);
+        return true;
+      }
+
       function endTurn() {
         if (!currentGameState || !canInteract(currentGameState)) {
           return;
@@ -4573,25 +4626,34 @@
       function renderCaptureActions(state) {
         const selectedUnit = getSelectedUnit(state);
         const capturableIslands = getCapturableIslandsForUnit(selectedUnit, state);
+        const focusedCapturableIsland = focusedTile
+          ? capturableIslands.find((island) => island.row === focusedTile.row && island.col === focusedTile.col)
+          : null;
+        currentCaptureTarget = focusedCapturableIsland || capturableIslands[0] || null;
 
         if (!canInteract(state) || state.phase !== 'action' || capturableIslands.length === 0) {
           captureActionList.replaceChildren();
           captureActionList.classList.add('hidden');
+          currentCaptureTarget = null;
+          captureActionButton.disabled = true;
+          captureActionButton.textContent = 'Capture';
+          captureActionButton.classList.add('hidden');
+          captureInlineTarget.textContent = 'Select an amphibious unit next to an island to capture it.';
+          captureInlinePanel.classList.remove('visible');
           return;
         }
 
-        const buttons = capturableIslands.map((island) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = `Capture ${island.row},${island.col}`;
-          button.addEventListener('click', () => {
-            captureSelectedIsland(island.row, island.col);
-          });
-          return button;
-        });
-
-        captureActionList.replaceChildren(...buttons);
-        captureActionList.classList.remove('hidden');
+        captureActionList.replaceChildren();
+        captureActionList.classList.add('hidden');
+        captureActionButton.disabled = !currentCaptureTarget;
+        captureActionButton.textContent = currentCaptureTarget
+          ? `Capture ${currentCaptureTarget.row},${currentCaptureTarget.col}`
+          : 'Capture';
+        captureActionButton.classList.toggle('hidden', !currentCaptureTarget);
+        captureInlineTarget.textContent = capturableIslands.length > 1
+          ? 'Multiple islands are in range. The focused island is used first, otherwise the first available target is captured.'
+          : 'Capture builds a harbor immediately and costs 2 materials.';
+        captureInlinePanel.classList.add('visible');
       }
 
       function renderBoard(state) {
@@ -4659,10 +4721,18 @@
             if (isCapturableTarget && localPlayerNumber) {
               tile.classList.add(`capturable-player-${localPlayerNumber}`);
             }
+            tile.dataset.tileRow = String(rowIndex);
+            tile.dataset.tileCol = String(colIndex);
+            if (isCapturableTarget) {
+              tile.dataset.capturableIsland = 'true';
+            } else {
+              delete tile.dataset.capturableIsland;
+            }
             if (canInteract(state) && (isMoveTarget || isCapturableTarget || tileUnits.length > 0)) {
               tile.classList.add('clickable');
             }
-            tile.addEventListener('click', () => {
+            tile.addEventListener('click', (event) => {
+              event.stopPropagation();
               if (isCapturableTarget) {
                 captureSelectedIsland(rowIndex, colIndex);
               } else if (isMoveTarget) {
@@ -4936,6 +5006,15 @@
         startCreateGameFlow('local');
       });
 
+      captureActionButton.addEventListener('click', () => {
+        if (!currentCaptureTarget) {
+          showToast('Select an amphibious unit next to an island to capture it.');
+          return;
+        }
+
+        captureSelectedIsland(currentCaptureTarget.row, currentCaptureTarget.col);
+      });
+
       logoutButton.addEventListener('click', () => {
         logout();
       });
@@ -5082,7 +5161,7 @@
         const clickedTile = event.target.closest('.tile');
         const clickedInteractive = event.target.closest('.unit-chip, .tile-group-button');
 
-        if (!clickedTile || (!clickedInteractive && !clickedTile.classList.contains('move-target'))) {
+        if (!clickedTile && !clickedInteractive) {
           selectedUnitId = null;
           selectedConvoyUnitIds = null;
           focusedTile = null;
@@ -5104,6 +5183,24 @@
 
       joinRoomInput.addEventListener('input', () => {
         joinRoomInput.value = joinRoomInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.repeat) {
+          return;
+        }
+
+        const activeTagName = document.activeElement?.tagName;
+        if (activeTagName === 'INPUT' || activeTagName === 'TEXTAREA') {
+          return;
+        }
+
+        if (event.key === 'c' || event.key === 'C') {
+          if (tryKeyboardCapture()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }
       });
 
       await loadRules();
