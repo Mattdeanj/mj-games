@@ -41,7 +41,7 @@
     "terrainAllowed": ["water", "island"]
   },
   "seal": {
-    "hp": 1, "move": 0, "range": 1, "attackDice": 0, "cost": 2,
+    "hp": 1, "move": 0, "range": 1, "attackDice": 0, "cost": 10,
     "counterattackDice": 0,
     "terrainAllowed": ["water", "island"]
   },

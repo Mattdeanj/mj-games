@@ -40,6 +40,12 @@ export interface FlagState {
   carriedByUnitId?: string;
 }
 
+export interface HillState {
+  row: number;
+  col: number;
+  pointsToWin: number;
+}
+
 export interface Island {
   row: number;
   col: number;
@@ -54,7 +60,7 @@ export interface GameState {
   turn: number;
   activePlayer: 1 | 2;
   phase: 'resource' | 'action' | 'build';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill';
   players: {
     1: { bank: number };
     2: { bank: number };
@@ -62,6 +68,8 @@ export interface GameState {
   units: Unit[];
   islands: Island[];
   flags?: FlagState[];
+  hill?: HillState | null;
+  hillPoints?: { 1: number; 2: number };
   shipyards?: Array<{ player: 1 | 2; row: number; col: number }>;
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
@@ -109,8 +117,10 @@ export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | '
 export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
-  objectiveMode?: 'carrier_elimination' | 'capture_flag';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill';
   customIslandCells?: Array<{ row: number; col: number }>;
+  opponentType?: 'human' | 'cpu';
+  cpuDifficulty?: 'easy' | 'medium' | 'hard';
 }
 
 export interface MapIslandLayout {

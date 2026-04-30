@@ -13,7 +13,9 @@ import {
   loadSealTeam,
   deploySealTeam,
   unitRules,
+  mapData,
 } from '../gameEngine';
+import { resolveHillIslandLayout } from '../roomManager';
 import type { Unit, GameState, UnitType } from '../../shared/types';
 
 // ---------------------------------------------------------------------------
@@ -44,6 +46,8 @@ function makeEmptyState(overrides?: Partial<GameState>): GameState {
     players: { 1: { bank: 0 }, 2: { bank: 0 } },
     units: [],
     islands: [],
+    hill: null,
+    hillPoints: { 1: 0, 2: 0 },
     shipyards: [],
     droppedResources: [],
     grid: Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0)),
@@ -1294,5 +1298,132 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(island.owner, 1, 'island owner should flip');
     assert.strictEqual(flippedDock.owner, 1, 'dock owner should flip');
     assert.strictEqual(flippedTower.owner, 1, 'tower owner should flip');
+  });
+
+  it('king of the hill picks the centered island when one exists', () => {
+    const islands = mapData.islands.map((island) => ({ ...island }));
+    const hill = resolveHillIslandLayout(mapData, islands);
+
+    assert.ok(hill, 'hill should be assigned');
+    assert.deepStrictEqual(
+      { row: hill.row, col: hill.col, value: hill.value },
+      { row: 5, col: 5, value: 3 },
+      'the centered island should become the hill and be worth 3 resources',
+    );
+  });
+
+  it('king of the hill awards one point only when the player starts their turn controlling the hill', () => {
+    const state = makeEmptyState({
+      objectiveMode: 'king_of_hill',
+      hill: { row: 4, col: 4, pointsToWin: 5 },
+      hillPoints: { 1: 1, 2: 0 },
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 3,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 0,
+        },
+      ],
+    });
+
+    const result = applyResourcePhase(state, 1);
+
+    assert.strictEqual(result.hillPoints?.[1], 2, 'controlling player should gain one Hill Point');
+    assert.ok(
+      result.log.some((entry) => entry.includes('earned 1 Hill Point')),
+      'point gain should be logged',
+    );
+  });
+
+  it('king of the hill awards no points when the hill lacks a harbor', () => {
+    const state = makeEmptyState({
+      objectiveMode: 'king_of_hill',
+      hill: { row: 4, col: 4, pointsToWin: 5 },
+      hillPoints: { 1: 2, 2: 1 },
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 3,
+          owner: 1,
+          hasDock: false,
+          hasTower: false,
+          storedResources: 0,
+        },
+      ],
+    });
+
+    const result = applyResourcePhase(state, 1);
+    assert.strictEqual(result.hillPoints?.[1], 2, 'hill should not score without a harbor');
+  });
+
+  it('king of the hill points persist after losing the hill and victory triggers at five', () => {
+    const scoringState = makeEmptyState({
+      objectiveMode: 'king_of_hill',
+      hill: { row: 4, col: 4, pointsToWin: 5 },
+      hillPoints: { 1: 4, 2: 2 },
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 3,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 1,
+        },
+      ],
+    });
+
+    const winningState = applyResourcePhase(scoringState, 1);
+    assert.strictEqual(winningState.hillPoints?.[1], 5, 'fifth point should be awarded');
+    assert.strictEqual(winningState.winner, 1, 'player should win immediately at five Hill Points');
+
+    const lostHillState = makeEmptyState({
+      objectiveMode: 'king_of_hill',
+      hill: { row: 4, col: 4, pointsToWin: 5 },
+      hillPoints: { 1: 4, 2: 2 },
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 3,
+          owner: null,
+          hasDock: false,
+          hasTower: false,
+          storedResources: 0,
+        },
+      ],
+    });
+
+    const afterLoss = applyResourcePhase(lostHillState, 1);
+    assert.strictEqual(afterLoss.hillPoints?.[1], 4, 'previous Hill Points should remain after losing control');
+  });
+
+  it('king of the hill still banks the hill island income normally at value 3', () => {
+    const state = makeEmptyState({
+      objectiveMode: 'king_of_hill',
+      hill: { row: 4, col: 4, pointsToWin: 5 },
+      players: { 1: { bank: 0 }, 2: { bank: 0 } },
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 3,
+          owner: 1,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 0,
+        },
+      ],
+    });
+
+    const result = applyResourcePhase(state, 1);
+    assert.strictEqual(result.players[1].bank, 3, 'hill should still provide its normal 3 material income');
+    assert.strictEqual(result.hillPoints?.[1], 1, 'Hill Points should be tracked separately from materials');
   });
 });

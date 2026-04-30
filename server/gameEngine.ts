@@ -60,6 +60,11 @@ export function cloneGameState(state: GameState): GameState {
     units: state.units.map((unit) => ({ ...unit })),
     islands: state.islands.map((island) => ({ ...island })),
     flags: (state.flags ?? []).map((flag) => ({ ...flag })),
+    hill: state.hill ? { ...state.hill } : null,
+    hillPoints: {
+      1: state.hillPoints?.[1] ?? 0,
+      2: state.hillPoints?.[2] ?? 0,
+    },
     shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
     grid: state.grid.map((row) => [...row]),
@@ -122,6 +127,57 @@ export function createUnitFromRules(
 
 function isCaptureFlagMode(state: GameState): boolean {
   return state.objectiveMode === 'capture_flag';
+}
+
+function isKingOfTheHillMode(state: GameState): boolean {
+  return state.objectiveMode === 'king_of_hill';
+}
+
+function getHillIsland(state: GameState) {
+  if (!state.hill) {
+    return null;
+  }
+
+  return state.islands.find(
+    (island) => island.row === state.hill?.row && island.col === state.hill?.col,
+  ) ?? null;
+}
+
+function getHillController(state: GameState): 1 | 2 | null {
+  const hillIsland = getHillIsland(state);
+  if (!hillIsland || !hillIsland.owner || !hillIsland.hasDock) {
+    return null;
+  }
+
+  return hillIsland.owner;
+}
+
+function logHillControlTransition(previousState: GameState, nextState: GameState): void {
+  if (!isKingOfTheHillMode(nextState) || !nextState.hill) {
+    return;
+  }
+
+  const previousController = getHillController(previousState);
+  const nextController = getHillController(nextState);
+
+  if (previousController === nextController) {
+    return;
+  }
+
+  if (previousController && !nextController) {
+    nextState.log.push(`Player ${previousController} lost control of the Hill.`);
+    return;
+  }
+
+  if (!previousController && nextController) {
+    nextState.log.push(`Player ${nextController} captured the Hill.`);
+    return;
+  }
+
+  if (previousController && nextController) {
+    nextState.log.push(`Player ${previousController} lost control of the Hill.`);
+    nextState.log.push(`Player ${nextController} captured the Hill.`);
+  }
 }
 
 function isEligibleFlagCarrier(unit: Unit): boolean {
@@ -754,6 +810,21 @@ function removeDestroyedUnits(state: GameState): void {
 }
 
 function updateWinner(state: GameState): void {
+  if (isKingOfTheHillMode(state)) {
+    const hillPointsToWin = state.hill?.pointsToWin ?? 5;
+    const player1Points = state.hillPoints?.[1] ?? 0;
+    const player2Points = state.hillPoints?.[2] ?? 0;
+
+    if (player1Points >= hillPointsToWin && player2Points < hillPointsToWin) {
+      state.winner = 1;
+    } else if (player2Points >= hillPointsToWin && player1Points < hillPointsToWin) {
+      state.winner = 2;
+    } else if (player1Points < hillPointsToWin && player2Points < hillPointsToWin) {
+      state.winner = null;
+    }
+    return;
+  }
+
   if (isCaptureFlagMode(state)) {
     return;
   }
@@ -782,6 +853,7 @@ export function resolveAttack(
   state: GameState,
 ): GameState {
   const nextState = cloneGameState(state);
+  const previousState = cloneGameState(state);
   const attackers = attackerIds
     .map((id) => nextState.units.find((u) => u.id === id))
     .filter((u): u is Unit => u !== undefined);
@@ -927,6 +999,7 @@ export function resolveAttack(
   });
 
   updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
   return nextState;
 }
 
@@ -1070,6 +1143,21 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
 
 export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   let nextState = cloneGameState(state);
+  if (isKingOfTheHillMode(nextState) && nextState.hill) {
+    const controller = getHillController(nextState);
+    if (controller === player) {
+      nextState.hillPoints = nextState.hillPoints ?? { 1: 0, 2: 0 };
+      nextState.hillPoints[player] += 1;
+      nextState.log.push(
+        `Player ${player} earned 1 Hill Point (${nextState.hillPoints[player]}/${nextState.hill.pointsToWin}).`,
+      );
+      updateWinner(nextState);
+      if (nextState.winner) {
+        return nextState;
+      }
+    }
+  }
+
   const hasShipyard = nextState.shipyards?.some((shipyard) => shipyard.player === player);
   if (hasShipyard) {
     nextState.players[player].bank += config.shipyardIncomePerTurn;
@@ -1233,6 +1321,7 @@ export function captureIsland(
   );
 
   island.storedResources = 0;
+  logHillControlTransition(state, nextState);
 
   return nextState;
 }
@@ -1355,6 +1444,7 @@ export function deploySealTeam(
   targetCol: number,
 ): GameState {
   const nextState = cloneGameState(state);
+  const previousState = cloneGameState(state);
   const transport = nextState.units.find((unit) => unit.id === transportId);
 
   if (!transport || !transport.carryingSealTeamId) {
@@ -1381,6 +1471,7 @@ export function deploySealTeam(
     markSealActionSpent(transport);
     nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture island (${targetRow}, ${targetCol}).`);
     updateWinner(nextState);
+    logHillControlTransition(previousState, nextState);
     return nextState;
   }
 
@@ -1415,5 +1506,6 @@ export function deploySealTeam(
   markSealActionSpent(transport);
   nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture ${target.type}.`);
   updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
   return nextState;
 }

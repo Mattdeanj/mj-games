@@ -390,9 +390,67 @@ export function normalizeGameSetupSettings(
 
 function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
-  _boardLayoutMode: BoardLayoutMode,
-): 'carrier_elimination' | 'capture_flag' {
-  return objectiveMode === 'capture_flag' ? 'capture_flag' : 'carrier_elimination';
+  boardLayoutMode: BoardLayoutMode,
+): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' {
+  if (boardLayoutMode === 'open_ocean') {
+    return objectiveMode === 'capture_flag' ? 'capture_flag' : 'carrier_elimination';
+  }
+
+  if (objectiveMode === 'capture_flag' || objectiveMode === 'king_of_hill') {
+    return objectiveMode;
+  }
+
+  return 'carrier_elimination';
+}
+
+export function resolveHillIslandLayout(
+  resolvedMapData: MapData,
+  islands: MapIslandLayout[],
+): MapIslandLayout | null {
+  if (islands.length === 0) {
+    return null;
+  }
+
+  const centerRow = Math.floor(resolvedMapData.gridSize / 2);
+  const centerCol = Math.floor(resolvedMapData.gridSize / 2);
+  const shipyard1 = resolvedMapData.shipyards.find((shipyard) => shipyard.player === 1);
+  const shipyard2 = resolvedMapData.shipyards.find((shipyard) => shipyard.player === 2);
+  const reserved = getReservedStartingKeys(resolvedMapData);
+  const exactCenter = islands.find((island) => island.row === centerRow && island.col === centerCol);
+  if (exactCenter) {
+    exactCenter.value = 3;
+    return exactCenter;
+  }
+
+  const fairCandidates = islands
+    .filter((island) => {
+      if (!shipyard1 || !shipyard2) {
+        return true;
+      }
+
+      const distanceToP1 = Math.abs(island.row - shipyard1.row) + Math.abs(island.col - shipyard1.col);
+      const distanceToP2 = Math.abs(island.row - shipyard2.row) + Math.abs(island.col - shipyard2.col);
+      return distanceToP1 === distanceToP2;
+    })
+    .sort((a, b) => {
+      const aCenterDistance = Math.abs(a.row - centerRow) + Math.abs(a.col - centerCol);
+      const bCenterDistance = Math.abs(b.row - centerRow) + Math.abs(b.col - centerCol);
+      return aCenterDistance - bCenterDistance;
+    });
+
+  if (fairCandidates[0]) {
+    fairCandidates[0].value = 3;
+    return fairCandidates[0];
+  }
+
+  const centerKey = `${centerRow},${centerCol}`;
+  if (!reserved.has(centerKey)) {
+    const createdHill = { row: centerRow, col: centerCol, value: 3 };
+    islands.push(createdHill);
+    return createdHill;
+  }
+
+  return null;
 }
 
 function getReservedStartingKeys(map: MapData): Set<string> {
@@ -502,6 +560,10 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
   );
 
   const islandLayout = createIslandLayout(resolvedMapData, settings);
+  const hillIsland =
+    normalizedSettings.objectiveMode === 'king_of_hill'
+      ? resolveHillIslandLayout(resolvedMapData, islandLayout)
+      : null;
   const islands: Island[] = islandLayout.map((island) => {
     grid[island.row][island.col] = 1;
 
@@ -527,6 +589,14 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     },
     units,
     islands,
+    hill: hillIsland
+      ? {
+          row: hillIsland.row,
+          col: hillIsland.col,
+          pointsToWin: 5,
+        }
+      : null,
+    hillPoints: { 1: 0, 2: 0 },
     flags:
       normalizedSettings.objectiveMode === 'capture_flag'
         ? ([1, 2] as const).map((owner) => ({
