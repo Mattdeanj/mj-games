@@ -394,6 +394,72 @@
         border-top: 1px solid rgba(16, 36, 58, 0.08);
       }
 
+      .unit-reference-panel {
+        display: grid;
+        gap: 12px;
+      }
+
+      .unit-reference-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .unit-reference-card {
+        display: grid;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.76);
+        border: 1px solid rgba(16, 36, 58, 0.08);
+      }
+
+      .unit-reference-top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .unit-reference-title {
+        display: grid;
+        gap: 2px;
+      }
+
+      .unit-reference-title strong {
+        font-size: 0.92rem;
+      }
+
+      .unit-reference-title span {
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      .unit-reference-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .unit-reference-stat {
+        padding: 10px;
+        border-radius: 14px;
+        background: rgba(16, 36, 58, 0.06);
+      }
+
+      .unit-reference-stat strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+
+      .unit-reference-stat span {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--text);
+      }
+
       .stat-chip-row {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -1642,6 +1708,14 @@
             <p>Play Again?</p>
             <button id="winner-return-button" type="button">Back to Lobby</button>
           </div>
+
+          <aside class="panel sidebar-panel unit-reference-panel">
+            <div>
+              <h2>Unit Reference</h2>
+              <p>Quick reminder of movement, range, and attack for each unit.</p>
+            </div>
+            <div id="unit-reference-list" class="unit-reference-list"></div>
+          </aside>
         </div>
       </section>
 
@@ -1919,6 +1993,7 @@
       const closeCustomBoardButton = document.getElementById('close-custom-board-button');
       const resetCustomBoardButton = document.getElementById('reset-custom-board-button');
       const saveCustomBoardButton = document.getElementById('save-custom-board-button');
+      const unitReferenceList = document.getElementById('unit-reference-list');
       const logList = document.getElementById('log-list');
 
       let authToken = null;
@@ -5329,6 +5404,112 @@
         logList.replaceChildren(...items);
       }
 
+      function formatUnitRange(unitType, rule) {
+        if (unitType === 'amphibious') {
+          const waterRange = rule.waterAttackRange ?? 0;
+          const landRange = rule.landAttackRange ?? 0;
+          return `W${waterRange} / L${landRange}`;
+        }
+
+        return `${rule.range ?? 0}`;
+      }
+
+      function formatUnitAttack(unitType, rule) {
+        if (unitType === 'amphibious') {
+          const waterAttack = rule.waterAttackDice ?? 0;
+          const landAttack = rule.landAttackDice ?? 0;
+          return `W${waterAttack} / L${landAttack}`;
+        }
+
+        return `${rule.attackDice ?? 0}`;
+      }
+
+      function renderUnitReference() {
+        if (!unitReferenceList) {
+          return;
+        }
+
+        if (!currentUnitRules) {
+          unitReferenceList.replaceChildren();
+          return;
+        }
+
+        const unitOrder = [
+          'carrier',
+          'destroyer',
+          'submarine',
+          'amphibious',
+          'plane',
+          'helicopter',
+          'tower',
+          'dock',
+        ];
+
+        const cards = unitOrder
+          .filter((unitType) => currentUnitRules[unitType])
+          .map((unitType) => {
+            const rule = currentUnitRules[unitType];
+            const card = document.createElement('div');
+            card.className = 'unit-reference-card';
+
+            const top = document.createElement('div');
+            top.className = 'unit-reference-top';
+
+            const icon = createUnitIcon({
+              type: unitType,
+              owner: 1,
+              size: 'small',
+              alt: `${UNIT_LABELS[unitType] || unitType}`,
+            });
+
+            const titleWrap = document.createElement('div');
+            titleWrap.className = 'unit-reference-title';
+
+            const title = document.createElement('strong');
+            title.textContent = UNIT_LABELS[unitType] || unitType;
+
+            const subtitle = document.createElement('span');
+            subtitle.textContent = unitType === 'amphibious'
+              ? 'Water/Land split'
+              : unitType === 'tower' || unitType === 'dock'
+                ? 'Structure'
+                : rule.isAircraft
+                  ? 'Aircraft'
+                  : 'Surface unit';
+
+            titleWrap.append(title, subtitle);
+            top.append(icon, titleWrap);
+
+            const stats = document.createElement('div');
+            stats.className = 'unit-reference-stats';
+
+            const statEntries = [
+              ['Move', `${rule.move ?? 0}`],
+              ['Range', formatUnitRange(unitType, rule)],
+              ['Attack', formatUnitAttack(unitType, rule)],
+            ];
+
+            statEntries.forEach(([label, value]) => {
+              const stat = document.createElement('div');
+              stat.className = 'unit-reference-stat';
+
+              const statLabel = document.createElement('strong');
+              statLabel.textContent = label;
+
+              const statValue = document.createElement('span');
+              statValue.textContent = value;
+
+              stat.append(statLabel, statValue);
+              stats.append(stat);
+            });
+
+            card.append(top, stats);
+            return card;
+          });
+
+        unitReferenceList.replaceChildren(...cards);
+      }
+
       function renderGame(state) {
         const interactionEnabled = canInteract(state);
         player1BankLabel.textContent = `${state.players[1].bank}`;
@@ -5345,6 +5526,7 @@
         renderBuildButtons(state);
         renderBoard(state);
         renderLog(state);
+        renderUnitReference();
 
         if (state.winner) {
           winnerText.textContent =
