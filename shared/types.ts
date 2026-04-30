@@ -5,6 +5,7 @@ export type UnitType =
   | 'amphibious'
   | 'plane'
   | 'helicopter'
+  | 'seal'
   | 'tower'
   | 'dock';
 
@@ -22,9 +23,21 @@ export interface Unit {
   remainingMove?: number; // aircraft remaining movement after split move
   aircraftActionStage?: 'moved' | 'attacked';
   dockedOnCarrierId?: string;
+  transportedByUnitId?: string;
   repairedThisTurn?: boolean;
   movedThisTurn?: boolean;
   attackedThisTurn?: boolean;
+  carryingFlagOwner?: 1 | 2;
+  carryingSealTeamId?: string;
+}
+
+export interface FlagState {
+  owner: 1 | 2;
+  homeRow: number;
+  homeCol: number;
+  row: number;
+  col: number;
+  carriedByUnitId?: string;
 }
 
 export interface Island {
@@ -41,12 +54,14 @@ export interface GameState {
   turn: number;
   activePlayer: 1 | 2;
   phase: 'resource' | 'action' | 'build';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag';
   players: {
     1: { bank: number };
     2: { bank: number };
   };
   units: Unit[];
   islands: Island[];
+  flags?: FlagState[];
   shipyards?: Array<{ player: 1 | 2; row: number; col: number }>;
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
@@ -76,6 +91,7 @@ export interface UnitRule {
   landAttackRange?: number;
   aircraftCapacity?: number;
   carriedAircraftTypes?: UnitType[];
+  sealCapacity?: number;
 }
 
 export interface GameConfig {
@@ -88,11 +104,12 @@ export interface GameConfig {
   convoyMovesAtSlowestSpeed: boolean;
 }
 
-export type BoardLayoutMode = 'default' | 'random' | 'custom';
+export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map';
 
 export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
+  objectiveMode?: 'carrier_elimination' | 'capture_flag';
   customIslandCells?: Array<{ row: number; col: number }>;
 }
 

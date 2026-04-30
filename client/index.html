@@ -279,6 +279,31 @@
         gap: 10px;
       }
 
+      .settings-choice-block {
+        display: grid;
+        gap: 10px;
+      }
+
+      .settings-choice-divider {
+        display: grid;
+        gap: 6px;
+        margin: 2px 0;
+        padding: 12px 0 0;
+        border-top: 1px solid rgba(16, 36, 58, 0.12);
+      }
+
+      .settings-choice-divider strong {
+        font-size: 0.84rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #12324e;
+      }
+
+      .settings-choice-divider span {
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
       .layout-option {
         display: flex;
         align-items: flex-start;
@@ -1574,30 +1599,63 @@
               <div class="lobby-settings-card">
                 <div>
                   <div class="section-label">Game Settings</div>
-                  <p>These options apply only to newly created local or multiplayer matches.</p>
+                  <p>These options apply only to newly created local or multiplayer matches. Choose both a win condition and a map before starting.</p>
                 </div>
-                <div class="layout-option-list">
-                  <label class="layout-option" for="board-layout-default">
-                    <input id="board-layout-default" type="radio" name="board-layout-mode" value="default" />
-                    <span class="layout-option-copy">
-                      <strong>Default board</strong>
-                      <small>Use the built-in island layout.</small>
-                    </span>
-                  </label>
-                  <label class="layout-option" for="board-layout-random">
-                    <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
-                    <span class="layout-option-copy">
-                      <strong>Random board</strong>
-                      <small>Shuffle island locations while keeping the same island values.</small>
-                    </span>
-                  </label>
-                  <label class="layout-option" for="board-layout-custom">
-                    <input id="board-layout-custom" type="radio" name="board-layout-mode" value="custom" />
-                    <span class="layout-option-copy">
-                      <strong>Custom board</strong>
-                      <small>Place each island yourself before the match starts.</small>
-                    </span>
-                  </label>
+                <div class="settings-choice-block">
+                  <div class="settings-choice-divider">
+                    <strong>Step 1: Choose a Win Condition</strong>
+                    <span>This decides how players actually win the match.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="objective-mode-standard">
+                      <input id="objective-mode-standard" type="radio" name="objective-mode" value="carrier_elimination" />
+                      <span class="layout-option-copy">
+                        <strong>Carrier Hunt</strong>
+                        <small>Destroy all enemy aircraft carriers to win.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-capture-flag">
+                      <input id="objective-mode-capture-flag" type="radio" name="objective-mode" value="capture_flag" />
+                      <span class="layout-option-copy">
+                        <strong>Capture the Flag</strong>
+                        <small>Steal the enemy flag and carry it back to your shipyard with a boat.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 2: Choose a Map</strong>
+                    <span>This decides the battlefield layout and what the board looks like.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="board-layout-random">
+                      <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
+                      <span class="layout-option-copy">
+                        <strong>Random board</strong>
+                        <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-world-map">
+                      <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
+                      <span class="layout-option-copy">
+                        <strong>World Map Draft</strong>
+                        <small>A continent-style island layout inspired by a Risk-like world board.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-open-ocean">
+                      <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
+                      <span class="layout-option-copy">
+                        <strong>Open Ocean Combat</strong>
+                        <small>No islands, no visible shipyards, 30 starting materials, and pure sea combat.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-custom">
+                      <input id="board-layout-custom" type="radio" name="board-layout-mode" value="custom" />
+                      <span class="layout-option-copy">
+                        <strong>Custom board</strong>
+                        <small>Place each island yourself before the match starts.</small>
+                      </span>
+                    </label>
+                  </div>
                 </div>
                 <div id="custom-layout-controls" class="custom-layout-controls">
                   <span id="custom-layout-status" class="custom-layout-status"></span>
@@ -1681,8 +1739,8 @@
               <div id="board-grid" class="board-grid"></div>
             </div>
             <div id="capture-inline-panel" class="inline-action-panel">
-              <div class="section-label">Capture Island</div>
-              <div class="inline-action-hint">Use the capture action button in the lower-right controls when an amphibious unit is selected next to an island.</div>
+              <div class="section-label">Special Action</div>
+              <div class="inline-action-hint">Use the action button in the lower-right controls for island capture or SEAL Team actions.</div>
               <div id="capture-inline-target" class="inline-action-hint"></div>
             </div>
           </main>
@@ -1830,6 +1888,7 @@
         amphibious: 'Amphibious',
         plane: 'Plane',
         helicopter: 'Helicopter',
+        seal: 'SEAL Team',
         tower: 'Tower',
         dock: 'Dock',
       };
@@ -1841,6 +1900,7 @@
         amphibious: 'AP',
         plane: 'PL',
         helicopter: 'HE',
+        seal: 'SE',
         tower: 'TW',
         dock: 'DK',
       };
@@ -1940,8 +2000,12 @@
       const createRoomButton = document.getElementById('create-room-button');
       const playLocalLobbyButton = document.getElementById('play-local-lobby-button');
       const logoutButton = document.getElementById('logout-button');
+      const objectiveModeStandardRadio = document.getElementById('objective-mode-standard');
+      const objectiveModeCaptureFlagRadio = document.getElementById('objective-mode-capture-flag');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
+      const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
+      const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
       const customLayoutControls = document.getElementById('custom-layout-controls');
       const customLayoutStatus = document.getElementById('custom-layout-status');
@@ -2014,6 +2078,7 @@
       let selectedConvoyUnitIds = null;
       let focusedTile = null;
       let currentCaptureTarget = null;
+      let currentContextAction = null;
       let toastTimer = null;
       let reportQueue = [];
       let reportPlaybackTimer = null;
@@ -2023,10 +2088,79 @@
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
       const LOCAL_PLAYER_NAMES = { 1: 'Local Player 1', 2: 'Local Player 2' };
       const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
-        boardLayoutMode: 'default',
-        randomizeTerrain: false,
+        boardLayoutMode: 'random',
+        randomizeTerrain: true,
+        objectiveMode: 'carrier_elimination',
         customIslandCells: [],
       });
+      const WORLD_MAP_LAYOUT = Object.freeze([
+        { row: 1, col: 7, value: 1 },
+        { row: 1, col: 8, value: 1 },
+        { row: 2, col: 2, value: 1 },
+        { row: 2, col: 3, value: 2 },
+        { row: 2, col: 4, value: 1 },
+        { row: 2, col: 8, value: 1 },
+        { row: 3, col: 2, value: 2 },
+        { row: 3, col: 3, value: 3 },
+        { row: 3, col: 4, value: 2 },
+        { row: 3, col: 18, value: 1 },
+        { row: 4, col: 1, value: 1 },
+        { row: 4, col: 2, value: 2 },
+        { row: 4, col: 3, value: 2 },
+        { row: 4, col: 9, value: 1 },
+        { row: 4, col: 10, value: 1 },
+        { row: 4, col: 12, value: 1 },
+        { row: 4, col: 13, value: 2 },
+        { row: 4, col: 14, value: 1 },
+        { row: 4, col: 17, value: 1 },
+        { row: 4, col: 18, value: 2 },
+        { row: 4, col: 19, value: 1 },
+        { row: 5, col: 2, value: 1 },
+        { row: 5, col: 3, value: 2 },
+        { row: 5, col: 9, value: 2 },
+        { row: 5, col: 10, value: 2 },
+        { row: 5, col: 11, value: 1 },
+        { row: 5, col: 12, value: 2 },
+        { row: 5, col: 13, value: 3 },
+        { row: 5, col: 14, value: 2 },
+        { row: 5, col: 17, value: 2 },
+        { row: 5, col: 18, value: 2 },
+        { row: 6, col: 4, value: 1 },
+        { row: 6, col: 13, value: 2 },
+        { row: 6, col: 14, value: 2 },
+        { row: 6, col: 15, value: 1 },
+        { row: 6, col: 17, value: 1 },
+        { row: 6, col: 18, value: 1 },
+        { row: 7, col: 4, value: 1 },
+        { row: 7, col: 10, value: 1 },
+        { row: 7, col: 14, value: 2 },
+        { row: 7, col: 15, value: 2 },
+        { row: 7, col: 16, value: 1 },
+        { row: 8, col: 5, value: 1 },
+        { row: 8, col: 10, value: 2 },
+        { row: 8, col: 15, value: 2 },
+        { row: 8, col: 16, value: 2 },
+        { row: 8, col: 17, value: 1 },
+        { row: 9, col: 5, value: 1 },
+        { row: 9, col: 10, value: 2 },
+        { row: 9, col: 14, value: 1 },
+        { row: 9, col: 15, value: 1 },
+        { row: 10, col: 5, value: 1 },
+        { row: 10, col: 10, value: 2 },
+        { row: 10, col: 16, value: 1 },
+        { row: 11, col: 6, value: 1 },
+        { row: 11, col: 11, value: 2 },
+        { row: 12, col: 6, value: 1 },
+        { row: 12, col: 11, value: 1 },
+        { row: 13, col: 6, value: 1 },
+        { row: 14, col: 7, value: 1 },
+        { row: 14, col: 17, value: 1 },
+        { row: 14, col: 18, value: 1 },
+        { row: 15, col: 17, value: 2 },
+        { row: 15, col: 18, value: 2 },
+        { row: 16, col: 18, value: 1 },
+        { row: 16, col: 19, value: 1 },
+      ]);
       let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
       let customBoardDraft = [];
       let pendingCustomBoardAction = null;
@@ -2089,11 +2223,15 @@
       function normalizeGameSetupSettings(settings) {
         const explicitMode = settings?.boardLayoutMode;
         const boardLayoutMode =
-          explicitMode === 'random' || explicitMode === 'custom'
+          explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
             ? explicitMode
             : settings?.randomizeTerrain
               ? 'random'
-              : 'default';
+              : 'random';
+        const objectiveMode =
+          settings?.objectiveMode === 'capture_flag'
+            ? 'capture_flag'
+            : 'carrier_elimination';
         const customIslandCells = Array.isArray(settings?.customIslandCells)
           ? settings.customIslandCells
             .filter((cell) => Number.isInteger(cell?.row) && Number.isInteger(cell?.col))
@@ -2104,8 +2242,102 @@
           ...DEFAULT_GAME_SETUP_SETTINGS,
           boardLayoutMode,
           randomizeTerrain: boardLayoutMode === 'random',
+          objectiveMode,
           customIslandCells,
         };
+      }
+
+      function resolveMapDataForSettings(settings = gameSetupSettings) {
+        const normalizedSettings = normalizeGameSetupSettings(settings);
+
+        if (normalizedSettings.boardLayoutMode === 'world_map') {
+          const centerRow = 11;
+          const leftCol = 1;
+          const rightCol = 20;
+
+          return {
+            ...currentMapData,
+            gridSize: 22,
+            islands: WORLD_MAP_LAYOUT.map((island) => ({ ...island })),
+            shipyards: [
+              { player: 1, row: centerRow, col: leftCol },
+              { player: 2, row: centerRow, col: rightCol },
+            ],
+            startingUnits: {
+              player1: currentMapData.startingUnits.player1.map((entry) => ({
+                ...entry,
+                row: centerRow,
+                col: leftCol,
+              })),
+              player2: currentMapData.startingUnits.player2.map((entry) => ({
+                ...entry,
+                row: centerRow,
+                col: rightCol,
+              })),
+            },
+          };
+        }
+
+        if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
+          return currentMapData;
+        }
+
+        const centerRow = Math.floor(currentMapData.gridSize / 2);
+        const leftCol = 1;
+        const rightCol = currentMapData.gridSize - 2;
+
+        return {
+          ...currentMapData,
+          islands: [],
+          shipyards: [],
+          startingResources: 30,
+          startingUnits: {
+            player1: currentMapData.startingUnits.player1.map((entry) => ({
+              ...entry,
+              row: centerRow,
+              col: leftCol,
+            })),
+            player2: currentMapData.startingUnits.player2.map((entry) => ({
+              ...entry,
+              row: centerRow,
+              col: rightCol,
+            })),
+          },
+        };
+      }
+
+      function createFlagsForState(activeMapData, settings) {
+        const normalizedSettings = normalizeGameSetupSettings(settings);
+        if (normalizedSettings.objectiveMode !== 'capture_flag') {
+          return [];
+        }
+
+        return [1, 2].map((owner) => {
+          const shipyard =
+            activeMapData.shipyards.find((candidate) => candidate.player === owner) ||
+            currentMapData.shipyards.find((candidate) => candidate.player === owner);
+          const fallbackRow = Math.floor(activeMapData.gridSize / 2);
+          const fallbackCol = owner === 1 ? 1 : activeMapData.gridSize - 2;
+
+          if (!shipyard) {
+            return {
+              owner,
+              homeRow: fallbackRow,
+              homeCol: fallbackCol,
+              row: fallbackRow,
+              col: fallbackCol,
+            };
+          }
+
+          const homeCol = owner === 1 ? shipyard.col + 1 : shipyard.col - 1;
+          return {
+            owner,
+            homeRow: shipyard.row,
+            homeCol,
+            row: shipyard.row,
+            col: homeCol,
+          };
+        });
       }
 
       function persistLobbySettings() {
@@ -2116,9 +2348,15 @@
       }
 
       function syncLobbySettingsForm() {
-        boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
+        if (boardLayoutDefaultRadio) {
+          boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
+        }
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
+        boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
+        boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
+        objectiveModeStandardRadio.checked = gameSetupSettings.objectiveMode !== 'capture_flag';
+        objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
 
         const requiredIslands = currentMapData?.islands?.length ?? 0;
         const selectedCount = gameSetupSettings.customIslandCells?.length ?? 0;
@@ -2203,6 +2441,8 @@
           },
           units: state.units.map((unit) => ({ ...unit })),
           islands: state.islands.map((island) => ({ ...island })),
+          flags: (state.flags || []).map((flag) => ({ ...flag })),
+          shipyards: (state.shipyards || []).map((shipyard) => ({ ...shipyard })),
           droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
           grid: state.grid.map((row) => [...row]),
           log: [...state.log],
@@ -2245,10 +2485,126 @@
           hasActed,
           isAircraft: Boolean(rule.isAircraft),
           dockedOnCarrierId: undefined,
+          transportedByUnitId: undefined,
           repairedThisTurn: false,
           movedThisTurn: false,
           attackedThisTurn: false,
+          carryingFlagOwner: undefined,
+          carryingSealTeamId: undefined,
         };
+      }
+
+      function isCaptureFlagMode(state) {
+        return state?.objectiveMode === 'capture_flag';
+      }
+
+      function isEligibleFlagCarrier(unit) {
+        return Boolean(unit) && !unit.isAircraft && !getUnitRule(unit).isStructure;
+      }
+
+      function getFlagForOwner(state, owner) {
+        return state?.flags?.find((flag) => flag.owner === owner);
+      }
+
+      function getLooseFlagAtTile(state, row, col) {
+        return state?.flags?.find(
+          (flag) => !flag.carriedByUnitId && flag.row === row && flag.col === col,
+        );
+      }
+
+      function resolveFlagInteractions(state, movedUnits) {
+        if (!isCaptureFlagMode(state) || movedUnits.length !== 1) {
+          return;
+        }
+
+        const unit = movedUnits[0];
+        if (!isEligibleFlagCarrier(unit)) {
+          return;
+        }
+
+        if (unit.carryingFlagOwner) {
+          const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
+          if (carriedFlag) {
+            carriedFlag.row = unit.row;
+            carriedFlag.col = unit.col;
+          }
+        } else {
+          const looseFlag = getLooseFlagAtTile(state, unit.row, unit.col);
+          if (
+            looseFlag &&
+            getTileUnits(state, unit.row, unit.col).length === 1 &&
+            !(
+              looseFlag.owner === unit.owner &&
+              looseFlag.homeRow === looseFlag.row &&
+              looseFlag.homeCol === looseFlag.col
+            )
+          ) {
+            unit.carryingFlagOwner = looseFlag.owner;
+            looseFlag.carriedByUnitId = unit.id;
+            looseFlag.row = unit.row;
+            looseFlag.col = unit.col;
+            state.log.push(`Player ${unit.owner} ${unit.type} picked up Player ${looseFlag.owner}'s flag.`);
+          }
+        }
+
+        if (!unit.carryingFlagOwner) {
+          return;
+        }
+
+        const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
+        const ownShipyard =
+          (state.shipyards || []).find((shipyard) => shipyard.player === unit.owner) ||
+          currentMapData?.shipyards?.find((shipyard) => shipyard.player === unit.owner);
+        if (!carriedFlag || !ownShipyard) {
+          return;
+        }
+
+        if (unit.row !== ownShipyard.row || unit.col !== ownShipyard.col) {
+          return;
+        }
+
+        if (carriedFlag.owner !== unit.owner) {
+          state.winner = unit.owner;
+          state.log.push(`Player ${unit.owner} returned Player ${carriedFlag.owner}'s flag to their shipyard and wins.`);
+          return;
+        }
+
+        carriedFlag.carriedByUnitId = undefined;
+        carriedFlag.row = carriedFlag.homeRow;
+        carriedFlag.col = carriedFlag.homeCol;
+        unit.carryingFlagOwner = undefined;
+        state.log.push(`Player ${unit.owner} returned their flag to base.`);
+      }
+
+      function resolveSealPickup(state, movedUnits) {
+        if (movedUnits.length !== 1) {
+          return;
+        }
+
+        const unit = movedUnits[0];
+        if (!canUnitTransportSeal(unit) || unit.carryingSealTeamId) {
+          return;
+        }
+
+        const looseSeal = state.units.find(
+          (candidate) =>
+            candidate.type === 'seal' &&
+            !candidate.transportedByUnitId &&
+            candidate.owner === unit.owner &&
+            candidate.row === unit.row &&
+            candidate.col === unit.col &&
+            candidate.id !== unit.id,
+        );
+
+        if (!looseSeal) {
+          return;
+        }
+
+        looseSeal.transportedByUnitId = unit.id;
+        looseSeal.row = unit.row;
+        looseSeal.col = unit.col;
+        unit.carryingSealTeamId = looseSeal.id;
+        state.log.push(`Player ${unit.owner} ${unit.type} picked up a SEAL Team.`);
       }
 
       function getReservedStartingKeys() {
@@ -2308,6 +2664,14 @@
       function createIslandLayout(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
 
+        if (normalizedSettings.boardLayoutMode === 'open_ocean') {
+          return [];
+        }
+
+        if (normalizedSettings.boardLayoutMode === 'world_map') {
+          return WORLD_MAP_LAYOUT.map((island) => ({ ...island }));
+        }
+
         if (normalizedSettings.boardLayoutMode === 'custom') {
           return currentMapData.islands.map((island, index) => ({
             row: normalizedSettings.customIslandCells[index].row,
@@ -2346,9 +2710,10 @@
       }
 
       function createInitialLocalGameState(settings = gameSetupSettings) {
+        const activeMapData = resolveMapDataForSettings(settings);
         const units = [];
-        const grid = Array.from({ length: currentMapData.gridSize }, () =>
-          Array.from({ length: currentMapData.gridSize }, () => 0),
+        const grid = Array.from({ length: activeMapData.gridSize }, () =>
+          Array.from({ length: activeMapData.gridSize }, () => 0),
         );
 
         const islands = createIslandLayout(settings).map((island) => {
@@ -2369,12 +2734,15 @@
           turn: 1,
           activePlayer: 1,
           phase: 'action',
+          objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
           players: {
-            1: { bank: currentMapData.startingResources },
-            2: { bank: currentMapData.startingResources },
+            1: { bank: activeMapData.startingResources },
+            2: { bank: activeMapData.startingResources },
           },
           units,
           islands,
+          flags: createFlagsForState(activeMapData, settings),
+          shipyards: activeMapData.shipyards.map((shipyard) => ({ ...shipyard })),
           droppedResources: [],
           grid,
           log: [],
@@ -2387,7 +2755,7 @@
             state.units.push(createdUnit);
 
             if (entry.type === 'carrier') {
-              for (let index = 0; index < currentMapData.carrierStartingPlanes; index += 1) {
+              for (let index = 0; index < activeMapData.carrierStartingPlanes; index += 1) {
                 const plane = createUnitFromRules(state, owner, 'plane', entry.row, entry.col, false);
                 plane.dockedOnCarrierId = createdUnit.id;
                 state.units.push(plane);
@@ -2395,7 +2763,7 @@
             }
 
             if (entry.type === 'amphibious') {
-              for (let index = 0; index < currentMapData.amphStartingHelicopters; index += 1) {
+              for (let index = 0; index < activeMapData.amphStartingHelicopters; index += 1) {
                 const helicopter = createUnitFromRules(state, owner, 'helicopter', entry.row, entry.col, false);
                 helicopter.dockedOnCarrierId = createdUnit.id;
                 state.units.push(helicopter);
@@ -2404,8 +2772,8 @@
           });
         };
 
-        addStartingForce(1, currentMapData.startingUnits.player1);
-        addStartingForce(2, currentMapData.startingUnits.player2);
+        addStartingForce(1, activeMapData.startingUnits.player1);
+        addStartingForce(2, activeMapData.startingUnits.player2);
 
         return state;
       }
@@ -3130,6 +3498,15 @@
         syncLobbySettingsForm();
       }
 
+      function applyObjectiveMode(mode) {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          objectiveMode: mode,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+      }
+
       function startCreateGameFlow(mode) {
         if (gameSetupSettings.boardLayoutMode === 'custom') {
           openCustomBoardModal(mode);
@@ -3166,6 +3543,15 @@
       }
 
       function getShipyardForPlayer(playerNumber) {
+        return currentGameState?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
+      }
+
+      function getBuildAnchorForPlayer(playerNumber) {
+        const stateShipyard = getShipyardForPlayer(playerNumber);
+        if (stateShipyard) {
+          return stateShipyard;
+        }
+
         return currentMapData?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
       }
 
@@ -3206,11 +3592,78 @@
       }
 
       function getTileUnits(state, row, col) {
-        return state.units.filter((unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId);
+        return state.units.filter(
+          (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
+        );
       }
 
       function getDockedAircraftForCarrier(state, carrierId) {
         return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
+      }
+
+      function getTransportedSealForUnit(state, unitId) {
+        return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId) || null;
+      }
+
+      function canUnitTransportSeal(unit) {
+        return (getUnitRule(unit).sealCapacity || 0) > 0;
+      }
+
+      function getLoadableSealForUnit(unit, state) {
+        if (!unit || !canUnitTransportSeal(unit) || unit.carryingSealTeamId) {
+          return null;
+        }
+
+        return state.units.find(
+          (candidate) =>
+            candidate.type === 'seal' &&
+            !candidate.transportedByUnitId &&
+            candidate.owner === unit.owner &&
+            candidate.row === unit.row &&
+            candidate.col === unit.col &&
+            candidate.id !== unit.id,
+        ) || null;
+      }
+
+      function isCapturableBySealUnit(unit) {
+        return unit?.type === 'destroyer' || unit?.type === 'amphibious';
+      }
+
+      function getSealDeploymentTargetsForUnit(unit, state) {
+        if (!unit || !unit.carryingSealTeamId || !isOwnUnit(unit)) {
+          return [];
+        }
+
+        const targets = [];
+        const deltas = [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ];
+
+        deltas.forEach(([rowDelta, colDelta]) => {
+          const row = unit.row + rowDelta;
+          const col = unit.col + colDelta;
+          if (!isWithinBounds(state, row, col)) {
+            return;
+          }
+
+          const island = state.islands.find((candidate) => candidate.row === row && candidate.col === col);
+          if (island?.owner && island.owner !== unit.owner) {
+            targets.push({ type: 'island', row, col });
+            return;
+          }
+
+          const targetUnit = getTileUnits(state, row, col).find(
+            (candidate) => candidate.owner !== unit.owner && isCapturableBySealUnit(candidate),
+          );
+          if (targetUnit) {
+            targets.push({ type: 'unit', row, col, unitId: targetUnit.id });
+          }
+        });
+
+        return targets;
       }
 
       function getCarrierAircraftCapacity(carrier) {
@@ -3276,7 +3729,7 @@
           return false;
         }
 
-        return (currentMapData?.shipyards || []).some((shipyard) => {
+        return (state?.shipyards || []).some((shipyard) => {
           if (shipyard.player !== aircraft.owner) {
             return false;
           }
@@ -3429,7 +3882,7 @@
         function canTargetUnit(attacker, target) {
           const rule = currentUnitRules?.[attacker.type];
 
-          if (target.dockedOnCarrierId) {
+          if (target.dockedOnCarrierId || target.transportedByUnitId) {
             return false;
           }
 
@@ -3529,6 +3982,36 @@
               state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
             });
 
+          destroyedUnits
+            .filter((unit) => unit.carryingFlagOwner)
+            .forEach((unit) => {
+              const droppedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
+              if (!droppedFlag) {
+                return;
+              }
+
+              droppedFlag.row = unit.row;
+              droppedFlag.col = unit.col;
+              droppedFlag.carriedByUnitId = undefined;
+              state.log.push(`Player ${droppedFlag.owner}'s flag was dropped at (${unit.row}, ${unit.col}).`);
+              unit.carryingFlagOwner = undefined;
+            });
+
+          destroyedUnits
+            .filter((unit) => unit.carryingSealTeamId)
+            .forEach((unit) => {
+              const droppedSeal = state.units.find((candidate) => candidate.id === unit.carryingSealTeamId);
+              if (!droppedSeal) {
+                return;
+              }
+
+              droppedSeal.transportedByUnitId = undefined;
+              droppedSeal.row = unit.row;
+              droppedSeal.col = unit.col;
+              unit.carryingSealTeamId = undefined;
+              state.log.push(`Player ${unit.owner}'s SEAL Team was dropped at (${unit.row}, ${unit.col}).`);
+            });
+
           destroyedUnits.forEach((unit) => {
             if (unit.type !== 'dock' && unit.type !== 'tower') {
               return;
@@ -3544,6 +4027,19 @@
 
             if (unit.type === 'dock') {
               island.hasDock = false;
+              island.hasTower = false;
+              island.owner = null;
+              island.storedResources = 0;
+              state.units.forEach((candidate) => {
+                if (
+                  candidate.hp > 0 &&
+                  candidate.type === 'tower' &&
+                  candidate.row === unit.row &&
+                  candidate.col === unit.col
+                ) {
+                  candidate.hp = 0;
+                }
+              });
             } else {
               island.hasTower = false;
             }
@@ -3556,6 +4052,10 @@
         }
 
       function updateWinner(state) {
+        if (isCaptureFlagMode(state)) {
+          return;
+        }
+
         const player1CarrierAlive = state.units.some((unit) => unit.owner === 1 && unit.type === 'carrier');
         const player2CarrierAlive = state.units.some((unit) => unit.owner === 2 && unit.type === 'carrier');
 
@@ -3712,7 +4212,7 @@
             );
           }
 
-          const shipyard = currentMapData.shipyards.find(
+          const shipyard = (state.shipyards || []).find(
             (candidate) =>
               candidate.player === unit.owner &&
               candidate.row === unit.row &&
@@ -3825,6 +4325,19 @@
           });
         }
 
+        units.forEach((unit) => {
+          if (!unit.carryingSealTeamId) {
+            return;
+          }
+
+          const carriedSeal = nextState.units.find((candidate) => candidate.id === unit.carryingSealTeamId);
+          if (carriedSeal) {
+            carriedSeal.row = payload.toRow;
+            carriedSeal.col = payload.toCol;
+            carriedSeal.transportedByUnitId = unit.id;
+          }
+        });
+
         if (units.length === 1) {
           nextState.log.push(
             `Player ${units[0].owner} ${units[0].type} moved from (${originRow}, ${originCol}) to (${payload.toRow}, ${payload.toCol}).`,
@@ -3835,8 +4348,12 @@
           );
         }
 
+        const postMoveState = applyPostMoveEffects(nextState, mover);
+        resolveSealPickup(postMoveState, units);
+        resolveFlagInteractions(postMoveState, units);
+        updateWinner(postMoveState);
         clearSelectionState();
-        applyGameState(applyPostMoveEffects(nextState, mover), { ...LOCAL_PLAYER_NAMES });
+        applyGameState(postMoveState, { ...LOCAL_PLAYER_NAMES });
       }
 
       function applyLocalAttack(payload) {
@@ -4052,10 +4569,13 @@
 
         function applyResourcePhase(state, player) {
           let nextState = cloneGameState(state);
-          nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
-        nextState.log.push(
-          `Player ${player} gained ${currentConfig.shipyardIncomePerTurn} shipyard income.`,
-        );
+          const hasShipyard = nextState.shipyards?.some((shipyard) => shipyard.player === player);
+          if (hasShipyard) {
+            nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
+            nextState.log.push(
+              `Player ${player} gained ${currentConfig.shipyardIncomePerTurn} shipyard income.`,
+            );
+          }
 
         nextState.islands.forEach((island) => {
           if (island.owner === player && island.hasDock) {
@@ -4067,8 +4587,8 @@
           return nextState;
         }
 
-        function applyLocalBuildUnit(unitType) {
-        const shipyard = getShipyardForPlayer(currentGameState.activePlayer);
+      function applyLocalBuildUnit(unitType) {
+        const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
         if (!shipyard || !currentUnitRules?.[unitType]) {
           showToast('Unable to build that unit.');
           return;
@@ -4100,6 +4620,153 @@
           `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
 
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function getHomeShipyardForPlayer(state, player) {
+        return getShipyardForPlayer(player) || currentMapData?.shipyards?.find((shipyard) => shipyard.player === player) || null;
+      }
+
+      function relocateCapturedUnitTowardShipyard(unit, state, player) {
+        const shipyard = getHomeShipyardForPlayer(state, player);
+        if (!shipyard) {
+          return;
+        }
+
+        const currentDistance = getDistance(unit.row, unit.col, shipyard.row, shipyard.col);
+        const candidates = [
+          { row: unit.row - 1, col: unit.col },
+          { row: unit.row + 1, col: unit.col },
+          { row: unit.row, col: unit.col - 1 },
+          { row: unit.row, col: unit.col + 1 },
+          { row: unit.row - 1, col: unit.col - 1 },
+          { row: unit.row - 1, col: unit.col + 1 },
+          { row: unit.row + 1, col: unit.col - 1 },
+          { row: unit.row + 1, col: unit.col + 1 },
+        ].filter((candidate) => {
+          if (!isWithinBounds(state, candidate.row, candidate.col)) {
+            return false;
+          }
+
+          if (getDistance(candidate.row, candidate.col, shipyard.row, shipyard.col) >= currentDistance) {
+            return false;
+          }
+
+          return canUnitEndOnTile(unit, state, candidate.row, candidate.col);
+        });
+
+        candidates.sort(
+          (a, b) =>
+            getDistance(a.row, a.col, shipyard.row, shipyard.col) -
+            getDistance(b.row, b.col, shipyard.row, shipyard.col),
+        );
+
+        if (candidates[0]) {
+          unit.row = candidates[0].row;
+          unit.col = candidates[0].col;
+        }
+      }
+
+      function applyLocalLoadSealTeam(transportId) {
+        const nextState = cloneGameState(currentGameState);
+        const transport = nextState.units.find((unit) => unit.id === transportId);
+        if (!transport) {
+          showToast('That transport is not available.');
+          return;
+        }
+
+        const seal = getLoadableSealForUnit(transport, nextState);
+        if (!seal) {
+          showToast('No SEAL Team is ready to load onto that transport.');
+          return;
+        }
+
+        seal.transportedByUnitId = transport.id;
+        seal.row = transport.row;
+        seal.col = transport.col;
+        transport.carryingSealTeamId = seal.id;
+        nextState.log.push(`Player ${transport.owner} loaded a SEAL Team onto ${transport.type}.`);
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalDeploySealTeam(transportId, targetRow, targetCol) {
+        const nextState = cloneGameState(currentGameState);
+        const transport = nextState.units.find((unit) => unit.id === transportId);
+        if (!transport || !transport.carryingSealTeamId) {
+          showToast('That transport is not carrying a SEAL Team.');
+          return;
+        }
+
+        if (getDistance(transport.row, transport.col, targetRow, targetCol) !== 1) {
+          showToast('SEAL Teams can only deploy to an adjacent target.');
+          return;
+        }
+
+        const island = nextState.islands.find((candidate) => candidate.row === targetRow && candidate.col === targetCol);
+        if (island?.owner && island.owner !== transport.owner) {
+          island.owner = transport.owner;
+          nextState.units.forEach((unit) => {
+            if (
+              unit.row === targetRow &&
+              unit.col === targetCol &&
+              (unit.type === 'dock' || unit.type === 'tower')
+            ) {
+              unit.owner = transport.owner;
+            }
+          });
+          nextState.units = nextState.units.filter((unit) => unit.id !== transport.carryingSealTeamId);
+          transport.carryingSealTeamId = undefined;
+          if (transport.isAircraft) {
+            transport.hasActed = true;
+            transport.remainingMove = undefined;
+            transport.aircraftActionStage = undefined;
+          } else {
+            transport.attackedThisTurn = true;
+            transport.hasActed = true;
+          }
+          nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture island (${targetRow}, ${targetCol}).`);
+          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          return;
+        }
+
+        const target = getTileUnits(nextState, targetRow, targetCol).find(
+          (unit) => unit.owner !== transport.owner && isCapturableBySealUnit(unit),
+        );
+        if (!target) {
+          showToast('No capturable destroyer, amphibious ship, or enemy island is there.');
+          return;
+        }
+
+        const originalOwner = target.owner;
+        const originalEnemyCount = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === originalOwner,
+        ).length;
+
+        target.owner = transport.owner;
+        target.hasActed = true;
+        target.movedThisTurn = true;
+        target.attackedThisTurn = true;
+        nextState.units.forEach((unit) => {
+          if (unit.dockedOnCarrierId === target.id || unit.transportedByUnitId === target.id) {
+            unit.owner = transport.owner;
+          }
+        });
+
+        if (originalEnemyCount > 1) {
+          relocateCapturedUnitTowardShipyard(target, nextState, transport.owner);
+        }
+
+        nextState.units = nextState.units.filter((unit) => unit.id !== transport.carryingSealTeamId);
+        transport.carryingSealTeamId = undefined;
+        if (transport.isAircraft) {
+          transport.hasActed = true;
+          transport.remainingMove = undefined;
+          transport.aircraftActionStage = undefined;
+        } else {
+          transport.attackedThisTurn = true;
+          transport.hasActed = true;
+        }
+        nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture ${target.type}.`);
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
@@ -4340,6 +5007,14 @@
             return true;
           }
 
+          if ((unit.carryingFlagOwner || unit.carryingSealTeamId) && occupancy.friendlyOccupants.length > 0) {
+            return false;
+          }
+
+          if (occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || candidate.carryingSealTeamId)) {
+            return false;
+          }
+
           return occupancy.friendlyOccupants.length + 1 <= currentConfig.maxUnitsPerTile;
         }
 
@@ -4418,6 +5093,8 @@
               const exceedsCapacity =
                 occupancy.friendlyOccupants.length + units.length > currentConfig.maxUnitsPerTile &&
                 !landingCarrier;
+              const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+              const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
 
             if (occupancy.enemyOccupants.length > 0) {
               if (allAircraft) {
@@ -4427,6 +5104,10 @@
             }
 
             if (exceedsCapacity) {
+              return;
+            }
+
+            if ((groupHasFlagCarrier && occupancy.friendlyOccupants.length > 0) || tileHasFlagCarrier) {
               return;
             }
 
@@ -4538,6 +5219,10 @@
           return 'Landed';
         }
 
+        if (unit.transportedByUnitId) {
+          return 'Embarked';
+        }
+
         if (unit.aircraftActionStage === 'attacked') {
           return 'Move';
         }
@@ -4601,11 +5286,14 @@
           convoyButton.textContent = `Move as Convoy (${ownUnits.length}/${maxUnitsPerTile})`;
           const exceedsLimit = ownUnits.length > maxUnitsPerTile;
           const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
-          convoyButton.disabled = exceedsLimit || someSpent;
+          const hasFlagCarrier = ownUnits.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+          convoyButton.disabled = exceedsLimit || someSpent || hasFlagCarrier;
           if (exceedsLimit) {
             convoyButton.title = `Convoys can include at most ${maxUnitsPerTile} units.`;
           } else if (someSpent) {
             convoyButton.title = 'All convoy units must still be able to move.';
+          } else if (hasFlagCarrier) {
+            convoyButton.title = 'Units carrying a flag or SEAL Team must move alone.';
           }
           convoyButton.addEventListener('click', () => {
             if (convoyButton.disabled) {
@@ -4754,7 +5442,7 @@
           return;
         }
 
-        const shipyard = getShipyardForPlayer(localPlayerNumber);
+        const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
         if (!shipyard) {
           showToast('Shipyard not found for your player.');
           return;
@@ -4855,7 +5543,7 @@
       function renderBuildButtons(state) {
         const interactionEnabled = canInteract(state);
         const inBuildPhase = state.phase === 'build';
-        const shipyard = getShipyardForPlayer(localPlayerNumber);
+        const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
         const bank = localPlayerNumber ? state.players[localPlayerNumber].bank : 0;
         const repairCost = currentConfig?.repairCostPerHp ?? 2;
         const repairableCarrier = shipyard
@@ -5069,25 +5757,77 @@
       function renderCaptureActions(state) {
         const selectedUnit = getSelectedUnit(state);
         const capturableIslands = getCapturableIslandsForUnit(selectedUnit, state);
+        const loadableSeal = getLoadableSealForUnit(selectedUnit, state);
+        const sealTargets = getSealDeploymentTargetsForUnit(selectedUnit, state);
         const focusedCapturableIsland = focusedTile
           ? capturableIslands.find((island) => island.row === focusedTile.row && island.col === focusedTile.col)
           : null;
+        const focusedSealTarget = focusedTile
+          ? sealTargets.find((target) => target.row === focusedTile.row && target.col === focusedTile.col)
+          : null;
         currentCaptureTarget = focusedCapturableIsland || capturableIslands[0] || null;
+        currentContextAction = null;
 
-        if (!canInteract(state) || state.phase !== 'action' || capturableIslands.length === 0) {
+        if (!canInteract(state) || state.phase !== 'action') {
           captureActionList.replaceChildren();
           captureActionList.classList.add('hidden');
           currentCaptureTarget = null;
+          currentContextAction = null;
           captureActionButton.disabled = true;
-          captureActionButton.textContent = 'Capture';
+          captureActionButton.textContent = 'Action';
           captureActionButton.classList.add('hidden');
-          captureInlineTarget.textContent = 'Select an amphibious unit next to an island to capture it.';
+          captureInlineTarget.textContent = 'Select an amphibious unit to capture an island or a transport carrying a SEAL Team to load or deploy it.';
           captureInlinePanel.classList.remove('visible');
           return;
         }
 
         captureActionList.replaceChildren();
         captureActionList.classList.add('hidden');
+
+        if (loadableSeal) {
+          currentContextAction = { type: 'load_seal', transportId: selectedUnit.id };
+          captureActionButton.disabled = false;
+          captureActionButton.textContent = 'Load SEAL Team';
+          captureActionButton.classList.remove('hidden');
+          captureInlineTarget.textContent = 'This transport is on the same tile as a friendly SEAL Team and can pick it up now.';
+          captureInlinePanel.classList.add('visible');
+          return;
+        }
+
+        if (sealTargets.length > 0) {
+          const target = focusedSealTarget || sealTargets[0];
+          currentContextAction = {
+            type: 'deploy_seal',
+            transportId: selectedUnit.id,
+            row: target.row,
+            col: target.col,
+          };
+          captureActionButton.disabled = false;
+          captureActionButton.textContent = `Deploy SEAL ${target.row},${target.col}`;
+          captureActionButton.classList.remove('hidden');
+          captureInlineTarget.textContent = sealTargets.length > 1
+            ? 'Multiple SEAL targets are in range. The focused tile is used first, otherwise the first eligible target is captured.'
+            : 'Deploying a SEAL Team captures an adjacent destroyer, amphibious ship, or enemy island and consumes the team.';
+          captureInlinePanel.classList.add('visible');
+          return;
+        }
+
+        if (capturableIslands.length === 0) {
+          currentCaptureTarget = null;
+          currentContextAction = null;
+          captureActionButton.disabled = true;
+          captureActionButton.textContent = 'Action';
+          captureActionButton.classList.add('hidden');
+          captureInlineTarget.textContent = 'Select an amphibious unit next to an island to capture it, or a transport carrying a SEAL Team to use its special action.';
+          captureInlinePanel.classList.remove('visible');
+          return;
+        }
+
+        currentContextAction = {
+          type: 'capture_island',
+          row: currentCaptureTarget.row,
+          col: currentCaptureTarget.col,
+        };
         captureActionButton.disabled = !currentCaptureTarget;
         captureActionButton.textContent = currentCaptureTarget
           ? `Capture ${currentCaptureTarget.row},${currentCaptureTarget.col}`
@@ -5113,10 +5853,16 @@
             getTileKey(island.row, island.col),
           ),
         );
+        const sealTargetKeys = new Set(
+          getSealDeploymentTargetsForUnit(selectionModel.selectedUnit, state).map((target) =>
+            getTileKey(target.row, target.col),
+          ),
+        );
         const focusedTileKey = focusedTile ? getTileKey(focusedTile.row, focusedTile.col) : null;
         const shipyardLookup = new Map(
-          currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
+          (state.shipyards || []).map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
         );
+        const flagLookup = new Map((state.flags || []).map((flag) => [`${flag.row},${flag.col}`, flag]));
 
         const rows = Array.from({ length: gridSize }, (_, rowIndex) => {
           const rowElement = document.createElement('div');
@@ -5130,6 +5876,7 @@
             const island = state.islands.find((candidate) => candidate.row === rowIndex && candidate.col === colIndex);
             const tileKey = `${rowIndex},${colIndex}`;
             const shipyardOwner = shipyardLookup.get(tileKey);
+            const flag = flagLookup.get(tileKey);
             const tileSelected =
               (
                 selectionModel.selectedConvoyUnits?.[0] &&
@@ -5143,6 +5890,7 @@
             const isMoveTarget = selectionModel.validMoveKeys.has(tileKey);
             const isAttackTarget = selectionModel.attackableTileKeys.has(tileKey);
             const isCapturableTarget = capturableIslandKeys.has(tileKey);
+            const isSealTarget = sealTargetKeys.has(tileKey);
 
             tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
             if (shipyardOwner) {
@@ -5163,6 +5911,9 @@
             if (isAttackTarget) {
               tile.classList.add('attack-target');
             }
+            if (isSealTarget) {
+              tile.classList.add('attack-target');
+            }
             if (isCapturableTarget && localPlayerNumber) {
               tile.classList.add(`capturable-player-${localPlayerNumber}`);
             }
@@ -5173,12 +5924,22 @@
             } else {
               delete tile.dataset.capturableIsland;
             }
-            if (canInteract(state) && (isMoveTarget || isCapturableTarget || tilePickerUnits.length > 0)) {
+            if (canInteract(state) && (isMoveTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
               tile.classList.add('clickable');
             }
             tile.addEventListener('click', (event) => {
               event.stopPropagation();
-              if (isCapturableTarget) {
+              if (isSealTarget && selectionModel.selectedUnit?.carryingSealTeamId) {
+                if (isLocalMode()) {
+                  applyLocalDeploySealTeam(selectionModel.selectedUnit.id, rowIndex, colIndex);
+                } else {
+                  ensureSocket().emit('deploy_seal_team', {
+                    transportId: selectionModel.selectedUnit.id,
+                    targetRow: rowIndex,
+                    targetCol: colIndex,
+                  });
+                }
+              } else if (isCapturableTarget) {
                 captureSelectedIsland(rowIndex, colIndex);
               } else if (isMoveTarget) {
                 handleTileClick(rowIndex, colIndex);
@@ -5207,6 +5968,16 @@
               marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
               marker.classList.add(getTeamClass(shipyardOwner));
               markers.append(marker);
+            }
+
+            if (flag) {
+              const flagMarker = document.createElement('span');
+              flagMarker.className = 'marker';
+              flagMarker.textContent = flag.carriedByUnitId
+                ? `${getTeamName(flag.owner)} Flag Onboard`
+                : `${getTeamName(flag.owner)} Flag`;
+              flagMarker.classList.add(getTeamClass(flag.owner));
+              markers.append(flagMarker);
             }
 
             if (island) {
@@ -5289,10 +6060,10 @@
               // Add HP badge
               const hpBadge = document.createElement('div');
               hpBadge.className = 'unit-chip-meta';
-              hpBadge.textContent = `${unit.hp}/${unit.maxHp}`;
+              hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${unit.carryingSealTeamId ? ' S' : ''}`;
 
               unitButton.append(iconWrap, hpBadge);
-              unitButton.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+              unitButton.title = `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
               unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
                 handleUnitClick(unit);
@@ -5358,10 +6129,10 @@
                 hpBadge.style.padding = '1px 2px';
                 hpBadge.style.borderRadius = '3px';
                 hpBadge.style.lineHeight = '1';
-                hpBadge.textContent = unit.hp;
+                hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${unit.carryingSealTeamId ? 'S' : ''}`;
 
                 unitButton.append(unitIcon, hpBadge);
-                unitButton.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+                unitButton.title = `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
                 unitButton.addEventListener('click', (event) => {
                   event.stopPropagation();
                   handleUnitClick(unit);
@@ -5441,6 +6212,7 @@
           'amphibious',
           'plane',
           'helicopter',
+          'seal',
           'tower',
           'dock',
         ];
@@ -5561,23 +6333,51 @@
       });
 
       captureActionButton.addEventListener('click', () => {
-        if (!currentCaptureTarget) {
-          showToast('Select an amphibious unit next to an island to capture it.');
+        if (!currentContextAction) {
+          showToast('No special action is currently available.');
           return;
         }
 
-        captureSelectedIsland(currentCaptureTarget.row, currentCaptureTarget.col);
+        if (currentContextAction.type === 'load_seal') {
+          if (isLocalMode()) {
+            applyLocalLoadSealTeam(currentContextAction.transportId);
+          } else {
+            ensureSocket().emit('load_seal_team', { transportId: currentContextAction.transportId });
+          }
+          return;
+        }
+
+        if (currentContextAction.type === 'deploy_seal') {
+          if (isLocalMode()) {
+            applyLocalDeploySealTeam(
+              currentContextAction.transportId,
+              currentContextAction.row,
+              currentContextAction.col,
+            );
+          } else {
+            ensureSocket().emit('deploy_seal_team', {
+              transportId: currentContextAction.transportId,
+              targetRow: currentContextAction.row,
+              targetCol: currentContextAction.col,
+            });
+          }
+          return;
+        }
+
+        captureSelectedIsland(currentContextAction.row, currentContextAction.col);
       });
 
       logoutButton.addEventListener('click', () => {
         logout();
       });
 
-      boardLayoutDefaultRadio.addEventListener('change', () => {
-        if (boardLayoutDefaultRadio.checked) {
-          applyBoardLayoutMode('default');
-        }
-      });
+      if (boardLayoutDefaultRadio) {
+        boardLayoutDefaultRadio.addEventListener('change', () => {
+          if (boardLayoutDefaultRadio.checked) {
+            applyBoardLayoutMode('default');
+          }
+        });
+      }
 
       boardLayoutRandomRadio.addEventListener('change', () => {
         if (boardLayoutRandomRadio.checked) {
@@ -5585,9 +6385,33 @@
         }
       });
 
+      boardLayoutWorldMapRadio.addEventListener('change', () => {
+        if (boardLayoutWorldMapRadio.checked) {
+          applyBoardLayoutMode('world_map');
+        }
+      });
+
+      boardLayoutOpenOceanRadio.addEventListener('change', () => {
+        if (boardLayoutOpenOceanRadio.checked) {
+          applyBoardLayoutMode('open_ocean');
+        }
+      });
+
       boardLayoutCustomRadio.addEventListener('change', () => {
         if (boardLayoutCustomRadio.checked) {
           applyBoardLayoutMode('custom');
+        }
+      });
+
+      objectiveModeStandardRadio.addEventListener('change', () => {
+        if (objectiveModeStandardRadio.checked) {
+          applyObjectiveMode('carrier_elimination');
+        }
+      });
+
+      objectiveModeCaptureFlagRadio.addEventListener('change', () => {
+        if (objectiveModeCaptureFlagRadio.checked) {
+          applyObjectiveMode('capture_flag');
         }
       });
 

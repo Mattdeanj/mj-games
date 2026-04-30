@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Unit, GameState, UnitRule, GameConfig, MapData, UnitType } from '../shared/types';
+import type { Unit, GameState, UnitRule, GameConfig, MapData, UnitType, FlagState } from '../shared/types';
 import { resolveProjectPath } from './paths';
 
 type MovementApi = {
@@ -59,6 +59,7 @@ export function cloneGameState(state: GameState): GameState {
     },
     units: state.units.map((unit) => ({ ...unit })),
     islands: state.islands.map((island) => ({ ...island })),
+    flags: (state.flags ?? []).map((flag) => ({ ...flag })),
     shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
     grid: state.grid.map((row) => [...row]),
@@ -110,10 +111,130 @@ export function createUnitFromRules(
     hasActed,
     isAircraft: Boolean(rule.isAircraft),
     dockedOnCarrierId: undefined,
+    transportedByUnitId: undefined,
     repairedThisTurn: false,
     movedThisTurn: false,
     attackedThisTurn: false,
+    carryingFlagOwner: undefined,
+    carryingSealTeamId: undefined,
   };
+}
+
+function isCaptureFlagMode(state: GameState): boolean {
+  return state.objectiveMode === 'capture_flag';
+}
+
+function isEligibleFlagCarrier(unit: Unit): boolean {
+  return !unit.isAircraft && !unitRules[unit.type]?.isStructure;
+}
+
+function canUnitTransportSeal(unit: Unit): boolean {
+  return (unitRules[unit.type]?.sealCapacity ?? 0) > 0;
+}
+
+function getTransportedSealForUnit(state: GameState, unitId: string): Unit | undefined {
+  return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId);
+}
+
+function resolveSealPickup(state: GameState, movedUnits: Unit[]): void {
+  if (movedUnits.length !== 1) {
+    return;
+  }
+
+  const unit = movedUnits[0];
+  if (!canUnitTransportSeal(unit) || unit.carryingSealTeamId) {
+    return;
+  }
+
+  const looseSeal = state.units.find(
+    (candidate) =>
+      candidate.type === 'seal' &&
+      !candidate.transportedByUnitId &&
+      candidate.owner === unit.owner &&
+      candidate.row === unit.row &&
+      candidate.col === unit.col &&
+      candidate.id !== unit.id,
+  );
+
+  if (!looseSeal) {
+    return;
+  }
+
+  looseSeal.transportedByUnitId = unit.id;
+  looseSeal.row = unit.row;
+  looseSeal.col = unit.col;
+  unit.carryingSealTeamId = looseSeal.id;
+  state.log.push(`Player ${unit.owner} ${unit.type} picked up a SEAL Team.`);
+}
+
+function getFlagForOwner(state: GameState, owner: 1 | 2): FlagState | undefined {
+  return state.flags?.find((flag) => flag.owner === owner);
+}
+
+function getLooseFlagAtTile(state: GameState, row: number, col: number): FlagState | undefined {
+  return state.flags?.find(
+    (flag) => !flag.carriedByUnitId && flag.row === row && flag.col === col,
+  );
+}
+
+function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
+  if (!isCaptureFlagMode(state) || movedUnits.length !== 1) {
+    return;
+  }
+
+  const unit = movedUnits[0];
+  if (!isEligibleFlagCarrier(unit)) {
+    return;
+  }
+
+  if (unit.carryingFlagOwner) {
+    const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
+    if (carriedFlag) {
+      carriedFlag.row = unit.row;
+      carriedFlag.col = unit.col;
+    }
+  } else {
+    const looseFlag = getLooseFlagAtTile(state, unit.row, unit.col);
+    if (
+      looseFlag &&
+      getTileUnits(state, unit.row, unit.col).length === 1 &&
+      !(looseFlag.owner === unit.owner && looseFlag.homeRow === looseFlag.row && looseFlag.homeCol === looseFlag.col)
+    ) {
+      unit.carryingFlagOwner = looseFlag.owner;
+      looseFlag.carriedByUnitId = unit.id;
+      looseFlag.row = unit.row;
+      looseFlag.col = unit.col;
+      state.log.push(`Player ${unit.owner} ${unit.type} picked up Player ${looseFlag.owner}'s flag.`);
+    }
+  }
+
+  if (!unit.carryingFlagOwner) {
+    return;
+  }
+
+  const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
+  const ownShipyard =
+    state.shipyards?.find((shipyard) => shipyard.player === unit.owner) ||
+    mapData.shipyards.find((shipyard) => shipyard.player === unit.owner);
+  if (!carriedFlag || !ownShipyard) {
+    return;
+  }
+
+  if (unit.row !== ownShipyard.row || unit.col !== ownShipyard.col) {
+    return;
+  }
+
+  if (carriedFlag.owner !== unit.owner) {
+    state.winner = unit.owner;
+    state.log.push(`Player ${unit.owner} returned Player ${carriedFlag.owner}'s flag to their shipyard and wins.`);
+    return;
+  }
+
+  carriedFlag.carriedByUnitId = undefined;
+  carriedFlag.row = carriedFlag.homeRow;
+  carriedFlag.col = carriedFlag.homeCol;
+  unit.carryingFlagOwner = undefined;
+  state.log.push(`Player ${unit.owner} returned their flag to base.`);
 }
 
 export function normalizeStructureUnits(state: GameState): GameState {
@@ -172,7 +293,7 @@ export function normalizeStructureUnits(state: GameState): GameState {
 
 export function getTileUnits(state: GameState, row: number, col: number): Unit[] {
   return state.units.filter(
-    (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId,
+    (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
   );
 }
 
@@ -240,7 +361,7 @@ function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
 export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   const rule = unitRules[attacker.type];
 
-  if (target.dockedOnCarrierId) {
+  if (target.dockedOnCarrierId || target.transportedByUnitId) {
     return false;
   }
 
@@ -498,6 +619,19 @@ export function applyMove(
     });
   }
 
+  units.forEach((unit) => {
+    if (!unit.carryingSealTeamId) {
+      return;
+    }
+
+    const carriedSeal = nextState.units.find((candidate) => candidate.id === unit.carryingSealTeamId);
+    if (carriedSeal) {
+      carriedSeal.row = row;
+      carriedSeal.col = col;
+      carriedSeal.transportedByUnitId = unit.id;
+    }
+  });
+
   if (units.length === 1 && typeof originRow === 'number' && typeof originCol === 'number') {
     nextState.log.push(
       `Player ${units[0].owner} ${units[0].type} moved from (${originRow}, ${originCol}) to (${row}, ${col}).`,
@@ -508,7 +642,11 @@ export function applyMove(
     );
   }
 
-  return movement.applyPostMoveEffects(nextState, units, mapData);
+  const postMoveState = movement.applyPostMoveEffects(nextState, units, mapData);
+  resolveSealPickup(postMoveState, units);
+  resolveFlagInteractions(postMoveState, units);
+  updateWinner(postMoveState);
+  return postMoveState;
 }
 
 // ---------------------------------------------------------------------------
@@ -546,6 +684,36 @@ function removeDestroyedUnits(state: GameState): void {
       state.log.push(`${unit.cargo} resources dropped at (${unit.row}, ${unit.col}).`);
     });
 
+  destroyedUnits
+    .filter((unit) => unit.carryingFlagOwner)
+    .forEach((unit) => {
+      const droppedFlag = getFlagForOwner(state, unit.carryingFlagOwner as 1 | 2);
+      if (!droppedFlag) {
+        return;
+      }
+
+      droppedFlag.carriedByUnitId = undefined;
+      droppedFlag.row = unit.row;
+      droppedFlag.col = unit.col;
+      unit.carryingFlagOwner = undefined;
+      state.log.push(`Player ${droppedFlag.owner}'s flag was dropped at (${unit.row}, ${unit.col}).`);
+    });
+
+  destroyedUnits
+    .filter((unit) => unit.carryingSealTeamId)
+    .forEach((unit) => {
+      const droppedSeal = state.units.find((candidate) => candidate.id === unit.carryingSealTeamId);
+      if (!droppedSeal) {
+        return;
+      }
+
+      droppedSeal.transportedByUnitId = undefined;
+      droppedSeal.row = unit.row;
+      droppedSeal.col = unit.col;
+      unit.carryingSealTeamId = undefined;
+      state.log.push(`Player ${unit.owner}'s SEAL Team was dropped at (${unit.row}, ${unit.col}).`);
+    });
+
   destroyedUnits.forEach((unit) => {
     if (unit.type !== 'dock' && unit.type !== 'tower') {
       return;
@@ -561,6 +729,19 @@ function removeDestroyedUnits(state: GameState): void {
 
     if (unit.type === 'dock') {
       island.hasDock = false;
+      island.hasTower = false;
+      island.owner = null;
+      island.storedResources = 0;
+      state.units.forEach((candidate) => {
+        if (
+          candidate.hp > 0 &&
+          candidate.type === 'tower' &&
+          candidate.row === unit.row &&
+          candidate.col === unit.col
+        ) {
+          candidate.hp = 0;
+        }
+      });
     } else {
       island.hasTower = false;
     }
@@ -573,6 +754,10 @@ function removeDestroyedUnits(state: GameState): void {
 }
 
 function updateWinner(state: GameState): void {
+  if (isCaptureFlagMode(state)) {
+    return;
+  }
+
   const player1CarrierAlive = state.units.some(
     (unit) => unit.owner === 1 && unit.type === 'carrier',
   );
@@ -885,10 +1070,13 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
 
 export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   let nextState = cloneGameState(state);
-  nextState.players[player].bank += config.shipyardIncomePerTurn;
-  nextState.log.push(
-    `Player ${player} gained ${config.shipyardIncomePerTurn} shipyard income.`,
-  );
+  const hasShipyard = nextState.shipyards?.some((shipyard) => shipyard.player === player);
+  if (hasShipyard) {
+    nextState.players[player].bank += config.shipyardIncomePerTurn;
+    nextState.log.push(
+      `Player ${player} gained ${config.shipyardIncomePerTurn} shipyard income.`,
+    );
+  }
 
   nextState.islands.forEach((island) => {
     if (island.owner === player && island.hasDock) {
@@ -1046,5 +1234,186 @@ export function captureIsland(
 
   island.storedResources = 0;
 
+  return nextState;
+}
+
+function getHomeShipyardForPlayer(state: GameState, player: 1 | 2): { row: number; col: number } | undefined {
+  return state.shipyards?.find((shipyard) => shipyard.player === player)
+    || mapData.shipyards.find((shipyard) => shipyard.player === player);
+}
+
+function isCapturableBySealUnit(unit: Unit): boolean {
+  return unit.type === 'destroyer' || unit.type === 'amphibious';
+}
+
+function clearSealCarrierState(state: GameState, transport: Unit): void {
+  if (!transport.carryingSealTeamId) {
+    return;
+  }
+
+  state.units = state.units.filter((unit) => unit.id !== transport.carryingSealTeamId);
+  transport.carryingSealTeamId = undefined;
+}
+
+function markSealActionSpent(unit: Unit): void {
+  if (unit.isAircraft) {
+    unit.hasActed = true;
+    unit.remainingMove = undefined;
+    unit.aircraftActionStage = undefined;
+    return;
+  }
+
+  unit.attackedThisTurn = true;
+  unit.hasActed = true;
+}
+
+function relocateCapturedUnitTowardShipyard(
+  unit: Unit,
+  state: GameState,
+  player: 1 | 2,
+): void {
+  const shipyard = getHomeShipyardForPlayer(state, player);
+  if (!shipyard) {
+    return;
+  }
+
+  const currentDistance = manhattanDistance(unit.row, unit.col, shipyard.row, shipyard.col);
+  const candidates = [
+    { row: unit.row - 1, col: unit.col },
+    { row: unit.row + 1, col: unit.col },
+    { row: unit.row, col: unit.col - 1 },
+    { row: unit.row, col: unit.col + 1 },
+    { row: unit.row - 1, col: unit.col - 1 },
+    { row: unit.row - 1, col: unit.col + 1 },
+    { row: unit.row + 1, col: unit.col - 1 },
+    { row: unit.row + 1, col: unit.col + 1 },
+  ].filter((candidate) => {
+    if (
+      candidate.row < 0 ||
+      candidate.col < 0 ||
+      candidate.row >= state.grid.length ||
+      candidate.col >= state.grid[0].length
+    ) {
+      return false;
+    }
+
+    if (manhattanDistance(candidate.row, candidate.col, shipyard.row, shipyard.col) >= currentDistance) {
+      return false;
+    }
+
+    return movement.canUnitEndOnTile(unit, candidate.row, candidate.col, state, { unitRules, config });
+  });
+
+  candidates.sort(
+    (a, b) =>
+      manhattanDistance(a.row, a.col, shipyard.row, shipyard.col) -
+      manhattanDistance(b.row, b.col, shipyard.row, shipyard.col),
+  );
+
+  if (candidates[0]) {
+    unit.row = candidates[0].row;
+    unit.col = candidates[0].col;
+  }
+}
+
+export function loadSealTeam(
+  state: GameState,
+  transportId: string,
+): GameState {
+  const nextState = cloneGameState(state);
+  const transport = nextState.units.find((unit) => unit.id === transportId);
+
+  if (!transport || !canUnitTransportSeal(transport) || transport.carryingSealTeamId) {
+    return nextState;
+  }
+
+  const seal = nextState.units.find(
+    (unit) =>
+      unit.type === 'seal' &&
+      !unit.transportedByUnitId &&
+      unit.owner === transport.owner &&
+      unit.row === transport.row &&
+      unit.col === transport.col,
+  );
+
+  if (!seal) {
+    return nextState;
+  }
+
+  seal.transportedByUnitId = transport.id;
+  seal.row = transport.row;
+  seal.col = transport.col;
+  transport.carryingSealTeamId = seal.id;
+  nextState.log.push(`Player ${transport.owner} loaded a SEAL Team onto ${transport.type}.`);
+  return nextState;
+}
+
+export function deploySealTeam(
+  state: GameState,
+  transportId: string,
+  targetRow: number,
+  targetCol: number,
+): GameState {
+  const nextState = cloneGameState(state);
+  const transport = nextState.units.find((unit) => unit.id === transportId);
+
+  if (!transport || !transport.carryingSealTeamId) {
+    return nextState;
+  }
+
+  if (manhattanDistance(transport.row, transport.col, targetRow, targetCol) !== 1) {
+    return nextState;
+  }
+
+  const island = nextState.islands.find((candidate) => candidate.row === targetRow && candidate.col === targetCol);
+  if (island && island.owner && island.owner !== transport.owner) {
+    island.owner = transport.owner;
+    nextState.units.forEach((unit) => {
+      if (
+        unit.row === targetRow &&
+        unit.col === targetCol &&
+        (unit.type === 'dock' || unit.type === 'tower')
+      ) {
+        unit.owner = transport.owner;
+      }
+    });
+    clearSealCarrierState(nextState, transport);
+    markSealActionSpent(transport);
+    nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture island (${targetRow}, ${targetCol}).`);
+    updateWinner(nextState);
+    return nextState;
+  }
+
+  const target = getTileUnits(nextState, targetRow, targetCol).find(
+    (unit) => unit.owner !== transport.owner && isCapturableBySealUnit(unit),
+  );
+
+  if (!target) {
+    return nextState;
+  }
+
+  const originalOwner = target.owner;
+  const originalEnemyCount = getTileUnits(nextState, target.row, target.col).filter(
+    (unit) => unit.owner === originalOwner,
+  ).length;
+
+  target.owner = transport.owner;
+  target.hasActed = true;
+  target.movedThisTurn = true;
+  target.attackedThisTurn = true;
+  nextState.units.forEach((unit) => {
+    if (unit.dockedOnCarrierId === target.id || unit.transportedByUnitId === target.id) {
+      unit.owner = transport.owner;
+    }
+  });
+
+  if (originalEnemyCount > 1) {
+    relocateCapturedUnitTowardShipyard(target, nextState, transport.owner);
+  }
+
+  clearSealCarrierState(nextState, transport);
+  markSealActionSpent(transport);
+  nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture ${target.type}.`);
+  updateWinner(nextState);
   return nextState;
 }

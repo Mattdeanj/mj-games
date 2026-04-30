@@ -10,6 +10,8 @@ import {
   canUnitInitiateManualAttack,
   canTargetUnit,
   repairCarrierAtShipyard,
+  loadSealTeam,
+  deploySealTeam,
   unitRules,
 } from '../gameEngine';
 import type { Unit, GameState, UnitType } from '../../shared/types';
@@ -651,6 +653,39 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(island.hasDock, true, 'harbor should remain until it is separately destroyed');
   });
 
+  it('destroying a harbor resets the island back to neutral', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-helicopter-0', type: 'helicopter', owner: 1, row: 4, col: 3 }),
+        makeUnit({ id: 'p2-dock-0', type: 'dock', owner: 2, row: 4, col: 4 }),
+      ],
+      islands: [
+        {
+          row: 4,
+          col: 4,
+          value: 2,
+          owner: 2,
+          hasDock: true,
+          hasTower: false,
+          storedResources: 5,
+        },
+      ],
+    });
+
+    const result = resolveAttack(['p1-helicopter-0'], 'p2-dock-0', state);
+    const island = result.islands.find((candidate) => candidate.row === 4 && candidate.col === 4);
+    const dock = result.units.find((unit) => unit.id === 'p2-dock-0');
+
+    assert.ok(island, 'island should still exist');
+    assert.strictEqual(dock, undefined, 'dock unit should be removed');
+    assert.strictEqual(island.owner, null, 'island should revert to neutral ownership');
+    assert.strictEqual(island.hasDock, false, 'dock state should be cleared');
+    assert.strictEqual(island.hasTower, false, 'tower state should be cleared');
+    assert.strictEqual(island.storedResources, 0, 'stored resources should be cleared');
+  });
+
   it('aircraft can land on a friendly carrier and become untargetable', () => {
     const plane = makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 2 });
     const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 3 });
@@ -1010,5 +1045,254 @@ describe('Phase 3 — Supply Chain BFS', () => {
       false,
       'land attack should use the stronger island damage and destroy the tower',
     );
+  });
+
+  it('surface ships can pick up the enemy flag and win by returning it to their shipyard', () => {
+    const carrier = makeUnit({
+      id: 'p1-destroyer-0',
+      type: 'destroyer',
+      owner: 1,
+      row: 4,
+      col: 1,
+      carryingFlagOwner: 2,
+    });
+    const state = makeEmptyState({
+      objectiveMode: 'capture_flag',
+      shipyards: [
+        { player: 1, row: 4, col: 0 },
+        { player: 2, row: 4, col: 8 },
+      ],
+      flags: [
+        { owner: 1, homeRow: 4, homeCol: 1, row: 4, col: 1 },
+        { owner: 2, homeRow: 4, homeCol: 7, row: 4, col: 1, carriedByUnitId: 'p1-destroyer-0' },
+      ],
+      units: [carrier],
+    });
+
+    const result = applyMove(carrier, 4, 0, state);
+    const movedCarrier = result.units.find((unit) => unit.id === 'p1-destroyer-0');
+
+    assert.ok(movedCarrier, 'flag carrier should survive the move');
+    assert.strictEqual(result.winner, 1, 'player 1 should win after returning the enemy flag');
+  });
+
+  it('aircraft cannot pick up flags', () => {
+    const plane = makeUnit({
+      id: 'p1-plane-0',
+      type: 'plane',
+      owner: 1,
+      row: 4,
+      col: 6,
+    });
+    const state = makeEmptyState({
+      objectiveMode: 'capture_flag',
+      shipyards: [
+        { player: 1, row: 4, col: 4 },
+        { player: 2, row: 4, col: 8 },
+      ],
+      flags: [
+        { owner: 1, homeRow: 4, homeCol: 1, row: 4, col: 1 },
+        { owner: 2, homeRow: 4, homeCol: 7, row: 4, col: 7 },
+      ],
+      units: [plane],
+    });
+
+    const result = applyMove(plane, 4, 7, state);
+    const movedPlane = result.units.find((unit) => unit.id === 'p1-plane-0');
+    const enemyFlag = result.flags?.find((flag) => flag.owner === 2);
+
+    assert.ok(movedPlane, 'plane should still move');
+    assert.strictEqual(movedPlane.carryingFlagOwner, undefined, 'plane should not carry the flag');
+    assert.ok(enemyFlag, 'enemy flag should still exist');
+    assert.strictEqual(enemyFlag.carriedByUnitId, undefined, 'enemy flag should remain loose on the tile');
+    assert.strictEqual(enemyFlag.row, 4, 'enemy flag row should stay put');
+    assert.strictEqual(enemyFlag.col, 7, 'enemy flag col should stay put');
+  });
+
+  it('destroyed flag carriers drop the flag on their tile', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const attacker = makeUnit({
+      id: 'p2-destroyer-0',
+      type: 'destroyer',
+      owner: 2,
+      row: 4,
+      col: 5,
+    });
+    const carrier = makeUnit({
+      id: 'p1-destroyer-0',
+      type: 'destroyer',
+      owner: 1,
+      row: 4,
+      col: 4,
+      hp: 1,
+      maxHp: 3,
+      carryingFlagOwner: 2,
+    });
+    const state = makeEmptyState({
+      objectiveMode: 'capture_flag',
+      flags: [
+        { owner: 1, homeRow: 4, homeCol: 1, row: 4, col: 1 },
+        { owner: 2, homeRow: 4, homeCol: 7, row: 4, col: 4, carriedByUnitId: 'p1-destroyer-0' },
+      ],
+      units: [attacker, carrier],
+    });
+
+    const result = resolveAttack(['p2-destroyer-0'], 'p1-destroyer-0', state);
+    const droppedFlag = result.flags?.find((flag) => flag.owner === 2);
+
+    assert.strictEqual(
+      result.units.some((unit) => unit.id === 'p1-destroyer-0'),
+      false,
+      'flag carrier should be destroyed',
+    );
+    assert.ok(droppedFlag, 'enemy flag should still exist');
+    assert.strictEqual(droppedFlag.carriedByUnitId, undefined, 'flag should no longer be carried');
+    assert.strictEqual(droppedFlag.row, 4, 'flag should drop on the destroyed unit row');
+    assert.strictEqual(droppedFlag.col, 4, 'flag should drop on the destroyed unit col');
+  });
+
+  it('flag carriers must occupy their own tile', () => {
+    const flagCarrier = makeUnit({
+      id: 'p1-destroyer-0',
+      type: 'destroyer',
+      owner: 1,
+      row: 4,
+      col: 4,
+      carryingFlagOwner: 2,
+    });
+    const escort = makeUnit({
+      id: 'p1-destroyer-1',
+      type: 'destroyer',
+      owner: 1,
+      row: 4,
+      col: 6,
+    });
+    const state = makeEmptyState({
+      objectiveMode: 'capture_flag',
+      flags: [
+        { owner: 1, homeRow: 4, homeCol: 1, row: 4, col: 1 },
+        { owner: 2, homeRow: 4, homeCol: 7, row: 4, col: 4, carriedByUnitId: 'p1-destroyer-0' },
+      ],
+      units: [flagCarrier, escort],
+    });
+
+    const carrierMoves = getValidMoves(flagCarrier, state);
+    const escortMoves = getValidMoves(escort, state);
+
+    assert.strictEqual(
+      carrierMoves.some(([row, col]) => row === 4 && col === 6),
+      false,
+      'flag carrier should not be allowed to move onto a friendly occupied tile',
+    );
+    assert.strictEqual(
+      escortMoves.some(([row, col]) => row === 4 && col === 4),
+      false,
+      'friendly ships should not be allowed to move onto the flag carrier tile',
+    );
+  });
+
+  it('transports can load a SEAL Team from their tile', () => {
+    const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const seal = makeUnit({ id: 'p1-seal-0', type: 'seal', owner: 1, row: 4, col: 0, hasActed: true });
+    const state = makeEmptyState({ units: [destroyer, seal] });
+
+    const result = loadSealTeam(state, 'p1-destroyer-0');
+    const loadedDestroyer = result.units.find((unit) => unit.id === 'p1-destroyer-0');
+    const loadedSeal = result.units.find((unit) => unit.id === 'p1-seal-0');
+
+    assert.ok(loadedDestroyer, 'destroyer should still exist');
+    assert.ok(loadedSeal, 'seal should still exist');
+    assert.strictEqual(loadedDestroyer.carryingSealTeamId, 'p1-seal-0', 'destroyer should carry the SEAL Team');
+    assert.strictEqual(loadedSeal.transportedByUnitId, 'p1-destroyer-0', 'SEAL Team should be marked as transported');
+  });
+
+  it('deploying a SEAL Team can capture an adjacent destroyer and its carried aircraft', () => {
+    const amphibious = makeUnit({
+      id: 'p1-amphibious-0',
+      type: 'amphibious',
+      owner: 1,
+      row: 4,
+      col: 4,
+      carryingSealTeamId: 'p1-seal-0',
+    });
+    const seal = makeUnit({
+      id: 'p1-seal-0',
+      type: 'seal',
+      owner: 1,
+      row: 4,
+      col: 4,
+      transportedByUnitId: 'p1-amphibious-0',
+    });
+    const destroyer = makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 5 });
+    const helicopter = makeUnit({
+      id: 'p2-helicopter-0',
+      type: 'helicopter',
+      owner: 2,
+      row: 4,
+      col: 5,
+      dockedOnCarrierId: 'p2-destroyer-0',
+    });
+    const state = makeEmptyState({ units: [amphibious, seal, destroyer, helicopter] });
+
+    const result = deploySealTeam(state, 'p1-amphibious-0', 4, 5);
+    const capturedDestroyer = result.units.find((unit) => unit.id === 'p2-destroyer-0');
+    const capturedHelicopter = result.units.find((unit) => unit.id === 'p2-helicopter-0');
+    const spentAmphibious = result.units.find((unit) => unit.id === 'p1-amphibious-0');
+
+    assert.ok(capturedDestroyer, 'captured destroyer should still exist');
+    assert.ok(capturedHelicopter, 'carried helicopter should still exist');
+    assert.ok(spentAmphibious, 'deploying transport should still exist');
+    assert.strictEqual(capturedDestroyer.owner, 1, 'destroyer should change owners');
+    assert.strictEqual(capturedHelicopter.owner, 1, 'carried aircraft should change owners too');
+    assert.strictEqual(spentAmphibious.carryingSealTeamId, undefined, 'SEAL Team should be consumed');
+    assert.strictEqual(result.units.some((unit) => unit.id === 'p1-seal-0'), false, 'SEAL Team should be removed after deployment');
+  });
+
+  it('deploying a SEAL Team can capture an enemy island and flip its structures', () => {
+    const destroyer = makeUnit({
+      id: 'p1-destroyer-0',
+      type: 'destroyer',
+      owner: 1,
+      row: 4,
+      col: 4,
+      carryingSealTeamId: 'p1-seal-0',
+    });
+    const seal = makeUnit({
+      id: 'p1-seal-0',
+      type: 'seal',
+      owner: 1,
+      row: 4,
+      col: 4,
+      transportedByUnitId: 'p1-destroyer-0',
+    });
+    const dock = makeUnit({ id: 'p2-dock-0', type: 'dock', owner: 2, row: 4, col: 5 });
+    const tower = makeUnit({ id: 'p2-tower-0', type: 'tower', owner: 2, row: 4, col: 5 });
+    const state = makeEmptyState({
+      units: [destroyer, seal, dock, tower],
+      islands: [
+        {
+          row: 4,
+          col: 5,
+          value: 2,
+          owner: 2,
+          hasDock: true,
+          hasTower: true,
+          storedResources: 3,
+        },
+      ],
+    });
+
+    const result = deploySealTeam(state, 'p1-destroyer-0', 4, 5);
+    const island = result.islands.find((candidate) => candidate.row === 4 && candidate.col === 5);
+    const flippedDock = result.units.find((unit) => unit.id === 'p2-dock-0');
+    const flippedTower = result.units.find((unit) => unit.id === 'p2-tower-0');
+
+    assert.ok(island, 'island should still exist');
+    assert.ok(flippedDock, 'dock should still exist');
+    assert.ok(flippedTower, 'tower should still exist');
+    assert.strictEqual(island.owner, 1, 'island owner should flip');
+    assert.strictEqual(flippedDock.owner, 1, 'dock owner should flip');
+    assert.strictEqual(flippedTower.owner, 1, 'tower owner should flip');
   });
 });

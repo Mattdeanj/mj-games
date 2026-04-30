@@ -7,7 +7,9 @@ import {
   captureIsland,
   cloneGameState,
   config,
+  deploySealTeam,
   getValidMoves,
+  loadSealTeam,
   mapData,
   normalizeStructureUnits,
   repairCarrierAtShipyard,
@@ -56,10 +58,142 @@ type AuthenticatedSocket = Socket & {
 };
 
 const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
-  boardLayoutMode: 'default',
-  randomizeTerrain: false,
+  boardLayoutMode: 'random',
+  randomizeTerrain: true,
+  objectiveMode: 'carrier_elimination',
   customIslandCells: [],
 };
+
+const WORLD_MAP_LAYOUT: MapIslandLayout[] = [
+  { row: 1, col: 7, value: 1 },
+  { row: 1, col: 8, value: 1 },
+  { row: 2, col: 2, value: 1 },
+  { row: 2, col: 3, value: 2 },
+  { row: 2, col: 4, value: 1 },
+  { row: 2, col: 8, value: 1 },
+  { row: 3, col: 2, value: 2 },
+  { row: 3, col: 3, value: 3 },
+  { row: 3, col: 4, value: 2 },
+  { row: 3, col: 18, value: 1 },
+  { row: 4, col: 1, value: 1 },
+  { row: 4, col: 2, value: 2 },
+  { row: 4, col: 3, value: 2 },
+  { row: 4, col: 9, value: 1 },
+  { row: 4, col: 10, value: 1 },
+  { row: 4, col: 12, value: 1 },
+  { row: 4, col: 13, value: 2 },
+  { row: 4, col: 14, value: 1 },
+  { row: 4, col: 17, value: 1 },
+  { row: 4, col: 18, value: 2 },
+  { row: 4, col: 19, value: 1 },
+  { row: 5, col: 2, value: 1 },
+  { row: 5, col: 3, value: 2 },
+  { row: 5, col: 9, value: 2 },
+  { row: 5, col: 10, value: 2 },
+  { row: 5, col: 11, value: 1 },
+  { row: 5, col: 12, value: 2 },
+  { row: 5, col: 13, value: 3 },
+  { row: 5, col: 14, value: 2 },
+  { row: 5, col: 17, value: 2 },
+  { row: 5, col: 18, value: 2 },
+  { row: 6, col: 4, value: 1 },
+  { row: 6, col: 13, value: 2 },
+  { row: 6, col: 14, value: 2 },
+  { row: 6, col: 15, value: 1 },
+  { row: 6, col: 17, value: 1 },
+  { row: 6, col: 18, value: 1 },
+  { row: 7, col: 4, value: 1 },
+  { row: 7, col: 10, value: 1 },
+  { row: 7, col: 14, value: 2 },
+  { row: 7, col: 15, value: 2 },
+  { row: 7, col: 16, value: 1 },
+  { row: 8, col: 5, value: 1 },
+  { row: 8, col: 10, value: 2 },
+  { row: 8, col: 15, value: 2 },
+  { row: 8, col: 16, value: 2 },
+  { row: 8, col: 17, value: 1 },
+  { row: 9, col: 5, value: 1 },
+  { row: 9, col: 10, value: 2 },
+  { row: 9, col: 14, value: 1 },
+  { row: 9, col: 15, value: 1 },
+  { row: 10, col: 5, value: 1 },
+  { row: 10, col: 10, value: 2 },
+  { row: 10, col: 16, value: 1 },
+  { row: 11, col: 6, value: 1 },
+  { row: 11, col: 11, value: 2 },
+  { row: 12, col: 6, value: 1 },
+  { row: 12, col: 11, value: 1 },
+  { row: 13, col: 6, value: 1 },
+  { row: 14, col: 7, value: 1 },
+  { row: 14, col: 17, value: 1 },
+  { row: 14, col: 18, value: 1 },
+  { row: 15, col: 17, value: 2 },
+  { row: 15, col: 18, value: 2 },
+  { row: 16, col: 18, value: 1 },
+  { row: 16, col: 19, value: 1 },
+];
+
+function resolveMapDataForSettings(
+  baseMapData: MapData,
+  settings?: Partial<GameSetupSettings> | null,
+): MapData {
+  const normalizedSettings = normalizeGameSetupSettings(settings);
+
+  if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
+    if (normalizedSettings.boardLayoutMode !== 'world_map') {
+      return baseMapData;
+    }
+
+    const centerRow = 11;
+    const leftCol = 1;
+    const rightCol = 20;
+
+    return {
+      ...baseMapData,
+      gridSize: 22,
+      islands: WORLD_MAP_LAYOUT.map((island) => ({ ...island })),
+      shipyards: [
+        { player: 1, row: centerRow, col: leftCol },
+        { player: 2, row: centerRow, col: rightCol },
+      ],
+      startingUnits: {
+        player1: baseMapData.startingUnits.player1.map((entry) => ({
+          ...entry,
+          row: centerRow,
+          col: leftCol,
+        })),
+        player2: baseMapData.startingUnits.player2.map((entry) => ({
+          ...entry,
+          row: centerRow,
+          col: rightCol,
+        })),
+      },
+    };
+  }
+
+  const centerRow = Math.floor(baseMapData.gridSize / 2);
+  const leftCol = 1;
+  const rightCol = baseMapData.gridSize - 2;
+
+  return {
+    ...baseMapData,
+    islands: [],
+    shipyards: [],
+    startingResources: 30,
+    startingUnits: {
+      player1: baseMapData.startingUnits.player1.map((entry) => ({
+        ...entry,
+        row: centerRow,
+        col: leftCol,
+      })),
+      player2: baseMapData.startingUnits.player2.map((entry) => ({
+        ...entry,
+        row: centerRow,
+        col: rightCol,
+      })),
+    },
+  };
+}
 
 const roomMap = new Map<string, RoomRecord>();
 const roomPlayersMap = new Map<string, RoomPlayers>();
@@ -214,6 +348,9 @@ function createUnitFromRules(
     hasActed,
     isAircraft: Boolean(rule.isAircraft),
     dockedOnCarrierId: undefined,
+    transportedByUnitId: undefined,
+    carryingFlagOwner: undefined,
+    carryingSealTeamId: undefined,
   };
 }
 
@@ -222,11 +359,11 @@ export function normalizeGameSetupSettings(
 ): GameSetupSettings {
   const explicitMode = settings?.boardLayoutMode;
   const boardLayoutMode: BoardLayoutMode =
-    explicitMode === 'random' || explicitMode === 'custom'
+    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
       ? explicitMode
       : settings?.randomizeTerrain
         ? 'random'
-        : 'default';
+        : 'random';
   const customIslandCells = Array.isArray(settings?.customIslandCells)
     ? settings.customIslandCells
         .filter(
@@ -238,13 +375,24 @@ export function normalizeGameSetupSettings(
         .map((cell) => ({ row: cell.row, col: cell.col }))
     : [];
 
+  const objectiveMode =
+    normalizedObjectiveMode(settings?.objectiveMode, boardLayoutMode);
+
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
     ...(settings ?? {}),
     boardLayoutMode,
     randomizeTerrain: boardLayoutMode === 'random',
+    objectiveMode,
     customIslandCells,
   };
+}
+
+function normalizedObjectiveMode(
+  objectiveMode: GameSetupSettings['objectiveMode'],
+  _boardLayoutMode: BoardLayoutMode,
+): 'carrier_elimination' | 'capture_flag' {
+  return objectiveMode === 'capture_flag' ? 'capture_flag' : 'carrier_elimination';
 }
 
 function getReservedStartingKeys(map: MapData): Set<string> {
@@ -269,6 +417,14 @@ export function createIslandLayout(
   random: () => number = Math.random,
 ): MapIslandLayout[] {
   const normalizedSettings = normalizeGameSetupSettings(settings);
+
+  if (normalizedSettings.boardLayoutMode === 'open_ocean') {
+    return [];
+  }
+
+  if (normalizedSettings.boardLayoutMode === 'world_map') {
+    return WORLD_MAP_LAYOUT.map((island) => ({ ...island }));
+  }
 
   if (normalizedSettings.boardLayoutMode === 'custom') {
     const reserved = getReservedStartingKeys(map);
@@ -338,12 +494,14 @@ export function createIslandLayout(
 }
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
+  const normalizedSettings = normalizeGameSetupSettings(settings);
+  const resolvedMapData = resolveMapDataForSettings(mapData, settings);
   const units: Unit[] = [];
-  const grid = Array.from({ length: mapData.gridSize }, () =>
-    Array.from({ length: mapData.gridSize }, () => 0),
+  const grid = Array.from({ length: resolvedMapData.gridSize }, () =>
+    Array.from({ length: resolvedMapData.gridSize }, () => 0),
   );
 
-  const islandLayout = createIslandLayout(mapData, settings);
+  const islandLayout = createIslandLayout(resolvedMapData, settings);
   const islands: Island[] = islandLayout.map((island) => {
     grid[island.row][island.col] = 1;
 
@@ -362,13 +520,41 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     turn: 1,
     activePlayer: 1,
     phase: 'action',
+    objectiveMode: normalizedSettings.objectiveMode,
     players: {
-      1: { bank: mapData.startingResources },
-      2: { bank: mapData.startingResources },
+      1: { bank: resolvedMapData.startingResources },
+      2: { bank: resolvedMapData.startingResources },
     },
     units,
     islands,
-    shipyards: mapData.shipyards.map((shipyard) => ({ ...shipyard })),
+    flags:
+      normalizedSettings.objectiveMode === 'capture_flag'
+        ? ([1, 2] as const).map((owner) => ({
+            owner,
+            homeRow: Math.floor(resolvedMapData.gridSize / 2),
+            homeCol: owner === 1 ? 1 : resolvedMapData.gridSize - 2,
+            row: Math.floor(resolvedMapData.gridSize / 2),
+            col: owner === 1 ? 1 : resolvedMapData.gridSize - 2,
+          }))
+            .map((flag) => {
+              const shipyard =
+                resolvedMapData.shipyards.find((candidate) => candidate.player === flag.owner) ||
+                mapData.shipyards.find((candidate) => candidate.player === flag.owner);
+              if (!shipyard) {
+                return flag;
+              }
+
+              const homeCol = flag.owner === 1 ? shipyard.col + 1 : shipyard.col - 1;
+              return {
+                ...flag,
+                homeRow: shipyard.row,
+                homeCol,
+                row: shipyard.row,
+                col: homeCol,
+              };
+            })
+        : [],
+    shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
     droppedResources: [],
     grid,
     log: [],
@@ -385,7 +571,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       state.units.push(createdUnit);
 
       if (type === 'carrier') {
-        for (let index = 0; index < mapData.carrierStartingPlanes; index += 1) {
+        for (let index = 0; index < resolvedMapData.carrierStartingPlanes; index += 1) {
           const plane = createUnitFromRules(state, owner, 'plane', entry.row, entry.col, false);
           plane.dockedOnCarrierId = createdUnit.id;
           state.units.push(plane);
@@ -393,7 +579,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       }
 
       if (type === 'amphibious') {
-        for (let index = 0; index < mapData.amphStartingHelicopters; index += 1) {
+        for (let index = 0; index < resolvedMapData.amphStartingHelicopters; index += 1) {
           const helicopter = createUnitFromRules(state, owner, 'helicopter', entry.row, entry.col, false);
           helicopter.dockedOnCarrierId = createdUnit.id;
           state.units.push(helicopter);
@@ -402,8 +588,8 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     });
   };
 
-  addStartingForce(1, mapData.startingUnits.player1);
-  addStartingForce(2, mapData.startingUnits.player2);
+  addStartingForce(1, resolvedMapData.startingUnits.player1);
+  addStartingForce(2, resolvedMapData.startingUnits.player2);
 
   return state;
 }
@@ -471,6 +657,18 @@ function emitGameError(socket: Socket, message: string): void {
 
 function getShipyardForPlayer(player: PlayerNumber): { row: number; col: number } | undefined {
   return mapData.shipyards.find((shipyard) => shipyard.player === player);
+}
+
+function getBuildAnchorForPlayer(
+  player: PlayerNumber,
+  state?: GameState,
+): { row: number; col: number } | undefined {
+  const stateShipyard = state?.shipyards?.find((shipyard) => shipyard.player === player);
+  if (stateShipyard) {
+    return { row: stateShipyard.row, col: stateShipyard.col };
+  }
+
+  return getShipyardForPlayer(player);
 }
 
 function getUnitAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
@@ -693,6 +891,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      if (movingUnits.length > 1 && movingUnits.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId)) {
+        emitGameError(socket, 'Units carrying a flag or SEAL Team must move alone.');
+        return;
+      }
+
       if (!movingUnits.every((unit) => (unit.isAircraft ? !unit.hasActed : !unit.movedThisTurn))) {
         emitGameError(socket, 'One or more units have already moved this turn.');
         return;
@@ -804,7 +1007,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const { roomId, room, player } = loaded;
-      const shipyard = getShipyardForPlayer(player);
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
       const unitType = payload.unitType as UnitType | undefined;
 
       if (room.state.activePlayer !== player) {
@@ -975,6 +1178,79 @@ export function attachRoomManager(io: SocketIOServer): void {
         emitGameError(socket, error instanceof Error ? error.message : 'Carrier repair failed.');
       }
     });
+
+    socket.on('load_seal_team', (payload: { transportId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'SEAL Teams can only be loaded during the action phase.');
+        return;
+      }
+
+      if (!payload.transportId) {
+        emitGameError(socket, 'SEAL transport is invalid.');
+        return;
+      }
+
+      const transport = room.state.units.find((unit) => unit.id === payload.transportId);
+      if (!transport || transport.owner !== player) {
+        emitGameError(socket, 'That transport is not available.');
+        return;
+      }
+
+      const nextState = loadSealTeam(room.state, payload.transportId);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on(
+      'deploy_seal_team',
+      (payload: { transportId?: string; targetRow?: number; targetCol?: number }) => {
+        const loaded = loadRoomForAction(socket);
+        if (!loaded) {
+          return;
+        }
+
+        const { roomId, room, player } = loaded;
+
+        if (room.state.activePlayer !== player) {
+          emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+          return;
+        }
+
+        if (room.state.phase !== 'action') {
+          emitGameError(socket, 'SEAL Teams can only deploy during the action phase.');
+          return;
+        }
+
+        if (!payload.transportId || typeof payload.targetRow !== 'number' || typeof payload.targetCol !== 'number') {
+          emitGameError(socket, 'SEAL deployment target is invalid.');
+          return;
+        }
+
+        const transport = room.state.units.find((unit) => unit.id === payload.transportId);
+        if (!transport || transport.owner !== player) {
+          emitGameError(socket, 'That transport is not available.');
+          return;
+        }
+
+        const nextState = deploySealTeam(room.state, payload.transportId, payload.targetRow, payload.targetCol);
+        persistRoomState(roomId, nextState);
+        room.state = nextState;
+        broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+      },
+    );
 
     socket.on(
       'capture_island',

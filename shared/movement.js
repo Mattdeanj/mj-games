@@ -37,7 +37,7 @@
 
   function getTileUnits(state, row, col) {
     return state.units.filter(
-      (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId,
+      (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
     );
   }
 
@@ -146,6 +146,10 @@
     };
   }
 
+  function hasFlagCarrier(unitOrGroup) {
+    return normalizeGroup(unitOrGroup).some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+  }
+
   function canGroupUseTerrain(unitOrGroup, row, col, state, unitRules) {
     const terrainType = getTerrainType(row, col, state);
     return normalizeGroup(unitOrGroup).every((unit) => {
@@ -191,6 +195,14 @@
 
     if (landingCarrier) {
       return true;
+    }
+
+    if (hasFlagCarrier(group) && occupancy.friendlyOccupants.length > 0) {
+      return false;
+    }
+
+    if (occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId)) {
+      return false;
     }
 
     return occupancy.friendlyOccupants.length + group.length <= config.maxUnitsPerTile;
@@ -279,6 +291,8 @@
             : null;
         const exceedsFriendlyCapacity =
           occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile && !landingCarrier;
+        const groupHasFlagCarrier = hasFlagCarrier(group);
+        const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
 
         if (occupancy.enemyOccupants.length > 0) {
           if (allAircraft) {
@@ -288,6 +302,10 @@
         }
 
         if (exceedsFriendlyCapacity) {
+          continue;
+        }
+
+        if ((groupHasFlagCarrier && occupancy.friendlyOccupants.length > 0) || tileHasFlagCarrier) {
           continue;
         }
 
