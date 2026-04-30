@@ -21,6 +21,10 @@ export interface Unit {
   isAircraft: boolean;
   remainingMove?: number; // aircraft remaining movement after split move
   aircraftActionStage?: 'moved' | 'attacked';
+  dockedOnCarrierId?: string;
+  repairedThisTurn?: boolean;
+  movedThisTurn?: boolean;
+  attackedThisTurn?: boolean;
 }
 
 export interface Island {
@@ -43,6 +47,7 @@ export interface GameState {
   };
   units: Unit[];
   islands: Island[];
+  shipyards?: Array<{ player: 1 | 2; row: number; col: number }>;
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
   log: string[]; // human-readable event log for debugging
@@ -69,6 +74,8 @@ export interface UnitRule {
   waterAttackRange?: number;
   landAttackDice?: number;
   landAttackRange?: number;
+  aircraftCapacity?: number;
+  carriedAircraftTypes?: UnitType[];
 }
 
 export interface GameConfig {

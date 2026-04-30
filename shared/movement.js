@@ -36,7 +36,98 @@
   }
 
   function getTileUnits(state, row, col) {
-    return state.units.filter((unit) => unit.row === row && unit.col === col);
+    return state.units.filter(
+      (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId,
+    );
+  }
+
+  function getCarrierAircraftCapacity(carrier, unitRules) {
+    return getUnitRule(carrier, unitRules).aircraftCapacity || 0;
+  }
+
+  function getTransportableAircraftTypes(carrier, unitRules) {
+    return getUnitRule(carrier, unitRules).carriedAircraftTypes || [];
+  }
+
+  function getDockedAircraftForCarrier(state, carrierId) {
+    return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
+  }
+
+  function getAvailableFriendlyCarrierForAircraft(unit, row, col, state, unitRules) {
+    if (!unit.isAircraft) {
+      return null;
+    }
+
+    return getTileUnits(state, row, col).find((candidate) => {
+      if (candidate.type !== 'carrier' || candidate.owner !== unit.owner) {
+        return false;
+      }
+
+      const capacity = getCarrierAircraftCapacity(candidate, unitRules);
+      if (capacity <= 0) {
+        return false;
+      }
+
+      if (!getTransportableAircraftTypes(candidate, unitRules).includes(unit.type)) {
+        return false;
+      }
+
+      const dockedAircraft = getDockedAircraftForCarrier(state, candidate.id).filter(
+        (aircraft) => aircraft.id !== unit.id,
+      );
+      return dockedAircraft.length < capacity;
+    }) || null;
+  }
+
+  function hasCompatibleSupportShip(unit, row, col, state, unitRules) {
+    if (!unit.isAircraft) {
+      return false;
+    }
+
+    return state.units.some((candidate) => {
+      if (candidate.dockedOnCarrierId || candidate.owner !== unit.owner) {
+        return false;
+      }
+
+      const capacity = getCarrierAircraftCapacity(candidate, unitRules);
+      if (capacity <= 0) {
+        return false;
+      }
+
+      if (!getTransportableAircraftTypes(candidate, unitRules).includes(unit.type)) {
+        return false;
+      }
+
+      const distance = Math.abs(candidate.row - row) + Math.abs(candidate.col - col);
+      return distance <= 4;
+    });
+  }
+
+  function hasFriendlyShipyardSupport(unit, row, col, state) {
+    if (!unit.isAircraft || unit.type !== 'plane') {
+      return false;
+    }
+
+    const shipyards = state.shipyards || [];
+    return shipyards.some((shipyard) => {
+      if (shipyard.player !== unit.owner) {
+        return false;
+      }
+
+      const distance = Math.abs(shipyard.row - row) + Math.abs(shipyard.col - col);
+      return distance <= 4;
+    });
+  }
+
+  function hasCompatibleSupportTransport(unit, row, col, state, unitRules) {
+    if (!unit.isAircraft) {
+      return true;
+    }
+
+    return (
+      hasFriendlyShipyardSupport(unit, row, col, state) ||
+      hasCompatibleSupportShip(unit, row, col, state, unitRules)
+    );
   }
 
   function isWithinBounds(row, col, state) {
@@ -84,16 +175,35 @@
       return false;
     }
 
+    if (group.length === 1 && !hasCompatibleSupportTransport(group[0], row, col, state, unitRules)) {
+      return false;
+    }
+
     const occupancy = getDestinationOccupancy(group, row, col, state);
     if (occupancy.enemyOccupants.length > 0) {
       return false;
+    }
+
+    const landingCarrier =
+      group.length === 1
+        ? getAvailableFriendlyCarrierForAircraft(group[0], row, col, state, unitRules)
+        : null;
+
+    if (landingCarrier) {
+      return true;
     }
 
     return occupancy.friendlyOccupants.length + group.length <= config.maxUnitsPerTile;
   }
 
   function canUnitInitiateMovement(unitOrGroup) {
-    return normalizeGroup(unitOrGroup).every((unit) => !unit.hasActed);
+    return normalizeGroup(unitOrGroup).every((unit) => {
+      if (unit.isAircraft) {
+        return !unit.hasActed;
+      }
+
+      return !unit.movedThisTurn;
+    });
   }
 
   function getValidMoves(unitOrGroup, state, options) {
@@ -163,8 +273,12 @@
         }
 
         const occupancy = getDestinationOccupancy(group, nextRow, nextCol, state);
+        const landingCarrier =
+          group.length === 1
+            ? getAvailableFriendlyCarrierForAircraft(group[0], nextRow, nextCol, state, unitRules)
+            : null;
         const exceedsFriendlyCapacity =
-          occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile;
+          occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile && !landingCarrier;
 
         if (occupancy.enemyOccupants.length > 0) {
           if (allAircraft) {

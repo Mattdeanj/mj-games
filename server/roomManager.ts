@@ -10,6 +10,7 @@ import {
   getValidMoves,
   mapData,
   normalizeStructureUnits,
+  repairCarrierAtShipyard,
   resolveAttack,
   unitRules,
 } from './gameEngine';
@@ -212,6 +213,7 @@ function createUnitFromRules(
     cargo: 0,
     hasActed,
     isAircraft: Boolean(rule.isAircraft),
+    dockedOnCarrierId: undefined,
   };
 }
 
@@ -366,6 +368,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     },
     units,
     islands,
+    shipyards: mapData.shipyards.map((shipyard) => ({ ...shipyard })),
     droppedResources: [],
     grid,
     log: [],
@@ -378,19 +381,22 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
   ): void => {
     entries.forEach((entry) => {
       const type = entry.type as UnitType;
-      state.units.push(createUnitFromRules(state, owner, type, entry.row, entry.col, false));
+      const createdUnit = createUnitFromRules(state, owner, type, entry.row, entry.col, false);
+      state.units.push(createdUnit);
 
       if (type === 'carrier') {
         for (let index = 0; index < mapData.carrierStartingPlanes; index += 1) {
-          state.units.push(createUnitFromRules(state, owner, 'plane', entry.row, entry.col, false));
+          const plane = createUnitFromRules(state, owner, 'plane', entry.row, entry.col, false);
+          plane.dockedOnCarrierId = createdUnit.id;
+          state.units.push(plane);
         }
       }
 
       if (type === 'amphibious') {
         for (let index = 0; index < mapData.amphStartingHelicopters; index += 1) {
-          state.units.push(
-            createUnitFromRules(state, owner, 'helicopter', entry.row, entry.col, false),
-          );
+          const helicopter = createUnitFromRules(state, owner, 'helicopter', entry.row, entry.col, false);
+          helicopter.dockedOnCarrierId = createdUnit.id;
+          state.units.push(helicopter);
         }
       }
     });
@@ -467,12 +473,34 @@ function getShipyardForPlayer(player: PlayerNumber): { row: number; col: number 
   return mapData.shipyards.find((shipyard) => shipyard.player === player);
 }
 
-function getUnitAttackRange(unit: Unit): number {
-  return unitRules[unit.type]?.range ?? 0;
+function getUnitAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
+  const rule = unitRules[unit.type];
+
+  if (unit.type === 'amphibious' && target && state) {
+    const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
+    return targetTerrain === 'island'
+      ? rule?.landAttackRange ?? 0
+      : rule?.waterAttackRange ?? 0;
+  }
+
+  return rule?.range ?? 0;
 }
 
-function getUnitAttackDice(unit: Unit): number {
-  return unitRules[unit.type]?.attackDice ?? 0;
+function getUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
+  const rule = unitRules[unit.type];
+
+  if (unit.type === 'amphibious') {
+    if (target && state) {
+      const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
+      return targetTerrain === 'island'
+        ? rule?.landAttackDice ?? 0
+        : rule?.waterAttackDice ?? 0;
+    }
+
+    return Math.max(rule?.landAttackDice ?? 0, rule?.waterAttackDice ?? 0);
+  }
+
+  return rule?.attackDice ?? 0;
 }
 
 function broadcastState(
@@ -665,8 +693,8 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (!movingUnits.every((unit) => !unit.hasActed)) {
-        emitGameError(socket, 'One or more units have already acted this turn.');
+      if (!movingUnits.every((unit) => (unit.isAircraft ? !unit.hasActed : !unit.movedThisTurn))) {
+        emitGameError(socket, 'One or more units have already moved this turn.');
         return;
       }
 
@@ -750,13 +778,13 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         return (
           unit.owner === player &&
-          !unit.hasActed &&
-          unit.aircraftActionStage !== 'attacked' &&
-            canUnitInitiateManualAttack(unit) &&
-            canAttackTarget(unit, target, room.state) &&
-            distance <= getUnitAttackRange(unit)
-          );
-        });
+          (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
+          canUnitInitiateManualAttack(unit) &&
+          canAttackTarget(unit, target, room.state) &&
+          getUnitAttackDice(unit, target, room.state) > 0 &&
+          distance <= getUnitAttackRange(unit, target, room.state)
+        );
+      });
 
       if (!sameTile || !allValidAttackers) {
         emitGameError(socket, 'Attackers must belong to you, be ready to act, and be in range.');
@@ -925,6 +953,29 @@ export function attachRoomManager(io: SocketIOServer): void {
       },
     );
 
+    socket.on('repair_carrier', () => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      try {
+        const nextState = repairCarrierAtShipyard(room.state, player);
+        persistRoomState(roomId, nextState);
+        room.state = nextState;
+        broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+      } catch (error) {
+        emitGameError(socket, error instanceof Error ? error.message : 'Carrier repair failed.');
+      }
+    });
+
     socket.on(
       'capture_island',
       (payload: { islandRow?: number; islandCol?: number }) => {
@@ -1013,6 +1064,9 @@ export function attachRoomManager(io: SocketIOServer): void {
               hasActed: false,
               remainingMove: undefined,
               aircraftActionStage: undefined,
+              repairedThisTurn: false,
+              movedThisTurn: false,
+              attackedThisTurn: false,
             }
           : unit,
       );

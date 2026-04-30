@@ -9,6 +9,7 @@ import {
   canAttackTarget,
   canUnitInitiateManualAttack,
   canTargetUnit,
+  repairCarrierAtShipyard,
   unitRules,
 } from '../gameEngine';
 import type { Unit, GameState, UnitType } from '../../shared/types';
@@ -41,6 +42,7 @@ function makeEmptyState(overrides?: Partial<GameState>): GameState {
     players: { 1: { bank: 0 }, 2: { bank: 0 } },
     units: [],
     islands: [],
+    shipyards: [],
     droppedResources: [],
     grid: Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => 0)),
     log: [],
@@ -647,5 +649,366 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(tower, undefined, 'tower unit should be removed');
     assert.strictEqual(island.hasTower, false, 'island tower flag should be cleared');
     assert.strictEqual(island.hasDock, true, 'harbor should remain until it is separately destroyed');
+  });
+
+  it('aircraft can land on a friendly carrier and become untargetable', () => {
+    const plane = makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 2 });
+    const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 3 });
+    const destroyer = makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 4 });
+    const state = makeEmptyState({ units: [plane, carrier, destroyer] });
+
+    const result = applyMove(plane, 4, 3, state);
+    const landedPlane = result.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(landedPlane, 'plane should still exist after landing');
+    assert.strictEqual(landedPlane.dockedOnCarrierId, 'p1-carrier-0', 'plane should be stored on the carrier');
+    assert.strictEqual(
+      getValidMoves(carrier, result).some(([row, col]) => row === 4 && col === 4),
+      true,
+      'carrier should still be treated as the visible occupant on the tile',
+    );
+    assert.strictEqual(canTargetUnit(destroyer, landedPlane), false, 'landed aircraft should not be targetable');
+  });
+
+  it('moving a carrier carries its landed aircraft with it', () => {
+    const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 3 });
+    const plane = makeUnit({
+      id: 'p1-plane-0',
+      type: 'plane',
+      owner: 1,
+      row: 4,
+      col: 3,
+      dockedOnCarrierId: 'p1-carrier-0',
+    });
+    const state = makeEmptyState({ units: [carrier, plane] });
+
+    const result = applyMove(carrier, 4, 5, state);
+    const movedPlane = result.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(movedPlane, 'landed plane should still exist');
+    assert.strictEqual(movedPlane.row, 4, 'landed plane should follow the carrier row');
+    assert.strictEqual(movedPlane.col, 5, 'landed plane should follow the carrier col');
+    assert.strictEqual(movedPlane.dockedOnCarrierId, 'p1-carrier-0', 'plane should remain docked');
+  });
+
+  it('destroying a carrier also destroys its landed aircraft', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const helicopter = makeUnit({ id: 'p2-helicopter-0', type: 'helicopter', owner: 2, row: 4, col: 2 });
+    const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 3, hp: 2, maxHp: 2 });
+    const plane = makeUnit({
+      id: 'p1-plane-0',
+      type: 'plane',
+      owner: 1,
+      row: 4,
+      col: 3,
+      dockedOnCarrierId: 'p1-carrier-0',
+    });
+    const state = makeEmptyState({ units: [helicopter, carrier, plane] });
+
+    const result = resolveAttack(['p2-helicopter-0'], 'p1-carrier-0', state);
+
+    assert.strictEqual(
+      result.units.some((unit) => unit.id === 'p1-carrier-0'),
+      false,
+      'carrier should be destroyed',
+    );
+    assert.strictEqual(
+      result.units.some((unit) => unit.id === 'p1-plane-0'),
+      false,
+      'landed aircraft should be destroyed with the carrier',
+    );
+  });
+
+  it('helicopters can land on amphibious ships', () => {
+    const helicopter = makeUnit({ id: 'p1-helicopter-0', type: 'helicopter', owner: 1, row: 4, col: 2 });
+    const amphibious = makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 3 });
+    const state = makeEmptyState({ units: [helicopter, amphibious] });
+
+    const result = applyMove(helicopter, 4, 3, state);
+    const landedHelicopter = result.units.find((unit) => unit.id === 'p1-helicopter-0');
+
+    assert.ok(landedHelicopter, 'helicopter should still exist');
+    assert.strictEqual(
+      landedHelicopter.dockedOnCarrierId,
+      'p1-amphibious-0',
+      'helicopter should be stored on the amphibious ship',
+    );
+  });
+
+  it('planes cannot land on amphibious ships', () => {
+    const plane = makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 2 });
+    const amphibious = makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 3 });
+    const state = makeEmptyState({ units: [plane, amphibious] });
+
+    const result = applyMove(plane, 4, 3, state);
+    const movedPlane = result.units.find((unit) => unit.id === 'p1-plane-0');
+
+    assert.ok(movedPlane, 'plane should still exist');
+    assert.strictEqual(
+      movedPlane.dockedOnCarrierId,
+      undefined,
+      'plane should not be stored on the amphibious ship',
+    );
+  });
+
+  it('planes cannot move beyond 4 tiles from a compatible carrier', () => {
+    const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 });
+    const plane = makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 });
+    const state = makeEmptyState({ units: [carrier, plane] });
+
+    const moves = getValidMoves(plane, state);
+
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 4),
+      true,
+      'plane should be able to stay within the support radius',
+    );
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 5),
+      false,
+      'plane should not be able to leave the carrier support radius',
+    );
+  });
+
+  it('helicopters can use amphibious ships to satisfy the 4-tile support radius', () => {
+    const amphibious = makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 0 });
+    const helicopter = makeUnit({ id: 'p1-helicopter-0', type: 'helicopter', owner: 1, row: 4, col: 0 });
+    const state = makeEmptyState({ units: [amphibious, helicopter] });
+
+    const moves = getValidMoves(helicopter, state);
+
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 4),
+      true,
+      'helicopter should be able to stay within amphibious support range',
+    );
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 5),
+      false,
+      'helicopter should not be able to leave amphibious support range',
+    );
+  });
+
+  it('planes can use their shipyard to satisfy the 4-tile support radius', () => {
+    const plane = makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 });
+    const state = makeEmptyState({
+      units: [plane],
+      shipyards: [
+        { player: 1, row: 4, col: 0 },
+        { player: 2, row: 4, col: 8 },
+      ],
+    });
+
+    const moves = getValidMoves(plane, state);
+
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 4),
+      true,
+      'plane should be able to stay within shipyard support range',
+    );
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 5),
+      false,
+      'plane should not be able to leave shipyard support range',
+    );
+  });
+
+  it('docked planes can launch from a carrier and stay within its 4-tile support radius', () => {
+    const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 });
+    const plane = makeUnit({
+      id: 'p1-plane-0',
+      type: 'plane',
+      owner: 1,
+      row: 4,
+      col: 0,
+      dockedOnCarrierId: 'p1-carrier-0',
+    });
+    const state = makeEmptyState({ units: [carrier, plane] });
+
+    const moves = getValidMoves(plane, state);
+
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 4),
+      true,
+      'docked plane should be able to launch within carrier support range',
+    );
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 5),
+      false,
+      'docked plane should not be able to launch beyond carrier support range',
+    );
+  });
+
+  it('carrier support expands plane movement beyond shipyard range after the carrier advances', () => {
+    const carrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 6 });
+    const plane = makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 4 });
+    const state = makeEmptyState({
+      units: [carrier, plane],
+      shipyards: [
+        { player: 1, row: 4, col: 0 },
+        { player: 2, row: 4, col: 8 },
+      ],
+    });
+
+    const moves = getValidMoves(plane, state);
+
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 8),
+      true,
+      'plane should be able to move beyond the shipyard radius when a carrier provides support',
+    );
+  });
+
+  it('damaged carriers can repair 1 hp at the shipyard for 2 resources during build phase', () => {
+    const carrier = makeUnit({
+      id: 'p1-carrier-0',
+      type: 'carrier',
+      owner: 1,
+      row: 4,
+      col: 0,
+      hp: 3,
+      maxHp: 5,
+    });
+    const state = makeEmptyState({
+      phase: 'build',
+      players: { 1: { bank: 4 }, 2: { bank: 0 } },
+      units: [carrier],
+    });
+
+    const result = repairCarrierAtShipyard(state, 1);
+    const repairedCarrier = result.units.find((unit) => unit.id === 'p1-carrier-0');
+
+    assert.ok(repairedCarrier, 'carrier should still exist');
+    assert.strictEqual(repairedCarrier.hp, 4, 'carrier should gain 1 hp');
+    assert.strictEqual(repairedCarrier.repairedThisTurn, true, 'carrier should be marked as repaired');
+    assert.strictEqual(result.players[1].bank, 2, 'repair should cost 2 resources');
+  });
+
+  it('carriers cannot repair more than 1 hp per turn', () => {
+    const carrier = makeUnit({
+      id: 'p1-carrier-0',
+      type: 'carrier',
+      owner: 1,
+      row: 4,
+      col: 0,
+      hp: 3,
+      maxHp: 5,
+      repairedThisTurn: true,
+    });
+    const state = makeEmptyState({
+      phase: 'build',
+      players: { 1: { bank: 4 }, 2: { bank: 0 } },
+      units: [carrier],
+    });
+
+    assert.throws(
+      () => repairCarrierAtShipyard(state, 1),
+      /already been repaired this turn/i,
+    );
+  });
+
+  it('non-aircraft units can move and then attack in the same turn', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const enemyCarrier = makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 4, col: 4 });
+    const state = makeEmptyState({ units: [destroyer, enemyCarrier] });
+
+    const movedState = applyMove(destroyer, 4, 1, state);
+    const movedDestroyer = movedState.units.find((unit) => unit.id === 'p1-destroyer-0');
+
+    assert.ok(movedDestroyer, 'destroyer should still exist after moving');
+    assert.strictEqual(movedDestroyer.movedThisTurn, true, 'destroyer should be marked as moved');
+    assert.strictEqual(canUnitInitiateManualAttack(movedDestroyer), true, 'destroyer should still be allowed to attack');
+
+    const attackedState = resolveAttack(['p1-destroyer-0'], 'p2-carrier-0', movedState);
+    const spentDestroyer = attackedState.units.find((unit) => unit.id === 'p1-destroyer-0');
+    const damagedCarrier = attackedState.units.find((unit) => unit.id === 'p2-carrier-0');
+
+    assert.ok(spentDestroyer, 'destroyer should survive the attack');
+    assert.ok(damagedCarrier, 'carrier should survive the hit');
+    assert.strictEqual(spentDestroyer.hasActed, true, 'destroyer should be fully spent after moving and attacking');
+    assert.strictEqual(spentDestroyer.attackedThisTurn, true, 'destroyer should be marked as having attacked');
+    assert.strictEqual(damagedCarrier.hp, 4, 'carrier should take 1 damage');
+  });
+
+  it('non-aircraft units can attack and then move in the same turn', () => {
+    mock.method(Math, 'random', () => 0.1);
+
+    const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const enemyCarrier = makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 4, col: 3 });
+    const state = makeEmptyState({ units: [destroyer, enemyCarrier] });
+
+    const attackedState = resolveAttack(['p1-destroyer-0'], 'p2-carrier-0', state);
+    const attackerAfterAttack = attackedState.units.find((unit) => unit.id === 'p1-destroyer-0');
+
+    assert.ok(attackerAfterAttack, 'destroyer should still exist after attacking');
+    assert.strictEqual(attackerAfterAttack.attackedThisTurn, true, 'destroyer should be marked as having attacked');
+    assert.strictEqual(attackerAfterAttack.hasActed, false, 'destroyer should still be allowed to move after attacking');
+
+    const moves = getValidMoves(attackerAfterAttack, attackedState);
+    assert.strictEqual(
+      moves.some(([row, col]) => row === 4 && col === 1),
+      true,
+      'destroyer should still have legal moves after attacking',
+    );
+
+    const movedState = applyMove(attackerAfterAttack, 4, 1, attackedState);
+    const movedDestroyer = movedState.units.find((unit) => unit.id === 'p1-destroyer-0');
+
+    assert.ok(movedDestroyer, 'destroyer should still exist after moving');
+    assert.strictEqual(movedDestroyer.hasActed, true, 'destroyer should be fully spent after attacking and moving');
+    assert.strictEqual(movedDestroyer.movedThisTurn, true, 'destroyer should be marked as having moved');
+  });
+
+  it('amphibious units use water attack values against water targets', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 4 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 5, hp: 3, maxHp: 3 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-amphibious-0'], 'p2-destroyer-0', state);
+    const destroyer = result.units.find((unit) => unit.id === 'p2-destroyer-0');
+
+    assert.ok(destroyer, 'destroyer should survive');
+    assert.strictEqual(destroyer.hp, 2, 'water attack should deal 1 damage');
+  });
+
+  it('amphibious units use land attack values against island targets', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      grid: Array.from({ length: 9 }, (_, row) =>
+        Array.from({ length: 9 }, (_, col) => (row === 4 && col === 5 ? 1 : 0)),
+      ),
+      units: [
+        makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 4 }),
+        makeUnit({ id: 'p2-tower-0', type: 'tower', owner: 2, row: 4, col: 5 }),
+      ],
+      islands: [
+        {
+          row: 4,
+          col: 5,
+          value: 1,
+          owner: 2,
+          hasDock: false,
+          hasTower: true,
+          storedResources: 0,
+        },
+      ],
+    });
+
+    const result = resolveAttack(['p1-amphibious-0'], 'p2-tower-0', state);
+
+    assert.strictEqual(
+      result.units.some((unit) => unit.id === 'p2-tower-0'),
+      false,
+      'land attack should use the stronger island damage and destroy the tower',
+    );
   });
 });

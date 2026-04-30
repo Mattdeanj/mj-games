@@ -59,6 +59,7 @@ export function cloneGameState(state: GameState): GameState {
     },
     units: state.units.map((unit) => ({ ...unit })),
     islands: state.islands.map((island) => ({ ...island })),
+    shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
     grid: state.grid.map((row) => [...row]),
     log: [...state.log],
@@ -108,6 +109,10 @@ export function createUnitFromRules(
     cargo: 0,
     hasActed,
     isAircraft: Boolean(rule.isAircraft),
+    dockedOnCarrierId: undefined,
+    repairedThisTurn: false,
+    movedThisTurn: false,
+    attackedThisTurn: false,
   };
 }
 
@@ -166,19 +171,78 @@ export function normalizeStructureUnits(state: GameState): GameState {
 }
 
 export function getTileUnits(state: GameState, row: number, col: number): Unit[] {
-  return state.units.filter((unit) => unit.row === row && unit.col === col);
+  return state.units.filter(
+    (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId,
+  );
+}
+
+export function getDockedAircraftForCarrier(state: GameState, carrierId: string): Unit[] {
+  return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
+}
+
+function getCarrierAircraftCapacity(carrier: Unit): number {
+  return unitRules[carrier.type]?.aircraftCapacity ?? 0;
+}
+
+function getTransportableAircraftTypes(carrier: Unit): UnitType[] {
+  return unitRules[carrier.type]?.carriedAircraftTypes ?? [];
+}
+
+function getAvailableFriendlyCarrierForAircraft(
+  state: GameState,
+  aircraft: Unit,
+  row: number,
+  col: number,
+): Unit | undefined {
+  if (!aircraft.isAircraft) {
+    return undefined;
+  }
+
+  return getTileUnits(state, row, col).find((unit) => {
+    if (unit.owner !== aircraft.owner) {
+      return false;
+    }
+
+    const capacity = getCarrierAircraftCapacity(unit);
+    if (capacity <= 0) {
+      return false;
+    }
+
+    if (!getTransportableAircraftTypes(unit).includes(aircraft.type)) {
+      return false;
+    }
+
+    const dockedAircraft = getDockedAircraftForCarrier(state, unit.id).filter(
+      (candidate) => candidate.id !== aircraft.id,
+    );
+
+    return dockedAircraft.length < capacity;
+  });
 }
 
 export function getMovementAllowance(unit: Unit): number {
   return movement.getUnitMovementAllowance(unit, unitRules);
 }
 
-function getAttackRange(unit: Unit): number {
-  return unitRules[unit.type]?.range ?? 0;
+function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
+  const rule = unitRules[unit.type];
+
+  if (unit.type === 'amphibious' && target && state) {
+    const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
+    return targetTerrain === 'island'
+      ? rule?.landAttackRange ?? 0
+      : rule?.waterAttackRange ?? 0;
+  }
+
+  return rule?.range ?? 0;
 }
 
 export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   const rule = unitRules[attacker.type];
+
+  if (target.dockedOnCarrierId) {
+    return false;
+  }
 
   if (target.isAircraft && rule?.canAttackAir === false) {
     return false;
@@ -224,12 +288,33 @@ export function canAttackTarget(attacker: Unit, target: Unit, state: GameState):
   return canTargetUnit(attacker, target) && !isDockProtectedByTower(target, state);
 }
 
-function getAttackDice(unit: Unit): number {
-  return unitRules[unit.type]?.attackDice ?? 0;
+function getAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
+  const rule = unitRules[unit.type];
+
+  if (unit.type === 'amphibious') {
+    if (target && state) {
+      const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
+      return targetTerrain === 'island'
+        ? rule?.landAttackDice ?? 0
+        : rule?.waterAttackDice ?? 0;
+    }
+
+    return Math.max(rule?.landAttackDice ?? 0, rule?.waterAttackDice ?? 0);
+  }
+
+  return rule?.attackDice ?? 0;
 }
 
 export function canUnitInitiateManualAttack(unit: Unit): boolean {
-  return getAttackDice(unit) > 0;
+  if (unit.dockedOnCarrierId) {
+    return false;
+  }
+
+  if (unit.isAircraft) {
+    return getAttackDice(unit) > 0;
+  }
+
+  return getAttackDice(unit) > 0 && !unit.attackedThisTurn;
 }
 
 function getCounterattackDice(unit: Unit): number {
@@ -284,6 +369,55 @@ export function getValidMoves(unitOrGroup: Unit | Unit[], state: GameState): [nu
   return movement.getValidMoves(unitOrGroup, state, { unitRules, config });
 }
 
+export function repairCarrierAtShipyard(state: GameState, player: 1 | 2): GameState {
+  const shipyard = mapData.shipyards.find((candidate) => candidate.player === player);
+
+  if (state.phase !== 'build') {
+    throw new Error('Carrier repairs are only available during the build phase.');
+  }
+
+  if (!shipyard) {
+    throw new Error('Shipyard not found.');
+  }
+
+  if (state.players[player].bank < config.repairCostPerHp) {
+    throw new Error('Not enough resources.');
+  }
+
+  const carrier = state.units.find(
+    (unit) =>
+      unit.owner === player &&
+      unit.type === 'carrier' &&
+      unit.row === shipyard.row &&
+      unit.col === shipyard.col &&
+      unit.hp < unit.maxHp,
+  );
+
+  if (!carrier) {
+    throw new Error('No damaged carrier is at your shipyard.');
+  }
+
+  if (carrier.repairedThisTurn) {
+    throw new Error('That carrier has already been repaired this turn.');
+  }
+
+  const nextState = cloneGameState(state);
+  const nextCarrier = nextState.units.find((unit) => unit.id === carrier.id);
+
+  if (!nextCarrier) {
+    throw new Error('Carrier not found.');
+  }
+
+  nextState.players[player].bank -= config.repairCostPerHp;
+  nextCarrier.hp = Math.min(nextCarrier.hp + 1, nextCarrier.maxHp);
+  nextCarrier.repairedThisTurn = true;
+  nextState.log.push(
+    `Player ${player} repaired carrier at shipyard (${shipyard.row}, ${shipyard.col}) for ${config.repairCostPerHp}.`,
+  );
+
+  return nextState;
+}
+
 export function applyMove(
   unitOrGroup: Unit | Unit[],
   row: number,
@@ -318,13 +452,29 @@ export function applyMove(
       ? movement.getUnitMovementAllowance(units[0], unitRules)
       : movement.getGroupMovementAllowance(units, unitRules);
   const distance = manhattanDistance(units[0].row, units[0].col, row, col);
+  const movedCarrierIds = new Set<string>();
 
   units.forEach((unit) => {
+    if (unit.dockedOnCarrierId) {
+      unit.dockedOnCarrierId = undefined;
+    }
+
     unit.row = row;
     unit.col = col;
 
+    if (unit.type === 'carrier') {
+      movedCarrierIds.add(unit.id);
+    }
+
     if (units.length === 1 && unit.isAircraft) {
-      if (unit.aircraftActionStage === 'attacked') {
+      const landingCarrier = getAvailableFriendlyCarrierForAircraft(nextState, unit, row, col);
+
+      if (landingCarrier) {
+        unit.dockedOnCarrierId = landingCarrier.id;
+        unit.hasActed = true;
+        unit.remainingMove = undefined;
+        unit.aircraftActionStage = undefined;
+      } else if (unit.aircraftActionStage === 'attacked') {
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
@@ -334,9 +484,19 @@ export function applyMove(
         unit.aircraftActionStage = 'moved';
       }
     } else {
-      unit.hasActed = true;
+      unit.movedThisTurn = true;
+      unit.hasActed = Boolean(unit.attackedThisTurn);
     }
   });
+
+  if (movedCarrierIds.size > 0) {
+    nextState.units.forEach((unit) => {
+      if (unit.dockedOnCarrierId && movedCarrierIds.has(unit.dockedOnCarrierId)) {
+        unit.row = row;
+        unit.col = col;
+      }
+    });
+  }
 
   if (units.length === 1 && typeof originRow === 'number' && typeof originCol === 'number') {
     nextState.log.push(
@@ -356,7 +516,15 @@ export function applyMove(
 // ---------------------------------------------------------------------------
 
 function removeDestroyedUnits(state: GameState): void {
-  const destroyedUnits = state.units.filter((unit) => unit.hp <= 0);
+  const destroyedCarrierIds = new Set(
+    state.units
+      .filter((unit) => unit.hp <= 0 && unit.type === 'carrier')
+      .map((unit) => unit.id),
+  );
+  const destroyedUnits = state.units.filter(
+    (unit) =>
+      unit.hp <= 0 || (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
+  );
 
   destroyedUnits
     .filter((unit) => unit.cargo > 0)
@@ -398,7 +566,10 @@ function removeDestroyedUnits(state: GameState): void {
     }
   });
 
-  state.units = state.units.filter((unit) => unit.hp > 0);
+  state.units = state.units.filter(
+    (unit) =>
+      unit.hp > 0 && !(unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
+  );
 }
 
 function updateWinner(state: GameState): void {
@@ -435,6 +606,11 @@ export function resolveAttack(
     return nextState;
   }
 
+  if (target.dockedOnCarrierId) {
+    nextState.log.push(`Attack rejected: ${target.type} is landed on a carrier.`);
+    return nextState;
+  }
+
   if (isDockProtectedByTower(target, nextState)) {
     nextState.log.push(
       `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
@@ -443,7 +619,7 @@ export function resolveAttack(
   }
 
   const primaryAttacker = attackers[0];
-  const totalAttackDice = attackers.reduce((sum, a) => sum + getAttackDice(a), 0);
+  const totalAttackDice = attackers.reduce((sum, a) => sum + getAttackDice(a, target, nextState), 0);
   let totalDamage = 0;
 
   nextState.log.push(
@@ -559,7 +735,8 @@ export function resolveAttack(
           : getMovementAllowance(attacker);
         attacker.aircraftActionStage = 'attacked';
       } else {
-        attacker.hasActed = true;
+        attacker.attackedThisTurn = true;
+        attacker.hasActed = Boolean(attacker.movedThisTurn);
       }
     }
   });

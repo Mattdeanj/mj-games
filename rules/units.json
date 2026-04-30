@@ -1,16 +1,18 @@
 {
   "carrier": {
-    "hp": 5, "move": 2, "range": 4, "attackDice": 1, "cost": 20,
+    "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 20,
+    "aircraftCapacity": 10,
+    "carriedAircraftTypes": ["plane", "helicopter"],
     "canAttackAir": true, "canAttackSub": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "destroyer": {
-    "hp": 2, "move": 4, "range": 4, "attackDice": 1, "cost": 3,
+    "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 3,
     "isEscort": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "submarine": {
-    "hp": 2, "move": 3, "range": 8, "attackDice": 1, "cost": 5,
+    "hp": 2, "move": 3, "range": 5, "attackDice": 1, "cost": 5,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -18,6 +20,8 @@
     "hp": 3, "move": 3, "cost": 10,
     "waterAttackDice": 1, "waterAttackRange": 1,
     "landAttackDice": 4, "landAttackRange": 1,
+    "aircraftCapacity": 2,
+    "carriedAircraftTypes": ["helicopter"],
     "canCapture": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -32,7 +36,7 @@
     "terrainAllowed": ["water", "island"]
   },
   "tower": {
-    "hp": 2, "range": 5, "attackDice": 1, "cost": 3,
+    "hp": 2, "range": 4, "attackDice": 1, "cost": 3,
     "isStructure": true, "canAttackSub": false, "counterattackDice": 0
   },
   "dock": {
