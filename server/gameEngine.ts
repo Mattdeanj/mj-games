@@ -352,9 +352,7 @@ export function normalizeStructureUnits(state: GameState): GameState {
       return true;
     }
 
-    const island = state.islands.find(
-      (candidate) => candidate.row === unit.row && candidate.col === unit.col,
-    );
+    const island = getIslandAtCell(state, unit.row, unit.col);
 
     if (!island || island.owner !== unit.owner) {
       return false;

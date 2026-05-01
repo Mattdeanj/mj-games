@@ -699,11 +699,24 @@
         width: fit-content;
         max-width: 100%;
         margin: 0 auto;
+        position: relative;
+        overflow: visible;
+        isolation: isolate;
       }
 
       .board-row {
         display: grid;
         gap: 6px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .board-grid-terrain {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        overflow: visible;
       }
 
       .tile {
@@ -720,6 +733,13 @@
         color: #ffffff;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
         overflow: hidden;
+      }
+
+      .tile-top,
+      .tile-structure-area,
+      .tile-unit-area {
+        position: relative;
+        z-index: 2;
       }
 
       .tile.water {
@@ -750,6 +770,19 @@
         background:
           linear-gradient(0deg, rgba(128, 128, 128, 0.34), rgba(128, 128, 128, 0.34)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+      }
+
+      .tile.world-map-water {
+        background:
+          radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.22), transparent 36%),
+          linear-gradient(180deg, #2f71b8 0%, #225895 52%, #1b456e 100%);
+        border-color: rgba(28, 76, 120, 0.82);
+      }
+
+      .tile.world-map-land {
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
       }
 
       .tile.shipyard {
@@ -2266,50 +2299,73 @@
         return pairs.map(([row, col]) => ({ row, col }));
       }
 
-      const WORLD_MAP_TERRITORIES = Object.freeze([
-        { territoryId: 'alaska', territoryName: 'Alaska', territoryAbbr: 'AK', continent: 'north-america', row: 4, col: 2, value: 1, cells: territoryCells([4, 2], [4, 3], [5, 2]) },
-        { territoryId: 'northwest', territoryName: 'Northwest Territory', territoryAbbr: 'NWT', continent: 'north-america', row: 3, col: 4, value: 1, cells: territoryCells([3, 4], [3, 5], [4, 4], [4, 5]) },
-        { territoryId: 'greenland', territoryName: 'Greenland', territoryAbbr: 'GR', continent: 'north-america', row: 2, col: 8, value: 2, cells: territoryCells([2, 8], [2, 9], [3, 8]) },
-        { territoryId: 'alberta', territoryName: 'Alberta', territoryAbbr: 'AB', continent: 'north-america', row: 5, col: 4, value: 1, cells: territoryCells([5, 4], [5, 5]) },
-        { territoryId: 'ontario', territoryName: 'Ontario', territoryAbbr: 'ON', continent: 'north-america', row: 5, col: 6, value: 2, cells: territoryCells([4, 6], [5, 6], [5, 7]) },
-        { territoryId: 'quebec', territoryName: 'Quebec', territoryAbbr: 'QC', continent: 'north-america', row: 4, col: 8, value: 1, cells: territoryCells([4, 8], [5, 8]) },
-        { territoryId: 'western_us', territoryName: 'Western United States', territoryAbbr: 'WUS', continent: 'north-america', row: 6, col: 4, value: 1, cells: territoryCells([6, 4], [6, 5]) },
-        { territoryId: 'eastern_us', territoryName: 'Eastern United States', territoryAbbr: 'EUS', continent: 'north-america', row: 6, col: 6, value: 1, cells: territoryCells([6, 6], [6, 7]) },
-        { territoryId: 'central_america', territoryName: 'Central America', territoryAbbr: 'CA', continent: 'north-america', row: 7, col: 6, value: 1, cells: territoryCells([7, 6], [8, 6]) },
-        { territoryId: 'venezuela', territoryName: 'Venezuela', territoryAbbr: 'VE', continent: 'south-america', row: 9, col: 7, value: 1, cells: territoryCells([9, 7], [10, 7]) },
-        { territoryId: 'peru', territoryName: 'Peru', territoryAbbr: 'PE', continent: 'south-america', row: 11, col: 7, value: 1, cells: territoryCells([11, 7], [12, 7]) },
-        { territoryId: 'brazil', territoryName: 'Brazil', territoryAbbr: 'BR', continent: 'south-america', row: 10, col: 8, value: 2, cells: territoryCells([10, 8], [11, 8], [11, 9]) },
-        { territoryId: 'argentina', territoryName: 'Argentina', territoryAbbr: 'AR', continent: 'south-america', row: 13, col: 8, value: 1, cells: territoryCells([13, 8], [14, 8]) },
-        { territoryId: 'iceland', territoryName: 'Iceland', territoryAbbr: 'IC', continent: 'europe', row: 4, col: 11, value: 1, cells: territoryCells([4, 11]) },
-        { territoryId: 'scandinavia', territoryName: 'Scandinavia', territoryAbbr: 'SC', continent: 'europe', row: 3, col: 13, value: 1, cells: territoryCells([3, 13], [4, 13]) },
-        { territoryId: 'great_britain', territoryName: 'Great Britain', territoryAbbr: 'GB', continent: 'europe', row: 5, col: 11, value: 1, cells: territoryCells([5, 11], [6, 11]) },
-        { territoryId: 'western_europe', territoryName: 'Western Europe', territoryAbbr: 'WE', continent: 'europe', row: 6, col: 12, value: 1, cells: territoryCells([6, 12], [7, 12]) },
-        { territoryId: 'northern_europe', territoryName: 'Northern Europe', territoryAbbr: 'NE', continent: 'europe', row: 5, col: 13, value: 1, cells: territoryCells([5, 13], [6, 13]) },
-        { territoryId: 'southern_europe', territoryName: 'Southern Europe', territoryAbbr: 'SE', continent: 'europe', row: 7, col: 13, value: 1, cells: territoryCells([7, 13], [7, 14]) },
-        { territoryId: 'ukraine', territoryName: 'Ukraine', territoryAbbr: 'UKR', continent: 'europe', row: 5, col: 15, value: 2, cells: territoryCells([5, 15], [6, 15], [6, 16]) },
-        { territoryId: 'north_africa', territoryName: 'North Africa', territoryAbbr: 'NAF', continent: 'africa', row: 9, col: 12, value: 2, cells: territoryCells([9, 12], [9, 13], [9, 14]) },
-        { territoryId: 'egypt', territoryName: 'Egypt', territoryAbbr: 'EG', continent: 'africa', row: 8, col: 15, value: 1, cells: territoryCells([8, 15], [9, 15]) },
-        { territoryId: 'east_africa', territoryName: 'East Africa', territoryAbbr: 'EAF', continent: 'africa', row: 10, col: 15, value: 2, cells: territoryCells([10, 15], [11, 15], [11, 16]) },
-        { territoryId: 'congo', territoryName: 'Congo', territoryAbbr: 'CG', continent: 'africa', row: 11, col: 13, value: 1, cells: territoryCells([11, 13], [12, 13]) },
-        { territoryId: 'south_africa', territoryName: 'South Africa', territoryAbbr: 'SAF', continent: 'africa', row: 13, col: 14, value: 2, cells: territoryCells([13, 14], [14, 14], [14, 15]) },
-        { territoryId: 'madagascar', territoryName: 'Madagascar', territoryAbbr: 'MD', continent: 'africa', row: 13, col: 17, value: 1, cells: territoryCells([13, 17]) },
-        { territoryId: 'ural', territoryName: 'Ural', territoryAbbr: 'UR', continent: 'asia', row: 4, col: 18, value: 1, cells: territoryCells([4, 18], [5, 18]) },
-        { territoryId: 'siberia', territoryName: 'Siberia', territoryAbbr: 'SI', continent: 'asia', row: 3, col: 20, value: 2, cells: territoryCells([3, 20], [4, 20], [4, 21]) },
-        { territoryId: 'yakutsk', territoryName: 'Yakutsk', territoryAbbr: 'YA', continent: 'asia', row: 2, col: 23, value: 1, cells: territoryCells([2, 23]) },
-        { territoryId: 'kamchatka', territoryName: 'Kamchatka', territoryAbbr: 'KA', continent: 'asia', row: 4, col: 24, value: 2, cells: territoryCells([4, 24], [5, 24]) },
-        { territoryId: 'irkutsk', territoryName: 'Irkutsk', territoryAbbr: 'IR', continent: 'asia', row: 5, col: 21, value: 1, cells: territoryCells([5, 21], [5, 22]) },
-        { territoryId: 'mongolia', territoryName: 'Mongolia', territoryAbbr: 'MO', continent: 'asia', row: 6, col: 21, value: 1, cells: territoryCells([6, 21], [6, 22]) },
-        { territoryId: 'japan', territoryName: 'Japan', territoryAbbr: 'JP', continent: 'asia', row: 7, col: 24, value: 1, cells: territoryCells([7, 24]) },
-        { territoryId: 'afghanistan', territoryName: 'Afghanistan', territoryAbbr: 'AFG', continent: 'asia', row: 7, col: 17, value: 1, cells: territoryCells([7, 17], [7, 18]) },
-        { territoryId: 'middle_east', territoryName: 'Middle East', territoryAbbr: 'ME', continent: 'asia', row: 8, col: 16, value: 1, cells: territoryCells([8, 16], [8, 17]) },
-        { territoryId: 'india', territoryName: 'India', territoryAbbr: 'IN', continent: 'asia', row: 9, col: 18, value: 1, cells: territoryCells([9, 18], [10, 18]) },
-        { territoryId: 'china', territoryName: 'China', territoryAbbr: 'CH', continent: 'asia', row: 7, col: 20, value: 2, cells: territoryCells([7, 20], [8, 20], [8, 21]) },
-        { territoryId: 'siam', territoryName: 'Siam', territoryAbbr: 'SM', continent: 'asia', row: 10, col: 20, value: 1, cells: territoryCells([10, 20]) },
-        { territoryId: 'indonesia', territoryName: 'Indonesia', territoryAbbr: 'ID', continent: 'australia', row: 12, col: 21, value: 1, cells: territoryCells([12, 21]) },
-        { territoryId: 'new_guinea', territoryName: 'New Guinea', territoryAbbr: 'NG', continent: 'australia', row: 12, col: 23, value: 1, cells: territoryCells([12, 23]) },
-        { territoryId: 'western_australia', territoryName: 'Western Australia', territoryAbbr: 'WA', continent: 'australia', row: 14, col: 21, value: 1, cells: territoryCells([14, 21], [15, 21]) },
-        { territoryId: 'eastern_australia', territoryName: 'Eastern Australia', territoryAbbr: 'EA', continent: 'australia', row: 14, col: 23, value: 1, cells: territoryCells([14, 23], [15, 23]) },
+      const RAW_WORLD_MAP_TERRITORIES = Object.freeze([
+        { territoryId: 'alaska', territoryName: 'Alaska', territoryAbbr: 'AK', continent: 'north-america', row: 5, col: 2, value: 1, cells: territoryCells([4, 2], [4, 3], [5, 2], [5, 3], [6, 2]) },
+        { territoryId: 'northwest', territoryName: 'Northwest Territory', territoryAbbr: 'NWT', continent: 'north-america', row: 3, col: 4, value: 1, cells: territoryCells([3, 4], [3, 5], [3, 6], [4, 4], [4, 5], [4, 6]) },
+        { territoryId: 'greenland', territoryName: 'Greenland', territoryAbbr: 'GR', continent: 'north-america', row: 2, col: 8, value: 2, cells: territoryCells([2, 8], [2, 9], [2, 10], [3, 8], [3, 9], [4, 9]) },
+        { territoryId: 'alberta', territoryName: 'Alberta', territoryAbbr: 'AB', continent: 'north-america', row: 5, col: 4, value: 1, cells: territoryCells([5, 4], [5, 5], [6, 4], [6, 5]) },
+        { territoryId: 'ontario', territoryName: 'Ontario', territoryAbbr: 'ON', continent: 'north-america', row: 5, col: 6, value: 2, cells: territoryCells([5, 6], [5, 7], [6, 6], [6, 7], [6, 8]) },
+        { territoryId: 'quebec', territoryName: 'Quebec', territoryAbbr: 'QC', continent: 'north-america', row: 4, col: 8, value: 1, cells: territoryCells([4, 8], [4, 9], [5, 8], [5, 9], [6, 9]) },
+        { territoryId: 'western_us', territoryName: 'Western United States', territoryAbbr: 'WUS', continent: 'north-america', row: 7, col: 4, value: 1, cells: territoryCells([7, 4], [7, 5], [8, 4], [8, 5], [8, 6]) },
+        { territoryId: 'eastern_us', territoryName: 'Eastern United States', territoryAbbr: 'EUS', continent: 'north-america', row: 7, col: 6, value: 1, cells: territoryCells([7, 6], [7, 7], [7, 8], [8, 7], [8, 8]) },
+        { territoryId: 'central_america', territoryName: 'Central America', territoryAbbr: 'CA', continent: 'north-america', row: 9, col: 6, value: 1, cells: territoryCells([9, 6], [9, 7], [10, 7], [10, 8], [11, 8], [12, 8], [12, 9], [13, 9]) },
+        { territoryId: 'venezuela', territoryName: 'Venezuela', territoryAbbr: 'VE', continent: 'south-america', row: 12, col: 9, value: 1, cells: territoryCells([12, 9], [12, 10], [13, 9], [13, 10]) },
+        { territoryId: 'peru', territoryName: 'Peru', territoryAbbr: 'PE', continent: 'south-america', row: 14, col: 9, value: 1, cells: territoryCells([14, 9], [14, 10], [15, 9], [16, 9]) },
+        { territoryId: 'brazil', territoryName: 'Brazil', territoryAbbr: 'BR', continent: 'south-america', row: 13, col: 11, value: 2, cells: territoryCells([13, 11], [14, 11], [14, 12], [15, 11], [15, 12]) },
+        { territoryId: 'argentina', territoryName: 'Argentina', territoryAbbr: 'AR', continent: 'south-america', row: 16, col: 10, value: 1, cells: territoryCells([16, 10], [17, 10], [18, 10], [18, 11]) },
+        { territoryId: 'iceland', territoryName: 'Iceland', territoryAbbr: 'IC', continent: 'europe', row: 4, col: 13, value: 1, cells: territoryCells([4, 13], [4, 14]) },
+        { territoryId: 'scandinavia', territoryName: 'Scandinavia', territoryAbbr: 'SC', continent: 'europe', row: 3, col: 16, value: 1, cells: territoryCells([3, 16], [4, 16], [4, 17], [5, 16]) },
+        { territoryId: 'great_britain', territoryName: 'Great Britain', territoryAbbr: 'GB', continent: 'europe', row: 6, col: 13, value: 1, cells: territoryCells([6, 13], [6, 14], [7, 13]) },
+        { territoryId: 'western_europe', territoryName: 'Western Europe', territoryAbbr: 'WE', continent: 'europe', row: 8, col: 14, value: 1, cells: territoryCells([8, 14], [8, 15], [9, 14]) },
+        { territoryId: 'northern_europe', territoryName: 'Northern Europe', territoryAbbr: 'NE', continent: 'europe', row: 6, col: 15, value: 1, cells: territoryCells([6, 15], [6, 16], [7, 15], [7, 16]) },
+        { territoryId: 'southern_europe', territoryName: 'Southern Europe', territoryAbbr: 'SE', continent: 'europe', row: 8, col: 16, value: 1, cells: territoryCells([8, 16], [8, 17], [9, 16], [9, 17]) },
+        { territoryId: 'ukraine', territoryName: 'Ukraine', territoryAbbr: 'UKR', continent: 'europe', row: 5, col: 18, value: 2, cells: territoryCells([5, 18], [6, 18], [6, 19], [7, 18], [7, 19]) },
+        { territoryId: 'north_africa', territoryName: 'North Africa', territoryAbbr: 'NAF', continent: 'africa', row: 10, col: 14, value: 2, cells: territoryCells([10, 14], [10, 15], [10, 16], [11, 14], [11, 15], [11, 16]) },
+        { territoryId: 'egypt', territoryName: 'Egypt', territoryAbbr: 'EG', continent: 'africa', row: 10, col: 17, value: 1, cells: territoryCells([10, 17], [10, 18], [11, 17]) },
+        { territoryId: 'east_africa', territoryName: 'East Africa', territoryAbbr: 'EAF', continent: 'africa', row: 12, col: 17, value: 2, cells: territoryCells([12, 17], [12, 18], [13, 17], [13, 18], [14, 18]) },
+        { territoryId: 'congo', territoryName: 'Congo', territoryAbbr: 'CG', continent: 'africa', row: 13, col: 15, value: 1, cells: territoryCells([13, 15], [13, 16], [14, 15], [14, 16]) },
+        { territoryId: 'south_africa', territoryName: 'South Africa', territoryAbbr: 'SAF', continent: 'africa', row: 15, col: 15, value: 2, cells: territoryCells([15, 15], [15, 16], [16, 15], [16, 16], [17, 16]) },
+        { territoryId: 'madagascar', territoryName: 'Madagascar', territoryAbbr: 'MD', continent: 'africa', row: 15, col: 19, value: 1, cells: territoryCells([15, 19], [16, 19]) },
+        { territoryId: 'ural', territoryName: 'Ural', territoryAbbr: 'UR', continent: 'asia', row: 5, col: 20, value: 1, cells: territoryCells([5, 20], [5, 21], [6, 20], [6, 21]) },
+        { territoryId: 'siberia', territoryName: 'Siberia', territoryAbbr: 'SI', continent: 'asia', row: 3, col: 22, value: 2, cells: territoryCells([3, 22], [3, 23], [4, 22], [4, 23], [5, 22], [5, 23]) },
+        { territoryId: 'yakutsk', territoryName: 'Yakutsk', territoryAbbr: 'YA', continent: 'asia', row: 3, col: 25, value: 1, cells: territoryCells([3, 25], [3, 26], [4, 25]) },
+        { territoryId: 'kamchatka', territoryName: 'Kamchatka', territoryAbbr: 'KA', continent: 'asia', row: 4, col: 27, value: 2, cells: territoryCells([4, 27], [4, 28], [5, 27], [5, 28], [6, 28]) },
+        { territoryId: 'irkutsk', territoryName: 'Irkutsk', territoryAbbr: 'IR', continent: 'asia', row: 6, col: 23, value: 1, cells: territoryCells([6, 23], [6, 24], [7, 23]) },
+        { territoryId: 'mongolia', territoryName: 'Mongolia', territoryAbbr: 'MO', continent: 'asia', row: 7, col: 24, value: 1, cells: territoryCells([7, 24], [7, 25], [8, 24], [8, 25]) },
+        { territoryId: 'japan', territoryName: 'Japan', territoryAbbr: 'JP', continent: 'asia', row: 8, col: 27, value: 1, cells: territoryCells([8, 27], [9, 27]) },
+        { territoryId: 'afghanistan', territoryName: 'Afghanistan', territoryAbbr: 'AFG', continent: 'asia', row: 8, col: 20, value: 1, cells: territoryCells([8, 20], [8, 21], [9, 20], [9, 21]) },
+        { territoryId: 'middle_east', territoryName: 'Middle East', territoryAbbr: 'ME', continent: 'asia', row: 10, col: 19, value: 1, cells: territoryCells([10, 19], [10, 20], [11, 19], [11, 20]) },
+        { territoryId: 'india', territoryName: 'India', territoryAbbr: 'IN', continent: 'asia', row: 10, col: 21, value: 1, cells: territoryCells([10, 21], [10, 22], [11, 21], [11, 22], [12, 21], [12, 22]) },
+        { territoryId: 'china', territoryName: 'China', territoryAbbr: 'CH', continent: 'asia', row: 8, col: 22, value: 2, cells: territoryCells([8, 22], [8, 23], [8, 24], [9, 22], [9, 23], [9, 24], [10, 23], [10, 24], [11, 23]) },
+        { territoryId: 'siam', territoryName: 'Siam', territoryAbbr: 'SM', continent: 'asia', row: 12, col: 23, value: 1, cells: territoryCells([12, 23], [13, 23], [13, 24]) },
+        { territoryId: 'indonesia', territoryName: 'Indonesia', territoryAbbr: 'ID', continent: 'australia', row: 14, col: 24, value: 1, cells: territoryCells([14, 24], [14, 25]) },
+        { territoryId: 'new_guinea', territoryName: 'New Guinea', territoryAbbr: 'NG', continent: 'australia', row: 15, col: 26, value: 1, cells: territoryCells([15, 26], [15, 27]) },
+        { territoryId: 'western_australia', territoryName: 'Western Australia', territoryAbbr: 'WA', continent: 'australia', row: 17, col: 24, value: 1, cells: territoryCells([17, 24], [17, 25], [18, 24], [18, 25]) },
+        { territoryId: 'eastern_australia', territoryName: 'Eastern Australia', territoryAbbr: 'EA', continent: 'australia', row: 17, col: 26, value: 1, cells: territoryCells([17, 26], [17, 27], [18, 26], [18, 27], [19, 27]) },
       ]);
+
+      const WORLD_MAP_CONTINENT_ROW_OFFSETS = Object.freeze({
+        'north-america': 1,
+        'south-america': 3,
+        europe: 2,
+        africa: 5,
+        asia: 2,
+        australia: 8,
+      });
+
+      function offsetMapIslandRows(island, rowOffset) {
+        return {
+          ...island,
+          row: island.row + rowOffset,
+          cells: island.cells?.map((cell) => ({ row: cell.row + rowOffset, col: cell.col })) ?? [],
+        };
+      }
+
+      const WORLD_MAP_TERRITORIES = Object.freeze(
+        RAW_WORLD_MAP_TERRITORIES.map((island) =>
+          offsetMapIslandRows(island, WORLD_MAP_CONTINENT_ROW_OFFSETS[island.continent] ?? 0),
+        ),
+      );
       let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
       let customBoardDraft = [];
       let pendingCustomBoardAction = null;
@@ -2434,13 +2490,13 @@
         const normalizedSettings = normalizeGameSetupSettings(settings);
 
         if (normalizedSettings.boardLayoutMode === 'world_map') {
-          const centerRow = 14;
+          const centerRow = 17;
           const leftCol = 1;
-          const rightCol = 26;
+          const rightCol = 32;
 
           return {
             ...currentMapData,
-            gridSize: 28,
+            gridSize: 34,
             islands: WORLD_MAP_TERRITORIES.map((island) => ({
               ...island,
               cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
@@ -2605,6 +2661,364 @@
         asia: '#7fcb76',
         australia: '#9d47c6',
       });
+
+      const WORLD_MAP_RENDER_CONFIG = Object.freeze({
+        padding: 8,
+        coastInsetRatio: 0.08,
+        coastBulgeRatio: 0.18,
+        cornerRatio: 0.2,
+      });
+
+      function createSvgElement(tagName, attributes = {}) {
+        const element = document.createElementNS('http://www.w3.org/2000/svg', tagName);
+        Object.entries(attributes).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) {
+            element.setAttribute(key, String(value));
+          }
+        });
+        return element;
+      }
+
+      function getWorldMapTileSize() {
+        return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tile-size')) || 64;
+      }
+
+      function clampColorChannel(value) {
+        return Math.max(0, Math.min(255, Math.round(value)));
+      }
+
+      function hexToRgb(hex) {
+        const normalized = hex.replace('#', '');
+        const safeHex = normalized.length === 3
+          ? normalized.split('').map((char) => `${char}${char}`).join('')
+          : normalized;
+        return {
+          r: Number.parseInt(safeHex.slice(0, 2), 16),
+          g: Number.parseInt(safeHex.slice(2, 4), 16),
+          b: Number.parseInt(safeHex.slice(4, 6), 16),
+        };
+      }
+
+      function rgbToHex({ r, g, b }) {
+        return `#${[r, g, b].map((value) => clampColorChannel(value).toString(16).padStart(2, '0')).join('')}`;
+      }
+
+      function mixHexColors(baseHex, targetHex, amount) {
+        const base = hexToRgb(baseHex);
+        const target = hexToRgb(targetHex);
+        return rgbToHex({
+          r: base.r + (target.r - base.r) * amount,
+          g: base.g + (target.g - base.g) * amount,
+          b: base.b + (target.b - base.b) * amount,
+        });
+      }
+
+      function shadeHexColor(hex, amount) {
+        return amount >= 0
+          ? mixHexColors(hex, '#ffffff', amount)
+          : mixHexColors(hex, '#111111', Math.abs(amount));
+      }
+
+      function hashText(text) {
+        let hash = 0;
+        for (let index = 0; index < text.length; index += 1) {
+          hash = ((hash << 5) - hash) + text.charCodeAt(index);
+          hash |= 0;
+        }
+        return Math.abs(hash);
+      }
+
+      function getWorldMapTerritoryColor(island) {
+        const continentBase = WORLD_MAP_CONTINENT_COLORS[island.continent] || '#75a667';
+        const variance = ((hashText(island.territoryId || island.territoryName || `${island.row},${island.col}`) % 5) - 2) * 0.045;
+        const variedBase = shadeHexColor(continentBase, variance);
+        if (island.owner === 1) {
+          return mixHexColors(variedBase, '#161616', 0.18);
+        }
+        if (island.owner === 2) {
+          return mixHexColors(variedBase, '#ebe7df', 0.22);
+        }
+        return variedBase;
+      }
+
+      function getWorldMapBorderColor(island, isCoast) {
+        const base = getWorldMapTerritoryColor(island);
+        return isCoast ? shadeHexColor(base, -0.48) : shadeHexColor(base, -0.34);
+      }
+
+      function getWorldMapTerritoryLookup(state) {
+        const lookup = new Map();
+        state.islands.forEach((island) => {
+          getIslandCells(island).forEach((cell) => {
+            lookup.set(getTileKey(cell.row, cell.col), island);
+          });
+        });
+        return lookup;
+      }
+
+      function createWorldMapCellPath(x, y, size, neighbors) {
+        const inset = size * WORLD_MAP_RENDER_CONFIG.coastInsetRatio;
+        const bulge = size * WORLD_MAP_RENDER_CONFIG.coastBulgeRatio;
+        const corner = size * WORLD_MAP_RENDER_CONFIG.cornerRatio;
+
+        const topY = neighbors.n ? y : y + inset;
+        const rightX = neighbors.e ? x + size : x + size - inset;
+        const bottomY = neighbors.s ? y + size : y + size - inset;
+        const leftX = neighbors.w ? x : x + inset;
+
+        const topLeftX = neighbors.w ? x : x + corner;
+        const topRightX = neighbors.e ? x + size : x + size - corner;
+        const rightTopY = neighbors.n ? y : y + corner;
+        const rightBottomY = neighbors.s ? y + size : y + size - corner;
+        const bottomRightX = neighbors.e ? x + size : x + size - corner;
+        const bottomLeftX = neighbors.w ? x : x + corner;
+        const leftBottomY = neighbors.s ? y + size : y + size - corner;
+        const leftTopY = neighbors.n ? y : y + corner;
+
+        const topEdge = neighbors.n
+          ? `L ${topRightX} ${topY}`
+          : `Q ${x + (size / 2)} ${y - bulge} ${topRightX} ${topY}`;
+        const rightEdge = neighbors.e
+          ? `L ${rightX} ${rightBottomY}`
+          : `Q ${x + size + bulge} ${y + (size / 2)} ${rightX} ${rightBottomY}`;
+        const bottomEdge = neighbors.s
+          ? `L ${bottomLeftX} ${bottomY}`
+          : `Q ${x + (size / 2)} ${y + size + bulge} ${bottomLeftX} ${bottomY}`;
+        const leftEdge = neighbors.w
+          ? `L ${leftX} ${leftTopY}`
+          : `Q ${x - bulge} ${y + (size / 2)} ${leftX} ${leftTopY}`;
+
+        return [
+          `M ${topLeftX} ${topY}`,
+          topEdge,
+          `Q ${rightX} ${topY} ${rightX} ${rightTopY}`,
+          rightEdge,
+          `Q ${rightX} ${bottomY} ${bottomRightX} ${bottomY}`,
+          bottomEdge,
+          `Q ${leftX} ${bottomY} ${leftX} ${leftBottomY}`,
+          leftEdge,
+          `Q ${leftX} ${topY} ${topLeftX} ${topY}`,
+          'Z',
+        ].join(' ');
+      }
+
+      function createWorldMapTerrainOverlay(state) {
+        const tileSize = getWorldMapTileSize();
+        const padding = WORLD_MAP_RENDER_CONFIG.padding;
+        const width = (state.grid.length * tileSize) + (padding * 2);
+        const height = (state.grid.length * tileSize) + (padding * 2);
+        const territoryLookup = getWorldMapTerritoryLookup(state);
+
+        const svg = createSvgElement('svg', {
+          class: 'board-grid-terrain',
+          viewBox: `0 0 ${width} ${height}`,
+          width,
+          height,
+          preserveAspectRatio: 'none',
+          'aria-hidden': 'true',
+        });
+
+        const defs = createSvgElement('defs');
+        const shadowFilter = createSvgElement('filter', {
+          id: 'world-map-shadow',
+          x: '-20%',
+          y: '-20%',
+          width: '140%',
+          height: '140%',
+        });
+        shadowFilter.append(
+          createSvgElement('feDropShadow', {
+            dx: '0',
+            dy: '3',
+            stdDeviation: '3',
+            'flood-color': 'rgba(12, 24, 36, 0.28)',
+          }),
+        );
+        defs.append(shadowFilter);
+        svg.append(defs);
+
+        const glowBackdrop = createSvgElement('rect', {
+          x: 0,
+          y: 0,
+          width,
+          height,
+          rx: 20,
+          fill: 'rgba(16, 36, 58, 0.08)',
+        });
+        svg.append(glowBackdrop);
+
+        const fillLayer = createSvgElement('g', { filter: 'url(#world-map-shadow)' });
+        const borderLayer = createSvgElement('g');
+
+        state.islands.forEach((island) => {
+          const fill = getWorldMapTerritoryColor(island);
+          const coastStroke = getWorldMapBorderColor(island, true);
+          const territoryStroke = getWorldMapBorderColor(island, false);
+          const highlight = mixHexColors(fill, '#ffffff', 0.18);
+          const blobInsetX = tileSize * 0.08;
+          const blobInsetY = tileSize * 0.1;
+          const blobWidth = tileSize - (blobInsetX * 2);
+          const blobHeight = tileSize - (blobInsetY * 2);
+          const blobRadius = tileSize * 0.28;
+          const bridgeThickness = tileSize * 0.48;
+          const bridgeInset = (tileSize - bridgeThickness) / 2;
+
+          getIslandCells(island).forEach((cell) => {
+            const x = padding + (cell.col * tileSize);
+            const y = padding + (cell.row * tileSize);
+            const neighbors = {
+              n: islandContainsCell(island, cell.row - 1, cell.col),
+              e: islandContainsCell(island, cell.row, cell.col + 1),
+              s: islandContainsCell(island, cell.row + 1, cell.col),
+              w: islandContainsCell(island, cell.row, cell.col - 1),
+            };
+
+            fillLayer.append(
+              createSvgElement('rect', {
+                x: x + blobInsetX,
+                y: y + blobInsetY,
+                width: blobWidth,
+                height: blobHeight,
+                rx: blobRadius,
+                fill,
+              }),
+            );
+
+            fillLayer.append(
+              createSvgElement('ellipse', {
+                cx: x + (tileSize * 0.48),
+                cy: y + (tileSize * 0.34),
+                rx: tileSize * 0.2,
+                ry: tileSize * 0.11,
+                fill: highlight,
+                opacity: 0.18,
+              }),
+            );
+
+            if (neighbors.e) {
+              fillLayer.append(
+                createSvgElement('rect', {
+                  x: x + (tileSize / 2),
+                  y: y + bridgeInset,
+                  width: (tileSize / 2) + blobInsetX,
+                  height: bridgeThickness,
+                  rx: tileSize * 0.22,
+                  fill,
+                }),
+              );
+            }
+
+            if (neighbors.s) {
+              fillLayer.append(
+                createSvgElement('rect', {
+                  x: x + bridgeInset,
+                  y: y + (tileSize / 2),
+                  width: bridgeThickness,
+                  height: (tileSize / 2) + blobInsetY,
+                  rx: tileSize * 0.22,
+                  fill,
+                }),
+              );
+            }
+
+            const northIsland = territoryLookup.get(getTileKey(cell.row - 1, cell.col)) || null;
+            const southIsland = territoryLookup.get(getTileKey(cell.row + 1, cell.col)) || null;
+            const eastIsland = territoryLookup.get(getTileKey(cell.row, cell.col + 1)) || null;
+            const westIsland = territoryLookup.get(getTileKey(cell.row, cell.col - 1)) || null;
+
+            if (eastIsland && eastIsland.territoryId !== island.territoryId) {
+              fillLayer.append(
+                createSvgElement('rect', {
+                  x: x + (tileSize / 2),
+                  y: y + bridgeInset,
+                  width: (tileSize / 2) + blobInsetX,
+                  height: bridgeThickness,
+                  rx: tileSize * 0.22,
+                  fill: mixHexColors(fill, getWorldMapTerritoryColor(eastIsland), 0.5),
+                  opacity: 0.98,
+                }),
+              );
+            }
+
+            if (southIsland && southIsland.territoryId !== island.territoryId) {
+              fillLayer.append(
+                createSvgElement('rect', {
+                  x: x + bridgeInset,
+                  y: y + (tileSize / 2),
+                  width: bridgeThickness,
+                  height: (tileSize / 2) + blobInsetY,
+                  rx: tileSize * 0.22,
+                  fill: mixHexColors(fill, getWorldMapTerritoryColor(southIsland), 0.5),
+                  opacity: 0.98,
+                }),
+              );
+            }
+
+            if (!eastIsland || eastIsland.territoryId !== island.territoryId) {
+              borderLayer.append(
+                createSvgElement('line', {
+                  x1: x + tileSize,
+                  y1: y + 4,
+                  x2: x + tileSize,
+                  y2: y + tileSize - 4,
+                  stroke: eastIsland ? territoryStroke : coastStroke,
+                  'stroke-width': eastIsland ? 1.8 : 2.8,
+                  'stroke-linecap': 'round',
+                  opacity: eastIsland ? 0.72 : 0.88,
+                }),
+              );
+            }
+
+            if (!southIsland || southIsland.territoryId !== island.territoryId) {
+              borderLayer.append(
+                createSvgElement('line', {
+                  x1: x + 4,
+                  y1: y + tileSize,
+                  x2: x + tileSize - 4,
+                  y2: y + tileSize,
+                  stroke: southIsland ? territoryStroke : coastStroke,
+                  'stroke-width': southIsland ? 1.8 : 2.8,
+                  'stroke-linecap': 'round',
+                  opacity: southIsland ? 0.72 : 0.88,
+                }),
+              );
+            }
+
+            if (!northIsland) {
+              borderLayer.append(
+                createSvgElement('line', {
+                  x1: x + 4,
+                  y1: y,
+                  x2: x + tileSize - 4,
+                  y2: y,
+                  stroke: coastStroke,
+                  'stroke-width': 2.8,
+                  'stroke-linecap': 'round',
+                  opacity: 0.88,
+                }),
+              );
+            }
+
+            if (!westIsland) {
+              borderLayer.append(
+                createSvgElement('line', {
+                  x1: x,
+                  y1: y + 4,
+                  x2: x,
+                  y2: y + tileSize - 4,
+                  stroke: coastStroke,
+                  'stroke-width': 2.8,
+                  'stroke-linecap': 'round',
+                  opacity: 0.88,
+                }),
+              );
+            }
+          });
+        });
+
+        svg.append(fillLayer, borderLayer);
+        return svg;
+      }
 
       function isKingOfTheHillMode(state) {
         return state?.objectiveMode === 'king_of_hill';
@@ -6991,7 +7405,7 @@
         const boardableTransports = getBoardableTransportsForSeal(selectedUnit, state);
         const sealTargets = getSealDeploymentTargetsForUnit(selectedUnit, state);
         const focusedCapturableIsland = focusedTile
-          ? capturableIslands.find((island) => island.row === focusedTile.row && island.col === focusedTile.col)
+          ? capturableIslands.find((island) => islandContainsCell(island, focusedTile.row, focusedTile.col))
           : null;
         const focusedSealTarget = focusedTile
           ? sealTargets.find((target) => target.row === focusedTile.row && target.col === focusedTile.col)
@@ -7135,6 +7549,9 @@
 
         boardGrid.style.gap = isWorldMap ? '0px' : '6px';
         boardGrid.style.padding = isWorldMap ? '8px' : '10px';
+        boardGrid.style.background = isWorldMap
+          ? 'radial-gradient(circle at top, rgba(255,255,255,0.18), transparent 42%), linear-gradient(180deg, rgba(18, 48, 76, 0.78), rgba(9, 31, 52, 0.92))'
+          : 'rgba(255, 255, 255, 0.32)';
 
         const rows = Array.from({ length: gridSize }, (_, rowIndex) => {
           const rowElement = document.createElement('div');
@@ -7166,6 +7583,13 @@
             const isSealTarget = sealTargetKeys.has(tileKey);
 
             tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
+            if (isWorldMap) {
+              tile.classList.add(state.grid[rowIndex][colIndex] === 1 ? 'world-map-land' : 'world-map-water');
+              tile.style.setProperty('--tile-base-background', 'transparent');
+            } else {
+              tile.classList.remove('world-map-land', 'world-map-water');
+              tile.style.removeProperty('--tile-base-background');
+            }
             if (shipyardOwner) {
               tile.classList.add('shipyard');
             }
@@ -7173,23 +7597,16 @@
               tile.classList.add(`owned-player-${island.owner}`);
             }
             if (isWorldMap && island) {
-              const sameNorth = islandContainsCell(island, rowIndex - 1, colIndex);
-              const sameSouth = islandContainsCell(island, rowIndex + 1, colIndex);
-              const sameWest = islandContainsCell(island, rowIndex, colIndex - 1);
-              const sameEast = islandContainsCell(island, rowIndex, colIndex + 1);
-              const continentColor = WORLD_MAP_CONTINENT_COLORS[island.continent] || '#5d9b56';
-              tile.style.background = island.owner === 1
-                ? `linear-gradient(rgba(16, 16, 16, 0.24), rgba(16, 16, 16, 0.24)), ${continentColor}`
-                : island.owner === 2
-                  ? `linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18)), ${continentColor}`
-                  : continentColor;
-              tile.style.borderRadius = '8px';
-              tile.style.borderTopColor = sameNorth ? continentColor : 'rgba(41, 49, 34, 0.75)';
-              tile.style.borderBottomColor = sameSouth ? continentColor : 'rgba(41, 49, 34, 0.75)';
-              tile.style.borderLeftColor = sameWest ? continentColor : 'rgba(41, 49, 34, 0.75)';
-              tile.style.borderRightColor = sameEast ? continentColor : 'rgba(41, 49, 34, 0.75)';
-              tile.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,0.16)';
+              tile.style.background = 'transparent';
+              tile.style.borderRadius = '0px';
+              tile.style.borderTopColor = 'transparent';
+              tile.style.borderBottomColor = 'transparent';
+              tile.style.borderLeftColor = 'transparent';
+              tile.style.borderRightColor = 'transparent';
+              tile.style.boxShadow = 'none';
             } else {
+              tile.style.background = '';
+              tile.style.borderRadius = '';
               tile.style.borderTopColor = '';
               tile.style.borderBottomColor = '';
               tile.style.borderLeftColor = '';
@@ -7475,7 +7892,10 @@
           return rowElement;
         });
 
-        boardGrid.replaceChildren(...rows);
+        const nextChildren = isWorldMap
+          ? [createWorldMapTerrainOverlay(state), ...rows]
+          : rows;
+        boardGrid.replaceChildren(...nextChildren);
       }
 
       function renderLog(state) {
