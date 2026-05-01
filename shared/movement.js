@@ -124,6 +124,10 @@
       return true;
     }
 
+    if (getUnitRule(unit, unitRules).supportRangeExempt) {
+      return true;
+    }
+
     return (
       hasFriendlyShipyardSupport(unit, row, col, state) ||
       hasCompatibleSupportShip(unit, row, col, state, unitRules)

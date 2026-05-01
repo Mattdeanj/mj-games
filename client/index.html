@@ -470,6 +470,27 @@
         background: rgba(16, 36, 58, 0.06);
       }
 
+      .unit-reference-special {
+        display: grid;
+        gap: 4px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgba(16, 36, 58, 0.05);
+      }
+
+      .unit-reference-special strong {
+        font-size: 0.74rem;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: rgba(16, 36, 58, 0.72);
+      }
+
+      .unit-reference-special span {
+        font-size: 0.76rem;
+        line-height: 1.35;
+        color: rgba(16, 36, 58, 0.92);
+      }
+
       .unit-reference-stat strong {
         display: block;
         margin-bottom: 4px;
@@ -1767,6 +1788,29 @@
                         <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
                       </span>
                     </label>
+                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="island-density-scarce">
+                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce islands</strong>
+                          <small>Fewer islands overall, with one I3 on each half.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-normal">
+                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal islands</strong>
+                          <small>The default random setup, balanced side-to-side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-dense">
+                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense islands</strong>
+                          <small>More islands overall, while keeping both halves fair.</small>
+                        </span>
+                      </label>
+                    </div>
                     <label class="layout-option" for="board-layout-world-map">
                       <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
                       <span class="layout-option-copy">
@@ -2072,6 +2116,7 @@
         amphibious: 'Amphibious',
         plane: 'Plane',
         helicopter: 'Helicopter',
+        stealth_bomber: 'Stealth Bomber',
         seal: 'SEAL Team',
         tower: 'Tower',
         dock: 'Dock',
@@ -2084,6 +2129,7 @@
         amphibious: 'AP',
         plane: 'PL',
         helicopter: 'HE',
+        stealth_bomber: 'SB',
         seal: 'SE',
         tower: 'TW',
         dock: 'DK',
@@ -2191,6 +2237,10 @@
       const objectiveModeKingOfHillRadio = document.getElementById('objective-mode-king-of-hill');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
+      const randomDensityControls = document.getElementById('random-density-controls');
+      const islandDensityScarceRadio = document.getElementById('island-density-scarce');
+      const islandDensityNormalRadio = document.getElementById('island-density-normal');
+      const islandDensityDenseRadio = document.getElementById('island-density-dense');
       const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
@@ -2291,6 +2341,7 @@
         boardLayoutMode: 'random',
         randomizeTerrain: true,
         objectiveMode: 'carrier_elimination',
+        islandDensity: 'normal',
         customIslandCells: [],
         opponentType: 'human',
         cpuDifficulty: 'medium',
@@ -2461,6 +2512,10 @@
           settings?.cpuDifficulty === 'easy' || settings?.cpuDifficulty === 'hard'
             ? settings.cpuDifficulty
             : 'medium';
+        const islandDensity =
+          settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
+            ? settings.islandDensity
+            : 'normal';
         const customIslandCells = Array.isArray(settings?.customIslandCells)
           ? settings.customIslandCells
             .filter((cell) => Number.isInteger(cell?.row) && Number.isInteger(cell?.col))
@@ -2472,6 +2527,7 @@
           boardLayoutMode,
           randomizeTerrain: boardLayoutMode === 'random',
           objectiveMode,
+          islandDensity,
           customIslandCells,
           opponentType,
           cpuDifficulty,
@@ -2531,7 +2587,10 @@
         return {
           ...currentMapData,
           islands: [],
-          shipyards: [],
+          shipyards: [
+            { player: 1, row: centerRow, col: leftCol },
+            { player: 2, row: centerRow, col: rightCol },
+          ],
           startingResources: 30,
           startingUnits: {
             player1: currentMapData.startingUnits.player1.map((entry) => ({
@@ -3081,6 +3140,13 @@
           boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
         }
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
+        randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
+        islandDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
+        islandDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
+        islandDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
+        islandDensityScarceRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityNormalRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
@@ -3470,7 +3536,12 @@
         const centerRow = Math.floor(map.gridSize / 2);
         const centerCol = Math.floor(map.gridSize / 2);
         const centerKey = `${centerRow},${centerCol}`;
-        const sideCount = Math.floor((map.islands.length - 1) / 2);
+        const sideValues = gameSetupSettings.islandDensity === 'scarce'
+          ? [3, 2, 2, 1]
+          : gameSetupSettings.islandDensity === 'dense'
+            ? [3, 2, 2, 2, 2, 1, 1, 1]
+            : [3, 2, 2, 2, 1, 1];
+        const sideCount = sideValues.length;
         const leftCandidates = [];
         const rightCandidates = [];
 
@@ -3492,7 +3563,6 @@
 
         const chosenLeft = shuffleInPlace([...leftCandidates]).slice(0, sideCount);
         const chosenRight = shuffleInPlace([...rightCandidates]).slice(0, sideCount);
-        const sideValues = [3, 2, 2, 2, 1, 1];
         const leftIslands = chosenLeft.map((cell, index) => {
           const value = sideValues[index] ?? 1;
           return { row: cell.row, col: cell.col, value };
@@ -4311,7 +4381,7 @@
             top.className = 'tile-top';
 
             const coords = document.createElement('strong');
-            coords.textContent = `${rowIndex},${colIndex}`;
+            coords.textContent = formatBoardCoordinateLabel(rowIndex, colIndex);
             top.append(coords);
 
             const markers = document.createElement('div');
@@ -4633,6 +4703,10 @@
           return true;
         }
 
+        if (getUnitRule(aircraft).supportRangeExempt) {
+          return true;
+        }
+
         return (
           hasFriendlyShipyardSupport(state, aircraft, row, col) ||
           hasCompatibleSupportShip(state, aircraft, row, col)
@@ -4776,23 +4850,25 @@
 
         function canTargetUnit(attacker, target) {
           const rule = currentUnitRules?.[attacker.type];
+          const targetRule = currentUnitRules?.[target.type];
 
           if (target.dockedOnCarrierId || target.transportedByUnitId) {
             return false;
           }
 
-        if (target.isAircraft && rule?.canAttackAir === false) {
-          return false;
-        }
+          if (target.isAircraft && rule?.canAttackAir === false) {
+            return false;
+          }
 
-        if (target.type === 'submarine') {
-          if (rule?.canAttackSub === false) {
-            return false;
+          if (targetRule?.stealthAdjacentOnly) {
+            if (rule?.canAttackSub === false) {
+              return false;
+            }
+            if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
+              return false;
+            }
           }
-          if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
-            return false;
-          }
-          }
+
           return true;
         }
 
@@ -4830,6 +4906,10 @@
       function canUnitCounterattackAgainst(defender, attacker) {
         const rule = currentUnitRules?.[defender.type];
         if (!rule || getCounterattackDice(defender) === 0) {
+          return false;
+        }
+
+        if (currentUnitRules?.[attacker.type]?.immuneToCounterattack) {
           return false;
         }
 
@@ -7674,7 +7754,7 @@
             } else {
               delete tile.dataset.capturableIsland;
             }
-            if (canInteract(state) && (isMoveTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
+            if (canInteract(state) && (isMoveTarget || isAttackTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
               tile.classList.add('clickable');
             }
             tile.addEventListener('click', (event) => {
@@ -7688,6 +7768,14 @@
                     targetRow: rowIndex,
                     targetCol: colIndex,
                   });
+                }
+              } else if (isAttackTarget) {
+                if (tilePickerUnits.length > 1) {
+                  openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
+                } else if (tileUnits.length === 1) {
+                  handleUnitClick(tileUnits[0]);
+                } else if (tilePickerUnits.length === 1) {
+                  handleUnitClick(tilePickerUnits[0]);
                 }
               } else if (isCapturableTarget) {
                 captureSelectedIsland(rowIndex, colIndex);
@@ -7706,7 +7794,7 @@
             top.className = 'tile-top';
 
             const coords = document.createElement('strong');
-            coords.textContent = `${rowIndex},${colIndex}`;
+            coords.textContent = formatBoardCoordinateLabel(rowIndex, colIndex);
             top.append(coords);
 
             const markers = document.createElement('div');
@@ -7971,6 +8059,75 @@
         return `${rule.attackDice ?? 0}`;
       }
 
+      function formatBoardCoordinateLabel(row, col) {
+        let rowNumber = row + 1;
+        let rowLabel = '';
+
+        while (rowNumber > 0) {
+          const remainder = (rowNumber - 1) % 26;
+          rowLabel = `${String.fromCharCode(65 + remainder)}${rowLabel}`;
+          rowNumber = Math.floor((rowNumber - 1) / 26);
+        }
+
+        return `${rowLabel}${col + 1}`;
+      }
+
+      function getUnitSpecialRuleText(unitType, rule) {
+        const specialRules = [];
+
+        if (unitType === 'carrier') {
+          specialRules.push(`Carries up to ${rule.aircraftCapacity ?? 0} planes or helicopters.`);
+        }
+
+        if (unitType === 'destroyer') {
+          specialRules.push('Can convoy with friendly ships, transport one SEAL Team, and absorbs incoming damage first for friendly units on its tile.');
+        }
+
+        if (unitType === 'submarine') {
+          specialRules.push('Only adjacent enemies can target it, and it cannot attack aircraft.');
+        }
+
+        if (unitType === 'amphibious') {
+          specialRules.push('Captures islands, hits land harder than water, and carries up to 2 helicopters plus 1 SEAL Team.');
+        }
+
+        if (unitType === 'plane') {
+          specialRules.push('Can split move around its attack and must stay within support range of a carrier or shipyard.');
+        }
+
+        if (unitType === 'helicopter') {
+          specialRules.push('Can split move around its attack and must stay within support range of a carrier or amphibious ship.');
+        }
+
+        if (unitType === 'stealth_bomber') {
+          specialRules.push('Can land on carriers, ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, and cannot be counterattacked.');
+        }
+
+        if (unitType === 'seal') {
+          specialRules.push('Boards friendly transports and captures enemy destroyers, amphibious ships, or islands instead of dealing damage.');
+        }
+
+        if (unitType === 'tower') {
+          specialRules.push('Protects its harbor from direct attack and cannot counterattack.');
+        }
+
+        if (unitType === 'dock') {
+          specialRules.push('Controls an island, enables its income, and must be destroyed before the island resets.');
+        }
+
+        if (specialRules.length === 0) {
+          if (rule.isAircraft) {
+            specialRules.push('Aircraft unit.');
+          } else if (rule.isStructure) {
+            specialRules.push('Structure unit.');
+          } else {
+            specialRules.push('Surface combat unit.');
+          }
+        }
+
+        return specialRules.join(' ');
+      }
+
       function renderUnitReference() {
         if (!unitReferenceList) {
           return;
@@ -7988,6 +8145,7 @@
           'amphibious',
           'plane',
           'helicopter',
+          'stealth_bomber',
           'seal',
           'tower',
           'dock',
@@ -8051,7 +8209,18 @@
               stats.append(stat);
             });
 
-            card.append(top, stats);
+            const special = document.createElement('div');
+            special.className = 'unit-reference-special';
+
+            const specialTitle = document.createElement('strong');
+            specialTitle.textContent = 'Special';
+
+            const specialText = document.createElement('span');
+            specialText.textContent = getUnitSpecialRuleText(unitType, rule);
+
+            special.append(specialTitle, specialText);
+
+            card.append(top, stats, special);
             return card;
           });
 
@@ -8181,6 +8350,39 @@
       boardLayoutRandomRadio.addEventListener('change', () => {
         if (boardLayoutRandomRadio.checked) {
           applyBoardLayoutMode('random');
+        }
+      });
+
+      islandDensityScarceRadio.addEventListener('change', () => {
+        if (islandDensityScarceRadio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            islandDensity: 'scarce',
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      islandDensityNormalRadio.addEventListener('change', () => {
+        if (islandDensityNormalRadio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            islandDensity: 'normal',
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      islandDensityDenseRadio.addEventListener('change', () => {
+        if (islandDensityDenseRadio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            islandDensity: 'dense',
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
         }
       });
 

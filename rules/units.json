@@ -1,9 +1,9 @@
 {
   "carrier": {
-    "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 20,
+    "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 15,
     "aircraftCapacity": 10,
     "sealCapacity": 1,
-    "carriedAircraftTypes": ["plane", "helicopter"],
+    "carriedAircraftTypes": ["plane", "helicopter", "stealth_bomber"],
     "canAttackAir": true, "canAttackSub": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -40,8 +40,14 @@
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
     "terrainAllowed": ["water", "island"]
   },
+  "stealth_bomber": {
+    "hp": 1, "move": 6, "range": 1, "attackDice": 2, "cost": 5,
+    "isAircraft": true, "canSplitMove": true, "counterattackDice": 0,
+    "stealthAdjacentOnly": true, "supportRangeExempt": true, "immuneToCounterattack": true,
+    "terrainAllowed": ["water", "island"]
+  },
   "seal": {
-    "hp": 1, "move": 0, "range": 1, "attackDice": 0, "cost": 10,
+    "hp": 1, "move": 0, "range": 1, "attackDice": 0, "cost": 7,
     "counterattackDice": 0,
     "terrainAllowed": ["water", "island"]
   },

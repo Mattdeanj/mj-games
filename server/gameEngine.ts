@@ -465,6 +465,7 @@ function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
 
 export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   const rule = unitRules[attacker.type];
+  const targetRule = unitRules[target.type];
 
   if (target.dockedOnCarrierId || target.transportedByUnitId) {
     return false;
@@ -474,7 +475,7 @@ export function canTargetUnit(attacker: Unit, target: Unit): boolean {
     return false;
   }
 
-  if (target.type === 'submarine') {
+  if (targetRule?.stealthAdjacentOnly) {
     if (rule?.canAttackSub === false) {
       return false;
     }
@@ -548,6 +549,10 @@ function getCounterattackDice(unit: Unit): number {
 function canUnitCounterattackAgainst(defender: Unit, attacker: Unit): boolean {
   const rule = unitRules[defender.type];
   if (!rule || getCounterattackDice(defender) === 0) {
+    return false;
+  }
+
+  if (unitRules[attacker.type]?.immuneToCounterattack) {
     return false;
   }
 

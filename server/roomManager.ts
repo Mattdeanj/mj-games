@@ -73,6 +73,7 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   boardLayoutMode: 'random',
   randomizeTerrain: true,
   objectiveMode: 'carrier_elimination',
+  islandDensity: 'normal',
   customIslandCells: [],
 };
 
@@ -199,7 +200,10 @@ function resolveMapDataForSettings(
   return {
     ...baseMapData,
     islands: [],
-    shipyards: [],
+    shipyards: [
+      { player: 1, row: centerRow, col: leftCol },
+      { player: 2, row: centerRow, col: rightCol },
+    ],
     startingResources: 30,
     startingUnits: {
       player1: baseMapData.startingUnits.player1.map((entry) => ({
@@ -398,6 +402,10 @@ export function normalizeGameSetupSettings(
 
   const objectiveMode =
     normalizedObjectiveMode(settings?.objectiveMode, boardLayoutMode);
+  const islandDensity =
+    settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
+      ? settings.islandDensity
+      : 'normal';
 
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
@@ -405,6 +413,7 @@ export function normalizeGameSetupSettings(
     boardLayoutMode,
     randomizeTerrain: boardLayoutMode === 'random',
     objectiveMode,
+    islandDensity,
     customIslandCells,
   };
 }
@@ -497,13 +506,20 @@ function shuffleInPlace<T>(items: T[], random: () => number): T[] {
 
 function createBalancedRandomIslandLayout(
   map: MapData,
+  density: GameSetupSettings['islandDensity'] = 'normal',
   random: () => number = Math.random,
 ): MapIslandLayout[] {
   const reserved = getReservedStartingKeys(map);
   const centerRow = Math.floor(map.gridSize / 2);
   const centerCol = Math.floor(map.gridSize / 2);
   const centerKey = `${centerRow},${centerCol}`;
-  const sideCount = Math.floor((map.islands.length - 1) / 2);
+  const sideValues =
+    density === 'scarce'
+      ? [3, 2, 2, 1]
+      : density === 'dense'
+        ? [3, 2, 2, 2, 2, 1, 1, 1]
+        : [3, 2, 2, 2, 1, 1];
+  const sideCount = sideValues.length;
   const leftCandidates: Array<{ row: number; col: number }> = [];
   const rightCandidates: Array<{ row: number; col: number }> = [];
 
@@ -530,7 +546,6 @@ function createBalancedRandomIslandLayout(
     throw new Error('Unable to build a balanced random island map.');
   }
 
-  const sideValues = [3, 2, 2, 2, 1, 1];
   const leftIslands = chosenLeft.map((cell, index) => {
     const value = sideValues[index] ?? 1;
     return { row: cell.row, col: cell.col, value };
@@ -614,7 +629,7 @@ export function createIslandLayout(
     return map.islands.map((island) => ({ ...island }));
   }
 
-  return createBalancedRandomIslandLayout(map, random);
+  return createBalancedRandomIslandLayout(map, normalizedSettings.islandDensity, random);
 }
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {

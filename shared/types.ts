@@ -5,6 +5,7 @@ export type UnitType =
   | 'amphibious'
   | 'plane'
   | 'helicopter'
+  | 'stealth_bomber'
   | 'seal'
   | 'tower'
   | 'dock';
@@ -105,6 +106,9 @@ export interface UnitRule {
   aircraftCapacity?: number;
   carriedAircraftTypes?: UnitType[];
   sealCapacity?: number;
+  stealthAdjacentOnly?: boolean;
+  supportRangeExempt?: boolean;
+  immuneToCounterattack?: boolean;
 }
 
 export interface GameConfig {
@@ -123,6 +127,7 @@ export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill';
+  islandDensity?: 'scarce' | 'normal' | 'dense';
   customIslandCells?: Array<{ row: number; col: number }>;
   opponentType?: 'human' | 'cpu';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
