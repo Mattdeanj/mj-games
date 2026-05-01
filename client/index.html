@@ -712,6 +712,7 @@
         padding: 6px;
         border: 2px solid transparent;
         border-radius: 16px;
+        position: relative;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -838,9 +839,48 @@
 
       .tile-unit-area {
         min-height: 0;
+        flex: 1 1 auto;
         display: flex;
         align-items: center;
         justify-content: center;
+        position: relative;
+        z-index: 2;
+      }
+
+      .tile-structure-area {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        display: flex;
+        align-items: flex-end;
+        gap: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      .tile-structure-chip {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+      }
+
+      .tile-structure-chip + .tile-structure-chip {
+        margin-left: -6px;
+      }
+
+      .tile-structure-chip-dock .unit-icon {
+        width: 42px;
+        height: 42px;
+      }
+
+      .tile-structure-chip-tower {
+        margin-bottom: 10px;
+      }
+
+      .tile-structure-chip-tower .unit-icon {
+        width: 26px;
+        height: 26px;
       }
 
       .unit-chip {
@@ -1074,10 +1114,55 @@
         margin-top: 16px;
         display: grid;
         gap: 10px;
+        max-height: min(56vh, 520px);
+        overflow-y: auto;
+        padding-right: 4px;
       }
 
       .stack-picker-list button {
         padding: 14px 16px;
+      }
+
+      .marker-hill {
+        padding: 1px 4px;
+        font-size: 0.5rem;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .marker-world-territory {
+        padding: 1px 4px;
+        font-size: 0.5rem;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+
+      .hill-status-panel {
+        display: none;
+        margin: 8px auto 10px;
+        max-width: 360px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: rgba(255, 252, 247, 0.94);
+        border: 1px solid rgba(16, 36, 58, 0.12);
+        box-shadow: 0 10px 20px rgba(16, 36, 58, 0.08);
+        text-align: center;
+        gap: 4px;
+      }
+
+      .hill-status-panel.visible {
+        display: grid;
+      }
+
+      .hill-status-panel strong {
+        font-size: 0.84rem;
+        line-height: 1.1;
+      }
+
+      .hill-status-panel span {
+        font-size: 0.76rem;
+        line-height: 1.2;
+        color: var(--muted);
       }
 
       .custom-board-shell {
@@ -1798,7 +1883,7 @@
                   </div>
                 </div>
               </div>
-              <div id="hill-status-panel" class="bank-card hidden" style="margin: 10px auto 14px; max-width: 520px;">
+              <div id="hill-status-panel" class="hill-status-panel" aria-hidden="true">
                 <strong id="hill-status-title">King of the Hill</strong>
                 <span id="hill-status-label">No Hill in this match.</span>
               </div>
@@ -1989,22 +2074,22 @@
           destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
           amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
-          plane: withBasePath('/client/assets/units/black/plane.png'),
-          helicopter: withBasePath('/client/assets/units/black/helicopter.png'),
-          seal: withBasePath('/client/assets/units/black/seal.png'),
-          dock: withBasePath('/client/assets/units/black/dock.png'),
-          tower: withBasePath('/client/assets/units/black/tower.png'),
+          plane: withBasePath('/client/assets/units/black/plane-tight-v2.png'),
+          helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
+          seal: withBasePath('/client/assets/units/black/seal-tight-v2.png'),
+          dock: withBasePath('/client/assets/units/black/dock-tight-v2.png'),
+          tower: withBasePath('/client/assets/units/black/tower-tight-v2.png'),
         },
         2: {
           carrier: withBasePath('/client/assets/units/grey/carrier.png'),
           destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
           amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
-          plane: withBasePath('/client/assets/units/grey/plane.png'),
-          helicopter: withBasePath('/client/assets/units/grey/helicopter.png'),
-          seal: withBasePath('/client/assets/units/grey/seal.png'),
-          dock: withBasePath('/client/assets/units/grey/dock.png'),
-          tower: withBasePath('/client/assets/units/grey/tower.png'),
+          plane: withBasePath('/client/assets/units/grey/plane-tight-v2.png'),
+          helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
+          seal: withBasePath('/client/assets/units/grey/seal-tight-v2.png'),
+          dock: withBasePath('/client/assets/units/grey/dock-tight-v2.png'),
+          tower: withBasePath('/client/assets/units/grey/tower-tight-v2.png'),
         },
       };
 
@@ -2177,73 +2262,53 @@
         opponentType: 'human',
         cpuDifficulty: 'medium',
       });
-      const WORLD_MAP_LAYOUT = Object.freeze([
-        { row: 1, col: 7, value: 1 },
-        { row: 1, col: 8, value: 1 },
-        { row: 2, col: 2, value: 1 },
-        { row: 2, col: 3, value: 2 },
-        { row: 2, col: 4, value: 1 },
-        { row: 2, col: 8, value: 1 },
-        { row: 3, col: 2, value: 2 },
-        { row: 3, col: 3, value: 3 },
-        { row: 3, col: 4, value: 2 },
-        { row: 3, col: 18, value: 1 },
-        { row: 4, col: 1, value: 1 },
-        { row: 4, col: 2, value: 2 },
-        { row: 4, col: 3, value: 2 },
-        { row: 4, col: 9, value: 1 },
-        { row: 4, col: 10, value: 1 },
-        { row: 4, col: 12, value: 1 },
-        { row: 4, col: 13, value: 2 },
-        { row: 4, col: 14, value: 1 },
-        { row: 4, col: 17, value: 1 },
-        { row: 4, col: 18, value: 2 },
-        { row: 4, col: 19, value: 1 },
-        { row: 5, col: 2, value: 1 },
-        { row: 5, col: 3, value: 2 },
-        { row: 5, col: 9, value: 2 },
-        { row: 5, col: 10, value: 2 },
-        { row: 5, col: 11, value: 1 },
-        { row: 5, col: 12, value: 2 },
-        { row: 5, col: 13, value: 3 },
-        { row: 5, col: 14, value: 2 },
-        { row: 5, col: 17, value: 2 },
-        { row: 5, col: 18, value: 2 },
-        { row: 6, col: 4, value: 1 },
-        { row: 6, col: 13, value: 2 },
-        { row: 6, col: 14, value: 2 },
-        { row: 6, col: 15, value: 1 },
-        { row: 6, col: 17, value: 1 },
-        { row: 6, col: 18, value: 1 },
-        { row: 7, col: 4, value: 1 },
-        { row: 7, col: 10, value: 1 },
-        { row: 7, col: 14, value: 2 },
-        { row: 7, col: 15, value: 2 },
-        { row: 7, col: 16, value: 1 },
-        { row: 8, col: 5, value: 1 },
-        { row: 8, col: 10, value: 2 },
-        { row: 8, col: 15, value: 2 },
-        { row: 8, col: 16, value: 2 },
-        { row: 8, col: 17, value: 1 },
-        { row: 9, col: 5, value: 1 },
-        { row: 9, col: 10, value: 2 },
-        { row: 9, col: 14, value: 1 },
-        { row: 9, col: 15, value: 1 },
-        { row: 10, col: 5, value: 1 },
-        { row: 10, col: 10, value: 2 },
-        { row: 10, col: 16, value: 1 },
-        { row: 11, col: 6, value: 1 },
-        { row: 11, col: 11, value: 2 },
-        { row: 12, col: 6, value: 1 },
-        { row: 12, col: 11, value: 1 },
-        { row: 13, col: 6, value: 1 },
-        { row: 14, col: 7, value: 1 },
-        { row: 14, col: 17, value: 1 },
-        { row: 14, col: 18, value: 1 },
-        { row: 15, col: 17, value: 2 },
-        { row: 15, col: 18, value: 2 },
-        { row: 16, col: 18, value: 1 },
-        { row: 16, col: 19, value: 1 },
+      function territoryCells(...pairs) {
+        return pairs.map(([row, col]) => ({ row, col }));
+      }
+
+      const WORLD_MAP_TERRITORIES = Object.freeze([
+        { territoryId: 'alaska', territoryName: 'Alaska', territoryAbbr: 'AK', continent: 'north-america', row: 4, col: 2, value: 1, cells: territoryCells([4, 2], [4, 3], [5, 2]) },
+        { territoryId: 'northwest', territoryName: 'Northwest Territory', territoryAbbr: 'NWT', continent: 'north-america', row: 3, col: 4, value: 1, cells: territoryCells([3, 4], [3, 5], [4, 4], [4, 5]) },
+        { territoryId: 'greenland', territoryName: 'Greenland', territoryAbbr: 'GR', continent: 'north-america', row: 2, col: 8, value: 2, cells: territoryCells([2, 8], [2, 9], [3, 8]) },
+        { territoryId: 'alberta', territoryName: 'Alberta', territoryAbbr: 'AB', continent: 'north-america', row: 5, col: 4, value: 1, cells: territoryCells([5, 4], [5, 5]) },
+        { territoryId: 'ontario', territoryName: 'Ontario', territoryAbbr: 'ON', continent: 'north-america', row: 5, col: 6, value: 2, cells: territoryCells([4, 6], [5, 6], [5, 7]) },
+        { territoryId: 'quebec', territoryName: 'Quebec', territoryAbbr: 'QC', continent: 'north-america', row: 4, col: 8, value: 1, cells: territoryCells([4, 8], [5, 8]) },
+        { territoryId: 'western_us', territoryName: 'Western United States', territoryAbbr: 'WUS', continent: 'north-america', row: 6, col: 4, value: 1, cells: territoryCells([6, 4], [6, 5]) },
+        { territoryId: 'eastern_us', territoryName: 'Eastern United States', territoryAbbr: 'EUS', continent: 'north-america', row: 6, col: 6, value: 1, cells: territoryCells([6, 6], [6, 7]) },
+        { territoryId: 'central_america', territoryName: 'Central America', territoryAbbr: 'CA', continent: 'north-america', row: 7, col: 6, value: 1, cells: territoryCells([7, 6], [8, 6]) },
+        { territoryId: 'venezuela', territoryName: 'Venezuela', territoryAbbr: 'VE', continent: 'south-america', row: 9, col: 7, value: 1, cells: territoryCells([9, 7], [10, 7]) },
+        { territoryId: 'peru', territoryName: 'Peru', territoryAbbr: 'PE', continent: 'south-america', row: 11, col: 7, value: 1, cells: territoryCells([11, 7], [12, 7]) },
+        { territoryId: 'brazil', territoryName: 'Brazil', territoryAbbr: 'BR', continent: 'south-america', row: 10, col: 8, value: 2, cells: territoryCells([10, 8], [11, 8], [11, 9]) },
+        { territoryId: 'argentina', territoryName: 'Argentina', territoryAbbr: 'AR', continent: 'south-america', row: 13, col: 8, value: 1, cells: territoryCells([13, 8], [14, 8]) },
+        { territoryId: 'iceland', territoryName: 'Iceland', territoryAbbr: 'IC', continent: 'europe', row: 4, col: 11, value: 1, cells: territoryCells([4, 11]) },
+        { territoryId: 'scandinavia', territoryName: 'Scandinavia', territoryAbbr: 'SC', continent: 'europe', row: 3, col: 13, value: 1, cells: territoryCells([3, 13], [4, 13]) },
+        { territoryId: 'great_britain', territoryName: 'Great Britain', territoryAbbr: 'GB', continent: 'europe', row: 5, col: 11, value: 1, cells: territoryCells([5, 11], [6, 11]) },
+        { territoryId: 'western_europe', territoryName: 'Western Europe', territoryAbbr: 'WE', continent: 'europe', row: 6, col: 12, value: 1, cells: territoryCells([6, 12], [7, 12]) },
+        { territoryId: 'northern_europe', territoryName: 'Northern Europe', territoryAbbr: 'NE', continent: 'europe', row: 5, col: 13, value: 1, cells: territoryCells([5, 13], [6, 13]) },
+        { territoryId: 'southern_europe', territoryName: 'Southern Europe', territoryAbbr: 'SE', continent: 'europe', row: 7, col: 13, value: 1, cells: territoryCells([7, 13], [7, 14]) },
+        { territoryId: 'ukraine', territoryName: 'Ukraine', territoryAbbr: 'UKR', continent: 'europe', row: 5, col: 15, value: 2, cells: territoryCells([5, 15], [6, 15], [6, 16]) },
+        { territoryId: 'north_africa', territoryName: 'North Africa', territoryAbbr: 'NAF', continent: 'africa', row: 9, col: 12, value: 2, cells: territoryCells([9, 12], [9, 13], [9, 14]) },
+        { territoryId: 'egypt', territoryName: 'Egypt', territoryAbbr: 'EG', continent: 'africa', row: 8, col: 15, value: 1, cells: territoryCells([8, 15], [9, 15]) },
+        { territoryId: 'east_africa', territoryName: 'East Africa', territoryAbbr: 'EAF', continent: 'africa', row: 10, col: 15, value: 2, cells: territoryCells([10, 15], [11, 15], [11, 16]) },
+        { territoryId: 'congo', territoryName: 'Congo', territoryAbbr: 'CG', continent: 'africa', row: 11, col: 13, value: 1, cells: territoryCells([11, 13], [12, 13]) },
+        { territoryId: 'south_africa', territoryName: 'South Africa', territoryAbbr: 'SAF', continent: 'africa', row: 13, col: 14, value: 2, cells: territoryCells([13, 14], [14, 14], [14, 15]) },
+        { territoryId: 'madagascar', territoryName: 'Madagascar', territoryAbbr: 'MD', continent: 'africa', row: 13, col: 17, value: 1, cells: territoryCells([13, 17]) },
+        { territoryId: 'ural', territoryName: 'Ural', territoryAbbr: 'UR', continent: 'asia', row: 4, col: 18, value: 1, cells: territoryCells([4, 18], [5, 18]) },
+        { territoryId: 'siberia', territoryName: 'Siberia', territoryAbbr: 'SI', continent: 'asia', row: 3, col: 20, value: 2, cells: territoryCells([3, 20], [4, 20], [4, 21]) },
+        { territoryId: 'yakutsk', territoryName: 'Yakutsk', territoryAbbr: 'YA', continent: 'asia', row: 2, col: 23, value: 1, cells: territoryCells([2, 23]) },
+        { territoryId: 'kamchatka', territoryName: 'Kamchatka', territoryAbbr: 'KA', continent: 'asia', row: 4, col: 24, value: 2, cells: territoryCells([4, 24], [5, 24]) },
+        { territoryId: 'irkutsk', territoryName: 'Irkutsk', territoryAbbr: 'IR', continent: 'asia', row: 5, col: 21, value: 1, cells: territoryCells([5, 21], [5, 22]) },
+        { territoryId: 'mongolia', territoryName: 'Mongolia', territoryAbbr: 'MO', continent: 'asia', row: 6, col: 21, value: 1, cells: territoryCells([6, 21], [6, 22]) },
+        { territoryId: 'japan', territoryName: 'Japan', territoryAbbr: 'JP', continent: 'asia', row: 7, col: 24, value: 1, cells: territoryCells([7, 24]) },
+        { territoryId: 'afghanistan', territoryName: 'Afghanistan', territoryAbbr: 'AFG', continent: 'asia', row: 7, col: 17, value: 1, cells: territoryCells([7, 17], [7, 18]) },
+        { territoryId: 'middle_east', territoryName: 'Middle East', territoryAbbr: 'ME', continent: 'asia', row: 8, col: 16, value: 1, cells: territoryCells([8, 16], [8, 17]) },
+        { territoryId: 'india', territoryName: 'India', territoryAbbr: 'IN', continent: 'asia', row: 9, col: 18, value: 1, cells: territoryCells([9, 18], [10, 18]) },
+        { territoryId: 'china', territoryName: 'China', territoryAbbr: 'CH', continent: 'asia', row: 7, col: 20, value: 2, cells: territoryCells([7, 20], [8, 20], [8, 21]) },
+        { territoryId: 'siam', territoryName: 'Siam', territoryAbbr: 'SM', continent: 'asia', row: 10, col: 20, value: 1, cells: territoryCells([10, 20]) },
+        { territoryId: 'indonesia', territoryName: 'Indonesia', territoryAbbr: 'ID', continent: 'australia', row: 12, col: 21, value: 1, cells: territoryCells([12, 21]) },
+        { territoryId: 'new_guinea', territoryName: 'New Guinea', territoryAbbr: 'NG', continent: 'australia', row: 12, col: 23, value: 1, cells: territoryCells([12, 23]) },
+        { territoryId: 'western_australia', territoryName: 'Western Australia', territoryAbbr: 'WA', continent: 'australia', row: 14, col: 21, value: 1, cells: territoryCells([14, 21], [15, 21]) },
+        { territoryId: 'eastern_australia', territoryName: 'Eastern Australia', territoryAbbr: 'EA', continent: 'australia', row: 14, col: 23, value: 1, cells: territoryCells([14, 23], [15, 23]) },
       ]);
       let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
       let customBoardDraft = [];
@@ -2358,10 +2423,6 @@
       }
 
       function gameSetupObjectiveMode(objectiveMode, boardLayoutMode) {
-        if (boardLayoutMode === 'open_ocean') {
-          return objectiveMode === 'capture_flag' ? 'capture_flag' : 'carrier_elimination';
-        }
-
         if (objectiveMode === 'capture_flag' || objectiveMode === 'king_of_hill') {
           return objectiveMode;
         }
@@ -2373,14 +2434,17 @@
         const normalizedSettings = normalizeGameSetupSettings(settings);
 
         if (normalizedSettings.boardLayoutMode === 'world_map') {
-          const centerRow = 11;
+          const centerRow = 14;
           const leftCol = 1;
-          const rightCol = 20;
+          const rightCol = 26;
 
           return {
             ...currentMapData,
-            gridSize: 22,
-            islands: WORLD_MAP_LAYOUT.map((island) => ({ ...island })),
+            gridSize: 28,
+            islands: WORLD_MAP_TERRITORIES.map((island) => ({
+              ...island,
+              cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+            })),
             shipyards: [
               { player: 1, row: centerRow, col: leftCol },
               { player: 2, row: centerRow, col: rightCol },
@@ -2509,6 +2573,39 @@
         return null;
       }
 
+      function getIslandCells(island) {
+        return island?.cells && island.cells.length > 0
+          ? island.cells
+          : island
+            ? [{ row: island.row, col: island.col }]
+            : [];
+      }
+
+      function islandContainsCell(island, row, col) {
+        return getIslandCells(island).some((cell) => cell.row === row && cell.col === col);
+      }
+
+      function getIslandAtCell(state, row, col) {
+        return state?.islands?.find((island) => islandContainsCell(island, row, col)) || null;
+      }
+
+      function isAdjacentToIsland(unit, island) {
+        return getIslandCells(island).some((cell) => getDistance(unit.row, unit.col, cell.row, cell.col) === 1);
+      }
+
+      function isWorldMapState(state) {
+        return Boolean(state?.islands?.some((island) => island.territoryId));
+      }
+
+      const WORLD_MAP_CONTINENT_COLORS = Object.freeze({
+        'north-america': '#d9c424',
+        'south-america': '#d55731',
+        europe: '#4aa8c7',
+        africa: '#a88924',
+        asia: '#7fcb76',
+        australia: '#9d47c6',
+      });
+
       function isKingOfTheHillMode(state) {
         return state?.objectiveMode === 'king_of_hill';
       }
@@ -2518,9 +2615,7 @@
           return null;
         }
 
-        return state.islands.find(
-          (island) => island.row === state.hill.row && island.col === state.hill.col,
-        ) || null;
+        return getIslandAtCell(state, state.hill.row, state.hill.col);
       }
 
       function getHillController(state) {
@@ -2580,7 +2675,6 @@
           gameSetupSettings.objectiveMode !== 'king_of_hill';
         objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
-        objectiveModeKingOfHillRadio.disabled = gameSetupSettings.boardLayoutMode === 'open_ocean';
         opponentTypeHumanRadio.checked = gameSetupSettings.opponentType !== 'cpu';
         opponentTypeCpuRadio.checked = gameSetupSettings.opponentType === 'cpu';
         cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
@@ -2859,6 +2953,41 @@
         state.log.push(`Player ${unit.owner} ${unit.type} picked up a SEAL Team.`);
       }
 
+      function autoLoadLooseSealsForPlayer(state, player) {
+        for (let index = state.units.length - 1; index >= 0; index -= 1) {
+          const unit = state.units[index];
+          if (
+            unit.owner !== player ||
+            !canUnitTransportSeal(unit) ||
+            unit.carryingSealTeamId ||
+            unit.dockedOnCarrierId ||
+            unit.transportedByUnitId
+          ) {
+            continue;
+          }
+
+          const looseSeal = state.units.find(
+            (candidate) =>
+              candidate.type === 'seal' &&
+              !candidate.transportedByUnitId &&
+              candidate.owner === unit.owner &&
+              candidate.row === unit.row &&
+              candidate.col === unit.col &&
+              candidate.id !== unit.id,
+          );
+
+          if (!looseSeal) {
+            continue;
+          }
+
+          looseSeal.transportedByUnitId = unit.id;
+          looseSeal.row = unit.row;
+          looseSeal.col = unit.col;
+          unit.carryingSealTeamId = looseSeal.id;
+          state.log.push(`Player ${unit.owner} ${unit.type} auto-loaded a SEAL Team at turn start.`);
+        }
+      }
+
       function getReservedStartingKeys(map = currentMapData) {
         const reserved = new Set();
 
@@ -2917,11 +3046,20 @@
         const normalizedSettings = normalizeGameSetupSettings(settings);
 
         if (normalizedSettings.boardLayoutMode === 'open_ocean') {
+          if (normalizedSettings.objectiveMode === 'king_of_hill') {
+            const centerRow = Math.floor(currentMapData.gridSize / 2);
+            const centerCol = Math.floor(currentMapData.gridSize / 2);
+            return [{ row: centerRow, col: centerCol, value: 3 }];
+          }
+
           return [];
         }
 
         if (normalizedSettings.boardLayoutMode === 'world_map') {
-          return WORLD_MAP_LAYOUT.map((island) => ({ ...island }));
+          return WORLD_MAP_TERRITORIES.map((island) => ({
+            ...island,
+            cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+          }));
         }
 
         if (normalizedSettings.boardLayoutMode === 'custom') {
@@ -2969,7 +3107,10 @@
         );
 
         const islands = createIslandLayout(settings).map((island) => {
-          grid[island.row][island.col] = 1;
+          const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+          cells.forEach((cell) => {
+            grid[cell.row][cell.col] = 1;
+          });
 
           return {
             row: island.row,
@@ -2979,6 +3120,11 @@
             hasDock: false,
             hasTower: false,
             storedResources: 0,
+            territoryId: island.territoryId,
+            territoryName: island.territoryName,
+            territoryAbbr: island.territoryAbbr,
+            continent: island.continent,
+            cells: cells.map((cell) => ({ ...cell })),
           };
         });
         const hillIsland =
@@ -3901,8 +4047,24 @@
             candidate.owner === unit.owner &&
             candidate.row === unit.row &&
             candidate.col === unit.col &&
-            candidate.id !== unit.id,
+          candidate.id !== unit.id,
         ) || null;
+      }
+
+      function getBoardableTransportsForSeal(unit, state) {
+        if (!unit || unit.type !== 'seal' || unit.transportedByUnitId || !isOwnUnit(unit)) {
+          return [];
+        }
+
+        return state.units.filter(
+          (candidate) =>
+            candidate.owner === unit.owner &&
+            candidate.row === unit.row &&
+            candidate.col === unit.col &&
+            candidate.id !== unit.id &&
+            canUnitTransportSeal(candidate) &&
+            !candidate.carryingSealTeamId,
+        );
       }
 
       function isCapturableBySealUnit(unit) {
@@ -3929,7 +4091,7 @@
             return;
           }
 
-          const island = state.islands.find((candidate) => candidate.row === row && candidate.col === col);
+          const island = getIslandAtCell(state, row, col);
           if (island?.owner && island.owner !== unit.owner) {
             targets.push({ type: 'island', row, col });
             return;
@@ -4030,6 +4192,12 @@
         );
       }
 
+      function isFriendlyShipyardTile(owner, row, col, state) {
+        return (state?.shipyards || []).some(
+          (shipyard) => shipyard.player === owner && shipyard.row === row && shipyard.col === col,
+        );
+      }
+
       function getTilePickerUnits(state, row, col) {
         const visibleUnits = getTileUnits(state, row, col);
         const dockedAircraft = state.units.filter(
@@ -4109,7 +4277,7 @@
             return false;
           }
 
-          if (getDistance(unit.row, unit.col, island.row, island.col) !== 1) {
+          if (!isAdjacentToIsland(unit, island)) {
             return false;
           }
 
@@ -4186,9 +4354,7 @@
             return false;
           }
 
-          const island = state.islands.find(
-            (candidate) => candidate.row === target.row && candidate.col === target.col,
-          );
+          const island = getIslandAtCell(state, target.row, target.col);
 
           if (!island) {
             return false;
@@ -4297,9 +4463,7 @@
               return;
             }
 
-            const island = state.islands.find(
-              (candidate) => candidate.row === unit.row && candidate.col === unit.col,
-            );
+            const island = getIslandAtCell(state, unit.row, unit.col);
 
             if (!island) {
               return;
@@ -4386,9 +4550,7 @@
             return true;
           }
 
-          const island = state.islands.find(
-            (candidate) => candidate.row === unit.row && candidate.col === unit.col,
-          );
+          const island = getIslandAtCell(state, unit.row, unit.col);
 
           if (!island || island.owner !== unit.owner) {
             return false;
@@ -4480,9 +4642,7 @@
         const group = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
 
         group.forEach((unit) => {
-          const island = state.islands.find(
-            (candidate) => candidate.row === unit.row && candidate.col === unit.col,
-          );
+          const island = getIslandAtCell(state, unit.row, unit.col);
 
           if (island && island.storedResources > 0) {
             const pickedUp = island.storedResources;
@@ -4864,10 +5024,11 @@
         return nextState;
       }
 
-        function applyResourcePhase(state, player) {
-          let nextState = cloneGameState(state);
-          if (isKingOfTheHillMode(nextState) && nextState.hill) {
-            const controller = getHillController(nextState);
+      function applyResourcePhase(state, player) {
+        let nextState = cloneGameState(state);
+        autoLoadLooseSealsForPlayer(nextState, player);
+        if (isKingOfTheHillMode(nextState) && nextState.hill) {
+          const controller = getHillController(nextState);
             if (controller === player) {
               nextState.hillPoints = nextState.hillPoints ?? { 1: 0, 2: 0 };
               nextState.hillPoints[player] += 1;
@@ -5015,13 +5176,13 @@
           return;
         }
 
-        const island = nextState.islands.find((candidate) => candidate.row === targetRow && candidate.col === targetCol);
+        const island = getIslandAtCell(nextState, targetRow, targetCol);
         if (island?.owner && island.owner !== transport.owner) {
           island.owner = transport.owner;
           nextState.units.forEach((unit) => {
             if (
-              unit.row === targetRow &&
-              unit.col === targetCol &&
+              unit.row === island.row &&
+              unit.col === island.col &&
               (unit.type === 'dock' || unit.type === 'tower')
             ) {
               unit.owner = transport.owner;
@@ -5037,7 +5198,7 @@
             transport.attackedThisTurn = true;
             transport.hasActed = true;
           }
-          nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture island (${targetRow}, ${targetCol}).`);
+          nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture ${island.territoryName || `island (${island.row}, ${island.col})`}.`);
           logHillControlTransition(previousState, nextState);
           applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
           return;
@@ -5092,9 +5253,7 @@
             return;
           }
 
-          const island = currentGameState.islands.find(
-            (candidate) => candidate.row === islandRow && candidate.col === islandCol,
-          );
+          const island = getIslandAtCell(currentGameState, islandRow, islandCol);
           if (!island || island.owner !== currentGameState.activePlayer) {
             showToast('You can only build on islands you own.');
             return;
@@ -5112,25 +5271,23 @@
           }
 
           const nextState = cloneGameState(currentGameState);
-          const nextIsland = nextState.islands.find(
-            (candidate) => candidate.row === islandRow && candidate.col === islandCol,
-          );
+          const nextIsland = getIslandAtCell(nextState, islandRow, islandCol);
           nextState.players[currentGameState.activePlayer].bank -= cost;
 
           if (structureType === 'dock') {
             nextIsland.hasDock = true;
             nextState.units.push(
-              createUnitFromRules(nextState, currentGameState.activePlayer, 'dock', islandRow, islandCol, true),
+              createUnitFromRules(nextState, currentGameState.activePlayer, 'dock', nextIsland.row, nextIsland.col, true),
             );
           } else {
             nextIsland.hasTower = true;
             nextState.units.push(
-              createUnitFromRules(nextState, currentGameState.activePlayer, 'tower', islandRow, islandCol, true),
+              createUnitFromRules(nextState, currentGameState.activePlayer, 'tower', nextIsland.row, nextIsland.col, true),
             );
           }
 
           nextState.log.push(
-            `Player ${currentGameState.activePlayer} built ${structureType} on island (${islandRow}, ${islandCol}).`,
+            `Player ${currentGameState.activePlayer} built ${structureType} on ${nextIsland.territoryName || `island (${nextIsland.row}, ${nextIsland.col})`}.`,
           );
           logHillControlTransition(currentGameState, nextState);
           applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
@@ -5205,9 +5362,7 @@
 
           const nextState = cloneGameState(currentGameState);
           const player = nextState.activePlayer;
-          const island = nextState.islands.find(
-            (candidate) => candidate.row === islandRow && candidate.col === islandCol,
-          );
+          const island = getIslandAtCell(nextState, islandRow, islandCol);
 
           if (!island) {
             showToast('Island not found.');
@@ -5215,7 +5370,7 @@
           }
 
           const towerOnIsland = nextState.units.some(
-            (unit) => unit.type === 'tower' && unit.row === islandRow && unit.col === islandCol,
+            (unit) => unit.type === 'tower' && unit.row === island.row && unit.col === island.col,
           );
           if (towerOnIsland || island.hasTower) {
             showToast('Tower must be destroyed first.');
@@ -5231,7 +5386,7 @@
             (unit) =>
               unit.owner === player &&
               unit.type === 'amphibious' &&
-              getDistance(unit.row, unit.col, islandRow, islandCol) === 1,
+              isAdjacentToIsland(unit, island),
           );
           if (!hasAdjacentAmphibious) {
             showToast('No adjacent amphibious unit.');
@@ -5248,13 +5403,13 @@
           island.owner = player;
           island.hasDock = true;
           nextState.units.push(
-            createUnitFromRules(nextState, player, 'dock', islandRow, islandCol, true),
+            createUnitFromRules(nextState, player, 'dock', island.row, island.col, true),
           );
           const raided = island.storedResources;
           nextState.players[player].bank += raided;
           island.storedResources = 0;
           nextState.log.push(
-            `Player ${player} captured island (${islandRow}, ${islandCol}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
+            `Player ${player} captured ${island.territoryName || `island (${island.row}, ${island.col})`}. Built dock for ${dockCost}. Gained ${raided} stored resources.`,
           );
           logHillControlTransition(currentGameState, nextState);
           applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
@@ -5610,9 +5765,7 @@
         }
 
         if (action.type === 'build_structure') {
-          const island = state.islands.find(
-            (candidate) => candidate.row === action.islandRow && candidate.col === action.islandCol,
-          );
+          const island = getIslandAtCell(state, action.islandRow, action.islandCol);
           if (!island) {
             return -100;
           }
@@ -5695,9 +5848,7 @@
         }
 
         if (action.type === 'capture_island') {
-          const island = state.islands.find(
-            (candidate) => candidate.row === action.islandRow && candidate.col === action.islandCol,
-          );
+          const island = getIslandAtCell(state, action.islandRow, action.islandCol);
           if (!island) {
             return -100;
           }
@@ -5717,9 +5868,7 @@
         }
 
         if (action.type === 'deploy_seal_team') {
-          const targetIsland = state.islands.find(
-            (candidate) => candidate.row === action.targetRow && candidate.col === action.targetCol,
-          );
+          const targetIsland = getIslandAtCell(state, action.targetRow, action.targetCol);
           if (targetIsland && targetIsland.owner && targetIsland.owner !== player) {
             return 100 + targetIsland.value * 20 + (targetIsland.hasTower ? 18 : 0) + (targetIsland.hasDock ? 20 : 0);
           }
@@ -5958,6 +6107,49 @@
         }
       }
 
+      function getCpuTurnSnapshot(state) {
+        if (!state) {
+          return 'no-state';
+        }
+
+        return JSON.stringify({
+          turn: state.turn,
+          activePlayer: state.activePlayer,
+          phase: state.phase,
+          winner: state.winner,
+          bank1: state.players?.[1]?.bank ?? 0,
+          bank2: state.players?.[2]?.bank ?? 0,
+          units: state.units.map((unit) => ({
+            id: unit.id,
+            owner: unit.owner,
+            row: unit.row,
+            col: unit.col,
+            hp: unit.hp,
+            hasActed: unit.hasActed,
+            movedThisTurn: unit.movedThisTurn,
+            attackedThisTurn: unit.attackedThisTurn,
+            carryingFlagOwner: unit.carryingFlagOwner,
+            carryingSealTeamId: unit.carryingSealTeamId,
+            transportedByUnitId: unit.transportedByUnitId,
+            dockedOnCarrierId: unit.dockedOnCarrierId,
+          })),
+          islands: state.islands.map((island) => ({
+            row: island.row,
+            col: island.col,
+            owner: island.owner,
+            hasDock: island.hasDock,
+            hasTower: island.hasTower,
+            storedResources: island.storedResources,
+          })),
+          flags: (state.flags || []).map((flag) => ({
+            owner: flag.owner,
+            row: flag.row,
+            col: flag.col,
+            carriedByUnitId: flag.carriedByUnitId,
+          })),
+        });
+      }
+
       function runCpuTurn() {
         clearCpuTurnTimer();
         cpuThinking = false;
@@ -5971,8 +6163,22 @@
           return;
         }
 
+        const beforeSnapshot = getCpuTurnSnapshot(currentGameState);
+        const beforePhase = currentGameState.phase;
         const action = chooseCpuAction(currentGameState, localCpuDifficulty);
         executeCpuAction(action);
+
+        if (
+          currentGameState &&
+          !currentGameState.winner &&
+          isCpuOpponentEnabled() &&
+          currentGameState.activePlayer === cpuPlayer &&
+          getCpuTurnSnapshot(currentGameState) === beforeSnapshot
+        ) {
+          const fallbackLabel = beforePhase === 'build' ? 'ending its turn' : 'ending its phase';
+          setReportMessage(`${getCpuThinkingLabel()} stalled on an action, so it is ${fallbackLabel}.`);
+          applyLocalEndTurn();
+        }
       }
 
       function scheduleCpuTurnIfNeeded() {
@@ -6022,11 +6228,20 @@
             return true;
           }
 
-          if ((unit.carryingFlagOwner || unit.carryingSealTeamId) && occupancy.friendlyOccupants.length > 0) {
+          const destinationIsFriendlyShipyard = isFriendlyShipyardTile(unit.owner, row, col, state);
+
+          if (
+            (unit.carryingFlagOwner || unit.carryingSealTeamId) &&
+            occupancy.friendlyOccupants.length > 0 &&
+            !destinationIsFriendlyShipyard
+          ) {
             return false;
           }
 
-          if (occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || candidate.carryingSealTeamId)) {
+          if (
+            occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || candidate.carryingSealTeamId) &&
+            !destinationIsFriendlyShipyard
+          ) {
             return false;
           }
 
@@ -6773,6 +6988,7 @@
         const selectedUnit = getSelectedUnit(state);
         const capturableIslands = getCapturableIslandsForUnit(selectedUnit, state);
         const loadableSeal = getLoadableSealForUnit(selectedUnit, state);
+        const boardableTransports = getBoardableTransportsForSeal(selectedUnit, state);
         const sealTargets = getSealDeploymentTargetsForUnit(selectedUnit, state);
         const focusedCapturableIsland = focusedTile
           ? capturableIslands.find((island) => island.row === focusedTile.row && island.col === focusedTile.col)
@@ -6798,6 +7014,40 @@
 
         captureActionList.replaceChildren();
         captureActionList.classList.add('hidden');
+
+        if (boardableTransports.length > 0) {
+          if (boardableTransports.length === 1) {
+            const transport = boardableTransports[0];
+            currentContextAction = { type: 'board_seal', transportId: transport.id };
+            captureActionButton.disabled = false;
+            captureActionButton.textContent = `Board on ${UNIT_LABELS[transport.type] || transport.type}`;
+            captureActionButton.classList.remove('hidden');
+            captureInlineTarget.textContent = 'This SEAL Team can board a friendly transport on the same tile right now.';
+            captureInlinePanel.classList.add('visible');
+            return;
+          }
+
+          boardableTransports.forEach((transport) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `Board on ${UNIT_LABELS[transport.type] || transport.type}`;
+            button.addEventListener('click', () => {
+              if (isLocalMode()) {
+                applyLocalLoadSealTeam(transport.id);
+              } else {
+                ensureSocket().emit('load_seal_team', { transportId: transport.id });
+              }
+            });
+            captureActionList.append(button);
+          });
+
+          captureActionList.classList.remove('hidden');
+          captureActionButton.classList.add('hidden');
+          captureActionButton.disabled = true;
+          captureInlineTarget.textContent = 'Choose which friendly transport should board this SEAL Team.';
+          captureInlinePanel.classList.add('visible');
+          return;
+        }
 
         if (loadableSeal) {
           currentContextAction = { type: 'load_seal', transportId: selectedUnit.id };
@@ -6862,10 +7112,11 @@
         }
 
         const gridSize = state.grid.length;
+        const isWorldMap = isWorldMapState(state);
         const selectionModel = getSelectionModel(state);
         const capturableIslandKeys = new Set(
-          getCapturableIslandsForUnit(selectionModel.selectedUnit, state).map((island) =>
-            getTileKey(island.row, island.col),
+          getCapturableIslandsForUnit(selectionModel.selectedUnit, state).flatMap((island) =>
+            getIslandCells(island).map((cell) => getTileKey(cell.row, cell.col)),
           ),
         );
         const sealTargetKeys = new Set(
@@ -6878,18 +7129,24 @@
           (state.shipyards || []).map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
         );
         const flagLookup = new Map((state.flags || []).map((flag) => [`${flag.row},${flag.col}`, flag]));
-        const hillKey = state.hill ? getTileKey(state.hill.row, state.hill.col) : null;
+        const hillKey = isKingOfTheHillMode(state) && state.hill
+          ? getTileKey(state.hill.row, state.hill.col)
+          : null;
+
+        boardGrid.style.gap = isWorldMap ? '0px' : '6px';
+        boardGrid.style.padding = isWorldMap ? '8px' : '10px';
 
         const rows = Array.from({ length: gridSize }, (_, rowIndex) => {
           const rowElement = document.createElement('div');
           rowElement.className = 'board-row';
           rowElement.style.gridTemplateColumns = `repeat(${gridSize}, var(--tile-size))`;
+          rowElement.style.gap = isWorldMap ? '0px' : '6px';
 
           const cells = Array.from({ length: gridSize }, (_, colIndex) => {
             const tile = document.createElement('div');
             const tileUnits = getTileUnits(state, rowIndex, colIndex);
             const tilePickerUnits = getTilePickerUnits(state, rowIndex, colIndex);
-            const island = state.islands.find((candidate) => candidate.row === rowIndex && candidate.col === colIndex);
+            const island = getIslandAtCell(state, rowIndex, colIndex);
             const tileKey = `${rowIndex},${colIndex}`;
             const shipyardOwner = shipyardLookup.get(tileKey);
             const flag = flagLookup.get(tileKey);
@@ -6914,6 +7171,30 @@
             }
             if (island?.owner) {
               tile.classList.add(`owned-player-${island.owner}`);
+            }
+            if (isWorldMap && island) {
+              const sameNorth = islandContainsCell(island, rowIndex - 1, colIndex);
+              const sameSouth = islandContainsCell(island, rowIndex + 1, colIndex);
+              const sameWest = islandContainsCell(island, rowIndex, colIndex - 1);
+              const sameEast = islandContainsCell(island, rowIndex, colIndex + 1);
+              const continentColor = WORLD_MAP_CONTINENT_COLORS[island.continent] || '#5d9b56';
+              tile.style.background = island.owner === 1
+                ? `linear-gradient(rgba(16, 16, 16, 0.24), rgba(16, 16, 16, 0.24)), ${continentColor}`
+                : island.owner === 2
+                  ? `linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18)), ${continentColor}`
+                  : continentColor;
+              tile.style.borderRadius = '8px';
+              tile.style.borderTopColor = sameNorth ? continentColor : 'rgba(41, 49, 34, 0.75)';
+              tile.style.borderBottomColor = sameSouth ? continentColor : 'rgba(41, 49, 34, 0.75)';
+              tile.style.borderLeftColor = sameWest ? continentColor : 'rgba(41, 49, 34, 0.75)';
+              tile.style.borderRightColor = sameEast ? continentColor : 'rgba(41, 49, 34, 0.75)';
+              tile.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,0.16)';
+            } else {
+              tile.style.borderTopColor = '';
+              tile.style.borderBottomColor = '';
+              tile.style.borderLeftColor = '';
+              tile.style.borderRightColor = '';
+              tile.style.boxShadow = '';
             }
             if (hillKey && tileKey === hillKey) {
               tile.classList.add('focused');
@@ -7001,7 +7282,7 @@
 
             if (hillKey && tileKey === hillKey) {
               const hillMarker = document.createElement('span');
-              hillMarker.className = 'marker';
+              hillMarker.className = 'marker marker-hill';
               hillMarker.textContent = 'Hill';
               const controller = getHillController(state);
               if (controller) {
@@ -7011,56 +7292,61 @@
             }
 
             if (island) {
-              const islandMarker = document.createElement('span');
-              islandMarker.className = 'marker';
-              islandMarker.textContent = `I${island.value}`;
-              if (island.owner) {
-                islandMarker.classList.add(getTeamClass(island.owner));
-              }
-              markers.append(islandMarker);
-
-              if (island.hasDock) {
-                const dockMarker = document.createElement('span');
-                dockMarker.className = `marker marker-icon ${island.owner ? getTeamClass(island.owner) : ''}`;
-                dockMarker.style.padding = '0';
-                dockMarker.style.background = 'transparent';
-                dockMarker.style.borderRadius = '0';
-                const dockIcon = createUnitIcon({
-                  type: 'dock',
-                  owner: island.owner || 1,
-                  size: 'small',
-                  alt: 'Dock'
-                });
-                dockIcon.style.width = '40px';
-                dockIcon.style.height = '40px';
-                dockMarker.append(dockIcon);
-                markers.append(dockMarker);
-              }
-
-              if (island.hasTower) {
-                const towerMarker = document.createElement('span');
-                towerMarker.className = `marker marker-icon ${island.owner ? getTeamClass(island.owner) : ''}`;
-                towerMarker.style.padding = '0';
-                towerMarker.style.background = 'transparent';
-                towerMarker.style.borderRadius = '0';
-                const towerIcon = createUnitIcon({
-                  type: 'tower',
-                  owner: island.owner || 1,
-                  size: 'tiny',
-                  alt: 'Tower'
-                });
-                towerMarker.append(towerIcon);
-                markers.append(towerMarker);
+              const shouldShowTerritoryMarker = !isWorldMap || (island.row === rowIndex && island.col === colIndex);
+              if (shouldShowTerritoryMarker) {
+                const islandMarker = document.createElement('span');
+                islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
+                islandMarker.textContent = isWorldMap
+                  ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
+                  : `I${island.value}`;
+                if (island.owner) {
+                  islandMarker.classList.add(getTeamClass(island.owner));
+                }
+                markers.append(islandMarker);
               }
             }
 
             top.append(markers);
 
+            if (island && (island.hasDock || island.hasTower)) {
+              const structureArea = document.createElement('div');
+              structureArea.className = 'tile-structure-area';
+
+              if (island.hasDock) {
+                const dockChip = document.createElement('div');
+                dockChip.className = 'tile-structure-chip tile-structure-chip-dock';
+                const dockIcon = createUnitIcon({
+                  type: 'dock',
+                  owner: island.owner || 1,
+                  size: 'normal',
+                  alt: 'Dock',
+                });
+                dockChip.append(dockIcon);
+                structureArea.append(dockChip);
+              }
+
+              if (island.hasTower) {
+                const towerChip = document.createElement('div');
+                towerChip.className = 'tile-structure-chip tile-structure-chip-tower';
+                const towerIcon = createUnitIcon({
+                  type: 'tower',
+                  owner: island.owner || 1,
+                  size: 'normal',
+                  alt: 'Tower',
+                });
+                towerChip.append(towerIcon);
+                structureArea.append(towerChip);
+              }
+
+              tile.append(structureArea);
+            }
+
             const unitArea = document.createElement('div');
             unitArea.className = 'tile-unit-area';
+            const displayUnits = tileUnits.filter((unit) => !getUnitRule(unit).isStructure);
 
-            if (tileUnits.length === 1) {
-              const [unit] = tileUnits;
+            if (displayUnits.length === 1) {
+              const [unit] = displayUnits;
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
@@ -7099,17 +7385,24 @@
                 handleUnitClick(unit);
               });
               unitArea.append(unitButton);
-            } else if (tileUnits.length > 1) {
+            } else if (displayUnits.length > 1) {
               // Show each unit individually in the tile
+              const isThreeUnitStack = displayUnits.length >= 3;
+              const buttonSize = isThreeUnitStack ? 22 : 28;
+              const iconSize = isThreeUnitStack ? 18 : 24;
               const unitsContainer = document.createElement('div');
               unitsContainer.style.display = 'grid';
               unitsContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
+              unitsContainer.style.gridTemplateRows = isThreeUnitStack ? 'repeat(2, minmax(0, 1fr))' : '1fr';
               unitsContainer.style.gap = '2px';
               unitsContainer.style.width = '100%';
               unitsContainer.style.height = '100%';
               unitsContainer.style.padding = '2px';
+              unitsContainer.style.alignContent = 'center';
+              unitsContainer.style.justifyItems = 'center';
+              unitsContainer.style.alignItems = 'center';
 
-              tileUnits.forEach((unit) => {
+              displayUnits.forEach((unit) => {
                 const unitButton = document.createElement('button');
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
@@ -7141,10 +7434,10 @@
                   size: 'tiny',
                   alt: `${UNIT_LABELS[unit.type] || unit.type}`
                 });
-                unitButton.style.width = '28px';
-                unitButton.style.height = '28px';
-                unitIcon.style.width = '24px';
-                unitIcon.style.height = '24px';
+                unitButton.style.width = `${buttonSize}px`;
+                unitButton.style.height = `${buttonSize}px`;
+                unitIcon.style.width = `${iconSize}px`;
+                unitIcon.style.height = `${iconSize}px`;
 
                 // HP badge in corner
                 const hpBadge = document.createElement('div');
@@ -7154,9 +7447,9 @@
                 hpBadge.style.right = '0';
                 hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
                 hpBadge.style.color = '#fff';
-                hpBadge.style.fontSize = '0.5rem';
+                hpBadge.style.fontSize = isThreeUnitStack ? '0.42rem' : '0.5rem';
                 hpBadge.style.fontWeight = '700';
-                hpBadge.style.padding = '1px 2px';
+                hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
                 hpBadge.style.borderRadius = '3px';
                 hpBadge.style.lineHeight = '1';
                 hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${unit.carryingSealTeamId ? 'S' : ''}`;
@@ -7323,13 +7616,15 @@
         syncPhaseBadges(state);
         if (isKingOfTheHillMode(state) && state.hill) {
           const controller = getHillController(state);
-          hillStatusPanel.classList.remove('hidden');
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `King of the Hill (${state.hillPoints?.[1] ?? 0} - ${state.hillPoints?.[2] ?? 0})`;
           hillStatusLabel.textContent = controller
             ? `${currentPlayerNames[controller] || `Player ${controller}`} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
             : `The Hill at ${state.hill.row},${state.hill.col} is uncontrolled. First to ${state.hill.pointsToWin} wins.`;
         } else {
-          hillStatusPanel.classList.add('hidden');
+          hillStatusPanel.classList.remove('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'true');
           hillStatusTitle.textContent = 'King of the Hill';
           hillStatusLabel.textContent = 'No Hill in this match.';
         }
@@ -7381,6 +7676,15 @@
         }
 
         if (currentContextAction.type === 'load_seal') {
+          if (isLocalMode()) {
+            applyLocalLoadSealTeam(currentContextAction.transportId);
+          } else {
+            ensureSocket().emit('load_seal_team', { transportId: currentContextAction.transportId });
+          }
+          return;
+        }
+
+        if (currentContextAction.type === 'board_seal') {
           if (isLocalMode()) {
             applyLocalLoadSealTeam(currentContextAction.transportId);
           } else {

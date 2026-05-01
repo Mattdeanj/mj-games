@@ -150,6 +150,12 @@
     return normalizeGroup(unitOrGroup).some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
   }
 
+  function isFriendlyShipyardTile(owner, row, col, state) {
+    return (state.shipyards || []).some(
+      (shipyard) => shipyard.player === owner && shipyard.row === row && shipyard.col === col,
+    );
+  }
+
   function canGroupUseTerrain(unitOrGroup, row, col, state, unitRules) {
     const terrainType = getTerrainType(row, col, state);
     return normalizeGroup(unitOrGroup).every((unit) => {
@@ -197,11 +203,16 @@
       return true;
     }
 
-    if (hasFlagCarrier(group) && occupancy.friendlyOccupants.length > 0) {
+    const destinationIsFriendlyShipyard = isFriendlyShipyardTile(group[0].owner, row, col, state);
+
+    if (hasFlagCarrier(group) && occupancy.friendlyOccupants.length > 0 && !destinationIsFriendlyShipyard) {
       return false;
     }
 
-    if (occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId)) {
+    if (
+      occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId) &&
+      !destinationIsFriendlyShipyard
+    ) {
       return false;
     }
 

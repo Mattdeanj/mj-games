@@ -54,6 +54,11 @@ export interface Island {
   hasDock: boolean;
   hasTower: boolean;
   storedResources: number;
+  territoryId?: string;
+  territoryName?: string;
+  territoryAbbr?: string;
+  continent?: string;
+  cells?: Array<{ row: number; col: number }>;
 }
 
 export interface GameState {
@@ -127,6 +132,11 @@ export interface MapIslandLayout {
   row: number;
   col: number;
   value: number;
+  territoryId?: string;
+  territoryName?: string;
+  territoryAbbr?: string;
+  continent?: string;
+  cells?: Array<{ row: number; col: number }>;
 }
 
 export interface MapData {

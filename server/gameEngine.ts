@@ -133,14 +133,30 @@ function isKingOfTheHillMode(state: GameState): boolean {
   return state.objectiveMode === 'king_of_hill';
 }
 
+function getIslandCells(island: GameState['islands'][number]): Array<{ row: number; col: number }> {
+  return island.cells && island.cells.length > 0 ? island.cells : [{ row: island.row, col: island.col }];
+}
+
+function islandContainsCell(island: GameState['islands'][number], row: number, col: number): boolean {
+  return getIslandCells(island).some((cell) => cell.row === row && cell.col === col);
+}
+
+function getIslandAtCell(state: GameState, row: number, col: number) {
+  return state.islands.find((island) => islandContainsCell(island, row, col)) ?? null;
+}
+
+function isAdjacentToIsland(unit: Unit, island: GameState['islands'][number]): boolean {
+  return getIslandCells(island).some(
+    (cell) => manhattanDistance(unit.row, unit.col, cell.row, cell.col) === 1,
+  );
+}
+
 function getHillIsland(state: GameState) {
   if (!state.hill) {
     return null;
   }
 
-  return state.islands.find(
-    (island) => island.row === state.hill?.row && island.col === state.hill?.col,
-  ) ?? null;
+  return getIslandAtCell(state, state.hill.row, state.hill.col);
 }
 
 function getHillController(state: GameState): 1 | 2 | null {
@@ -221,6 +237,41 @@ function resolveSealPickup(state: GameState, movedUnits: Unit[]): void {
   looseSeal.col = unit.col;
   unit.carryingSealTeamId = looseSeal.id;
   state.log.push(`Player ${unit.owner} ${unit.type} picked up a SEAL Team.`);
+}
+
+function autoLoadLooseSealsForPlayer(state: GameState, player: 1 | 2): void {
+  for (let index = state.units.length - 1; index >= 0; index -= 1) {
+    const unit = state.units[index];
+    if (
+      unit.owner !== player ||
+      !canUnitTransportSeal(unit) ||
+      unit.carryingSealTeamId ||
+      unit.dockedOnCarrierId ||
+      unit.transportedByUnitId
+    ) {
+      continue;
+    }
+
+    const looseSeal = state.units.find(
+      (candidate) =>
+        candidate.type === 'seal' &&
+        !candidate.transportedByUnitId &&
+        candidate.owner === unit.owner &&
+        candidate.row === unit.row &&
+        candidate.col === unit.col &&
+        candidate.id !== unit.id,
+    );
+
+    if (!looseSeal) {
+      continue;
+    }
+
+    looseSeal.transportedByUnitId = unit.id;
+    looseSeal.row = unit.row;
+    looseSeal.col = unit.col;
+    unit.carryingSealTeamId = looseSeal.id;
+    state.log.push(`Player ${unit.owner} ${unit.type} auto-loaded a SEAL Team at turn start.`);
+  }
 }
 
 function getFlagForOwner(state: GameState, owner: 1 | 2): FlagState | undefined {
@@ -441,9 +492,7 @@ export function isDockProtectedByTower(target: Unit, state: GameState): boolean 
     return false;
   }
 
-  const island = state.islands.find(
-    (candidate) => candidate.row === target.row && candidate.col === target.col,
-  );
+  const island = getIslandAtCell(state, target.row, target.col);
 
   if (!island) {
     return false;
@@ -775,9 +824,7 @@ function removeDestroyedUnits(state: GameState): void {
       return;
     }
 
-    const island = state.islands.find(
-      (candidate) => candidate.row === unit.row && candidate.col === unit.col,
-    );
+    const island = getIslandAtCell(state, unit.row, unit.col);
 
     if (!island) {
       return;
@@ -1143,6 +1190,7 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
 
 export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   let nextState = cloneGameState(state);
+  autoLoadLooseSealsForPlayer(nextState, player);
   if (isKingOfTheHillMode(nextState) && nextState.hill) {
     const controller = getHillController(nextState);
     if (controller === player) {
@@ -1246,9 +1294,7 @@ export function captureIsland(
 ): GameState {
   const nextState = cloneGameState(state);
   const player = nextState.activePlayer;
-  const island = nextState.islands.find(
-    (i) => i.row === islandRow && i.col === islandCol,
-  );
+  const island = getIslandAtCell(nextState, islandRow, islandCol);
 
   if (!island) {
     nextState.log.push(
@@ -1259,7 +1305,7 @@ export function captureIsland(
 
   // Step 1: Tower must be destroyed first via normal combat
   const towerOnIsland = nextState.units.some(
-    (u) => u.type === 'tower' && u.row === islandRow && u.col === islandCol,
+    (u) => u.type === 'tower' && u.row === island.row && u.col === island.col,
   );
 
   if (towerOnIsland || island.hasTower) {
@@ -1282,7 +1328,7 @@ export function captureIsland(
     (u) =>
       u.owner === player &&
       u.type === 'amphibious' &&
-      manhattanDistance(u.row, u.col, islandRow, islandCol) === 1,
+      isAdjacentToIsland(u, island),
   );
 
   if (!hasAdjacentAmphibious) {
@@ -1309,7 +1355,7 @@ export function captureIsland(
   // Build dock
   island.hasDock = true;
   nextState.units.push(
-    createUnitFromRules(nextState, player, 'dock', islandRow, islandCol, true),
+    createUnitFromRules(nextState, player, 'dock', island.row, island.col, true),
   );
 
   // Step 6: Raid — gain stored resources
@@ -1317,7 +1363,7 @@ export function captureIsland(
   nextState.players[player].bank += raided;
 
   nextState.log.push(
-    `Player ${player} captured island (${islandRow}, ${islandCol}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
+      `Player ${player} captured island (${island.row}, ${island.col}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
   );
 
   island.storedResources = 0;
@@ -1455,13 +1501,13 @@ export function deploySealTeam(
     return nextState;
   }
 
-  const island = nextState.islands.find((candidate) => candidate.row === targetRow && candidate.col === targetCol);
+  const island = getIslandAtCell(nextState, targetRow, targetCol);
   if (island && island.owner && island.owner !== transport.owner) {
     island.owner = transport.owner;
     nextState.units.forEach((unit) => {
       if (
-        unit.row === targetRow &&
-        unit.col === targetCol &&
+        unit.row === island.row &&
+        unit.col === island.col &&
         (unit.type === 'dock' || unit.type === 'tower')
       ) {
         unit.owner = transport.owner;

@@ -64,73 +64,58 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   customIslandCells: [],
 };
 
-const WORLD_MAP_LAYOUT: MapIslandLayout[] = [
-  { row: 1, col: 7, value: 1 },
-  { row: 1, col: 8, value: 1 },
-  { row: 2, col: 2, value: 1 },
-  { row: 2, col: 3, value: 2 },
-  { row: 2, col: 4, value: 1 },
-  { row: 2, col: 8, value: 1 },
-  { row: 3, col: 2, value: 2 },
-  { row: 3, col: 3, value: 3 },
-  { row: 3, col: 4, value: 2 },
-  { row: 3, col: 18, value: 1 },
-  { row: 4, col: 1, value: 1 },
-  { row: 4, col: 2, value: 2 },
-  { row: 4, col: 3, value: 2 },
-  { row: 4, col: 9, value: 1 },
-  { row: 4, col: 10, value: 1 },
-  { row: 4, col: 12, value: 1 },
-  { row: 4, col: 13, value: 2 },
-  { row: 4, col: 14, value: 1 },
-  { row: 4, col: 17, value: 1 },
-  { row: 4, col: 18, value: 2 },
-  { row: 4, col: 19, value: 1 },
-  { row: 5, col: 2, value: 1 },
-  { row: 5, col: 3, value: 2 },
-  { row: 5, col: 9, value: 2 },
-  { row: 5, col: 10, value: 2 },
-  { row: 5, col: 11, value: 1 },
-  { row: 5, col: 12, value: 2 },
-  { row: 5, col: 13, value: 3 },
-  { row: 5, col: 14, value: 2 },
-  { row: 5, col: 17, value: 2 },
-  { row: 5, col: 18, value: 2 },
-  { row: 6, col: 4, value: 1 },
-  { row: 6, col: 13, value: 2 },
-  { row: 6, col: 14, value: 2 },
-  { row: 6, col: 15, value: 1 },
-  { row: 6, col: 17, value: 1 },
-  { row: 6, col: 18, value: 1 },
-  { row: 7, col: 4, value: 1 },
-  { row: 7, col: 10, value: 1 },
-  { row: 7, col: 14, value: 2 },
-  { row: 7, col: 15, value: 2 },
-  { row: 7, col: 16, value: 1 },
-  { row: 8, col: 5, value: 1 },
-  { row: 8, col: 10, value: 2 },
-  { row: 8, col: 15, value: 2 },
-  { row: 8, col: 16, value: 2 },
-  { row: 8, col: 17, value: 1 },
-  { row: 9, col: 5, value: 1 },
-  { row: 9, col: 10, value: 2 },
-  { row: 9, col: 14, value: 1 },
-  { row: 9, col: 15, value: 1 },
-  { row: 10, col: 5, value: 1 },
-  { row: 10, col: 10, value: 2 },
-  { row: 10, col: 16, value: 1 },
-  { row: 11, col: 6, value: 1 },
-  { row: 11, col: 11, value: 2 },
-  { row: 12, col: 6, value: 1 },
-  { row: 12, col: 11, value: 1 },
-  { row: 13, col: 6, value: 1 },
-  { row: 14, col: 7, value: 1 },
-  { row: 14, col: 17, value: 1 },
-  { row: 14, col: 18, value: 1 },
-  { row: 15, col: 17, value: 2 },
-  { row: 15, col: 18, value: 2 },
-  { row: 16, col: 18, value: 1 },
-  { row: 16, col: 19, value: 1 },
+function territoryCells(...pairs: Array<[number, number]>): Array<{ row: number; col: number }> {
+  return pairs.map(([row, col]) => ({ row, col }));
+}
+
+const WORLD_MAP_TERRITORIES: MapIslandLayout[] = [
+  { territoryId: 'alaska', territoryName: 'Alaska', territoryAbbr: 'AK', continent: 'north-america', row: 4, col: 2, value: 1, cells: territoryCells([4, 2], [4, 3], [5, 2]) },
+  { territoryId: 'northwest', territoryName: 'Northwest Territory', territoryAbbr: 'NWT', continent: 'north-america', row: 3, col: 4, value: 1, cells: territoryCells([3, 4], [3, 5], [4, 4], [4, 5]) },
+  { territoryId: 'greenland', territoryName: 'Greenland', territoryAbbr: 'GR', continent: 'north-america', row: 2, col: 8, value: 2, cells: territoryCells([2, 8], [2, 9], [3, 8]) },
+  { territoryId: 'alberta', territoryName: 'Alberta', territoryAbbr: 'AB', continent: 'north-america', row: 5, col: 4, value: 1, cells: territoryCells([5, 4], [5, 5]) },
+  { territoryId: 'ontario', territoryName: 'Ontario', territoryAbbr: 'ON', continent: 'north-america', row: 5, col: 6, value: 2, cells: territoryCells([4, 6], [5, 6], [5, 7]) },
+  { territoryId: 'quebec', territoryName: 'Quebec', territoryAbbr: 'QC', continent: 'north-america', row: 4, col: 8, value: 1, cells: territoryCells([4, 8], [5, 8]) },
+  { territoryId: 'western_us', territoryName: 'Western United States', territoryAbbr: 'WUS', continent: 'north-america', row: 6, col: 4, value: 1, cells: territoryCells([6, 4], [6, 5]) },
+  { territoryId: 'eastern_us', territoryName: 'Eastern United States', territoryAbbr: 'EUS', continent: 'north-america', row: 6, col: 6, value: 1, cells: territoryCells([6, 6], [6, 7]) },
+  { territoryId: 'central_america', territoryName: 'Central America', territoryAbbr: 'CA', continent: 'north-america', row: 7, col: 6, value: 1, cells: territoryCells([7, 6], [8, 6]) },
+
+  { territoryId: 'venezuela', territoryName: 'Venezuela', territoryAbbr: 'VE', continent: 'south-america', row: 9, col: 7, value: 1, cells: territoryCells([9, 7], [10, 7]) },
+  { territoryId: 'peru', territoryName: 'Peru', territoryAbbr: 'PE', continent: 'south-america', row: 11, col: 7, value: 1, cells: territoryCells([11, 7], [12, 7]) },
+  { territoryId: 'brazil', territoryName: 'Brazil', territoryAbbr: 'BR', continent: 'south-america', row: 10, col: 8, value: 2, cells: territoryCells([10, 8], [11, 8], [11, 9]) },
+  { territoryId: 'argentina', territoryName: 'Argentina', territoryAbbr: 'AR', continent: 'south-america', row: 13, col: 8, value: 1, cells: territoryCells([13, 8], [14, 8]) },
+
+  { territoryId: 'iceland', territoryName: 'Iceland', territoryAbbr: 'IC', continent: 'europe', row: 4, col: 11, value: 1, cells: territoryCells([4, 11]) },
+  { territoryId: 'scandinavia', territoryName: 'Scandinavia', territoryAbbr: 'SC', continent: 'europe', row: 3, col: 13, value: 1, cells: territoryCells([3, 13], [4, 13]) },
+  { territoryId: 'great_britain', territoryName: 'Great Britain', territoryAbbr: 'GB', continent: 'europe', row: 5, col: 11, value: 1, cells: territoryCells([5, 11], [6, 11]) },
+  { territoryId: 'western_europe', territoryName: 'Western Europe', territoryAbbr: 'WE', continent: 'europe', row: 6, col: 12, value: 1, cells: territoryCells([6, 12], [7, 12]) },
+  { territoryId: 'northern_europe', territoryName: 'Northern Europe', territoryAbbr: 'NE', continent: 'europe', row: 5, col: 13, value: 1, cells: territoryCells([5, 13], [6, 13]) },
+  { territoryId: 'southern_europe', territoryName: 'Southern Europe', territoryAbbr: 'SE', continent: 'europe', row: 7, col: 13, value: 1, cells: territoryCells([7, 13], [7, 14]) },
+  { territoryId: 'ukraine', territoryName: 'Ukraine', territoryAbbr: 'UKR', continent: 'europe', row: 5, col: 15, value: 2, cells: territoryCells([5, 15], [6, 15], [6, 16]) },
+
+  { territoryId: 'north_africa', territoryName: 'North Africa', territoryAbbr: 'NAF', continent: 'africa', row: 9, col: 12, value: 2, cells: territoryCells([9, 12], [9, 13], [9, 14]) },
+  { territoryId: 'egypt', territoryName: 'Egypt', territoryAbbr: 'EG', continent: 'africa', row: 8, col: 15, value: 1, cells: territoryCells([8, 15], [9, 15]) },
+  { territoryId: 'east_africa', territoryName: 'East Africa', territoryAbbr: 'EAF', continent: 'africa', row: 10, col: 15, value: 2, cells: territoryCells([10, 15], [11, 15], [11, 16]) },
+  { territoryId: 'congo', territoryName: 'Congo', territoryAbbr: 'CG', continent: 'africa', row: 11, col: 13, value: 1, cells: territoryCells([11, 13], [12, 13]) },
+  { territoryId: 'south_africa', territoryName: 'South Africa', territoryAbbr: 'SAF', continent: 'africa', row: 13, col: 14, value: 2, cells: territoryCells([13, 14], [14, 14], [14, 15]) },
+  { territoryId: 'madagascar', territoryName: 'Madagascar', territoryAbbr: 'MD', continent: 'africa', row: 13, col: 17, value: 1, cells: territoryCells([13, 17]) },
+
+  { territoryId: 'ural', territoryName: 'Ural', territoryAbbr: 'UR', continent: 'asia', row: 4, col: 18, value: 1, cells: territoryCells([4, 18], [5, 18]) },
+  { territoryId: 'siberia', territoryName: 'Siberia', territoryAbbr: 'SI', continent: 'asia', row: 3, col: 20, value: 2, cells: territoryCells([3, 20], [4, 20], [4, 21]) },
+  { territoryId: 'yakutsk', territoryName: 'Yakutsk', territoryAbbr: 'YA', continent: 'asia', row: 2, col: 23, value: 1, cells: territoryCells([2, 23]) },
+  { territoryId: 'kamchatka', territoryName: 'Kamchatka', territoryAbbr: 'KA', continent: 'asia', row: 4, col: 24, value: 2, cells: territoryCells([4, 24], [5, 24]) },
+  { territoryId: 'irkutsk', territoryName: 'Irkutsk', territoryAbbr: 'IR', continent: 'asia', row: 5, col: 21, value: 1, cells: territoryCells([5, 21], [5, 22]) },
+  { territoryId: 'mongolia', territoryName: 'Mongolia', territoryAbbr: 'MO', continent: 'asia', row: 6, col: 21, value: 1, cells: territoryCells([6, 21], [6, 22]) },
+  { territoryId: 'japan', territoryName: 'Japan', territoryAbbr: 'JP', continent: 'asia', row: 7, col: 24, value: 1, cells: territoryCells([7, 24]) },
+  { territoryId: 'afghanistan', territoryName: 'Afghanistan', territoryAbbr: 'AFG', continent: 'asia', row: 7, col: 17, value: 1, cells: territoryCells([7, 17], [7, 18]) },
+  { territoryId: 'middle_east', territoryName: 'Middle East', territoryAbbr: 'ME', continent: 'asia', row: 8, col: 16, value: 1, cells: territoryCells([8, 16], [8, 17]) },
+  { territoryId: 'india', territoryName: 'India', territoryAbbr: 'IN', continent: 'asia', row: 9, col: 18, value: 1, cells: territoryCells([9, 18], [10, 18]) },
+  { territoryId: 'china', territoryName: 'China', territoryAbbr: 'CH', continent: 'asia', row: 7, col: 20, value: 2, cells: territoryCells([7, 20], [8, 20], [8, 21]) },
+  { territoryId: 'siam', territoryName: 'Siam', territoryAbbr: 'SM', continent: 'asia', row: 10, col: 20, value: 1, cells: territoryCells([10, 20]) },
+
+  { territoryId: 'indonesia', territoryName: 'Indonesia', territoryAbbr: 'ID', continent: 'australia', row: 12, col: 21, value: 1, cells: territoryCells([12, 21]) },
+  { territoryId: 'new_guinea', territoryName: 'New Guinea', territoryAbbr: 'NG', continent: 'australia', row: 12, col: 23, value: 1, cells: territoryCells([12, 23]) },
+  { territoryId: 'western_australia', territoryName: 'Western Australia', territoryAbbr: 'WA', continent: 'australia', row: 14, col: 21, value: 1, cells: territoryCells([14, 21], [15, 21]) },
+  { territoryId: 'eastern_australia', territoryName: 'Eastern Australia', territoryAbbr: 'EA', continent: 'australia', row: 14, col: 23, value: 1, cells: territoryCells([14, 23], [15, 23]) },
 ];
 
 function resolveMapDataForSettings(
@@ -144,14 +129,17 @@ function resolveMapDataForSettings(
       return baseMapData;
     }
 
-    const centerRow = 11;
+    const centerRow = 14;
     const leftCol = 1;
-    const rightCol = 20;
+    const rightCol = 26;
 
     return {
       ...baseMapData,
-      gridSize: 22,
-      islands: WORLD_MAP_LAYOUT.map((island) => ({ ...island })),
+      gridSize: 28,
+      islands: WORLD_MAP_TERRITORIES.map((island) => ({
+        ...island,
+        cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+      })),
       shipyards: [
         { player: 1, row: centerRow, col: leftCol },
         { player: 2, row: centerRow, col: rightCol },
@@ -392,10 +380,6 @@ function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
 ): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' {
-  if (boardLayoutMode === 'open_ocean') {
-    return objectiveMode === 'capture_flag' ? 'capture_flag' : 'carrier_elimination';
-  }
-
   if (objectiveMode === 'capture_flag' || objectiveMode === 'king_of_hill') {
     return objectiveMode;
   }
@@ -477,11 +461,20 @@ export function createIslandLayout(
   const normalizedSettings = normalizeGameSetupSettings(settings);
 
   if (normalizedSettings.boardLayoutMode === 'open_ocean') {
+    if (normalizedSettings.objectiveMode === 'king_of_hill') {
+      const centerRow = Math.floor(map.gridSize / 2);
+      const centerCol = Math.floor(map.gridSize / 2);
+      return [{ row: centerRow, col: centerCol, value: 3 }];
+    }
+
     return [];
   }
 
   if (normalizedSettings.boardLayoutMode === 'world_map') {
-    return WORLD_MAP_LAYOUT.map((island) => ({ ...island }));
+    return WORLD_MAP_TERRITORIES.map((island) => ({
+      ...island,
+      cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+    }));
   }
 
   if (normalizedSettings.boardLayoutMode === 'custom') {
@@ -565,7 +558,10 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       ? resolveHillIslandLayout(resolvedMapData, islandLayout)
       : null;
   const islands: Island[] = islandLayout.map((island) => {
-    grid[island.row][island.col] = 1;
+    const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+    cells.forEach((cell) => {
+      grid[cell.row][cell.col] = 1;
+    });
 
     return {
       row: island.row,
@@ -575,6 +571,11 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       hasDock: false,
       hasTower: false,
       storedResources: 0,
+      territoryId: island.territoryId,
+      territoryName: island.territoryName,
+      territoryAbbr: island.territoryAbbr,
+      continent: island.continent,
+      cells: cells.map((cell) => ({ ...cell })),
     };
   });
 

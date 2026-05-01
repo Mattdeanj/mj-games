@@ -1211,6 +1211,25 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(loadedSeal.transportedByUnitId, 'p1-destroyer-0', 'SEAL Team should be marked as transported');
   });
 
+  it('start-of-turn resource phase auto-loads a loose SEAL Team onto the newest same-tile transport', () => {
+    const olderCarrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 });
+    const seal = makeUnit({ id: 'p1-seal-0', type: 'seal', owner: 1, row: 4, col: 0, hasActed: true });
+    const newerDestroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
+    const state = makeEmptyState({ units: [olderCarrier, seal, newerDestroyer] });
+
+    const result = applyResourcePhase(state, 1);
+    const loadedDestroyer = result.units.find((unit) => unit.id === 'p1-destroyer-0');
+    const untouchedCarrier = result.units.find((unit) => unit.id === 'p1-carrier-0');
+    const loadedSeal = result.units.find((unit) => unit.id === 'p1-seal-0');
+
+    assert.ok(loadedDestroyer, 'destroyer should still exist');
+    assert.ok(untouchedCarrier, 'carrier should still exist');
+    assert.ok(loadedSeal, 'seal should still exist');
+    assert.strictEqual(loadedDestroyer.carryingSealTeamId, 'p1-seal-0', 'newest transport should auto-load the SEAL Team');
+    assert.strictEqual(untouchedCarrier.carryingSealTeamId, undefined, 'older transport should stay empty');
+    assert.strictEqual(loadedSeal.transportedByUnitId, 'p1-destroyer-0', 'SEAL Team should be transported at turn start');
+  });
+
   it('deploying a SEAL Team can capture an adjacent destroyer and its carried aircraft', () => {
     const amphibious = makeUnit({
       id: 'p1-amphibious-0',
