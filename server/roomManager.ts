@@ -486,6 +486,68 @@ function getReservedStartingKeys(map: MapData): Set<string> {
   return reserved;
 }
 
+function shuffleInPlace<T>(items: T[], random: () => number): T[] {
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [items[index], items[swapIndex]] = [items[swapIndex], items[index]];
+  }
+
+  return items;
+}
+
+function createBalancedRandomIslandLayout(
+  map: MapData,
+  random: () => number = Math.random,
+): MapIslandLayout[] {
+  const reserved = getReservedStartingKeys(map);
+  const centerRow = Math.floor(map.gridSize / 2);
+  const centerCol = Math.floor(map.gridSize / 2);
+  const centerKey = `${centerRow},${centerCol}`;
+  const sideCount = Math.floor((map.islands.length - 1) / 2);
+  const leftCandidates: Array<{ row: number; col: number }> = [];
+  const rightCandidates: Array<{ row: number; col: number }> = [];
+
+  for (let row = 0; row < map.gridSize; row += 1) {
+    for (let col = 0; col < centerCol; col += 1) {
+      const key = `${row},${col}`;
+      if (!reserved.has(key)) {
+        leftCandidates.push({ row, col });
+      }
+    }
+
+    for (let col = centerCol + 1; col < map.gridSize; col += 1) {
+      const key = `${row},${col}`;
+      if (!reserved.has(key)) {
+        rightCandidates.push({ row, col });
+      }
+    }
+  }
+
+  const chosenLeft = shuffleInPlace([...leftCandidates], random).slice(0, sideCount);
+  const chosenRight = shuffleInPlace([...rightCandidates], random).slice(0, sideCount);
+
+  if (chosenLeft.length !== sideCount || chosenRight.length !== sideCount) {
+    throw new Error('Unable to build a balanced random island map.');
+  }
+
+  const sideValues = [3, 2, 2, 2, 1, 1];
+  const leftIslands = chosenLeft.map((cell, index) => {
+    const value = sideValues[index] ?? 1;
+    return { row: cell.row, col: cell.col, value };
+  });
+  const rightIslands = chosenRight.map((cell, index) => {
+    const value = sideValues[index] ?? 1;
+    return { row: cell.row, col: cell.col, value };
+  });
+
+  const centerIsland = reserved.has(centerKey)
+    ? null
+    : { row: centerRow, col: centerCol, value: 1 };
+
+  const islands = [...leftIslands, ...rightIslands];
+  return centerIsland ? [...islands, centerIsland] : islands;
+}
+
 export function createIslandLayout(
   map: MapData,
   settings?: Partial<GameSetupSettings>,
@@ -552,29 +614,7 @@ export function createIslandLayout(
     return map.islands.map((island) => ({ ...island }));
   }
 
-  const reserved = getReservedStartingKeys(map);
-  const availableCells: Array<{ row: number; col: number }> = [];
-
-  for (let row = 0; row < map.gridSize; row += 1) {
-    for (let col = 0; col < map.gridSize; col += 1) {
-      const key = `${row},${col}`;
-      if (!reserved.has(key)) {
-        availableCells.push({ row, col });
-      }
-    }
-  }
-
-  const shuffledCells = [...availableCells];
-  for (let index = shuffledCells.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(random() * (index + 1));
-    [shuffledCells[index], shuffledCells[swapIndex]] = [shuffledCells[swapIndex], shuffledCells[index]];
-  }
-
-  return map.islands.map((island, index) => ({
-    row: shuffledCells[index].row,
-    col: shuffledCells[index].col,
-    value: island.value,
-  }));
+  return createBalancedRandomIslandLayout(map, random);
 }
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
