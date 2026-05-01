@@ -517,7 +517,7 @@ function createBalancedRandomIslandLayout(
     density === 'scarce'
       ? [3, 2, 2, 1]
       : density === 'dense'
-        ? [3, 2, 2, 2, 2, 1, 1, 1]
+        ? [3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1]
         : [3, 2, 2, 2, 1, 1];
   const sideCount = sideValues.length;
   const leftCandidates: Array<{ row: number; col: number }> = [];

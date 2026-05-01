@@ -113,6 +113,8 @@ export interface UnitRule {
 
 export interface GameConfig {
   diceHitChance: number;
+  closeRangeHitChance: number;
+  counterattackHitChance: number;
   maxUnitsPerTile: number;
   repairCostPerHp: number;
   shipyardIncomePerTurn: number;

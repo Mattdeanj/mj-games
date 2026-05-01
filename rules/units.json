@@ -3,7 +3,7 @@
     "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 15,
     "aircraftCapacity": 10,
     "sealCapacity": 1,
-    "carriedAircraftTypes": ["plane", "helicopter", "stealth_bomber"],
+    "carriedAircraftTypes": ["plane", "helicopter"],
     "canAttackAir": true, "canAttackSub": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },

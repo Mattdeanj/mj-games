@@ -1807,7 +1807,7 @@
                         <input id="island-density-dense" type="radio" name="island-density" value="dense" />
                         <span class="layout-option-copy">
                           <strong>Dense islands</strong>
-                          <small>More islands overall, while keeping both halves fair.</small>
+                          <small>Very crowded waters, with enough islands to make navigation tight while keeping both halves fair.</small>
                         </span>
                       </label>
                     </div>
@@ -3539,7 +3539,7 @@
         const sideValues = gameSetupSettings.islandDensity === 'scarce'
           ? [3, 2, 2, 1]
           : gameSetupSettings.islandDensity === 'dense'
-            ? [3, 2, 2, 2, 2, 1, 1, 1]
+            ? [3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1]
             : [3, 2, 2, 2, 1, 1];
         const sideCount = sideValues.length;
         const leftCandidates = [];
@@ -4903,6 +4903,19 @@
         return currentUnitRules?.[unit.type]?.counterattackDice || 0;
       }
 
+      function getAttackHitChance(attacker, target) {
+        const rule = getUnitRule(attacker);
+        if (
+          !attacker.isAircraft &&
+          (!rule.isStructure || attacker.type === 'tower') &&
+          getDistance(attacker.row, attacker.col, target.row, target.col) === 1
+        ) {
+          return currentConfig.closeRangeHitChance;
+        }
+
+        return currentConfig.diceHitChance;
+      }
+
       function canUnitCounterattackAgainst(defender, attacker) {
         const rule = currentUnitRules?.[defender.type];
         if (!rule || getCounterattackDice(defender) === 0) {
@@ -5392,9 +5405,10 @@
           `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
         );
 
+        const attackHitChance = getAttackHitChance(primaryAttacker, target);
         for (let index = 0; index < totalAttackDice; index += 1) {
           const roll = Math.random();
-          const isHit = roll >= currentConfig.diceHitChance;
+          const isHit = roll >= attackHitChance;
           if (isHit) {
             totalDamage += 1;
           }
@@ -5455,7 +5469,7 @@
           }
         } else {
           const counterRoll = Math.random();
-          const counterHit = counterRoll >= currentConfig.diceHitChance;
+          const counterHit = counterRoll >= currentConfig.counterattackHitChance;
           const updatedPrimaryAttacker = nextState.units.find((unit) => unit.id === primaryAttacker.id);
 
           nextState.log.push(
@@ -8100,7 +8114,7 @@
         }
 
         if (unitType === 'stealth_bomber') {
-          specialRules.push('Can land on carriers, ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, and cannot be counterattacked.');
+          specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot be counterattacked, and occupies a normal convoy slot instead of landing on carriers.');
         }
 
         if (unitType === 'seal') {

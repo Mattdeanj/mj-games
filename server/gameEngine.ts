@@ -546,6 +546,19 @@ function getCounterattackDice(unit: Unit): number {
   return unitRules[unit.type]?.counterattackDice ?? 0;
 }
 
+function getAttackHitChance(attacker: Unit, target: Unit): number {
+  const rule = unitRules[attacker.type];
+  if (
+    !attacker.isAircraft &&
+    (!rule?.isStructure || attacker.type === 'tower') &&
+    manhattanDistance(attacker.row, attacker.col, target.row, target.col) === 1
+  ) {
+    return config.closeRangeHitChance;
+  }
+
+  return config.diceHitChance;
+}
+
 function canUnitCounterattackAgainst(defender: Unit, attacker: Unit): boolean {
   const rule = unitRules[defender.type];
   if (!rule || getCounterattackDice(defender) === 0) {
@@ -934,9 +947,10 @@ export function resolveAttack(
   );
 
   // Roll attack dice
+  const attackHitChance = getAttackHitChance(primaryAttacker, target);
   for (let i = 0; i < totalAttackDice; i++) {
     const roll = Math.random();
-    const isHit = roll >= config.diceHitChance;
+    const isHit = roll >= attackHitChance;
     if (isHit) {
       totalDamage += 1;
     }
@@ -1006,7 +1020,7 @@ export function resolveAttack(
     }
   } else {
     const counterRoll = Math.random();
-    const counterHit = counterRoll >= config.diceHitChance;
+    const counterHit = counterRoll >= config.counterattackHitChance;
     const updatedPrimaryAttacker = nextState.units.find((u) => u.id === primaryAttacker.id);
 
     nextState.log.push(
