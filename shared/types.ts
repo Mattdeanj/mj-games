@@ -4,6 +4,7 @@ export type UnitType =
   | 'submarine'
   | 'amphibious'
   | 'plane'
+  | 'f35'
   | 'helicopter'
   | 'stealth_bomber'
   | 'seal'
@@ -130,6 +131,7 @@ export interface GameSetupSettings {
   randomizeTerrain: boolean;
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill';
   islandDensity?: 'scarce' | 'normal' | 'dense';
+  openOceanStartingResources?: 10 | 20 | 30 | 40 | 50;
   customIslandCells?: Array<{ row: number; col: number }>;
   opponentType?: 'human' | 'cpu';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';

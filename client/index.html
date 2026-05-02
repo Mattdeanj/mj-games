@@ -1082,6 +1082,54 @@
         height: 26px;
       }
 
+      .unit-icon-aircraft-plane.unit-icon-normal,
+      .unit-icon-aircraft-helicopter.unit-icon-normal {
+        width: 72px;
+        height: 72px;
+      }
+
+      .unit-icon-aircraft-f35.unit-icon-normal {
+        width: 80px;
+        height: 80px;
+      }
+
+      .unit-icon-aircraft-stealth_bomber.unit-icon-normal {
+        width: 84px;
+        height: 84px;
+      }
+
+      .unit-icon-aircraft-plane.unit-icon-small,
+      .unit-icon-aircraft-helicopter.unit-icon-small {
+        width: 24px;
+        height: 24px;
+      }
+
+      .unit-icon-aircraft-f35.unit-icon-small {
+        width: 26px;
+        height: 26px;
+      }
+
+      .unit-icon-aircraft-stealth_bomber.unit-icon-small {
+        width: 28px;
+        height: 28px;
+      }
+
+      .unit-icon-aircraft-plane.unit-icon-tiny,
+      .unit-icon-aircraft-helicopter.unit-icon-tiny {
+        width: 18px;
+        height: 18px;
+      }
+
+      .unit-icon-aircraft-f35.unit-icon-tiny {
+        width: 19px;
+        height: 19px;
+      }
+
+      .unit-icon-aircraft-stealth_bomber.unit-icon-tiny {
+        width: 20px;
+        height: 20px;
+      }
+
       .unit-icon-fallback {
         display: flex;
         align-items: center;
@@ -1521,16 +1569,24 @@
         left: 16px;
         bottom: 16px;
         width: min(320px, calc(100vw - 32px));
+        max-height: min(68vh, 720px);
         padding: 14px;
         border-radius: 18px;
         background: rgba(244, 241, 232, 0.96);
         border: 1px solid rgba(16, 36, 58, 0.12);
         box-shadow: 0 16px 32px rgba(16, 36, 58, 0.18);
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
 
       body[data-screen="game"] .floating-build-panel .section-label {
         display: block;
         margin-bottom: 10px;
+      }
+
+      body[data-screen="game"] .floating-build-panel .build-grid {
+        display: grid;
+        gap: 10px;
       }
 
       body[data-screen="game"] .floating-build-panel.hidden {
@@ -1822,9 +1878,46 @@
                       <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
                       <span class="layout-option-copy">
                         <strong>Open Ocean Combat</strong>
-                        <small>No islands, no visible shipyards, 30 starting materials, and pure sea combat.</small>
+                        <small>No normal islands, shipyards still present, and pure sea combat with configurable starting materials.</small>
                       </span>
                     </label>
+                    <div id="open-ocean-resource-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="open-ocean-start-10">
+                        <input id="open-ocean-start-10" type="radio" name="open-ocean-starting-resources" value="10" />
+                        <span class="layout-option-copy">
+                          <strong>10 materials</strong>
+                          <small>Lean opening with very limited early building.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="open-ocean-start-20">
+                        <input id="open-ocean-start-20" type="radio" name="open-ocean-starting-resources" value="20" />
+                        <span class="layout-option-copy">
+                          <strong>20 materials</strong>
+                          <small>Moderate opening with room for a few early choices.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="open-ocean-start-30">
+                        <input id="open-ocean-start-30" type="radio" name="open-ocean-starting-resources" value="30" />
+                        <span class="layout-option-copy">
+                          <strong>30 materials</strong>
+                          <small>The current standard open-ocean setup.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="open-ocean-start-40">
+                        <input id="open-ocean-start-40" type="radio" name="open-ocean-starting-resources" value="40" />
+                        <span class="layout-option-copy">
+                          <strong>40 materials</strong>
+                          <small>Faster escalation with a deeper starting fleet.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="open-ocean-start-50">
+                        <input id="open-ocean-start-50" type="radio" name="open-ocean-starting-resources" value="50" />
+                        <span class="layout-option-copy">
+                          <strong>50 materials</strong>
+                          <small>Big opening armies and immediate naval pressure.</small>
+                        </span>
+                      </label>
+                    </div>
                     <label class="layout-option" for="board-layout-custom">
                       <input id="board-layout-custom" type="radio" name="board-layout-mode" value="custom" />
                       <span class="layout-option-copy">
@@ -2115,6 +2208,7 @@
         submarine: 'Submarine',
         amphibious: 'Amphibious Assault Ship',
         plane: 'F-18 Fighter Jet',
+        f35: 'F-35 Fighter Jet',
         helicopter: 'Apache Helicopter',
         stealth_bomber: 'B-2 Stealth Bomber',
         seal: 'SEAL Team',
@@ -2128,6 +2222,7 @@
         submarine: 'SS',
         amphibious: 'AP',
         plane: 'PL',
+        f35: 'F35',
         helicopter: 'HE',
         stealth_bomber: 'SB',
         seal: 'SE',
@@ -2154,6 +2249,7 @@
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
           amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
           plane: withBasePath('/client/assets/units/black/plane-tight-v2.png'),
+          f35: withBasePath('/client/assets/units/black/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
           stealth_bomber: withBasePath('/client/assets/units/black/stealth_bomber-tight-v2.png'),
           seal: withBasePath('/client/assets/units/black/seal-tight-v2.png'),
@@ -2166,6 +2262,7 @@
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
           amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
           plane: withBasePath('/client/assets/units/grey/plane-tight-v2.png'),
+          f35: withBasePath('/client/assets/units/grey/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
           stealth_bomber: withBasePath('/client/assets/units/grey/stealth_bomber-tight-v2.png'),
           seal: withBasePath('/client/assets/units/grey/seal-tight-v2.png'),
@@ -2191,6 +2288,7 @@
         const { type, owner, size = 'normal', alt = '' } = options;
         const iconPath = getUnitIconPath(type, owner);
         const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'amphibious']);
+        const aircraftSizingTypes = new Set(['plane', 'f35', 'helicopter', 'stealth_bomber']);
 
         if (!iconPath) {
           // Fallback for submarines or missing icons
@@ -2203,7 +2301,7 @@
         const img = document.createElement('img');
         img.src = iconPath;
         img.alt = alt || `${UNIT_LABELS[type] || type}`;
-        img.className = `unit-icon unit-icon-${size}${emphasizedShipTypes.has(type) ? ' unit-icon-naval-large' : ''}`;
+        img.className = `unit-icon unit-icon-${size}${emphasizedShipTypes.has(type) ? ' unit-icon-naval-large' : ''}${aircraftSizingTypes.has(type) ? ` unit-icon-aircraft-${type}` : ''}`;
 
         // Add error handler for fallback
         img.onerror = () => {
@@ -2245,6 +2343,12 @@
       const islandDensityDenseRadio = document.getElementById('island-density-dense');
       const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
+      const openOceanResourceControls = document.getElementById('open-ocean-resource-controls');
+      const openOceanStart10Radio = document.getElementById('open-ocean-start-10');
+      const openOceanStart20Radio = document.getElementById('open-ocean-start-20');
+      const openOceanStart30Radio = document.getElementById('open-ocean-start-30');
+      const openOceanStart40Radio = document.getElementById('open-ocean-start-40');
+      const openOceanStart50Radio = document.getElementById('open-ocean-start-50');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
       const opponentTypeHumanRadio = document.getElementById('opponent-type-human');
       const opponentTypeCpuRadio = document.getElementById('opponent-type-cpu');
@@ -2344,6 +2448,7 @@
         randomizeTerrain: true,
         objectiveMode: 'carrier_elimination',
         islandDensity: 'normal',
+        openOceanStartingResources: 30,
         customIslandCells: [],
         opponentType: 'human',
         cpuDifficulty: 'medium',
@@ -2518,6 +2623,14 @@
           settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
             ? settings.islandDensity
             : 'normal';
+        const openOceanStartingResources =
+          settings?.openOceanStartingResources === 10 ||
+          settings?.openOceanStartingResources === 20 ||
+          settings?.openOceanStartingResources === 30 ||
+          settings?.openOceanStartingResources === 40 ||
+          settings?.openOceanStartingResources === 50
+            ? settings.openOceanStartingResources
+            : 30;
         const customIslandCells = Array.isArray(settings?.customIslandCells)
           ? settings.customIslandCells
             .filter((cell) => Number.isInteger(cell?.row) && Number.isInteger(cell?.col))
@@ -2530,6 +2643,7 @@
           randomizeTerrain: boardLayoutMode === 'random',
           objectiveMode,
           islandDensity,
+          openOceanStartingResources,
           customIslandCells,
           opponentType,
           cpuDifficulty,
@@ -2593,7 +2707,7 @@
             { player: 1, row: centerRow, col: leftCol },
             { player: 2, row: centerRow, col: rightCol },
           ],
-          startingResources: 30,
+          startingResources: normalizedSettings.openOceanStartingResources ?? 30,
           startingUnits: {
             player1: currentMapData.startingUnits.player1.map((entry) => ({
               ...entry,
@@ -3143,6 +3257,7 @@
         }
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
         randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
+        openOceanResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'open_ocean' ? 'grid' : 'none';
         islandDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
         islandDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
         islandDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
@@ -3151,6 +3266,16 @@
         islandDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
+        openOceanStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
+        openOceanStart20Radio.checked = gameSetupSettings.openOceanStartingResources === 20;
+        openOceanStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
+        openOceanStart40Radio.checked = gameSetupSettings.openOceanStartingResources === 40;
+        openOceanStart50Radio.checked = gameSetupSettings.openOceanStartingResources === 50;
+        openOceanStart10Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart20Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart30Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart40Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart50Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
         objectiveModeStandardRadio.checked =
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
@@ -4686,7 +4811,7 @@
       }
 
       function hasFriendlyShipyardSupport(state, aircraft, row, col) {
-        if (!aircraft?.isAircraft || aircraft.type !== 'plane') {
+        if (!aircraft?.isAircraft || (aircraft.type !== 'plane' && aircraft.type !== 'f35')) {
           return false;
         }
 
@@ -6065,6 +6190,9 @@
           case 'plane':
             value += 20;
             break;
+          case 'f35':
+            value += 26;
+            break;
           case 'helicopter':
             value += 18;
             break;
@@ -6131,6 +6259,72 @@
           const bScore = (b.owner && b.owner !== player ? 25 : 0) + b.value * 10 + (b.hasDock ? 15 : 0);
           return bScore - aScore;
         })[0];
+      }
+
+      function getCpuIslandPressureScore(state, island, player) {
+        if (!island) {
+          return 0;
+        }
+
+        let score = island.value * 12 + (island.storedResources || 0) * 8;
+
+        if (island.owner && island.owner !== player) {
+          score += 28;
+        }
+
+        if (island.hasDock) {
+          score += 24;
+        }
+
+        if (island.hasTower) {
+          score += 16;
+        }
+
+        if (state.hill && island.row === state.hill.row && island.col === state.hill.col) {
+          score += 140;
+        }
+
+        return score;
+      }
+
+      function getCpuEscortAnchorUnits(state, player) {
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            (unit.type === 'carrier' || unit.type === 'amphibious'),
+        );
+      }
+
+      function getCpuBestEscortTarget(state, player) {
+        const anchors = getCpuEscortAnchorUnits(state, player);
+        if (anchors.length === 0) {
+          return null;
+        }
+
+        const scored = anchors.map((unit) => {
+          const localDestroyers = getTileUnits(state, unit.row, unit.col).filter(
+            (candidate) => candidate.owner === player && candidate.type === 'destroyer',
+          ).length;
+          const nearbyThreat = state.units.filter((candidate) => {
+            if (candidate.owner === player || candidate.dockedOnCarrierId || candidate.transportedByUnitId) {
+              return false;
+            }
+
+            const distance = getDistance(candidate.row, candidate.col, unit.row, unit.col);
+            return distance <= 4;
+          }).length;
+
+          let score = unit.type === 'carrier' ? 70 : 46;
+          score += nearbyThreat * 20;
+          score -= localDestroyers * 26;
+
+          return { unit, score };
+        });
+
+        scored.sort((a, b) => b.score - a.score);
+        return scored[0]?.score > 0 ? scored[0].unit : null;
       }
 
       function getCpuEnemyFlag(state, player) {
@@ -6323,7 +6517,7 @@
               unit.owner !== player &&
               getDistance(unit.row, unit.col, island.row, island.col) <= 4,
           );
-          return 18 + island.value * 8 + (nearbyEnemy ? 24 : 0);
+          return 18 + island.value * 8 + (nearbyEnemy ? 24 : 0) + (difficulty === 'hard' ? 12 : 0);
         }
 
         if (action.type !== 'build_unit') {
@@ -6340,6 +6534,12 @@
             if ((enemyCounts.amphibious || 0) > (unitCounts.destroyer || 0)) {
               score += 10;
             }
+            if (difficulty === 'hard') {
+              const escortTarget = getCpuBestEscortTarget(state, player);
+              if (escortTarget) {
+                score += escortTarget.type === 'carrier' ? 36 : 24;
+              }
+            }
             break;
           case 'submarine':
             score += 26 + getCarrierCountForPlayer(state, enemy) * 12;
@@ -6349,12 +6549,18 @@
             if ((unitCounts.amphibious || 0) === 0) {
               score += 24;
             }
+            if (difficulty === 'hard' && state.islands.length > 0) {
+              score += 10;
+            }
             break;
           case 'carrier':
             score += state.players[player].bank >= 14 ? 18 : -20;
             break;
           case 'plane':
             score += state.objectiveMode === 'carrier_elimination' ? 16 : 8;
+            break;
+          case 'f35':
+            score += state.objectiveMode === 'carrier_elimination' ? 24 : 12;
             break;
           case 'helicopter':
             score += state.objectiveMode === 'capture_flag' ? 18 : 10;
@@ -6396,7 +6602,7 @@
             return -100;
           }
 
-          return (
+          let score = (
             55 +
             island.value * 24 +
             island.storedResources * 10 +
@@ -6404,6 +6610,12 @@
             (state.objectiveMode === 'capture_flag' ? -20 : 0) +
             (state.hill && island.row === state.hill.row && island.col === state.hill.col ? 220 : 0)
           );
+
+          if (difficulty === 'hard') {
+            score += getCpuIslandPressureScore(state, island, player);
+          }
+
+          return score;
         }
 
         if (action.type === 'load_seal_team') {
@@ -6451,6 +6663,10 @@
             if (state.hill && target.row === state.hill.row && target.col === state.hill.col) {
               score += 180;
             }
+            if (difficulty === 'hard') {
+              const island = getIslandAtCell(state, target.row, target.col);
+              score += 40 + getCpuIslandPressureScore(state, island, player);
+            }
           }
 
           if (target.type === 'tower') {
@@ -6466,6 +6682,10 @@
             }
             if (state.hill && target.row === state.hill.row && target.col === state.hill.col) {
               score += 60;
+            }
+            if (difficulty === 'hard') {
+              const island = getIslandAtCell(state, target.row, target.col);
+              score += 26 + Math.floor(getCpuIslandPressureScore(state, island, player) * 0.5);
             }
           }
 
@@ -6563,6 +6783,33 @@
               const oldDistance = getDistance(unit.row, unit.col, ownShipyard.row, ownShipyard.col);
               const newDistance = getDistance(action.toRow, action.toCol, ownShipyard.row, ownShipyard.col);
               score += (oldDistance - newDistance) * 4;
+            }
+          }
+
+          if (difficulty === 'hard' && unit.type === 'destroyer') {
+            const escortTarget = getCpuBestEscortTarget(state, player);
+            if (escortTarget && escortTarget.id !== unit.id) {
+              const oldDistance = getDistance(unit.row, unit.col, escortTarget.row, escortTarget.col);
+              const newDistance = getDistance(action.toRow, action.toCol, escortTarget.row, escortTarget.col);
+              score += (oldDistance - newDistance) * (escortTarget.type === 'carrier' ? 34 : 24);
+
+              if (action.toRow === escortTarget.row && action.toCol === escortTarget.col) {
+                score += escortTarget.type === 'carrier' ? 95 : 70;
+              }
+
+              if (oldDistance === 0 && newDistance > 0) {
+                score -= escortTarget.type === 'carrier' ? 110 : 72;
+              }
+            }
+          }
+
+          if (difficulty === 'hard' && unit.type === 'amphibious' && bestIslandTarget) {
+            score += 10;
+            if (bestIslandTarget.owner && bestIslandTarget.owner !== player) {
+              score += 14;
+            }
+            if (bestIslandTarget.hasDock) {
+              score += 18;
             }
           }
 
@@ -8092,7 +8339,7 @@
         const specialRules = [];
 
         if (unitType === 'carrier') {
-          specialRules.push(`Carries up to ${rule.aircraftCapacity ?? 0} planes or helicopters.`);
+          specialRules.push(`Carries up to ${rule.aircraftCapacity ?? 0} F-18s, F-35s, or helicopters.`);
         }
 
         if (unitType === 'destroyer') {
@@ -8111,12 +8358,16 @@
           specialRules.push('Can split move around its attack and must stay within support range of a carrier or shipyard.');
         }
 
+        if (unitType === 'f35') {
+          specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard, and attacks from 2 tiles away.');
+        }
+
         if (unitType === 'helicopter') {
           specialRules.push('Can split move around its attack and must stay within support range of a carrier or amphibious ship.');
         }
 
         if (unitType === 'stealth_bomber') {
-          specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot be counterattacked, and occupies a normal convoy slot instead of landing on carriers.');
+          specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot attack aircraft, cannot be counterattacked, and occupies a normal convoy slot instead of landing on carriers.');
         }
 
         if (unitType === 'seal') {
@@ -8160,6 +8411,7 @@
           'submarine',
           'amphibious',
           'plane',
+          'f35',
           'helicopter',
           'stealth_bomber',
           'seal',
@@ -8396,6 +8648,61 @@
           gameSetupSettings = normalizeGameSetupSettings({
             ...gameSetupSettings,
             islandDensity: 'dense',
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      openOceanStart10Radio.addEventListener('change', () => {
+        if (openOceanStart10Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            openOceanStartingResources: 10,
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      openOceanStart20Radio.addEventListener('change', () => {
+        if (openOceanStart20Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            openOceanStartingResources: 20,
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      openOceanStart30Radio.addEventListener('change', () => {
+        if (openOceanStart30Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            openOceanStartingResources: 30,
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      openOceanStart40Radio.addEventListener('change', () => {
+        if (openOceanStart40Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            openOceanStartingResources: 40,
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        }
+      });
+
+      openOceanStart50Radio.addEventListener('change', () => {
+        if (openOceanStart50Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            openOceanStartingResources: 50,
           });
           persistLobbySettings();
           syncLobbySettingsForm();

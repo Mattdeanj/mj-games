@@ -74,6 +74,7 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   randomizeTerrain: true,
   objectiveMode: 'carrier_elimination',
   islandDensity: 'normal',
+  openOceanStartingResources: 30,
   customIslandCells: [],
 };
 
@@ -204,7 +205,7 @@ function resolveMapDataForSettings(
       { player: 1, row: centerRow, col: leftCol },
       { player: 2, row: centerRow, col: rightCol },
     ],
-    startingResources: 30,
+    startingResources: normalizedSettings.openOceanStartingResources ?? 30,
     startingUnits: {
       player1: baseMapData.startingUnits.player1.map((entry) => ({
         ...entry,
@@ -406,6 +407,14 @@ export function normalizeGameSetupSettings(
     settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
       ? settings.islandDensity
       : 'normal';
+  const openOceanStartingResources =
+    settings?.openOceanStartingResources === 10 ||
+    settings?.openOceanStartingResources === 20 ||
+    settings?.openOceanStartingResources === 30 ||
+    settings?.openOceanStartingResources === 40 ||
+    settings?.openOceanStartingResources === 50
+      ? settings.openOceanStartingResources
+      : 30;
 
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
@@ -414,6 +423,7 @@ export function normalizeGameSetupSettings(
     randomizeTerrain: boardLayoutMode === 'random',
     objectiveMode,
     islandDensity,
+    openOceanStartingResources,
     customIslandCells,
   };
 }

@@ -3,7 +3,7 @@
     "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 15,
     "aircraftCapacity": 10,
     "sealCapacity": 1,
-    "carriedAircraftTypes": ["plane", "helicopter"],
+    "carriedAircraftTypes": ["plane", "f35", "helicopter"],
     "canAttackAir": true, "canAttackSub": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -30,7 +30,12 @@
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "plane": {
-    "hp": 1, "move": 10, "range": 1, "attackDice": 1, "cost": 2,
+    "hp": 1, "move": 7, "range": 1, "attackDice": 1, "cost": 2,
+    "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
+    "terrainAllowed": ["water", "island"]
+  },
+  "f35": {
+    "hp": 1, "move": 7, "range": 2, "attackDice": 1, "cost": 4,
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
     "terrainAllowed": ["water", "island"]
   },
@@ -42,7 +47,7 @@
   },
   "stealth_bomber": {
     "hp": 1, "move": 6, "range": 1, "attackDice": 2, "cost": 5,
-    "isAircraft": true, "canSplitMove": true, "counterattackDice": 0,
+    "isAircraft": true, "canSplitMove": true, "canAttackAir": false, "counterattackDice": 0,
     "stealthAdjacentOnly": true, "supportRangeExempt": true, "immuneToCounterattack": true,
     "terrainAllowed": ["water", "island"]
   },
