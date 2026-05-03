@@ -7,14 +7,19 @@ export type UnitType =
   | 'f35'
   | 'helicopter'
   | 'stealth_bomber'
+  | 'pirate'
+  | 'iceberg'
   | 'seal'
   | 'tower'
   | 'dock';
 
+export type PlayerNumber = 1 | 2;
+export type UnitOwner = PlayerNumber | 3;
+
 export interface Unit {
   id: string; // unique: e.g. "p1-carrier-0"
   type: UnitType;
-  owner: 1 | 2;
+  owner: UnitOwner;
   hp: number;
   maxHp: number;
   row: number;
@@ -29,12 +34,12 @@ export interface Unit {
   repairedThisTurn?: boolean;
   movedThisTurn?: boolean;
   attackedThisTurn?: boolean;
-  carryingFlagOwner?: 1 | 2;
+  carryingFlagOwner?: 1 | 2 | 'engineer';
   carryingSealTeamId?: string;
 }
 
 export interface FlagState {
-  owner: 1 | 2;
+  owner: 1 | 2 | 'engineer';
   homeRow: number;
   homeCol: number;
   row: number;
@@ -61,13 +66,14 @@ export interface Island {
   territoryAbbr?: string;
   continent?: string;
   cells?: Array<{ row: number; col: number }>;
+  isFrozen?: boolean;
 }
 
 export interface GameState {
   turn: number;
-  activePlayer: 1 | 2;
+  activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
   players: {
     1: { bank: number };
     2: { bank: number };
@@ -77,11 +83,13 @@ export interface GameState {
   flags?: FlagState[];
   hill?: HillState | null;
   hillPoints?: { 1: number; 2: number };
-  shipyards?: Array<{ player: 1 | 2; row: number; col: number }>;
+  flagPoints?: { 1: number; 2: number };
+  piratePoints?: { 1: number; 2: number };
+  shipyards?: Array<{ player: PlayerNumber; row: number; col: number }>;
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
   log: string[]; // human-readable event log for debugging
-  winner: 1 | 2 | null;
+  winner: PlayerNumber | null;
 }
 
 export interface UnitRule {
@@ -124,12 +132,12 @@ export interface GameConfig {
   convoyMovesAtSlowestSpeed: boolean;
 }
 
-export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map';
+export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map' | 'arctic';
 
 export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
   islandDensity?: 'scarce' | 'normal' | 'dense';
   openOceanStartingResources?: 10 | 20 | 30 | 40 | 50;
   customIslandCells?: Array<{ row: number; col: number }>;
@@ -146,12 +154,13 @@ export interface MapIslandLayout {
   territoryAbbr?: string;
   continent?: string;
   cells?: Array<{ row: number; col: number }>;
+  isFrozen?: boolean;
 }
 
 export interface MapData {
   gridSize: number;
   islands: MapIslandLayout[];
-  shipyards: Array<{ player: 1 | 2; row: number; col: number }>;
+  shipyards: Array<{ player: PlayerNumber; row: number; col: number }>;
   startingUnits: {
     player1: Array<{ type: string; row: number; col: number }>;
     player2: Array<{ type: string; row: number; col: number }>;

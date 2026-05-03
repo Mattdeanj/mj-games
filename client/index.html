@@ -22,6 +22,7 @@
         --success: #2b7b52;
         --shadow: 0 18px 36px rgba(16, 36, 58, 0.14);
         --tile-size: 72px;
+        --login-lobby-bg: none;
       }
 
       * {
@@ -31,11 +32,46 @@
       body {
         margin: 0;
         min-height: 100vh;
+        position: relative;
         background:
           radial-gradient(circle at top, rgba(255, 255, 255, 0.7), transparent 34%),
           linear-gradient(180deg, #edf4fb 0%, var(--page-bg) 100%);
         color: var(--text);
         font-family: "Trebuchet MS", Verdana, sans-serif;
+      }
+
+      body::before,
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      body::before {
+        z-index: 0;
+        background:
+          linear-gradient(180deg, rgba(8, 18, 31, 0.68), rgba(8, 18, 31, 0.46)),
+          radial-gradient(circle at center, rgba(255, 255, 255, 0.08), transparent 48%),
+          var(--login-lobby-bg) center center / cover no-repeat;
+        filter: saturate(0.92) contrast(1.05);
+      }
+
+      body::after {
+        z-index: 0;
+        background:
+          radial-gradient(circle at top, rgba(255, 255, 255, 0.18), transparent 26%),
+          linear-gradient(90deg, rgba(7, 16, 28, 0.52), transparent 24%, transparent 76%, rgba(7, 16, 28, 0.52)),
+          linear-gradient(180deg, rgba(7, 16, 28, 0.22), rgba(7, 16, 28, 0.38));
+      }
+
+      body[data-screen="login"]::before,
+      body[data-screen="login"]::after,
+      body[data-screen="lobby"]::before,
+      body[data-screen="lobby"]::after {
+        opacity: 1;
       }
 
       button,
@@ -77,6 +113,8 @@
         width: min(1520px, calc(100vw - 24px));
         margin: 0 auto;
         padding: 24px 0 40px;
+        position: relative;
+        z-index: 1;
       }
 
       .topbar {
@@ -95,6 +133,18 @@
       .brand p {
         margin: 6px 0 0;
         color: var(--muted);
+      }
+
+      body[data-screen="login"] .brand h1,
+      body[data-screen="lobby"] .brand h1 {
+        color: #ffffff;
+        text-shadow: 0 3px 18px rgba(0, 0, 0, 0.42);
+      }
+
+      body[data-screen="login"] .brand p,
+      body[data-screen="lobby"] .brand p {
+        color: rgba(255, 255, 255, 0.92);
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.38);
       }
 
       .account-pill {
@@ -166,6 +216,16 @@
         width: min(480px, 100%);
         margin: 40px auto 0;
         padding: 28px;
+      }
+
+      body[data-screen="login"] .login-panel,
+      body[data-screen="lobby"] .lobby-panel {
+        background: rgba(244, 241, 232, 0.84);
+        border-color: rgba(255, 255, 255, 0.2);
+        box-shadow:
+          0 24px 48px rgba(4, 12, 20, 0.28),
+          inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(8px);
       }
 
       .login-panel h2,
@@ -246,6 +306,13 @@
         border-radius: 16px;
         background: rgba(24, 79, 135, 0.08);
         border: 1px solid rgba(24, 79, 135, 0.16);
+      }
+
+      body[data-screen="lobby"] .lobby-settings-card,
+      body[data-screen="lobby"] .room-code,
+      body[data-screen="lobby"] .layout-option {
+        background: rgba(255, 255, 255, 0.68);
+        border-color: rgba(16, 36, 58, 0.1);
       }
 
       .toggle-row {
@@ -775,6 +842,16 @@
         border-color: var(--island-border);
       }
 
+      .tile.island.frozen-island {
+        --tile-base-background: linear-gradient(180deg, #f7fdff 0%, #dceff8 100%);
+        background: linear-gradient(180deg, #f7fdff 0%, #dceff8 100%);
+        border-color: rgba(156, 197, 219, 0.95);
+        color: #13344b;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.78),
+          inset 0 -6px 12px rgba(129, 177, 204, 0.12);
+      }
+
       .tile.island.owned-team-black {
         --tile-base-background:
           linear-gradient(0deg, rgba(16, 16, 16, 0.34), rgba(16, 16, 16, 0.34)),
@@ -791,6 +868,12 @@
         background:
           linear-gradient(0deg, rgba(128, 128, 128, 0.34), rgba(128, 128, 128, 0.34)),
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+      }
+
+      .tile.island.frozen-island.owned-team-black,
+      .tile.island.frozen-island.owned-team-grey {
+        --tile-base-background: linear-gradient(180deg, #f7fdff 0%, #dceff8 100%);
+        background: linear-gradient(180deg, #f7fdff 0%, #dceff8 100%);
       }
 
       .tile.world-map-water {
@@ -891,6 +974,15 @@
         background: rgba(128, 128, 128, 0.78);
       }
 
+      .marker.team-pirate {
+        background: rgba(145, 51, 26, 0.84);
+      }
+
+      .marker.team-engineer {
+        background: rgba(240, 200, 76, 0.92);
+        color: #10243a;
+      }
+
       .tile-unit-area {
         min-height: 0;
         flex: 1 1 auto;
@@ -960,6 +1052,11 @@
         background: transparent;
       }
 
+      .unit-chip.team-pirate {
+        border: none;
+        background: transparent;
+      }
+
       .unit-chip.acted {
         opacity: 0.7;
       }
@@ -995,6 +1092,11 @@
       .tile-group-button.team-grey {
         background: rgba(128, 128, 128, 0.5);
         border-color: rgba(128, 128, 128, 0.7);
+      }
+
+      .tile-group-button.team-pirate {
+        background: rgba(145, 51, 26, 0.58);
+        border-color: rgba(145, 51, 26, 0.76);
       }
 
       .tile-group-button.acted {
@@ -1343,6 +1445,11 @@
       .picker-unit-button.team-grey {
         background: rgba(128, 128, 128, 0.7);
         border-color: rgba(128, 128, 128, 0.5);
+      }
+
+      .picker-unit-button.team-pirate {
+        background: rgba(145, 51, 26, 0.74);
+        border-color: rgba(145, 51, 26, 0.56);
       }
 
       .capture-action-list {
@@ -1831,6 +1938,20 @@
                         <small>Control the marked central island with a harbor and earn 1 Hill Point at the start of your turn. First to 5 wins.</small>
                       </span>
                     </label>
+                    <label class="layout-option" for="objective-mode-smear-engineer">
+                      <input id="objective-mode-smear-engineer" type="radio" name="objective-mode" value="smear_engineer" />
+                      <span class="layout-option-copy">
+                        <strong>Smear the Engineer</strong>
+                        <small>Grab the neutral center flag with a ship and earn 1 point at the start of each turn while carrying it. First to 5 wins.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-pirate-killer">
+                      <input id="objective-mode-pirate-killer" type="radio" name="objective-mode" value="pirate_killer" />
+                      <span class="layout-option-copy">
+                        <strong>Pirate Killer</strong>
+                        <small>A roaming pirate ship appears each turn on open water. Destroy pirate ships to earn points. First to 10 wins.</small>
+                      </span>
+                    </label>
                   </div>
                   <div class="settings-choice-divider">
                     <strong>Step 2: Choose a Map</strong>
@@ -1844,6 +1965,73 @@
                         <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
                       </span>
                     </label>
+                    <label class="layout-option" for="board-layout-arctic">
+                      <input id="board-layout-arctic" type="radio" name="board-layout-mode" value="arctic" />
+                      <span class="layout-option-copy">
+                        <strong>Arctic Passage</strong>
+                        <small>Frozen white floes and drifting icebergs. Use density to decide how packed the ice field is.</small>
+                      </span>
+                    </label>
+                    <div id="arctic-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="arctic-density-scarce">
+                        <input id="arctic-density-scarce" type="radio" name="arctic-island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce ice fields</strong>
+                          <small>Fewer frozen tiles overall, with more open sea lanes.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-density-normal">
+                        <input id="arctic-density-normal" type="radio" name="arctic-island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal ice fields</strong>
+                          <small>The default Arctic setup, balanced side-to-side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-density-dense">
+                        <input id="arctic-density-dense" type="radio" name="arctic-island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense ice fields</strong>
+                          <small>Tighter routes with more frozen obstacles and crowded waters.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <div id="arctic-resource-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="arctic-start-10">
+                        <input id="arctic-start-10" type="radio" name="arctic-starting-resources" value="10" />
+                        <span class="layout-option-copy">
+                          <strong>10 materials</strong>
+                          <small>Lean opening with very limited early building.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-start-20">
+                        <input id="arctic-start-20" type="radio" name="arctic-starting-resources" value="20" />
+                        <span class="layout-option-copy">
+                          <strong>20 materials</strong>
+                          <small>Moderate opening with room for a few early choices.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-start-30">
+                        <input id="arctic-start-30" type="radio" name="arctic-starting-resources" value="30" />
+                        <span class="layout-option-copy">
+                          <strong>30 materials</strong>
+                          <small>The default Arctic starting bank.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-start-40">
+                        <input id="arctic-start-40" type="radio" name="arctic-starting-resources" value="40" />
+                        <span class="layout-option-copy">
+                          <strong>40 materials</strong>
+                          <small>Faster escalation with a deeper opening fleet.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-start-50">
+                        <input id="arctic-start-50" type="radio" name="arctic-starting-resources" value="50" />
+                        <span class="layout-option-copy">
+                          <strong>50 materials</strong>
+                          <small>Large starting forces and immediate pressure.</small>
+                        </span>
+                      </label>
+                    </div>
                     <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
                       <label class="layout-option" for="island-density-scarce">
                         <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
@@ -1900,7 +2088,7 @@
                         <input id="open-ocean-start-30" type="radio" name="open-ocean-starting-resources" value="30" />
                         <span class="layout-option-copy">
                           <strong>30 materials</strong>
-                          <small>The current standard open-ocean setup.</small>
+                          <small>The current standard setup for Open Ocean and Arctic starts.</small>
                         </span>
                       </label>
                       <label class="layout-option" for="open-ocean-start-40">
@@ -2202,6 +2390,11 @@
         return `${BASE_PATH}${routePath}`;
       }
 
+      document.documentElement.style.setProperty(
+        '--login-lobby-bg',
+        `url("${withBasePath('/client/assets/backgrounds/login-lobby-bg.png')}")`,
+      );
+
       const UNIT_LABELS = {
         carrier: 'Ford-class Aircraft Carrier',
         destroyer: 'Destroyer',
@@ -2211,6 +2404,8 @@
         f35: 'F-35 Fighter Jet',
         helicopter: 'Apache Helicopter',
         stealth_bomber: 'B-2 Stealth Bomber',
+        iceberg: 'Iceberg',
+        pirate: 'Pirate Raider',
         seal: 'SEAL Team',
         tower: 'Tower',
         dock: 'Dock',
@@ -2225,6 +2420,8 @@
         f35: 'F35',
         helicopter: 'HE',
         stealth_bomber: 'SB',
+        iceberg: 'ICE',
+        pirate: 'PR',
         seal: 'SE',
         tower: 'TW',
         dock: 'DK',
@@ -2234,11 +2431,14 @@
       const TEAM_NAMES = {
         1: 'Black',
         2: 'Grey',
+        3: 'Pirates',
       };
 
       const TEAM_CLASSES = {
         1: 'team-black',
         2: 'team-grey',
+        3: 'team-pirate',
+        engineer: 'team-engineer',
       };
 
       // Unit icon paths
@@ -2269,6 +2469,10 @@
           dock: withBasePath('/client/assets/units/grey/dock-tight-v2.png'),
           tower: withBasePath('/client/assets/units/grey/tower-tight-v2.png'),
         },
+        3: {
+          iceberg: withBasePath('/client/assets/units/black/iceberg-tight-v2.png'),
+          pirate: withBasePath('/client/assets/units/black/pirate-tight-v2.png'),
+        },
       };
 
       // Helper functions for team styling and icons
@@ -2277,6 +2481,9 @@
       }
 
       function getTeamName(owner) {
+        if (owner === 'engineer') {
+          return 'Engineer';
+        }
         return TEAM_NAMES[owner] || `Player ${owner}`;
       }
 
@@ -2335,8 +2542,11 @@
       const objectiveModeStandardRadio = document.getElementById('objective-mode-standard');
       const objectiveModeCaptureFlagRadio = document.getElementById('objective-mode-capture-flag');
       const objectiveModeKingOfHillRadio = document.getElementById('objective-mode-king-of-hill');
+      const objectiveModeSmearEngineerRadio = document.getElementById('objective-mode-smear-engineer');
+      const objectiveModePirateKillerRadio = document.getElementById('objective-mode-pirate-killer');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
+      const boardLayoutArcticRadio = document.getElementById('board-layout-arctic');
       const randomDensityControls = document.getElementById('random-density-controls');
       const islandDensityScarceRadio = document.getElementById('island-density-scarce');
       const islandDensityNormalRadio = document.getElementById('island-density-normal');
@@ -2607,7 +2817,7 @@
       function normalizeGameSetupSettings(settings) {
         const explicitMode = settings?.boardLayoutMode;
         const boardLayoutMode =
-          explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
+          explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
             ? explicitMode
             : settings?.randomizeTerrain
               ? 'random'
@@ -2640,7 +2850,7 @@
         return {
           ...DEFAULT_GAME_SETUP_SETTINGS,
           boardLayoutMode,
-          randomizeTerrain: boardLayoutMode === 'random',
+          randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
           objectiveMode,
           islandDensity,
           openOceanStartingResources,
@@ -2651,7 +2861,12 @@
       }
 
       function gameSetupObjectiveMode(objectiveMode, boardLayoutMode) {
-        if (objectiveMode === 'capture_flag' || objectiveMode === 'king_of_hill') {
+        if (
+          objectiveMode === 'capture_flag' ||
+          objectiveMode === 'king_of_hill' ||
+          objectiveMode === 'smear_engineer' ||
+          objectiveMode === 'pirate_killer'
+        ) {
           return objectiveMode;
         }
 
@@ -2693,6 +2908,13 @@
         }
 
         if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
+          if (normalizedSettings.boardLayoutMode === 'arctic') {
+            return {
+              ...currentMapData,
+              startingResources: normalizedSettings.openOceanStartingResources ?? currentMapData.startingResources ?? 30,
+            };
+          }
+
           return currentMapData;
         }
 
@@ -2723,38 +2945,94 @@
         };
       }
 
-      function createFlagsForState(activeMapData, settings) {
-        const normalizedSettings = normalizeGameSetupSettings(settings);
-        if (normalizedSettings.objectiveMode !== 'capture_flag') {
-          return [];
-        }
+      function findNearestWaterTile(grid, startRow, startCol, preferredDirections = []) {
+        const seen = new Set();
+        const queue = [{ row: startRow, col: startCol }, ...preferredDirections];
 
-        return [1, 2].map((owner) => {
-          const shipyard =
-            activeMapData.shipyards.find((candidate) => candidate.player === owner) ||
-            currentMapData.shipyards.find((candidate) => candidate.player === owner);
-          const fallbackRow = Math.floor(activeMapData.gridSize / 2);
-          const fallbackCol = owner === 1 ? 1 : activeMapData.gridSize - 2;
+        while (queue.length > 0) {
+          const current = queue.shift();
+          const key = `${current.row},${current.col}`;
+          if (seen.has(key)) {
+            continue;
+          }
+          seen.add(key);
 
-          if (!shipyard) {
-            return {
-              owner,
-              homeRow: fallbackRow,
-              homeCol: fallbackCol,
-              row: fallbackRow,
-              col: fallbackCol,
-            };
+          if (
+            current.row < 0 ||
+            current.col < 0 ||
+            current.row >= grid.length ||
+            current.col >= grid[0].length
+          ) {
+            continue;
           }
 
-          const homeCol = owner === 1 ? shipyard.col + 1 : shipyard.col - 1;
-          return {
-            owner,
-            homeRow: shipyard.row,
-            homeCol,
-            row: shipyard.row,
-            col: homeCol,
-          };
-        });
+          if (grid[current.row][current.col] === 0) {
+            return current;
+          }
+
+          queue.push(
+            { row: current.row, col: current.col - 1 },
+            { row: current.row, col: current.col + 1 },
+            { row: current.row - 1, col: current.col },
+            { row: current.row + 1, col: current.col },
+          );
+        }
+
+        return { row: startRow, col: startCol };
+      }
+
+      function createFlagsForState(activeMapData, settings, grid) {
+        const normalizedSettings = normalizeGameSetupSettings(settings);
+        if (normalizedSettings.objectiveMode === 'capture_flag') {
+          return [1, 2].map((owner) => {
+            const shipyard =
+              activeMapData.shipyards.find((candidate) => candidate.player === owner) ||
+              currentMapData.shipyards.find((candidate) => candidate.player === owner);
+            const fallbackRow = Math.floor(activeMapData.gridSize / 2);
+            const fallbackCol = owner === 1 ? 1 : activeMapData.gridSize - 2;
+
+            if (!shipyard) {
+              const waterTile = findNearestWaterTile(grid, fallbackRow, fallbackCol);
+              return {
+                owner,
+                homeRow: waterTile.row,
+                homeCol: waterTile.col,
+                row: waterTile.row,
+                col: waterTile.col,
+              };
+            }
+
+            const preferredCol = owner === 1 ? shipyard.col + 1 : shipyard.col - 1;
+            const waterTile = findNearestWaterTile(
+              grid,
+              shipyard.row,
+              preferredCol,
+              [{ row: shipyard.row, col: preferredCol }],
+            );
+            return {
+              owner,
+              homeRow: waterTile.row,
+              homeCol: waterTile.col,
+              row: waterTile.row,
+              col: waterTile.col,
+            };
+          });
+        }
+
+        if (normalizedSettings.objectiveMode === 'smear_engineer') {
+          const centerRow = Math.floor(activeMapData.gridSize / 2);
+          const centerCol = Math.floor(activeMapData.gridSize / 2);
+          const waterTile = findNearestWaterTile(grid, centerRow, centerCol);
+          return [{
+            owner: 'engineer',
+            homeRow: waterTile.row,
+            homeCol: waterTile.col,
+            row: waterTile.row,
+            col: waterTile.col,
+          }];
+        }
+
+        return [];
       }
 
       function resolveHillIslandLayout(activeMapData, islands) {
@@ -3256,14 +3534,24 @@
           boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
         }
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
-        randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
-        openOceanResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'open_ocean' ? 'grid' : 'none';
+        boardLayoutArcticRadio.checked = gameSetupSettings.boardLayoutMode === 'arctic';
+        randomDensityControls.style.display =
+          gameSetupSettings.boardLayoutMode === 'random' || gameSetupSettings.boardLayoutMode === 'arctic'
+            ? 'grid'
+            : 'none';
+        openOceanResourceControls.style.display =
+          gameSetupSettings.boardLayoutMode === 'open_ocean' || gameSetupSettings.boardLayoutMode === 'arctic'
+            ? 'grid'
+            : 'none';
         islandDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
         islandDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
         islandDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
-        islandDensityScarceRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
-        islandDensityNormalRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
-        islandDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityScarceRadio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'random' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        islandDensityNormalRadio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'random' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        islandDensityDenseRadio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'random' && gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         openOceanStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
@@ -3271,17 +3559,26 @@
         openOceanStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
         openOceanStart40Radio.checked = gameSetupSettings.openOceanStartingResources === 40;
         openOceanStart50Radio.checked = gameSetupSettings.openOceanStartingResources === 50;
-        openOceanStart10Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart20Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart30Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart40Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart50Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart10Radio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        openOceanStart20Radio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        openOceanStart30Radio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        openOceanStart40Radio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        openOceanStart50Radio.disabled =
+          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
         objectiveModeStandardRadio.checked =
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
-          gameSetupSettings.objectiveMode !== 'king_of_hill';
+          gameSetupSettings.objectiveMode !== 'king_of_hill' &&
+          gameSetupSettings.objectiveMode !== 'smear_engineer' &&
+          gameSetupSettings.objectiveMode !== 'pirate_killer';
         objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
+        objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
+        objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
         opponentTypeHumanRadio.checked = gameSetupSettings.opponentType !== 'cpu';
         opponentTypeCpuRadio.checked = gameSetupSettings.opponentType === 'cpu';
         cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
@@ -3395,6 +3692,14 @@
             1: state.hillPoints?.[1] ?? 0,
             2: state.hillPoints?.[2] ?? 0,
           },
+          flagPoints: {
+            1: state.flagPoints?.[1] ?? 0,
+            2: state.flagPoints?.[2] ?? 0,
+          },
+          piratePoints: {
+            1: state.piratePoints?.[1] ?? 0,
+            2: state.piratePoints?.[2] ?? 0,
+          },
           shipyards: (state.shipyards || []).map((shipyard) => ({ ...shipyard })),
           droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
           grid: state.grid.map((row) => [...row]),
@@ -3451,6 +3756,18 @@
         return state?.objectiveMode === 'capture_flag';
       }
 
+      function isSmearEngineerMode(state) {
+        return state?.objectiveMode === 'smear_engineer';
+      }
+
+      function isPirateKillerMode(state) {
+        return state?.objectiveMode === 'pirate_killer';
+      }
+
+      function isFlagObjectiveMode(state) {
+        return isCaptureFlagMode(state) || isSmearEngineerMode(state);
+      }
+
       function isEligibleFlagCarrier(unit) {
         return Boolean(unit) && !unit.isAircraft && !getUnitRule(unit).isStructure;
       }
@@ -3466,7 +3783,7 @@
       }
 
       function resolveFlagInteractions(state, movedUnits) {
-        if (!isCaptureFlagMode(state) || movedUnits.length !== 1) {
+        if (!isFlagObjectiveMode(state) || movedUnits.length !== 1) {
           return;
         }
 
@@ -3496,11 +3813,19 @@
             looseFlag.carriedByUnitId = unit.id;
             looseFlag.row = unit.row;
             looseFlag.col = unit.col;
-            state.log.push(`Player ${unit.owner} ${unit.type} picked up Player ${looseFlag.owner}'s flag.`);
+            state.log.push(
+              looseFlag.owner === 'engineer'
+                ? `Player ${unit.owner} ${unit.type} picked up the Engineer flag.`
+                : `Player ${unit.owner} ${unit.type} picked up Player ${looseFlag.owner}'s flag.`,
+            );
           }
         }
 
         if (!unit.carryingFlagOwner) {
+          return;
+        }
+
+        if (isSmearEngineerMode(state)) {
           return;
         }
 
@@ -3658,7 +3983,8 @@
         return items;
       }
 
-      function createBalancedRandomIslandLayout(map) {
+      function createBalancedRandomIslandLayout(map, options = {}) {
+        const { frozen = false } = options;
         const reserved = getReservedStartingKeys(map);
         const centerRow = Math.floor(map.gridSize / 2);
         const centerCol = Math.floor(map.gridSize / 2);
@@ -3692,20 +4018,47 @@
         const chosenRight = shuffleInPlace([...rightCandidates]).slice(0, sideCount);
         const leftIslands = chosenLeft.map((cell, index) => {
           const value = sideValues[index] ?? 1;
-          return { row: cell.row, col: cell.col, value };
+          return { row: cell.row, col: cell.col, value, isFrozen: frozen };
         });
         const rightIslands = chosenRight.map((cell, index) => {
           const value = sideValues[index] ?? 1;
-          return { row: cell.row, col: cell.col, value };
+          return { row: cell.row, col: cell.col, value, isFrozen: frozen };
         });
 
         const islands = [...leftIslands, ...rightIslands];
 
         if (!reserved.has(centerKey)) {
-          islands.push({ row: centerRow, col: centerCol, value: 1 });
+          islands.push({ row: centerRow, col: centerCol, value: 1, isFrozen: frozen });
         }
 
         return islands;
+      }
+
+      function createArcticIcebergs(map, islands, density = gameSetupSettings.islandDensity) {
+        const icebergCount = density === 'scarce'
+          ? 2
+          : density === 'dense'
+            ? 6
+            : 4;
+        const reserved = getReservedStartingKeys(map);
+        const islandKeys = new Set(
+          islands
+            .flatMap((island) => (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }]))
+            .map((cell) => `${cell.row},${cell.col}`),
+        );
+        const candidates = [];
+
+        for (let row = 0; row < map.gridSize; row += 1) {
+          for (let col = 0; col < map.gridSize; col += 1) {
+            const key = `${row},${col}`;
+            if (reserved.has(key) || islandKeys.has(key)) {
+              continue;
+            }
+            candidates.push({ row, col });
+          }
+        }
+
+        return shuffleInPlace(candidates).slice(0, icebergCount);
       }
 
       function createIslandLayout(settings = gameSetupSettings) {
@@ -3726,6 +4079,10 @@
             ...island,
             cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
           }));
+        }
+
+        if (normalizedSettings.boardLayoutMode === 'arctic') {
+          return createBalancedRandomIslandLayout(currentMapData, { frozen: true });
         }
 
         if (normalizedSettings.boardLayoutMode === 'custom') {
@@ -3769,6 +4126,7 @@
             territoryAbbr: island.territoryAbbr,
             continent: island.continent,
             cells: cells.map((cell) => ({ ...cell })),
+            isFrozen: island.isFrozen === true,
           };
         });
         const hillIsland =
@@ -3798,7 +4156,9 @@
               }
             : null,
           hillPoints: { 1: 0, 2: 0 },
-          flags: createFlagsForState(activeMapData, settings),
+          flagPoints: { 1: 0, 2: 0 },
+          piratePoints: { 1: 0, 2: 0 },
+          flags: createFlagsForState(activeMapData, settings, grid),
           shipyards: activeMapData.shipyards.map((shipyard) => ({ ...shipyard })),
           droppedResources: [],
           grid,
@@ -3831,6 +4191,14 @@
 
         addStartingForce(1, activeMapData.startingUnits.player1);
         addStartingForce(2, activeMapData.startingUnits.player2);
+
+        if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic') {
+          createArcticIcebergs(activeMapData, islands, normalizeGameSetupSettings(settings).islandDensity).forEach((iceberg, index) => {
+            const createdIceberg = createUnitFromRules(state, 3, 'iceberg', iceberg.row, iceberg.col, false);
+            createdIceberg.id = `iceberg-${index}`;
+            state.units.push(createdIceberg);
+          });
+        }
 
         return state;
       }
@@ -3972,6 +4340,9 @@
       }
 
       function getPlayerDisplayName(playerNumber) {
+        if (playerNumber === 3) {
+          return 'Pirates';
+        }
         return currentPlayerNames[playerNumber] || `Player ${playerNumber}`;
       }
 
@@ -4921,6 +5292,10 @@
         }
 
         return state.islands.filter((island) => {
+          if (island.isFrozen) {
+            return false;
+          }
+
           if (island.owner === unit.owner) {
             return false;
           }
@@ -4978,6 +5353,10 @@
         function canTargetUnit(attacker, target) {
           const rule = currentUnitRules?.[attacker.type];
           const targetRule = currentUnitRules?.[target.type];
+
+          if (attacker.type === 'iceberg' || target.type === 'iceberg') {
+            return false;
+          }
 
           if (target.dockedOnCarrierId || target.transportedByUnitId) {
             return false;
@@ -5163,6 +5542,21 @@
         }
 
       function updateWinner(state) {
+        if (isPirateKillerMode(state)) {
+          const pointsToWin = 10;
+          const player1Points = state.piratePoints?.[1] ?? 0;
+          const player2Points = state.piratePoints?.[2] ?? 0;
+
+          if (player1Points >= pointsToWin && player2Points < pointsToWin) {
+            state.winner = 1;
+          } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
+            state.winner = 2;
+          } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
+            state.winner = null;
+          }
+          return;
+        }
+
         if (isKingOfTheHillMode(state)) {
           const hillPointsToWin = state.hill?.pointsToWin ?? 5;
           const player1Points = state.hillPoints?.[1] ?? 0;
@@ -5173,6 +5567,21 @@
           } else if (player2Points >= hillPointsToWin && player1Points < hillPointsToWin) {
             state.winner = 2;
           } else if (player1Points < hillPointsToWin && player2Points < hillPointsToWin) {
+            state.winner = null;
+          }
+          return;
+        }
+
+        if (isSmearEngineerMode(state)) {
+          const pointsToWin = 5;
+          const player1Points = state.flagPoints?.[1] ?? 0;
+          const player2Points = state.flagPoints?.[2] ?? 0;
+
+          if (player1Points >= pointsToWin && player2Points < pointsToWin) {
+            state.winner = 1;
+          } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
+            state.winner = 2;
+          } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
             state.winner = null;
           }
           return;
@@ -5191,6 +5600,245 @@
           state.winner = 1;
         } else if (!player1CarrierAlive && !player2CarrierAlive) {
           state.winner = null;
+        }
+      }
+
+      function ensurePiratePoints(state) {
+        state.piratePoints = state.piratePoints ?? { 1: 0, 2: 0 };
+      }
+
+      function awardPirateKillPoint(state, player) {
+        ensurePiratePoints(state);
+        state.piratePoints[player] += 1;
+        state.log.push(`Player ${player} destroyed a pirate ship and earned 1 Pirate Point (${state.piratePoints[player]}/10).`);
+      }
+
+      function getPlayerControlledUnits(state) {
+        return state.units.filter(
+          (unit) =>
+            (unit.owner === 1 || unit.owner === 2) &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId,
+        );
+      }
+
+      function removeExistingPirates(state) {
+        state.units = state.units.filter((unit) => unit.type !== 'pirate');
+      }
+
+      function getDriftableIcebergs(state) {
+        return state.units.filter(
+          (unit) =>
+            unit.type === 'iceberg' &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId,
+        );
+      }
+
+      function resolveArcticIcebergDrift(state) {
+        const nextState = cloneGameState(state);
+        const icebergs = getDriftableIcebergs(nextState);
+
+        icebergs.forEach((iceberg) => {
+          const candidates = [
+            { row: iceberg.row - 1, col: iceberg.col },
+            { row: iceberg.row + 1, col: iceberg.col },
+            { row: iceberg.row, col: iceberg.col - 1 },
+            { row: iceberg.row, col: iceberg.col + 1 },
+          ].filter((candidate) => {
+            if (
+              candidate.row < 0 ||
+              candidate.col < 0 ||
+              candidate.row >= nextState.grid.length ||
+              candidate.col >= nextState.grid[0].length
+            ) {
+              return false;
+            }
+
+            if (nextState.grid[candidate.row][candidate.col] !== 0) {
+              return false;
+            }
+
+            if (
+              nextState.shipyards?.some(
+                (shipyard) => shipyard.row === candidate.row && shipyard.col === candidate.col,
+              )
+            ) {
+              return false;
+            }
+
+            if (
+              nextState.flags?.some(
+                (flag) => !flag.carriedByUnitId && flag.row === candidate.row && flag.col === candidate.col,
+              )
+            ) {
+              return false;
+            }
+
+            return !getTileUnits(nextState, candidate.row, candidate.col).some((unit) => unit.id !== iceberg.id);
+          });
+
+          if (candidates.length === 0) {
+            return;
+          }
+
+          const destination = candidates[Math.floor(Math.random() * candidates.length)];
+          iceberg.row = destination.row;
+          iceberg.col = destination.col;
+        });
+
+        return nextState;
+      }
+
+      function getRandomPirateSpawnTile(state) {
+        const candidates = [];
+        for (let row = 0; row < state.grid.length; row += 1) {
+          for (let col = 0; col < state.grid[row].length; col += 1) {
+            if (state.grid[row][col] !== 0) {
+              continue;
+            }
+
+            if (getTileUnits(state, row, col).length > 0) {
+              continue;
+            }
+
+            candidates.push({ row, col });
+          }
+        }
+
+        if (candidates.length === 0) {
+          return null;
+        }
+
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      function getNearestPirateTarget(state, pirate) {
+        const targets = getPlayerControlledUnits(state);
+        if (targets.length === 0) {
+          return null;
+        }
+
+        return [...targets].sort((a, b) => {
+          const distanceDelta = getDistance(pirate.row, pirate.col, a.row, a.col) - getDistance(pirate.row, pirate.col, b.row, b.col);
+          if (distanceDelta !== 0) {
+            return distanceDelta;
+          }
+
+          return a.hp - b.hp;
+        })[0] || null;
+      }
+
+      function getPirateAttackTarget(state, pirate) {
+        const range = getUnitAttackRange(pirate, null, state);
+        const targets = getPlayerControlledUnits(state).filter(
+          (unit) =>
+            canAttackTarget(pirate, unit, state) &&
+            getDistance(pirate.row, pirate.col, unit.row, unit.col) <= range,
+        );
+
+        if (targets.length === 0) {
+          return null;
+        }
+
+        return targets.sort((a, b) => {
+          const distanceDelta = getDistance(pirate.row, pirate.col, a.row, a.col) - getDistance(pirate.row, pirate.col, b.row, b.col);
+          if (distanceDelta !== 0) {
+            return distanceDelta;
+          }
+
+          return a.hp - b.hp;
+        })[0] || null;
+      }
+
+      function resolvePirateTurn(state) {
+        try {
+          let nextState = cloneGameState(state);
+
+          if (getPlayerControlledUnits(nextState).length === 0) {
+            return nextState;
+          }
+
+          const spawnTile = getRandomPirateSpawnTile(nextState);
+          if (!spawnTile) {
+            nextState.log.push('Pirate Killer: no open water tile was available for a pirate spawn.');
+            return nextState;
+          }
+
+          const pirate = createUnitFromRules(nextState, 3, 'pirate', spawnTile.row, spawnTile.col, false);
+          nextState.units.push(pirate);
+          nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
+
+          try {
+          let activePirate = nextState.units.find((unit) => unit.id === pirate.id);
+          if (!activePirate) {
+            return nextState;
+          }
+
+          let target = getPirateAttackTarget(nextState, activePirate);
+          if (target) {
+            const attackedState = resolveAttackOnState(nextState, {
+              attackerIds: [activePirate.id],
+              targetId: target.id,
+            }, { activePlayer: 3, showToastOnError: false });
+            return attackedState || nextState;
+          }
+
+          const nearestTarget = getNearestPirateTarget(nextState, activePirate);
+          if (!nearestTarget) {
+            return nextState;
+          }
+
+          const validMoves = getValidMoves(activePirate, nextState);
+          if (validMoves.length > 0) {
+            validMoves.sort((a, b) => {
+              const aDistance = getDistance(a[0], a[1], nearestTarget.row, nearestTarget.col);
+              const bDistance = getDistance(b[0], b[1], nearestTarget.row, nearestTarget.col);
+              if (aDistance !== bDistance) {
+                return aDistance - bDistance;
+              }
+
+              return getDistance(a[0], a[1], activePirate.row, activePirate.col) -
+                getDistance(b[0], b[1], activePirate.row, activePirate.col);
+            });
+
+            const [moveRow, moveCol] = validMoves[0];
+            const movedState = resolveMoveOnState(nextState, {
+              unitId: activePirate.id,
+              toRow: moveRow,
+              toCol: moveCol,
+            }, { showToastOnError: false });
+            if (!movedState) {
+              return nextState;
+            }
+            nextState = movedState;
+          }
+
+          activePirate = nextState.units.find((unit) => unit.id === pirate.id);
+          if (!activePirate) {
+            return nextState;
+          }
+
+          target = getPirateAttackTarget(nextState, activePirate);
+          if (target) {
+            const attackedState = resolveAttackOnState(nextState, {
+              attackerIds: [activePirate.id],
+              targetId: target.id,
+            }, { activePlayer: 3, showToastOnError: false });
+            return attackedState || nextState;
+          }
+
+          return nextState;
+          } catch (error) {
+            console.error('Pirate Killer pirate action failed', error);
+            nextState.log.push('Pirate Killer: pirate ship appeared but could not complete its action.');
+            return nextState;
+          }
+        } catch (error) {
+          console.error('Pirate Killer turn failed', error);
+          const fallbackState = cloneGameState(state);
+          fallbackState.log.push('Pirate Killer: pirate turn was skipped due to a setup error.');
+          return fallbackState;
         }
       }
 
@@ -5352,23 +6000,26 @@
         return state;
       }
 
-      function applyLocalMove(payload) {
+      function resolveMoveOnState(state, payload, options = {}) {
         const groupIds = Array.isArray(payload.unitIds) && payload.unitIds.length > 0
           ? payload.unitIds
           : payload.unitId
             ? [payload.unitId]
             : [];
+        const showToastOnError = options.showToastOnError !== false;
 
         const group = groupIds
-          .map((unitId) => currentGameState.units.find((candidate) => candidate.id === unitId))
+          .map((unitId) => state.units.find((candidate) => candidate.id === unitId))
           .filter((unit) => Boolean(unit));
 
         if (group.length === 0 || group.length !== groupIds.length) {
-          showToast('One or more units were not found.');
-          return;
+          if (showToastOnError) {
+            showToast('One or more units were not found.');
+          }
+          return null;
         }
 
-        const nextState = cloneGameState(currentGameState);
+        const nextState = cloneGameState(state);
         const units = group
           .map((unit) => nextState.units.find((candidate) => candidate.id === unit.id))
           .filter((unit) => Boolean(unit));
@@ -5383,8 +6034,10 @@
         );
 
         if (!isValidDestination) {
-          showToast('Destination is not a valid move.');
-          return;
+          if (showToastOnError) {
+            showToast('Destination is not a valid move.');
+          }
+          return null;
         }
 
         const movementAllowance = units.length === 1
@@ -5406,7 +6059,7 @@
           unit.row = payload.toRow;
           unit.col = payload.toCol;
 
-          if (unit.type === 'carrier') {
+          if (getCarrierAircraftCapacity(unit) > 0) {
             movedCarrierIds.add(unit.id);
           }
 
@@ -5474,22 +6127,38 @@
         resolveSealPickup(postMoveState, units);
         resolveFlagInteractions(postMoveState, units);
         updateWinner(postMoveState);
+        return postMoveState;
+      }
+
+      function applyLocalMove(payload) {
+        const postMoveState = resolveMoveOnState(currentGameState, payload, {
+          showToastOnError: true,
+        });
+
+        if (!postMoveState) {
+          return;
+        }
+
         clearSelectionState();
         applyGameState(postMoveState, { ...LOCAL_PLAYER_NAMES });
       }
 
-      function applyLocalAttack(payload) {
+      function resolveAttackOnState(state, payload, options = {}) {
         const attackerIds = Array.isArray(payload.attackerIds) ? payload.attackerIds : [];
-        const nextState = cloneGameState(currentGameState);
-        const previousState = cloneGameState(currentGameState);
+        const nextState = cloneGameState(state);
+        const previousState = cloneGameState(state);
+        const activePlayer = options.activePlayer ?? state.activePlayer;
+        const showToastOnError = options.showToastOnError !== false;
         const attackers = attackerIds
           .map((attackerId) => nextState.units.find((candidate) => candidate.id === attackerId))
           .filter((unit) => Boolean(unit));
         const target = nextState.units.find((candidate) => candidate.id === payload.targetId);
 
         if (attackers.length === 0 || attackers.length !== attackerIds.length || !target) {
-          showToast('Attack payload is invalid.');
-          return;
+          if (showToastOnError) {
+            showToast('Attack payload is invalid.');
+          }
+          return null;
         }
 
         const [origin] = attackers;
@@ -5498,7 +6167,7 @@
           const distance = getDistance(unit.row, unit.col, target.row, target.col);
 
           return (
-            unit.owner === currentGameState.activePlayer &&
+            unit.owner === activePlayer &&
             (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
             canUnitInitiateManualAttack(unit) &&
             canAttackTarget(unit, target, nextState) &&
@@ -5507,18 +6176,21 @@
           );
         });
 
-          if (!sameTile || !allValidAttackers || target.owner === currentGameState.activePlayer) {
-            showToast('Attackers must belong to you, be ready to act, and be in range.');
-            return;
+          if (!sameTile || !allValidAttackers || target.owner === activePlayer) {
+            if (showToastOnError) {
+              showToast('Attackers must belong to you, be ready to act, and be in range.');
+            }
+            return null;
           }
 
           if (isDockProtectedByTower(target, nextState)) {
-            showToast('Destroy the island tower before attacking the harbor.');
+            if (showToastOnError) {
+              showToast('Destroy the island tower before attacking the harbor.');
+            }
             nextState.log.push(
               `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
             );
-            applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
-            return;
+            return nextState;
           }
 
         const primaryAttacker = attackers[0];
@@ -5577,6 +6249,15 @@
 
         removeDestroyedUnits(nextState);
 
+        if (
+          target.owner === 3 &&
+          !nextState.units.some((unit) => unit.id === payload.targetId) &&
+          (primaryAttacker.owner === 1 || primaryAttacker.owner === 2)
+        ) {
+          awardPirateKillPoint(nextState, primaryAttacker.owner);
+          updateWinner(nextState);
+        }
+
         const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
         const canCounterattack = isOrthogonallyAdjacent(primaryAttacker, target);
         const noCounterattack =
@@ -5619,6 +6300,16 @@
           }
 
           removeDestroyedUnits(nextState);
+
+          if (
+            primaryAttacker.owner === 3 &&
+            updatedPrimaryAttacker &&
+            !nextState.units.some((unit) => unit.id === updatedPrimaryAttacker.id) &&
+            (target.owner === 1 || target.owner === 2)
+          ) {
+            awardPirateKillPoint(nextState, target.owner);
+            updateWinner(nextState);
+          }
         }
 
         attackerIds.forEach((attackerId) => {
@@ -5641,6 +6332,19 @@
 
         updateWinner(nextState);
         logHillControlTransition(previousState, nextState);
+        return nextState;
+      }
+
+      function applyLocalAttack(payload) {
+        const nextState = resolveAttackOnState(currentGameState, payload, {
+          activePlayer: currentGameState.activePlayer,
+          showToastOnError: true,
+        });
+
+        if (!nextState) {
+          return;
+        }
+
         clearSelectionState();
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
@@ -5694,7 +6398,29 @@
 
       function applyResourcePhase(state, player) {
         let nextState = cloneGameState(state);
+        nextState = resolveArcticIcebergDrift(nextState);
+        if (isPirateKillerMode(nextState)) {
+          nextState = resolvePirateTurn(nextState);
+          updateWinner(nextState);
+          if (nextState.winner) {
+            return nextState;
+          }
+        }
         autoLoadLooseSealsForPlayer(nextState, player);
+        if (isSmearEngineerMode(nextState)) {
+          const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
+          if (carrier) {
+            nextState.flagPoints = nextState.flagPoints ?? { 1: 0, 2: 0 };
+            nextState.flagPoints[player] += 1;
+            nextState.log.push(
+              `Player ${player} earned 1 Engineer Point (${nextState.flagPoints[player]}/5).`,
+            );
+            updateWinner(nextState);
+            if (nextState.winner) {
+              return nextState;
+            }
+          }
+        }
         if (isKingOfTheHillMode(nextState) && nextState.hill) {
           const controller = getHillController(nextState);
             if (controller === player) {
@@ -5927,6 +6653,11 @@
             return;
           }
 
+          if (island.isFrozen) {
+            showToast('Frozen arctic fields cannot hold docks or towers.');
+            return;
+          }
+
           if ((structureType === 'dock' && island.hasDock) || (structureType === 'tower' && island.hasTower)) {
             showToast(`That island already has a ${structureType}.`);
             return;
@@ -6034,6 +6765,11 @@
 
           if (!island) {
             showToast('Island not found.');
+            return;
+          }
+
+          if (island.isFrozen) {
+            showToast('Frozen arctic fields cannot be captured.');
             return;
           }
 
@@ -6248,6 +6984,12 @@
         )[0];
       }
 
+      function getCpuPirateTarget(state) {
+        return state.units.find(
+          (unit) => unit.owner === 3 && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
+        ) || null;
+      }
+
       function getCpuIslandTarget(state, player) {
         const islands = state.islands.filter((island) => island.owner !== player);
         if (islands.length === 0) {
@@ -6356,7 +7098,7 @@
 
         if (shipyard) {
           Object.keys(currentUnitRules || {})
-            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock')
+            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg')
             .forEach((unitType) => {
               const rule = currentUnitRules[unitType];
               if (!rule || bank < rule.cost) {
@@ -6585,6 +7327,7 @@
         const player = state.activePlayer;
         const enemy = player === 1 ? 2 : 1;
         const bestEnemyCarrier = getCpuBestCarrierTarget(state, player);
+        const bestPirateTarget = getCpuPirateTarget(state);
         const bestIslandTarget = getCpuIslandTarget(state, player);
         const ownShipyard = getCpuHomeShipyard(state, player);
 
@@ -6641,8 +7384,14 @@
             return -100;
           }
 
-          let score = 35 + getCpuUnitValue(target);
           const expectedDamage = getUnitAttackDice(attacker, target, state);
+          let score = 35 + getCpuUnitValue(target);
+          if (target.owner === 3 && state.objectiveMode === 'pirate_killer') {
+            score += 220;
+            if (expectedDamage >= target.hp) {
+              score += 280;
+            }
+          }
           if (expectedDamage >= target.hp) {
             score += 50 + getCpuUnitValue(target) * 0.4;
           }
@@ -6743,6 +7492,12 @@
             const oldDistance = getDistance(unit.row, unit.col, bestEnemyCarrier.row, bestEnemyCarrier.col);
             const newDistance = getDistance(action.toRow, action.toCol, bestEnemyCarrier.row, bestEnemyCarrier.col);
             score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : 8);
+          }
+
+          if (bestPirateTarget && state.objectiveMode === 'pirate_killer') {
+            const oldDistance = getDistance(unit.row, unit.col, bestPirateTarget.row, bestPirateTarget.col);
+            const newDistance = getDistance(action.toRow, action.toCol, bestPirateTarget.row, bestPirateTarget.col);
+            score += (oldDistance - newDistance) * 34;
           }
 
           if (state.hill) {
@@ -7266,6 +8021,10 @@
         return unit.hasActed && unit.aircraftActionStage !== 'attacked';
       }
 
+      function shouldShowUnitHp(unit) {
+        return unit?.type !== 'iceberg';
+      }
+
       function canInteract(state) {
         return Boolean(
           state &&
@@ -7372,13 +8131,17 @@
           const secondaryText = document.createElement('span');
           secondaryText.style.fontSize = '0.7rem';
           secondaryText.style.opacity = '0.9';
-          secondaryText.textContent = `HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+          secondaryText.textContent = shouldShowUnitHp(unit)
+            ? `HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+            : getUnitStatusLabel(unit);
 
           textWrap.append(primaryText, secondaryText);
           iconWrap.append(unitIcon, textWrap);
           button.append(iconWrap);
 
-          button.title = `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+          button.title = shouldShowUnitHp(unit)
+            ? `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+            : `${UNIT_LABELS[unit.type] || unit.type} • ${getUnitStatusLabel(unit)}`;
           button.addEventListener('click', () => {
             closeStackPicker();
             handleUnitClick(unit);
@@ -7578,7 +8341,7 @@
           : null;
 
         const buildableUnitTypes = currentUnitRules
-          ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock')
+          ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg')
           : [];
 
         const unitButtons = buildableUnitTypes.map((unitType) => {
@@ -7959,6 +8722,9 @@
             const isSealTarget = sealTargetKeys.has(tileKey);
 
             tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
+            if (island?.isFrozen) {
+              tile.classList.add('frozen-island');
+            }
             if (isWorldMap) {
               tile.classList.add(state.grid[rowIndex][colIndex] === 1 ? 'world-map-land' : 'world-map-water');
               tile.style.setProperty('--tile-base-background', 'transparent');
@@ -8099,7 +8865,7 @@
                 islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
                 islandMarker.textContent = isWorldMap
                   ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
-                  : `I${island.value}`;
+                  : (island.isFrozen ? 'ICE' : `I${island.value}`);
                 if (island.owner) {
                   islandMarker.classList.add(getTeamClass(island.owner));
                 }
@@ -8174,13 +8940,17 @@
               });
               iconWrap.append(unitIcon);
 
-              // Add HP badge
-              const hpBadge = document.createElement('div');
-              hpBadge.className = 'unit-chip-meta';
-              hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${unit.carryingSealTeamId ? ' S' : ''}`;
-
-              unitButton.append(iconWrap, hpBadge);
-              unitButton.title = `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+              if (shouldShowUnitHp(unit)) {
+                const hpBadge = document.createElement('div');
+                hpBadge.className = 'unit-chip-meta';
+                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${unit.carryingSealTeamId ? ' S' : ''}`;
+                unitButton.append(iconWrap, hpBadge);
+              } else {
+                unitButton.append(iconWrap);
+              }
+              unitButton.title = shouldShowUnitHp(unit)
+                ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+                : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
               unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
                 handleUnitClick(unit);
@@ -8240,23 +9010,27 @@
                 unitIcon.style.width = `${iconSize}px`;
                 unitIcon.style.height = `${iconSize}px`;
 
-                // HP badge in corner
-                const hpBadge = document.createElement('div');
-                hpBadge.className = 'unit-chip-meta-mini';
-                hpBadge.style.position = 'absolute';
-                hpBadge.style.bottom = '0';
-                hpBadge.style.right = '0';
-                hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
-                hpBadge.style.color = '#fff';
-                hpBadge.style.fontSize = isThreeUnitStack ? '0.42rem' : '0.5rem';
-                hpBadge.style.fontWeight = '700';
-                hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
-                hpBadge.style.borderRadius = '3px';
-                hpBadge.style.lineHeight = '1';
-                hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${unit.carryingSealTeamId ? 'S' : ''}`;
-
-                unitButton.append(unitIcon, hpBadge);
-                unitButton.title = `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`;
+                if (shouldShowUnitHp(unit)) {
+                  const hpBadge = document.createElement('div');
+                  hpBadge.className = 'unit-chip-meta-mini';
+                  hpBadge.style.position = 'absolute';
+                  hpBadge.style.bottom = '0';
+                  hpBadge.style.right = '0';
+                  hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
+                  hpBadge.style.color = '#fff';
+                  hpBadge.style.fontSize = isThreeUnitStack ? '0.42rem' : '0.5rem';
+                  hpBadge.style.fontWeight = '700';
+                  hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
+                  hpBadge.style.borderRadius = '3px';
+                  hpBadge.style.lineHeight = '1';
+                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${unit.carryingSealTeamId ? 'S' : ''}`;
+                  unitButton.append(unitIcon, hpBadge);
+                } else {
+                  unitButton.append(unitIcon);
+                }
+                unitButton.title = shouldShowUnitHp(unit)
+                  ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+                  : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
                 unitButton.addEventListener('click', (event) => {
                   event.stopPropagation();
                   handleUnitClick(unit);
@@ -8370,6 +9144,10 @@
           specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot attack aircraft, cannot be counterattacked, and occupies a normal convoy slot instead of landing on carriers.');
         }
 
+        if (unitType === 'pirate') {
+          specialRules.push('Neutral raider used only in Pirate Killer. It appears at turn start, hunts the nearest player unit, and awards points when destroyed.');
+        }
+
         if (unitType === 'seal') {
           specialRules.push('Boards friendly transports and captures enemy destroyers, amphibious ships, or islands instead of dealing damage.');
         }
@@ -8414,13 +9192,24 @@
           'f35',
           'helicopter',
           'stealth_bomber',
+          'pirate',
           'seal',
           'tower',
           'dock',
         ];
 
         const cards = unitOrder
-          .filter((unitType) => currentUnitRules[unitType])
+          .filter((unitType) => {
+            if (!currentUnitRules[unitType]) {
+              return false;
+            }
+
+            if (unitType === 'pirate' && !isPirateKillerMode(currentGameState)) {
+              return false;
+            }
+
+            return true;
+          })
           .map((unitType) => {
             const rule = currentUnitRules[unitType];
             const card = document.createElement('div');
@@ -8431,7 +9220,7 @@
 
             const icon = createUnitIcon({
               type: unitType,
-              owner: 1,
+              owner: unitType === 'pirate' ? 3 : 1,
               size: 'small',
               alt: `${UNIT_LABELS[unitType] || unitType}`,
             });
@@ -8512,6 +9301,16 @@
           hillStatusLabel.textContent = controller
             ? `${currentPlayerNames[controller] || `Player ${controller}`} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
             : `The Hill at ${state.hill.row},${state.hill.col} is uncontrolled. First to ${state.hill.pointsToWin} wins.`;
+        } else if (isPirateKillerMode(state)) {
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = `Pirate Killer (${state.piratePoints?.[1] ?? 0} - ${state.piratePoints?.[2] ?? 0})`;
+          hillStatusLabel.textContent = 'A fresh pirate raider appears on open water at the start of each turn. Destroy pirate ships to earn points. First to 10 wins.';
+        } else if (isSmearEngineerMode(state)) {
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = `Smear the Engineer (${state.flagPoints?.[1] ?? 0} - ${state.flagPoints?.[2] ?? 0})`;
+          hillStatusLabel.textContent = 'Carry the engineer flag on a lone ship to earn 1 point at the start of your turn. Dropped if the carrier is destroyed. First to 5 wins.';
         } else {
           hillStatusPanel.classList.remove('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'true');
@@ -8618,6 +9417,12 @@
       boardLayoutRandomRadio.addEventListener('change', () => {
         if (boardLayoutRandomRadio.checked) {
           applyBoardLayoutMode('random');
+        }
+      });
+
+      boardLayoutArcticRadio.addEventListener('change', () => {
+        if (boardLayoutArcticRadio.checked) {
+          applyBoardLayoutMode('arctic');
         }
       });
 
@@ -8742,6 +9547,18 @@
       objectiveModeKingOfHillRadio.addEventListener('change', () => {
         if (objectiveModeKingOfHillRadio.checked) {
           applyObjectiveMode('king_of_hill');
+        }
+      });
+
+      objectiveModeSmearEngineerRadio.addEventListener('change', () => {
+        if (objectiveModeSmearEngineerRadio.checked) {
+          applyObjectiveMode('smear_engineer');
+        }
+      });
+
+      objectiveModePirateKillerRadio.addEventListener('change', () => {
+        if (objectiveModePirateKillerRadio.checked) {
+          applyObjectiveMode('pirate_killer');
         }
       });
 

@@ -1,5 +1,15 @@
 import { readFileSync } from 'node:fs';
-import type { Unit, GameState, UnitRule, GameConfig, MapData, UnitType, FlagState } from '../shared/types';
+import type {
+  Unit,
+  GameState,
+  UnitRule,
+  GameConfig,
+  MapData,
+  UnitType,
+  FlagState,
+  PlayerNumber,
+  UnitOwner,
+} from '../shared/types';
 import { resolveProjectPath } from './paths';
 
 type MovementApi = {
@@ -65,6 +75,14 @@ export function cloneGameState(state: GameState): GameState {
       1: state.hillPoints?.[1] ?? 0,
       2: state.hillPoints?.[2] ?? 0,
     },
+    flagPoints: {
+      1: state.flagPoints?.[1] ?? 0,
+      2: state.flagPoints?.[2] ?? 0,
+    },
+    piratePoints: {
+      1: state.piratePoints?.[1] ?? 0,
+      2: state.piratePoints?.[2] ?? 0,
+    },
     shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
     grid: state.grid.map((row) => [...row]),
@@ -72,7 +90,7 @@ export function cloneGameState(state: GameState): GameState {
   };
 }
 
-export function getNextUnitId(state: GameState, owner: 1 | 2, type: UnitType): string {
+export function getNextUnitId(state: GameState, owner: UnitOwner, type: UnitType): string {
   let maxIndex = -1;
 
   state.units.forEach((unit) => {
@@ -92,7 +110,7 @@ export function getNextUnitId(state: GameState, owner: 1 | 2, type: UnitType): s
 
 export function createUnitFromRules(
   state: GameState,
-  owner: 1 | 2,
+  owner: UnitOwner,
   type: UnitType,
   row: number,
   col: number,
@@ -127,6 +145,18 @@ export function createUnitFromRules(
 
 function isCaptureFlagMode(state: GameState): boolean {
   return state.objectiveMode === 'capture_flag';
+}
+
+function isSmearEngineerMode(state: GameState): boolean {
+  return state.objectiveMode === 'smear_engineer';
+}
+
+function isPirateKillerMode(state: GameState): boolean {
+  return state.objectiveMode === 'pirate_killer';
+}
+
+function isFlagObjectiveMode(state: GameState): boolean {
+  return isCaptureFlagMode(state) || isSmearEngineerMode(state);
 }
 
 function isKingOfTheHillMode(state: GameState): boolean {
@@ -166,6 +196,231 @@ function getHillController(state: GameState): 1 | 2 | null {
   }
 
   return hillIsland.owner;
+}
+
+function isPlayerNumber(owner: UnitOwner): owner is PlayerNumber {
+  return owner === 1 || owner === 2;
+}
+
+function getPlayerControlledUnits(state: GameState): Unit[] {
+  return state.units.filter(
+    (unit) =>
+      isPlayerNumber(unit.owner) &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId,
+  );
+}
+
+function ensurePiratePoints(state: GameState): void {
+  state.piratePoints = state.piratePoints ?? { 1: 0, 2: 0 };
+}
+
+function awardPirateKillPoint(state: GameState, player: PlayerNumber): void {
+  ensurePiratePoints(state);
+  const piratePoints = state.piratePoints!;
+  piratePoints[player] += 1;
+  state.log.push(`Player ${player} destroyed a pirate ship and earned 1 Pirate Point (${piratePoints[player]}/10).`);
+}
+
+function removeExistingPirates(state: GameState): void {
+  state.units = state.units.filter((unit) => unit.type !== 'pirate');
+}
+
+function getDriftableIcebergs(state: GameState): Unit[] {
+  return state.units.filter(
+    (unit) =>
+      unit.type === 'iceberg' &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId,
+  );
+}
+
+function resolveArcticIcebergDrift(state: GameState): GameState {
+  const nextState = cloneGameState(state);
+  const icebergs = getDriftableIcebergs(nextState);
+
+  icebergs.forEach((iceberg) => {
+    const candidates = [
+      { row: iceberg.row - 1, col: iceberg.col },
+      { row: iceberg.row + 1, col: iceberg.col },
+      { row: iceberg.row, col: iceberg.col - 1 },
+      { row: iceberg.row, col: iceberg.col + 1 },
+    ].filter((candidate) => {
+      if (
+        candidate.row < 0 ||
+        candidate.col < 0 ||
+        candidate.row >= nextState.grid.length ||
+        candidate.col >= nextState.grid[0].length
+      ) {
+        return false;
+      }
+
+      if (nextState.grid[candidate.row][candidate.col] !== 0) {
+        return false;
+      }
+
+      if (nextState.shipyards?.some((shipyard) => shipyard.row === candidate.row && shipyard.col === candidate.col)) {
+        return false;
+      }
+
+      if (nextState.flags?.some((flag) => !flag.carriedByUnitId && flag.row === candidate.row && flag.col === candidate.col)) {
+        return false;
+      }
+
+      return !getTileUnits(nextState, candidate.row, candidate.col).some((unit) => unit.id !== iceberg.id);
+    });
+
+    if (candidates.length === 0) {
+      return;
+    }
+
+    const destination = candidates[Math.floor(Math.random() * candidates.length)];
+    iceberg.row = destination.row;
+    iceberg.col = destination.col;
+  });
+
+  return nextState;
+}
+
+function getRandomPirateSpawnTile(state: GameState): { row: number; col: number } | null {
+  const candidates: Array<{ row: number; col: number }> = [];
+
+  for (let row = 0; row < state.grid.length; row += 1) {
+    for (let col = 0; col < state.grid[row].length; col += 1) {
+      if (state.grid[row][col] !== 0) {
+        continue;
+      }
+
+      if (getTileUnits(state, row, col).length > 0) {
+        continue;
+      }
+
+      candidates.push({ row, col });
+    }
+  }
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function getPirateTargetDistance(pirate: Unit, target: Unit): number {
+  return manhattanDistance(pirate.row, pirate.col, target.row, target.col);
+}
+
+function getNearestPirateTarget(state: GameState, pirate: Unit): Unit | null {
+  const targets = getPlayerControlledUnits(state);
+  if (targets.length === 0) {
+    return null;
+  }
+
+  return [...targets].sort((a, b) => {
+    const distanceDelta = getPirateTargetDistance(pirate, a) - getPirateTargetDistance(pirate, b);
+    if (distanceDelta !== 0) {
+      return distanceDelta;
+    }
+
+    return a.hp - b.hp;
+  })[0] ?? null;
+}
+
+function getPirateAttackTarget(state: GameState, pirate: Unit): Unit | null {
+  const range = getAttackRange(pirate);
+  const targets = getPlayerControlledUnits(state).filter(
+    (unit) =>
+      canAttackTarget(pirate, unit, state) &&
+      manhattanDistance(pirate.row, pirate.col, unit.row, unit.col) <= range,
+  );
+
+  if (targets.length === 0) {
+    return null;
+  }
+
+  return targets.sort((a, b) => {
+    const distanceDelta = getPirateTargetDistance(pirate, a) - getPirateTargetDistance(pirate, b);
+    if (distanceDelta !== 0) {
+      return distanceDelta;
+    }
+
+    return a.hp - b.hp;
+  })[0] ?? null;
+}
+
+function resolvePirateTurn(state: GameState): GameState {
+  try {
+    let nextState = cloneGameState(state);
+
+    if (getPlayerControlledUnits(nextState).length === 0) {
+      return nextState;
+    }
+
+    const spawnTile = getRandomPirateSpawnTile(nextState);
+    if (!spawnTile) {
+      nextState.log.push('Pirate Killer: no open water tile was available for a pirate spawn.');
+      return nextState;
+    }
+
+    const pirate = createUnitFromRules(nextState, 3, 'pirate', spawnTile.row, spawnTile.col, false);
+    nextState.units.push(pirate);
+    nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
+
+    try {
+    let activePirate = nextState.units.find((unit) => unit.id === pirate.id);
+    if (!activePirate) {
+      return nextState;
+    }
+
+    let target = getPirateAttackTarget(nextState, activePirate);
+    if (target) {
+      return resolveAttack([activePirate.id], target.id, nextState);
+    }
+
+    const nearestTarget = getNearestPirateTarget(nextState, activePirate);
+    if (!nearestTarget) {
+      return nextState;
+    }
+
+    const validMoves = getValidMoves(activePirate, nextState);
+    if (validMoves.length > 0) {
+      validMoves.sort((a, b) => {
+        const aDistance = manhattanDistance(a[0], a[1], nearestTarget.row, nearestTarget.col);
+        const bDistance = manhattanDistance(b[0], b[1], nearestTarget.row, nearestTarget.col);
+        if (aDistance !== bDistance) {
+          return aDistance - bDistance;
+        }
+
+        return manhattanDistance(a[0], a[1], activePirate!.row, activePirate!.col) -
+          manhattanDistance(b[0], b[1], activePirate!.row, activePirate!.col);
+      });
+
+      const [moveRow, moveCol] = validMoves[0];
+      nextState = applyMove(activePirate, moveRow, moveCol, nextState);
+    }
+
+    activePirate = nextState.units.find((unit) => unit.id === pirate.id);
+    if (!activePirate) {
+      return nextState;
+    }
+
+    target = getPirateAttackTarget(nextState, activePirate);
+    if (target) {
+      return resolveAttack([activePirate.id], target.id, nextState);
+    }
+
+    return nextState;
+    } catch (error) {
+      console.error('Pirate Killer pirate action failed', error);
+      nextState.log.push('Pirate Killer: pirate ship appeared but could not complete its action.');
+      return nextState;
+    }
+  } catch (error) {
+    console.error('Pirate Killer turn failed', error);
+    const fallbackState = cloneGameState(state);
+    fallbackState.log.push('Pirate Killer: pirate turn was skipped due to a setup error.');
+    return fallbackState;
+  }
 }
 
 function logHillControlTransition(previousState: GameState, nextState: GameState): void {
@@ -274,7 +529,7 @@ function autoLoadLooseSealsForPlayer(state: GameState, player: 1 | 2): void {
   }
 }
 
-function getFlagForOwner(state: GameState, owner: 1 | 2): FlagState | undefined {
+function getFlagForOwner(state: GameState, owner: 1 | 2 | 'engineer'): FlagState | undefined {
   return state.flags?.find((flag) => flag.owner === owner);
 }
 
@@ -285,7 +540,7 @@ function getLooseFlagAtTile(state: GameState, row: number, col: number): FlagSta
 }
 
 function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
-  if (!isCaptureFlagMode(state) || movedUnits.length !== 1) {
+  if (!isFlagObjectiveMode(state) || movedUnits.length !== 1) {
     return;
   }
 
@@ -305,17 +560,29 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
     if (
       looseFlag &&
       getTileUnits(state, unit.row, unit.col).length === 1 &&
-      !(looseFlag.owner === unit.owner && looseFlag.homeRow === looseFlag.row && looseFlag.homeCol === looseFlag.col)
+      !(
+        looseFlag.owner === unit.owner &&
+        looseFlag.homeRow === looseFlag.row &&
+        looseFlag.homeCol === looseFlag.col
+      )
     ) {
       unit.carryingFlagOwner = looseFlag.owner;
       looseFlag.carriedByUnitId = unit.id;
       looseFlag.row = unit.row;
       looseFlag.col = unit.col;
-      state.log.push(`Player ${unit.owner} ${unit.type} picked up Player ${looseFlag.owner}'s flag.`);
+      state.log.push(
+        looseFlag.owner === 'engineer'
+          ? `Player ${unit.owner} ${unit.type} picked up the Engineer flag.`
+          : `Player ${unit.owner} ${unit.type} picked up Player ${looseFlag.owner}'s flag.`,
+      );
     }
   }
 
   if (!unit.carryingFlagOwner) {
+    return;
+  }
+
+  if (isSmearEngineerMode(state)) {
     return;
   }
 
@@ -331,7 +598,7 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
     return;
   }
 
-  if (carriedFlag.owner !== unit.owner) {
+  if (carriedFlag.owner !== unit.owner && isPlayerNumber(unit.owner)) {
     state.winner = unit.owner;
     state.log.push(`Player ${unit.owner} returned Player ${carriedFlag.owner}'s flag to their shipyard and wins.`);
     return;
@@ -466,6 +733,10 @@ function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
 export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   const rule = unitRules[attacker.type];
   const targetRule = unitRules[target.type];
+
+  if (attacker.type === 'iceberg' || target.type === 'iceberg') {
+    return false;
+  }
 
   if (target.dockedOnCarrierId || target.transportedByUnitId) {
     return false;
@@ -704,7 +975,7 @@ export function applyMove(
     unit.row = row;
     unit.col = col;
 
-    if (unit.type === 'carrier') {
+    if (getCarrierAircraftCapacity(unit) > 0) {
       movedCarrierIds.add(unit.id);
     }
 
@@ -873,6 +1144,21 @@ function removeDestroyedUnits(state: GameState): void {
 }
 
 function updateWinner(state: GameState): void {
+  if (isPirateKillerMode(state)) {
+    const pointsToWin = 10;
+    const player1Points = state.piratePoints?.[1] ?? 0;
+    const player2Points = state.piratePoints?.[2] ?? 0;
+
+    if (player1Points >= pointsToWin && player2Points < pointsToWin) {
+      state.winner = 1;
+    } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
+      state.winner = 2;
+    } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
+      state.winner = null;
+    }
+    return;
+  }
+
   if (isKingOfTheHillMode(state)) {
     const hillPointsToWin = state.hill?.pointsToWin ?? 5;
     const player1Points = state.hillPoints?.[1] ?? 0;
@@ -883,6 +1169,21 @@ function updateWinner(state: GameState): void {
     } else if (player2Points >= hillPointsToWin && player1Points < hillPointsToWin) {
       state.winner = 2;
     } else if (player1Points < hillPointsToWin && player2Points < hillPointsToWin) {
+      state.winner = null;
+    }
+    return;
+  }
+
+  if (isSmearEngineerMode(state)) {
+    const pointsToWin = 5;
+    const player1Points = state.flagPoints?.[1] ?? 0;
+    const player2Points = state.flagPoints?.[2] ?? 0;
+
+    if (player1Points >= pointsToWin && player2Points < pointsToWin) {
+      state.winner = 1;
+    } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
+      state.winner = 2;
+    } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
       state.winner = null;
     }
     return;
@@ -995,6 +1296,15 @@ export function resolveAttack(
 
   removeDestroyedUnits(nextState);
 
+  if (
+    target.owner === 3 &&
+    !nextState.units.some((unit) => unit.id === targetId) &&
+    isPlayerNumber(primaryAttacker.owner)
+  ) {
+    awardPirateKillPoint(nextState, primaryAttacker.owner);
+    updateWinner(nextState);
+  }
+
   // Counterattack
   const survivingTarget = nextState.units.find((u) => u.id === targetId);
   const canCounterattack = isOrthogonallyAdjacent(
@@ -1043,6 +1353,16 @@ export function resolveAttack(
     }
 
     removeDestroyedUnits(nextState);
+
+    if (
+      primaryAttacker.owner === 3 &&
+      updatedPrimaryAttacker &&
+      !nextState.units.some((unit) => unit.id === updatedPrimaryAttacker.id) &&
+      isPlayerNumber(target.owner)
+    ) {
+      awardPirateKillPoint(nextState, target.owner);
+      updateWinner(nextState);
+    }
   }
 
   // Mark attackers as having acted
@@ -1207,7 +1527,29 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
 
 export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   let nextState = cloneGameState(state);
+  nextState = resolveArcticIcebergDrift(nextState);
+  if (isPirateKillerMode(nextState)) {
+    nextState = resolvePirateTurn(nextState);
+    updateWinner(nextState);
+    if (nextState.winner) {
+      return nextState;
+    }
+  }
   autoLoadLooseSealsForPlayer(nextState, player);
+  if (isSmearEngineerMode(nextState)) {
+    const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
+    if (carrier) {
+      nextState.flagPoints = nextState.flagPoints ?? { 1: 0, 2: 0 };
+      nextState.flagPoints[player] += 1;
+      nextState.log.push(
+        `Player ${player} earned 1 Engineer Point (${nextState.flagPoints[player]}/5).`,
+      );
+      updateWinner(nextState);
+      if (nextState.winner) {
+        return nextState;
+      }
+    }
+  }
   if (isKingOfTheHillMode(nextState) && nextState.hill) {
     const controller = getHillController(nextState);
     if (controller === player) {
@@ -1316,6 +1658,13 @@ export function captureIsland(
   if (!island) {
     nextState.log.push(
       `Cannot capture: no island at (${islandRow}, ${islandCol}).`,
+    );
+    return nextState;
+  }
+
+  if (island.isFrozen) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): frozen arctic fields cannot be captured.`,
     );
     return nextState;
   }
@@ -1519,7 +1868,7 @@ export function deploySealTeam(
   }
 
   const island = getIslandAtCell(nextState, targetRow, targetCol);
-  if (island && island.owner && island.owner !== transport.owner) {
+  if (island && island.owner && island.owner !== transport.owner && isPlayerNumber(transport.owner)) {
     island.owner = transport.owner;
     nextState.units.forEach((unit) => {
       if (
@@ -1561,7 +1910,7 @@ export function deploySealTeam(
     }
   });
 
-  if (originalEnemyCount > 1) {
+  if (originalEnemyCount > 1 && isPlayerNumber(transport.owner)) {
     relocateCapturedUnitTowardShipyard(target, nextState, transport.owner);
   }
 

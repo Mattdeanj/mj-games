@@ -19,12 +19,14 @@ import {
 import { db } from './db';
 import type {
   BoardLayoutMode,
+  FlagState,
   GameSetupSettings,
   GameState,
   Island,
   MapData,
   MapIslandLayout,
   Unit,
+  UnitOwner,
   UnitType,
 } from './types';
 
@@ -77,6 +79,10 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   openOceanStartingResources: 30,
   customIslandCells: [],
 };
+
+function isArcticMode(settings?: Partial<GameSetupSettings> | null): boolean {
+  return normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic';
+}
 
 function territoryCells(...pairs: Array<[number, number]>): Array<{ row: number; col: number }> {
   return pairs.map(([row, col]) => ({ row, col }));
@@ -161,6 +167,13 @@ function resolveMapDataForSettings(
 
   if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
     if (normalizedSettings.boardLayoutMode !== 'world_map') {
+      if (normalizedSettings.boardLayoutMode === 'arctic') {
+        return {
+          ...baseMapData,
+          startingResources: normalizedSettings.openOceanStartingResources ?? baseMapData.startingResources ?? 30,
+        };
+      }
+
       return baseMapData;
     }
 
@@ -330,7 +343,7 @@ function getRoomPlayerNames(players: RoomPlayers): RoomPlayerNames {
   };
 }
 
-function getNextUnitId(state: GameState, owner: PlayerNumber, type: UnitType): string {
+function getNextUnitId(state: GameState, owner: UnitOwner, type: UnitType): string {
   let maxIndex = -1;
 
   state.units.forEach((unit) => {
@@ -350,7 +363,7 @@ function getNextUnitId(state: GameState, owner: PlayerNumber, type: UnitType): s
 
 function createUnitFromRules(
   state: GameState,
-  owner: PlayerNumber,
+  owner: UnitOwner,
   type: UnitType,
   row: number,
   col: number,
@@ -385,7 +398,7 @@ export function normalizeGameSetupSettings(
 ): GameSetupSettings {
   const explicitMode = settings?.boardLayoutMode;
   const boardLayoutMode: BoardLayoutMode =
-    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
+    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'arctic'
       ? explicitMode
       : settings?.randomizeTerrain
         ? 'random'
@@ -420,7 +433,7 @@ export function normalizeGameSetupSettings(
     ...DEFAULT_GAME_SETUP_SETTINGS,
     ...(settings ?? {}),
     boardLayoutMode,
-    randomizeTerrain: boardLayoutMode === 'random',
+    randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
     objectiveMode,
     islandDensity,
     openOceanStartingResources,
@@ -431,12 +444,113 @@ export function normalizeGameSetupSettings(
 function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
-): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' {
-  if (objectiveMode === 'capture_flag' || objectiveMode === 'king_of_hill') {
+): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' {
+  if (
+    objectiveMode === 'capture_flag' ||
+    objectiveMode === 'king_of_hill' ||
+    objectiveMode === 'smear_engineer' ||
+    objectiveMode === 'pirate_killer'
+  ) {
     return objectiveMode;
   }
 
   return 'carrier_elimination';
+}
+
+function findNearestWaterTile(
+  grid: number[][],
+  startRow: number,
+  startCol: number,
+  preferredDirections: Array<{ row: number; col: number }> = [],
+): { row: number; col: number } {
+  const seen = new Set<string>();
+  const queue: Array<{ row: number; col: number }> = [{ row: startRow, col: startCol }, ...preferredDirections];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const key = `${current.row},${current.col}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+
+    if (
+      current.row < 0 ||
+      current.col < 0 ||
+      current.row >= grid.length ||
+      current.col >= grid[0].length
+    ) {
+      continue;
+    }
+
+    if (grid[current.row][current.col] === 0) {
+      return current;
+    }
+
+    queue.push(
+      { row: current.row, col: current.col - 1 },
+      { row: current.row, col: current.col + 1 },
+      { row: current.row - 1, col: current.col },
+      { row: current.row + 1, col: current.col },
+    );
+  }
+
+  return { row: startRow, col: startCol };
+}
+
+function createFlagsForState(
+  resolvedMapData: MapData,
+  normalizedSettings: GameSetupSettings,
+  grid: number[][],
+): FlagState[] {
+  if (normalizedSettings.objectiveMode === 'capture_flag') {
+    return ([1, 2] as const).map((owner) => {
+      const shipyard =
+        resolvedMapData.shipyards.find((candidate) => candidate.player === owner) ||
+        mapData.shipyards.find((candidate) => candidate.player === owner);
+      const fallbackRow = Math.floor(resolvedMapData.gridSize / 2);
+      const fallbackCol = owner === 1 ? 1 : resolvedMapData.gridSize - 2;
+
+      if (!shipyard) {
+        const waterTile = findNearestWaterTile(grid, fallbackRow, fallbackCol);
+        return {
+          owner,
+          homeRow: waterTile.row,
+          homeCol: waterTile.col,
+          row: waterTile.row,
+          col: waterTile.col,
+        };
+      }
+
+      const preferredCol = owner === 1 ? shipyard.col + 1 : shipyard.col - 1;
+      const waterTile = findNearestWaterTile(grid, shipyard.row, preferredCol, [
+        { row: shipyard.row, col: preferredCol },
+      ]);
+
+      return {
+        owner,
+        homeRow: waterTile.row,
+        homeCol: waterTile.col,
+        row: waterTile.row,
+        col: waterTile.col,
+      };
+    });
+  }
+
+  if (normalizedSettings.objectiveMode === 'smear_engineer') {
+    const centerRow = Math.floor(resolvedMapData.gridSize / 2);
+    const centerCol = Math.floor(resolvedMapData.gridSize / 2);
+    const waterTile = findNearestWaterTile(grid, centerRow, centerCol);
+    return [{
+      owner: 'engineer',
+      homeRow: waterTile.row,
+      homeCol: waterTile.col,
+      row: waterTile.row,
+      col: waterTile.col,
+    }];
+  }
+
+  return [];
 }
 
 export function resolveHillIslandLayout(
@@ -518,6 +632,7 @@ function createBalancedRandomIslandLayout(
   map: MapData,
   density: GameSetupSettings['islandDensity'] = 'normal',
   random: () => number = Math.random,
+  options: { frozen?: boolean } = {},
 ): MapIslandLayout[] {
   const reserved = getReservedStartingKeys(map);
   const centerRow = Math.floor(map.gridSize / 2);
@@ -558,16 +673,16 @@ function createBalancedRandomIslandLayout(
 
   const leftIslands = chosenLeft.map((cell, index) => {
     const value = sideValues[index] ?? 1;
-    return { row: cell.row, col: cell.col, value };
+    return { row: cell.row, col: cell.col, value, isFrozen: options.frozen === true };
   });
   const rightIslands = chosenRight.map((cell, index) => {
     const value = sideValues[index] ?? 1;
-    return { row: cell.row, col: cell.col, value };
+    return { row: cell.row, col: cell.col, value, isFrozen: options.frozen === true };
   });
 
   const centerIsland = reserved.has(centerKey)
     ? null
-    : { row: centerRow, col: centerCol, value: 1 };
+    : { row: centerRow, col: centerCol, value: 1, isFrozen: options.frozen === true };
 
   const islands = [...leftIslands, ...rightIslands];
   return centerIsland ? [...islands, centerIsland] : islands;
@@ -635,11 +750,42 @@ export function createIslandLayout(
     }));
   }
 
+  if (normalizedSettings.boardLayoutMode === 'arctic') {
+    return createBalancedRandomIslandLayout(map, normalizedSettings.islandDensity, random, { frozen: true });
+  }
+
   if (!normalizedSettings.randomizeTerrain) {
     return map.islands.map((island) => ({ ...island }));
   }
 
   return createBalancedRandomIslandLayout(map, normalizedSettings.islandDensity, random);
+}
+
+function createArcticIcebergs(
+  map: MapData,
+  islands: Island[],
+  density: GameSetupSettings['islandDensity'] = 'normal',
+  random: () => number = Math.random,
+): Array<{ row: number; col: number }> {
+  const icebergCount = density === 'scarce' ? 2 : density === 'dense' ? 6 : 4;
+  const reserved = getReservedStartingKeys(map);
+  const islandKeys = new Set(
+    islands.flatMap((island) => (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }]))
+      .map((cell) => `${cell.row},${cell.col}`),
+  );
+  const candidates: Array<{ row: number; col: number }> = [];
+
+  for (let row = 0; row < map.gridSize; row += 1) {
+    for (let col = 0; col < map.gridSize; col += 1) {
+      const key = `${row},${col}`;
+      if (reserved.has(key) || islandKeys.has(key)) {
+        continue;
+      }
+      candidates.push({ row, col });
+    }
+  }
+
+  return shuffleInPlace(candidates, random).slice(0, icebergCount);
 }
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
@@ -674,6 +820,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       territoryAbbr: island.territoryAbbr,
       continent: island.continent,
       cells: cells.map((cell) => ({ ...cell })),
+      isFrozen: island.isFrozen === true,
     };
   });
 
@@ -696,33 +843,9 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
         }
       : null,
     hillPoints: { 1: 0, 2: 0 },
-    flags:
-      normalizedSettings.objectiveMode === 'capture_flag'
-        ? ([1, 2] as const).map((owner) => ({
-            owner,
-            homeRow: Math.floor(resolvedMapData.gridSize / 2),
-            homeCol: owner === 1 ? 1 : resolvedMapData.gridSize - 2,
-            row: Math.floor(resolvedMapData.gridSize / 2),
-            col: owner === 1 ? 1 : resolvedMapData.gridSize - 2,
-          }))
-            .map((flag) => {
-              const shipyard =
-                resolvedMapData.shipyards.find((candidate) => candidate.player === flag.owner) ||
-                mapData.shipyards.find((candidate) => candidate.player === flag.owner);
-              if (!shipyard) {
-                return flag;
-              }
-
-              const homeCol = flag.owner === 1 ? shipyard.col + 1 : shipyard.col - 1;
-              return {
-                ...flag,
-                homeRow: shipyard.row,
-                homeCol,
-                row: shipyard.row,
-                col: homeCol,
-              };
-            })
-        : [],
+    flagPoints: { 1: 0, 2: 0 },
+    piratePoints: { 1: 0, 2: 0 },
+    flags: createFlagsForState(resolvedMapData, normalizedSettings, grid),
     shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
     droppedResources: [],
     grid,
@@ -759,6 +882,14 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
 
   addStartingForce(1, resolvedMapData.startingUnits.player1);
   addStartingForce(2, resolvedMapData.startingUnits.player2);
+
+  if (normalizedSettings.boardLayoutMode === 'arctic') {
+    createArcticIcebergs(resolvedMapData, islands, normalizedSettings.islandDensity).forEach((iceberg, index) => {
+      const createdIceberg = createUnitFromRules(state, 3, 'iceberg', iceberg.row, iceberg.col, false);
+      createdIceberg.id = `iceberg-${index}`;
+      state.units.push(createdIceberg);
+    });
+  }
 
   return state;
 }
@@ -1189,7 +1320,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (!shipyard || !unitType || !unitRules[unitType]) {
+      if (!shipyard || !unitType || !unitRules[unitType] || unitType === 'pirate' || unitType === 'iceberg') {
         emitGameError(socket, 'Unable to build that unit.');
         return;
       }
@@ -1256,6 +1387,11 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         if (!island || island.owner !== player) {
           emitGameError(socket, 'You can only build on islands you own.');
+          return;
+        }
+
+        if (island.isFrozen) {
+          emitGameError(socket, 'Frozen arctic fields cannot hold docks or towers.');
           return;
         }
 
