@@ -264,12 +264,39 @@
 
       .lobby-layout {
         display: grid;
-        grid-template-columns: minmax(320px, 420px) minmax(320px, 1fr);
+        grid-template-columns: minmax(640px, 1.45fr) minmax(280px, 0.75fr);
         gap: 18px;
+        align-items: start;
       }
 
       .lobby-panel {
         padding: 24px;
+      }
+
+      .lobby-layout > .lobby-panel:first-child {
+        min-width: 0;
+      }
+
+      .lobby-layout > .lobby-panel:last-child {
+        min-width: 0;
+        max-width: 360px;
+        justify-self: end;
+        padding: 18px;
+        opacity: 0.96;
+      }
+
+      .lobby-layout > .lobby-panel:last-child .section-label {
+        font-size: 0.82rem;
+      }
+
+      .lobby-layout > .lobby-panel:last-child p,
+      .lobby-layout > .lobby-panel:last-child .empty-state,
+      .lobby-layout > .lobby-panel:last-child li {
+        font-size: 0.92rem;
+      }
+
+      .lobby-layout > .lobby-panel:last-child .stack {
+        gap: 12px;
       }
 
       .stack {
@@ -1009,6 +1036,7 @@
         align-items: center;
         justify-content: center;
         background: transparent;
+        position: relative;
       }
 
       .tile-structure-chip + .tile-structure-chip {
@@ -1027,6 +1055,14 @@
       .tile-structure-chip-tower .unit-icon {
         width: 26px;
         height: 26px;
+      }
+
+      .tile-structure-chip .unit-chip-meta {
+        bottom: -1px;
+        right: -2px;
+        font-size: 0.5rem;
+        padding: 1px 3px;
+        border-radius: 5px;
       }
 
       .unit-chip {
@@ -1965,6 +2001,29 @@
                         <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
                       </span>
                     </label>
+                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="island-density-scarce">
+                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce islands</strong>
+                          <small>Fewer islands overall, with one I3 on each half.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-normal">
+                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal islands</strong>
+                          <small>The default random setup, balanced side-to-side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-dense">
+                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense islands</strong>
+                          <small>Very crowded waters, with enough islands to make navigation tight while keeping both halves fair.</small>
+                        </span>
+                      </label>
+                    </div>
                     <label class="layout-option" for="board-layout-arctic">
                       <input id="board-layout-arctic" type="radio" name="board-layout-mode" value="arctic" />
                       <span class="layout-option-copy">
@@ -2029,29 +2088,6 @@
                         <span class="layout-option-copy">
                           <strong>50 materials</strong>
                           <small>Large starting forces and immediate pressure.</small>
-                        </span>
-                      </label>
-                    </div>
-                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
-                      <label class="layout-option" for="island-density-scarce">
-                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
-                        <span class="layout-option-copy">
-                          <strong>Scarce islands</strong>
-                          <small>Fewer islands overall, with one I3 on each half.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="island-density-normal">
-                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
-                        <span class="layout-option-copy">
-                          <strong>Normal islands</strong>
-                          <small>The default random setup, balanced side-to-side.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="island-density-dense">
-                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
-                        <span class="layout-option-copy">
-                          <strong>Dense islands</strong>
-                          <small>Very crowded waters, with enough islands to make navigation tight while keeping both halves fair.</small>
                         </span>
                       </label>
                     </div>
@@ -2548,17 +2584,27 @@
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
       const boardLayoutArcticRadio = document.getElementById('board-layout-arctic');
       const randomDensityControls = document.getElementById('random-density-controls');
+      const arcticDensityControls = document.getElementById('arctic-density-controls');
       const islandDensityScarceRadio = document.getElementById('island-density-scarce');
       const islandDensityNormalRadio = document.getElementById('island-density-normal');
       const islandDensityDenseRadio = document.getElementById('island-density-dense');
+      const arcticDensityScarceRadio = document.getElementById('arctic-density-scarce');
+      const arcticDensityNormalRadio = document.getElementById('arctic-density-normal');
+      const arcticDensityDenseRadio = document.getElementById('arctic-density-dense');
       const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
       const openOceanResourceControls = document.getElementById('open-ocean-resource-controls');
+      const arcticResourceControls = document.getElementById('arctic-resource-controls');
       const openOceanStart10Radio = document.getElementById('open-ocean-start-10');
       const openOceanStart20Radio = document.getElementById('open-ocean-start-20');
       const openOceanStart30Radio = document.getElementById('open-ocean-start-30');
       const openOceanStart40Radio = document.getElementById('open-ocean-start-40');
       const openOceanStart50Radio = document.getElementById('open-ocean-start-50');
+      const arcticStart10Radio = document.getElementById('arctic-start-10');
+      const arcticStart20Radio = document.getElementById('arctic-start-20');
+      const arcticStart30Radio = document.getElementById('arctic-start-30');
+      const arcticStart40Radio = document.getElementById('arctic-start-40');
+      const arcticStart50Radio = document.getElementById('arctic-start-50');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
       const opponentTypeHumanRadio = document.getElementById('opponent-type-human');
       const opponentTypeCpuRadio = document.getElementById('opponent-type-cpu');
@@ -3535,23 +3581,22 @@
         }
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
         boardLayoutArcticRadio.checked = gameSetupSettings.boardLayoutMode === 'arctic';
-        randomDensityControls.style.display =
-          gameSetupSettings.boardLayoutMode === 'random' || gameSetupSettings.boardLayoutMode === 'arctic'
-            ? 'grid'
-            : 'none';
-        openOceanResourceControls.style.display =
-          gameSetupSettings.boardLayoutMode === 'open_ocean' || gameSetupSettings.boardLayoutMode === 'arctic'
-            ? 'grid'
-            : 'none';
+        randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
+        arcticDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'arctic' ? 'grid' : 'none';
+        openOceanResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'open_ocean' ? 'grid' : 'none';
+        arcticResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'arctic' ? 'grid' : 'none';
         islandDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
         islandDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
         islandDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
-        islandDensityScarceRadio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'random' && gameSetupSettings.boardLayoutMode !== 'arctic';
-        islandDensityNormalRadio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'random' && gameSetupSettings.boardLayoutMode !== 'arctic';
-        islandDensityDenseRadio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'random' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
+        arcticDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
+        arcticDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
+        islandDensityScarceRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityNormalRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
+        arcticDensityScarceRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticDensityNormalRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         openOceanStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
@@ -3559,16 +3604,21 @@
         openOceanStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
         openOceanStart40Radio.checked = gameSetupSettings.openOceanStartingResources === 40;
         openOceanStart50Radio.checked = gameSetupSettings.openOceanStartingResources === 50;
-        openOceanStart10Radio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
-        openOceanStart20Radio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
-        openOceanStart30Radio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
-        openOceanStart40Radio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
-        openOceanStart50Radio.disabled =
-          gameSetupSettings.boardLayoutMode !== 'open_ocean' && gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
+        arcticStart20Radio.checked = gameSetupSettings.openOceanStartingResources === 20;
+        arcticStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
+        arcticStart40Radio.checked = gameSetupSettings.openOceanStartingResources === 40;
+        arcticStart50Radio.checked = gameSetupSettings.openOceanStartingResources === 50;
+        openOceanStart10Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart20Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart30Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart40Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        openOceanStart50Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
+        arcticStart10Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticStart20Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticStart30Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticStart40Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticStart50Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
         objectiveModeStandardRadio.checked =
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
@@ -4934,6 +4984,24 @@
         gameSetupSettings = normalizeGameSetupSettings({
           ...gameSetupSettings,
           boardLayoutMode: mode,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+      }
+
+      function applyIslandDensitySetting(islandDensity) {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          islandDensity,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+      }
+
+      function applyStartingResourcesSetting(openOceanStartingResources) {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          openOceanStartingResources,
         });
         persistLobbySettings();
         syncLobbySettingsForm();
@@ -9428,89 +9496,97 @@
 
       islandDensityScarceRadio.addEventListener('change', () => {
         if (islandDensityScarceRadio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            islandDensity: 'scarce',
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyIslandDensitySetting('scarce');
         }
       });
 
       islandDensityNormalRadio.addEventListener('change', () => {
         if (islandDensityNormalRadio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            islandDensity: 'normal',
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyIslandDensitySetting('normal');
         }
       });
 
       islandDensityDenseRadio.addEventListener('change', () => {
         if (islandDensityDenseRadio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            islandDensity: 'dense',
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyIslandDensitySetting('dense');
+        }
+      });
+
+      arcticDensityScarceRadio.addEventListener('change', () => {
+        if (arcticDensityScarceRadio.checked) {
+          applyIslandDensitySetting('scarce');
+        }
+      });
+
+      arcticDensityNormalRadio.addEventListener('change', () => {
+        if (arcticDensityNormalRadio.checked) {
+          applyIslandDensitySetting('normal');
+        }
+      });
+
+      arcticDensityDenseRadio.addEventListener('change', () => {
+        if (arcticDensityDenseRadio.checked) {
+          applyIslandDensitySetting('dense');
         }
       });
 
       openOceanStart10Radio.addEventListener('change', () => {
         if (openOceanStart10Radio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            openOceanStartingResources: 10,
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyStartingResourcesSetting(10);
         }
       });
 
       openOceanStart20Radio.addEventListener('change', () => {
         if (openOceanStart20Radio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            openOceanStartingResources: 20,
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyStartingResourcesSetting(20);
         }
       });
 
       openOceanStart30Radio.addEventListener('change', () => {
         if (openOceanStart30Radio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            openOceanStartingResources: 30,
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyStartingResourcesSetting(30);
         }
       });
 
       openOceanStart40Radio.addEventListener('change', () => {
         if (openOceanStart40Radio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            openOceanStartingResources: 40,
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyStartingResourcesSetting(40);
         }
       });
 
       openOceanStart50Radio.addEventListener('change', () => {
         if (openOceanStart50Radio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            openOceanStartingResources: 50,
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
+          applyStartingResourcesSetting(50);
+        }
+      });
+
+      arcticStart10Radio.addEventListener('change', () => {
+        if (arcticStart10Radio.checked) {
+          applyStartingResourcesSetting(10);
+        }
+      });
+
+      arcticStart20Radio.addEventListener('change', () => {
+        if (arcticStart20Radio.checked) {
+          applyStartingResourcesSetting(20);
+        }
+      });
+
+      arcticStart30Radio.addEventListener('change', () => {
+        if (arcticStart30Radio.checked) {
+          applyStartingResourcesSetting(30);
+        }
+      });
+
+      arcticStart40Radio.addEventListener('change', () => {
+        if (arcticStart40Radio.checked) {
+          applyStartingResourcesSetting(40);
+        }
+      });
+
+      arcticStart50Radio.addEventListener('change', () => {
+        if (arcticStart50Radio.checked) {
+          applyStartingResourcesSetting(50);
         }
       });
 
