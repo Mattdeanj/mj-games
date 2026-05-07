@@ -37,6 +37,8 @@ export interface Unit {
   attackedThisTurn?: boolean;
   carryingFlagOwner?: 1 | 2 | 'engineer';
   carryingSealTeamId?: string;
+  torpedoLoaded?: boolean;
+  tomahawkLoaded?: boolean;
 }
 
 export interface FlagState {

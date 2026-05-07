@@ -8,6 +8,8 @@ import {
   cloneGameState,
   config,
   deploySealTeam,
+  fireTorpedo,
+  fireTomahawk,
   getValidMoves,
   loadSealTeam,
   mapData,
@@ -390,6 +392,8 @@ function createUnitFromRules(
     transportedByUnitId: undefined,
     carryingFlagOwner: undefined,
     carryingSealTeamId: undefined,
+    torpedoLoaded: false,
+    tomahawkLoaded: false,
   };
 }
 
@@ -1306,6 +1310,78 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
+    socket.on('fire_torpedo', (payload: { attackerId?: string; targetId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Torpedoes can only be fired during the action phase.');
+        return;
+      }
+
+      if (!payload.attackerId || !payload.targetId) {
+        emitGameError(socket, 'Torpedo target is invalid.');
+        return;
+      }
+
+      const attacker = room.state.units.find((unit) => unit.id === payload.attackerId);
+      const target = room.state.units.find((unit) => unit.id === payload.targetId);
+      if (!attacker || !target || attacker.owner !== player) {
+        emitGameError(socket, 'That torpedo shot is not available.');
+        return;
+      }
+
+      const nextState = fireTorpedo(payload.attackerId, payload.targetId, room.state);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('fire_tomahawk', (payload: { attackerId?: string; targetId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Tomahawks can only be fired during the action phase.');
+        return;
+      }
+
+      if (!payload.attackerId || !payload.targetId) {
+        emitGameError(socket, 'Tomahawk target is invalid.');
+        return;
+      }
+
+      const attacker = room.state.units.find((unit) => unit.id === payload.attackerId);
+      const target = room.state.units.find((unit) => unit.id === payload.targetId);
+      if (!attacker || !target || attacker.owner !== player) {
+        emitGameError(socket, 'That Tomahawk shot is not available.');
+        return;
+      }
+
+      const nextState = fireTomahawk(payload.attackerId, payload.targetId, room.state);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on('build_unit', (payload: { unitType?: string; atRow?: number; atCol?: number }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
@@ -1516,6 +1592,122 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const nextState = loadSealTeam(room.state, payload.transportId);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('buy_torpedo', (payload: { unitId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Torpedoes can only be bought during the build phase.');
+        return;
+      }
+
+      if (!shipyard || !payload.unitId) {
+        emitGameError(socket, 'No ship is ready for that torpedo.');
+        return;
+      }
+
+      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      if (
+        !unit ||
+        unit.owner !== player ||
+        unit.torpedoLoaded ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+        unit.row !== shipyard.row ||
+        unit.col !== shipyard.col
+      ) {
+        emitGameError(socket, 'No destroyer or submarine at your shipyard can take that torpedo.');
+        return;
+      }
+
+      if (room.state.players[player].bank < 2) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+
+      const nextState = cloneGameState(room.state);
+      const nextUnit = nextState.units.find((candidate) => candidate.id === payload.unitId);
+      if (!nextUnit) {
+        emitGameError(socket, 'That ship is no longer available.');
+        return;
+      }
+
+      nextState.players[player].bank -= 2;
+      nextUnit.torpedoLoaded = true;
+      nextState.log.push(`${getPlayerLabel(player)} loaded a torpedo onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('buy_tomahawk', (payload: { unitId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Tomahawks can only be bought during the build phase.');
+        return;
+      }
+
+      if (!shipyard || !payload.unitId) {
+        emitGameError(socket, 'No ship is ready for that Tomahawk.');
+        return;
+      }
+
+      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      if (
+        !unit ||
+        unit.owner !== player ||
+        unit.tomahawkLoaded ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+        unit.row !== shipyard.row ||
+        unit.col !== shipyard.col
+      ) {
+        emitGameError(socket, 'No destroyer or submarine at your shipyard can take that Tomahawk.');
+        return;
+      }
+
+      if (room.state.players[player].bank < 5) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+
+      const nextState = cloneGameState(room.state);
+      const nextUnit = nextState.units.find((candidate) => candidate.id === payload.unitId);
+      if (!nextUnit) {
+        emitGameError(socket, 'That ship is no longer available.');
+        return;
+      }
+
+      nextState.players[player].bank -= 5;
+      nextUnit.tomahawkLoaded = true;
+      nextState.log.push(`${getPlayerLabel(player)} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});

@@ -140,6 +140,8 @@ export function createUnitFromRules(
     attackedThisTurn: false,
     carryingFlagOwner: undefined,
     carryingSealTeamId: undefined,
+    torpedoLoaded: false,
+    tomahawkLoaded: false,
   };
 }
 
@@ -1019,6 +1021,90 @@ export function canUnitInitiateManualAttack(unit: Unit): boolean {
   return getAttackDice(unit) > 0 && !unit.attackedThisTurn;
 }
 
+function canUnitUseTorpedo(unit: Unit): boolean {
+  return Boolean(
+    unit &&
+      unit.torpedoLoaded &&
+      (unit.type === 'destroyer' || unit.type === 'submarine') &&
+      !unit.attackedThisTurn,
+  );
+}
+
+function canUnitUseTomahawk(unit: Unit): boolean {
+  return Boolean(
+    unit &&
+      unit.tomahawkLoaded &&
+      (unit.type === 'destroyer' || unit.type === 'submarine') &&
+      !unit.attackedThisTurn,
+  );
+}
+
+function isWaterTile(state: GameState, row: number, col: number): boolean {
+  return Boolean(state.grid?.[row]?.[col] === 0);
+}
+
+function isStraightLineTorpedoShot(attacker: Unit, target: Unit, state: GameState): boolean {
+  const sameRow = attacker.row === target.row;
+  const sameCol = attacker.col === target.col;
+  if (!sameRow && !sameCol) {
+    return false;
+  }
+
+  const distance = manhattanDistance(attacker.row, attacker.col, target.row, target.col);
+  if (distance < 1 || distance > 2) {
+    return false;
+  }
+
+  if (!isWaterTile(state, attacker.row, attacker.col) || !isWaterTile(state, target.row, target.col)) {
+    return false;
+  }
+
+  const rowStep = sameCol ? Math.sign(target.row - attacker.row) : 0;
+  const colStep = sameRow ? Math.sign(target.col - attacker.col) : 0;
+
+  for (let index = 1; index <= distance; index += 1) {
+    const row = attacker.row + rowStep * index;
+    const col = attacker.col + colStep * index;
+    if (!isWaterTile(state, row, col)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): boolean {
+  if (
+    target.owner === attacker.owner ||
+    target.isAircraft ||
+    target.type === 'marine' ||
+    target.type === 'seal' ||
+    target.type === 'iceberg' ||
+    target.dockedOnCarrierId
+  ) {
+    return false;
+  }
+
+  return isStraightLineTorpedoShot(attacker, target, state);
+}
+
+function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): boolean {
+  if (
+    !target ||
+    target.owner === attacker.owner ||
+    target.isAircraft ||
+    target.type === 'submarine' ||
+    target.type === 'marine' ||
+    target.type === 'seal' ||
+    target.type === 'iceberg' ||
+    target.dockedOnCarrierId
+  ) {
+    return false;
+  }
+
+  return manhattanDistance(attacker.row, attacker.col, target.row, target.col) <= 5;
+}
+
 function getCounterattackDice(unit: Unit): number {
   return unitRules[unit.type]?.counterattackDice ?? 0;
 }
@@ -1606,6 +1692,159 @@ export function resolveAttack(
       }
     }
   });
+
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  return nextState;
+}
+
+export function fireTorpedo(attackerId: string, targetId: string, state: GameState): GameState {
+  const nextState = cloneGameState(state);
+  const previousState = cloneGameState(state);
+  const attacker = nextState.units.find((unit) => unit.id === attackerId);
+  const target = nextState.units.find((unit) => unit.id === targetId);
+
+  if (!attacker || !target || nextState.winner) {
+    return nextState;
+  }
+
+  if (!canUnitUseTorpedo(attacker)) {
+    return nextState;
+  }
+
+  if (!isValidTorpedoTarget(attacker, target, nextState)) {
+    return nextState;
+  }
+
+  nextState.log.push(
+    `Player ${attacker.owner} fired a torpedo from ${attacker.type} at Player ${target.owner} ${target.type}.`,
+  );
+
+  let damageForTarget = 2;
+  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+    (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+  );
+
+  if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
+    let remainingDamage = 2;
+    escortDestroyers.forEach((destroyer, index) => {
+      const remainingDestroyers = escortDestroyers.length - index;
+      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+      destroyer.hp -= appliedDamage;
+      remainingDamage -= assignedDamage;
+      nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} torpedo damage.`);
+    });
+    damageForTarget = 0;
+  }
+
+  if (target.hp > 0 && damageForTarget > 0) {
+    target.hp -= damageForTarget;
+  }
+
+  nextState.log.push(
+    `Player ${attacker.owner} ${attacker.type} torpedoed Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+  );
+
+  if (target.hp <= 0) {
+    nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+  }
+
+  removeDestroyedUnits(nextState);
+
+  if (
+    target.owner === 3 &&
+    !nextState.units.some((unit) => unit.id === targetId) &&
+    isPlayerNumber(attacker.owner)
+  ) {
+    awardPirateKillPoint(nextState, attacker.owner);
+    updateWinner(nextState);
+  }
+
+  attacker.torpedoLoaded = false;
+  attacker.attackedThisTurn = true;
+  attacker.hasActed = Boolean(attacker.movedThisTurn);
+
+  const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
+  nextState.log.push(survivingTarget ? 'Counterattack: none.' : 'Counterattack: defender destroyed.');
+
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  return nextState;
+}
+
+export function fireTomahawk(attackerId: string, targetId: string, state: GameState): GameState {
+  const nextState = cloneGameState(state);
+  const previousState = cloneGameState(state);
+  const attacker = nextState.units.find((unit) => unit.id === attackerId);
+  const target = nextState.units.find((unit) => unit.id === targetId);
+
+  if (!attacker || !target || nextState.winner) {
+    return nextState;
+  }
+
+  if (!canUnitUseTomahawk(attacker) || !isValidTomahawkTarget(attacker, target, nextState)) {
+    return nextState;
+  }
+
+  if (isDockProtectedByTower(target, nextState)) {
+    nextState.log.push(
+      `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
+    );
+    return nextState;
+  }
+
+  nextState.log.push(
+    `Player ${attacker.owner} fired a Tomahawk missile from ${attacker.type} at Player ${target.owner} ${target.type}.`,
+  );
+
+  let damageForTarget = 2;
+  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+    (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+  );
+
+  if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
+    let remainingDamage = 2;
+    escortDestroyers.forEach((destroyer, index) => {
+      const remainingDestroyers = escortDestroyers.length - index;
+      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+      destroyer.hp -= appliedDamage;
+      remainingDamage -= assignedDamage;
+      nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} missile damage.`);
+    });
+    damageForTarget = 0;
+  }
+
+  if (target.hp > 0 && damageForTarget > 0) {
+    target.hp -= damageForTarget;
+  }
+
+  nextState.log.push(
+    `Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} with a Tomahawk for ${damageForTarget} damage.`,
+  );
+
+  if (target.hp <= 0) {
+    nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+  }
+
+  removeDestroyedUnits(nextState);
+
+  if (
+    target.owner === 3 &&
+    !nextState.units.some((unit) => unit.id === targetId) &&
+    isPlayerNumber(attacker.owner)
+  ) {
+    awardPirateKillPoint(nextState, attacker.owner);
+    updateWinner(nextState);
+  }
+
+  attacker.tomahawkLoaded = false;
+  attacker.attackedThisTurn = true;
+  attacker.hasActed = Boolean(attacker.movedThisTurn);
+
+  const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
+  nextState.log.push(survivingTarget ? 'Counterattack: none.' : 'Counterattack: defender destroyed.');
 
   updateWinner(nextState);
   logHillControlTransition(previousState, nextState);

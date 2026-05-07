@@ -3803,6 +3803,8 @@
           attackedThisTurn: false,
           carryingFlagOwner: undefined,
           carryingSealTeamId: undefined,
+          torpedoLoaded: false,
+          tomahawkLoaded: false,
         };
       }
 
@@ -4465,6 +4467,16 @@
           const builtMatch = entry.match(/^Player (\d) built (\w+) at shipyard \((\d+), (\d+)\)\.$/);
           if (builtMatch) {
             return `${getPlayerDisplayName(Number(builtMatch[1]))} built ${UNIT_LABELS[builtMatch[2]] || builtMatch[2]} at shipyard ${builtMatch[3]},${builtMatch[4]}.`;
+          }
+
+          const torpedoLoadMatch = entry.match(/^Player (\d) loaded a torpedo onto (\w+) at shipyard \((\d+), (\d+)\)\.$/);
+          if (torpedoLoadMatch) {
+            return `${getPlayerDisplayName(Number(torpedoLoadMatch[1]))} loaded a torpedo onto ${UNIT_LABELS[torpedoLoadMatch[2]] || torpedoLoadMatch[2]} at shipyard ${torpedoLoadMatch[3]},${torpedoLoadMatch[4]}.`;
+          }
+
+          const tomahawkLoadMatch = entry.match(/^Player (\d) loaded a Tomahawk missile onto (\w+) at shipyard \((\d+), (\d+)\)\.$/);
+          if (tomahawkLoadMatch) {
+            return `${getPlayerDisplayName(Number(tomahawkLoadMatch[1]))} loaded a Tomahawk onto ${UNIT_LABELS[tomahawkLoadMatch[2]] || tomahawkLoadMatch[2]} at shipyard ${tomahawkLoadMatch[3]},${tomahawkLoadMatch[4]}.`;
           }
 
           const structureMatch = entry.match(/^Player (\d) built (\w+) on island \((\d+), (\d+)\)\.$/);
@@ -5363,6 +5375,225 @@
         });
 
         return targets;
+      }
+
+      function getSealTargetLabel(target, state) {
+        if (!target) {
+          return '';
+        }
+
+        if (target.type === 'island') {
+          const island = getIslandAtCell(state, target.row, target.col);
+          if (island?.territoryName) {
+            return island.territoryName;
+          }
+          return `Island ${formatBoardCoordinateLabel(target.row, target.col)}`;
+        }
+
+        const targetUnit = target.unitId
+          ? state.units.find((unit) => unit.id === target.unitId)
+          : getTileUnits(state, target.row, target.col).find((unit) => isCapturableBySealUnit(unit));
+        const targetName = targetUnit ? (UNIT_LABELS[targetUnit.type] || targetUnit.type) : 'Unit';
+        return `${targetName} ${formatBoardCoordinateLabel(target.row, target.col)}`;
+      }
+
+      function canUnitUseTorpedo(unit) {
+        return Boolean(
+          unit &&
+            unit.torpedoLoaded &&
+            (unit.type === 'destroyer' || unit.type === 'submarine') &&
+            !unit.attackedThisTurn,
+        );
+      }
+
+      function canUnitUseTomahawk(unit) {
+        return Boolean(
+          unit &&
+            unit.tomahawkLoaded &&
+            (unit.type === 'destroyer' || unit.type === 'submarine') &&
+            !unit.attackedThisTurn,
+        );
+      }
+
+      function isWaterTile(state, row, col) {
+        return Boolean(state?.grid?.[row]?.[col] === 0);
+      }
+
+      function isStraightLineTorpedoShot(attacker, target, state) {
+        if (!attacker || !target) {
+          return false;
+        }
+
+        const sameRow = attacker.row === target.row;
+        const sameCol = attacker.col === target.col;
+        if (!sameRow && !sameCol) {
+          return false;
+        }
+
+        const distance = getDistance(attacker.row, attacker.col, target.row, target.col);
+        if (distance < 1 || distance > 2) {
+          return false;
+        }
+
+        if (!isWaterTile(state, attacker.row, attacker.col) || !isWaterTile(state, target.row, target.col)) {
+          return false;
+        }
+
+        const rowStep = sameCol ? Math.sign(target.row - attacker.row) : 0;
+        const colStep = sameRow ? Math.sign(target.col - attacker.col) : 0;
+
+        for (let index = 1; index <= distance; index += 1) {
+          const row = attacker.row + rowStep * index;
+          const col = attacker.col + colStep * index;
+          if (!isWaterTile(state, row, col)) {
+            return false;
+          }
+        }
+
+        return true;
+      }
+
+      function isValidTorpedoTarget(attacker, target, state) {
+        if (
+          !target ||
+          target.owner === attacker.owner ||
+          target.isAircraft ||
+          target.type === 'marine' ||
+          target.type === 'seal' ||
+          target.type === 'iceberg' ||
+          target.dockedOnCarrierId
+        ) {
+          return false;
+        }
+
+        return isStraightLineTorpedoShot(attacker, target, state);
+      }
+
+      function isValidTomahawkTarget(attacker, target, state) {
+        if (
+          !target ||
+          target.owner === attacker.owner ||
+          target.isAircraft ||
+          target.type === 'submarine' ||
+          target.type === 'marine' ||
+          target.type === 'seal' ||
+          target.type === 'iceberg' ||
+          target.dockedOnCarrierId
+        ) {
+          return false;
+        }
+
+        return getDistance(attacker.row, attacker.col, target.row, target.col) <= 5;
+      }
+
+      function getTorpedoTargetsForUnit(unit, state) {
+        if (!unit || !isOwnUnit(unit) || !canUnitUseTorpedo(unit) || unit.dockedOnCarrierId) {
+          return [];
+        }
+
+        return state.units.filter((candidate) =>
+          isValidTorpedoTarget(unit, candidate, state),
+        );
+      }
+
+      function getTomahawkTargetsForUnit(unit, state) {
+        if (!unit || !isOwnUnit(unit) || !canUnitUseTomahawk(unit) || unit.dockedOnCarrierId) {
+          return [];
+        }
+
+        return state.units.filter((candidate) =>
+          isValidTomahawkTarget(unit, candidate, state),
+        );
+      }
+
+      function getTorpedoLabel(target) {
+        return `${UNIT_LABELS[target.type] || target.type} ${formatBoardCoordinateLabel(target.row, target.col)}`;
+      }
+
+      function getTomahawkLabel(target) {
+        return `${UNIT_LABELS[target.type] || target.type} ${formatBoardCoordinateLabel(target.row, target.col)}`;
+      }
+
+      function getWeaponMarkerText(unit) {
+        let marker = '';
+        if (unit?.torpedoLoaded) {
+          marker += ' T';
+        }
+        if (unit?.tomahawkLoaded) {
+          marker += ' M';
+        }
+        return marker;
+      }
+
+      function getWeaponStatusText(unit) {
+        const parts = [];
+        if (unit?.torpedoLoaded) {
+          parts.push('torpedo loaded');
+        }
+        if (unit?.tomahawkLoaded) {
+          parts.push('Tomahawk loaded');
+        }
+        return parts.length ? ` carrying ${parts.join(' and ')}` : '';
+      }
+
+      function executeContextAction(action) {
+        if (!action) {
+          showToast('No special action is currently available.');
+          return;
+        }
+
+        if (action.type === 'load_seal') {
+          if (isLocalMode()) {
+            applyLocalLoadSealTeam(action.actorId);
+          } else {
+            ensureSocket().emit('load_seal_team', { transportId: action.actorId });
+          }
+          return;
+        }
+
+        if (action.type === 'board_seal') {
+          if (isLocalMode()) {
+            applyLocalLoadSealTeam(action.transportId);
+          } else {
+            ensureSocket().emit('load_seal_team', { transportId: action.transportId });
+          }
+          return;
+        }
+
+        if (action.type === 'deploy_seal') {
+          if (isLocalMode()) {
+            applyLocalDeploySealTeam(action.actorId, action.row, action.col);
+          } else {
+            ensureSocket().emit('deploy_seal_team', {
+              transportId: action.actorId,
+              targetRow: action.row,
+              targetCol: action.col,
+            });
+          }
+          return;
+        }
+
+        if (action.type === 'capture_island') {
+          captureSelectedIsland(action.row, action.col);
+          return;
+        }
+
+        if (action.type === 'fire_torpedo') {
+          if (isLocalMode()) {
+            applyLocalFireTorpedo(action.actorId, action.targetId);
+          } else {
+            ensureSocket().emit('fire_torpedo', { attackerId: action.actorId, targetId: action.targetId });
+          }
+          return;
+        }
+
+        if (action.type === 'fire_tomahawk') {
+          if (isLocalMode()) {
+            applyLocalFireTomahawk(action.actorId, action.targetId);
+          } else {
+            ensureSocket().emit('fire_tomahawk', { attackerId: action.actorId, targetId: action.targetId });
+          }
+        }
       }
 
       function getCarrierAircraftCapacity(carrier) {
@@ -6703,6 +6934,155 @@
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
+      function applyLocalFireTorpedo(attackerId, targetId) {
+        const nextState = cloneGameState(currentGameState);
+        const previousState = cloneGameState(currentGameState);
+        const attacker = nextState.units.find((unit) => unit.id === attackerId);
+        const target = nextState.units.find((unit) => unit.id === targetId);
+
+        if (!attacker || !target) {
+          showToast('Torpedo target is invalid.');
+          return;
+        }
+
+        if (!canUnitUseTorpedo(attacker) || !isValidTorpedoTarget(attacker, target, nextState)) {
+          showToast('That torpedo shot is not available.');
+          return;
+        }
+
+        nextState.log.push(`Player ${attacker.owner} fired a torpedo from ${attacker.type} at Player ${target.owner} ${target.type}.`);
+
+        let damageForTarget = 2;
+        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+        );
+
+        if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
+          let remainingDamage = 2;
+          escortDestroyers.forEach((destroyer, index) => {
+            const remainingDestroyers = escortDestroyers.length - index;
+            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+            destroyer.hp -= appliedDamage;
+            remainingDamage -= assignedDamage;
+            nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} torpedo damage.`);
+          });
+          damageForTarget = 0;
+        }
+
+        if (target.hp > 0 && damageForTarget > 0) {
+          target.hp -= damageForTarget;
+        }
+
+        nextState.log.push(`Player ${attacker.owner} ${attacker.type} torpedoed Player ${target.owner} ${target.type} for ${damageForTarget} damage.`);
+
+        if (target.hp <= 0) {
+          nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+        }
+
+        removeDestroyedUnits(nextState);
+
+        if (
+          target.owner === 3 &&
+          !nextState.units.some((unit) => unit.id === targetId) &&
+          (attacker.owner === 1 || attacker.owner === 2)
+        ) {
+          awardPirateKillPoint(nextState, attacker.owner);
+          updateWinner(nextState);
+        }
+
+        attacker.torpedoLoaded = false;
+        attacker.attackedThisTurn = true;
+        attacker.hasActed = Boolean(attacker.movedThisTurn);
+
+        const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
+        nextState.log.push(survivingTarget ? 'Counterattack: none.' : 'Counterattack: defender destroyed.');
+
+        updateWinner(nextState);
+        logHillControlTransition(previousState, nextState);
+        clearSelectionState();
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalFireTomahawk(attackerId, targetId) {
+        const nextState = cloneGameState(currentGameState);
+        const previousState = cloneGameState(currentGameState);
+        const attacker = nextState.units.find((unit) => unit.id === attackerId);
+        const target = nextState.units.find((unit) => unit.id === targetId);
+
+        if (!attacker || !target) {
+          showToast('Tomahawk target is invalid.');
+          return;
+        }
+
+        if (!canUnitUseTomahawk(attacker) || !isValidTomahawkTarget(attacker, target, nextState)) {
+          showToast('That Tomahawk shot is not available.');
+          return;
+        }
+
+        if (isDockProtectedByTower(target, nextState)) {
+          showToast('Destroy the island tower before attacking the harbor.');
+          nextState.log.push(
+            `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
+          );
+          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          return;
+        }
+
+        nextState.log.push(`Player ${attacker.owner} fired a Tomahawk missile from ${attacker.type} at Player ${target.owner} ${target.type}.`);
+
+        let damageForTarget = 2;
+        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+        );
+
+        if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
+          let remainingDamage = 2;
+          escortDestroyers.forEach((destroyer, index) => {
+            const remainingDestroyers = escortDestroyers.length - index;
+            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+            destroyer.hp -= appliedDamage;
+            remainingDamage -= assignedDamage;
+            nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} missile damage.`);
+          });
+          damageForTarget = 0;
+        }
+
+        if (target.hp > 0 && damageForTarget > 0) {
+          target.hp -= damageForTarget;
+        }
+
+        nextState.log.push(`Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} with a Tomahawk for ${damageForTarget} damage.`);
+
+        if (target.hp <= 0) {
+          nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+        }
+
+        removeDestroyedUnits(nextState);
+
+        if (
+          target.owner === 3 &&
+          !nextState.units.some((unit) => unit.id === targetId) &&
+          (attacker.owner === 1 || attacker.owner === 2)
+        ) {
+          awardPirateKillPoint(nextState, attacker.owner);
+          updateWinner(nextState);
+        }
+
+        attacker.tomahawkLoaded = false;
+        attacker.attackedThisTurn = true;
+        attacker.hasActed = Boolean(attacker.movedThisTurn);
+
+        const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
+        nextState.log.push(survivingTarget ? 'Counterattack: none.' : 'Counterattack: defender destroyed.');
+
+        updateWinner(nextState);
+        logHillControlTransition(previousState, nextState);
+        clearSelectionState();
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
       function findShortestGridDistanceToShipyard(startRow, startCol, shipyard, state) {
         const queue = [{ row: startRow, col: startCol, distance: 0 }];
         const visited = new Set([`${startRow},${startCol}`]);
@@ -7000,6 +7380,96 @@
         }
         nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${target.type}.`);
         logHillControlTransition(previousState, nextState);
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalBuyTorpedo(unitId) {
+        const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
+        if (!shipyard) {
+          showToast('Shipyard not found for your player.');
+          return;
+        }
+
+        if (currentGameState.phase !== 'build') {
+          showToast('Torpedoes can only be bought during the build phase.');
+          return;
+        }
+
+        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        if (
+          !unit ||
+          unit.owner !== currentGameState.activePlayer ||
+          unit.torpedoLoaded ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+          unit.row !== shipyard.row ||
+          unit.col !== shipyard.col
+        ) {
+          showToast('No destroyer or submarine at your shipyard can take that torpedo.');
+          return;
+        }
+
+        if (currentGameState.players[currentGameState.activePlayer].bank < 2) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const nextUnit = nextState.units.find((candidate) => candidate.id === unitId);
+        if (!nextUnit) {
+          showToast('That ship is no longer available.');
+          return;
+        }
+
+        nextState.players[currentGameState.activePlayer].bank -= 2;
+        nextUnit.torpedoLoaded = true;
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} loaded a torpedo onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        );
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function applyLocalBuyTomahawk(unitId) {
+        const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
+        if (!shipyard) {
+          showToast('Shipyard not found for your player.');
+          return;
+        }
+
+        if (currentGameState.phase !== 'build') {
+          showToast('Tomahawks can only be bought during the build phase.');
+          return;
+        }
+
+        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        if (
+          !unit ||
+          unit.owner !== currentGameState.activePlayer ||
+          unit.tomahawkLoaded ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+          unit.row !== shipyard.row ||
+          unit.col !== shipyard.col
+        ) {
+          showToast('No destroyer or submarine at your shipyard can take that Tomahawk.');
+          return;
+        }
+
+        if (currentGameState.players[currentGameState.activePlayer].bank < 5) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const nextUnit = nextState.units.find((candidate) => candidate.id === unitId);
+        if (!nextUnit) {
+          showToast('That ship is no longer available.');
+          return;
+        }
+
+        nextState.players[currentGameState.activePlayer].bank -= 5;
+        nextUnit.tomahawkLoaded = true;
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        );
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
@@ -8633,6 +9103,32 @@
         ensureSocket().emit('build_unit', { unitType, atRow: shipyard.row, atCol: shipyard.col });
       }
 
+      function buyTorpedo(unitId) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalBuyTorpedo(unitId);
+          return;
+        }
+
+        ensureSocket().emit('buy_torpedo', { unitId });
+      }
+
+      function buyTomahawk(unitId) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalBuyTomahawk(unitId);
+          return;
+        }
+
+        ensureSocket().emit('buy_tomahawk', { unitId });
+      }
+
       function buildStructure(structureType, islandRow, islandCol) {
         if (!currentGameState || !canInteract(currentGameState)) {
           return;
@@ -8831,6 +9327,108 @@
           structureButtons.push(repairButton);
         }
 
+        const torpedoEligibleUnits = shipyard
+          ? state.units.filter(
+              (unit) =>
+                unit.owner === localPlayerNumber &&
+                (unit.type === 'destroyer' || unit.type === 'submarine') &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.torpedoLoaded,
+            )
+          : [];
+
+        torpedoEligibleUnits.forEach((unit, index) => {
+          const torpedoButton = document.createElement('button');
+          torpedoButton.type = 'button';
+          torpedoButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+
+          torpedoButton.style.display = 'flex';
+          torpedoButton.style.alignItems = 'center';
+          torpedoButton.style.gap = '10px';
+          torpedoButton.style.textAlign = 'left';
+
+          const shipIcon = createUnitIcon({
+            type: unit.type,
+            owner: localPlayerNumber || 1,
+            size: 'small',
+            alt: UNIT_LABELS[unit.type] || unit.type,
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `Load Torpedo on ${UNIT_LABELS[unit.type] || unit.type}${torpedoEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = 'Cost: 2 • One-use 2-damage straight-line shot';
+
+          textWrap.append(primaryText, secondaryText);
+          torpedoButton.append(shipIcon, textWrap);
+          torpedoButton.addEventListener('click', () => {
+            buyTorpedo(unit.id);
+          });
+          structureButtons.push(torpedoButton);
+        });
+
+        const tomahawkEligibleUnits = shipyard
+          ? state.units.filter(
+              (unit) =>
+                unit.owner === localPlayerNumber &&
+                (unit.type === 'destroyer' || unit.type === 'submarine') &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.tomahawkLoaded,
+            )
+          : [];
+
+        tomahawkEligibleUnits.forEach((unit, index) => {
+          const tomahawkButton = document.createElement('button');
+          tomahawkButton.type = 'button';
+          tomahawkButton.disabled = !interactionEnabled || !inBuildPhase || bank < 5;
+
+          tomahawkButton.style.display = 'flex';
+          tomahawkButton.style.alignItems = 'center';
+          tomahawkButton.style.gap = '10px';
+          tomahawkButton.style.textAlign = 'left';
+
+          const shipIcon = createUnitIcon({
+            type: unit.type,
+            owner: localPlayerNumber || 1,
+            size: 'small',
+            alt: UNIT_LABELS[unit.type] || unit.type,
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `Load Tomahawk on ${UNIT_LABELS[unit.type] || unit.type}${tomahawkEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = 'Cost: 5 • One-use 2-damage long-range strike';
+
+          textWrap.append(primaryText, secondaryText);
+          tomahawkButton.append(shipIcon, textWrap);
+          tomahawkButton.addEventListener('click', () => {
+            buyTomahawk(unit.id);
+          });
+          structureButtons.push(tomahawkButton);
+        });
+
         ownedIslands.forEach((island) => {
           const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
 
@@ -8939,11 +9537,10 @@
         const loadableSeal = getLoadableSealForUnit(selectedUnit, state);
         const boardableTransports = getBoardableTransportsForSeal(selectedUnit, state);
         const sealTargets = getSealDeploymentTargetsForUnit(selectedUnit, state);
+        const torpedoTargets = getTorpedoTargetsForUnit(selectedUnit, state);
+        const tomahawkTargets = getTomahawkTargetsForUnit(selectedUnit, state);
         const focusedCapturableIsland = focusedTile
           ? capturableIslands.find((island) => islandContainsCell(island, focusedTile.row, focusedTile.col))
-          : null;
-        const focusedSealTarget = focusedTile
-          ? sealTargets.find((target) => target.row === focusedTile.row && target.col === focusedTile.col)
           : null;
         currentCaptureTarget = focusedCapturableIsland || capturableIslands[0] || null;
         currentContextAction = null;
@@ -8964,92 +9561,107 @@
         captureActionList.replaceChildren();
         captureActionList.classList.add('hidden');
 
+        const actionOptions = [];
+
         if (boardableTransports.length > 0) {
-          if (boardableTransports.length === 1) {
-            const transport = boardableTransports[0];
-            currentContextAction = { type: 'board_seal', transportId: transport.id };
-            captureActionButton.disabled = false;
-            captureActionButton.textContent = `Board on ${UNIT_LABELS[transport.type] || transport.type}`;
-            captureActionButton.classList.remove('hidden');
-            captureInlineTarget.textContent = 'This SEAL Team can board a friendly transport on the same tile right now.';
-            captureInlinePanel.classList.add('visible');
-            return;
-          }
-
           boardableTransports.forEach((transport) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = `Board on ${UNIT_LABELS[transport.type] || transport.type}`;
-            button.addEventListener('click', () => {
-          if (isLocalMode()) {
-            applyLocalLoadSealTeam(transport.id);
-          } else {
-            ensureSocket().emit('load_seal_team', { transportId: transport.id });
-          }
+            actionOptions.push({
+              type: 'board_seal',
+              transportId: transport.id,
+              label: `Board on ${UNIT_LABELS[transport.type] || transport.type}`,
+              description: 'This SEAL Team can board a friendly transport on the same tile right now.',
             });
-            captureActionList.append(button);
           });
-
-          captureActionList.classList.remove('hidden');
-          captureActionButton.classList.add('hidden');
-          captureActionButton.disabled = true;
-          captureInlineTarget.textContent = 'Choose which friendly transport should board this SEAL Team.';
-          captureInlinePanel.classList.add('visible');
-          return;
         }
 
         if (loadableSeal) {
-          currentContextAction = { type: 'load_seal', actorId: selectedUnit.id };
-          captureActionButton.disabled = false;
-          captureActionButton.textContent = 'Load SEAL Team';
-          captureActionButton.classList.remove('hidden');
-          captureInlineTarget.textContent = 'This transport is on the same tile as a friendly SEAL Team and can pick it up now.';
-          captureInlinePanel.classList.add('visible');
-          return;
+          actionOptions.push({
+            type: 'load_seal',
+            actorId: selectedUnit.id,
+            label: 'Load SEAL Team',
+            description: 'This transport is on the same tile as a friendly SEAL Team and can pick it up now.',
+          });
         }
 
-        if (sealTargets.length > 0) {
-          const target = focusedSealTarget || sealTargets[0];
-          currentContextAction = {
+        sealTargets.forEach((target) => {
+          actionOptions.push({
             type: 'deploy_seal',
             actorId: selectedUnit.id,
             row: target.row,
             col: target.col,
-          };
-          captureActionButton.disabled = false;
-          captureActionButton.textContent = `Deploy SEAL ${formatBoardCoordinateLabel(target.row, target.col)}`;
-          captureActionButton.classList.remove('hidden');
-          captureInlineTarget.textContent = sealTargets.length > 1
-            ? 'Multiple SEAL targets are in range. The focused tile is used first, otherwise the first eligible target is captured.'
-            : 'This SEAL Team can take over an adjacent destroyer, amphibious assault ship, tower, harbor, or enemy island and is consumed when it succeeds.';
-          captureInlinePanel.classList.add('visible');
-          return;
+            label: `Deploy SEAL on ${getSealTargetLabel(target, state)}`,
+            description: 'This SEAL Team can take over an adjacent destroyer, amphibious assault ship, tower, harbor, or enemy island and is consumed when it succeeds.',
+          });
+        });
+
+        torpedoTargets.forEach((target) => {
+          actionOptions.push({
+            type: 'fire_torpedo',
+            actorId: selectedUnit.id,
+            targetId: target.id,
+            label: `Fire Torpedo at ${getTorpedoLabel(target)}`,
+            description: 'A torpedo is a one-use straight-line water shot that deals 2 automatic damage.',
+          });
+        });
+
+        tomahawkTargets.forEach((target) => {
+          actionOptions.push({
+            type: 'fire_tomahawk',
+            actorId: selectedUnit.id,
+            targetId: target.id,
+            label: `Fire Tomahawk at ${getTomahawkLabel(target)}`,
+            description: 'A Tomahawk is a one-use long-range strike that deals 2 automatic damage to ships or land targets.',
+          });
+        });
+
+        if (capturableIslands.length > 0 && currentCaptureTarget) {
+          const islandLabel = currentCaptureTarget.territoryName || formatBoardCoordinateLabel(currentCaptureTarget.row, currentCaptureTarget.col);
+          actionOptions.push({
+            type: 'capture_island',
+            row: currentCaptureTarget.row,
+            col: currentCaptureTarget.col,
+            label: `Capture ${islandLabel}`,
+            description: capturableIslands.length > 1
+              ? 'Multiple islands are in range. The focused island is used first, otherwise the first available target is captured.'
+              : 'Capture builds a harbor immediately and costs 2 materials.',
+          });
         }
 
-        if (capturableIslands.length === 0) {
+        if (actionOptions.length === 0) {
           currentCaptureTarget = null;
           currentContextAction = null;
           captureActionButton.disabled = true;
           captureActionButton.textContent = 'Action';
           captureActionButton.classList.add('hidden');
-          captureInlineTarget.textContent = 'Select an amphibious assault ship next to an island to capture it, or select a SEAL Team or its transport to use the SEAL takeover action.';
+          captureInlineTarget.textContent = 'Select an amphibious assault ship next to an island, a SEAL Team, or a torpedo-loaded destroyer or submarine to use a special action.';
           captureInlinePanel.classList.remove('visible');
           return;
         }
 
-        currentContextAction = {
-          type: 'capture_island',
-          row: currentCaptureTarget.row,
-          col: currentCaptureTarget.col,
-        };
-        captureActionButton.disabled = !currentCaptureTarget;
-        captureActionButton.textContent = currentCaptureTarget
-          ? `Capture ${currentCaptureTarget.row},${currentCaptureTarget.col}`
-          : 'Capture';
-        captureActionButton.classList.toggle('hidden', !currentCaptureTarget);
-        captureInlineTarget.textContent = capturableIslands.length > 1
-          ? 'Multiple islands are in range. The focused island is used first, otherwise the first available target is captured.'
-          : 'Capture builds a harbor immediately and costs 2 materials.';
+        if (actionOptions.length === 1) {
+          currentContextAction = actionOptions[0];
+          captureActionButton.disabled = false;
+          captureActionButton.textContent = actionOptions[0].label;
+          captureActionButton.classList.remove('hidden');
+          captureInlineTarget.textContent = actionOptions[0].description;
+          captureInlinePanel.classList.add('visible');
+          return;
+        }
+
+        actionOptions.forEach((action) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = action.label;
+          button.addEventListener('click', () => {
+            executeContextAction(action);
+          });
+          captureActionList.append(button);
+        });
+
+        captureActionList.classList.remove('hidden');
+        captureActionButton.classList.add('hidden');
+        captureActionButton.disabled = true;
+        captureInlineTarget.textContent = 'Choose which special action to use.';
         captureInlinePanel.classList.add('visible');
       }
 
@@ -9357,14 +9969,14 @@
               if (shouldShowUnitHp(unit)) {
                 const hpBadge = document.createElement('div');
                 hpBadge.className = 'unit-chip-meta';
-                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}`;
+                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}${getWeaponMarkerText(unit)}`;
                 unitButton.append(iconWrap, hpBadge);
               } else {
                 unitButton.append(iconWrap);
               }
               unitButton.title = shouldShowUnitHp(unit)
-                ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
-                : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
+                ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+                : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
               unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
                 handleUnitClick(unit);
@@ -9437,14 +10049,14 @@
                   hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
                   hpBadge.style.borderRadius = '3px';
                   hpBadge.style.lineHeight = '1';
-                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}`;
+                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}${getWeaponMarkerText(unit).replace(/\s+/g, '')}`;
                   unitButton.append(unitIcon, hpBadge);
                 } else {
                   unitButton.append(unitIcon);
                 }
                 unitButton.title = shouldShowUnitHp(unit)
-                  ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
-                  : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
+                  ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+                  : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
                 unitButton.addEventListener('click', (event) => {
                   event.stopPropagation();
                   handleUnitClick(unit);
@@ -9531,11 +10143,11 @@
         }
 
         if (unitType === 'destroyer') {
-          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, and absorbs incoming damage first for friendly units on its tile.');
+          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, absorbs incoming damage first for friendly units on its tile, and can buy one-use torpedoes or Tomahawk missiles at a shipyard.');
         }
 
         if (unitType === 'submarine') {
-          specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, and can carry 1 Marine Squad or 1 SEAL Team.');
+          specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, can carry 1 Marine Squad or 1 SEAL Team, and can buy one-use torpedoes or Tomahawk missiles at a shipyard.');
         }
 
         if (unitType === 'amphibious') {
@@ -9782,43 +10394,7 @@
           showToast('No special action is currently available.');
           return;
         }
-
-        if (currentContextAction.type === 'load_seal') {
-          if (isLocalMode()) {
-            applyLocalLoadSealTeam(currentContextAction.actorId);
-          } else {
-            ensureSocket().emit('load_seal_team', { transportId: currentContextAction.actorId });
-          }
-          return;
-        }
-
-        if (currentContextAction.type === 'board_seal') {
-          if (isLocalMode()) {
-            applyLocalLoadSealTeam(currentContextAction.transportId);
-          } else {
-            ensureSocket().emit('load_seal_team', { transportId: currentContextAction.transportId });
-          }
-          return;
-        }
-
-        if (currentContextAction.type === 'deploy_seal') {
-          if (isLocalMode()) {
-            applyLocalDeploySealTeam(
-              currentContextAction.actorId,
-              currentContextAction.row,
-              currentContextAction.col,
-            );
-          } else {
-            ensureSocket().emit('deploy_seal_team', {
-              transportId: currentContextAction.actorId,
-              targetRow: currentContextAction.row,
-              targetCol: currentContextAction.col,
-            });
-          }
-          return;
-        }
-
-        captureSelectedIsland(currentContextAction.row, currentContextAction.col);
+        executeContextAction(currentContextAction);
       });
 
       logoutButton.addEventListener('click', () => {
