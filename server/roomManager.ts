@@ -876,6 +876,12 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
           helicopter.dockedOnCarrierId = createdUnit.id;
           state.units.push(helicopter);
         }
+
+        for (let index = 0; index < resolvedMapData.amphStartingMarines; index += 1) {
+          const marine = createUnitFromRules(state, owner, 'marine', entry.row, entry.col, false);
+          marine.transportedByUnitId = createdUnit.id;
+          state.units.push(marine);
+        }
       }
     });
   };

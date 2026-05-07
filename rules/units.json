@@ -3,6 +3,7 @@
     "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 15,
     "aircraftCapacity": 10,
     "sealCapacity": 1,
+    "marineCapacity": 1,
     "carriedAircraftTypes": ["plane", "f35", "helicopter"],
     "canAttackAir": true, "canAttackSub": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
@@ -10,12 +11,14 @@
   "destroyer": {
     "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 3,
     "sealCapacity": 1,
+    "marineCapacity": 1,
     "isEscort": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "submarine": {
     "hp": 2, "move": 3, "range": 5, "attackDice": 1, "cost": 5,
     "sealCapacity": 1,
+    "marineCapacity": 1,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -25,9 +28,15 @@
     "landAttackDice": 4, "landAttackRange": 1,
     "aircraftCapacity": 2,
     "sealCapacity": 1,
+    "marineCapacity": 3,
     "carriedAircraftTypes": ["helicopter"],
     "canCapture": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
+  },
+  "marine": {
+    "hp": 1, "move": 1, "range": 1, "attackDice": 1, "cost": 1,
+    "counterattackDice": 1,
+    "terrainAllowed": ["water", "island"]
   },
   "plane": {
     "hp": 1, "move": 7, "range": 1, "attackDice": 1, "cost": 2,
@@ -42,6 +51,7 @@
   "helicopter": {
     "hp": 1, "move": 6, "range": 1, "attackDice": 2, "cost": 3,
     "sealCapacity": 1,
+    "marineCapacity": 1,
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
     "terrainAllowed": ["water", "island"]
   },
@@ -62,8 +72,9 @@
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "seal": {
-    "hp": 1, "move": 0, "range": 1, "attackDice": 0, "cost": 7,
+    "hp": 1, "move": 2, "range": 1, "attackDice": 2, "cost": 7,
     "counterattackDice": 0,
+    "stealthAdjacentOnly": true, "immuneToCounterattack": true,
     "terrainAllowed": ["water", "island"]
   },
   "tower": {

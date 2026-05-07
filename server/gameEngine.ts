@@ -459,8 +459,51 @@ function canUnitTransportSeal(unit: Unit): boolean {
   return (unitRules[unit.type]?.sealCapacity ?? 0) > 0;
 }
 
+function getMarineCapacity(unit: Unit): number {
+  return unitRules[unit.type]?.marineCapacity ?? 0;
+}
+
+function canUnitTransportMarine(unit: Unit): boolean {
+  return getMarineCapacity(unit) > 0;
+}
+
 function getTransportedSealForUnit(state: GameState, unitId: string): Unit | undefined {
   return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId);
+}
+
+function getTransportedMarinesForUnit(state: GameState, unitId: string): Unit[] {
+  return state.units.filter((unit) => unit.type === 'marine' && unit.transportedByUnitId === unitId);
+}
+
+function getAvailableFriendlyTransportForMarine(
+  state: GameState,
+  marine: Unit,
+  row: number,
+  col: number,
+): Unit | undefined {
+  if (marine.type !== 'marine') {
+    return undefined;
+  }
+
+  return getTileUnits(state, row, col).find((candidate) => {
+    if (candidate.owner !== marine.owner || candidate.id === marine.id || !canUnitTransportMarine(candidate)) {
+      return false;
+    }
+
+    const transportedMarines = getTransportedMarinesForUnit(state, candidate.id).filter(
+      (unit) => unit.id !== marine.id,
+    );
+    return transportedMarines.length < getMarineCapacity(candidate);
+  });
+}
+
+function syncTransportedUnitsForCarrier(state: GameState, transport: Unit): void {
+  state.units.forEach((unit) => {
+    if (unit.transportedByUnitId === transport.id) {
+      unit.row = transport.row;
+      unit.col = transport.col;
+    }
+  });
 }
 
 function resolveSealPickup(state: GameState, movedUnits: Unit[]): void {
@@ -492,6 +535,58 @@ function resolveSealPickup(state: GameState, movedUnits: Unit[]): void {
   looseSeal.col = unit.col;
   unit.carryingSealTeamId = looseSeal.id;
   state.log.push(`Player ${unit.owner} ${unit.type} picked up a SEAL Team.`);
+}
+
+function resolveMarineEmbark(state: GameState, movedUnits: Unit[]): void {
+  if (movedUnits.length !== 1) {
+    return;
+  }
+
+  const unit = movedUnits[0];
+  if (unit.type === 'marine' && !unit.transportedByUnitId) {
+    const transport = getAvailableFriendlyTransportForMarine(state, unit, unit.row, unit.col);
+    if (!transport) {
+      return;
+    }
+
+    unit.transportedByUnitId = transport.id;
+    unit.row = transport.row;
+    unit.col = transport.col;
+    state.log.push(`Player ${unit.owner} Marine Squad boarded ${transport.type}.`);
+    return;
+  }
+
+  if (!canUnitTransportMarine(unit) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
+    return;
+  }
+
+  const availableSlots = getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
+  if (availableSlots <= 0) {
+    return;
+  }
+
+  const looseMarines = state.units.filter(
+    (candidate) =>
+      candidate.type === 'marine' &&
+      !candidate.transportedByUnitId &&
+      candidate.owner === unit.owner &&
+      candidate.row === unit.row &&
+      candidate.col === unit.col &&
+      candidate.id !== unit.id,
+  );
+
+  const boarded = looseMarines.slice(0, availableSlots);
+  boarded.forEach((marine) => {
+    marine.transportedByUnitId = unit.id;
+    marine.row = unit.row;
+    marine.col = unit.col;
+  });
+
+  if (boarded.length > 0) {
+    state.log.push(
+      `Player ${unit.owner} ${unit.type} picked up ${boarded.length} Marine Squad${boarded.length === 1 ? '' : 's'}.`,
+    );
+  }
 }
 
 function autoLoadLooseSealsForPlayer(state: GameState, player: 1 | 2): void {
@@ -526,6 +621,48 @@ function autoLoadLooseSealsForPlayer(state: GameState, player: 1 | 2): void {
     looseSeal.col = unit.col;
     unit.carryingSealTeamId = looseSeal.id;
     state.log.push(`Player ${unit.owner} ${unit.type} auto-loaded a SEAL Team at turn start.`);
+  }
+}
+
+function autoLoadLooseMarinesForPlayer(state: GameState, player: 1 | 2): void {
+  for (let index = state.units.length - 1; index >= 0; index -= 1) {
+    const unit = state.units[index];
+    if (
+      unit.owner !== player ||
+      !canUnitTransportMarine(unit) ||
+      unit.dockedOnCarrierId ||
+      unit.transportedByUnitId
+    ) {
+      continue;
+    }
+
+    const availableSlots = getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
+    if (availableSlots <= 0) {
+      continue;
+    }
+
+    const looseMarines = state.units.filter(
+      (candidate) =>
+        candidate.type === 'marine' &&
+        !candidate.transportedByUnitId &&
+        candidate.owner === unit.owner &&
+        candidate.row === unit.row &&
+        candidate.col === unit.col &&
+        candidate.id !== unit.id,
+    );
+
+    const boarded = looseMarines.slice(0, availableSlots);
+    boarded.forEach((marine) => {
+      marine.transportedByUnitId = unit.id;
+      marine.row = unit.row;
+      marine.col = unit.col;
+    });
+
+    if (boarded.length > 0) {
+      state.log.push(
+        `Player ${unit.owner} ${unit.type} auto-loaded ${boarded.length} Marine Squad${boarded.length === 1 ? '' : 's'} at turn start.`,
+      );
+    }
   }
 }
 
@@ -710,6 +847,45 @@ function getAvailableFriendlyCarrierForAircraft(
     );
 
     return dockedAircraft.length < capacity;
+  });
+}
+
+function getAvailableFriendlyCarrierForAircraftGroup(
+  state: GameState,
+  aircraftGroup: Unit[],
+  row: number,
+  col: number,
+): Unit | undefined {
+  if (aircraftGroup.length === 0 || !aircraftGroup.every((unit) => unit.isAircraft)) {
+    return undefined;
+  }
+
+  const owner = aircraftGroup[0].owner;
+  const carriedTypes = new Set(aircraftGroup.map((unit) => unit.type));
+
+  return getTileUnits(state, row, col).find((unit) => {
+    if (unit.owner !== owner) {
+      return false;
+    }
+
+    const capacity = getCarrierAircraftCapacity(unit);
+    if (capacity <= 0) {
+      return false;
+    }
+
+    const allowedTypes = getTransportableAircraftTypes(unit);
+    for (const type of carriedTypes) {
+      if (!allowedTypes.includes(type)) {
+        return false;
+      }
+    }
+
+    const groupIds = new Set(aircraftGroup.map((aircraft) => aircraft.id));
+    const dockedAircraft = getDockedAircraftForCarrier(state, unit.id).filter(
+      (candidate) => !groupIds.has(candidate.id),
+    );
+
+    return dockedAircraft.length + aircraftGroup.length <= capacity;
   });
 }
 
@@ -966,10 +1142,18 @@ export function applyMove(
       : movement.getGroupMovementAllowance(units, unitRules);
   const distance = manhattanDistance(units[0].row, units[0].col, row, col);
   const movedCarrierIds = new Set<string>();
+  const landingCarrierForGroup =
+    units.length > 1 && units.every((unit) => unit.isAircraft)
+      ? getAvailableFriendlyCarrierForAircraftGroup(nextState, units, row, col)
+      : undefined;
 
   units.forEach((unit) => {
     if (unit.dockedOnCarrierId) {
       unit.dockedOnCarrierId = undefined;
+    }
+
+    if (unit.transportedByUnitId) {
+      unit.transportedByUnitId = undefined;
     }
 
     unit.row = row;
@@ -996,6 +1180,12 @@ export function applyMove(
         unit.remainingMove = Math.max(movementAllowance - distance, 0);
         unit.aircraftActionStage = 'moved';
       }
+    } else if (units.length > 1 && unit.isAircraft && landingCarrierForGroup) {
+      unit.dockedOnCarrierId = landingCarrierForGroup.id;
+      unit.hasActed = true;
+      unit.remainingMove = undefined;
+      unit.aircraftActionStage = undefined;
+      unit.movedThisTurn = true;
     } else {
       unit.movedThisTurn = true;
       unit.hasActed = Boolean(unit.attackedThisTurn);
@@ -1012,16 +1202,7 @@ export function applyMove(
   }
 
   units.forEach((unit) => {
-    if (!unit.carryingSealTeamId) {
-      return;
-    }
-
-    const carriedSeal = nextState.units.find((candidate) => candidate.id === unit.carryingSealTeamId);
-    if (carriedSeal) {
-      carriedSeal.row = row;
-      carriedSeal.col = col;
-      carriedSeal.transportedByUnitId = unit.id;
-    }
+    syncTransportedUnitsForCarrier(nextState, unit);
   });
 
   if (units.length === 1 && typeof originRow === 'number' && typeof originCol === 'number') {
@@ -1036,6 +1217,7 @@ export function applyMove(
 
   const postMoveState = movement.applyPostMoveEffects(nextState, units, mapData);
   resolveSealPickup(postMoveState, units);
+  resolveMarineEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
   updateWinner(postMoveState);
   return postMoveState;
@@ -1049,6 +1231,11 @@ function removeDestroyedUnits(state: GameState): void {
   const destroyedCarrierIds = new Set(
     state.units
       .filter((unit) => unit.hp <= 0 && unit.type === 'carrier')
+      .map((unit) => unit.id),
+  );
+  const destroyedTransportIds = new Set(
+    state.units
+      .filter((unit) => unit.hp <= 0)
       .map((unit) => unit.id),
   );
   const destroyedUnits = state.units.filter(
@@ -1104,6 +1291,15 @@ function removeDestroyedUnits(state: GameState): void {
       droppedSeal.col = unit.col;
       unit.carryingSealTeamId = undefined;
       state.log.push(`Player ${unit.owner}'s SEAL Team was dropped at (${unit.row}, ${unit.col}).`);
+    });
+
+  state.units
+    .filter((unit) => unit.transportedByUnitId && destroyedTransportIds.has(unit.transportedByUnitId))
+    .forEach((unit) => {
+      unit.transportedByUnitId = undefined;
+      if (unit.type === 'marine') {
+        state.log.push(`Player ${unit.owner}'s Marine Squad was dropped at (${unit.row}, ${unit.col}).`);
+      }
     });
 
   destroyedUnits.forEach((unit) => {
@@ -1536,6 +1732,7 @@ export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
     }
   }
   autoLoadLooseSealsForPlayer(nextState, player);
+  autoLoadLooseMarinesForPlayer(nextState, player);
   if (isSmearEngineerMode(nextState)) {
     const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
     if (carrier) {

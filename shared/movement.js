@@ -49,6 +49,39 @@
     return getUnitRule(carrier, unitRules).carriedAircraftTypes || [];
   }
 
+  function getMarineCapacity(transport, unitRules) {
+    return getUnitRule(transport, unitRules).marineCapacity || 0;
+  }
+
+  function canUnitTransportMarine(transport, unitRules) {
+    return getMarineCapacity(transport, unitRules) > 0;
+  }
+
+  function getTransportedMarinesForUnit(state, unitId) {
+    return state.units.filter((unit) => unit.type === 'marine' && unit.transportedByUnitId === unitId);
+  }
+
+  function getAvailableFriendlyTransportForMarine(unit, row, col, state, unitRules) {
+    if (unit.type !== 'marine' || unit.isAircraft) {
+      return null;
+    }
+
+    return getTileUnits(state, row, col).find((candidate) => {
+      if (candidate.owner !== unit.owner || candidate.id === unit.id) {
+        return false;
+      }
+
+      if (!canUnitTransportMarine(candidate, unitRules)) {
+        return false;
+      }
+
+      const transportedMarines = getTransportedMarinesForUnit(state, candidate.id).filter(
+        (marine) => marine.id !== unit.id,
+      );
+      return transportedMarines.length < getMarineCapacity(candidate, unitRules);
+    }) || null;
+  }
+
   function getDockedAircraftForCarrier(state, carrierId) {
     return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
   }
@@ -76,6 +109,39 @@
         (aircraft) => aircraft.id !== unit.id,
       );
       return dockedAircraft.length < capacity;
+    }) || null;
+  }
+
+  function getAvailableFriendlyCarrierForAircraftGroup(group, row, col, state, unitRules) {
+    if (!Array.isArray(group) || group.length === 0 || !group.every((unit) => unit.isAircraft)) {
+      return null;
+    }
+
+    const sharedOwner = group[0].owner;
+    const transportedTypes = new Set(group.map((unit) => unit.type));
+
+    return getTileUnits(state, row, col).find((candidate) => {
+      if (candidate.owner !== sharedOwner) {
+        return false;
+      }
+
+      const capacity = getCarrierAircraftCapacity(candidate, unitRules);
+      if (capacity <= 0) {
+        return false;
+      }
+
+      const allowedTypes = getTransportableAircraftTypes(candidate, unitRules);
+      for (const type of transportedTypes) {
+        if (!allowedTypes.includes(type)) {
+          return false;
+        }
+      }
+
+      const groupIds = new Set(group.map((unit) => unit.id));
+      const dockedAircraft = getDockedAircraftForCarrier(state, candidate.id).filter(
+        (aircraft) => !groupIds.has(aircraft.id),
+      );
+      return dockedAircraft.length + group.length <= capacity;
     }) || null;
   }
 
@@ -168,6 +234,18 @@
     });
   }
 
+  function canMarineOccupyDestination(unit, row, col, state, unitRules) {
+    if (unit.type !== 'marine') {
+      return true;
+    }
+
+    if (getTerrainType(row, col, state) === 'island') {
+      return true;
+    }
+
+    return Boolean(getAvailableFriendlyTransportForMarine(unit, row, col, state, unitRules));
+  }
+
   function canUnitEndOnTile(unitOrGroup, row, col, state, options) {
     const group = normalizeGroup(unitOrGroup);
     const { unitRules, config } = options;
@@ -198,12 +276,27 @@
       return false;
     }
 
+    const marineBoardingTransport =
+      group.length === 1
+        ? getAvailableFriendlyTransportForMarine(group[0], row, col, state, unitRules)
+        : null;
+
+    if (group.length === 1 && !canMarineOccupyDestination(group[0], row, col, state, unitRules)) {
+      return false;
+    }
+
     const landingCarrier =
       group.length === 1
         ? getAvailableFriendlyCarrierForAircraft(group[0], row, col, state, unitRules)
-        : null;
+        : group.every((unit) => unit.isAircraft)
+          ? getAvailableFriendlyCarrierForAircraftGroup(group, row, col, state, unitRules)
+          : null;
 
     if (landingCarrier) {
+      return true;
+    }
+
+    if (marineBoardingTransport) {
       return true;
     }
 
@@ -231,6 +324,33 @@
 
       return !unit.movedThisTurn;
     });
+  }
+
+  function canMarineContinuePath(unit, row, col, state, unitRules) {
+    if (unit.type !== 'marine') {
+      return true;
+    }
+
+    if (unit.transportedByUnitId) {
+      return true;
+    }
+
+    return getTerrainType(row, col, state) === 'island';
+  }
+
+  function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
+    if (unit.type !== 'marine' || unit.transportedByUnitId) {
+      return Math.abs(fromRow - toRow) === 1 && Math.abs(fromCol - toCol) === 1 ? 2 : 1;
+    }
+
+    const isDiagonal = Math.abs(fromRow - toRow) === 1 && Math.abs(fromCol - toCol) === 1;
+    if (!isDiagonal) {
+      return 1;
+    }
+
+    return getTerrainType(fromRow, fromCol, state) === 'island' && getTerrainType(toRow, toCol, state) === 'island'
+      ? 1
+      : 2;
   }
 
   function getValidMoves(unitOrGroup, state, options) {
@@ -276,7 +396,11 @@
       for (const { rowDelta, colDelta, cost } of directions) {
         const nextRow = current.row + rowDelta;
         const nextCol = current.col + colDelta;
-        const newDistance = current.distance + cost;
+        const stepCost =
+          group.length === 1
+            ? getMarineStepCost(group[0], current.row, current.col, nextRow, nextCol, state)
+            : cost;
+        const newDistance = current.distance + stepCost;
 
         if (newDistance > maxDistance) {
           continue;
@@ -299,13 +423,25 @@
           continue;
         }
 
+        if (group.length === 1 && !canMarineContinuePath(group[0], originRow, originCol, state, unitRules)) {
+          continue;
+        }
+
         const occupancy = getDestinationOccupancy(group, nextRow, nextCol, state);
+        const marineBoardingTransport =
+          group.length === 1
+            ? getAvailableFriendlyTransportForMarine(group[0], nextRow, nextCol, state, unitRules)
+            : null;
         const landingCarrier =
           group.length === 1
             ? getAvailableFriendlyCarrierForAircraft(group[0], nextRow, nextCol, state, unitRules)
-            : null;
+            : group.every((unit) => unit.isAircraft)
+              ? getAvailableFriendlyCarrierForAircraftGroup(group, nextRow, nextCol, state, unitRules)
+              : null;
         const exceedsFriendlyCapacity =
-          occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile && !landingCarrier;
+          occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile &&
+          !landingCarrier &&
+          !marineBoardingTransport;
         const groupHasFlagCarrier = hasFlagCarrier(group);
         const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
 
@@ -317,6 +453,10 @@
         }
 
         if (exceedsFriendlyCapacity) {
+          continue;
+        }
+
+        if (group.length === 1 && !canMarineOccupyDestination(group[0], nextRow, nextCol, state, unitRules)) {
           continue;
         }
 

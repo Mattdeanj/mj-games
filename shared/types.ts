@@ -3,6 +3,7 @@ export type UnitType =
   | 'destroyer'
   | 'submarine'
   | 'amphibious'
+  | 'marine'
   | 'plane'
   | 'f35'
   | 'helicopter'
@@ -115,6 +116,7 @@ export interface UnitRule {
   aircraftCapacity?: number;
   carriedAircraftTypes?: UnitType[];
   sealCapacity?: number;
+  marineCapacity?: number;
   stealthAdjacentOnly?: boolean;
   supportRangeExempt?: boolean;
   immuneToCounterattack?: boolean;
@@ -168,4 +170,5 @@ export interface MapData {
   startingResources: number;
   carrierStartingPlanes: number;
   amphStartingHelicopters: number;
+  amphStartingMarines: number;
 }

@@ -33,5 +33,6 @@
   },
   "startingResources": 2,
   "carrierStartingPlanes": 3,
-  "amphStartingHelicopters": 1
+  "amphStartingHelicopters": 1,
+  "amphStartingMarines": 3
 }
