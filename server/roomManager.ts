@@ -1546,9 +1546,9 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
-        const transport = room.state.units.find((unit) => unit.id === payload.transportId);
-        if (!transport || transport.owner !== player) {
-          emitGameError(socket, 'That transport is not available.');
+        const actor = room.state.units.find((unit) => unit.id === payload.transportId);
+        if (!actor || actor.owner !== player) {
+          emitGameError(socket, 'That SEAL action is not available.');
           return;
         }
 

@@ -2486,6 +2486,7 @@
           destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
           amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
+          marine: withBasePath('/client/assets/units/black/marine-tight-v2.png'),
           plane: withBasePath('/client/assets/units/black/plane-tight-v2.png'),
           f35: withBasePath('/client/assets/units/black/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
@@ -2499,6 +2500,7 @@
           destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
           amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
+          marine: withBasePath('/client/assets/units/grey/marine-tight-v2.png'),
           plane: withBasePath('/client/assets/units/grey/plane-tight-v2.png'),
           f35: withBasePath('/client/assets/units/grey/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
@@ -5122,6 +5124,28 @@
         return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId) || null;
       }
 
+      function getSealActionUnit(state, actorId) {
+        const actor = state.units.find((unit) => unit.id === actorId) || null;
+        if (!actor) {
+          return null;
+        }
+
+        if (actor.type === 'seal') {
+          return { seal: actor, actingUnit: actor };
+        }
+
+        const transportedSeal = getTransportedSealForUnit(state, actor.id);
+        if (!transportedSeal) {
+          return null;
+        }
+
+        return { seal: transportedSeal, actingUnit: actor };
+      }
+
+      function hasSealMarker(unit, state = currentGameState) {
+        return Boolean(unit?.carryingSealTeamId || (state && getTransportedSealForUnit(state, unit.id)));
+      }
+
       function getMarineCapacity(unit) {
         return getUnitRule(unit).marineCapacity || 0;
       }
@@ -5185,6 +5209,18 @@
             canUnitTransportSeal(candidate) &&
             !candidate.carryingSealTeamId,
         );
+      }
+
+      function clearSealTransportLink(state, seal) {
+        if (!seal?.transportedByUnitId) {
+          return;
+        }
+
+        const transport = state.units.find((unit) => unit.id === seal.transportedByUnitId) || null;
+        if (transport?.carryingSealTeamId === seal.id) {
+          transport.carryingSealTeamId = undefined;
+        }
+        seal.transportedByUnitId = undefined;
       }
 
       function resolveMarineEmbark(state, movedUnits) {
@@ -5286,9 +5322,16 @@
       }
 
       function getSealDeploymentTargetsForUnit(unit, state) {
-        if (!unit || !unit.carryingSealTeamId || !isOwnUnit(unit)) {
+        if (!unit || !isOwnUnit(unit)) {
           return [];
         }
+
+        const actionContext = getSealActionUnit(state, unit.id);
+        if (!actionContext) {
+          return [];
+        }
+
+        const { seal } = actionContext;
 
         const targets = [];
         const deltas = [
@@ -5299,8 +5342,8 @@
         ];
 
         deltas.forEach(([rowDelta, colDelta]) => {
-          const row = unit.row + rowDelta;
-          const col = unit.col + colDelta;
+          const row = seal.row + rowDelta;
+          const col = seal.col + colDelta;
           if (!isWithinBounds(state, row, col)) {
             return;
           }
@@ -5697,12 +5740,7 @@
       }
 
       function getAttackHitChance(attacker, target) {
-        const rule = getUnitRule(attacker);
-        if (
-          !attacker.isAircraft &&
-          (!rule.isStructure || attacker.type === 'tower') &&
-          getDistance(attacker.row, attacker.col, target.row, target.col) === 1
-        ) {
+        if (getDistance(attacker.row, attacker.col, target.row, target.col) === 1) {
           return currentConfig.closeRangeHitChance;
         }
 
@@ -6362,7 +6400,11 @@
           }
 
           if (unit.transportedByUnitId) {
-            unit.transportedByUnitId = undefined;
+            if (unit.type === 'seal') {
+              clearSealTransportLink(nextState, unit);
+            } else {
+              unit.transportedByUnitId = undefined;
+            }
           }
 
           unit.row = payload.toRow;
@@ -6869,50 +6911,55 @@
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
-      function applyLocalDeploySealTeam(transportId, targetRow, targetCol) {
+      function applyLocalDeploySealTeam(actorId, targetRow, targetCol) {
         const nextState = cloneGameState(currentGameState);
         const previousState = cloneGameState(currentGameState);
-        const transport = nextState.units.find((unit) => unit.id === transportId);
-        if (!transport || !transport.carryingSealTeamId) {
-          showToast('That transport is not carrying a SEAL Team.');
+        const actionContext = getSealActionUnit(nextState, actorId);
+        if (!actionContext) {
+          showToast('No SEAL Team is ready to take over that target.');
           return;
         }
 
-        if (getDistance(transport.row, transport.col, targetRow, targetCol) !== 1) {
+        const { seal, actingUnit } = actionContext;
+
+        if (getDistance(seal.row, seal.col, targetRow, targetCol) !== 1) {
           showToast('SEAL Teams can only deploy to an adjacent target.');
           return;
         }
 
         const island = getIslandAtCell(nextState, targetRow, targetCol);
-        if (island?.owner && island.owner !== transport.owner) {
-          island.owner = transport.owner;
+        if (island?.owner && island.owner !== seal.owner) {
+          island.owner = seal.owner;
           nextState.units.forEach((unit) => {
             if (
               unit.row === island.row &&
               unit.col === island.col &&
               (unit.type === 'dock' || unit.type === 'tower')
             ) {
-              unit.owner = transport.owner;
+              unit.owner = seal.owner;
             }
           });
-          nextState.units = nextState.units.filter((unit) => unit.id !== transport.carryingSealTeamId);
-          transport.carryingSealTeamId = undefined;
-          if (transport.isAircraft) {
-            transport.hasActed = true;
-            transport.remainingMove = undefined;
-            transport.aircraftActionStage = undefined;
-          } else {
-            transport.attackedThisTurn = true;
-            transport.hasActed = true;
+          clearSealTransportLink(nextState, seal);
+          if (actingUnit.carryingSealTeamId === seal.id) {
+            actingUnit.carryingSealTeamId = undefined;
           }
-          nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture ${island.territoryName || `island (${island.row}, ${island.col})`}.`);
+          nextState.units = nextState.units.filter((unit) => unit.id !== seal.id);
+          if (actingUnit.isAircraft) {
+            actingUnit.hasActed = true;
+            actingUnit.remainingMove = undefined;
+            actingUnit.aircraftActionStage = undefined;
+          } else {
+            actingUnit.attackedThisTurn = true;
+            actingUnit.hasActed = true;
+          }
+          nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${island.territoryName || `island (${island.row}, ${island.col})`}.`);
           logHillControlTransition(previousState, nextState);
           applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
           return;
         }
 
         const target = getTileUnits(nextState, targetRow, targetCol).find(
-          (unit) => unit.owner !== transport.owner && isCapturableBySealUnit(unit),
+          (unit) => unit.owner !== seal.owner && isCapturableBySealUnit(unit),
         );
         if (!target) {
           showToast('No capturable destroyer, amphibious ship, or enemy island is there.');
@@ -6924,31 +6971,34 @@
           (unit) => unit.owner === originalOwner,
         ).length;
 
-        target.owner = transport.owner;
+        target.owner = seal.owner;
         target.hasActed = true;
         target.movedThisTurn = true;
         target.attackedThisTurn = true;
         nextState.units.forEach((unit) => {
           if (unit.dockedOnCarrierId === target.id || unit.transportedByUnitId === target.id) {
-            unit.owner = transport.owner;
+            unit.owner = seal.owner;
           }
         });
 
         if (originalEnemyCount > 1) {
-          relocateCapturedUnitTowardShipyard(target, nextState, transport.owner);
+          relocateCapturedUnitTowardShipyard(target, nextState, seal.owner);
         }
 
-        nextState.units = nextState.units.filter((unit) => unit.id !== transport.carryingSealTeamId);
-        transport.carryingSealTeamId = undefined;
-        if (transport.isAircraft) {
-          transport.hasActed = true;
-          transport.remainingMove = undefined;
-          transport.aircraftActionStage = undefined;
-        } else {
-          transport.attackedThisTurn = true;
-          transport.hasActed = true;
+        clearSealTransportLink(nextState, seal);
+        if (actingUnit.carryingSealTeamId === seal.id) {
+          actingUnit.carryingSealTeamId = undefined;
         }
-        nextState.log.push(`Player ${transport.owner} deployed a SEAL Team to capture ${target.type}.`);
+        nextState.units = nextState.units.filter((unit) => unit.id !== seal.id);
+        if (actingUnit.isAircraft) {
+          actingUnit.hasActed = true;
+          actingUnit.remainingMove = undefined;
+          actingUnit.aircraftActionStage = undefined;
+        } else {
+          actingUnit.attackedThisTurn = true;
+          actingUnit.hasActed = true;
+        }
+        nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${target.type}.`);
         logHillControlTransition(previousState, nextState);
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
@@ -7262,7 +7312,7 @@
           value += 140;
         }
 
-        if (unit.carryingSealTeamId) {
+        if (hasSealMarker(unit, currentGameState)) {
           value += 24;
         }
 
@@ -7830,7 +7880,7 @@
           }
 
           const looseSealTargets = getCpuLooseFriendlySealTargets(state, player);
-          if (looseSealTargets.length > 0 && canUnitTransportSeal(unit) && !unit.carryingSealTeamId) {
+          if (looseSealTargets.length > 0 && canUnitTransportSeal(unit) && !hasSealMarker(unit, state)) {
             const currentBest = Math.min(
               ...looseSealTargets.map((seal) => getDistance(unit.row, unit.col, seal.row, seal.col)),
             );
@@ -8101,7 +8151,7 @@
           const destinationIsFriendlyShipyard = isFriendlyShipyardTile(unit.owner, row, col, state);
 
           if (
-            (unit.carryingFlagOwner || unit.carryingSealTeamId) &&
+            (unit.carryingFlagOwner || hasSealMarker(unit, state)) &&
             occupancy.friendlyOccupants.length > 0 &&
             !destinationIsFriendlyShipyard
           ) {
@@ -8109,7 +8159,7 @@
           }
 
           if (
-            occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || candidate.carryingSealTeamId) &&
+            occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || hasSealMarker(candidate, state)) &&
             !destinationIsFriendlyShipyard
           ) {
             return false;
@@ -8208,8 +8258,8 @@
                 occupancy.friendlyOccupants.length + units.length > currentConfig.maxUnitsPerTile &&
                 !landingCarrier &&
                 !marineBoardingTransport;
-              const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
-              const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+              const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, state));
+              const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, state));
 
             if (occupancy.enemyOccupants.length > 0) {
               if (allAircraft) {
@@ -8338,7 +8388,7 @@
           return 'Landed';
         }
 
-        if (unit.transportedByUnitId) {
+        if (unit.transportedByUnitId && unit.type !== 'seal') {
           return 'Embarked';
         }
 
@@ -8409,7 +8459,7 @@
           convoyButton.textContent = `Move as Convoy (${ownUnits.length}/${maxUnitsPerTile})`;
           const exceedsLimit = ownUnits.length > maxUnitsPerTile;
           const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
-          const hasFlagCarrier = ownUnits.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+          const hasFlagCarrier = ownUnits.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, currentGameState));
           convoyButton.disabled = exceedsLimit || someSpent || hasFlagCarrier;
           if (exceedsLimit) {
             convoyButton.title = `Convoys can include at most ${maxUnitsPerTile} units.`;
@@ -8782,6 +8832,8 @@
         }
 
         ownedIslands.forEach((island) => {
+          const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
+
           if (!island.hasDock) {
             const dockButton = document.createElement('button');
             dockButton.type = 'button';
@@ -8807,7 +8859,7 @@
             const primaryText = document.createElement('span');
             primaryText.style.fontWeight = '700';
             primaryText.style.fontSize = '0.8rem';
-            primaryText.textContent = `Dock ${island.row},${island.col}`;
+            primaryText.textContent = `Dock ${islandLabel}`;
 
             const secondaryText = document.createElement('span');
             secondaryText.style.fontSize = '0.7rem';
@@ -8848,7 +8900,7 @@
             const primaryText = document.createElement('span');
             primaryText.style.fontWeight = '700';
             primaryText.style.fontSize = '0.8rem';
-            primaryText.textContent = `Tower ${island.row},${island.col}`;
+            primaryText.textContent = `Tower ${islandLabel}`;
 
             const secondaryText = document.createElement('span');
             secondaryText.style.fontSize = '0.7rem';
@@ -8929,11 +8981,11 @@
             button.type = 'button';
             button.textContent = `Board on ${UNIT_LABELS[transport.type] || transport.type}`;
             button.addEventListener('click', () => {
-              if (isLocalMode()) {
-                applyLocalLoadSealTeam(transport.id);
-              } else {
-                ensureSocket().emit('load_seal_team', { transportId: transport.id });
-              }
+          if (isLocalMode()) {
+            applyLocalLoadSealTeam(transport.id);
+          } else {
+            ensureSocket().emit('load_seal_team', { transportId: transport.id });
+          }
             });
             captureActionList.append(button);
           });
@@ -8947,7 +8999,7 @@
         }
 
         if (loadableSeal) {
-          currentContextAction = { type: 'load_seal', transportId: selectedUnit.id };
+          currentContextAction = { type: 'load_seal', actorId: selectedUnit.id };
           captureActionButton.disabled = false;
           captureActionButton.textContent = 'Load SEAL Team';
           captureActionButton.classList.remove('hidden');
@@ -8960,16 +9012,16 @@
           const target = focusedSealTarget || sealTargets[0];
           currentContextAction = {
             type: 'deploy_seal',
-            transportId: selectedUnit.id,
+            actorId: selectedUnit.id,
             row: target.row,
             col: target.col,
           };
           captureActionButton.disabled = false;
-          captureActionButton.textContent = `Deploy SEAL ${target.row},${target.col}`;
+          captureActionButton.textContent = `Deploy SEAL ${formatBoardCoordinateLabel(target.row, target.col)}`;
           captureActionButton.classList.remove('hidden');
           captureInlineTarget.textContent = sealTargets.length > 1
             ? 'Multiple SEAL targets are in range. The focused tile is used first, otherwise the first eligible target is captured.'
-            : 'Deploying a SEAL Team captures an adjacent destroyer, amphibious ship, or enemy island and consumes the team.';
+            : 'This SEAL Team can take over an adjacent destroyer, amphibious assault ship, tower, harbor, or enemy island and is consumed when it succeeds.';
           captureInlinePanel.classList.add('visible');
           return;
         }
@@ -8980,7 +9032,7 @@
           captureActionButton.disabled = true;
           captureActionButton.textContent = 'Action';
           captureActionButton.classList.add('hidden');
-          captureInlineTarget.textContent = 'Select an amphibious unit next to an island to capture it, or a transport carrying a SEAL Team to use its special action.';
+          captureInlineTarget.textContent = 'Select an amphibious assault ship next to an island to capture it, or select a SEAL Team or its transport to use the SEAL takeover action.';
           captureInlinePanel.classList.remove('visible');
           return;
         }
@@ -9132,7 +9184,7 @@
             }
             tile.addEventListener('click', (event) => {
               event.stopPropagation();
-              if (isSealTarget && selectionModel.selectedUnit?.carryingSealTeamId) {
+              if (isSealTarget && selectionModel.selectedUnit && sealTargetKeys.size > 0) {
                 if (isLocalMode()) {
                   applyLocalDeploySealTeam(selectionModel.selectedUnit.id, rowIndex, colIndex);
                 } else {
@@ -9305,14 +9357,14 @@
               if (shouldShowUnitHp(unit)) {
                 const hpBadge = document.createElement('div');
                 hpBadge.className = 'unit-chip-meta';
-                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${unit.carryingSealTeamId ? ' S' : ''}`;
+                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}`;
                 unitButton.append(iconWrap, hpBadge);
               } else {
                 unitButton.append(iconWrap);
               }
               unitButton.title = shouldShowUnitHp(unit)
-                ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
-                : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
+                ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+                : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
               unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
                 handleUnitClick(unit);
@@ -9385,14 +9437,14 @@
                   hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
                   hpBadge.style.borderRadius = '3px';
                   hpBadge.style.lineHeight = '1';
-                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${unit.carryingSealTeamId ? 'S' : ''}`;
+                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}`;
                   unitButton.append(unitIcon, hpBadge);
                 } else {
                   unitButton.append(unitIcon);
                 }
                 unitButton.title = shouldShowUnitHp(unit)
-                  ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
-                  : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${unit.carryingSealTeamId ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
+                  ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+                  : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''} • ${getUnitStatusLabel(unit)}`;
                 unitButton.addEventListener('click', (event) => {
                   event.stopPropagation();
                   handleUnitClick(unit);
@@ -9733,9 +9785,9 @@
 
         if (currentContextAction.type === 'load_seal') {
           if (isLocalMode()) {
-            applyLocalLoadSealTeam(currentContextAction.transportId);
+            applyLocalLoadSealTeam(currentContextAction.actorId);
           } else {
-            ensureSocket().emit('load_seal_team', { transportId: currentContextAction.transportId });
+            ensureSocket().emit('load_seal_team', { transportId: currentContextAction.actorId });
           }
           return;
         }
@@ -9752,13 +9804,13 @@
         if (currentContextAction.type === 'deploy_seal') {
           if (isLocalMode()) {
             applyLocalDeploySealTeam(
-              currentContextAction.transportId,
+              currentContextAction.actorId,
               currentContextAction.row,
               currentContextAction.col,
             );
           } else {
             ensureSocket().emit('deploy_seal_team', {
-              transportId: currentContextAction.transportId,
+              transportId: currentContextAction.actorId,
               targetRow: currentContextAction.row,
               targetCol: currentContextAction.col,
             });

@@ -1,7 +1,7 @@
 {
   "diceHitChance": 0.5,
-  "closeRangeHitChance": 0.6666666667,
-  "counterattackHitChance": 0.3333333333,
+  "closeRangeHitChance": 0.4,
+  "counterattackHitChance": 0.7,
   "maxUnitsPerTile": 3,
   "repairCostPerHp": 2,
   "shipyardIncomePerTurn": 1,
