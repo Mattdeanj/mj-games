@@ -277,6 +277,7 @@
   function canUnitEndOnTile(unitOrGroup, row, col, state, options) {
     const group = normalizeGroup(unitOrGroup);
     const { unitRules, config } = options;
+    const allAircraft = group.every((unit) => unit.isAircraft);
 
     if (group.length === 0) {
       return false;
@@ -296,6 +297,10 @@
     }
 
     if (group.length === 1 && !hasCompatibleSupportTransport(group[0], row, col, state, unitRules)) {
+      return false;
+    }
+
+    if (group.length > 1 && allAircraft && !group.every((unit) => hasCompatibleSupportTransport(unit, row, col, state, unitRules))) {
       return false;
     }
 
@@ -343,6 +348,10 @@
       !destinationIsFriendlyShipyard
     ) {
       return false;
+    }
+
+    if (allAircraft) {
+      return true;
     }
 
     return occupancy.friendlyOccupants.length + group.length <= config.maxUnitsPerTile;
@@ -459,6 +468,10 @@
           continue;
         }
 
+        if (allAircraft && !group.every((unit) => hasCompatibleSupportTransport(unit, nextRow, nextCol, state, unitRules))) {
+          continue;
+        }
+
         const occupancy = getDestinationOccupancy(group, nextRow, nextCol, state);
         const marineBoardingTransport =
           group.length === 1
@@ -472,6 +485,7 @@
               : null;
         const exceedsFriendlyCapacity =
           occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile &&
+          !allAircraft &&
           !landingCarrier &&
           !marineBoardingTransport;
         const groupHasFlagCarrier = hasFlagCarrier(group);

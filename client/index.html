@@ -6615,7 +6615,9 @@
       }
 
       function getNearestPirateTarget(state, pirate) {
-        const targets = getPlayerControlledUnits(state);
+        const targets = getPlayerControlledUnits(state).filter(
+          (unit) => unit.type !== 'dock' && unit.type !== 'tower' && unit.type !== 'mine' && unit.type !== 'iceberg',
+        );
         if (targets.length === 0) {
           return null;
         }
@@ -6634,6 +6636,10 @@
         const range = getUnitAttackRange(pirate, null, state);
         const targets = getPlayerControlledUnits(state).filter(
           (unit) =>
+            unit.type !== 'dock' &&
+            unit.type !== 'tower' &&
+            unit.type !== 'mine' &&
+            unit.type !== 'iceberg' &&
             canAttackTarget(pirate, unit, state) &&
             getDistance(pirate.row, pirate.col, unit.row, unit.col) <= range,
         );
@@ -6650,6 +6656,177 @@
 
           return a.hp - b.hp;
         })[0] || null;
+      }
+
+      function movePirateDirectly(state, pirateId, row, col) {
+        const nextState = cloneGameState(state);
+        const pirate = nextState.units.find((unit) => unit.id === pirateId);
+        if (!pirate) {
+          return nextState;
+        }
+
+        const originRow = pirate.row;
+        const originCol = pirate.col;
+        pirate.row = row;
+        pirate.col = col;
+        pirate.movedThisTurn = true;
+        pirate.hasActed = false;
+
+        nextState.log.push(
+          `Player ${pirate.owner} ${pirate.type} moved from (${originRow}, ${originCol}) to (${row}, ${col}).`,
+        );
+
+        resolveMineTriggerAtTile(nextState, row, col, [pirate]);
+        updateWinner(nextState);
+        return nextState;
+      }
+
+      function resolvePirateAttackDirectly(state, pirateId, targetId) {
+        const nextState = cloneGameState(state);
+        const pirate = nextState.units.find((unit) => unit.id === pirateId);
+        const target = nextState.units.find((unit) => unit.id === targetId);
+
+        if (!pirate || !target) {
+          return nextState;
+        }
+
+        const totalAttackDice = getUnitAttackDice(pirate, target, nextState);
+        let totalDamage = 0;
+        nextState.log.push(
+          `Player ${pirate.owner} ${pirate.type} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+        );
+
+        const attackHitChance = getAttackHitChance(pirate, target);
+        for (let index = 0; index < totalAttackDice; index += 1) {
+          const roll = Math.random();
+          const isHit = roll >= attackHitChance;
+          if (isHit) {
+            totalDamage += 1;
+          }
+          nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+        }
+
+        let damageForTarget = totalDamage;
+        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+        );
+
+        if (escortDestroyers.length > 0 && totalDamage > 0) {
+          let remainingDamage = totalDamage;
+          escortDestroyers.forEach((destroyer, index) => {
+            const remainingDestroyers = escortDestroyers.length - index;
+            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+            destroyer.hp -= appliedDamage;
+            remainingDamage -= assignedDamage;
+            nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`);
+          });
+          damageForTarget = 0;
+        }
+
+        if (target.hp > 0 && damageForTarget > 0) {
+          target.hp -= damageForTarget;
+        }
+
+        nextState.log.push(
+          `Player ${pirate.owner} ${pirate.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+        );
+
+        if (target.hp <= 0) {
+          nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+        }
+
+        removeDestroyedUnits(nextState);
+
+        const survivingTarget = nextState.units.find((unit) => unit.id === targetId);
+        const canCounterattack = isOrthogonallyAdjacent(pirate, target);
+        const noCounterattack =
+          !survivingTarget ||
+          !canUnitCounterattackAgainst(target, pirate) ||
+          !canCounterattack;
+
+        if (noCounterattack) {
+          if (survivingTarget) {
+            nextState.log.push(canCounterattack ? 'Counterattack: none.' : 'Counterattack: none (attacker out of range).');
+          } else {
+            nextState.log.push('Counterattack: defender destroyed.');
+          }
+        } else {
+          const counterRoll = Math.random();
+          const counterHit = counterRoll >= currentConfig.counterattackHitChance;
+          const updatedPirate = nextState.units.find((unit) => unit.id === pirateId);
+          nextState.log.push(`Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`);
+
+          if (counterHit && updatedPirate) {
+            updatedPirate.hp -= 1;
+            nextState.log.push(
+              `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPirate.owner} ${updatedPirate.type} for 1 damage.`,
+            );
+            if (updatedPirate.hp <= 0) {
+              nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
+            }
+          } else {
+            nextState.log.push('Counterattack: miss.');
+          }
+
+          removeDestroyedUnits(nextState);
+        }
+
+        const survivingPirate = nextState.units.find((unit) => unit.id === pirateId);
+        if (survivingPirate) {
+          survivingPirate.attackedThisTurn = true;
+          survivingPirate.hasActed = Boolean(survivingPirate.movedThisTurn);
+        }
+
+        updateWinner(nextState);
+        return nextState;
+      }
+
+      function resolveSinglePirateAction(state, pirateId) {
+        let nextState = state;
+        let activePirate = nextState.units.find((unit) => unit.id === pirateId);
+        if (!activePirate) {
+          return nextState;
+        }
+
+        let target = getPirateAttackTarget(nextState, activePirate);
+        if (target) {
+          return resolvePirateAttackDirectly(nextState, activePirate.id, target.id);
+        }
+
+        const nearestTarget = getNearestPirateTarget(nextState, activePirate);
+        if (!nearestTarget) {
+          return nextState;
+        }
+
+        const validMoves = getValidMoves(activePirate, nextState);
+        if (validMoves.length > 0) {
+          validMoves.sort((a, b) => {
+            const aDistance = getDistance(a[0], a[1], nearestTarget.row, nearestTarget.col);
+            const bDistance = getDistance(b[0], b[1], nearestTarget.row, nearestTarget.col);
+            if (aDistance !== bDistance) {
+              return aDistance - bDistance;
+            }
+
+            return getDistance(a[0], a[1], activePirate.row, activePirate.col) -
+              getDistance(b[0], b[1], activePirate.row, activePirate.col);
+          });
+
+          const [moveRow, moveCol] = validMoves[0];
+          nextState = movePirateDirectly(nextState, activePirate.id, moveRow, moveCol);
+        }
+
+        activePirate = nextState.units.find((unit) => unit.id === pirateId);
+        if (!activePirate) {
+          return nextState;
+        }
+
+        target = getPirateAttackTarget(nextState, activePirate);
+        if (target) {
+          return resolvePirateAttackDirectly(nextState, activePirate.id, target.id);
+        }
+
+        return nextState;
       }
 
       function resolvePirateTurn(state) {
@@ -6671,65 +6848,18 @@
           nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
 
           try {
-          let activePirate = nextState.units.find((unit) => unit.id === pirate.id);
-          if (!activePirate) {
-            return nextState;
-          }
+            const pirateIds = nextState.units
+              .filter((unit) => unit.owner === 3 && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
+              .map((unit) => unit.id);
 
-          let target = getPirateAttackTarget(nextState, activePirate);
-          if (target) {
-            const attackedState = resolveAttackOnState(nextState, {
-              attackerIds: [activePirate.id],
-              targetId: target.id,
-            }, { activePlayer: 3, showToastOnError: false });
-            return attackedState || nextState;
-          }
-
-          const nearestTarget = getNearestPirateTarget(nextState, activePirate);
-          if (!nearestTarget) {
-            return nextState;
-          }
-
-          const validMoves = getValidMoves(activePirate, nextState);
-          if (validMoves.length > 0) {
-            validMoves.sort((a, b) => {
-              const aDistance = getDistance(a[0], a[1], nearestTarget.row, nearestTarget.col);
-              const bDistance = getDistance(b[0], b[1], nearestTarget.row, nearestTarget.col);
-              if (aDistance !== bDistance) {
-                return aDistance - bDistance;
+            for (const pirateId of pirateIds) {
+              nextState = resolveSinglePirateAction(nextState, pirateId);
+              if (nextState.winner) {
+                return nextState;
               }
-
-              return getDistance(a[0], a[1], activePirate.row, activePirate.col) -
-                getDistance(b[0], b[1], activePirate.row, activePirate.col);
-            });
-
-            const [moveRow, moveCol] = validMoves[0];
-            const movedState = resolveMoveOnState(nextState, {
-              unitId: activePirate.id,
-              toRow: moveRow,
-              toCol: moveCol,
-            }, { showToastOnError: false });
-            if (!movedState) {
-              return nextState;
             }
-            nextState = movedState;
-          }
 
-          activePirate = nextState.units.find((unit) => unit.id === pirate.id);
-          if (!activePirate) {
             return nextState;
-          }
-
-          target = getPirateAttackTarget(nextState, activePirate);
-          if (target) {
-            const attackedState = resolveAttackOnState(nextState, {
-              attackerIds: [activePirate.id],
-              targetId: target.id,
-            }, { activePlayer: 3, showToastOnError: false });
-            return attackedState || nextState;
-          }
-
-          return nextState;
           } catch (error) {
             console.error('Pirate Killer pirate action failed', error);
             nextState.log.push('Pirate Killer: pirate ship appeared but could not complete its action.');
@@ -9132,6 +9262,10 @@
             return false;
           }
 
+          if (unit.isAircraft) {
+            return true;
+          }
+
           return occupancy.friendlyOccupants.length + 1 <= currentConfig.maxUnitsPerTile;
         }
 
@@ -9208,6 +9342,10 @@
                 return;
               }
 
+              if (allAircraft && !units.every((unit) => hasCompatibleSupportTransport(state, unit, nextRow, nextCol))) {
+                return;
+              }
+
               const occupancy = Array.isArray(unitOrGroup)
                 ? getDestinationOccupancyForGroup(units, state, nextRow, nextCol)
                 : getDestinationOccupancy(units[0], state, nextRow, nextCol);
@@ -9223,6 +9361,7 @@
                     : null;
               const exceedsCapacity =
                 occupancy.friendlyOccupants.length + units.length > currentConfig.maxUnitsPerTile &&
+                !allAircraft &&
                 !landingCarrier &&
                 !marineBoardingTransport;
               const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, state));
@@ -9437,10 +9576,37 @@
         stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
         const stackActions = [];
         const ownUnits = tileUnits.filter((unit) => isOwnUnit(unit) && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
+        const launchableCarriers = tileUnits.filter((unit) => {
+          if (!isOwnUnit(unit) || unit.type !== 'carrier') {
+            return false;
+          }
+
+          const dockedAircraft = getDockedAircraftForCarrier(currentGameState, unit.id).filter(
+            (aircraft) => !aircraft.hasActed,
+          );
+          return dockedAircraft.length > 1;
+        });
         const canOfferConvoy =
           canInteract(currentGameState) &&
           currentGameState?.phase === 'action' &&
           ownUnits.length > 1;
+
+        launchableCarriers.forEach((carrier) => {
+          const dockedAircraft = getDockedAircraftForCarrier(currentGameState, carrier.id).filter(
+            (aircraft) => !aircraft.hasActed,
+          );
+          const launchButton = document.createElement('button');
+          launchButton.type = 'button';
+          launchButton.className = 'secondary-button';
+          launchButton.textContent = `Launch All Aircraft (${dockedAircraft.length})`;
+          launchButton.addEventListener('click', () => {
+            selectedUnitId = null;
+            selectedConvoyUnitIds = dockedAircraft.map((aircraft) => aircraft.id);
+            closeStackPicker();
+            renderGame(currentGameState);
+          });
+          stackActions.push(launchButton);
+        });
 
         if (canOfferConvoy && typeof currentConfig?.maxUnitsPerTile === 'number') {
           const maxUnitsPerTile = currentConfig?.maxUnitsPerTile;
@@ -9448,7 +9614,7 @@
           convoyButton.type = 'button';
           convoyButton.className = 'secondary-button';
           convoyButton.textContent = `Move as Convoy (${ownUnits.length}/${maxUnitsPerTile})`;
-          const exceedsLimit = ownUnits.length > maxUnitsPerTile;
+          const exceedsLimit = !ownUnits.every((unit) => unit.isAircraft) && ownUnits.length > maxUnitsPerTile;
           const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
           const hasFlagCarrier = ownUnits.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, currentGameState));
           convoyButton.disabled = exceedsLimit || someSpent || hasFlagCarrier;
