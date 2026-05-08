@@ -144,7 +144,42 @@ export function createUnitFromRules(
     torpedoLoaded: false,
     tomahawkLoaded: false,
     mineLoaded: false,
+    admiralLoaded: false,
+    convoyAttackBonus: false,
+    bridgeForUnitId: undefined,
   };
+}
+
+function isNavalShipType(unit: Unit): boolean {
+  return (
+    unit.type === 'carrier' ||
+    unit.type === 'destroyer' ||
+    unit.type === 'frigate' ||
+    unit.type === 'submarine' ||
+    unit.type === 'amphibious'
+  );
+}
+
+function clearAdmiralConvoyBonuses(state: GameState, owner: number): void {
+  state.units.forEach((unit) => {
+    if (unit.owner === owner) {
+      unit.convoyAttackBonus = false;
+    }
+  });
+}
+
+function getAttachedFlagBridge(state: GameState, carrierId: string): Unit | undefined {
+  return state.units.find((unit) => unit.type === 'flag_bridge' && unit.bridgeForUnitId === carrierId);
+}
+
+function createFlagBridgeForCarrier(state: GameState, carrier: Unit): Unit {
+  const bridge = createUnitFromRules(state, carrier.owner, 'flag_bridge', carrier.row, carrier.col, true);
+  bridge.id = `${carrier.id}-flag-bridge`;
+  bridge.bridgeForUnitId = carrier.id;
+  bridge.hasActed = true;
+  bridge.movedThisTurn = true;
+  bridge.attackedThisTurn = true;
+  return bridge;
 }
 
 function isCaptureFlagMode(state: GameState): boolean {
@@ -1125,7 +1160,7 @@ export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   }
 
   if (targetRule?.stealthAdjacentOnly) {
-    if (rule?.canAttackSub === false) {
+    if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
       return false;
     }
     if (manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
@@ -1176,7 +1211,12 @@ function getAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
     return Math.max(rule?.landAttackDice ?? 0, rule?.waterAttackDice ?? 0);
   }
 
-  return rule?.attackDice ?? 0;
+  let attackDice = rule?.attackDice ?? 0;
+  if (unit.convoyAttackBonus && isNavalShipType(unit)) {
+    attackDice += 1;
+  }
+
+  return attackDice;
 }
 
 export function canUnitInitiateManualAttack(unit: Unit): boolean {
@@ -1508,6 +1548,8 @@ export function applyMove(
       : movement.getGroupMovementAllowance(units, unitRules);
   const distance = manhattanDistance(units[0].row, units[0].col, row, col);
   const movedCarrierIds = new Set<string>();
+  const grantsAdmiralConvoyBonus =
+    units.length > 1 && units.some((unit) => unit.type === 'carrier' && unit.admiralLoaded);
   const landingCarrierForGroup =
     units.length > 1 && units.every((unit) => unit.isAircraft)
       ? getAvailableFriendlyCarrierForAircraftGroup(nextState, units, row, col)
@@ -1569,12 +1611,17 @@ export function applyMove(
     } else {
       unit.movedThisTurn = true;
       unit.hasActed = Boolean(unit.attackedThisTurn);
+      unit.convoyAttackBonus = grantsAdmiralConvoyBonus && isNavalShipType(unit);
     }
   });
 
   if (movedCarrierIds.size > 0) {
     nextState.units.forEach((unit) => {
       if (unit.dockedOnCarrierId && movedCarrierIds.has(unit.dockedOnCarrierId)) {
+        unit.row = row;
+        unit.col = col;
+      }
+      if (unit.type === 'flag_bridge' && unit.bridgeForUnitId && movedCarrierIds.has(unit.bridgeForUnitId)) {
         unit.row = row;
         unit.col = col;
       }
@@ -1621,8 +1668,31 @@ function removeDestroyedUnits(state: GameState): void {
   );
   const destroyedUnits = state.units.filter(
     (unit) =>
-      unit.hp <= 0 || (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
+      unit.hp <= 0 ||
+      (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)) ||
+      (unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedCarrierIds.has(unit.bridgeForUnitId)),
   );
+
+  destroyedUnits
+    .filter((unit) => unit.type === 'carrier' && unit.admiralLoaded)
+    .forEach((unit) => {
+      state.log.push(`Player ${unit.owner}'s Admiral was lost with the carrier.`);
+      unit.admiralLoaded = false;
+      clearAdmiralConvoyBonuses(state, unit.owner);
+    });
+
+  destroyedUnits
+    .filter((unit) => unit.type === 'flag_bridge')
+    .forEach((unit) => {
+      const carrier = unit.bridgeForUnitId
+        ? state.units.find((candidate) => candidate.id === unit.bridgeForUnitId)
+        : undefined;
+      if (carrier?.admiralLoaded) {
+        carrier.admiralLoaded = false;
+        clearAdmiralConvoyBonuses(state, carrier.owner);
+        state.log.push(`Player ${carrier.owner}'s Flag Bridge was destroyed and the Admiral was lost.`);
+      }
+    });
 
   destroyedUnits
     .filter((unit) => unit.cargo > 0)
@@ -2144,6 +2214,26 @@ export function placeMine(attackerId: string, row: number, col: number, state: G
   );
 
   updateWinner(nextState);
+  return nextState;
+}
+
+export function loadAdmiral(carrierId: string, state: GameState): GameState {
+  const nextState = cloneGameState(state);
+  const carrier = nextState.units.find((unit) => unit.id === carrierId);
+
+  if (!carrier || carrier.type !== 'carrier' || carrier.admiralLoaded) {
+    return nextState;
+  }
+
+  if (!getAttachedFlagBridge(nextState, carrier.id)) {
+    nextState.units.push(createFlagBridgeForCarrier(nextState, carrier));
+  }
+
+  carrier.admiralLoaded = true;
+  nextState.log.push(
+    `Player ${carrier.owner} loaded an Admiral onto carrier at shipyard (${carrier.row}, ${carrier.col}).`,
+  );
+
   return nextState;
 }
 

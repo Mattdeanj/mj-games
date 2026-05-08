@@ -2624,7 +2624,9 @@
       );
 
       const UNIT_LABELS = {
+        admiral: 'Admiral',
         carrier: 'Ford-class Aircraft Carrier',
+        flag_bridge: 'Flag Bridge',
         destroyer: 'Destroyer',
         frigate: 'Frigate',
         submarine: 'Submarine',
@@ -2643,7 +2645,9 @@
       };
 
       const UNIT_ABBREVIATIONS = {
+        admiral: 'ADM',
         carrier: 'CV',
+        flag_bridge: 'FB',
         destroyer: 'DD',
         frigate: 'FF',
         submarine: 'SS',
@@ -2678,7 +2682,9 @@
       // Unit icon paths
       const UNIT_ICON_PATHS = {
         1: {
+          admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
           carrier: withBasePath('/client/assets/units/black/carrier.png'),
+          flag_bridge: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
           destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
           frigate: withBasePath('/client/assets/units/black/frigate-tight-v2.png'),
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
@@ -2694,7 +2700,9 @@
           tower: withBasePath('/client/assets/units/black/tower-tight-v2.png'),
         },
         2: {
+          admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
           carrier: withBasePath('/client/assets/units/grey/carrier.png'),
+          flag_bridge: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
           destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
           frigate: withBasePath('/client/assets/units/grey/frigate-tight-v2.png'),
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
@@ -2719,7 +2727,9 @@
         torpedo: withBasePath('/client/assets/units/black/torpedo-tight-v2.png'),
         tomahawk: withBasePath('/client/assets/units/black/tomahawk-tight-v2.png'),
         mine: withBasePath('/client/assets/units/black/mine-tight-v2.png'),
+        admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
       };
+      const ADMIRAL_ICON_PATH = withBasePath('/client/assets/units/shared/admiral-tight-v2.png');
 
       // Helper functions for team styling and icons
       function getTeamClass(owner) {
@@ -2734,7 +2744,7 @@
       }
 
       function getUnitIconPath(type, owner) {
-        return UNIT_ICON_PATHS[owner]?.[type] || null;
+        return UNIT_ICON_PATHS[owner]?.[type] || UNIT_ICON_PATHS[1]?.[type] || null;
       }
 
       function createUnitIcon(options) {
@@ -4109,7 +4119,33 @@
           torpedoLoaded: false,
           tomahawkLoaded: false,
           mineLoaded: false,
+          admiralLoaded: false,
+          convoyAttackBonus: false,
+          bridgeForUnitId: undefined,
         };
+      }
+
+      function isNavalShipType(unitOrType) {
+        const type = typeof unitOrType === 'string' ? unitOrType : unitOrType?.type;
+        return type === 'carrier' ||
+          type === 'destroyer' ||
+          type === 'frigate' ||
+          type === 'submarine' ||
+          type === 'amphibious';
+      }
+
+      function getAttachedFlagBridge(state, carrierId) {
+        return state.units.find((unit) => unit.type === 'flag_bridge' && unit.bridgeForUnitId === carrierId) || null;
+      }
+
+      function createFlagBridgeForCarrier(state, carrier) {
+        const bridge = createUnitFromRules(state, carrier.owner, 'flag_bridge', carrier.row, carrier.col, true);
+        bridge.id = `${carrier.id}-flag-bridge`;
+        bridge.bridgeForUnitId = carrier.id;
+        bridge.hasActed = true;
+        bridge.movedThisTurn = true;
+        bridge.attackedThisTurn = true;
+        return bridge;
       }
 
       function isCaptureFlagMode(state) {
@@ -5914,6 +5950,9 @@
         if (unit?.mineLoaded) {
           marker += ' N';
         }
+        if (unit?.admiralLoaded) {
+          marker += ' A';
+        }
         return marker;
       }
 
@@ -5928,19 +5967,26 @@
         if (unit?.mineLoaded) {
           parts.push('mine loaded');
         }
+        if (unit?.admiralLoaded) {
+          parts.push('Admiral aboard');
+        }
         return parts.length ? ` carrying ${parts.join(' and ')}` : '';
       }
 
-      function createWeaponMarkerIcons(unit, size = 'normal') {
+      function createWeaponMarkerIcons(unit, size = 'normal', options = {}) {
+        const { forDarkBackground = false } = options;
         const weapons = [];
         if (unit?.torpedoLoaded) {
-          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.torpedo, fallback: 'T', alt: 'Torpedo loaded' });
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.torpedo, fallback: 'T', alt: 'Torpedo loaded', preserveColor: false });
         }
         if (unit?.tomahawkLoaded) {
-          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.tomahawk, fallback: 'M', alt: 'Tomahawk loaded' });
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.tomahawk, fallback: 'M', alt: 'Tomahawk loaded', preserveColor: false });
         }
         if (unit?.mineLoaded) {
-          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.mine, fallback: 'N', alt: 'Mine loaded' });
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.mine, fallback: 'N', alt: 'Mine loaded', preserveColor: false });
+        }
+        if (unit?.admiralLoaded) {
+          weapons.push({ src: ADMIRAL_ICON_PATH, fallback: 'A', alt: 'Admiral aboard', preserveColor: true });
         }
         if (weapons.length === 0) {
           return null;
@@ -5962,7 +6008,9 @@
             img.style.height = `${iconSize}px`;
             img.style.objectFit = 'contain';
             img.style.display = 'block';
-            img.style.filter = 'brightness(0) invert(1)';
+            if (forDarkBackground && !weapon.preserveColor) {
+              img.style.filter = 'brightness(0) invert(1)';
+            }
             wrap.append(img);
             return;
           }
@@ -6162,7 +6210,8 @@
           }
 
           const distance = Math.abs(unit.row - row) + Math.abs(unit.col - col);
-          return distance <= 4;
+          const supportRange = unit.type === 'carrier' && unit.admiralLoaded ? 6 : 4;
+          return distance <= supportRange;
         });
       }
 
@@ -6203,7 +6252,9 @@
       }
 
       function getTilePickerUnits(state, row, col) {
-        const visibleUnits = getTileUnits(state, row, col);
+        const visibleUnits = getTileUnits(state, row, col).filter(
+          (unit) => unit.type !== 'flag_bridge' || unit.owner !== localPlayerNumber,
+        );
         const dockedAircraft = state.units.filter(
           (unit) =>
             unit.dockedOnCarrierId &&
@@ -6247,7 +6298,8 @@
           return unit.remainingMove;
         }
 
-        return getUnitRule(unit).move || 0;
+        const baseMove = getUnitRule(unit).move || 0;
+        return baseMove + (unit.type === 'carrier' && unit.admiralLoaded ? 1 : 0);
       }
 
       function canUnitInitiateMovement(unit) {
@@ -6404,7 +6456,12 @@
           return Math.max(rule?.landAttackDice || 0, rule?.waterAttackDice || 0);
         }
 
-        return rule?.attackDice || 0;
+        let attackDice = rule?.attackDice || 0;
+        if (unit.convoyAttackBonus && isNavalShipType(unit)) {
+          attackDice += 1;
+        }
+
+        return attackDice;
       }
 
         function canUnitInitiateManualAttack(unit) {
@@ -6436,7 +6493,7 @@
           }
 
           if (targetRule?.stealthAdjacentOnly) {
-            if (rule?.canAttackSub === false) {
+            if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
               return false;
             }
             if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
@@ -6515,6 +6572,14 @@
         return Math.abs(unitA.row - unitB.row) + Math.abs(unitA.col - unitB.col) === 1;
       }
 
+      function clearAdmiralConvoyBonuses(state, owner) {
+        state.units.forEach((unit) => {
+          if (unit.owner === owner) {
+            unit.convoyAttackBonus = false;
+          }
+        });
+      }
+
       function removeDestroyedUnits(state) {
           const destroyedCarrierIds = new Set(
             state.units
@@ -6528,7 +6593,9 @@
           );
           const destroyedUnits = state.units.filter(
             (unit) =>
-              unit.hp <= 0 || (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
+              unit.hp <= 0 ||
+              (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)) ||
+              (unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedCarrierIds.has(unit.bridgeForUnitId)),
           );
 
           if (destroyedUnits.length > 0) {
@@ -6537,6 +6604,27 @@
               ...destroyedUnits.map((unit) => getTileKey(unit.row, unit.col)),
             ];
           }
+
+          destroyedUnits
+            .filter((unit) => unit.type === 'carrier' && unit.admiralLoaded)
+            .forEach((unit) => {
+              state.log.push(`Player ${unit.owner}'s Admiral was lost with the carrier.`);
+              unit.admiralLoaded = false;
+              clearAdmiralConvoyBonuses(state, unit.owner);
+            });
+
+          destroyedUnits
+            .filter((unit) => unit.type === 'flag_bridge')
+            .forEach((unit) => {
+              const carrier = unit.bridgeForUnitId
+                ? state.units.find((candidate) => candidate.id === unit.bridgeForUnitId)
+                : undefined;
+              if (carrier?.admiralLoaded) {
+                carrier.admiralLoaded = false;
+                clearAdmiralConvoyBonuses(state, carrier.owner);
+                state.log.push(`Player ${carrier.owner}'s Flag Bridge was destroyed and the Admiral was lost.`);
+              }
+            });
 
           destroyedUnits
             .filter((unit) => unit.cargo > 0)
@@ -7326,6 +7414,8 @@
           ? getShortestMoveDistanceForUnit(units[0], nextState, payload.toRow, payload.toCol)
           : getShortestMoveDistanceForGroup(units, nextState, payload.toRow, payload.toCol);
         const movedCarrierIds = new Set();
+        const grantsAdmiralConvoyBonus =
+          units.length > 1 && units.some((unit) => unit.type === 'carrier' && unit.admiralLoaded);
         const landingCarrierForGroup =
           units.length > 1 && units.every((unit) => unit.isAircraft)
             ? getAvailableFriendlyCarrierForAircraftGroup(nextState, units, payload.toRow, payload.toCol)
@@ -7392,12 +7482,17 @@
           } else {
             unit.movedThisTurn = true;
             unit.hasActed = Boolean(unit.attackedThisTurn);
+            unit.convoyAttackBonus = grantsAdmiralConvoyBonus && isNavalShipType(unit);
           }
         });
 
         if (movedCarrierIds.size > 0) {
           nextState.units.forEach((unit) => {
             if (unit.dockedOnCarrierId && movedCarrierIds.has(unit.dockedOnCarrierId)) {
+              unit.row = payload.toRow;
+              unit.col = payload.toCol;
+            }
+            if (unit.type === 'flag_bridge' && unit.bridgeForUnitId && movedCarrierIds.has(unit.bridgeForUnitId)) {
               unit.row = payload.toRow;
               unit.col = payload.toCol;
             }
@@ -8334,6 +8429,54 @@
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
+      function applyLocalBuyAdmiral(unitId) {
+        const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
+        if (!shipyard) {
+          showToast('Shipyard not found for your player.');
+          return;
+        }
+
+        if (currentGameState.phase !== 'build') {
+          showToast('Admirals can only be bought during the build phase.');
+          return;
+        }
+
+        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        if (
+          !unit ||
+          unit.owner !== currentGameState.activePlayer ||
+          unit.type !== 'carrier' ||
+          unit.admiralLoaded ||
+          unit.row !== shipyard.row ||
+          unit.col !== shipyard.col
+        ) {
+          showToast('No carrier at your shipyard can take that Admiral.');
+          return;
+        }
+
+        if (currentGameState.players[currentGameState.activePlayer].bank < 9) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const nextUnit = nextState.units.find((candidate) => candidate.id === unitId);
+        if (!nextUnit) {
+          showToast('That carrier is no longer available.');
+          return;
+        }
+
+        nextState.players[currentGameState.activePlayer].bank -= 9;
+        nextUnit.admiralLoaded = true;
+        if (!getAttachedFlagBridge(nextState, nextUnit.id)) {
+          nextState.units.push(createFlagBridgeForCarrier(nextState, nextUnit));
+        }
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} loaded an Admiral onto carrier at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        );
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
       function applyLocalBuildStructure(structureType, islandRow, islandCol) {
         try {
           if (currentGameState.phase !== 'build') {
@@ -8540,6 +8683,7 @@
               repairedThisTurn: false,
               movedThisTurn: false,
               attackedThisTurn: false,
+              convoyAttackBonus: false,
             }
           : unit,
         );
@@ -8960,7 +9104,7 @@
 
         if (shipyard) {
           Object.keys(currentUnitRules || {})
-            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
+            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine' && unitType !== 'flag_bridge')
             .forEach((unitType) => {
               const rule = currentUnitRules[unitType];
               const blockedByShipyardCapacity =
@@ -8998,6 +9142,20 @@
               if (!unit.mineLoaded && bank >= 3) {
                 actions.push({ type: 'buy_mine', unitId: unit.id });
               }
+            });
+
+          state.units
+            .filter(
+              (unit) =>
+                unit.owner === player &&
+                unit.type === 'carrier' &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.admiralLoaded &&
+                bank >= 9,
+            )
+            .forEach((unit) => {
+              actions.push({ type: 'buy_admiral', unitId: unit.id });
             });
 
           const repairableCarrier = state.units.find(
@@ -9201,6 +9359,18 @@
             return -100;
           }
           return 8 + Math.floor(getCpuMinePlacementScore(state, player, unit.row, unit.col) * 0.75);
+        }
+
+        if (action.type === 'buy_admiral') {
+          const unit = state.units.find((candidate) => candidate.id === action.unitId);
+          if (!unit) {
+            return -100;
+          }
+          const nearbyAircraft = state.units.filter(
+            (candidate) => candidate.owner === player && candidate.isAircraft,
+          ).length;
+          const escortNeed = getCpuCarrierEscortNeed(state, player);
+          return 24 + nearbyAircraft * 4 + ((escortNeed?.carrier?.id === unit.id) ? 16 : 0);
         }
 
         if (action.type !== 'build_unit') {
@@ -9724,6 +9894,9 @@
           case 'buy_mine':
             applyLocalBuyMine(action.unitId);
             return;
+          case 'buy_admiral':
+            applyLocalBuyAdmiral(action.unitId);
+            return;
           case 'repair_carrier':
             applyLocalRepairCarrier();
             return;
@@ -10216,7 +10389,10 @@
         focusedTile = { row, col };
         stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
         const stackActions = [];
-        const ownUnits = tileUnits.filter((unit) => isOwnUnit(unit) && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
+        const pickerUnits = tileUnits.filter(
+          (unit) => unit.type !== 'flag_bridge' || unit.owner !== localPlayerNumber || selectionModel.attackableTargetIds.has(unit.id),
+        );
+        const ownUnits = pickerUnits.filter((unit) => isOwnUnit(unit) && unit.type !== 'flag_bridge' && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
         const launchableCarriers = tileUnits.filter((unit) => {
           if (!isOwnUnit(unit) || unit.type !== 'carrier') {
             return false;
@@ -10279,7 +10455,7 @@
           stackActions.push(convoyButton);
         }
 
-        const buttons = tileUnits.map((unit) => {
+        const buttons = pickerUnits.map((unit) => {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = `picker-unit-button ${getTeamClass(unit.owner)}`;
@@ -10293,7 +10469,7 @@
           }
 
           const canChooseEnemy = selectionModel.attackableTargetIds.has(unit.id);
-          const canChooseOwn = isOwnUnit(unit);
+          const canChooseOwn = isOwnUnit(unit) && unit.type !== 'flag_bridge';
           button.disabled = !canChooseEnemy && !canChooseOwn;
 
           // Create icon + text layout
@@ -10523,6 +10699,19 @@
         ensureSocket().emit('buy_mine', { unitId });
       }
 
+      function buyAdmiral(unitId) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalBuyAdmiral(unitId);
+          return;
+        }
+
+        ensureSocket().emit('buy_admiral', { unitId });
+      }
+
       function buildStructure(structureType, islandRow, islandCol) {
         if (!currentGameState || !canInteract(currentGameState)) {
           return;
@@ -10626,7 +10815,7 @@
 
         const buildableUnitTypes = currentUnitRules
           ? Object.keys(currentUnitRules)
-            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
+            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine' && unitType !== 'flag_bridge')
             .sort((a, b) => {
               const costDelta = (currentUnitRules[a]?.cost ?? 0) - (currentUnitRules[b]?.cost ?? 0);
               if (costDelta !== 0) {
@@ -10899,6 +11088,58 @@
             buyMine(unit.id);
           });
           structureButtons.push(mineButton);
+        });
+
+        const admiralEligibleCarriers = shipyard
+          ? state.units.filter(
+              (unit) =>
+                unit.owner === localPlayerNumber &&
+                unit.type === 'carrier' &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.admiralLoaded,
+            )
+          : [];
+
+        admiralEligibleCarriers.forEach((unit, index) => {
+          const admiralButton = document.createElement('button');
+          admiralButton.type = 'button';
+          admiralButton.disabled = !interactionEnabled || !inBuildPhase || bank < 9;
+          admiralButton.dataset.sortCost = '9';
+          admiralButton.dataset.sortLabel = `Load Admiral on ${UNIT_LABELS[unit.type] || unit.type}${admiralEligibleCarriers.length > 1 ? ` ${index + 1}` : ''}`;
+
+          admiralButton.style.display = 'flex';
+          admiralButton.style.alignItems = 'center';
+          admiralButton.style.gap = '10px';
+          admiralButton.style.textAlign = 'left';
+
+          const admiralIcon = createSpecialWeaponButtonIcon(
+            ADMIRAL_ICON_PATH,
+            'A',
+            'Admiral',
+          );
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `Load Admiral on ${UNIT_LABELS[unit.type] || unit.type}${admiralEligibleCarriers.length > 1 ? ` ${index + 1}` : ''}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = 'Cost: 9 • Flagship upgrade • carrier only';
+
+          textWrap.append(primaryText, secondaryText);
+          admiralButton.append(admiralIcon, textWrap);
+          admiralButton.addEventListener('click', () => {
+            buyAdmiral(unit.id);
+          });
+          structureButtons.push(admiralButton);
         });
 
         ownedIslands.forEach((island) => {
@@ -11502,7 +11743,7 @@
                 hpBadge.style.alignItems = 'center';
                 hpBadge.style.gap = '2px';
                 hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}`;
-                const weaponIcons = createWeaponMarkerIcons(unit, 'normal');
+                const weaponIcons = createWeaponMarkerIcons(unit, 'normal', { forDarkBackground: true });
                 if (weaponIcons) {
                   hpBadge.append(weaponIcons);
                 }
@@ -11589,7 +11830,7 @@
                   hpBadge.style.alignItems = 'center';
                   hpBadge.style.gap = '1px';
                   hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}`;
-                  const weaponIcons = createWeaponMarkerIcons(unit, 'mini');
+                  const weaponIcons = createWeaponMarkerIcons(unit, 'mini', { forDarkBackground: true });
                   if (weaponIcons) {
                     hpBadge.append(weaponIcons);
                   }
@@ -11683,6 +11924,7 @@
 
         if (unitType === 'carrier') {
           specialRules.push(`Carries up to ${rule.aircraftCapacity ?? 0} F-18s, F-35s, or helicopters, plus 1 Marine Squad or 1 SEAL Team.`);
+          specialRules.push('Can take an Admiral at the shipyard for stronger flagship support. See the Special Weapons tab for the full flagship rules.');
         }
 
         if (unitType === 'destroyer') {
@@ -11863,6 +12105,25 @@
               'It stays there until a non-sub ship enters that tile, then it explodes for 3 automatic damage.',
               'Aircraft can pass over it safely, submarines ignore it completely, and diagonal movement around it still works normally.',
               'Mines cannot be attacked, disarmed, or reused once they detonate.',
+            ],
+          },
+          {
+            key: 'admiral',
+            label: 'Admiral',
+            subtitle: 'Carrier flagship upgrade',
+            iconPath: ADMIRAL_ICON_PATH,
+            fallbackText: 'A',
+            stats: [
+              ['Cost', '9'],
+              ['Carrier Move', '+1'],
+              ['Air Support', '6'],
+            ],
+            rules: [
+              'Buy it at the shipyard onto a Ford-class Aircraft Carrier already sitting there.',
+              'While aboard, that carrier gets +1 movement and its aircraft support radius increases from 4 to 6.',
+              'Ships that move in a convoy with the Admiral carrier gain +1 attack for that turn.',
+              'An adjacent-only 1 HP Flag Bridge target appears on the carrier while the Admiral is aboard.',
+              'Same-tile destroyers still intercept first, and if the Flag Bridge or carrier is destroyed, the Admiral is lost immediately.',
             ],
           },
         ];

@@ -11,6 +11,7 @@ import {
   fireTorpedo,
   fireTomahawk,
   getValidMoves,
+  loadAdmiral,
   loadSealTeam,
   mapData,
   normalizeStructureUnits,
@@ -1930,6 +1931,56 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
+    socket.on('buy_admiral', (payload: { unitId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Admirals can only be bought during the build phase.');
+        return;
+      }
+
+      if (!shipyard || !payload.unitId) {
+        emitGameError(socket, 'No carrier is ready for that Admiral.');
+        return;
+      }
+
+      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      if (
+        !unit ||
+        unit.owner !== player ||
+        unit.type !== 'carrier' ||
+        unit.admiralLoaded ||
+        unit.row !== shipyard.row ||
+        unit.col !== shipyard.col
+      ) {
+        emitGameError(socket, 'No carrier at your shipyard can take that Admiral.');
+        return;
+      }
+
+      if (room.state.players[player].bank < 9) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+
+      const nextState = loadAdmiral(payload.unitId, cloneGameState(room.state));
+      nextState.players[player].bank -= 9;
+
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on(
       'deploy_seal_team',
       (payload: { transportId?: string; targetRow?: number; targetCol?: number }) => {
@@ -2059,6 +2110,7 @@ export function attachRoomManager(io: SocketIOServer): void {
               repairedThisTurn: false,
               movedThisTurn: false,
               attackedThisTurn: false,
+              convoyAttackBonus: false,
             }
           : unit,
       );

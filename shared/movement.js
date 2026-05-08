@@ -24,7 +24,8 @@
       return unit.remainingMove;
     }
 
-    return getUnitRule(unit, unitRules).move || 0;
+    const baseMove = getUnitRule(unit, unitRules).move || 0;
+    return baseMove + (unit.type === 'carrier' && unit.admiralLoaded ? 1 : 0);
   }
 
   function getGroupMovementAllowance(unitOrGroup, unitRules) {
@@ -165,7 +166,8 @@
       }
 
       const distance = Math.abs(candidate.row - row) + Math.abs(candidate.col - col);
-      return distance <= 4;
+      const supportRange = candidate.type === 'carrier' && candidate.admiralLoaded ? 6 : 4;
+      return distance <= supportRange;
     });
   }
 

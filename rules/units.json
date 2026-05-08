@@ -8,6 +8,12 @@
     "canAttackAir": true, "canAttackSub": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
+  "flag_bridge": {
+    "hp": 1, "move": 0, "range": 0, "attackDice": 0, "cost": 0,
+    "counterattackDice": 0,
+    "isStructure": true, "stealthAdjacentOnly": true,
+    "terrainAllowed": ["water"]
+  },
   "destroyer": {
     "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 4,
     "aircraftCapacity": 1,
