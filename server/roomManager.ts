@@ -805,6 +805,45 @@ function createArcticIcebergs(
   return shuffleInPlace(candidates, random).slice(0, icebergCount);
 }
 
+function ensureArcticSmearObjectiveIsland(
+  resolvedMapData: MapData,
+  normalizedSettings: GameSetupSettings,
+  islands: Island[],
+  grid: number[][],
+): void {
+  if (
+    normalizedSettings.boardLayoutMode !== 'arctic' ||
+    normalizedSettings.objectiveMode !== 'smear_engineer'
+  ) {
+    return;
+  }
+
+  const centerRow = Math.floor(resolvedMapData.gridSize / 2);
+  const centerCol = Math.floor(resolvedMapData.gridSize / 2);
+  let centerIsland = islands.find((island) => {
+    const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+    return cells.some((cell) => cell.row === centerRow && cell.col === centerCol);
+  });
+
+  if (!centerIsland) {
+    centerIsland = {
+      row: centerRow,
+      col: centerCol,
+      value: 1,
+      owner: null,
+      hasDock: false,
+      hasTower: false,
+      storedResources: 0,
+      cells: [{ row: centerRow, col: centerCol }],
+      isFrozen: false,
+    };
+    islands.push(centerIsland);
+  }
+
+  centerIsland.isFrozen = false;
+  grid[centerRow][centerCol] = 1;
+}
+
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
   const normalizedSettings = normalizeGameSetupSettings(settings);
   const resolvedMapData = resolveMapDataForSettings(mapData, settings);
@@ -840,6 +879,8 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       isFrozen: island.isFrozen === true,
     };
   });
+
+  ensureArcticSmearObjectiveIsland(resolvedMapData, normalizedSettings, islands, grid);
 
   const state: GameState = {
     turn: 1,

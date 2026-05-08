@@ -4261,6 +4261,40 @@
         return shuffleInPlace(candidates).slice(0, icebergCount);
       }
 
+      function ensureArcticSmearObjectiveIsland(activeMapData, normalizedSettings, islands, grid) {
+        if (
+          normalizedSettings.boardLayoutMode !== 'arctic' ||
+          normalizedSettings.objectiveMode !== 'smear_engineer'
+        ) {
+          return;
+        }
+
+        const centerRow = Math.floor(activeMapData.gridSize / 2);
+        const centerCol = Math.floor(activeMapData.gridSize / 2);
+        let centerIsland = islands.find((island) =>
+          (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }])
+            .some((cell) => cell.row === centerRow && cell.col === centerCol),
+        );
+
+        if (!centerIsland) {
+          centerIsland = {
+            row: centerRow,
+            col: centerCol,
+            value: 1,
+            owner: null,
+            hasDock: false,
+            hasTower: false,
+            storedResources: 0,
+            cells: [{ row: centerRow, col: centerCol }],
+            isFrozen: false,
+          };
+          islands.push(centerIsland);
+        }
+
+        centerIsland.isFrozen = false;
+        grid[centerRow][centerCol] = 1;
+      }
+
       function createIslandLayout(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
 
@@ -4344,6 +4378,7 @@
           normalizeGameSetupSettings(settings).objectiveMode === 'king_of_hill'
             ? resolveHillIslandLayout(activeMapData, islands)
             : null;
+        ensureArcticSmearObjectiveIsland(activeMapData, normalizeGameSetupSettings(settings), islands, grid);
         if (hillIsland) {
           grid[hillIsland.row][hillIsland.col] = 1;
         }
@@ -5776,6 +5811,7 @@
             img.style.height = `${iconSize}px`;
             img.style.objectFit = 'contain';
             img.style.display = 'block';
+            img.style.filter = 'brightness(0) invert(1)';
             wrap.append(img);
             return;
           }
