@@ -211,12 +211,13 @@
     const movingIds = new Set(group.map((unit) => unit.id));
     const occupants = getTileUnits(state, row, col).filter((unit) => !movingIds.has(unit.id));
     const nonMineOccupants = occupants.filter((unit) => unit.type !== 'mine');
+    const stackRelevantOccupants = nonMineOccupants.filter((unit) => unit.type !== 'flag_bridge');
 
     return {
       occupants,
       nonMineOccupants,
-      enemyOccupants: nonMineOccupants.filter((unit) => unit.owner !== group[0].owner),
-      friendlyOccupants: nonMineOccupants.filter((unit) => unit.owner === group[0].owner),
+      enemyOccupants: stackRelevantOccupants.filter((unit) => unit.owner !== group[0].owner),
+      friendlyOccupants: stackRelevantOccupants.filter((unit) => unit.owner === group[0].owner),
       mineOccupants: occupants.filter((unit) => unit.type === 'mine'),
     };
   }

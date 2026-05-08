@@ -6318,10 +6318,11 @@
       function getDestinationOccupancy(unit, state, row, col) {
         const occupants = getTileUnits(state, row, col).filter((candidate) => candidate.id !== unit.id);
         const nonMineOccupants = occupants.filter((candidate) => candidate.type !== 'mine');
+        const stackRelevantOccupants = nonMineOccupants.filter((candidate) => candidate.type !== 'flag_bridge');
 
         return {
-          enemyOccupants: nonMineOccupants.filter((candidate) => candidate.owner !== unit.owner),
-          friendlyOccupants: nonMineOccupants.filter((candidate) => candidate.owner === unit.owner),
+          enemyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner !== unit.owner),
+          friendlyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner === unit.owner),
         };
       }
 
@@ -6329,10 +6330,11 @@
         const movingIds = new Set(units.map((unit) => unit.id));
         const occupants = getTileUnits(state, row, col).filter((candidate) => !movingIds.has(candidate.id));
         const nonMineOccupants = occupants.filter((candidate) => candidate.type !== 'mine');
+        const stackRelevantOccupants = nonMineOccupants.filter((candidate) => candidate.type !== 'flag_bridge');
 
         return {
-          enemyOccupants: nonMineOccupants.filter((candidate) => candidate.owner !== units[0].owner),
-          friendlyOccupants: nonMineOccupants.filter((candidate) => candidate.owner === units[0].owner),
+          enemyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner !== units[0].owner),
+          friendlyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner === units[0].owner),
         };
       }
 
