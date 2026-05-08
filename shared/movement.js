@@ -249,6 +249,31 @@
     return Boolean(getAvailableFriendlyTransportForMarine(unit, row, col, state, unitRules));
   }
 
+  function canTransportPickUpDestinationMarines(unit, row, col, state, unitRules) {
+    if (!canUnitTransportMarine(unit, unitRules) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
+      return false;
+    }
+
+    const destinationUnits = getTileUnits(state, row, col).filter((candidate) => candidate.id !== unit.id);
+    if (destinationUnits.length === 0) {
+      return false;
+    }
+
+    if (
+      !destinationUnits.every(
+        (candidate) =>
+          candidate.owner === unit.owner &&
+          candidate.type === 'marine' &&
+          !candidate.transportedByUnitId,
+      )
+    ) {
+      return false;
+    }
+
+    const availableSlots = getMarineCapacity(unit, unitRules) - getTransportedMarinesForUnit(state, unit.id).length;
+    return availableSlots > 0;
+  }
+
   function canUnitEndOnTile(unitOrGroup, row, col, state, options) {
     const group = normalizeGroup(unitOrGroup);
     const { unitRules, config } = options;
@@ -300,6 +325,10 @@
     }
 
     if (marineBoardingTransport) {
+      return true;
+    }
+
+    if (group.length === 1 && canTransportPickUpDestinationMarines(group[0], row, col, state, unitRules)) {
       return true;
     }
 

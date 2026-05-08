@@ -3173,7 +3173,7 @@
         return { row: startRow, col: startCol };
       }
 
-      function createFlagsForState(activeMapData, settings, grid) {
+      function createFlagsForState(activeMapData, settings, grid, islands = []) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
         if (normalizedSettings.objectiveMode === 'capture_flag') {
           return [1, 2].map((owner) => {
@@ -3214,6 +3214,11 @@
         if (normalizedSettings.objectiveMode === 'smear_engineer') {
           const centerRow = Math.floor(activeMapData.gridSize / 2);
           const centerCol = Math.floor(activeMapData.gridSize / 2);
+          const centerIsland = islands.find((island) => island.row === centerRow && island.col === centerCol);
+          if (centerIsland) {
+            centerIsland.isFrozen = false;
+            grid[centerRow][centerCol] = 1;
+          }
           const waterTile = findNearestWaterTile(grid, centerRow, centerCol);
           return [{
             owner: 'engineer',
@@ -3960,6 +3965,20 @@
         return state?.objectiveMode === 'smear_engineer';
       }
 
+      function isArcticHillIsland(state, island) {
+        if (!state || !island) {
+          return false;
+        }
+
+        const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+
+        if (isKingOfTheHillMode(state) && state.hill) {
+          return cells.some((cell) => cell.row === state.hill?.row && cell.col === state.hill?.col);
+        }
+
+        return false;
+      }
+
       function isPirateKillerMode(state) {
         return state?.objectiveMode === 'pirate_killer';
       }
@@ -4261,40 +4280,6 @@
         return shuffleInPlace(candidates).slice(0, icebergCount);
       }
 
-      function ensureArcticSmearObjectiveIsland(activeMapData, normalizedSettings, islands, grid) {
-        if (
-          normalizedSettings.boardLayoutMode !== 'arctic' ||
-          normalizedSettings.objectiveMode !== 'smear_engineer'
-        ) {
-          return;
-        }
-
-        const centerRow = Math.floor(activeMapData.gridSize / 2);
-        const centerCol = Math.floor(activeMapData.gridSize / 2);
-        let centerIsland = islands.find((island) =>
-          (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }])
-            .some((cell) => cell.row === centerRow && cell.col === centerCol),
-        );
-
-        if (!centerIsland) {
-          centerIsland = {
-            row: centerRow,
-            col: centerCol,
-            value: 1,
-            owner: null,
-            hasDock: false,
-            hasTower: false,
-            storedResources: 0,
-            cells: [{ row: centerRow, col: centerCol }],
-            isFrozen: false,
-          };
-          islands.push(centerIsland);
-        }
-
-        centerIsland.isFrozen = false;
-        grid[centerRow][centerCol] = 1;
-      }
-
       function createIslandLayout(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
 
@@ -4316,18 +4301,7 @@
         }
 
         if (normalizedSettings.boardLayoutMode === 'arctic') {
-          const arcticIslands = createBalancedRandomIslandLayout(currentMapData, { frozen: true });
-          if (normalizedSettings.objectiveMode === 'smear_engineer') {
-            const centerRow = Math.floor(currentMapData.gridSize / 2);
-            const centerCol = Math.floor(currentMapData.gridSize / 2);
-            const centerIsland = arcticIslands.find((island) => island.row === centerRow && island.col === centerCol);
-            if (centerIsland) {
-              centerIsland.isFrozen = false;
-            } else {
-              arcticIslands.push({ row: centerRow, col: centerCol, value: 1, isFrozen: false });
-            }
-          }
-          return arcticIslands;
+          return createBalancedRandomIslandLayout(currentMapData, { frozen: true });
         }
 
         if (normalizedSettings.boardLayoutMode === 'custom') {
@@ -4378,7 +4352,9 @@
           normalizeGameSetupSettings(settings).objectiveMode === 'king_of_hill'
             ? resolveHillIslandLayout(activeMapData, islands)
             : null;
-        ensureArcticSmearObjectiveIsland(activeMapData, normalizeGameSetupSettings(settings), islands, grid);
+        if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic' && hillIsland) {
+          hillIsland.isFrozen = false;
+        }
         if (hillIsland) {
           grid[hillIsland.row][hillIsland.col] = 1;
         }
@@ -4404,7 +4380,7 @@
           hillPoints: { 1: 0, 2: 0 },
           flagPoints: { 1: 0, 2: 0 },
           piratePoints: { 1: 0, 2: 0 },
-          flags: createFlagsForState(activeMapData, settings, grid),
+          flags: createFlagsForState(activeMapData, settings, grid, islands),
           shipyards: activeMapData.shipyards.map((shipyard) => ({ ...shipyard })),
           droppedResources: [],
           grid,
@@ -6143,6 +6119,31 @@
         }
 
         return Boolean(getAvailableFriendlyTransportForMarine(state, unit, row, col));
+      }
+
+      function canTransportPickUpDestinationMarines(unit, state, row, col) {
+        if (!unit || !canUnitTransportMarine(unit) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
+          return false;
+        }
+
+        const destinationUnits = getTileUnits(state, row, col).filter((candidate) => candidate.id !== unit.id);
+        if (destinationUnits.length === 0) {
+          return false;
+        }
+
+        if (
+          !destinationUnits.every(
+            (candidate) =>
+              candidate.owner === unit.owner &&
+              candidate.type === 'marine' &&
+              !candidate.transportedByUnitId,
+          )
+        ) {
+          return false;
+        }
+
+        const availableSlots = getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
+        return availableSlots > 0;
       }
 
       function canMarineContinuePath(unit, state) {
@@ -7928,7 +7929,7 @@
             return;
           }
 
-          if (island.isFrozen) {
+          if (island.isFrozen && !isArcticHillIsland(currentGameState, island)) {
             showToast('Frozen arctic fields cannot hold docks or towers.');
             return;
           }
@@ -8043,7 +8044,7 @@
             return;
           }
 
-          if (island.isFrozen) {
+          if (island.isFrozen && !isArcticHillIsland(nextState, island)) {
             showToast('Frozen arctic fields cannot be captured.');
             return;
           }
@@ -9107,6 +9108,10 @@
           }
 
           if (marineBoardingTransport) {
+            return true;
+          }
+
+          if (canTransportPickUpDestinationMarines(unit, state, row, col)) {
             return true;
           }
 
@@ -10372,7 +10377,7 @@
             const isSealTarget = sealTargetKeys.has(tileKey);
 
             tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
-            if (island?.isFrozen) {
+            if (island?.isFrozen && !isArcticHillIsland(state, island)) {
               tile.classList.add('frozen-island');
             }
             if (isWorldMap) {
@@ -10517,7 +10522,7 @@
                 islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
                 islandMarker.textContent = isWorldMap
                   ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
-                  : (island.isFrozen ? 'ICE' : `I${island.value}`);
+                  : ((island.isFrozen && !isArcticHillIsland(state, island)) ? 'ICE' : `I${island.value}`);
                 if (island.owner) {
                   islandMarker.classList.add(getTeamClass(island.owner));
                 }
@@ -10819,7 +10824,7 @@
         }
 
         if (unitType === 'destroyer') {
-          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, and absorbs incoming damage first for friendly units on its tile.');
+          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming damage first for friendly units on its tile.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 
@@ -10841,11 +10846,11 @@
         }
 
         if (unitType === 'f35') {
-          specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard, and attacks from 2 tiles away.');
+          specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard, attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
         }
 
         if (unitType === 'helicopter') {
-          specialRules.push('Can split move around its attack, must stay within support range of a carrier or amphibious ship, and can carry one Marine Squad.');
+          specialRules.push('Can split move around its attack, must stay within support range of a carrier, destroyer, or amphibious ship, can land on those ships, and can carry one Marine Squad.');
         }
 
         if (unitType === 'stealth_bomber') {

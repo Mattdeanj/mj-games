@@ -508,6 +508,7 @@ function createFlagsForState(
   resolvedMapData: MapData,
   normalizedSettings: GameSetupSettings,
   grid: number[][],
+  islands: MapIslandLayout[] = [],
 ): FlagState[] {
   if (normalizedSettings.objectiveMode === 'capture_flag') {
     return ([1, 2] as const).map((owner) => {
@@ -805,43 +806,18 @@ function createArcticIcebergs(
   return shuffleInPlace(candidates, random).slice(0, icebergCount);
 }
 
-function ensureArcticSmearObjectiveIsland(
-  resolvedMapData: MapData,
-  normalizedSettings: GameSetupSettings,
-  islands: Island[],
-  grid: number[][],
-): void {
-  if (
-    normalizedSettings.boardLayoutMode !== 'arctic' ||
-    normalizedSettings.objectiveMode !== 'smear_engineer'
-  ) {
-    return;
+function isArcticHillIslandState(state: GameState, island: Island | null | undefined): boolean {
+  if (!island) {
+    return false;
   }
 
-  const centerRow = Math.floor(resolvedMapData.gridSize / 2);
-  const centerCol = Math.floor(resolvedMapData.gridSize / 2);
-  let centerIsland = islands.find((island) => {
-    const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
-    return cells.some((cell) => cell.row === centerRow && cell.col === centerCol);
-  });
+  const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
 
-  if (!centerIsland) {
-    centerIsland = {
-      row: centerRow,
-      col: centerCol,
-      value: 1,
-      owner: null,
-      hasDock: false,
-      hasTower: false,
-      storedResources: 0,
-      cells: [{ row: centerRow, col: centerCol }],
-      isFrozen: false,
-    };
-    islands.push(centerIsland);
+  if (state.objectiveMode === 'king_of_hill' && state.hill) {
+    return cells.some((cell) => cell.row === state.hill?.row && cell.col === state.hill?.col);
   }
 
-  centerIsland.isFrozen = false;
-  grid[centerRow][centerCol] = 1;
+  return false;
 }
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
@@ -857,6 +833,9 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     normalizedSettings.objectiveMode === 'king_of_hill'
       ? resolveHillIslandLayout(resolvedMapData, islandLayout)
       : null;
+  if (normalizedSettings.boardLayoutMode === 'arctic' && hillIsland) {
+    hillIsland.isFrozen = false;
+  }
   const islands: Island[] = islandLayout.map((island) => {
     const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
     cells.forEach((cell) => {
@@ -880,8 +859,6 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     };
   });
 
-  ensureArcticSmearObjectiveIsland(resolvedMapData, normalizedSettings, islands, grid);
-
   const state: GameState = {
     turn: 1,
     activePlayer: 1,
@@ -903,7 +880,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     hillPoints: { 1: 0, 2: 0 },
     flagPoints: { 1: 0, 2: 0 },
     piratePoints: { 1: 0, 2: 0 },
-    flags: createFlagsForState(resolvedMapData, normalizedSettings, grid),
+    flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
     shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
     droppedResources: [],
     grid,
@@ -1561,7 +1538,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
-        if (island.isFrozen) {
+        if (island.isFrozen && !isArcticHillIslandState(room.state, island)) {
           emitGameError(socket, 'Frozen arctic fields cannot hold docks or towers.');
           return;
         }

@@ -9,6 +9,7 @@ import type {
   FlagState,
   PlayerNumber,
   UnitOwner,
+  Island,
 } from '../shared/types';
 import { resolveProjectPath } from './paths';
 
@@ -152,6 +153,20 @@ function isCaptureFlagMode(state: GameState): boolean {
 
 function isSmearEngineerMode(state: GameState): boolean {
   return state.objectiveMode === 'smear_engineer';
+}
+
+function isArcticHillIsland(state: GameState, island: Island | null | undefined): boolean {
+  if (!island) {
+    return false;
+  }
+
+  const islandCells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+
+  if (isKingOfTheHillMode(state) && state.hill) {
+    return islandCells.some((cell) => cell.row === state.hill?.row && cell.col === state.hill?.col);
+  }
+
+  return false;
 }
 
 function isPirateKillerMode(state: GameState): boolean {
@@ -2236,7 +2251,7 @@ export function captureIsland(
     return nextState;
   }
 
-  if (island.isFrozen) {
+  if (island.isFrozen && !isArcticHillIsland(nextState, island)) {
     nextState.log.push(
       `Cannot capture island (${islandRow}, ${islandCol}): frozen arctic fields cannot be captured.`,
     );

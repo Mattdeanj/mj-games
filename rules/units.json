@@ -10,8 +10,10 @@
   },
   "destroyer": {
     "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 3,
+    "aircraftCapacity": 1,
     "sealCapacity": 1,
     "marineCapacity": 1,
+    "carriedAircraftTypes": ["helicopter"],
     "isEscort": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
@@ -45,7 +47,8 @@
   },
   "f35": {
     "hp": 1, "move": 7, "range": 2, "attackDice": 1, "cost": 4,
-    "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
+    "isAircraft": true, "canSplitMove": true, "counterattackDice": 0,
+    "stealthAdjacentOnly": true, "immuneToCounterattack": true,
     "terrainAllowed": ["water", "island"]
   },
   "helicopter": {
