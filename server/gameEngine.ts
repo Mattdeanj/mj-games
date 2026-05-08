@@ -467,7 +467,7 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
     }
   } else {
     const counterRoll = Math.random();
-    const counterHit = counterRoll >= config.counterattackHitChance;
+    const counterHit = counterRoll >= getCounterattackHitChance(target, nextState);
     const updatedPirate = nextState.units.find((unit) => unit.id === pirateId);
     nextState.log.push(`Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`);
 
@@ -1087,17 +1087,25 @@ export function getMovementAllowance(unit: Unit): number {
   return movement.getUnitMovementAllowance(unit, unitRules);
 }
 
+function getFriendlyFrigateAuraUnit(state: GameState, unit: Unit): Unit | undefined {
+  return getTileUnits(state, unit.row, unit.col).find(
+    (candidate) => candidate.owner === unit.owner && candidate.hp > 0 && candidate.type === 'frigate',
+  );
+}
+
 function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
+  const rangeAura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
 
   if (unit.type === 'amphibious' && target && state) {
     const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
-    return targetTerrain === 'island'
+    const baseRange = targetTerrain === 'island'
       ? rule?.landAttackRange ?? 0
       : rule?.waterAttackRange ?? 0;
+    return baseRange + rangeAura;
   }
 
-  return rule?.range ?? 0;
+  return (rule?.range ?? 0) + rangeAura;
 }
 
 export function canTargetUnit(attacker: Unit, target: Unit): boolean {
@@ -1183,11 +1191,19 @@ export function canUnitInitiateManualAttack(unit: Unit): boolean {
   return getAttackDice(unit) > 0 && !unit.attackedThisTurn;
 }
 
+function getCounterattackHitChance(defender: Unit, state: GameState): number {
+  if (getFriendlyFrigateAuraUnit(state, defender)) {
+    return unitRules.frigate?.grantsCounterattackHitChance ?? 0.3;
+  }
+
+  return config.counterattackHitChance;
+}
+
 function canUnitUseTorpedo(unit: Unit): boolean {
   return Boolean(
     unit &&
       unit.torpedoLoaded &&
-      (unit.type === 'destroyer' || unit.type === 'submarine') &&
+      (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
       !unit.attackedThisTurn,
   );
 }
@@ -1196,7 +1212,7 @@ function canUnitUseTomahawk(unit: Unit): boolean {
   return Boolean(
     unit &&
       unit.tomahawkLoaded &&
-      (unit.type === 'destroyer' || unit.type === 'submarine') &&
+      (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
       !unit.attackedThisTurn,
   );
 }
@@ -1205,7 +1221,7 @@ function canUnitUseMine(unit: Unit): boolean {
   return Boolean(
     unit &&
       unit.mineLoaded &&
-      (unit.type === 'destroyer' || unit.type === 'submarine') &&
+      (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
       !unit.attackedThisTurn,
   );
 }
@@ -1891,7 +1907,7 @@ export function resolveAttack(
     }
   } else {
     const counterRoll = Math.random();
-    const counterHit = counterRoll >= config.counterattackHitChance;
+    const counterHit = counterRoll >= getCounterattackHitChance(target, nextState);
     const updatedPrimaryAttacker = nextState.units.find((u) => u.id === primaryAttacker.id);
 
     nextState.log.push(

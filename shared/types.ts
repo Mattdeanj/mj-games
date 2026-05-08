@@ -1,6 +1,7 @@
 export type UnitType =
   | 'carrier'
   | 'destroyer'
+  | 'frigate'
   | 'submarine'
   | 'amphibious'
   | 'marine'
@@ -124,6 +125,8 @@ export interface UnitRule {
   stealthAdjacentOnly?: boolean;
   supportRangeExempt?: boolean;
   immuneToCounterattack?: boolean;
+  grantsRangeAura?: number;
+  grantsCounterattackHitChance?: number;
 }
 
 export interface GameConfig {
@@ -138,7 +141,7 @@ export interface GameConfig {
   convoyMovesAtSlowestSpeed: boolean;
 }
 
-export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map' | 'arctic';
+export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map' | 'arctic' | 'strait';
 
 export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;

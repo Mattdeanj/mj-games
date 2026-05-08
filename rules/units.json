@@ -9,7 +9,7 @@
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "destroyer": {
-    "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 3,
+    "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 4,
     "aircraftCapacity": 1,
     "sealCapacity": 1,
     "marineCapacity": 1,
@@ -17,8 +17,17 @@
     "isEscort": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
+  "frigate": {
+    "hp": 1, "move": 4, "range": 1, "attackDice": 1, "cost": 3,
+    "sealCapacity": 1,
+    "marineCapacity": 1,
+    "counterattackDice": 1,
+    "grantsRangeAura": 1,
+    "grantsCounterattackHitChance": 0.3,
+    "isAircraft": false, "terrainAllowed": ["water"]
+  },
   "submarine": {
-    "hp": 2, "move": 3, "range": 5, "attackDice": 1, "cost": 5,
+    "hp": 2, "move": 3, "range": 5, "attackDice": 1, "cost": 6,
     "sealCapacity": 1,
     "marineCapacity": 1,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,

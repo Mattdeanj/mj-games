@@ -2093,7 +2093,7 @@
                     <label class="layout-option" for="board-layout-random">
                       <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
                       <span class="layout-option-copy">
-                        <strong>Random board</strong>
+                        <strong>Island Chain</strong>
                         <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
                       </span>
                     </label>
@@ -2125,6 +2125,13 @@
                       <span class="layout-option-copy">
                         <strong>Arctic Passage</strong>
                         <small>Frozen white floes and drifting icebergs. Use density to decide how packed the ice field is.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-strait">
+                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
+                      <span class="layout-option-copy">
+                        <strong>The Strait</strong>
+                        <small>Two small harbors sit on opposite sides, with most of the map turned into land and a single narrow sea lane connecting them.</small>
                       </span>
                     </label>
                     <div id="arctic-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
@@ -2539,13 +2546,14 @@
       const UNIT_LABELS = {
         carrier: 'Ford-class Aircraft Carrier',
         destroyer: 'Destroyer',
+        frigate: 'Frigate',
         submarine: 'Submarine',
         amphibious: 'Amphibious Assault Ship',
         marine: 'Marine Squad',
-        plane: 'F-18 Fighter Jet',
-        f35: 'F-35 Fighter Jet',
-        helicopter: 'Apache Helicopter',
-        stealth_bomber: 'B-2 Stealth Bomber',
+        plane: 'F/A-18 Super Hornet',
+        f35: 'F-35C Lightning II',
+        helicopter: 'MH-60R Seahawk',
+        stealth_bomber: 'Northrop B-2 Spirit',
         iceberg: 'Iceberg',
         pirate: 'Pirate Raider',
         mine: 'Mine',
@@ -2557,6 +2565,7 @@
       const UNIT_ABBREVIATIONS = {
         carrier: 'CV',
         destroyer: 'DD',
+        frigate: 'FF',
         submarine: 'SS',
         amphibious: 'AP',
         marine: 'MS',
@@ -2591,6 +2600,7 @@
         1: {
           carrier: withBasePath('/client/assets/units/black/carrier.png'),
           destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
+          frigate: withBasePath('/client/assets/units/black/frigate-tight-v2.png'),
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
           amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
           marine: withBasePath('/client/assets/units/black/marine-tight-v2.png'),
@@ -2606,6 +2616,7 @@
         2: {
           carrier: withBasePath('/client/assets/units/grey/carrier.png'),
           destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
+          frigate: withBasePath('/client/assets/units/grey/frigate-tight-v2.png'),
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
           amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
           marine: withBasePath('/client/assets/units/grey/marine-tight-v2.png'),
@@ -2649,7 +2660,7 @@
       function createUnitIcon(options) {
         const { type, owner, size = 'normal', alt = '' } = options;
         const iconPath = getUnitIconPath(type, owner);
-        const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'amphibious']);
+        const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'frigate', 'amphibious']);
         const aircraftSizingTypes = new Set(['plane', 'f35', 'helicopter', 'stealth_bomber']);
 
         if (!iconPath) {
@@ -2702,6 +2713,7 @@
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
       const boardLayoutArcticRadio = document.getElementById('board-layout-arctic');
+      const boardLayoutStraitRadio = document.getElementById('board-layout-strait');
       const randomDensityControls = document.getElementById('random-density-controls');
       const arcticDensityControls = document.getElementById('arctic-density-controls');
       const islandDensityScarceRadio = document.getElementById('island-density-scarce');
@@ -3009,7 +3021,7 @@
       function normalizeGameSetupSettings(settings) {
         const explicitMode = settings?.boardLayoutMode;
         const boardLayoutMode =
-          explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
+          explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'strait' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
             ? explicitMode
             : settings?.randomizeTerrain
               ? 'random'
@@ -3067,6 +3079,66 @@
 
       function resolveMapDataForSettings(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
+
+        if (normalizedSettings.boardLayoutMode === 'strait') {
+          const gridSize = 11;
+          const waterKeys = new Set();
+          const addWaterRect = (rowStart, rowEnd, colStart, colEnd) => {
+            for (let row = rowStart; row <= rowEnd; row += 1) {
+              for (let col = colStart; col <= colEnd; col += 1) {
+                waterKeys.add(`${row},${col}`);
+              }
+            }
+          };
+
+          addWaterRect(4, 6, 0, 2);
+          addWaterRect(4, 6, 8, 10);
+          addWaterRect(5, 5, 3, 7);
+
+          const buildCells = (rowStart, rowEnd, colStart, colEnd) => {
+            const cells = [];
+            for (let row = rowStart; row <= rowEnd; row += 1) {
+              for (let col = colStart; col <= colEnd; col += 1) {
+                if (!waterKeys.has(`${row},${col}`)) {
+                  cells.push({ row, col });
+                }
+              }
+            }
+            return cells;
+          };
+
+          const leftShipyard = { player: 1, row: 5, col: 1 };
+          const rightShipyard = { player: 2, row: 5, col: 9 };
+
+          return {
+            ...currentMapData,
+            gridSize,
+            islands: [
+              { territoryId: 'strait-nw', territoryName: 'Northwest Bank', territoryAbbr: 'NW', row: 1, col: 2, value: 2, cells: buildCells(0, 4, 0, 3) },
+              { territoryId: 'strait-nc', territoryName: 'North Channel Bank', territoryAbbr: 'NC', row: 2, col: 5, value: 3, cells: buildCells(0, 4, 4, 6) },
+              { territoryId: 'strait-ne', territoryName: 'Northeast Bank', territoryAbbr: 'NE', row: 1, col: 8, value: 2, cells: buildCells(0, 4, 7, 10) },
+              { territoryId: 'strait-sw', territoryName: 'Southwest Bank', territoryAbbr: 'SW', row: 9, col: 2, value: 2, cells: buildCells(6, 10, 0, 3) },
+              { territoryId: 'strait-sc', territoryName: 'South Channel Bank', territoryAbbr: 'SC', row: 8, col: 5, value: 3, cells: buildCells(6, 10, 4, 6) },
+              { territoryId: 'strait-se', territoryName: 'Southeast Bank', territoryAbbr: 'SE', row: 9, col: 8, value: 2, cells: buildCells(6, 10, 7, 10) },
+            ].map((territory) => ({
+              ...territory,
+              cells: territory.cells.map((cell) => ({ ...cell })),
+            })),
+            shipyards: [leftShipyard, rightShipyard],
+            startingUnits: {
+              player1: currentMapData.startingUnits.player1.map((entry) => ({
+                ...entry,
+                row: leftShipyard.row,
+                col: leftShipyard.col,
+              })),
+              player2: currentMapData.startingUnits.player2.map((entry) => ({
+                ...entry,
+                row: rightShipyard.row,
+                col: rightShipyard.col,
+              })),
+            },
+          };
+        }
 
         if (normalizedSettings.boardLayoutMode === 'world_map') {
           const centerRow = 17;
@@ -3732,6 +3804,7 @@
         }
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
         boardLayoutArcticRadio.checked = gameSetupSettings.boardLayoutMode === 'arctic';
+        boardLayoutStraitRadio.checked = gameSetupSettings.boardLayoutMode === 'strait';
         randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
         arcticDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'arctic' ? 'grid' : 'none';
         openOceanResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'open_ocean' ? 'grid' : 'none';
@@ -4282,11 +4355,12 @@
 
       function createIslandLayout(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
+        const activeMapData = resolveMapDataForSettings(settings);
 
         if (normalizedSettings.boardLayoutMode === 'open_ocean') {
           if (normalizedSettings.objectiveMode === 'king_of_hill') {
-            const centerRow = Math.floor(currentMapData.gridSize / 2);
-            const centerCol = Math.floor(currentMapData.gridSize / 2);
+            const centerRow = Math.floor(activeMapData.gridSize / 2);
+            const centerCol = Math.floor(activeMapData.gridSize / 2);
             return [{ row: centerRow, col: centerCol, value: 3 }];
           }
 
@@ -4301,11 +4375,11 @@
         }
 
         if (normalizedSettings.boardLayoutMode === 'arctic') {
-          return createBalancedRandomIslandLayout(currentMapData, { frozen: true });
+          return createBalancedRandomIslandLayout(activeMapData, { frozen: true });
         }
 
         if (normalizedSettings.boardLayoutMode === 'custom') {
-          return currentMapData.islands.map((island, index) => ({
+          return activeMapData.islands.map((island, index) => ({
             row: normalizedSettings.customIslandCells[index].row,
             col: normalizedSettings.customIslandCells[index].col,
             value: island.value,
@@ -4313,10 +4387,13 @@
         }
 
         if (!normalizedSettings.randomizeTerrain) {
-          return currentMapData.islands.map((island) => ({ ...island }));
+          return activeMapData.islands.map((island) => ({
+            ...island,
+            cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+          }));
         }
 
-        return createBalancedRandomIslandLayout(currentMapData);
+        return createBalancedRandomIslandLayout(activeMapData);
       }
 
       function createInitialLocalGameState(settings = gameSetupSettings) {
@@ -5357,6 +5434,12 @@
         return (getUnitRule(unit).sealCapacity || 0) > 0;
       }
 
+      function getFriendlyFrigateAuraUnit(state, unit) {
+        return getTileUnits(state, unit.row, unit.col).find(
+          (candidate) => candidate.owner === unit.owner && candidate.hp > 0 && candidate.type === 'frigate',
+        ) || null;
+      }
+
       function getLoadableSealForUnit(unit, state) {
         if (!unit || !canUnitTransportSeal(unit) || unit.carryingSealTeamId) {
           return null;
@@ -5567,7 +5650,7 @@
         return Boolean(
           unit &&
             unit.torpedoLoaded &&
-            (unit.type === 'destroyer' || unit.type === 'submarine') &&
+            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
             !unit.attackedThisTurn,
         );
       }
@@ -5576,7 +5659,7 @@
         return Boolean(
           unit &&
             unit.tomahawkLoaded &&
-            (unit.type === 'destroyer' || unit.type === 'submarine') &&
+            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
             !unit.attackedThisTurn,
         );
       }
@@ -5585,7 +5668,7 @@
         return Boolean(
           unit &&
             unit.mineLoaded &&
-            (unit.type === 'destroyer' || unit.type === 'submarine') &&
+            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
             !unit.attackedThisTurn,
         );
       }
@@ -6202,15 +6285,17 @@
 
       function getUnitAttackRange(unit, target, state = currentGameState) {
         const rule = currentUnitRules?.[unit.type];
+        const rangeAura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
 
         if (unit.type === 'amphibious' && target && state) {
           const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
-          return targetTerrain === 'island'
+          const baseRange = targetTerrain === 'island'
             ? rule?.landAttackRange || 0
             : rule?.waterAttackRange || 0;
+          return baseRange + rangeAura;
         }
 
-        return rule?.range || 0;
+        return (rule?.range || 0) + rangeAura;
       }
 
       function getUnitAttackDice(unit, target, state = currentGameState) {
@@ -6307,6 +6392,14 @@
         }
 
         return currentConfig.diceHitChance;
+      }
+
+      function getCounterattackHitChance(defender, state = currentGameState) {
+        if (state && getFriendlyFrigateAuraUnit(state, defender)) {
+          return currentUnitRules?.frigate?.grantsCounterattackHitChance || 0.3;
+        }
+
+        return currentConfig.counterattackHitChance;
       }
 
       function canUnitCounterattackAgainst(defender, attacker) {
@@ -6753,7 +6846,7 @@
           }
         } else {
           const counterRoll = Math.random();
-          const counterHit = counterRoll >= currentConfig.counterattackHitChance;
+          const counterHit = counterRoll >= getCounterattackHitChance(target, nextState);
           const updatedPirate = nextState.units.find((unit) => unit.id === pirateId);
           nextState.log.push(`Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`);
 
@@ -7334,7 +7427,7 @@
           }
         } else {
           const counterRoll = Math.random();
-          const counterHit = counterRoll >= currentConfig.counterattackHitChance;
+          const counterHit = counterRoll >= getCounterattackHitChance(target, nextState);
           const updatedPrimaryAttacker = nextState.units.find((unit) => unit.id === primaryAttacker.id);
 
           nextState.log.push(
@@ -7744,6 +7837,19 @@
           return;
         }
 
+        if (
+          isShipyardShipCapacityUnitType(unitType) &&
+          countFriendlyShipsAtShipyard(
+            currentGameState,
+            currentGameState.activePlayer,
+            shipyard.row,
+            shipyard.col,
+          ) >= 3
+        ) {
+          showToast('Your shipyard is at ship capacity.');
+          return;
+        }
+
         const nextState = cloneGameState(currentGameState);
         nextState.players[currentGameState.activePlayer].bank -= currentUnitRules[unitType].cost;
         nextState.units.push(
@@ -7765,6 +7871,26 @@
 
       function getHomeShipyardForPlayer(state, player) {
         return getShipyardForPlayer(player) || currentMapData?.shipyards?.find((shipyard) => shipyard.player === player) || null;
+      }
+
+      function isShipyardShipCapacityUnitType(unitType) {
+        return unitType === 'carrier' ||
+          unitType === 'destroyer' ||
+          unitType === 'frigate' ||
+          unitType === 'submarine' ||
+          unitType === 'amphibious';
+      }
+
+      function countFriendlyShipsAtShipyard(state, player, row, col) {
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            unit.row === row &&
+            unit.col === col &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            isShipyardShipCapacityUnitType(unit.type),
+        ).length;
       }
 
       function relocateCapturedUnitTowardShipyard(unit, state, player) {
@@ -7938,11 +8064,11 @@
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
           unit.torpedoLoaded ||
-          (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No destroyer or submarine at your shipyard can take that torpedo.');
+          showToast('No destroyer, frigate, or submarine at your shipyard can take that torpedo.');
           return;
         }
 
@@ -7983,11 +8109,11 @@
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
           unit.tomahawkLoaded ||
-          (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No destroyer or submarine at your shipyard can take that Tomahawk.');
+          showToast('No destroyer, frigate, or submarine at your shipyard can take that Tomahawk.');
           return;
         }
 
@@ -8028,11 +8154,11 @@
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
           unit.mineLoaded ||
-          (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No destroyer or submarine at your shipyard can take that mine.');
+          showToast('No destroyer, frigate, or submarine at your shipyard can take that mine.');
           return;
         }
 
@@ -8554,7 +8680,10 @@
             .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
             .forEach((unitType) => {
               const rule = currentUnitRules[unitType];
-              if (!rule || bank < rule.cost) {
+              const blockedByShipyardCapacity =
+                isShipyardShipCapacityUnitType(unitType) &&
+                countFriendlyShipsAtShipyard(state, player, shipyard.row, shipyard.col) >= 3;
+              if (!rule || bank < rule.cost || blockedByShipyardCapacity) {
                 return;
               }
 
@@ -9987,12 +10116,16 @@
         const buildableUnitTypes = currentUnitRules
           ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
           : [];
+        const shipsAtShipyard = shipyard && localPlayerNumber
+          ? countFriendlyShipsAtShipyard(state, localPlayerNumber, shipyard.row, shipyard.col)
+          : 0;
 
         const unitButtons = buildableUnitTypes.map((unitType) => {
           const button = document.createElement('button');
           const cost = currentUnitRules[unitType].cost;
+          const blockedByShipyardCapacity = isShipyardShipCapacityUnitType(unitType) && shipsAtShipyard >= 3;
           button.type = 'button';
-          button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost;
+          button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost || blockedByShipyardCapacity;
 
           button.style.display = 'flex';
           button.style.alignItems = 'center';
@@ -10019,7 +10152,7 @@
           const secondaryText = document.createElement('span');
           secondaryText.style.fontSize = '0.7rem';
           secondaryText.style.opacity = '0.9';
-          secondaryText.textContent = `Cost: ${cost}`;
+          secondaryText.textContent = blockedByShipyardCapacity ? `Cost: ${cost} (yard full)` : `Cost: ${cost}`;
 
           textWrap.append(primaryText, secondaryText);
           button.append(unitIcon, textWrap);
@@ -10085,7 +10218,7 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                (unit.type === 'destroyer' || unit.type === 'submarine') &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.torpedoLoaded,
@@ -10135,7 +10268,7 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                (unit.type === 'destroyer' || unit.type === 'submarine') &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.tomahawkLoaded,
@@ -10185,7 +10318,7 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                (unit.type === 'destroyer' || unit.type === 'submarine') &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.mineLoaded,
@@ -10445,7 +10578,7 @@
           captureActionButton.classList.add('hidden');
           captureInlineTarget.textContent = pendingSpecialWeaponAction
             ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
-            : 'Select an amphibious assault ship next to an island, a SEAL Team, or a special-weapon-loaded destroyer or submarine to use a special action.';
+            : 'Select an amphibious assault ship next to an island, a SEAL Team, or a special-weapon-loaded destroyer, frigate, or submarine to use a special action.';
           captureInlinePanel.classList.remove('visible');
           return;
         }
@@ -11004,6 +11137,11 @@
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 
+        if (unitType === 'frigate') {
+          specialRules.push('Carries 1 Marine Squad and 1 SEAL Team, and can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard.');
+          specialRules.push('Any friendly unit on its tile, including the frigate itself, gets +1 attack range and much more accurate counterattacks while the frigate survives there.');
+        }
+
         if (unitType === 'submarine') {
           specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, and can carry 1 Marine Squad or 1 SEAL Team.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
@@ -11120,7 +11258,7 @@
           {
             key: 'torpedo',
             label: 'Torpedo',
-            subtitle: 'Destroyer / Submarine',
+            subtitle: 'Destroyer / Frigate / Submarine',
             iconPath: SPECIAL_WEAPON_ICON_PATHS.torpedo,
             fallbackText: 'T',
             stats: [
@@ -11129,7 +11267,7 @@
               ['Damage', '2'],
             ],
             rules: [
-              'Buy it at the shipyard onto a destroyer or submarine already sitting there.',
+              'Buy it at the shipyard onto a destroyer, frigate, or submarine already sitting there.',
               'Fires only in a straight line across water and cannot pass through land.',
               'Only naval targets on water can be hit. Aircraft and infantry are never valid targets.',
               'Ships between you and the target block the shot, but aircraft do not.',
@@ -11139,7 +11277,7 @@
           {
             key: 'tomahawk',
             label: 'Tomahawk Missile',
-            subtitle: 'Destroyer / Submarine',
+            subtitle: 'Destroyer / Frigate / Submarine',
             iconPath: SPECIAL_WEAPON_ICON_PATHS.tomahawk,
             fallbackText: 'M',
             stats: [
@@ -11148,7 +11286,7 @@
               ['Damage', '2'],
             ],
             rules: [
-              'Buy it at the shipyard onto a destroyer or submarine already sitting there.',
+              'Buy it at the shipyard onto a destroyer, frigate, or submarine already sitting there.',
               'Can fly over land and water, and deals automatic damage without using attack dice.',
               'Can hit ships, harbors, and towers, but cannot hit aircraft, submarines, or infantry.',
               'Still follows normal protection on the target tile, like destroyers absorbing damage first.',
@@ -11158,7 +11296,7 @@
           {
             key: 'mine',
             label: 'Mine',
-            subtitle: 'Destroyer / Submarine',
+            subtitle: 'Destroyer / Frigate / Submarine',
             iconPath: SPECIAL_WEAPON_ICON_PATHS.mine,
             fallbackText: 'N',
             stats: [
@@ -11167,7 +11305,7 @@
               ['Damage', '3'],
             ],
             rules: [
-              'Buy it at the shipyard onto a destroyer or submarine already sitting there.',
+              'Buy it at the shipyard onto a destroyer, frigate, or submarine already sitting there.',
               'Place it onto an adjacent water tile instead of firing it directly at a target.',
               'It stays there until a non-sub ship enters that tile, then it explodes for 3 automatic damage.',
               'Aircraft can pass over it safely, submarines ignore it completely, and diagonal movement around it still works normally.',
@@ -11248,6 +11386,7 @@
         const unitOrder = [
           'carrier',
           'destroyer',
+          'frigate',
           'submarine',
           'amphibious',
           'marine',
@@ -11459,6 +11598,12 @@
       boardLayoutArcticRadio.addEventListener('change', () => {
         if (boardLayoutArcticRadio.checked) {
           applyBoardLayoutMode('arctic');
+        }
+      });
+
+      boardLayoutStraitRadio.addEventListener('change', () => {
+        if (boardLayoutStraitRadio.checked) {
+          applyBoardLayoutMode('strait');
         }
       });
 

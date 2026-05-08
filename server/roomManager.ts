@@ -162,6 +162,68 @@ const WORLD_MAP_TERRITORIES: MapIslandLayout[] = RAW_WORLD_MAP_TERRITORIES.map((
   offsetMapIslandRows(island, WORLD_MAP_CONTINENT_ROW_OFFSETS[island.continent ?? ''] ?? 0),
 );
 
+function buildStraitMapData(baseMapData: MapData): MapData {
+  const gridSize = 11;
+  const waterKeys = new Set<string>();
+  const addWaterRect = (rowStart: number, rowEnd: number, colStart: number, colEnd: number) => {
+    for (let row = rowStart; row <= rowEnd; row += 1) {
+      for (let col = colStart; col <= colEnd; col += 1) {
+        waterKeys.add(`${row},${col}`);
+      }
+    }
+  };
+
+  addWaterRect(4, 6, 0, 2);
+  addWaterRect(4, 6, 8, 10);
+  addWaterRect(5, 5, 3, 7);
+
+  const buildCells = (rowStart: number, rowEnd: number, colStart: number, colEnd: number) => {
+    const cells: Array<{ row: number; col: number }> = [];
+    for (let row = rowStart; row <= rowEnd; row += 1) {
+      for (let col = colStart; col <= colEnd; col += 1) {
+        if (!waterKeys.has(`${row},${col}`)) {
+          cells.push({ row, col });
+        }
+      }
+    }
+    return cells;
+  };
+
+  const territories = [
+    { territoryId: 'strait-nw', territoryName: 'Northwest Bank', territoryAbbr: 'NW', row: 1, col: 2, value: 2, cells: buildCells(0, 4, 0, 3) },
+    { territoryId: 'strait-nc', territoryName: 'North Channel Bank', territoryAbbr: 'NC', row: 2, col: 5, value: 3, cells: buildCells(0, 4, 4, 6) },
+    { territoryId: 'strait-ne', territoryName: 'Northeast Bank', territoryAbbr: 'NE', row: 1, col: 8, value: 2, cells: buildCells(0, 4, 7, 10) },
+    { territoryId: 'strait-sw', territoryName: 'Southwest Bank', territoryAbbr: 'SW', row: 9, col: 2, value: 2, cells: buildCells(6, 10, 0, 3) },
+    { territoryId: 'strait-sc', territoryName: 'South Channel Bank', territoryAbbr: 'SC', row: 8, col: 5, value: 3, cells: buildCells(6, 10, 4, 6) },
+    { territoryId: 'strait-se', territoryName: 'Southeast Bank', territoryAbbr: 'SE', row: 9, col: 8, value: 2, cells: buildCells(6, 10, 7, 10) },
+  ].map((territory) => ({
+    ...territory,
+    cells: territory.cells.map((cell) => ({ ...cell })),
+  }));
+
+  const leftShipyard = { player: 1 as const, row: 5, col: 1 };
+  const rightShipyard = { player: 2 as const, row: 5, col: 9 };
+
+  return {
+    ...baseMapData,
+    gridSize,
+    islands: territories,
+    shipyards: [leftShipyard, rightShipyard],
+    startingUnits: {
+      player1: baseMapData.startingUnits.player1.map((entry) => ({
+        ...entry,
+        row: leftShipyard.row,
+        col: leftShipyard.col,
+      })),
+      player2: baseMapData.startingUnits.player2.map((entry) => ({
+        ...entry,
+        row: rightShipyard.row,
+        col: rightShipyard.col,
+      })),
+    },
+  };
+}
+
 function resolveMapDataForSettings(
   baseMapData: MapData,
   settings?: Partial<GameSetupSettings> | null,
@@ -169,6 +231,9 @@ function resolveMapDataForSettings(
   const normalizedSettings = normalizeGameSetupSettings(settings);
 
   if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
+    if (normalizedSettings.boardLayoutMode === 'strait') {
+      return buildStraitMapData(baseMapData);
+    }
     if (normalizedSettings.boardLayoutMode !== 'world_map') {
       if (normalizedSettings.boardLayoutMode === 'arctic') {
         return {
@@ -235,6 +300,26 @@ function resolveMapDataForSettings(
       })),
     },
   };
+}
+
+function isShipyardShipCapacityUnitType(unitType: string): boolean {
+  return unitType === 'carrier' ||
+    unitType === 'destroyer' ||
+    unitType === 'frigate' ||
+    unitType === 'submarine' ||
+    unitType === 'amphibious';
+}
+
+function countFriendlyShipsAtShipyard(state: GameState, player: PlayerNumber, row: number, col: number): number {
+  return state.units.filter(
+    (unit) =>
+      unit.owner === player &&
+      unit.row === row &&
+      unit.col === col &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId &&
+      isShipyardShipCapacityUnitType(unit.type),
+  ).length;
 }
 
 const roomMap = new Map<string, RoomRecord>();
@@ -404,7 +489,7 @@ export function normalizeGameSetupSettings(
 ): GameSetupSettings {
   const explicitMode = settings?.boardLayoutMode;
   const boardLayoutMode: BoardLayoutMode =
-    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'arctic'
+    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'arctic' || explicitMode === 'strait'
       ? explicitMode
       : settings?.randomizeTerrain
         ? 'random'
@@ -1488,6 +1573,14 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      if (
+        isShipyardShipCapacityUnitType(unitType) &&
+        countFriendlyShipsAtShipyard(room.state, player, shipyard.row, shipyard.col) >= 3
+      ) {
+        emitGameError(socket, 'Your shipyard is at ship capacity.');
+        return;
+      }
+
       const nextState = cloneGameState(room.state);
       nextState.players[player].bank -= unitRules[unitType].cost;
       nextState.units.push(
@@ -1692,11 +1785,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         unit.torpedoLoaded ||
-        (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No destroyer or submarine at your shipyard can take that torpedo.');
+        emitGameError(socket, 'No destroyer, frigate, or submarine at your shipyard can take that torpedo.');
         return;
       }
 
@@ -1750,11 +1843,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         unit.tomahawkLoaded ||
-        (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No destroyer or submarine at your shipyard can take that Tomahawk.');
+        emitGameError(socket, 'No destroyer, frigate, or submarine at your shipyard can take that Tomahawk.');
         return;
       }
 
@@ -1808,11 +1901,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         unit.mineLoaded ||
-        (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No destroyer or submarine at your shipyard can take that mine.');
+        emitGameError(socket, 'No destroyer, frigate, or submarine at your shipyard can take that mine.');
         return;
       }
 
