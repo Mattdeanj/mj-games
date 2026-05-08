@@ -1035,6 +1035,86 @@
         transform: translateY(-1px);
       }
 
+      .tile-hit-effect {
+        position: absolute;
+        inset: 50% auto auto 50%;
+        width: 38px;
+        height: 38px;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        border-radius: 999px;
+        background:
+          radial-gradient(circle, rgba(255, 247, 208, 0.98) 0%, rgba(255, 186, 64, 0.96) 26%, rgba(255, 110, 24, 0.92) 52%, rgba(183, 33, 12, 0.75) 72%, rgba(183, 33, 12, 0) 100%);
+        mix-blend-mode: screen;
+        animation: tile-hit-burst 540ms ease-out forwards;
+        z-index: 6;
+      }
+
+      .tile-hit-effect::before,
+      .tile-hit-effect::after {
+        content: '';
+        position: absolute;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+
+      .tile-hit-effect::before {
+        width: 52px;
+        height: 52px;
+        border-radius: 999px;
+        border: 2px solid rgba(255, 228, 161, 0.88);
+        animation: tile-hit-ring 540ms ease-out forwards;
+      }
+
+      .tile-hit-effect::after {
+        width: 64px;
+        height: 64px;
+        background:
+          linear-gradient(0deg, transparent 46%, rgba(255, 231, 176, 0.95) 49%, transparent 52%),
+          linear-gradient(90deg, transparent 46%, rgba(255, 231, 176, 0.95) 49%, transparent 52%),
+          linear-gradient(45deg, transparent 47%, rgba(255, 231, 176, 0.82) 50%, transparent 53%),
+          linear-gradient(-45deg, transparent 47%, rgba(255, 231, 176, 0.82) 50%, transparent 53%);
+        animation: tile-hit-spark 540ms ease-out forwards;
+      }
+
+      @keyframes tile-hit-burst {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.35);
+        }
+        18% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(1.45);
+        }
+      }
+
+      @keyframes tile-hit-ring {
+        0% {
+          opacity: 0.92;
+          transform: translate(-50%, -50%) scale(0.25);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(1.5);
+        }
+      }
+
+      @keyframes tile-hit-spark {
+        0% {
+          opacity: 0.96;
+          transform: translate(-50%, -50%) scale(0.55) rotate(0deg);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(1.2) rotate(18deg);
+        }
+      }
+
       .tile-top {
         display: flex;
         align-items: flex-start;
@@ -2829,6 +2909,8 @@
       let reportQueue = [];
       let reportPlaybackTimer = null;
       let formattedLogEntries = [];
+      let activeHitEffectTileKeys = new Set();
+      const hitEffectTimers = new Map();
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
@@ -4510,7 +4592,16 @@
 
       function applyGameState(state, playerNames) {
         const previousLogLength = currentGameState?.log.length ?? 0;
-        currentGameState = normalizeStructureUnits(state);
+        const previousState = currentGameState;
+        const normalizedState = normalizeStructureUnits(state);
+        const hitEffectTileKeys = [
+          ...new Set([
+            ...getHitEffectTileKeys(previousState, normalizedState),
+            ...((normalizedState.pendingHitTileKeys || []).filter(Boolean)),
+          ]),
+        ];
+        delete normalizedState.pendingHitTileKeys;
+        currentGameState = normalizedState;
         currentPlayerNames = isLocalMode()
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
           : (playerNames || currentPlayerNames);
@@ -4554,6 +4645,7 @@
           }
           persistLocalGame();
         }
+        triggerHitEffects(hitEffectTileKeys);
         renderGame(currentGameState);
         scheduleCpuTurnIfNeeded();
       }
@@ -5771,7 +5863,7 @@
       }
 
       function getTorpedoTargetsForUnit(unit, state) {
-        if (!unit || !isOwnUnit(unit) || !canUnitUseTorpedo(unit) || unit.dockedOnCarrierId) {
+        if (!unit || unit.owner !== state.activePlayer || !canUnitUseTorpedo(unit) || unit.dockedOnCarrierId) {
           return [];
         }
 
@@ -5781,7 +5873,7 @@
       }
 
       function getTomahawkTargetsForUnit(unit, state) {
-        if (!unit || !isOwnUnit(unit) || !canUnitUseTomahawk(unit) || unit.dockedOnCarrierId) {
+        if (!unit || unit.owner !== state.activePlayer || !canUnitUseTomahawk(unit) || unit.dockedOnCarrierId) {
           return [];
         }
 
@@ -5791,7 +5883,7 @@
       }
 
       function getMinePlacementTilesForUnit(unit, state) {
-        if (!unit || !isOwnUnit(unit) || !canUnitUseMine(unit) || unit.dockedOnCarrierId) {
+        if (!unit || unit.owner !== state.activePlayer || !canUnitUseMine(unit) || unit.dockedOnCarrierId) {
           return [];
         }
 
@@ -6439,6 +6531,13 @@
               unit.hp <= 0 || (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
           );
 
+          if (destroyedUnits.length > 0) {
+            state.pendingHitTileKeys = [
+              ...(state.pendingHitTileKeys || []),
+              ...destroyedUnits.map((unit) => getTileKey(unit.row, unit.col)),
+            ];
+          }
+
           destroyedUnits
             .filter((unit) => unit.cargo > 0)
             .forEach((unit) => {
@@ -7031,6 +7130,59 @@
         });
 
         return state;
+      }
+
+      function getHitEffectTileKeys(previousState, nextState) {
+        if (!previousState || !nextState) {
+          return [];
+        }
+
+        const previousUnits = new Map(previousState.units.map((unit) => [unit.id, unit]));
+        const nextUnits = new Map(nextState.units.map((unit) => [unit.id, unit]));
+        const tileKeys = new Set();
+
+        previousUnits.forEach((previousUnit, unitId) => {
+          const nextUnit = nextUnits.get(unitId);
+          if (nextUnit) {
+            if (typeof previousUnit.hp === 'number' && typeof nextUnit.hp === 'number' && nextUnit.hp < previousUnit.hp) {
+              tileKeys.add(getTileKey(nextUnit.row, nextUnit.col));
+            }
+            return;
+          }
+
+          tileKeys.add(getTileKey(previousUnit.row, previousUnit.col));
+        });
+
+        return Array.from(tileKeys);
+      }
+
+      function triggerHitEffects(tileKeys) {
+        if (!tileKeys?.length) {
+          return;
+        }
+
+        let shouldRerenderImmediately = false;
+        tileKeys.forEach((tileKey) => {
+          if (!activeHitEffectTileKeys.has(tileKey)) {
+            shouldRerenderImmediately = true;
+          }
+          activeHitEffectTileKeys.add(tileKey);
+          const existingTimer = hitEffectTimers.get(tileKey);
+          if (existingTimer) {
+            clearTimeout(existingTimer);
+          }
+          const timer = window.setTimeout(() => {
+            hitEffectTimers.delete(tileKey);
+            if (activeHitEffectTileKeys.delete(tileKey) && currentGameState) {
+              renderGame(currentGameState);
+            }
+          }, 560);
+          hitEffectTimers.set(tileKey, timer);
+        });
+
+        if (shouldRerenderImmediately && currentGameState) {
+          renderGame(currentGameState);
+        }
       }
 
       function areTilesAlignedForSupplyChain(rowA, colA, rowB, colB) {
@@ -8499,8 +8651,14 @@
           case 'destroyer':
             value += 26;
             break;
+          case 'frigate':
+            value += 22;
+            break;
           case 'amphibious':
             value += 30;
+            break;
+          case 'marine':
+            value += 12;
             break;
           case 'plane':
             value += 20;
@@ -8535,6 +8693,24 @@
         return value;
       }
 
+      function getCpuLooseFriendlyMarines(state, player) {
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            unit.type === 'marine' &&
+            !unit.transportedByUnitId &&
+            !unit.dockedOnCarrierId,
+        );
+      }
+
+      function getCpuMarineTransportVacancy(state, unit) {
+        if (!canUnitTransportMarine(unit)) {
+          return 0;
+        }
+
+        return Math.max(0, getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length);
+      }
+
       function getCpuEnemyThreatCountAtTile(state, player, row, col) {
         return state.units.filter((unit) => {
           if (unit.owner === player || unit.dockedOnCarrierId || unit.transportedByUnitId) {
@@ -8563,10 +8739,36 @@
         )[0];
       }
 
-      function getCpuPirateTarget(state) {
-        return state.units.find(
+      function getCpuPirateTarget(state, player) {
+        const pirates = state.units.filter(
           (unit) => unit.owner === 3 && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
-        ) || null;
+        );
+        if (pirates.length === 0) {
+          return null;
+        }
+
+        const ownUnits = state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            unit.type !== 'dock' &&
+            unit.type !== 'tower' &&
+            unit.type !== 'mine',
+        );
+
+        if (ownUnits.length === 0) {
+          return pirates[0];
+        }
+
+        return pirates.slice().sort((a, b) => {
+          const aDistance = Math.min(...ownUnits.map((unit) => getDistance(unit.row, unit.col, a.row, a.col)));
+          const bDistance = Math.min(...ownUnits.map((unit) => getDistance(unit.row, unit.col, b.row, b.col)));
+          if (aDistance !== bDistance) {
+            return aDistance - bDistance;
+          }
+          return a.hp - b.hp;
+        })[0];
       }
 
       function getCpuIslandTarget(state, player) {
@@ -8648,6 +8850,41 @@
         return scored[0]?.score > 0 ? scored[0].unit : null;
       }
 
+      function getCpuCarrierEscortNeed(state, player) {
+        const carriers = state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            unit.type === 'carrier' &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId,
+        );
+
+        if (carriers.length === 0) {
+          return null;
+        }
+
+        const scored = carriers.map((carrier) => {
+          const destroyersOnTile = getTileUnits(state, carrier.row, carrier.col).filter(
+            (unit) => unit.owner === player && unit.type === 'destroyer',
+          ).length;
+          const nearbyThreat = state.units.filter((candidate) => {
+            if (candidate.owner === player || candidate.dockedOnCarrierId || candidate.transportedByUnitId) {
+              return false;
+            }
+
+            return getDistance(candidate.row, candidate.col, carrier.row, carrier.col) <= 5;
+          }).length;
+
+          return {
+            carrier,
+            destroyersOnTile,
+            score: (destroyersOnTile === 0 ? 220 : 0) + nearbyThreat * 28 - destroyersOnTile * 40,
+          };
+        }).sort((a, b) => b.score - a.score);
+
+        return scored[0] || null;
+      }
+
       function getCpuEnemyFlag(state, player) {
         return (state.flags || []).find((flag) => flag.owner !== player) || null;
       }
@@ -8663,6 +8900,52 @@
             unit.type === 'seal' &&
             !unit.transportedByUnitId,
         );
+      }
+
+      function getCpuMinePlacementScore(state, player, row, col) {
+        let score = 10;
+        const ownShipyard = getCpuHomeShipyard(state, player);
+        const enemySurfaceUnits = state.units.filter(
+          (unit) =>
+            unit.owner !== player &&
+            unit.owner !== 3 &&
+            !unit.isAircraft &&
+            unit.type !== 'submarine' &&
+            unit.type !== 'mine' &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId,
+        );
+        const nearbyEnemies = enemySurfaceUnits.filter((unit) => getDistance(unit.row, unit.col, row, col) <= 2).length;
+        const nearbyFriendlies = state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            !unit.isAircraft &&
+            unit.type !== 'submarine' &&
+            unit.type !== 'mine' &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            getDistance(unit.row, unit.col, row, col) <= 1,
+        ).length;
+
+        score += nearbyEnemies * 22;
+        score -= nearbyFriendlies * 18;
+
+        if (ownShipyard) {
+          const distanceToShipyard = getDistance(row, col, ownShipyard.row, ownShipyard.col);
+          if (distanceToShipyard <= 2) {
+            score += 26;
+          }
+        }
+
+        if (state.boardLayoutMode === 'strait') {
+          score += 16;
+        }
+
+        if (state.hill && getDistance(row, col, state.hill.row, state.hill.col) <= 1) {
+          score += 20;
+        }
+
+        return score;
       }
 
       function getLegalBuildActions(state, player) {
@@ -8693,6 +8976,28 @@
                 row: shipyard.row,
                 col: shipyard.col,
               });
+            });
+
+          state.units
+            .filter(
+              (unit) =>
+                unit.owner === player &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.dockedOnCarrierId &&
+                !unit.transportedByUnitId &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate'),
+            )
+            .forEach((unit) => {
+              if (!unit.torpedoLoaded && bank >= 2) {
+                actions.push({ type: 'buy_torpedo', unitId: unit.id });
+              }
+              if (!unit.tomahawkLoaded && bank >= 5) {
+                actions.push({ type: 'buy_tomahawk', unitId: unit.id });
+              }
+              if (!unit.mineLoaded && bank >= 3) {
+                actions.push({ type: 'buy_mine', unitId: unit.id });
+              }
             });
 
           const repairableCarrier = state.units.find(
@@ -8794,6 +9099,31 @@
               targetCol: target.col,
             });
           });
+
+          getTorpedoTargetsForUnit(unit, state).forEach((target) => {
+            actions.push({
+              type: 'fire_torpedo',
+              actorId: unit.id,
+              targetId: target.id,
+            });
+          });
+
+          getTomahawkTargetsForUnit(unit, state).forEach((target) => {
+            actions.push({
+              type: 'fire_tomahawk',
+              actorId: unit.id,
+              targetId: target.id,
+            });
+          });
+
+          getMinePlacementTilesForUnit(unit, state).forEach((target) => {
+            actions.push({
+              type: 'place_mine',
+              actorId: unit.id,
+              row: target.row,
+              col: target.col,
+            });
+          });
         });
 
         return actions;
@@ -8844,6 +9174,35 @@
           return 18 + island.value * 8 + (nearbyEnemy ? 24 : 0) + (difficulty === 'hard' ? 12 : 0);
         }
 
+        if (action.type === 'buy_torpedo') {
+          const unit = state.units.find((candidate) => candidate.id === action.unitId);
+          if (!unit) {
+            return -100;
+          }
+          const immediateTargets = getTorpedoTargetsForUnit(unit, state).length;
+          return 18 + immediateTargets * 30 + getCarrierCountForPlayer(state, enemy) * 8 + ((enemyCounts.submarine || 0) > 0 ? 18 : 0);
+        }
+
+        if (action.type === 'buy_tomahawk') {
+          const unit = state.units.find((candidate) => candidate.id === action.unitId);
+          if (!unit) {
+            return -100;
+          }
+          const immediateTargets = getTomahawkTargetsForUnit(unit, state).length;
+          const enemyStructures = state.units.filter(
+            (candidate) => candidate.owner === enemy && (candidate.type === 'dock' || candidate.type === 'tower'),
+          ).length;
+          return 14 + immediateTargets * 24 + enemyStructures * 14 + (state.islands.some((island) => island.owner === enemy) ? 10 : 0);
+        }
+
+        if (action.type === 'buy_mine') {
+          const unit = state.units.find((candidate) => candidate.id === action.unitId);
+          if (!unit) {
+            return -100;
+          }
+          return 8 + Math.floor(getCpuMinePlacementScore(state, player, unit.row, unit.col) * 0.75);
+        }
+
         if (action.type !== 'build_unit') {
           return -100;
         }
@@ -8861,9 +9220,22 @@
               score += 10;
             }
             if (difficulty === 'hard') {
+              const carrierEscortNeed = getCpuCarrierEscortNeed(state, player);
+              if (carrierEscortNeed?.destroyersOnTile === 0) {
+                score += 120;
+              }
               const escortTarget = getCpuBestEscortTarget(state, player);
               if (escortTarget) {
                 score += escortTarget.type === 'carrier' ? 36 : 24;
+              }
+            }
+            break;
+          case 'frigate':
+            score += 26;
+            if (difficulty === 'hard') {
+              const escortTarget = getCpuBestEscortTarget(state, player);
+              if (escortTarget) {
+                score += escortTarget.type === 'carrier' ? 32 : 20;
               }
             }
             break;
@@ -8922,7 +9294,7 @@
         const player = state.activePlayer;
         const enemy = player === 1 ? 2 : 1;
         const bestEnemyCarrier = getCpuBestCarrierTarget(state, player);
-        const bestPirateTarget = getCpuPirateTarget(state);
+        const bestPirateTarget = getCpuPirateTarget(state, player);
         const bestIslandTarget = getCpuIslandTarget(state, player);
         const ownShipyard = getCpuHomeShipyard(state, player);
 
@@ -8930,7 +9302,14 @@
           return difficulty === 'easy' ? 5 : 0;
         }
 
-        if (action.type === 'build_unit' || action.type === 'build_structure' || action.type === 'repair_carrier') {
+        if (
+          action.type === 'build_unit' ||
+          action.type === 'build_structure' ||
+          action.type === 'repair_carrier' ||
+          action.type === 'buy_torpedo' ||
+          action.type === 'buy_tomahawk' ||
+          action.type === 'buy_mine'
+        ) {
           return evaluateBuildOption(state, action, difficulty);
         }
 
@@ -8970,6 +9349,59 @@
             (unit) => unit.owner !== player && isCapturableBySealUnit(unit),
           );
           return targetUnit ? 80 + getCpuUnitValue(targetUnit) : -100;
+        }
+
+        if (action.type === 'fire_torpedo') {
+          const attacker = state.units.find((unit) => unit.id === action.actorId);
+          const target = state.units.find((unit) => unit.id === action.targetId);
+          if (!attacker || !target) {
+            return -100;
+          }
+
+          let score = 80 + getCpuUnitValue(target);
+          if (target.owner === 3 && state.objectiveMode === 'pirate_killer') {
+            score += 260;
+          }
+          if (target.type === 'submarine') {
+            score += 90;
+          }
+          if (target.type === 'carrier') {
+            score += state.objectiveMode === 'carrier_elimination' ? 220 : 120;
+          }
+          if (target.hp <= 2) {
+            score += 130;
+          }
+          return score;
+        }
+
+        if (action.type === 'fire_tomahawk') {
+          const attacker = state.units.find((unit) => unit.id === action.actorId);
+          const target = state.units.find((unit) => unit.id === action.targetId);
+          if (!attacker || !target) {
+            return -100;
+          }
+
+          let score = 76 + getCpuUnitValue(target);
+          if (target.type === 'dock') {
+            score += 120;
+          }
+          if (target.type === 'tower') {
+            score += 70;
+          }
+          if (target.type === 'carrier') {
+            score += state.objectiveMode === 'carrier_elimination' ? 180 : 90;
+          }
+          if (target.hp <= 2) {
+            score += 120;
+          }
+          if (target.owner === 3 && state.objectiveMode === 'pirate_killer') {
+            score += 220;
+          }
+          return score;
+        }
+
+        if (action.type === 'place_mine') {
+          return getCpuMinePlacementScore(state, player, action.row, action.col);
         }
 
         if (action.type === 'attack') {
@@ -9089,6 +9521,40 @@
             score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : 8);
           }
 
+          const carrierEscortNeed = difficulty === 'hard' ? getCpuCarrierEscortNeed(state, player) : null;
+          if (carrierEscortNeed?.carrier) {
+            const escortCarrier = carrierEscortNeed.carrier;
+            const movingOntoCarrierTile = action.toRow === escortCarrier.row && action.toCol === escortCarrier.col;
+            const startingOnCarrierTile = unit.row === escortCarrier.row && unit.col === escortCarrier.col;
+
+            if (unit.type === 'destroyer') {
+              const oldDistance = getDistance(unit.row, unit.col, escortCarrier.row, escortCarrier.col);
+              const newDistance = getDistance(action.toRow, action.toCol, escortCarrier.row, escortCarrier.col);
+              score += (oldDistance - newDistance) * 52;
+
+              if (carrierEscortNeed.destroyersOnTile === 0 && movingOntoCarrierTile) {
+                score += 240;
+              }
+
+              if (startingOnCarrierTile && !movingOntoCarrierTile) {
+                score -= 320;
+              }
+            }
+
+            if (unit.type === 'carrier') {
+              const destinationDestroyers = getTileUnits(state, action.toRow, action.toCol).filter(
+                (candidate) => candidate.owner === player && candidate.type === 'destroyer' && candidate.id !== unit.id,
+              ).length;
+              const currentDestroyers = getTileUnits(state, unit.row, unit.col).filter(
+                (candidate) => candidate.owner === player && candidate.type === 'destroyer',
+              ).length;
+
+              if (currentDestroyers > 0 && destinationDestroyers === 0) {
+                score -= 220;
+              }
+            }
+          }
+
           if (bestPirateTarget && state.objectiveMode === 'pirate_killer') {
             const oldDistance = getDistance(unit.row, unit.col, bestPirateTarget.row, bestPirateTarget.col);
             const newDistance = getDistance(action.toRow, action.toCol, bestPirateTarget.row, bestPirateTarget.col);
@@ -9109,6 +9575,24 @@
             const oldDistance = getDistance(unit.row, unit.col, bestIslandTarget.row, bestIslandTarget.col);
             const newDistance = getDistance(action.toRow, action.toCol, bestIslandTarget.row, bestIslandTarget.col);
             score += (oldDistance - newDistance) * 22;
+          }
+
+          if (unit.type === 'marine' && !unit.transportedByUnitId && bestIslandTarget) {
+            const oldDistance = getDistance(unit.row, unit.col, bestIslandTarget.row, bestIslandTarget.col);
+            const newDistance = getDistance(action.toRow, action.toCol, bestIslandTarget.row, bestIslandTarget.col);
+            score += (oldDistance - newDistance) * 18;
+          }
+
+          if (getCpuMarineTransportVacancy(state, unit) > 0) {
+            const looseMarines = getCpuLooseFriendlyMarines(state, player);
+            if (looseMarines.length > 0) {
+              const currentBest = Math.min(...looseMarines.map((marine) => getDistance(unit.row, unit.col, marine.row, marine.col)));
+              const nextBest = Math.min(...looseMarines.map((marine) => getDistance(action.toRow, action.toCol, marine.row, marine.col)));
+              score += (currentBest - nextBest) * (unit.type === 'amphibious' ? 28 : 16);
+              if (looseMarines.some((marine) => marine.row === action.toRow && marine.col === action.toCol)) {
+                score += unit.type === 'amphibious' ? 95 : 55;
+              }
+            }
           }
 
           const looseSealTargets = getCpuLooseFriendlySealTargets(state, player);
@@ -9136,7 +9620,7 @@
             }
           }
 
-          if (difficulty === 'hard' && unit.type === 'destroyer') {
+          if (difficulty === 'hard' && (unit.type === 'destroyer' || unit.type === 'frigate')) {
             const escortTarget = getCpuBestEscortTarget(state, player);
             if (escortTarget && escortTarget.id !== unit.id) {
               const oldDistance = getDistance(unit.row, unit.col, escortTarget.row, escortTarget.col);
@@ -9231,6 +9715,15 @@
           case 'build_structure':
             applyLocalBuildStructure(action.structureType, action.islandRow, action.islandCol);
             return;
+          case 'buy_torpedo':
+            applyLocalBuyTorpedo(action.unitId);
+            return;
+          case 'buy_tomahawk':
+            applyLocalBuyTomahawk(action.unitId);
+            return;
+          case 'buy_mine':
+            applyLocalBuyMine(action.unitId);
+            return;
           case 'repair_carrier':
             applyLocalRepairCarrier();
             return;
@@ -9239,6 +9732,15 @@
             return;
           case 'deploy_seal_team':
             applyLocalDeploySealTeam(action.unitId, action.targetRow, action.targetCol);
+            return;
+          case 'fire_torpedo':
+            applyLocalFireTorpedo(action.actorId, action.targetId);
+            return;
+          case 'fire_tomahawk':
+            applyLocalFireTomahawk(action.actorId, action.targetId);
+            return;
+          case 'place_mine':
+            applyLocalPlaceMine(action.actorId, action.row, action.col);
             return;
           case 'end_phase':
           case 'end_turn':
@@ -10123,7 +10625,15 @@
           : null;
 
         const buildableUnitTypes = currentUnitRules
-          ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
+          ? Object.keys(currentUnitRules)
+            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
+            .sort((a, b) => {
+              const costDelta = (currentUnitRules[a]?.cost ?? 0) - (currentUnitRules[b]?.cost ?? 0);
+              if (costDelta !== 0) {
+                return costDelta;
+              }
+              return (UNIT_LABELS[a] || a).localeCompare(UNIT_LABELS[b] || b);
+            })
           : [];
         const shipsAtShipyard = shipyard && localPlayerNumber
           ? countFriendlyShipsAtShipyard(state, localPlayerNumber, shipyard.row, shipyard.col)
@@ -10135,6 +10645,8 @@
           const blockedByShipyardCapacity = isShipyardShipCapacityUnitType(unitType) && shipsAtShipyard >= 3;
           button.type = 'button';
           button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost || blockedByShipyardCapacity;
+          button.dataset.sortCost = String(cost);
+          button.dataset.sortLabel = UNIT_LABELS[unitType] || unitType;
 
           button.style.display = 'flex';
           button.style.alignItems = 'center';
@@ -10185,6 +10697,8 @@
             !inBuildPhase ||
             bank < repairCost ||
             Boolean(repairableCarrier.repairedThisTurn);
+          repairButton.dataset.sortCost = String(repairCost);
+          repairButton.dataset.sortLabel = 'Repair Carrier';
 
           repairButton.style.display = 'flex';
           repairButton.style.alignItems = 'center';
@@ -10238,6 +10752,8 @@
           const torpedoButton = document.createElement('button');
           torpedoButton.type = 'button';
           torpedoButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+          torpedoButton.dataset.sortCost = '2';
+          torpedoButton.dataset.sortLabel = `Load Torpedo on ${UNIT_LABELS[unit.type] || unit.type}${torpedoEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
 
           torpedoButton.style.display = 'flex';
           torpedoButton.style.alignItems = 'center';
@@ -10296,6 +10812,8 @@
           const tomahawkButton = document.createElement('button');
           tomahawkButton.type = 'button';
           tomahawkButton.disabled = !interactionEnabled || !inBuildPhase || bank < 5;
+          tomahawkButton.dataset.sortCost = '5';
+          tomahawkButton.dataset.sortLabel = `Load Tomahawk on ${UNIT_LABELS[unit.type] || unit.type}${tomahawkEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
 
           tomahawkButton.style.display = 'flex';
           tomahawkButton.style.alignItems = 'center';
@@ -10346,6 +10864,8 @@
           const mineButton = document.createElement('button');
           mineButton.type = 'button';
           mineButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
+          mineButton.dataset.sortCost = '3';
+          mineButton.dataset.sortLabel = `Load Mine on ${UNIT_LABELS[unit.type] || unit.type}${mineEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
 
           mineButton.style.display = 'flex';
           mineButton.style.alignItems = 'center';
@@ -10388,6 +10908,8 @@
             const dockButton = document.createElement('button');
             dockButton.type = 'button';
             dockButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+            dockButton.dataset.sortCost = '2';
+            dockButton.dataset.sortLabel = `Dock ${islandLabel}`;
 
             dockButton.style.display = 'flex';
             dockButton.style.alignItems = 'center';
@@ -10429,6 +10951,8 @@
             const towerButton = document.createElement('button');
             towerButton.type = 'button';
             towerButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
+            towerButton.dataset.sortCost = '3';
+            towerButton.dataset.sortLabel = `Tower ${islandLabel}`;
 
             towerButton.style.display = 'flex';
             towerButton.style.alignItems = 'center';
@@ -10473,6 +10997,13 @@
           empty.textContent = 'No available structure builds right now.';
           buildStructureList.replaceChildren(empty);
         } else {
+          structureButtons.sort((a, b) => {
+            const costDelta = Number(a.dataset.sortCost || '0') - Number(b.dataset.sortCost || '0');
+            if (costDelta !== 0) {
+              return costDelta;
+            }
+            return (a.dataset.sortLabel || '').localeCompare(b.dataset.sortLabel || '');
+          });
           buildStructureList.replaceChildren(...structureButtons);
         }
 
@@ -10766,6 +11297,11 @@
             }
             if (canInteract(state) && (isMoveTarget || isAttackTarget || isSpecialTileTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
               tile.classList.add('clickable');
+            }
+            if (activeHitEffectTileKeys.has(tileKey)) {
+              const hitEffect = document.createElement('div');
+              hitEffect.className = 'tile-hit-effect';
+              tile.append(hitEffect);
             }
             tile.addEventListener('click', (event) => {
               event.stopPropagation();
