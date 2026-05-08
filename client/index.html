@@ -9807,6 +9807,11 @@
             size: 'small',
             alt: `${UNIT_LABELS[unit.type] || unit.type}`
           });
+          const pickerWeaponIcons = createWeaponMarkerIcons(unit, 'normal');
+          if (pickerWeaponIcons) {
+            pickerWeaponIcons.style.marginLeft = '6px';
+            pickerWeaponIcons.style.flexShrink = '0';
+          }
 
           const textWrap = document.createElement('div');
           textWrap.style.display = 'flex';
@@ -9826,7 +9831,11 @@
             : getUnitStatusLabel(unit);
 
           textWrap.append(primaryText, secondaryText);
-          iconWrap.append(unitIcon, textWrap);
+          iconWrap.append(unitIcon);
+          if (pickerWeaponIcons) {
+            iconWrap.append(pickerWeaponIcons);
+          }
+          iconWrap.append(textWrap);
           button.append(iconWrap);
 
           button.title = shouldShowUnitHp(unit)
@@ -10255,6 +10264,14 @@
           secondaryText.style.fontSize = '0.7rem';
           secondaryText.style.opacity = '0.9';
           secondaryText.textContent = 'Cost: 2 • One-use 2-damage straight-line shot';
+
+          secondaryText.style.display = 'inline-flex';
+          secondaryText.style.alignItems = 'center';
+          secondaryText.style.gap = '4px';
+          const pickerWeaponIcons = createWeaponMarkerIcons(unit, 'normal');
+          if (pickerWeaponIcons) {
+            secondaryText.append(pickerWeaponIcons);
+          }
 
           textWrap.append(primaryText, secondaryText);
           torpedoButton.append(weaponIcon, textWrap);
