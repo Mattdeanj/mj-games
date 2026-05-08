@@ -1534,11 +1534,21 @@ export function applyMove(
         unit.remainingMove = Math.max(movementAllowance - distance, 0);
         unit.aircraftActionStage = 'moved';
       }
-    } else if (units.length > 1 && unit.isAircraft && landingCarrierForGroup) {
-      unit.dockedOnCarrierId = landingCarrierForGroup.id;
-      unit.hasActed = true;
-      unit.remainingMove = undefined;
-      unit.aircraftActionStage = undefined;
+    } else if (units.length > 1 && unit.isAircraft) {
+      if (landingCarrierForGroup) {
+        unit.dockedOnCarrierId = landingCarrierForGroup.id;
+        unit.hasActed = true;
+        unit.remainingMove = undefined;
+        unit.aircraftActionStage = undefined;
+      } else if (unit.aircraftActionStage === 'attacked') {
+        unit.hasActed = true;
+        unit.remainingMove = undefined;
+        unit.aircraftActionStage = undefined;
+      } else {
+        unit.hasActed = false;
+        unit.remainingMove = Math.max(movementAllowance - distance, 0);
+        unit.aircraftActionStage = 'moved';
+      }
       unit.movedThisTurn = true;
     } else {
       unit.movedThisTurn = true;
