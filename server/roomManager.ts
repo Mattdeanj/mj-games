@@ -757,7 +757,18 @@ export function createIslandLayout(
   }
 
   if (normalizedSettings.boardLayoutMode === 'arctic') {
-    return createBalancedRandomIslandLayout(map, normalizedSettings.islandDensity, random, { frozen: true });
+    const arcticIslands = createBalancedRandomIslandLayout(map, normalizedSettings.islandDensity, random, { frozen: true });
+    if (normalizedSettings.objectiveMode === 'smear_engineer') {
+      const centerRow = Math.floor(map.gridSize / 2);
+      const centerCol = Math.floor(map.gridSize / 2);
+      const centerIsland = arcticIslands.find((island) => island.row === centerRow && island.col === centerCol);
+      if (centerIsland) {
+        centerIsland.isFrozen = false;
+      } else {
+        arcticIslands.push({ row: centerRow, col: centerCol, value: 1, isFrozen: false });
+      }
+    }
+    return arcticIslands;
   }
 
   if (!normalizedSettings.randomizeTerrain) {

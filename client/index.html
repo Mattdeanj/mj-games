@@ -4282,7 +4282,18 @@
         }
 
         if (normalizedSettings.boardLayoutMode === 'arctic') {
-          return createBalancedRandomIslandLayout(currentMapData, { frozen: true });
+          const arcticIslands = createBalancedRandomIslandLayout(currentMapData, { frozen: true });
+          if (normalizedSettings.objectiveMode === 'smear_engineer') {
+            const centerRow = Math.floor(currentMapData.gridSize / 2);
+            const centerCol = Math.floor(currentMapData.gridSize / 2);
+            const centerIsland = arcticIslands.find((island) => island.row === centerRow && island.col === centerCol);
+            if (centerIsland) {
+              centerIsland.isFrozen = false;
+            } else {
+              arcticIslands.push({ row: centerRow, col: centerCol, value: 1, isFrozen: false });
+            }
+          }
+          return arcticIslands;
         }
 
         if (normalizedSettings.boardLayoutMode === 'custom') {
@@ -5732,6 +5743,51 @@
           parts.push('mine loaded');
         }
         return parts.length ? ` carrying ${parts.join(' and ')}` : '';
+      }
+
+      function createWeaponMarkerIcons(unit, size = 'normal') {
+        const weapons = [];
+        if (unit?.torpedoLoaded) {
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.torpedo, fallback: 'T', alt: 'Torpedo loaded' });
+        }
+        if (unit?.tomahawkLoaded) {
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.tomahawk, fallback: 'M', alt: 'Tomahawk loaded' });
+        }
+        if (unit?.mineLoaded) {
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.mine, fallback: 'N', alt: 'Mine loaded' });
+        }
+        if (weapons.length === 0) {
+          return null;
+        }
+
+        const iconSize = size === 'mini' ? 8 : 10;
+        const wrap = document.createElement('span');
+        wrap.style.display = 'inline-flex';
+        wrap.style.alignItems = 'center';
+        wrap.style.gap = size === 'mini' ? '1px' : '2px';
+        wrap.style.marginLeft = '2px';
+
+        weapons.forEach((weapon) => {
+          if (weapon.src) {
+            const img = document.createElement('img');
+            img.src = weapon.src;
+            img.alt = weapon.alt;
+            img.style.width = `${iconSize}px`;
+            img.style.height = `${iconSize}px`;
+            img.style.objectFit = 'contain';
+            img.style.display = 'block';
+            wrap.append(img);
+            return;
+          }
+
+          const fallback = document.createElement('span');
+          fallback.textContent = weapon.fallback;
+          fallback.style.fontSize = size === 'mini' ? '0.4rem' : '0.46rem';
+          fallback.style.fontWeight = '700';
+          wrap.append(fallback);
+        });
+
+        return wrap;
       }
 
       function getSpecialWeaponPrompt(action) {
@@ -9829,12 +9885,11 @@
           torpedoButton.style.gap = '10px';
           torpedoButton.style.textAlign = 'left';
 
-          const shipIcon = createUnitIcon({
-            type: unit.type,
-            owner: localPlayerNumber || 1,
-            size: 'small',
-            alt: UNIT_LABELS[unit.type] || unit.type,
-          });
+          const weaponIcon = createSpecialWeaponButtonIcon(
+            SPECIAL_WEAPON_ICON_PATHS.torpedo,
+            'T',
+            'Torpedo',
+          );
 
           const textWrap = document.createElement('div');
           textWrap.style.display = 'flex';
@@ -9852,7 +9907,7 @@
           secondaryText.textContent = 'Cost: 2 • One-use 2-damage straight-line shot';
 
           textWrap.append(primaryText, secondaryText);
-          torpedoButton.append(shipIcon, textWrap);
+          torpedoButton.append(weaponIcon, textWrap);
           torpedoButton.addEventListener('click', () => {
             buyTorpedo(unit.id);
           });
@@ -9880,12 +9935,11 @@
           tomahawkButton.style.gap = '10px';
           tomahawkButton.style.textAlign = 'left';
 
-          const shipIcon = createUnitIcon({
-            type: unit.type,
-            owner: localPlayerNumber || 1,
-            size: 'small',
-            alt: UNIT_LABELS[unit.type] || unit.type,
-          });
+          const weaponIcon = createSpecialWeaponButtonIcon(
+            SPECIAL_WEAPON_ICON_PATHS.tomahawk,
+            'M',
+            'Tomahawk Missile',
+          );
 
           const textWrap = document.createElement('div');
           textWrap.style.display = 'flex';
@@ -9903,7 +9957,7 @@
           secondaryText.textContent = 'Cost: 5 • One-use 2-damage long-range strike';
 
           textWrap.append(primaryText, secondaryText);
-          tomahawkButton.append(shipIcon, textWrap);
+          tomahawkButton.append(weaponIcon, textWrap);
           tomahawkButton.addEventListener('click', () => {
             buyTomahawk(unit.id);
           });
@@ -9931,12 +9985,11 @@
           mineButton.style.gap = '10px';
           mineButton.style.textAlign = 'left';
 
-          const shipIcon = createUnitIcon({
-            type: unit.type,
-            owner: localPlayerNumber || 1,
-            size: 'small',
-            alt: UNIT_LABELS[unit.type] || unit.type,
-          });
+          const weaponIcon = createSpecialWeaponButtonIcon(
+            SPECIAL_WEAPON_ICON_PATHS.mine,
+            'N',
+            'Mine',
+          );
 
           const textWrap = document.createElement('div');
           textWrap.style.display = 'flex';
@@ -9954,7 +10007,7 @@
           secondaryText.textContent = 'Cost: 3 • One-use adjacent mine • 3 instant damage';
 
           textWrap.append(primaryText, secondaryText);
-          mineButton.append(shipIcon, textWrap);
+          mineButton.append(weaponIcon, textWrap);
           mineButton.addEventListener('click', () => {
             buyMine(unit.id);
           });
@@ -10542,7 +10595,14 @@
               if (shouldShowUnitHp(unit)) {
                 const hpBadge = document.createElement('div');
                 hpBadge.className = 'unit-chip-meta';
-                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}${getWeaponMarkerText(unit)}`;
+                hpBadge.style.display = 'inline-flex';
+                hpBadge.style.alignItems = 'center';
+                hpBadge.style.gap = '2px';
+                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}`;
+                const weaponIcons = createWeaponMarkerIcons(unit, 'normal');
+                if (weaponIcons) {
+                  hpBadge.append(weaponIcons);
+                }
                 unitButton.append(iconWrap, hpBadge);
               } else {
                 unitButton.append(iconWrap);
@@ -10622,7 +10682,14 @@
                   hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
                   hpBadge.style.borderRadius = '3px';
                   hpBadge.style.lineHeight = '1';
-                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}${getWeaponMarkerText(unit).replace(/\s+/g, '')}`;
+                  hpBadge.style.display = 'inline-flex';
+                  hpBadge.style.alignItems = 'center';
+                  hpBadge.style.gap = '1px';
+                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}`;
+                  const weaponIcons = createWeaponMarkerIcons(unit, 'mini');
+                  if (weaponIcons) {
+                    hpBadge.append(weaponIcons);
+                  }
                   unitButton.append(unitIcon, hpBadge);
                 } else {
                   unitButton.append(unitIcon);
@@ -10790,6 +10857,25 @@
       }
 
       function createWeaponReferenceIcon(src, fallbackText, alt) {
+        const wrap = document.createElement('div');
+        wrap.className = 'weapon-reference-icon';
+
+        if (src) {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = alt;
+          wrap.append(img);
+          return wrap;
+        }
+
+        const fallback = document.createElement('span');
+        fallback.className = 'weapon-reference-icon-fallback';
+        fallback.textContent = fallbackText;
+        wrap.append(fallback);
+        return wrap;
+      }
+
+      function createSpecialWeaponButtonIcon(src, fallbackText, alt) {
         const wrap = document.createElement('div');
         wrap.className = 'weapon-reference-icon';
 
