@@ -10,6 +10,7 @@ export type UnitType =
   | 'stealth_bomber'
   | 'pirate'
   | 'iceberg'
+  | 'mine'
   | 'seal'
   | 'tower'
   | 'dock';
@@ -39,6 +40,7 @@ export interface Unit {
   carryingSealTeamId?: string;
   torpedoLoaded?: boolean;
   tomahawkLoaded?: boolean;
+  mineLoaded?: boolean;
 }
 
 export interface FlagState {

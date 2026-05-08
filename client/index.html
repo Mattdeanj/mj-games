@@ -518,6 +518,39 @@
         gap: 12px;
       }
 
+      .reference-tab-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .reference-tab-button {
+        flex: 1 1 0;
+        padding: 10px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(16, 36, 58, 0.12);
+        background: rgba(255, 255, 255, 0.72);
+        color: rgba(16, 36, 58, 0.78);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        cursor: pointer;
+        position: relative;
+        z-index: 1;
+        pointer-events: auto;
+        transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+      }
+
+      .reference-tab-button.active {
+        background: rgba(16, 36, 58, 0.92);
+        border-color: rgba(16, 36, 58, 0.92);
+        color: #ffffff;
+      }
+
+      .reference-tab-panel.hidden {
+        display: none;
+      }
+
       .unit-reference-list {
         display: grid;
         gap: 10px;
@@ -583,6 +616,41 @@
         font-size: 0.76rem;
         line-height: 1.35;
         color: rgba(16, 36, 58, 0.92);
+      }
+
+      .weapon-reference-rules {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding-left: 18px;
+        font-size: 0.76rem;
+        line-height: 1.35;
+        color: rgba(16, 36, 58, 0.92);
+      }
+
+      .weapon-reference-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: rgba(16, 36, 58, 0.06);
+        flex: 0 0 auto;
+        overflow: hidden;
+      }
+
+      .weapon-reference-icon img {
+        width: 28px;
+        height: 28px;
+        object-fit: contain;
+        display: block;
+      }
+
+      .weapon-reference-icon-fallback {
+        color: rgba(16, 36, 58, 0.88);
+        font-size: 0.82rem;
+        font-weight: 800;
       }
 
       .unit-reference-stat strong {
@@ -1063,6 +1131,34 @@
         font-size: 0.5rem;
         padding: 1px 3px;
         border-radius: 5px;
+      }
+
+      .tile-mine-area {
+        position: absolute;
+        left: 4px;
+        bottom: 4px;
+        display: flex;
+        align-items: flex-end;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      .tile-mine-chip {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        width: 26px;
+        height: 26px;
+        padding: 2px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(2px);
+      }
+
+      .tile-mine-chip .unit-icon {
+        width: 24px;
+        height: 24px;
       }
 
       .unit-chip {
@@ -2317,7 +2413,16 @@
               <h2>Unit Reference</h2>
               <p>Quick reminder of movement, range, and attack for each unit.</p>
             </div>
-            <div id="unit-reference-list" class="unit-reference-list"></div>
+            <div id="reference-tab-row" class="reference-tab-row" role="tablist" aria-label="Reference tabs">
+              <button id="unit-reference-tab-button" class="reference-tab-button active" type="button" role="tab" data-reference-tab="units" aria-selected="true" aria-controls="unit-reference-tab-panel">Units</button>
+              <button id="weapon-reference-tab-button" class="reference-tab-button" type="button" role="tab" data-reference-tab="weapons" aria-selected="false" aria-controls="weapon-reference-tab-panel">Special Weapons</button>
+            </div>
+            <div id="unit-reference-tab-panel" class="reference-tab-panel" role="tabpanel">
+              <div id="unit-reference-list" class="unit-reference-list"></div>
+            </div>
+            <div id="weapon-reference-tab-panel" class="reference-tab-panel hidden" role="tabpanel">
+              <div id="weapon-reference-list" class="unit-reference-list"></div>
+            </div>
           </aside>
         </div>
       </section>
@@ -2443,6 +2548,7 @@
         stealth_bomber: 'B-2 Stealth Bomber',
         iceberg: 'Iceberg',
         pirate: 'Pirate Raider',
+        mine: 'Mine',
         seal: 'SEAL Team',
         tower: 'Tower',
         dock: 'Dock',
@@ -2460,6 +2566,7 @@
         stealth_bomber: 'SB',
         iceberg: 'ICE',
         pirate: 'PR',
+        mine: 'MN',
         seal: 'SE',
         tower: 'TW',
         dock: 'DK',
@@ -2491,6 +2598,7 @@
           f35: withBasePath('/client/assets/units/black/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
           stealth_bomber: withBasePath('/client/assets/units/black/stealth_bomber-tight-v2.png'),
+          mine: withBasePath('/client/assets/units/black/mine-tight-v2.png'),
           seal: withBasePath('/client/assets/units/black/seal-tight-v2.png'),
           dock: withBasePath('/client/assets/units/black/dock-tight-v2.png'),
           tower: withBasePath('/client/assets/units/black/tower-tight-v2.png'),
@@ -2505,6 +2613,7 @@
           f35: withBasePath('/client/assets/units/grey/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
           stealth_bomber: withBasePath('/client/assets/units/grey/stealth_bomber-tight-v2.png'),
+          mine: withBasePath('/client/assets/units/grey/mine-tight-v2.png'),
           seal: withBasePath('/client/assets/units/grey/seal-tight-v2.png'),
           dock: withBasePath('/client/assets/units/grey/dock-tight-v2.png'),
           tower: withBasePath('/client/assets/units/grey/tower-tight-v2.png'),
@@ -2513,6 +2622,12 @@
           iceberg: withBasePath('/client/assets/units/black/iceberg-tight-v2.png'),
           pirate: withBasePath('/client/assets/units/black/pirate-tight-v2.png'),
         },
+      };
+
+      const SPECIAL_WEAPON_ICON_PATHS = {
+        torpedo: withBasePath('/client/assets/units/black/torpedo-tight-v2.png'),
+        tomahawk: withBasePath('/client/assets/units/black/tomahawk-tight-v2.png'),
+        mine: withBasePath('/client/assets/units/black/mine-tight-v2.png'),
       };
 
       // Helper functions for team styling and icons
@@ -2668,7 +2783,13 @@
       const closeCustomBoardButton = document.getElementById('close-custom-board-button');
       const resetCustomBoardButton = document.getElementById('reset-custom-board-button');
       const saveCustomBoardButton = document.getElementById('save-custom-board-button');
+      const referenceTabRow = document.getElementById('reference-tab-row');
+      const unitReferenceTabButton = document.getElementById('unit-reference-tab-button');
+      const weaponReferenceTabButton = document.getElementById('weapon-reference-tab-button');
+      const unitReferenceTabPanel = document.getElementById('unit-reference-tab-panel');
+      const weaponReferenceTabPanel = document.getElementById('weapon-reference-tab-panel');
       const unitReferenceList = document.getElementById('unit-reference-list');
+      const weaponReferenceList = document.getElementById('weapon-reference-list');
       const logList = document.getElementById('log-list');
 
       let authToken = null;
@@ -2684,12 +2805,14 @@
       let currentMapData = null;
       let currentConfig = null;
       let currentUnitRules = null;
+      let activeReferenceTab = 'units';
       let socket = null;
       let selectedUnitId = null;
       let selectedConvoyUnitIds = null;
       let focusedTile = null;
       let currentCaptureTarget = null;
       let currentContextAction = null;
+      let pendingSpecialWeaponAction = null;
       let toastTimer = null;
       let reportQueue = [];
       let reportPlaybackTimer = null;
@@ -2713,6 +2836,25 @@
         opponentType: 'human',
         cpuDifficulty: 'medium',
       });
+
+      function handleReferenceTabInteraction(event) {
+        const target = event.target instanceof Element
+          ? event.target.closest('[data-reference-tab]')
+          : null;
+        const nextTab = target?.getAttribute('data-reference-tab');
+        if (!nextTab) {
+          return;
+        }
+        event.preventDefault();
+        setReferenceTab(nextTab);
+      }
+
+      referenceTabRow?.addEventListener('click', handleReferenceTabInteraction);
+      referenceTabRow?.addEventListener('pointerup', handleReferenceTabInteraction);
+      unitReferenceTabButton?.addEventListener('click', () => setReferenceTab('units'));
+      weaponReferenceTabButton?.addEventListener('click', () => setReferenceTab('weapons'));
+      setReferenceTab('units');
+
       function territoryCells(...pairs) {
         return pairs.map(([row, col]) => ({ row, col }));
       }
@@ -3703,6 +3845,7 @@
         selectedUnitId = null;
         selectedConvoyUnitIds = null;
         focusedTile = null;
+        pendingSpecialWeaponAction = null;
       }
 
       function resetGameSessionState() {
@@ -3805,6 +3948,7 @@
           carryingSealTeamId: undefined,
           torpedoLoaded: false,
           tomahawkLoaded: false,
+          mineLoaded: false,
         };
       }
 
@@ -5415,6 +5559,15 @@
         );
       }
 
+      function canUnitUseMine(unit) {
+        return Boolean(
+          unit &&
+            unit.mineLoaded &&
+            (unit.type === 'destroyer' || unit.type === 'submarine') &&
+            !unit.attackedThisTurn,
+        );
+      }
+
       function isWaterTile(state, row, col) {
         return Boolean(state?.grid?.[row]?.[col] === 0);
       }
@@ -5447,6 +5600,15 @@
           const col = attacker.col + colStep * index;
           if (!isWaterTile(state, row, col)) {
             return false;
+          }
+
+          if (index < distance) {
+            const blockingSurfaceUnit = getTileUnits(state, row, col).some(
+              (unit) => !unit.isAircraft && !unit.dockedOnCarrierId,
+            );
+            if (blockingSurfaceUnit) {
+              return false;
+            }
           }
         }
 
@@ -5486,6 +5648,23 @@
         return getDistance(attacker.row, attacker.col, target.row, target.col) <= 5;
       }
 
+      function canPlaceMineAt(attacker, row, col, state) {
+        if (!attacker || !canUnitUseMine(attacker)) {
+          return false;
+        }
+
+        if (getDistance(attacker.row, attacker.col, row, col) !== 1) {
+          return false;
+        }
+
+        if (!isWithinBounds(state, row, col) || !isWaterTile(state, row, col)) {
+          return false;
+        }
+
+        const occupants = getTileUnits(state, row, col);
+        return occupants.every((unit) => unit.isAircraft);
+      }
+
       function getTorpedoTargetsForUnit(unit, state) {
         if (!unit || !isOwnUnit(unit) || !canUnitUseTorpedo(unit) || unit.dockedOnCarrierId) {
           return [];
@@ -5506,6 +5685,19 @@
         );
       }
 
+      function getMinePlacementTilesForUnit(unit, state) {
+        if (!unit || !isOwnUnit(unit) || !canUnitUseMine(unit) || unit.dockedOnCarrierId) {
+          return [];
+        }
+
+        return [
+          { row: unit.row - 1, col: unit.col },
+          { row: unit.row + 1, col: unit.col },
+          { row: unit.row, col: unit.col - 1 },
+          { row: unit.row, col: unit.col + 1 },
+        ].filter((candidate) => canPlaceMineAt(unit, candidate.row, candidate.col, state));
+      }
+
       function getTorpedoLabel(target) {
         return `${UNIT_LABELS[target.type] || target.type} ${formatBoardCoordinateLabel(target.row, target.col)}`;
       }
@@ -5522,6 +5714,9 @@
         if (unit?.tomahawkLoaded) {
           marker += ' M';
         }
+        if (unit?.mineLoaded) {
+          marker += ' N';
+        }
         return marker;
       }
 
@@ -5533,7 +5728,39 @@
         if (unit?.tomahawkLoaded) {
           parts.push('Tomahawk loaded');
         }
+        if (unit?.mineLoaded) {
+          parts.push('mine loaded');
+        }
         return parts.length ? ` carrying ${parts.join(' and ')}` : '';
+      }
+
+      function getSpecialWeaponPrompt(action) {
+        if (!action) {
+          return '';
+        }
+
+        if (action.type === 'fire_torpedo') {
+          return 'Torpedo selected. Click an enemy ship on the board or in its unit picker to fire.';
+        }
+
+        if (action.type === 'fire_tomahawk') {
+          return 'Tomahawk selected. Click an enemy ship or land target on the board or in its unit picker to fire.';
+        }
+
+        if (action.type === 'place_mine') {
+          return 'Mine selected. Click an adjacent water tile to place it.';
+        }
+
+        return '';
+      }
+
+      function setPendingSpecialWeaponAction(action) {
+        pendingSpecialWeaponAction = action;
+        renderGame(currentGameState);
+      }
+
+      function clearPendingSpecialWeaponAction() {
+        pendingSpecialWeaponAction = null;
       }
 
       function executeContextAction(action) {
@@ -5592,6 +5819,15 @@
             applyLocalFireTomahawk(action.actorId, action.targetId);
           } else {
             ensureSocket().emit('fire_tomahawk', { attackerId: action.actorId, targetId: action.targetId });
+          }
+          return;
+        }
+
+        if (action.type === 'place_mine') {
+          if (isLocalMode()) {
+            applyLocalPlaceMine(action.actorId, action.row, action.col);
+          } else {
+            ensureSocket().emit('place_mine', { attackerId: action.actorId, row: action.row, col: action.col });
           }
         }
       }
@@ -5786,20 +6022,22 @@
 
       function getDestinationOccupancy(unit, state, row, col) {
         const occupants = getTileUnits(state, row, col).filter((candidate) => candidate.id !== unit.id);
+        const nonMineOccupants = occupants.filter((candidate) => candidate.type !== 'mine');
 
         return {
-          enemyOccupants: occupants.filter((candidate) => candidate.owner !== unit.owner),
-          friendlyOccupants: occupants.filter((candidate) => candidate.owner === unit.owner),
+          enemyOccupants: nonMineOccupants.filter((candidate) => candidate.owner !== unit.owner),
+          friendlyOccupants: nonMineOccupants.filter((candidate) => candidate.owner === unit.owner),
         };
       }
 
       function getDestinationOccupancyForGroup(units, state, row, col) {
         const movingIds = new Set(units.map((unit) => unit.id));
         const occupants = getTileUnits(state, row, col).filter((candidate) => !movingIds.has(candidate.id));
+        const nonMineOccupants = occupants.filter((candidate) => candidate.type !== 'mine');
 
         return {
-          enemyOccupants: occupants.filter((candidate) => candidate.owner !== units[0].owner),
-          friendlyOccupants: occupants.filter((candidate) => candidate.owner === units[0].owner),
+          enemyOccupants: nonMineOccupants.filter((candidate) => candidate.owner !== units[0].owner),
+          friendlyOccupants: nonMineOccupants.filter((candidate) => candidate.owner === units[0].owner),
         };
       }
 
@@ -5915,7 +6153,7 @@
           const rule = currentUnitRules?.[attacker.type];
           const targetRule = currentUnitRules?.[target.type];
 
-          if (attacker.type === 'iceberg' || target.type === 'iceberg') {
+          if (attacker.type === 'iceberg' || target.type === 'iceberg' || target.type === 'mine') {
             return false;
           }
 
@@ -6708,6 +6946,7 @@
         }
 
         const postMoveState = applyPostMoveEffects(nextState, mover);
+        resolveMineTriggerAtTile(postMoveState, payload.toRow, payload.toCol, units);
         resolveSealPickup(postMoveState, units);
         resolveMarineEmbark(postMoveState, units);
         resolveFlagInteractions(postMoveState, units);
@@ -7079,6 +7318,72 @@
 
         updateWinner(nextState);
         logHillControlTransition(previousState, nextState);
+        clearSelectionState();
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function chooseMineTriggerUnit(units) {
+        const surfaceShips = (units || []).filter(
+          (unit) => !unit.isAircraft && unit.type !== 'submarine' && unit.type !== 'mine',
+        );
+        return surfaceShips.find((unit) => unit.type === 'destroyer') || surfaceShips[0] || null;
+      }
+
+      function resolveMineTriggerAtTile(state, row, col, enteringUnits) {
+        const mine = getTileUnits(state, row, col).find((unit) => unit.type === 'mine');
+        if (!mine) {
+          return;
+        }
+
+        const triggerUnit = chooseMineTriggerUnit(enteringUnits);
+        if (!triggerUnit) {
+          return;
+        }
+
+        const mineOwner = mine.owner;
+        const destroyedTargetId = triggerUnit.id;
+
+        triggerUnit.hp -= 3;
+        mine.hp = 0;
+        state.log.push(`A mine at (${row}, ${col}) exploded under Player ${triggerUnit.owner} ${triggerUnit.type} for 3 damage.`);
+        removeDestroyedUnits(state);
+
+        if (
+          triggerUnit.owner === 3 &&
+          !state.units.some((unit) => unit.id === destroyedTargetId) &&
+          (mineOwner === 1 || mineOwner === 2)
+        ) {
+          awardPirateKillPoint(state, mineOwner);
+          updateWinner(state);
+        }
+      }
+
+      function applyLocalPlaceMine(attackerId, row, col) {
+        const nextState = cloneGameState(currentGameState);
+        const attacker = nextState.units.find((unit) => unit.id === attackerId);
+
+        if (!attacker) {
+          showToast('Mine placement ship is invalid.');
+          return;
+        }
+
+        if (!canPlaceMineAt(attacker, row, col, nextState)) {
+          showToast('That mine placement is not available.');
+          return;
+        }
+
+        const mine = createUnitFromRules(nextState, attacker.owner, 'mine', row, col, true);
+        mine.hasActed = true;
+        mine.movedThisTurn = true;
+        mine.attackedThisTurn = true;
+        nextState.units.push(mine);
+
+        attacker.mineLoaded = false;
+        attacker.attackedThisTurn = true;
+        attacker.hasActed = Boolean(attacker.movedThisTurn);
+        nextState.log.push(`Player ${attacker.owner} placed a mine from ${attacker.type} at (${row}, ${col}).`);
+
+        updateWinner(nextState);
         clearSelectionState();
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
@@ -7473,6 +7778,51 @@
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
+      function applyLocalBuyMine(unitId) {
+        const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
+        if (!shipyard) {
+          showToast('Shipyard not found for your player.');
+          return;
+        }
+
+        if (currentGameState.phase !== 'build') {
+          showToast('Mines can only be bought during the build phase.');
+          return;
+        }
+
+        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        if (
+          !unit ||
+          unit.owner !== currentGameState.activePlayer ||
+          unit.mineLoaded ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+          unit.row !== shipyard.row ||
+          unit.col !== shipyard.col
+        ) {
+          showToast('No destroyer or submarine at your shipyard can take that mine.');
+          return;
+        }
+
+        if (currentGameState.players[currentGameState.activePlayer].bank < 3) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const nextUnit = nextState.units.find((candidate) => candidate.id === unitId);
+        if (!nextUnit) {
+          showToast('That ship is no longer available.');
+          return;
+        }
+
+        nextState.players[currentGameState.activePlayer].bank -= 3;
+        nextUnit.mineLoaded = true;
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} loaded a mine onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        );
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
       function applyLocalBuildStructure(structureType, islandRow, islandCol) {
         try {
           if (currentGameState.phase !== 'build') {
@@ -7734,6 +8084,43 @@
         return getCpuBuildAnchor(state, player);
       }
 
+      function getCpuMarinePickupCapacityAtShipyard(state, player) {
+        const shipyard = getCpuBuildAnchor(state, player);
+        if (!shipyard) {
+          return 0;
+        }
+
+        return state.units
+          .filter(
+            (unit) =>
+              unit.owner === player &&
+              unit.row === shipyard.row &&
+              unit.col === shipyard.col &&
+              canUnitTransportMarine(unit),
+          )
+          .reduce((total, unit) => {
+            const capacity = getMarineCapacity(unit);
+            const embarked = getTransportedMarinesForUnit(state, unit.id).length;
+            return total + Math.max(capacity - embarked, 0);
+          }, 0);
+      }
+
+      function getCpuLooseMarinesAtShipyard(state, player) {
+        const shipyard = getCpuBuildAnchor(state, player);
+        if (!shipyard) {
+          return 0;
+        }
+
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            unit.type === 'marine' &&
+            !unit.transportedByUnitId &&
+            unit.row === shipyard.row &&
+            unit.col === shipyard.col,
+        ).length;
+      }
+
       function getCarrierCountForPlayer(state, player) {
         return state.units.filter((unit) => unit.owner === player && unit.type === 'carrier').length;
       }
@@ -7931,7 +8318,7 @@
 
         if (shipyard) {
           Object.keys(currentUnitRules || {})
-            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg')
+            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
             .forEach((unitType) => {
               const rule = currentUnitRules[unitType];
               if (!rule || bank < rule.cost) {
@@ -8101,6 +8488,8 @@
 
         const unitType = action.unitType;
         const cost = currentUnitRules?.[unitType]?.cost ?? 0;
+        const marinePickupCapacity = getCpuMarinePickupCapacityAtShipyard(state, player);
+        const looseMarinesAtShipyard = getCpuLooseMarinesAtShipyard(state, player);
         let score = 10 - cost;
 
         switch (unitType) {
@@ -8142,6 +8531,17 @@
             break;
           case 'seal':
             score += state.objectiveMode === 'capture_flag' ? 4 : 12;
+            break;
+          case 'marine':
+            score -= 32;
+            if (marinePickupCapacity <= looseMarinesAtShipyard) {
+              score -= 80;
+            } else {
+              score += 20;
+              if (state.islands.length > 0) {
+                score += 6;
+              }
+            }
             break;
           default:
             break;
@@ -8808,6 +9208,7 @@
         const validMoveKeys = new Set();
         const attackableTargetIds = new Set();
         const attackableTileKeys = new Set();
+        const specialActionTileKeys = new Set();
 
         if (selectedMover && canInteract(state)) {
           const originRow = Array.isArray(selectedMover) ? selectedMover[0].row : selectedMover.row;
@@ -8830,12 +9231,35 @@
           }
         }
 
+        if (
+          selectedUnit &&
+          pendingSpecialWeaponAction &&
+          pendingSpecialWeaponAction.actorId === selectedUnit.id
+        ) {
+          if (pendingSpecialWeaponAction.type === 'fire_torpedo') {
+            getTorpedoTargetsForUnit(selectedUnit, state).forEach((target) => {
+              attackableTargetIds.add(target.id);
+              attackableTileKeys.add(getTileKey(target.row, target.col));
+            });
+          } else if (pendingSpecialWeaponAction.type === 'fire_tomahawk') {
+            getTomahawkTargetsForUnit(selectedUnit, state).forEach((target) => {
+              attackableTargetIds.add(target.id);
+              attackableTileKeys.add(getTileKey(target.row, target.col));
+            });
+          } else if (pendingSpecialWeaponAction.type === 'place_mine') {
+            getMinePlacementTilesForUnit(selectedUnit, state).forEach((target) => {
+              specialActionTileKeys.add(getTileKey(target.row, target.col));
+            });
+          }
+        }
+
         return {
           selectedUnit,
           selectedConvoyUnits,
           validMoveKeys,
           attackableTargetIds,
           attackableTileKeys,
+          specialActionTileKeys,
         };
       }
 
@@ -8886,7 +9310,7 @@
       }
 
       function shouldShowUnitHp(unit) {
-        return unit?.type !== 'iceberg';
+        return unit?.type !== 'iceberg' && unit?.type !== 'mine';
       }
 
       function canInteract(state) {
@@ -9031,6 +9455,7 @@
         }
 
         if (isOwnUnit(unit)) {
+          clearPendingSpecialWeaponAction();
           selectedConvoyUnitIds = null;
           focusedTile = { row: unit.row, col: unit.col };
           selectedUnitId = selectedUnitId === unit.id ? null : unit.id;
@@ -9046,6 +9471,31 @@
         }
 
         focusedTile = null;
+        if (
+          pendingSpecialWeaponAction &&
+          pendingSpecialWeaponAction.actorId === selectedUnit.id
+        ) {
+          if (pendingSpecialWeaponAction.type === 'fire_torpedo') {
+            clearPendingSpecialWeaponAction();
+            if (isLocalMode()) {
+              applyLocalFireTorpedo(selectedUnit.id, unit.id);
+            } else {
+              ensureSocket().emit('fire_torpedo', { attackerId: selectedUnit.id, targetId: unit.id });
+            }
+            return;
+          }
+
+          if (pendingSpecialWeaponAction.type === 'fire_tomahawk') {
+            clearPendingSpecialWeaponAction();
+            if (isLocalMode()) {
+              applyLocalFireTomahawk(selectedUnit.id, unit.id);
+            } else {
+              ensureSocket().emit('fire_tomahawk', { attackerId: selectedUnit.id, targetId: unit.id });
+            }
+            return;
+          }
+        }
+
         if (isLocalMode()) {
           applyLocalAttack({ attackerIds: [selectedUnit.id], targetId: unit.id });
           return;
@@ -9060,13 +9510,31 @@
         }
 
         const selectedUnit = getSelectedUnit(currentGameState);
+        const selectionModel = getSelectionModel(currentGameState);
+
+        if (
+          selectedUnit &&
+          pendingSpecialWeaponAction &&
+          pendingSpecialWeaponAction.actorId === selectedUnit.id &&
+          pendingSpecialWeaponAction.type === 'place_mine' &&
+          selectionModel.specialActionTileKeys.has(getTileKey(row, col))
+        ) {
+          focusedTile = null;
+          clearPendingSpecialWeaponAction();
+          if (isLocalMode()) {
+            applyLocalPlaceMine(selectedUnit.id, row, col);
+          } else {
+            ensureSocket().emit('place_mine', { attackerId: selectedUnit.id, row, col });
+          }
+          return;
+        }
+
         const selectedConvoyUnits = getSelectedConvoyUnits(currentGameState);
         const selectedMover = selectedConvoyUnits ?? selectedUnit;
         if (!selectedMover) {
           return;
         }
 
-        const selectionModel = getSelectionModel(currentGameState);
         if (!selectionModel.validMoveKeys.has(getTileKey(row, col))) {
           return;
         }
@@ -9127,6 +9595,19 @@
         }
 
         ensureSocket().emit('buy_tomahawk', { unitId });
+      }
+
+      function buyMine(unitId) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalBuyMine(unitId);
+          return;
+        }
+
+        ensureSocket().emit('buy_mine', { unitId });
       }
 
       function buildStructure(structureType, islandRow, islandCol) {
@@ -9231,7 +9712,7 @@
           : null;
 
         const buildableUnitTypes = currentUnitRules
-          ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg')
+          ? Object.keys(currentUnitRules).filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine')
           : [];
 
         const unitButtons = buildableUnitTypes.map((unitType) => {
@@ -9429,6 +9910,57 @@
           structureButtons.push(tomahawkButton);
         });
 
+        const mineEligibleUnits = shipyard
+          ? state.units.filter(
+              (unit) =>
+                unit.owner === localPlayerNumber &&
+                (unit.type === 'destroyer' || unit.type === 'submarine') &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.mineLoaded,
+            )
+          : [];
+
+        mineEligibleUnits.forEach((unit, index) => {
+          const mineButton = document.createElement('button');
+          mineButton.type = 'button';
+          mineButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
+
+          mineButton.style.display = 'flex';
+          mineButton.style.alignItems = 'center';
+          mineButton.style.gap = '10px';
+          mineButton.style.textAlign = 'left';
+
+          const shipIcon = createUnitIcon({
+            type: unit.type,
+            owner: localPlayerNumber || 1,
+            size: 'small',
+            alt: UNIT_LABELS[unit.type] || unit.type,
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `Load Mine on ${UNIT_LABELS[unit.type] || unit.type}${mineEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = 'Cost: 3 • One-use adjacent mine • 3 instant damage';
+
+          textWrap.append(primaryText, secondaryText);
+          mineButton.append(shipIcon, textWrap);
+          mineButton.addEventListener('click', () => {
+            buyMine(unit.id);
+          });
+          structureButtons.push(mineButton);
+        });
+
         ownedIslands.forEach((island) => {
           const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
 
@@ -9539,6 +10071,7 @@
         const sealTargets = getSealDeploymentTargetsForUnit(selectedUnit, state);
         const torpedoTargets = getTorpedoTargetsForUnit(selectedUnit, state);
         const tomahawkTargets = getTomahawkTargetsForUnit(selectedUnit, state);
+        const mineTargets = getMinePlacementTilesForUnit(selectedUnit, state);
         const focusedCapturableIsland = focusedTile
           ? capturableIslands.find((island) => islandContainsCell(island, focusedTile.row, focusedTile.col))
           : null;
@@ -9594,25 +10127,32 @@
           });
         });
 
-        torpedoTargets.forEach((target) => {
+        if (torpedoTargets.length > 0) {
           actionOptions.push({
             type: 'fire_torpedo',
             actorId: selectedUnit.id,
-            targetId: target.id,
-            label: `Fire Torpedo at ${getTorpedoLabel(target)}`,
-            description: 'A torpedo is a one-use straight-line water shot that deals 2 automatic damage.',
+            label: 'Use Torpedo',
+            description: 'Select torpedo targeting, then click an enemy ship to fire a straight-line 2-damage shot.',
           });
-        });
+        }
 
-        tomahawkTargets.forEach((target) => {
+        if (tomahawkTargets.length > 0) {
           actionOptions.push({
             type: 'fire_tomahawk',
             actorId: selectedUnit.id,
-            targetId: target.id,
-            label: `Fire Tomahawk at ${getTomahawkLabel(target)}`,
-            description: 'A Tomahawk is a one-use long-range strike that deals 2 automatic damage to ships or land targets.',
+            label: 'Use Tomahawk',
+            description: 'Select Tomahawk targeting, then click an enemy ship or land target to fire a 2-damage strike.',
           });
-        });
+        }
+
+        if (mineTargets.length > 0) {
+          actionOptions.push({
+            type: 'place_mine',
+            actorId: selectedUnit.id,
+            label: 'Place Mine',
+            description: 'Select mine placement, then click an adjacent water tile to drop it.',
+          });
+        }
 
         if (capturableIslands.length > 0 && currentCaptureTarget) {
           const islandLabel = currentCaptureTarget.territoryName || formatBoardCoordinateLabel(currentCaptureTarget.row, currentCaptureTarget.col);
@@ -9633,7 +10173,9 @@
           captureActionButton.disabled = true;
           captureActionButton.textContent = 'Action';
           captureActionButton.classList.add('hidden');
-          captureInlineTarget.textContent = 'Select an amphibious assault ship next to an island, a SEAL Team, or a torpedo-loaded destroyer or submarine to use a special action.';
+          captureInlineTarget.textContent = pendingSpecialWeaponAction
+            ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
+            : 'Select an amphibious assault ship next to an island, a SEAL Team, or a special-weapon-loaded destroyer or submarine to use a special action.';
           captureInlinePanel.classList.remove('visible');
           return;
         }
@@ -9653,6 +10195,14 @@
           button.type = 'button';
           button.textContent = action.label;
           button.addEventListener('click', () => {
+            if (
+              action.type === 'fire_torpedo' ||
+              action.type === 'fire_tomahawk' ||
+              action.type === 'place_mine'
+            ) {
+              setPendingSpecialWeaponAction(action);
+              return;
+            }
             executeContextAction(action);
           });
           captureActionList.append(button);
@@ -9661,7 +10211,9 @@
         captureActionList.classList.remove('hidden');
         captureActionButton.classList.add('hidden');
         captureActionButton.disabled = true;
-        captureInlineTarget.textContent = 'Choose which special action to use.';
+        captureInlineTarget.textContent = pendingSpecialWeaponAction
+          ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
+          : 'Choose which special action to use.';
         captureInlinePanel.classList.add('visible');
       }
 
@@ -9726,6 +10278,7 @@
               );
             const isMoveTarget = selectionModel.validMoveKeys.has(tileKey);
             const isAttackTarget = selectionModel.attackableTileKeys.has(tileKey);
+            const isSpecialTileTarget = selectionModel.specialActionTileKeys.has(tileKey);
             const isCapturableTarget = capturableIslandKeys.has(tileKey);
             const isSealTarget = sealTargetKeys.has(tileKey);
 
@@ -9775,7 +10328,7 @@
             if (isMoveTarget) {
               tile.classList.add('move-target');
             }
-            if (isAttackTarget) {
+            if (isAttackTarget || isSpecialTileTarget) {
               tile.classList.add('attack-target');
             }
             if (isSealTarget) {
@@ -9791,7 +10344,7 @@
             } else {
               delete tile.dataset.capturableIsland;
             }
-            if (canInteract(state) && (isMoveTarget || isAttackTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
+            if (canInteract(state) && (isMoveTarget || isAttackTarget || isSpecialTileTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
               tile.classList.add('clickable');
             }
             tile.addEventListener('click', (event) => {
@@ -9814,6 +10367,8 @@
                 } else if (tilePickerUnits.length === 1) {
                   handleUnitClick(tilePickerUnits[0]);
                 }
+              } else if (isSpecialTileTarget) {
+                handleTileClick(rowIndex, colIndex);
               } else if (isCapturableTarget) {
                 captureSelectedIsland(rowIndex, colIndex);
               } else if (isMoveTarget) {
@@ -9934,9 +10489,27 @@
               tile.append(structureArea);
             }
 
+            const mineUnit = tileUnits.find((unit) => unit.type === 'mine');
+            if (mineUnit) {
+              const mineArea = document.createElement('div');
+              mineArea.className = 'tile-mine-area';
+
+              const mineChip = document.createElement('div');
+              mineChip.className = 'tile-mine-chip';
+              const mineIcon = createUnitIcon({
+                type: 'mine',
+                owner: mineUnit.owner || 1,
+                size: 'small',
+                alt: 'Mine',
+              });
+              mineChip.append(mineIcon);
+              mineArea.append(mineChip);
+              tile.append(mineArea);
+            }
+
             const unitArea = document.createElement('div');
             unitArea.className = 'tile-unit-area';
-            const displayUnits = tileUnits.filter((unit) => !getUnitRule(unit).isStructure);
+            const displayUnits = tileUnits.filter((unit) => !getUnitRule(unit).isStructure && unit.type !== 'mine');
 
             if (displayUnits.length === 1) {
               const [unit] = displayUnits;
@@ -10143,11 +10716,13 @@
         }
 
         if (unitType === 'destroyer') {
-          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, absorbs incoming damage first for friendly units on its tile, and can buy one-use torpedoes or Tomahawk missiles at a shipyard.');
+          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, and absorbs incoming damage first for friendly units on its tile.');
+          specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 
         if (unitType === 'submarine') {
-          specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, can carry 1 Marine Squad or 1 SEAL Team, and can buy one-use torpedoes or Tomahawk missiles at a shipyard.');
+          specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, and can carry 1 Marine Squad or 1 SEAL Team.');
+          specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 
         if (unitType === 'amphibious') {
@@ -10203,6 +10778,159 @@
         return specialRules.join(' ');
       }
 
+      function setReferenceTab(tab) {
+        activeReferenceTab = tab === 'weapons' ? 'weapons' : 'units';
+        const showingUnits = activeReferenceTab === 'units';
+        unitReferenceTabButton?.classList.toggle('active', showingUnits);
+        weaponReferenceTabButton?.classList.toggle('active', !showingUnits);
+        unitReferenceTabButton?.setAttribute('aria-selected', showingUnits ? 'true' : 'false');
+        weaponReferenceTabButton?.setAttribute('aria-selected', showingUnits ? 'false' : 'true');
+        unitReferenceTabPanel?.classList.toggle('hidden', !showingUnits);
+        weaponReferenceTabPanel?.classList.toggle('hidden', showingUnits);
+      }
+
+      function createWeaponReferenceIcon(src, fallbackText, alt) {
+        const wrap = document.createElement('div');
+        wrap.className = 'weapon-reference-icon';
+
+        if (src) {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = alt;
+          wrap.append(img);
+          return wrap;
+        }
+
+        const fallback = document.createElement('span');
+        fallback.className = 'weapon-reference-icon-fallback';
+        fallback.textContent = fallbackText;
+        wrap.append(fallback);
+        return wrap;
+      }
+
+      function renderWeaponReference() {
+        if (!weaponReferenceList) {
+          return;
+        }
+
+        const weaponCards = [
+          {
+            key: 'torpedo',
+            label: 'Torpedo',
+            subtitle: 'Destroyer / Submarine',
+            iconPath: SPECIAL_WEAPON_ICON_PATHS.torpedo,
+            fallbackText: 'T',
+            stats: [
+              ['Cost', '2'],
+              ['Range', '2'],
+              ['Damage', '2'],
+            ],
+            rules: [
+              'Buy it at the shipyard onto a destroyer or submarine already sitting there.',
+              'Fires only in a straight line across water and cannot pass through land.',
+              'Only naval targets on water can be hit. Aircraft and infantry are never valid targets.',
+              'Ships between you and the target block the shot, but aircraft do not.',
+              'Can hit submarines from the full 2-tile range and never triggers a counterattack.',
+            ],
+          },
+          {
+            key: 'tomahawk',
+            label: 'Tomahawk Missile',
+            subtitle: 'Destroyer / Submarine',
+            iconPath: SPECIAL_WEAPON_ICON_PATHS.tomahawk,
+            fallbackText: 'M',
+            stats: [
+              ['Cost', '5'],
+              ['Range', '5'],
+              ['Damage', '2'],
+            ],
+            rules: [
+              'Buy it at the shipyard onto a destroyer or submarine already sitting there.',
+              'Can fly over land and water, and deals automatic damage without using attack dice.',
+              'Can hit ships, harbors, and towers, but cannot hit aircraft, submarines, or infantry.',
+              'Still follows normal protection on the target tile, like destroyers absorbing damage first.',
+              'Does not trigger a counterattack and is consumed after one shot.',
+            ],
+          },
+          {
+            key: 'mine',
+            label: 'Mine',
+            subtitle: 'Destroyer / Submarine',
+            iconPath: SPECIAL_WEAPON_ICON_PATHS.mine,
+            fallbackText: 'N',
+            stats: [
+              ['Cost', '3'],
+              ['Range', '1'],
+              ['Damage', '3'],
+            ],
+            rules: [
+              'Buy it at the shipyard onto a destroyer or submarine already sitting there.',
+              'Place it onto an adjacent water tile instead of firing it directly at a target.',
+              'It stays there until a non-sub ship enters that tile, then it explodes for 3 automatic damage.',
+              'Aircraft can pass over it safely, submarines ignore it completely, and diagonal movement around it still works normally.',
+              'Mines cannot be attacked, disarmed, or reused once they detonate.',
+            ],
+          },
+        ];
+
+        const cards = weaponCards.map((weapon) => {
+          const card = document.createElement('div');
+          card.className = 'unit-reference-card';
+
+          const top = document.createElement('div');
+          top.className = 'unit-reference-top';
+          top.append(createWeaponReferenceIcon(weapon.iconPath, weapon.fallbackText, weapon.label));
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'unit-reference-title';
+
+          const title = document.createElement('strong');
+          title.textContent = weapon.label;
+
+          const subtitle = document.createElement('span');
+          subtitle.textContent = weapon.subtitle;
+
+          titleWrap.append(title, subtitle);
+          top.append(titleWrap);
+
+          const stats = document.createElement('div');
+          stats.className = 'unit-reference-stats';
+          weapon.stats.forEach(([label, value]) => {
+            const stat = document.createElement('div');
+            stat.className = 'unit-reference-stat';
+
+            const statLabel = document.createElement('strong');
+            statLabel.textContent = label;
+
+            const statValue = document.createElement('span');
+            statValue.textContent = value;
+
+            stat.append(statLabel, statValue);
+            stats.append(stat);
+          });
+
+          const special = document.createElement('div');
+          special.className = 'unit-reference-special';
+
+          const specialTitle = document.createElement('strong');
+          specialTitle.textContent = 'How To Use';
+
+          const list = document.createElement('ul');
+          list.className = 'weapon-reference-rules';
+          weapon.rules.forEach((ruleText) => {
+            const item = document.createElement('li');
+            item.textContent = ruleText;
+            list.append(item);
+          });
+
+          special.append(specialTitle, list);
+          card.append(top, stats, special);
+          return card;
+        });
+
+        weaponReferenceList.replaceChildren(...cards);
+      }
+
       function renderUnitReference() {
         if (!unitReferenceList) {
           return;
@@ -10210,6 +10938,7 @@
 
         if (!currentUnitRules) {
           unitReferenceList.replaceChildren();
+          weaponReferenceList?.replaceChildren();
           return;
         }
 
@@ -10313,6 +11042,7 @@
           });
 
         unitReferenceList.replaceChildren(...cards);
+        renderWeaponReference();
       }
 
       function renderGame(state) {
@@ -10392,6 +11122,14 @@
       captureActionButton.addEventListener('click', () => {
         if (!currentContextAction) {
           showToast('No special action is currently available.');
+          return;
+        }
+        if (
+          currentContextAction.type === 'fire_torpedo' ||
+          currentContextAction.type === 'fire_tomahawk' ||
+          currentContextAction.type === 'place_mine'
+        ) {
+          setPendingSpecialWeaponAction(currentContextAction);
           return;
         }
         executeContextAction(currentContextAction);

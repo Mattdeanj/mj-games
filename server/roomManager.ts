@@ -14,6 +14,7 @@ import {
   loadSealTeam,
   mapData,
   normalizeStructureUnits,
+  placeMine,
   repairCarrierAtShipyard,
   resolveAttack,
   unitRules,
@@ -394,6 +395,7 @@ function createUnitFromRules(
     carryingSealTeamId: undefined,
     torpedoLoaded: false,
     tomahawkLoaded: false,
+    mineLoaded: false,
   };
 }
 
@@ -1382,6 +1384,41 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
+    socket.on('place_mine', (payload: { attackerId?: string; row?: number; col?: number }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Mines can only be placed during the action phase.');
+        return;
+      }
+
+      if (!payload.attackerId || typeof payload.row !== 'number' || typeof payload.col !== 'number') {
+        emitGameError(socket, 'Mine placement target is invalid.');
+        return;
+      }
+
+      const attacker = room.state.units.find((unit) => unit.id === payload.attackerId);
+      if (!attacker || attacker.owner !== player) {
+        emitGameError(socket, 'That mine placement is not available.');
+        return;
+      }
+
+      const nextState = placeMine(payload.attackerId, payload.row, payload.col, room.state);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on('build_unit', (payload: { unitType?: string; atRow?: number; atCol?: number }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
@@ -1402,7 +1439,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (!shipyard || !unitType || !unitRules[unitType] || unitType === 'pirate' || unitType === 'iceberg') {
+      if (!shipyard || !unitType || !unitRules[unitType] || unitType === 'pirate' || unitType === 'iceberg' || unitType === 'mine') {
         emitGameError(socket, 'Unable to build that unit.');
         return;
       }
@@ -1707,6 +1744,64 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.players[player].bank -= 5;
       nextUnit.tomahawkLoaded = true;
       nextState.log.push(`${getPlayerLabel(player)} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('buy_mine', (payload: { unitId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Mines can only be bought during the build phase.');
+        return;
+      }
+
+      if (!shipyard || !payload.unitId) {
+        emitGameError(socket, 'No ship is ready for that mine.');
+        return;
+      }
+
+      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      if (
+        !unit ||
+        unit.owner !== player ||
+        unit.mineLoaded ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine') ||
+        unit.row !== shipyard.row ||
+        unit.col !== shipyard.col
+      ) {
+        emitGameError(socket, 'No destroyer or submarine at your shipyard can take that mine.');
+        return;
+      }
+
+      if (room.state.players[player].bank < 3) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+
+      const nextState = cloneGameState(room.state);
+      const nextUnit = nextState.units.find((candidate) => candidate.id === payload.unitId);
+      if (!nextUnit) {
+        emitGameError(socket, 'That ship is no longer available.');
+        return;
+      }
+
+      nextState.players[player].bank -= 3;
+      nextUnit.mineLoaded = true;
+      nextState.log.push(`${getPlayerLabel(player)} loaded a mine onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
 
       persistRoomState(roomId, nextState);
       room.state = nextState;

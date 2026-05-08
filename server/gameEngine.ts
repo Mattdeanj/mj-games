@@ -142,6 +142,7 @@ export function createUnitFromRules(
     carryingSealTeamId: undefined,
     torpedoLoaded: false,
     tomahawkLoaded: false,
+    mineLoaded: false,
   };
 }
 
@@ -942,7 +943,7 @@ export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   const rule = unitRules[attacker.type];
   const targetRule = unitRules[target.type];
 
-  if (attacker.type === 'iceberg' || target.type === 'iceberg') {
+  if (attacker.type === 'iceberg' || target.type === 'iceberg' || target.type === 'mine') {
     return false;
   }
 
@@ -1039,6 +1040,15 @@ function canUnitUseTomahawk(unit: Unit): boolean {
   );
 }
 
+function canUnitUseMine(unit: Unit): boolean {
+  return Boolean(
+    unit &&
+      unit.mineLoaded &&
+      (unit.type === 'destroyer' || unit.type === 'submarine') &&
+      !unit.attackedThisTurn,
+  );
+}
+
 function isWaterTile(state: GameState, row: number, col: number): boolean {
   return Boolean(state.grid?.[row]?.[col] === 0);
 }
@@ -1067,6 +1077,15 @@ function isStraightLineTorpedoShot(attacker: Unit, target: Unit, state: GameStat
     const col = attacker.col + colStep * index;
     if (!isWaterTile(state, row, col)) {
       return false;
+    }
+
+    if (index < distance) {
+      const blockingSurfaceUnit = getTileUnits(state, row, col).some(
+        (unit) => !unit.isAircraft && !unit.dockedOnCarrierId,
+      );
+      if (blockingSurfaceUnit) {
+        return false;
+      }
     }
   }
 
@@ -1103,6 +1122,65 @@ function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): 
   }
 
   return manhattanDistance(attacker.row, attacker.col, target.row, target.col) <= 5;
+}
+
+function canPlaceMineAt(attacker: Unit, row: number, col: number, state: GameState): boolean {
+  if (!canUnitUseMine(attacker)) {
+    return false;
+  }
+
+  if (manhattanDistance(attacker.row, attacker.col, row, col) !== 1) {
+    return false;
+  }
+
+  if (!isWaterTile(state, row, col)) {
+    return false;
+  }
+
+  const occupants = getTileUnits(state, row, col);
+  return occupants.every((unit) => unit.isAircraft);
+}
+
+function chooseMineTriggerUnit(units: Unit[]): Unit | undefined {
+  const surfaceShips = units.filter(
+    (unit) => !unit.isAircraft && unit.type !== 'submarine' && unit.type !== 'mine',
+  );
+  return surfaceShips.find((unit) => unit.type === 'destroyer') ?? surfaceShips[0];
+}
+
+function resolveMineTriggerAtTile(
+  state: GameState,
+  row: number,
+  col: number,
+  enteringUnits: Unit[],
+): void {
+  const mine = getTileUnits(state, row, col).find((unit) => unit.type === 'mine');
+  if (!mine) {
+    return;
+  }
+
+  const triggerUnit = chooseMineTriggerUnit(enteringUnits);
+  if (!triggerUnit) {
+    return;
+  }
+
+  triggerUnit.hp -= 3;
+  mine.hp = 0;
+  state.log.push(
+    `A mine at (${row}, ${col}) exploded under Player ${triggerUnit.owner} ${triggerUnit.type} for 3 damage.`,
+  );
+
+  const destroyedTargetId = triggerUnit.id;
+  const destroyedMineOwner = mine.owner;
+  removeDestroyedUnits(state);
+
+  if (
+    triggerUnit.owner === 3 &&
+    !state.units.some((unit) => unit.id === destroyedTargetId) &&
+    isPlayerNumber(destroyedMineOwner)
+  ) {
+    awardPirateKillPoint(state, destroyedMineOwner);
+  }
 }
 
 function getCounterattackDice(unit: Unit): number {
@@ -1331,6 +1409,7 @@ export function applyMove(
   }
 
   const postMoveState = movement.applyPostMoveEffects(nextState, units, mapData);
+  resolveMineTriggerAtTile(postMoveState, row, col, units);
   resolveSealPickup(postMoveState, units);
   resolveMarineEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
@@ -1848,6 +1927,36 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
 
   updateWinner(nextState);
   logHillControlTransition(previousState, nextState);
+  return nextState;
+}
+
+export function placeMine(attackerId: string, row: number, col: number, state: GameState): GameState {
+  const nextState = cloneGameState(state);
+  const attacker = nextState.units.find((unit) => unit.id === attackerId);
+
+  if (!attacker || nextState.winner) {
+    return nextState;
+  }
+
+  if (!canPlaceMineAt(attacker, row, col, nextState)) {
+    return nextState;
+  }
+
+  const mine = createUnitFromRules(nextState, attacker.owner, 'mine', row, col, true);
+  mine.hasActed = true;
+  mine.movedThisTurn = true;
+  mine.attackedThisTurn = true;
+  nextState.units.push(mine);
+
+  attacker.mineLoaded = false;
+  attacker.attackedThisTurn = true;
+  attacker.hasActed = Boolean(attacker.movedThisTurn);
+
+  nextState.log.push(
+    `Player ${attacker.owner} placed a mine from ${attacker.type} at (${row}, ${col}).`,
+  );
+
+  updateWinner(nextState);
   return nextState;
 }
 

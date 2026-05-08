@@ -71,6 +71,11 @@
     "counterattackDice": 0,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
+  "mine": {
+    "hp": 99, "move": 0, "range": 0, "attackDice": 0, "cost": 0,
+    "counterattackDice": 0,
+    "isStructure": true, "terrainAllowed": ["water"]
+  },
   "seal": {
     "hp": 1, "move": 2, "range": 1, "attackDice": 2, "cost": 7,
     "counterattackDice": 0,

@@ -208,11 +208,14 @@
     const group = normalizeGroup(unitOrGroup);
     const movingIds = new Set(group.map((unit) => unit.id));
     const occupants = getTileUnits(state, row, col).filter((unit) => !movingIds.has(unit.id));
+    const nonMineOccupants = occupants.filter((unit) => unit.type !== 'mine');
 
     return {
       occupants,
-      enemyOccupants: occupants.filter((unit) => unit.owner !== group[0].owner),
-      friendlyOccupants: occupants.filter((unit) => unit.owner === group[0].owner),
+      nonMineOccupants,
+      enemyOccupants: nonMineOccupants.filter((unit) => unit.owner !== group[0].owner),
+      friendlyOccupants: nonMineOccupants.filter((unit) => unit.owner === group[0].owner),
+      mineOccupants: occupants.filter((unit) => unit.type === 'mine'),
     };
   }
 
