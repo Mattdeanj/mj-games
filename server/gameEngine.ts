@@ -1465,7 +1465,9 @@ export function getValidMoves(unitOrGroup: Unit | Unit[], state: GameState): [nu
 }
 
 export function repairCarrierAtShipyard(state: GameState, player: 1 | 2): GameState {
-  const shipyard = mapData.shipyards.find((candidate) => candidate.player === player);
+  const shipyard =
+    state.shipyards?.find((candidate) => candidate.player === player) ||
+    mapData.shipyards.find((candidate) => candidate.player === player);
 
   if (state.phase !== 'build') {
     throw new Error('Carrier repairs are only available during the build phase.');

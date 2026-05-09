@@ -1100,19 +1100,30 @@ function getBuildAnchorForPlayer(
 
 function getUnitAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
+  const rangeAura = state?.units.some(
+    (candidate) =>
+      candidate.owner === unit.owner &&
+      candidate.hp > 0 &&
+      candidate.type === 'frigate' &&
+      candidate.row === unit.row &&
+      candidate.col === unit.col,
+  ) ? 1 : 0;
 
   if (unit.type === 'amphibious' && target && state) {
     const targetTerrain = state.grid[target.row]?.[target.col] === 1 ? 'island' : 'water';
-    return targetTerrain === 'island'
+    return (targetTerrain === 'island'
       ? rule?.landAttackRange ?? 0
-      : rule?.waterAttackRange ?? 0;
+      : rule?.waterAttackRange ?? 0) + rangeAura;
   }
 
-  return rule?.range ?? 0;
+  return (rule?.range ?? 0) + rangeAura;
 }
 
 function getUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
+  const grantsConvoyAttackBonus =
+    unit.convoyAttackBonus &&
+    ['carrier', 'destroyer', 'frigate', 'submarine', 'amphibious'].includes(unit.type);
 
   if (unit.type === 'amphibious') {
     if (target && state) {
@@ -1125,7 +1136,12 @@ function getUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number
     return Math.max(rule?.landAttackDice ?? 0, rule?.waterAttackDice ?? 0);
   }
 
-  return rule?.attackDice ?? 0;
+  let attackDice = rule?.attackDice ?? 0;
+  if (grantsConvoyAttackBonus) {
+    attackDice += 1;
+  }
+
+  return attackDice;
 }
 
 function broadcastState(
