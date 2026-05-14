@@ -58,6 +58,11 @@ type RoomRow = {
   game_state: string;
 };
 
+type RoomStatusRow = {
+  id: string;
+  status: string;
+};
+
 type AuthenticatedSocket = Socket & {
   userId?: number;
   username?: string;
@@ -327,9 +332,42 @@ const roomMap = new Map<string, RoomRecord>();
 const roomPlayersMap = new Map<string, RoomPlayers>();
 const socketToRoom = new Map<string, string>();
 
+const NAVY_ROOM_NAMES = Object.freeze([
+  'SEAL TEAM SIX',
+  'BLUE ANGELS',
+  'ANCHORS AWEIGH',
+  'MIDNIGHT TIDE',
+  'SILENT SERVICE',
+  'IRON ANCHOR',
+  'DEEP HORIZON',
+  'GHOST FLEET',
+  'ADMIRALS QUARTERS',
+  'OCEAN VENTURE',
+  'TRIDENT STORM',
+  'BATTLE GROUP ONE',
+  'CARRIER STRIKE',
+  'MIGHTY MARINER',
+  'SEA WOLF PACK',
+  'HARBOR WATCH',
+  'FREEDOM WAKE',
+  'PACIFIC SHIELD',
+  'NORTH STAR',
+  'GREYHOUND',
+  'TITAN HARBOR',
+  'VALOR POINT',
+  'STEEL OCEAN',
+  'THUNDER WAKE',
+  'AEGIS LINE',
+  'ATLANTIC SPEAR',
+]);
+
 const selectRoomStmt = db.prepare(
   'SELECT id, player1_id, player2_id, game_state FROM rooms WHERE id = ?',
 ) as { get: (roomId: string) => RoomRow | undefined };
+
+const selectRoomStatusStmt = db.prepare(
+  'SELECT id, status FROM rooms WHERE id = ?',
+) as { get: (roomId: string) => RoomStatusRow | undefined };
 
 const insertRoomStmt = db.prepare(`
   INSERT INTO rooms (id, player1_id, player2_id, game_state, status, winner)
@@ -342,6 +380,21 @@ const insertRoomStmt = db.prepare(`
     gameState: string,
     status: string,
     winner: number | null,
+  ) => { changes?: number };
+};
+
+const resetFinishedRoomStmt = db.prepare(`
+  UPDATE rooms
+  SET player1_id = ?, player2_id = ?, game_state = ?, status = ?, winner = ?, updated_at = datetime('now')
+  WHERE id = ?
+`) as {
+  run: (
+    player1Id: number | null,
+    player2Id: number | null,
+    gameState: string,
+    status: string,
+    winner: number | null,
+    roomId: string,
   ) => { changes?: number };
 };
 
@@ -376,20 +429,47 @@ const selectUsernameByIdStmt = db.prepare(
   'SELECT username FROM users WHERE id = ?',
 ) as { get: (id: number) => { username: string } | undefined };
 
+export function endRoomForUser(io: SocketIOServer, roomId: string, userId: number): boolean {
+  const row = selectRoomStmt.get(roomId);
+  if (!row || (row.player1_id !== userId && row.player2_id !== userId)) {
+    return false;
+  }
+
+  const loadedRoom = roomMap.get(roomId);
+  const persistedState = loadedRoom?.state ? JSON.stringify(loadedRoom.state) : row.game_state;
+  const winner = loadedRoom?.state?.winner ?? null;
+
+  updateRoomStateStmt.run(persistedState, 'finished', winner, roomId);
+
+  const room = roomMap.get(roomId);
+  if (room) {
+    const socketIds = [room.sockets[1], room.sockets[2]].filter((socketId): socketId is string => Boolean(socketId));
+    socketIds.forEach((socketId) => {
+      socketToRoom.delete(socketId);
+      const liveSocket = io.sockets.sockets.get(socketId);
+      liveSocket?.leave(roomId);
+      io.to(socketId).emit('room_closed', { roomId });
+    });
+    roomMap.delete(roomId);
+    roomPlayersMap.delete(roomId);
+  }
+
+  return true;
+}
+
+function normalizeRoomName(value: string | undefined | null): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+}
+
 export function generateRoomId(): string {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-
-  while (true) {
-    let candidate = '';
-
-    for (let index = 0; index < 6; index += 1) {
-      candidate += alphabet[Math.floor(Math.random() * alphabet.length)];
-    }
-
-    if (!roomMap.has(candidate) && !selectRoomStmt.get(candidate)) {
+  for (const candidate of NAVY_ROOM_NAMES) {
+    const existing = selectRoomStatusStmt.get(candidate);
+    if (!existing || existing.status === 'finished') {
       return candidate;
     }
   }
+
+  throw new Error('All Navy room names are currently in use. End or finish an online game before creating a new one.');
 }
 
 function getSocketAuth(socket: Socket): { userId: number; username: string } | null {
@@ -1217,9 +1297,25 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const requestedRoomId = payload.roomId?.trim().toUpperCase();
-      const roomId = requestedRoomId && requestedRoomId.length > 0 ? requestedRoomId : generateRoomId();
-      const loaded = loadRoom(roomId);
+      const requestedRoomId = normalizeRoomName(payload.roomId);
+      let roomId: string;
+      try {
+        roomId = requestedRoomId && requestedRoomId.length > 0 ? requestedRoomId : generateRoomId();
+      } catch (error) {
+        emitGameError(socket, error instanceof Error ? error.message : 'Unable to create room.');
+        return;
+      }
+
+      const roomStatus = selectRoomStatusStmt.get(roomId);
+      const loaded =
+        roomStatus && roomStatus.status !== 'finished'
+          ? loadRoom(roomId)
+          : null;
+
+      if (requestedRoomId && requestedRoomId.length > 0 && !loaded) {
+        emitGameError(socket, roomStatus?.status === 'finished' ? 'That room name is no longer active.' : 'Room not found.');
+        return;
+      }
 
       if (!loaded) {
         let state: GameState;
@@ -1239,7 +1335,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         };
         const players: RoomPlayers = { 1: auth.userId };
 
-        insertRoomStmt.run(roomId, auth.userId, null, JSON.stringify(state), 'waiting', null);
+        if (roomStatus?.status === 'finished') {
+          resetFinishedRoomStmt.run(auth.userId, null, JSON.stringify(state), 'waiting', null, roomId);
+        } else {
+          insertRoomStmt.run(roomId, auth.userId, null, JSON.stringify(state), 'waiting', null);
+        }
         roomMap.set(roomId, room);
         roomPlayersMap.set(roomId, players);
         socketToRoom.set(socket.id, roomId);

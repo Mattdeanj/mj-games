@@ -150,6 +150,22 @@ function createInMemoryDb(): DatabaseLike {
       };
     }
 
+    if (normalized === 'SELECT id, status FROM rooms WHERE id = ?') {
+      return {
+        get: (roomId: string) => {
+          const room = rooms.find((candidate) => candidate.id === roomId);
+          if (!room) {
+            return undefined;
+          }
+
+          return {
+            id: room.id,
+            status: room.status,
+          };
+        },
+      };
+    }
+
     if (
       normalized ===
       'INSERT INTO rooms (id, player1_id, player2_id, game_state, status, winner) VALUES (?, ?, ?, ?, ?, ?)'
@@ -198,6 +214,35 @@ function createInMemoryDb(): DatabaseLike {
 
           room.player1_id = player1Id;
           room.player2_id = player2Id;
+          room.status = status;
+          room.winner = winner;
+          room.updated_at = nowIso();
+          return { changes: 1 };
+        },
+      };
+    }
+
+    if (
+      normalized ===
+      'UPDATE rooms SET player1_id = ?, player2_id = ?, game_state = ?, status = ?, winner = ?, updated_at = datetime(\'now\') WHERE id = ?'
+    ) {
+      return {
+        run: (
+          player1Id: number | null,
+          player2Id: number | null,
+          gameState: string,
+          status: string,
+          winner: number | null,
+          roomId: string,
+        ) => {
+          const room = rooms.find((candidate) => candidate.id === roomId);
+          if (!room) {
+            return { changes: 0 };
+          }
+
+          room.player1_id = player1Id;
+          room.player2_id = player2Id;
+          room.game_state = gameState;
           room.status = status;
           room.winner = winner;
           room.updated_at = nowIso();

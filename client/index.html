@@ -820,6 +820,16 @@
         right: 0;
       }
 
+      .bank-slot.player-3 {
+        left: 50%;
+        transform: translateX(-135%);
+      }
+
+      .bank-slot.player-4 {
+        left: 50%;
+        transform: translateX(35%);
+      }
+
       .bank-card strong {
         display: block;
         margin-bottom: 4px;
@@ -965,8 +975,28 @@
           linear-gradient(180deg, #619f54 0%, var(--island) 100%);
       }
 
+      .tile.island.owned-team-green {
+        --tile-base-background:
+          linear-gradient(0deg, rgba(31, 133, 76, 0.34), rgba(31, 133, 76, 0.34)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+        background:
+          linear-gradient(0deg, rgba(31, 133, 76, 0.34), rgba(31, 133, 76, 0.34)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+      }
+
+      .tile.island.owned-team-red {
+        --tile-base-background:
+          linear-gradient(0deg, rgba(174, 45, 45, 0.34), rgba(174, 45, 45, 0.34)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+        background:
+          linear-gradient(0deg, rgba(174, 45, 45, 0.34), rgba(174, 45, 45, 0.34)),
+          linear-gradient(180deg, #619f54 0%, var(--island) 100%);
+      }
+
       .tile.island.frozen-island.owned-team-black,
-      .tile.island.frozen-island.owned-team-grey {
+      .tile.island.frozen-island.owned-team-grey,
+      .tile.island.frozen-island.owned-team-green,
+      .tile.island.frozen-island.owned-team-red {
         --tile-base-background: linear-gradient(180deg, #f7fdff 0%, #dceff8 100%);
         background: linear-gradient(180deg, #f7fdff 0%, #dceff8 100%);
       }
@@ -1025,6 +1055,20 @@
           linear-gradient(0deg, rgba(128, 128, 128, 0.44), rgba(128, 128, 128, 0.44)),
           var(--tile-base-background);
         border-color: rgba(128, 128, 128, 0.95);
+      }
+
+      .tile.capturable-team-green {
+        background:
+          linear-gradient(0deg, rgba(31, 133, 76, 0.44), rgba(31, 133, 76, 0.44)),
+          var(--tile-base-background);
+        border-color: rgba(31, 133, 76, 0.95);
+      }
+
+      .tile.capturable-team-red {
+        background:
+          linear-gradient(0deg, rgba(174, 45, 45, 0.44), rgba(174, 45, 45, 0.44)),
+          var(--tile-base-background);
+        border-color: rgba(174, 45, 45, 0.95);
       }
 
       .tile.clickable {
@@ -1149,6 +1193,14 @@
         background: rgba(128, 128, 128, 0.78);
       }
 
+      .marker.team-green {
+        background: rgba(31, 133, 76, 0.86);
+      }
+
+      .marker.team-red {
+        background: rgba(174, 45, 45, 0.86);
+      }
+
       .marker.team-pirate {
         background: rgba(145, 51, 26, 0.84);
       }
@@ -1259,7 +1311,9 @@
       }
 
       .unit-chip.team-black,
-      .unit-chip.team-grey {
+      .unit-chip.team-grey,
+      .unit-chip.team-green,
+      .unit-chip.team-red {
         border: none;
         background: transparent;
       }
@@ -1304,6 +1358,16 @@
       .tile-group-button.team-grey {
         background: rgba(128, 128, 128, 0.5);
         border-color: rgba(128, 128, 128, 0.7);
+      }
+
+      .tile-group-button.team-green {
+        background: rgba(31, 133, 76, 0.5);
+        border-color: rgba(31, 133, 76, 0.72);
+      }
+
+      .tile-group-button.team-red {
+        background: rgba(174, 45, 45, 0.5);
+        border-color: rgba(174, 45, 45, 0.72);
       }
 
       .tile-group-button.team-pirate {
@@ -1364,6 +1428,14 @@
         max-height: 100%;
         object-fit: contain;
         display: block;
+      }
+
+      .unit-icon.team-green {
+        filter: sepia(1) saturate(6.4) hue-rotate(78deg) brightness(0.9);
+      }
+
+      .unit-icon.team-red {
+        filter: sepia(1) saturate(7.2) hue-rotate(325deg) brightness(0.92);
       }
 
       .unit-icon-normal {
@@ -1659,6 +1731,16 @@
         border-color: rgba(128, 128, 128, 0.5);
       }
 
+      .picker-unit-button.team-green {
+        background: rgba(31, 133, 76, 0.72);
+        border-color: rgba(31, 133, 76, 0.56);
+      }
+
+      .picker-unit-button.team-red {
+        background: rgba(174, 45, 45, 0.72);
+        border-color: rgba(174, 45, 45, 0.56);
+      }
+
       .picker-unit-button.team-pirate {
         background: rgba(145, 51, 26, 0.74);
         border-color: rgba(145, 51, 26, 0.56);
@@ -1751,6 +1833,10 @@
       .hint {
         font-size: 0.92rem;
         color: var(--muted);
+      }
+
+      .hidden {
+        display: none !important;
       }
 
       #game-rules-button,
@@ -2354,7 +2440,117 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 4: CPU Difficulty</strong>
+                    <strong>Step 4: Local Player Count</strong>
+                    <span>Phase 1 adds local hot-seat support for up to four players.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="local-player-count-2">
+                      <input id="local-player-count-2" type="radio" name="local-player-count" value="2" />
+                      <span class="layout-option-copy">
+                        <strong>2 Players</strong>
+                        <small>Standard two-fleet match.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-player-count-3">
+                      <input id="local-player-count-3" type="radio" name="local-player-count" value="3" />
+                      <span class="layout-option-copy">
+                        <strong>3 Players</strong>
+                        <small>Add a green fleet at the top-center shipyard.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-player-count-4">
+                      <input id="local-player-count-4" type="radio" name="local-player-count" value="4" />
+                      <span class="layout-option-copy">
+                        <strong>4 Players</strong>
+                        <small>Add green and red fleets at the top and bottom shipyards.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 5: Team Setup</strong>
+                    <span>For 3- and 4-player local games, choose whether fleets stand alone or share a side.</span>
+                  </div>
+                  <div id="local-team-mode-controls" class="layout-option-list">
+                    <label class="layout-option" for="local-team-mode-ffa">
+                      <input id="local-team-mode-ffa" type="radio" name="local-team-mode" value="ffa" />
+                      <span class="layout-option-copy">
+                        <strong>Free For All</strong>
+                        <small>Every fleet fights for itself.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p12-vs-p3">
+                      <input id="local-team-mode-p12-vs-p3" type="radio" name="local-team-mode" value="p12_vs_p3" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 2 vs 3</strong>
+                        <small>Black and Grey share a win against Green.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p13-vs-p2">
+                      <input id="local-team-mode-p13-vs-p2" type="radio" name="local-team-mode" value="p13_vs_p2" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 3 vs 2</strong>
+                        <small>Black and Green team up against Grey.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p23-vs-p1">
+                      <input id="local-team-mode-p23-vs-p1" type="radio" name="local-team-mode" value="p23_vs_p1" />
+                      <span class="layout-option-copy">
+                        <strong>Players 2 &amp; 3 vs 1</strong>
+                        <small>Grey and Green team up against Black.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p12-vs-p34">
+                      <input id="local-team-mode-p12-vs-p34" type="radio" name="local-team-mode" value="p12_vs_p34" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 2 vs 3 &amp; 4</strong>
+                        <small>Classic two-side fleet battle.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p13-vs-p24">
+                      <input id="local-team-mode-p13-vs-p24" type="radio" name="local-team-mode" value="p13_vs_p24" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 3 vs 2 &amp; 4</strong>
+                        <small>Diagonal alliance across the board.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p14-vs-p23">
+                      <input id="local-team-mode-p14-vs-p23" type="radio" name="local-team-mode" value="p14_vs_p23" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 4 vs 2 &amp; 3</strong>
+                        <small>Cross-map alliance with flanking pressure.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p234-vs-p1">
+                      <input id="local-team-mode-p234-vs-p1" type="radio" name="local-team-mode" value="p234_vs_p1" />
+                      <span class="layout-option-copy">
+                        <strong>Players 2, 3 &amp; 4 vs 1</strong>
+                        <small>Three fleets try to bring down Black.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p134-vs-p2">
+                      <input id="local-team-mode-p134-vs-p2" type="radio" name="local-team-mode" value="p134_vs_p2" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1, 3 &amp; 4 vs 2</strong>
+                        <small>Grey stands alone against the rest.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p124-vs-p3">
+                      <input id="local-team-mode-p124-vs-p3" type="radio" name="local-team-mode" value="p124_vs_p3" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1, 2 &amp; 4 vs 3</strong>
+                        <small>Green must survive a three-fleet siege.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p123-vs-p4">
+                      <input id="local-team-mode-p123-vs-p4" type="radio" name="local-team-mode" value="p123_vs_p4" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1, 2 &amp; 3 vs 4</strong>
+                        <small>Red stands alone at the southern shipyard.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 6: CPU Difficulty</strong>
                     <span>Used only when the opponent is set to CPU.</span>
                   </div>
                   <div class="layout-option-list">
@@ -2390,18 +2586,18 @@
               </div>
 
               <div id="share-room-box" class="room-code" style="display: none">
-                <strong>Share this code</strong>
+                <strong>Share this name</strong>
                 <span id="share-room-code"></span>
               </div>
 
               <div>
-                <div class="section-label">Join by Code</div>
+                <div class="section-label">Join by Name</div>
                 <div class="form-grid">
                   <input
                     id="join-room-input"
                     type="text"
-                    maxlength="6"
-                    placeholder="Enter room code"
+                    maxlength="28"
+                    placeholder="Enter room name"
                     style="text-transform: uppercase"
                   />
                   <div class="button-row">
@@ -2457,6 +2653,26 @@
                   <div class="bank-phase-row">
                     <span id="player2-action-phase" class="phase-chip">Action</span>
                     <span id="player2-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+                <div class="bank-slot player-3">
+                  <div id="player3-bank-card" class="bank-card">
+                    <strong>Green Bank</strong>
+                    <span id="player3-bank-label">0</span>
+                  </div>
+                  <div class="bank-phase-row">
+                    <span id="player3-action-phase" class="phase-chip">Action</span>
+                    <span id="player3-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+                <div class="bank-slot player-4">
+                  <div id="player4-bank-card" class="bank-card">
+                    <strong>Red Bank</strong>
+                    <span id="player4-bank-label">0</span>
+                  </div>
+                  <div class="bank-phase-row">
+                    <span id="player4-action-phase" class="phase-chip">Action</span>
+                    <span id="player4-build-phase" class="phase-chip">Build</span>
                   </div>
                 </div>
               </div>
@@ -2669,13 +2885,19 @@
       const TEAM_NAMES = {
         1: 'Black',
         2: 'Grey',
-        3: 'Pirates',
+        3: 'Green',
+        4: 'Red',
+        pirate: 'Pirates',
+        neutral: 'Neutral',
       };
 
       const TEAM_CLASSES = {
         1: 'team-black',
         2: 'team-grey',
-        3: 'team-pirate',
+        3: 'team-green',
+        4: 'team-red',
+        pirate: 'team-pirate',
+        neutral: '',
         engineer: 'team-engineer',
       };
 
@@ -2717,9 +2939,11 @@
           dock: withBasePath('/client/assets/units/grey/dock-tight-v2.png'),
           tower: withBasePath('/client/assets/units/grey/tower-tight-v2.png'),
         },
-        3: {
-          iceberg: withBasePath('/client/assets/units/black/iceberg-tight-v2.png'),
+        pirate: {
           pirate: withBasePath('/client/assets/units/black/pirate-tight-v2.png'),
+        },
+        neutral: {
+          iceberg: withBasePath('/client/assets/units/black/iceberg-tight-v2.png'),
         },
       };
 
@@ -2744,7 +2968,11 @@
       }
 
       function getUnitIconPath(type, owner) {
-        return UNIT_ICON_PATHS[owner]?.[type] || UNIT_ICON_PATHS[1]?.[type] || null;
+        const ownerKey =
+          owner === 3 || owner === 4
+            ? 1
+            : owner;
+        return UNIT_ICON_PATHS[ownerKey]?.[type] || UNIT_ICON_PATHS[1]?.[type] || null;
       }
 
       function createUnitIcon(options) {
@@ -2756,7 +2984,7 @@
         if (!iconPath) {
           // Fallback for submarines or missing icons
           const fallback = document.createElement('span');
-          fallback.className = 'unit-icon-fallback';
+          fallback.className = `unit-icon-fallback ${getTeamClass(owner)}`.trim();
           fallback.textContent = UNIT_ABBREVIATIONS[type] || type;
           return fallback;
         }
@@ -2764,12 +2992,12 @@
         const img = document.createElement('img');
         img.src = iconPath;
         img.alt = alt || `${UNIT_LABELS[type] || type}`;
-        img.className = `unit-icon unit-icon-${size}${emphasizedShipTypes.has(type) ? ' unit-icon-naval-large' : ''}${aircraftSizingTypes.has(type) ? ` unit-icon-aircraft-${type}` : ''}`;
+        img.className = `unit-icon unit-icon-${size} ${getTeamClass(owner)}${emphasizedShipTypes.has(type) ? ' unit-icon-naval-large' : ''}${aircraftSizingTypes.has(type) ? ` unit-icon-aircraft-${type}` : ''}`.trim();
 
         // Add error handler for fallback
         img.onerror = () => {
           const fallback = document.createElement('span');
-          fallback.className = 'unit-icon-fallback';
+          fallback.className = `unit-icon-fallback ${getTeamClass(owner)}`.trim();
           fallback.textContent = UNIT_ABBREVIATIONS[type] || type;
           img.replaceWith(fallback);
         };
@@ -2829,6 +3057,11 @@
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
       const opponentTypeHumanRadio = document.getElementById('opponent-type-human');
       const opponentTypeCpuRadio = document.getElementById('opponent-type-cpu');
+      const localPlayerCount2Radio = document.getElementById('local-player-count-2');
+      const localPlayerCount3Radio = document.getElementById('local-player-count-3');
+      const localPlayerCount4Radio = document.getElementById('local-player-count-4');
+      const localTeamModeControls = document.getElementById('local-team-mode-controls');
+      const localTeamModeRadios = Array.from(document.querySelectorAll('input[name="local-team-mode"]'));
       const cpuDifficultyEasyRadio = document.getElementById('cpu-difficulty-easy');
       const cpuDifficultyMediumRadio = document.getElementById('cpu-difficulty-medium');
       const cpuDifficultyHardRadio = document.getElementById('cpu-difficulty-hard');
@@ -2859,12 +3092,26 @@
       const hillStatusLabel = document.getElementById('hill-status-label');
       const player1BankCard = document.getElementById('player1-bank-card');
       const player2BankCard = document.getElementById('player2-bank-card');
+      const player3BankCard = document.getElementById('player3-bank-card');
+      const player4BankCard = document.getElementById('player4-bank-card');
       const player1BankLabel = document.getElementById('player1-bank-label');
       const player2BankLabel = document.getElementById('player2-bank-label');
+      const player3BankLabel = document.getElementById('player3-bank-label');
+      const player4BankLabel = document.getElementById('player4-bank-label');
       const player1ActionPhase = document.getElementById('player1-action-phase');
       const player1BuildPhase = document.getElementById('player1-build-phase');
       const player2ActionPhase = document.getElementById('player2-action-phase');
       const player2BuildPhase = document.getElementById('player2-build-phase');
+      const player3ActionPhase = document.getElementById('player3-action-phase');
+      const player3BuildPhase = document.getElementById('player3-build-phase');
+      const player4ActionPhase = document.getElementById('player4-action-phase');
+      const player4BuildPhase = document.getElementById('player4-build-phase');
+      const playerBankViews = {
+        1: { card: player1BankCard, label: player1BankLabel, action: player1ActionPhase, build: player1BuildPhase },
+        2: { card: player2BankCard, label: player2BankLabel, action: player2ActionPhase, build: player2BuildPhase },
+        3: { card: player3BankCard, label: player3BankLabel, action: player3ActionPhase, build: player3BuildPhase },
+        4: { card: player4BankCard, label: player4BankLabel, action: player4ActionPhase, build: player4BuildPhase },
+      };
       const boardGrid = document.getElementById('board-grid');
       const gameRulesButton = document.getElementById('game-rules-button');
       const gameSettingsButton = document.getElementById('game-settings-button');
@@ -2903,7 +3150,7 @@
       let pendingJoinRoomId = null;
       let pendingJoinSettings = null;
       let currentGameState = null;
-      let currentPlayerNames = { 1: null, 2: null };
+      let currentPlayerNames = { 1: null, 2: null, 3: null, 4: null };
       let currentMapData = null;
       let currentConfig = null;
       let currentUnitRules = null;
@@ -2924,11 +3171,34 @@
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
-      const LOCAL_PLAYER_NAMES = { 1: 'Local Player 1', 2: 'Local Player 2' };
+      const LOCAL_PLAYER_NAMES = {
+        1: 'Local Player 1',
+        2: 'Local Player 2',
+        3: 'Local Player 3',
+        4: 'Local Player 4',
+      };
       const LOCAL_CPU_PLAYER_NAMES = {
-        easy: { 1: 'Local Player 1', 2: 'CPU Easy' },
-        medium: { 1: 'Local Player 1', 2: 'CPU Medium' },
-        hard: { 1: 'Local Player 1', 2: 'CPU Hard' },
+        easy: { 1: 'Local Player 1', 2: 'CPU Easy', 3: 'Local Player 3', 4: 'Local Player 4' },
+        medium: { 1: 'Local Player 1', 2: 'CPU Medium', 3: 'Local Player 3', 4: 'Local Player 4' },
+        hard: { 1: 'Local Player 1', 2: 'CPU Hard', 3: 'Local Player 3', 4: 'Local Player 4' },
+      };
+      const LOCAL_TEAM_MODES_BY_PLAYER_COUNT = {
+        2: ['ffa'],
+        3: ['ffa', 'p12_vs_p3', 'p13_vs_p2', 'p23_vs_p1'],
+        4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p14_vs_p23', 'p234_vs_p1', 'p134_vs_p2', 'p124_vs_p3', 'p123_vs_p4'],
+      };
+      const LOCAL_TEAM_ASSIGNMENTS = {
+        ffa: { 1: 1, 2: 2, 3: 3, 4: 4 },
+        p12_vs_p3: { 1: 1, 2: 1, 3: 2 },
+        p13_vs_p2: { 1: 1, 3: 1, 2: 2 },
+        p23_vs_p1: { 2: 1, 3: 1, 1: 2 },
+        p12_vs_p34: { 1: 1, 2: 1, 3: 2, 4: 2 },
+        p13_vs_p24: { 1: 1, 3: 1, 2: 2, 4: 2 },
+        p14_vs_p23: { 1: 1, 4: 1, 2: 2, 3: 2 },
+        p234_vs_p1: { 2: 1, 3: 1, 4: 1, 1: 2 },
+        p134_vs_p2: { 1: 1, 3: 1, 4: 1, 2: 2 },
+        p124_vs_p3: { 1: 1, 2: 1, 4: 1, 3: 2 },
+        p123_vs_p4: { 1: 1, 2: 1, 3: 1, 4: 2 },
       };
       const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
         boardLayoutMode: 'random',
@@ -2939,6 +3209,8 @@
         customIslandCells: [],
         opponentType: 'human',
         cpuDifficulty: 'medium',
+        localPlayerCount: 2,
+        localTeamMode: 'ffa',
       });
 
       function handleReferenceTabInteraction(event) {
@@ -3055,7 +3327,7 @@
             cpuTurnTimer = null;
           }
           cpuThinking = false;
-          currentPlayerNames = { 1: null, 2: null };
+          currentPlayerNames = { 1: null, 2: null, 3: null, 4: null };
           formattedLogEntries = [];
           reportQueue = [];
           selectedConvoyUnitIds = null;
@@ -3102,12 +3374,94 @@
         return isLocalMode() && localOpponentType === 'cpu';
       }
 
-      function getLocalPlayerNamesForSettings(opponentType = localOpponentType, difficulty = localCpuDifficulty) {
-        if (opponentType === 'cpu') {
+      function getNormalizedLocalPlayerCount(settings = gameSetupSettings) {
+        return settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4 ? settings.localPlayerCount : 2;
+      }
+
+      function getValidLocalTeamModes(playerCount) {
+        return LOCAL_TEAM_MODES_BY_PLAYER_COUNT[playerCount] || LOCAL_TEAM_MODES_BY_PLAYER_COUNT[2];
+      }
+
+      function getNormalizedLocalTeamMode(settings = gameSetupSettings) {
+        const validModes = getValidLocalTeamModes(getNormalizedLocalPlayerCount(settings));
+        return validModes.includes(settings?.localTeamMode) ? settings.localTeamMode : 'ffa';
+      }
+
+      function getLocalPlayerNumbers(settings = gameSetupSettings) {
+        return [1, 2, 3, 4].slice(0, getNormalizedLocalPlayerCount(settings));
+      }
+
+      function getLocalTeamAssignmentsForSettings(settings = gameSetupSettings) {
+        const assignmentTemplate = LOCAL_TEAM_ASSIGNMENTS[getNormalizedLocalTeamMode(settings)] || LOCAL_TEAM_ASSIGNMENTS.ffa;
+        return getLocalPlayerNumbers(settings).reduce((assignments, playerNumber) => {
+          assignments[playerNumber] = assignmentTemplate[playerNumber] ?? playerNumber;
+          return assignments;
+        }, {});
+      }
+
+      function getPlayerNumbersFromState(state) {
+        return Object.keys(state?.players || {})
+          .map((key) => Number(key))
+          .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4)
+          .sort((a, b) => a - b);
+      }
+
+      function getTeamIdForOwner(state, owner) {
+        if (!isHumanPlayerOwner(owner)) {
+          return null;
+        }
+        return state?.teams?.[owner] ?? owner;
+      }
+
+      function areOwnersAllied(state, ownerA, ownerB) {
+        if (ownerA === ownerB) {
+          return true;
+        }
+        if (!isHumanPlayerOwner(ownerA) || !isHumanPlayerOwner(ownerB)) {
+          return false;
+        }
+        return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
+      }
+
+      function getTeamMembersForOwner(state, owner) {
+        if (!isHumanPlayerOwner(owner)) {
+          return [];
+        }
+        const teamId = getTeamIdForOwner(state, owner);
+        return getPlayerNumbersFromState(state).filter((playerNumber) => getTeamIdForOwner(state, playerNumber) === teamId);
+      }
+
+      function getWinningTeamLabel(state, owner) {
+        const members = getTeamMembersForOwner(state, owner);
+        if (members.length <= 1) {
+          return currentPlayerNames[owner] || `Player ${owner}`;
+        }
+        return members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ');
+      }
+
+      function createPlayerScoreRecord(playerNumbers, source = {}) {
+        const record = {};
+        playerNumbers.forEach((playerNumber) => {
+          record[playerNumber] = source?.[playerNumber] ?? 0;
+        });
+        return record;
+      }
+
+      function getLocalPlayerNamesForSettings(
+        opponentType = localOpponentType,
+        difficulty = localCpuDifficulty,
+        settings = gameSetupSettings,
+      ) {
+        const playerCount = getNormalizedLocalPlayerCount(settings);
+        if (opponentType === 'cpu' && playerCount === 2) {
           return { ...(LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium) };
         }
 
-        return { ...LOCAL_PLAYER_NAMES };
+        const playerNames = {};
+        getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+          playerNames[playerNumber] = LOCAL_PLAYER_NAMES[playerNumber];
+        });
+        return playerNames;
       }
 
       function normalizeGameSetupSettings(settings) {
@@ -3125,6 +3479,13 @@
           settings?.cpuDifficulty === 'easy' || settings?.cpuDifficulty === 'hard'
             ? settings.cpuDifficulty
             : 'medium';
+        const localPlayerCount =
+          settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4
+            ? settings.localPlayerCount
+            : 2;
+        const localTeamMode = getValidLocalTeamModes(localPlayerCount).includes(settings?.localTeamMode)
+          ? settings.localTeamMode
+          : 'ffa';
         const islandDensity =
           settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
             ? settings.islandDensity
@@ -3151,8 +3512,10 @@
           islandDensity,
           openOceanStartingResources,
           customIslandCells,
-          opponentType,
+          opponentType: localPlayerCount > 2 ? 'human' : opponentType,
           cpuDifficulty,
+          localPlayerCount,
+          localTeamMode,
         };
       }
 
@@ -3301,6 +3664,81 @@
         };
       }
 
+      function cloneStartingUnitsByPlayer(startingUnits = {}) {
+        const cloned = {};
+        Object.entries(startingUnits).forEach(([key, entries]) => {
+          cloned[key] = Array.isArray(entries)
+            ? entries.map((entry) => ({ ...entry }))
+            : [];
+        });
+        return cloned;
+      }
+
+      function getStartingUnitsKeyForPlayer(playerNumber) {
+        return `player${playerNumber}`;
+      }
+
+      function removeShipyardCellsFromIslandLayout(islands, shipyards) {
+        const reservedKeys = new Set(shipyards.map((shipyard) => `${shipyard.row},${shipyard.col}`));
+        return islands.reduce((nextIslands, island) => {
+          const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+          const remainingCells = cells.filter((cell) => !reservedKeys.has(`${cell.row},${cell.col}`));
+          if (remainingCells.length === 0) {
+            return nextIslands;
+          }
+          nextIslands.push({
+            ...island,
+            row: remainingCells[0].row,
+            col: remainingCells[0].col,
+            cells: island.cells?.length ? remainingCells.map((cell) => ({ ...cell })) : undefined,
+          });
+          return nextIslands;
+        }, []);
+      }
+
+      function augmentLocalMapDataForPlayerCount(baseMapData, settings = gameSetupSettings) {
+        const localPlayerCount = getNormalizedLocalPlayerCount(settings);
+        if (localPlayerCount <= 2) {
+          return baseMapData;
+        }
+
+        const nextMapData = {
+          ...baseMapData,
+          shipyards: baseMapData.shipyards.map((shipyard) => ({ ...shipyard })),
+          islands: baseMapData.islands.map((island) => ({
+            ...island,
+            cells: island.cells?.map((cell) => ({ ...cell })) ?? undefined,
+          })),
+          startingUnits: cloneStartingUnitsByPlayer(baseMapData.startingUnits),
+        };
+        const middleCol = Math.floor(baseMapData.gridSize / 2);
+        const extraShipyards = [];
+
+        if (localPlayerCount >= 3) {
+          extraShipyards.push({ player: 3, row: 0, col: middleCol });
+          nextMapData.startingUnits[getStartingUnitsKeyForPlayer(3)] =
+            (baseMapData.startingUnits.player1 || []).map((entry) => ({
+              ...entry,
+              row: 0,
+              col: middleCol,
+            }));
+        }
+
+        if (localPlayerCount >= 4) {
+          extraShipyards.push({ player: 4, row: baseMapData.gridSize - 1, col: middleCol });
+          nextMapData.startingUnits[getStartingUnitsKeyForPlayer(4)] =
+            (baseMapData.startingUnits.player1 || []).map((entry) => ({
+              ...entry,
+              row: baseMapData.gridSize - 1,
+              col: middleCol,
+            }));
+        }
+
+        nextMapData.shipyards = [...nextMapData.shipyards, ...extraShipyards];
+        nextMapData.islands = removeShipyardCellsFromIslandLayout(nextMapData.islands, nextMapData.shipyards);
+        return nextMapData;
+      }
+
       function findNearestWaterTile(grid, startRow, startCol, preferredDirections = []) {
         const seen = new Set();
         const queue = [{ row: startRow, col: startCol }, ...preferredDirections];
@@ -3403,8 +3841,7 @@
 
         const centerRow = Math.floor(activeMapData.gridSize / 2);
         const centerCol = Math.floor(activeMapData.gridSize / 2);
-        const shipyard1 = activeMapData.shipyards.find((shipyard) => shipyard.player === 1);
-        const shipyard2 = activeMapData.shipyards.find((shipyard) => shipyard.player === 2);
+        const shipyards = (activeMapData.shipyards || []).filter((shipyard) => isHumanPlayerOwner(shipyard.player));
         const reserved = getReservedStartingKeys(activeMapData);
         const exactCenter = islands.find((island) => island.row === centerRow && island.col === centerCol);
         if (exactCenter) {
@@ -3414,15 +3851,21 @@
 
         const fairCandidates = islands
           .filter((island) => {
-            if (!shipyard1 || !shipyard2) {
+            if (shipyards.length <= 1) {
               return true;
             }
 
-            const p1Distance = getDistance(island.row, island.col, shipyard1.row, shipyard1.col);
-            const p2Distance = getDistance(island.row, island.col, shipyard2.row, shipyard2.col);
-            return p1Distance === p2Distance;
+            const distances = shipyards.map((shipyard) => getDistance(island.row, island.col, shipyard.row, shipyard.col));
+            return Math.max(...distances) - Math.min(...distances) <= 1;
           })
           .sort((a, b) => {
+            const aDistances = shipyards.map((shipyard) => getDistance(a.row, a.col, shipyard.row, shipyard.col));
+            const bDistances = shipyards.map((shipyard) => getDistance(b.row, b.col, shipyard.row, shipyard.col));
+            const aSpread = aDistances.length ? Math.max(...aDistances) - Math.min(...aDistances) : 0;
+            const bSpread = bDistances.length ? Math.max(...bDistances) - Math.min(...bDistances) : 0;
+            if (aSpread !== bSpread) {
+              return aSpread - bSpread;
+            }
             const aCenterDistance = getDistance(a.row, a.col, centerRow, centerCol);
             const bCenterDistance = getDistance(b.row, b.col, centerRow, centerCol);
             return aCenterDistance - bCenterDistance;
@@ -3947,10 +4390,27 @@
         objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
         opponentTypeHumanRadio.checked = gameSetupSettings.opponentType !== 'cpu';
         opponentTypeCpuRadio.checked = gameSetupSettings.opponentType === 'cpu';
+        localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
+        localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
+        localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
+        const validTeamModes = new Set(getValidLocalTeamModes(getNormalizedLocalPlayerCount(gameSetupSettings)));
+        const showTeamModeControls = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
+        if (localTeamModeControls) {
+          localTeamModeControls.style.display = showTeamModeControls ? 'grid' : 'none';
+        }
+        localTeamModeRadios.forEach((radio) => {
+          radio.checked = gameSetupSettings.localTeamMode === radio.value;
+          radio.disabled = !validTeamModes.has(radio.value) || !showTeamModeControls;
+          const option = radio.closest('.layout-option');
+          if (option) {
+            option.style.display = validTeamModes.has(radio.value) && showTeamModeControls ? '' : 'none';
+          }
+        });
         cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
         cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
         cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
-        const cpuDifficultyEnabled = gameSetupSettings.opponentType === 'cpu';
+        const cpuDifficultyEnabled = gameSetupSettings.opponentType === 'cpu' && getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
+        opponentTypeCpuRadio.disabled = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
         cpuDifficultyEasyRadio.disabled = !cpuDifficultyEnabled;
         cpuDifficultyMediumRadio.disabled = !cpuDifficultyEnabled;
         cpuDifficultyHardRadio.disabled = !cpuDifficultyEnabled;
@@ -4002,6 +4462,7 @@
           LOCAL_GAME_STORAGE_KEY,
           JSON.stringify({
             state: currentGameState,
+            settings: gameSetupSettings,
             localPlayerNumber,
             currentPlayerNames,
             localExitScreen,
@@ -4027,7 +4488,7 @@
         pendingJoinRoomId = null;
         pendingJoinSettings = null;
         currentGameState = null;
-        currentPlayerNames = { 1: null, 2: null };
+        currentPlayerNames = { 1: null, 2: null, 3: null, 4: null };
         formattedLogEntries = [];
         reportQueue = [];
         if (cpuTurnTimer) {
@@ -4044,29 +4505,33 @@
         }
       }
 
+      function isHumanPlayerOwner(owner) {
+        return owner === 1 || owner === 2 || owner === 3 || owner === 4;
+      }
+
+      function isPirateOwner(owner, unitType = null) {
+        return owner === 'pirate' || (owner === 3 && unitType === 'pirate');
+      }
+
+      function isNeutralOwner(owner, unitType = null) {
+        return owner === 'neutral' || (owner === 3 && unitType === 'iceberg');
+      }
+
       function cloneGameState(state) {
+        const playerNumbers = getPlayerNumbersFromState(state);
         return {
           ...state,
-          players: {
-            1: { ...state.players[1] },
-            2: { ...state.players[2] },
-          },
+          players: playerNumbers.reduce((players, playerNumber) => {
+            players[playerNumber] = { ...state.players[playerNumber] };
+            return players;
+          }, {}),
           units: state.units.map((unit) => ({ ...unit })),
           islands: state.islands.map((island) => ({ ...island })),
           flags: (state.flags || []).map((flag) => ({ ...flag })),
           hill: state.hill ? { ...state.hill } : null,
-          hillPoints: {
-            1: state.hillPoints?.[1] ?? 0,
-            2: state.hillPoints?.[2] ?? 0,
-          },
-          flagPoints: {
-            1: state.flagPoints?.[1] ?? 0,
-            2: state.flagPoints?.[2] ?? 0,
-          },
-          piratePoints: {
-            1: state.piratePoints?.[1] ?? 0,
-            2: state.piratePoints?.[2] ?? 0,
-          },
+          hillPoints: createPlayerScoreRecord(playerNumbers, state.hillPoints),
+          flagPoints: createPlayerScoreRecord(playerNumbers, state.flagPoints),
+          piratePoints: createPlayerScoreRecord(playerNumbers, state.piratePoints),
           shipyards: (state.shipyards || []).map((shipyard) => ({ ...shipyard })),
           droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
           grid: state.grid.map((row) => [...row]),
@@ -4337,13 +4802,13 @@
           reserved.add(`${shipyard.row},${shipyard.col}`);
         });
 
-        [map.startingUnits.player1, map.startingUnits.player2].forEach(
-          (entries) => {
-            entries.forEach((entry) => {
+        Object.values(map.startingUnits || {}).forEach((entries) => {
+          (entries || []).forEach((entry) => {
+            if (entry) {
               reserved.add(`${entry.row},${entry.col}`);
-            });
-          },
-        );
+            }
+          });
+        });
 
         return reserved;
       }
@@ -4471,9 +4936,9 @@
         return shuffleInPlace(candidates).slice(0, icebergCount);
       }
 
-      function createIslandLayout(settings = gameSetupSettings) {
+      function createIslandLayout(settings = gameSetupSettings, mapOverride = null) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
-        const activeMapData = resolveMapDataForSettings(settings);
+        const activeMapData = mapOverride || resolveMapDataForSettings(settings);
 
         if (normalizedSettings.boardLayoutMode === 'open_ocean') {
           if (normalizedSettings.objectiveMode === 'king_of_hill') {
@@ -4515,13 +4980,13 @@
       }
 
       function createInitialLocalGameState(settings = gameSetupSettings) {
-        const activeMapData = resolveMapDataForSettings(settings);
+        const activeMapData = augmentLocalMapDataForPlayerCount(resolveMapDataForSettings(settings), settings);
         const units = [];
         const grid = Array.from({ length: activeMapData.gridSize }, () =>
           Array.from({ length: activeMapData.gridSize }, () => 0),
         );
 
-        const islands = createIslandLayout(settings).map((island) => {
+        const islands = createIslandLayout(settings, activeMapData).map((island) => {
           const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
           cells.forEach((cell) => {
             grid[cell.row][cell.col] = 1;
@@ -4559,10 +5024,10 @@
           activePlayer: 1,
           phase: 'action',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
-          players: {
-            1: { bank: activeMapData.startingResources },
-            2: { bank: activeMapData.startingResources },
-          },
+          players: getLocalPlayerNumbers(settings).reduce((players, playerNumber) => {
+            players[playerNumber] = { bank: activeMapData.startingResources };
+            return players;
+          }, {}),
           units,
           islands,
           hill: hillIsland
@@ -4572,9 +5037,9 @@
                 pointsToWin: 5,
               }
             : null,
-          hillPoints: { 1: 0, 2: 0 },
-          flagPoints: { 1: 0, 2: 0 },
-          piratePoints: { 1: 0, 2: 0 },
+          hillPoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
+          flagPoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
+          piratePoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
           flags: createFlagsForState(activeMapData, settings, grid, islands),
           shipyards: activeMapData.shipyards.map((shipyard) => ({ ...shipyard })),
           droppedResources: [],
@@ -4612,12 +5077,13 @@
           });
         };
 
-        addStartingForce(1, activeMapData.startingUnits.player1);
-        addStartingForce(2, activeMapData.startingUnits.player2);
+        getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+          addStartingForce(playerNumber, activeMapData.startingUnits[getStartingUnitsKeyForPlayer(playerNumber)] || []);
+        });
 
         if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic') {
           createArcticIcebergs(activeMapData, islands, normalizeGameSetupSettings(settings).islandDensity).forEach((iceberg, index) => {
-            const createdIceberg = createUnitFromRules(state, 3, 'iceberg', iceberg.row, iceberg.col, false);
+            const createdIceberg = createUnitFromRules(state, 'neutral', 'iceberg', iceberg.row, iceberg.col, false);
             createdIceberg.id = `iceberg-${index}`;
             state.units.push(createdIceberg);
           });
@@ -4689,13 +5155,14 @@
       function startLocalGame(restoredGame, settings = gameSetupSettings) {
         resetGameSessionState();
         const normalizedSettings = normalizeGameSetupSettings(restoredGame?.settings || settings);
+        gameSetupSettings = normalizedSettings;
         localExitScreen = restoredGame?.localExitScreen || (authToken ? 'lobby' : 'login');
         setGameMode('local');
         localOpponentType = restoredGame?.localOpponentType || normalizedSettings.opponentType || 'human';
         localCpuDifficulty = restoredGame?.localCpuDifficulty || normalizedSettings.cpuDifficulty || 'medium';
         localPlayerNumber = localOpponentType === 'cpu' ? 1 : restoredGame?.localPlayerNumber || 1;
         currentPlayerNames =
-          restoredGame?.currentPlayerNames || getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty);
+          restoredGame?.currentPlayerNames || getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty, normalizedSettings);
         showScreen('game');
         applyGameState(
           restoredGame?.state ? cloneGameState(restoredGame.state) : createInitialLocalGameState(normalizedSettings),
@@ -4719,6 +5186,7 @@
 
           startLocalGame({
             state: parsed.state,
+            settings: parsed.settings,
             localPlayerNumber: parsed.localPlayerNumber,
             currentPlayerNames: parsed.currentPlayerNames,
             localExitScreen: parsed.localExitScreen,
@@ -4901,17 +5369,6 @@
         playNextReportEntry();
       }
 
-      function generateRoomId() {
-        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        let roomId = '';
-
-        for (let index = 0; index < 6; index += 1) {
-          roomId += alphabet[Math.floor(Math.random() * alphabet.length)];
-        }
-
-        return roomId;
-      }
-
       async function fetchJson(url, options) {
         const headers = new Headers(options?.headers || {});
         if (authToken && !headers.has('Authorization')) {
@@ -5038,6 +5495,10 @@
         };
       }
 
+      function normalizeRoomName(roomId) {
+        return (roomId || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      }
+
       function ensureSocket() {
         if (socket) {
           socket.auth = { token: authToken };
@@ -5114,8 +5575,44 @@
           setPlayerLeftBanner('Opponent disconnected. Waiting for them to rejoin...');
         });
 
+        socket.on('room_closed', ({ roomId }) => {
+          if (!roomId || roomId !== currentRoomId) {
+            return;
+          }
+
+          showToast('This online game was ended and removed from the lobby.');
+          resetGameSessionState();
+          loadOpenRooms();
+          showScreen('lobby');
+        });
+
         socket.connect();
         return socket;
+      }
+
+      async function endSavedGame(roomId) {
+        if (!authToken) {
+          showToast('Log in before managing online games.');
+          return;
+        }
+
+        if (!roomId || !window.confirm(`End game ${roomId} and remove it from Your Games?`)) {
+          return;
+        }
+
+        try {
+          await fetchJson(withBasePath(`/rooms/${encodeURIComponent(roomId)}/end`), {
+            method: 'POST',
+          });
+          if (currentRoomId === roomId) {
+            resetGameSessionState();
+            showScreen('lobby');
+          }
+          await loadOpenRooms();
+          showToast(`Ended game ${roomId}.`);
+        } catch (error) {
+          showToast(error?.message || 'Unable to end that game.');
+        }
       }
 
       async function loadOpenRooms() {
@@ -5184,14 +5681,29 @@
                 `${game.status} • ${opponent} • Updated ${new Date(game.updated_at).toLocaleString()}`;
               meta.append(title, subtitle);
 
-              const button = document.createElement('button');
-              button.type = 'button';
-              button.textContent = 'Resume';
-              button.addEventListener('click', () => {
+              const actions = document.createElement('div');
+              actions.style.display = 'flex';
+              actions.style.alignItems = 'center';
+              actions.style.gap = '8px';
+
+              const resumeButton = document.createElement('button');
+              resumeButton.type = 'button';
+              resumeButton.textContent = 'Resume';
+              resumeButton.addEventListener('click', () => {
                 joinRoom(game.id);
               });
 
-              item.append(meta, button);
+              const endButton = document.createElement('button');
+              endButton.type = 'button';
+              endButton.textContent = 'End Game';
+              endButton.style.background = '#7f1d1d';
+              endButton.style.borderColor = '#7f1d1d';
+              endButton.addEventListener('click', () => {
+                endSavedGame(game.id);
+              });
+
+              actions.append(resumeButton, endButton);
+              item.append(meta, actions);
               return item;
             });
 
@@ -5206,28 +5718,28 @@
         }
       }
 
-      function joinRoom(roomId, settings = gameSetupSettings) {
+      function joinRoom(roomId, settings = gameSetupSettings, allowCreate = false) {
         if (!authToken) {
           showToast('Log in before joining a room.');
           return;
         }
 
-        const normalizedRoomId = roomId.trim().toUpperCase();
+        const normalizedRoomId = normalizeRoomName(roomId);
 
-        if (!normalizedRoomId) {
-          showToast('Enter a room code first.');
+        if (!normalizedRoomId && !allowCreate) {
+          showToast('Enter a room name first.');
           return;
         }
 
-        pendingJoinRoomId = normalizedRoomId;
+        pendingJoinRoomId = normalizedRoomId || null;
         pendingJoinSettings = normalizeGameSetupSettings(settings);
-        currentRoomId = normalizedRoomId;
+        currentRoomId = normalizedRoomId || null;
         setGameMode('multiplayer');
-        shareRoomCode.textContent = normalizedRoomId;
+        shareRoomCode.textContent = normalizedRoomId || 'Assigning Navy room name...';
         shareRoomBox.style.display = 'block';
         ensureSocket();
         if (socket.connected) {
-          socket.emit('join_room', createJoinRoomPayload(normalizedRoomId));
+          socket.emit('join_room', createJoinRoomPayload(normalizedRoomId || undefined));
         }
       }
 
@@ -5416,8 +5928,7 @@
         }
 
         if (mode === 'multiplayer') {
-          const newRoomId = generateRoomId();
-          joinRoom(newRoomId, gameSetupSettings);
+          joinRoom('', gameSetupSettings, true);
           return;
         }
 
@@ -6725,48 +7236,39 @@
         }
 
       function updateWinner(state) {
+        const playerNumbers = getPlayerNumbersFromState(state);
+        const getSinglePointWinner = (scoreRecord, pointsToWin) => {
+          const contenders = playerNumbers
+            .map((playerNumber) => ({ playerNumber, points: scoreRecord?.[playerNumber] ?? 0 }))
+            .filter(({ points }) => points >= pointsToWin)
+            .sort((a, b) => b.points - a.points);
+
+          if (contenders.length === 1) {
+            return contenders[0].playerNumber;
+          }
+
+          if (contenders.length > 1 && contenders[0].points > contenders[1].points) {
+            return contenders[0].playerNumber;
+          }
+
+          return null;
+        };
+
         if (isPirateKillerMode(state)) {
           const pointsToWin = 10;
-          const player1Points = state.piratePoints?.[1] ?? 0;
-          const player2Points = state.piratePoints?.[2] ?? 0;
-
-          if (player1Points >= pointsToWin && player2Points < pointsToWin) {
-            state.winner = 1;
-          } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
-            state.winner = 2;
-          } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
-            state.winner = null;
-          }
+          state.winner = getSinglePointWinner(state.piratePoints, pointsToWin);
           return;
         }
 
         if (isKingOfTheHillMode(state)) {
           const hillPointsToWin = state.hill?.pointsToWin ?? 5;
-          const player1Points = state.hillPoints?.[1] ?? 0;
-          const player2Points = state.hillPoints?.[2] ?? 0;
-
-          if (player1Points >= hillPointsToWin && player2Points < hillPointsToWin) {
-            state.winner = 1;
-          } else if (player2Points >= hillPointsToWin && player1Points < hillPointsToWin) {
-            state.winner = 2;
-          } else if (player1Points < hillPointsToWin && player2Points < hillPointsToWin) {
-            state.winner = null;
-          }
+          state.winner = getSinglePointWinner(state.hillPoints, hillPointsToWin);
           return;
         }
 
         if (isSmearEngineerMode(state)) {
           const pointsToWin = 5;
-          const player1Points = state.flagPoints?.[1] ?? 0;
-          const player2Points = state.flagPoints?.[2] ?? 0;
-
-          if (player1Points >= pointsToWin && player2Points < pointsToWin) {
-            state.winner = 1;
-          } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
-            state.winner = 2;
-          } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
-            state.winner = null;
-          }
+          state.winner = getSinglePointWinner(state.flagPoints, pointsToWin);
           return;
         }
 
@@ -6774,20 +7276,14 @@
           return;
         }
 
-        const player1CarrierAlive = state.units.some((unit) => unit.owner === 1 && unit.type === 'carrier');
-        const player2CarrierAlive = state.units.some((unit) => unit.owner === 2 && unit.type === 'carrier');
-
-        if (!player1CarrierAlive && player2CarrierAlive) {
-          state.winner = 2;
-        } else if (!player2CarrierAlive && player1CarrierAlive) {
-          state.winner = 1;
-        } else if (!player1CarrierAlive && !player2CarrierAlive) {
-          state.winner = null;
-        }
+        const aliveCarrierOwners = playerNumbers.filter((playerNumber) =>
+          state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
+        );
+        state.winner = aliveCarrierOwners.length === 1 ? aliveCarrierOwners[0] : null;
       }
 
       function ensurePiratePoints(state) {
-        state.piratePoints = state.piratePoints ?? { 1: 0, 2: 0 };
+        state.piratePoints = state.piratePoints ?? createPlayerScoreRecord(getPlayerNumbersFromState(state));
       }
 
       function awardPirateKillPoint(state, player) {
@@ -6799,7 +7295,7 @@
       function getPlayerControlledUnits(state) {
         return state.units.filter(
           (unit) =>
-            (unit.owner === 1 || unit.owner === 2) &&
+            isHumanPlayerOwner(unit.owner) &&
             !unit.dockedOnCarrierId &&
             !unit.transportedByUnitId,
         );
@@ -7125,13 +7621,13 @@
             return nextState;
           }
 
-          const pirate = createUnitFromRules(nextState, 3, 'pirate', spawnTile.row, spawnTile.col, false);
+          const pirate = createUnitFromRules(nextState, 'pirate', 'pirate', spawnTile.row, spawnTile.col, false);
           nextState.units.push(pirate);
           nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
 
           try {
             const pirateIds = nextState.units
-              .filter((unit) => unit.owner === 3 && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
+              .filter((unit) => isPirateOwner(unit.owner, unit.type) && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
               .map((unit) => unit.id);
 
             for (const pirateId of pirateIds) {
@@ -7172,6 +7668,14 @@
 
       function normalizeStructureUnits(state) {
         const structureTypes = new Set(['dock', 'tower']);
+
+        state.units.forEach((unit) => {
+          if (unit.type === 'pirate' && unit.owner === 3) {
+            unit.owner = 'pirate';
+          } else if (unit.type === 'iceberg' && unit.owner === 3) {
+            unit.owner = 'neutral';
+          }
+        });
 
         state.units = state.units.filter((unit) => {
           if (!structureTypes.has(unit.type)) {
@@ -7649,9 +8153,9 @@
         removeDestroyedUnits(nextState);
 
         if (
-          target.owner === 3 &&
+          isPirateOwner(target.owner, target.type) &&
           !nextState.units.some((unit) => unit.id === payload.targetId) &&
-          (primaryAttacker.owner === 1 || primaryAttacker.owner === 2)
+          isHumanPlayerOwner(primaryAttacker.owner)
         ) {
           awardPirateKillPoint(nextState, primaryAttacker.owner);
           updateWinner(nextState);
@@ -7701,10 +8205,10 @@
           removeDestroyedUnits(nextState);
 
           if (
-            primaryAttacker.owner === 3 &&
+            isPirateOwner(primaryAttacker.owner, primaryAttacker.type) &&
             updatedPrimaryAttacker &&
             !nextState.units.some((unit) => unit.id === updatedPrimaryAttacker.id) &&
-            (target.owner === 1 || target.owner === 2)
+            isHumanPlayerOwner(target.owner)
           ) {
             awardPirateKillPoint(nextState, target.owner);
             updateWinner(nextState);
@@ -7797,9 +8301,9 @@
         removeDestroyedUnits(nextState);
 
         if (
-          target.owner === 3 &&
+          isPirateOwner(target.owner, target.type) &&
           !nextState.units.some((unit) => unit.id === targetId) &&
-          (attacker.owner === 1 || attacker.owner === 2)
+          isHumanPlayerOwner(attacker.owner)
         ) {
           awardPirateKillPoint(nextState, attacker.owner);
           updateWinner(nextState);
@@ -7876,9 +8380,9 @@
         removeDestroyedUnits(nextState);
 
         if (
-          target.owner === 3 &&
+          isPirateOwner(target.owner, target.type) &&
           !nextState.units.some((unit) => unit.id === targetId) &&
-          (attacker.owner === 1 || attacker.owner === 2)
+          isHumanPlayerOwner(attacker.owner)
         ) {
           awardPirateKillPoint(nextState, attacker.owner);
           updateWinner(nextState);
@@ -7924,9 +8428,9 @@
         removeDestroyedUnits(state);
 
         if (
-          triggerUnit.owner === 3 &&
+          isPirateOwner(triggerUnit.owner, triggerUnit.type) &&
           !state.units.some((unit) => unit.id === destroyedTargetId) &&
-          (mineOwner === 1 || mineOwner === 2)
+          isHumanPlayerOwner(mineOwner)
         ) {
           awardPirateKillPoint(state, mineOwner);
           updateWinner(state);
@@ -8025,7 +8529,7 @@
         if (isSmearEngineerMode(nextState)) {
           const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
           if (carrier) {
-            nextState.flagPoints = nextState.flagPoints ?? { 1: 0, 2: 0 };
+            nextState.flagPoints = nextState.flagPoints ?? createPlayerScoreRecord(getPlayerNumbersFromState(nextState));
             nextState.flagPoints[player] += 1;
             nextState.log.push(
               `Player ${player} earned 1 Engineer Point (${nextState.flagPoints[player]}/5).`,
@@ -8039,7 +8543,7 @@
         if (isKingOfTheHillMode(nextState) && nextState.hill) {
           const controller = getHillController(nextState);
             if (controller === player) {
-              nextState.hillPoints = nextState.hillPoints ?? { 1: 0, 2: 0 };
+              nextState.hillPoints = nextState.hillPoints ?? createPlayerScoreRecord(getPlayerNumbersFromState(nextState));
               nextState.hillPoints[player] += 1;
               nextState.log.push(
                 `Player ${player} earned 1 Hill Point (${nextState.hillPoints[player]}/${nextState.hill.pointsToWin}).`,
@@ -8672,8 +9176,33 @@
         }
 
         const player = currentGameState.activePlayer;
-        const nextPlayer = player === 1 ? 2 : 1;
         const nextState = cloneGameState(currentGameState);
+        const playerNumbers = getPlayerNumbersFromState(nextState);
+
+        const isPlayerStillInRotation = (state, playerNumber) => {
+          if (state.objectiveMode === 'carrier_elimination') {
+            return state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier');
+          }
+
+          return state.units.some(
+            (unit) =>
+              unit.owner === playerNumber &&
+              unit.type !== 'flag_bridge' &&
+              !unit.dockedOnCarrierId &&
+              !unit.transportedByUnitId,
+          );
+        };
+
+        const nextPlayer = (() => {
+          const currentIndex = Math.max(0, playerNumbers.indexOf(player));
+          for (let offset = 1; offset <= playerNumbers.length; offset += 1) {
+            const candidate = playerNumbers[(currentIndex + offset) % playerNumbers.length];
+            if (isPlayerStillInRotation(nextState, candidate)) {
+              return candidate;
+            }
+          }
+          return player;
+        })();
 
         nextState.units = nextState.units.map((unit) =>
           unit.owner === player
@@ -8690,7 +9219,7 @@
           : unit,
         );
           nextState.activePlayer = nextPlayer;
-          nextState.turn = nextPlayer === 1 ? nextState.turn + 1 : nextState.turn;
+          nextState.turn = nextPlayer === playerNumbers[0] ? nextState.turn + 1 : nextState.turn;
           nextState.phase = 'action';
           nextState.log.push(`Player ${player} ended their turn.`);
 
@@ -8887,7 +9416,7 @@
 
       function getCpuPirateTarget(state, player) {
         const pirates = state.units.filter(
-          (unit) => unit.owner === 3 && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
+          (unit) => isPirateOwner(unit.owner, unit.type) && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
         );
         if (pirates.length === 0) {
           return null;
@@ -9054,7 +9583,8 @@
         const enemySurfaceUnits = state.units.filter(
           (unit) =>
             unit.owner !== player &&
-            unit.owner !== 3 &&
+            !isPirateOwner(unit.owner, unit.type) &&
+            !isNeutralOwner(unit.owner, unit.type) &&
             !unit.isAircraft &&
             unit.type !== 'submarine' &&
             unit.type !== 'mine' &&
@@ -9531,7 +10061,7 @@
           }
 
           let score = 80 + getCpuUnitValue(target);
-          if (target.owner === 3 && state.objectiveMode === 'pirate_killer') {
+          if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
             score += 260;
           }
           if (target.type === 'submarine') {
@@ -9566,7 +10096,7 @@
           if (target.hp <= 2) {
             score += 120;
           }
-          if (target.owner === 3 && state.objectiveMode === 'pirate_killer') {
+          if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
             score += 220;
           }
           return score;
@@ -9585,7 +10115,7 @@
 
           const expectedDamage = getUnitAttackDice(attacker, target, state);
           let score = 35 + getCpuUnitValue(target);
-          if (target.owner === 3 && state.objectiveMode === 'pirate_killer') {
+          if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
             score += 220;
             if (expectedDamage >= target.hp) {
               score += 280;
@@ -10789,13 +11319,14 @@
       }
 
       function syncPhaseBadges(state) {
-        const player1IsActive = state.activePlayer === 1;
-        const player2IsActive = state.activePlayer === 2;
-
-        player1ActionPhase.classList.toggle('current', player1IsActive && state.phase === 'action');
-        player1BuildPhase.classList.toggle('current', player1IsActive && state.phase === 'build');
-        player2ActionPhase.classList.toggle('current', player2IsActive && state.phase === 'action');
-        player2BuildPhase.classList.toggle('current', player2IsActive && state.phase === 'build');
+        Object.entries(playerBankViews).forEach(([playerKey, view]) => {
+          const playerNumber = Number(playerKey);
+          const isVisible = Boolean(state.players?.[playerNumber]);
+          view.card?.closest('.bank-slot')?.classList.toggle('hidden', !isVisible);
+          const isActive = state.activePlayer === playerNumber;
+          view.action?.classList.toggle('current', isVisible && isActive && state.phase === 'action');
+          view.build?.classList.toggle('current', isVisible && isActive && state.phase === 'build');
+        });
       }
 
       function renderBuildButtons(state) {
@@ -12305,30 +12836,39 @@
 
       function renderGame(state) {
         const interactionEnabled = canInteract(state);
-        player1BankLabel.textContent = `${state.players[1].bank}`;
-        player2BankLabel.textContent = `${state.players[2].bank}`;
-        player1BankCard.querySelector('strong').textContent = currentPlayerNames[1] || getTeamName(1);
-        player2BankCard.querySelector('strong').textContent = currentPlayerNames[2] || getTeamName(2);
-        player1BankCard.classList.toggle('active', state.activePlayer === 1);
-        player2BankCard.classList.toggle('active', state.activePlayer === 2);
+        const playerNumbers = getPlayerNumbersFromState(state);
+        const scoreLine = (scoreRecord) =>
+          playerNumbers.map((playerNumber) => `${currentPlayerNames[playerNumber] || getTeamName(playerNumber)} ${scoreRecord?.[playerNumber] ?? 0}`).join(' • ');
+
+        Object.entries(playerBankViews).forEach(([playerKey, view]) => {
+          const playerNumber = Number(playerKey);
+          const isVisible = Boolean(state.players?.[playerNumber]);
+          view.card?.closest('.bank-slot')?.classList.toggle('hidden', !isVisible);
+          if (!isVisible) {
+            return;
+          }
+          view.label.textContent = `${state.players[playerNumber].bank}`;
+          view.card.querySelector('strong').textContent = currentPlayerNames[playerNumber] || getTeamName(playerNumber);
+          view.card.classList.toggle('active', state.activePlayer === playerNumber);
+        });
         syncPhaseBadges(state);
         if (isKingOfTheHillMode(state) && state.hill) {
           const controller = getHillController(state);
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
-          hillStatusTitle.textContent = `King of the Hill (${state.hillPoints?.[1] ?? 0} - ${state.hillPoints?.[2] ?? 0})`;
+          hillStatusTitle.textContent = `King of the Hill (${scoreLine(state.hillPoints)})`;
           hillStatusLabel.textContent = controller
             ? `${currentPlayerNames[controller] || `Player ${controller}`} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
             : `The Hill at ${state.hill.row},${state.hill.col} is uncontrolled. First to ${state.hill.pointsToWin} wins.`;
         } else if (isPirateKillerMode(state)) {
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
-          hillStatusTitle.textContent = `Pirate Killer (${state.piratePoints?.[1] ?? 0} - ${state.piratePoints?.[2] ?? 0})`;
+          hillStatusTitle.textContent = `Pirate Killer (${scoreLine(state.piratePoints)})`;
           hillStatusLabel.textContent = 'A fresh pirate raider appears on open water at the start of each turn. Destroy pirate ships to earn points. First to 10 wins.';
         } else if (isSmearEngineerMode(state)) {
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
-          hillStatusTitle.textContent = `Smear the Engineer (${state.flagPoints?.[1] ?? 0} - ${state.flagPoints?.[2] ?? 0})`;
+          hillStatusTitle.textContent = `Smear the Engineer (${scoreLine(state.flagPoints)})`;
           hillStatusLabel.textContent = 'Carry the engineer flag on a lone ship to earn 1 point at the start of your turn. Dropped if the carrier is destroyed. First to 5 wins.';
         } else {
           hillStatusPanel.classList.remove('visible');
@@ -12587,6 +13127,50 @@
         }
       });
 
+      localPlayerCount2Radio.addEventListener('change', () => {
+        if (localPlayerCount2Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            localPlayerCount: 2,
+          });
+          syncLobbySettingsForm();
+        }
+      });
+
+      localPlayerCount3Radio.addEventListener('change', () => {
+        if (localPlayerCount3Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            localPlayerCount: 3,
+            opponentType: 'human',
+          });
+          syncLobbySettingsForm();
+        }
+      });
+
+      localPlayerCount4Radio.addEventListener('change', () => {
+        if (localPlayerCount4Radio.checked) {
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            localPlayerCount: 4,
+            opponentType: 'human',
+          });
+          syncLobbySettingsForm();
+        }
+      });
+
+      localTeamModeRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+          if (radio.checked) {
+            gameSetupSettings = normalizeGameSetupSettings({
+              ...gameSetupSettings,
+              localTeamMode: radio.value,
+            });
+            syncLobbySettingsForm();
+          }
+        });
+      });
+
       cpuDifficultyEasyRadio.addEventListener('change', () => {
         if (cpuDifficultyEasyRadio.checked) {
           gameSetupSettings = normalizeGameSetupSettings({
@@ -12714,8 +13298,7 @@
         closeCustomBoardModal();
 
         if (action === 'multiplayer') {
-          const newRoomId = generateRoomId();
-          joinRoom(newRoomId, gameSetupSettings);
+          joinRoom('', gameSetupSettings, true);
         } else if (action === 'local') {
           startFreshLocalGame(gameSetupSettings);
         }
@@ -12762,7 +13345,11 @@
       });
 
       joinRoomInput.addEventListener('input', () => {
-        joinRoomInput.value = joinRoomInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        joinRoomInput.value = joinRoomInput.value
+          .toUpperCase()
+          .replace(/[^A-Z0-9 ]/g, '')
+          .replace(/\s+/g, ' ')
+          .slice(0, 28);
       });
 
       document.addEventListener('keydown', (event) => {

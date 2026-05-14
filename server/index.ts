@@ -8,7 +8,7 @@ import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
 import { db, init as initDb } from './db';
 import { resolveProjectPath } from './paths';
-import { attachRoomManager } from './roomManager';
+import { attachRoomManager, endRoomForUser } from './roomManager';
 
 type AuthUserRow = {
   id: number;
@@ -234,6 +234,31 @@ app.get(withBasePath('/my-games'), (req, res) => {
       player2_username: row.player2_username,
     })),
   );
+});
+
+app.post(withBasePath('/rooms/:roomId/end'), (req, res) => {
+  const auth = getAuthenticatedRequestUser(req);
+
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  const roomId = typeof req.params?.roomId === 'string'
+    ? req.params.roomId.replace(/\s+/g, ' ').trim().toUpperCase()
+    : '';
+  if (!roomId) {
+    res.status(400).json({ error: 'Invalid room id' });
+    return;
+  }
+
+  const ended = endRoomForUser(io, roomId, auth.userId);
+  if (!ended) {
+    res.status(404).json({ error: 'Game not found' });
+    return;
+  }
+
+  res.json({ ok: true });
 });
 
 io.use((socket, next) => {
