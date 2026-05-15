@@ -411,6 +411,7 @@ function resolveMapDataForSettings(
 
 function isShipyardShipCapacityUnitType(unitType: string): boolean {
   return unitType === 'carrier' ||
+    unitType === 'battleship' ||
     unitType === 'destroyer' ||
     unitType === 'frigate' ||
     unitType === 'submarine' ||
@@ -762,6 +763,7 @@ function createUnitFromRules(
     carryingSealTeamId: undefined,
     torpedoLoaded: false,
     tomahawkLoaded: false,
+    tomahawkCharges: 0,
     mineLoaded: false,
   };
 }
@@ -1757,7 +1759,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
-    socket.on('attack', (payload: { attackerIds?: string[]; targetId?: string }) => {
+    socket.on('attack', (payload: { attackerIds?: string[]; targetId?: string; attackMode?: string }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
         return;
@@ -1817,7 +1819,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const nextState = resolveAttack(attackerIds, target.id, room.state);
+      const nextState = resolveAttack(attackerIds, target.id, room.state, payload.attackMode);
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -1980,9 +1982,12 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       const nextState = cloneGameState(room.state);
       nextState.players[player]!.bank -= unitRules[unitType].cost;
-      nextState.units.push(
-        createUnitFromRules(nextState, player, unitType, shipyard.row, shipyard.col, true),
-      );
+      const createdUnit = createUnitFromRules(nextState, player, unitType, shipyard.row, shipyard.col, true);
+      if (unitType === 'battleship') {
+        createdUnit.tomahawkLoaded = true;
+        createdUnit.tomahawkCharges = 2;
+      }
+      nextState.units.push(createdUnit);
       nextState.log.push(
         `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
       );
@@ -2182,11 +2187,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         unit.torpedoLoaded ||
-        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate' && unit.type !== 'battleship') ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No destroyer, frigate, or submarine at your shipyard can take that torpedo.');
+        emitGameError(socket, 'No destroyer, frigate, submarine, or battleship at your shipyard can take that torpedo.');
         return;
       }
 
@@ -2236,15 +2241,16 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      const maxTomahawkCharges = unit?.type === 'battleship' ? 2 : 1;
       if (
         !unit ||
         unit.owner !== player ||
-        unit.tomahawkLoaded ||
-        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
+        (unit.tomahawkCharges || 0) >= maxTomahawkCharges ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate' && unit.type !== 'battleship') ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No destroyer, frigate, or submarine at your shipyard can take that Tomahawk.');
+        emitGameError(socket, 'No destroyer, frigate, submarine, or battleship at your shipyard can take that Tomahawk.');
         return;
       }
 
@@ -2261,7 +2267,8 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       nextState.players[player]!.bank -= 5;
-      nextUnit.tomahawkLoaded = true;
+      nextUnit.tomahawkCharges = (nextUnit.tomahawkCharges || 0) + 1;
+      nextUnit.tomahawkLoaded = (nextUnit.tomahawkCharges || 0) > 0;
       nextState.log.push(`${getPlayerLabel(player)} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
 
       persistRoomState(roomId, nextState);
@@ -2298,11 +2305,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         unit.mineLoaded ||
-        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
+        (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate' && unit.type !== 'battleship') ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No destroyer, frigate, or submarine at your shipyard can take that mine.');
+        emitGameError(socket, 'No destroyer, frigate, submarine, or battleship at your shipyard can take that mine.');
         return;
       }
 

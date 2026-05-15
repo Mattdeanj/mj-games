@@ -1454,7 +1454,7 @@ function getResolvedBattleshipAttackMode(mode?: string): 'unit' | 'vertical' | '
 function getEligibleBattleshipSplashTargets(state: GameState, attacker: Unit, row: number, col: number): Unit[] {
   return getTileUnits(state, row, col).filter(
     (candidate) =>
-      !areOwnersAllied(state, candidate.owner as PlayerNumber, attacker.owner as PlayerNumber) &&
+      candidate.owner !== attacker.owner &&
       !candidate.dockedOnCarrierId &&
       !candidate.transportedByUnitId &&
       canAttackTarget(attacker, candidate, state),
@@ -1938,6 +1938,7 @@ export function resolveAttack(
   attackerIds: string[],
   targetId: string,
   state: GameState,
+  attackMode?: string,
 ): GameState {
   const nextState = cloneGameState(state);
   const previousState = cloneGameState(state);
@@ -1963,58 +1964,71 @@ export function resolveAttack(
   }
 
   const primaryAttacker = attackers[0];
-  const totalAttackDice = attackers.reduce((sum, a) => sum + getAttackDice(a, target, nextState), 0);
-  let totalDamage = 0;
+  const requestedAttackMode = primaryAttacker.type === 'battleship'
+    ? getResolvedBattleshipAttackMode(attackMode)
+    : 'unit';
 
-  nextState.log.push(
-    `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
-  );
-
-  // Roll attack dice
-  const attackHitChance = getAttackHitChance(primaryAttacker, target);
-  for (let i = 0; i < totalAttackDice; i++) {
-    const roll = Math.random();
-    const isHit = roll >= attackHitChance;
-    if (isHit) {
-      totalDamage += 1;
-    }
-    nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
-  }
-
-  // Escort rule — destroyers absorb ALL incoming damage, no overflow
-  let damageForTarget = totalDamage;
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (u) => u.owner === target.owner && u.type === 'destroyer',
-  );
-
-  if (escortDestroyers.length > 0 && totalDamage > 0) {
-    let remainingDamage = totalDamage;
-    escortDestroyers.forEach((destroyer, index) => {
-      const remainingDestroyers = escortDestroyers.length - index;
-      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-      destroyer.hp -= appliedDamage;
-      remainingDamage -= assignedDamage;
-
-      nextState.log.push(
-        `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
-      );
+  if (primaryAttacker.type === 'battleship' && requestedAttackMode !== 'unit') {
+    const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);
+    nextState.log.push(
+      `Player ${primaryAttacker.owner} used ${requestedAttackMode} targeting with ${primaryAttacker.type}.`,
+    );
+    modeTargets.forEach((modeTarget, index) => {
+      if (modeTarget.hp > 0) {
+        applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
+      }
     });
+  } else {
+    const totalAttackDice = attackers.reduce((sum, a) => sum + getAttackDice(a, target, nextState), 0);
+    let totalDamage = 0;
 
-    // Escorts consume all assigned damage — nothing overflows to the target
-    damageForTarget = 0;
-  }
+    nextState.log.push(
+      `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+    );
 
-  if (target.hp > 0 && damageForTarget > 0) {
-    target.hp -= damageForTarget;
-  }
+    const attackHitChance = getAttackHitChance(primaryAttacker, target);
+    for (let i = 0; i < totalAttackDice; i++) {
+      const roll = Math.random();
+      const isHit = roll >= attackHitChance;
+      if (isHit) {
+        totalDamage += 1;
+      }
+      nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+    }
 
-  nextState.log.push(
-    `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
-  );
+    let damageForTarget = totalDamage;
+    const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+      (u) => u.owner === target.owner && u.type === 'destroyer',
+    );
 
-  if (target.hp <= 0) {
-    nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+    if (escortDestroyers.length > 0 && totalDamage > 0) {
+      let remainingDamage = totalDamage;
+      escortDestroyers.forEach((destroyer, index) => {
+        const remainingDestroyers = escortDestroyers.length - index;
+        const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+        const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+        destroyer.hp -= appliedDamage;
+        remainingDamage -= assignedDamage;
+
+        nextState.log.push(
+          `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
+        );
+      });
+
+      damageForTarget = 0;
+    }
+
+    if (target.hp > 0 && damageForTarget > 0) {
+      target.hp -= damageForTarget;
+    }
+
+    nextState.log.push(
+      `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+    );
+
+    if (target.hp <= 0) {
+      nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+    }
   }
 
   removeDestroyedUnits(nextState);
@@ -2028,7 +2042,6 @@ export function resolveAttack(
     updateWinner(nextState);
   }
 
-  // Counterattack
   const survivingTarget = nextState.units.find((u) => u.id === targetId);
   const canCounterattack = isOrthogonallyAdjacent(
     primaryAttacker.row,
@@ -2088,7 +2101,6 @@ export function resolveAttack(
     }
   }
 
-  // Mark attackers as having acted
   attackerIds.forEach((id) => {
     const attacker = nextState.units.find((u) => u.id === id);
     if (attacker) {
@@ -2251,7 +2263,8 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
     updateWinner(nextState);
   }
 
-  attacker.tomahawkLoaded = false;
+  attacker.tomahawkCharges = Math.max((attacker.tomahawkCharges || 1) - 1, 0);
+  attacker.tomahawkLoaded = attacker.tomahawkCharges > 0;
   attacker.attackedThisTurn = true;
   attacker.hasActed = Boolean(attacker.movedThisTurn);
 
