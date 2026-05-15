@@ -11658,6 +11658,32 @@
         return unit?.type !== 'iceberg' && unit?.type !== 'mine';
       }
 
+      function getShipBadgePrefix(unit) {
+        switch (unit?.type) {
+          case 'carrier':
+            return 'C';
+          case 'destroyer':
+            return 'D';
+          case 'submarine':
+            return 'S';
+          case 'frigate':
+            return 'F';
+          case 'battleship':
+            return 'B';
+          case 'amphibious':
+            return 'A';
+          default:
+            return '';
+        }
+      }
+
+      function formatUnitHpBadgeText(unit, compact = false) {
+        const shipPrefix = !unit?.isAircraft ? getShipBadgePrefix(unit) : '';
+        const hpText = compact ? `${unit.hp}` : `${unit.hp}/${unit.maxHp}`;
+        const prefix = shipPrefix ? `${shipPrefix}${compact ? '' : ' '}` : '';
+        return `${prefix}${hpText}${unit.carryingFlagOwner ? (compact ? 'F' : ' F') : ''}${hasSealMarker(unit, currentGameState) ? (compact ? 'S' : ' S') : ''}`;
+      }
+
       function canInteract(state) {
         const controlledPlayers = getControlledPlayerNumbers();
         return Boolean(
@@ -13101,7 +13127,7 @@
                 hpBadge.style.display = 'inline-flex';
                 hpBadge.style.alignItems = 'center';
                 hpBadge.style.gap = '2px';
-                hpBadge.textContent = `${unit.hp}/${unit.maxHp}${unit.carryingFlagOwner ? ' F' : ''}${hasSealMarker(unit, state) ? ' S' : ''}`;
+                hpBadge.textContent = formatUnitHpBadgeText(unit, false);
                 const weaponIcons = createWeaponMarkerIcons(unit, 'normal', { forDarkBackground: true });
                 if (weaponIcons) {
                   hpBadge.append(weaponIcons);
@@ -13120,17 +13146,19 @@
               unitArea.append(unitButton);
             } else if (displayUnits.length > 1) {
               // Show each unit individually in the tile
+              const convoyShips = displayUnits.filter((unit) => !unit.isAircraft && getShipBadgePrefix(unit));
+              const isThreeShipConvoy = convoyShips.length >= 3;
               const isThreeUnitStack = displayUnits.length >= 3;
-              const buttonSize = isThreeUnitStack ? 22 : 28;
-              const iconSize = isThreeUnitStack ? 18 : 24;
+              const buttonSize = isThreeShipConvoy ? 20 : (isThreeUnitStack ? 22 : 28);
+              const iconSize = isThreeShipConvoy ? 16 : (isThreeUnitStack ? 18 : 24);
               const unitsContainer = document.createElement('div');
               unitsContainer.style.display = 'grid';
-              unitsContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
-              unitsContainer.style.gridTemplateRows = isThreeUnitStack ? 'repeat(2, minmax(0, 1fr))' : '1fr';
+              unitsContainer.style.gridTemplateColumns = isThreeShipConvoy ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)';
+              unitsContainer.style.gridTemplateRows = isThreeShipConvoy ? '1fr' : (isThreeUnitStack ? 'repeat(2, minmax(0, 1fr))' : '1fr');
               unitsContainer.style.gap = '2px';
               unitsContainer.style.width = '100%';
               unitsContainer.style.height = '100%';
-              unitsContainer.style.padding = '2px';
+              unitsContainer.style.padding = isThreeShipConvoy ? '1px' : '2px';
               unitsContainer.style.alignContent = 'center';
               unitsContainer.style.justifyItems = 'center';
               unitsContainer.style.alignItems = 'center';
@@ -13180,15 +13208,15 @@
                   hpBadge.style.right = '0';
                   hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
                   hpBadge.style.color = '#fff';
-                  hpBadge.style.fontSize = isThreeUnitStack ? '0.42rem' : '0.5rem';
+                  hpBadge.style.fontSize = isThreeShipConvoy ? '0.38rem' : (isThreeUnitStack ? '0.42rem' : '0.5rem');
                   hpBadge.style.fontWeight = '700';
-                  hpBadge.style.padding = isThreeUnitStack ? '1px 1px' : '1px 2px';
+                  hpBadge.style.padding = isThreeShipConvoy ? '1px 1px' : (isThreeUnitStack ? '1px 1px' : '1px 2px');
                   hpBadge.style.borderRadius = '3px';
                   hpBadge.style.lineHeight = '1';
                   hpBadge.style.display = 'inline-flex';
                   hpBadge.style.alignItems = 'center';
                   hpBadge.style.gap = '1px';
-                  hpBadge.textContent = `${unit.hp}${unit.carryingFlagOwner ? 'F' : ''}${hasSealMarker(unit, state) ? 'S' : ''}`;
+                  hpBadge.textContent = formatUnitHpBadgeText(unit, true);
                   const weaponIcons = createWeaponMarkerIcons(unit, 'mini', { forDarkBackground: true });
                   if (weaponIcons) {
                     hpBadge.append(weaponIcons);
