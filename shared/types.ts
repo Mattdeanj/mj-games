@@ -1,6 +1,7 @@
 export type UnitType =
   | 'carrier'
   | 'flag_bridge'
+  | 'battleship'
   | 'destroyer'
   | 'frigate'
   | 'submarine'
@@ -50,6 +51,7 @@ export interface Unit {
   carryingSealTeamId?: string;
   torpedoLoaded?: boolean;
   tomahawkLoaded?: boolean;
+  tomahawkCharges?: number;
   mineLoaded?: boolean;
   admiralLoaded?: boolean;
   convoyAttackBonus?: boolean;

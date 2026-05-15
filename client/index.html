@@ -1441,11 +1441,11 @@
       }
 
       .unit-icon.team-green {
-        filter: sepia(1) saturate(6.4) hue-rotate(78deg) brightness(0.9);
+        filter: invert(41%) sepia(88%) saturate(1285%) hue-rotate(83deg) brightness(96%) contrast(108%);
       }
 
       .unit-icon.team-red {
-        filter: sepia(1) saturate(7.2) hue-rotate(325deg) brightness(0.92);
+        filter: invert(16%) sepia(98%) saturate(4588%) hue-rotate(354deg) brightness(103%) contrast(113%);
       }
 
       .unit-icon-normal {
@@ -2892,6 +2892,7 @@
         admiral: 'Admiral',
         carrier: 'Ford-class Aircraft Carrier',
         flag_bridge: 'Flag Bridge',
+        battleship: 'Trump-class Battleship',
         destroyer: 'Destroyer',
         frigate: 'Frigate',
         submarine: 'Submarine',
@@ -2913,6 +2914,7 @@
         admiral: 'ADM',
         carrier: 'CV',
         flag_bridge: 'FB',
+        battleship: 'BB',
         destroyer: 'DD',
         frigate: 'FF',
         submarine: 'SS',
@@ -3215,6 +3217,12 @@
       let currentCaptureTarget = null;
       let currentContextAction = null;
       let pendingSpecialWeaponAction = null;
+      const BATTLESHIP_ATTACK_MODES = {
+        unit: 'battleship_unit',
+        vertical: 'battleship_vertical',
+        horizontal: 'battleship_horizontal',
+        convoy: 'battleship_convoy',
+      };
       let toastTimer = null;
       let reportQueue = [];
       let reportPlaybackTimer = null;
@@ -4708,6 +4716,7 @@
           carryingSealTeamId: undefined,
           torpedoLoaded: false,
           tomahawkLoaded: false,
+          tomahawkCharges: 0,
           mineLoaded: false,
           admiralLoaded: false,
           convoyAttackBonus: false,
@@ -4718,6 +4727,7 @@
       function isNavalShipType(unitOrType) {
         const type = typeof unitOrType === 'string' ? unitOrType : unitOrType?.type;
         return type === 'carrier' ||
+          type === 'battleship' ||
           type === 'destroyer' ||
           type === 'frigate' ||
           type === 'submarine' ||
@@ -6459,7 +6469,7 @@
         return Boolean(
           unit &&
             unit.torpedoLoaded &&
-            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
+            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
             !unit.attackedThisTurn,
         );
       }
@@ -6467,8 +6477,8 @@
       function canUnitUseTomahawk(unit) {
         return Boolean(
           unit &&
-            unit.tomahawkLoaded &&
-            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
+            (unit.tomahawkCharges || 0) > 0 &&
+            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
             !unit.attackedThisTurn,
         );
       }
@@ -6477,7 +6487,7 @@
         return Boolean(
           unit &&
             unit.mineLoaded &&
-            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
+            (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
             !unit.attackedThisTurn,
         );
       }
@@ -6612,6 +6622,47 @@
         ].filter((candidate) => canPlaceMineAt(unit, candidate.row, candidate.col, state));
       }
 
+      function getBattleshipUnitTargetsForMode(unit, state, mode) {
+        if (!unit || unit.type !== 'battleship' || unit.owner !== state.activePlayer || unit.dockedOnCarrierId || !canUnitInitiateManualAttack(unit)) {
+          return [];
+        }
+
+        return getAttackableTargets(unit, state).filter((target) => {
+          if (mode !== BATTLESHIP_ATTACK_MODES.convoy) {
+            return true;
+          }
+
+          const convoyTargets = getTileUnits(state, target.row, target.col).filter(
+            (candidate) =>
+              !areOwnersAllied(state, candidate.owner, unit.owner) &&
+              !candidate.dockedOnCarrierId &&
+              !candidate.transportedByUnitId &&
+              canAttackTarget(unit, candidate, state),
+          );
+          return convoyTargets.length > 1;
+        });
+      }
+
+      function getBattleshipModePrompt(mode) {
+        if (mode === BATTLESHIP_ATTACK_MODES.vertical) {
+          return 'Vertical Target selected. Click a target to roll 1 die on it and 1 die on a random eligible unit above and below it.';
+        }
+
+        if (mode === BATTLESHIP_ATTACK_MODES.horizontal) {
+          return 'Horizontal Target selected. Click a target to roll 1 die on it and 1 die on a random eligible unit to its left and right.';
+        }
+
+        if (mode === BATTLESHIP_ATTACK_MODES.convoy) {
+          return 'Convoy Target selected. Click a stacked enemy tile to roll 1 die across up to 3 eligible units on that tile.';
+        }
+
+        if (mode === BATTLESHIP_ATTACK_MODES.unit) {
+          return 'Unit Target selected. Click one enemy unit to roll all 3 dice against it.';
+        }
+
+        return '';
+      }
+
       function getTorpedoLabel(target) {
         return `${UNIT_LABELS[target.type] || target.type} ${formatBoardCoordinateLabel(target.row, target.col)}`;
       }
@@ -6723,6 +6774,15 @@
           return 'Mine selected. Click an adjacent water tile to place it.';
         }
 
+        if (
+          action.type === BATTLESHIP_ATTACK_MODES.vertical ||
+          action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
+          action.type === BATTLESHIP_ATTACK_MODES.convoy ||
+          action.type === BATTLESHIP_ATTACK_MODES.unit
+        ) {
+          return getBattleshipModePrompt(action.type);
+        }
+
         return '';
       }
 
@@ -6801,6 +6861,16 @@
           } else {
             ensureSocket().emit('place_mine', { attackerId: action.actorId, row: action.row, col: action.col });
           }
+          return;
+        }
+
+        if (
+          action.type === BATTLESHIP_ATTACK_MODES.vertical ||
+          action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
+          action.type === BATTLESHIP_ATTACK_MODES.convoy ||
+          action.type === BATTLESHIP_ATTACK_MODES.unit
+        ) {
+          setPendingSpecialWeaponAction(action);
         }
       }
 
@@ -7236,6 +7306,93 @@
         }
 
         return currentConfig.counterattackHitChance;
+      }
+
+      function getBattleshipResolvedAttackMode(mode) {
+        if (
+          mode === BATTLESHIP_ATTACK_MODES.unit ||
+          mode === BATTLESHIP_ATTACK_MODES.vertical ||
+          mode === BATTLESHIP_ATTACK_MODES.horizontal ||
+          mode === BATTLESHIP_ATTACK_MODES.convoy
+        ) {
+          return mode;
+        }
+
+        return BATTLESHIP_ATTACK_MODES.unit;
+      }
+
+      function getEligibleBattleshipSplashTargets(state, attacker, row, col) {
+        return getTileUnits(state, row, col).filter(
+          (candidate) =>
+            !areOwnersAllied(state, candidate.owner, attacker.owner) &&
+            !candidate.dockedOnCarrierId &&
+            !candidate.transportedByUnitId &&
+            canAttackTarget(attacker, candidate, state),
+        );
+      }
+
+      function getRandomBattleshipSplashTarget(state, attacker, row, col) {
+        const eligible = getEligibleBattleshipSplashTargets(state, attacker, row, col);
+        if (eligible.length === 0) {
+          return null;
+        }
+
+        return eligible[Math.floor(Math.random() * eligible.length)] || null;
+      }
+
+      function applySingleDieAttackToTarget(nextState, attacker, target, labelPrefix = 'Attack') {
+        const roll = Math.random();
+        const isHit = roll >= getAttackHitChance(attacker, target);
+        nextState.log.push(`${labelPrefix}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+
+        if (!isHit) {
+          return;
+        }
+
+        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+          (unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id,
+        );
+
+        if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
+          const escort = escortDestroyers[0];
+          escort.hp -= 1;
+          nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`);
+          return;
+        }
+
+        target.hp -= 1;
+        nextState.log.push(`Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} for 1 damage.`);
+      }
+
+      function getBattleshipModeTargets(nextState, attacker, primaryTarget, attackMode) {
+        const mode = getBattleshipResolvedAttackMode(attackMode);
+        if (mode === BATTLESHIP_ATTACK_MODES.unit) {
+          return [primaryTarget, primaryTarget, primaryTarget];
+        }
+
+        if (mode === BATTLESHIP_ATTACK_MODES.convoy) {
+          const tileTargets = getEligibleBattleshipSplashTargets(nextState, attacker, primaryTarget.row, primaryTarget.col);
+          const ordered = [primaryTarget, ...tileTargets.filter((candidate) => candidate.id !== primaryTarget.id)];
+          return ordered.slice(0, 3);
+        }
+
+        const offsets = mode === BATTLESHIP_ATTACK_MODES.vertical
+          ? [{ row: -1, col: 0 }, { row: 1, col: 0 }]
+          : [{ row: 0, col: -1 }, { row: 0, col: 1 }];
+
+        const targets = [primaryTarget];
+        offsets.forEach((offset) => {
+          const splashTarget = getRandomBattleshipSplashTarget(
+            nextState,
+            attacker,
+            primaryTarget.row + offset.row,
+            primaryTarget.col + offset.col,
+          );
+          if (splashTarget) {
+            targets.push(splashTarget);
+          }
+        });
+        return targets;
       }
 
       function canUnitCounterattackAgainst(defender, attacker) {
@@ -8244,6 +8401,9 @@
           .map((attackerId) => nextState.units.find((candidate) => candidate.id === attackerId))
           .filter((unit) => Boolean(unit));
         const target = nextState.units.find((candidate) => candidate.id === payload.targetId);
+        const requestedAttackMode = attackers[0]?.type === 'battleship'
+          ? getBattleshipResolvedAttackMode(payload.attackMode)
+          : BATTLESHIP_ATTACK_MODES.unit;
 
         if (attackers.length === 0 || attackers.length !== attackerIds.length || !target) {
           if (showToastOnError) {
@@ -8285,54 +8445,67 @@
           }
 
         const primaryAttacker = attackers[0];
-        const totalAttackDice = attackers.reduce(
-          (sum, attacker) => sum + getUnitAttackDice(attacker, target, nextState),
-          0,
-        );
-        let totalDamage = 0;
+        let damageForTarget = 0;
 
-        nextState.log.push(
-          `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
-        );
-
-        const attackHitChance = getAttackHitChance(primaryAttacker, target);
-        for (let index = 0; index < totalAttackDice; index += 1) {
-          const roll = Math.random();
-          const isHit = roll >= attackHitChance;
-          if (isHit) {
-            totalDamage += 1;
-          }
-          nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
-        }
-
-        let damageForTarget = totalDamage;
-        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-        );
-
-        if (escortDestroyers.length > 0 && totalDamage > 0) {
-          let remainingDamage = totalDamage;
-          escortDestroyers.forEach((destroyer, index) => {
-            const remainingDestroyers = escortDestroyers.length - index;
-            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-            destroyer.hp -= appliedDamage;
-            remainingDamage -= assignedDamage;
-            nextState.log.push(
-              `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
-            );
+        if (primaryAttacker.type === 'battleship' && requestedAttackMode !== BATTLESHIP_ATTACK_MODES.unit) {
+          const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);
+          nextState.log.push(
+            `Player ${primaryAttacker.owner} used ${requestedAttackMode.replace('battleship_', '')} targeting with ${primaryAttacker.type}.`,
+          );
+          modeTargets.forEach((modeTarget, index) => {
+            const label = index === 0 ? 'Primary die' : `Splash die ${index}`;
+            applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, label);
           });
+        } else {
+          const totalAttackDice = attackers.reduce(
+            (sum, attacker) => sum + getUnitAttackDice(attacker, target, nextState),
+            0,
+          );
+          let totalDamage = 0;
 
-          damageForTarget = 0;
+          nextState.log.push(
+            `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+          );
+
+          const attackHitChance = getAttackHitChance(primaryAttacker, target);
+          for (let index = 0; index < totalAttackDice; index += 1) {
+            const roll = Math.random();
+            const isHit = roll >= attackHitChance;
+            if (isHit) {
+              totalDamage += 1;
+            }
+            nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+          }
+
+          damageForTarget = totalDamage;
+          const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
+            (unit) => unit.owner === target.owner && unit.type === 'destroyer',
+          );
+
+          if (escortDestroyers.length > 0 && totalDamage > 0) {
+            let remainingDamage = totalDamage;
+            escortDestroyers.forEach((destroyer, index) => {
+              const remainingDestroyers = escortDestroyers.length - index;
+              const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
+              const appliedDamage = Math.min(assignedDamage, destroyer.hp);
+              destroyer.hp -= appliedDamage;
+              remainingDamage -= assignedDamage;
+              nextState.log.push(
+                `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
+              );
+            });
+
+            damageForTarget = 0;
+          }
+
+          if (target.hp > 0 && damageForTarget > 0) {
+            target.hp -= damageForTarget;
+          }
+
+          nextState.log.push(
+            `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+          );
         }
-
-        if (target.hp > 0 && damageForTarget > 0) {
-          target.hp -= damageForTarget;
-        }
-
-        nextState.log.push(
-          `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
-        );
 
         if (target.hp <= 0) {
           nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
@@ -8576,7 +8749,8 @@
           updateWinner(nextState);
         }
 
-        attacker.tomahawkLoaded = false;
+        attacker.tomahawkCharges = Math.max((attacker.tomahawkCharges || 1) - 1, 0);
+        attacker.tomahawkLoaded = attacker.tomahawkCharges > 0;
         attacker.attackedThisTurn = true;
         attacker.hasActed = Boolean(attacker.movedThisTurn);
 
@@ -8793,16 +8967,19 @@
 
         const nextState = cloneGameState(currentGameState);
         nextState.players[currentGameState.activePlayer].bank -= currentUnitRules[unitType].cost;
-        nextState.units.push(
-          createUnitFromRules(
-            nextState,
-            currentGameState.activePlayer,
-            unitType,
-            shipyard.row,
-            shipyard.col,
-            true,
-          ),
+        const createdUnit = createUnitFromRules(
+          nextState,
+          currentGameState.activePlayer,
+          unitType,
+          shipyard.row,
+          shipyard.col,
+          true,
         );
+        if (unitType === 'battleship') {
+          createdUnit.tomahawkLoaded = true;
+          createdUnit.tomahawkCharges = 2;
+        }
+        nextState.units.push(createdUnit);
         nextState.log.push(
           `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
@@ -8816,6 +8993,7 @@
 
       function isShipyardShipCapacityUnitType(unitType) {
         return unitType === 'carrier' ||
+          unitType === 'battleship' ||
           unitType === 'destroyer' ||
           unitType === 'frigate' ||
           unitType === 'submarine' ||
@@ -9005,11 +9183,11 @@
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
           unit.torpedoLoaded ||
-          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate' && unit.type !== 'battleship') ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No destroyer, frigate, or submarine at your shipyard can take that torpedo.');
+          showToast('No destroyer, frigate, submarine, or battleship at your shipyard can take that torpedo.');
           return;
         }
 
@@ -9046,15 +9224,16 @@
         }
 
         const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        const maxTomahawkCharges = unit?.type === 'battleship' ? 2 : 1;
         if (
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
-          unit.tomahawkLoaded ||
-          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
+          ((unit.tomahawkCharges || 0) >= maxTomahawkCharges) ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate' && unit.type !== 'battleship') ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No destroyer, frigate, or submarine at your shipyard can take that Tomahawk.');
+          showToast('No destroyer, frigate, submarine, or battleship at your shipyard can take that Tomahawk.');
           return;
         }
 
@@ -9071,7 +9250,8 @@
         }
 
         nextState.players[currentGameState.activePlayer].bank -= 5;
-        nextUnit.tomahawkLoaded = true;
+        nextUnit.tomahawkCharges = (nextUnit.tomahawkCharges || 0) + 1;
+        nextUnit.tomahawkLoaded = (nextUnit.tomahawkCharges || 0) > 0;
         nextState.log.push(
           `Player ${currentGameState.activePlayer} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
@@ -9095,11 +9275,11 @@
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
           unit.mineLoaded ||
-          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate') ||
+          (unit.type !== 'destroyer' && unit.type !== 'submarine' && unit.type !== 'frigate' && unit.type !== 'battleship') ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No destroyer, frigate, or submarine at your shipyard can take that mine.');
+          showToast('No destroyer, frigate, submarine, or battleship at your shipyard can take that mine.');
           return;
         }
 
@@ -11357,7 +11537,7 @@
             }
           });
 
-          if (!Array.isArray(selectedMover)) {
+          if (!Array.isArray(selectedMover) && selectedMover.type !== 'battleship') {
             getAttackableTargets(selectedMover, state).forEach((target) => {
               attackableTargetIds.add(target.id);
               attackableTileKeys.add(getTileKey(target.row, target.col));
@@ -11383,6 +11563,16 @@
           } else if (pendingSpecialWeaponAction.type === 'place_mine') {
             getMinePlacementTilesForUnit(selectedUnit, state).forEach((target) => {
               specialActionTileKeys.add(getTileKey(target.row, target.col));
+            });
+          } else if (
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.vertical ||
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.horizontal ||
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.convoy ||
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.unit
+          ) {
+            getBattleshipUnitTargetsForMode(selectedUnit, state, pendingSpecialWeaponAction.type).forEach((target) => {
+              attackableTargetIds.add(target.id);
+              attackableTileKeys.add(getTileKey(target.row, target.col));
             });
           }
         }
@@ -11665,6 +11855,22 @@
               applyLocalFireTomahawk(selectedUnit.id, unit.id);
             } else {
               ensureSocket().emit('fire_tomahawk', { attackerId: selectedUnit.id, targetId: unit.id });
+            }
+            return;
+          }
+
+          if (
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.unit ||
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.vertical ||
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.horizontal ||
+            pendingSpecialWeaponAction.type === BATTLESHIP_ATTACK_MODES.convoy
+          ) {
+            const attackMode = pendingSpecialWeaponAction.type;
+            clearPendingSpecialWeaponAction();
+            if (isLocalMode()) {
+              applyLocalAttack({ attackerIds: [selectedUnit.id], targetId: unit.id, attackMode });
+            } else {
+              ensureSocket().emit('attack', { attackerIds: [selectedUnit.id], targetId: unit.id, attackMode });
             }
             return;
           }
@@ -12016,7 +12222,7 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.torpedoLoaded,
@@ -12076,10 +12282,10 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
-                !unit.tomahawkLoaded,
+                (unit.tomahawkCharges || 0) < (unit.type === 'battleship' ? 2 : 1),
             )
           : [];
 
@@ -12114,7 +12320,9 @@
           const secondaryText = document.createElement('span');
           secondaryText.style.fontSize = '0.7rem';
           secondaryText.style.opacity = '0.9';
-          secondaryText.textContent = 'Cost: 5 • One-use 2-damage long-range strike';
+          secondaryText.textContent = unit.type === 'battleship'
+            ? `Cost: 5 • Reload Tomahawk (${unit.tomahawkCharges || 0}/2)`
+            : 'Cost: 5 • One-use 2-damage long-range strike';
 
           textWrap.append(primaryText, secondaryText);
           tomahawkButton.append(weaponIcon, textWrap);
@@ -12128,7 +12336,7 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate') &&
+                (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.mineLoaded,
@@ -12350,6 +12558,10 @@
         const torpedoTargets = getTorpedoTargetsForUnit(selectedUnit, state);
         const tomahawkTargets = getTomahawkTargetsForUnit(selectedUnit, state);
         const mineTargets = getMinePlacementTilesForUnit(selectedUnit, state);
+        const battleshipUnitTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.unit);
+        const battleshipVerticalTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.vertical);
+        const battleshipHorizontalTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.horizontal);
+        const battleshipConvoyTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.convoy);
         const focusedCapturableIsland = focusedTile
           ? capturableIslands.find((island) => islandContainsCell(island, focusedTile.row, focusedTile.col))
           : null;
@@ -12432,6 +12644,42 @@
           });
         }
 
+        if (battleshipUnitTargets.length > 0) {
+          actionOptions.push({
+            type: BATTLESHIP_ATTACK_MODES.unit,
+            actorId: selectedUnit.id,
+            label: 'Unit Target',
+            description: 'Select one enemy unit to take all 3 battleship attack dice.',
+          });
+        }
+
+        if (battleshipVerticalTargets.length > 0) {
+          actionOptions.push({
+            type: BATTLESHIP_ATTACK_MODES.vertical,
+            actorId: selectedUnit.id,
+            label: 'Vertical Target',
+            description: 'Select a target to roll 1 die on it and 1 die on a random eligible unit directly above and below.',
+          });
+        }
+
+        if (battleshipHorizontalTargets.length > 0) {
+          actionOptions.push({
+            type: BATTLESHIP_ATTACK_MODES.horizontal,
+            actorId: selectedUnit.id,
+            label: 'Horizontal Target',
+            description: 'Select a target to roll 1 die on it and 1 die on a random eligible unit directly left and right.',
+          });
+        }
+
+        if (battleshipConvoyTargets.length > 0) {
+          actionOptions.push({
+            type: BATTLESHIP_ATTACK_MODES.convoy,
+            actorId: selectedUnit.id,
+            label: 'Convoy Target',
+            description: 'Select a stacked enemy tile to spread 1 die across up to 3 eligible units on that tile.',
+          });
+        }
+
         if (capturableIslands.length > 0 && currentCaptureTarget) {
           const islandLabel = currentCaptureTarget.territoryName || formatBoardCoordinateLabel(currentCaptureTarget.row, currentCaptureTarget.col);
           actionOptions.push({
@@ -12453,7 +12701,7 @@
           captureActionButton.classList.add('hidden');
           captureInlineTarget.textContent = pendingSpecialWeaponAction
             ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
-            : 'Select an amphibious assault ship next to an island, a SEAL Team, or a special-weapon-loaded destroyer, frigate, or submarine to use a special action.';
+            : 'Select an amphibious ship, SEAL transport, special-weapon ship, or battleship to use a special action.';
           captureInlinePanel.classList.remove('visible');
           return;
         }
@@ -12476,7 +12724,11 @@
             if (
               action.type === 'fire_torpedo' ||
               action.type === 'fire_tomahawk' ||
-              action.type === 'place_mine'
+              action.type === 'place_mine' ||
+              action.type === BATTLESHIP_ATTACK_MODES.unit ||
+              action.type === BATTLESHIP_ATTACK_MODES.vertical ||
+              action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
+              action.type === BATTLESHIP_ATTACK_MODES.convoy
             ) {
               setPendingSpecialWeaponAction(action);
               return;
