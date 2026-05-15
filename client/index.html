@@ -566,6 +566,20 @@
         gap: 10px;
       }
 
+      .unit-reference-group {
+        display: grid;
+        gap: 10px;
+      }
+
+      .unit-reference-group-title {
+        margin: 4px 0 0;
+        font-size: 0.88rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #27415d;
+      }
+
       .unit-reference-card {
         display: grid;
         gap: 10px;
@@ -13594,37 +13608,7 @@
           return;
         }
 
-        const unitOrder = [
-          'battleship',
-          'carrier',
-          'destroyer',
-          'frigate',
-          'submarine',
-          'amphibious',
-          'marine',
-          'plane',
-          'f35',
-          'helicopter',
-          'stealth_bomber',
-          'pirate',
-          'seal',
-          'tower',
-          'dock',
-        ];
-
-        const cards = unitOrder
-          .filter((unitType) => {
-            if (!currentUnitRules[unitType]) {
-              return false;
-            }
-
-            if (unitType === 'pirate' && !isPirateKillerMode(currentGameState)) {
-              return false;
-            }
-
-            return true;
-          })
-          .map((unitType) => {
+        const createUnitReferenceCard = (unitType) => {
             const rule = currentUnitRules[unitType];
             const card = document.createElement('div');
             card.className = 'unit-reference-card';
@@ -13693,9 +13677,57 @@
 
             card.append(top, stats, special);
             return card;
-          });
+          };
 
-        unitReferenceList.replaceChildren(...cards);
+        const byCostThenName = (leftType, rightType) => {
+          const leftRule = currentUnitRules[leftType];
+          const rightRule = currentUnitRules[rightType];
+          const leftCost = leftRule?.cost ?? Number.MAX_SAFE_INTEGER;
+          const rightCost = rightRule?.cost ?? Number.MAX_SAFE_INTEGER;
+          if (leftCost !== rightCost) {
+            return leftCost - rightCost;
+          }
+          return (UNIT_LABELS[leftType] || leftType).localeCompare(UNIT_LABELS[rightType] || rightType);
+        };
+
+        const unitGroups = [
+          {
+            title: 'Ships',
+            units: ['destroyer', 'frigate', 'amphibious', 'carrier', 'submarine', 'battleship'],
+          },
+          {
+            title: 'Aircraft',
+            units: ['helicopter', 'plane', 'f35', 'stealth_bomber'],
+          },
+          {
+            title: 'Infantry',
+            units: ['marine', 'seal'],
+          },
+        ];
+
+        const sections = unitGroups
+          .map(({ title, units }) => {
+            const availableUnits = units
+              .filter((unitType) => Boolean(currentUnitRules[unitType]))
+              .sort(byCostThenName);
+
+            if (!availableUnits.length) {
+              return null;
+            }
+
+            const section = document.createElement('section');
+            section.className = 'unit-reference-group';
+
+            const heading = document.createElement('h3');
+            heading.className = 'unit-reference-group-title';
+            heading.textContent = title;
+
+            section.append(heading, ...availableUnits.map(createUnitReferenceCard));
+            return section;
+          })
+          .filter(Boolean);
+
+        unitReferenceList.replaceChildren(...sections);
         renderWeaponReference();
       }
 
