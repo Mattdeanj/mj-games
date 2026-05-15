@@ -3663,6 +3663,7 @@
 
         if (normalizedSettings.boardLayoutMode === 'strait') {
           const gridSize = 11;
+          const playerCount = getNormalizedLocalPlayerCount(settings);
           const waterKeys = new Set();
           const addWaterRect = (rowStart, rowEnd, colStart, colEnd) => {
             for (let row = rowStart; row <= rowEnd; row += 1) {
@@ -3675,6 +3676,9 @@
           addWaterRect(4, 6, 0, 2);
           addWaterRect(4, 6, 8, 10);
           addWaterRect(5, 5, 3, 7);
+          if (playerCount > 2) {
+            addWaterRect(0, 10, 5, 5);
+          }
 
           const buildCells = (rowStart, rowEnd, colStart, colEnd) => {
             const cells = [];

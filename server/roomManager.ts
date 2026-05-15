@@ -177,8 +177,12 @@ const WORLD_MAP_TERRITORIES: MapIslandLayout[] = RAW_WORLD_MAP_TERRITORIES.map((
   offsetMapIslandRows(island, WORLD_MAP_CONTINENT_ROW_OFFSETS[island.continent ?? ''] ?? 0),
 );
 
-function buildStraitMapData(baseMapData: MapData): MapData {
+function buildStraitMapData(
+  baseMapData: MapData,
+  settings?: Partial<GameSetupSettings> | null,
+): MapData {
   const gridSize = 11;
+  const playerCount = getConfiguredPlayerCount(settings);
   const waterKeys = new Set<string>();
   const addWaterRect = (rowStart: number, rowEnd: number, colStart: number, colEnd: number) => {
     for (let row = rowStart; row <= rowEnd; row += 1) {
@@ -191,6 +195,9 @@ function buildStraitMapData(baseMapData: MapData): MapData {
   addWaterRect(4, 6, 0, 2);
   addWaterRect(4, 6, 8, 10);
   addWaterRect(5, 5, 3, 7);
+  if (playerCount > 2) {
+    addWaterRect(0, 10, 5, 5);
+  }
 
   const buildCells = (rowStart: number, rowEnd: number, colStart: number, colEnd: number) => {
     const cells: Array<{ row: number; col: number }> = [];
@@ -339,7 +346,7 @@ function resolveMapDataForSettings(
 
   if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
     if (normalizedSettings.boardLayoutMode === 'strait') {
-      return buildStraitMapData(baseMapData);
+      return buildStraitMapData(baseMapData, settings);
     }
     if (normalizedSettings.boardLayoutMode !== 'world_map') {
       if (normalizedSettings.boardLayoutMode === 'arctic') {
