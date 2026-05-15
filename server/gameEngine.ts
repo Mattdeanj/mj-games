@@ -67,6 +67,8 @@ export function cloneGameState(state: GameState): GameState {
     players: {
       1: { ...state.players[1] },
       2: { ...state.players[2] },
+      3: state.players[3] ? { ...state.players[3] } : undefined,
+      4: state.players[4] ? { ...state.players[4] } : undefined,
     },
     units: state.units.map((unit) => ({ ...unit })),
     islands: state.islands.map((island) => ({ ...island })),
@@ -75,16 +77,24 @@ export function cloneGameState(state: GameState): GameState {
     hillPoints: {
       1: state.hillPoints?.[1] ?? 0,
       2: state.hillPoints?.[2] ?? 0,
+      3: state.hillPoints?.[3] ?? 0,
+      4: state.hillPoints?.[4] ?? 0,
     },
     flagPoints: {
       1: state.flagPoints?.[1] ?? 0,
       2: state.flagPoints?.[2] ?? 0,
+      3: state.flagPoints?.[3] ?? 0,
+      4: state.flagPoints?.[4] ?? 0,
     },
     piratePoints: {
       1: state.piratePoints?.[1] ?? 0,
       2: state.piratePoints?.[2] ?? 0,
+      3: state.piratePoints?.[3] ?? 0,
+      4: state.piratePoints?.[4] ?? 0,
     },
     shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
+    teams: state.teams ? { ...state.teams } : undefined,
+    seatModes: state.seatModes ? { ...state.seatModes } : undefined,
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
     grid: state.grid.map((row) => [...row]),
     log: [...state.log],
@@ -160,7 +170,7 @@ function isNavalShipType(unit: Unit): boolean {
   );
 }
 
-function clearAdmiralConvoyBonuses(state: GameState, owner: number): void {
+function clearAdmiralConvoyBonuses(state: GameState, owner: UnitOwner): void {
   state.units.forEach((unit) => {
     if (unit.owner === owner) {
       unit.convoyAttackBonus = false;
@@ -242,7 +252,7 @@ function getHillIsland(state: GameState) {
   return getIslandAtCell(state, state.hill.row, state.hill.col);
 }
 
-function getHillController(state: GameState): 1 | 2 | null {
+function getHillController(state: GameState): PlayerNumber | null {
   const hillIsland = getHillIsland(state);
   if (!hillIsland || !hillIsland.owner || !hillIsland.hasDock) {
     return null;
@@ -252,7 +262,7 @@ function getHillController(state: GameState): 1 | 2 | null {
 }
 
 function isPlayerNumber(owner: UnitOwner): owner is PlayerNumber {
-  return owner === 1 || owner === 2;
+  return owner === 1 || owner === 2 || owner === 3 || owner === 4;
 }
 
 function getPlayerControlledUnits(state: GameState): Unit[] {
@@ -265,7 +275,7 @@ function getPlayerControlledUnits(state: GameState): Unit[] {
 }
 
 function ensurePiratePoints(state: GameState): void {
-  state.piratePoints = state.piratePoints ?? { 1: 0, 2: 0 };
+  state.piratePoints = state.piratePoints ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
 }
 
 function awardPirateKillPoint(state: GameState, player: PlayerNumber): void {
@@ -592,7 +602,7 @@ function resolvePirateTurn(state: GameState): GameState {
       return nextState;
     }
 
-    const pirate = createUnitFromRules(nextState, 3, 'pirate', spawnTile.row, spawnTile.col, false);
+    const pirate = createUnitFromRules(nextState, 'pirate', 'pirate', spawnTile.row, spawnTile.col, false);
     nextState.units.push(pirate);
     nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
 
@@ -818,7 +828,7 @@ function resolveMarineEmbark(state: GameState, movedUnits: Unit[]): void {
   }
 }
 
-function autoLoadLooseSealsForPlayer(state: GameState, player: 1 | 2): void {
+function autoLoadLooseSealsForPlayer(state: GameState, player: PlayerNumber): void {
   for (let index = state.units.length - 1; index >= 0; index -= 1) {
     const unit = state.units[index];
     if (
@@ -853,7 +863,7 @@ function autoLoadLooseSealsForPlayer(state: GameState, player: 1 | 2): void {
   }
 }
 
-function autoLoadLooseMarinesForPlayer(state: GameState, player: 1 | 2): void {
+function autoLoadLooseMarinesForPlayer(state: GameState, player: PlayerNumber): void {
   for (let index = state.units.length - 1; index >= 0; index -= 1) {
     const unit = state.units[index];
     if (
@@ -1392,7 +1402,7 @@ function resolveMineTriggerAtTile(
   removeDestroyedUnits(state);
 
   if (
-    triggerUnit.owner === 3 &&
+    triggerUnit.owner === 'pirate' &&
     !state.units.some((unit) => unit.id === destroyedTargetId) &&
     isPlayerNumber(destroyedMineOwner)
   ) {
@@ -1464,7 +1474,7 @@ export function getValidMoves(unitOrGroup: Unit | Unit[], state: GameState): [nu
   return movement.getValidMoves(unitOrGroup, state, { unitRules, config });
 }
 
-export function repairCarrierAtShipyard(state: GameState, player: 1 | 2): GameState {
+export function repairCarrierAtShipyard(state: GameState, player: PlayerNumber): GameState {
   const shipyard =
     state.shipyards?.find((candidate) => candidate.player === player) ||
     mapData.shipyards.find((candidate) => candidate.player === player);
@@ -1477,7 +1487,7 @@ export function repairCarrierAtShipyard(state: GameState, player: 1 | 2): GameSt
     throw new Error('Shipyard not found.');
   }
 
-  if (state.players[player].bank < config.repairCostPerHp) {
+  if (state.players[player]!.bank < config.repairCostPerHp) {
     throw new Error('Not enough resources.');
   }
 
@@ -1505,7 +1515,7 @@ export function repairCarrierAtShipyard(state: GameState, player: 1 | 2): GameSt
     throw new Error('Carrier not found.');
   }
 
-  nextState.players[player].bank -= config.repairCostPerHp;
+  nextState.players[player]!.bank -= config.repairCostPerHp;
   nextCarrier.hp = Math.min(nextCarrier.hp + 1, nextCarrier.maxHp);
   nextCarrier.repairedThisTurn = true;
   nextState.log.push(
@@ -1793,48 +1803,30 @@ function removeDestroyedUnits(state: GameState): void {
 }
 
 function updateWinner(state: GameState): void {
+  const playerNumbers = ([1, 2, 3, 4] as PlayerNumber[])
+    .filter((playerNumber) =>
+      (state.players[playerNumber]?.bank ?? 0) > 0 ||
+      (state.shipyards ?? []).some((shipyard) => shipyard.player === playerNumber),
+    );
+
   if (isPirateKillerMode(state)) {
     const pointsToWin = 10;
-    const player1Points = state.piratePoints?.[1] ?? 0;
-    const player2Points = state.piratePoints?.[2] ?? 0;
-
-    if (player1Points >= pointsToWin && player2Points < pointsToWin) {
-      state.winner = 1;
-    } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
-      state.winner = 2;
-    } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
-      state.winner = null;
-    }
+    const contenders = playerNumbers.filter((playerNumber) => (state.piratePoints?.[playerNumber] ?? 0) >= pointsToWin);
+    state.winner = contenders.length === 1 ? contenders[0] : null;
     return;
   }
 
   if (isKingOfTheHillMode(state)) {
     const hillPointsToWin = state.hill?.pointsToWin ?? 5;
-    const player1Points = state.hillPoints?.[1] ?? 0;
-    const player2Points = state.hillPoints?.[2] ?? 0;
-
-    if (player1Points >= hillPointsToWin && player2Points < hillPointsToWin) {
-      state.winner = 1;
-    } else if (player2Points >= hillPointsToWin && player1Points < hillPointsToWin) {
-      state.winner = 2;
-    } else if (player1Points < hillPointsToWin && player2Points < hillPointsToWin) {
-      state.winner = null;
-    }
+    const contenders = playerNumbers.filter((playerNumber) => (state.hillPoints?.[playerNumber] ?? 0) >= hillPointsToWin);
+    state.winner = contenders.length === 1 ? contenders[0] : null;
     return;
   }
 
   if (isSmearEngineerMode(state)) {
     const pointsToWin = 5;
-    const player1Points = state.flagPoints?.[1] ?? 0;
-    const player2Points = state.flagPoints?.[2] ?? 0;
-
-    if (player1Points >= pointsToWin && player2Points < pointsToWin) {
-      state.winner = 1;
-    } else if (player2Points >= pointsToWin && player1Points < pointsToWin) {
-      state.winner = 2;
-    } else if (player1Points < pointsToWin && player2Points < pointsToWin) {
-      state.winner = null;
-    }
+    const contenders = playerNumbers.filter((playerNumber) => (state.flagPoints?.[playerNumber] ?? 0) >= pointsToWin);
+    state.winner = contenders.length === 1 ? contenders[0] : null;
     return;
   }
 
@@ -1842,20 +1834,10 @@ function updateWinner(state: GameState): void {
     return;
   }
 
-  const player1CarrierAlive = state.units.some(
-    (unit) => unit.owner === 1 && unit.type === 'carrier',
+  const survivingPlayers = playerNumbers.filter((playerNumber) =>
+    state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
   );
-  const player2CarrierAlive = state.units.some(
-    (unit) => unit.owner === 2 && unit.type === 'carrier',
-  );
-
-  if (!player1CarrierAlive && player2CarrierAlive) {
-    state.winner = 2;
-  } else if (!player2CarrierAlive && player1CarrierAlive) {
-    state.winner = 1;
-  } else if (!player1CarrierAlive && !player2CarrierAlive) {
-    state.winner = null;
-  }
+  state.winner = survivingPlayers.length === 1 ? survivingPlayers[0] : null;
 }
 
 export { updateWinner };
@@ -1946,7 +1928,7 @@ export function resolveAttack(
   removeDestroyedUnits(nextState);
 
   if (
-    target.owner === 3 &&
+    target.owner === 'pirate' &&
     !nextState.units.some((unit) => unit.id === targetId) &&
     isPlayerNumber(primaryAttacker.owner)
   ) {
@@ -2004,7 +1986,7 @@ export function resolveAttack(
     removeDestroyedUnits(nextState);
 
     if (
-      primaryAttacker.owner === 3 &&
+      primaryAttacker.owner === 'pirate' &&
       updatedPrimaryAttacker &&
       !nextState.units.some((unit) => unit.id === updatedPrimaryAttacker.id) &&
       isPlayerNumber(target.owner)
@@ -2091,7 +2073,7 @@ export function fireTorpedo(attackerId: string, targetId: string, state: GameSta
   removeDestroyedUnits(nextState);
 
   if (
-    target.owner === 3 &&
+    target.owner === 'pirate' &&
     !nextState.units.some((unit) => unit.id === targetId) &&
     isPlayerNumber(attacker.owner)
   ) {
@@ -2169,7 +2151,7 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
   removeDestroyedUnits(nextState);
 
   if (
-    target.owner === 3 &&
+    target.owner === 'pirate' &&
     !nextState.units.some((unit) => unit.id === targetId) &&
     isPlayerNumber(attacker.owner)
   ) {
@@ -2243,7 +2225,7 @@ export function loadAdmiral(carrierId: string, state: GameState): GameState {
 // Resource phase
 // ---------------------------------------------------------------------------
 
-function getShipyardNode(player: 1 | 2): { row: number; col: number } {
+function getShipyardNode(player: PlayerNumber): { row: number; col: number } {
   const shipyard = mapData.shipyards.find((candidate) => candidate.player === player);
 
   if (!shipyard) {
@@ -2361,7 +2343,7 @@ function findShortestGridDistanceToShipyard(
   return Number.POSITIVE_INFINITY;
 }
 
-export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameState {
+export function resolveSupplyChain(playerNumber: PlayerNumber, state: GameState): GameState {
   const nextState = cloneGameState(state);
   const dockedIslands = nextState.islands.filter(
     (island) => island.owner === playerNumber && island.hasDock,
@@ -2369,7 +2351,7 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
 
   for (const island of dockedIslands) {
     if (island.storedResources > 0) {
-      nextState.players[playerNumber].bank += island.storedResources;
+      nextState.players[playerNumber]!.bank += island.storedResources;
       island.storedResources = 0;
     }
   }
@@ -2377,7 +2359,7 @@ export function resolveSupplyChain(playerNumber: 1 | 2, state: GameState): GameS
   return nextState;
 }
 
-export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
+export function applyResourcePhase(state: GameState, player: PlayerNumber): GameState {
   let nextState = cloneGameState(state);
   nextState = resolveArcticIcebergDrift(nextState);
   if (isPirateKillerMode(nextState)) {
@@ -2392,7 +2374,7 @@ export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   if (isSmearEngineerMode(nextState)) {
     const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
     if (carrier) {
-      nextState.flagPoints = nextState.flagPoints ?? { 1: 0, 2: 0 };
+      nextState.flagPoints = nextState.flagPoints ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
       nextState.flagPoints[player] += 1;
       nextState.log.push(
         `Player ${player} earned 1 Engineer Point (${nextState.flagPoints[player]}/5).`,
@@ -2406,7 +2388,7 @@ export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
   if (isKingOfTheHillMode(nextState) && nextState.hill) {
     const controller = getHillController(nextState);
     if (controller === player) {
-      nextState.hillPoints = nextState.hillPoints ?? { 1: 0, 2: 0 };
+      nextState.hillPoints = nextState.hillPoints ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
       nextState.hillPoints[player] += 1;
       nextState.log.push(
         `Player ${player} earned 1 Hill Point (${nextState.hillPoints[player]}/${nextState.hill.pointsToWin}).`,
@@ -2420,7 +2402,7 @@ export function applyResourcePhase(state: GameState, player: 1 | 2): GameState {
 
   const hasShipyard = nextState.shipyards?.some((shipyard) => shipyard.player === player);
   if (hasShipyard) {
-    nextState.players[player].bank += config.shipyardIncomePerTurn;
+    nextState.players[player]!.bank += config.shipyardIncomePerTurn;
     nextState.log.push(
       `Player ${player} gained ${config.shipyardIncomePerTurn} shipyard income.`,
     );
@@ -2559,14 +2541,14 @@ export function captureIsland(
 
   // Step 4: Pay 2 resources to build a dock
   const dockCost = 2;
-  if (nextState.players[player].bank < dockCost) {
+  if (nextState.players[player]!.bank < dockCost) {
     nextState.log.push(
-      `Cannot capture island (${islandRow}, ${islandCol}): insufficient resources (need ${dockCost}, have ${nextState.players[player].bank}).`,
+      `Cannot capture island (${islandRow}, ${islandCol}): insufficient resources (need ${dockCost}, have ${nextState.players[player]!.bank}).`,
     );
     return nextState;
   }
 
-  nextState.players[player].bank -= dockCost;
+  nextState.players[player]!.bank -= dockCost;
 
   // Step 5: Set owner
   island.owner = player;
@@ -2579,7 +2561,7 @@ export function captureIsland(
 
   // Step 6: Raid — gain stored resources
   const raided = island.storedResources;
-  nextState.players[player].bank += raided;
+  nextState.players[player]!.bank += raided;
 
   nextState.log.push(
       `Player ${player} captured island (${island.row}, ${island.col}). Built dock for ${dockCost}. Gained ${raided} stored resources.`,
@@ -2591,7 +2573,7 @@ export function captureIsland(
   return nextState;
 }
 
-function getHomeShipyardForPlayer(state: GameState, player: 1 | 2): { row: number; col: number } | undefined {
+function getHomeShipyardForPlayer(state: GameState, player: PlayerNumber): { row: number; col: number } | undefined {
   return state.shipyards?.find((shipyard) => shipyard.player === player)
     || mapData.shipyards.find((shipyard) => shipyard.player === player);
 }
@@ -2624,7 +2606,7 @@ function markSealActionSpent(unit: Unit): void {
 function relocateCapturedUnitTowardShipyard(
   unit: Unit,
   state: GameState,
-  player: 1 | 2,
+  player: PlayerNumber,
 ): void {
   const shipyard = getHomeShipyardForPlayer(state, player);
   if (!shipyard) {

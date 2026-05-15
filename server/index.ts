@@ -20,6 +20,12 @@ type WaitingRoomRow = {
   id: string;
   player1_id: number | null;
   player2_id: number | null;
+  player3_id: number | null;
+  player4_id: number | null;
+  player1_username?: string | null;
+  player2_username?: string | null;
+  player3_username?: string | null;
+  player4_username?: string | null;
   status: string;
   created_at: string;
 };
@@ -30,6 +36,8 @@ type ActiveGameRow = {
   updated_at: string;
   player1_username: string | null;
   player2_username: string | null;
+  player3_username: string | null;
+  player4_username: string | null;
 };
 
 type JwtPayload = {
@@ -99,10 +107,25 @@ const insertUserStmt = db.prepare(
 ) as { run: (username: string, passwordHash: string) => { lastInsertRowid: number | bigint } };
 
 const selectWaitingRoomsStmt = db.prepare(`
-  SELECT id, player1_id, player2_id, status, created_at
+  SELECT
+    rooms.id,
+    rooms.player1_id,
+    rooms.player2_id,
+    rooms.player3_id,
+    rooms.player4_id,
+    rooms.status,
+    rooms.created_at,
+    player1.username AS player1_username,
+    player2.username AS player2_username,
+    player3.username AS player3_username,
+    player4.username AS player4_username
   FROM rooms
-  WHERE status = 'waiting'
-  ORDER BY created_at ASC
+  LEFT JOIN users AS player1 ON player1.id = rooms.player1_id
+  LEFT JOIN users AS player2 ON player2.id = rooms.player2_id
+  LEFT JOIN users AS player3 ON player3.id = rooms.player3_id
+  LEFT JOIN users AS player4 ON player4.id = rooms.player4_id
+  WHERE rooms.status = 'waiting'
+  ORDER BY rooms.created_at ASC
 `) as { all: () => WaitingRoomRow[] };
 
 const selectActiveGamesForUserStmt = db.prepare(`
@@ -111,15 +134,19 @@ const selectActiveGamesForUserStmt = db.prepare(`
     rooms.status,
     rooms.updated_at,
     player1.username AS player1_username,
-    player2.username AS player2_username
+    player2.username AS player2_username,
+    player3.username AS player3_username,
+    player4.username AS player4_username
   FROM rooms
   LEFT JOIN users AS player1 ON player1.id = rooms.player1_id
   LEFT JOIN users AS player2 ON player2.id = rooms.player2_id
+  LEFT JOIN users AS player3 ON player3.id = rooms.player3_id
+  LEFT JOIN users AS player4 ON player4.id = rooms.player4_id
   WHERE
-    (rooms.player1_id = ? OR rooms.player2_id = ?)
+    (rooms.player1_id = ? OR rooms.player2_id = ? OR rooms.player3_id = ? OR rooms.player4_id = ?)
     AND rooms.status IN ('waiting', 'active')
   ORDER BY rooms.updated_at DESC
-`) as { all: (userIdA: number, userIdB: number) => ActiveGameRow[] };
+`) as { all: (userIdA: number, userIdB: number, userIdC: number, userIdD: number) => ActiveGameRow[] };
 
 initDb();
 
@@ -226,12 +253,14 @@ app.get(withBasePath('/my-games'), (req, res) => {
   }
 
   res.json(
-    selectActiveGamesForUserStmt.all(auth.userId, auth.userId).map((row) => ({
+    selectActiveGamesForUserStmt.all(auth.userId, auth.userId, auth.userId, auth.userId).map((row) => ({
       id: row.id,
       status: row.status,
       updated_at: row.updated_at,
       player1_username: row.player1_username,
       player2_username: row.player2_username,
+      player3_username: row.player3_username,
+      player4_username: row.player4_username,
     })),
   );
 });

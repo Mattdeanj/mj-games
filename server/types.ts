@@ -5,6 +5,7 @@ export type {
   GameState,
   Island,
   MapIslandLayout,
+  SeatMode,
   Unit,
   UnitOwner,
   UnitType,

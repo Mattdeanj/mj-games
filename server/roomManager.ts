@@ -29,32 +29,39 @@ import type {
   Island,
   MapData,
   MapIslandLayout,
+  SeatMode,
   Unit,
   UnitOwner,
   UnitType,
 } from './types';
 
-type PlayerNumber = 1 | 2;
+type PlayerNumber = 1 | 2 | 3 | 4;
 
 type RoomRecord = {
   state: GameState;
-  sockets: { 1?: string; 2?: string };
+  sockets: { 1?: string; 2?: string; 3?: string; 4?: string };
 };
 
 type RoomPlayers = {
   1?: number;
   2?: number;
+  3?: number;
+  4?: number;
 };
 
 type RoomPlayerNames = {
   1?: string;
   2?: string;
+  3?: string;
+  4?: string;
 };
 
 type RoomRow = {
   id: string;
   player1_id: number | null;
   player2_id: number | null;
+  player3_id: number | null;
+  player4_id: number | null;
   game_state: string;
 };
 
@@ -87,6 +94,8 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   islandDensity: 'normal',
   openOceanStartingResources: 30,
   customIslandCells: [],
+  localPlayerCount: 2,
+  localTeamMode: 'ffa',
 };
 
 function isArcticMode(settings?: Partial<GameSetupSettings> | null): boolean {
@@ -230,6 +239,98 @@ function buildStraitMapData(baseMapData: MapData): MapData {
   };
 }
 
+function getConfiguredPlayerCount(settings?: Partial<GameSetupSettings> | null): 2 | 3 | 4 {
+  return settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4
+    ? settings.localPlayerCount
+    : 2;
+}
+
+function getConfiguredPlayers(settings?: Partial<GameSetupSettings> | null): PlayerNumber[] {
+  return [1, 2, 3, 4].slice(0, getConfiguredPlayerCount(settings)) as PlayerNumber[];
+}
+
+function getDefaultSeatModes(
+  playerCount: 2 | 3 | 4,
+): Partial<Record<PlayerNumber, SeatMode>> {
+  const seatModes: Partial<Record<PlayerNumber, SeatMode>> = { 1: 'host' };
+  ([2, 3, 4] as PlayerNumber[]).forEach((playerNumber) => {
+    if (playerNumber <= playerCount) {
+      seatModes[playerNumber] = 'online';
+    }
+  });
+  return seatModes;
+}
+
+function normalizeSeatModes(
+  settings?: Partial<GameSetupSettings> | null,
+): Partial<Record<PlayerNumber, SeatMode>> {
+  const playerCount = getConfiguredPlayerCount(settings);
+  const defaultSeatModes = getDefaultSeatModes(playerCount);
+  const seatModes: Partial<Record<PlayerNumber, SeatMode>> = { ...defaultSeatModes, 1: 'host' };
+
+  getConfiguredPlayers(settings).forEach((playerNumber) => {
+    if (playerNumber === 1) {
+      seatModes[playerNumber] = 'host';
+      return;
+    }
+
+    const requestedMode = settings?.seatModes?.[playerNumber];
+    seatModes[playerNumber] =
+      requestedMode === 'host' || requestedMode === 'cpu' || requestedMode === 'online'
+        ? requestedMode
+        : defaultSeatModes[playerNumber] ?? 'online';
+  });
+
+  return seatModes;
+}
+
+function getStartingUnitsKeyForPlayer(player: PlayerNumber): 'player1' | 'player2' | 'player3' | 'player4' {
+  return `player${player}` as 'player1' | 'player2' | 'player3' | 'player4';
+}
+
+function augmentMapDataForPlayerCount(baseMapData: MapData, settings?: Partial<GameSetupSettings> | null): MapData {
+  const playerCount = getConfiguredPlayerCount(settings);
+  if (playerCount <= 2) {
+    return baseMapData;
+  }
+
+  const nextMapData: MapData = {
+    ...baseMapData,
+    shipyards: baseMapData.shipyards.map((shipyard) => ({ ...shipyard })),
+    islands: baseMapData.islands.map((island) => ({
+      ...island,
+      cells: island.cells?.map((cell) => ({ ...cell })) ?? undefined,
+    })),
+    startingUnits: {
+      player1: (baseMapData.startingUnits.player1 ?? []).map((entry) => ({ ...entry })),
+      player2: (baseMapData.startingUnits.player2 ?? []).map((entry) => ({ ...entry })),
+      player3: (baseMapData.startingUnits.player3 ?? []).map((entry) => ({ ...entry })),
+      player4: (baseMapData.startingUnits.player4 ?? []).map((entry) => ({ ...entry })),
+    },
+  };
+
+  const middleCol = Math.floor(baseMapData.gridSize / 2);
+  if (playerCount >= 3) {
+    nextMapData.shipyards.push({ player: 3, row: 0, col: middleCol });
+    nextMapData.startingUnits.player3 = (baseMapData.startingUnits.player1 ?? []).map((entry) => ({
+      ...entry,
+      row: 0,
+      col: middleCol,
+    }));
+  }
+
+  if (playerCount >= 4) {
+    nextMapData.shipyards.push({ player: 4, row: baseMapData.gridSize - 1, col: middleCol });
+    nextMapData.startingUnits.player4 = (baseMapData.startingUnits.player1 ?? []).map((entry) => ({
+      ...entry,
+      row: baseMapData.gridSize - 1,
+      col: middleCol,
+    }));
+  }
+
+  return nextMapData;
+}
+
 function resolveMapDataForSettings(
   baseMapData: MapData,
   settings?: Partial<GameSetupSettings> | null,
@@ -362,7 +463,7 @@ const NAVY_ROOM_NAMES = Object.freeze([
 ]);
 
 const selectRoomStmt = db.prepare(
-  'SELECT id, player1_id, player2_id, game_state FROM rooms WHERE id = ?',
+  'SELECT id, player1_id, player2_id, player3_id, player4_id, game_state FROM rooms WHERE id = ?',
 ) as { get: (roomId: string) => RoomRow | undefined };
 
 const selectRoomStatusStmt = db.prepare(
@@ -370,13 +471,15 @@ const selectRoomStatusStmt = db.prepare(
 ) as { get: (roomId: string) => RoomStatusRow | undefined };
 
 const insertRoomStmt = db.prepare(`
-  INSERT INTO rooms (id, player1_id, player2_id, game_state, status, winner)
-  VALUES (?, ?, ?, ?, ?, ?)
+  INSERT INTO rooms (id, player1_id, player2_id, player3_id, player4_id, game_state, status, winner)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `) as {
   run: (
     id: string,
     player1Id: number | null,
     player2Id: number | null,
+    player3Id: number | null,
+    player4Id: number | null,
     gameState: string,
     status: string,
     winner: number | null,
@@ -385,12 +488,14 @@ const insertRoomStmt = db.prepare(`
 
 const resetFinishedRoomStmt = db.prepare(`
   UPDATE rooms
-  SET player1_id = ?, player2_id = ?, game_state = ?, status = ?, winner = ?, updated_at = datetime('now')
+  SET player1_id = ?, player2_id = ?, player3_id = ?, player4_id = ?, game_state = ?, status = ?, winner = ?, updated_at = datetime('now')
   WHERE id = ?
 `) as {
   run: (
     player1Id: number | null,
     player2Id: number | null,
+    player3Id: number | null,
+    player4Id: number | null,
     gameState: string,
     status: string,
     winner: number | null,
@@ -400,12 +505,14 @@ const resetFinishedRoomStmt = db.prepare(`
 
 const updateRoomPlayersStmt = db.prepare(`
   UPDATE rooms
-  SET player1_id = ?, player2_id = ?, status = ?, winner = ?, updated_at = datetime('now')
+  SET player1_id = ?, player2_id = ?, player3_id = ?, player4_id = ?, status = ?, winner = ?, updated_at = datetime('now')
   WHERE id = ?
 `) as {
   run: (
     player1Id: number | null,
     player2Id: number | null,
+    player3Id: number | null,
+    player4Id: number | null,
     status: string,
     winner: number | null,
     roomId: string,
@@ -431,7 +538,7 @@ const selectUsernameByIdStmt = db.prepare(
 
 export function endRoomForUser(io: SocketIOServer, roomId: string, userId: number): boolean {
   const row = selectRoomStmt.get(roomId);
-  if (!row || (row.player1_id !== userId && row.player2_id !== userId)) {
+  if (!row || (row.player1_id !== userId && row.player2_id !== userId && row.player3_id !== userId && row.player4_id !== userId)) {
     return false;
   }
 
@@ -443,7 +550,7 @@ export function endRoomForUser(io: SocketIOServer, roomId: string, userId: numbe
 
   const room = roomMap.get(roomId);
   if (room) {
-    const socketIds = [room.sockets[1], room.sockets[2]].filter((socketId): socketId is string => Boolean(socketId));
+    const socketIds = [room.sockets[1], room.sockets[2], room.sockets[3], room.sockets[4]].filter((socketId): socketId is string => Boolean(socketId));
     socketIds.forEach((socketId) => {
       socketToRoom.delete(socketId);
       const liveSocket = io.sockets.sockets.get(socketId);
@@ -490,26 +597,120 @@ function getPlayerLabel(player: PlayerNumber): string {
   return `Player ${player}`;
 }
 
+function getConfiguredPlayersFromState(state: GameState): PlayerNumber[] {
+  const configured = new Set<PlayerNumber>();
+  (state.shipyards ?? []).forEach((shipyard) => {
+    configured.add(shipyard.player);
+  });
+  if (!configured.size) {
+    configured.add(1);
+    configured.add(2);
+  }
+  return Array.from(configured).sort((a, b) => a - b);
+}
+
+function getSeatModeForPlayer(
+  state: GameState,
+  playerNumber: PlayerNumber,
+): SeatMode {
+  if (playerNumber === 1) {
+    return 'host';
+  }
+
+  return state.seatModes?.[playerNumber] ?? 'online';
+}
+
+function getHumanControlledSeatsForUser(
+  state: GameState,
+  players: RoomPlayers,
+  userId: number,
+): PlayerNumber[] {
+  return getConfiguredPlayersFromState(state).filter(
+    (playerNumber) =>
+      players[playerNumber] === userId &&
+      getSeatModeForPlayer(state, playerNumber) !== 'cpu',
+  );
+}
+
+function getCpuControlledSeatsForUser(
+  state: GameState,
+  players: RoomPlayers,
+  userId: number,
+): PlayerNumber[] {
+  return getConfiguredPlayersFromState(state).filter(
+    (playerNumber) =>
+      players[playerNumber] === userId &&
+      getSeatModeForPlayer(state, playerNumber) === 'cpu',
+  );
+}
+
 function getRoomStatus(state: GameState, players: RoomPlayers): 'waiting' | 'active' | 'finished' {
   if (state.winner) {
     return 'finished';
   }
 
-  return players[1] && players[2] ? 'active' : 'waiting';
+  return getConfiguredPlayersFromState(state).every((playerNumber) => {
+    const seatMode = getSeatModeForPlayer(state, playerNumber);
+    if (seatMode === 'cpu') {
+      return true;
+    }
+
+    return Boolean(players[playerNumber]);
+  })
+    ? 'active'
+    : 'waiting';
 }
 
 function loadRoomPlayers(row: RoomRow): RoomPlayers {
   return {
     1: row.player1_id ?? undefined,
     2: row.player2_id ?? undefined,
+    3: row.player3_id ?? undefined,
+    4: row.player4_id ?? undefined,
   };
 }
 
-function getRoomPlayerNames(players: RoomPlayers): RoomPlayerNames {
-  return {
-    1: players[1] ? selectUsernameByIdStmt.get(players[1])?.username : undefined,
-    2: players[2] ? selectUsernameByIdStmt.get(players[2])?.username : undefined,
-  };
+function getRoomPlayerNames(players: RoomPlayers, state?: GameState): RoomPlayerNames {
+  const names: RoomPlayerNames = {};
+  const duplicateUserIds = new Set<number>();
+  const seenUserIds = new Set<number>();
+
+  ([1, 2, 3, 4] as PlayerNumber[]).forEach((playerNumber) => {
+    const userId = players[playerNumber];
+    if (!userId) {
+      return;
+    }
+    if (seenUserIds.has(userId)) {
+      duplicateUserIds.add(userId);
+    }
+    seenUserIds.add(userId);
+  });
+
+  ([1, 2, 3, 4] as PlayerNumber[]).forEach((playerNumber) => {
+    const seatMode = state ? getSeatModeForPlayer(state, playerNumber) : 'online';
+    if (seatMode === 'cpu') {
+      names[playerNumber] = 'CPU';
+      return;
+    }
+
+    const userId = players[playerNumber];
+    if (!userId) {
+      names[playerNumber] = seatMode === 'host' ? 'This Device' : undefined;
+      return;
+    }
+
+    const username = selectUsernameByIdStmt.get(userId)?.username;
+    if (!username) {
+      names[playerNumber] = seatMode === 'host' ? `Player ${playerNumber}` : undefined;
+      return;
+    }
+
+    names[playerNumber] = duplicateUserIds.has(userId)
+      ? `${username} (P${playerNumber})`
+      : username;
+  });
+
+  return names;
 }
 
 function getNextUnitId(state: GameState, owner: UnitOwner, type: UnitType): string {
@@ -600,6 +801,11 @@ export function normalizeGameSetupSettings(
     settings?.openOceanStartingResources === 50
       ? settings.openOceanStartingResources
       : 30;
+  const localPlayerCount = getConfiguredPlayerCount(settings);
+  const localTeamMode = typeof settings?.localTeamMode === 'string' && settings.localTeamMode.trim().length > 0
+    ? settings.localTeamMode
+    : 'ffa';
+  const seatModes = normalizeSeatModes({ ...(settings ?? {}), localPlayerCount });
 
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
@@ -610,6 +816,9 @@ export function normalizeGameSetupSettings(
     islandDensity,
     openOceanStartingResources,
     customIslandCells,
+    localPlayerCount,
+    localTeamMode,
+    seatModes,
   };
 }
 
@@ -988,7 +1197,11 @@ function isArcticHillIslandState(state: GameState, island: Island | null | undef
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
   const normalizedSettings = normalizeGameSetupSettings(settings);
-  const resolvedMapData = resolveMapDataForSettings(mapData, settings);
+  const resolvedMapData = augmentMapDataForPlayerCount(
+    resolveMapDataForSettings(mapData, settings),
+    normalizedSettings,
+  );
+  const activePlayers = getConfiguredPlayers(normalizedSettings);
   const units: Unit[] = [];
   const grid = Array.from({ length: resolvedMapData.gridSize }, () =>
     Array.from({ length: resolvedMapData.gridSize }, () => 0),
@@ -1031,8 +1244,10 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     phase: 'action',
     objectiveMode: normalizedSettings.objectiveMode,
     players: {
-      1: { bank: resolvedMapData.startingResources },
-      2: { bank: resolvedMapData.startingResources },
+      1: { bank: activePlayers.includes(1) ? resolvedMapData.startingResources : 0 },
+      2: { bank: activePlayers.includes(2) ? resolvedMapData.startingResources : 0 },
+      3: { bank: activePlayers.includes(3) ? resolvedMapData.startingResources : 0 },
+      4: { bank: activePlayers.includes(4) ? resolvedMapData.startingResources : 0 },
     },
     units,
     islands,
@@ -1043,11 +1258,13 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
           pointsToWin: 5,
         }
       : null,
-    hillPoints: { 1: 0, 2: 0 },
-    flagPoints: { 1: 0, 2: 0 },
-    piratePoints: { 1: 0, 2: 0 },
+    hillPoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
+    flagPoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
+    piratePoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
     flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
     shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
+    teamMode: normalizedSettings.localTeamMode,
+    seatModes: { ...(normalizedSettings.seatModes ?? {}) },
     droppedResources: [],
     grid,
     log: [],
@@ -1087,12 +1304,13 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     });
   };
 
-  addStartingForce(1, resolvedMapData.startingUnits.player1);
-  addStartingForce(2, resolvedMapData.startingUnits.player2);
+  activePlayers.forEach((playerNumber) => {
+    addStartingForce(playerNumber, resolvedMapData.startingUnits[getStartingUnitsKeyForPlayer(playerNumber)] ?? []);
+  });
 
   if (normalizedSettings.boardLayoutMode === 'arctic') {
     createArcticIcebergs(resolvedMapData, islands, normalizedSettings.islandDensity).forEach((iceberg, index) => {
-      const createdIceberg = createUnitFromRules(state, 3, 'iceberg', iceberg.row, iceberg.col, false);
+      const createdIceberg = createUnitFromRules(state, 'neutral', 'iceberg', iceberg.row, iceberg.col, false);
       createdIceberg.id = `iceberg-${index}`;
       state.units.push(createdIceberg);
     });
@@ -1107,6 +1325,8 @@ function persistRoomPlayers(roomId: string, players: RoomPlayers, state: GameSta
   updateRoomPlayersStmt.run(
     players[1] ?? null,
     players[2] ?? null,
+    players[3] ?? null,
+    players[4] ?? null,
     status,
     state.winner,
     roomId,
@@ -1153,6 +1373,14 @@ function getPlayerNumberForUser(players: RoomPlayers, userId: number): PlayerNum
 
   if (players[2] === userId) {
     return 2;
+  }
+
+  if (players[3] === userId) {
+    return 3;
+  }
+
+  if (players[4] === userId) {
+    return 4;
   }
 
   return null;
@@ -1230,7 +1458,7 @@ function broadcastState(
   state: GameState,
   players: RoomPlayers,
 ): void {
-  io.to(roomId).emit('game_state', { state, playerNames: getRoomPlayerNames(players) });
+  io.to(roomId).emit('game_state', { state, playerNames: getRoomPlayerNames(players, state) });
 }
 
 function loadRoomForAction(
@@ -1253,13 +1481,13 @@ function loadRoomForAction(
     return null;
   }
 
-  const player = getPlayerNumberForUser(loaded.players, auth.userId);
-  if (!player) {
+  const activePlayer = loaded.room.state.activePlayer;
+  if (loaded.players[activePlayer] !== auth.userId) {
     emitGameError(socket, 'You are not an active player in this room.');
     return null;
   }
 
-  return { roomId, room: loaded.room, player };
+  return { roomId, room: loaded.room, player: activePlayer };
 }
 
 function findRoomBySocket(socketId: string): { roomId: string; room: RoomRecord } | null {
@@ -1278,15 +1506,29 @@ function findRoomBySocket(socketId: string): { roomId: string; room: RoomRecord 
 
 function emitRoomReady(io: SocketIOServer, roomId: string, room: RoomRecord): void {
   const players = roomPlayersMap.get(roomId) ?? {};
-  const playerNames = getRoomPlayerNames(players);
+  const playerNames = getRoomPlayerNames(players, room.state);
+  const emittedSockets = new Set<string>();
 
-  if (room.sockets[1]) {
-    io.to(room.sockets[1]).emit('room_ready', { playerNumber: 1, roomId, playerNames });
-  }
+  getConfiguredPlayersFromState(room.state).forEach((playerNumber) => {
+    const socketId = room.sockets[playerNumber];
+    if (!socketId || emittedSockets.has(socketId)) {
+      return;
+    }
 
-  if (room.sockets[2]) {
-    io.to(room.sockets[2]).emit('room_ready', { playerNumber: 2, roomId, playerNames });
-  }
+    const userId = players[playerNumber];
+    if (!userId) {
+      return;
+    }
+
+    emittedSockets.add(socketId);
+    io.to(socketId).emit('room_ready', {
+      playerNumbers: getHumanControlledSeatsForUser(room.state, players, userId),
+      cpuPlayerNumbers: getCpuControlledSeatsForUser(room.state, players, userId),
+      roomId,
+      playerNames,
+      seatModes: room.state.seatModes ?? {},
+    });
+  });
 }
 
 export function attachRoomManager(io: SocketIOServer): void {
@@ -1331,44 +1573,78 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         const room: RoomRecord = {
           state,
-          sockets: { 1: socket.id },
+          sockets: {},
         };
-        const players: RoomPlayers = { 1: auth.userId };
+        const players: RoomPlayers = {};
+        getConfiguredPlayersFromState(state).forEach((playerNumber) => {
+          const seatMode = getSeatModeForPlayer(state, playerNumber);
+          if (seatMode === 'host' || seatMode === 'cpu') {
+            players[playerNumber] = auth.userId;
+          }
+          if (seatMode === 'host') {
+            room.sockets[playerNumber] = socket.id;
+          }
+        });
+        const initialStatus = getRoomStatus(state, players);
 
         if (roomStatus?.status === 'finished') {
-          resetFinishedRoomStmt.run(auth.userId, null, JSON.stringify(state), 'waiting', null, roomId);
+          resetFinishedRoomStmt.run(
+            players[1] ?? null,
+            players[2] ?? null,
+            players[3] ?? null,
+            players[4] ?? null,
+            JSON.stringify(state),
+            initialStatus,
+            null,
+            roomId,
+          );
         } else {
-          insertRoomStmt.run(roomId, auth.userId, null, JSON.stringify(state), 'waiting', null);
+          insertRoomStmt.run(
+            roomId,
+            players[1] ?? null,
+            players[2] ?? null,
+            players[3] ?? null,
+            players[4] ?? null,
+            JSON.stringify(state),
+            initialStatus,
+            null,
+          );
         }
         roomMap.set(roomId, room);
         roomPlayersMap.set(roomId, players);
         socketToRoom.set(socket.id, roomId);
         socket.join(roomId);
-        socket.emit('room_ready', {
-          playerNumber: 1,
-          roomId,
-          playerNames: { 1: auth.username },
-        });
+        emitRoomReady(io, roomId, room);
+        if (initialStatus === 'active') {
+          broadcastState(io, roomId, room.state, players);
+        } else {
+          socket.emit('game_state', { state: room.state, playerNames: getRoomPlayerNames(players, room.state) });
+        }
         return;
       }
 
       const { room, players } = loaded;
-      let playerNumber = getPlayerNumberForUser(players, auth.userId);
+      const configuredPlayers = getConfiguredPlayersFromState(room.state);
+      let assignedHumanSeats = getHumanControlledSeatsForUser(room.state, players, auth.userId);
 
-      if (!playerNumber && !players[1]) {
-        players[1] = auth.userId;
-        playerNumber = 1;
-      } else if (!playerNumber && !players[2]) {
-        players[2] = auth.userId;
-        playerNumber = 2;
+      if (assignedHumanSeats.length === 0) {
+        const openSeat = configuredPlayers.find(
+          (seat) => getSeatModeForPlayer(room.state, seat) === 'online' && !players[seat],
+        );
+        if (openSeat) {
+          players[openSeat] = auth.userId;
+          assignedHumanSeats = [openSeat];
+        }
       }
 
-      if (!playerNumber) {
+      if (assignedHumanSeats.length === 0) {
         emitGameError(socket, 'Room is full');
         return;
       }
 
-      room.sockets[playerNumber] = socket.id;
+      assignedHumanSeats.forEach((playerNumber) => {
+        room.sockets[playerNumber] = socket.id;
+      });
       roomPlayersMap.set(roomId, players);
       persistRoomPlayers(roomId, players, room.state);
       socketToRoom.set(socket.id, roomId);
@@ -1376,10 +1652,14 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       emitRoomReady(io, roomId, room);
 
-      if (room.sockets[1] && room.sockets[2]) {
+      if (
+        configuredPlayers.every((seat) =>
+          getSeatModeForPlayer(room.state, seat) === 'cpu' || Boolean(room.sockets[seat]),
+        )
+      ) {
         broadcastState(io, roomId, room.state, players);
       } else {
-        socket.emit('game_state', { state: room.state, playerNames: getRoomPlayerNames(players) });
+        socket.emit('game_state', { state: room.state, playerNames: getRoomPlayerNames(players, room.state) });
       }
     });
 
@@ -1685,7 +1965,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.players[player].bank < unitRules[unitType].cost) {
+      if (room.state.players[player]!.bank < unitRules[unitType].cost) {
         emitGameError(socket, 'Not enough resources.');
         return;
       }
@@ -1699,7 +1979,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const nextState = cloneGameState(room.state);
-      nextState.players[player].bank -= unitRules[unitType].cost;
+      nextState.players[player]!.bank -= unitRules[unitType].cost;
       nextState.units.push(
         createUnitFromRules(nextState, player, unitType, shipyard.row, shipyard.col, true),
       );
@@ -1764,7 +2044,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         }
 
         const cost = payload.structureType === 'dock' ? 2 : 3;
-        if (room.state.players[player].bank < cost) {
+        if (room.state.players[player]!.bank < cost) {
           emitGameError(socket, 'Not enough resources.');
           return;
         }
@@ -1777,7 +2057,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
-        nextState.players[player].bank -= cost;
+        nextState.players[player]!.bank -= cost;
 
         if (payload.structureType === 'dock') {
           nextIsland.hasDock = true;
@@ -1910,7 +2190,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.players[player].bank < 2) {
+      if (room.state.players[player]!.bank < 2) {
         emitGameError(socket, 'Not enough resources.');
         return;
       }
@@ -1922,7 +2202,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      nextState.players[player].bank -= 2;
+      nextState.players[player]!.bank -= 2;
       nextUnit.torpedoLoaded = true;
       nextState.log.push(`${getPlayerLabel(player)} loaded a torpedo onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
 
@@ -1968,7 +2248,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.players[player].bank < 5) {
+      if (room.state.players[player]!.bank < 5) {
         emitGameError(socket, 'Not enough resources.');
         return;
       }
@@ -1980,7 +2260,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      nextState.players[player].bank -= 5;
+      nextState.players[player]!.bank -= 5;
       nextUnit.tomahawkLoaded = true;
       nextState.log.push(`${getPlayerLabel(player)} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
 
@@ -2026,7 +2306,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.players[player].bank < 3) {
+      if (room.state.players[player]!.bank < 3) {
         emitGameError(socket, 'Not enough resources.');
         return;
       }
@@ -2038,7 +2318,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      nextState.players[player].bank -= 3;
+      nextState.players[player]!.bank -= 3;
       nextUnit.mineLoaded = true;
       nextState.log.push(`${getPlayerLabel(player)} loaded a mine onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
 
@@ -2084,13 +2364,13 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.players[player].bank < 9) {
+      if (room.state.players[player]!.bank < 9) {
         emitGameError(socket, 'Not enough resources.');
         return;
       }
 
       const nextState = loadAdmiral(payload.unitId, cloneGameState(room.state));
-      nextState.players[player].bank -= 9;
+      nextState.players[player]!.bank -= 9;
 
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2213,8 +2493,10 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const nextPlayer: PlayerNumber = player === 1 ? 2 : 1;
       const nextState = cloneGameState(room.state);
+      const playerOrder = getConfiguredPlayersFromState(nextState);
+      const currentIndex = playerOrder.indexOf(player);
+      const nextPlayer = playerOrder[(currentIndex + 1) % playerOrder.length] ?? 1;
 
       nextState.units = nextState.units.map((unit) =>
         unit.owner === player
@@ -2231,7 +2513,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           : unit,
       );
       nextState.activePlayer = nextPlayer;
-      nextState.turn = nextPlayer === 1 ? nextState.turn + 1 : nextState.turn;
+      nextState.turn = nextPlayer === playerOrder[0] ? nextState.turn + 1 : nextState.turn;
       nextState.phase = 'action';
       nextState.log.push(`${getPlayerLabel(player)} ended their turn.`);
 
@@ -2250,16 +2532,17 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       const { room, roomId } = located;
 
-      if (room.sockets[1] === socket.id) {
-        delete room.sockets[1];
-        if (room.sockets[2]) {
-          io.to(room.sockets[2]).emit('player_left');
-        }
-      } else if (room.sockets[2] === socket.id) {
-        delete room.sockets[2];
-        if (room.sockets[1]) {
-          io.to(room.sockets[1]).emit('player_left');
-        }
+      const disconnectedSeats = ([1, 2, 3, 4] as PlayerNumber[]).filter((seat) => room.sockets[seat] === socket.id);
+      if (disconnectedSeats.length > 0) {
+        disconnectedSeats.forEach((seat) => {
+          delete room.sockets[seat];
+        });
+        ([1, 2, 3, 4] as PlayerNumber[]).forEach((seat) => {
+          const remainingSocketId = room.sockets[seat];
+          if (remainingSocketId) {
+            io.to(remainingSocketId).emit('player_left');
+          }
+        });
       }
 
       socketToRoom.delete(socket.id);

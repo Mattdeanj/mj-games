@@ -17,8 +17,16 @@ export type UnitType =
   | 'tower'
   | 'dock';
 
-export type PlayerNumber = 1 | 2;
-export type UnitOwner = PlayerNumber | 3;
+export type PlayerNumber = 1 | 2 | 3 | 4;
+export type UnitOwner = PlayerNumber | 'pirate' | 'neutral';
+export type SeatMode = 'host' | 'online' | 'cpu';
+export type ScoreRecord = { 1: number; 2: number; 3?: number; 4?: number };
+export type PlayerBankRecord = {
+  1: { bank: number };
+  2: { bank: number };
+  3?: { bank: number };
+  4?: { bank: number };
+};
 
 export interface Unit {
   id: string; // unique: e.g. "p1-carrier-0"
@@ -67,7 +75,7 @@ export interface Island {
   row: number;
   col: number;
   value: number;
-  owner: 1 | 2 | null;
+  owner: PlayerNumber | null;
   hasDock: boolean;
   hasTower: boolean;
   storedResources: number;
@@ -84,18 +92,18 @@ export interface GameState {
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
-  players: {
-    1: { bank: number };
-    2: { bank: number };
-  };
+  players: PlayerBankRecord;
   units: Unit[];
   islands: Island[];
   flags?: FlagState[];
   hill?: HillState | null;
-  hillPoints?: { 1: number; 2: number };
-  flagPoints?: { 1: number; 2: number };
-  piratePoints?: { 1: number; 2: number };
+  hillPoints?: ScoreRecord;
+  flagPoints?: ScoreRecord;
+  piratePoints?: ScoreRecord;
   shipyards?: Array<{ player: PlayerNumber; row: number; col: number }>;
+  teamMode?: string;
+  teams?: Partial<Record<PlayerNumber, number>>;
+  seatModes?: Partial<Record<PlayerNumber, SeatMode>>;
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
   log: string[]; // human-readable event log for debugging
@@ -156,6 +164,9 @@ export interface GameSetupSettings {
   customIslandCells?: Array<{ row: number; col: number }>;
   opponentType?: 'human' | 'cpu';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
+  localPlayerCount?: 2 | 3 | 4;
+  localTeamMode?: string;
+  seatModes?: Partial<Record<PlayerNumber, SeatMode>>;
 }
 
 export interface MapIslandLayout {
@@ -177,6 +188,8 @@ export interface MapData {
   startingUnits: {
     player1: Array<{ type: string; row: number; col: number }>;
     player2: Array<{ type: string; row: number; col: number }>;
+    player3?: Array<{ type: string; row: number; col: number }>;
+    player4?: Array<{ type: string; row: number; col: number }>;
   };
   startingResources: number;
   carrierStartingPlanes: number;

@@ -75,7 +75,8 @@
       }
 
       button,
-      input {
+      input,
+      select {
         font: inherit;
       }
 
@@ -101,6 +102,15 @@
       }
 
       input {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid rgba(16, 36, 58, 0.16);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--text);
+      }
+
+      select {
         width: 100%;
         padding: 12px 14px;
         border: 1px solid rgba(16, 36, 58, 0.16);
@@ -2421,7 +2431,7 @@
                   </div>
                   <div class="settings-choice-divider">
                     <strong>Step 3: Choose an Opponent</strong>
-                    <span>This only affects local games. Online rooms still use human players.</span>
+                    <span>This is for local games. Online rooms use the seat setup below instead.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="opponent-type-human">
@@ -2467,7 +2477,46 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 5: Team Setup</strong>
+                    <strong>Step 5: Online Seat Setup</strong>
+                    <span>Used when creating an online room. Extra seats can stay on this device, wait for remote players, or run as CPUs.</span>
+                  </div>
+                  <div id="online-seat-mode-controls" class="layout-option-list">
+                    <label class="layout-option" for="online-seat-2-mode">
+                      <span class="layout-option-copy">
+                        <strong>Player 2 Seat</strong>
+                        <small>Choose how the Grey fleet is controlled in online rooms.</small>
+                      </span>
+                      <select id="online-seat-2-mode" data-seat-mode-select="2">
+                        <option value="online">Remote Player</option>
+                        <option value="host">This Device</option>
+                        <option value="cpu">CPU</option>
+                      </select>
+                    </label>
+                    <label class="layout-option" for="online-seat-3-mode">
+                      <span class="layout-option-copy">
+                        <strong>Player 3 Seat</strong>
+                        <small>Choose how the Green fleet is controlled in online rooms.</small>
+                      </span>
+                      <select id="online-seat-3-mode" data-seat-mode-select="3">
+                        <option value="online">Remote Player</option>
+                        <option value="host">This Device</option>
+                        <option value="cpu">CPU</option>
+                      </select>
+                    </label>
+                    <label class="layout-option" for="online-seat-4-mode">
+                      <span class="layout-option-copy">
+                        <strong>Player 4 Seat</strong>
+                        <small>Choose how the Red fleet is controlled in online rooms.</small>
+                      </span>
+                      <select id="online-seat-4-mode" data-seat-mode-select="4">
+                        <option value="online">Remote Player</option>
+                        <option value="host">This Device</option>
+                        <option value="cpu">CPU</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 6: Team Setup</strong>
                     <span>For 3- and 4-player local games, choose whether fleets stand alone or share a side.</span>
                   </div>
                   <div id="local-team-mode-controls" class="layout-option-list">
@@ -2550,7 +2599,7 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 6: CPU Difficulty</strong>
+                    <strong>Step 7: CPU Difficulty</strong>
                     <span>Used only when the opponent is set to CPU.</span>
                   </div>
                   <div class="layout-option-list">
@@ -3060,6 +3109,8 @@
       const localPlayerCount2Radio = document.getElementById('local-player-count-2');
       const localPlayerCount3Radio = document.getElementById('local-player-count-3');
       const localPlayerCount4Radio = document.getElementById('local-player-count-4');
+      const onlineSeatModeControls = document.getElementById('online-seat-mode-controls');
+      const onlineSeatModeSelects = Array.from(document.querySelectorAll('[data-seat-mode-select]'));
       const localTeamModeControls = document.getElementById('local-team-mode-controls');
       const localTeamModeRadios = Array.from(document.querySelectorAll('input[name="local-team-mode"]'));
       const cpuDifficultyEasyRadio = document.getElementById('cpu-difficulty-easy');
@@ -3146,6 +3197,8 @@
       let gameMode = null;
       let localExitScreen = 'login';
       let localPlayerNumber = null;
+      let localControlledPlayerNumbers = [];
+      let localCpuPlayerNumbers = [];
       let currentRoomId = null;
       let pendingJoinRoomId = null;
       let pendingJoinSettings = null;
@@ -3211,6 +3264,7 @@
         cpuDifficulty: 'medium',
         localPlayerCount: 2,
         localTeamMode: 'ffa',
+        seatModes: { 1: 'host', 2: 'online' },
       });
 
       function handleReferenceTabInteraction(event) {
@@ -3371,7 +3425,7 @@
       }
 
       function isCpuOpponentEnabled() {
-        return isLocalMode() && localOpponentType === 'cpu';
+        return isLocalMode() && getCpuControlledPlayers().length > 0;
       }
 
       function getNormalizedLocalPlayerCount(settings = gameSetupSettings) {
@@ -3389,6 +3443,45 @@
 
       function getLocalPlayerNumbers(settings = gameSetupSettings) {
         return [1, 2, 3, 4].slice(0, getNormalizedLocalPlayerCount(settings));
+      }
+
+      function getDefaultSeatModes(settings = gameSetupSettings) {
+        const seatModes = { 1: 'host' };
+        getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+          if (playerNumber > 1) {
+            seatModes[playerNumber] = 'online';
+          }
+        });
+        return seatModes;
+      }
+
+      function getNormalizedSeatModes(settings = gameSetupSettings) {
+        const seatModes = { ...getDefaultSeatModes(settings), ...(settings?.seatModes || {}) };
+        seatModes[1] = 'host';
+        getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+          if (playerNumber === 1) {
+            seatModes[playerNumber] = 'host';
+            return;
+          }
+          if (!['host', 'online', 'cpu'].includes(seatModes[playerNumber])) {
+            seatModes[playerNumber] = 'online';
+          }
+        });
+        return seatModes;
+      }
+
+      function getSeatModeForPlayer(settings = gameSetupSettings, playerNumber) {
+        return getNormalizedSeatModes(settings)[playerNumber] || (playerNumber === 1 ? 'host' : 'online');
+      }
+
+      function getEffectiveLocalSeatModes(settings = gameSetupSettings) {
+        const seatModes = { ...getNormalizedSeatModes(settings) };
+        getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+          if (seatModes[playerNumber] === 'online') {
+            seatModes[playerNumber] = 'host';
+          }
+        });
+        return seatModes;
       }
 
       function getLocalTeamAssignmentsForSettings(settings = gameSetupSettings) {
@@ -3452,14 +3545,20 @@
         difficulty = localCpuDifficulty,
         settings = gameSetupSettings,
       ) {
+        const seatModes = getEffectiveLocalSeatModes(settings);
         const playerCount = getNormalizedLocalPlayerCount(settings);
-        if (opponentType === 'cpu' && playerCount === 2) {
+        if (opponentType === 'cpu' && playerCount === 2 && seatModes[2] !== 'cpu') {
           return { ...(LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium) };
         }
 
         const playerNames = {};
         getLocalPlayerNumbers(settings).forEach((playerNumber) => {
-          playerNames[playerNumber] = LOCAL_PLAYER_NAMES[playerNumber];
+          if (seatModes[playerNumber] === 'cpu') {
+            const cpuLabel = (LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium)?.[2] || 'CPU';
+            playerNames[playerNumber] = `${cpuLabel} P${playerNumber}`;
+          } else {
+            playerNames[playerNumber] = LOCAL_PLAYER_NAMES[playerNumber];
+          }
         });
         return playerNames;
       }
@@ -3486,6 +3585,7 @@
         const localTeamMode = getValidLocalTeamModes(localPlayerCount).includes(settings?.localTeamMode)
           ? settings.localTeamMode
           : 'ffa';
+        const seatModes = getNormalizedSeatModes({ ...(settings || {}), localPlayerCount });
         const islandDensity =
           settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
             ? settings.islandDensity
@@ -3516,6 +3616,7 @@
           cpuDifficulty,
           localPlayerCount,
           localTeamMode,
+          seatModes,
         };
       }
 
@@ -4393,6 +4494,20 @@
         localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
         localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
         localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
+        const seatModes = getNormalizedSeatModes(gameSetupSettings);
+        if (onlineSeatModeControls) {
+          onlineSeatModeControls.style.display = 'grid';
+        }
+        onlineSeatModeSelects.forEach((select) => {
+          const playerNumber = Number(select.dataset.seatModeSelect);
+          const isVisible = playerNumber <= getNormalizedLocalPlayerCount(gameSetupSettings);
+          select.value = seatModes[playerNumber] || 'online';
+          select.disabled = !isVisible;
+          const option = select.closest('.layout-option');
+          if (option) {
+            option.style.display = isVisible ? '' : 'none';
+          }
+        });
         const validTeamModes = new Set(getValidLocalTeamModes(getNormalizedLocalPlayerCount(gameSetupSettings)));
         const showTeamModeControls = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
         if (localTeamModeControls) {
@@ -4409,8 +4524,14 @@
         cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
         cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
         cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
-        const cpuDifficultyEnabled = gameSetupSettings.opponentType === 'cpu' && getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
-        opponentTypeCpuRadio.disabled = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
+        const seatModesForDifficulty = getEffectiveLocalSeatModes(gameSetupSettings);
+        const hasConfiguredCpuSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+          (playerNumber) => seatModesForDifficulty[playerNumber] === 'cpu',
+        );
+        const cpuDifficultyEnabled =
+          (gameSetupSettings.opponentType === 'cpu' && getNormalizedLocalPlayerCount(gameSetupSettings) === 2) ||
+          hasConfiguredCpuSeat;
+        opponentTypeCpuRadio.disabled = false;
         cpuDifficultyEasyRadio.disabled = !cpuDifficultyEnabled;
         cpuDifficultyMediumRadio.disabled = !cpuDifficultyEnabled;
         cpuDifficultyHardRadio.disabled = !cpuDifficultyEnabled;
@@ -4482,6 +4603,8 @@
       function resetGameSessionState() {
         clearSelectionState();
         localPlayerNumber = null;
+        localControlledPlayerNumbers = [];
+        localCpuPlayerNumbers = [];
         localOpponentType = 'human';
         localCpuDifficulty = 'medium';
         currentRoomId = null;
@@ -4525,6 +4648,8 @@
             players[playerNumber] = { ...state.players[playerNumber] };
             return players;
           }, {}),
+          teams: { ...(state.teams || {}) },
+          seatModes: { ...(state.seatModes || {}) },
           units: state.units.map((unit) => ({ ...unit })),
           islands: state.islands.map((island) => ({ ...island })),
           flags: (state.flags || []).map((flag) => ({ ...flag })),
@@ -4657,6 +4782,15 @@
         );
       }
 
+      function getAlliedShipyardAtTile(state, owner, row, col) {
+        return (state?.shipyards || []).find(
+          (shipyard) =>
+            shipyard.row === row &&
+            shipyard.col === col &&
+            areOwnersAllied(state, shipyard.player, owner),
+        ) || null;
+      }
+
       function resolveFlagInteractions(state, movedUnits) {
         if (!isFlagObjectiveMode(state) || movedUnits.length !== 1) {
           return;
@@ -4679,7 +4813,7 @@
             looseFlag &&
             getTileUnits(state, unit.row, unit.col).length === 1 &&
             !(
-              looseFlag.owner === unit.owner &&
+              areOwnersAllied(state, looseFlag.owner, unit.owner) &&
               looseFlag.homeRow === looseFlag.row &&
               looseFlag.homeCol === looseFlag.col
             )
@@ -4705,18 +4839,12 @@
         }
 
         const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
-        const ownShipyard =
-          (state.shipyards || []).find((shipyard) => shipyard.player === unit.owner) ||
-          currentMapData?.shipyards?.find((shipyard) => shipyard.player === unit.owner);
-        if (!carriedFlag || !ownShipyard) {
+        const alliedShipyard = getAlliedShipyardAtTile(state, unit.owner, unit.row, unit.col);
+        if (!carriedFlag || !alliedShipyard) {
           return;
         }
 
-        if (unit.row !== ownShipyard.row || unit.col !== ownShipyard.col) {
-          return;
-        }
-
-        if (carriedFlag.owner !== unit.owner) {
+        if (!areOwnersAllied(state, carriedFlag.owner, unit.owner)) {
           state.winner = unit.owner;
           state.log.push(`Player ${unit.owner} returned Player ${carriedFlag.owner}'s flag to their shipyard and wins.`);
           return;
@@ -5024,6 +5152,9 @@
           activePlayer: 1,
           phase: 'action',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+          teamMode: getNormalizedLocalTeamMode(settings),
+          teams: getLocalTeamAssignmentsForSettings(settings),
+          seatModes: getNormalizedSeatModes(settings),
           players: getLocalPlayerNumbers(settings).reduce((players, playerNumber) => {
             players[playerNumber] = { bank: activeMapData.startingResources };
             return players;
@@ -5140,12 +5271,26 @@
 
         setPlayerLeftBanner('');
         if (isLocalMode()) {
-          if (!isCpuOpponentEnabled()) {
+          if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
             localPlayerNumber = currentGameState.activePlayer;
+          } else if (localControlledPlayerNumbers.length > 0) {
+            localPlayerNumber = localControlledPlayerNumbers[0];
           } else {
-            localPlayerNumber = 1;
+            localPlayerNumber = localCpuPlayerNumbers.includes(currentGameState.activePlayer)
+              ? currentGameState.activePlayer
+              : (localCpuPlayerNumbers[0] || 1);
           }
           persistLocalGame();
+        } else if (Array.isArray(localControlledPlayerNumbers) && localControlledPlayerNumbers.length > 0) {
+          if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+            localPlayerNumber = currentGameState.activePlayer;
+          } else {
+            localPlayerNumber = localControlledPlayerNumbers[0];
+          }
+        } else if (Array.isArray(localCpuPlayerNumbers) && localCpuPlayerNumbers.length > 0) {
+          localPlayerNumber = localCpuPlayerNumbers.includes(currentGameState.activePlayer)
+            ? currentGameState.activePlayer
+            : localCpuPlayerNumbers[0];
         }
         triggerHitEffects(hitEffectTileKeys);
         renderGame(currentGameState);
@@ -5154,13 +5299,27 @@
 
       function startLocalGame(restoredGame, settings = gameSetupSettings) {
         resetGameSessionState();
-        const normalizedSettings = normalizeGameSetupSettings(restoredGame?.settings || settings);
+        const requestedSettings = normalizeGameSetupSettings(restoredGame?.settings || settings);
+        const normalizedSettings = normalizeGameSetupSettings({
+          ...requestedSettings,
+          seatModes: getEffectiveLocalSeatModes(requestedSettings),
+        });
+        const localSeatModes = getEffectiveLocalSeatModes(normalizedSettings);
         gameSetupSettings = normalizedSettings;
         localExitScreen = restoredGame?.localExitScreen || (authToken ? 'lobby' : 'login');
         setGameMode('local');
         localOpponentType = restoredGame?.localOpponentType || normalizedSettings.opponentType || 'human';
         localCpuDifficulty = restoredGame?.localCpuDifficulty || normalizedSettings.cpuDifficulty || 'medium';
-        localPlayerNumber = localOpponentType === 'cpu' ? 1 : restoredGame?.localPlayerNumber || 1;
+        localControlledPlayerNumbers = getLocalPlayerNumbers(normalizedSettings).filter(
+          (playerNumber) => localSeatModes[playerNumber] !== 'cpu',
+        );
+        localCpuPlayerNumbers = getLocalPlayerNumbers(normalizedSettings).filter(
+          (playerNumber) => localSeatModes[playerNumber] === 'cpu',
+        );
+        localPlayerNumber =
+          restoredGame?.localPlayerNumber && localControlledPlayerNumbers.includes(restoredGame.localPlayerNumber)
+            ? restoredGame.localPlayerNumber
+            : (localControlledPlayerNumbers[0] || localCpuPlayerNumbers[0] || 1);
         currentPlayerNames =
           restoredGame?.currentPlayerNames || getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty, normalizedSettings);
         showScreen('game');
@@ -5550,11 +5709,19 @@
           setConnectionBanner(message);
         });
 
-        socket.on('room_ready', ({ playerNumber, roomId, playerNames }) => {
+        socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes }) => {
           setGameMode('multiplayer');
-          localPlayerNumber = playerNumber;
+          localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
+          localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
+          localPlayerNumber = localControlledPlayerNumbers[0] || localCpuPlayerNumbers[0] || 1;
           currentRoomId = roomId || pendingJoinRoomId;
           pendingJoinRoomId = currentRoomId;
+          if (seatModes) {
+            gameSetupSettings = normalizeGameSetupSettings({
+              ...gameSetupSettings,
+              seatModes,
+            });
+          }
           currentPlayerNames = playerNames || currentPlayerNames;
           shareRoomCode.textContent = currentRoomId;
           shareRoomBox.style.display = currentRoomId ? 'block' : 'none';
@@ -5642,7 +5809,11 @@
               const title = document.createElement('strong');
               title.textContent = room.id;
               const subtitle = document.createElement('small');
-              subtitle.textContent = `Status: ${room.status} • Created ${new Date(room.created_at).toLocaleString()}`;
+              const waitingPlayers =
+                [room.player1_username, room.player2_username, room.player3_username, room.player4_username]
+                  .filter(Boolean);
+              const seatSummary = waitingPlayers.length ? waitingPlayers.join(' | ') : 'Waiting for players';
+              subtitle.textContent = `Status: ${room.status} | ${seatSummary} | Created ${new Date(room.created_at).toLocaleString()}`;
               meta.append(title, subtitle);
 
               const button = document.createElement('button');
@@ -5674,13 +5845,12 @@
               title.textContent = game.id;
               const subtitle = document.createElement('small');
               const opponent =
-                [game.player1_username, game.player2_username]
+                [game.player1_username, game.player2_username, game.player3_username, game.player4_username]
                   .filter((name) => name && name !== authUsername)
                   .join(' vs ') || 'Waiting for opponent';
               subtitle.textContent =
-                `${game.status} • ${opponent} • Updated ${new Date(game.updated_at).toLocaleString()}`;
+                `${game.status} | ${opponent} | Updated ${new Date(game.updated_at).toLocaleString()}`;
               meta.append(title, subtitle);
-
               const actions = document.createElement('div');
               actions.style.display = 'flex';
               actions.style.alignItems = 'center';
@@ -6249,13 +6419,13 @@
           }
 
           const island = getIslandAtCell(state, row, col);
-          if (island?.owner && island.owner !== unit.owner) {
+          if (island?.owner && !areOwnersAllied(state, island.owner, unit.owner)) {
             targets.push({ type: 'island', row, col });
             return;
           }
 
           const targetUnit = getTileUnits(state, row, col).find(
-            (candidate) => candidate.owner !== unit.owner && isCapturableBySealUnit(candidate),
+            (candidate) => !areOwnersAllied(state, candidate.owner, unit.owner) && isCapturableBySealUnit(candidate),
           );
           if (targetUnit) {
             targets.push({ type: 'unit', row, col, unitId: targetUnit.id });
@@ -6362,7 +6532,7 @@
       function isValidTorpedoTarget(attacker, target, state) {
         if (
           !target ||
-          target.owner === attacker.owner ||
+          areOwnersAllied(state, target.owner, attacker.owner) ||
           target.isAircraft ||
           target.type === 'marine' ||
           target.type === 'seal' ||
@@ -6378,7 +6548,7 @@
       function isValidTomahawkTarget(attacker, target, state) {
         if (
           !target ||
-          target.owner === attacker.owner ||
+          areOwnersAllied(state, target.owner, attacker.owner) ||
           target.isAircraft ||
           target.type === 'submarine' ||
           target.type === 'marine' ||
@@ -6758,7 +6928,7 @@
 
       function isFriendlyShipyardTile(owner, row, col, state) {
         return (state?.shipyards || []).some(
-          (shipyard) => shipyard.player === owner && shipyard.row === row && shipyard.col === col,
+          (shipyard) => areOwnersAllied(state, shipyard.player, owner) && shipyard.row === row && shipyard.col === col,
         );
       }
 
@@ -6832,8 +7002,8 @@
         const stackRelevantOccupants = nonMineOccupants.filter((candidate) => candidate.type !== 'flag_bridge');
 
         return {
-          enemyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner !== unit.owner),
-          friendlyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner === unit.owner),
+          enemyOccupants: stackRelevantOccupants.filter((candidate) => !areOwnersAllied(state, candidate.owner, unit.owner)),
+          friendlyOccupants: stackRelevantOccupants.filter((candidate) => areOwnersAllied(state, candidate.owner, unit.owner)),
         };
       }
 
@@ -6844,8 +7014,8 @@
         const stackRelevantOccupants = nonMineOccupants.filter((candidate) => candidate.type !== 'flag_bridge');
 
         return {
-          enemyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner !== units[0].owner),
-          friendlyOccupants: stackRelevantOccupants.filter((candidate) => candidate.owner === units[0].owner),
+          enemyOccupants: stackRelevantOccupants.filter((candidate) => !areOwnersAllied(state, candidate.owner, units[0].owner)),
+          friendlyOccupants: stackRelevantOccupants.filter((candidate) => areOwnersAllied(state, candidate.owner, units[0].owner)),
         };
       }
 
@@ -6928,7 +7098,7 @@
             return false;
           }
 
-          if (island.owner === unit.owner) {
+          if (island.owner !== null && areOwnersAllied(state, island.owner, unit.owner)) {
             return false;
           }
 
@@ -6989,20 +7159,24 @@
           return getUnitAttackDice(unit) > 0 && !unit.attackedThisTurn;
         }
 
-        function canTargetUnit(attacker, target) {
-          const rule = currentUnitRules?.[attacker.type];
-          const targetRule = currentUnitRules?.[target.type];
+        function canTargetUnit(attacker, target, state = currentGameState) {
+        const rule = currentUnitRules?.[attacker.type];
+        const targetRule = currentUnitRules?.[target.type];
 
           if (attacker.type === 'iceberg' || target.type === 'iceberg' || target.type === 'mine') {
             return false;
           }
 
-          if (target.dockedOnCarrierId || target.transportedByUnitId) {
-            return false;
-          }
+        if (target.dockedOnCarrierId || target.transportedByUnitId) {
+          return false;
+        }
 
-          if (target.isAircraft && rule?.canAttackAir === false) {
-            return false;
+        if (areOwnersAllied(state, attacker.owner, target.owner)) {
+          return false;
+        }
+
+        if (target.isAircraft && rule?.canAttackAir === false) {
+          return false;
           }
 
           if (targetRule?.stealthAdjacentOnly) {
@@ -7041,7 +7215,7 @@
         }
 
         function canAttackTarget(attacker, target, state) {
-          return canTargetUnit(attacker, target) && !isDockProtectedByTower(target, state);
+          return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
         }
 
       function getCounterattackDice(unit) {
@@ -7251,6 +7425,17 @@
             return contenders[0].playerNumber;
           }
 
+          if (contenders.length > 1) {
+            const topPoints = contenders[0].points;
+            const topContenders = contenders.filter(({ points }) => points === topPoints);
+            if (
+              topContenders.length > 1 &&
+              topContenders.every(({ playerNumber }) => areOwnersAllied(state, playerNumber, topContenders[0].playerNumber))
+            ) {
+              return topContenders[0].playerNumber;
+            }
+          }
+
           return null;
         };
 
@@ -7279,7 +7464,10 @@
         const aliveCarrierOwners = playerNumbers.filter((playerNumber) =>
           state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
         );
-        state.winner = aliveCarrierOwners.length === 1 ? aliveCarrierOwners[0] : null;
+        const survivingTeamIds = [...new Set(aliveCarrierOwners.map((playerNumber) => getTeamIdForOwner(state, playerNumber)))];
+        state.winner = survivingTeamIds.length === 1
+          ? aliveCarrierOwners.find((playerNumber) => getTeamIdForOwner(state, playerNumber) === survivingTeamIds[0]) ?? null
+          : null;
       }
 
       function ensurePiratePoints(state) {
@@ -8079,7 +8267,7 @@
           );
         });
 
-          if (!sameTile || !allValidAttackers || target.owner === activePlayer) {
+          if (!sameTile || !allValidAttackers || areOwnersAllied(nextState, target.owner, activePlayer)) {
             if (showToastOnError) {
               showToast('Attackers must belong to you, be ready to act, and be in range.');
             }
@@ -8756,7 +8944,7 @@
         }
 
         const target = getTileUnits(nextState, targetRow, targetCol).find(
-          (unit) => unit.owner !== seal.owner && isCapturableBySealUnit(unit),
+          (unit) => !areOwnersAllied(nextState, unit.owner, seal.owner) && isCapturableBySealUnit(unit),
         );
         if (!target) {
           showToast('No capturable destroyer, amphibious ship, or enemy island is there.');
@@ -9124,8 +9312,13 @@
             return;
           }
 
-          if (island.owner !== null && island.owner !== player && island.hasDock) {
+          if (island.owner !== null && !areOwnersAllied(nextState, island.owner, player) && island.hasDock) {
             showToast('Enemy dock must be destroyed first.');
+            return;
+          }
+
+          if (island.owner !== null && areOwnersAllied(nextState, island.owner, player)) {
+            showToast('That island is already controlled by your team.');
             return;
           }
 
@@ -9245,12 +9438,31 @@
         return { topPoolSize: 4, noise: 24, minimumScoreToAct: -10 };
       }
 
+      function getControlledPlayerNumbers() {
+        if (isLocalMode()) {
+          return Array.isArray(localControlledPlayerNumbers) ? localControlledPlayerNumbers : [];
+        }
+
+        return Array.isArray(localControlledPlayerNumbers) ? localControlledPlayerNumbers : [];
+      }
+
+      function getCpuControlledPlayers() {
+        if (isLocalMode()) {
+          return Array.isArray(localCpuPlayerNumbers) ? localCpuPlayerNumbers : [];
+        }
+
+        return Array.isArray(localCpuPlayerNumbers) ? localCpuPlayerNumbers : [];
+      }
+
       function getCpuControlledPlayer() {
-        return isCpuOpponentEnabled() ? 2 : null;
+        return getCpuControlledPlayers().find((playerNumber) => currentGameState?.activePlayer === playerNumber)
+          || getCpuControlledPlayers()[0]
+          || null;
       }
 
       function getCpuThinkingLabel() {
-        return currentPlayerNames[2] || 'CPU';
+        const cpuPlayer = getCpuControlledPlayer();
+        return (cpuPlayer && currentPlayerNames[cpuPlayer]) || 'CPU';
       }
 
       function getCpuBuildAnchor(state, player) {
@@ -10401,6 +10613,70 @@
       }
 
       function executeCpuAction(action) {
+        if (!isLocalMode()) {
+          const liveSocket = ensureSocket();
+          switch (action.type) {
+            case 'move':
+              liveSocket.emit('move_unit', { unitId: action.unitId, toRow: action.toRow, toCol: action.toCol });
+              return;
+            case 'attack':
+              liveSocket.emit('attack', { attackerIds: [action.attackerId], targetId: action.targetId });
+              return;
+            case 'capture_island':
+              liveSocket.emit('capture_island', { islandRow: action.islandRow, islandCol: action.islandCol });
+              return;
+            case 'build_unit':
+              liveSocket.emit('build_unit', { unitType: action.unitType });
+              return;
+            case 'build_structure':
+              liveSocket.emit('build_structure', {
+                structureType: action.structureType,
+                islandRow: action.islandRow,
+                islandCol: action.islandCol,
+              });
+              return;
+            case 'buy_torpedo':
+              liveSocket.emit('buy_torpedo', { unitId: action.unitId });
+              return;
+            case 'buy_tomahawk':
+              liveSocket.emit('buy_tomahawk', { unitId: action.unitId });
+              return;
+            case 'buy_mine':
+              liveSocket.emit('buy_mine', { unitId: action.unitId });
+              return;
+            case 'buy_admiral':
+              liveSocket.emit('buy_admiral', { unitId: action.unitId });
+              return;
+            case 'repair_carrier':
+              liveSocket.emit('repair_carrier');
+              return;
+            case 'load_seal_team':
+              liveSocket.emit('load_seal_team', { transportId: action.unitId });
+              return;
+            case 'deploy_seal_team':
+              liveSocket.emit('deploy_seal_team', {
+                transportId: action.unitId,
+                targetRow: action.targetRow,
+                targetCol: action.targetCol,
+              });
+              return;
+            case 'fire_torpedo':
+              liveSocket.emit('fire_torpedo', { attackerId: action.actorId, targetId: action.targetId });
+              return;
+            case 'fire_tomahawk':
+              liveSocket.emit('fire_tomahawk', { attackerId: action.actorId, targetId: action.targetId });
+              return;
+            case 'place_mine':
+              liveSocket.emit('place_mine', { attackerId: action.actorId, row: action.row, col: action.col });
+              return;
+            case 'end_phase':
+            case 'end_turn':
+            default:
+              liveSocket.emit(currentGameState?.phase === 'build' ? 'end_turn' : 'end_phase');
+              return;
+          }
+        }
+
         switch (action.type) {
           case 'move':
             applyLocalMove({ unitId: action.unitId, toRow: action.toRow, toCol: action.toCol });
@@ -10501,7 +10777,7 @@
         clearCpuTurnTimer();
         cpuThinking = false;
 
-        if (!currentGameState || currentGameState.winner || !isCpuOpponentEnabled()) {
+        if (!currentGameState || currentGameState.winner || getCpuControlledPlayers().length === 0) {
           return;
         }
 
@@ -10518,13 +10794,17 @@
         if (
           currentGameState &&
           !currentGameState.winner &&
-          isCpuOpponentEnabled() &&
+          getCpuControlledPlayers().length > 0 &&
           currentGameState.activePlayer === cpuPlayer &&
           getCpuTurnSnapshot(currentGameState) === beforeSnapshot
         ) {
           const fallbackLabel = beforePhase === 'build' ? 'ending its turn' : 'ending its phase';
           setReportMessage(`${getCpuThinkingLabel()} stalled on an action, so it is ${fallbackLabel}.`);
-          applyLocalEndTurn();
+          if (isLocalMode()) {
+            applyLocalEndTurn();
+          } else {
+            ensureSocket().emit(currentGameState.phase === 'build' ? 'end_turn' : 'end_phase');
+          }
         }
       }
 
@@ -10532,7 +10812,7 @@
         clearCpuTurnTimer();
         cpuThinking = false;
 
-        if (!currentGameState || currentGameState.winner || !isCpuOpponentEnabled()) {
+        if (!currentGameState || currentGameState.winner || getCpuControlledPlayers().length === 0) {
           return;
         }
 
@@ -10767,7 +11047,7 @@
           }
 
         return state.units.filter((candidate) => {
-          if (candidate.owner === unit.owner) {
+          if (areOwnersAllied(state, candidate.owner, unit.owner)) {
             return false;
           }
 
@@ -10896,10 +11176,11 @@
       }
 
       function canInteract(state) {
+        const controlledPlayers = getControlledPlayerNumbers();
         return Boolean(
           state &&
-            localPlayerNumber &&
-            state.activePlayer === localPlayerNumber &&
+            controlledPlayers.length > 0 &&
+            controlledPlayers.includes(state.activePlayer) &&
             !state.winner &&
             (isLocalMode() || (socket && socket.connected)),
         );
@@ -12887,7 +13168,7 @@
 
         if (state.winner) {
           winnerText.textContent =
-            `${currentPlayerNames[state.winner] || `Player ${state.winner}`} wins the battle.`;
+            `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'} the battle.`;
           winnerBox.classList.add('visible');
         } else {
           winnerText.textContent = '';
@@ -13113,6 +13394,7 @@
             ...gameSetupSettings,
             opponentType: 'human',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
@@ -13123,6 +13405,7 @@
             ...gameSetupSettings,
             opponentType: 'cpu',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
@@ -13133,6 +13416,7 @@
             ...gameSetupSettings,
             localPlayerCount: 2,
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
@@ -13144,6 +13428,7 @@
             localPlayerCount: 3,
             opponentType: 'human',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
@@ -13155,8 +13440,28 @@
             localPlayerCount: 4,
             opponentType: 'human',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
+      });
+
+      onlineSeatModeSelects.forEach((select) => {
+        select.addEventListener('change', () => {
+          const playerNumber = Number(select.dataset.seatModeSelect);
+          if (!playerNumber) {
+            return;
+          }
+
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            seatModes: {
+              ...(gameSetupSettings.seatModes || {}),
+              [playerNumber]: select.value,
+            },
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        });
       });
 
       localTeamModeRadios.forEach((radio) => {
@@ -13166,6 +13471,7 @@
               ...gameSetupSettings,
               localTeamMode: radio.value,
             });
+            persistLobbySettings();
             syncLobbySettingsForm();
           }
         });
@@ -13177,6 +13483,7 @@
             ...gameSetupSettings,
             cpuDifficulty: 'easy',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
@@ -13187,6 +13494,7 @@
             ...gameSetupSettings,
             cpuDifficulty: 'medium',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
@@ -13197,6 +13505,7 @@
             ...gameSetupSettings,
             cpuDifficulty: 'hard',
           });
+          persistLobbySettings();
           syncLobbySettingsForm();
         }
       });
