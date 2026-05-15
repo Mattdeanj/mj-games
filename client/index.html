@@ -9836,6 +9836,103 @@
         return score;
       }
 
+      function getCpuShipsAtShipyard(state, player) {
+        const shipyard = getCpuBuildAnchor(state, player);
+        if (!shipyard) {
+          return [];
+        }
+
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            unit.row === shipyard.row &&
+            unit.col === shipyard.col &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            isShipyardShipCapacityUnitType(unit.type),
+        );
+      }
+
+      function getCpuCarrierAircraftCapacity(state, player) {
+        return state.units
+          .filter((unit) => unit.owner === player && unit.type === 'carrier' && !unit.transportedByUnitId)
+          .reduce((total, carrier) => total + getCarrierAircraftCapacity(carrier), 0);
+      }
+
+      function getCpuCarrierAircraftCount(state, player) {
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            unit.isAircraft &&
+            unit.type !== 'stealth_bomber',
+        ).length;
+      }
+
+      function canCpuCarrierRecoverAircraft(state, carrier, aircraft) {
+        if (!carrier || !aircraft || carrier.owner !== aircraft.owner) {
+          return false;
+        }
+
+        const allowedTypes = getTransportableAircraftTypes(carrier);
+        if (!allowedTypes.includes(aircraft.type)) {
+          return false;
+        }
+
+        const capacity = getCarrierAircraftCapacity(carrier);
+        if (capacity <= 0) {
+          return false;
+        }
+
+        const currentlyDocked = getDockedAircraftForCarrier(state, carrier.id).filter(
+          (candidate) => candidate.id !== aircraft.id,
+        ).length;
+        return currentlyDocked < capacity;
+      }
+
+      function getCpuNearestAircraftLandingDistance(state, aircraft, row, col) {
+        if (!aircraft?.isAircraft) {
+          return Number.POSITIVE_INFINITY;
+        }
+
+        const carriers = state.units.filter(
+          (unit) =>
+            unit.owner === aircraft.owner &&
+            unit.type !== 'flag_bridge' &&
+            !unit.transportedByUnitId &&
+            !unit.dockedOnCarrierId &&
+            canCpuCarrierRecoverAircraft(state, unit, aircraft),
+        );
+
+        if (carriers.length === 0) {
+          return Number.POSITIVE_INFINITY;
+        }
+
+        return Math.min(...carriers.map((carrier) => getDistance(row, col, carrier.row, carrier.col)));
+      }
+
+      function getCpuAircraftTargetsFromPosition(state, aircraft, row, col) {
+        if (!aircraft?.isAircraft) {
+          return [];
+        }
+
+        const previewState = cloneGameState(state);
+        const previewUnit = previewState.units.find((candidate) => candidate.id === aircraft.id);
+        if (!previewUnit) {
+          return [];
+        }
+
+        previewUnit.row = row;
+        previewUnit.col = col;
+        previewUnit.dockedOnCarrierId = undefined;
+        if (previewUnit.type === 'seal') {
+          clearSealTransportLink(previewState, previewUnit);
+        } else {
+          previewUnit.transportedByUnitId = undefined;
+        }
+
+        return getAttackableTargets(previewUnit, previewState);
+      }
+
       function getLegalBuildActions(state, player) {
         const actions = [];
         const bank = state.players?.[player]?.bank ?? 0;
@@ -10028,6 +10125,40 @@
           });
         });
 
+        const tileGroups = new Map();
+        ownUnits.forEach((unit) => {
+          const key = `${unit.row},${unit.col}`;
+          if (!tileGroups.has(key)) {
+            tileGroups.set(key, []);
+          }
+          tileGroups.get(key).push(unit);
+        });
+
+        tileGroups.forEach((tileUnits) => {
+          const convoyUnits = tileUnits.filter(
+            (unit) =>
+              !unit.isAircraft &&
+              !unit.carryingFlagOwner &&
+              !unit.carryingSealTeamId &&
+              canUnitInitiateMovement(unit),
+          );
+
+          if (convoyUnits.length < 2 || convoyUnits.length > (currentConfig?.maxUnitsPerTile || 3)) {
+            return;
+          }
+
+          getValidMovesForGroup(convoyUnits, state)
+            .filter(([row, col]) => row !== convoyUnits[0].row || col !== convoyUnits[0].col)
+            .forEach(([row, col]) => {
+              actions.push({
+                type: 'move_convoy',
+                unitIds: convoyUnits.map((unit) => unit.id),
+                toRow: row,
+                toCol: col,
+              });
+            });
+        });
+
         return actions;
       }
 
@@ -10082,6 +10213,9 @@
             return -100;
           }
           const immediateTargets = getTorpedoTargetsForUnit(unit, state).length;
+          if (immediateTargets === 0) {
+            return ((enemyCounts.submarine || 0) > 0 || getCarrierCountForPlayer(state, enemy) > 0) ? -6 : -26;
+          }
           return 18 + immediateTargets * 30 + getCarrierCountForPlayer(state, enemy) * 8 + ((enemyCounts.submarine || 0) > 0 ? 18 : 0);
         }
 
@@ -10094,6 +10228,9 @@
           const enemyStructures = state.units.filter(
             (candidate) => candidate.owner === enemy && (candidate.type === 'dock' || candidate.type === 'tower'),
           ).length;
+          if (immediateTargets === 0) {
+            return enemyStructures > 0 ? -8 : -24;
+          }
           return 14 + immediateTargets * 24 + enemyStructures * 14 + (state.islands.some((island) => island.owner === enemy) ? 10 : 0);
         }
 
@@ -10102,7 +10239,11 @@
           if (!unit) {
             return -100;
           }
-          return 8 + Math.floor(getCpuMinePlacementScore(state, player, unit.row, unit.col) * 0.75);
+          const placementValue = getCpuMinePlacementScore(state, player, unit.row, unit.col);
+          if (placementValue < 34) {
+            return -22;
+          }
+          return 4 + Math.floor(placementValue * 0.75);
         }
 
         if (action.type === 'buy_admiral') {
@@ -10125,6 +10266,9 @@
         const cost = currentUnitRules?.[unitType]?.cost ?? 0;
         const marinePickupCapacity = getCpuMarinePickupCapacityAtShipyard(state, player);
         const looseMarinesAtShipyard = getCpuLooseMarinesAtShipyard(state, player);
+        const shipsAtShipyard = getCpuShipsAtShipyard(state, player).length;
+        const totalCarrierCapacity = getCpuCarrierAircraftCapacity(state, player);
+        const totalCarrierAircraft = getCpuCarrierAircraftCount(state, player);
         let score = 10 - cost;
 
         switch (unitType) {
@@ -10169,23 +10313,47 @@
             score += state.players[player].bank >= 14 ? 18 : -20;
             break;
           case 'plane':
-            score += state.objectiveMode === 'carrier_elimination' ? 16 : 8;
+            score += state.objectiveMode === 'carrier_elimination' ? 8 : 2;
+            if (totalCarrierCapacity <= 0) {
+              score -= 200;
+            }
+            if (shipsAtShipyard >= 3) {
+              score -= 55;
+            }
+            if (totalCarrierAircraft >= totalCarrierCapacity + 1) {
+              score -= 110;
+            }
             break;
           case 'f35':
-            score += state.objectiveMode === 'carrier_elimination' ? 24 : 12;
+            score += state.objectiveMode === 'carrier_elimination' ? 10 : 3;
+            if (totalCarrierCapacity <= 0) {
+              score -= 200;
+            }
+            if (shipsAtShipyard >= 3) {
+              score -= 95;
+            }
+            if (totalCarrierAircraft >= totalCarrierCapacity) {
+              score -= 135;
+            }
             break;
           case 'helicopter':
             score += state.objectiveMode === 'capture_flag' ? 18 : 10;
+            if (shipsAtShipyard >= 3) {
+              score -= 35;
+            }
             break;
           case 'seal':
             score += state.objectiveMode === 'capture_flag' ? 4 : 12;
             break;
           case 'marine':
-            score -= 32;
+            score -= 70;
+            if ((unitCounts.marine || 0) >= 2) {
+              score -= 90;
+            }
             if (marinePickupCapacity <= looseMarinesAtShipyard) {
-              score -= 80;
+              score -= 120;
             } else {
-              score += 20;
+              score += 10;
               if (state.islands.length > 0) {
                 score += 6;
               }
@@ -10222,7 +10390,8 @@
           action.type === 'repair_carrier' ||
           action.type === 'buy_torpedo' ||
           action.type === 'buy_tomahawk' ||
-          action.type === 'buy_mine'
+          action.type === 'buy_mine' ||
+          action.type === 'buy_admiral'
         ) {
           return evaluateBuildOption(state, action, difficulty);
         }
@@ -10383,6 +10552,52 @@
             score -= 30 + getCpuUnitValue(attacker) * 0.25;
           }
 
+          if (attacker.isAircraft) {
+            const returnDistance = getCpuNearestAircraftLandingDistance(state, attacker, attacker.row, attacker.col);
+            const remainingAfterAttack = typeof attacker.remainingMove === 'number'
+              ? attacker.remainingMove
+              : getMovementAllowance(attacker);
+            if (Number.isFinite(returnDistance) && returnDistance <= remainingAfterAttack) {
+              score += 40;
+            } else {
+              score -= 20;
+            }
+          }
+
+          return score;
+        }
+
+        if (action.type === 'move_convoy') {
+          const convoyUnits = (action.unitIds || [])
+            .map((unitId) => state.units.find((candidate) => candidate.id === unitId))
+            .filter((unit) => Boolean(unit));
+
+          if (convoyUnits.length === 0) {
+            return -100;
+          }
+
+          let score = convoyUnits.reduce(
+            (total, unit) =>
+              total + evaluateAction(
+                state,
+                { type: 'move', unitId: unit.id, toRow: action.toRow, toCol: action.toCol },
+                difficulty,
+              ),
+            0,
+          ) / convoyUnits.length;
+
+          if (convoyUnits.some((unit) => unit.type === 'carrier') && convoyUnits.some((unit) => unit.type === 'destroyer')) {
+            score += 180;
+          }
+
+          if (convoyUnits.some((unit) => unit.type === 'carrier' && unit.admiralLoaded)) {
+            score += 70;
+          }
+
+          if (ownShipyard && convoyUnits.every((unit) => unit.row === ownShipyard.row && unit.col === ownShipyard.col)) {
+            score += 85;
+          }
+
           return score;
         }
 
@@ -10407,6 +10622,16 @@
                 score += 1000;
               }
             }
+          }
+
+          if (
+            ownShipyard &&
+            unit.row === ownShipyard.row &&
+            unit.col === ownShipyard.col &&
+            isShipyardShipCapacityUnitType(unit.type) &&
+            (action.toRow !== ownShipyard.row || action.toCol !== ownShipyard.col)
+          ) {
+            score += unit.type === 'amphibious' ? 125 : 95;
           }
 
           const enemyFlag = getCpuEnemyFlag(state, player);
@@ -10534,6 +10759,47 @@
             }
           }
 
+          if (unit.isAircraft) {
+            const currentLandingDistance = getCpuNearestAircraftLandingDistance(state, unit, unit.row, unit.col);
+            const nextLandingDistance = getCpuNearestAircraftLandingDistance(state, unit, action.toRow, action.toCol);
+            const distanceSpent = getShortestMoveDistanceForUnit(unit, state, action.toRow, action.toCol);
+            const remainingAfterMove = Math.max(getMovementAllowance(unit) - distanceSpent, 0);
+            const attackTargetsFromDestination = getCpuAircraftTargetsFromPosition(state, unit, action.toRow, action.toCol);
+            const canLandAtDestination = Boolean(
+              getAvailableFriendlyCarrierForAircraft(state, unit, action.toRow, action.toCol),
+            );
+
+            if (unit.aircraftActionStage === 'attacked') {
+              if (canLandAtDestination) {
+                score += 260;
+              } else {
+                if (Number.isFinite(currentLandingDistance) && Number.isFinite(nextLandingDistance)) {
+                  score += (currentLandingDistance - nextLandingDistance) * 70;
+                }
+                if (!hasCompatibleSupportTransport(state, unit, action.toRow, action.toCol)) {
+                  score -= 220;
+                }
+              }
+            } else {
+              if (attackTargetsFromDestination.length > 0) {
+                const bestTargetValue = Math.max(...attackTargetsFromDestination.map((target) => getCpuUnitValue(target)));
+                score += 90 + Math.floor(bestTargetValue * 0.2);
+                if (Number.isFinite(nextLandingDistance) && nextLandingDistance <= remainingAfterMove) {
+                  score += 95;
+                } else if (hasCompatibleSupportTransport(state, unit, action.toRow, action.toCol)) {
+                  score += 12;
+                } else {
+                  score -= 120;
+                }
+              } else {
+                score -= 24;
+                if (Number.isFinite(currentLandingDistance) && Number.isFinite(nextLandingDistance)) {
+                  score += (currentLandingDistance - nextLandingDistance) * 10;
+                }
+              }
+            }
+          }
+
           if (difficulty === 'hard' && (unit.type === 'destroyer' || unit.type === 'frigate')) {
             const escortTarget = getCpuBestEscortTarget(state, player);
             if (escortTarget && escortTarget.id !== unit.id) {
@@ -10616,6 +10882,9 @@
         if (!isLocalMode()) {
           const liveSocket = ensureSocket();
           switch (action.type) {
+            case 'move_convoy':
+              liveSocket.emit('move_unit', { unitIds: action.unitIds, toRow: action.toRow, toCol: action.toCol });
+              return;
             case 'move':
               liveSocket.emit('move_unit', { unitId: action.unitId, toRow: action.toRow, toCol: action.toCol });
               return;
@@ -10678,6 +10947,9 @@
         }
 
         switch (action.type) {
+          case 'move_convoy':
+            applyLocalMove({ unitIds: action.unitIds, toRow: action.toRow, toCol: action.toCol });
+            return;
           case 'move':
             applyLocalMove({ unitId: action.unitId, toRow: action.toRow, toCol: action.toCol });
             return;
