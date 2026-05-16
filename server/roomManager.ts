@@ -2361,7 +2361,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       if (!shipyard || !payload.unitId) {
-        emitGameError(socket, 'No carrier is ready for that Admiral.');
+        emitGameError(socket, 'No carrier or battleship is ready for that Admiral.');
         return;
       }
 
@@ -2369,12 +2369,12 @@ export function attachRoomManager(io: SocketIOServer): void {
       if (
         !unit ||
         unit.owner !== player ||
-        unit.type !== 'carrier' ||
+        (unit.type !== 'carrier' && unit.type !== 'battleship') ||
         unit.admiralLoaded ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col
       ) {
-        emitGameError(socket, 'No carrier at your shipyard can take that Admiral.');
+        emitGameError(socket, 'No carrier or battleship at your shipyard can take that Admiral.');
         return;
       }
 

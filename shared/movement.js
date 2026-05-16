@@ -25,7 +25,7 @@
     }
 
     const baseMove = getUnitRule(unit, unitRules).move || 0;
-    return baseMove + (unit.type === 'carrier' && unit.admiralLoaded ? 1 : 0);
+    return baseMove + ((unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded ? 1 : 0);
   }
 
   function getGroupMovementAllowance(unitOrGroup, unitRules) {
@@ -166,7 +166,11 @@
       }
 
       const distance = Math.abs(candidate.row - row) + Math.abs(candidate.col - col);
-      const supportRange = candidate.type === 'carrier' && candidate.admiralLoaded ? 6 : 4;
+      const supportRange =
+        (candidate.type === 'carrier' && candidate.admiralLoaded) ||
+        (candidate.type === 'battleship' && candidate.admiralLoaded && unit.type === 'helicopter')
+          ? 6
+          : 4;
       return distance <= supportRange;
     });
   }

@@ -3454,6 +3454,27 @@
         settingsLogoutButton.style.display = authToken ? 'block' : 'none';
       }
 
+      function captureGameScrollPosition() {
+        if (document.body.dataset.screen !== 'game') {
+          return null;
+        }
+
+        return {
+          x: window.scrollX,
+          y: window.scrollY,
+        };
+      }
+
+      function restoreGameScrollPosition(scrollPosition) {
+        if (!scrollPosition || document.body.dataset.screen !== 'game') {
+          return;
+        }
+
+        window.requestAnimationFrame(() => {
+          window.scrollTo(scrollPosition.x, scrollPosition.y);
+        });
+      }
+
       function setGameMode(nextMode) {
         gameMode = nextMode;
         syncExitControls();
@@ -5445,9 +5466,6 @@
       }
 
       function getPlayerDisplayName(playerNumber) {
-        if (playerNumber === 3) {
-          return 'Pirates';
-        }
         return currentPlayerNames[playerNumber] || `Player ${playerNumber}`;
       }
 
@@ -7041,7 +7059,11 @@
           }
 
           const distance = Math.abs(unit.row - row) + Math.abs(unit.col - col);
-          const supportRange = unit.type === 'carrier' && unit.admiralLoaded ? 6 : 4;
+          const supportRange =
+            (unit.type === 'carrier' && unit.admiralLoaded) ||
+            (unit.type === 'battleship' && unit.admiralLoaded && aircraft.type === 'helicopter')
+              ? 6
+              : 4;
           return distance <= supportRange;
         });
       }
@@ -7130,7 +7152,7 @@
         }
 
         const baseMove = getUnitRule(unit).move || 0;
-        return baseMove + (unit.type === 'carrier' && unit.admiralLoaded ? 1 : 0);
+        return baseMove + ((unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded ? 1 : 0);
       }
 
       function canUnitInitiateMovement(unit) {
@@ -7530,9 +7552,9 @@
           }
 
           destroyedUnits
-            .filter((unit) => unit.type === 'carrier' && unit.admiralLoaded)
+            .filter((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded)
             .forEach((unit) => {
-              state.log.push(`Player ${unit.owner}'s Admiral was lost with the carrier.`);
+              state.log.push(`Player ${unit.owner}'s Admiral was lost with the ${unit.type}.`);
               unit.admiralLoaded = false;
               clearAdmiralConvoyBonuses(state, unit.owner);
             });
@@ -8346,7 +8368,7 @@
           : getShortestMoveDistanceForGroup(units, nextState, payload.toRow, payload.toCol);
         const movedCarrierIds = new Set();
         const grantsAdmiralConvoyBonus =
-          units.length > 1 && units.some((unit) => unit.type === 'carrier' && unit.admiralLoaded);
+          units.length > 1 && units.some((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded);
         const landingCarrierForGroup =
           units.length > 1 && units.every((unit) => unit.isAircraft)
             ? getAvailableFriendlyCarrierForAircraftGroup(nextState, units, payload.toRow, payload.toCol)
@@ -9401,12 +9423,12 @@
         if (
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
-          unit.type !== 'carrier' ||
+          (unit.type !== 'carrier' && unit.type !== 'battleship') ||
           unit.admiralLoaded ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
         ) {
-          showToast('No carrier at your shipyard can take that Admiral.');
+          showToast('No carrier or battleship at your shipyard can take that Admiral.');
           return;
         }
 
@@ -9418,7 +9440,7 @@
         const nextState = cloneGameState(currentGameState);
         const nextUnit = nextState.units.find((candidate) => candidate.id === unitId);
         if (!nextUnit) {
-          showToast('That carrier is no longer available.');
+          showToast('That flagship is no longer available.');
           return;
         }
 
@@ -9428,7 +9450,7 @@
           nextState.units.push(createFlagBridgeForCarrier(nextState, nextUnit));
         }
         nextState.log.push(
-          `Player ${currentGameState.activePlayer} loaded an Admiral onto carrier at shipyard (${shipyard.row}, ${shipyard.col}).`,
+          `Player ${currentGameState.activePlayer} loaded an Admiral onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
@@ -10251,7 +10273,7 @@
             .filter(
               (unit) =>
                 unit.owner === player &&
-                unit.type === 'carrier' &&
+                (unit.type === 'carrier' || unit.type === 'battleship') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.admiralLoaded &&
@@ -10852,7 +10874,7 @@
             score += 180;
           }
 
-          if (convoyUnits.some((unit) => unit.type === 'carrier' && unit.admiralLoaded)) {
+          if (convoyUnits.some((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded)) {
             score += 70;
           }
 
@@ -12496,7 +12518,7 @@
           ? state.units.filter(
               (unit) =>
                 unit.owner === localPlayerNumber &&
-                unit.type === 'carrier' &&
+                (unit.type === 'carrier' || unit.type === 'battleship') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.admiralLoaded,
@@ -13382,6 +13404,7 @@
         if (unitType === 'battleship') {
           specialRules.push('Heavy ship that carries up to 2 helicopters, 1 Marine Squad, 1 SEAL Team, and all special weapons.');
           specialRules.push('Built already loaded with 2 Tomahawk missiles, and it is the only ship that can hold 2 at once.');
+          specialRules.push('Can also take an Admiral at the shipyard for stronger flagship support, convoy attack bonuses, and longer-range helicopter support.');
           specialRules.push('Before attacking, choose Unit Target, Vertical Target, Horizontal Target, or Convoy Target to decide how its 3 dice spread across enemy targets.');
         }
 
@@ -13568,20 +13591,21 @@
           {
             key: 'admiral',
             label: 'Admiral',
-            subtitle: 'Carrier flagship upgrade',
+            subtitle: 'Carrier / Battleship flagship upgrade',
             iconPath: ADMIRAL_ICON_PATH,
             fallbackText: 'A',
             stats: [
               ['Cost', '9'],
-              ['Carrier Move', '+1'],
-              ['Air Support', '6'],
+              ['Flagship Move', '+1'],
+              ['Support Radius', '6'],
             ],
             rules: [
-              'Buy it at the shipyard onto a Ford-class Aircraft Carrier already sitting there.',
-              'While aboard, that carrier gets +1 movement and its aircraft support radius increases from 4 to 6.',
-              'Ships that move in a convoy with the Admiral carrier gain +1 attack for that turn.',
-              'An adjacent-only 1 HP Flag Bridge target appears on the carrier while the Admiral is aboard.',
-              'Same-tile destroyers still intercept first, and if the Flag Bridge or carrier is destroyed, the Admiral is lost immediately.',
+              'Buy it at the shipyard onto a Ford-class Aircraft Carrier or Trump-class Battleship already sitting there.',
+              'While aboard, that flagship gets +1 movement.',
+              'On a carrier, aircraft support radius increases from 4 to 6. On a battleship, helicopter support radius increases from 4 to 6.',
+              'Ships that move in a convoy with the Admiral flagship gain +1 attack for that turn.',
+              'An adjacent-only 1 HP Flag Bridge target appears on the flagship while the Admiral is aboard.',
+              'Same-tile destroyers still intercept first, and if the Flag Bridge or flagship is destroyed, the Admiral is lost immediately.',
             ],
           },
         ];
@@ -13779,6 +13803,7 @@
       }
 
       function renderGame(state) {
+        const scrollPosition = captureGameScrollPosition();
         const interactionEnabled = canInteract(state);
         const playerNumbers = getPlayerNumbersFromState(state);
         const scoreLine = (scoreRecord) =>
@@ -13837,6 +13862,8 @@
           winnerText.textContent = '';
           winnerBox.classList.remove('visible');
         }
+
+        restoreGameScrollPosition(scrollPosition);
       }
 
       loginButton.addEventListener('click', () => {

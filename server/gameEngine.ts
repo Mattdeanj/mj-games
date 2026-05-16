@@ -1698,7 +1698,7 @@ export function applyMove(
   const distance = manhattanDistance(units[0].row, units[0].col, row, col);
   const movedCarrierIds = new Set<string>();
   const grantsAdmiralConvoyBonus =
-    units.length > 1 && units.some((unit) => unit.type === 'carrier' && unit.admiralLoaded);
+    units.length > 1 && units.some((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded);
   const landingCarrierForGroup =
     units.length > 1 && units.every((unit) => unit.isAircraft)
       ? getAvailableFriendlyCarrierForAircraftGroup(nextState, units, row, col)
@@ -1824,9 +1824,9 @@ function removeDestroyedUnits(state: GameState): void {
   );
 
   destroyedUnits
-    .filter((unit) => unit.type === 'carrier' && unit.admiralLoaded)
+    .filter((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded)
     .forEach((unit) => {
-      state.log.push(`Player ${unit.owner}'s Admiral was lost with the carrier.`);
+      state.log.push(`Player ${unit.owner}'s Admiral was lost with the ${unit.type}.`);
       unit.admiralLoaded = false;
       clearAdmiralConvoyBonuses(state, unit.owner);
     });
@@ -2356,7 +2356,7 @@ export function loadAdmiral(carrierId: string, state: GameState): GameState {
   const nextState = cloneGameState(state);
   const carrier = nextState.units.find((unit) => unit.id === carrierId);
 
-  if (!carrier || carrier.type !== 'carrier' || carrier.admiralLoaded) {
+  if (!carrier || (carrier.type !== 'carrier' && carrier.type !== 'battleship') || carrier.admiralLoaded) {
     return nextState;
   }
 
@@ -2366,7 +2366,7 @@ export function loadAdmiral(carrierId: string, state: GameState): GameState {
 
   carrier.admiralLoaded = true;
   nextState.log.push(
-    `Player ${carrier.owner} loaded an Admiral onto carrier at shipyard (${carrier.row}, ${carrier.col}).`,
+    `Player ${carrier.owner} loaded an Admiral onto ${carrier.type} at shipyard (${carrier.row}, ${carrier.col}).`,
   );
 
   return nextState;
