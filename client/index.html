@@ -2922,6 +2922,7 @@
         carrier: 'Ford-class Aircraft Carrier',
         flag_bridge: 'Flag Bridge',
         battleship: 'Trump-class Battleship',
+        swcc: 'SWCC Crew',
         destroyer: 'Destroyer',
         frigate: 'Frigate',
         submarine: 'Submarine',
@@ -2945,6 +2946,7 @@
         carrier: 'CV',
         flag_bridge: 'FB',
         battleship: 'BB',
+        swcc: 'SW',
         destroyer: 'DD',
         frigate: 'FF',
         submarine: 'SS',
@@ -2990,6 +2992,7 @@
           battleship: withBasePath('/client/assets/units/black/battleship-tight-v2.png'),
           carrier: withBasePath('/client/assets/units/black/carrier.png'),
           flag_bridge: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
+          swcc: withBasePath('/client/assets/units/black/swcc-tight-v2.png'),
           destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
           frigate: withBasePath('/client/assets/units/black/frigate-tight-v2.png'),
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
@@ -3010,6 +3013,7 @@
           battleship: withBasePath('/client/assets/units/grey/battleship-tight-v2.png'),
           carrier: withBasePath('/client/assets/units/grey/carrier.png'),
           flag_bridge: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
+          swcc: withBasePath('/client/assets/units/grey/swcc-tight-v2.png'),
           destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
           frigate: withBasePath('/client/assets/units/grey/frigate-tight-v2.png'),
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
@@ -4954,6 +4958,10 @@
           return;
         }
 
+        if (unit.type === 'swcc' && getTransportedInfantryCountForUnit(state, unit.id) >= 1) {
+          return;
+        }
+
         looseSeal.transportedByUnitId = unit.id;
         looseSeal.row = unit.row;
         looseSeal.col = unit.col;
@@ -4985,6 +4993,10 @@
           );
 
           if (!looseSeal) {
+            continue;
+          }
+
+          if (unit.type === 'swcc' && getTransportedInfantryCountForUnit(state, unit.id) >= 1) {
             continue;
           }
 
@@ -6289,17 +6301,27 @@
       }
 
       function getTransportedMarinesForUnit(state, unitId) {
-        return state.units.filter((unit) => unit.type === 'marine' && unit.transportedByUnitId === unitId);
+        return state.units.filter(
+          (unit) => (unit.type === 'marine' || unit.type === 'marine_raider') && unit.transportedByUnitId === unitId,
+        );
+      }
+
+      function getTransportedInfantryCountForUnit(state, unitId) {
+        return getTransportedMarinesForUnit(state, unitId).length + (getTransportedSealForUnit(state, unitId) ? 1 : 0);
       }
 
       function getAvailableFriendlyTransportForMarine(state, marine, row, col) {
-        if (!marine || marine.type !== 'marine') {
+        if (!marine || (marine.type !== 'marine' && marine.type !== 'marine_raider')) {
           return null;
         }
 
         return getTileUnits(state, row, col).find((candidate) => {
           if (candidate.owner !== marine.owner || candidate.id === marine.id || !canUnitTransportMarine(candidate)) {
             return false;
+          }
+
+          if (candidate.type === 'swcc') {
+            return getTransportedInfantryCountForUnit(state, candidate.id) < 1;
           }
 
           const transportedMarines = getTransportedMarinesForUnit(state, candidate.id).filter(
@@ -6321,6 +6343,10 @@
 
       function getLoadableSealForUnit(unit, state) {
         if (!unit || !canUnitTransportSeal(unit) || unit.carryingSealTeamId) {
+          return null;
+        }
+
+        if (unit.type === 'swcc' && getTransportedInfantryCountForUnit(state, unit.id) >= 1) {
           return null;
         }
 
@@ -6347,7 +6373,8 @@
             candidate.col === unit.col &&
             candidate.id !== unit.id &&
             canUnitTransportSeal(candidate) &&
-            !candidate.carryingSealTeamId,
+            !candidate.carryingSealTeamId &&
+            (candidate.type !== 'swcc' || getTransportedInfantryCountForUnit(state, candidate.id) < 1),
         );
       }
 
@@ -6369,7 +6396,7 @@
         }
 
         const unit = movedUnits[0];
-        if (unit.type === 'marine' && !unit.transportedByUnitId) {
+        if ((unit.type === 'marine' || unit.type === 'marine_raider') && !unit.transportedByUnitId) {
           const transport = getAvailableFriendlyTransportForMarine(state, unit, unit.row, unit.col);
           if (!transport) {
             return;
@@ -6378,7 +6405,7 @@
           unit.transportedByUnitId = transport.id;
           unit.row = transport.row;
           unit.col = transport.col;
-          state.log.push(`Player ${unit.owner} Marine Squad boarded ${transport.type}.`);
+          state.log.push(`Player ${unit.owner} ${unit.type === 'marine_raider' ? 'Marine Raiders' : 'Marine Squad'} boarded ${transport.type}.`);
           return;
         }
 
@@ -6386,14 +6413,16 @@
           return;
         }
 
-        const availableSlots = getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
+        const availableSlots = unit.type === 'swcc'
+          ? Math.max(0, 1 - getTransportedInfantryCountForUnit(state, unit.id))
+          : getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
         if (availableSlots <= 0) {
           return;
         }
 
         const looseMarines = state.units.filter(
           (candidate) =>
-            candidate.type === 'marine' &&
+            (candidate.type === 'marine' || candidate.type === 'marine_raider') &&
             !candidate.transportedByUnitId &&
             candidate.owner === unit.owner &&
             candidate.row === unit.row &&
@@ -6410,7 +6439,7 @@
 
         if (boarded.length > 0) {
           state.log.push(
-            `Player ${unit.owner} ${unit.type} picked up ${boarded.length} Marine Squad${boarded.length === 1 ? '' : 's'}.`,
+            `Player ${unit.owner} ${unit.type} picked up ${boarded.length} infantry unit${boarded.length === 1 ? '' : 's'}.`,
           );
         }
       }
@@ -6448,14 +6477,16 @@
             continue;
           }
 
-          const availableSlots = getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
+          const availableSlots = unit.type === 'swcc'
+            ? Math.max(0, 1 - getTransportedInfantryCountForUnit(state, unit.id))
+            : getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
           if (availableSlots <= 0) {
             continue;
           }
 
           const looseMarines = state.units.filter(
             (candidate) =>
-              candidate.type === 'marine' &&
+              (candidate.type === 'marine' || candidate.type === 'marine_raider') &&
               !candidate.transportedByUnitId &&
               candidate.owner === unit.owner &&
               candidate.row === unit.row &&
@@ -6472,7 +6503,7 @@
 
           if (boarded.length > 0) {
             state.log.push(
-              `Player ${unit.owner} ${unit.type} auto-loaded ${boarded.length} Marine Squad${boarded.length === 1 ? '' : 's'} at turn start.`,
+              `Player ${unit.owner} ${unit.type} auto-loaded ${boarded.length} infantry unit${boarded.length === 1 ? '' : 's'} at turn start.`,
             );
           }
         }
@@ -7126,7 +7157,7 @@
         );
         const transportedMarines = state.units.filter(
           (unit) =>
-            unit.type === 'marine' &&
+            (unit.type === 'marine' || unit.type === 'marine_raider') &&
             unit.transportedByUnitId &&
             unit.row === row &&
             unit.col === col &&
@@ -7247,8 +7278,12 @@
         return row >= 0 && col >= 0 && row < state.grid.length && col < state.grid[0].length;
       }
 
+      function canUnitSplitMove(unit) {
+        return Boolean(getUnitRule(unit).canSplitMove);
+      }
+
       function getMovementAllowance(unit) {
-        if (unit.isAircraft && typeof unit.remainingMove === 'number') {
+        if ((unit.isAircraft || canUnitSplitMove(unit)) && typeof unit.remainingMove === 'number') {
           return unit.remainingMove;
         }
 
@@ -7257,7 +7292,7 @@
       }
 
       function canUnitInitiateMovement(unit) {
-        if (unit.isAircraft) {
+        if (unit.isAircraft || canUnitSplitMove(unit)) {
           return !unit.hasActed;
         }
 
@@ -7322,14 +7357,16 @@
           !destinationUnits.every(
             (candidate) =>
               candidate.owner === unit.owner &&
-              candidate.type === 'marine' &&
+              (candidate.type === 'marine' || candidate.type === 'marine_raider') &&
               !candidate.transportedByUnitId,
           )
         ) {
           return false;
         }
 
-        const availableSlots = getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
+        const availableSlots = unit.type === 'swcc'
+          ? Math.max(0, 1 - getTransportedInfantryCountForUnit(state, unit.id))
+          : getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
         return availableSlots > 0;
       }
 
@@ -7429,7 +7466,7 @@
             return false;
           }
 
-          if (unit.isAircraft) {
+          if (unit.isAircraft || canUnitSplitMove(unit)) {
             return getUnitAttackDice(unit) > 0;
           }
 
@@ -7731,12 +7768,12 @@
             .filter((unit) => unit.transportedByUnitId && destroyedTransportIds.has(unit.transportedByUnitId))
             .forEach((unit) => {
               unit.transportedByUnitId = undefined;
-              if (unit.type === 'marine') {
+              if (unit.type === 'marine' || unit.type === 'marine_raider') {
                 if (isMarineCoastalWaterTile(state, unit.row, unit.col)) {
-                  state.log.push(`Player ${unit.owner}'s Marine Squad was dropped at (${unit.row}, ${unit.col}).`);
+                  state.log.push(`Player ${unit.owner}'s ${unit.type === 'marine_raider' ? 'Marine Raiders' : 'Marine Squad'} was dropped at (${unit.row}, ${unit.col}).`);
                 } else {
                   unit.hp = 0;
-                  state.log.push(`Player ${unit.owner}'s Marine Squad was lost at sea when its transport sank.`);
+                  state.log.push(`Player ${unit.owner}'s ${unit.type === 'marine_raider' ? 'Marine Raiders' : 'Marine Squad'} was lost at sea when its transport sank.`);
                 }
               }
             });
@@ -8504,7 +8541,7 @@
             movedCarrierIds.add(unit.id);
           }
 
-          if (units.length === 1 && unit.isAircraft) {
+          if (units.length === 1 && (unit.isAircraft || canUnitSplitMove(unit))) {
             const landingCarrier = getAvailableFriendlyCarrierForAircraft(
               nextState,
               unit,
@@ -8795,7 +8832,7 @@
             return;
           }
 
-          if (attacker.isAircraft) {
+          if (attacker.isAircraft || canUnitSplitMove(attacker)) {
             attacker.hasActed = false;
             attacker.remainingMove = typeof attacker.remainingMove === 'number'
               ? attacker.remainingMove
@@ -9190,7 +9227,7 @@
             currentGameState.activePlayer,
             shipyard.row,
             shipyard.col,
-          ) >= 3
+          ) + getShipyardShipBuildCount(unitType) > 3
         ) {
           showToast('Your shipyard is at ship capacity.');
           return;
@@ -9198,31 +9235,40 @@
 
         const nextState = cloneGameState(currentGameState);
         nextState.players[currentGameState.activePlayer].bank -= currentUnitRules[unitType].cost;
-        const createdUnit = createUnitFromRules(
-          nextState,
-          currentGameState.activePlayer,
-          unitType,
-          unitType === 'marine_raider' ? dropRow : shipyard.row,
-          unitType === 'marine_raider' ? dropCol : shipyard.col,
-          unitType === 'marine_raider' ? false : true,
-        );
-        if (unitType === 'battleship') {
-          createdUnit.tomahawkLoaded = true;
-          createdUnit.tomahawkCharges = 2;
+        const createdUnits = [];
+        const buildCount = getShipyardShipBuildCount(unitType);
+        for (let index = 0; index < buildCount; index += 1) {
+          const createdUnit = createUnitFromRules(
+            nextState,
+            currentGameState.activePlayer,
+            unitType,
+            unitType === 'marine_raider' ? dropRow : shipyard.row,
+            unitType === 'marine_raider' ? dropCol : shipyard.col,
+            unitType === 'marine_raider' ? false : true,
+          );
+          if (unitType === 'battleship') {
+            createdUnit.tomahawkLoaded = true;
+            createdUnit.tomahawkCharges = 2;
+          }
+          if (unitType === 'marine_raider') {
+            createdUnit.raiderBuildReady = true;
+          }
+          nextState.units.push(createdUnit);
+          createdUnits.push(createdUnit);
         }
-        if (unitType === 'marine_raider') {
-          createdUnit.raiderBuildReady = true;
-        }
-        nextState.units.push(createdUnit);
         nextState.log.push(
           unitType === 'marine_raider'
             ? `Player ${currentGameState.activePlayer} deployed Marine Raiders at (${dropRow}, ${dropCol}).`
+            : unitType === 'swcc'
+              ? `Player ${currentGameState.activePlayer} launched 3 SWCC Crew boats from shipyard (${shipyard.row}, ${shipyard.col}).`
             : `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
+        autoLoadLooseSealsForPlayer(nextState, currentGameState.activePlayer);
+        autoLoadLooseMarinesForPlayer(nextState, currentGameState.activePlayer);
 
         pendingBuildPlacementUnitType = null;
-        selectedUnitId = createdUnit.id;
-        focusedTile = { row: createdUnit.row, col: createdUnit.col };
+        selectedUnitId = createdUnits[0]?.id || null;
+        focusedTile = createdUnits[0] ? { row: createdUnits[0].row, col: createdUnits[0].col } : null;
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
@@ -9233,10 +9279,15 @@
       function isShipyardShipCapacityUnitType(unitType) {
         return unitType === 'carrier' ||
           unitType === 'battleship' ||
+          unitType === 'swcc' ||
           unitType === 'destroyer' ||
           unitType === 'frigate' ||
           unitType === 'submarine' ||
           unitType === 'amphibious';
+      }
+
+      function getShipyardShipBuildCount(unitType) {
+        return unitType === 'swcc' ? 3 : 1;
       }
 
       function countFriendlyShipsAtShipyard(state, player, row, col) {
@@ -9932,7 +9983,7 @@
         return state.units.filter(
           (unit) =>
             unit.owner === player &&
-            unit.type === 'marine' &&
+            (unit.type === 'marine' || unit.type === 'marine_raider') &&
             !unit.transportedByUnitId &&
             unit.row === shipyard.row &&
             unit.col === shipyard.col,
@@ -9964,8 +10015,14 @@
           case 'amphibious':
             value += 30;
             break;
+          case 'swcc':
+            value += 34;
+            break;
           case 'marine':
             value += 12;
+            break;
+          case 'marine_raider':
+            value += 20;
             break;
           case 'plane':
             value += 20;
@@ -10004,7 +10061,7 @@
         return state.units.filter(
           (unit) =>
             unit.owner === player &&
-            unit.type === 'marine' &&
+            (unit.type === 'marine' || unit.type === 'marine_raider') &&
             !unit.transportedByUnitId &&
             !unit.dockedOnCarrierId,
         );
@@ -10015,7 +10072,12 @@
           return 0;
         }
 
-        return Math.max(0, getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length);
+        return Math.max(
+          0,
+          unit.type === 'swcc'
+            ? 1 - getTransportedInfantryCountForUnit(state, unit.id)
+            : getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length,
+        );
       }
 
       function getCpuEnemyThreatCountAtTile(state, player, row, col) {
@@ -10370,7 +10432,7 @@
               const rule = currentUnitRules[unitType];
               const blockedByShipyardCapacity =
                 isShipyardShipCapacityUnitType(unitType) &&
-                countFriendlyShipsAtShipyard(state, player, shipyard.row, shipyard.col) >= 3;
+                countFriendlyShipsAtShipyard(state, player, shipyard.row, shipyard.col) + getShipyardShipBuildCount(unitType) > 3;
               if (!rule || bank < rule.cost || blockedByShipyardCapacity) {
                 return;
               }
@@ -10559,7 +10621,7 @@
             (unit) =>
               !unit.isAircraft &&
               !unit.carryingFlagOwner &&
-              !unit.carryingSealTeamId &&
+              (!unit.carryingSealTeamId || unit.type === 'swcc') &&
               canUnitInitiateMovement(unit),
           );
 
@@ -10729,6 +10791,12 @@
               score += 10;
             }
             break;
+          case 'swcc':
+            score += state.objectiveMode === 'capture_flag' ? 28 : 18;
+            if (shipsAtShipyard >= 1) {
+              score -= 120;
+            }
+            break;
           case 'carrier':
             score += state.players[player].bank >= 14 ? 18 : -20;
             break;
@@ -10778,6 +10846,9 @@
                 score += 6;
               }
             }
+            break;
+          case 'marine_raider':
+            score -= 35;
             break;
           default:
             break;
@@ -11136,10 +11207,10 @@
             score += (oldDistance - newDistance) * 22;
           }
 
-          if (unit.type === 'marine' && !unit.transportedByUnitId && bestIslandTarget) {
+          if ((unit.type === 'marine' || unit.type === 'marine_raider') && !unit.transportedByUnitId && bestIslandTarget) {
             const oldDistance = getDistance(unit.row, unit.col, bestIslandTarget.row, bestIslandTarget.col);
             const newDistance = getDistance(action.toRow, action.toCol, bestIslandTarget.row, bestIslandTarget.col);
-            score += (oldDistance - newDistance) * 18;
+            score += (oldDistance - newDistance) * (unit.type === 'marine_raider' ? 22 : 18);
           }
 
           if (getCpuMarineTransportVacancy(state, unit) > 0) {
@@ -11543,7 +11614,7 @@
             return false;
           }
 
-          const marineBoardingTransport = unit.type === 'marine'
+          const marineBoardingTransport = (unit.type === 'marine' || unit.type === 'marine_raider')
             ? getAvailableFriendlyTransportForMarine(state, unit, row, col)
             : null;
 
@@ -11566,7 +11637,7 @@
           const destinationIsFriendlyShipyard = isFriendlyShipyardTile(unit.owner, row, col, state);
 
           if (
-            (unit.carryingFlagOwner || hasSealMarker(unit, state)) &&
+            (unit.carryingFlagOwner || (hasSealMarker(unit, state) && unit.type !== 'swcc')) &&
             occupancy.friendlyOccupants.length > 0 &&
             !destinationIsFriendlyShipyard
           ) {
@@ -11574,7 +11645,7 @@
           }
 
           if (
-            occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || hasSealMarker(candidate, state)) &&
+            occupancy.friendlyOccupants.some((candidate) => candidate.carryingFlagOwner || (hasSealMarker(candidate, state) && candidate.type !== 'swcc')) &&
             !destinationIsFriendlyShipyard
           ) {
             return false;
@@ -11593,7 +11664,7 @@
         if (
           !currentConfig ||
           units.length === 0 ||
-          !units.every((unit) => (unit.isAircraft ? !unit.hasActed : !unit.movedThisTurn)) ||
+          !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
           !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
         ) {
           return { validMoves: [], minDistanceToTile: new Map() };
@@ -11668,7 +11739,7 @@
                 ? getDestinationOccupancyForGroup(units, state, nextRow, nextCol)
                 : getDestinationOccupancy(units[0], state, nextRow, nextCol);
               const marineBoardingTransport =
-                units.length === 1 && units[0].type === 'marine'
+                units.length === 1 && (units[0].type === 'marine' || units[0].type === 'marine_raider')
                   ? getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol)
                   : null;
               const landingCarrier =
@@ -11682,8 +11753,8 @@
                 !allAircraft &&
                 !landingCarrier &&
                 !marineBoardingTransport;
-              const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, state));
-              const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, state));
+              const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || (hasSealMarker(unit, state) && unit.type !== 'swcc'));
+              const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || (hasSealMarker(unit, state) && unit.type !== 'swcc'));
 
             if (occupancy.enemyOccupants.length > 0) {
               if (allAircraft) {
@@ -11895,6 +11966,8 @@
             return 'F';
           case 'battleship':
             return 'B';
+          case 'swcc':
+            return 'W';
           case 'amphibious':
             return 'A';
           default:
@@ -11980,7 +12053,9 @@
           convoyButton.textContent = `Move as Convoy (${ownUnits.length}/${maxUnitsPerTile})`;
           const exceedsLimit = !ownUnits.every((unit) => unit.isAircraft) && ownUnits.length > maxUnitsPerTile;
           const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
-          const hasFlagCarrier = ownUnits.some((unit) => unit.carryingFlagOwner || hasSealMarker(unit, currentGameState));
+          const hasFlagCarrier = ownUnits.some(
+            (unit) => unit.carryingFlagOwner || (hasSealMarker(unit, currentGameState) && unit.type !== 'swcc'),
+          );
           convoyButton.disabled = exceedsLimit || someSpent || hasFlagCarrier;
           if (exceedsLimit) {
             convoyButton.title = `Convoys can include at most ${maxUnitsPerTile} units.`;
@@ -12429,7 +12504,9 @@
         const unitButtons = buildableUnitTypes.map((unitType) => {
           const button = document.createElement('button');
           const cost = currentUnitRules[unitType].cost;
-          const blockedByShipyardCapacity = isShipyardShipCapacityUnitType(unitType) && shipsAtShipyard >= 3;
+          const blockedByShipyardCapacity =
+            isShipyardShipCapacityUnitType(unitType) &&
+            shipsAtShipyard + getShipyardShipBuildCount(unitType) > 3;
           button.type = 'button';
           button.disabled = !interactionEnabled || !inBuildPhase || !shipyard || bank < cost || blockedByShipyardCapacity;
           button.dataset.sortCost = String(cost);
@@ -13584,6 +13661,13 @@
           specialRules.push('Before attacking, choose Unit Target, Vertical Target, Horizontal Target, or Convoy Target to decide how its 3 dice spread across enemy targets.');
         }
 
+        if (unitType === 'swcc') {
+          specialRules.push('Built as 3 separate fast stealth boats from a single purchase, and each boat moves and fights on its own or in convoys.');
+          specialRules.push('Can split move around its attack, is only targetable from adjacent tiles, cannot be counterattacked, and can carry exactly 1 infantry unit total.');
+          specialRules.push('Embarked infantry auto-loads whenever it shares a tile with the boat, and the same stealth protection effectively applies while embarked because transported infantry cannot be targeted separately.');
+          specialRules.push('It is the one exception to the usual SEAL convoy rule, so an SWCC boat carrying a SEAL Team can still move in a convoy.');
+        }
+
         if (unitType === 'destroyer') {
           specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming damage first for friendly units on its tile.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
@@ -13945,7 +14029,7 @@
         const unitGroups = [
           {
             title: 'Ships',
-            units: ['destroyer', 'frigate', 'amphibious', 'carrier', 'submarine', 'battleship'],
+            units: ['destroyer', 'frigate', 'swcc', 'amphibious', 'carrier', 'submarine', 'battleship'],
           },
           {
             title: 'Aircraft',

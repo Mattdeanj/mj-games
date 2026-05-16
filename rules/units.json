@@ -23,6 +23,14 @@
     "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
+  "swcc": {
+    "hp": 1, "move": 5, "range": 1, "attackDice": 1, "cost": 8,
+    "sealCapacity": 1,
+    "marineCapacity": 1,
+    "canSplitMove": true, "counterattackDice": 0,
+    "stealthAdjacentOnly": true, "immuneToCounterattack": true,
+    "isAircraft": false, "terrainAllowed": ["water"]
+  },
   "destroyer": {
     "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 4,
     "aircraftCapacity": 1,

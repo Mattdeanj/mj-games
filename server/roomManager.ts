@@ -2,6 +2,8 @@ import type { Server as SocketIOServer, Socket } from 'socket.io';
 import {
   applyMove,
   applyResourcePhase,
+  autoLoadLooseMarinesForPlayer,
+  autoLoadLooseSealsForPlayer,
   canAttackTarget,
   canUnitInitiateManualAttack,
   captureIsland,
@@ -419,10 +421,15 @@ function resolveMapDataForSettings(
 function isShipyardShipCapacityUnitType(unitType: string): boolean {
   return unitType === 'carrier' ||
     unitType === 'battleship' ||
+    unitType === 'swcc' ||
     unitType === 'destroyer' ||
     unitType === 'frigate' ||
     unitType === 'submarine' ||
     unitType === 'amphibious';
+}
+
+function getShipyardShipBuildCount(unitType: string): number {
+  return unitType === 'swcc' ? 3 : 1;
 }
 
 function countFriendlyShipsAtShipyard(state: GameState, player: PlayerNumber, row: number, col: number): number {
@@ -1820,7 +1827,10 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (movingUnits.length > 1 && movingUnits.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId)) {
+      if (
+        movingUnits.length > 1 &&
+        movingUnits.some((unit) => unit.carryingFlagOwner || (unit.carryingSealTeamId && unit.type !== 'swcc'))
+      ) {
         emitGameError(socket, 'Units carrying a flag or SEAL Team must move alone.');
         return;
       }
@@ -2084,7 +2094,7 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       if (
         isShipyardShipCapacityUnitType(unitType) &&
-        countFriendlyShipsAtShipyard(room.state, player, shipyard.row, shipyard.col) >= 3
+        countFriendlyShipsAtShipyard(room.state, player, shipyard.row, shipyard.col) + getShipyardShipBuildCount(unitType) > 3
       ) {
         emitGameError(socket, 'Your shipyard is at ship capacity.');
         return;
@@ -2100,27 +2110,36 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       const nextState = cloneGameState(room.state);
       nextState.players[player]!.bank -= unitRules[unitType].cost;
-      const createdUnit = createUnitFromRules(
-        nextState,
-        player,
-        unitType,
-        unitType === 'marine_raider' ? payload.atRow : shipyard.row,
-        unitType === 'marine_raider' ? payload.atCol : shipyard.col,
-        unitType === 'marine_raider' ? false : true,
-      );
-      if (unitType === 'battleship') {
-        createdUnit.tomahawkLoaded = true;
-        createdUnit.tomahawkCharges = 2;
+      const createdUnits: Unit[] = [];
+      const buildCount = getShipyardShipBuildCount(unitType);
+      for (let index = 0; index < buildCount; index += 1) {
+        const createdUnit = createUnitFromRules(
+          nextState,
+          player,
+          unitType,
+          unitType === 'marine_raider' ? payload.atRow : shipyard.row,
+          unitType === 'marine_raider' ? payload.atCol : shipyard.col,
+          unitType === 'marine_raider' ? false : true,
+        );
+        if (unitType === 'battleship') {
+          createdUnit.tomahawkLoaded = true;
+          createdUnit.tomahawkCharges = 2;
+        }
+        if (unitType === 'marine_raider') {
+          createdUnit.raiderBuildReady = true;
+        }
+        nextState.units.push(createdUnit);
+        createdUnits.push(createdUnit);
       }
-      if (unitType === 'marine_raider') {
-        createdUnit.raiderBuildReady = true;
-      }
-      nextState.units.push(createdUnit);
       nextState.log.push(
         unitType === 'marine_raider'
           ? `${getPlayerLabel(player)} deployed Marine Raiders at (${payload.atRow}, ${payload.atCol}).`
+          : unitType === 'swcc'
+            ? `${getPlayerLabel(player)} launched 3 SWCC Crew boats from shipyard (${shipyard.row}, ${shipyard.col}).`
           : `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
       );
+      autoLoadLooseSealsForPlayer(nextState, player);
+      autoLoadLooseMarinesForPlayer(nextState, player);
 
       persistRoomState(roomId, nextState);
       room.state = nextState;

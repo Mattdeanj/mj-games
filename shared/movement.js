@@ -46,7 +46,7 @@
   }
 
   function getUnitMovementAllowance(unit, unitRules) {
-    if (unit.isAircraft && typeof unit.remainingMove === 'number') {
+    if ((getUnitRule(unit, unitRules).canSplitMove || unit.isAircraft) && typeof unit.remainingMove === 'number') {
       return unit.remainingMove;
     }
 
@@ -85,11 +85,23 @@
   }
 
   function getTransportedMarinesForUnit(state, unitId) {
-    return state.units.filter((unit) => unit.type === 'marine' && unit.transportedByUnitId === unitId);
+    return state.units.filter(
+      (unit) =>
+        (unit.type === 'marine' || unit.type === 'marine_raider') &&
+        unit.transportedByUnitId === unitId,
+    );
+  }
+
+  function getTransportedSealForUnit(state, unitId) {
+    return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId) || null;
+  }
+
+  function getTransportedInfantryCountForUnit(state, unitId) {
+    return getTransportedMarinesForUnit(state, unitId).length + (getTransportedSealForUnit(state, unitId) ? 1 : 0);
   }
 
   function getAvailableFriendlyTransportForMarine(unit, row, col, state, unitRules) {
-    if (unit.type !== 'marine' || unit.isAircraft) {
+    if ((unit.type !== 'marine' && unit.type !== 'marine_raider') || unit.isAircraft) {
       return null;
     }
 
@@ -100,6 +112,10 @@
 
       if (!canUnitTransportMarine(candidate, unitRules)) {
         return false;
+      }
+
+      if (candidate.type === 'swcc') {
+        return getTransportedInfantryCountForUnit(state, candidate.id) < 1;
       }
 
       const transportedMarines = getTransportedMarinesForUnit(state, candidate.id).filter(
@@ -253,7 +269,9 @@
   }
 
   function hasFlagCarrier(unitOrGroup) {
-    return normalizeGroup(unitOrGroup).some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+    return normalizeGroup(unitOrGroup).some(
+      (unit) => unit.carryingFlagOwner || (unit.carryingSealTeamId && unit.type !== 'swcc'),
+    );
   }
 
   function isFriendlyShipyardTile(owner, row, col, state) {
@@ -300,11 +318,15 @@
       !destinationUnits.every(
         (candidate) =>
           candidate.owner === unit.owner &&
-          candidate.type === 'marine' &&
+          (candidate.type === 'marine' || candidate.type === 'marine_raider') &&
           !candidate.transportedByUnitId,
       )
     ) {
       return false;
+    }
+
+    if (unit.type === 'swcc') {
+      return getTransportedInfantryCountForUnit(state, unit.id) < 1;
     }
 
     const availableSlots = getMarineCapacity(unit, unitRules) - getTransportedMarinesForUnit(state, unit.id).length;
@@ -381,7 +403,7 @@
     }
 
     if (
-      occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId) &&
+      occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || (unit.carryingSealTeamId && unit.type !== 'swcc')) &&
       !destinationIsFriendlyShipyard
     ) {
       return false;
@@ -394,9 +416,9 @@
     return occupancy.friendlyOccupants.length + group.length <= config.maxUnitsPerTile;
   }
 
-  function canUnitInitiateMovement(unitOrGroup) {
+  function canUnitInitiateMovement(unitOrGroup, unitRules) {
     return normalizeGroup(unitOrGroup).every((unit) => {
-      if (unit.isAircraft) {
+      if (unit.isAircraft || getUnitRule(unit, unitRules).canSplitMove) {
         return !unit.hasActed;
       }
 
@@ -435,7 +457,7 @@
     const group = normalizeGroup(unitOrGroup);
     const { unitRules, config } = options;
 
-    if (group.length === 0 || !canUnitInitiateMovement(group)) {
+    if (group.length === 0 || !canUnitInitiateMovement(group, unitRules)) {
       return [];
     }
 
@@ -526,7 +548,9 @@
           !landingCarrier &&
           !marineBoardingTransport;
         const groupHasFlagCarrier = hasFlagCarrier(group);
-        const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || unit.carryingSealTeamId);
+        const tileHasFlagCarrier = occupancy.friendlyOccupants.some(
+          (unit) => unit.carryingFlagOwner || (unit.carryingSealTeamId && unit.type !== 'swcc'),
+        );
 
         if (occupancy.enemyOccupants.length > 0) {
           if (allAircraft) {

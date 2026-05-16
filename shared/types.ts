@@ -2,6 +2,7 @@ export type UnitType =
   | 'carrier'
   | 'flag_bridge'
   | 'battleship'
+  | 'swcc'
   | 'destroyer'
   | 'frigate'
   | 'submarine'
