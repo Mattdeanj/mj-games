@@ -6390,6 +6390,27 @@
         }
       }
 
+      function resolveAircraftEmbark(state, movedUnits) {
+        if (movedUnits.length !== 1) {
+          return;
+        }
+
+        const unit = movedUnits[0];
+        if (!unit.isAircraft || unit.dockedOnCarrierId) {
+          return;
+        }
+
+        const host = getAvailableFriendlyCarrierForAircraft(state, unit, unit.row, unit.col);
+        if (!host) {
+          return;
+        }
+
+        unit.dockedOnCarrierId = host.id;
+        unit.row = host.row;
+        unit.col = host.col;
+        state.log.push(`Player ${unit.owner} ${UNIT_LABELS[unit.type] || unit.type} landed on ${UNIT_LABELS[host.type] || host.type}.`);
+      }
+
       function autoLoadLooseMarinesForPlayer(state, player) {
         for (let index = state.units.length - 1; index >= 0; index -= 1) {
           const unit = state.units[index];
@@ -6906,6 +6927,30 @@
           action.type === BATTLESHIP_ATTACK_MODES.unit
         ) {
           setPendingSpecialWeaponAction(action);
+        }
+      }
+
+      function autoLoadLooseAircraftForPlayer(state, player) {
+        for (let index = state.units.length - 1; index >= 0; index -= 1) {
+          const unit = state.units[index];
+          if (
+            unit.owner !== player ||
+            !unit.isAircraft ||
+            unit.dockedOnCarrierId ||
+            unit.transportedByUnitId
+          ) {
+            continue;
+          }
+
+          const host = getAvailableFriendlyCarrierForAircraft(state, unit, unit.row, unit.col);
+          if (!host) {
+            continue;
+          }
+
+          unit.dockedOnCarrierId = host.id;
+          unit.row = host.row;
+          unit.col = host.col;
+          state.log.push(`Player ${unit.owner} ${UNIT_LABELS[unit.type] || unit.type} auto-loaded onto ${UNIT_LABELS[host.type] || host.type} at turn start.`);
         }
       }
 
@@ -8408,6 +8453,7 @@
         resolveMineTriggerAtTile(postMoveState, payload.toRow, payload.toCol, units);
         resolveSealPickup(postMoveState, units);
         resolveMarineEmbark(postMoveState, units);
+        resolveAircraftEmbark(postMoveState, units);
         resolveFlagInteractions(postMoveState, units);
         updateWinner(postMoveState);
         return postMoveState;
@@ -8923,6 +8969,7 @@
         }
         autoLoadLooseSealsForPlayer(nextState, player);
         autoLoadLooseMarinesForPlayer(nextState, player);
+        autoLoadLooseAircraftForPlayer(nextState, player);
         if (isSmearEngineerMode(nextState)) {
           const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
           if (carrier) {

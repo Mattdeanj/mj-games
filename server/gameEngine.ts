@@ -830,6 +830,27 @@ function resolveMarineEmbark(state: GameState, movedUnits: Unit[]): void {
   }
 }
 
+function resolveAircraftEmbark(state: GameState, movedUnits: Unit[]): void {
+  if (movedUnits.length !== 1) {
+    return;
+  }
+
+  const unit = movedUnits[0];
+  if (!unit.isAircraft || unit.dockedOnCarrierId) {
+    return;
+  }
+
+  const host = getAvailableFriendlyCarrierForAircraft(state, unit, unit.row, unit.col);
+  if (!host) {
+    return;
+  }
+
+  unit.dockedOnCarrierId = host.id;
+  unit.row = host.row;
+  unit.col = host.col;
+  state.log.push(`Player ${unit.owner} ${unit.type} landed on ${host.type}.`);
+}
+
 function autoLoadLooseSealsForPlayer(state: GameState, player: PlayerNumber): void {
   for (let index = state.units.length - 1; index >= 0; index -= 1) {
     const unit = state.units[index];
@@ -904,6 +925,30 @@ function autoLoadLooseMarinesForPlayer(state: GameState, player: PlayerNumber): 
         `Player ${unit.owner} ${unit.type} auto-loaded ${boarded.length} Marine Squad${boarded.length === 1 ? '' : 's'} at turn start.`,
       );
     }
+  }
+}
+
+function autoLoadLooseAircraftForPlayer(state: GameState, player: PlayerNumber): void {
+  for (let index = state.units.length - 1; index >= 0; index -= 1) {
+    const unit = state.units[index];
+    if (
+      unit.owner !== player ||
+      !unit.isAircraft ||
+      unit.dockedOnCarrierId ||
+      unit.transportedByUnitId
+    ) {
+      continue;
+    }
+
+    const host = getAvailableFriendlyCarrierForAircraft(state, unit, unit.row, unit.col);
+    if (!host) {
+      continue;
+    }
+
+    unit.dockedOnCarrierId = host.id;
+    unit.row = host.row;
+    unit.col = host.col;
+    state.log.push(`Player ${unit.owner} ${unit.type} auto-loaded onto ${host.type} at turn start.`);
   }
 }
 
@@ -1750,6 +1795,7 @@ export function applyMove(
   resolveMineTriggerAtTile(postMoveState, row, col, units);
   resolveSealPickup(postMoveState, units);
   resolveMarineEmbark(postMoveState, units);
+  resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
   updateWinner(postMoveState);
   return postMoveState;
@@ -2476,6 +2522,7 @@ export function applyResourcePhase(state: GameState, player: PlayerNumber): Game
   }
   autoLoadLooseSealsForPlayer(nextState, player);
   autoLoadLooseMarinesForPlayer(nextState, player);
+  autoLoadLooseAircraftForPlayer(nextState, player);
   if (isSmearEngineerMode(nextState)) {
     const carrier = nextState.units.find((unit) => unit.owner === player && unit.carryingFlagOwner === 'engineer');
     if (carrier) {
