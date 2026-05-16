@@ -19,6 +19,32 @@
     return state.grid[row]?.[col] === 1 ? 'island' : 'water';
   }
 
+  function isMarineCoastalWaterTile(row, col, state) {
+    if (getTerrainType(row, col, state) !== 'water') {
+      return false;
+    }
+
+    for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
+      for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+        if (rowDelta === 0 && colDelta === 0) {
+          continue;
+        }
+
+        const nextRow = row + rowDelta;
+        const nextCol = col + colDelta;
+        if (!isWithinBounds(nextRow, nextCol, state)) {
+          continue;
+        }
+
+        if (getTerrainType(nextRow, nextCol, state) === 'island') {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
   function getUnitMovementAllowance(unit, unitRules) {
     if (unit.isAircraft && typeof unit.remainingMove === 'number') {
       return unit.remainingMove;
@@ -249,7 +275,7 @@
       return true;
     }
 
-    if (getTerrainType(row, col, state) === 'island') {
+    if (getTerrainType(row, col, state) === 'island' || isMarineCoastalWaterTile(row, col, state)) {
       return true;
     }
 
@@ -383,7 +409,7 @@
       return true;
     }
 
-    return getTerrainType(row, col, state) === 'island';
+    return getTerrainType(row, col, state) === 'island' || isMarineCoastalWaterTile(row, col, state);
   }
 
   function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {

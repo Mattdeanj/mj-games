@@ -228,6 +228,32 @@ function isKingOfTheHillMode(state: GameState): boolean {
   return state.objectiveMode === 'king_of_hill';
 }
 
+function isMarineCoastalWaterTile(state: GameState, row: number, col: number): boolean {
+  if (state.grid[row]?.[col] === 1) {
+    return false;
+  }
+
+  for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
+    for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+      if (rowDelta === 0 && colDelta === 0) {
+        continue;
+      }
+
+      const nextRow = row + rowDelta;
+      const nextCol = col + colDelta;
+      if (nextRow < 0 || nextCol < 0 || nextRow >= state.grid.length || nextCol >= state.grid[0].length) {
+        continue;
+      }
+
+      if (state.grid[nextRow]?.[nextCol] === 1) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 function getIslandCells(island: GameState['islands'][number]): Array<{ row: number; col: number }> {
   return island.cells && island.cells.length > 0 ? island.cells : [{ row: island.row, col: island.col }];
 }
@@ -1899,7 +1925,12 @@ function removeDestroyedUnits(state: GameState): void {
     .forEach((unit) => {
       unit.transportedByUnitId = undefined;
       if (unit.type === 'marine') {
-        state.log.push(`Player ${unit.owner}'s Marine Squad was dropped at (${unit.row}, ${unit.col}).`);
+        if (isMarineCoastalWaterTile(state, unit.row, unit.col)) {
+          state.log.push(`Player ${unit.owner}'s Marine Squad was dropped at (${unit.row}, ${unit.col}).`);
+        } else {
+          unit.hp = 0;
+          state.log.push(`Player ${unit.owner}'s Marine Squad was lost at sea when its transport sank.`);
+        }
       }
     });
 

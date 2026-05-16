@@ -7142,6 +7142,32 @@
         return state.grid[row]?.[col] === 1 ? 'island' : 'water';
       }
 
+      function isMarineCoastalWaterTile(state, row, col) {
+        if (getTerrainType(state, row, col) !== 'water') {
+          return false;
+        }
+
+        for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
+          for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+            if (rowDelta === 0 && colDelta === 0) {
+              continue;
+            }
+
+            const nextRow = row + rowDelta;
+            const nextCol = col + colDelta;
+            if (!isWithinBounds(state, nextRow, nextCol)) {
+              continue;
+            }
+
+            if (getTerrainType(state, nextRow, nextCol) === 'island') {
+              return true;
+            }
+          }
+        }
+
+        return false;
+      }
+
       function isWithinBounds(state, row, col) {
         return row >= 0 && col >= 0 && row < state.grid.length && col < state.grid[0].length;
       }
@@ -7196,7 +7222,7 @@
           return true;
         }
 
-        if (getTerrainType(state, row, col) === 'island') {
+        if (getTerrainType(state, row, col) === 'island' || isMarineCoastalWaterTile(state, row, col)) {
           return true;
         }
 
@@ -7237,7 +7263,7 @@
           return true;
         }
 
-        return getTerrainType(state, unit.row, unit.col) === 'island';
+        return getTerrainType(state, unit.row, unit.col) === 'island' || isMarineCoastalWaterTile(state, unit.row, unit.col);
       }
 
       function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
@@ -7627,7 +7653,12 @@
             .forEach((unit) => {
               unit.transportedByUnitId = undefined;
               if (unit.type === 'marine') {
-                state.log.push(`Player ${unit.owner}'s Marine Squad was dropped at (${unit.row}, ${unit.col}).`);
+                if (isMarineCoastalWaterTile(state, unit.row, unit.col)) {
+                  state.log.push(`Player ${unit.owner}'s Marine Squad was dropped at (${unit.row}, ${unit.col}).`);
+                } else {
+                  unit.hp = 0;
+                  state.log.push(`Player ${unit.owner}'s Marine Squad was lost at sea when its transport sank.`);
+                }
               }
             });
 
@@ -13428,7 +13459,7 @@
         }
 
         if (unitType === 'marine') {
-          specialRules.push('Can move and fight on land, can ride friendly transports, can attack while embarked, and cannot move by itself while stranded in water.');
+          specialRules.push('Can move and fight on land, can step through or remain on water only while that water tile touches land, can ride friendly transports, can attack while embarked, and is lost at sea if stranded in open water.');
         }
 
         if (unitType === 'plane') {
