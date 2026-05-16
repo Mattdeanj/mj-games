@@ -2927,6 +2927,7 @@
         submarine: 'Submarine',
         amphibious: 'Amphibious Assault Ship',
         marine: 'Marine Squad',
+        marine_raider: 'Marine Raiders',
         plane: 'F/A-18 Super Hornet',
         f35: 'F-35C Lightning II',
         helicopter: 'MH-60R Seahawk',
@@ -2949,6 +2950,7 @@
         submarine: 'SS',
         amphibious: 'AP',
         marine: 'MS',
+        marine_raider: 'MR',
         plane: 'PL',
         f35: 'F35',
         helicopter: 'HE',
@@ -2993,6 +2995,7 @@
           submarine: withBasePath('/client/assets/units/black/submarine.png'),
           amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
           marine: withBasePath('/client/assets/units/black/marine-tight-v2.png'),
+          marine_raider: withBasePath('/client/assets/units/black/marine_raider-tight-v2.png'),
           plane: withBasePath('/client/assets/units/black/plane-tight-v2.png'),
           f35: withBasePath('/client/assets/units/black/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
@@ -3012,6 +3015,7 @@
           submarine: withBasePath('/client/assets/units/grey/submarine.png'),
           amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
           marine: withBasePath('/client/assets/units/grey/marine-tight-v2.png'),
+          marine_raider: withBasePath('/client/assets/units/grey/marine_raider-tight-v2.png'),
           plane: withBasePath('/client/assets/units/grey/plane-tight-v2.png'),
           f35: withBasePath('/client/assets/units/grey/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
@@ -3402,6 +3406,7 @@
       let localCpuDifficulty = 'medium';
       let cpuTurnTimer = null;
       let cpuThinking = false;
+      let pendingBuildPlacementUnitType = null;
 
       function showScreen(screenName) {
         document.body.dataset.screen = screenName;
@@ -4662,6 +4667,7 @@
         selectedConvoyUnitIds = null;
         focusedTile = null;
         pendingSpecialWeaponAction = null;
+        pendingBuildPlacementUnitType = null;
       }
 
       function resetGameSessionState() {
@@ -4777,6 +4783,7 @@
           admiralLoaded: false,
           convoyAttackBonus: false,
           bridgeForUnitId: undefined,
+          raiderBuildReady: false,
         };
       }
 
@@ -6619,6 +6626,7 @@
           areOwnersAllied(state, target.owner, attacker.owner) ||
           target.isAircraft ||
           target.type === 'marine' ||
+          target.type === 'marine_raider' ||
           target.type === 'seal' ||
           target.type === 'iceberg' ||
           target.dockedOnCarrierId
@@ -6636,6 +6644,7 @@
           target.isAircraft ||
           target.type === 'submarine' ||
           target.type === 'marine' ||
+          target.type === 'marine_raider' ||
           target.type === 'seal' ||
           target.type === 'iceberg' ||
           target.dockedOnCarrierId
@@ -7168,6 +7177,72 @@
         return false;
       }
 
+      function isMarineRaiderBuildReadyUnit(unit) {
+        return Boolean(unit && unit.type === 'marine_raider' && unit.raiderBuildReady);
+      }
+
+      function canUnitActDuringCurrentPhase(state, unit) {
+        if (!state || !unit) {
+          return false;
+        }
+
+        if (state.phase === 'action') {
+          return true;
+        }
+
+        return state.phase === 'build' && isMarineRaiderBuildReadyUnit(unit);
+      }
+
+      function canGroupActDuringCurrentPhase(state, units) {
+        if (!state || !units || units.length === 0) {
+          return false;
+        }
+
+        if (state.phase === 'action') {
+          return true;
+        }
+
+        return state.phase === 'build' && units.every((unit) => isMarineRaiderBuildReadyUnit(unit));
+      }
+
+      function getMarineRaiderDeploymentTiles(state, owner) {
+        if (!state || !owner || !currentConfig) {
+          return [];
+        }
+
+        const tiles = [];
+        for (let row = 0; row < state.grid.length; row += 1) {
+          for (let col = 0; col < state.grid[row].length; col += 1) {
+            const terrainType = getTerrainType(state, row, col);
+            if (terrainType !== 'island' && !isMarineCoastalWaterTile(state, row, col)) {
+              continue;
+            }
+
+            if (
+              (state.shipyards || []).some(
+                (shipyard) => shipyard.player !== owner && getDistance(row, col, shipyard.row, shipyard.col) <= 2,
+              )
+            ) {
+              continue;
+            }
+
+            const tileUnits = getTileUnits(state, row, col);
+            if (tileUnits.some((unit) => !areOwnersAllied(state, unit.owner, owner))) {
+              continue;
+            }
+
+            const nonAircraftCount = tileUnits.filter((unit) => !unit.isAircraft && unit.type !== 'flag_bridge').length;
+            if (nonAircraftCount + 1 > currentConfig.maxUnitsPerTile) {
+              continue;
+            }
+
+            tiles.push({ row, col });
+          }
+        }
+
+        return tiles;
+      }
+
       function isWithinBounds(state, row, col) {
         return row >= 0 && col >= 0 && row < state.grid.length && col < state.grid[0].length;
       }
@@ -7218,12 +7293,16 @@
       }
 
       function canMarineOccupyDestination(unit, state, row, col) {
-        if (!unit || unit.type !== 'marine') {
+        if (!unit || (unit.type !== 'marine' && unit.type !== 'marine_raider')) {
           return true;
         }
 
         if (getTerrainType(state, row, col) === 'island' || isMarineCoastalWaterTile(state, row, col)) {
           return true;
+        }
+
+        if (unit.type === 'marine_raider') {
+          return false;
         }
 
         return Boolean(getAvailableFriendlyTransportForMarine(state, unit, row, col));
@@ -7255,7 +7334,7 @@
       }
 
       function canMarineContinuePath(unit, state) {
-        if (!unit || unit.type !== 'marine') {
+        if (!unit || (unit.type !== 'marine' && unit.type !== 'marine_raider')) {
           return true;
         }
 
@@ -7267,7 +7346,7 @@
       }
 
       function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
-        if (unit.type !== 'marine' || unit.transportedByUnitId) {
+        if ((unit.type !== 'marine' && unit.type !== 'marine_raider') || unit.transportedByUnitId) {
           return Math.abs(fromRow - toRow) === 1 && Math.abs(fromCol - toCol) === 1 ? 2 : 1;
         }
 
@@ -9070,7 +9149,7 @@
           return nextState;
         }
 
-      function applyLocalBuildUnit(unitType) {
+      function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
         const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
         if (!shipyard || !currentUnitRules?.[unitType]) {
           showToast('Unable to build that unit.');
@@ -9085,6 +9164,23 @@
         if (currentGameState.players[currentGameState.activePlayer].bank < currentUnitRules[unitType].cost) {
           showToast('Not enough resources.');
           return;
+        }
+
+        if (unitType === 'marine_raider') {
+          if (typeof dropRow !== 'number' || typeof dropCol !== 'number') {
+            pendingBuildPlacementUnitType = 'marine_raider';
+            selectedUnitId = null;
+            selectedConvoyUnitIds = null;
+            focusedTile = null;
+            renderGame(currentGameState);
+            showToast('Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.');
+            return;
+          }
+
+          if (!getMarineRaiderDeploymentTiles(currentGameState, currentGameState.activePlayer).some((tile) => tile.row === dropRow && tile.col === dropCol)) {
+            showToast('That is not a valid Raider drop tile.');
+            return;
+          }
         }
 
         if (
@@ -9106,19 +9202,27 @@
           nextState,
           currentGameState.activePlayer,
           unitType,
-          shipyard.row,
-          shipyard.col,
-          true,
+          unitType === 'marine_raider' ? dropRow : shipyard.row,
+          unitType === 'marine_raider' ? dropCol : shipyard.col,
+          unitType === 'marine_raider' ? false : true,
         );
         if (unitType === 'battleship') {
           createdUnit.tomahawkLoaded = true;
           createdUnit.tomahawkCharges = 2;
         }
+        if (unitType === 'marine_raider') {
+          createdUnit.raiderBuildReady = true;
+        }
         nextState.units.push(createdUnit);
         nextState.log.push(
-          `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+          unitType === 'marine_raider'
+            ? `Player ${currentGameState.activePlayer} deployed Marine Raiders at (${dropRow}, ${dropCol}).`
+            : `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
 
+        pendingBuildPlacementUnitType = null;
+        selectedUnitId = createdUnit.id;
+        focusedTile = { row: createdUnit.row, col: createdUnit.col };
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
@@ -9723,6 +9827,7 @@
               movedThisTurn: false,
               attackedThisTurn: false,
               convoyAttackBonus: false,
+              raiderBuildReady: false,
             }
           : unit,
         );
@@ -10260,7 +10365,7 @@
 
         if (shipyard) {
           Object.keys(currentUnitRules || {})
-            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine' && unitType !== 'flag_bridge')
+            .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine' && unitType !== 'flag_bridge' && unitType !== 'marine_raider')
             .forEach((unitType) => {
               const rule = currentUnitRules[unitType];
               const blockedByShipyardCapacity =
@@ -11659,7 +11764,7 @@
         const attackableTileKeys = new Set();
         const specialActionTileKeys = new Set();
 
-        if (selectedMover && canInteract(state)) {
+        if (selectedMover && canInteract(state) && (Array.isArray(selectedMover) ? canGroupActDuringCurrentPhase(state, selectedMover) : canUnitActDuringCurrentPhase(state, selectedMover))) {
           const originRow = Array.isArray(selectedMover) ? selectedMover[0].row : selectedMover.row;
           const originCol = Array.isArray(selectedMover) ? selectedMover[0].col : selectedMover.col;
           const validMoves = Array.isArray(selectedMover)
@@ -11678,6 +11783,12 @@
               attackableTileKeys.add(getTileKey(target.row, target.col));
             });
           }
+        }
+
+        if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
+          getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
+            specialActionTileKeys.add(getTileKey(target.row, target.col));
+          });
         }
 
         if (
@@ -12050,6 +12161,20 @@
           return;
         }
 
+        if (
+          pendingBuildPlacementUnitType === 'marine_raider' &&
+          currentGameState.phase === 'build' &&
+          getMarineRaiderDeploymentTiles(currentGameState, localPlayerNumber).some((tile) => tile.row === row && tile.col === col)
+        ) {
+          if (isLocalMode()) {
+            applyLocalBuildUnit('marine_raider', row, col);
+          } else {
+            pendingBuildPlacementUnitType = null;
+            ensureSocket().emit('build_unit', { unitType: 'marine_raider', atRow: row, atCol: col });
+          }
+          return;
+        }
+
         const selectedUnit = getSelectedUnit(currentGameState);
         const selectionModel = getSelectionModel(currentGameState);
 
@@ -12098,6 +12223,26 @@
           return;
         }
 
+        if (unitType === 'marine_raider') {
+          if (pendingBuildPlacementUnitType === 'marine_raider') {
+            pendingBuildPlacementUnitType = null;
+            clearSelectionState();
+            renderGame(currentGameState);
+            return;
+          }
+
+          if (isLocalMode()) {
+            applyLocalBuildUnit(unitType);
+          } else {
+            pendingBuildPlacementUnitType = 'marine_raider';
+            clearSelectionState();
+            renderGame(currentGameState);
+            showToast('Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.');
+          }
+          return;
+        }
+
+        pendingBuildPlacementUnitType = null;
         const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
         if (!shipyard) {
           showToast('Shipyard not found for your player.');
@@ -13462,6 +13607,11 @@
           specialRules.push('Can move and fight on land, can step through or remain on water only while that water tile touches land, can ride friendly transports, can attack while embarked, and is lost at sea if stranded in open water.');
         }
 
+        if (unitType === 'marine_raider') {
+          specialRules.push('Rapid assault infantry bought during build and dropped directly onto any land or coastal water tile outside enemy shipyard approach lanes.');
+          specialRules.push('Cannot drop onto enemy-occupied tiles, can act immediately after deployment, and follows the same coastal-water survival rule as Marine Squads.');
+        }
+
         if (unitType === 'plane') {
           specialRules.push('Can split move around its attack and must stay within support range of a carrier or shipyard.');
         }
@@ -13803,7 +13953,7 @@
           },
           {
             title: 'Infantry',
-            units: ['marine', 'seal'],
+            units: ['marine', 'marine_raider', 'seal'],
           },
         ];
 

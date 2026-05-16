@@ -158,6 +158,7 @@ export function createUnitFromRules(
     admiralLoaded: false,
     convoyAttackBonus: false,
     bridgeForUnitId: undefined,
+    raiderBuildReady: false,
   };
 }
 
@@ -1397,6 +1398,7 @@ function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): b
     target.owner === attacker.owner ||
     target.isAircraft ||
     target.type === 'marine' ||
+    target.type === 'marine_raider' ||
     target.type === 'seal' ||
     target.type === 'iceberg' ||
     target.dockedOnCarrierId
@@ -1414,6 +1416,7 @@ function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): 
     target.isAircraft ||
     target.type === 'submarine' ||
     target.type === 'marine' ||
+    target.type === 'marine_raider' ||
     target.type === 'seal' ||
     target.type === 'iceberg' ||
     target.dockedOnCarrierId

@@ -271,12 +271,16 @@
   }
 
   function canMarineOccupyDestination(unit, row, col, state, unitRules) {
-    if (unit.type !== 'marine') {
+    if (unit.type !== 'marine' && unit.type !== 'marine_raider') {
       return true;
     }
 
     if (getTerrainType(row, col, state) === 'island' || isMarineCoastalWaterTile(row, col, state)) {
       return true;
+    }
+
+    if (unit.type === 'marine_raider') {
+      return false;
     }
 
     return Boolean(getAvailableFriendlyTransportForMarine(unit, row, col, state, unitRules));
@@ -401,7 +405,7 @@
   }
 
   function canMarineContinuePath(unit, row, col, state, unitRules) {
-    if (unit.type !== 'marine') {
+    if (unit.type !== 'marine' && unit.type !== 'marine_raider') {
       return true;
     }
 
@@ -413,7 +417,7 @@
   }
 
   function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
-    if (unit.type !== 'marine' || unit.transportedByUnitId) {
+    if ((unit.type !== 'marine' && unit.type !== 'marine_raider') || unit.transportedByUnitId) {
       return Math.abs(fromRow - toRow) === 1 && Math.abs(fromCol - toCol) === 1 ? 2 : 1;
     }
 

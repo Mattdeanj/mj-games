@@ -437,6 +437,100 @@ function countFriendlyShipsAtShipyard(state: GameState, player: PlayerNumber, ro
   ).length;
 }
 
+function isHumanPlayerOwner(owner: UnitOwner): owner is PlayerNumber {
+  return owner === 1 || owner === 2 || owner === 3 || owner === 4;
+}
+
+function getTeamIdForOwner(state: GameState, owner: UnitOwner): number | null {
+  if (!isHumanPlayerOwner(owner)) {
+    return null;
+  }
+
+  return state.teams?.[owner] ?? owner;
+}
+
+function areOwnersAllied(state: GameState, ownerA: UnitOwner, ownerB: UnitOwner): boolean {
+  if (ownerA === ownerB) {
+    return true;
+  }
+
+  if (!isHumanPlayerOwner(ownerA) || !isHumanPlayerOwner(ownerB)) {
+    return false;
+  }
+
+  return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
+}
+
+function getTileUnitsAt(state: GameState, row: number, col: number): Unit[] {
+  return state.units.filter(
+    (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
+  );
+}
+
+function isMarineCoastalWaterTile(state: GameState, row: number, col: number): boolean {
+  if (getIslandAtCell(state, row, col)) {
+    return false;
+  }
+
+  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
+    for (let colOffset = -1; colOffset <= 1; colOffset += 1) {
+      if (rowOffset === 0 && colOffset === 0) {
+        continue;
+      }
+
+      const adjacentRow = row + rowOffset;
+      const adjacentCol = col + colOffset;
+      if (
+        adjacentRow >= 0 &&
+        adjacentCol >= 0 &&
+        adjacentRow < state.grid.length &&
+        adjacentCol < state.grid[0].length &&
+        getIslandAtCell(state, adjacentRow, adjacentCol)
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function isValidMarineRaiderDeployment(
+  state: GameState,
+  owner: PlayerNumber,
+  row: number,
+  col: number,
+): boolean {
+  if (row < 0 || col < 0 || row >= state.grid.length || col >= state.grid[0].length) {
+    return false;
+  }
+
+  const terrainIsLand = Boolean(getIslandAtCell(state, row, col));
+  if (!terrainIsLand && !isMarineCoastalWaterTile(state, row, col)) {
+    return false;
+  }
+
+  if (
+    (state.shipyards ?? []).some(
+      (shipyard) => !areOwnersAllied(state, shipyard.player, owner) && Math.abs(shipyard.row - row) + Math.abs(shipyard.col - col) <= 2,
+    )
+  ) {
+    return false;
+  }
+
+  const tileUnits = getTileUnitsAt(state, row, col);
+  if (tileUnits.some((unit) => !areOwnersAllied(state, unit.owner, owner))) {
+    return false;
+  }
+
+  const nonAircraftCount = tileUnits.filter((unit) => !unit.isAircraft && unit.type !== 'flag_bridge').length;
+  return nonAircraftCount + 1 <= config.maxUnitsPerTile;
+}
+
+function isBuildPhaseMarineRaiderAction(unit: Unit | undefined): boolean {
+  return Boolean(unit && unit.type === 'marine_raider' && unit.raiderBuildReady);
+}
+
 const roomMap = new Map<string, RoomRecord>();
 const roomPlayersMap = new Map<string, RoomPlayers>();
 const socketToRoom = new Map<string, string>();
@@ -1685,11 +1779,6 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.phase !== 'action') {
-        emitGameError(socket, 'Movement is only available during the action phase.');
-        return;
-      }
-
       const requestedIds = Array.isArray(payload.unitIds) && payload.unitIds.length > 0
         ? payload.unitIds
         : typeof payload.unitId === 'string'
@@ -1715,6 +1804,14 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       if (movingUnits.length !== requestedIds.length) {
         emitGameError(socket, 'One or more units were not found.');
+        return;
+      }
+
+      if (
+        room.state.phase !== 'action' &&
+        !(room.state.phase === 'build' && movingUnits.every((unit) => isBuildPhaseMarineRaiderAction(unit)))
+      ) {
+        emitGameError(socket, 'Movement is only available during the action phase.');
         return;
       }
 
@@ -1779,11 +1876,6 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (room.state.phase !== 'action') {
-        emitGameError(socket, 'Attacks are only available during the action phase.');
-        return;
-      }
-
       const attackerIds = Array.isArray(payload.attackerIds) ? payload.attackerIds : [];
       const target = room.state.units.find((candidate) => candidate.id === payload.targetId);
 
@@ -1803,6 +1895,14 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       if (attackers.length !== attackerIds.length) {
         emitGameError(socket, 'One or more attackers were not found.');
+        return;
+      }
+
+      if (
+        room.state.phase !== 'action' &&
+        !(room.state.phase === 'build' && attackers.every((unit) => isBuildPhaseMarineRaiderAction(unit)))
+      ) {
+        emitGameError(socket, 'Attacks are only available during the action phase.');
         return;
       }
 
@@ -1969,7 +2069,10 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (payload.atRow !== shipyard.row || payload.atCol !== shipyard.col) {
+      if (
+        unitType !== 'marine_raider' &&
+        (payload.atRow !== shipyard.row || payload.atCol !== shipyard.col)
+      ) {
         emitGameError(socket, 'Units can only be built at your shipyard.');
         return;
       }
@@ -1987,16 +2090,36 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      if (
+        unitType === 'marine_raider' &&
+        !isValidMarineRaiderDeployment(room.state, player, payload.atRow, payload.atCol)
+      ) {
+        emitGameError(socket, 'That is not a valid Raider drop tile.');
+        return;
+      }
+
       const nextState = cloneGameState(room.state);
       nextState.players[player]!.bank -= unitRules[unitType].cost;
-      const createdUnit = createUnitFromRules(nextState, player, unitType, shipyard.row, shipyard.col, true);
+      const createdUnit = createUnitFromRules(
+        nextState,
+        player,
+        unitType,
+        unitType === 'marine_raider' ? payload.atRow : shipyard.row,
+        unitType === 'marine_raider' ? payload.atCol : shipyard.col,
+        unitType === 'marine_raider' ? false : true,
+      );
       if (unitType === 'battleship') {
         createdUnit.tomahawkLoaded = true;
         createdUnit.tomahawkCharges = 2;
       }
+      if (unitType === 'marine_raider') {
+        createdUnit.raiderBuildReady = true;
+      }
       nextState.units.push(createdUnit);
       nextState.log.push(
-        `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        unitType === 'marine_raider'
+          ? `${getPlayerLabel(player)} deployed Marine Raiders at (${payload.atRow}, ${payload.atCol}).`
+          : `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
       );
 
       persistRoomState(roomId, nextState);
@@ -2523,6 +2646,7 @@ export function attachRoomManager(io: SocketIOServer): void {
               movedThisTurn: false,
               attackedThisTurn: false,
               convoyAttackBonus: false,
+              raiderBuildReady: false,
             }
           : unit,
       );

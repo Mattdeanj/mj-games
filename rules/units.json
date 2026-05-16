@@ -64,6 +64,11 @@
     "counterattackDice": 1,
     "terrainAllowed": ["water", "island"]
   },
+  "marine_raider": {
+    "hp": 1, "move": 1, "range": 1, "attackDice": 2, "cost": 4,
+    "counterattackDice": 1,
+    "terrainAllowed": ["water", "island"]
+  },
   "plane": {
     "hp": 1, "move": 7, "range": 1, "attackDice": 1, "cost": 2,
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,

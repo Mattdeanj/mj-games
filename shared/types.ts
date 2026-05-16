@@ -7,6 +7,7 @@ export type UnitType =
   | 'submarine'
   | 'amphibious'
   | 'marine'
+  | 'marine_raider'
   | 'plane'
   | 'f35'
   | 'helicopter'
@@ -56,6 +57,7 @@ export interface Unit {
   admiralLoaded?: boolean;
   convoyAttackBonus?: boolean;
   bridgeForUnitId?: string;
+  raiderBuildReady?: boolean;
 }
 
 export interface FlagState {
