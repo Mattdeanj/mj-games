@@ -1146,6 +1146,63 @@
         animation: tile-hit-spark 540ms ease-out forwards;
       }
 
+      .tile-destroy-effect {
+        position: absolute;
+        inset: 50% auto auto 50%;
+        width: 58px;
+        height: 58px;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        z-index: 7;
+      }
+
+      .tile-destroy-effect::before,
+      .tile-destroy-effect::after {
+        content: '';
+        position: absolute;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 999px;
+        pointer-events: none;
+        mix-blend-mode: screen;
+      }
+
+      .tile-destroy-effect::before {
+        width: 72px;
+        height: 72px;
+        background:
+          radial-gradient(circle, rgba(255, 252, 234, 0.98) 0%, rgba(255, 203, 94, 0.96) 18%, rgba(255, 116, 34, 0.9) 42%, rgba(171, 30, 8, 0.45) 68%, rgba(171, 30, 8, 0) 100%);
+        animation: tile-destroy-bursts 1280ms ease-out forwards;
+      }
+
+      .tile-destroy-effect::after {
+        width: 92px;
+        height: 92px;
+        background:
+          linear-gradient(0deg, transparent 46%, rgba(255, 234, 182, 0.95) 49%, transparent 52%),
+          linear-gradient(90deg, transparent 46%, rgba(255, 234, 182, 0.95) 49%, transparent 52%),
+          linear-gradient(45deg, transparent 47%, rgba(255, 234, 182, 0.82) 50%, transparent 53%),
+          linear-gradient(-45deg, transparent 47%, rgba(255, 234, 182, 0.82) 50%, transparent 53%);
+        animation: tile-destroy-sparks 1280ms ease-out forwards;
+      }
+
+      .tile-destroy-flames {
+        position: absolute;
+        left: 50%;
+        bottom: -6px;
+        width: 54px;
+        height: 44px;
+        transform: translateX(-50%);
+        pointer-events: none;
+        background:
+          radial-gradient(circle at 20% 82%, rgba(255, 228, 146, 0.96) 0 18%, rgba(255, 125, 32, 0.9) 28%, rgba(176, 36, 9, 0.66) 52%, rgba(176, 36, 9, 0) 74%),
+          radial-gradient(circle at 50% 72%, rgba(255, 241, 184, 0.98) 0 16%, rgba(255, 171, 58, 0.92) 26%, rgba(198, 47, 12, 0.72) 54%, rgba(198, 47, 12, 0) 76%),
+          radial-gradient(circle at 82% 82%, rgba(255, 224, 138, 0.95) 0 18%, rgba(255, 116, 28, 0.88) 28%, rgba(171, 34, 8, 0.64) 50%, rgba(171, 34, 8, 0) 74%);
+        filter: blur(0.2px);
+        opacity: 0;
+        animation: tile-destroy-flames 1280ms ease-out forwards;
+      }
+
       @keyframes tile-hit-burst {
         0% {
           opacity: 0;
@@ -1180,6 +1237,91 @@
         100% {
           opacity: 0;
           transform: translate(-50%, -50%) scale(1.2) rotate(18deg);
+        }
+      }
+
+      @keyframes tile-destroy-bursts {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.18);
+        }
+        10% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(0.92);
+        }
+        22% {
+          opacity: 0.18;
+          transform: translate(-50%, -50%) scale(0.46);
+        }
+        34% {
+          opacity: 0.95;
+          transform: translate(-50%, -50%) scale(1.14);
+        }
+        48% {
+          opacity: 0.22;
+          transform: translate(-50%, -50%) scale(0.62);
+        }
+        62% {
+          opacity: 0.88;
+          transform: translate(-50%, -50%) scale(1.28);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(1.52);
+        }
+      }
+
+      @keyframes tile-destroy-sparks {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+        }
+        12% {
+          opacity: 0.88;
+          transform: translate(-50%, -50%) scale(0.98) rotate(18deg);
+        }
+        26% {
+          opacity: 0.14;
+          transform: translate(-50%, -50%) scale(0.48) rotate(30deg);
+        }
+        38% {
+          opacity: 0.82;
+          transform: translate(-50%, -50%) scale(1.1) rotate(54deg);
+        }
+        52% {
+          opacity: 0.18;
+          transform: translate(-50%, -50%) scale(0.68) rotate(72deg);
+        }
+        66% {
+          opacity: 0.76;
+          transform: translate(-50%, -50%) scale(1.24) rotate(98deg);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(1.46) rotate(126deg);
+        }
+      }
+
+      @keyframes tile-destroy-flames {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(10px) scale(0.6);
+        }
+        42% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(8px) scale(0.7);
+        }
+        58% {
+          opacity: 0.82;
+          transform: translateX(-50%) translateY(0px) scale(1);
+        }
+        78% {
+          opacity: 0.76;
+          transform: translateX(-50%) translateY(-2px) scale(1.06);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(-6px) scale(0.92);
         }
       }
 
@@ -1564,19 +1706,26 @@
         color: #ffffff;
       }
 
-      .unit-chip-meta {
-        position: absolute;
-        bottom: 2px;
-        right: 2px;
-        background: rgba(0, 0, 0, 0.7);
+        .unit-chip-meta {
+          position: absolute;
+          bottom: 2px;
+          right: 2px;
+          background: rgba(0, 0, 0, 0.7);
         color: #ffffff;
         font-size: 0.6rem;
         font-weight: 700;
         padding: 2px 4px;
-        border-radius: 6px;
-        white-space: nowrap;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-      }
+          border-radius: 6px;
+          white-space: nowrap;
+          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        .unit-chip-meta.submerged-badge,
+        .unit-chip-meta-mini.submerged-badge {
+          background: rgba(116, 210, 255, 0.92) !important;
+          color: #ffffff !important;
+          text-shadow: 0 1px 2px rgba(30, 90, 130, 0.45);
+        }
 
       .tile-picker {
         display: none;
@@ -2770,6 +2919,7 @@
           <div class="actions-grid">
             <div id="capture-action-list" class="capture-action-list hidden"></div>
             <button id="capture-action-button" type="button" class="hidden">Capture</button>
+            <button id="undo-move-button" type="button" class="secondary-button hidden">Undo Move</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
               Return to Lobby
@@ -3171,6 +3321,7 @@
       const captureInlinePanel = document.getElementById('capture-inline-panel');
       const captureInlineTarget = document.getElementById('capture-inline-target');
       const captureActionButton = document.getElementById('capture-action-button');
+      const undoMoveButton = document.getElementById('undo-move-button');
       const endTurnButton = document.getElementById('end-turn-button');
       const returnLobbyButton = document.getElementById('return-lobby-button');
       const buildUnitList = document.getElementById('build-unit-list');
@@ -3256,6 +3407,8 @@
       let currentCaptureTarget = null;
       let currentContextAction = null;
       let pendingSpecialWeaponAction = null;
+      let localUndoMoveState = null;
+      let multiplayerUndoMovePlayer = null;
       const BATTLESHIP_ATTACK_MODES = {
         unit: 'battleship_unit',
         vertical: 'battleship_vertical',
@@ -3266,7 +3419,7 @@
       let reportQueue = [];
       let reportPlaybackTimer = null;
       let formattedLogEntries = [];
-      let activeHitEffectTileKeys = new Set();
+      const activeHitEffects = new Map();
       const hitEffectTimers = new Map();
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
@@ -4674,8 +4827,41 @@
         pendingBuildPlacementUnitType = null;
       }
 
+      function clearLocalUndoMove() {
+        localUndoMoveState = null;
+      }
+
+      function setLocalUndoMoveState(state) {
+        localUndoMoveState = cloneGameState(state);
+      }
+
+      function applyLocalResolvedState(nextState, options = {}) {
+        if (!options.preserveUndoMove) {
+          clearLocalUndoMove();
+        }
+        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+      }
+
+      function canShowUndoMoveButton(state = currentGameState) {
+        if (!state || state.winner) {
+          return false;
+        }
+
+        if (isLocalMode()) {
+          return Boolean(localUndoMoveState) && localControlledPlayerNumbers.includes(state.activePlayer);
+        }
+
+        return (
+          Boolean(multiplayerUndoMovePlayer) &&
+          multiplayerUndoMovePlayer === state.activePlayer &&
+          localControlledPlayerNumbers.includes(multiplayerUndoMovePlayer)
+        );
+      }
+
       function resetGameSessionState() {
         clearSelectionState();
+        clearLocalUndoMove();
+        multiplayerUndoMovePlayer = null;
         localPlayerNumber = null;
         localControlledPlayerNumbers = [];
         localCpuPlayerNumbers = [];
@@ -4788,6 +4974,7 @@
           convoyAttackBonus: false,
           bridgeForUnitId: undefined,
           raiderBuildReady: false,
+          submerged: false,
         };
       }
 
@@ -5312,12 +5499,17 @@
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
         const normalizedState = normalizeStructureUnits(state);
-        const hitEffectTileKeys = [
-          ...new Set([
-            ...getHitEffectTileKeys(previousState, normalizedState),
-            ...((normalizedState.pendingHitTileKeys || []).filter(Boolean)),
-          ]),
-        ];
+        const hitEffectsByTile = new Map();
+        getHitEffectTileKeys(previousState, normalizedState).forEach(({ tileKey, effectType }) => {
+          hitEffectsByTile.set(tileKey, effectType);
+        });
+        ((normalizedState.pendingHitTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+          hitEffectsByTile.set(tileKey, 'destroy');
+        });
+        const hitEffectTileKeys = Array.from(hitEffectsByTile.entries()).map(([tileKey, effectType]) => ({
+          tileKey,
+          effectType,
+        }));
         delete normalizedState.pendingHitTileKeys;
         currentGameState = normalizedState;
         currentPlayerNames = isLocalMode()
@@ -5812,7 +6004,8 @@
           showScreen('game');
         });
 
-        socket.on('game_state', ({ state, playerNames }) => {
+        socket.on('game_state', ({ state, playerNames, undoMovePlayer }) => {
+          multiplayerUndoMovePlayer = undoMovePlayer ?? null;
           applyGameState(state, playerNames);
         });
 
@@ -6978,6 +7171,16 @@
           return;
         }
 
+        if (action.type === 'submerge_submarine' || action.type === 'resurface_submarine') {
+          const submerged = action.type === 'submerge_submarine';
+          if (isLocalMode()) {
+            applyLocalToggleSubmarineSubmerged(action.actorId, submerged);
+          } else {
+            ensureSocket().emit('toggle_submarine_submerged', { unitId: action.actorId, submerged });
+          }
+          return;
+        }
+
         if (
           action.type === BATTLESHIP_ATTACK_MODES.vertical ||
           action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
@@ -7466,8 +7669,12 @@
             return false;
           }
 
+          if (unit.type === 'submarine' && unit.submerged) {
+            return false;
+          }
+
           if (unit.isAircraft || canUnitSplitMove(unit)) {
-            return getUnitAttackDice(unit) > 0;
+            return getUnitAttackDice(unit) > 0 && unit.aircraftActionStage !== 'attacked';
           }
 
           return getUnitAttackDice(unit) > 0 && !unit.attackedThisTurn;
@@ -7482,6 +7689,10 @@
           }
 
         if (target.dockedOnCarrierId || target.transportedByUnitId) {
+          return false;
+        }
+
+        if (target.type === 'submarine' && target.submerged) {
           return false;
         }
 
@@ -7645,7 +7856,7 @@
           return false;
         }
 
-        if (currentUnitRules?.[attacker.type]?.immuneToCounterattack) {
+        if (currentUnitRules?.[attacker.type]?.immuneToCounterattack || currentUnitRules?.[attacker.type]?.stealthAdjacentOnly) {
           return false;
         }
 
@@ -8327,44 +8538,46 @@
 
         const previousUnits = new Map(previousState.units.map((unit) => [unit.id, unit]));
         const nextUnits = new Map(nextState.units.map((unit) => [unit.id, unit]));
-        const tileKeys = new Set();
+        const tileEffects = new Map();
 
         previousUnits.forEach((previousUnit, unitId) => {
           const nextUnit = nextUnits.get(unitId);
           if (nextUnit) {
             if (typeof previousUnit.hp === 'number' && typeof nextUnit.hp === 'number' && nextUnit.hp < previousUnit.hp) {
-              tileKeys.add(getTileKey(nextUnit.row, nextUnit.col));
+              tileEffects.set(getTileKey(nextUnit.row, nextUnit.col), 'hit');
             }
             return;
           }
 
-          tileKeys.add(getTileKey(previousUnit.row, previousUnit.col));
+          tileEffects.set(getTileKey(previousUnit.row, previousUnit.col), 'destroy');
         });
 
-        return Array.from(tileKeys);
+        return Array.from(tileEffects.entries()).map(([tileKey, effectType]) => ({ tileKey, effectType }));
       }
 
-      function triggerHitEffects(tileKeys) {
-        if (!tileKeys?.length) {
+      function triggerHitEffects(tileEffects) {
+        if (!tileEffects?.length) {
           return;
         }
 
         let shouldRerenderImmediately = false;
-        tileKeys.forEach((tileKey) => {
-          if (!activeHitEffectTileKeys.has(tileKey)) {
+        tileEffects.forEach(({ tileKey, effectType }) => {
+          const nextEffectType = effectType === 'destroy' ? 'destroy' : 'hit';
+          const currentEffectType = activeHitEffects.get(tileKey);
+          if (!currentEffectType || currentEffectType !== nextEffectType) {
             shouldRerenderImmediately = true;
           }
-          activeHitEffectTileKeys.add(tileKey);
+          activeHitEffects.set(tileKey, nextEffectType);
           const existingTimer = hitEffectTimers.get(tileKey);
           if (existingTimer) {
             clearTimeout(existingTimer);
           }
           const timer = window.setTimeout(() => {
             hitEffectTimers.delete(tileKey);
-            if (activeHitEffectTileKeys.delete(tileKey) && currentGameState) {
+            if (activeHitEffects.delete(tileKey) && currentGameState) {
               renderGame(currentGameState);
             }
-          }, 560);
+          }, nextEffectType === 'destroy' ? 1320 : 560);
           hitEffectTimers.set(tileKey, timer);
         });
 
@@ -8548,35 +8761,37 @@
               payload.toRow,
               payload.toCol,
             );
+            const remainingAfterMove = Math.max(movementAllowance - distance, 0);
 
             if (landingCarrier) {
               unit.dockedOnCarrierId = landingCarrier.id;
               unit.hasActed = true;
               unit.remainingMove = undefined;
               unit.aircraftActionStage = undefined;
-            } else if (unit.aircraftActionStage === 'attacked') {
+            } else if (unit.aircraftActionStage === 'attacked' && remainingAfterMove <= 0) {
               unit.hasActed = true;
               unit.remainingMove = undefined;
               unit.aircraftActionStage = undefined;
             } else {
               unit.hasActed = false;
-              unit.remainingMove = Math.max(movementAllowance - distance, 0);
-              unit.aircraftActionStage = 'moved';
+              unit.remainingMove = remainingAfterMove;
+              unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
             }
           } else if (units.length > 1 && unit.isAircraft) {
+            const remainingAfterMove = Math.max(movementAllowance - distance, 0);
             if (landingCarrierForGroup) {
               unit.dockedOnCarrierId = landingCarrierForGroup.id;
               unit.hasActed = true;
               unit.remainingMove = undefined;
               unit.aircraftActionStage = undefined;
-            } else if (unit.aircraftActionStage === 'attacked') {
+            } else if (unit.aircraftActionStage === 'attacked' && remainingAfterMove <= 0) {
               unit.hasActed = true;
               unit.remainingMove = undefined;
               unit.aircraftActionStage = undefined;
             } else {
               unit.hasActed = false;
-              unit.remainingMove = Math.max(movementAllowance - distance, 0);
-              unit.aircraftActionStage = 'moved';
+              unit.remainingMove = remainingAfterMove;
+              unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
             }
             unit.movedThisTurn = true;
           } else {
@@ -8629,16 +8844,22 @@
       }
 
       function applyLocalMove(payload) {
+        if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+          setLocalUndoMoveState(currentGameState);
+        } else {
+          clearLocalUndoMove();
+        }
         const postMoveState = resolveMoveOnState(currentGameState, payload, {
           showToastOnError: true,
         });
 
         if (!postMoveState) {
+          clearLocalUndoMove();
           return;
         }
 
         clearSelectionState();
-        applyGameState(postMoveState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(postMoveState, { preserveUndoMove: true });
       }
 
       function resolveAttackOnState(state, payload, options = {}) {
@@ -8860,7 +9081,7 @@
         }
 
         clearSelectionState();
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalFireTorpedo(attackerId, targetId) {
@@ -8930,7 +9151,38 @@
         updateWinner(nextState);
         logHillControlTransition(previousState, nextState);
         clearSelectionState();
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
+      }
+
+      function applyLocalToggleSubmarineSubmerged(unitId, submerged) {
+        const nextState = cloneGameState(currentGameState);
+        const submarine = nextState.units.find((unit) => unit.id === unitId);
+
+        if (!submarine || submarine.type !== 'submarine') {
+          showToast('That submarine is not available.');
+          return;
+        }
+
+        if (submarine.attackedThisTurn) {
+          showToast('That submarine already used its attack action this turn.');
+          return;
+        }
+
+        if (Boolean(submarine.submerged) === submerged) {
+          showToast(submerged ? 'That submarine is already submerged.' : 'That submarine is already resurfaced.');
+          return;
+        }
+
+        submarine.submerged = submerged;
+        submarine.attackedThisTurn = true;
+        submarine.hasActed = Boolean(submarine.movedThisTurn);
+
+        nextState.log.push(
+          `Player ${submarine.owner} ${submerged ? 'submerged' : 'resurfaced'} a submarine at (${submarine.row}, ${submarine.col}).`,
+        );
+
+        clearSelectionState();
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalFireTomahawk(attackerId, targetId) {
@@ -8954,7 +9206,7 @@
           nextState.log.push(
             `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
           );
-          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          applyLocalResolvedState(nextState);
           return;
         }
 
@@ -9010,7 +9262,7 @@
         updateWinner(nextState);
         logHillControlTransition(previousState, nextState);
         clearSelectionState();
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function chooseMineTriggerUnit(units) {
@@ -9076,7 +9328,7 @@
 
         updateWinner(nextState);
         clearSelectionState();
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function findShortestGridDistanceToShipyard(startRow, startCol, shipyard, state) {
@@ -9269,7 +9521,7 @@
         pendingBuildPlacementUnitType = null;
         selectedUnitId = createdUnits[0]?.id || null;
         focusedTile = createdUnits[0] ? { row: createdUnits[0].row, col: createdUnits[0].col } : null;
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function getHomeShipyardForPlayer(state, player) {
@@ -9361,7 +9613,7 @@
         seal.col = transport.col;
         transport.carryingSealTeamId = seal.id;
         nextState.log.push(`Player ${transport.owner} loaded a SEAL Team onto ${transport.type}.`);
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalDeploySealTeam(actorId, targetRow, targetCol) {
@@ -9407,7 +9659,7 @@
           }
           nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${island.territoryName || `island (${island.row}, ${island.col})`}.`);
           logHillControlTransition(previousState, nextState);
-          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          applyLocalResolvedState(nextState);
           return;
         }
 
@@ -9453,7 +9705,7 @@
         }
         nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${target.type}.`);
         logHillControlTransition(previousState, nextState);
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalBuyTorpedo(unitId) {
@@ -9498,7 +9750,7 @@
         nextState.log.push(
           `Player ${currentGameState.activePlayer} loaded a torpedo onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalBuyTomahawk(unitId) {
@@ -9545,7 +9797,7 @@
         nextState.log.push(
           `Player ${currentGameState.activePlayer} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalBuyMine(unitId) {
@@ -9590,7 +9842,7 @@
         nextState.log.push(
           `Player ${currentGameState.activePlayer} loaded a mine onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalBuyAdmiral(unitId) {
@@ -9638,7 +9890,7 @@
         nextState.log.push(
           `Player ${currentGameState.activePlayer} loaded an Admiral onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalBuildStructure(structureType, islandRow, islandCol) {
@@ -9690,7 +9942,7 @@
             `Player ${currentGameState.activePlayer} built ${structureType} on ${nextIsland.territoryName || `island (${nextIsland.row}, ${nextIsland.col})`}.`,
           );
           logHillControlTransition(currentGameState, nextState);
-          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          applyLocalResolvedState(nextState);
         } catch (error) {
           console.error(error);
           showToast(error instanceof Error ? error.message : 'Structure build failed.');
@@ -9750,7 +10002,7 @@
         nextState.log.push(
           `Player ${player} repaired carrier at shipyard (${shipyard.row}, ${shipyard.col}) for ${repairCost}.`,
         );
-        applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+        applyLocalResolvedState(nextState);
       }
 
       function applyLocalCaptureIsland(islandRow, islandCol) {
@@ -9822,7 +10074,7 @@
             `Player ${player} captured ${island.territoryName || `island (${island.row}, ${island.col})`}. Built dock for ${dockCost}. Gained ${raided} stored resources.`,
           );
           logHillControlTransition(currentGameState, nextState);
-          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          applyLocalResolvedState(nextState);
         } catch (error) {
           console.error(error);
           showToast(error instanceof Error ? error.message : 'Island capture failed.');
@@ -9834,7 +10086,7 @@
           const nextState = cloneGameState(currentGameState);
           nextState.phase = 'build';
           nextState.log.push(`Player ${nextState.activePlayer} entered build phase.`);
-          applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
+          applyLocalResolvedState(nextState);
           return;
         }
 
@@ -11803,7 +12055,7 @@
 
         function getAttackableTargets(unit, state) {
           if (
-            (unit.isAircraft && unit.aircraftActionStage === 'attacked') ||
+            ((unit.isAircraft || canUnitSplitMove(unit)) && unit.aircraftActionStage === 'attacked') ||
             !canUnitInitiateManualAttack(unit)
           ) {
             return [];
@@ -11925,6 +12177,10 @@
 
         if (unit.transportedByUnitId && unit.type !== 'seal') {
           return 'Embarked';
+        }
+
+        if (unit.type === 'submarine' && unit.submerged) {
+          return unit.attackedThisTurn && !unit.movedThisTurn ? 'Submerged • Move' : 'Submerged';
         }
 
         if (unit.aircraftActionStage === 'attacked') {
@@ -13000,6 +13256,17 @@
           });
         });
 
+        if (selectedUnit?.type === 'submarine' && !selectedUnit.attackedThisTurn) {
+          actionOptions.push({
+            type: selectedUnit.submerged ? 'resurface_submarine' : 'submerge_submarine',
+            actorId: selectedUnit.id,
+            label: selectedUnit.submerged ? 'Resurface' : 'Submerge',
+            description: selectedUnit.submerged
+              ? 'Resurface this submarine. It gives up its normal attack this turn but can still move and use torpedoes on later turns.'
+              : 'Submerge this submarine. It gives up its normal attack this turn but becomes untargetable except by torpedoes until it resurfaces.',
+          });
+        }
+
         if (torpedoTargets.length > 0) {
           actionOptions.push({
             type: 'fire_torpedo',
@@ -13260,9 +13527,17 @@
             if (canInteract(state) && (isMoveTarget || isAttackTarget || isSpecialTileTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
               tile.classList.add('clickable');
             }
-            if (activeHitEffectTileKeys.has(tileKey)) {
+            const activeHitEffect = activeHitEffects.get(tileKey);
+            if (activeHitEffect) {
               const hitEffect = document.createElement('div');
-              hitEffect.className = 'tile-hit-effect';
+              if (activeHitEffect === 'destroy') {
+                hitEffect.className = 'tile-destroy-effect';
+                const flames = document.createElement('div');
+                flames.className = 'tile-destroy-flames';
+                hitEffect.append(flames);
+              } else {
+                hitEffect.className = 'tile-hit-effect';
+              }
               tile.append(hitEffect);
             }
             tile.addEventListener('click', (event) => {
@@ -13431,6 +13706,7 @@
 
             if (displayUnits.length === 1) {
               const [unit] = displayUnits;
+              const hideSubmarineIcon = unit.type === 'submarine' && unit.submerged;
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
@@ -13449,17 +13725,19 @@
               iconWrap.className = 'unit-chip-icon-wrap';
 
               // Add unit icon
-              const unitIcon = createUnitIcon({
-                type: unit.type,
-                owner: unit.owner,
-                size: 'normal',
-                alt: `${UNIT_LABELS[unit.type] || unit.type}`
-              });
-              iconWrap.append(unitIcon);
+              if (!hideSubmarineIcon) {
+                const unitIcon = createUnitIcon({
+                  type: unit.type,
+                  owner: unit.owner,
+                  size: 'normal',
+                  alt: `${UNIT_LABELS[unit.type] || unit.type}`
+                });
+                iconWrap.append(unitIcon);
+              }
 
               if (shouldShowUnitHp(unit)) {
                 const hpBadge = document.createElement('div');
-                hpBadge.className = 'unit-chip-meta';
+                hpBadge.className = `unit-chip-meta${hideSubmarineIcon ? ' submerged-badge' : ''}`;
                 hpBadge.style.display = 'inline-flex';
                 hpBadge.style.alignItems = 'center';
                 hpBadge.style.gap = '2px';
@@ -13500,6 +13778,7 @@
               unitsContainer.style.alignItems = 'center';
 
               displayUnits.forEach((unit) => {
+                const hideSubmarineIcon = unit.type === 'submarine' && unit.submerged;
                 const unitButton = document.createElement('button');
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
@@ -13525,25 +13804,30 @@
                   unitButton.style.filter = 'drop-shadow(0 0 2px rgba(255, 255, 255, 0.8))';
                 }
 
-                const unitIcon = createUnitIcon({
-                  type: unit.type,
-                  owner: unit.owner,
-                  size: 'tiny',
-                  alt: `${UNIT_LABELS[unit.type] || unit.type}`
-                });
                 unitButton.style.width = `${buttonSize}px`;
                 unitButton.style.height = `${buttonSize}px`;
-                unitIcon.style.width = `${iconSize}px`;
-                unitIcon.style.height = `${iconSize}px`;
+                let unitIcon = null;
+                if (!hideSubmarineIcon) {
+                  unitIcon = createUnitIcon({
+                    type: unit.type,
+                    owner: unit.owner,
+                    size: 'tiny',
+                    alt: `${UNIT_LABELS[unit.type] || unit.type}`
+                  });
+                  unitIcon.style.width = `${iconSize}px`;
+                  unitIcon.style.height = `${iconSize}px`;
+                }
 
                 if (shouldShowUnitHp(unit)) {
                   const hpBadge = document.createElement('div');
-                  hpBadge.className = 'unit-chip-meta-mini';
+                  hpBadge.className = `unit-chip-meta-mini${hideSubmarineIcon ? ' submerged-badge' : ''}`;
                   hpBadge.style.position = 'absolute';
                   hpBadge.style.bottom = '0';
                   hpBadge.style.right = '0';
-                  hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
-                  hpBadge.style.color = '#fff';
+                  if (!hideSubmarineIcon) {
+                    hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
+                    hpBadge.style.color = '#fff';
+                  }
                   hpBadge.style.fontSize = isThreeShipConvoy ? '0.38rem' : (isThreeUnitStack ? '0.42rem' : '0.5rem');
                   hpBadge.style.fontWeight = '700';
                   hpBadge.style.padding = isThreeShipConvoy ? '1px 1px' : (isThreeUnitStack ? '1px 1px' : '1px 2px');
@@ -13557,9 +13841,15 @@
                   if (weaponIcons) {
                     hpBadge.append(weaponIcons);
                   }
-                  unitButton.append(unitIcon, hpBadge);
+                  if (unitIcon) {
+                    unitButton.append(unitIcon, hpBadge);
+                  } else {
+                    unitButton.append(hpBadge);
+                  }
                 } else {
-                  unitButton.append(unitIcon);
+                  if (unitIcon) {
+                    unitButton.append(unitIcon);
+                  }
                 }
                 unitButton.title = shouldShowUnitHp(unit)
                   ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
@@ -13680,6 +13970,8 @@
 
         if (unitType === 'submarine') {
           specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, and can carry 1 Marine Squad or 1 SEAL Team.');
+          specialRules.push('Can submerge or resurface instead of using its normal attack for the turn. While submerged, the hull disappears from the tile, it cannot be targeted by normal attacks, and it cannot make normal attacks of its own.');
+          specialRules.push('Torpedoes are the exception: submerged submarines can still fire torpedoes on later turns, and other ships can still hit them with torpedoes.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 
@@ -14113,6 +14405,13 @@
 
         endTurnButton.disabled = !interactionEnabled;
         endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+        if (canShowUndoMoveButton(state)) {
+          undoMoveButton.classList.remove('hidden');
+          undoMoveButton.disabled = !interactionEnabled;
+        } else {
+          undoMoveButton.classList.add('hidden');
+          undoMoveButton.disabled = true;
+        }
         renderCaptureActions(state);
         renderBuildButtons(state);
         renderBoard(state);
@@ -14167,6 +14466,25 @@
           return;
         }
         executeContextAction(currentContextAction);
+      });
+
+      undoMoveButton.addEventListener('click', () => {
+        if (!currentGameState || !canShowUndoMoveButton(currentGameState)) {
+          return;
+        }
+
+        clearSelectionState();
+        if (isLocalMode()) {
+          if (!localUndoMoveState) {
+            return;
+          }
+          const undoState = cloneGameState(localUndoMoveState);
+          clearLocalUndoMove();
+          applyGameState(undoState, { ...LOCAL_PLAYER_NAMES });
+          return;
+        }
+
+        ensureSocket().emit('undo_last_move');
       });
 
       logoutButton.addEventListener('click', () => {

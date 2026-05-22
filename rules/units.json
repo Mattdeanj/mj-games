@@ -54,6 +54,7 @@
     "sealCapacity": 1,
     "marineCapacity": 1,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,
+    "immuneToCounterattack": true,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "amphibious": {

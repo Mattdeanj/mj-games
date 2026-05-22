@@ -59,6 +59,7 @@ export interface Unit {
   convoyAttackBonus?: boolean;
   bridgeForUnitId?: string;
   raiderBuildReady?: boolean;
+  submerged?: boolean;
 }
 
 export interface FlagState {

@@ -162,6 +162,7 @@ export function createUnitFromRules(
     convoyAttackBonus: false,
     bridgeForUnitId: undefined,
     raiderBuildReady: false,
+    submerged: false,
   };
 }
 
@@ -1270,6 +1271,10 @@ export function canTargetUnit(attacker: Unit, target: Unit): boolean {
     return false;
   }
 
+  if (target.type === 'submarine' && target.submerged) {
+    return false;
+  }
+
   if (target.isAircraft && rule?.canAttackAir === false) {
     return false;
   }
@@ -1339,8 +1344,12 @@ export function canUnitInitiateManualAttack(unit: Unit): boolean {
     return false;
   }
 
+  if (unit.type === 'submarine' && unit.submerged) {
+    return false;
+  }
+
   if (unit.isAircraft || canUnitSplitMove(unit)) {
-    return getAttackDice(unit) > 0;
+    return getAttackDice(unit) > 0 && unit.aircraftActionStage !== 'attacked';
   }
 
   return getAttackDice(unit) > 0 && !unit.attackedThisTurn;
@@ -1379,6 +1388,25 @@ function canUnitUseMine(unit: Unit): boolean {
       (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
       !unit.attackedThisTurn,
   );
+}
+
+export function setSubmarineSubmerged(state: GameState, unitId: string, submerged: boolean): GameState {
+  const nextState = cloneGameState(state);
+  const submarine = nextState.units.find((unit) => unit.id === unitId);
+
+  if (!submarine || submarine.type !== 'submarine' || Boolean(submarine.submerged) === submerged) {
+    return nextState;
+  }
+
+  submarine.submerged = submerged;
+  submarine.attackedThisTurn = true;
+  submarine.hasActed = Boolean(submarine.movedThisTurn);
+
+  nextState.log.push(
+    `Player ${submarine.owner} ${submerged ? 'submerged' : 'resurfaced'} a submarine at (${submarine.row}, ${submarine.col}).`,
+  );
+
+  return nextState;
 }
 
 function isWaterTile(state: GameState, row: number, col: number): boolean {
@@ -1535,7 +1563,7 @@ function canUnitCounterattackAgainst(defender: Unit, attacker: Unit): boolean {
     return false;
   }
 
-  if (unitRules[attacker.type]?.immuneToCounterattack) {
+  if (unitRules[attacker.type]?.immuneToCounterattack || unitRules[attacker.type]?.stealthAdjacentOnly) {
     return false;
   }
 
@@ -1786,35 +1814,37 @@ export function applyMove(
 
     if (units.length === 1 && (unit.isAircraft || canUnitSplitMove(unit))) {
       const landingCarrier = getAvailableFriendlyCarrierForAircraft(nextState, unit, row, col);
+      const remainingAfterMove = Math.max(movementAllowance - distance, 0);
 
       if (landingCarrier) {
         unit.dockedOnCarrierId = landingCarrier.id;
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
-      } else if (unit.aircraftActionStage === 'attacked') {
+      } else if (unit.aircraftActionStage === 'attacked' && remainingAfterMove <= 0) {
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
       } else {
         unit.hasActed = false;
-        unit.remainingMove = Math.max(movementAllowance - distance, 0);
-        unit.aircraftActionStage = 'moved';
+        unit.remainingMove = remainingAfterMove;
+        unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       }
     } else if (units.length > 1 && unit.isAircraft) {
+      const remainingAfterMove = Math.max(movementAllowance - distance, 0);
       if (landingCarrierForGroup) {
         unit.dockedOnCarrierId = landingCarrierForGroup.id;
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
-      } else if (unit.aircraftActionStage === 'attacked') {
+      } else if (unit.aircraftActionStage === 'attacked' && remainingAfterMove <= 0) {
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
       } else {
         unit.hasActed = false;
-        unit.remainingMove = Math.max(movementAllowance - distance, 0);
-        unit.aircraftActionStage = 'moved';
+        unit.remainingMove = remainingAfterMove;
+        unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       }
       unit.movedThisTurn = true;
     } else {

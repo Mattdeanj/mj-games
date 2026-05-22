@@ -20,6 +20,7 @@ import {
   placeMine,
   repairCarrierAtShipyard,
   resolveAttack,
+  setSubmarineSubmerged,
   unitRules,
 } from './gameEngine';
 import { db } from './db';
@@ -42,6 +43,8 @@ type PlayerNumber = 1 | 2 | 3 | 4;
 type RoomRecord = {
   state: GameState;
   sockets: { 1?: string; 2?: string; 3?: string; 4?: string };
+  undoMoveState?: GameState | null;
+  undoMovePlayer?: PlayerNumber | null;
 };
 
 type RoomPlayers = {
@@ -1467,6 +1470,8 @@ function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | 
   const room: RoomRecord = {
     state: normalizeStructureUnits(JSON.parse(row.game_state) as GameState),
     sockets: {},
+    undoMoveState: null,
+    undoMovePlayer: null,
   };
   const players = loadRoomPlayers(row);
 
@@ -1568,7 +1573,17 @@ function broadcastState(
   state: GameState,
   players: RoomPlayers,
 ): void {
-  io.to(roomId).emit('game_state', { state, playerNames: getRoomPlayerNames(players, state) });
+  const room = roomMap.get(roomId);
+  io.to(roomId).emit('game_state', {
+    state,
+    playerNames: getRoomPlayerNames(players, state),
+    undoMovePlayer: room?.undoMovePlayer ?? null,
+  });
+}
+
+function clearUndoMoveState(room: RoomRecord): void {
+  room.undoMoveState = null;
+  room.undoMovePlayer = null;
 }
 
 function loadRoomForAction(
@@ -1684,6 +1699,8 @@ export function attachRoomManager(io: SocketIOServer): void {
         const room: RoomRecord = {
           state,
           sockets: {},
+          undoMoveState: null,
+          undoMovePlayer: null,
         };
         const players: RoomPlayers = {};
         getConfiguredPlayersFromState(state).forEach((playerNumber) => {
@@ -1728,7 +1745,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         if (initialStatus === 'active') {
           broadcastState(io, roomId, room.state, players);
         } else {
-          socket.emit('game_state', { state: room.state, playerNames: getRoomPlayerNames(players, room.state) });
+          socket.emit('game_state', {
+            state: room.state,
+            playerNames: getRoomPlayerNames(players, room.state),
+            undoMovePlayer: room.undoMovePlayer ?? null,
+          });
         }
         return;
       }
@@ -1769,7 +1790,11 @@ export function attachRoomManager(io: SocketIOServer): void {
       ) {
         broadcastState(io, roomId, room.state, players);
       } else {
-        socket.emit('game_state', { state: room.state, playerNames: getRoomPlayerNames(players, room.state) });
+        socket.emit('game_state', {
+          state: room.state,
+          playerNames: getRoomPlayerNames(players, room.state),
+          undoMovePlayer: room.undoMovePlayer ?? null,
+        });
       }
     });
 
@@ -1862,6 +1887,8 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      room.undoMoveState = cloneGameState(room.state);
+      room.undoMovePlayer = player;
       const nextState = applyMove(
         movingUnits.length === 1 ? movingUnits[0] : movingUnits,
         payload.toRow,
@@ -1936,6 +1963,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = resolveAttack(attackerIds, target.id, room.state, payload.attackMode);
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -1972,6 +2000,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = fireTorpedo(payload.attackerId, payload.targetId, room.state);
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2008,6 +2037,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = fireTomahawk(payload.attackerId, payload.targetId, room.state);
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2043,6 +2073,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = placeMine(payload.attackerId, payload.row, payload.col, room.state);
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2140,6 +2171,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       );
       autoLoadLooseSealsForPlayer(nextState, player);
       autoLoadLooseMarinesForPlayer(nextState, player);
+      clearUndoMoveState(room);
 
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2242,6 +2274,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         nextState.log.push(
           `${getPlayerLabel(player)} built ${payload.structureType} on island (${nextIsland.row}, ${nextIsland.col}).`,
         );
+        clearUndoMoveState(room);
 
         persistRoomState(roomId, nextState);
         room.state = nextState;
@@ -2263,6 +2296,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       try {
+        clearUndoMoveState(room);
         const nextState = repairCarrierAtShipyard(room.state, player);
         persistRoomState(roomId, nextState);
         room.state = nextState;
@@ -2301,7 +2335,49 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = loadSealTeam(room.state, payload.transportId);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('toggle_submarine_submerged', (payload: { unitId?: string; submerged?: boolean }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, `${getPlayerLabel(player)} can only submerge or resurface during the action phase.`);
+        return;
+      }
+
+      const submarine = room.state.units.find((unit) => unit.id === payload.unitId);
+      if (!submarine || submarine.owner !== player || submarine.type !== 'submarine') {
+        emitGameError(socket, 'That submarine is not available.');
+        return;
+      }
+
+      if (submarine.attackedThisTurn) {
+        emitGameError(socket, 'That submarine already used its attack action this turn.');
+        return;
+      }
+
+      if (typeof payload.submerged !== 'boolean') {
+        emitGameError(socket, 'Choose whether the submarine is submerging or resurfacing.');
+        return;
+      }
+
+      clearUndoMoveState(room);
+      const nextState = setSubmarineSubmerged(room.state, submarine.id, payload.submerged);
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -2359,6 +2435,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.players[player]!.bank -= 2;
       nextUnit.torpedoLoaded = true;
       nextState.log.push(`${getPlayerLabel(player)} loaded a torpedo onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+      clearUndoMoveState(room);
 
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2419,6 +2496,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextUnit.tomahawkCharges = (nextUnit.tomahawkCharges || 0) + 1;
       nextUnit.tomahawkLoaded = (nextUnit.tomahawkCharges || 0) > 0;
       nextState.log.push(`${getPlayerLabel(player)} loaded a Tomahawk missile onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+      clearUndoMoveState(room);
 
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2477,6 +2555,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.players[player]!.bank -= 3;
       nextUnit.mineLoaded = true;
       nextState.log.push(`${getPlayerLabel(player)} loaded a mine onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+      clearUndoMoveState(room);
 
       persistRoomState(roomId, nextState);
       room.state = nextState;
@@ -2525,6 +2604,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = loadAdmiral(payload.unitId, cloneGameState(room.state));
       nextState.players[player]!.bank -= 9;
 
@@ -2564,6 +2644,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
+        clearUndoMoveState(room);
         const nextState = deploySealTeam(room.state, payload.transportId, payload.targetRow, payload.targetCol);
         persistRoomState(roomId, nextState);
         room.state = nextState;
@@ -2596,6 +2677,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
+        clearUndoMoveState(room);
         const nextState = captureIsland(room.state, payload.islandRow, payload.islandCol);
 
         persistRoomState(roomId, nextState);
@@ -2622,6 +2704,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = cloneGameState(room.state);
       nextState.phase = 'build';
       nextState.log.push(`${getPlayerLabel(player)} entered build phase.`);
@@ -2649,6 +2732,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      clearUndoMoveState(room);
       const nextState = cloneGameState(room.state);
       const playerOrder = getConfiguredPlayersFromState(nextState);
       const currentIndex = playerOrder.indexOf(player);
@@ -2678,6 +2762,31 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       persistRoomState(roomId, resolvedState);
       room.state = resolvedState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('undo_last_move', () => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (!room.undoMoveState || room.undoMovePlayer !== player) {
+        emitGameError(socket, 'No move is available to undo.');
+        return;
+      }
+
+      const restoredState = cloneGameState(room.undoMoveState);
+      clearUndoMoveState(room);
+      persistRoomState(roomId, restoredState);
+      room.state = restoredState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
