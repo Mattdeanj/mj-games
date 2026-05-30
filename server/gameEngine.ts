@@ -147,6 +147,7 @@ export function createUnitFromRules(
     cargo: 0,
     hasActed,
     isAircraft: Boolean(rule.isAircraft),
+    aircraftActionsUsed: undefined,
     dockedOnCarrierId: undefined,
     transportedByUnitId: undefined,
     repairedThisTurn: false,
@@ -717,6 +718,19 @@ function getTransportedSealForUnit(state: GameState, unitId: string): Unit | und
   return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId);
 }
 
+function isSubmergedSubmarine(unit: Unit | undefined): boolean {
+  return Boolean(unit && unit.type === 'submarine' && unit.submerged);
+}
+
+function isUnitEmbarkedOnSubmergedSubmarine(state: GameState, unit: Unit | undefined): boolean {
+  if (!unit?.transportedByUnitId) {
+    return false;
+  }
+
+  const transport = state.units.find((candidate) => candidate.id === unit.transportedByUnitId);
+  return isSubmergedSubmarine(transport);
+}
+
 function getSealActionUnit(state: GameState, actorId: string): { seal: Unit; actingUnit: Unit } | null {
   const actor = state.units.find((unit) => unit.id === actorId);
   if (!actor) {
@@ -724,7 +738,14 @@ function getSealActionUnit(state: GameState, actorId: string): { seal: Unit; act
   }
 
   if (actor.type === 'seal') {
+    if (isUnitEmbarkedOnSubmergedSubmarine(state, actor)) {
+      return null;
+    }
     return { seal: actor, actingUnit: actor };
+  }
+
+  if (isSubmergedSubmarine(actor)) {
+    return null;
   }
 
   const transportedSeal = getTransportedSealForUnit(state, actor.id);
@@ -759,6 +780,10 @@ function getAvailableFriendlyTransportForMarine(
 
   return getTileUnits(state, row, col).find((candidate) => {
     if (candidate.owner !== marine.owner || candidate.id === marine.id || !canUnitTransportMarine(candidate)) {
+      return false;
+    }
+
+    if (isSubmergedSubmarine(candidate)) {
       return false;
     }
 
@@ -801,6 +826,10 @@ function resolveSealPickup(state: GameState, movedUnits: Unit[]): void {
 
   const unit = movedUnits[0];
   if (!canUnitTransportSeal(unit) || unit.carryingSealTeamId) {
+    return;
+  }
+
+  if (isSubmergedSubmarine(unit)) {
     return;
   }
 
@@ -849,6 +878,10 @@ function resolveMarineEmbark(state: GameState, movedUnits: Unit[]): void {
   }
 
   if (!canUnitTransportMarine(unit) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
+    return;
+  }
+
+  if (isSubmergedSubmarine(unit)) {
     return;
   }
 
@@ -955,6 +988,10 @@ export function autoLoadLooseMarinesForPlayer(state: GameState, player: PlayerNu
       continue;
     }
 
+    if (isSubmergedSubmarine(unit)) {
+      continue;
+    }
+
     const availableSlots = unit.type === 'swcc'
       ? Math.max(0, 1 - getTransportedInfantryCountForUnit(state, unit.id))
       : getMarineCapacity(unit) - getTransportedMarinesForUnit(state, unit.id).length;
@@ -999,6 +1036,10 @@ function autoLoadLooseAircraftForPlayer(state: GameState, player: PlayerNumber):
       continue;
     }
 
+    if (isSubmergedSubmarine(unit)) {
+      continue;
+    }
+
     const host = getAvailableFriendlyCarrierForAircraft(state, unit, unit.row, unit.col);
     if (!host) {
       continue;
@@ -1028,6 +1069,10 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
 
   const unit = movedUnits[0];
   if (!isEligibleFlagCarrier(unit)) {
+    return;
+  }
+
+  if (unit.type === 'submarine' && unit.submerged) {
     return;
   }
 
@@ -1163,6 +1208,29 @@ function getTransportableAircraftTypes(carrier: Unit): UnitType[] {
   return unitRules[carrier.type]?.carriedAircraftTypes ?? [];
 }
 
+function getAircraftActionsUsed(unit: Unit): number {
+  return unit.isAircraft ? unit.aircraftActionsUsed ?? 0 : 0;
+}
+
+function getAircraftMoveActionCost(unit: Unit, isLanding: boolean): number {
+  if (!unit.isAircraft) {
+    return 0;
+  }
+
+  let cost = 0;
+  if (unit.dockedOnCarrierId) {
+    cost += 1;
+  }
+  if (isLanding) {
+    cost += 1;
+  }
+  return cost;
+}
+
+function canAircraftSpendActionsForMove(unit: Unit, isLanding: boolean): boolean {
+  return getAircraftActionsUsed(unit) + getAircraftMoveActionCost(unit, isLanding) <= 2;
+}
+
 function getAvailableFriendlyCarrierForAircraft(
   state: GameState,
   aircraft: Unit,
@@ -1170,6 +1238,10 @@ function getAvailableFriendlyCarrierForAircraft(
   col: number,
 ): Unit | undefined {
   if (!aircraft.isAircraft) {
+    return undefined;
+  }
+
+  if (!canAircraftSpendActionsForMove(aircraft, true)) {
     return undefined;
   }
 
@@ -1202,6 +1274,10 @@ function getAvailableFriendlyCarrierForAircraftGroup(
   col: number,
 ): Unit | undefined {
   if (aircraftGroup.length === 0 || !aircraftGroup.every((unit) => unit.isAircraft)) {
+    return undefined;
+  }
+
+  if (!aircraftGroup.every((unit) => canAircraftSpendActionsForMove(unit, true))) {
     return undefined;
   }
 
@@ -1314,6 +1390,9 @@ export function isDockProtectedByTower(target: Unit, state: GameState): boolean 
 }
 
 export function canAttackTarget(attacker: Unit, target: Unit, state: GameState): boolean {
+  if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
+    return false;
+  }
   return canTargetUnit(attacker, target) && !isDockProtectedByTower(target, state);
 }
 
@@ -1348,7 +1427,11 @@ export function canUnitInitiateManualAttack(unit: Unit): boolean {
     return false;
   }
 
-  if (unit.isAircraft || canUnitSplitMove(unit)) {
+  if (unit.isAircraft) {
+    return getAttackDice(unit) > 0 && getAircraftActionsUsed(unit) < 2;
+  }
+
+  if (canUnitSplitMove(unit)) {
     return getAttackDice(unit) > 0 && unit.aircraftActionStage !== 'attacked';
   }
 
@@ -1395,6 +1478,10 @@ export function setSubmarineSubmerged(state: GameState, unitId: string, submerge
   const submarine = nextState.units.find((unit) => unit.id === unitId);
 
   if (!submarine || submarine.type !== 'submarine' || Boolean(submarine.submerged) === submerged) {
+    return nextState;
+  }
+
+  if (submerged && submarine.carryingFlagOwner) {
     return nextState;
   }
 
@@ -1793,6 +1880,7 @@ export function applyMove(
       : undefined;
 
   units.forEach((unit) => {
+    const startedDocked = Boolean(unit.dockedOnCarrierId);
     if (unit.dockedOnCarrierId) {
       unit.dockedOnCarrierId = undefined;
     }
@@ -1812,15 +1900,25 @@ export function applyMove(
       movedCarrierIds.add(unit.id);
     }
 
-    if (units.length === 1 && (unit.isAircraft || canUnitSplitMove(unit))) {
+    const usesSplitMove = unit.isAircraft || canUnitSplitMove(unit);
+    if (units.length === 1 && usesSplitMove) {
       const landingCarrier = getAvailableFriendlyCarrierForAircraft(nextState, unit, row, col);
       const remainingAfterMove = Math.max(movementAllowance - distance, 0);
+      const aircraftActionsAfterMove = unit.isAircraft
+        ? getAircraftActionsUsed(unit) + (startedDocked ? 1 : 0) + (landingCarrier ? 1 : 0)
+        : 0;
 
-      if (landingCarrier) {
+      if (unit.isAircraft && landingCarrier) {
+        unit.aircraftActionsUsed = aircraftActionsAfterMove;
         unit.dockedOnCarrierId = landingCarrier.id;
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
+      } else if (unit.isAircraft) {
+        unit.aircraftActionsUsed = aircraftActionsAfterMove;
+        unit.hasActed = aircraftActionsAfterMove >= 2 && remainingAfterMove <= 0;
+        unit.remainingMove = remainingAfterMove;
+        unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       } else if (unit.aircraftActionStage === 'attacked' && remainingAfterMove <= 0) {
         unit.hasActed = true;
         unit.remainingMove = undefined;
@@ -1830,13 +1928,22 @@ export function applyMove(
         unit.remainingMove = remainingAfterMove;
         unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       }
-    } else if (units.length > 1 && unit.isAircraft) {
+    } else if (units.length > 1 && usesSplitMove) {
       const remainingAfterMove = Math.max(movementAllowance - distance, 0);
-      if (landingCarrierForGroup) {
+      const aircraftActionsAfterMove = unit.isAircraft
+        ? getAircraftActionsUsed(unit) + (startedDocked ? 1 : 0) + (landingCarrierForGroup ? 1 : 0)
+        : 0;
+      if (unit.isAircraft && landingCarrierForGroup) {
+        unit.aircraftActionsUsed = aircraftActionsAfterMove;
         unit.dockedOnCarrierId = landingCarrierForGroup.id;
         unit.hasActed = true;
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
+      } else if (unit.isAircraft) {
+        unit.aircraftActionsUsed = aircraftActionsAfterMove;
+        unit.hasActed = aircraftActionsAfterMove >= 2 && remainingAfterMove <= 0;
+        unit.remainingMove = remainingAfterMove;
+        unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       } else if (unit.aircraftActionStage === 'attacked' && remainingAfterMove <= 0) {
         unit.hasActed = true;
         unit.remainingMove = undefined;
@@ -1847,6 +1954,7 @@ export function applyMove(
         unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       }
       unit.movedThisTurn = true;
+      unit.convoyAttackBonus = grantsAdmiralConvoyBonus && isNavalShipType(unit);
     } else {
       unit.movedThisTurn = true;
       unit.hasActed = Boolean(unit.attackedThisTurn);
@@ -2245,7 +2353,18 @@ export function resolveAttack(
   attackerIds.forEach((id) => {
     const attacker = nextState.units.find((u) => u.id === id);
     if (attacker) {
-      if (attacker.isAircraft || canUnitSplitMove(attacker)) {
+      if (attacker.isAircraft) {
+        const remainingMove = typeof attacker.remainingMove === 'number'
+          ? attacker.remainingMove
+          : getMovementAllowance(attacker);
+        attacker.aircraftActionsUsed = getAircraftActionsUsed(attacker) + 1;
+        attacker.hasActed = false;
+        attacker.remainingMove = remainingMove;
+        attacker.aircraftActionStage = 'attacked';
+        if (attacker.aircraftActionsUsed >= 2 && remainingMove <= 0) {
+          attacker.hasActed = true;
+        }
+      } else if (canUnitSplitMove(attacker)) {
         attacker.hasActed = false;
         attacker.remainingMove = typeof attacker.remainingMove === 'number'
           ? attacker.remainingMove
@@ -2843,6 +2962,7 @@ function markSealActionSpent(unit: Unit): void {
     unit.hasActed = true;
     unit.remainingMove = undefined;
     unit.aircraftActionStage = undefined;
+    unit.aircraftActionsUsed = 2;
     return;
   }
 
@@ -2907,6 +3027,10 @@ export function loadSealTeam(
   const transport = nextState.units.find((unit) => unit.id === transportId);
 
   if (!transport || !canUnitTransportSeal(transport) || transport.carryingSealTeamId) {
+    return nextState;
+  }
+
+  if (isSubmergedSubmarine(transport)) {
     return nextState;
   }
 

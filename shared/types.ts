@@ -44,6 +44,7 @@ export interface Unit {
   isAircraft: boolean;
   remainingMove?: number; // aircraft remaining movement after split move
   aircraftActionStage?: 'moved' | 'attacked';
+  aircraftActionsUsed?: number;
   dockedOnCarrierId?: string;
   transportedByUnitId?: string;
   repairedThisTurn?: boolean;

@@ -96,6 +96,15 @@
     return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId) || null;
   }
 
+  function isUnitOnSubmergedSubmarine(state, unit) {
+    if (!unit || !unit.transportedByUnitId) {
+      return false;
+    }
+
+    const transport = state.units.find((candidate) => candidate.id === unit.transportedByUnitId);
+    return Boolean(transport && transport.type === 'submarine' && transport.submerged);
+  }
+
   function getTransportedInfantryCountForUnit(state, unitId) {
     return getTransportedMarinesForUnit(state, unitId).length + (getTransportedSealForUnit(state, unitId) ? 1 : 0);
   }
@@ -129,8 +138,35 @@
     return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
   }
 
+  function getAircraftActionsUsed(unit) {
+    return unit && unit.isAircraft ? unit.aircraftActionsUsed || 0 : 0;
+  }
+
+  function getAircraftMoveActionCost(unit, isLanding) {
+    if (!unit || !unit.isAircraft) {
+      return 0;
+    }
+
+    let cost = 0;
+    if (unit.dockedOnCarrierId) {
+      cost += 1;
+    }
+    if (isLanding) {
+      cost += 1;
+    }
+    return cost;
+  }
+
+  function canAircraftSpendActionsForMove(unit, isLanding) {
+    return getAircraftActionsUsed(unit) + getAircraftMoveActionCost(unit, isLanding) <= 2;
+  }
+
   function getAvailableFriendlyCarrierForAircraft(unit, row, col, state, unitRules) {
     if (!unit.isAircraft) {
+      return null;
+    }
+
+    if (!canAircraftSpendActionsForMove(unit, true)) {
       return null;
     }
 
@@ -157,6 +193,10 @@
 
   function getAvailableFriendlyCarrierForAircraftGroup(group, row, col, state, unitRules) {
     if (!Array.isArray(group) || group.length === 0 || !group.every((unit) => unit.isAircraft)) {
+      return null;
+    }
+
+    if (!group.every((unit) => canAircraftSpendActionsForMove(unit, true))) {
       return null;
     }
 
@@ -416,8 +456,12 @@
     return occupancy.friendlyOccupants.length + group.length <= config.maxUnitsPerTile;
   }
 
-  function canUnitInitiateMovement(unitOrGroup, unitRules) {
+  function canUnitInitiateMovement(unitOrGroup, unitRules, state) {
     return normalizeGroup(unitOrGroup).every((unit) => {
+      if (state && isUnitOnSubmergedSubmarine(state, unit)) {
+        return false;
+      }
+
       if (unit.isAircraft || getUnitRule(unit, unitRules).canSplitMove) {
         return !unit.hasActed;
       }
@@ -457,7 +501,7 @@
     const group = normalizeGroup(unitOrGroup);
     const { unitRules, config } = options;
 
-    if (group.length === 0 || !canUnitInitiateMovement(group, unitRules)) {
+    if (group.length === 0 || !canUnitInitiateMovement(group, unitRules, state)) {
       return [];
     }
 

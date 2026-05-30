@@ -2745,6 +2745,7 @@ export function attachRoomManager(io: SocketIOServer): void {
               hasActed: false,
               remainingMove: undefined,
               aircraftActionStage: undefined,
+              aircraftActionsUsed: undefined,
               repairedThisTurn: false,
               movedThisTurn: false,
               attackedThisTurn: false,
