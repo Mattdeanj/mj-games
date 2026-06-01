@@ -196,6 +196,19 @@ function getAttachedFlagBridge(state: GameState, carrierId: string): Unit | unde
   return state.units.find((unit) => unit.type === 'flag_bridge' && unit.bridgeForUnitId === carrierId);
 }
 
+function hasAdmiralAttackAura(state: GameState | undefined, unit: Unit): boolean {
+  if (!state || !isNavalShipType(unit)) {
+    return false;
+  }
+  return state.units.some((candidate) =>
+    candidate.owner === unit.owner &&
+    candidate.row === unit.row &&
+    candidate.col === unit.col &&
+    candidate.admiralLoaded &&
+    (candidate.type === 'carrier' || candidate.type === 'battleship'),
+  );
+}
+
 function createFlagBridgeForCarrier(state: GameState, carrier: Unit): Unit {
   const bridge = createUnitFromRules(state, carrier.owner, 'flag_bridge', carrier.row, carrier.col, true);
   bridge.id = `${carrier.id}-flag-bridge`;
@@ -1428,7 +1441,7 @@ function getAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
   }
 
   let attackDice = rule?.attackDice ?? 0;
-  if (unit.convoyAttackBonus && isNavalShipType(unit)) {
+  if ((unit.convoyAttackBonus || hasAdmiralAttackAura(state, unit)) && isNavalShipType(unit)) {
     attackDice += 1;
   }
 
@@ -2280,6 +2293,7 @@ export function resolveAttack(
 
   if (primaryAttacker.type === 'battleship' && requestedAttackMode !== 'unit') {
     const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);
+    const extraPrimaryDie = getAttackDice(primaryAttacker, target, nextState) - (unitRules[primaryAttacker.type]?.attackDice ?? 0);
     nextState.log.push(
       `Player ${primaryAttacker.owner} used ${requestedAttackMode} targeting with ${primaryAttacker.type}.`,
     );
@@ -2288,6 +2302,17 @@ export function resolveAttack(
         applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
       }
     });
+    for (let extraIndex = 0; extraIndex < extraPrimaryDie; extraIndex += 1) {
+      const refreshedPrimaryTarget = nextState.units.find((unit) => unit.id === target.id);
+      if (refreshedPrimaryTarget && refreshedPrimaryTarget.hp > 0) {
+        applySingleDieAttackToTarget(
+          nextState,
+          primaryAttacker,
+          refreshedPrimaryTarget,
+          extraPrimaryDie === 1 ? 'Admiral bonus die' : `Admiral bonus die ${extraIndex + 1}`,
+        );
+      }
+    }
   } else if (primaryAttacker.type === 'stealth_bomber') {
     const modeTargets = getStealthBomberModeTargets(nextState, primaryAttacker, target);
     nextState.log.push(

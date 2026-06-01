@@ -1542,10 +1542,23 @@ function getUnitAttackRange(unit: Unit, target?: Unit, state?: GameState): numbe
   return (rule?.range ?? 0) + rangeAura;
 }
 
+function hasAdmiralAttackAura(state: GameState | undefined, unit: Unit): boolean {
+  if (!state || !['carrier', 'destroyer', 'frigate', 'submarine', 'amphibious', 'battleship'].includes(unit.type)) {
+    return false;
+  }
+  return state.units.some((candidate) =>
+    candidate.owner === unit.owner &&
+    candidate.row === unit.row &&
+    candidate.col === unit.col &&
+    candidate.admiralLoaded &&
+    (candidate.type === 'carrier' || candidate.type === 'battleship'),
+  );
+}
+
 function getUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
   const grantsConvoyAttackBonus =
-    unit.convoyAttackBonus &&
+    (unit.convoyAttackBonus || hasAdmiralAttackAura(state, unit)) &&
     ['carrier', 'destroyer', 'frigate', 'submarine', 'amphibious', 'battleship'].includes(unit.type);
 
   if (unit.type === 'amphibious') {
