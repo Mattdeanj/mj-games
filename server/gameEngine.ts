@@ -3088,6 +3088,7 @@ export function deploySealTeam(
   }
 
   const { seal, actingUnit } = actionContext;
+  const battleCryTileKey = `${seal.row},${seal.col}`;
 
   if (manhattanDistance(seal.row, seal.col, targetRow, targetCol) !== 1) {
     return nextState;
@@ -3108,6 +3109,10 @@ export function deploySealTeam(
     clearSealTransportLink(nextState, seal);
     clearSealCarrierState(nextState, actingUnit);
     nextState.units = nextState.units.filter((unit) => unit.id !== seal.id);
+    nextState.pendingBattleCryTileKeys = [
+      ...(nextState.pendingBattleCryTileKeys || []),
+      battleCryTileKey,
+    ];
     markSealActionSpent(actingUnit);
     nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture island (${targetRow}, ${targetCol}).`);
     updateWinner(nextState);
@@ -3145,6 +3150,10 @@ export function deploySealTeam(
   clearSealTransportLink(nextState, seal);
   clearSealCarrierState(nextState, actingUnit);
   nextState.units = nextState.units.filter((unit) => unit.id !== seal.id);
+  nextState.pendingBattleCryTileKeys = [
+    ...(nextState.pendingBattleCryTileKeys || []),
+    battleCryTileKey,
+  ];
   markSealActionSpent(actingUnit);
   nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${target.type}.`);
   updateWinner(nextState);

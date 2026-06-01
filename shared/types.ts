@@ -116,6 +116,7 @@ export interface GameState {
   log: string[]; // human-readable event log for debugging
   pendingHitTileKeys?: string[];
   pendingMissTileKeys?: string[];
+  pendingBattleCryTileKeys?: string[];
   winner: PlayerNumber | null;
 }
 

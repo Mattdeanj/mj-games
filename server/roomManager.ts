@@ -1546,7 +1546,7 @@ function getUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number
   const rule = unitRules[unit.type];
   const grantsConvoyAttackBonus =
     unit.convoyAttackBonus &&
-    ['carrier', 'destroyer', 'frigate', 'submarine', 'amphibious'].includes(unit.type);
+    ['carrier', 'destroyer', 'frigate', 'submarine', 'amphibious', 'battleship'].includes(unit.type);
 
   if (unit.type === 'amphibious') {
     if (target && state) {

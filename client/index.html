@@ -1203,6 +1203,32 @@
         animation: tile-destroy-flames 1280ms ease-out forwards;
       }
 
+      .tile-hooyah-effect {
+        position: absolute;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%) rotate(-6deg) scale(0.72);
+        pointer-events: none;
+        z-index: 8;
+        font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
+        font-size: 1.05rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #fff4c7;
+        text-transform: uppercase;
+        white-space: nowrap;
+        text-shadow:
+          0 1px 0 rgba(72, 16, 0, 0.95),
+          0 2px 0 rgba(72, 16, 0, 0.88),
+          0 0 8px rgba(255, 131, 45, 0.9),
+          0 0 18px rgba(255, 214, 111, 0.75);
+        -webkit-text-stroke: 1px rgba(89, 24, 4, 0.95);
+        animation: tile-hooyah-callout 1860ms ease-out forwards;
+      }
+
+      .tile-hooyah-effect::before {
+        content: 'HOOYAH!';
+      }
+
       .tile-miss-water-effect,
       .tile-miss-land-effect {
         position: absolute;
@@ -1500,6 +1526,32 @@
         100% {
           opacity: 0;
           transform: translateX(-50%) translateY(-6px) scale(0.92);
+        }
+      }
+
+      @keyframes tile-hooyah-callout {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) rotate(-8deg) scale(0.5);
+          filter: blur(3px);
+        }
+        12% {
+          opacity: 1;
+          transform: translate(-50%, -50%) rotate(-4deg) scale(1.06);
+          filter: blur(0);
+        }
+        22% {
+          opacity: 1;
+          transform: translate(-50%, -50%) rotate(-3deg) scale(0.98);
+        }
+        72% {
+          opacity: 1;
+          transform: translate(-50%, -58%) rotate(-1deg) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -72%) rotate(0deg) scale(1.06);
+          filter: blur(1px);
         }
       }
 
@@ -5841,12 +5893,16 @@
             hitEffectsByTile.set(tileKey, 'miss');
           }
         });
+        ((normalizedState.pendingBattleCryTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+          hitEffectsByTile.set(tileKey, 'hooyah');
+        });
         const hitEffectTileKeys = Array.from(hitEffectsByTile.entries()).map(([tileKey, effectType]) => ({
           tileKey,
           effectType,
         }));
         delete normalizedState.pendingHitTileKeys;
         delete normalizedState.pendingMissTileKeys;
+        delete normalizedState.pendingBattleCryTileKeys;
         currentGameState = normalizedState;
         currentPlayerNames = isLocalMode()
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
@@ -8986,7 +9042,13 @@
 
         let shouldRerenderImmediately = false;
         tileEffects.forEach(({ tileKey, effectType }) => {
-          const nextEffectType = effectType === 'destroy' ? 'destroy' : effectType === 'miss' ? 'miss' : 'hit';
+          const nextEffectType = effectType === 'destroy'
+            ? 'destroy'
+            : effectType === 'miss'
+              ? 'miss'
+              : effectType === 'hooyah'
+                ? 'hooyah'
+                : 'hit';
           const currentEffectType = activeHitEffects.get(tileKey);
           if (!currentEffectType || currentEffectType !== nextEffectType) {
             shouldRerenderImmediately = true;
@@ -9001,7 +9063,7 @@
             if (activeHitEffects.delete(tileKey) && currentGameState) {
               renderGame(currentGameState);
             }
-          }, nextEffectType === 'destroy' ? 1320 : 560);
+          }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : 560);
           hitEffectTimers.set(tileKey, timer);
         });
 
@@ -10222,6 +10284,7 @@
         }
 
         const { seal, actingUnit } = actionContext;
+        const battleCryTileKey = getTileKey(seal.row, seal.col);
 
         if (getDistance(seal.row, seal.col, targetRow, targetCol) !== 1) {
           showToast('SEAL Teams can only deploy to an adjacent target.');
@@ -10245,6 +10308,10 @@
             actingUnit.carryingSealTeamId = undefined;
           }
           nextState.units = nextState.units.filter((unit) => unit.id !== seal.id);
+          nextState.pendingBattleCryTileKeys = [
+            ...(nextState.pendingBattleCryTileKeys || []),
+            battleCryTileKey,
+          ];
           if (actingUnit.isAircraft) {
             actingUnit.hasActed = true;
             actingUnit.remainingMove = undefined;
@@ -10292,6 +10359,10 @@
           actingUnit.carryingSealTeamId = undefined;
         }
         nextState.units = nextState.units.filter((unit) => unit.id !== seal.id);
+        nextState.pendingBattleCryTileKeys = [
+          ...(nextState.pendingBattleCryTileKeys || []),
+          battleCryTileKey,
+        ];
         if (actingUnit.isAircraft) {
           actingUnit.hasActed = true;
           actingUnit.remainingMove = undefined;
@@ -14177,6 +14248,8 @@
                 const flames = document.createElement('div');
                 flames.className = 'tile-destroy-flames';
                 hitEffect.append(flames);
+              } else if (activeHitEffect === 'hooyah') {
+                hitEffect.className = 'tile-hooyah-effect';
               } else if (activeHitEffect === 'miss') {
                 hitEffect.className = state.grid[rowIndex][colIndex] === 1
                   ? 'tile-miss-land-effect'
