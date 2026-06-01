@@ -174,8 +174,14 @@ function isNavalShipType(unit: Unit): boolean {
     unit.type === 'destroyer' ||
     unit.type === 'frigate' ||
     unit.type === 'submarine' ||
-    unit.type === 'amphibious'
+    unit.type === 'amphibious' ||
+    unit.type === 'swcc' ||
+    unit.type === 'pirate'
   );
+}
+
+function isInfantryAttackType(unit: Unit): boolean {
+  return unit.type === 'marine' || unit.type === 'marine_raider' || unit.type === 'seal';
 }
 
 function clearAdmiralConvoyBonuses(state: GameState, owner: UnitOwner): void {
@@ -1215,6 +1221,14 @@ function getAircraftActionsUsed(unit: Unit): number {
   return unit.isAircraft ? unit.aircraftActionsUsed ?? 0 : 0;
 }
 
+function getAircraftAttackLimit(unit: Unit): number {
+  if (!unit.isAircraft) {
+    return 0;
+  }
+
+  return unit.type === 'stealth_bomber' ? 1 : 2;
+}
+
 function getAircraftMoveActionCost(unit: Unit, isLanding: boolean): number {
   if (!unit.isAircraft) {
     return 0;
@@ -1431,7 +1445,7 @@ export function canUnitInitiateManualAttack(unit: Unit): boolean {
   }
 
   if (unit.isAircraft) {
-    return getAttackDice(unit) > 0 && getAircraftActionsUsed(unit) < 2;
+    return getAttackDice(unit) > 0 && getAircraftActionsUsed(unit) < getAircraftAttackLimit(unit);
   }
 
   if (canUnitSplitMove(unit)) {
@@ -1640,11 +1654,18 @@ function getCounterattackDice(unit: Unit): number {
 }
 
 function getAttackHitChance(attacker: Unit, target: Unit): number {
-  if (manhattanDistance(attacker.row, attacker.col, target.row, target.col) === 1) {
-    return config.closeRangeHitChance;
+  if (attacker.isAircraft || isInfantryAttackType(attacker)) {
+    return config.diceHitChance;
   }
-
-  return config.diceHitChance;
+  if (!isNavalShipType(attacker)) {
+    return config.diceHitChance;
+  }
+  const distance = manhattanDistance(attacker.row, attacker.col, target.row, target.col);
+  if (distance >= 5) return 0.7;
+  if (distance === 4) return 0.6;
+  if (distance === 3) return 0.5;
+  if (distance === 2) return 0.4;
+  return 0.3;
 }
 
 function canUnitCounterattackAgainst(defender: Unit, attacker: Unit): boolean {
@@ -1760,6 +1781,35 @@ function getBattleshipModeTargets(
   });
 
   return targets;
+}
+
+function getStealthBomberModeTargets(
+  nextState: GameState,
+  attacker: Unit,
+  primaryTarget: Unit,
+): Unit[] {
+  const tileTargets = getTileUnits(nextState, primaryTarget.row, primaryTarget.col).filter(
+    (candidate) =>
+      candidate.id === primaryTarget.id ||
+      (!candidate.isAircraft &&
+        !candidate.dockedOnCarrierId &&
+        !candidate.transportedByUnitId &&
+        canAttackTarget(attacker, candidate, nextState)),
+  );
+  const ordered = [
+    primaryTarget,
+    ...tileTargets.filter((candidate) => candidate.id !== primaryTarget.id),
+  ].slice(0, 3);
+
+  if (ordered.length <= 1) {
+    return [primaryTarget, primaryTarget, primaryTarget];
+  }
+
+  if (ordered.length === 2) {
+    return [ordered[0], ordered[0], ordered[1]];
+  }
+
+  return ordered;
 }
 
 export function manhattanDistance(
@@ -2238,6 +2288,16 @@ export function resolveAttack(
         applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
       }
     });
+  } else if (primaryAttacker.type === 'stealth_bomber') {
+    const modeTargets = getStealthBomberModeTargets(nextState, primaryAttacker, target);
+    nextState.log.push(
+      `Player ${primaryAttacker.owner} used convoy bombing with ${primaryAttacker.type}.`,
+    );
+    modeTargets.forEach((modeTarget, index) => {
+      if (modeTarget.hp > 0) {
+        applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
+      }
+    });
   } else {
     const totalAttackDice = attackers.reduce((sum, a) => sum + getAttackDice(a, target, nextState), 0);
     let totalDamage = 0;
@@ -2375,7 +2435,7 @@ export function resolveAttack(
         attacker.hasActed = false;
         attacker.remainingMove = remainingMove;
         attacker.aircraftActionStage = 'attacked';
-        if (attacker.aircraftActionsUsed >= 2 && remainingMove <= 0) {
+        if (attacker.aircraftActionsUsed >= getAircraftAttackLimit(attacker) && remainingMove <= 0) {
           attacker.hasActed = true;
         }
       } else if (canUnitSplitMove(attacker)) {

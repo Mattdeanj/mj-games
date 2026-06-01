@@ -869,6 +869,23 @@
         font-weight: 700;
       }
 
+      .bank-room-label {
+        min-width: 148px;
+        padding: 7px 12px;
+        border-radius: 14px;
+        background: rgba(244, 241, 232, 0.9);
+        border: 1px solid rgba(16, 36, 58, 0.12);
+        box-shadow: 0 8px 18px rgba(16, 36, 58, 0.1);
+        color: rgba(16, 36, 58, 0.82);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-align: center;
+        text-transform: uppercase;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
       .bank-phase-row {
         display: flex;
         justify-content: center;
@@ -2498,6 +2515,10 @@
         padding: 10px 14px;
       }
 
+      .game-room-label.hidden {
+        display: none !important;
+      }
+
       body[data-screen="game"] .actions-grid {
         right: 16px;
         bottom: 16px;
@@ -2749,11 +2770,7 @@
                 <p>Create a room, join by code, or jump into an open room.</p>
               </div>
 
-              <button id="create-room-button" type="button">Create Room</button>
               <div class="button-row">
-                <button id="play-local-lobby-button" class="secondary-button" type="button">
-                  Play Locally
-                </button>
                 <button id="logout-button" class="secondary-button" type="button">Logout</button>
               </div>
 
@@ -2973,27 +2990,7 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 3: Choose an Opponent</strong>
-                    <span>This is for local games. Online rooms use the seat setup below instead.</span>
-                  </div>
-                  <div class="layout-option-list">
-                    <label class="layout-option" for="opponent-type-human">
-                      <input id="opponent-type-human" type="radio" name="opponent-type" value="human" />
-                      <span class="layout-option-copy">
-                        <strong>Human Opponent</strong>
-                        <small>Standard local hot-seat game with both sides controlled by people.</small>
-                      </span>
-                    </label>
-                    <label class="layout-option" for="opponent-type-cpu">
-                      <input id="opponent-type-cpu" type="radio" name="opponent-type" value="cpu" />
-                      <span class="layout-option-copy">
-                        <strong>CPU Opponent</strong>
-                        <small>Play as Player 1 against a computer-controlled Player 2.</small>
-                      </span>
-                    </label>
-                  </div>
-                  <div class="settings-choice-divider">
-                    <strong>Step 4: Local Player Count</strong>
+                    <strong>Step 3: Player Count</strong>
                     <span>Phase 1 adds local hot-seat support for up to four players.</span>
                   </div>
                   <div class="layout-option-list">
@@ -3020,8 +3017,8 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 5: Online Seat Setup</strong>
-                    <span>Used when creating an online room. Extra seats can stay on this device, wait for remote players, or run as CPUs.</span>
+                    <strong>Step 4: Seat Setup</strong>
+                    <span>Choose which seats stay on this device, wait for remote players, or run as CPUs.</span>
                   </div>
                   <div id="online-seat-mode-controls" class="layout-option-list">
                     <label class="layout-option" for="online-seat-2-mode">
@@ -3059,7 +3056,7 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 6: Team Setup</strong>
+                    <strong>Step 5: Team Setup</strong>
                     <span>For 3- and 4-player local games, choose whether fleets stand alone or share a side.</span>
                   </div>
                   <div id="local-team-mode-controls" class="layout-option-list">
@@ -3142,8 +3139,8 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 7: CPU Difficulty</strong>
-                    <span>Used only when the opponent is set to CPU.</span>
+                    <strong>Step 6: CPU Difficulty</strong>
+                    <span>Used for any seat that is set to CPU.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="cpu-difficulty-easy">
@@ -3175,6 +3172,7 @@
                     Customize Board
                   </button>
                 </div>
+                <button id="start-game-button" type="button">Start Game</button>
               </div>
 
               <div id="share-room-box" class="room-code" style="display: none">
@@ -3236,6 +3234,7 @@
                     <span id="player1-action-phase" class="phase-chip">Action</span>
                     <span id="player1-build-phase" class="phase-chip">Build</span>
                   </div>
+                  <div id="game-room-label" class="game-room-label bank-room-label hidden" aria-live="polite"></div>
                 </div>
                 <div class="bank-slot player-2">
                   <div id="player2-bank-card" class="bank-card">
@@ -3288,6 +3287,9 @@
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
               Return to Lobby
+            </button>
+            <button id="end-game-button" class="secondary-button" type="button">
+              End Game
             </button>
           </div>
 
@@ -3363,6 +3365,7 @@
           </div>
           <div class="stack-picker-list">
             <button id="settings-return-lobby-button" class="secondary-button" type="button">Return to Lobby</button>
+            <button id="settings-end-game-button" class="secondary-button" type="button">End Game</button>
             <button id="settings-logout-button" class="secondary-button" type="button">Logout</button>
             <div>
               <h3 style="margin: 0 0 10px">Report Log</h3>
@@ -3625,9 +3628,8 @@
       const playerLeftBanner = document.getElementById('player-left-banner');
       const reportBanner = document.getElementById('report-banner');
       const reportBannerText = document.getElementById('report-banner-text');
-      const createRoomButton = document.getElementById('create-room-button');
-      const playLocalLobbyButton = document.getElementById('play-local-lobby-button');
       const logoutButton = document.getElementById('logout-button');
+      const startGameButton = document.getElementById('start-game-button');
       const objectiveModeStandardRadio = document.getElementById('objective-mode-standard');
       const objectiveModeCaptureFlagRadio = document.getElementById('objective-mode-capture-flag');
       const objectiveModeKingOfHillRadio = document.getElementById('objective-mode-king-of-hill');
@@ -3660,8 +3662,6 @@
       const arcticStart40Radio = document.getElementById('arctic-start-40');
       const arcticStart50Radio = document.getElementById('arctic-start-50');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
-      const opponentTypeHumanRadio = document.getElementById('opponent-type-human');
-      const opponentTypeCpuRadio = document.getElementById('opponent-type-cpu');
       const localPlayerCount2Radio = document.getElementById('local-player-count-2');
       const localPlayerCount3Radio = document.getElementById('local-player-count-3');
       const localPlayerCount4Radio = document.getElementById('local-player-count-4');
@@ -3682,6 +3682,7 @@
       const openRoomList = document.getElementById('open-room-list');
       const shareRoomBox = document.getElementById('share-room-box');
       const shareRoomCode = document.getElementById('share-room-code');
+      const gameRoomLabel = document.getElementById('game-room-label');
       const captureActionList = document.getElementById('capture-action-list');
       const captureInlinePanel = document.getElementById('capture-inline-panel');
       const captureInlineTarget = document.getElementById('capture-inline-target');
@@ -3689,6 +3690,7 @@
       const undoMoveButton = document.getElementById('undo-move-button');
       const endTurnButton = document.getElementById('end-turn-button');
       const returnLobbyButton = document.getElementById('return-lobby-button');
+      const endGameButton = document.getElementById('end-game-button');
       const buildUnitList = document.getElementById('build-unit-list');
       const buildStructureList = document.getElementById('build-structure-list');
       const buildUnitsPanel = document.getElementById('build-units-panel');
@@ -3728,6 +3730,7 @@
       const settingsModal = document.getElementById('settings-modal');
       const closeSettingsButton = document.getElementById('close-settings-button');
       const settingsReturnLobbyButton = document.getElementById('settings-return-lobby-button');
+      const settingsEndGameButton = document.getElementById('settings-end-game-button');
       const settingsLogoutButton = document.getElementById('settings-logout-button');
       const stackPickerModal = document.getElementById('stack-picker-modal');
       const stackPickerSubtitle = document.getElementById('stack-picker-subtitle');
@@ -3792,7 +3795,36 @@
       const jetFlareTimers = new Map();
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
+      const LOCAL_GAMES_STORAGE_KEY = 'naval-warfare-local-games';
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
+      const NAVY_ROOM_NAMES = Object.freeze([
+        'SEAL TEAM SIX',
+        'BLUE ANGELS',
+        'ANCHORS AWEIGH',
+        'MIDNIGHT TIDE',
+        'SILENT SERVICE',
+        'IRON ANCHOR',
+        'DEEP HORIZON',
+        'GHOST FLEET',
+        'ADMIRALS QUARTERS',
+        'OCEAN VENTURE',
+        'TRIDENT STORM',
+        'BATTLE GROUP ONE',
+        'CARRIER STRIKE',
+        'MIGHTY MARINER',
+        'SEA WOLF PACK',
+        'HARBOR WATCH',
+        'FREEDOM WAKE',
+        'PACIFIC SHIELD',
+        'NORTH STAR',
+        'GREYHOUND',
+        'TITAN HARBOR',
+        'VALOR POINT',
+        'STEEL OCEAN',
+        'THUNDER WAKE',
+        'AEGIS LINE',
+        'ATLANTIC SPEAR',
+      ]);
       const LOCAL_PLAYER_NAMES = {
         1: 'Local Player 1',
         2: 'Local Player 2',
@@ -3933,12 +3965,15 @@
       let cpuTurnTimer = null;
       let cpuThinking = false;
       let pendingBuildPlacementUnitType = null;
+      let cachedOpenRooms = [];
+      let cachedActiveOnlineGames = [];
 
       function showScreen(screenName) {
         document.body.dataset.screen = screenName;
         loginScreen.classList.toggle('visible', screenName === 'login');
         lobbyScreen.classList.toggle('visible', screenName === 'lobby');
         gameScreen.classList.toggle('visible', screenName === 'game');
+        syncRoomLabels();
         if (screenName === 'game') {
           reportBanner.classList.add('visible');
           if (!reportBannerText.textContent) {
@@ -3985,6 +4020,17 @@
         settingsLogoutButton.style.display = authToken ? 'block' : 'none';
       }
 
+      function syncRoomLabels() {
+        const roomName = normalizeRoomName(currentRoomId);
+        const hasRoomName = Boolean(roomName);
+        shareRoomCode.textContent = hasRoomName ? roomName : '';
+        shareRoomBox.style.display = hasRoomName && document.body.dataset.screen !== 'game' ? 'block' : 'none';
+        if (gameRoomLabel) {
+          gameRoomLabel.textContent = hasRoomName ? roomName : '';
+          gameRoomLabel.classList.toggle('hidden', !hasRoomName);
+        }
+      }
+
       function captureGameScrollPosition() {
         if (document.body.dataset.screen !== 'game') {
           return null;
@@ -4009,6 +4055,7 @@
       function setGameMode(nextMode) {
         gameMode = nextMode;
         syncExitControls();
+        syncRoomLabels();
       }
 
       function isLocalMode() {
@@ -5084,8 +5131,6 @@
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
         objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
         objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
-        opponentTypeHumanRadio.checked = gameSetupSettings.opponentType !== 'cpu';
-        opponentTypeCpuRadio.checked = gameSetupSettings.opponentType === 'cpu';
         localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
         localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
         localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
@@ -5123,15 +5168,10 @@
         const hasConfiguredCpuSeat = getLocalPlayerNumbers(gameSetupSettings).some(
           (playerNumber) => seatModesForDifficulty[playerNumber] === 'cpu',
         );
-        const cpuDifficultyEnabled =
-          (gameSetupSettings.opponentType === 'cpu' && getNormalizedLocalPlayerCount(gameSetupSettings) === 2) ||
-          hasConfiguredCpuSeat;
-        opponentTypeCpuRadio.disabled = false;
+        const cpuDifficultyEnabled = hasConfiguredCpuSeat;
         cpuDifficultyEasyRadio.disabled = !cpuDifficultyEnabled;
         cpuDifficultyMediumRadio.disabled = !cpuDifficultyEnabled;
         cpuDifficultyHardRadio.disabled = !cpuDifficultyEnabled;
-        opponentTypeHumanRadio.checked = gameSetupSettings.opponentType !== 'cpu';
-        opponentTypeCpuRadio.checked = gameSetupSettings.opponentType === 'cpu';
         cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
         cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
         cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
@@ -5145,6 +5185,12 @@
             ? `No custom board saved yet. Select ${requiredIslands} island tiles.`
             : `${selectedCount}/${requiredIslands} island tiles selected.`;
         customLayoutStatus.classList.toggle('ready', isReady);
+        if (startGameButton) {
+          const hasRemoteSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+            (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
+          );
+          startGameButton.textContent = hasRemoteSeat ? 'Start Online Game' : 'Start Game';
+        }
       }
 
       function hydrateLobbySettings() {
@@ -5164,19 +5210,97 @@
         syncLobbySettingsForm();
       }
 
+      function getSavedLocalGames() {
+        const legacySave = localStorage.getItem(LOCAL_GAME_STORAGE_KEY);
+        const saved = localStorage.getItem(LOCAL_GAMES_STORAGE_KEY);
+
+        let localGames = [];
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              localGames = parsed.filter((game) => game?.id && game?.state);
+            }
+          } catch {
+            localGames = [];
+          }
+        }
+
+        if (legacySave) {
+          try {
+            const parsed = JSON.parse(legacySave);
+            if (parsed?.state) {
+              const migratedId = normalizeRoomName(parsed.id) || NAVY_ROOM_NAMES[0];
+              if (!localGames.some((game) => game.id === migratedId)) {
+                localGames.push({
+                  id: migratedId,
+                  ...parsed,
+                });
+              }
+            }
+          } catch {
+            // Ignore bad legacy saves.
+          }
+          localStorage.removeItem(LOCAL_GAME_STORAGE_KEY);
+          localStorage.setItem(LOCAL_GAMES_STORAGE_KEY, JSON.stringify(localGames));
+        }
+
+        return localGames;
+      }
+
+      function setSavedLocalGames(localGames) {
+        localStorage.setItem(LOCAL_GAMES_STORAGE_KEY, JSON.stringify(localGames));
+      }
+
+      function removeSavedLocalGame(roomId = currentRoomId) {
+        const normalizedRoomId = normalizeRoomName(roomId);
+        if (!normalizedRoomId) {
+          return;
+        }
+        const remainingGames = getSavedLocalGames().filter((game) => normalizeRoomName(game.id) !== normalizedRoomId);
+        setSavedLocalGames(remainingGames);
+      }
+
       function clearLocalGameStorage() {
         localStorage.removeItem(LOCAL_GAME_STORAGE_KEY);
+        localStorage.removeItem(LOCAL_GAMES_STORAGE_KEY);
+      }
+
+      function getLocallyUnavailableRoomNames() {
+        const localRoomIds = getSavedLocalGames().map((game) => normalizeRoomName(game.id));
+        const remoteRoomIds = [
+          ...cachedOpenRooms.map((room) => normalizeRoomName(room.id)),
+          ...cachedActiveOnlineGames.map((game) => normalizeRoomName(game.id)),
+        ];
+        return new Set([...localRoomIds, ...remoteRoomIds].filter(Boolean));
+      }
+
+      function generateLocalRoomId() {
+        const unavailable = getLocallyUnavailableRoomNames();
+        for (const candidate of NAVY_ROOM_NAMES) {
+          if (!unavailable.has(candidate)) {
+            return candidate;
+          }
+        }
+        return null;
       }
 
       function persistLocalGame() {
         if (!isLocalMode() || !currentGameState) {
-          clearLocalGameStorage();
+          removeSavedLocalGame();
           return;
         }
 
-        localStorage.setItem(
-          LOCAL_GAME_STORAGE_KEY,
-          JSON.stringify({
+        if (currentGameState.winner || !currentRoomId) {
+          removeSavedLocalGame();
+          return;
+        }
+
+        const localGames = getSavedLocalGames().filter(
+          (game) => normalizeRoomName(game.id) !== normalizeRoomName(currentRoomId),
+        );
+        localGames.unshift({
+            id: currentRoomId,
             state: currentGameState,
             settings: gameSetupSettings,
             localPlayerNumber,
@@ -5184,8 +5308,9 @@
             localExitScreen,
             localOpponentType,
             localCpuDifficulty,
-          }),
-        );
+            updatedAt: new Date().toISOString(),
+          });
+        setSavedLocalGames(localGames);
       }
 
       function clearSelectionState() {
@@ -5255,6 +5380,7 @@
           socket.disconnect();
           socket = null;
         }
+        syncRoomLabels();
       }
 
       function isHumanPlayerOwner(owner) {
@@ -5354,7 +5480,14 @@
           type === 'destroyer' ||
           type === 'frigate' ||
           type === 'submarine' ||
-          type === 'amphibious';
+          type === 'amphibious' ||
+          type === 'swcc' ||
+          type === 'pirate';
+      }
+
+      function isInfantryAttackType(unitOrType) {
+        const type = typeof unitOrType === 'string' ? unitOrType : unitOrType?.type;
+        return type === 'marine' || type === 'marine_raider' || type === 'seal';
       }
 
       function getAttachedFlagBridge(state, carrierId) {
@@ -5880,6 +6013,10 @@
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
         const normalizedState = normalizeStructureUnits(state);
+        const turnOrPhaseChanged = Boolean(
+          previousState &&
+          (previousState.activePlayer !== normalizedState.activePlayer || previousState.phase !== normalizedState.phase)
+        );
         const moveEffectDescriptors = getMoveAnimationDescriptors(previousState, normalizedState);
         const hitEffectsByTile = new Map();
         getHitEffectTileKeys(previousState, normalizedState).forEach(({ tileKey, effectType }) => {
@@ -5903,6 +6040,9 @@
         delete normalizedState.pendingHitTileKeys;
         delete normalizedState.pendingMissTileKeys;
         delete normalizedState.pendingBattleCryTileKeys;
+        if (turnOrPhaseChanged) {
+          clearSelectionState();
+        }
         currentGameState = normalizedState;
         currentPlayerNames = isLocalMode()
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
@@ -5976,6 +6116,12 @@
         });
         const localSeatModes = getEffectiveLocalSeatModes(normalizedSettings);
         gameSetupSettings = normalizedSettings;
+        currentRoomId = normalizeRoomName(restoredGame?.id) || generateLocalRoomId();
+        if (!currentRoomId) {
+          showToast('All Navy room names are currently in use. End one of your saved games before starting another.');
+          showScreen(authToken ? 'lobby' : 'login');
+          return false;
+        }
         localExitScreen = restoredGame?.localExitScreen || (authToken ? 'lobby' : 'login');
         setGameMode('local');
         localOpponentType = restoredGame?.localOpponentType || normalizedSettings.opponentType || 'human';
@@ -5997,36 +6143,32 @@
           restoredGame?.state ? cloneGameState(restoredGame.state) : createInitialLocalGameState(normalizedSettings),
           currentPlayerNames,
         );
-        showToast(restoredGame ? 'Restored local game.' : 'Local game started.');
+        showToast(restoredGame ? `Restored ${currentRoomId}.` : `Started ${currentRoomId}.`);
+        return true;
       }
 
-      function restoreLocalGame() {
-        const saved = localStorage.getItem(LOCAL_GAME_STORAGE_KEY);
-        if (!saved) {
+      function restoreLocalGame(roomId) {
+        const normalizedRoomId = normalizeRoomName(roomId);
+        if (!normalizedRoomId) {
           return false;
         }
 
-        try {
-          const parsed = JSON.parse(saved);
-          if (!parsed?.state) {
-            clearLocalGameStorage();
-            return false;
-          }
-
-          startLocalGame({
-            state: parsed.state,
-            settings: parsed.settings,
-            localPlayerNumber: parsed.localPlayerNumber,
-            currentPlayerNames: parsed.currentPlayerNames,
-            localExitScreen: parsed.localExitScreen,
-            localOpponentType: parsed.localOpponentType,
-            localCpuDifficulty: parsed.localCpuDifficulty,
-          });
-          return true;
-        } catch {
-          clearLocalGameStorage();
+        const savedGame = getSavedLocalGames().find((game) => normalizeRoomName(game.id) === normalizedRoomId);
+        if (!savedGame?.state) {
+          removeSavedLocalGame(normalizedRoomId);
           return false;
         }
+
+        return Boolean(startLocalGame({
+          id: savedGame.id,
+          state: savedGame.state,
+          settings: savedGame.settings,
+          localPlayerNumber: savedGame.localPlayerNumber,
+          currentPlayerNames: savedGame.currentPlayerNames,
+          localExitScreen: savedGame.localExitScreen,
+          localOpponentType: savedGame.localOpponentType,
+          localCpuDifficulty: savedGame.localCpuDifficulty,
+        }));
       }
 
       function setAccountPill() {
@@ -6362,7 +6504,6 @@
             : `Connection failed: ${error?.message || 'Unknown error'}`;
 
           if (error?.message === 'Unauthorized') {
-            clearLocalGameStorage();
             authToken = null;
             authUsername = null;
             clearPersistedAuth();
@@ -6390,8 +6531,7 @@
             });
           }
           currentPlayerNames = playerNames || currentPlayerNames;
-          shareRoomCode.textContent = currentRoomId;
-          shareRoomBox.style.display = currentRoomId ? 'block' : 'none';
+          syncRoomLabels();
           setPlayerLeftBanner('');
           showToast('Room Ready.');
           showScreen('game');
@@ -6450,23 +6590,35 @@
         }
       }
 
+      function renderLocalActiveGames() {
+        return getSavedLocalGames().map((game) => ({
+          ...game,
+          source: 'local',
+          updated_at: game.updatedAt || new Date().toISOString(),
+        }));
+      }
+
       async function loadOpenRooms() {
-        if (!authToken) {
-          activeGameList.replaceChildren();
-          openRoomList.replaceChildren();
-          return;
-        }
+        const localGames = renderLocalActiveGames();
 
         try {
-          const [rooms, activeGames] = await Promise.all([
-            fetchJson(withBasePath('/rooms')),
-            fetchJson(withBasePath('/my-games')),
-          ]);
+          let rooms = [];
+          let activeGames = [];
+          if (authToken) {
+            [rooms, activeGames] = await Promise.all([
+              fetchJson(withBasePath('/rooms')),
+              fetchJson(withBasePath('/my-games')),
+            ]);
+          }
+          cachedOpenRooms = rooms;
+          cachedActiveOnlineGames = activeGames;
 
           if (!rooms.length) {
             const emptyState = document.createElement('div');
             emptyState.className = 'empty-state';
-            emptyState.textContent = 'No open rooms right now. Create one and invite a friend.';
+            emptyState.textContent = authToken
+              ? 'No open rooms right now. Start a game with a remote seat to open one.'
+              : 'Log in to view public rooms.';
             openRoomList.replaceChildren(emptyState);
           } else {
             const roomCards = rooms.map((room) => {
@@ -6498,13 +6650,20 @@
             openRoomList.replaceChildren(...roomCards);
           }
 
-          if (!activeGames.length) {
+          const allActiveGames = [
+            ...localGames,
+            ...activeGames.map((game) => ({ ...game, source: 'online' })),
+          ];
+
+          if (!allActiveGames.length) {
             const emptyState = document.createElement('div');
             emptyState.className = 'empty-state';
-            emptyState.textContent = 'No active games yet.';
+            emptyState.textContent = 'No saved games yet.';
             activeGameList.replaceChildren(emptyState);
           } else {
-            const activeCards = activeGames.map((game) => {
+            const activeCards = allActiveGames
+              .sort((a, b) => new Date(b.updated_at || b.updatedAt || 0).getTime() - new Date(a.updated_at || a.updatedAt || 0).getTime())
+              .map((game) => {
               const item = document.createElement('div');
               item.className = 'open-room';
 
@@ -6512,12 +6671,22 @@
               const title = document.createElement('strong');
               title.textContent = game.id;
               const subtitle = document.createElement('small');
-              const opponent =
-                [game.player1_username, game.player2_username, game.player3_username, game.player4_username]
-                  .filter((name) => name && name !== authUsername)
-                  .join(' vs ') || 'Waiting for opponent';
-              subtitle.textContent =
-                `${game.status} | ${opponent} | Updated ${new Date(game.updated_at).toLocaleString()}`;
+              if (game.source === 'local') {
+                const seatSummary = getLocalPlayerNumbers(game.settings || DEFAULT_GAME_SETUP_SETTINGS)
+                  .map((playerNumber) => {
+                    const name = game.currentPlayerNames?.[playerNumber] || LOCAL_PLAYER_NAMES[playerNumber];
+                    return name;
+                  })
+                  .join(' | ');
+                subtitle.textContent = `Local game | ${seatSummary} | Saved ${new Date(game.updated_at || game.updatedAt).toLocaleString()}`;
+              } else {
+                const opponent =
+                  [game.player1_username, game.player2_username, game.player3_username, game.player4_username]
+                    .filter((name) => name && name !== authUsername)
+                    .join(' vs ') || 'Waiting for opponent';
+                subtitle.textContent =
+                  `${game.status} | ${opponent} | Updated ${new Date(game.updated_at).toLocaleString()}`;
+              }
               meta.append(title, subtitle);
               const actions = document.createElement('div');
               actions.style.display = 'flex';
@@ -6528,7 +6697,11 @@
               resumeButton.type = 'button';
               resumeButton.textContent = 'Resume';
               resumeButton.addEventListener('click', () => {
-                joinRoom(game.id);
+                if (game.source === 'local') {
+                  restoreLocalGame(game.id);
+                } else {
+                  joinRoom(game.id);
+                }
               });
 
               const endButton = document.createElement('button');
@@ -6537,7 +6710,20 @@
               endButton.style.background = '#7f1d1d';
               endButton.style.borderColor = '#7f1d1d';
               endButton.addEventListener('click', () => {
-                endSavedGame(game.id);
+                if (game.source === 'local') {
+                  if (!window.confirm(`End game ${game.id} and remove it from Your Games?`)) {
+                    return;
+                  }
+                  removeSavedLocalGame(game.id);
+                  if (currentRoomId === game.id && isLocalMode()) {
+                    resetGameSessionState();
+                    showScreen(authToken ? 'lobby' : 'login');
+                  }
+                  loadOpenRooms();
+                  showToast(`Ended game ${game.id}.`);
+                } else {
+                  endSavedGame(game.id);
+                }
               });
 
               actions.append(resumeButton, endButton);
@@ -6573,8 +6759,7 @@
         pendingJoinSettings = normalizeGameSetupSettings(settings);
         currentRoomId = normalizedRoomId || null;
         setGameMode('multiplayer');
-        shareRoomCode.textContent = normalizedRoomId || 'Assigning Navy room name...';
-        shareRoomBox.style.display = 'block';
+        syncRoomLabels();
         ensureSocket();
         if (socket.connected) {
           socket.emit('join_room', createJoinRoomPayload(normalizedRoomId || undefined));
@@ -6584,8 +6769,8 @@
       function leaveCurrentGame() {
         const destination = getExitScreen();
 
-        if (isLocalMode()) {
-          clearLocalGameStorage();
+        if (isLocalMode() && currentGameState?.winner) {
+          removeSavedLocalGame();
         }
 
         resetGameSessionState();
@@ -6598,7 +6783,6 @@
       }
 
       function logout() {
-        clearLocalGameStorage();
         clearPersistedAuth();
         resetGameSessionState();
         authToken = null;
@@ -6610,7 +6794,6 @@
       }
 
       function startFreshLocalGame(settings = gameSetupSettings) {
-        clearLocalGameStorage();
         startLocalGame(undefined, settings);
       }
 
@@ -6759,13 +6942,21 @@
         syncLobbySettingsForm();
       }
 
-      function startCreateGameFlow(mode) {
+      function startConfiguredGame() {
         if (gameSetupSettings.boardLayoutMode === 'custom') {
-          openCustomBoardModal(mode);
+          openCustomBoardModal('start');
           return;
         }
 
-        if (mode === 'multiplayer') {
+        const hasRemoteSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+          (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
+        );
+
+        if (hasRemoteSeat) {
+          if (!authToken) {
+            showToast('Log in before starting a game with remote players.');
+            return;
+          }
           joinRoom('', gameSetupSettings, true);
           return;
         }
@@ -8125,6 +8316,14 @@
         return attackDice;
       }
 
+      function getAircraftAttackLimit(unit) {
+        if (!unit?.isAircraft) {
+          return 0;
+        }
+
+        return unit.type === 'stealth_bomber' ? 1 : 2;
+      }
+
         function canUnitInitiateManualAttack(unit) {
           if (unit.dockedOnCarrierId) {
             return false;
@@ -8135,7 +8334,7 @@
           }
 
           if (unit.isAircraft) {
-            return getUnitAttackDice(unit) > 0 && getAircraftActionsUsed(unit) < 2;
+            return getUnitAttackDice(unit) > 0 && getAircraftActionsUsed(unit) < getAircraftAttackLimit(unit);
           }
 
           if (canUnitSplitMove(unit)) {
@@ -8208,20 +8407,52 @@
           );
         }
 
-        function canAttackTarget(attacker, target, state) {
+      function canAttackTarget(attacker, target, state) {
           return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
         }
+
+      function getStealthBomberModeTargets(nextState, attacker, primaryTarget) {
+        const tileTargets = getTileUnits(nextState, primaryTarget.row, primaryTarget.col).filter(
+          (candidate) =>
+            candidate.id === primaryTarget.id ||
+            (!candidate.isAircraft &&
+              !candidate.dockedOnCarrierId &&
+              !candidate.transportedByUnitId &&
+              canAttackTarget(attacker, candidate, nextState)),
+        );
+        const ordered = [
+          primaryTarget,
+          ...tileTargets.filter((candidate) => candidate.id !== primaryTarget.id),
+        ].slice(0, 3);
+
+        if (ordered.length <= 1) {
+          return [primaryTarget, primaryTarget, primaryTarget];
+        }
+
+        if (ordered.length === 2) {
+          return [ordered[0], ordered[0], ordered[1]];
+        }
+
+        return ordered;
+      }
 
       function getCounterattackDice(unit) {
         return currentUnitRules?.[unit.type]?.counterattackDice || 0;
       }
 
       function getAttackHitChance(attacker, target) {
-        if (getDistance(attacker.row, attacker.col, target.row, target.col) === 1) {
-          return currentConfig.closeRangeHitChance;
+        if (attacker?.isAircraft || isInfantryAttackType(attacker)) {
+          return currentConfig.diceHitChance;
         }
-
-        return currentConfig.diceHitChance;
+        if (!isNavalShipType(attacker)) {
+          return currentConfig.diceHitChance;
+        }
+        const distance = getDistance(attacker.row, attacker.col, target.row, target.col);
+        if (distance >= 5) return 0.7;
+        if (distance === 4) return 0.6;
+        if (distance === 3) return 0.5;
+        if (distance === 2) return 0.4;
+        return 0.3;
       }
 
       function getCounterattackHitChance(defender, state = currentGameState) {
@@ -9560,6 +9791,14 @@
           modeTargets.forEach((modeTarget, index) => {
             const label = index === 0 ? 'Primary die' : `Splash die ${index}`;
             applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, label);
+          });
+        } else if (primaryAttacker.type === 'stealth_bomber') {
+          const modeTargets = getStealthBomberModeTargets(nextState, primaryAttacker, target);
+          nextState.log.push(
+            `Player ${primaryAttacker.owner} used convoy bombing with ${primaryAttacker.type}.`,
+          );
+          modeTargets.forEach((modeTarget, index) => {
+            applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
           });
         } else {
           const totalAttackDice = attackers.reduce(
@@ -12885,11 +13124,23 @@
 
         if (unit.isAircraft) {
           const actionsUsed = getAircraftActionsUsed(unit);
-          if (actionsUsed >= 2) {
+          if (actionsUsed >= getAircraftAttackLimit(unit)) {
+            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+          }
+          if (unit.type === 'stealth_bomber' && actionsUsed === 1 && unit.aircraftActionStage === 'attacked') {
             return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
           }
           if (actionsUsed === 1) {
             return 'Action 2';
+          }
+          if (unit.aircraftActionStage === 'moved') {
+            return 'Attack';
+          }
+        }
+
+        if (canUnitSplitMove(unit)) {
+          if (unit.aircraftActionStage === 'attacked') {
+            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
           }
           if (unit.aircraftActionStage === 'moved') {
             return 'Attack';
@@ -14735,7 +14986,8 @@
         }
 
         if (unitType === 'stealth_bomber') {
-          specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot attack aircraft, cannot be counterattacked, and occupies a normal convoy slot instead of landing on carriers.');
+          specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot attack aircraft, and cannot be counterattacked.');
+          specialRules.push('Attacks only once per turn, but rolls 3 dice split across the whole target convoy tile: 3 on one ship, 2 and 1 across two ships, or 1 each across three ships.');
         }
 
         if (unitType === 'pirate') {
@@ -15176,14 +15428,11 @@
         setAuthError('');
         setGameMode(null);
         showScreen('lobby');
+        loadOpenRooms();
       });
 
-      createRoomButton.addEventListener('click', () => {
-        startCreateGameFlow('multiplayer');
-      });
-
-      playLocalLobbyButton.addEventListener('click', () => {
-        startCreateGameFlow('local');
+      startGameButton?.addEventListener('click', () => {
+        startConfiguredGame();
       });
 
       captureActionButton.addEventListener('click', () => {
@@ -15395,28 +15644,6 @@
         }
       });
 
-      opponentTypeHumanRadio.addEventListener('change', () => {
-        if (opponentTypeHumanRadio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            opponentType: 'human',
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
-        }
-      });
-
-      opponentTypeCpuRadio.addEventListener('change', () => {
-        if (opponentTypeCpuRadio.checked) {
-          gameSetupSettings = normalizeGameSetupSettings({
-            ...gameSetupSettings,
-            opponentType: 'cpu',
-          });
-          persistLobbySettings();
-          syncLobbySettingsForm();
-        }
-      });
-
       localPlayerCount2Radio.addEventListener('change', () => {
         if (localPlayerCount2Radio.checked) {
           gameSetupSettings = normalizeGameSetupSettings({
@@ -15433,7 +15660,6 @@
           gameSetupSettings = normalizeGameSetupSettings({
             ...gameSetupSettings,
             localPlayerCount: 3,
-            opponentType: 'human',
           });
           persistLobbySettings();
           syncLobbySettingsForm();
@@ -15445,7 +15671,6 @@
           gameSetupSettings = normalizeGameSetupSettings({
             ...gameSetupSettings,
             localPlayerCount: 4,
-            opponentType: 'human',
           });
           persistLobbySettings();
           syncLobbySettingsForm();
@@ -15537,6 +15762,27 @@
         leaveCurrentGame();
       });
 
+      endGameButton?.addEventListener('click', async () => {
+        if (isLocalMode()) {
+          if (!window.confirm(`End game ${currentRoomId || 'this game'} and remove it from Your Games?`)) {
+            return;
+          }
+          removeSavedLocalGame();
+          resetGameSessionState();
+          setGameMode(null);
+          showScreen(getExitScreen());
+          if (authToken) {
+            await loadOpenRooms();
+          }
+          showToast('Game ended.');
+          return;
+        }
+
+        if (currentRoomId) {
+          await endSavedGame(currentRoomId);
+        }
+      });
+
       gameRulesButton.addEventListener('click', () => {
         openRulesModal();
       });
@@ -15566,6 +15812,11 @@
       settingsReturnLobbyButton.addEventListener('click', () => {
         closeSettingsModal();
         leaveCurrentGame();
+      });
+
+      settingsEndGameButton?.addEventListener('click', () => {
+        closeSettingsModal();
+        endGameButton?.click();
       });
 
       settingsLogoutButton.addEventListener('click', () => {
@@ -15613,10 +15864,15 @@
         const action = pendingCustomBoardAction;
         closeCustomBoardModal();
 
-        if (action === 'multiplayer') {
-          joinRoom('', gameSetupSettings, true);
-        } else if (action === 'local') {
-          startFreshLocalGame(gameSetupSettings);
+        if (action) {
+          const hasRemoteSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+            (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
+          );
+          if (hasRemoteSeat) {
+            joinRoom('', gameSetupSettings, true);
+          } else {
+            startFreshLocalGame(gameSetupSettings);
+          }
         }
       });
 
@@ -15690,7 +15946,7 @@
       hydrateLobbySettings();
       hydratePersistedAuth();
       setAccountPill();
-      if (!(restoreLocalGame() || (await restoreSession()))) {
+      if (!(await restoreSession())) {
         showScreen('login');
       }
     </script>

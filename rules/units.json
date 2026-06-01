@@ -90,14 +90,14 @@
     "terrainAllowed": ["water", "island"]
   },
   "helicopter": {
-    "hp": 1, "move": 6, "range": 1, "attackDice": 2, "cost": 4,
+    "hp": 1, "move": 5, "range": 1, "attackDice": 2, "cost": 4,
     "sealCapacity": 1,
     "marineCapacity": 1,
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
     "terrainAllowed": ["water", "island"]
   },
   "stealth_bomber": {
-    "hp": 1, "move": 6, "range": 1, "attackDice": 2, "cost": 6,
+    "hp": 1, "move": 6, "range": 1, "attackDice": 3, "cost": 6,
     "isAircraft": true, "canSplitMove": true, "canAttackAir": false, "counterattackDice": 0,
     "stealthAdjacentOnly": true, "supportRangeExempt": true, "immuneToCounterattack": true,
     "terrainAllowed": ["water", "island"]
