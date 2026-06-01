@@ -495,6 +495,8 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
     const isHit = roll >= attackHitChance;
     if (isHit) {
       totalDamage += 1;
+    } else {
+      queueMissTileEffect(nextState, target.row, target.col);
     }
     nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
   }
@@ -559,6 +561,7 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
         nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
       }
     } else {
+      queueMissTileEffect(nextState, pirate.row, pirate.col);
       nextState.log.push('Counterattack: miss.');
     }
 
@@ -1690,12 +1693,20 @@ function getRandomBattleshipSplashTarget(state: GameState, attacker: Unit, row: 
   return eligible[Math.floor(Math.random() * eligible.length)] ?? null;
 }
 
+function queueMissTileEffect(state: GameState, row: number, col: number): void {
+  state.pendingMissTileKeys = [
+    ...(state.pendingMissTileKeys || []),
+    `${row},${col}`,
+  ];
+}
+
 function applySingleDieAttackToTarget(nextState: GameState, attacker: Unit, target: Unit, labelPrefix = 'Attack'): void {
   const roll = Math.random();
   const isHit = roll >= getAttackHitChance(attacker, target);
   nextState.log.push(`${labelPrefix}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
 
   if (!isHit) {
+    queueMissTileEffect(nextState, target.row, target.col);
     return;
   }
 
@@ -2241,6 +2252,8 @@ export function resolveAttack(
       const isHit = roll >= attackHitChance;
       if (isHit) {
         totalDamage += 1;
+      } else {
+        queueMissTileEffect(nextState, target.row, target.col);
       }
       nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
     }
@@ -2334,6 +2347,7 @@ export function resolveAttack(
         );
       }
     } else {
+      queueMissTileEffect(nextState, primaryAttacker.row, primaryAttacker.col);
       nextState.log.push('Counterattack: miss.');
     }
 

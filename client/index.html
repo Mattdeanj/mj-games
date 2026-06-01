@@ -1203,6 +1203,184 @@
         animation: tile-destroy-flames 1280ms ease-out forwards;
       }
 
+      .tile-miss-water-effect,
+      .tile-miss-land-effect {
+        position: absolute;
+        inset: 50% auto auto 50%;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        z-index: 6;
+      }
+
+      .tile-miss-water-effect {
+        width: 40px;
+        height: 26px;
+      }
+
+      .tile-miss-water-effect::before,
+      .tile-miss-water-effect::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        transform: translateX(-50%);
+        border-radius: 999px;
+        pointer-events: none;
+      }
+
+      .tile-miss-water-effect::before {
+        width: 30px;
+        height: 14px;
+        border: 2px solid rgba(213, 241, 255, 0.92);
+        border-top-color: transparent;
+        background: radial-gradient(circle at 50% 100%, rgba(177, 228, 255, 0.58) 0%, rgba(177, 228, 255, 0) 70%);
+        animation: tile-miss-water-splash 520ms ease-out forwards;
+      }
+
+      .tile-miss-water-effect::after {
+        width: 44px;
+        height: 16px;
+        border-bottom: 2px solid rgba(148, 211, 245, 0.78);
+        opacity: 0;
+        animation: tile-miss-water-ripple 520ms ease-out forwards;
+      }
+
+      .tile-miss-land-effect {
+        width: 42px;
+        height: 30px;
+      }
+
+      .tile-miss-land-effect::before,
+      .tile-miss-land-effect::after {
+        content: '';
+        position: absolute;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+
+      .tile-miss-land-effect::before {
+        width: 42px;
+        height: 30px;
+        background:
+          radial-gradient(circle at 22% 78%, rgba(198, 152, 92, 0.94) 0 14%, rgba(198, 152, 92, 0) 34%),
+          radial-gradient(circle at 50% 42%, rgba(160, 116, 58, 0.9) 0 15%, rgba(160, 116, 58, 0) 36%),
+          radial-gradient(circle at 78% 72%, rgba(191, 143, 83, 0.92) 0 14%, rgba(191, 143, 83, 0) 34%);
+        animation: tile-miss-land-burst 520ms ease-out forwards;
+      }
+
+      .tile-miss-land-effect::after {
+        width: 34px;
+        height: 18px;
+        background: radial-gradient(circle at center, rgba(132, 92, 44, 0.34) 0%, rgba(132, 92, 44, 0) 72%);
+        animation: tile-miss-land-dust 520ms ease-out forwards;
+      }
+
+      .tile-wake-effect,
+      .tile-smoke-effect {
+        position: absolute;
+        inset: 50% auto auto 50%;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        z-index: 5;
+      }
+
+      .tile-wake-effect {
+        width: 46px;
+        height: 22px;
+      }
+
+      .tile-wake-effect::before,
+      .tile-wake-effect::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        transform: translateX(-50%);
+        border-radius: 999px;
+        pointer-events: none;
+      }
+
+      .tile-wake-effect::before {
+        width: 38px;
+        height: 12px;
+        border-top: 2px solid rgba(232, 247, 255, 0.92);
+        border-bottom: 2px solid rgba(182, 224, 247, 0.72);
+        opacity: 0;
+        animation: tile-wake-crest 620ms ease-out forwards;
+      }
+
+      .tile-wake-effect::after {
+        width: 52px;
+        height: 16px;
+        border-bottom: 2px solid rgba(148, 206, 235, 0.6);
+        opacity: 0;
+        animation: tile-wake-ripple 620ms ease-out forwards;
+      }
+
+      .tile-smoke-effect {
+        width: 36px;
+        height: 32px;
+      }
+
+      .tile-smoke-effect::before,
+      .tile-smoke-effect::after {
+        content: '';
+        position: absolute;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        border-radius: 999px;
+      }
+
+      .tile-smoke-effect::before {
+        width: 18px;
+        height: 18px;
+        background: radial-gradient(circle, rgba(238, 238, 238, 0.78) 0%, rgba(174, 174, 174, 0.6) 44%, rgba(108, 108, 108, 0) 74%);
+        animation: tile-smoke-plume-a 620ms ease-out forwards;
+      }
+
+      .tile-smoke-effect::after {
+        width: 24px;
+        height: 24px;
+        background: radial-gradient(circle, rgba(228, 228, 228, 0.7) 0%, rgba(150, 150, 150, 0.5) 46%, rgba(88, 88, 88, 0) 74%);
+        animation: tile-smoke-plume-b 620ms ease-out forwards;
+      }
+
+      .jet-engine-flare {
+        position: absolute;
+        left: 50%;
+        bottom: 8px;
+        width: 26px;
+        height: 18px;
+        transform: translateX(-50%);
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      .jet-engine-flare::before,
+      .jet-engine-flare::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        width: 8px;
+        height: 16px;
+        border-radius: 999px 999px 70% 70%;
+        background: radial-gradient(circle at 50% 18%, rgba(255, 242, 178, 0.98) 0%, rgba(255, 169, 44, 0.95) 36%, rgba(224, 68, 18, 0.82) 64%, rgba(224, 68, 18, 0) 100%);
+        opacity: 0;
+        filter: blur(0.2px);
+        animation: jet-engine-flare-burn 620ms ease-out forwards;
+      }
+
+      .jet-engine-flare::before {
+        left: 4px;
+      }
+
+      .jet-engine-flare::after {
+        right: 4px;
+        animation-delay: 40ms;
+      }
+
       @keyframes tile-hit-burst {
         0% {
           opacity: 0;
@@ -1322,6 +1500,141 @@
         100% {
           opacity: 0;
           transform: translateX(-50%) translateY(-6px) scale(0.92);
+        }
+      }
+
+      @keyframes tile-miss-water-splash {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) scale(0.35);
+        }
+        24% {
+          opacity: 0.96;
+          transform: translateX(-50%) translateY(-5px) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(-13px) scale(1.18);
+        }
+      }
+
+      @keyframes tile-miss-water-ripple {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) scaleX(0.35);
+        }
+        28% {
+          opacity: 0.82;
+          transform: translateX(-50%) scaleX(0.9);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) scaleX(1.26);
+        }
+      }
+
+      @keyframes tile-miss-land-burst {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -40%) scale(0.42);
+        }
+        24% {
+          opacity: 0.94;
+          transform: translate(-50%, -60%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -92%) scale(1.2);
+        }
+      }
+
+      @keyframes tile-miss-land-dust {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -8%) scale(0.6);
+        }
+        30% {
+          opacity: 0.78;
+          transform: translate(-50%, -18%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -26%) scale(1.24);
+        }
+      }
+
+      @keyframes tile-wake-crest {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) scaleX(0.42);
+        }
+        24% {
+          opacity: 0.94;
+          transform: translateX(-50%) translateY(-1px) scaleX(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(-5px) scaleX(1.24);
+        }
+      }
+
+      @keyframes tile-wake-ripple {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) scaleX(0.28);
+        }
+        28% {
+          opacity: 0.7;
+          transform: translateX(-50%) scaleX(0.92);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) scaleX(1.34);
+        }
+      }
+
+      @keyframes tile-smoke-plume-a {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -18%) scale(0.52);
+        }
+        24% {
+          opacity: 0.82;
+          transform: translate(-42%, -48%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-28%, -88%) scale(1.38);
+        }
+      }
+
+      @keyframes tile-smoke-plume-b {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -8%) scale(0.46);
+        }
+        30% {
+          opacity: 0.68;
+          transform: translate(-58%, -34%) scale(0.92);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-70%, -74%) scale(1.28);
+        }
+      }
+
+      @keyframes jet-engine-flare-burn {
+        0% {
+          opacity: 0;
+          transform: translateY(4px) scaleY(0.3);
+        }
+        18% {
+          opacity: 0.98;
+          transform: translateY(0px) scaleY(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(6px) scaleY(0.18);
         }
       }
 
@@ -3421,6 +3734,10 @@
       let formattedLogEntries = [];
       const activeHitEffects = new Map();
       const hitEffectTimers = new Map();
+      const activeMoveTrailEffects = new Map();
+      const moveTrailTimers = new Map();
+      const activeJetFlareUnitIds = new Set();
+      const jetFlareTimers = new Map();
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
       const LOCAL_GAME_STORAGE_KEY = 'naval-warfare-local-game';
@@ -5511,6 +5828,7 @@
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
         const normalizedState = normalizeStructureUnits(state);
+        const moveEffectDescriptors = getMoveAnimationDescriptors(previousState, normalizedState);
         const hitEffectsByTile = new Map();
         getHitEffectTileKeys(previousState, normalizedState).forEach(({ tileKey, effectType }) => {
           hitEffectsByTile.set(tileKey, effectType);
@@ -5518,11 +5836,17 @@
         ((normalizedState.pendingHitTileKeys || []).filter(Boolean)).forEach((tileKey) => {
           hitEffectsByTile.set(tileKey, 'destroy');
         });
+        ((normalizedState.pendingMissTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+          if (!hitEffectsByTile.has(tileKey)) {
+            hitEffectsByTile.set(tileKey, 'miss');
+          }
+        });
         const hitEffectTileKeys = Array.from(hitEffectsByTile.entries()).map(([tileKey, effectType]) => ({
           tileKey,
           effectType,
         }));
         delete normalizedState.pendingHitTileKeys;
+        delete normalizedState.pendingMissTileKeys;
         currentGameState = normalizedState;
         currentPlayerNames = isLocalMode()
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
@@ -5583,6 +5907,7 @@
         }
         triggerHitEffects(hitEffectTileKeys);
         renderGame(currentGameState);
+        triggerMoveEffects(moveEffectDescriptors);
         scheduleCpuTurnIfNeeded();
       }
 
@@ -7889,6 +8214,7 @@
         nextState.log.push(`${labelPrefix}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
 
         if (!isHit) {
+          queueMissTileEffect(nextState, target.row, target.col);
           return;
         }
 
@@ -7905,6 +8231,13 @@
 
         target.hp -= 1;
         nextState.log.push(`Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} for 1 damage.`);
+      }
+
+      function queueMissTileEffect(state, row, col) {
+        state.pendingMissTileKeys = [
+          ...(state.pendingMissTileKeys || []),
+          getTileKey(row, col),
+        ];
       }
 
       function getBattleshipModeTargets(nextState, attacker, primaryTarget, attackMode) {
@@ -8368,14 +8701,16 @@
         );
 
         const attackHitChance = getAttackHitChance(pirate, target);
-        for (let index = 0; index < totalAttackDice; index += 1) {
-          const roll = Math.random();
-          const isHit = roll >= attackHitChance;
-          if (isHit) {
-            totalDamage += 1;
-          }
-          nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
-        }
+  for (let index = 0; index < totalAttackDice; index += 1) {
+    const roll = Math.random();
+    const isHit = roll >= attackHitChance;
+    if (isHit) {
+      totalDamage += 1;
+    } else {
+      queueMissTileEffect(nextState, target.row, target.col);
+    }
+    nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+  }
 
         let damageForTarget = totalDamage;
         const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -8437,6 +8772,7 @@
               nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
             }
           } else {
+            queueMissTileEffect(nextState, pirate.row, pirate.col);
             nextState.log.push('Counterattack: miss.');
           }
 
@@ -8650,7 +8986,7 @@
 
         let shouldRerenderImmediately = false;
         tileEffects.forEach(({ tileKey, effectType }) => {
-          const nextEffectType = effectType === 'destroy' ? 'destroy' : 'hit';
+          const nextEffectType = effectType === 'destroy' ? 'destroy' : effectType === 'miss' ? 'miss' : 'hit';
           const currentEffectType = activeHitEffects.get(tileKey);
           if (!currentEffectType || currentEffectType !== nextEffectType) {
             shouldRerenderImmediately = true;
@@ -8667,6 +9003,134 @@
             }
           }, nextEffectType === 'destroy' ? 1320 : 560);
           hitEffectTimers.set(tileKey, timer);
+        });
+
+        if (shouldRerenderImmediately && currentGameState) {
+          renderGame(currentGameState);
+        }
+      }
+
+      function getMoveEffectKindForUnit(unit) {
+        if (!unit) {
+          return null;
+        }
+
+        if (unit.isAircraft) {
+          return unit.type === 'helicopter' ? null : 'smoke';
+        }
+
+        if (unit.type === 'submarine') {
+          return null;
+        }
+
+        if (
+          unit.type === 'carrier' ||
+          unit.type === 'battleship' ||
+          unit.type === 'destroyer' ||
+          unit.type === 'frigate' ||
+          unit.type === 'amphibious' ||
+          unit.type === 'swcc' ||
+          unit.type === 'pirate'
+        ) {
+          return 'wake';
+        }
+
+        return null;
+      }
+
+      function shouldShowJetFlareForUnit(unit) {
+        return Boolean(unit?.isAircraft && unit.type !== 'helicopter');
+      }
+
+      function getMoveAnimationDescriptors(previousState, nextState) {
+        if (!previousState || !nextState) {
+          return [];
+        }
+
+        const previousUnitsById = new Map(previousState.units.map((unit) => [unit.id, unit]));
+        const descriptors = [];
+
+        nextState.units.forEach((nextUnit) => {
+          const previousUnit = previousUnitsById.get(nextUnit.id);
+          if (!previousUnit) {
+            return;
+          }
+
+          if (previousUnit.row === nextUnit.row && previousUnit.col === nextUnit.col) {
+            return;
+          }
+
+          if (previousUnit.transportedByUnitId || nextUnit.transportedByUnitId) {
+            return;
+          }
+
+          if (previousUnit.dockedOnCarrierId && nextUnit.dockedOnCarrierId) {
+            return;
+          }
+
+          const effectType = getMoveEffectKindForUnit(nextUnit);
+          if (!effectType) {
+            return;
+          }
+
+          const previousStateUnit = { ...previousUnit, hasActed: false };
+          const path = getShortestMovePathForUnit(previousStateUnit, previousState, nextUnit.row, nextUnit.col);
+          if (path.length <= 1) {
+            return;
+          }
+
+          descriptors.push({
+            unitId: nextUnit.id,
+            effectType,
+            path,
+            showJetFlare: shouldShowJetFlareForUnit(nextUnit),
+          });
+        });
+
+        return descriptors;
+      }
+
+      function triggerMoveEffects(moveEffects) {
+        if (!moveEffects?.length) {
+          return;
+        }
+
+        let shouldRerenderImmediately = false;
+        moveEffects.forEach((moveEffect) => {
+          moveEffect.path.slice(1).forEach(([row, col]) => {
+            const tileKey = getTileKey(row, col);
+            if (activeMoveTrailEffects.get(tileKey) !== moveEffect.effectType) {
+              shouldRerenderImmediately = true;
+            }
+            activeMoveTrailEffects.set(tileKey, moveEffect.effectType);
+            const existingTimer = moveTrailTimers.get(tileKey);
+            if (existingTimer) {
+              clearTimeout(existingTimer);
+            }
+            const timer = window.setTimeout(() => {
+              moveTrailTimers.delete(tileKey);
+              if (activeMoveTrailEffects.delete(tileKey) && currentGameState) {
+                renderGame(currentGameState);
+              }
+            }, 660);
+            moveTrailTimers.set(tileKey, timer);
+          });
+
+          if (moveEffect.showJetFlare) {
+            activeJetFlareUnitIds.add(moveEffect.unitId);
+            const existingFlareTimer = jetFlareTimers.get(moveEffect.unitId);
+            if (existingFlareTimer) {
+              clearTimeout(existingFlareTimer);
+            }
+            const flareTimer = window.setTimeout(() => {
+              jetFlareTimers.delete(moveEffect.unitId);
+              if (activeJetFlareUnitIds.delete(moveEffect.unitId) && currentGameState) {
+                renderGame(currentGameState);
+              }
+            }, 660);
+            jetFlareTimers.set(moveEffect.unitId, flareTimer);
+            shouldRerenderImmediately = true;
+          }
         });
 
         if (shouldRerenderImmediately && currentGameState) {
@@ -9047,14 +9511,16 @@
           );
 
           const attackHitChance = getAttackHitChance(primaryAttacker, target);
-          for (let index = 0; index < totalAttackDice; index += 1) {
-            const roll = Math.random();
-            const isHit = roll >= attackHitChance;
-            if (isHit) {
-              totalDamage += 1;
-            }
-            nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
-          }
+    for (let index = 0; index < totalAttackDice; index += 1) {
+      const roll = Math.random();
+      const isHit = roll >= attackHitChance;
+      if (isHit) {
+        totalDamage += 1;
+      } else {
+        queueMissTileEffect(nextState, target.row, target.col);
+      }
+      nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+    }
 
           damageForTarget = totalDamage;
           const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -9138,9 +9604,10 @@
                 `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`,
               );
             }
-          } else {
-            nextState.log.push('Counterattack: miss.');
-          }
+        } else {
+          queueMissTileEffect(nextState, primaryAttacker.row, primaryAttacker.col);
+          nextState.log.push('Counterattack: miss.');
+        }
 
           removeDestroyedUnits(nextState);
 
@@ -12056,7 +12523,7 @@
           !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
           !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
         ) {
-          return { validMoves: [], minDistanceToTile: new Map() };
+          return { validMoves: [], minDistanceToTile: new Map(), previousTileByKey: new Map() };
         }
 
         const originRow = units[0].row;
@@ -12068,6 +12535,7 @@
         const allAircraft = units.every((unit) => unit.isAircraft);
         const queue = [{ row: originRow, col: originCol, distance: 0 }];
         const minDistanceToTile = new Map([[getTileKey(originRow, originCol), 0]]);
+        const previousTileByKey = new Map();
         const validMoves = [[originRow, originCol]];
         const directions = [
           { rowDelta: -1, colDelta: 0, cost: 1 },
@@ -12106,6 +12574,7 @@
             }
 
             minDistanceToTile.set(nextKey, newDistance);
+            previousTileByKey.set(nextKey, getTileKey(current.row, current.col));
 
             const terrainAllowed = units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol));
             if (!terrainAllowed) {
@@ -12171,7 +12640,7 @@
           });
         }
 
-        return { validMoves, minDistanceToTile };
+        return { validMoves, minDistanceToTile, previousTileByKey };
       }
 
       function getShortestMoveDistanceForUnit(unit, state, row, col) {
@@ -12188,6 +12657,32 @@
 
       function getValidMovesForUnit(unit, state) {
         return findReachableTiles(unit, state).validMoves;
+      }
+
+      function reconstructPathFromReachability(reachability, row, col) {
+        const destinationKey = getTileKey(row, col);
+        if (!reachability.minDistanceToTile.has(destinationKey)) {
+          return [];
+        }
+
+        const path = [];
+        let currentKey = destinationKey;
+
+        while (currentKey) {
+          const [pathRow, pathCol] = currentKey.split(',').map(Number);
+          path.unshift([pathRow, pathCol]);
+          currentKey = reachability.previousTileByKey.get(currentKey);
+        }
+
+        return path;
+      }
+
+      function getShortestMovePathForUnit(unit, state, row, col) {
+        return reconstructPathFromReachability(findReachableTiles(unit, state), row, col);
+      }
+
+      function getShortestMovePathForGroup(units, state, row, col) {
+        return reconstructPathFromReachability(findReachableTiles(units, state), row, col);
       }
 
         function getAttackableTargets(unit, state) {
@@ -13666,6 +14161,14 @@
             if (canInteract(state) && (isMoveTarget || isAttackTarget || isSpecialTileTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
               tile.classList.add('clickable');
             }
+            const activeMoveTrailEffect = activeMoveTrailEffects.get(tileKey);
+            if (activeMoveTrailEffect) {
+              const moveEffect = document.createElement('div');
+              moveEffect.className = activeMoveTrailEffect === 'smoke'
+                ? 'tile-smoke-effect'
+                : 'tile-wake-effect';
+              tile.append(moveEffect);
+            }
             const activeHitEffect = activeHitEffects.get(tileKey);
             if (activeHitEffect) {
               const hitEffect = document.createElement('div');
@@ -13674,6 +14177,10 @@
                 const flames = document.createElement('div');
                 flames.className = 'tile-destroy-flames';
                 hitEffect.append(flames);
+              } else if (activeHitEffect === 'miss') {
+                hitEffect.className = state.grid[rowIndex][colIndex] === 1
+                  ? 'tile-miss-land-effect'
+                  : 'tile-miss-water-effect';
               } else {
                 hitEffect.className = 'tile-hit-effect';
               }
@@ -13864,15 +14371,20 @@
               iconWrap.className = 'unit-chip-icon-wrap';
 
               // Add unit icon
-              if (!hideSubmarineIcon) {
-                const unitIcon = createUnitIcon({
-                  type: unit.type,
-                  owner: unit.owner,
-                  size: 'normal',
-                  alt: `${UNIT_LABELS[unit.type] || unit.type}`
-                });
-                iconWrap.append(unitIcon);
-              }
+                if (!hideSubmarineIcon) {
+                  const unitIcon = createUnitIcon({
+                    type: unit.type,
+                    owner: unit.owner,
+                    size: 'normal',
+                    alt: `${UNIT_LABELS[unit.type] || unit.type}`
+                  });
+                  iconWrap.append(unitIcon);
+                  if (activeJetFlareUnitIds.has(unit.id)) {
+                    const jetFlare = document.createElement('div');
+                    jetFlare.className = 'jet-engine-flare';
+                    iconWrap.append(jetFlare);
+                  }
+                }
 
               if (shouldShowUnitHp(unit)) {
                 const hpBadge = document.createElement('div');
@@ -13982,12 +14494,22 @@
                   }
                   if (unitIcon) {
                     unitButton.append(unitIcon, hpBadge);
+                    if (activeJetFlareUnitIds.has(unit.id)) {
+                      const jetFlare = document.createElement('div');
+                      jetFlare.className = 'jet-engine-flare';
+                      unitButton.append(jetFlare);
+                    }
                   } else {
                     unitButton.append(hpBadge);
                   }
                 } else {
                   if (unitIcon) {
                     unitButton.append(unitIcon);
+                    if (activeJetFlareUnitIds.has(unit.id)) {
+                      const jetFlare = document.createElement('div');
+                      jetFlare.className = 'jet-engine-flare';
+                      unitButton.append(jetFlare);
+                    }
                   }
                 }
                 unitButton.title = shouldShowUnitHp(unit)
