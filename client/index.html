@@ -1354,36 +1354,40 @@
       }
 
       .tile-wake-effect {
-        width: 46px;
-        height: 22px;
+        width: 52px;
+        height: 28px;
       }
 
       .tile-wake-effect::before,
       .tile-wake-effect::after {
         content: '';
         position: absolute;
-        left: 50%;
-        bottom: 0;
-        transform: translateX(-50%);
-        border-radius: 999px;
+        bottom: 1px;
         pointer-events: none;
       }
 
       .tile-wake-effect::before {
-        width: 38px;
-        height: 12px;
-        border-top: 2px solid rgba(232, 247, 255, 0.92);
-        border-bottom: 2px solid rgba(182, 224, 247, 0.72);
+        left: 4px;
+        width: 22px;
+        height: 18px;
+        border-top: 2px solid rgba(242, 251, 255, 0.96);
+        border-left: 2px solid rgba(194, 231, 250, 0.84);
+        border-radius: 100% 0 100% 0;
         opacity: 0;
-        animation: tile-wake-crest 620ms ease-out forwards;
+        transform-origin: left bottom;
+        animation: tile-wake-port 620ms ease-out forwards;
       }
 
       .tile-wake-effect::after {
-        width: 52px;
-        height: 16px;
-        border-bottom: 2px solid rgba(148, 206, 235, 0.6);
+        right: 4px;
+        width: 22px;
+        height: 18px;
+        border-top: 2px solid rgba(242, 251, 255, 0.96);
+        border-right: 2px solid rgba(194, 231, 250, 0.84);
+        border-radius: 0 100% 0 100%;
         opacity: 0;
-        animation: tile-wake-ripple 620ms ease-out forwards;
+        transform-origin: right bottom;
+        animation: tile-wake-starboard 620ms ease-out forwards;
       }
 
       .tile-smoke-effect {
@@ -1657,33 +1661,33 @@
         }
       }
 
-      @keyframes tile-wake-crest {
+      @keyframes tile-wake-port {
         0% {
           opacity: 0;
-          transform: translateX(-50%) scaleX(0.42);
+          transform: rotate(-22deg) scale(0.35);
         }
         24% {
           opacity: 0.94;
-          transform: translateX(-50%) translateY(-1px) scaleX(1);
+          transform: rotate(-18deg) translateY(-1px) scale(1);
         }
         100% {
           opacity: 0;
-          transform: translateX(-50%) translateY(-5px) scaleX(1.24);
+          transform: rotate(-12deg) translateY(-4px) scale(1.28);
         }
       }
 
-      @keyframes tile-wake-ripple {
+      @keyframes tile-wake-starboard {
         0% {
           opacity: 0;
-          transform: translateX(-50%) scaleX(0.28);
+          transform: rotate(22deg) scale(0.35);
         }
         28% {
           opacity: 0.7;
-          transform: translateX(-50%) scaleX(0.92);
+          transform: rotate(18deg) translateY(-1px) scale(0.96);
         }
         100% {
           opacity: 0;
-          transform: translateX(-50%) scaleX(1.34);
+          transform: rotate(12deg) translateY(-4px) scale(1.28);
         }
       }
 
@@ -9383,6 +9387,18 @@
         return Boolean(unit?.isAircraft && unit.type !== 'helicopter');
       }
 
+      function shouldAnimateTravelForUnit(unit) {
+        if (!unit) {
+          return false;
+        }
+
+        if (unit.type === 'submarine' || unit.type === 'helicopter') {
+          return true;
+        }
+
+        return Boolean(getMoveEffectKindForUnit(unit));
+      }
+
       function getMoveAnimationDescriptors(previousState, nextState) {
         if (!previousState || !nextState) {
           return [];
@@ -9410,7 +9426,7 @@
           }
 
           const effectType = getMoveEffectKindForUnit(nextUnit);
-          if (!effectType) {
+          if (!shouldAnimateTravelForUnit(nextUnit)) {
             return;
           }
 
@@ -9440,24 +9456,26 @@
 
         let shouldRerenderImmediately = false;
         moveEffects.forEach((moveEffect) => {
-          moveEffect.path.slice(1).forEach(([row, col]) => {
-            const tileKey = getTileKey(row, col);
-            if (activeMoveTrailEffects.get(tileKey) !== moveEffect.effectType) {
-              shouldRerenderImmediately = true;
-            }
-            activeMoveTrailEffects.set(tileKey, moveEffect.effectType);
-            const existingTimer = moveTrailTimers.get(tileKey);
-            if (existingTimer) {
-              clearTimeout(existingTimer);
-            }
-            const timer = window.setTimeout(() => {
-              moveTrailTimers.delete(tileKey);
-              if (activeMoveTrailEffects.delete(tileKey) && currentGameState) {
-                renderGame(currentGameState);
+          if (moveEffect.effectType) {
+            moveEffect.path.slice(1).forEach(([row, col]) => {
+              const tileKey = getTileKey(row, col);
+              if (activeMoveTrailEffects.get(tileKey) !== moveEffect.effectType) {
+                shouldRerenderImmediately = true;
               }
-            }, 660);
-            moveTrailTimers.set(tileKey, timer);
-          });
+              activeMoveTrailEffects.set(tileKey, moveEffect.effectType);
+              const existingTimer = moveTrailTimers.get(tileKey);
+              if (existingTimer) {
+                clearTimeout(existingTimer);
+              }
+              const timer = window.setTimeout(() => {
+                moveTrailTimers.delete(tileKey);
+                if (activeMoveTrailEffects.delete(tileKey) && currentGameState) {
+                  renderGame(currentGameState);
+                }
+              }, 660);
+              moveTrailTimers.set(tileKey, timer);
+            });
+          }
 
           if (moveEffect.showJetFlare) {
             activeJetFlareUnitIds.add(moveEffect.unitId);
