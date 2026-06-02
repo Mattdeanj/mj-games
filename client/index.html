@@ -938,6 +938,31 @@
         isolation: isolate;
       }
 
+      .board-travel-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 8;
+        overflow: visible;
+      }
+
+      .traveling-unit {
+        position: absolute;
+        width: var(--tile-size);
+        height: var(--tile-size);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-50%, -50%);
+        filter: drop-shadow(0 8px 14px rgba(16, 36, 58, 0.28));
+        will-change: left, top, transform;
+      }
+
+      .traveling-unit .unit-icon,
+      .traveling-unit .unit-icon-fallback {
+        transform: scale(1.06);
+      }
+
       .board-row {
         display: grid;
         gap: 6px;
@@ -6126,6 +6151,7 @@
         triggerHitEffects(hitEffectTileKeys);
         renderGame(currentGameState);
         triggerMoveEffects(moveEffectDescriptors);
+        triggerUnitTravelAnimations(moveEffectDescriptors);
         scheduleCpuTurnIfNeeded();
       }
 
@@ -9399,6 +9425,8 @@
             effectType,
             path,
             showJetFlare: shouldShowJetFlareForUnit(nextUnit),
+            unitType: nextUnit.type,
+            owner: nextUnit.owner,
           });
         });
 
@@ -9450,6 +9478,99 @@
 
         if (shouldRerenderImmediately && currentGameState) {
           renderGame(currentGameState);
+        }
+      }
+
+      function getBoardTileCenter(row, col) {
+        const tile = boardGrid?.querySelector(`[data-tile-row="${row}"][data-tile-col="${col}"]`);
+        if (!tile || !boardGrid) {
+          return null;
+        }
+        const tileRect = tile.getBoundingClientRect();
+        const gridRect = boardGrid.getBoundingClientRect();
+        return {
+          left: (tileRect.left - gridRect.left) + (tileRect.width / 2),
+          top: (tileRect.top - gridRect.top) + (tileRect.height / 2),
+        };
+      }
+
+      function triggerUnitTravelAnimations(moveEffects) {
+        if (!moveEffects?.length || !boardGrid) {
+          return;
+        }
+
+        const layer = document.createElement('div');
+        layer.className = 'board-travel-layer';
+        boardGrid.append(layer);
+
+        let activeAnimations = 0;
+        const cleanup = () => {
+          if (layer.isConnected) {
+            layer.remove();
+          }
+        };
+
+        moveEffects.forEach((moveEffect) => {
+          const keyframes = moveEffect.path
+            .map(([row, col], index, path) => {
+              const center = getBoardTileCenter(row, col);
+              if (!center) {
+                return null;
+              }
+              return {
+                left: `${center.left}px`,
+                top: `${center.top}px`,
+                offset: path.length <= 1 ? 1 : index / (path.length - 1),
+              };
+            })
+            .filter(Boolean);
+
+          if (keyframes.length < 2) {
+            return;
+          }
+
+          const travelSprite = document.createElement('div');
+          travelSprite.className = 'traveling-unit';
+          travelSprite.append(createUnitIcon({
+            type: moveEffect.unitType,
+            owner: moveEffect.owner,
+            size: 'normal',
+            alt: UNIT_LABELS[moveEffect.unitType] || moveEffect.unitType,
+          }));
+
+          if (moveEffect.showJetFlare) {
+            const jetFlare = document.createElement('div');
+            jetFlare.className = 'jet-engine-flare';
+            travelSprite.append(jetFlare);
+          }
+
+          layer.append(travelSprite);
+          activeAnimations += 1;
+          const animation = travelSprite.animate(keyframes, {
+            duration: Math.max(280, Math.min(780, (keyframes.length - 1) * 140)),
+            easing: 'linear',
+            fill: 'forwards',
+          });
+
+          animation.addEventListener('finish', () => {
+            travelSprite.remove();
+            activeAnimations -= 1;
+            if (activeAnimations <= 0) {
+              cleanup();
+            }
+          });
+
+          animation.addEventListener('cancel', () => {
+            travelSprite.remove();
+            activeAnimations -= 1;
+            if (activeAnimations <= 0) {
+              cleanup();
+            }
+          });
+        });
+
+        if (activeAnimations <= 0) {
+          cleanup();
         }
       }
 
