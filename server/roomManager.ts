@@ -95,6 +95,7 @@ function getIslandAtCell(state: GameState, row: number, col: number): Island | n
 const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   boardLayoutMode: 'random',
   randomizeTerrain: true,
+  weatherMode: 'clear',
   objectiveMode: 'carrier_elimination',
   islandDensity: 'normal',
   openOceanStartingResources: 30,
@@ -902,6 +903,7 @@ export function normalizeGameSetupSettings(
 
   const objectiveMode =
     normalizedObjectiveMode(settings?.objectiveMode, boardLayoutMode);
+  const weatherMode = settings?.weatherMode === 'foggy' ? 'foggy' : 'clear';
   const islandDensity =
     settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
       ? settings.islandDensity
@@ -925,6 +927,7 @@ export function normalizeGameSetupSettings(
     ...(settings ?? {}),
     boardLayoutMode,
     randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
+    weatherMode,
     objectiveMode,
     islandDensity,
     openOceanStartingResources,
@@ -1355,6 +1358,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     turn: 1,
     activePlayer: 1,
     phase: 'action',
+    weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
     players: {
       1: { bank: activePlayers.includes(1) ? resolvedMapData.startingResources : 0 },

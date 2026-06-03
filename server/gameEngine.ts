@@ -1218,6 +1218,87 @@ export function getTileUnits(state: GameState, row: number, col: number): Unit[]
   );
 }
 
+function getTeamIdForOwner(state: GameState, owner: UnitOwner): number | null {
+  if (!isPlayerNumber(owner)) {
+    return null;
+  }
+
+  return state.teams?.[owner] ?? owner;
+}
+
+function areOwnersAllied(state: GameState, ownerA: UnitOwner, ownerB: UnitOwner): boolean {
+  if (ownerA === ownerB) {
+    return true;
+  }
+
+  if (!isPlayerNumber(ownerA) || !isPlayerNumber(ownerB)) {
+    return false;
+  }
+
+  return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
+}
+
+function getTeamMembersForOwner(state: GameState, owner: UnitOwner): PlayerNumber[] {
+  if (!isPlayerNumber(owner)) {
+    return [];
+  }
+
+  const teamId = getTeamIdForOwner(state, owner);
+  return ([1, 2, 3, 4] as PlayerNumber[]).filter(
+    (playerNumber) => state.players[playerNumber] && getTeamIdForOwner(state, playerNumber) === teamId,
+  );
+}
+
+function isFogWeather(state: GameState): boolean {
+  return state.weatherMode === 'foggy';
+}
+
+function getFogRevealTileKeysForOwner(state: GameState, owner: UnitOwner): Set<string> {
+  const revealed = new Set<string>();
+  const teamMembers = getTeamMembersForOwner(state, owner);
+  if (!isFogWeather(state) || teamMembers.length === 0) {
+    return revealed;
+  }
+
+  state.units.forEach((unit) => {
+    if (
+      !teamMembers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)) ||
+      unit.hp <= 0 ||
+      unit.dockedOnCarrierId ||
+      unit.transportedByUnitId ||
+      unit.type === 'mine' ||
+      unit.type === 'flag_bridge'
+    ) {
+      return;
+    }
+
+    for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
+      for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+        const row = unit.row + rowDelta;
+        const col = unit.col + colDelta;
+        if (row < 0 || col < 0 || row >= state.grid.length || col >= state.grid[0].length) {
+          continue;
+        }
+        revealed.add(`${row},${col}`);
+      }
+    }
+  });
+
+  return revealed;
+}
+
+function isUnitVisibleToOwner(state: GameState, owner: UnitOwner, unit: Unit): boolean {
+  if (!isFogWeather(state)) {
+    return true;
+  }
+
+  if (areOwnersAllied(state, owner, unit.owner)) {
+    return true;
+  }
+
+  return getFogRevealTileKeysForOwner(state, owner).has(`${unit.row},${unit.col}`);
+}
+
 export function getDockedAircraftForCarrier(state: GameState, carrierId: string): Unit[] {
   return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
 }
@@ -1365,7 +1446,7 @@ function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
   return (rule?.range ?? 0) + rangeAura;
 }
 
-export function canTargetUnit(attacker: Unit, target: Unit): boolean {
+export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): boolean {
   const rule = unitRules[attacker.type];
   const targetRule = unitRules[target.type];
 
@@ -1378,6 +1459,10 @@ export function canTargetUnit(attacker: Unit, target: Unit): boolean {
   }
 
   if (target.type === 'submarine' && target.submerged) {
+    return false;
+  }
+
+  if (state && !isUnitVisibleToOwner(state, attacker.owner, target)) {
     return false;
   }
 
@@ -1423,7 +1508,7 @@ export function canAttackTarget(attacker: Unit, target: Unit, state: GameState):
   if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
     return false;
   }
-  return canTargetUnit(attacker, target) && !isDockProtectedByTower(target, state);
+  return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
 }
 
 function getAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
@@ -1582,6 +1667,10 @@ function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): b
     return false;
   }
 
+  if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+    return false;
+  }
+
   return isStraightLineTorpedoShot(attacker, target, state);
 }
 
@@ -1597,6 +1686,10 @@ function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): 
     target.type === 'iceberg' ||
     target.dockedOnCarrierId
   ) {
+    return false;
+  }
+
+  if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
     return false;
   }
 

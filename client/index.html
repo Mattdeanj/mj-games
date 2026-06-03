@@ -1001,6 +1001,32 @@
         z-index: 2;
       }
 
+      .tile::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 1;
+      }
+
+      .tile.weather-foggy::before {
+        opacity: 1;
+        background:
+          radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.18), transparent 34%),
+          radial-gradient(circle at 74% 68%, rgba(255, 255, 255, 0.12), transparent 30%),
+          linear-gradient(180deg, rgba(214, 226, 235, 0.12), rgba(172, 191, 205, 0.1));
+      }
+
+      .tile.weather-fog-hidden::before {
+        opacity: 1;
+        background:
+          radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.24), transparent 32%),
+          radial-gradient(circle at 72% 70%, rgba(255, 255, 255, 0.16), transparent 30%),
+          linear-gradient(180deg, rgba(214, 226, 235, 0.34), rgba(168, 187, 202, 0.28));
+      }
+
       .tile.water {
         --tile-base-background: linear-gradient(180deg, #3d82c8 0%, var(--water) 100%);
         background: linear-gradient(180deg, #3d82c8 0%, var(--water) 100%);
@@ -3019,6 +3045,26 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
+                    <strong>Weather</strong>
+                    <span>Clear keeps normal visibility. Foggy hides enemy units and harbors unless an allied piece is adjacent.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="weather-mode-clear">
+                      <input id="weather-mode-clear" type="radio" name="weather-mode" value="clear" />
+                      <span class="layout-option-copy">
+                        <strong>Clear</strong>
+                        <small>Normal visibility across the whole map.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="weather-mode-foggy">
+                      <input id="weather-mode-foggy" type="radio" name="weather-mode" value="foggy" />
+                      <span class="layout-option-copy">
+                        <strong>Foggy</strong>
+                        <small>Enemy units and harbors stay hidden until an allied piece gets adjacent.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
                     <strong>Step 3: Player Count</strong>
                     <span>Phase 1 adds local hot-seat support for up to four players.</span>
                   </div>
@@ -3678,6 +3724,8 @@
       const arcticDensityDenseRadio = document.getElementById('arctic-density-dense');
       const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
+      const weatherModeClearRadio = document.getElementById('weather-mode-clear');
+      const weatherModeFoggyRadio = document.getElementById('weather-mode-foggy');
       const openOceanResourceControls = document.getElementById('open-ocean-resource-controls');
       const arcticResourceControls = document.getElementById('arctic-resource-controls');
       const openOceanStart10Radio = document.getElementById('open-ocean-start-10');
@@ -3886,6 +3934,7 @@
       const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
         boardLayoutMode: 'random',
         randomizeTerrain: true,
+        weatherMode: 'clear',
         objectiveMode: 'carrier_elimination',
         islandDensity: 'normal',
         openOceanStartingResources: 30,
@@ -4193,6 +4242,89 @@
         return getPlayerNumbersFromState(state).filter((playerNumber) => getTeamIdForOwner(state, playerNumber) === teamId);
       }
 
+      function isFogWeather(state) {
+        return state?.weatherMode === 'foggy';
+      }
+
+      function getVisibilityPerspectiveAnchor(state) {
+        if (!state) {
+          return null;
+        }
+
+        if (isLocalMode()) {
+          if (localControlledPlayerNumbers.includes(state.activePlayer)) {
+            return state.activePlayer;
+          }
+          return localPlayerNumber || localControlledPlayerNumbers[0] || null;
+        }
+
+        if (localControlledPlayerNumbers.includes(state.activePlayer)) {
+          return state.activePlayer;
+        }
+
+        return localPlayerNumber || localControlledPlayerNumbers[0] || null;
+      }
+
+      function getVisibilityPerspectivePlayers(state) {
+        const anchor = getVisibilityPerspectiveAnchor(state);
+        return anchor ? getTeamMembersForOwner(state, anchor) : [];
+      }
+
+      function getFogRevealTileKeysForPlayers(state, viewerPlayers) {
+        const revealed = new Set();
+        if (!state || !Array.isArray(viewerPlayers) || viewerPlayers.length === 0) {
+          return revealed;
+        }
+
+        state.units.forEach((unit) => {
+          if (
+            !viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)) ||
+            unit.hp <= 0 ||
+            unit.dockedOnCarrierId ||
+            unit.transportedByUnitId ||
+            unit.type === 'mine' ||
+            unit.type === 'flag_bridge'
+          ) {
+            return;
+          }
+
+          for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
+            for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+              const row = unit.row + rowDelta;
+              const col = unit.col + colDelta;
+              if (!state.grid?.[row] || typeof state.grid[row][col] === 'undefined') {
+                continue;
+              }
+              revealed.add(getTileKey(row, col));
+            }
+          }
+        });
+
+        return revealed;
+      }
+
+      function isUnitVisibleToPlayers(state, unit, viewerPlayers) {
+        if (!unit) {
+          return false;
+        }
+
+        if (!isFogWeather(state)) {
+          return true;
+        }
+
+        if (viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner))) {
+          return true;
+        }
+
+        const revealed = getFogRevealTileKeysForPlayers(state, viewerPlayers);
+        return revealed.has(getTileKey(unit.row, unit.col));
+      }
+
+      function isUnitVisibleToOwner(state, owner, unit) {
+        const viewerPlayers = getTeamMembersForOwner(state, owner);
+        return isUnitVisibleToPlayers(state, unit, viewerPlayers);
+      }
+
       function getWinningTeamLabel(state, owner) {
         const members = getTeamMembersForOwner(state, owner);
         if (members.length <= 1) {
@@ -4242,6 +4374,7 @@
               : 'random';
         const objectiveMode =
           gameSetupObjectiveMode(settings?.objectiveMode, boardLayoutMode);
+        const weatherMode = settings?.weatherMode === 'foggy' ? 'foggy' : 'clear';
         const opponentType = settings?.opponentType === 'cpu' ? 'cpu' : 'human';
         const cpuDifficulty =
           settings?.cpuDifficulty === 'easy' || settings?.cpuDifficulty === 'hard'
@@ -4277,6 +4410,7 @@
           ...DEFAULT_GAME_SETUP_SETTINGS,
           boardLayoutMode,
           randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
+          weatherMode,
           objectiveMode,
           islandDensity,
           openOceanStartingResources,
@@ -5132,6 +5266,8 @@
         arcticDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
+        weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy';
+        weatherModeFoggyRadio.checked = gameSetupSettings.weatherMode === 'foggy';
         openOceanStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
         openOceanStart20Radio.checked = gameSetupSettings.openOceanStartingResources === 20;
         openOceanStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
@@ -5983,6 +6119,7 @@
           turn: 1,
           activePlayer: 1,
           phase: 'action',
+          weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
           teamMode: getNormalizedLocalTeamMode(settings),
           teams: getLocalTeamAssignmentsForSettings(settings),
@@ -6985,6 +7122,15 @@
         syncLobbySettingsForm();
       }
 
+      function applyWeatherModeSetting(weatherMode) {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          weatherMode,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+      }
+
       function applyObjectiveMode(mode) {
         gameSetupSettings = normalizeGameSetupSettings({
           ...gameSetupSettings,
@@ -7531,6 +7677,10 @@
           return false;
         }
 
+        if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+          return false;
+        }
+
         return isStraightLineTorpedoShot(attacker, target, state);
       }
 
@@ -7546,6 +7696,10 @@
           target.type === 'iceberg' ||
           target.dockedOnCarrierId
         ) {
+          return false;
+        }
+
+        if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
           return false;
         }
 
@@ -8052,15 +8206,19 @@
       }
 
       function getTilePickerUnits(state, row, col) {
-        const visibleUnits = getTileUnits(state, row, col).filter(
-          (unit) => unit.type !== 'flag_bridge' || unit.owner !== localPlayerNumber,
-        );
+        const viewerPlayers = getVisibilityPerspectivePlayers(state);
+        const visibleUnits = getTileUnits(state, row, col).filter((unit) => {
+          if (unit.type === 'flag_bridge' && viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner))) {
+            return false;
+          }
+          return isUnitVisibleToPlayers(state, unit, viewerPlayers);
+        });
         const dockedAircraft = state.units.filter(
           (unit) =>
             unit.dockedOnCarrierId &&
             unit.row === row &&
             unit.col === col &&
-            unit.owner === localPlayerNumber,
+            viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)),
         );
         const transportedMarines = state.units.filter(
           (unit) =>
@@ -8068,7 +8226,7 @@
             unit.transportedByUnitId &&
             unit.row === row &&
             unit.col === col &&
-            unit.owner === localPlayerNumber,
+            viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)),
         );
         const transportedSeals = state.units.filter(
           (unit) =>
@@ -8076,7 +8234,7 @@
             unit.transportedByUnitId &&
             unit.row === row &&
             unit.col === col &&
-            unit.owner === localPlayerNumber,
+            viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)),
         );
         return [...visibleUnits, ...dockedAircraft, ...transportedMarines, ...transportedSeals];
       }
@@ -8396,17 +8554,17 @@
           return getUnitAttackDice(unit) > 0 && !unit.attackedThisTurn;
         }
 
-        function canTargetUnit(attacker, target, state = currentGameState) {
+      function canTargetUnit(attacker, target, state = currentGameState) {
         const rule = currentUnitRules?.[attacker.type];
         const targetRule = currentUnitRules?.[target.type];
 
-          if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
-            return false;
-          }
+        if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
+          return false;
+        }
 
-          if (attacker.type === 'iceberg' || target.type === 'iceberg' || target.type === 'mine') {
-            return false;
-          }
+        if (attacker.type === 'iceberg' || target.type === 'iceberg' || target.type === 'mine') {
+          return false;
+        }
 
         if (target.dockedOnCarrierId || target.transportedByUnitId) {
           return false;
@@ -8420,21 +8578,25 @@
           return false;
         }
 
+        if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+          return false;
+        }
+
         if (target.isAircraft && rule?.canAttackAir === false) {
           return false;
-          }
-
-          if (targetRule?.stealthAdjacentOnly) {
-            if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
-              return false;
-            }
-            if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
-              return false;
-            }
-          }
-
-          return true;
         }
+
+        if (targetRule?.stealthAdjacentOnly) {
+          if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
+            return false;
+          }
+          if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
+            return false;
+          }
+        }
+
+        return true;
+      }
 
         function isDockProtectedByTower(target, state) {
           if (target.type !== 'dock') {
@@ -9399,6 +9561,19 @@
         return Boolean(getMoveEffectKindForUnit(unit));
       }
 
+      function canViewerSeeMoveAnimation(state, moveEffect) {
+        if (!moveEffect) {
+          return false;
+        }
+
+        if (!isFogWeather(state)) {
+          return true;
+        }
+
+        const viewerPlayers = getVisibilityPerspectivePlayers(state);
+        return viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, moveEffect.owner));
+      }
+
       function getMoveAnimationDescriptors(previousState, nextState) {
         if (!previousState || !nextState) {
           return [];
@@ -9456,6 +9631,10 @@
 
         let shouldRerenderImmediately = false;
         moveEffects.forEach((moveEffect) => {
+          if (!canViewerSeeMoveAnimation(currentGameState, moveEffect)) {
+            return;
+          }
+
           if (moveEffect.effectType) {
             moveEffect.path.slice(1).forEach(([row, col]) => {
               const tileKey = getTileKey(row, col);
@@ -9529,6 +9708,10 @@
         };
 
         moveEffects.forEach((moveEffect) => {
+          if (!canViewerSeeMoveAnimation(currentGameState, moveEffect)) {
+            return;
+          }
+
           const keyframes = moveEffect.path
             .map(([row, col], index, path) => {
               const center = getBoardTileCenter(row, col);
@@ -14675,6 +14858,8 @@
         const gridSize = state.grid.length;
         const isWorldMap = isWorldMapState(state);
         const selectionModel = getSelectionModel(state);
+        const viewerPlayers = getVisibilityPerspectivePlayers(state);
+        const fogRevealedTileKeys = getFogRevealTileKeysForPlayers(state, viewerPlayers);
         const capturableIslandKeys = new Set(
           getCapturableIslandsForUnit(selectionModel.selectedUnit, state).flatMap((island) =>
             getIslandCells(island).map((cell) => getTileKey(cell.row, cell.col)),
@@ -14712,6 +14897,7 @@
             const tilePickerUnits = getTilePickerUnits(state, rowIndex, colIndex);
             const island = getIslandAtCell(state, rowIndex, colIndex);
             const tileKey = `${rowIndex},${colIndex}`;
+            const tileRevealed = !isFogWeather(state) || fogRevealedTileKeys.has(tileKey);
             const shipyardOwner = shipyardLookup.get(tileKey);
             const flag = flagLookup.get(tileKey);
             const tileSelected =
@@ -14731,6 +14917,12 @@
             const isSealTarget = sealTargetKeys.has(tileKey);
 
             tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
+            if (isFogWeather(state)) {
+              tile.classList.add('weather-foggy');
+              if (!tileRevealed) {
+                tile.classList.add('weather-fog-hidden');
+              }
+            }
             if (island?.isFrozen && !isArcticHillIsland(state, island)) {
               tile.classList.add('frozen-island');
             }
@@ -14875,7 +15067,15 @@
               markers.append(marker);
             }
 
-            if (flag) {
+            const canShowFlagMarker =
+              flag &&
+              (
+                !isFogWeather(state) ||
+                !flag.carriedByUnitId ||
+                tileRevealed ||
+                viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, flag.owner))
+              );
+            if (canShowFlagMarker) {
               const flagMarker = document.createElement('span');
               flagMarker.className = 'marker';
               flagMarker.textContent = flag.carriedByUnitId
@@ -14922,8 +15122,10 @@
               const towerUnit = state.units.find(
                 (unit) => unit.type === 'tower' && unit.row === rowIndex && unit.col === colIndex && unit.hp > 0,
               ) || null;
+              const dockVisible = dockUnit && isUnitVisibleToPlayers(state, dockUnit, viewerPlayers);
+              const towerVisible = towerUnit && isUnitVisibleToPlayers(state, towerUnit, viewerPlayers);
 
-              if (island.hasDock) {
+              if (island.hasDock && dockVisible) {
                 const dockChip = document.createElement('div');
                 dockChip.className = 'tile-structure-chip tile-structure-chip-dock';
                 const dockIcon = createUnitIcon({
@@ -14942,7 +15144,7 @@
                 structureArea.append(dockChip);
               }
 
-              if (island.hasTower) {
+              if (island.hasTower && towerVisible) {
                 const towerChip = document.createElement('div');
                 towerChip.className = 'tile-structure-chip tile-structure-chip-tower';
                 const towerIcon = createUnitIcon({
@@ -14961,10 +15163,14 @@
                 structureArea.append(towerChip);
               }
 
-              tile.append(structureArea);
+              if (structureArea.childElementCount > 0) {
+                tile.append(structureArea);
+              }
             }
 
-            const mineUnit = tileUnits.find((unit) => unit.type === 'mine');
+            const mineUnit = tileUnits.find(
+              (unit) => unit.type === 'mine' && isUnitVisibleToPlayers(state, unit, viewerPlayers),
+            );
             if (mineUnit) {
               const mineArea = document.createElement('div');
               mineArea.className = 'tile-mine-area';
@@ -14984,7 +15190,12 @@
 
             const unitArea = document.createElement('div');
             unitArea.className = 'tile-unit-area';
-            const displayUnits = tileUnits.filter((unit) => !getUnitRule(unit).isStructure && unit.type !== 'mine');
+            const displayUnits = tileUnits.filter(
+              (unit) =>
+                !getUnitRule(unit).isStructure &&
+                unit.type !== 'mine' &&
+                isUnitVisibleToPlayers(state, unit, viewerPlayers),
+            );
 
             if (displayUnits.length === 1) {
               const [unit] = displayUnits;
@@ -15923,6 +16134,18 @@
       boardLayoutCustomRadio.addEventListener('change', () => {
         if (boardLayoutCustomRadio.checked) {
           applyBoardLayoutMode('custom');
+        }
+      });
+
+      weatherModeClearRadio.addEventListener('change', () => {
+        if (weatherModeClearRadio.checked) {
+          applyWeatherModeSetting('clear');
+        }
+      });
+
+      weatherModeFoggyRadio.addEventListener('change', () => {
+        if (weatherModeFoggyRadio.checked) {
+          applyWeatherModeSetting('foggy');
         }
       });
 

@@ -98,6 +98,7 @@ export interface GameState {
   turn: number;
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
+  weatherMode?: 'clear' | 'foggy';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
   players: PlayerBankRecord;
   units: Unit[];
@@ -168,6 +169,7 @@ export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | '
 export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
+  weatherMode?: 'clear' | 'foggy';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
   islandDensity?: 'scarce' | 'normal' | 'dense';
   openOceanStartingResources?: 10 | 20 | 30 | 40 | 50;
