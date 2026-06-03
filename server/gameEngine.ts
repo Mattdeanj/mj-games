@@ -245,12 +245,35 @@ function isPirateKillerMode(state: GameState): boolean {
   return state.objectiveMode === 'pirate_killer';
 }
 
+function isZombieMode(state: GameState): boolean {
+  return (
+    state.objectiveMode === 'zombie' &&
+    (state.zombiePlayer === 1 || state.zombiePlayer === 2 || state.zombiePlayer === 3 || state.zombiePlayer === 4)
+  );
+}
+
 function isFlagObjectiveMode(state: GameState): boolean {
   return isCaptureFlagMode(state) || isSmearEngineerMode(state);
 }
 
 function isKingOfTheHillMode(state: GameState): boolean {
   return state.objectiveMode === 'king_of_hill';
+}
+
+function isZombieOwner(state: GameState, owner: UnitOwner): owner is PlayerNumber {
+  return isZombieMode(state) && owner === state.zombiePlayer;
+}
+
+function canZombieInfectUnit(unit: Unit): boolean {
+  return (
+    isPlayerNumber(unit.owner) &&
+    unit.type !== 'dock' &&
+    unit.type !== 'tower' &&
+    unit.type !== 'flag_bridge' &&
+    unit.type !== 'mine' &&
+    unit.type !== 'iceberg' &&
+    unit.type !== 'pirate'
+  );
 }
 
 function isMarineCoastalWaterTile(state: GameState, row: number, col: number): boolean {
@@ -839,6 +862,70 @@ function clearSealTransportLink(state: GameState, seal: Unit): void {
     transport.carryingSealTeamId = undefined;
   }
   seal.transportedByUnitId = undefined;
+}
+
+function releaseFlagFromUnit(state: GameState, unit: Unit): void {
+  if (!unit.carryingFlagOwner || !state.flags) {
+    return;
+  }
+
+  const flag = state.flags.find((candidate) => candidate.carriedByUnitId === unit.id);
+  if (flag) {
+    flag.carriedByUnitId = undefined;
+    flag.row = unit.row;
+    flag.col = unit.col;
+  }
+  unit.carryingFlagOwner = undefined;
+}
+
+function infectUnitAndAttachments(state: GameState, unit: Unit, newOwner: PlayerNumber): void {
+  const queue = [unit.id];
+  const visited = new Set<string>();
+
+  while (queue.length > 0) {
+    const currentId = queue.shift();
+    if (!currentId || visited.has(currentId)) {
+      continue;
+    }
+    visited.add(currentId);
+    const currentUnit = state.units.find((candidate) => candidate.id === currentId);
+    if (!currentUnit) {
+      continue;
+    }
+
+    releaseFlagFromUnit(state, currentUnit);
+    currentUnit.owner = newOwner;
+    currentUnit.hp = currentUnit.maxHp;
+    currentUnit.cargo = 0;
+    currentUnit.submerged = false;
+    currentUnit.hasActed = true;
+    currentUnit.movedThisTurn = true;
+    currentUnit.attackedThisTurn = true;
+    currentUnit.repairedThisTurn = false;
+    currentUnit.remainingMove = undefined;
+    currentUnit.aircraftActionStage = undefined;
+    currentUnit.aircraftActionsUsed = 0;
+    currentUnit.convoyAttackBonus = false;
+
+    state.units.forEach((candidate) => {
+      if (
+        candidate.dockedOnCarrierId === currentId ||
+        candidate.transportedByUnitId === currentId ||
+        candidate.bridgeForUnitId === currentId
+      ) {
+        queue.push(candidate.id);
+      }
+    });
+  }
+}
+
+function infectTargetIfZombieKill(state: GameState, attacker: Unit | undefined, target: Unit): boolean {
+  if (!attacker || !isZombieOwner(state, attacker.owner) || target.hp > 0 || !canZombieInfectUnit(target)) {
+    return false;
+  }
+
+  infectUnitAndAttachments(state, target, attacker.owner);
+  return true;
 }
 
 function resolveSealPickup(state: GameState, movedUnits: Unit[]): void {
@@ -1478,6 +1565,9 @@ export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): 
       return false;
     }
   }
+  if (state && isZombieOwner(state, attacker.owner) && manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+    return false;
+  }
   return true;
 }
 
@@ -1655,6 +1745,10 @@ function isStraightLineTorpedoShot(attacker: Unit, target: Unit, state: GameStat
 }
 
 function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): boolean {
+  if (isZombieOwner(state, attacker.owner) && manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+    return false;
+  }
+
   if (
     target.owner === attacker.owner ||
     target.isAircraft ||
@@ -1675,6 +1769,10 @@ function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): b
 }
 
 function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): boolean {
+  if (isZombieOwner(state, attacker.owner) && manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+    return false;
+  }
+
   if (
     !target ||
     target.owner === attacker.owner ||
@@ -2342,6 +2440,29 @@ function updateWinner(state: GameState): void {
     return;
   }
 
+  if (isZombieMode(state)) {
+    const zombiePlayer = state.zombiePlayer;
+    if (!(zombiePlayer === 1 || zombiePlayer === 2 || zombiePlayer === 3 || zombiePlayer === 4)) {
+      state.winner = null;
+      return;
+    }
+
+    const zombieFleetAlive = state.units.some(
+      (unit) => unit.owner === zombiePlayer && (isNavalShipType(unit) || unit.isAircraft),
+    );
+    if (!zombieFleetAlive) {
+      const survivingHumans = playerNumbers.filter((playerNumber) => playerNumber !== zombiePlayer);
+      state.winner = survivingHumans[0] ?? null;
+      return;
+    }
+
+    const nonZombieShipsRemaining = state.units.some(
+      (unit) => unit.owner !== zombiePlayer && isPlayerNumber(unit.owner) && isNavalShipType(unit),
+    );
+    state.winner = nonZombieShipsRemaining ? null : zombiePlayer;
+    return;
+  }
+
   const survivingPlayers = playerNumbers.filter((playerNumber) =>
     state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
   );
@@ -2383,6 +2504,7 @@ export function resolveAttack(
   const requestedAttackMode = primaryAttacker.type === 'battleship'
     ? getResolvedBattleshipAttackMode(attackMode)
     : 'unit';
+  let primaryTargetInfected = false;
 
   if (primaryAttacker.type === 'battleship' && requestedAttackMode !== 'unit') {
     const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);
@@ -2391,19 +2513,32 @@ export function resolveAttack(
       `Player ${primaryAttacker.owner} used ${requestedAttackMode} targeting with ${primaryAttacker.type}.`,
     );
     modeTargets.forEach((modeTarget, index) => {
-      if (modeTarget.hp > 0) {
+      if (modeTarget.hp > 0 && modeTarget.owner !== primaryAttacker.owner) {
+        const originalOwner = modeTarget.owner;
         applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
+        const infected = infectTargetIfZombieKill(nextState, primaryAttacker, modeTarget);
+        if (infected && modeTarget.id === target.id) {
+          primaryTargetInfected = true;
+        }
+        if (infected) {
+          nextState.log.push(`Player ${primaryAttacker.owner} infected Player ${originalOwner} ${modeTarget.type}.`);
+        }
       }
     });
     for (let extraIndex = 0; extraIndex < extraPrimaryDie; extraIndex += 1) {
       const refreshedPrimaryTarget = nextState.units.find((unit) => unit.id === target.id);
-      if (refreshedPrimaryTarget && refreshedPrimaryTarget.hp > 0) {
+      if (refreshedPrimaryTarget && refreshedPrimaryTarget.hp > 0 && refreshedPrimaryTarget.owner !== primaryAttacker.owner) {
+        const originalOwner = refreshedPrimaryTarget.owner;
         applySingleDieAttackToTarget(
           nextState,
           primaryAttacker,
           refreshedPrimaryTarget,
           extraPrimaryDie === 1 ? 'Admiral bonus die' : `Admiral bonus die ${extraIndex + 1}`,
         );
+        if (infectTargetIfZombieKill(nextState, primaryAttacker, refreshedPrimaryTarget)) {
+          primaryTargetInfected = true;
+          nextState.log.push(`Player ${primaryAttacker.owner} infected Player ${originalOwner} ${refreshedPrimaryTarget.type}.`);
+        }
       }
     }
   } else if (primaryAttacker.type === 'stealth_bomber') {
@@ -2412,8 +2547,16 @@ export function resolveAttack(
       `Player ${primaryAttacker.owner} used convoy bombing with ${primaryAttacker.type}.`,
     );
     modeTargets.forEach((modeTarget, index) => {
-      if (modeTarget.hp > 0) {
+      if (modeTarget.hp > 0 && modeTarget.owner !== primaryAttacker.owner) {
+        const originalOwner = modeTarget.owner;
         applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
+        const infected = infectTargetIfZombieKill(nextState, primaryAttacker, modeTarget);
+        if (infected && modeTarget.id === target.id) {
+          primaryTargetInfected = true;
+        }
+        if (infected) {
+          nextState.log.push(`Player ${primaryAttacker.owner} infected Player ${originalOwner} ${modeTarget.type}.`);
+        }
       }
     });
   } else {
@@ -2462,11 +2605,16 @@ export function resolveAttack(
       target.hp -= damageForTarget;
     }
 
+    const originalOwner = target.owner;
+    primaryTargetInfected = infectTargetIfZombieKill(nextState, primaryAttacker, target);
+
     nextState.log.push(
-      `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+      primaryTargetInfected
+        ? `Player ${primaryAttacker.owner} ${primaryAttacker.type} infected Player ${originalOwner} ${target.type}.`
+        : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
     );
 
-    if (target.hp <= 0) {
+    if (target.hp <= 0 && !primaryTargetInfected) {
       nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
     }
   }
@@ -2491,6 +2639,7 @@ export function resolveAttack(
   );
   const noCounterattack =
     !survivingTarget ||
+    primaryTargetInfected ||
     !canUnitCounterattackAgainst(target, primaryAttacker) ||
     !canCounterattack;
 
@@ -2618,11 +2767,16 @@ export function fireTorpedo(attackerId: string, targetId: string, state: GameSta
     target.hp -= damageForTarget;
   }
 
+  const originalOwner = target.owner;
+  const infectionOccurred = infectTargetIfZombieKill(nextState, attacker, target);
+
   nextState.log.push(
-    `Player ${attacker.owner} ${attacker.type} torpedoed Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+    infectionOccurred
+      ? `Player ${attacker.owner} ${attacker.type} infected Player ${originalOwner} ${target.type} with a torpedo strike.`
+      : `Player ${attacker.owner} ${attacker.type} torpedoed Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
   );
 
-  if (target.hp <= 0) {
+  if (target.hp <= 0 && !infectionOccurred) {
     nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
   }
 
@@ -2696,11 +2850,16 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
     target.hp -= damageForTarget;
   }
 
+  const originalOwner = target.owner;
+  const infectionOccurred = infectTargetIfZombieKill(nextState, attacker, target);
+
   nextState.log.push(
-    `Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} with a Tomahawk for ${damageForTarget} damage.`,
+    infectionOccurred
+      ? `Player ${attacker.owner} ${attacker.type} infected Player ${originalOwner} ${target.type} with a Tomahawk strike.`
+      : `Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} with a Tomahawk for ${damageForTarget} damage.`,
   );
 
-  if (target.hp <= 0) {
+  if (target.hp <= 0 && !infectionOccurred) {
     nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
   }
 

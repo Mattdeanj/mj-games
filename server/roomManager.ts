@@ -102,6 +102,7 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   customIslandCells: [],
   localPlayerCount: 2,
   localTeamMode: 'ffa',
+  playerStartingResources: {},
 };
 
 function isArcticMode(settings?: Partial<GameSetupSettings> | null): boolean {
@@ -260,6 +261,30 @@ function getConfiguredPlayerCount(settings?: Partial<GameSetupSettings> | null):
 
 function getConfiguredPlayers(settings?: Partial<GameSetupSettings> | null): PlayerNumber[] {
   return [1, 2, 3, 4].slice(0, getConfiguredPlayerCount(settings)) as PlayerNumber[];
+}
+
+function getDefaultStartingResourcesForSettings(settings?: Partial<GameSetupSettings> | null): number {
+  const boardLayoutMode = settings?.boardLayoutMode;
+  if (boardLayoutMode === 'open_ocean' || boardLayoutMode === 'arctic') {
+    return settings?.openOceanStartingResources ?? 30;
+  }
+  return mapData.startingResources ?? 30;
+}
+
+function getNormalizedPlayerStartingResources(
+  settings?: Partial<GameSetupSettings> | null,
+): Partial<Record<PlayerNumber, number>> {
+  const defaultAmount = getDefaultStartingResourcesForSettings(settings);
+  const source = settings?.playerStartingResources ?? {};
+  const result: Partial<Record<PlayerNumber, number>> = {};
+
+  getConfiguredPlayers(settings).forEach((playerNumber) => {
+    const requested = Number(source[playerNumber]);
+    result[playerNumber] =
+      Number.isFinite(requested) && requested >= 0 ? Math.round(requested) : defaultAmount;
+  });
+
+  return result;
 }
 
 function getDefaultSeatModes(
@@ -921,6 +946,10 @@ export function normalizeGameSetupSettings(
     ? settings.localTeamMode
     : 'ffa';
   const seatModes = normalizeSeatModes({ ...(settings ?? {}), localPlayerCount });
+  const playerStartingResources = getNormalizedPlayerStartingResources({
+    ...(settings ?? {}),
+    localPlayerCount,
+  });
 
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
@@ -935,18 +964,20 @@ export function normalizeGameSetupSettings(
     localPlayerCount,
     localTeamMode,
     seatModes,
+    playerStartingResources,
   };
 }
 
 function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
-): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' {
+): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' {
   if (
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||
     objectiveMode === 'smear_engineer' ||
-    objectiveMode === 'pirate_killer'
+    objectiveMode === 'pirate_killer' ||
+    objectiveMode === 'zombie'
   ) {
     return objectiveMode;
   }
@@ -1318,6 +1349,11 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     normalizedSettings,
   );
   const activePlayers = getConfiguredPlayers(normalizedSettings);
+  const zombiePlayer =
+    normalizedSettings.objectiveMode === 'zombie'
+      ? activePlayers[activePlayers.length - 1] ?? 2
+      : null;
+  const playerStartingResources = getNormalizedPlayerStartingResources(normalizedSettings);
   const units: Unit[] = [];
   const grid = Array.from({ length: resolvedMapData.gridSize }, () =>
     Array.from({ length: resolvedMapData.gridSize }, () => 0),
@@ -1360,11 +1396,12 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     phase: 'action',
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
+    zombiePlayer,
     players: {
-      1: { bank: activePlayers.includes(1) ? resolvedMapData.startingResources : 0 },
-      2: { bank: activePlayers.includes(2) ? resolvedMapData.startingResources : 0 },
-      3: { bank: activePlayers.includes(3) ? resolvedMapData.startingResources : 0 },
-      4: { bank: activePlayers.includes(4) ? resolvedMapData.startingResources : 0 },
+      1: { bank: activePlayers.includes(1) ? (playerStartingResources[1] ?? resolvedMapData.startingResources) : 0 },
+      2: { bank: activePlayers.includes(2) ? (playerStartingResources[2] ?? resolvedMapData.startingResources) : 0 },
+      3: { bank: activePlayers.includes(3) ? (playerStartingResources[3] ?? resolvedMapData.startingResources) : 0 },
+      4: { bank: activePlayers.includes(4) ? (playerStartingResources[4] ?? resolvedMapData.startingResources) : 0 },
     },
     units,
     islands,
@@ -1387,6 +1424,10 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     log: [],
     winner: null,
   };
+
+  if (zombiePlayer) {
+    state.log.push(`Player ${zombiePlayer} begins the match as the zombie fleet.`);
+  }
 
   const addStartingForce = (
     owner: PlayerNumber,

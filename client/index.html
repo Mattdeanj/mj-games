@@ -2875,6 +2875,13 @@
                         <small>A roaming pirate ship appears each turn on open water. Destroy pirate ships to earn points. First to 10 wins.</small>
                       </span>
                     </label>
+                    <label class="layout-option" for="objective-mode-zombie">
+                      <input id="objective-mode-zombie" type="radio" name="objective-mode" value="zombie" />
+                      <span class="layout-option-copy">
+                        <strong>Zombie Fleet</strong>
+                        <small>The last player starts infected. Zombies convert destroyed enemy units and win by infecting the last enemy ship.</small>
+                      </span>
+                    </label>
                   </div>
                   <div class="settings-choice-divider">
                     <strong>Step 2: Choose a Map</strong>
@@ -3096,38 +3103,69 @@
                     <span>Choose which seats stay on this device, wait for remote players, or run as CPUs.</span>
                   </div>
                   <div id="online-seat-mode-controls" class="layout-option-list">
+                    <label class="layout-option" for="player-1-starting-resources">
+                      <span class="layout-option-copy">
+                        <strong>Player 1 Seat</strong>
+                        <small>Black fleet stays on this device. Adjust its starting materials if you want a handicap or boost.</small>
+                      </span>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span class="marker team-black" style="white-space:nowrap;">This Device</span>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-1-starting-resources" data-player-starting-resources="1" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
+                    </label>
                     <label class="layout-option" for="online-seat-2-mode">
                       <span class="layout-option-copy">
                         <strong>Player 2 Seat</strong>
                         <small>Choose how the Grey fleet is controlled in online rooms.</small>
                       </span>
-                      <select id="online-seat-2-mode" data-seat-mode-select="2">
-                        <option value="online">Remote Player</option>
-                        <option value="host">This Device</option>
-                        <option value="cpu">CPU</option>
-                      </select>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <select id="online-seat-2-mode" data-seat-mode-select="2">
+                          <option value="online">Remote Player</option>
+                          <option value="host">This Device</option>
+                          <option value="cpu">CPU</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-2-starting-resources" data-player-starting-resources="2" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
                     </label>
                     <label class="layout-option" for="online-seat-3-mode">
                       <span class="layout-option-copy">
                         <strong>Player 3 Seat</strong>
                         <small>Choose how the Green fleet is controlled in online rooms.</small>
                       </span>
-                      <select id="online-seat-3-mode" data-seat-mode-select="3">
-                        <option value="online">Remote Player</option>
-                        <option value="host">This Device</option>
-                        <option value="cpu">CPU</option>
-                      </select>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <select id="online-seat-3-mode" data-seat-mode-select="3">
+                          <option value="online">Remote Player</option>
+                          <option value="host">This Device</option>
+                          <option value="cpu">CPU</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-3-starting-resources" data-player-starting-resources="3" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
                     </label>
                     <label class="layout-option" for="online-seat-4-mode">
                       <span class="layout-option-copy">
                         <strong>Player 4 Seat</strong>
                         <small>Choose how the Red fleet is controlled in online rooms.</small>
                       </span>
-                      <select id="online-seat-4-mode" data-seat-mode-select="4">
-                        <option value="online">Remote Player</option>
-                        <option value="host">This Device</option>
-                        <option value="cpu">CPU</option>
-                      </select>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <select id="online-seat-4-mode" data-seat-mode-select="4">
+                          <option value="online">Remote Player</option>
+                          <option value="host">This Device</option>
+                          <option value="cpu">CPU</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-4-starting-resources" data-player-starting-resources="4" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
                     </label>
                   </div>
                   <div class="settings-choice-divider">
@@ -3710,6 +3748,7 @@
       const objectiveModeKingOfHillRadio = document.getElementById('objective-mode-king-of-hill');
       const objectiveModeSmearEngineerRadio = document.getElementById('objective-mode-smear-engineer');
       const objectiveModePirateKillerRadio = document.getElementById('objective-mode-pirate-killer');
+      const objectiveModeZombieRadio = document.getElementById('objective-mode-zombie');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
       const boardLayoutArcticRadio = document.getElementById('board-layout-arctic');
@@ -3744,6 +3783,7 @@
       const localPlayerCount4Radio = document.getElementById('local-player-count-4');
       const onlineSeatModeControls = document.getElementById('online-seat-mode-controls');
       const onlineSeatModeSelects = Array.from(document.querySelectorAll('[data-seat-mode-select]'));
+      const playerStartingResourceInputs = Array.from(document.querySelectorAll('[data-player-starting-resources]'));
       const localTeamModeControls = document.getElementById('local-team-mode-controls');
       const localTeamModeRadios = Array.from(document.querySelectorAll('input[name="local-team-mode"]'));
       const cpuDifficultyEasyRadio = document.getElementById('cpu-difficulty-easy');
@@ -3944,6 +3984,7 @@
         localPlayerCount: 2,
         localTeamMode: 'ffa',
         seatModes: { 1: 'host', 2: 'online' },
+        playerStartingResources: {},
       });
 
       function handleReferenceTabInteraction(event) {
@@ -4202,6 +4243,26 @@
         return seatModes;
       }
 
+      function getDefaultStartingResourcesForSettings(settings = gameSetupSettings) {
+        const boardLayoutMode = settings?.boardLayoutMode;
+        if (boardLayoutMode === 'open_ocean' || boardLayoutMode === 'arctic') {
+          return settings?.openOceanStartingResources ?? 30;
+        }
+        return currentMapData?.startingResources ?? 30;
+      }
+
+      function getNormalizedPlayerStartingResources(settings = gameSetupSettings) {
+        const defaultAmount = getDefaultStartingResourcesForSettings(settings);
+        const source = settings?.playerStartingResources || {};
+        return getLocalPlayerNumbers(settings).reduce((resources, playerNumber) => {
+          const requested = Number(source[playerNumber]);
+          resources[playerNumber] = Number.isFinite(requested) && requested >= 0
+            ? Math.round(requested)
+            : defaultAmount;
+          return resources;
+        }, {});
+      }
+
       function getLocalTeamAssignmentsForSettings(settings = gameSetupSettings) {
         const assignmentTemplate = LOCAL_TEAM_ASSIGNMENTS[getNormalizedLocalTeamMode(settings)] || LOCAL_TEAM_ASSIGNMENTS.ffa;
         return getLocalPlayerNumbers(settings).reduce((assignments, playerNumber) => {
@@ -4388,6 +4449,7 @@
           ? settings.localTeamMode
           : 'ffa';
         const seatModes = getNormalizedSeatModes({ ...(settings || {}), localPlayerCount });
+        const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
         const islandDensity =
           settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
             ? settings.islandDensity
@@ -4420,6 +4482,7 @@
           localPlayerCount,
           localTeamMode,
           seatModes,
+          playerStartingResources,
         };
       }
 
@@ -4428,7 +4491,8 @@
           objectiveMode === 'capture_flag' ||
           objectiveMode === 'king_of_hill' ||
           objectiveMode === 'smear_engineer' ||
-          objectiveMode === 'pirate_killer'
+          objectiveMode === 'pirate_killer' ||
+          objectiveMode === 'zombie'
         ) {
           return objectiveMode;
         }
@@ -5293,15 +5357,18 @@
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
           gameSetupSettings.objectiveMode !== 'king_of_hill' &&
           gameSetupSettings.objectiveMode !== 'smear_engineer' &&
-          gameSetupSettings.objectiveMode !== 'pirate_killer';
+          gameSetupSettings.objectiveMode !== 'pirate_killer' &&
+          gameSetupSettings.objectiveMode !== 'zombie';
         objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
         objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
         objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
+        objectiveModeZombieRadio.checked = gameSetupSettings.objectiveMode === 'zombie';
         localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
         localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
         localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
         const seatModes = getNormalizedSeatModes(gameSetupSettings);
+        const playerStartingResources = getNormalizedPlayerStartingResources(gameSetupSettings);
         if (onlineSeatModeControls) {
           onlineSeatModeControls.style.display = 'grid';
         }
@@ -5312,6 +5379,16 @@
           select.disabled = !isVisible;
           const option = select.closest('.layout-option');
           if (option) {
+            option.style.display = isVisible ? '' : 'none';
+          }
+        });
+        playerStartingResourceInputs.forEach((input) => {
+          const playerNumber = Number(input.dataset.playerStartingResources);
+          const isVisible = playerNumber <= getNormalizedLocalPlayerCount(gameSetupSettings);
+          input.value = String(playerStartingResources[playerNumber] ?? getDefaultStartingResourcesForSettings(gameSetupSettings));
+          input.disabled = !isVisible;
+          const option = input.closest('.layout-option');
+          if (option && playerNumber !== 1) {
             option.style.display = isVisible ? '' : 'none';
           }
         });
@@ -5712,6 +5789,10 @@
         return state?.objectiveMode === 'pirate_killer';
       }
 
+      function isZombieMode(state) {
+        return state?.objectiveMode === 'zombie';
+      }
+
       function isFlagObjectiveMode(state) {
         return isCaptureFlagMode(state) || isSmearEngineerMode(state);
       }
@@ -6077,6 +6158,11 @@
 
       function createInitialLocalGameState(settings = gameSetupSettings) {
         const activeMapData = augmentLocalMapDataForPlayerCount(resolveMapDataForSettings(settings), settings);
+        const normalizedStartingResources = getNormalizedPlayerStartingResources(settings);
+        const activePlayers = getLocalPlayerNumbers(settings);
+        const zombiePlayer = normalizeGameSetupSettings(settings).objectiveMode === 'zombie'
+          ? activePlayers[activePlayers.length - 1] || 2
+          : null;
         const units = [];
         const grid = Array.from({ length: activeMapData.gridSize }, () =>
           Array.from({ length: activeMapData.gridSize }, () => 0),
@@ -6121,11 +6207,14 @@
           phase: 'action',
           weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+          zombiePlayer,
           teamMode: getNormalizedLocalTeamMode(settings),
           teams: getLocalTeamAssignmentsForSettings(settings),
           seatModes: getNormalizedSeatModes(settings),
           players: getLocalPlayerNumbers(settings).reduce((players, playerNumber) => {
-            players[playerNumber] = { bank: activeMapData.startingResources };
+            players[playerNumber] = {
+              bank: normalizedStartingResources[playerNumber] ?? activeMapData.startingResources,
+            };
             return players;
           }, {}),
           units,
@@ -6147,6 +6236,10 @@
           log: [],
           winner: null,
         };
+
+        if (zombiePlayer) {
+          state.log.push(`Player ${zombiePlayer} begins the match as the zombie fleet.`);
+        }
 
         const addStartingForce = (owner, entries) => {
           entries.forEach((entry) => {
@@ -7394,6 +7487,83 @@
         seal.transportedByUnitId = undefined;
       }
 
+      function releaseFlagFromUnit(state, unit) {
+        if (!unit?.carryingFlagOwner || !state?.flags) {
+          return;
+        }
+
+        const flag = state.flags.find((candidate) => candidate.carriedByUnitId === unit.id);
+        if (flag) {
+          flag.carriedByUnitId = undefined;
+          flag.row = unit.row;
+          flag.col = unit.col;
+        }
+        unit.carryingFlagOwner = undefined;
+      }
+
+      function canZombieInfectUnit(unit) {
+        return Boolean(
+          unit &&
+          isHumanPlayerOwner(unit.owner) &&
+          unit.type !== 'dock' &&
+          unit.type !== 'tower' &&
+          unit.type !== 'flag_bridge' &&
+          unit.type !== 'mine' &&
+          unit.type !== 'iceberg' &&
+          unit.type !== 'pirate'
+        );
+      }
+
+      function infectUnitAndAttachments(state, unit, newOwner) {
+        const queue = [unit.id];
+        const visited = new Set();
+
+        while (queue.length > 0) {
+          const currentId = queue.shift();
+          if (!currentId || visited.has(currentId)) {
+            continue;
+          }
+          visited.add(currentId);
+          const currentUnit = state.units.find((candidate) => candidate.id === currentId);
+          if (!currentUnit) {
+            continue;
+          }
+
+          releaseFlagFromUnit(state, currentUnit);
+          currentUnit.owner = newOwner;
+          currentUnit.hp = currentUnit.maxHp;
+          currentUnit.cargo = 0;
+          currentUnit.submerged = false;
+          currentUnit.hasActed = true;
+          currentUnit.movedThisTurn = true;
+          currentUnit.attackedThisTurn = true;
+          currentUnit.repairedThisTurn = false;
+          currentUnit.remainingMove = undefined;
+          currentUnit.aircraftActionStage = undefined;
+          currentUnit.aircraftActionsUsed = 0;
+          currentUnit.convoyAttackBonus = false;
+
+          state.units.forEach((candidate) => {
+            if (
+              candidate.dockedOnCarrierId === currentId ||
+              candidate.transportedByUnitId === currentId ||
+              candidate.bridgeForUnitId === currentId
+            ) {
+              queue.push(candidate.id);
+            }
+          });
+        }
+      }
+
+      function infectTargetIfZombieKill(state, attacker, target) {
+        if (!isZombieMode(state) || attacker?.owner !== state.zombiePlayer || target.hp > 0 || !canZombieInfectUnit(target)) {
+          return false;
+        }
+
+        infectUnitAndAttachments(state, target, attacker.owner);
+        return true;
+      }
+
       function resolveMarineEmbark(state, movedUnits) {
         if (movedUnits.length !== 1) {
           return;
@@ -7664,6 +7834,11 @@
       }
 
       function isValidTorpedoTarget(attacker, target, state) {
+        if (isZombieMode(state) && attacker.owner === state.zombiePlayer) {
+          if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+            return false;
+          }
+        }
         if (
           !target ||
           areOwnersAllied(state, target.owner, attacker.owner) ||
@@ -7685,6 +7860,11 @@
       }
 
       function isValidTomahawkTarget(attacker, target, state) {
+        if (isZombieMode(state) && attacker.owner === state.zombiePlayer) {
+          if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+            return false;
+          }
+        }
         if (
           !target ||
           areOwnersAllied(state, target.owner, attacker.owner) ||
@@ -8595,6 +8775,12 @@
           }
         }
 
+        if (isZombieMode(state) && attacker.owner === state.zombiePlayer) {
+          if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
+            return false;
+          }
+        }
+
         return true;
       }
 
@@ -8997,6 +9183,29 @@
         }
 
         if (isCaptureFlagMode(state)) {
+          return;
+        }
+
+        if (isZombieMode(state)) {
+          const zombiePlayer = state.zombiePlayer;
+          if (!zombiePlayer) {
+            state.winner = null;
+            return;
+          }
+
+          const zombieFleetAlive = state.units.some(
+            (unit) => unit.owner === zombiePlayer && (isNavalShipType(unit) || unit.isAircraft),
+          );
+          if (!zombieFleetAlive) {
+            const survivingHumans = playerNumbers.filter((playerNumber) => playerNumber !== zombiePlayer);
+            state.winner = survivingHumans[0] || null;
+            return;
+          }
+
+          const nonZombieShipsRemaining = state.units.some(
+            (unit) => unit.owner !== zombiePlayer && isHumanPlayerOwner(unit.owner) && isNavalShipType(unit),
+          );
+          state.winner = nonZombieShipsRemaining ? null : zombiePlayer;
           return;
         }
 
@@ -10126,6 +10335,7 @@
 
         const primaryAttacker = attackers[0];
         let damageForTarget = 0;
+        let primaryTargetInfected = false;
 
         if (primaryAttacker.type === 'battleship' && requestedAttackMode !== BATTLESHIP_ATTACK_MODES.unit) {
           const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);
@@ -10134,18 +10344,33 @@
             `Player ${primaryAttacker.owner} used ${requestedAttackMode.replace('battleship_', '')} targeting with ${primaryAttacker.type}.`,
           );
           modeTargets.forEach((modeTarget, index) => {
-            const label = index === 0 ? 'Primary die' : `Splash die ${index}`;
-            applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, label);
+            if (modeTarget.hp > 0 && modeTarget.owner !== primaryAttacker.owner) {
+              const label = index === 0 ? 'Primary die' : `Splash die ${index}`;
+              const originalOwner = modeTarget.owner;
+              applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, label);
+              const infected = infectTargetIfZombieKill(nextState, primaryAttacker, modeTarget);
+              if (infected && modeTarget.id === target.id) {
+                primaryTargetInfected = true;
+              }
+              if (infected) {
+                nextState.log.push(`Player ${primaryAttacker.owner} infected Player ${originalOwner} ${modeTarget.type}.`);
+              }
+            }
           });
           for (let extraIndex = 0; extraIndex < extraPrimaryDie; extraIndex += 1) {
             const refreshedPrimaryTarget = nextState.units.find((unit) => unit.id === target.id);
-            if (refreshedPrimaryTarget?.hp > 0) {
+            if (refreshedPrimaryTarget?.hp > 0 && refreshedPrimaryTarget.owner !== primaryAttacker.owner) {
+              const originalOwner = refreshedPrimaryTarget.owner;
               applySingleDieAttackToTarget(
                 nextState,
                 primaryAttacker,
                 refreshedPrimaryTarget,
                 extraPrimaryDie === 1 ? 'Admiral bonus die' : `Admiral bonus die ${extraIndex + 1}`,
               );
+              if (infectTargetIfZombieKill(nextState, primaryAttacker, refreshedPrimaryTarget)) {
+                primaryTargetInfected = true;
+                nextState.log.push(`Player ${primaryAttacker.owner} infected Player ${originalOwner} ${refreshedPrimaryTarget.type}.`);
+              }
             }
           }
         } else if (primaryAttacker.type === 'stealth_bomber') {
@@ -10154,7 +10379,17 @@
             `Player ${primaryAttacker.owner} used convoy bombing with ${primaryAttacker.type}.`,
           );
           modeTargets.forEach((modeTarget, index) => {
-            applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
+            if (modeTarget.hp > 0 && modeTarget.owner !== primaryAttacker.owner) {
+              const originalOwner = modeTarget.owner;
+              applySingleDieAttackToTarget(nextState, primaryAttacker, modeTarget, `Attack roll ${index + 1}`);
+              const infected = infectTargetIfZombieKill(nextState, primaryAttacker, modeTarget);
+              if (infected && modeTarget.id === target.id) {
+                primaryTargetInfected = true;
+              }
+              if (infected) {
+                nextState.log.push(`Player ${primaryAttacker.owner} infected Player ${originalOwner} ${modeTarget.type}.`);
+              }
+            }
           });
         } else {
           const totalAttackDice = attackers.reduce(
@@ -10204,12 +10439,16 @@
             target.hp -= damageForTarget;
           }
 
+          const originalOwner = target.owner;
+          primaryTargetInfected = infectTargetIfZombieKill(nextState, primaryAttacker, target);
           nextState.log.push(
-            `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+            primaryTargetInfected
+              ? `Player ${primaryAttacker.owner} ${primaryAttacker.type} infected Player ${originalOwner} ${target.type}.`
+              : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
           );
         }
 
-        if (target.hp <= 0) {
+        if (target.hp <= 0 && !primaryTargetInfected) {
           nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
         }
 
@@ -10228,6 +10467,7 @@
         const canCounterattack = isOrthogonallyAdjacent(primaryAttacker, target);
         const noCounterattack =
           !survivingTarget ||
+          primaryTargetInfected ||
           !canUnitCounterattackAgainst(target, primaryAttacker) ||
           !canCounterattack;
 
@@ -10367,9 +10607,15 @@
           target.hp -= damageForTarget;
         }
 
-        nextState.log.push(`Player ${attacker.owner} ${attacker.type} torpedoed Player ${target.owner} ${target.type} for ${damageForTarget} damage.`);
+        const originalOwner = target.owner;
+        const infectionOccurred = infectTargetIfZombieKill(nextState, attacker, target);
+        nextState.log.push(
+          infectionOccurred
+            ? `Player ${attacker.owner} ${attacker.type} infected Player ${originalOwner} ${target.type} with a torpedo strike.`
+            : `Player ${attacker.owner} ${attacker.type} torpedoed Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+        );
 
-        if (target.hp <= 0) {
+        if (target.hp <= 0 && !infectionOccurred) {
           nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
         }
 
@@ -10482,9 +10728,15 @@
           target.hp -= damageForTarget;
         }
 
-        nextState.log.push(`Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} with a Tomahawk for ${damageForTarget} damage.`);
+        const originalOwner = target.owner;
+        const infectionOccurred = infectTargetIfZombieKill(nextState, attacker, target);
+        nextState.log.push(
+          infectionOccurred
+            ? `Player ${attacker.owner} ${attacker.type} infected Player ${originalOwner} ${target.type} with a Tomahawk strike.`
+            : `Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} with a Tomahawk for ${damageForTarget} damage.`,
+        );
 
-        if (target.hp <= 0) {
+        if (target.hp <= 0 && !infectionOccurred) {
           nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
         }
 
@@ -15905,6 +16157,11 @@
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `Smear the Engineer (${scoreLine(state.flagPoints)})`;
           hillStatusLabel.textContent = 'Carry the engineer flag on a lone ship to earn 1 point at the start of your turn. Dropped if the carrier is destroyed. First to 5 wins.';
+        } else if (isZombieMode(state) && state.zombiePlayer) {
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = 'Zombie Fleet';
+          hillStatusLabel.textContent = `${currentPlayerNames[state.zombiePlayer] || `Player ${state.zombiePlayer}`} starts infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
         } else {
           hillStatusPanel.classList.remove('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'true');
@@ -16179,6 +16436,12 @@
         }
       });
 
+      objectiveModeZombieRadio.addEventListener('change', () => {
+        if (objectiveModeZombieRadio.checked) {
+          applyObjectiveMode('zombie');
+        }
+      });
+
       localPlayerCount2Radio.addEventListener('change', () => {
         if (localPlayerCount2Radio.checked) {
           gameSetupSettings = normalizeGameSetupSettings({
@@ -16224,6 +16487,26 @@
             seatModes: {
               ...(gameSetupSettings.seatModes || {}),
               [playerNumber]: select.value,
+            },
+          });
+          persistLobbySettings();
+          syncLobbySettingsForm();
+        });
+      });
+
+      playerStartingResourceInputs.forEach((input) => {
+        input.addEventListener('change', () => {
+          const playerNumber = Number(input.dataset.playerStartingResources);
+          if (!playerNumber) {
+            return;
+          }
+
+          const nextValue = Math.max(0, Math.round(Number(input.value) || 0));
+          gameSetupSettings = normalizeGameSetupSettings({
+            ...gameSetupSettings,
+            playerStartingResources: {
+              ...(gameSetupSettings.playerStartingResources || {}),
+              [playerNumber]: nextValue,
             },
           });
           persistLobbySettings();

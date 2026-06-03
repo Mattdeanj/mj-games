@@ -99,7 +99,8 @@ export interface GameState {
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
   weatherMode?: 'clear' | 'foggy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie';
+  zombiePlayer?: PlayerNumber | null;
   players: PlayerBankRecord;
   units: Unit[];
   islands: Island[];
@@ -170,7 +171,7 @@ export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
   weatherMode?: 'clear' | 'foggy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie';
   islandDensity?: 'scarce' | 'normal' | 'dense';
   openOceanStartingResources?: 10 | 20 | 30 | 40 | 50;
   customIslandCells?: Array<{ row: number; col: number }>;
@@ -179,6 +180,7 @@ export interface GameSetupSettings {
   localPlayerCount?: 2 | 3 | 4;
   localTeamMode?: string;
   seatModes?: Partial<Record<PlayerNumber, SeatMode>>;
+  playerStartingResources?: Partial<Record<PlayerNumber, number>>;
 }
 
 export interface MapIslandLayout {
