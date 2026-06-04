@@ -1351,6 +1351,38 @@ function isFogWeather(state: GameState): boolean {
   return state.weatherMode === 'foggy';
 }
 
+function getUnitRevealRadius(unit: Unit): number {
+  return Math.max(1, unitRules[unit.type]?.revealRadius ?? 1);
+}
+
+function isTileWithinDroneReveal(unit: Unit, row: number, col: number): boolean {
+  return Math.max(Math.abs(unit.row - row), Math.abs(unit.col - col)) <= getUnitRevealRadius(unit);
+}
+
+function hasAlliedSeaGuardianCoverageAtTile(
+  state: GameState,
+  ownerOrPlayers: UnitOwner | PlayerNumber[],
+  row: number,
+  col: number,
+): boolean {
+  const teamMembers = Array.isArray(ownerOrPlayers)
+    ? ownerOrPlayers
+    : getTeamMembersForOwner(state, ownerOrPlayers);
+
+  if (teamMembers.length === 0) {
+    return false;
+  }
+
+  return state.units.some((unit) =>
+    unit.type === 'drone' &&
+    unit.hp > 0 &&
+    !unit.dockedOnCarrierId &&
+    !unit.transportedByUnitId &&
+    teamMembers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)) &&
+    isTileWithinDroneReveal(unit, row, col),
+  );
+}
+
 function getFogRevealTileKeysForOwner(state: GameState, owner: UnitOwner): Set<string> {
   const revealed = new Set<string>();
   const teamMembers = getTeamMembersForOwner(state, owner);
@@ -1370,8 +1402,9 @@ function getFogRevealTileKeysForOwner(state: GameState, owner: UnitOwner): Set<s
       return;
     }
 
-    for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
-      for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+    const revealRadius = getUnitRevealRadius(unit);
+    for (let rowDelta = -revealRadius; rowDelta <= revealRadius; rowDelta += 1) {
+      for (let colDelta = -revealRadius; colDelta <= revealRadius; colDelta += 1) {
         const row = unit.row + rowDelta;
         const col = unit.col + colDelta;
         if (row < 0 || col < 0 || row >= state.grid.length || col >= state.grid[0].length) {
@@ -1391,6 +1424,10 @@ function isUnitVisibleToOwner(state: GameState, owner: UnitOwner, unit: Unit): b
   }
 
   if (areOwnersAllied(state, owner, unit.owner)) {
+    return true;
+  }
+
+  if (hasAlliedSeaGuardianCoverageAtTile(state, owner, unit.row, unit.col)) {
     return true;
   }
 
@@ -1547,6 +1584,8 @@ function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
 export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): boolean {
   const rule = unitRules[attacker.type];
   const targetRule = unitRules[target.type];
+  const targetDistance = manhattanDistance(attacker.row, attacker.col, target.row, target.col);
+  const droneCoverage = state ? hasAlliedSeaGuardianCoverageAtTile(state, attacker.owner, target.row, target.col) : false;
 
   if (attacker.type === 'iceberg' || target.type === 'iceberg' || target.type === 'mine') {
     return false;
@@ -1557,7 +1596,15 @@ export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): 
   }
 
   if (target.type === 'submarine' && target.submerged) {
-    return false;
+    if (!droneCoverage) {
+      return false;
+    }
+    if (rule?.canAttackSub === false) {
+      return false;
+    }
+    if (targetDistance > 1) {
+      return false;
+    }
   }
 
   if (state && !isUnitVisibleToOwner(state, attacker.owner, target)) {
@@ -1568,15 +1615,23 @@ export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): 
     return false;
   }
 
-  if (targetRule?.stealthAdjacentOnly) {
+  if (target.type === 'submarine' && !target.submerged && rule?.canAttackSub === false) {
+    return false;
+  }
+
+  const ignoreStealthRestriction =
+    droneCoverage &&
+    ((target.type !== 'submarine') || !target.submerged);
+
+  if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction) {
     if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
       return false;
     }
-    if (manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+    if (targetDistance > 1) {
       return false;
     }
   }
-  if (state && isZombieOwner(state, attacker.owner) && manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
+  if (state && isZombieOwner(state, attacker.owner) && targetDistance > 1) {
     return false;
   }
   return true;

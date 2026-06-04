@@ -9,6 +9,7 @@ export type UnitType =
   | 'amphibious'
   | 'marine'
   | 'marine_raider'
+  | 'drone'
   | 'plane'
   | 'f35'
   | 'helicopter'
@@ -152,6 +153,7 @@ export interface UnitRule {
   immuneToCounterattack?: boolean;
   grantsRangeAura?: number;
   grantsCounterattackHitChance?: number;
+  revealRadius?: number;
 }
 
 export interface GameConfig {

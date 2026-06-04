@@ -1938,6 +1938,34 @@
         filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
       }
 
+      .unit-chip.zombie-aura,
+      .unit-chip-mini.zombie-aura {
+        position: relative;
+      }
+
+      .unit-chip.zombie-aura::before,
+      .unit-chip-mini.zombie-aura::before {
+        content: '';
+        position: absolute;
+        inset: -8px;
+        border-radius: 999px;
+        pointer-events: none;
+        z-index: 0;
+        background:
+          radial-gradient(circle, rgba(121, 255, 104, 0.34) 0%, rgba(83, 224, 92, 0.22) 42%, rgba(37, 148, 54, 0.08) 68%, transparent 82%);
+        filter: blur(5px);
+        opacity: 0.95;
+      }
+
+      .unit-chip.zombie-aura .unit-chip-icon-wrap,
+      .unit-chip.zombie-aura .unit-chip-meta,
+      .unit-chip-mini.zombie-aura .unit-chip-meta-mini,
+      .unit-chip-mini.zombie-aura .unit-icon,
+      .unit-chip-mini.zombie-aura .unit-icon-fallback {
+        position: relative;
+        z-index: 1;
+      }
+
       .unit-chip:disabled,
       .tile-group-button:disabled {
         opacity: 1;
@@ -3495,6 +3523,7 @@
         amphibious: 'Amphibious Assault Ship',
         marine: 'Marine Squad',
         marine_raider: 'Marine Raiders',
+        drone: 'MQ-9B SeaGuardian Drone',
         plane: 'F/A-18 Super Hornet',
         f35: 'F-35C Lightning II',
         helicopter: 'MH-60R Seahawk',
@@ -3519,6 +3548,7 @@
         amphibious: 'AP',
         marine: 'MS',
         marine_raider: 'MR',
+        drone: 'DR',
         plane: 'PL',
         f35: 'F35',
         helicopter: 'HE',
@@ -3565,6 +3595,7 @@
           amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
           marine: withBasePath('/client/assets/units/black/marine-tight-v2.png'),
           marine_raider: withBasePath('/client/assets/units/black/marine_raider-tight-v2.png'),
+          drone: withBasePath('/client/assets/units/black/drone-tight-v2.png'),
           plane: withBasePath('/client/assets/units/black/plane-tight-v2.png'),
           f35: withBasePath('/client/assets/units/black/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
@@ -3586,6 +3617,7 @@
           amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
           marine: withBasePath('/client/assets/units/grey/marine-tight-v2.png'),
           marine_raider: withBasePath('/client/assets/units/grey/marine_raider-tight-v2.png'),
+          drone: withBasePath('/client/assets/units/grey/drone-tight-v2.png'),
           plane: withBasePath('/client/assets/units/grey/plane-tight-v2.png'),
           f35: withBasePath('/client/assets/units/grey/f35-tight-v2.png'),
           helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
@@ -3600,6 +3632,12 @@
         },
         neutral: {
           iceberg: withBasePath('/client/assets/units/black/iceberg-tight-v2.png'),
+        },
+        3: {
+          drone: withBasePath('/client/assets/units/green/drone-tight-v2.png'),
+        },
+        4: {
+          drone: withBasePath('/client/assets/units/red/drone-tight-v2.png'),
         },
       };
 
@@ -3624,6 +3662,9 @@
       }
 
       function getUnitIconPath(type, owner) {
+        if (UNIT_ICON_PATHS[owner]?.[type]) {
+          return UNIT_ICON_PATHS[owner]?.[type] || null;
+        }
         const ownerKey =
           owner === 3 || owner === 4
             ? 1
@@ -3635,7 +3676,7 @@
         const { type, owner, size = 'normal', alt = '' } = options;
         const iconPath = getUnitIconPath(type, owner);
         const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'frigate', 'amphibious', 'battleship']);
-        const aircraftSizingTypes = new Set(['plane', 'f35', 'helicopter', 'stealth_bomber']);
+        const aircraftSizingTypes = new Set(['plane', 'drone', 'f35', 'helicopter', 'stealth_bomber']);
 
         if (!iconPath) {
           // Fallback for submarines or missing icons
@@ -4314,6 +4355,36 @@
         return anchor ? getTeamMembersForOwner(state, anchor) : [];
       }
 
+      function getUnitRevealRadius(unit) {
+        return Math.max(1, getUnitRule(unit).revealRadius || 1);
+      }
+
+      function isTileWithinDroneReveal(unit, row, col) {
+        return Math.max(Math.abs(unit.row - row), Math.abs(unit.col - col)) <= getUnitRevealRadius(unit);
+      }
+
+      function hasAlliedSeaGuardianCoverageAtTile(state, ownerOrPlayers, row, col) {
+        if (!state) {
+          return false;
+        }
+
+        const viewerPlayers = Array.isArray(ownerOrPlayers)
+          ? ownerOrPlayers
+          : getTeamMembersForOwner(state, ownerOrPlayers);
+        if (!Array.isArray(viewerPlayers) || viewerPlayers.length === 0) {
+          return false;
+        }
+
+        return state.units.some((unit) =>
+          unit.type === 'drone' &&
+          unit.hp > 0 &&
+          !unit.dockedOnCarrierId &&
+          !unit.transportedByUnitId &&
+          viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)) &&
+          isTileWithinDroneReveal(unit, row, col)
+        );
+      }
+
       function getFogRevealTileKeysForPlayers(state, viewerPlayers) {
         const revealed = new Set();
         if (!state || !Array.isArray(viewerPlayers) || viewerPlayers.length === 0) {
@@ -4332,8 +4403,9 @@
             return;
           }
 
-          for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
-            for (let colDelta = -1; colDelta <= 1; colDelta += 1) {
+          const revealRadius = getUnitRevealRadius(unit);
+          for (let rowDelta = -revealRadius; rowDelta <= revealRadius; rowDelta += 1) {
+            for (let colDelta = -revealRadius; colDelta <= revealRadius; colDelta += 1) {
               const row = unit.row + rowDelta;
               const col = unit.col + colDelta;
               if (!state.grid?.[row] || typeof state.grid[row][col] === 'undefined') {
@@ -4357,6 +4429,10 @@
         }
 
         if (viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner))) {
+          return true;
+        }
+
+        if (hasAlliedSeaGuardianCoverageAtTile(state, viewerPlayers, unit.row, unit.col)) {
           return true;
         }
 
@@ -5797,6 +5873,15 @@
 
       function isZombieOwner(state, owner) {
         return getZombiePlayersFromState(state).includes(owner);
+      }
+
+      function shouldShowZombieMistForUnit(state, unit) {
+        return Boolean(
+          state &&
+          unit &&
+          isZombieOwner(state, unit.owner) &&
+          (isNavalShipType(unit) || unit.isAircraft)
+        );
       }
 
       function isFlagObjectiveMode(state) {
@@ -8348,7 +8433,7 @@
       }
 
       function hasFriendlyShipyardSupport(state, aircraft, row, col) {
-        if (!aircraft?.isAircraft || (aircraft.type !== 'plane' && aircraft.type !== 'f35')) {
+        if (!aircraft?.isAircraft || (aircraft.type !== 'plane' && aircraft.type !== 'f35' && aircraft.type !== 'drone')) {
           return false;
         }
 
@@ -8780,6 +8865,8 @@
       function canTargetUnit(attacker, target, state = currentGameState) {
         const rule = currentUnitRules?.[attacker.type];
         const targetRule = currentUnitRules?.[target.type];
+        const targetDistance = Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col);
+        const droneCoverage = hasAlliedSeaGuardianCoverageAtTile(state, attacker.owner, target.row, target.col);
 
         if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
           return false;
@@ -8794,7 +8881,15 @@
         }
 
         if (target.type === 'submarine' && target.submerged) {
-          return false;
+          if (!droneCoverage) {
+            return false;
+          }
+          if (rule?.canAttackSub === false) {
+            return false;
+          }
+          if (targetDistance > 1) {
+            return false;
+          }
         }
 
         if (areOwnersAllied(state, attacker.owner, target.owner)) {
@@ -8809,17 +8904,25 @@
           return false;
         }
 
-        if (targetRule?.stealthAdjacentOnly) {
+        if (target.type === 'submarine' && !target.submerged && rule?.canAttackSub === false) {
+          return false;
+        }
+
+        const ignoreStealthRestriction =
+          droneCoverage &&
+          ((target.type !== 'submarine') || !target.submerged);
+
+        if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction) {
           if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
             return false;
           }
-          if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
+          if (targetDistance > 1) {
             return false;
           }
         }
 
         if (isZombieOwner(state, attacker.owner)) {
-          if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
+          if (targetDistance > 1) {
             return false;
           }
         }
@@ -15540,6 +15643,9 @@
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
+              if (shouldShowZombieMistForUnit(state, unit)) {
+                unitButton.classList.add('zombie-aura');
+              }
               if (isUnitFullySpent(unit)) {
                 unitButton.classList.add('acted');
               }
@@ -15617,6 +15723,9 @@
                 const unitButton = document.createElement('button');
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
+                if (shouldShowZombieMistForUnit(state, unit)) {
+                  unitButton.classList.add('zombie-aura');
+                }
                 unitButton.style.background = 'transparent';
                 unitButton.style.border = 'none';
                 unitButton.style.padding = '0';
@@ -15835,6 +15944,12 @@
 
         if (unitType === 'plane') {
           specialRules.push('Can split move around its attack and must stay within support range of a carrier or shipyard.');
+        }
+
+        if (unitType === 'drone') {
+          specialRules.push('Unarmed surveillance aircraft that works independently like the B-2 and does not dock on carriers.');
+          specialRules.push('Enemy stealth units within 2 tiles lose their normal stealth for your team, and submerged submarines within 2 tiles can be attacked from adjacent range.');
+          specialRules.push('In fog, it reveals enemies out to 2 tiles away instead of only adjacent tiles.');
         }
 
         if (unitType === 'f35') {
@@ -16171,7 +16286,7 @@
           },
           {
             title: 'Aircraft',
-            units: ['helicopter', 'plane', 'f35', 'stealth_bomber'],
+            units: ['drone', 'plane', 'helicopter', 'f35', 'stealth_bomber'],
           },
           {
             title: 'Infantry',

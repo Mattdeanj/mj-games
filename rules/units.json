@@ -83,6 +83,12 @@
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1,
     "terrainAllowed": ["water", "island"]
   },
+  "drone": {
+    "hp": 1, "move": 6, "range": 2, "attackDice": 0, "cost": 2,
+    "isAircraft": true, "canSplitMove": true, "counterattackDice": 0,
+    "revealRadius": 2, "supportRangeExempt": true,
+    "terrainAllowed": ["water", "island"]
+  },
   "f35": {
     "hp": 1, "move": 7, "range": 2, "attackDice": 1, "cost": 5,
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 0,

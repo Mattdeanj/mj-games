@@ -258,7 +258,7 @@
   }
 
   function hasFriendlyShipyardSupport(unit, row, col, state) {
-    if (!unit.isAircraft || (unit.type !== 'plane' && unit.type !== 'f35')) {
+    if (!unit.isAircraft || (unit.type !== 'plane' && unit.type !== 'f35' && unit.type !== 'drone')) {
       return false;
     }
 
