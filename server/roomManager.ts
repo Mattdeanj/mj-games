@@ -263,6 +263,28 @@ function getConfiguredPlayers(settings?: Partial<GameSetupSettings> | null): Pla
   return [1, 2, 3, 4].slice(0, getConfiguredPlayerCount(settings)) as PlayerNumber[];
 }
 
+function getDefaultZombiePlayersForSettings(settings?: Partial<GameSetupSettings> | null): PlayerNumber[] {
+  const players = getConfiguredPlayers(settings);
+  return players.length > 0 ? [players[players.length - 1]] : [2];
+}
+
+function getNormalizedZombiePlayers(
+  settings?: Partial<GameSetupSettings> | null,
+): PlayerNumber[] {
+  const allowed = new Set(getConfiguredPlayers(settings));
+  const source = Array.isArray(settings?.zombiePlayers) ? settings.zombiePlayers : [];
+  const normalized = source
+    .map((value) => Number(value) as PlayerNumber)
+    .filter((value, index, array) => allowed.has(value) && array.indexOf(value) === index)
+    .sort((a, b) => a - b);
+
+  if (normalized.length > 0 && normalized.length < allowed.size) {
+    return normalized;
+  }
+
+  return getDefaultZombiePlayersForSettings(settings);
+}
+
 function getDefaultStartingResourcesForSettings(settings?: Partial<GameSetupSettings> | null): number {
   const boardLayoutMode = settings?.boardLayoutMode;
   if (boardLayoutMode === 'open_ocean' || boardLayoutMode === 'arctic') {
@@ -950,6 +972,10 @@ export function normalizeGameSetupSettings(
     ...(settings ?? {}),
     localPlayerCount,
   });
+  const zombiePlayers = getNormalizedZombiePlayers({
+    ...(settings ?? {}),
+    localPlayerCount,
+  });
 
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
@@ -965,6 +991,7 @@ export function normalizeGameSetupSettings(
     localTeamMode,
     seatModes,
     playerStartingResources,
+    zombiePlayers,
   };
 }
 
@@ -1349,10 +1376,10 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     normalizedSettings,
   );
   const activePlayers = getConfiguredPlayers(normalizedSettings);
-  const zombiePlayer =
+  const zombiePlayers =
     normalizedSettings.objectiveMode === 'zombie'
-      ? activePlayers[activePlayers.length - 1] ?? 2
-      : null;
+      ? getNormalizedZombiePlayers(normalizedSettings)
+      : [];
   const playerStartingResources = getNormalizedPlayerStartingResources(normalizedSettings);
   const units: Unit[] = [];
   const grid = Array.from({ length: resolvedMapData.gridSize }, () =>
@@ -1396,7 +1423,8 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     phase: 'action',
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
-    zombiePlayer,
+    zombiePlayer: zombiePlayers[0] ?? null,
+    zombiePlayers,
     players: {
       1: { bank: activePlayers.includes(1) ? (playerStartingResources[1] ?? resolvedMapData.startingResources) : 0 },
       2: { bank: activePlayers.includes(2) ? (playerStartingResources[2] ?? resolvedMapData.startingResources) : 0 },
@@ -1425,8 +1453,8 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     winner: null,
   };
 
-  if (zombiePlayer) {
-    state.log.push(`Player ${zombiePlayer} begins the match as the zombie fleet.`);
+  if (zombiePlayers.length > 0) {
+    state.log.push(`${zombiePlayers.map((playerNumber) => `Player ${playerNumber}`).join(' & ')} begin${zombiePlayers.length > 1 ? '' : 's'} the match as the zombie fleet.`);
   }
 
   const addStartingForce = (

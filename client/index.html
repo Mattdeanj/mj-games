@@ -2879,8 +2879,17 @@
                       <input id="objective-mode-zombie" type="radio" name="objective-mode" value="zombie" />
                       <span class="layout-option-copy">
                         <strong>Zombie Fleet</strong>
-                        <small>The last player starts infected. Zombies convert destroyed enemy units and win by infecting the last enemy ship.</small>
+                        <small>Choose which players start infected. Zombies convert destroyed enemy units and win by infecting the last enemy ship.</small>
                       </span>
+                    </label>
+                  </div>
+                  <div id="zombie-player-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                    <label class="layout-option" for="zombie-player-select">
+                      <span class="layout-option-copy">
+                        <strong>Zombie Players</strong>
+                        <small>Choose which seats begin infected. Everyone else shares the survivor side.</small>
+                      </span>
+                      <select id="zombie-player-select" style="min-width:220px;"></select>
                     </label>
                   </div>
                   <div class="settings-choice-divider">
@@ -2925,13 +2934,6 @@
                         <small>Frozen white floes and drifting icebergs. Use density to decide how packed the ice field is.</small>
                       </span>
                     </label>
-                    <label class="layout-option" for="board-layout-strait">
-                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
-                      <span class="layout-option-copy">
-                        <strong>The Strait</strong>
-                        <small>Two small harbors sit on opposite sides, with most of the map turned into land and a single narrow sea lane connecting them.</small>
-                      </span>
-                    </label>
                     <div id="arctic-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
                       <label class="layout-option" for="arctic-density-scarce">
                         <input id="arctic-density-scarce" type="radio" name="arctic-island-density" value="scarce" />
@@ -2955,43 +2957,13 @@
                         </span>
                       </label>
                     </div>
-                    <div id="arctic-resource-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
-                      <label class="layout-option" for="arctic-start-10">
-                        <input id="arctic-start-10" type="radio" name="arctic-starting-resources" value="10" />
-                        <span class="layout-option-copy">
-                          <strong>10 materials</strong>
-                          <small>Lean opening with very limited early building.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="arctic-start-20">
-                        <input id="arctic-start-20" type="radio" name="arctic-starting-resources" value="20" />
-                        <span class="layout-option-copy">
-                          <strong>20 materials</strong>
-                          <small>Moderate opening with room for a few early choices.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="arctic-start-30">
-                        <input id="arctic-start-30" type="radio" name="arctic-starting-resources" value="30" />
-                        <span class="layout-option-copy">
-                          <strong>30 materials</strong>
-                          <small>The default Arctic starting bank.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="arctic-start-40">
-                        <input id="arctic-start-40" type="radio" name="arctic-starting-resources" value="40" />
-                        <span class="layout-option-copy">
-                          <strong>40 materials</strong>
-                          <small>Faster escalation with a deeper opening fleet.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="arctic-start-50">
-                        <input id="arctic-start-50" type="radio" name="arctic-starting-resources" value="50" />
-                        <span class="layout-option-copy">
-                          <strong>50 materials</strong>
-                          <small>Large starting forces and immediate pressure.</small>
-                        </span>
-                      </label>
-                    </div>
+                    <label class="layout-option" for="board-layout-strait">
+                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
+                      <span class="layout-option-copy">
+                        <strong>The Strait</strong>
+                        <small>Two small harbors sit on opposite sides, with most of the map turned into land and a single narrow sea lane connecting them.</small>
+                      </span>
+                    </label>
                     <label class="layout-option" for="board-layout-world-map">
                       <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
                       <span class="layout-option-copy">
@@ -3003,46 +2975,9 @@
                       <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
                       <span class="layout-option-copy">
                         <strong>Open Ocean Combat</strong>
-                        <small>No normal islands, shipyards still present, and pure sea combat with configurable starting materials.</small>
+                        <small>No normal islands, shipyards still present, and pure sea combat.</small>
                       </span>
                     </label>
-                    <div id="open-ocean-resource-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
-                      <label class="layout-option" for="open-ocean-start-10">
-                        <input id="open-ocean-start-10" type="radio" name="open-ocean-starting-resources" value="10" />
-                        <span class="layout-option-copy">
-                          <strong>10 materials</strong>
-                          <small>Lean opening with very limited early building.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="open-ocean-start-20">
-                        <input id="open-ocean-start-20" type="radio" name="open-ocean-starting-resources" value="20" />
-                        <span class="layout-option-copy">
-                          <strong>20 materials</strong>
-                          <small>Moderate opening with room for a few early choices.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="open-ocean-start-30">
-                        <input id="open-ocean-start-30" type="radio" name="open-ocean-starting-resources" value="30" />
-                        <span class="layout-option-copy">
-                          <strong>30 materials</strong>
-                          <small>The current standard setup for Open Ocean and Arctic starts.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="open-ocean-start-40">
-                        <input id="open-ocean-start-40" type="radio" name="open-ocean-starting-resources" value="40" />
-                        <span class="layout-option-copy">
-                          <strong>40 materials</strong>
-                          <small>Faster escalation with a deeper starting fleet.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="open-ocean-start-50">
-                        <input id="open-ocean-start-50" type="radio" name="open-ocean-starting-resources" value="50" />
-                        <span class="layout-option-copy">
-                          <strong>50 materials</strong>
-                          <small>Big opening armies and immediate naval pressure.</small>
-                        </span>
-                      </label>
-                    </div>
                     <label class="layout-option" for="board-layout-custom">
                       <input id="board-layout-custom" type="radio" name="board-layout-mode" value="custom" />
                       <span class="layout-option-copy">
@@ -3749,6 +3684,8 @@
       const objectiveModeSmearEngineerRadio = document.getElementById('objective-mode-smear-engineer');
       const objectiveModePirateKillerRadio = document.getElementById('objective-mode-pirate-killer');
       const objectiveModeZombieRadio = document.getElementById('objective-mode-zombie');
+      const zombiePlayerControls = document.getElementById('zombie-player-controls');
+      const zombiePlayerSelect = document.getElementById('zombie-player-select');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
       const boardLayoutArcticRadio = document.getElementById('board-layout-arctic');
@@ -3765,18 +3702,6 @@
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
       const weatherModeClearRadio = document.getElementById('weather-mode-clear');
       const weatherModeFoggyRadio = document.getElementById('weather-mode-foggy');
-      const openOceanResourceControls = document.getElementById('open-ocean-resource-controls');
-      const arcticResourceControls = document.getElementById('arctic-resource-controls');
-      const openOceanStart10Radio = document.getElementById('open-ocean-start-10');
-      const openOceanStart20Radio = document.getElementById('open-ocean-start-20');
-      const openOceanStart30Radio = document.getElementById('open-ocean-start-30');
-      const openOceanStart40Radio = document.getElementById('open-ocean-start-40');
-      const openOceanStart50Radio = document.getElementById('open-ocean-start-50');
-      const arcticStart10Radio = document.getElementById('arctic-start-10');
-      const arcticStart20Radio = document.getElementById('arctic-start-20');
-      const arcticStart30Radio = document.getElementById('arctic-start-30');
-      const arcticStart40Radio = document.getElementById('arctic-start-40');
-      const arcticStart50Radio = document.getElementById('arctic-start-50');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
       const localPlayerCount2Radio = document.getElementById('local-player-count-2');
       const localPlayerCount3Radio = document.getElementById('local-player-count-3');
@@ -3985,6 +3910,7 @@
         localTeamMode: 'ffa',
         seatModes: { 1: 'host', 2: 'online' },
         playerStartingResources: {},
+        zombiePlayers: [],
       });
 
       function handleReferenceTabInteraction(event) {
@@ -4251,6 +4177,56 @@
         return currentMapData?.startingResources ?? 30;
       }
 
+      function getZombiePlayerPresetOptions(playerCount) {
+        const players = [1, 2, 3, 4].slice(0, playerCount);
+        const options = [];
+
+        function buildOptions(startIndex, current) {
+          if (current.length > 0 && current.length < players.length) {
+            options.push([...current]);
+          }
+          for (let index = startIndex; index < players.length; index += 1) {
+            current.push(players[index]);
+            buildOptions(index + 1, current);
+            current.pop();
+          }
+        }
+
+        buildOptions(0, []);
+        return options;
+      }
+
+      function formatZombiePlayerPresetLabel(players) {
+        if (!Array.isArray(players) || players.length === 0) {
+          return 'No zombies';
+        }
+        if (players.length === 1) {
+          return `Player ${players[0]} starts as the zombie`;
+        }
+        return `Players ${players.join(' & ')} start as zombies`;
+      }
+
+      function getDefaultZombiePlayersForSettings(settings = gameSetupSettings) {
+        const playerCount = getNormalizedLocalPlayerCount(settings);
+        return [playerCount];
+      }
+
+      function getNormalizedZombiePlayers(settings = gameSetupSettings) {
+        const playerCount = getNormalizedLocalPlayerCount(settings);
+        const allowed = new Set([1, 2, 3, 4].slice(0, playerCount));
+        const source = Array.isArray(settings?.zombiePlayers) ? settings.zombiePlayers : [];
+        const normalized = source
+          .map((value) => Number(value))
+          .filter((value, index, array) => allowed.has(value) && array.indexOf(value) === index)
+          .sort((a, b) => a - b);
+
+        if (normalized.length > 0 && normalized.length < playerCount) {
+          return normalized;
+        }
+
+        return getDefaultZombiePlayersForSettings(settings);
+      }
+
       function getNormalizedPlayerStartingResources(settings = gameSetupSettings) {
         const defaultAmount = getDefaultStartingResourcesForSettings(settings);
         const source = settings?.playerStartingResources || {};
@@ -4298,6 +4274,13 @@
       function getTeamMembersForOwner(state, owner) {
         if (!isHumanPlayerOwner(owner)) {
           return [];
+        }
+        if (isZombieMode(state)) {
+          const zombiePlayers = getZombiePlayersFromState(state);
+          const ownerIsZombie = zombiePlayers.includes(owner);
+          return getPlayerNumbersFromState(state).filter((playerNumber) =>
+            ownerIsZombie ? zombiePlayers.includes(playerNumber) : !zombiePlayers.includes(playerNumber)
+          );
         }
         const teamId = getTeamIdForOwner(state, owner);
         return getPlayerNumbersFromState(state).filter((playerNumber) => getTeamIdForOwner(state, playerNumber) === teamId);
@@ -4388,6 +4371,12 @@
 
       function getWinningTeamLabel(state, owner) {
         const members = getTeamMembersForOwner(state, owner);
+        if (isZombieMode(state)) {
+          const zombiePlayers = getZombiePlayersFromState(state);
+          return zombiePlayers.includes(owner)
+            ? `Zombie Fleet (${members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')})`
+            : `Survivors (${members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')})`;
+        }
         if (members.length <= 1) {
           return currentPlayerNames[owner] || `Player ${owner}`;
         }
@@ -4450,6 +4439,7 @@
           : 'ffa';
         const seatModes = getNormalizedSeatModes({ ...(settings || {}), localPlayerCount });
         const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
+        const zombiePlayers = getNormalizedZombiePlayers({ ...(settings || {}), localPlayerCount, seatModes });
         const islandDensity =
           settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
             ? settings.islandDensity
@@ -4483,6 +4473,7 @@
           localTeamMode,
           seatModes,
           playerStartingResources,
+          zombiePlayers,
         };
       }
 
@@ -5314,8 +5305,6 @@
         boardLayoutStraitRadio.checked = gameSetupSettings.boardLayoutMode === 'strait';
         randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
         arcticDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'arctic' ? 'grid' : 'none';
-        openOceanResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'open_ocean' ? 'grid' : 'none';
-        arcticResourceControls.style.display = gameSetupSettings.boardLayoutMode === 'arctic' ? 'grid' : 'none';
         islandDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
         islandDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
         islandDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
@@ -5332,26 +5321,6 @@
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy';
         weatherModeFoggyRadio.checked = gameSetupSettings.weatherMode === 'foggy';
-        openOceanStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
-        openOceanStart20Radio.checked = gameSetupSettings.openOceanStartingResources === 20;
-        openOceanStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
-        openOceanStart40Radio.checked = gameSetupSettings.openOceanStartingResources === 40;
-        openOceanStart50Radio.checked = gameSetupSettings.openOceanStartingResources === 50;
-        arcticStart10Radio.checked = gameSetupSettings.openOceanStartingResources === 10;
-        arcticStart20Radio.checked = gameSetupSettings.openOceanStartingResources === 20;
-        arcticStart30Radio.checked = gameSetupSettings.openOceanStartingResources === 30;
-        arcticStart40Radio.checked = gameSetupSettings.openOceanStartingResources === 40;
-        arcticStart50Radio.checked = gameSetupSettings.openOceanStartingResources === 50;
-        openOceanStart10Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart20Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart30Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart40Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        openOceanStart50Radio.disabled = gameSetupSettings.boardLayoutMode !== 'open_ocean';
-        arcticStart10Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
-        arcticStart20Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
-        arcticStart30Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
-        arcticStart40Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
-        arcticStart50Radio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
         objectiveModeStandardRadio.checked =
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
@@ -5364,6 +5333,22 @@
         objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
         objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
         objectiveModeZombieRadio.checked = gameSetupSettings.objectiveMode === 'zombie';
+        if (zombiePlayerControls) {
+          zombiePlayerControls.style.display = gameSetupSettings.objectiveMode === 'zombie' ? 'grid' : 'none';
+        }
+        if (zombiePlayerSelect) {
+          const playerCount = getNormalizedLocalPlayerCount(gameSetupSettings);
+          const zombiePlayers = getNormalizedZombiePlayers(gameSetupSettings);
+          const zombieValue = zombiePlayers.join(',');
+          zombiePlayerSelect.innerHTML = '';
+          getZombiePlayerPresetOptions(playerCount).forEach((players) => {
+            const option = document.createElement('option');
+            option.value = players.join(',');
+            option.textContent = formatZombiePlayerPresetLabel(players);
+            zombiePlayerSelect.append(option);
+          });
+          zombiePlayerSelect.value = zombieValue;
+        }
         localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
         localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
         localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
@@ -5793,6 +5778,27 @@
         return state?.objectiveMode === 'zombie';
       }
 
+      function getZombiePlayersFromState(state) {
+        if (!isZombieMode(state)) {
+          return [];
+        }
+
+        const source = Array.isArray(state?.zombiePlayers) && state.zombiePlayers.length > 0
+          ? state.zombiePlayers
+          : (state?.zombiePlayer ? [state.zombiePlayer] : []);
+
+        return source
+          .map((playerNumber) => Number(playerNumber))
+          .filter((playerNumber, index, array) =>
+            isHumanPlayerOwner(playerNumber) && array.indexOf(playerNumber) === index
+          )
+          .sort((a, b) => a - b);
+      }
+
+      function isZombieOwner(state, owner) {
+        return getZombiePlayersFromState(state).includes(owner);
+      }
+
       function isFlagObjectiveMode(state) {
         return isCaptureFlagMode(state) || isSmearEngineerMode(state);
       }
@@ -6160,9 +6166,9 @@
         const activeMapData = augmentLocalMapDataForPlayerCount(resolveMapDataForSettings(settings), settings);
         const normalizedStartingResources = getNormalizedPlayerStartingResources(settings);
         const activePlayers = getLocalPlayerNumbers(settings);
-        const zombiePlayer = normalizeGameSetupSettings(settings).objectiveMode === 'zombie'
-          ? activePlayers[activePlayers.length - 1] || 2
-          : null;
+        const zombiePlayers = normalizeGameSetupSettings(settings).objectiveMode === 'zombie'
+          ? getNormalizedZombiePlayers(settings)
+          : [];
         const units = [];
         const grid = Array.from({ length: activeMapData.gridSize }, () =>
           Array.from({ length: activeMapData.gridSize }, () => 0),
@@ -6207,7 +6213,8 @@
           phase: 'action',
           weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
-          zombiePlayer,
+          zombiePlayer: zombiePlayers[0] || null,
+          zombiePlayers,
           teamMode: getNormalizedLocalTeamMode(settings),
           teams: getLocalTeamAssignmentsForSettings(settings),
           seatModes: getNormalizedSeatModes(settings),
@@ -6237,8 +6244,8 @@
           winner: null,
         };
 
-        if (zombiePlayer) {
-          state.log.push(`Player ${zombiePlayer} begins the match as the zombie fleet.`);
+        if (zombiePlayers.length > 0) {
+          state.log.push(`${zombiePlayers.map((playerNumber) => `Player ${playerNumber}`).join(' & ')} begin${zombiePlayers.length > 1 ? '' : 's'} the match as the zombie fleet.`);
         }
 
         const addStartingForce = (owner, entries) => {
@@ -7206,15 +7213,6 @@
         syncLobbySettingsForm();
       }
 
-      function applyStartingResourcesSetting(openOceanStartingResources) {
-        gameSetupSettings = normalizeGameSetupSettings({
-          ...gameSetupSettings,
-          openOceanStartingResources,
-        });
-        persistLobbySettings();
-        syncLobbySettingsForm();
-      }
-
       function applyWeatherModeSetting(weatherMode) {
         gameSetupSettings = normalizeGameSetupSettings({
           ...gameSetupSettings,
@@ -7556,7 +7554,7 @@
       }
 
       function infectTargetIfZombieKill(state, attacker, target) {
-        if (!isZombieMode(state) || attacker?.owner !== state.zombiePlayer || target.hp > 0 || !canZombieInfectUnit(target)) {
+        if (!isZombieMode(state) || !isZombieOwner(state, attacker?.owner) || target.hp > 0 || !canZombieInfectUnit(target)) {
           return false;
         }
 
@@ -7834,7 +7832,7 @@
       }
 
       function isValidTorpedoTarget(attacker, target, state) {
-        if (isZombieMode(state) && attacker.owner === state.zombiePlayer) {
+        if (isZombieOwner(state, attacker.owner)) {
           if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
             return false;
           }
@@ -7860,7 +7858,7 @@
       }
 
       function isValidTomahawkTarget(attacker, target, state) {
-        if (isZombieMode(state) && attacker.owner === state.zombiePlayer) {
+        if (isZombieOwner(state, attacker.owner)) {
           if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
             return false;
           }
@@ -8423,6 +8421,51 @@
         return currentUnitRules?.[unit.type] || {};
       }
 
+      function canUnitUseFogStealthProbe(unit, state) {
+        return Boolean(
+          unit &&
+          state &&
+          isFogWeather(state) &&
+          getUnitRule(unit).stealthAdjacentOnly
+        );
+      }
+
+      function hasHiddenEnemyOccupantAtTile(unit, state, row, col) {
+        if (!canUnitUseFogStealthProbe(unit, state)) {
+          return false;
+        }
+
+        const occupancy = getDestinationOccupancy(unit, state, row, col);
+        return occupancy.enemyOccupants.some((candidate) => !isUnitVisibleToOwner(state, unit.owner, candidate));
+      }
+
+      function canMaskFogEnemyTileForMover(unitOrGroup, state, row, col) {
+        if (!state || !isFogWeather(state)) {
+          return false;
+        }
+
+        const units = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
+        if (units.length === 0) {
+          return false;
+        }
+
+        const owner = units[0].owner;
+        const occupancy = Array.isArray(unitOrGroup)
+          ? getDestinationOccupancyForGroup(units, state, row, col)
+          : getDestinationOccupancy(units[0], state, row, col);
+        const hiddenEnemies = occupancy.enemyOccupants.filter((candidate) => !isUnitVisibleToOwner(state, owner, candidate));
+
+        if (hiddenEnemies.length === 0) {
+          return false;
+        }
+
+        if (!Array.isArray(unitOrGroup) && canUnitUseFogStealthProbe(units[0], state)) {
+          return true;
+        }
+
+        return hiddenEnemies.some((candidate) => Boolean(getUnitRule(candidate).stealthAdjacentOnly));
+      }
+
       function getTerrainType(state, row, col) {
         return state.grid[row]?.[col] === 1 ? 'island' : 'water';
       }
@@ -8775,7 +8818,7 @@
           }
         }
 
-        if (isZombieMode(state) && attacker.owner === state.zombiePlayer) {
+        if (isZombieOwner(state, attacker.owner)) {
           if (Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) > 1) {
             return false;
           }
@@ -9187,25 +9230,25 @@
         }
 
         if (isZombieMode(state)) {
-          const zombiePlayer = state.zombiePlayer;
-          if (!zombiePlayer) {
+          const zombiePlayers = getZombiePlayersFromState(state);
+          if (zombiePlayers.length === 0) {
             state.winner = null;
             return;
           }
 
           const zombieFleetAlive = state.units.some(
-            (unit) => unit.owner === zombiePlayer && (isNavalShipType(unit) || unit.isAircraft),
+            (unit) => zombiePlayers.includes(unit.owner) && (isNavalShipType(unit) || unit.isAircraft),
           );
           if (!zombieFleetAlive) {
-            const survivingHumans = playerNumbers.filter((playerNumber) => playerNumber !== zombiePlayer);
+            const survivingHumans = playerNumbers.filter((playerNumber) => !zombiePlayers.includes(playerNumber));
             state.winner = survivingHumans[0] || null;
             return;
           }
 
           const nonZombieShipsRemaining = state.units.some(
-            (unit) => unit.owner !== zombiePlayer && isHumanPlayerOwner(unit.owner) && isNavalShipType(unit),
+            (unit) => !zombiePlayers.includes(unit.owner) && isHumanPlayerOwner(unit.owner) && isNavalShipType(unit),
           );
-          state.winner = nonZombieShipsRemaining ? null : zombiePlayer;
+          state.winner = nonZombieShipsRemaining ? null : zombiePlayers[0];
           return;
         }
 
@@ -13672,7 +13715,20 @@
               const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || (hasSealMarker(unit, state) && unit.type !== 'swcc'));
 
             if (occupancy.enemyOccupants.length > 0) {
-              if (allAircraft) {
+              const canMaskHiddenEnemyTile = canMaskFogEnemyTileForMover(
+                Array.isArray(unitOrGroup) ? units : units[0],
+                state,
+                nextRow,
+                nextCol,
+              );
+
+              if (canMaskHiddenEnemyTile) {
+                if (!validMoves.some(([row, col]) => row === nextRow && col === nextCol)) {
+                  validMoves.push([nextRow, nextCol]);
+                }
+                queue.push({ row: nextRow, col: nextCol, distance: newDistance });
+              }
+              if (allAircraft && !canMaskHiddenEnemyTile) {
                 queue.push({ row: nextRow, col: nextCol, distance: newDistance });
               }
               return;
@@ -13740,6 +13796,34 @@
 
       function getShortestMovePathForGroup(units, state, row, col) {
         return reconstructPathFromReachability(findReachableTiles(units, state), row, col);
+      }
+
+      function getResolvedFogMoveDestination(selectedMover, state, row, col) {
+        if (!canMaskFogEnemyTileForMover(selectedMover, state, row, col)) {
+          const path = Array.isArray(selectedMover)
+            ? getShortestMovePathForGroup(selectedMover, state, row, col)
+            : getShortestMovePathForUnit(selectedMover, state, row, col);
+          if (path.length >= 2) {
+            for (let index = 1; index < path.length; index += 1) {
+              const [pathRow, pathCol] = path[index];
+              if (canMaskFogEnemyTileForMover(selectedMover, state, pathRow, pathCol)) {
+                const [resolvedRow, resolvedCol] = path[index - 1];
+                return { row: resolvedRow, col: resolvedCol };
+              }
+            }
+          }
+          return { row, col };
+        }
+
+        const path = Array.isArray(selectedMover)
+          ? getShortestMovePathForGroup(selectedMover, state, row, col)
+          : getShortestMovePathForUnit(selectedMover, state, row, col);
+        if (path.length >= 2) {
+          const [resolvedRow, resolvedCol] = path[path.length - 2];
+          return { row: resolvedRow, col: resolvedCol };
+        }
+
+        return { row, col };
       }
 
         function getAttackableTargets(unit, state) {
@@ -14240,9 +14324,10 @@
         }
 
         focusedTile = null;
+        const resolvedDestination = getResolvedFogMoveDestination(selectedMover, currentGameState, row, col);
         const payload = Array.isArray(selectedMover)
-          ? { unitIds: selectedMover.map((unit) => unit.id), toRow: row, toCol: col }
-          : { unitId: selectedMover.id, toRow: row, toCol: col };
+          ? { unitIds: selectedMover.map((unit) => unit.id), toRow: resolvedDestination.row, toCol: resolvedDestination.col }
+          : { unitId: selectedMover.id, toRow: resolvedDestination.row, toCol: resolvedDestination.col };
 
         if (isLocalMode()) {
           applyLocalMove(payload);
@@ -16157,11 +16242,12 @@
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `Smear the Engineer (${scoreLine(state.flagPoints)})`;
           hillStatusLabel.textContent = 'Carry the engineer flag on a lone ship to earn 1 point at the start of your turn. Dropped if the carrier is destroyed. First to 5 wins.';
-        } else if (isZombieMode(state) && state.zombiePlayer) {
+        } else if (isZombieMode(state) && getZombiePlayersFromState(state).length > 0) {
+          const zombiePlayers = getZombiePlayersFromState(state);
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = 'Zombie Fleet';
-          hillStatusLabel.textContent = `${currentPlayerNames[state.zombiePlayer] || `Player ${state.zombiePlayer}`} starts infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
+          hillStatusLabel.textContent = `${zombiePlayers.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')} start${zombiePlayers.length > 1 ? '' : 's'} infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
         } else {
           hillStatusPanel.classList.remove('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'true');
@@ -16316,66 +16402,6 @@
         }
       });
 
-      openOceanStart10Radio.addEventListener('change', () => {
-        if (openOceanStart10Radio.checked) {
-          applyStartingResourcesSetting(10);
-        }
-      });
-
-      openOceanStart20Radio.addEventListener('change', () => {
-        if (openOceanStart20Radio.checked) {
-          applyStartingResourcesSetting(20);
-        }
-      });
-
-      openOceanStart30Radio.addEventListener('change', () => {
-        if (openOceanStart30Radio.checked) {
-          applyStartingResourcesSetting(30);
-        }
-      });
-
-      openOceanStart40Radio.addEventListener('change', () => {
-        if (openOceanStart40Radio.checked) {
-          applyStartingResourcesSetting(40);
-        }
-      });
-
-      openOceanStart50Radio.addEventListener('change', () => {
-        if (openOceanStart50Radio.checked) {
-          applyStartingResourcesSetting(50);
-        }
-      });
-
-      arcticStart10Radio.addEventListener('change', () => {
-        if (arcticStart10Radio.checked) {
-          applyStartingResourcesSetting(10);
-        }
-      });
-
-      arcticStart20Radio.addEventListener('change', () => {
-        if (arcticStart20Radio.checked) {
-          applyStartingResourcesSetting(20);
-        }
-      });
-
-      arcticStart30Radio.addEventListener('change', () => {
-        if (arcticStart30Radio.checked) {
-          applyStartingResourcesSetting(30);
-        }
-      });
-
-      arcticStart40Radio.addEventListener('change', () => {
-        if (arcticStart40Radio.checked) {
-          applyStartingResourcesSetting(40);
-        }
-      });
-
-      arcticStart50Radio.addEventListener('change', () => {
-        if (arcticStart50Radio.checked) {
-          applyStartingResourcesSetting(50);
-        }
-      });
-
       boardLayoutWorldMapRadio.addEventListener('change', () => {
         if (boardLayoutWorldMapRadio.checked) {
           applyBoardLayoutMode('world_map');
@@ -16440,6 +16466,19 @@
         if (objectiveModeZombieRadio.checked) {
           applyObjectiveMode('zombie');
         }
+      });
+
+      zombiePlayerSelect?.addEventListener('change', () => {
+        const zombiePlayers = String(zombiePlayerSelect.value || '')
+          .split(',')
+          .map((value) => Number(value))
+          .filter((value) => Number.isInteger(value) && value > 0);
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          zombiePlayers,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
       });
 
       localPlayerCount2Radio.addEventListener('change', () => {

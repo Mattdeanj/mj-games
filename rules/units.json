@@ -1,6 +1,6 @@
 {
   "carrier": {
-    "hp": 5, "move": 2, "range": 3, "attackDice": 1, "cost": 15,
+    "hp": 5, "move": 2, "range": 1, "attackDice": 1, "cost": 15,
     "aircraftCapacity": 10,
     "sealCapacity": 1,
     "marineCapacity": 1,
@@ -54,7 +54,7 @@
     "sealCapacity": 1,
     "marineCapacity": 1,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,
-    "immuneToCounterattack": true,
+    "stealthAdjacentOnly": true, "immuneToCounterattack": true,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "amphibious": {

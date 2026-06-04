@@ -246,10 +246,21 @@ function isPirateKillerMode(state: GameState): boolean {
 }
 
 function isZombieMode(state: GameState): boolean {
-  return (
-    state.objectiveMode === 'zombie' &&
-    (state.zombiePlayer === 1 || state.zombiePlayer === 2 || state.zombiePlayer === 3 || state.zombiePlayer === 4)
-  );
+  return state.objectiveMode === 'zombie';
+}
+
+function getZombiePlayersFromState(state: GameState): PlayerNumber[] {
+  if (!isZombieMode(state)) {
+    return [];
+  }
+
+  const source = Array.isArray(state.zombiePlayers) && state.zombiePlayers.length > 0
+    ? state.zombiePlayers
+    : (state.zombiePlayer ? [state.zombiePlayer] : []);
+
+  return source
+    .filter((playerNumber, index, array) => isPlayerNumber(playerNumber) && array.indexOf(playerNumber) === index)
+    .sort((a, b) => a - b);
 }
 
 function isFlagObjectiveMode(state: GameState): boolean {
@@ -261,7 +272,7 @@ function isKingOfTheHillMode(state: GameState): boolean {
 }
 
 function isZombieOwner(state: GameState, owner: UnitOwner): owner is PlayerNumber {
-  return isZombieMode(state) && owner === state.zombiePlayer;
+  return isZombieMode(state) && isPlayerNumber(owner) && getZombiePlayersFromState(state).includes(owner);
 }
 
 function canZombieInfectUnit(unit: Unit): boolean {
@@ -2441,25 +2452,25 @@ function updateWinner(state: GameState): void {
   }
 
   if (isZombieMode(state)) {
-    const zombiePlayer = state.zombiePlayer;
-    if (!(zombiePlayer === 1 || zombiePlayer === 2 || zombiePlayer === 3 || zombiePlayer === 4)) {
+    const zombiePlayers = getZombiePlayersFromState(state);
+    if (zombiePlayers.length === 0) {
       state.winner = null;
       return;
     }
 
     const zombieFleetAlive = state.units.some(
-      (unit) => unit.owner === zombiePlayer && (isNavalShipType(unit) || unit.isAircraft),
+      (unit) => zombiePlayers.includes(unit.owner as PlayerNumber) && (isNavalShipType(unit) || unit.isAircraft),
     );
     if (!zombieFleetAlive) {
-      const survivingHumans = playerNumbers.filter((playerNumber) => playerNumber !== zombiePlayer);
+      const survivingHumans = playerNumbers.filter((playerNumber) => !zombiePlayers.includes(playerNumber));
       state.winner = survivingHumans[0] ?? null;
       return;
     }
 
     const nonZombieShipsRemaining = state.units.some(
-      (unit) => unit.owner !== zombiePlayer && isPlayerNumber(unit.owner) && isNavalShipType(unit),
+      (unit) => !zombiePlayers.includes(unit.owner as PlayerNumber) && isPlayerNumber(unit.owner) && isNavalShipType(unit),
     );
-    state.winner = nonZombieShipsRemaining ? null : zombiePlayer;
+    state.winner = nonZombieShipsRemaining ? null : zombiePlayers[0];
     return;
   }
 

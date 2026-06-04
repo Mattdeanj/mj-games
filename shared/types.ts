@@ -101,6 +101,7 @@ export interface GameState {
   weatherMode?: 'clear' | 'foggy';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie';
   zombiePlayer?: PlayerNumber | null;
+  zombiePlayers?: PlayerNumber[];
   players: PlayerBankRecord;
   units: Unit[];
   islands: Island[];
@@ -181,6 +182,7 @@ export interface GameSetupSettings {
   localTeamMode?: string;
   seatModes?: Partial<Record<PlayerNumber, SeatMode>>;
   playerStartingResources?: Partial<Record<PlayerNumber, number>>;
+  zombiePlayers?: PlayerNumber[];
 }
 
 export interface MapIslandLayout {
