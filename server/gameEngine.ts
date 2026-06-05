@@ -2091,6 +2091,101 @@ function getStealthBomberModeTargets(
   return ordered;
 }
 
+function getNormalAttackProjectileType(attacker: Unit, target: Unit, state: GameState): 'bullets' | 'sm6' | 'agm' {
+  if (attacker.type === 'stealth_bomber') {
+    return 'agm';
+  }
+
+  if (attacker.isAircraft) {
+    return 'agm';
+  }
+
+  if (isNavalShipType(attacker) && getAttackRange(attacker, target, state) > 1) {
+    return 'sm6';
+  }
+
+  return 'bullets';
+}
+
+function queueProjectileAnimation(
+  state: GameState,
+  projectile: NonNullable<GameState['pendingProjectileAnimations']>[number],
+): void {
+  state.pendingProjectileAnimations = [
+    ...(state.pendingProjectileAnimations || []),
+    projectile,
+  ];
+}
+
+function queueNormalAttackProjectiles(
+  state: GameState,
+  attackers: Unit[],
+  primaryAttacker: Unit,
+  primaryTarget: Unit,
+  requestedAttackMode: 'unit' | 'vertical' | 'horizontal' | 'convoy',
+): void {
+  if (primaryAttacker.type === 'battleship') {
+    const totalBattleshipDice = getAttackDice(primaryAttacker, primaryTarget, state);
+    const projectileTargets = requestedAttackMode === 'unit'
+      ? Array.from({ length: totalBattleshipDice }, () => primaryTarget)
+      : (() => {
+        const splashTargets = getBattleshipModeTargets(state, primaryAttacker, primaryTarget, requestedAttackMode);
+        const extraPrimaryDice = Math.max(0, totalBattleshipDice - (unitRules[primaryAttacker.type]?.attackDice ?? 0));
+        return [
+          ...splashTargets,
+          ...Array.from({ length: extraPrimaryDice }, () => primaryTarget),
+        ];
+      })();
+
+    projectileTargets.forEach((modeTarget, index) => {
+      queueProjectileAnimation(state, {
+        type: 'sm6',
+        attackerRow: primaryAttacker.row,
+        attackerCol: primaryAttacker.col,
+        targetRow: modeTarget.row,
+        targetCol: modeTarget.col,
+        attackerOwner: primaryAttacker.owner,
+        targetOwner: modeTarget.owner,
+        sequenceIndex: index,
+        sequenceCount: projectileTargets.length,
+      });
+    });
+    return;
+  }
+
+  if (primaryAttacker.type === 'stealth_bomber') {
+    const bomberTargets = getStealthBomberModeTargets(state, primaryAttacker, primaryTarget);
+    bomberTargets.forEach((modeTarget, index) => {
+      queueProjectileAnimation(state, {
+        type: 'agm',
+        attackerRow: primaryAttacker.row,
+        attackerCol: primaryAttacker.col,
+        targetRow: modeTarget.row,
+        targetCol: modeTarget.col,
+        attackerOwner: primaryAttacker.owner,
+        targetOwner: modeTarget.owner,
+        sequenceIndex: index,
+        sequenceCount: bomberTargets.length,
+      });
+    });
+    return;
+  }
+
+  attackers.forEach((attacker, index) => {
+    queueProjectileAnimation(state, {
+      type: getNormalAttackProjectileType(attacker, primaryTarget, state),
+      attackerRow: attacker.row,
+      attackerCol: attacker.col,
+      targetRow: primaryTarget.row,
+      targetCol: primaryTarget.col,
+      attackerOwner: attacker.owner,
+      targetOwner: primaryTarget.owner,
+      sequenceIndex: index,
+      sequenceCount: attackers.length,
+    });
+  });
+}
+
 export function manhattanDistance(
   rowA: number,
   colA: number,
@@ -2580,6 +2675,7 @@ export function resolveAttack(
     ? getResolvedBattleshipAttackMode(attackMode)
     : 'unit';
   let primaryTargetInfected = false;
+  queueNormalAttackProjectiles(nextState, attackers, primaryAttacker, target, requestedAttackMode);
 
   if (primaryAttacker.type === 'battleship' && requestedAttackMode !== 'unit') {
     const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);

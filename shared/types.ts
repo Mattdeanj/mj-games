@@ -122,13 +122,15 @@ export interface GameState {
   pendingMissTileKeys?: string[];
   pendingBattleCryTileKeys?: string[];
   pendingProjectileAnimations?: Array<{
-    type: 'torpedo' | 'tomahawk';
+    type: 'torpedo' | 'tomahawk' | 'bullets' | 'sm6' | 'agm';
     attackerRow: number;
     attackerCol: number;
     targetRow: number;
     targetCol: number;
     attackerOwner: UnitOwner;
     targetOwner: UnitOwner;
+    sequenceIndex?: number;
+    sequenceCount?: number;
   }>;
   winner: PlayerNumber | null;
 }

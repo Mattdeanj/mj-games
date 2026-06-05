@@ -995,6 +995,89 @@
         height: 68%;
       }
 
+      .projectile-sprite-sm6 .projectile-icon {
+        width: 58%;
+        height: 58%;
+      }
+
+      .projectile-sprite-agm .projectile-icon {
+        width: 52%;
+        height: 52%;
+      }
+
+      .projectile-missile-body {
+        position: relative;
+        z-index: 2;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(66,78,92,0.94) 0%, rgba(193,201,209,0.96) 62%, rgba(249,252,255,0.98) 100%);
+        box-shadow: inset -3px 0 0 rgba(22,28,36,0.2), 0 1px 4px rgba(0,0,0,0.22);
+      }
+
+      .projectile-missile-body::before {
+        content: '';
+        position: absolute;
+        right: -7px;
+        top: 50%;
+        width: 12px;
+        height: 12px;
+        transform: translateY(-50%);
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        background: linear-gradient(90deg, rgba(235,239,244,0.96), rgba(255,255,255,0.98));
+      }
+
+      .projectile-missile-body::after {
+        content: '';
+        position: absolute;
+        left: -5px;
+        top: 50%;
+        width: 10px;
+        height: 10px;
+        transform: translateY(-50%);
+        clip-path: polygon(100% 50%, 0 0, 14% 50%, 0 100%);
+        background: rgba(90,102,114,0.7);
+      }
+
+      .projectile-sprite-sm6 .projectile-missile-body {
+        width: 40px;
+        height: 9px;
+      }
+
+      .projectile-sprite-agm .projectile-missile-body {
+        width: 28px;
+        height: 7px;
+      }
+
+      .projectile-bullet-burst {
+        position: relative;
+        width: 54px;
+        height: 22px;
+        z-index: 2;
+      }
+
+      .projectile-bullet-tracer {
+        position: absolute;
+        right: 0;
+        width: 30px;
+        height: 3px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(255,188,64,0.12) 0%, rgba(255,198,88,0.84) 46%, rgba(255,247,220,0.98) 100%);
+        box-shadow: 0 0 6px rgba(255,184,44,0.35);
+      }
+
+      .projectile-bullet-tracer:nth-child(1) {
+        top: 2px;
+        transform: rotate(-5deg);
+      }
+
+      .projectile-bullet-tracer:nth-child(2) {
+        top: 9px;
+      }
+
+      .projectile-bullet-tracer:nth-child(3) {
+        top: 16px;
+        transform: rotate(5deg);
+      }
+
       .projectile-bubble-trail,
       .projectile-smoke-trail,
       .projectile-flame-trail {
@@ -6586,7 +6669,13 @@
         });
         const projectileAnimations = Array.isArray(normalizedState.pendingProjectileAnimations)
           ? normalizedState.pendingProjectileAnimations
-            .filter((entry) => entry && (entry.type === 'torpedo' || entry.type === 'tomahawk'))
+            .filter((entry) => entry && (
+              entry.type === 'torpedo' ||
+              entry.type === 'tomahawk' ||
+              entry.type === 'bullets' ||
+              entry.type === 'sm6' ||
+              entry.type === 'agm'
+            ))
             .map((entry) => ({ ...entry }))
           : [];
         const hitEffectTileKeys = Array.from(hitEffectsByTile.entries()).map(([tileKey, effectType]) => ({
@@ -9297,6 +9386,104 @@
         return targets;
       }
 
+      function getNormalAttackProjectileType(attacker, target, state = currentGameState) {
+        if (!attacker || !target) {
+          return 'bullets';
+        }
+
+        if (attacker.type === 'stealth_bomber') {
+          return 'agm';
+        }
+
+        if (attacker.isAircraft) {
+          return 'agm';
+        }
+
+        if (isNavalShipType(attacker) && getUnitAttackRange(attacker, target, state) > 1) {
+          return 'sm6';
+        }
+
+        return 'bullets';
+      }
+
+      function queueProjectileAnimation(state, projectile) {
+        if (!state || !projectile) {
+          return;
+        }
+
+        state.pendingProjectileAnimations = [
+          ...(state.pendingProjectileAnimations || []),
+          projectile,
+        ];
+      }
+
+      function queueNormalAttackProjectiles(state, attackers, primaryAttacker, primaryTarget, requestedAttackMode) {
+        if (!state || !primaryAttacker || !primaryTarget) {
+          return;
+        }
+
+        if (primaryAttacker.type === 'battleship') {
+          const totalBattleshipDice = getUnitAttackDice(primaryAttacker, primaryTarget, state);
+          const projectileTargets = requestedAttackMode === BATTLESHIP_ATTACK_MODES.unit
+            ? Array.from({ length: totalBattleshipDice }, () => primaryTarget)
+            : (() => {
+              const splashTargets = getBattleshipModeTargets(state, primaryAttacker, primaryTarget, requestedAttackMode);
+              const extraPrimaryDice = Math.max(0, totalBattleshipDice - (currentUnitRules?.[primaryAttacker.type]?.attackDice || 0));
+              return [
+                ...splashTargets,
+                ...Array.from({ length: extraPrimaryDice }, () => primaryTarget),
+              ];
+            })();
+
+          projectileTargets.forEach((modeTarget, index) => {
+            queueProjectileAnimation(state, {
+              type: 'sm6',
+              attackerRow: primaryAttacker.row,
+              attackerCol: primaryAttacker.col,
+              targetRow: modeTarget.row,
+              targetCol: modeTarget.col,
+              attackerOwner: primaryAttacker.owner,
+              targetOwner: modeTarget.owner,
+              sequenceIndex: index,
+              sequenceCount: projectileTargets.length,
+            });
+          });
+          return;
+        }
+
+        if (primaryAttacker.type === 'stealth_bomber') {
+          const bomberTargets = getStealthBomberModeTargets(state, primaryAttacker, primaryTarget);
+          bomberTargets.forEach((modeTarget, index) => {
+            queueProjectileAnimation(state, {
+              type: 'agm',
+              attackerRow: primaryAttacker.row,
+              attackerCol: primaryAttacker.col,
+              targetRow: modeTarget.row,
+              targetCol: modeTarget.col,
+              attackerOwner: primaryAttacker.owner,
+              targetOwner: modeTarget.owner,
+              sequenceIndex: index,
+              sequenceCount: bomberTargets.length,
+            });
+          });
+          return;
+        }
+
+        (attackers || []).forEach((attacker, index, attackerList) => {
+          queueProjectileAnimation(state, {
+            type: getNormalAttackProjectileType(attacker, primaryTarget, state),
+            attackerRow: attacker.row,
+            attackerCol: attacker.col,
+            targetRow: primaryTarget.row,
+            targetCol: primaryTarget.col,
+            attackerOwner: attacker.owner,
+            targetOwner: primaryTarget.owner,
+            sequenceIndex: index,
+            sequenceCount: attackerList.length,
+          });
+        });
+      }
+
       function canUnitCounterattackAgainst(defender, attacker, state = currentGameState) {
         const rule = currentUnitRules?.[defender.type];
         if (!rule || getCounterattackDice(defender) === 0) {
@@ -10349,22 +10536,95 @@
         );
       }
 
+      function getProjectileSvgDataUri(type) {
+        const svgMarkupByType = {
+          sm6: `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 32">
+              <defs>
+                <linearGradient id="sm6Body" x1="0" x2="1">
+                  <stop offset="0%" stop-color="#495563"/>
+                  <stop offset="58%" stop-color="#d6dde3"/>
+                  <stop offset="100%" stop-color="#ffffff"/>
+                </linearGradient>
+              </defs>
+              <g>
+                <rect x="14" y="11" width="78" height="10" rx="5" fill="url(#sm6Body)"/>
+                <polygon points="92,11 114,16 92,21" fill="#f8fbff"/>
+                <polygon points="8,16 16,10 16,22" fill="#7f8a96"/>
+                <polygon points="28,10 39,4 39,10" fill="#8e99a5"/>
+                <polygon points="28,22 39,28 39,22" fill="#8e99a5"/>
+                <polygon points="70,9 82,3 82,10" fill="#bac3cb"/>
+                <polygon points="70,23 82,29 82,22" fill="#bac3cb"/>
+                <rect x="42" y="12.5" width="8" height="7" rx="1.5" fill="#9aa5af" opacity="0.85"/>
+              </g>
+            </svg>`,
+          agm: `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 38">
+              <defs>
+                <linearGradient id="agmBody" x1="0" x2="1">
+                  <stop offset="0%" stop-color="#444f5c"/>
+                  <stop offset="62%" stop-color="#d9e0e6"/>
+                  <stop offset="100%" stop-color="#ffffff"/>
+                </linearGradient>
+              </defs>
+              <g>
+                <rect x="16" y="14" width="52" height="10" rx="5" fill="url(#agmBody)"/>
+                <polygon points="68,14 88,19 68,24" fill="#f8fbff"/>
+                <polygon points="11,19 18,13 18,25" fill="#7e8995"/>
+                <polygon points="32,14 48,4 48,14" fill="#8f9aa6"/>
+                <polygon points="32,24 48,34 48,24" fill="#8f9aa6"/>
+                <polygon points="58,13 68,8 68,14" fill="#bcc4cc"/>
+                <polygon points="58,25 68,30 68,24" fill="#bcc4cc"/>
+              </g>
+            </svg>`,
+        };
+
+        const markup = svgMarkupByType[type];
+        if (!markup) {
+          return '';
+        }
+
+        return `data:image/svg+xml;utf8,${encodeURIComponent(markup.trim())}`;
+      }
+
       function createProjectileSprite(type, angleDegrees) {
         const sprite = document.createElement('div');
         sprite.className = `projectile-sprite projectile-sprite-${type}`;
         sprite.style.setProperty('--projectile-angle', `${angleDegrees}deg`);
 
-        const icon = document.createElement('img');
-        icon.className = 'projectile-icon';
-        icon.src = type === 'torpedo' ? SPECIAL_WEAPON_ICON_PATHS.torpedo : SPECIAL_WEAPON_ICON_PATHS.tomahawk;
-        icon.alt = type === 'torpedo' ? 'Torpedo' : 'Tomahawk missile';
-        sprite.append(icon);
+        if (type === 'torpedo' || type === 'tomahawk' || type === 'sm6' || type === 'agm') {
+          const icon = document.createElement('img');
+          icon.className = 'projectile-icon';
+          if (type === 'torpedo') {
+            icon.src = SPECIAL_WEAPON_ICON_PATHS.torpedo;
+            icon.alt = 'Torpedo';
+          } else if (type === 'tomahawk') {
+            icon.src = SPECIAL_WEAPON_ICON_PATHS.tomahawk;
+            icon.alt = 'Tomahawk missile';
+          } else if (type === 'sm6') {
+            icon.src = getProjectileSvgDataUri('sm6');
+            icon.alt = 'SM-6 missile';
+          } else {
+            icon.src = getProjectileSvgDataUri('agm');
+            icon.alt = 'AGM-65 missile';
+          }
+          sprite.append(icon);
+        } else if (type === 'bullets') {
+          const burst = document.createElement('div');
+          burst.className = 'projectile-bullet-burst';
+          for (let index = 0; index < 3; index += 1) {
+            const tracer = document.createElement('span');
+            tracer.className = 'projectile-bullet-tracer';
+            burst.append(tracer);
+          }
+          sprite.append(burst);
+        }
 
         if (type === 'torpedo') {
           const bubbles = document.createElement('div');
           bubbles.className = 'projectile-bubble-trail';
           sprite.append(bubbles);
-        } else {
+        } else if (type === 'tomahawk' || type === 'sm6' || type === 'agm') {
           const smoke = document.createElement('div');
           smoke.className = 'projectile-smoke-trail';
           const flame = document.createElement('div');
@@ -10409,11 +10669,29 @@
           const deltaX = endCenter.left - startCenter.left;
           const deltaY = endCenter.top - startCenter.top;
           const angleDegrees = (Math.atan2(deltaY, deltaX) * 180) / Math.PI;
+          const sequenceIndex = Number.isFinite(projectile.sequenceIndex) ? projectile.sequenceIndex : 0;
+          const sequenceCount = Number.isFinite(projectile.sequenceCount) ? projectile.sequenceCount : 1;
+          const spreadScale = projectile.type === 'bullets' ? 8 : 11;
+          const lateralOffset = sequenceCount > 1 ? (sequenceIndex - ((sequenceCount - 1) / 2)) * spreadScale : 0;
+          const pathLength = Math.hypot(deltaX, deltaY) || 1;
+          const normalX = -deltaY / pathLength;
+          const normalY = deltaX / pathLength;
+          const startLeft = startCenter.left + (normalX * lateralOffset);
+          const startTop = startCenter.top + (normalY * lateralOffset);
+          const endLeft = endCenter.left + (normalX * lateralOffset);
+          const endTop = endCenter.top + (normalY * lateralOffset);
           const travelDistance = Math.abs(projectile.attackerRow - projectile.targetRow) + Math.abs(projectile.attackerCol - projectile.targetCol);
           const duration = projectile.type === 'torpedo'
             ? Math.max(900, travelDistance * 380)
-            : Math.max(980, travelDistance * 340);
-          longestDuration = Math.max(longestDuration, duration);
+            : projectile.type === 'tomahawk'
+              ? Math.max(980, travelDistance * 340)
+              : projectile.type === 'sm6'
+                ? Math.max(820, travelDistance * 300)
+                : projectile.type === 'agm'
+                  ? Math.max(740, travelDistance * 270)
+                  : Math.max(420, travelDistance * 180);
+          const delay = Math.min(180, sequenceIndex * 70);
+          longestDuration = Math.max(longestDuration, duration + delay);
 
           const sprite = createProjectileSprite(projectile.type, angleDegrees);
           layer.append(sprite);
@@ -10421,17 +10699,18 @@
 
           const animation = sprite.animate([
             {
-              left: `${startCenter.left}px`,
-              top: `${startCenter.top}px`,
+              left: `${startLeft}px`,
+              top: `${startTop}px`,
               offset: 0,
             },
             {
-              left: `${endCenter.left}px`,
-              top: `${endCenter.top}px`,
+              left: `${endLeft}px`,
+              top: `${endTop}px`,
               offset: 1,
             },
           ], {
             duration,
+            delay,
             easing: 'linear',
             fill: 'forwards',
           });
@@ -10813,6 +11092,7 @@
         const primaryAttacker = attackers[0];
         let damageForTarget = 0;
         let primaryTargetInfected = false;
+        queueNormalAttackProjectiles(nextState, attackers, primaryAttacker, target, requestedAttackMode);
 
         if (primaryAttacker.type === 'battleship' && requestedAttackMode !== BATTLESHIP_ATTACK_MODES.unit) {
           const modeTargets = getBattleshipModeTargets(nextState, primaryAttacker, target, requestedAttackMode);
