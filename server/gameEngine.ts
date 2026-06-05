@@ -590,7 +590,7 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
   const canCounterattack = isOrthogonallyAdjacent(pirate.row, pirate.col, target.row, target.col);
   const noCounterattack =
     !survivingTarget ||
-    !canUnitCounterattackAgainst(target, pirate) ||
+    !canUnitCounterattackAgainst(target, pirate, nextState) ||
     !canCounterattack;
 
   if (noCounterattack) {
@@ -1356,7 +1356,7 @@ function getUnitRevealRadius(unit: Unit): number {
 }
 
 function isTileWithinDroneReveal(unit: Unit, row: number, col: number): boolean {
-  return Math.max(Math.abs(unit.row - row), Math.abs(unit.col - col)) <= getUnitRevealRadius(unit);
+  return (Math.abs(unit.row - row) + Math.abs(unit.col - col)) <= getUnitRevealRadius(unit);
 }
 
 function hasAlliedSeaGuardianCoverageAtTile(
@@ -1405,6 +1405,9 @@ function getFogRevealTileKeysForOwner(state: GameState, owner: UnitOwner): Set<s
     const revealRadius = getUnitRevealRadius(unit);
     for (let rowDelta = -revealRadius; rowDelta <= revealRadius; rowDelta += 1) {
       for (let colDelta = -revealRadius; colDelta <= revealRadius; colDelta += 1) {
+        if ((Math.abs(rowDelta) + Math.abs(colDelta)) > revealRadius) {
+          continue;
+        }
         const row = unit.row + rowDelta;
         const col = unit.col + colDelta;
         if (row < 0 || col < 0 || row >= state.grid.length || col >= state.grid[0].length) {
@@ -1938,13 +1941,19 @@ function getAttackHitChance(attacker: Unit, target: Unit): number {
   return 0.3;
 }
 
-function canUnitCounterattackAgainst(defender: Unit, attacker: Unit): boolean {
+function canUnitCounterattackAgainst(defender: Unit, attacker: Unit, state?: GameState): boolean {
   const rule = unitRules[defender.type];
   if (!rule || getCounterattackDice(defender) === 0) {
     return false;
   }
 
-  if (unitRules[attacker.type]?.immuneToCounterattack || unitRules[attacker.type]?.stealthAdjacentOnly) {
+  const attackerRule = unitRules[attacker.type];
+  const attackerStealthStrippedByDrone =
+    !!state &&
+    !!attackerRule?.stealthAdjacentOnly &&
+    hasAlliedSeaGuardianCoverageAtTile(state, defender.owner, attacker.row, attacker.col);
+
+  if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone) {
     return false;
   }
 
@@ -2706,7 +2715,7 @@ export function resolveAttack(
   const noCounterattack =
     !survivingTarget ||
     primaryTargetInfected ||
-    !canUnitCounterattackAgainst(target, primaryAttacker) ||
+    !canUnitCounterattackAgainst(target, primaryAttacker, nextState) ||
     !canCounterattack;
 
   if (noCounterattack) {
@@ -2810,6 +2819,18 @@ export function fireTorpedo(attackerId: string, targetId: string, state: GameSta
   nextState.log.push(
     `Player ${attacker.owner} fired a torpedo from ${attacker.type} at Player ${target.owner} ${target.type}.`,
   );
+  nextState.pendingProjectileAnimations = [
+    ...(nextState.pendingProjectileAnimations || []),
+    {
+      type: 'torpedo',
+      attackerRow: attacker.row,
+      attackerCol: attacker.col,
+      targetRow: target.row,
+      targetCol: target.col,
+      attackerOwner: attacker.owner,
+      targetOwner: target.owner,
+    },
+  ];
 
   let damageForTarget = 2;
   const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -2893,6 +2914,18 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
   nextState.log.push(
     `Player ${attacker.owner} fired a Tomahawk missile from ${attacker.type} at Player ${target.owner} ${target.type}.`,
   );
+  nextState.pendingProjectileAnimations = [
+    ...(nextState.pendingProjectileAnimations || []),
+    {
+      type: 'tomahawk',
+      attackerRow: attacker.row,
+      attackerCol: attacker.col,
+      targetRow: target.row,
+      targetCol: target.col,
+      attackerOwner: attacker.owner,
+      targetOwner: target.owner,
+    },
+  ];
 
   let damageForTarget = 2;
   const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
