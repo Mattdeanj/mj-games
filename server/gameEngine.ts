@@ -159,6 +159,7 @@ export function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,
+    flareLoaded: false,
     admiralLoaded: false,
     convoyAttackBonus: false,
     bridgeForUnitId: undefined,
@@ -572,7 +573,7 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
     damageForTarget = 0;
   }
 
-  if (target.hp > 0 && damageForTarget > 0) {
+  if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;
   }
 
@@ -606,12 +607,18 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
     nextState.log.push(`Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`);
 
     if (counterHit && updatedPirate) {
-      updatedPirate.hp -= 1;
-      nextState.log.push(
-        `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPirate.owner} ${updatedPirate.type} for 1 damage.`,
-      );
-      if (updatedPirate.hp <= 0) {
-        nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
+      if (consumeAircraftFlareIfNeeded(nextState, updatedPirate, 1)) {
+        nextState.log.push(
+          `Counterattack: Player ${target.owner} ${target.type} forced Player ${updatedPirate.owner} ${updatedPirate.type} to burn flares.`,
+        );
+      } else {
+        updatedPirate.hp -= 1;
+        nextState.log.push(
+          `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPirate.owner} ${updatedPirate.type} for 1 damage.`,
+        );
+        if (updatedPirate.hp <= 0) {
+          nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
+        }
       }
     } else {
       queueMissTileEffect(nextState, pirate.row, pirate.col);
@@ -2000,6 +2007,24 @@ function queueMissTileEffect(state: GameState, row: number, col: number): void {
   ];
 }
 
+function queueFlareTileEffect(state: GameState, row: number, col: number): void {
+  state.pendingFlareTileKeys = [
+    ...(state.pendingFlareTileKeys || []),
+    `${row},${col}`,
+  ];
+}
+
+function consumeAircraftFlareIfNeeded(state: GameState, target: Unit, incomingDamage: number): boolean {
+  if (!target.isAircraft || !target.flareLoaded || incomingDamage <= 0 || target.hp > incomingDamage) {
+    return false;
+  }
+
+  target.flareLoaded = false;
+  queueFlareTileEffect(state, target.row, target.col);
+  state.log.push(`Player ${target.owner} ${target.type} deployed flares and avoided destruction.`);
+  return true;
+}
+
 function applySingleDieAttackToTarget(nextState: GameState, attacker: Unit, target: Unit, labelPrefix = 'Attack'): void {
   const roll = Math.random();
   const isHit = roll >= getAttackHitChance(attacker, target);
@@ -2021,6 +2046,9 @@ function applySingleDieAttackToTarget(nextState: GameState, attacker: Unit, targ
     return;
   }
 
+  if (consumeAircraftFlareIfNeeded(nextState, target, 1)) {
+    return;
+  }
   target.hp -= 1;
   nextState.log.push(`Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} for 1 damage.`);
 }
@@ -2772,7 +2800,7 @@ export function resolveAttack(
       damageForTarget = 0;
     }
 
-    if (target.hp > 0 && damageForTarget > 0) {
+    if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
       target.hp -= damageForTarget;
     }
 
@@ -2834,15 +2862,21 @@ export function resolveAttack(
     );
 
     if (counterHit && updatedPrimaryAttacker) {
-      updatedPrimaryAttacker.hp -= 1;
-      nextState.log.push(
-        `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
-      );
-
-      if (updatedPrimaryAttacker.hp <= 0) {
+      if (consumeAircraftFlareIfNeeded(nextState, updatedPrimaryAttacker, 1)) {
         nextState.log.push(
-          `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`,
+          `Counterattack: Player ${target.owner} ${target.type} forced Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} to burn flares.`,
         );
+      } else {
+        updatedPrimaryAttacker.hp -= 1;
+        nextState.log.push(
+          `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
+        );
+
+        if (updatedPrimaryAttacker.hp <= 0) {
+          nextState.log.push(
+            `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`,
+          );
+        }
       }
     } else {
       queueMissTileEffect(nextState, primaryAttacker.row, primaryAttacker.col);
@@ -2946,7 +2980,7 @@ export function fireTorpedo(attackerId: string, targetId: string, state: GameSta
     damageForTarget = 0;
   }
 
-  if (target.hp > 0 && damageForTarget > 0) {
+  if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;
   }
 
@@ -3041,7 +3075,7 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
     damageForTarget = 0;
   }
 
-  if (target.hp > 0 && damageForTarget > 0) {
+  if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;
   }
 
@@ -3370,14 +3404,16 @@ export function processTowerAttacks(state: GameState): GameState {
     }
 
     if (totalDamage > 0) {
-      target.hp -= totalDamage;
-      nextState.log.push(
-        `Tower ${tower.id} dealt ${totalDamage} damage to Player ${target.owner} ${target.type}.`,
-      );
-      if (target.hp <= 0) {
+      if (!consumeAircraftFlareIfNeeded(nextState, target, totalDamage)) {
+        target.hp -= totalDamage;
         nextState.log.push(
-          `Player ${target.owner} ${target.type} was destroyed by tower.`,
+          `Tower ${tower.id} dealt ${totalDamage} damage to Player ${target.owner} ${target.type}.`,
         );
+        if (target.hp <= 0) {
+          nextState.log.push(
+            `Player ${target.owner} ${target.type} was destroyed by tower.`,
+          );
+        }
       }
     } else {
       nextState.log.push(`Tower ${tower.id} attack missed.`);

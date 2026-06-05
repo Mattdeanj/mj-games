@@ -1517,6 +1517,44 @@
         content: 'HOOYAH!';
       }
 
+      .tile-flare-effect {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 7;
+      }
+
+      .tile-flare-burst {
+        position: absolute;
+        left: 50%;
+        bottom: 34%;
+        width: 16px;
+        height: 28px;
+        border-radius: 999px 999px 65% 65%;
+        background: linear-gradient(180deg, rgba(255,251,224,0.98) 0%, rgba(255,214,102,0.94) 38%, rgba(255,146,34,0.88) 72%, rgba(221,92,18,0.18) 100%);
+        box-shadow:
+          0 0 12px rgba(255,205,78,0.48),
+          0 0 22px rgba(255,124,22,0.32);
+        opacity: 0;
+        transform-origin: 50% 100%;
+        animation: tile-flare-eject 900ms ease-out forwards;
+      }
+
+      .tile-flare-burst.left {
+        transform: translateX(-50%) rotate(-24deg);
+        animation-delay: 0ms;
+      }
+
+      .tile-flare-burst.center {
+        transform: translateX(-50%) rotate(0deg);
+        animation-delay: 70ms;
+      }
+
+      .tile-flare-burst.right {
+        transform: translateX(-50%) rotate(24deg);
+        animation-delay: 140ms;
+      }
+
       .tile-miss-water-effect,
       .tile-miss-land-effect {
         position: absolute;
@@ -1844,6 +1882,21 @@
           opacity: 0;
           transform: translate(-50%, -72%) rotate(0deg) scale(1.06);
           filter: blur(1px);
+        }
+      }
+
+      @keyframes tile-flare-eject {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(8px) scale(0.28);
+        }
+        18% {
+          opacity: 0.96;
+          transform: translateX(-50%) translateY(-4px) scale(0.94);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) translateY(-38px) scale(1.2);
         }
       }
 
@@ -2761,12 +2814,9 @@
 
       .report-banner {
         display: none;
-        position: fixed;
-        top: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 15;
-        width: min(560px, calc(100vw - 180px));
+        position: static;
+        z-index: 3;
+        width: min(280px, 100%);
         padding: 12px 18px;
         border-radius: 18px;
         background: rgba(244, 241, 232, 0.96);
@@ -2774,6 +2824,7 @@
         box-shadow: 0 12px 28px rgba(16, 36, 58, 0.18);
         color: var(--text);
         text-align: center;
+        pointer-events: auto;
       }
 
       .report-banner.visible {
@@ -2782,7 +2833,7 @@
 
       .report-banner:hover:not(:disabled) {
         background: rgba(244, 241, 232, 0.96);
-        transform: translateX(-50%);
+        transform: none;
       }
 
       .report-banner span {
@@ -2829,7 +2880,6 @@
 
       body[data-screen="game"] .game-rules-button,
       body[data-screen="game"] .game-settings-button,
-      body[data-screen="game"] .report-banner,
       body[data-screen="game"] .actions-grid,
       body[data-screen="game"] .floating-build-panel,
       body[data-screen="game"] #winner-box {
@@ -2862,6 +2912,10 @@
 
       .game-room-label.hidden {
         display: none !important;
+      }
+
+      body[data-screen="game"] .report-banner {
+        margin-top: 6px;
       }
 
       body[data-screen="game"] .actions-grid {
@@ -3033,11 +3087,6 @@
           left: 16px;
           right: auto;
           top: 10px;
-        }
-
-        body[data-screen="game"] .report-banner {
-          top: 56px;
-          width: min(calc(100vw - 32px), 520px);
         }
 
         body[data-screen="game"] .floating-build-panel {
@@ -3568,12 +3617,15 @@
                     <strong>Black Bank</strong>
                     <span id="player1-bank-label">0</span>
                   </div>
-                  <div class="bank-phase-row">
-                    <span id="player1-action-phase" class="phase-chip">Action</span>
-                    <span id="player1-build-phase" class="phase-chip">Build</span>
-                  </div>
-                  <div id="game-room-label" class="game-room-label bank-room-label hidden" aria-live="polite"></div>
+                <div class="bank-phase-row">
+                  <span id="player1-action-phase" class="phase-chip">Action</span>
+                  <span id="player1-build-phase" class="phase-chip">Build</span>
                 </div>
+                <div id="game-room-label" class="game-room-label bank-room-label hidden" aria-live="polite"></div>
+                <button id="report-banner" class="report-banner" type="button">
+                  <span id="report-banner-text">Waiting for the first move...</span>
+                </button>
+              </div>
                 <div class="bank-slot player-2">
                   <div id="player2-bank-card" class="bank-card">
                     <strong>Grey Bank</strong>
@@ -3662,10 +3714,6 @@
           </aside>
         </div>
       </section>
-
-      <button id="report-banner" class="report-banner" type="button">
-        <span id="report-banner-text">Waiting for the first move...</span>
-      </button>
 
       <button id="game-rules-button" class="game-rules-button secondary-button" type="button">
         Rules
@@ -3907,6 +3955,23 @@
         torpedo: withBasePath('/client/assets/units/black/torpedo-tight-v2.png'),
         tomahawk: withBasePath('/client/assets/units/black/tomahawk-tight-v2.png'),
         mine: withBasePath('/client/assets/units/black/mine-tight-v2.png'),
+        flare: `data:image/svg+xml;utf8,${encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+            <defs>
+              <radialGradient id="flareGlow" cx="50%" cy="35%" r="70%">
+                <stop offset="0%" stop-color="#fff7d1"/>
+                <stop offset="36%" stop-color="#ffd86b"/>
+                <stop offset="72%" stop-color="#ff922e"/>
+                <stop offset="100%" stop-color="#d85c11"/>
+              </radialGradient>
+            </defs>
+            <g fill="url(#flareGlow)" stroke="#fff6de" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M16 14 L25 27 L21 46 L12 31 Z"/>
+              <path d="M32 8 L41 23 L36 46 L27 24 Z"/>
+              <path d="M48 14 L57 31 L49 46 L43 27 Z"/>
+            </g>
+          </svg>
+        `.trim())}`,
         admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
       };
       const ADMIRAL_ICON_PATH = withBasePath('/client/assets/units/shared/admiral-tight-v2.png');
@@ -4380,6 +4445,22 @@
           gameRoomLabel.textContent = hasRoomName ? roomName : '';
           gameRoomLabel.classList.toggle('hidden', !hasRoomName);
         }
+      }
+
+      function scrollGameViewToBoard() {
+        if (document.body.dataset.screen !== 'game') {
+          return;
+        }
+
+        const boardPanel = document.querySelector('.board-panel');
+        if (!boardPanel) {
+          return;
+        }
+
+        window.requestAnimationFrame(() => {
+          const top = boardPanel.getBoundingClientRect().top + window.scrollY - 12;
+          window.scrollTo(0, Math.max(0, top));
+        });
       }
 
       function captureGameScrollPosition() {
@@ -6038,6 +6119,7 @@
           tomahawkLoaded: false,
           tomahawkCharges: 0,
           mineLoaded: false,
+          flareLoaded: false,
           admiralLoaded: false,
           convoyAttackBonus: false,
           bridgeForUnitId: undefined,
@@ -6667,6 +6749,9 @@
         ((normalizedState.pendingBattleCryTileKeys || []).filter(Boolean)).forEach((tileKey) => {
           hitEffectsByTile.set(tileKey, 'hooyah');
         });
+        ((normalizedState.pendingFlareTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+          hitEffectsByTile.set(tileKey, 'flare');
+        });
         const projectileAnimations = Array.isArray(normalizedState.pendingProjectileAnimations)
           ? normalizedState.pendingProjectileAnimations
             .filter((entry) => entry && (
@@ -6685,6 +6770,7 @@
         delete normalizedState.pendingHitTileKeys;
         delete normalizedState.pendingMissTileKeys;
         delete normalizedState.pendingBattleCryTileKeys;
+        delete normalizedState.pendingFlareTileKeys;
         delete normalizedState.pendingProjectileAnimations;
         if (turnOrPhaseChanged) {
           clearSelectionState();
@@ -6799,6 +6885,7 @@
           restoredGame?.state ? cloneGameState(restoredGame.state) : createInitialLocalGameState(normalizedSettings),
           currentPlayerNames,
         );
+        scrollGameViewToBoard();
         showToast(restoredGame ? `Restored ${currentRoomId}.` : `Started ${currentRoomId}.`);
         return true;
       }
@@ -7191,6 +7278,7 @@
           setPlayerLeftBanner('');
           showToast('Room Ready.');
           showScreen('game');
+          scrollGameViewToBoard();
         });
 
         socket.on('game_state', ({ state, playerNames, undoMovePlayer }) => {
@@ -8361,6 +8449,9 @@
         if (unit?.mineLoaded) {
           marker += ' N';
         }
+        if (unit?.flareLoaded) {
+          marker += ' F';
+        }
         if (unit?.admiralLoaded) {
           marker += ' A';
         }
@@ -8377,6 +8468,9 @@
         }
         if (unit?.mineLoaded) {
           parts.push('mine loaded');
+        }
+        if (unit?.flareLoaded) {
+          parts.push('flares loaded');
         }
         if (unit?.admiralLoaded) {
           parts.push('Admiral aboard');
@@ -8395,6 +8489,9 @@
         }
         if (unit?.mineLoaded) {
           weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.mine, fallback: 'N', alt: 'Mine loaded', preserveColor: false });
+        }
+        if (unit?.flareLoaded) {
+          weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.flare, fallback: 'F', alt: 'Flares loaded', preserveColor: false });
         }
         if (unit?.admiralLoaded) {
           weapons.push({ src: ADMIRAL_ICON_PATH, fallback: 'A', alt: 'Admiral aboard', preserveColor: true });
@@ -9344,6 +9441,9 @@
           return;
         }
 
+        if (consumeAircraftFlareIfNeeded(nextState, target, 1)) {
+          return;
+        }
         target.hp -= 1;
         nextState.log.push(`Player ${attacker.owner} ${attacker.type} hit Player ${target.owner} ${target.type} for 1 damage.`);
       }
@@ -9353,6 +9453,24 @@
           ...(state.pendingMissTileKeys || []),
           getTileKey(row, col),
         ];
+      }
+
+      function queueFlareTileEffect(state, row, col) {
+        state.pendingFlareTileKeys = [
+          ...(state.pendingFlareTileKeys || []),
+          getTileKey(row, col),
+        ];
+      }
+
+      function consumeAircraftFlareIfNeeded(state, target, incomingDamage) {
+        if (!target?.isAircraft || !target?.flareLoaded || incomingDamage <= 0 || target.hp > incomingDamage) {
+          return false;
+        }
+
+        target.flareLoaded = false;
+        queueFlareTileEffect(state, target.row, target.col);
+        state.log.push(`Player ${target.owner} ${target.type} deployed flares and avoided destruction.`);
+        return true;
       }
 
       function getBattleshipModeTargets(nextState, attacker, primaryTarget, attackMode) {
@@ -9972,7 +10090,7 @@
           damageForTarget = 0;
         }
 
-        if (target.hp > 0 && damageForTarget > 0) {
+        if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
           target.hp -= damageForTarget;
         }
 
@@ -10006,12 +10124,18 @@
           nextState.log.push(`Counterattack roll: ${counterHit ? 'hit' : 'miss'} (${counterRoll.toFixed(2)}).`);
 
           if (counterHit && updatedPirate) {
-            updatedPirate.hp -= 1;
-            nextState.log.push(
-              `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPirate.owner} ${updatedPirate.type} for 1 damage.`,
-            );
-            if (updatedPirate.hp <= 0) {
-              nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
+            if (consumeAircraftFlareIfNeeded(nextState, updatedPirate, 1)) {
+              nextState.log.push(
+                `Counterattack: Player ${target.owner} ${target.type} forced Player ${updatedPirate.owner} ${updatedPirate.type} to burn flares.`,
+              );
+            } else {
+              updatedPirate.hp -= 1;
+              nextState.log.push(
+                `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPirate.owner} ${updatedPirate.type} for 1 damage.`,
+              );
+              if (updatedPirate.hp <= 0) {
+                nextState.log.push(`Player ${updatedPirate.owner} ${updatedPirate.type} was destroyed by counterattack.`);
+              }
             }
           } else {
             queueMissTileEffect(nextState, pirate.row, pirate.col);
@@ -10232,6 +10356,8 @@
             ? 'destroy'
             : effectType === 'miss'
               ? 'miss'
+              : effectType === 'flare'
+                ? 'flare'
               : effectType === 'hooyah'
                 ? 'hooyah'
                 : 'hit';
@@ -10249,7 +10375,7 @@
             if (activeHitEffects.delete(tileKey) && currentGameState) {
               renderGame(currentGameState);
             }
-          }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : 560);
+          }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : nextEffectType === 'flare' ? 980 : 560);
           hitEffectTimers.set(tileKey, timer);
         });
 
@@ -11192,7 +11318,7 @@
             damageForTarget = 0;
           }
 
-          if (target.hp > 0 && damageForTarget > 0) {
+          if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
             target.hp -= damageForTarget;
           }
 
@@ -11248,20 +11374,26 @@
           );
 
           if (counterHit && updatedPrimaryAttacker) {
-            updatedPrimaryAttacker.hp -= 1;
-            nextState.log.push(
-              `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
-            );
-
-            if (updatedPrimaryAttacker.hp <= 0) {
+            if (consumeAircraftFlareIfNeeded(nextState, updatedPrimaryAttacker, 1)) {
               nextState.log.push(
-                `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`,
+                `Counterattack: Player ${target.owner} ${target.type} forced Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} to burn flares.`,
               );
+            } else {
+              updatedPrimaryAttacker.hp -= 1;
+              nextState.log.push(
+                `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
+              );
+
+              if (updatedPrimaryAttacker.hp <= 0) {
+                nextState.log.push(
+                  `Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} was destroyed by counterattack.`,
+                );
+              }
             }
-        } else {
-          queueMissTileEffect(nextState, primaryAttacker.row, primaryAttacker.col);
-          nextState.log.push('Counterattack: miss.');
-        }
+          } else {
+            queueMissTileEffect(nextState, primaryAttacker.row, primaryAttacker.col);
+            nextState.log.push('Counterattack: miss.');
+          }
 
           removeDestroyedUnits(nextState);
 
@@ -11372,7 +11504,7 @@
           damageForTarget = 0;
         }
 
-        if (target.hp > 0 && damageForTarget > 0) {
+        if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
           target.hp -= damageForTarget;
         }
 
@@ -11505,7 +11637,7 @@
           damageForTarget = 0;
         }
 
-        if (target.hp > 0 && damageForTarget > 0) {
+        if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
           target.hp -= damageForTarget;
         }
 
@@ -12138,6 +12270,51 @@
         nextUnit.mineLoaded = true;
         nextState.log.push(
           `Player ${currentGameState.activePlayer} loaded a mine onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
+        );
+        applyLocalResolvedState(nextState);
+      }
+
+      function applyLocalBuyFlare(unitId) {
+        const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
+        if (!shipyard) {
+          showToast('Shipyard not found for your player.');
+          return;
+        }
+
+        if (currentGameState.phase !== 'build') {
+          showToast('Flares can only be bought during the build phase.');
+          return;
+        }
+
+        const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+        if (
+          !unit ||
+          unit.owner !== currentGameState.activePlayer ||
+          !unit.isAircraft ||
+          unit.flareLoaded ||
+          unit.row !== shipyard.row ||
+          unit.col !== shipyard.col
+        ) {
+          showToast('No aircraft at your shipyard can take those flares.');
+          return;
+        }
+
+        if (currentGameState.players[currentGameState.activePlayer].bank < 2) {
+          showToast('Not enough resources.');
+          return;
+        }
+
+        const nextState = cloneGameState(currentGameState);
+        const nextUnit = nextState.units.find((candidate) => candidate.id === unitId);
+        if (!nextUnit) {
+          showToast('That aircraft is no longer available.');
+          return;
+        }
+
+        nextState.players[currentGameState.activePlayer].bank -= 2;
+        nextUnit.flareLoaded = true;
+        nextState.log.push(
+          `Player ${currentGameState.activePlayer} loaded flares onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`,
         );
         applyLocalResolvedState(nextState);
       }
@@ -13061,6 +13238,22 @@
             .filter(
               (unit) =>
                 unit.owner === player &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.dockedOnCarrierId &&
+                !unit.transportedByUnitId &&
+                unit.isAircraft &&
+                !unit.flareLoaded &&
+                bank >= 2,
+            )
+            .forEach((unit) => {
+              actions.push({ type: 'buy_flare', unitId: unit.id });
+            });
+
+          state.units
+            .filter(
+              (unit) =>
+                unit.owner === player &&
                 (unit.type === 'carrier' || unit.type === 'battleship') &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
@@ -13328,6 +13521,21 @@
           return -2 + Math.floor(placementValue * 0.45);
         }
 
+        if (action.type === 'buy_flare') {
+          const unit = state.units.find((candidate) => candidate.id === action.unitId);
+          if (!unit) {
+            return -100;
+          }
+          const enemyThreatNearby = state.units.some(
+            (candidate) =>
+              candidate.owner !== player &&
+              candidate.owner !== 'pirate' &&
+              !candidate.isStructure &&
+              getDistance(candidate.row, candidate.col, unit.row, unit.col) <= 5,
+          );
+          return enemyThreatNearby ? 18 : 8;
+        }
+
         if (action.type === 'buy_admiral') {
           const unit = state.units.find((candidate) => candidate.id === action.unitId);
           if (!unit) {
@@ -13495,6 +13703,7 @@
           action.type === 'buy_torpedo' ||
           action.type === 'buy_tomahawk' ||
           action.type === 'buy_mine' ||
+          action.type === 'buy_flare' ||
           action.type === 'buy_admiral'
         ) {
           return evaluateBuildOption(state, action, difficulty);
@@ -14074,6 +14283,9 @@
             case 'buy_mine':
               liveSocket.emit('buy_mine', { unitId: action.unitId });
               return;
+            case 'buy_flare':
+              liveSocket.emit('buy_flare', { unitId: action.unitId });
+              return;
             case 'buy_admiral':
               liveSocket.emit('buy_admiral', { unitId: action.unitId });
               return;
@@ -14134,6 +14346,9 @@
             return;
           case 'buy_mine':
             applyLocalBuyMine(action.unitId);
+            return;
+          case 'buy_flare':
+            applyLocalBuyFlare(action.unitId);
             return;
           case 'buy_admiral':
             applyLocalBuyAdmiral(action.unitId);
@@ -15153,6 +15368,19 @@
         ensureSocket().emit('buy_mine', { unitId });
       }
 
+      function buyFlare(unitId) {
+        if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalBuyFlare(unitId);
+          return;
+        }
+
+        ensureSocket().emit('buy_flare', { unitId });
+      }
+
       function buyAdmiral(unitId) {
         if (!currentGameState || !canInteract(currentGameState)) {
           return;
@@ -15547,6 +15775,58 @@
             buyMine(unit.id);
           });
           structureButtons.push(mineButton);
+        });
+
+        const flareEligibleUnits = shipyard
+          ? state.units.filter(
+              (unit) =>
+                unit.owner === localPlayerNumber &&
+                unit.isAircraft &&
+                unit.row === shipyard.row &&
+                unit.col === shipyard.col &&
+                !unit.flareLoaded,
+            )
+          : [];
+
+        flareEligibleUnits.forEach((unit, index) => {
+          const flareButton = document.createElement('button');
+          flareButton.type = 'button';
+          flareButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+          flareButton.dataset.sortCost = '2';
+          flareButton.dataset.sortLabel = `Load Flares on ${UNIT_LABELS[unit.type] || unit.type}${flareEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
+
+          flareButton.style.display = 'flex';
+          flareButton.style.alignItems = 'center';
+          flareButton.style.gap = '10px';
+          flareButton.style.textAlign = 'left';
+
+          const weaponIcon = createSpecialWeaponButtonIcon(
+            SPECIAL_WEAPON_ICON_PATHS.flare,
+            'F',
+            'Flares',
+          );
+
+          const textWrap = document.createElement('div');
+          textWrap.style.display = 'flex';
+          textWrap.style.flexDirection = 'column';
+          textWrap.style.gap = '2px';
+
+          const primaryText = document.createElement('span');
+          primaryText.style.fontWeight = '700';
+          primaryText.style.fontSize = '0.8rem';
+          primaryText.textContent = `Load Flares on ${UNIT_LABELS[unit.type] || unit.type}${flareEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
+
+          const secondaryText = document.createElement('span');
+          secondaryText.style.fontSize = '0.7rem';
+          secondaryText.style.opacity = '0.9';
+          secondaryText.textContent = 'Cost: 2 • One lethal hit becomes a flare save instead of a kill';
+
+          textWrap.append(primaryText, secondaryText);
+          flareButton.append(weaponIcon, textWrap);
+          flareButton.addEventListener('click', () => {
+            buyFlare(unit.id);
+          });
+          structureButtons.push(flareButton);
         });
 
         const admiralEligibleCarriers = shipyard
@@ -16080,6 +16360,13 @@
                 hitEffect.append(flames);
               } else if (activeHitEffect === 'hooyah') {
                 hitEffect.className = 'tile-hooyah-effect';
+              } else if (activeHitEffect === 'flare') {
+                hitEffect.className = 'tile-flare-effect';
+                ['left', 'center', 'right'].forEach((position) => {
+                  const burst = document.createElement('div');
+                  burst.className = `tile-flare-burst ${position}`;
+                  hitEffect.append(burst);
+                });
               } else if (activeHitEffect === 'miss') {
                 hitEffect.className = state.grid[rowIndex][colIndex] === 1
                   ? 'tile-miss-land-effect'
@@ -16739,6 +17026,25 @@
               'It stays there until a non-sub ship enters that tile, then it explodes for 3 automatic damage.',
               'Aircraft can pass over it safely, submarines ignore it completely, and diagonal movement around it still works normally.',
               'Mines cannot be attacked, disarmed, or reused once they detonate.',
+            ],
+          },
+          {
+            key: 'flare',
+            label: 'Flares',
+            subtitle: 'Any aircraft at the shipyard',
+            iconPath: SPECIAL_WEAPON_ICON_PATHS.flare,
+            fallbackText: 'F',
+            stats: [
+              ['Cost', '2'],
+              ['Use', '1'],
+              ['Effect', 'Ignore a lethal hit'],
+            ],
+            rules: [
+              'Buy it at the shipyard onto any aircraft already sitting there.',
+              'Flares are not fired manually like a torpedo or Tomahawk.',
+              'If that aircraft would be destroyed by a hit, it instead ejects three flares and survives.',
+              'The flares are consumed immediately after saving the aircraft once.',
+              'Non-lethal hits still damage the aircraft normally.',
             ],
           },
           {

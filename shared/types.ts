@@ -57,6 +57,7 @@ export interface Unit {
   tomahawkLoaded?: boolean;
   tomahawkCharges?: number;
   mineLoaded?: boolean;
+  flareLoaded?: boolean;
   admiralLoaded?: boolean;
   convoyAttackBonus?: boolean;
   bridgeForUnitId?: string;
@@ -121,6 +122,7 @@ export interface GameState {
   pendingHitTileKeys?: string[];
   pendingMissTileKeys?: string[];
   pendingBattleCryTileKeys?: string[];
+  pendingFlareTileKeys?: string[];
   pendingProjectileAnimations?: Array<{
     type: 'torpedo' | 'tomahawk' | 'bullets' | 'sm6' | 'agm';
     attackerRow: number;

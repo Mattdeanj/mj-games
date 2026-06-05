@@ -2648,6 +2648,65 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
+    socket.on('buy_flare', (payload: { unitId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'build') {
+        emitGameError(socket, 'Flares can only be bought during the build phase.');
+        return;
+      }
+
+      if (!shipyard || !payload.unitId) {
+        emitGameError(socket, 'No aircraft is ready for those flares.');
+        return;
+      }
+
+      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      if (
+        !unit ||
+        unit.owner !== player ||
+        !unit.isAircraft ||
+        unit.flareLoaded ||
+        unit.row !== shipyard.row ||
+        unit.col !== shipyard.col
+      ) {
+        emitGameError(socket, 'No aircraft at your shipyard can take those flares.');
+        return;
+      }
+
+      if (room.state.players[player]!.bank < 2) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+
+      const nextState = cloneGameState(room.state);
+      const nextUnit = nextState.units.find((candidate) => candidate.id === payload.unitId);
+      if (!nextUnit) {
+        emitGameError(socket, 'That aircraft is no longer available.');
+        return;
+      }
+
+      nextState.players[player]!.bank -= 2;
+      nextUnit.flareLoaded = true;
+      nextState.log.push(`${getPlayerLabel(player)} loaded flares onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+      clearUndoMoveState(room);
+
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on('buy_admiral', (payload: { unitId?: string }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
