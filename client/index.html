@@ -1056,26 +1056,13 @@
 
       .projectile-bullet-tracer {
         position: absolute;
+        top: 9px;
         right: 0;
         width: 30px;
         height: 3px;
         border-radius: 999px;
         background: linear-gradient(90deg, rgba(255,188,64,0.12) 0%, rgba(255,198,88,0.84) 46%, rgba(255,247,220,0.98) 100%);
         box-shadow: 0 0 6px rgba(255,184,44,0.35);
-      }
-
-      .projectile-bullet-tracer:nth-child(1) {
-        top: 2px;
-        transform: rotate(-5deg);
-      }
-
-      .projectile-bullet-tracer:nth-child(2) {
-        top: 9px;
-      }
-
-      .projectile-bullet-tracer:nth-child(3) {
-        top: 16px;
-        transform: rotate(5deg);
       }
 
       .projectile-bubble-trail,
@@ -1527,31 +1514,70 @@
       .tile-flare-burst {
         position: absolute;
         left: 50%;
-        bottom: 34%;
-        width: 16px;
-        height: 28px;
-        border-radius: 999px 999px 65% 65%;
-        background: linear-gradient(180deg, rgba(255,251,224,0.98) 0%, rgba(255,214,102,0.94) 38%, rgba(255,146,34,0.88) 72%, rgba(221,92,18,0.18) 100%);
-        box-shadow:
-          0 0 12px rgba(255,205,78,0.48),
-          0 0 22px rgba(255,124,22,0.32);
+        bottom: 27%;
+        width: 11px;
+        height: 48px;
+        border-radius: 999px;
+        background:
+          radial-gradient(circle at 45% 78%, rgba(255, 226, 177, 0.72) 0 12%, transparent 13%),
+          radial-gradient(circle at 58% 58%, rgba(217, 189, 168, 0.68) 0 16%, transparent 17%),
+          linear-gradient(180deg, rgba(255, 222, 177, 0.86) 0%, rgba(234, 184, 146, 0.72) 32%, rgba(165, 151, 151, 0.5) 70%, rgba(113, 126, 142, 0) 100%);
+        filter: blur(0.35px);
         opacity: 0;
         transform-origin: 50% 100%;
-        animation: tile-flare-eject 900ms ease-out forwards;
+        animation: tile-flare-eject 1180ms cubic-bezier(0.18, 0.72, 0.25, 1) forwards;
+        --flare-angle: 0deg;
+        --flare-x: 0px;
+      }
+
+      .tile-flare-burst::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -8px;
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        transform: translateX(-50%);
+        background:
+          radial-gradient(circle, #ffffff 0 16%, #fff6b5 17% 33%, #ffb13c 34% 57%, #ff5a16 58% 76%, rgba(255, 72, 13, 0) 77%);
+        box-shadow:
+          0 0 5px 2px rgba(255, 255, 220, 0.95),
+          0 0 12px 5px rgba(255, 168, 41, 0.9),
+          0 0 24px 8px rgba(255, 77, 15, 0.48);
+        filter: blur(0);
+      }
+
+      .tile-flare-burst::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 8px;
+        width: 18px;
+        height: 30px;
+        transform: translateX(-50%);
+        border-radius: 50%;
+        background:
+          radial-gradient(circle at 35% 22%, rgba(255, 243, 208, 0.62) 0 9%, transparent 10%),
+          radial-gradient(circle at 64% 52%, rgba(255, 190, 118, 0.5) 0 12%, transparent 13%);
+        opacity: 0.9;
       }
 
       .tile-flare-burst.left {
-        transform: translateX(-50%) rotate(-24deg);
+        --flare-angle: -25deg;
+        --flare-x: -7px;
         animation-delay: 0ms;
       }
 
       .tile-flare-burst.center {
-        transform: translateX(-50%) rotate(0deg);
+        --flare-angle: 0deg;
+        --flare-x: 0px;
         animation-delay: 70ms;
       }
 
       .tile-flare-burst.right {
-        transform: translateX(-50%) rotate(24deg);
+        --flare-angle: 25deg;
+        --flare-x: 7px;
         animation-delay: 140ms;
       }
 
@@ -1888,15 +1914,20 @@
       @keyframes tile-flare-eject {
         0% {
           opacity: 0;
-          transform: translateX(-50%) translateY(8px) scale(0.28);
+          transform: translateX(calc(-50% + var(--flare-x))) translateY(10px) rotate(var(--flare-angle)) scaleY(0.28);
         }
-        18% {
+        12% {
+          opacity: 1;
+          transform: translateX(calc(-50% + var(--flare-x))) translateY(1px) rotate(var(--flare-angle)) scaleY(0.72);
+        }
+        68% {
           opacity: 0.96;
-          transform: translateX(-50%) translateY(-4px) scale(0.94);
+          transform: translateX(calc(-50% + var(--flare-x))) translateY(-35px) rotate(var(--flare-angle)) scaleY(1.08);
         }
         100% {
           opacity: 0;
-          transform: translateX(-50%) translateY(-38px) scale(1.2);
+          transform: translateX(calc(-50% + var(--flare-x))) translateY(-58px) rotate(var(--flare-angle)) scaleY(1.28);
+          filter: blur(1.1px);
         }
       }
 
@@ -3958,17 +3989,32 @@
         flare: `data:image/svg+xml;utf8,${encodeURIComponent(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
             <defs>
-              <radialGradient id="flareGlow" cx="50%" cy="35%" r="70%">
-                <stop offset="0%" stop-color="#fff7d1"/>
-                <stop offset="36%" stop-color="#ffd86b"/>
-                <stop offset="72%" stop-color="#ff922e"/>
-                <stop offset="100%" stop-color="#d85c11"/>
+              <linearGradient id="smoke" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#8d99a5" stop-opacity="0.18"/>
+                <stop offset="55%" stop-color="#d5b9a5" stop-opacity="0.68"/>
+                <stop offset="100%" stop-color="#ffb05b" stop-opacity="0.9"/>
+              </linearGradient>
+              <radialGradient id="fireball">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="24%" stop-color="#fff8b8"/>
+                <stop offset="52%" stop-color="#ffb02e"/>
+                <stop offset="78%" stop-color="#ff5215"/>
+                <stop offset="100%" stop-color="#cf2f0b" stop-opacity="0"/>
               </radialGradient>
+              <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="1.8" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
             </defs>
-            <g fill="url(#flareGlow)" stroke="#fff6de" stroke-width="1.5" stroke-linejoin="round">
-              <path d="M16 14 L25 27 L21 46 L12 31 Z"/>
-              <path d="M32 8 L41 23 L36 46 L27 24 Z"/>
-              <path d="M48 14 L57 31 L49 46 L43 27 Z"/>
+            <g fill="none" stroke="url(#smoke)" stroke-linecap="round">
+              <path d="M15 8 C17 20 20 30 25 42" stroke-width="7"/>
+              <path d="M32 6 C32 19 32 30 32 45" stroke-width="7"/>
+              <path d="M49 8 C47 20 44 30 39 42" stroke-width="7"/>
+            </g>
+            <g fill="url(#fireball)" filter="url(#glow)">
+              <circle cx="26" cy="46" r="8"/>
+              <circle cx="32" cy="49" r="8"/>
+              <circle cx="38" cy="46" r="8"/>
             </g>
           </svg>
         `.trim())}`,
@@ -4204,6 +4250,8 @@
       const activeJetFlareUnitIds = new Set();
       const jetFlareTimers = new Map();
       const projectileImpactTimers = new Set();
+      let combatResolutionAnimationActive = false;
+      let queuedGameStateApplication = null;
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
       const LOCAL_GAMES_STORAGE_KEY = 'naval-warfare-local-games';
@@ -4653,6 +4701,10 @@
         if (!isHumanPlayerOwner(ownerA) || !isHumanPlayerOwner(ownerB)) {
           return false;
         }
+        if (isZombieMode(state)) {
+          const zombiePlayers = getZombiePlayersFromState(state);
+          return zombiePlayers.includes(ownerA) === zombiePlayers.includes(ownerB);
+        }
         return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
       }
 
@@ -4857,9 +4909,10 @@
           settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4
             ? settings.localPlayerCount
             : 2;
-        const localTeamMode = getValidLocalTeamModes(localPlayerCount).includes(settings?.localTeamMode)
+        const requestedLocalTeamMode = getValidLocalTeamModes(localPlayerCount).includes(settings?.localTeamMode)
           ? settings.localTeamMode
           : 'ffa';
+        const localTeamMode = objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
         const seatModes = getNormalizedSeatModes({ ...(settings || {}), localPlayerCount });
         const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
         const zombiePlayers = getNormalizedZombiePlayers({ ...(settings || {}), localPlayerCount, seatModes });
@@ -5802,12 +5855,19 @@
         });
         const validTeamModes = new Set(getValidLocalTeamModes(getNormalizedLocalPlayerCount(gameSetupSettings)));
         const showTeamModeControls = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
+        const zombieTeamsLocked = gameSetupSettings.objectiveMode === 'zombie';
         if (localTeamModeControls) {
           localTeamModeControls.style.display = showTeamModeControls ? 'grid' : 'none';
+          localTeamModeControls.style.opacity = zombieTeamsLocked ? '0.45' : '';
+          localTeamModeControls.style.pointerEvents = zombieTeamsLocked ? 'none' : '';
+          localTeamModeControls.setAttribute('aria-disabled', zombieTeamsLocked ? 'true' : 'false');
+          localTeamModeControls.title = zombieTeamsLocked
+            ? 'Zombie Fleet automatically teams all survivors against the selected zombie players.'
+            : '';
         }
         localTeamModeRadios.forEach((radio) => {
           radio.checked = gameSetupSettings.localTeamMode === radio.value;
-          radio.disabled = !validTeamModes.has(radio.value) || !showTeamModeControls;
+          radio.disabled = zombieTeamsLocked || !validTeamModes.has(radio.value) || !showTeamModeControls;
           const option = radio.closest('.layout-option');
           if (option) {
             option.style.display = validTeamModes.has(radio.value) && showTeamModeControls ? '' : 'none';
@@ -6007,6 +6067,13 @@
       function resetGameSessionState() {
         clearSelectionState();
         clearLocalUndoMove();
+        combatResolutionAnimationActive = false;
+        queuedGameStateApplication = null;
+        projectileImpactTimers.forEach((timer) => window.clearTimeout(timer));
+        projectileImpactTimers.clear();
+        if (boardGrid) {
+          boardGrid.style.pointerEvents = '';
+        }
         multiplayerUndoMovePlayer = null;
         localPlayerNumber = null;
         localControlledPlayerNumbers = [];
@@ -6725,7 +6792,12 @@
         return state;
       }
 
-      function applyGameState(state, playerNames) {
+      function applyGameState(state, playerNames, options = {}) {
+        if (combatResolutionAnimationActive && !options.skipProjectileDelay) {
+          queuedGameStateApplication = { state, playerNames };
+          return;
+        }
+
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
         const normalizedState = normalizeStructureUnits(state);
@@ -6763,15 +6835,37 @@
             ))
             .map((entry) => ({ ...entry }))
           : [];
-        const hitEffectTileKeys = Array.from(hitEffectsByTile.entries()).map(([tileKey, effectType]) => ({
-          tileKey,
-          effectType,
-        }));
+        const hitEffectTileKeys = options.forcedHitEffects || Array.from(hitEffectsByTile.entries()).map(
+          ([tileKey, effectType]) => ({
+            tileKey,
+            effectType,
+          }),
+        );
         delete normalizedState.pendingHitTileKeys;
         delete normalizedState.pendingMissTileKeys;
         delete normalizedState.pendingBattleCryTileKeys;
         delete normalizedState.pendingFlareTileKeys;
         delete normalizedState.pendingProjectileAnimations;
+        if (projectileAnimations.length > 0 && previousState && !options.skipProjectileDelay) {
+          combatResolutionAnimationActive = true;
+          boardGrid.style.pointerEvents = 'none';
+          triggerProjectileAnimations(projectileAnimations, [], () => {
+            combatResolutionAnimationActive = false;
+            boardGrid.style.pointerEvents = '';
+            applyGameState(normalizedState, playerNames, {
+              skipProjectileDelay: true,
+              forcedHitEffects: hitEffectTileKeys,
+            });
+
+            const queuedApplication = queuedGameStateApplication;
+            queuedGameStateApplication = null;
+            if (queuedApplication) {
+              applyGameState(queuedApplication.state, queuedApplication.playerNames);
+            }
+          });
+          return;
+        }
+
         if (turnOrPhaseChanged) {
           clearSelectionState();
         }
@@ -9587,9 +9681,17 @@
           return;
         }
 
-        (attackers || []).forEach((attacker, index, attackerList) => {
+        const attackProjectiles = (attackers || []).flatMap((attacker) => {
+          const type = getNormalAttackProjectileType(attacker, primaryTarget, state);
+          const projectilesPerDie = type === 'bullets' ? 3 : 1;
+          return Array.from(
+            { length: Math.max(0, getUnitAttackDice(attacker, primaryTarget, state)) * projectilesPerDie },
+            () => ({ attacker, type }),
+          );
+        });
+        attackProjectiles.forEach(({ attacker, type }, index) => {
           queueProjectileAnimation(state, {
-            type: getNormalAttackProjectileType(attacker, primaryTarget, state),
+            type,
             attackerRow: attacker.row,
             attackerCol: attacker.col,
             targetRow: primaryTarget.row,
@@ -9597,7 +9699,7 @@
             attackerOwner: attacker.owner,
             targetOwner: primaryTarget.owner,
             sequenceIndex: index,
-            sequenceCount: attackerList.length,
+            sequenceCount: attackProjectiles.length,
           });
         });
       }
@@ -9638,12 +9740,7 @@
       }
 
       function removeDestroyedUnits(state) {
-          const destroyedCarrierIds = new Set(
-            state.units
-              .filter((unit) => unit.hp <= 0 && unit.type === 'carrier')
-              .map((unit) => unit.id),
-          );
-          const destroyedTransportIds = new Set(
+          const destroyedUnitIds = new Set(
             state.units
               .filter((unit) => unit.hp <= 0)
               .map((unit) => unit.id),
@@ -9651,8 +9748,8 @@
           const destroyedUnits = state.units.filter(
             (unit) =>
               unit.hp <= 0 ||
-              (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)) ||
-              (unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedCarrierIds.has(unit.bridgeForUnitId)),
+              (unit.dockedOnCarrierId && destroyedUnitIds.has(unit.dockedOnCarrierId)) ||
+              (unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedUnitIds.has(unit.bridgeForUnitId)),
           );
 
           if (destroyedUnits.length > 0) {
@@ -9734,7 +9831,7 @@
             });
 
           state.units
-            .filter((unit) => unit.transportedByUnitId && destroyedTransportIds.has(unit.transportedByUnitId))
+            .filter((unit) => unit.transportedByUnitId && destroyedUnitIds.has(unit.transportedByUnitId))
             .forEach((unit) => {
               unit.transportedByUnitId = undefined;
               if (unit.type === 'marine' || unit.type === 'marine_raider') {
@@ -9780,8 +9877,14 @@
 
           state.units = state.units.filter(
             (unit) =>
-              unit.hp > 0 && !(unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
+              unit.hp > 0 &&
+              !(unit.dockedOnCarrierId && destroyedUnitIds.has(unit.dockedOnCarrierId)) &&
+              !(unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedUnitIds.has(unit.bridgeForUnitId)),
           );
+
+          if (isZombieMode(state)) {
+            updateWinner(state);
+          }
         }
 
       function updateWinner(state) {
@@ -10375,7 +10478,7 @@
             if (activeHitEffects.delete(tileKey) && currentGameState) {
               renderGame(currentGameState);
             }
-          }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : nextEffectType === 'flare' ? 980 : 560);
+          }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : nextEffectType === 'flare' ? 1420 : 560);
           hitEffectTimers.set(tileKey, timer);
         });
 
@@ -10738,11 +10841,9 @@
         } else if (type === 'bullets') {
           const burst = document.createElement('div');
           burst.className = 'projectile-bullet-burst';
-          for (let index = 0; index < 3; index += 1) {
-            const tracer = document.createElement('span');
-            tracer.className = 'projectile-bullet-tracer';
-            burst.append(tracer);
-          }
+          const tracer = document.createElement('span');
+          tracer.className = 'projectile-bullet-tracer';
+          burst.append(tracer);
           sprite.append(burst);
         }
 
@@ -10761,14 +10862,16 @@
         return sprite;
       }
 
-      function triggerProjectileAnimations(projectiles, delayedHitEffects = []) {
+      function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpact = null) {
         if (!boardGrid) {
+          onImpact?.();
           triggerHitEffects(delayedHitEffects);
           return;
         }
 
         const visibleProjectiles = (projectiles || []).filter((projectile) => canViewerSeeProjectileAnimation(currentGameState, projectile));
         if (visibleProjectiles.length === 0) {
+          onImpact?.();
           triggerHitEffects(delayedHitEffects);
           return;
         }
@@ -10797,8 +10900,12 @@
           const angleDegrees = (Math.atan2(deltaY, deltaX) * 180) / Math.PI;
           const sequenceIndex = Number.isFinite(projectile.sequenceIndex) ? projectile.sequenceIndex : 0;
           const sequenceCount = Number.isFinite(projectile.sequenceCount) ? projectile.sequenceCount : 1;
-          const spreadScale = projectile.type === 'bullets' ? 8 : 11;
-          const lateralOffset = sequenceCount > 1 ? (sequenceIndex - ((sequenceCount - 1) / 2)) * spreadScale : 0;
+          const spreadScale = 11;
+          const lateralOffset = projectile.type === 'bullets'
+            ? 0
+            : sequenceCount > 1
+              ? (sequenceIndex - ((sequenceCount - 1) / 2)) * spreadScale
+              : 0;
           const pathLength = Math.hypot(deltaX, deltaY) || 1;
           const normalX = -deltaY / pathLength;
           const normalY = deltaX / pathLength;
@@ -10816,7 +10923,9 @@
                 : projectile.type === 'agm'
                   ? Math.max(740, travelDistance * 270)
                   : Math.max(420, travelDistance * 180);
-          const delay = Math.min(180, sequenceIndex * 70);
+          const delay = projectile.type === 'bullets'
+            ? sequenceIndex * 75
+            : Math.min(180, sequenceIndex * 70);
           longestDuration = Math.max(longestDuration, duration + delay);
 
           const sprite = createProjectileSprite(projectile.type, angleDegrees);
@@ -10855,12 +10964,14 @@
 
         if (activeAnimations <= 0) {
           cleanup();
+          onImpact?.();
           triggerHitEffects(delayedHitEffects);
           return;
         }
 
         const impactTimer = window.setTimeout(() => {
           projectileImpactTimers.delete(impactTimer);
+          onImpact?.();
           triggerHitEffects(delayedHitEffects);
         }, longestDuration + 40);
         projectileImpactTimers.add(impactTimer);
@@ -13182,6 +13293,156 @@
         return getAttackableTargets(previewUnit, previewState);
       }
 
+      function getCpuDroneSafeAnchors(state, player) {
+        const anchors = [];
+        const shipyard = getCpuHomeShipyard(state, player);
+        if (shipyard) {
+          anchors.push({ row: shipyard.row, col: shipyard.col });
+        }
+
+        state.units
+          .filter(
+            (unit) =>
+              unit.owner === player &&
+              !unit.isAircraft &&
+              !unit.dockedOnCarrierId &&
+              !unit.transportedByUnitId &&
+              (unit.type === 'carrier' ||
+                unit.type === 'battleship' ||
+                unit.type === 'destroyer' ||
+                unit.type === 'frigate'),
+          )
+          .forEach((unit) => anchors.push({ row: unit.row, col: unit.col }));
+
+        return anchors;
+      }
+
+      function getCpuNearestDistanceToPositions(row, col, positions) {
+        return positions.length > 0
+          ? Math.min(...positions.map((position) => getDistance(row, col, position.row, position.col)))
+          : Number.POSITIVE_INFINITY;
+      }
+
+      function getCpuDroneCoverageTargets(state, player, row, col) {
+        return state.units.filter((unit) => {
+          if (
+            areOwnersAllied(state, unit.owner, player) ||
+            isNeutralOwner(unit.owner, unit.type) ||
+            unit.dockedOnCarrierId ||
+            unit.transportedByUnitId ||
+            unit.type === 'mine' ||
+            unit.type === 'iceberg'
+          ) {
+            return false;
+          }
+
+          return getDistance(row, col, unit.row, unit.col) <= 2;
+        });
+      }
+
+      function evaluateCpuDroneMove(state, unit, action, player) {
+        const enemies = state.units.filter(
+          (candidate) =>
+            !areOwnersAllied(state, candidate.owner, player) &&
+            !isNeutralOwner(candidate.owner, candidate.type) &&
+            !candidate.dockedOnCarrierId &&
+            !candidate.transportedByUnitId &&
+            candidate.type !== 'mine' &&
+            candidate.type !== 'iceberg',
+        );
+        const safeAnchors = getCpuDroneSafeAnchors(state, player);
+        const currentEnemyDistance = getCpuNearestDistanceToPositions(unit.row, unit.col, enemies);
+        const nextEnemyDistance = getCpuNearestDistanceToPositions(action.toRow, action.toCol, enemies);
+        const currentSafetyDistance = getCpuNearestDistanceToPositions(unit.row, unit.col, safeAnchors);
+        const nextSafetyDistance = getCpuNearestDistanceToPositions(action.toRow, action.toCol, safeAnchors);
+        const distanceSpent = getShortestMoveDistanceForUnit(unit, state, action.toRow, action.toCol);
+        const movementAvailable =
+          typeof unit.remainingMove === 'number'
+            ? unit.remainingMove
+            : getMovementAllowance(unit);
+        const remainingAfterMove = Math.max(movementAvailable - distanceSpent, 0);
+        const coverageTargets = getCpuDroneCoverageTargets(state, player, action.toRow, action.toCol);
+        const hasAlreadyScouted = unit.movedThisTurn || typeof unit.remainingMove === 'number';
+        let score = 0;
+
+        if (hasAlreadyScouted) {
+          const currentCoverageTargets = getCpuDroneCoverageTargets(state, player, unit.row, unit.col);
+          const supportsImmediateAttack = currentCoverageTargets.some((coveredTarget) =>
+            state.units.some(
+              (ally) =>
+                areOwnersAllied(state, ally.owner, player) &&
+                ally.id !== unit.id &&
+                !ally.dockedOnCarrierId &&
+                !ally.transportedByUnitId &&
+                getAttackableTargets(ally, state).some((target) => target.id === coveredTarget.id),
+            ),
+          );
+          score += (nextEnemyDistance - currentEnemyDistance) * 90;
+          if (Number.isFinite(currentSafetyDistance) && Number.isFinite(nextSafetyDistance)) {
+            score += (currentSafetyDistance - nextSafetyDistance) * 55;
+          }
+          if (nextSafetyDistance === 0) {
+            score += 190;
+          } else if (nextSafetyDistance <= 1) {
+            score += 105;
+          }
+          if (nextEnemyDistance <= 1) {
+            score -= 700;
+          } else if (nextEnemyDistance === 2) {
+            score -= 210;
+          } else if (nextEnemyDistance >= 4) {
+            score += 80;
+          }
+          if (remainingAfterMove <= 0 && nextEnemyDistance <= 3) {
+            score -= 320;
+          }
+          if (supportsImmediateAttack && currentEnemyDistance > 1) {
+            score -= 280;
+          }
+          return score;
+        }
+
+        coverageTargets.forEach((target) => {
+          const targetRule = getUnitRule(target);
+          const stripsStealth = Boolean(targetRule?.stealthAdjacentOnly);
+          const detectsSubmergedSub = target.type === 'submarine' && target.submerged;
+          score += 35 + Math.floor(getCpuUnitValue(target) * 0.2);
+          if (stripsStealth) {
+            score += 155;
+          }
+          if (detectsSubmergedSub) {
+            score += 220;
+          }
+          if (state.weatherMode === 'foggy') {
+            score += 55;
+          }
+        });
+
+        if (coverageTargets.length === 0) {
+          score -= 130;
+        }
+        if (nextEnemyDistance <= 1) {
+          score -= 650;
+        } else if (nextEnemyDistance === 2 && coverageTargets.length > 0) {
+          score += 110;
+        }
+
+        const canWithdrawToSafety =
+          Number.isFinite(nextSafetyDistance) &&
+          nextSafetyDistance <= remainingAfterMove;
+        if (canWithdrawToSafety) {
+          score += 150;
+        } else if (nextEnemyDistance <= 3) {
+          score -= 260;
+        }
+
+        if (distanceSpent > 3) {
+          score -= (distanceSpent - 3) * 65;
+        }
+
+        return score;
+      }
+
       function getLegalBuildActions(state, player) {
         const actions = [];
         const bank = state.players?.[player]?.bank ?? 0;
@@ -13197,10 +13458,13 @@
             .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine' && unitType !== 'flag_bridge' && unitType !== 'marine_raider')
             .forEach((unitType) => {
               const rule = currentUnitRules[unitType];
+              const activeDroneCount = unitType === 'drone'
+                ? state.units.filter((unit) => unit.owner === player && unit.type === 'drone').length
+                : 0;
               const blockedByShipyardCapacity =
                 isShipyardShipCapacityUnitType(unitType) &&
                 countFriendlyShipsAtShipyard(state, player, shipyard.row, shipyard.col) + getShipyardShipBuildCount(unitType) > 3;
-              if (!rule || bank < rule.cost || blockedByShipyardCapacity) {
+              if (!rule || bank < rule.cost || blockedByShipyardCapacity || activeDroneCount >= 2) {
                 return;
               }
 
@@ -13641,6 +13905,25 @@
               score -= 55;
             }
             break;
+          case 'drone': {
+            const activeDroneCount = unitCounts.drone || 0;
+            const enemyStealthCount = state.units.filter((candidate) => {
+              if (areOwnersAllied(state, candidate.owner, player)) {
+                return false;
+              }
+              const rule = getUnitRule(candidate);
+              return Boolean(rule?.stealthAdjacentOnly) || (candidate.type === 'submarine' && candidate.submerged);
+            }).length;
+
+            if (activeDroneCount >= 2) {
+              score -= 1000;
+            } else if (activeDroneCount === 1) {
+              score += state.weatherMode === 'foggy' || enemyStealthCount >= 2 ? 18 : -115;
+            } else {
+              score += state.weatherMode === 'foggy' ? 62 : enemyStealthCount > 0 ? 54 : 20;
+            }
+            break;
+          }
           case 'seal':
             score += state.objectiveMode === 'capture_flag' ? 4 : 12;
             break;
@@ -14120,7 +14403,9 @@
             }
           }
 
-          if (unit.isAircraft) {
+          if (unit.type === 'drone') {
+            score += evaluateCpuDroneMove(state, unit, action, player);
+          } else if (unit.isAircraft) {
             const currentLandingDistance = getCpuNearestAircraftLandingDistance(state, unit, unit.row, unit.col);
             const nextLandingDistance = getCpuNearestAircraftLandingDistance(state, unit, action.toRow, action.toCol);
             const distanceSpent = getShortestMoveDistanceForUnit(unit, state, action.toRow, action.toCol);
@@ -14896,6 +15181,13 @@
       function getUnitStatusLabel(unit) {
         if (unit.dockedOnCarrierId) {
           return 'Landed';
+        }
+
+        if (
+          unit.transportedByUnitId &&
+          (unit.type === 'marine' || unit.type === 'marine_raider')
+        ) {
+          return unit.attackedThisTurn ? 'Embarked' : 'Attack';
         }
 
         if (unit.transportedByUnitId && unit.type !== 'seal') {

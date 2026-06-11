@@ -516,6 +516,13 @@ function areOwnersAllied(state: GameState, ownerA: UnitOwner, ownerB: UnitOwner)
     return false;
   }
 
+  if (state.objectiveMode === 'zombie') {
+    const zombiePlayers = Array.isArray(state.zombiePlayers) && state.zombiePlayers.length > 0
+      ? state.zombiePlayers
+      : (state.zombiePlayer ? [state.zombiePlayer] : []);
+    return zombiePlayers.includes(ownerA) === zombiePlayers.includes(ownerB);
+  }
+
   return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
 }
 
@@ -964,9 +971,10 @@ export function normalizeGameSetupSettings(
       ? settings.openOceanStartingResources
       : 30;
   const localPlayerCount = getConfiguredPlayerCount(settings);
-  const localTeamMode = typeof settings?.localTeamMode === 'string' && settings.localTeamMode.trim().length > 0
+  const requestedLocalTeamMode = typeof settings?.localTeamMode === 'string' && settings.localTeamMode.trim().length > 0
     ? settings.localTeamMode
     : 'ffa';
+  const localTeamMode = objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
   const seatModes = normalizeSeatModes({ ...(settings ?? {}), localPlayerCount });
   const playerStartingResources = getNormalizedPlayerStartingResources({
     ...(settings ?? {}),

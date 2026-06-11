@@ -248,6 +248,86 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(result.winner, 1, 'player 1 should win after destroying P2 carrier');
   });
 
+  it('survivors win when the final zombie ship is destroyed', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      objectiveMode: 'zombie',
+      zombiePlayer: 2,
+      zombiePlayers: [2],
+      players: { 1: { bank: 1 }, 2: { bank: 1 } },
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 8, hp: 1 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+
+    assert.strictEqual(result.winner, 1, 'the survivor side should win as soon as no zombie ships or aircraft remain');
+  });
+
+  it('zombie bank and aircraft embarked on a destroyed non-carrier do not prevent survivor victory', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      objectiveMode: 'zombie',
+      zombiePlayer: 2,
+      zombiePlayers: [2],
+      players: { 1: { bank: 0 }, 2: { bank: 99 } },
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p2-battleship-0', type: 'battleship', owner: 2, row: 4, col: 8, hp: 1 }),
+        makeUnit({
+          id: 'p2-helicopter-0',
+          type: 'helicopter',
+          owner: 2,
+          row: 4,
+          col: 8,
+          dockedOnCarrierId: 'p2-battleship-0',
+        }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-battleship-0', state);
+
+    assert.strictEqual(result.winner, 1);
+    assert.ok(!result.units.some((unit) => unit.owner === 2), 'embarked zombie aircraft should sink with its host');
+  });
+
+  it('queues three sequential bullets per close-range attack die', () => {
+    mock.method(Math, 'random', () => 0.1);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-marine-raider-0', type: 'marine_raider', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 8 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-marine-raider-0'], 'p2-destroyer-0', state);
+
+    assert.strictEqual(result.pendingProjectileAnimations?.length, 6);
+    assert.ok(result.pendingProjectileAnimations?.every((animation) => animation.type === 'bullets'));
+  });
+
+  it('zombies win when no survivor ships remain', () => {
+    const state = makeEmptyState({
+      objectiveMode: 'zombie',
+      zombiePlayer: 2,
+      zombiePlayers: [2],
+      players: { 1: { bank: 1 }, 2: { bank: 1 } },
+      units: [
+        makeUnit({ id: 'p1-marine-0', type: 'marine', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 8 }),
+      ],
+    });
+
+    updateWinner(state);
+
+    assert.strictEqual(state.winner, 2, 'the zombie side should win when no survivor ships remain');
+  });
+
   // -----------------------------------------------------------------------
   // TEST 5 — Resource phase
   // -----------------------------------------------------------------------

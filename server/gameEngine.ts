@@ -1340,12 +1340,27 @@ function areOwnersAllied(state: GameState, ownerA: UnitOwner, ownerB: UnitOwner)
     return false;
   }
 
+  if (isZombieMode(state)) {
+    const zombiePlayers = getZombiePlayersFromState(state);
+    return zombiePlayers.includes(ownerA) === zombiePlayers.includes(ownerB);
+  }
+
   return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
 }
 
 function getTeamMembersForOwner(state: GameState, owner: UnitOwner): PlayerNumber[] {
   if (!isPlayerNumber(owner)) {
     return [];
+  }
+
+  if (isZombieMode(state)) {
+    const zombiePlayers = getZombiePlayersFromState(state);
+    const ownerIsZombie = zombiePlayers.includes(owner);
+    return ([1, 2, 3, 4] as PlayerNumber[]).filter(
+      (playerNumber) =>
+        state.players[playerNumber] &&
+        (zombiePlayers.includes(playerNumber) === ownerIsZombie),
+    );
   }
 
   const teamId = getTeamIdForOwner(state, owner);
@@ -2199,9 +2214,17 @@ function queueNormalAttackProjectiles(
     return;
   }
 
-  attackers.forEach((attacker, index) => {
+  const attackProjectiles = attackers.flatMap((attacker) => {
+    const type = getNormalAttackProjectileType(attacker, primaryTarget, state);
+    const projectilesPerDie = type === 'bullets' ? 3 : 1;
+    return Array.from(
+      { length: Math.max(0, getAttackDice(attacker, primaryTarget, state)) * projectilesPerDie },
+      () => ({ attacker, type }),
+    );
+  });
+  attackProjectiles.forEach(({ attacker, type }, index) => {
     queueProjectileAnimation(state, {
-      type: getNormalAttackProjectileType(attacker, primaryTarget, state),
+      type,
       attackerRow: attacker.row,
       attackerCol: attacker.col,
       targetRow: primaryTarget.row,
@@ -2209,7 +2232,7 @@ function queueNormalAttackProjectiles(
       attackerOwner: attacker.owner,
       targetOwner: primaryTarget.owner,
       sequenceIndex: index,
-      sequenceCount: attackers.length,
+      sequenceCount: attackProjectiles.length,
     });
   });
 }
@@ -2467,12 +2490,7 @@ export function applyMove(
 // ---------------------------------------------------------------------------
 
 function removeDestroyedUnits(state: GameState): void {
-  const destroyedCarrierIds = new Set(
-    state.units
-      .filter((unit) => unit.hp <= 0 && unit.type === 'carrier')
-      .map((unit) => unit.id),
-  );
-  const destroyedTransportIds = new Set(
+  const destroyedUnitIds = new Set(
     state.units
       .filter((unit) => unit.hp <= 0)
       .map((unit) => unit.id),
@@ -2480,8 +2498,8 @@ function removeDestroyedUnits(state: GameState): void {
   const destroyedUnits = state.units.filter(
     (unit) =>
       unit.hp <= 0 ||
-      (unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)) ||
-      (unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedCarrierIds.has(unit.bridgeForUnitId)),
+      (unit.dockedOnCarrierId && destroyedUnitIds.has(unit.dockedOnCarrierId)) ||
+      (unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedUnitIds.has(unit.bridgeForUnitId)),
   );
 
   destroyedUnits
@@ -2556,7 +2574,7 @@ function removeDestroyedUnits(state: GameState): void {
     });
 
   state.units
-    .filter((unit) => unit.transportedByUnitId && destroyedTransportIds.has(unit.transportedByUnitId))
+    .filter((unit) => unit.transportedByUnitId && destroyedUnitIds.has(unit.transportedByUnitId))
     .forEach((unit) => {
       unit.transportedByUnitId = undefined;
       if (unit.type === 'marine' || unit.type === 'marine_raider') {
@@ -2602,16 +2620,23 @@ function removeDestroyedUnits(state: GameState): void {
 
   state.units = state.units.filter(
     (unit) =>
-      unit.hp > 0 && !(unit.dockedOnCarrierId && destroyedCarrierIds.has(unit.dockedOnCarrierId)),
+      unit.hp > 0 &&
+      !(unit.dockedOnCarrierId && destroyedUnitIds.has(unit.dockedOnCarrierId)) &&
+      !(unit.type === 'flag_bridge' && unit.bridgeForUnitId && destroyedUnitIds.has(unit.bridgeForUnitId)),
   );
+
+  if (isZombieMode(state)) {
+    updateWinner(state);
+  }
 }
 
 function updateWinner(state: GameState): void {
-  const playerNumbers = ([1, 2, 3, 4] as PlayerNumber[])
-    .filter((playerNumber) =>
-      (state.players[playerNumber]?.bank ?? 0) > 0 ||
-      (state.shipyards ?? []).some((shipyard) => shipyard.player === playerNumber),
-    );
+  const playerNumbers = Object.keys(state.players || {})
+    .map((key) => Number(key))
+    .filter((playerNumber): playerNumber is PlayerNumber =>
+      playerNumber >= 1 && playerNumber <= 4,
+    )
+    .sort((a, b) => a - b);
 
   if (isPirateKillerMode(state)) {
     const pointsToWin = 10;
