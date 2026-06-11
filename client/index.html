@@ -2580,6 +2580,12 @@
         overflow: auto;
       }
 
+      #settings-modal.log-only #settings-return-lobby-button,
+      #settings-modal.log-only #settings-end-game-button,
+      #settings-modal.log-only #settings-logout-button {
+        display: none;
+      }
+
       .custom-board-modal-card {
         width: min(980px, 100%);
         overflow: auto;
@@ -2847,9 +2853,10 @@
         display: none;
         position: static;
         z-index: 3;
-        width: min(280px, 100%);
-        padding: 12px 18px;
-        border-radius: 18px;
+        width: auto;
+        min-width: 64px;
+        padding: 8px 14px;
+        border-radius: 999px;
         background: rgba(244, 241, 232, 0.96);
         border: 1px solid rgba(16, 36, 58, 0.12);
         box-shadow: 0 12px 28px rgba(16, 36, 58, 0.18);
@@ -2947,6 +2954,7 @@
 
       body[data-screen="game"] .report-banner {
         margin-top: 6px;
+        justify-self: start;
       }
 
       body[data-screen="game"] .actions-grid {
@@ -3106,6 +3114,12 @@
         body[data-screen="game"] .app-shell {
           width: min(100vw, calc(100vw - 16px));
           padding-top: 10px;
+        }
+
+        body[data-screen="game"] .report-banner {
+          min-width: 54px;
+          padding: 6px 11px;
+          font-size: 0.78rem;
         }
 
         body[data-screen="game"] .game-rules-button {
@@ -3653,8 +3667,8 @@
                   <span id="player1-build-phase" class="phase-chip">Build</span>
                 </div>
                 <div id="game-room-label" class="game-room-label bank-room-label hidden" aria-live="polite"></div>
-                <button id="report-banner" class="report-banner" type="button">
-                  <span id="report-banner-text">Waiting for the first move...</span>
+                <button id="report-banner" class="report-banner" type="button" aria-label="Open game log">
+                  <span id="report-banner-text">Log</span>
                 </button>
               </div>
                 <div class="bank-slot player-2">
@@ -3776,7 +3790,7 @@
           <div class="modal-top">
             <div>
               <h2 id="settings-title">Settings</h2>
-              <p class="hint">Quick controls and the full match report.</p>
+              <p id="settings-subtitle" class="hint">Quick controls and the full match report.</p>
             </div>
             <button id="close-settings-button" class="secondary-button" type="button">Close</button>
           </div>
@@ -4184,6 +4198,8 @@
       const rulesModal = document.getElementById('rules-modal');
       const closeRulesButton = document.getElementById('close-rules-button');
       const settingsModal = document.getElementById('settings-modal');
+      const settingsTitle = document.getElementById('settings-title');
+      const settingsSubtitle = document.getElementById('settings-subtitle');
       const closeSettingsButton = document.getElementById('close-settings-button');
       const settingsReturnLobbyButton = document.getElementById('settings-return-lobby-button');
       const settingsEndGameButton = document.getElementById('settings-end-game-button');
@@ -4440,9 +4456,7 @@
         syncRoomLabels();
         if (screenName === 'game') {
           reportBanner.classList.add('visible');
-          if (!reportBannerText.textContent) {
-            reportBannerText.textContent = 'Waiting for the first move...';
-          }
+          reportBannerText.textContent = 'Log';
         }
         if (screenName !== 'game') {
           if (cpuTurnTimer) {
@@ -4459,7 +4473,7 @@
             reportPlaybackTimer = null;
           }
           reportBanner.classList.remove('visible');
-          reportBannerText.textContent = 'Waiting for the first move...';
+          reportBannerText.textContent = 'Log';
           closeRulesModal();
           closeSettingsModal();
           closeStackPicker();
@@ -6880,11 +6894,7 @@
           : (playerNames || currentPlayerNames);
         formattedLogEntries = formatLogEntries(currentGameState.log);
 
-        if (previousLogLength === 0 && formattedLogEntries.length > 0 && !reportPlaybackTimer) {
-          setReportMessage(formattedLogEntries[formattedLogEntries.length - 1]);
-        } else if (formattedLogEntries.length > previousLogLength) {
-          enqueueReportEntries(formattedLogEntries.slice(previousLogLength));
-        }
+        reportBannerText.textContent = 'Log';
 
         if (
           selectedUnitId &&
@@ -7139,7 +7149,7 @@
       }
 
       function setReportMessage(message) {
-        reportBannerText.textContent = message;
+        reportBannerText.textContent = 'Log';
         reportBanner.classList.add('visible');
       }
 
@@ -7161,17 +7171,12 @@
       }
 
       function enqueueReportEntries(entries) {
-        entries.forEach((entry) => {
-          if (isRollReportEntry(entry)) {
-            reportQueue.push({ message: 'Rolling...', delayMs: 1200 });
-            reportQueue.push({ message: entry, delayMs: 1600 });
-            return;
-          }
-
-          reportQueue.push({ message: entry, delayMs: 1800 });
-        });
-
-        playNextReportEntry();
+        reportQueue = [];
+        if (reportPlaybackTimer) {
+          window.clearTimeout(reportPlaybackTimer);
+          reportPlaybackTimer = null;
+        }
+        setReportMessage('Log');
       }
 
       async function fetchJson(url, options) {
@@ -7802,7 +7807,13 @@
         startFreshLocalGame(gameSetupSettings);
       }
 
-      function openSettingsModal() {
+      function openSettingsModal(mode = 'settings') {
+        const logOnly = mode === 'log';
+        settingsModal.classList.toggle('log-only', logOnly);
+        settingsTitle.textContent = logOnly ? 'Game Log' : 'Settings';
+        settingsSubtitle.textContent = logOnly
+          ? 'Review everything that has happened in the match.'
+          : 'Quick controls and the full match report.';
         settingsModal.classList.add('visible');
         settingsModal.setAttribute('aria-hidden', 'false');
       }
@@ -18007,7 +18018,7 @@
       });
 
       reportBanner.addEventListener('click', () => {
-        openSettingsModal();
+        openSettingsModal('log');
       });
 
       closeSettingsButton.addEventListener('click', () => {
