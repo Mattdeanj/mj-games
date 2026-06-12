@@ -3788,6 +3788,7 @@
             <div id="capture-action-list" class="capture-action-list hidden"></div>
             <button id="capture-action-button" type="button" class="hidden">Capture</button>
             <button id="undo-move-button" type="button" class="secondary-button hidden">Undo Move</button>
+            <button id="auto-attack-button" type="button" class="hidden">Attack</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
               Return to Lobby
@@ -4271,6 +4272,7 @@
       const captureInlineTarget = document.getElementById('capture-inline-target');
       const captureActionButton = document.getElementById('capture-action-button');
       const undoMoveButton = document.getElementById('undo-move-button');
+      const autoAttackButton = document.getElementById('auto-attack-button');
       const endTurnButton = document.getElementById('end-turn-button');
       const returnLobbyButton = document.getElementById('return-lobby-button');
       const endGameButton = document.getElementById('end-game-button');
@@ -9162,24 +9164,6 @@
         return currentUnitRules?.[unit.type] || {};
       }
 
-      function canUnitUseFogStealthProbe(unit, state) {
-        return Boolean(
-          unit &&
-          state &&
-          isFogWeather(state) &&
-          getUnitRule(unit).stealthAdjacentOnly
-        );
-      }
-
-      function hasHiddenEnemyOccupantAtTile(unit, state, row, col) {
-        if (!canUnitUseFogStealthProbe(unit, state)) {
-          return false;
-        }
-
-        const occupancy = getDestinationOccupancy(unit, state, row, col);
-        return occupancy.enemyOccupants.some((candidate) => !isUnitVisibleToOwner(state, unit.owner, candidate));
-      }
-
       function canMaskFogEnemyTileForMover(unitOrGroup, state, row, col) {
         if (!state || !isFogWeather(state)) {
           return false;
@@ -9200,11 +9184,7 @@
           return false;
         }
 
-        if (!Array.isArray(unitOrGroup) && canUnitUseFogStealthProbe(units[0], state)) {
-          return true;
-        }
-
-        return hiddenEnemies.some((candidate) => Boolean(getUnitRule(candidate).stealthAdjacentOnly));
+        return hiddenEnemies.some((candidate) => hasActiveStealth(candidate, state));
       }
 
       function getTerrainType(state, row, col) {
@@ -11967,6 +11947,92 @@
         logHillControlTransition(previousState, nextState);
         clearSelectionState();
         applyLocalResolvedState(nextState);
+      }
+
+      function getAutoAttackTarget(attacker, state) {
+        const attackableTargets = getAttackableTargets(attacker, state)
+          .filter((target) => !isDockProtectedByTower(target, state));
+        if (attackableTargets.length === 0) {
+          return null;
+        }
+
+        const closestDistance = Math.min(
+          ...attackableTargets.map((target) => getDistance(attacker.row, attacker.col, target.row, target.col)),
+        );
+        const closestTargets = attackableTargets.filter(
+          (target) => getDistance(attacker.row, attacker.col, target.row, target.col) === closestDistance,
+        );
+        const closestTileKeys = [...new Set(closestTargets.map((target) => getTileKey(target.row, target.col)))];
+        const chosenTileKey = closestTileKeys[Math.floor(Math.random() * closestTileKeys.length)];
+        const targetsOnChosenTile = closestTargets.filter(
+          (target) => getTileKey(target.row, target.col) === chosenTileKey,
+        );
+        const highestNewHp = Math.max(...targetsOnChosenTile.map((target) => target.maxHp));
+        const toughestTargets = targetsOnChosenTile.filter((target) => target.maxHp === highestNewHp);
+        const lowestRemainingHp = Math.min(...toughestTargets.map((target) => target.hp));
+        const finalists = toughestTargets.filter((target) => target.hp === lowestRemainingHp);
+        return finalists[Math.floor(Math.random() * finalists.length)] || null;
+      }
+
+      function getAutoAttackers(state, player = state?.activePlayer) {
+        if (!state || state.phase !== 'action' || state.winner) {
+          return [];
+        }
+
+        return state.units.filter(
+          (unit) =>
+            unit.owner === player &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            canUnitInitiateManualAttack(unit) &&
+            Boolean(getAutoAttackTarget(unit, state)),
+        );
+      }
+
+      function resolveAutoAttackOnState(state, player) {
+        let nextState = cloneGameState(state);
+        const attackerIds = getAutoAttackers(nextState, player).map((unit) => unit.id);
+        let attackCount = 0;
+
+        attackerIds.forEach((attackerId) => {
+          if (nextState.winner) {
+            return;
+          }
+
+          const attacker = nextState.units.find((unit) => unit.id === attackerId);
+          if (!attacker || !canUnitInitiateManualAttack(attacker)) {
+            return;
+          }
+
+          const target = getAutoAttackTarget(attacker, nextState);
+          if (!target) {
+            return;
+          }
+
+          const resolvedState = resolveAttackOnState(
+            nextState,
+            { attackerIds: [attacker.id], targetId: target.id },
+            { activePlayer: player, showToastOnError: false },
+          );
+          if (resolvedState) {
+            nextState = resolvedState;
+            attackCount += 1;
+          }
+        });
+
+        return { state: nextState, attackCount };
+      }
+
+      function applyLocalAutoAttack() {
+        const result = resolveAutoAttackOnState(currentGameState, currentGameState.activePlayer);
+        if (result.attackCount === 0) {
+          showToast('No units currently have an enemy in range.');
+          return;
+        }
+
+        clearSelectionState();
+        clearLocalUndoMove();
+        applyLocalResolvedState(result.state);
       }
 
       function applyLocalToggleSubmarineSubmerged(unitId, submerged) {
@@ -15439,6 +15505,46 @@
         return reconstructPathFromReachability(findReachableTiles(units, state), row, col);
       }
 
+      function getFogInterceptionDestination(selectedMover, state, blockedRow, blockedCol, previousRow, previousCol) {
+        if (getDistance(previousRow, previousCol, blockedRow, blockedCol) === 1) {
+          return { row: previousRow, col: previousCol };
+        }
+
+        const reachability = findReachableTiles(selectedMover, state);
+        const validMoveKeys = new Set(
+          reachability.validMoves.map(([candidateRow, candidateCol]) => getTileKey(candidateRow, candidateCol)),
+        );
+        const candidates = [
+          [blockedRow - 1, blockedCol],
+          [blockedRow + 1, blockedCol],
+          [blockedRow, blockedCol - 1],
+          [blockedRow, blockedCol + 1],
+        ]
+          .filter(([candidateRow, candidateCol]) =>
+            isWithinBounds(state, candidateRow, candidateCol) &&
+            validMoveKeys.has(getTileKey(candidateRow, candidateCol)) &&
+            !canMaskFogEnemyTileForMover(selectedMover, state, candidateRow, candidateCol),
+          )
+          .sort(([rowA, colA], [rowB, colB]) => {
+            const previousDistanceDelta =
+              getDistance(previousRow, previousCol, rowA, colA) -
+              getDistance(previousRow, previousCol, rowB, colB);
+            if (previousDistanceDelta !== 0) {
+              return previousDistanceDelta;
+            }
+
+            return (
+              (reachability.minDistanceToTile.get(getTileKey(rowA, colA)) ?? Number.POSITIVE_INFINITY) -
+              (reachability.minDistanceToTile.get(getTileKey(rowB, colB)) ?? Number.POSITIVE_INFINITY)
+            );
+          });
+
+        const [bestCandidate] = candidates;
+        return bestCandidate
+          ? { row: bestCandidate[0], col: bestCandidate[1] }
+          : { row: previousRow, col: previousCol };
+      }
+
       function getResolvedFogMoveDestination(selectedMover, state, row, col) {
         if (!canMaskFogEnemyTileForMover(selectedMover, state, row, col)) {
           const path = Array.isArray(selectedMover)
@@ -15448,8 +15554,15 @@
             for (let index = 1; index < path.length; index += 1) {
               const [pathRow, pathCol] = path[index];
               if (canMaskFogEnemyTileForMover(selectedMover, state, pathRow, pathCol)) {
-                const [resolvedRow, resolvedCol] = path[index - 1];
-                return { row: resolvedRow, col: resolvedCol };
+                const [previousRow, previousCol] = path[index - 1];
+                return getFogInterceptionDestination(
+                  selectedMover,
+                  state,
+                  pathRow,
+                  pathCol,
+                  previousRow,
+                  previousCol,
+                );
               }
             }
           }
@@ -15460,8 +15573,15 @@
           ? getShortestMovePathForGroup(selectedMover, state, row, col)
           : getShortestMovePathForUnit(selectedMover, state, row, col);
         if (path.length >= 2) {
-          const [resolvedRow, resolvedCol] = path[path.length - 2];
-          return { row: resolvedRow, col: resolvedCol };
+          const [previousRow, previousCol] = path[path.length - 2];
+          return getFogInterceptionDestination(
+            selectedMover,
+            state,
+            row,
+            col,
+            previousRow,
+            previousCol,
+          );
         }
 
         return { row, col };
@@ -17112,6 +17232,8 @@
                     targetCol: colIndex,
                   });
                 }
+              } else if (isMoveTarget) {
+                handleTileClick(rowIndex, colIndex);
               } else if (isAttackTarget) {
                 if (tilePickerUnits.length > 1) {
                   openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
@@ -17124,8 +17246,6 @@
                 handleTileClick(rowIndex, colIndex);
               } else if (isCapturableTarget) {
                 captureSelectedIsland(rowIndex, colIndex);
-              } else if (isMoveTarget) {
-                handleTileClick(rowIndex, colIndex);
               } else if (tilePickerUnits.length > 1) {
                 openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
               } else if (tileUnits.length === 1) {
@@ -17344,6 +17464,14 @@
                 : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
               unitButton.addEventListener('click', (event) => {
                 event.stopPropagation();
+                if (isMoveTarget) {
+                  handleTileClick(rowIndex, colIndex);
+                  return;
+                }
+                if (tilePickerUnits.length > 1) {
+                  openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
+                  return;
+                }
                 handleUnitClick(unit);
               });
               unitArea.append(unitButton);
@@ -17469,7 +17597,11 @@
                   : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
                 unitButton.addEventListener('click', (event) => {
                   event.stopPropagation();
-                  handleUnitClick(unit);
+                  if (isMoveTarget) {
+                    handleTileClick(rowIndex, colIndex);
+                    return;
+                  }
+                  openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
                 });
 
                 unitsContainer.append(unitButton);
@@ -18050,6 +18182,13 @@
 
         endTurnButton.disabled = !interactionEnabled;
         endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+        const canUseAutoAttack =
+          interactionEnabled &&
+          state.phase === 'action' &&
+          !localCpuPlayerNumbers.includes(state.activePlayer) &&
+          getAutoAttackers(state).length > 0;
+        autoAttackButton.classList.toggle('hidden', !canUseAutoAttack);
+        autoAttackButton.disabled = !canUseAutoAttack;
         if (canShowUndoMoveButton(state)) {
           undoMoveButton.classList.remove('hidden');
           undoMoveButton.disabled = !interactionEnabled;
@@ -18139,6 +18278,25 @@
         }
 
         ensureSocket().emit('undo_last_move');
+      });
+
+      autoAttackButton.addEventListener('click', () => {
+        if (
+          !currentGameState ||
+          currentGameState.phase !== 'action' ||
+          localCpuPlayerNumbers.includes(currentGameState.activePlayer) ||
+          getAutoAttackers(currentGameState).length === 0
+        ) {
+          return;
+        }
+
+        if (isLocalMode()) {
+          applyLocalAutoAttack();
+          return;
+        }
+
+        clearSelectionState();
+        ensureSocket().emit('auto_attack');
       });
 
       logoutButton.addEventListener('click', () => {

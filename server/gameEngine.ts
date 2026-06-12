@@ -2976,6 +2976,82 @@ export function resolveAttack(
   return nextState;
 }
 
+function getAutoAttackTarget(attacker: Unit, state: GameState): Unit | undefined {
+  const attackableTargets = state.units.filter((target) => {
+    if (
+      areOwnersAllied(state, attacker.owner, target.owner) ||
+      isDockProtectedByTower(target, state) ||
+      !canAttackTarget(attacker, target, state)
+    ) {
+      return false;
+    }
+
+    const distance = manhattanDistance(attacker.row, attacker.col, target.row, target.col);
+    return (
+      getAttackDice(attacker, target, state) > 0 &&
+      distance <= getAttackRange(attacker, target, state)
+    );
+  });
+  if (attackableTargets.length === 0) {
+    return undefined;
+  }
+
+  const closestDistance = Math.min(
+    ...attackableTargets.map((target) => manhattanDistance(attacker.row, attacker.col, target.row, target.col)),
+  );
+  const closestTargets = attackableTargets.filter(
+    (target) => manhattanDistance(attacker.row, attacker.col, target.row, target.col) === closestDistance,
+  );
+  const closestTileKeys = [...new Set(closestTargets.map((target) => `${target.row},${target.col}`))];
+  const chosenTileKey = closestTileKeys[Math.floor(Math.random() * closestTileKeys.length)];
+  const targetsOnChosenTile = closestTargets.filter(
+    (target) => `${target.row},${target.col}` === chosenTileKey,
+  );
+  const highestNewHp = Math.max(...targetsOnChosenTile.map((target) => target.maxHp));
+  const toughestTargets = targetsOnChosenTile.filter((target) => target.maxHp === highestNewHp);
+  const lowestRemainingHp = Math.min(...toughestTargets.map((target) => target.hp));
+  const finalists = toughestTargets.filter((target) => target.hp === lowestRemainingHp);
+  return finalists[Math.floor(Math.random() * finalists.length)];
+}
+
+export function resolveAutoAttack(state: GameState, player: PlayerNumber): GameState {
+  if (state.phase !== 'action' || state.winner || state.activePlayer !== player) {
+    return cloneGameState(state);
+  }
+
+  let nextState = cloneGameState(state);
+  const attackerIds = nextState.units
+    .filter(
+      (unit) =>
+        unit.owner === player &&
+        !unit.dockedOnCarrierId &&
+        !unit.transportedByUnitId &&
+        canUnitInitiateManualAttack(unit) &&
+        Boolean(getAutoAttackTarget(unit, nextState)),
+    )
+    .map((unit) => unit.id);
+
+  attackerIds.forEach((attackerId) => {
+    if (nextState.winner) {
+      return;
+    }
+
+    const attacker = nextState.units.find((unit) => unit.id === attackerId);
+    if (!attacker || !canUnitInitiateManualAttack(attacker)) {
+      return;
+    }
+
+    const target = getAutoAttackTarget(attacker, nextState);
+    if (!target) {
+      return;
+    }
+
+    nextState = resolveAttack([attacker.id], target.id, nextState);
+  });
+
+  return nextState;
+}
+
 export function fireTorpedo(attackerId: string, targetId: string, state: GameState): GameState {
   const nextState = cloneGameState(state);
   const previousState = cloneGameState(state);

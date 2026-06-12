@@ -20,6 +20,7 @@ import {
   placeMine,
   repairCarrierAtShipyard,
   resolveAttack,
+  resolveAutoAttack,
   setSubmarineSubmerged,
   unitRules,
 } from './gameEngine';
@@ -2059,6 +2060,29 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       clearUndoMoveState(room);
       const nextState = resolveAttack(attackerIds, target.id, room.state, payload.attackMode);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('auto_attack', () => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      if (
+        room.state.activePlayer !== player ||
+        room.state.phase !== 'action' ||
+        room.state.seatModes?.[player] === 'cpu'
+      ) {
+        emitGameError(socket, 'Auto Attack is only available to the active human player during the action phase.');
+        return;
+      }
+
+      clearUndoMoveState(room);
+      const nextState = resolveAutoAttack(room.state, player);
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
