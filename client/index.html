@@ -1504,6 +1504,69 @@
         content: 'HOOYAH!';
       }
 
+      .victory-celebration-layer {
+        position: absolute;
+        inset: 54px 0 0;
+        pointer-events: none;
+        z-index: 30;
+        overflow: visible;
+      }
+
+      .victory-unit-hooyah {
+        position: absolute;
+        inset: auto;
+      }
+
+      .victory-firework {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        transform: translate(-50%, -50%);
+      }
+
+      .victory-firework-core {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: #ffffff;
+        box-shadow: 0 0 10px #ffffff, 0 0 22px rgba(255, 255, 255, 0.9);
+        animation: victory-firework-core 900ms ease-out forwards;
+      }
+
+      .victory-firework-spark {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 5px;
+        height: 18px;
+        border-radius: 999px;
+        background: var(--firework-color);
+        box-shadow: 0 0 7px var(--firework-color), 0 0 14px var(--firework-color);
+        transform-origin: 50% 0;
+        animation: victory-firework-spark 1250ms ease-out forwards;
+      }
+
+      @keyframes victory-firework-core {
+        0% { opacity: 1; transform: scale(0.35); }
+        35% { opacity: 1; transform: scale(1.5); }
+        100% { opacity: 0; transform: scale(0.1); }
+      }
+
+      @keyframes victory-firework-spark {
+        0% {
+          opacity: 1;
+          transform: rotate(var(--firework-angle)) translateY(0) scaleY(0.35);
+        }
+        72% {
+          opacity: 1;
+          transform: rotate(var(--firework-angle)) translateY(calc(-1 * var(--firework-distance))) scaleY(1);
+        }
+        100% {
+          opacity: 0;
+          transform: rotate(var(--firework-angle)) translateY(calc(-1 * var(--firework-distance))) translateY(24px) scaleY(0.2);
+        }
+      }
+
       .tile-flare-effect {
         position: absolute;
         inset: 0;
@@ -3707,6 +3770,7 @@
                 <span id="hill-status-label">No Hill in this match.</span>
               </div>
               <div id="board-grid" class="board-grid"></div>
+              <div id="victory-celebration-layer" class="victory-celebration-layer hidden" aria-hidden="true"></div>
             </div>
             <div id="capture-inline-panel" class="inline-action-panel">
               <div class="section-label">Special Action</div>
@@ -3733,6 +3797,14 @@
             <div id="build-unit-list" class="build-grid"></div>
             <div class="section-label">Build Structures</div>
             <div id="build-structure-list" class="build-grid"></div>
+          </div>
+
+          <div id="marine-raider-deployment-panel" class="floating-build-panel hidden">
+            <div class="section-label">Marine Raider Deployment</div>
+            <div id="marine-raider-deployment-status" class="empty-state"></div>
+            <button id="cancel-marine-raider-button" class="secondary-button" type="button">
+              Cancel Marine Raiders
+            </button>
           </div>
 
           <div id="winner-box" class="winner-box">
@@ -4164,6 +4236,9 @@
       const buildUnitList = document.getElementById('build-unit-list');
       const buildStructureList = document.getElementById('build-structure-list');
       const buildUnitsPanel = document.getElementById('build-units-panel');
+      const marineRaiderDeploymentPanel = document.getElementById('marine-raider-deployment-panel');
+      const marineRaiderDeploymentStatus = document.getElementById('marine-raider-deployment-status');
+      const cancelMarineRaiderButton = document.getElementById('cancel-marine-raider-button');
       const winnerBox = document.getElementById('winner-box');
       const winnerText = document.getElementById('winner-text');
       const winnerReturnButton = document.getElementById('winner-return-button');
@@ -4193,6 +4268,7 @@
         4: { card: player4BankCard, label: player4BankLabel, action: player4ActionPhase, build: player4BuildPhase },
       };
       const boardGrid = document.getElementById('board-grid');
+      const victoryCelebrationLayer = document.getElementById('victory-celebration-layer');
       const gameRulesButton = document.getElementById('game-rules-button');
       const gameSettingsButton = document.getElementById('game-settings-button');
       const rulesModal = document.getElementById('rules-modal');
@@ -4445,6 +4521,8 @@
       let cpuPhaseActionKey = '';
       let cpuPhaseActionCount = 0;
       let pendingBuildPlacementUnitType = null;
+      let victoryFireworksTimer = null;
+      let victoryCelebrationWinnerKey = '';
       let cachedOpenRooms = [];
       let cachedActiveOnlineGames = [];
 
@@ -4459,6 +4537,7 @@
           reportBannerText.textContent = 'Log';
         }
         if (screenName !== 'game') {
+          stopVictoryCelebration();
           if (cpuTurnTimer) {
             window.clearTimeout(cpuTurnTimer);
             cpuTurnTimer = null;
@@ -6079,6 +6158,7 @@
       }
 
       function resetGameSessionState() {
+        stopVictoryCelebration();
         clearSelectionState();
         clearLocalUndoMove();
         combatResolutionAnimationActive = false;
@@ -6849,6 +6929,21 @@
             ))
             .map((entry) => ({ ...entry }))
           : [];
+        const missedDiceByTile = new Map();
+        (normalizedState.pendingMissTileKeys || []).filter(Boolean).forEach((tileKey) => {
+          missedDiceByTile.set(tileKey, (missedDiceByTile.get(tileKey) || 0) + 1);
+        });
+        missedDiceByTile.forEach((missedDice, tileKey) => {
+          const tileProjectiles = projectileAnimations.filter(
+            (projectile) => `${projectile.targetRow},${projectile.targetCol}` === tileKey,
+          );
+          const projectilesPerDie = tileProjectiles.every((projectile) => projectile.type === 'bullets') ? 3 : 1;
+          tileProjectiles
+            .slice(-Math.min(tileProjectiles.length, missedDice * projectilesPerDie))
+            .forEach((projectile) => {
+              projectile.missed = true;
+            });
+        });
         const hitEffectTileKeys = options.forcedHitEffects || Array.from(hitEffectsByTile.entries()).map(
           ([tileKey, effectType]) => ({
             tileKey,
@@ -6942,6 +7037,15 @@
             ? currentGameState.activePlayer
             : localCpuPlayerNumbers[0];
         }
+
+        const activeMarineRaider = getActiveMarineRaiderBuildUnit(currentGameState);
+        if (activeMarineRaider) {
+          selectedUnitId = activeMarineRaider.id;
+          selectedConvoyUnitIds = null;
+          focusedTile = { row: activeMarineRaider.row, col: activeMarineRaider.col };
+          pendingBuildPlacementUnitType = null;
+        }
+
         renderGame(currentGameState);
         triggerMoveEffects(moveEffectDescriptors);
         triggerUnitTravelAnimations(moveEffectDescriptors);
@@ -9069,6 +9173,19 @@
         return Boolean(unit && unit.type === 'marine_raider' && unit.raiderBuildReady);
       }
 
+      function getActiveMarineRaiderBuildUnit(state) {
+        if (!state || state.phase !== 'build') {
+          return null;
+        }
+
+        return state.units.find(
+          (unit) =>
+            unit.owner === localPlayerNumber &&
+            isMarineRaiderBuildReadyUnit(unit) &&
+            (!unit.attackedThisTurn || !unit.movedThisTurn),
+        ) || null;
+      }
+
       function canUnitActDuringCurrentPhase(state, unit) {
         if (!state || !unit) {
           return false;
@@ -10498,6 +10615,101 @@
         }
       }
 
+      function stopVictoryCelebration() {
+        if (victoryFireworksTimer) {
+          window.clearInterval(victoryFireworksTimer);
+          victoryFireworksTimer = null;
+        }
+        victoryCelebrationWinnerKey = '';
+        victoryCelebrationLayer?.replaceChildren();
+        victoryCelebrationLayer?.classList.add('hidden');
+      }
+
+      function launchVictoryFirework() {
+        if (!victoryCelebrationLayer || !currentGameState?.winner) {
+          return;
+        }
+
+        const burst = document.createElement('div');
+        burst.className = 'victory-firework';
+        burst.style.left = `${10 + (Math.random() * 80)}%`;
+        burst.style.top = `${8 + (Math.random() * 72)}%`;
+
+        const core = document.createElement('div');
+        core.className = 'victory-firework-core';
+        burst.append(core);
+
+        const colors = ['#e32636', '#ffffff', '#1d5fd1'];
+        const sparkCount = 24;
+        for (let index = 0; index < sparkCount; index += 1) {
+          const spark = document.createElement('span');
+          spark.className = 'victory-firework-spark';
+          spark.style.setProperty('--firework-angle', `${(360 / sparkCount) * index}deg`);
+          spark.style.setProperty('--firework-distance', `${48 + (Math.random() * 54)}px`);
+          spark.style.setProperty('--firework-color', colors[index % colors.length]);
+          burst.append(spark);
+        }
+
+        victoryCelebrationLayer.append(burst);
+        window.setTimeout(() => burst.remove(), 1400);
+      }
+
+      function triggerWinningUnitHooyahs(state, winningPlayers) {
+        if (!victoryCelebrationLayer) {
+          return;
+        }
+
+        const layerRect = victoryCelebrationLayer.getBoundingClientRect();
+        const celebratedUnits = state.units.filter(
+          (unit) =>
+            winningPlayers.includes(unit.owner) &&
+            unit.hp > 0 &&
+            unit.type !== 'mine' &&
+            unit.type !== 'iceberg' &&
+            unit.type !== 'flag_bridge' &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId,
+        );
+
+        celebratedUnits.forEach((unit, index) => {
+          const unitElement = boardGrid.querySelector(`[data-unit-id="${unit.id}"]`);
+          const tileElement = boardGrid.querySelector(`[data-tile-row="${unit.row}"][data-tile-col="${unit.col}"]`);
+          const targetRect = (unitElement || tileElement)?.getBoundingClientRect();
+          if (!targetRect) {
+            return;
+          }
+
+          const callout = document.createElement('div');
+          callout.className = 'tile-hooyah-effect victory-unit-hooyah';
+          callout.style.left = `${targetRect.left - layerRect.left + (targetRect.width / 2)}px`;
+          callout.style.top = `${targetRect.top - layerRect.top + (targetRect.height / 2)}px`;
+          callout.style.animationDelay = `${Math.min(index * 70, 700)}ms`;
+          victoryCelebrationLayer.append(callout);
+          window.setTimeout(() => callout.remove(), 2800);
+        });
+      }
+
+      function startVictoryCelebration(state) {
+        if (!state?.winner || !victoryCelebrationLayer) {
+          return;
+        }
+
+        const winningPlayers = getTeamMembersForOwner(state, state.winner);
+        const winnerKey = `${state.winner}:${winningPlayers.join(',')}`;
+        if (victoryCelebrationWinnerKey === winnerKey) {
+          return;
+        }
+
+        stopVictoryCelebration();
+        victoryCelebrationWinnerKey = winnerKey;
+        victoryCelebrationLayer.classList.remove('hidden');
+        triggerWinningUnitHooyahs(state, winningPlayers);
+        launchVictoryFirework();
+        window.setTimeout(launchVictoryFirework, 240);
+        window.setTimeout(launchVictoryFirework, 520);
+        victoryFireworksTimer = window.setInterval(launchVictoryFirework, 680);
+      }
+
       function getMoveEffectKindForUnit(unit) {
         if (!unit) {
           return null;
@@ -10922,8 +11134,11 @@
           const normalY = deltaX / pathLength;
           const startLeft = startCenter.left + (normalX * lateralOffset);
           const startTop = startCenter.top + (normalY * lateralOffset);
-          const endLeft = endCenter.left + (normalX * lateralOffset);
-          const endTop = endCenter.top + (normalY * lateralOffset);
+          const missOffset = projectile.missed
+            ? (sequenceIndex % 2 === 0 ? 30 : -30)
+            : 0;
+          const endLeft = endCenter.left + (normalX * (lateralOffset + missOffset));
+          const endTop = endCenter.top + (normalY * (lateralOffset + missOffset));
           const travelDistance = Math.abs(projectile.attackerRow - projectile.targetRow) + Math.abs(projectile.attackerCol - projectile.targetCol);
           const duration = projectile.type === 'torpedo'
             ? Math.max(900, travelDistance * 380)
@@ -12968,6 +13183,64 @@
         )[0];
       }
 
+      function getCpuZombieInfectionTargets(state, player) {
+        if (!isZombieMode(state) || !isZombieOwner(state, player)) {
+          return [];
+        }
+
+        return state.units.filter(
+          (unit) =>
+            !areOwnersAllied(state, unit.owner, player) &&
+            canZombieInfectUnit(unit) &&
+            unit.hp > 0 &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId,
+        );
+      }
+
+      function getCpuZombieMovePressure(state, unit, action, player) {
+        const targets = getCpuZombieInfectionTargets(state, player);
+        if (targets.length === 0) {
+          return 0;
+        }
+
+        const currentDistance = Math.min(
+          ...targets.map((target) => getDistance(unit.row, unit.col, target.row, target.col)),
+        );
+        const nextDistance = Math.min(
+          ...targets.map((target) => getDistance(action.toRow, action.toCol, target.row, target.col)),
+        );
+        let score = (currentDistance - nextDistance) * 150;
+        const projectedUnit = { ...unit, row: action.toRow, col: action.toCol };
+        const adjacentTargets = targets.filter(
+          (target) => getDistance(action.toRow, action.toCol, target.row, target.col) === 1,
+        );
+
+        if (adjacentTargets.length > 0) {
+          score += 520;
+          const attackableTargets = adjacentTargets.filter(
+            (target) =>
+              getUnitAttackDice(projectedUnit, target, state) > 0 &&
+              canAttackTarget(projectedUnit, target, state),
+          );
+          if (attackableTargets.length > 0) {
+            score += 280 + Math.max(
+              ...attackableTargets.map(
+                (target) => getCpuUnitValue(target) + Math.max(0, 4 - target.hp) * 45,
+              ),
+            );
+          }
+        } else if (nextDistance === 2) {
+          score += 170;
+        }
+
+        if (nextDistance > currentDistance) {
+          score -= 260;
+        }
+
+        return score;
+      }
+
       function getCpuPirateTarget(state, player) {
         const pirates = state.units.filter(
           (unit) => isPirateOwner(unit.owner, unit.type) && unit.type === 'pirate' && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
@@ -13981,12 +14254,17 @@
       function evaluateAction(state, action, difficulty = localCpuDifficulty) {
         const player = state.activePlayer;
         const enemy = player === 1 ? 2 : 1;
+        const zombieCpu = isZombieMode(state) && isZombieOwner(state, player);
+        const zombieTargets = zombieCpu ? getCpuZombieInfectionTargets(state, player) : [];
         const bestEnemyCarrier = getCpuBestCarrierTarget(state, player);
         const bestPirateTarget = getCpuPirateTarget(state, player);
         const bestIslandTarget = getCpuIslandTarget(state, player);
         const ownShipyard = getCpuHomeShipyard(state, player);
 
         if (action.type === 'end_phase' || action.type === 'end_turn') {
+          if (zombieCpu && state.phase === 'action' && zombieTargets.length > 0) {
+            return -300;
+          }
           return difficulty === 'easy' ? 5 : 0;
         }
 
@@ -14004,6 +14282,9 @@
         }
 
         if (action.type === 'capture_island') {
+          if (zombieCpu) {
+            return -180;
+          }
           const island = getIslandAtCell(state, action.islandRow, action.islandCol);
           if (!island) {
             return -100;
@@ -14067,6 +14348,12 @@
           if (target.hp <= 2) {
             score += 130;
           }
+          if (zombieCpu && canZombieInfectUnit(target)) {
+            score += 620;
+            if (target.hp <= 2) {
+              score += 760;
+            }
+          }
           return score;
         }
 
@@ -14093,6 +14380,12 @@
           if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
             score += 220;
           }
+          if (zombieCpu && canZombieInfectUnit(target)) {
+            score += 620;
+            if (target.hp <= 2) {
+              score += 760;
+            }
+          }
           return score;
         }
 
@@ -14109,6 +14402,12 @@
 
           const expectedDamage = getUnitAttackDice(attacker, target, state);
           let score = 72 + getCpuUnitValue(target);
+          if (zombieCpu && canZombieInfectUnit(target)) {
+            score += 700 + Math.max(0, 5 - target.hp) * 60;
+            if (expectedDamage >= target.hp) {
+              score += 900;
+            }
+          }
           if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
             score += 220;
             if (expectedDamage >= target.hp) {
@@ -14228,7 +14527,11 @@
           let score = -4;
           const currentThreat = getCpuEnemyThreatCountAtTile(state, player, unit.row, unit.col);
           const nextThreat = getCpuEnemyThreatCountAtTile(state, player, action.toRow, action.toCol);
-          score += Math.max(currentThreat - nextThreat, -2) * 18;
+          if (zombieCpu) {
+            score += getCpuZombieMovePressure(state, unit, action, player);
+          } else {
+            score += Math.max(currentThreat - nextThreat, -2) * 18;
+          }
 
           if (unit.carryingFlagOwner) {
             const homeShipyard = getCpuHomeShipyard(state, player);
@@ -14272,7 +14575,7 @@
             }
           }
 
-          if (bestEnemyCarrier) {
+          if (bestEnemyCarrier && !zombieCpu) {
             const oldDistance = getDistance(unit.row, unit.col, bestEnemyCarrier.row, bestEnemyCarrier.col);
             const newDistance = getDistance(action.toRow, action.toCol, bestEnemyCarrier.row, bestEnemyCarrier.col);
             score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : 8);
@@ -14285,7 +14588,7 @@
               !candidate.transportedByUnitId &&
               (candidate.type === 'dock' || candidate.type === 'tower'),
           );
-          if (enemyStructures.length > 0 && !unit.isAircraft) {
+          if (enemyStructures.length > 0 && !unit.isAircraft && !zombieCpu) {
             const currentStructureDistance = Math.min(
               ...enemyStructures.map((candidate) => getDistance(unit.row, unit.col, candidate.row, candidate.col)),
             );
@@ -14305,7 +14608,7 @@
               candidate.type !== 'mine' &&
               candidate.type !== 'iceberg',
           );
-          if (enemyCombatUnits.length > 0 && !unit.isAircraft) {
+          if (enemyCombatUnits.length > 0 && !unit.isAircraft && !zombieCpu) {
             const currentEnemyDistance = Math.min(
               ...enemyCombatUnits.map((candidate) => getDistance(unit.row, unit.col, candidate.row, candidate.col)),
             );
@@ -14315,7 +14618,7 @@
             score += (currentEnemyDistance - nextEnemyDistance) * 12;
           }
 
-          const carrierEscortNeed = difficulty === 'hard' ? getCpuCarrierEscortNeed(state, player) : null;
+          const carrierEscortNeed = difficulty === 'hard' && !zombieCpu ? getCpuCarrierEscortNeed(state, player) : null;
           if (carrierEscortNeed?.carrier) {
             const escortCarrier = carrierEscortNeed.carrier;
             const movingOntoCarrierTile = action.toRow === escortCarrier.row && action.toCol === escortCarrier.col;
@@ -14484,7 +14787,7 @@
             }
           }
 
-          if (nextThreat > 0) {
+          if (nextThreat > 0 && !zombieCpu) {
             score -= Math.min(getCpuUnitValue(unit) * 0.18, 55);
           }
 
@@ -15609,8 +15912,8 @@
           if (isLocalMode()) {
             applyLocalBuildUnit(unitType);
           } else {
-            pendingBuildPlacementUnitType = 'marine_raider';
             clearSelectionState();
+            pendingBuildPlacementUnitType = 'marine_raider';
             renderGame(currentGameState);
             showToast('Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.');
           }
@@ -15785,6 +16088,9 @@
       function renderBuildButtons(state) {
         const interactionEnabled = canInteract(state);
         const inBuildPhase = state.phase === 'build';
+        const choosingMarineRaiderLanding = pendingBuildPlacementUnitType === 'marine_raider';
+        const activeMarineRaider = getActiveMarineRaiderBuildUnit(state);
+        const marineRaiderDeploymentActive = choosingMarineRaiderLanding || Boolean(activeMarineRaider);
         const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
         const bank = localPlayerNumber ? state.players[localPlayerNumber].bank : 0;
         const repairCost = currentConfig?.repairCostPerHp ?? 2;
@@ -16293,8 +16599,33 @@
         const hasAnyBuildOptions = unitButtons.length > 0 || structureButtons.length > 0;
         buildUnitsPanel.classList.toggle(
           'hidden',
-          !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions,
+          !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive,
         );
+
+        marineRaiderDeploymentPanel.classList.toggle(
+          'hidden',
+          !interactionEnabled || !inBuildPhase || !marineRaiderDeploymentActive,
+        );
+
+        if (choosingMarineRaiderLanding) {
+          marineRaiderDeploymentStatus.textContent =
+            'Choose a highlighted land or coastal-water tile. You will not be charged until the Raiders land.';
+          cancelMarineRaiderButton.classList.remove('hidden');
+        } else if (activeMarineRaider) {
+          const remainingActions = [];
+          if (!activeMarineRaider.attackedThisTurn) {
+            remainingActions.push('attack');
+          }
+          if (!activeMarineRaider.movedThisTurn) {
+            remainingActions.push('move');
+          }
+          marineRaiderDeploymentStatus.textContent =
+            `Marine Raiders deployed. Complete their ${remainingActions.join(' and ')} before returning to the unit store.`;
+          cancelMarineRaiderButton.classList.add('hidden');
+        } else {
+          marineRaiderDeploymentStatus.textContent = '';
+          cancelMarineRaiderButton.classList.add('hidden');
+        }
       }
 
       function renderCaptureActions(state) {
@@ -16868,6 +17199,7 @@
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
+              unitButton.dataset.unitId = unit.id;
               if (shouldShowZombieMistForUnit(state, unit)) {
                 unitButton.classList.add('zombie-aura');
               }
@@ -16948,6 +17280,7 @@
                 const unitButton = document.createElement('button');
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
+                unitButton.dataset.unitId = unit.id;
                 if (shouldShowZombieMistForUnit(state, unit)) {
                   unitButton.classList.add('zombie-aura');
                 }
@@ -17633,9 +17966,11 @@
           winnerText.textContent =
             `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'} the battle.`;
           winnerBox.classList.add('visible');
+          window.requestAnimationFrame(() => startVictoryCelebration(state));
         } else {
           winnerText.textContent = '';
           winnerBox.classList.remove('visible');
+          stopVictoryCelebration();
         }
 
         restoreGameScrollPosition(scrollPosition);
@@ -17674,6 +18009,16 @@
           return;
         }
         executeContextAction(currentContextAction);
+      });
+
+      cancelMarineRaiderButton.addEventListener('click', () => {
+        if (pendingBuildPlacementUnitType !== 'marine_raider') {
+          return;
+        }
+
+        clearSelectionState();
+        renderGame(currentGameState);
+        showToast('Marine Raider purchase canceled. No resources were spent.');
       });
 
       undoMoveButton.addEventListener('click', () => {
