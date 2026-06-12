@@ -3025,7 +3025,6 @@ export function resolveAutoAttack(state: GameState, player: PlayerNumber): GameS
       (unit) =>
         unit.owner === player &&
         !unit.dockedOnCarrierId &&
-        !unit.transportedByUnitId &&
         canUnitInitiateManualAttack(unit) &&
         Boolean(getAutoAttackTarget(unit, nextState)),
     )
@@ -3046,7 +3045,7 @@ export function resolveAutoAttack(state: GameState, player: PlayerNumber): GameS
       return;
     }
 
-    nextState = resolveAttack([attacker.id], target.id, nextState);
+    nextState = resolveAttack([attacker.id], target.id, nextState, 'unit');
   });
 
   return nextState;

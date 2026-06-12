@@ -3788,6 +3788,7 @@
             <div id="capture-action-list" class="capture-action-list hidden"></div>
             <button id="capture-action-button" type="button" class="hidden">Capture</button>
             <button id="undo-move-button" type="button" class="secondary-button hidden">Undo Move</button>
+            <button id="deselect-unit-button" type="button" class="secondary-button hidden">Deselect</button>
             <button id="auto-attack-button" type="button" class="hidden">Attack</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
@@ -4272,6 +4273,7 @@
       const captureInlineTarget = document.getElementById('capture-inline-target');
       const captureActionButton = document.getElementById('capture-action-button');
       const undoMoveButton = document.getElementById('undo-move-button');
+      const deselectUnitButton = document.getElementById('deselect-unit-button');
       const autoAttackButton = document.getElementById('auto-attack-button');
       const endTurnButton = document.getElementById('end-turn-button');
       const returnLobbyButton = document.getElementById('return-lobby-button');
@@ -11983,7 +11985,6 @@
           (unit) =>
             unit.owner === player &&
             !unit.dockedOnCarrierId &&
-            !unit.transportedByUnitId &&
             canUnitInitiateManualAttack(unit) &&
             Boolean(getAutoAttackTarget(unit, state)),
         );
@@ -12011,7 +12012,11 @@
 
           const resolvedState = resolveAttackOnState(
             nextState,
-            { attackerIds: [attacker.id], targetId: target.id },
+            {
+              attackerIds: [attacker.id],
+              targetId: target.id,
+              attackMode: BATTLESHIP_ATTACK_MODES.unit,
+            },
             { activePlayer: player, showToastOnError: false },
           );
           if (resolvedState) {
@@ -18189,6 +18194,12 @@
           getAutoAttackers(state).length > 0;
         autoAttackButton.classList.toggle('hidden', !canUseAutoAttack);
         autoAttackButton.disabled = !canUseAutoAttack;
+        const hasSelectedMover = Boolean(
+          getSelectedUnit(state) ||
+          getSelectedConvoyUnits(state),
+        );
+        deselectUnitButton.classList.toggle('hidden', !hasSelectedMover);
+        deselectUnitButton.disabled = !interactionEnabled || !hasSelectedMover;
         if (canShowUndoMoveButton(state)) {
           undoMoveButton.classList.remove('hidden');
           undoMoveButton.disabled = !interactionEnabled;
@@ -18278,6 +18289,16 @@
         }
 
         ensureSocket().emit('undo_last_move');
+      });
+
+      deselectUnitButton.addEventListener('click', () => {
+        if (!currentGameState || (!selectedUnitId && !selectedConvoyUnitIds?.length)) {
+          return;
+        }
+
+        clearSelectionState();
+        closeStackPicker();
+        renderGame(currentGameState);
       });
 
       autoAttackButton.addEventListener('click', () => {
