@@ -958,6 +958,11 @@
         will-change: left, top, transform;
       }
 
+      .unit-facing-visual {
+        transform: rotate(var(--unit-facing-angle, 0deg));
+        transform-origin: center;
+      }
+
       .traveling-unit .unit-icon,
       .traveling-unit .unit-icon-fallback {
         transform: scale(1.06);
@@ -1722,7 +1727,7 @@
         position: absolute;
         inset: 50% auto auto 50%;
         pointer-events: none;
-        transform: translate(-50%, -50%);
+        transform: translate(-50%, -50%) rotate(var(--unit-facing-angle, 0deg));
         z-index: 5;
       }
 
@@ -4170,6 +4175,33 @@
         return img;
       }
 
+      function canUnitReorient(unitOrType) {
+        const type = typeof unitOrType === 'string' ? unitOrType : unitOrType?.type;
+        return !['swcc', 'marine', 'marine_raider', 'seal', 'dock', 'tower', 'mine', 'flag_bridge', 'iceberg'].includes(type);
+      }
+
+      function getMovementFacingDegrees(fromRow, fromCol, toRow, toCol) {
+        return Math.atan2(toCol - fromCol, -(toRow - fromRow)) * (180 / Math.PI);
+      }
+
+      function getUnitFacingDegrees(unit) {
+        return canUnitReorient(unit) && Number.isFinite(unit?.facingDegrees)
+          ? unit.facingDegrees
+          : 0;
+      }
+
+      function applyUnitFacing(element, unitOrType, facingDegrees) {
+        if (!element || !canUnitReorient(unitOrType)) {
+          return element;
+        }
+        const angle = Number.isFinite(facingDegrees)
+          ? facingDegrees
+          : getUnitFacingDegrees(unitOrType);
+        element.classList.add('unit-facing-visual');
+        element.style.setProperty('--unit-facing-angle', `${angle}deg`);
+        return element;
+      }
+
       const loginScreen = document.getElementById('login-screen');
       const lobbyScreen = document.getElementById('lobby-screen');
       const gameScreen = document.getElementById('game-screen');
@@ -6295,6 +6327,7 @@
           bridgeForUnitId: undefined,
           raiderBuildReady: false,
           submerged: false,
+          facingDegrees: 0,
         };
       }
 
@@ -10297,6 +10330,7 @@
 
         const originRow = pirate.row;
         const originCol = pirate.col;
+        pirate.facingDegrees = getMovementFacingDegrees(originRow, originCol, row, col);
         pirate.row = row;
         pirate.col = col;
         pirate.movedThisTurn = true;
@@ -10846,6 +10880,7 @@
             showJetFlare: shouldShowJetFlareForUnit(nextUnit),
             unitType: nextUnit.type,
             owner: nextUnit.owner,
+            facingDegrees: getUnitFacingDegrees(nextUnit),
           });
         });
 
@@ -10864,12 +10899,18 @@
           }
 
           if (moveEffect.effectType) {
-            moveEffect.path.slice(1).forEach(([row, col]) => {
+            moveEffect.path.slice(1).forEach(([row, col], index) => {
+              const [fromRow, fromCol] = moveEffect.path[index];
+              const facingDegrees = getMovementFacingDegrees(fromRow, fromCol, row, col);
               const tileKey = getTileKey(row, col);
-              if (activeMoveTrailEffects.get(tileKey) !== moveEffect.effectType) {
+              const previousEffect = activeMoveTrailEffects.get(tileKey);
+              if (previousEffect?.type !== moveEffect.effectType || previousEffect?.facingDegrees !== facingDegrees) {
                 shouldRerenderImmediately = true;
               }
-              activeMoveTrailEffects.set(tileKey, moveEffect.effectType);
+              activeMoveTrailEffects.set(tileKey, {
+                type: moveEffect.effectType,
+                facingDegrees,
+              });
               const existingTimer = moveTrailTimers.get(tileKey);
               if (existingTimer) {
                 clearTimeout(existingTimer);
@@ -10946,9 +10987,18 @@
               if (!center) {
                 return null;
               }
+              const directionIndex = Math.min(index + 1, path.length - 1);
+              const previousIndex = Math.max(0, directionIndex - 1);
+              const facingDegrees = getMovementFacingDegrees(
+                path[previousIndex][0],
+                path[previousIndex][1],
+                path[directionIndex][0],
+                path[directionIndex][1],
+              );
               return {
                 left: `${center.left}px`,
                 top: `${center.top}px`,
+                transform: `translate(-50%, -50%) rotate(${facingDegrees}deg)`,
                 offset: path.length <= 1 ? 1 : index / (path.length - 1),
               };
             })
@@ -11388,6 +11438,9 @@
 
         units.forEach((unit) => {
           const startedDocked = Boolean(unit.dockedOnCarrierId);
+          if (canUnitReorient(unit)) {
+            unit.facingDegrees = getMovementFacingDegrees(unit.row, unit.col, payload.toRow, payload.toCol);
+          }
           if (unit.dockedOnCarrierId) {
             unit.dockedOnCarrierId = undefined;
           }
@@ -17015,9 +17068,10 @@
             const activeMoveTrailEffect = activeMoveTrailEffects.get(tileKey);
             if (activeMoveTrailEffect) {
               const moveEffect = document.createElement('div');
-              moveEffect.className = activeMoveTrailEffect === 'smoke'
+              moveEffect.className = activeMoveTrailEffect.type === 'smoke'
                 ? 'tile-smoke-effect'
                 : 'tile-wake-effect';
+              moveEffect.style.setProperty('--unit-facing-angle', `${activeMoveTrailEffect.facingDegrees}deg`);
               tile.append(moveEffect);
             }
             const activeHitEffect = activeHitEffects.get(tileKey);
@@ -17252,6 +17306,7 @@
               // Create icon wrapper
               const iconWrap = document.createElement('div');
               iconWrap.className = 'unit-chip-icon-wrap';
+              applyUnitFacing(iconWrap, unit);
 
               // Add unit icon
                 if (!hideSubmarineIcon) {
@@ -17345,6 +17400,14 @@
                 unitButton.style.width = `${buttonSize}px`;
                 unitButton.style.height = `${buttonSize}px`;
                 let unitIcon = null;
+                const unitVisualWrap = document.createElement('div');
+                unitVisualWrap.style.width = '100%';
+                unitVisualWrap.style.height = '100%';
+                unitVisualWrap.style.display = 'flex';
+                unitVisualWrap.style.alignItems = 'center';
+                unitVisualWrap.style.justifyContent = 'center';
+                unitVisualWrap.style.position = 'relative';
+                applyUnitFacing(unitVisualWrap, unit);
                 if (!hideSubmarineIcon) {
                   unitIcon = createUnitIcon({
                     type: unit.type,
@@ -17380,23 +17443,25 @@
                     hpBadge.append(weaponIcons);
                   }
                   if (unitIcon) {
-                    unitButton.append(unitIcon, hpBadge);
+                    unitVisualWrap.append(unitIcon);
                     if (activeJetFlareUnitIds.has(unit.id)) {
                       const jetFlare = document.createElement('div');
                       jetFlare.className = 'jet-engine-flare';
-                      unitButton.append(jetFlare);
+                      unitVisualWrap.append(jetFlare);
                     }
+                    unitButton.append(unitVisualWrap, hpBadge);
                   } else {
                     unitButton.append(hpBadge);
                   }
                 } else {
                   if (unitIcon) {
-                    unitButton.append(unitIcon);
+                    unitVisualWrap.append(unitIcon);
                     if (activeJetFlareUnitIds.has(unit.id)) {
                       const jetFlare = document.createElement('div');
                       jetFlare.className = 'jet-engine-flare';
-                      unitButton.append(jetFlare);
+                      unitVisualWrap.append(jetFlare);
                     }
+                    unitButton.append(unitVisualWrap);
                   }
                 }
                 unitButton.title = shouldShowUnitHp(unit)

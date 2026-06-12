@@ -40,6 +40,7 @@ export interface Unit {
   maxHp: number;
   row: number;
   col: number;
+  facingDegrees?: number;
   cargo: number; // resources being carried
   hasActed: boolean; // reset to false at start of each turn
   isAircraft: boolean;

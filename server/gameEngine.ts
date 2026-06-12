@@ -144,6 +144,7 @@ export function createUnitFromRules(
     maxHp: rule.hp,
     row,
     col,
+    facingDegrees: 0,
     cargo: 0,
     hasActed,
     isAircraft: Boolean(rule.isAircraft),
@@ -183,6 +184,24 @@ function isNavalShipType(unit: Unit): boolean {
 
 function isInfantryAttackType(unit: Unit): boolean {
   return unit.type === 'marine' || unit.type === 'marine_raider' || unit.type === 'seal';
+}
+
+function canUnitReorient(unit: Unit): boolean {
+  return (
+    unit.type !== 'swcc' &&
+    unit.type !== 'marine' &&
+    unit.type !== 'marine_raider' &&
+    unit.type !== 'seal' &&
+    unit.type !== 'dock' &&
+    unit.type !== 'tower' &&
+    unit.type !== 'mine' &&
+    unit.type !== 'flag_bridge' &&
+    unit.type !== 'iceberg'
+  );
+}
+
+function getMovementFacingDegrees(fromRow: number, fromCol: number, toRow: number, toCol: number): number {
+  return Math.atan2(toCol - fromCol, -(toRow - fromRow)) * (180 / Math.PI);
 }
 
 function clearAdmiralConvoyBonuses(state: GameState, owner: UnitOwner): void {
@@ -514,6 +533,7 @@ function movePirateDirectly(state: GameState, pirateId: string, row: number, col
 
   const originRow = pirate.row;
   const originCol = pirate.col;
+  pirate.facingDegrees = getMovementFacingDegrees(originRow, originCol, row, col);
   pirate.row = row;
   pirate.col = col;
   pirate.movedThisTurn = true;
@@ -2367,6 +2387,9 @@ export function applyMove(
 
   units.forEach((unit) => {
     const startedDocked = Boolean(unit.dockedOnCarrierId);
+    if (canUnitReorient(unit)) {
+      unit.facingDegrees = getMovementFacingDegrees(unit.row, unit.col, row, col);
+    }
     if (unit.dockedOnCarrierId) {
       unit.dockedOnCarrierId = undefined;
     }
