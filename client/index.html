@@ -4107,6 +4107,15 @@
         admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
       };
       const ADMIRAL_ICON_PATH = withBasePath('/client/assets/units/shared/admiral-tight-v2.png');
+      const STEALTH_GHOST_ICON_PATH = `data:image/svg+xml;utf8,${encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+          <path d="M13 53V29C13 17.4 21.5 8 32 8s19 9.4 19 21v24l-8-6-7 7-7-7-8 6-8-6Z"
+            fill="#f7fbff" stroke="#173a63" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="25" cy="29" r="4" fill="#173a63"/>
+          <circle cx="39" cy="29" r="4" fill="#173a63"/>
+          <path d="M26 39c3.5 2.8 8.5 2.8 12 0" fill="none" stroke="#173a63" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      `.trim())}`;
 
       // Helper functions for team styling and icons
       function getTeamClass(owner) {
@@ -8687,9 +8696,35 @@
         return parts.length ? ` carrying ${parts.join(' and ')}` : '';
       }
 
+      function hasActiveStealth(unit, state = currentGameState) {
+        if (!unit || !state || !getUnitRule(unit).stealthAdjacentOnly) {
+          return false;
+        }
+
+        const stealthStrippedByDrone = state.units.some(
+          (candidate) =>
+            candidate.type === 'drone' &&
+            candidate.hp > 0 &&
+            !candidate.dockedOnCarrierId &&
+            !candidate.transportedByUnitId &&
+            !areOwnersAllied(state, candidate.owner, unit.owner) &&
+            isTileWithinDroneReveal(candidate, unit.row, unit.col),
+        );
+
+        return !stealthStrippedByDrone;
+      }
+
       function createWeaponMarkerIcons(unit, size = 'normal', options = {}) {
         const { forDarkBackground = false } = options;
         const weapons = [];
+        if (hasActiveStealth(unit)) {
+          weapons.push({
+            src: STEALTH_GHOST_ICON_PATH,
+            fallback: 'G',
+            alt: 'Stealth active',
+            preserveColor: true,
+          });
+        }
         if (unit?.torpedoLoaded) {
           weapons.push({ src: SPECIAL_WEAPON_ICON_PATHS.torpedo, fallback: 'T', alt: 'Torpedo loaded', preserveColor: false });
         }
@@ -15065,6 +15100,7 @@
         if (
           currentGameState &&
           !currentGameState.winner &&
+          !combatResolutionAnimationActive &&
           getCpuControlledPlayers().length > 0 &&
           currentGameState.activePlayer === cpuPlayer &&
           getCpuTurnSnapshot(currentGameState) === beforeSnapshot
