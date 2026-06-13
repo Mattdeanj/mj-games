@@ -247,6 +247,94 @@ function isSmearEngineerMode(state: GameState): boolean {
   return state.objectiveMode === 'smear_engineer';
 }
 
+function isGauntletMode(state: GameState): boolean {
+  return state.objectiveMode === 'gauntlet';
+}
+
+const GAUNTLET_WAVES: UnitType[][] = [
+  ['destroyer', 'helicopter'],
+  ['destroyer', 'destroyer', 'frigate'],
+  ['amphibious', 'marine', 'marine', 'marine', 'helicopter', 'drone'],
+  ['stealth_bomber', 'stealth_bomber', 'stealth_bomber', 'stealth_bomber', 'destroyer'],
+  ['submarine', 'submarine', 'submarine', 'submarine'],
+  ['swcc', 'swcc', 'swcc', 'seal', 'seal', 'seal', 'drone'],
+  ['carrier', 'plane', 'plane', 'plane', 'plane', 'plane', 'destroyer'],
+  ['carrier', 'f35', 'f35', 'f35', 'f35', 'f35', 'destroyer', 'destroyer'],
+  ['battleship', 'destroyer', 'destroyer', 'helicopter', 'helicopter'],
+  ['carrier', 'f35', 'f35', 'f35', 'f35', 'f35', 'destroyer', 'destroyer', 'battleship', 'destroyer', 'destroyer', 'helicopter', 'helicopter'],
+];
+
+export function spawnGauntletWave(state: GameState, round = state.gauntletRound ?? 1): void {
+  if (!isGauntletMode(state) || round < 1 || round > GAUNTLET_WAVES.length) {
+    return;
+  }
+
+  const enemyPlayers = state.gauntletEnemyPlayers ?? [];
+  enemyPlayers.forEach((owner) => {
+    const shipyard = state.shipyards?.find((candidate) => candidate.player === owner);
+    if (!shipyard) {
+      return;
+    }
+
+    const createdByType = new Map<UnitType, Unit[]>();
+    GAUNTLET_WAVES[round - 1].forEach((type) => {
+      const unit = createUnitFromRules(state, owner, type, shipyard.row, shipyard.col, false);
+      state.units.push(unit);
+      const units = createdByType.get(type) ?? [];
+      units.push(unit);
+      createdByType.set(type, units);
+    });
+
+    const carriers = createdByType.get('carrier') ?? [];
+    const battleships = createdByType.get('battleship') ?? [];
+    const amphibious = createdByType.get('amphibious')?.[0];
+    const swcc = createdByType.get('swcc') ?? [];
+
+    if (round === 10) {
+      carriers[0] && (carriers[0].admiralLoaded = true);
+      battleships[0] && (battleships[0].admiralLoaded = true);
+    } else if (round === 9) {
+      battleships[0] && (battleships[0].admiralLoaded = true);
+    }
+    [...carriers, ...battleships].filter((unit) => unit.admiralLoaded).forEach((unit) => {
+      state.units.push(createFlagBridgeForCarrier(state, unit));
+    });
+
+    const dockAircraft = (types: UnitType[], host: Unit | undefined) => {
+      if (!host) return;
+      types.forEach((type) => {
+        const aircraft = (createdByType.get(type) ?? []).find((unit) => !unit.dockedOnCarrierId);
+        if (aircraft) aircraft.dockedOnCarrierId = host.id;
+      });
+    };
+    dockAircraft(['plane', 'plane', 'plane', 'plane', 'plane'], carriers[0]);
+    dockAircraft(['f35', 'f35', 'f35', 'f35', 'f35'], carriers[0]);
+    if (amphibious) {
+      (createdByType.get('marine') ?? []).forEach((marine) => {
+        marine.transportedByUnitId = amphibious.id;
+      });
+    }
+    const helicopterHosts = [
+      ...(amphibious ? [{ unit: amphibious, capacity: 3 }] : []),
+      ...battleships.map((unit) => ({ unit, capacity: 2 })),
+      ...(createdByType.get('destroyer') ?? []).map((unit) => ({ unit, capacity: 1 })),
+      ...carriers.map((unit) => ({ unit, capacity: 5 })),
+    ];
+    const helicopters = createdByType.get('helicopter') ?? [];
+    let helicopterIndex = 0;
+    helicopterHosts.forEach(({ unit, capacity }) => {
+      helicopters.slice(helicopterIndex, helicopterIndex + capacity).forEach((helicopter) => {
+        helicopter.dockedOnCarrierId = unit.id;
+      });
+      helicopterIndex += capacity;
+    });
+    (createdByType.get('seal') ?? []).forEach((seal, index) => {
+      if (swcc[index]) seal.transportedByUnitId = swcc[index].id;
+    });
+  });
+  state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+}
+
 function isArcticHillIsland(state: GameState, island: Island | null | undefined): boolean {
   if (!island) {
     return false;
@@ -2716,6 +2804,54 @@ function updateWinner(state: GameState): void {
       playerNumber >= 1 && playerNumber <= 4,
     )
     .sort((a, b) => a - b);
+
+  if (isGauntletMode(state)) {
+    const friendlyPlayers = state.gauntletFriendlyPlayers ?? [1];
+    const enemyPlayers = state.gauntletEnemyPlayers ?? playerNumbers.filter((player) => !friendlyPlayers.includes(player));
+    const isCombatUnit = (unit: Unit) =>
+      unit.type !== 'flag_bridge' &&
+      unit.type !== 'dock' &&
+      unit.type !== 'tower' &&
+      unit.type !== 'mine' &&
+      unit.type !== 'iceberg';
+    const friendlyAlive = state.units.some((unit) => friendlyPlayers.includes(unit.owner as PlayerNumber) && isCombatUnit(unit));
+    if (!friendlyAlive) {
+      state.winner = enemyPlayers[0] ?? null;
+      return;
+    }
+
+    const enemyAlive = state.units.some((unit) => enemyPlayers.includes(unit.owner as PlayerNumber) && isCombatUnit(unit));
+    if (enemyAlive) {
+      state.winner = null;
+      return;
+    }
+
+    const completedRound = state.gauntletRound ?? 1;
+    if (completedRound >= 10) {
+      state.winner = friendlyPlayers[0] ?? 1;
+      return;
+    }
+
+    state.gauntletRound = completedRound + 1;
+    state.activePlayer = friendlyPlayers[0] ?? 1;
+    state.phase = 'action';
+    state.turn += 1;
+    state.units.forEach((unit) => {
+      if (friendlyPlayers.includes(unit.owner as PlayerNumber)) {
+        unit.hasActed = false;
+        unit.remainingMove = undefined;
+        unit.aircraftActionStage = undefined;
+        unit.aircraftActionsUsed = undefined;
+        unit.repairedThisTurn = false;
+        unit.movedThisTurn = false;
+        unit.attackedThisTurn = false;
+        unit.convoyAttackBonus = false;
+      }
+    });
+    spawnGauntletWave(state, state.gauntletRound);
+    state.winner = null;
+    return;
+  }
 
   if (isPirateKillerMode(state)) {
     const pointsToWin = 10;

@@ -102,7 +102,12 @@ export interface GameState {
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
   weatherMode?: 'clear' | 'foggy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet';
+  gauntletRound?: number;
+  gauntletDifficulty?: 'normal' | 'extreme';
+  gauntletStyle?: 'solo' | 'coop';
+  gauntletFriendlyPlayers?: PlayerNumber[];
+  gauntletEnemyPlayers?: PlayerNumber[];
   zombiePlayer?: PlayerNumber | null;
   zombiePlayers?: PlayerNumber[];
   players: PlayerBankRecord;
@@ -188,7 +193,9 @@ export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
   weatherMode?: 'clear' | 'foggy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet';
+  gauntletDifficulty?: 'normal' | 'extreme';
+  gauntletStyle?: 'solo' | 'coop';
   islandDensity?: 'scarce' | 'normal' | 'dense';
   openOceanStartingResources?: 10 | 20 | 30 | 40 | 50;
   customIslandCells?: Array<{ row: number; col: number }>;

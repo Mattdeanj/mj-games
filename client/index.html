@@ -2954,6 +2954,30 @@
         overflow: visible;
       }
 
+      .gauntlet-round-banner {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        color: #fff;
+        font-size: clamp(3rem, 11vw, 8rem);
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-align: center;
+        text-shadow: 0 4px 0 #7f1d1d, 0 0 24px rgba(239, 43, 45, 0.95);
+        background: linear-gradient(90deg, transparent, rgba(10, 28, 48, 0.76), transparent);
+        animation: gauntlet-round-reveal 2.4s ease-in-out forwards;
+      }
+
+      @keyframes gauntlet-round-reveal {
+        0% { opacity: 0; transform: scale(0.45); }
+        22%, 72% { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(1.16); }
+      }
+
       .report-banner.visible {
         display: block;
       }
@@ -3354,6 +3378,23 @@
                         <strong>Zombie Fleet</strong>
                         <small>Choose which players start infected. Zombies convert destroyed enemy units and win by infecting the last enemy ship.</small>
                       </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-gauntlet">
+                      <input id="objective-mode-gauntlet" type="radio" name="objective-mode" value="gauntlet" />
+                      <span class="layout-option-copy">
+                        <strong>The Gauntlet</strong>
+                        <small>Keep your fleet alive through ten escalating CPU waves.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div id="gauntlet-controls" class="layout-option-list" style="margin: 6px 0 0 28px; display:none;">
+                    <label class="layout-option">
+                      <span class="layout-option-copy"><strong>Fleet</strong><small>Play alone or with Player 2 as a teammate.</small></span>
+                      <select id="gauntlet-style-select"><option value="solo">Solo</option><option value="coop">Co-op</option></select>
+                    </label>
+                    <label class="layout-option">
+                      <span class="layout-option-copy"><strong>Difficulty</strong><small>Extreme adds a second enemy CPU and its own full wave.</small></span>
+                      <select id="gauntlet-difficulty-select"><option value="normal">Normal</option><option value="extreme">Extreme</option></select>
                     </label>
                   </div>
                   <div id="zombie-player-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
@@ -4248,8 +4289,12 @@
       const objectiveModeSmearEngineerRadio = document.getElementById('objective-mode-smear-engineer');
       const objectiveModePirateKillerRadio = document.getElementById('objective-mode-pirate-killer');
       const objectiveModeZombieRadio = document.getElementById('objective-mode-zombie');
+      const objectiveModeGauntletRadio = document.getElementById('objective-mode-gauntlet');
       const zombiePlayerControls = document.getElementById('zombie-player-controls');
       const zombiePlayerSelect = document.getElementById('zombie-player-select');
+      const gauntletControls = document.getElementById('gauntlet-controls');
+      const gauntletStyleSelect = document.getElementById('gauntlet-style-select');
+      const gauntletDifficultySelect = document.getElementById('gauntlet-difficulty-select');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
       const boardLayoutArcticRadio = document.getElementById('board-layout-arctic');
@@ -4387,6 +4432,7 @@
       let selectedConvoyUnitIds = null;
       const autoAttackTargetIdsByPlayer = new Map();
       let focusedTile = null;
+      let lastAnnouncedGauntletRound = null;
       let currentCaptureTarget = null;
       let currentContextAction = null;
       let pendingSpecialWeaponAction = null;
@@ -4477,6 +4523,8 @@
         randomizeTerrain: true,
         weatherMode: 'clear',
         objectiveMode: 'carrier_elimination',
+        gauntletStyle: 'solo',
+        gauntletDifficulty: 'normal',
         islandDensity: 'normal',
         openOceanStartingResources: 30,
         customIslandCells: [],
@@ -5187,15 +5235,22 @@
           settings?.cpuDifficulty === 'easy' || settings?.cpuDifficulty === 'hard'
             ? settings.cpuDifficulty
             : 'medium';
-        const localPlayerCount =
-          settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4
-            ? settings.localPlayerCount
-            : 2;
+        const gauntletStyle = settings?.gauntletStyle === 'coop' ? 'coop' : 'solo';
+        const gauntletDifficulty = settings?.gauntletDifficulty === 'extreme' ? 'extreme' : 'normal';
+        const localPlayerCount = objectiveMode === 'gauntlet'
+          ? (gauntletStyle === 'coop' ? (gauntletDifficulty === 'extreme' ? 4 : 3) : (gauntletDifficulty === 'extreme' ? 3 : 2))
+          : (settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4 ? settings.localPlayerCount : 2);
         const requestedLocalTeamMode = getValidLocalTeamModes(localPlayerCount).includes(settings?.localTeamMode)
           ? settings.localTeamMode
           : 'ffa';
-        const localTeamMode = objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
+        const localTeamMode = objectiveMode === 'gauntlet'
+          ? (gauntletStyle === 'coop' ? (gauntletDifficulty === 'extreme' ? 'p12_vs_p34' : 'p12_vs_p3') : 'ffa')
+          : objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
         const seatModes = getNormalizedSeatModes({ ...(settings || {}), localPlayerCount });
+        if (objectiveMode === 'gauntlet') {
+          const firstEnemy = gauntletStyle === 'coop' ? 3 : 2;
+          for (let player = firstEnemy; player <= localPlayerCount; player += 1) seatModes[player] = 'cpu';
+        }
         const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
         const zombiePlayers = getNormalizedZombiePlayers({ ...(settings || {}), localPlayerCount, seatModes });
         const islandDensity =
@@ -5222,6 +5277,8 @@
           randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
           weatherMode,
           objectiveMode,
+          gauntletStyle,
+          gauntletDifficulty,
           islandDensity,
           openOceanStartingResources,
           customIslandCells,
@@ -5241,7 +5298,8 @@
           objectiveMode === 'king_of_hill' ||
           objectiveMode === 'smear_engineer' ||
           objectiveMode === 'pirate_killer' ||
-          objectiveMode === 'zombie'
+          objectiveMode === 'zombie' ||
+          objectiveMode === 'gauntlet'
         ) {
           return objectiveMode;
         }
@@ -6085,12 +6143,17 @@
           gameSetupSettings.objectiveMode !== 'king_of_hill' &&
           gameSetupSettings.objectiveMode !== 'smear_engineer' &&
           gameSetupSettings.objectiveMode !== 'pirate_killer' &&
-          gameSetupSettings.objectiveMode !== 'zombie';
+          gameSetupSettings.objectiveMode !== 'zombie' &&
+          gameSetupSettings.objectiveMode !== 'gauntlet';
         objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
         objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
         objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
         objectiveModeZombieRadio.checked = gameSetupSettings.objectiveMode === 'zombie';
+        objectiveModeGauntletRadio.checked = gameSetupSettings.objectiveMode === 'gauntlet';
+        gauntletControls.style.display = gameSetupSettings.objectiveMode === 'gauntlet' ? 'grid' : 'none';
+        gauntletStyleSelect.value = gameSetupSettings.gauntletStyle || 'solo';
+        gauntletDifficultySelect.value = gameSetupSettings.gauntletDifficulty || 'normal';
         if (zombiePlayerControls) {
           zombiePlayerControls.style.display = gameSetupSettings.objectiveMode === 'zombie' ? 'grid' : 'none';
         }
@@ -6110,6 +6173,17 @@
         localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
         localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
         localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
+        const gauntletSetupLocked = gameSetupSettings.objectiveMode === 'gauntlet';
+        localPlayerCount2Radio.disabled = gauntletSetupLocked;
+        localPlayerCount3Radio.disabled = gauntletSetupLocked;
+        localPlayerCount4Radio.disabled = gauntletSetupLocked;
+        [localPlayerCount2Radio, localPlayerCount3Radio, localPlayerCount4Radio].forEach((radio) => {
+          const option = radio.closest('.layout-option');
+          if (option) {
+            option.style.opacity = gauntletSetupLocked ? '0.45' : '';
+            option.title = gauntletSetupLocked ? 'Gauntlet player count is set by Solo/Co-op and Normal/Extreme.' : '';
+          }
+        });
         const seatModes = getNormalizedSeatModes(gameSetupSettings);
         const playerStartingResources = getNormalizedPlayerStartingResources(gameSetupSettings);
         if (onlineSeatModeControls) {
@@ -6138,18 +6212,21 @@
         const validTeamModes = new Set(getValidLocalTeamModes(getNormalizedLocalPlayerCount(gameSetupSettings)));
         const showTeamModeControls = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
         const zombieTeamsLocked = gameSetupSettings.objectiveMode === 'zombie';
+        const teamsLocked = zombieTeamsLocked || gauntletSetupLocked;
         if (localTeamModeControls) {
           localTeamModeControls.style.display = showTeamModeControls ? 'grid' : 'none';
-          localTeamModeControls.style.opacity = zombieTeamsLocked ? '0.45' : '';
-          localTeamModeControls.style.pointerEvents = zombieTeamsLocked ? 'none' : '';
-          localTeamModeControls.setAttribute('aria-disabled', zombieTeamsLocked ? 'true' : 'false');
+          localTeamModeControls.style.opacity = teamsLocked ? '0.45' : '';
+          localTeamModeControls.style.pointerEvents = teamsLocked ? 'none' : '';
+          localTeamModeControls.setAttribute('aria-disabled', teamsLocked ? 'true' : 'false');
           localTeamModeControls.title = zombieTeamsLocked
             ? 'Zombie Fleet automatically teams all survivors against the selected zombie players.'
-            : '';
+            : gauntletSetupLocked
+              ? 'The Gauntlet automatically teams the co-op players against every enemy CPU.'
+              : '';
         }
         localTeamModeRadios.forEach((radio) => {
           radio.checked = gameSetupSettings.localTeamMode === radio.value;
-          radio.disabled = zombieTeamsLocked || !validTeamModes.has(radio.value) || !showTeamModeControls;
+          radio.disabled = teamsLocked || !validTeamModes.has(radio.value) || !showTeamModeControls;
           const option = radio.closest('.layout-option');
           if (option) {
             option.style.display = validTeamModes.has(radio.value) && showTeamModeControls ? '' : 'none';
@@ -6351,6 +6428,7 @@
         stopVictoryCelebration();
         clearSelectionState();
         autoAttackTargetIdsByPlayer.clear();
+        lastAnnouncedGauntletRound = null;
         clearLocalUndoMove();
         combatResolutionAnimationActive = false;
         queuedGameStateApplication = null;
@@ -6999,10 +7077,26 @@
           phase: 'action',
           weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+          gauntletRound: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet' ? 1 : undefined,
+          gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,
+          gauntletStyle: normalizeGameSetupSettings(settings).gauntletStyle,
+          gauntletFriendlyPlayers: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+            ? (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? [1, 2] : [1])
+            : undefined,
+          gauntletEnemyPlayers: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+            ? activePlayers.filter((player) => player > (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1))
+            : undefined,
           zombiePlayer: zombiePlayers[0] || null,
           zombiePlayers,
-          teamMode: getNormalizedLocalTeamMode(settings),
-          teams: getLocalTeamAssignmentsForSettings(settings),
+          teamMode: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+            ? normalizeGameSetupSettings(settings).localTeamMode
+            : getNormalizedLocalTeamMode(settings),
+          teams: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+            ? Object.fromEntries(activePlayers.map((player) => [
+                player,
+                player <= (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1) ? 1 : 2,
+              ]))
+            : getLocalTeamAssignmentsForSettings(settings),
           seatModes: getNormalizedSeatModes(settings),
           players: getLocalPlayerNumbers(settings).reduce((players, playerNumber) => {
             players[playerNumber] = {
@@ -7063,9 +7157,14 @@
           });
         };
 
+        const gauntletEnemies = new Set(state.gauntletEnemyPlayers || []);
         getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+          if (gauntletEnemies.has(playerNumber)) return;
           addStartingForce(playerNumber, activeMapData.startingUnits[getStartingUnitsKeyForPlayer(playerNumber)] || []);
         });
+        if (state.objectiveMode === 'gauntlet') {
+          spawnGauntletWave(state, 1);
+        }
 
         if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic') {
           createArcticIcebergs(activeMapData, islands, normalizeGameSetupSettings(settings).islandDensity).forEach((iceberg, index) => {
@@ -7180,6 +7279,18 @@
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
           : (playerNames || currentPlayerNames);
         formattedLogEntries = formatLogEntries(currentGameState.log);
+        if (
+          currentGameState.objectiveMode === 'gauntlet' &&
+          currentGameState.gauntletRound &&
+          currentGameState.gauntletRound !== lastAnnouncedGauntletRound
+        ) {
+          lastAnnouncedGauntletRound = currentGameState.gauntletRound;
+          const banner = document.createElement('div');
+          banner.className = 'gauntlet-round-banner';
+          banner.textContent = `ROUND ${['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN'][currentGameState.gauntletRound] || currentGameState.gauntletRound}`;
+          document.body.append(banner);
+          window.setTimeout(() => banner.remove(), 2500);
+        }
 
         reportBannerText.textContent = 'Log';
 
@@ -10227,6 +10338,66 @@
           }
         }
 
+      const GAUNTLET_WAVES = [
+        ['destroyer', 'helicopter'],
+        ['destroyer', 'destroyer', 'frigate'],
+        ['amphibious', 'marine', 'marine', 'marine', 'helicopter', 'drone'],
+        ['stealth_bomber', 'stealth_bomber', 'stealth_bomber', 'stealth_bomber', 'destroyer'],
+        ['submarine', 'submarine', 'submarine', 'submarine'],
+        ['swcc', 'swcc', 'swcc', 'seal', 'seal', 'seal', 'drone'],
+        ['carrier', 'plane', 'plane', 'plane', 'plane', 'plane', 'destroyer'],
+        ['carrier', 'f35', 'f35', 'f35', 'f35', 'f35', 'destroyer', 'destroyer'],
+        ['battleship', 'destroyer', 'destroyer', 'helicopter', 'helicopter'],
+        ['carrier', 'f35', 'f35', 'f35', 'f35', 'f35', 'destroyer', 'destroyer', 'battleship', 'destroyer', 'destroyer', 'helicopter', 'helicopter'],
+      ];
+
+      function spawnGauntletWave(state, round = state.gauntletRound || 1) {
+        if (state.objectiveMode !== 'gauntlet' || !GAUNTLET_WAVES[round - 1]) return;
+        (state.gauntletEnemyPlayers || []).forEach((owner) => {
+          const shipyard = state.shipyards.find((candidate) => candidate.player === owner);
+          if (!shipyard) return;
+          const created = new Map();
+          GAUNTLET_WAVES[round - 1].forEach((type) => {
+            const unit = createUnitFromRules(state, owner, type, shipyard.row, shipyard.col, false);
+            state.units.push(unit);
+            created.set(type, [...(created.get(type) || []), unit]);
+          });
+          const carrier = created.get('carrier')?.[0];
+          const battleship = created.get('battleship')?.[0];
+          const amphibious = created.get('amphibious')?.[0];
+          if (round === 10 && carrier) {
+            carrier.admiralLoaded = true;
+            state.units.push(createFlagBridgeForCarrier(state, carrier));
+          }
+          if ((round === 9 || round === 10) && battleship) {
+            battleship.admiralLoaded = true;
+            state.units.push(createFlagBridgeForCarrier(state, battleship));
+          }
+          const dock = (type, host, count) => (created.get(type) || []).filter((unit) => !unit.dockedOnCarrierId).slice(0, count).forEach((unit) => {
+            unit.dockedOnCarrierId = host?.id;
+          });
+          dock('plane', carrier, 5);
+          dock('f35', carrier, 5);
+          const helicopterHosts = [
+            ...(amphibious ? [{ unit: amphibious, capacity: 3 }] : []),
+            ...(battleship ? [{ unit: battleship, capacity: 2 }] : []),
+            ...(created.get('destroyer') || []).map((unit) => ({ unit, capacity: 1 })),
+            ...(carrier ? [{ unit: carrier, capacity: 5 }] : []),
+          ];
+          const helicopters = created.get('helicopter') || [];
+          let helicopterIndex = 0;
+          helicopterHosts.forEach(({ unit, capacity }) => {
+            helicopters.slice(helicopterIndex, helicopterIndex + capacity).forEach((helicopter) => {
+              helicopter.dockedOnCarrierId = unit.id;
+            });
+            helicopterIndex += capacity;
+          });
+          (created.get('marine') || []).forEach((unit) => { unit.transportedByUnitId = amphibious?.id; });
+          (created.get('seal') || []).forEach((unit, index) => { unit.transportedByUnitId = created.get('swcc')?.[index]?.id; });
+        });
+        state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+      }
+
       function updateWinner(state) {
         const playerNumbers = getPlayerNumbersFromState(state);
         const getSinglePointWinner = (scoreRecord, pointsToWin) => {
@@ -10256,6 +10427,43 @@
 
           return null;
         };
+
+        if (state.objectiveMode === 'gauntlet') {
+          const friendlyPlayers = state.gauntletFriendlyPlayers || [1];
+          const enemyPlayers = state.gauntletEnemyPlayers || playerNumbers.filter((player) => !friendlyPlayers.includes(player));
+          const isCombatUnit = (unit) => !['flag_bridge', 'dock', 'tower', 'mine', 'iceberg'].includes(unit.type);
+          if (!state.units.some((unit) => friendlyPlayers.includes(unit.owner) && isCombatUnit(unit))) {
+            state.winner = enemyPlayers[0] || null;
+            return;
+          }
+          if (state.units.some((unit) => enemyPlayers.includes(unit.owner) && isCombatUnit(unit))) {
+            state.winner = null;
+            return;
+          }
+          if ((state.gauntletRound || 1) >= 10) {
+            state.winner = friendlyPlayers[0] || 1;
+            return;
+          }
+          state.gauntletRound = (state.gauntletRound || 1) + 1;
+          state.activePlayer = friendlyPlayers[0] || 1;
+          state.phase = 'action';
+          state.turn += 1;
+          state.units.forEach((unit) => {
+            if (friendlyPlayers.includes(unit.owner)) {
+              unit.hasActed = false;
+              unit.remainingMove = undefined;
+              unit.aircraftActionStage = undefined;
+              unit.aircraftActionsUsed = undefined;
+              unit.repairedThisTurn = false;
+              unit.movedThisTurn = false;
+              unit.attackedThisTurn = false;
+              unit.convoyAttackBonus = false;
+            }
+          });
+          spawnGauntletWave(state, state.gauntletRound);
+          state.winner = null;
+          return;
+        }
 
         if (isPirateKillerMode(state)) {
           const pointsToWin = 10;
@@ -15214,6 +15422,13 @@
 
       function chooseCpuAction(state, difficulty = localCpuDifficulty) {
         const player = state.activePlayer;
+        if (
+          state.objectiveMode === 'gauntlet' &&
+          state.gauntletEnemyPlayers?.includes(player) &&
+          state.phase === 'build'
+        ) {
+          return { type: 'end_turn' };
+        }
         const profile = getCpuDifficultyProfile(difficulty);
         const legalActions = getLegalActions(state, player);
         const terminalAction = state.phase === 'build' ? { type: 'end_turn' } : { type: 'end_phase' };
@@ -18523,6 +18738,13 @@
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `Smear the Engineer (${scoreLine(state.flagPoints)})`;
           hillStatusLabel.textContent = 'Carry the engineer flag on a lone ship to earn 1 point at the start of your turn. Dropped if the carrier is destroyed. First to 5 wins.';
+        } else if (state.objectiveMode === 'gauntlet') {
+          const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
+          const difficulty = state.gauntletDifficulty === 'extreme' ? 'Extreme' : 'Normal';
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = `The Gauntlet - Round ${state.gauntletRound || 1} of 10`;
+          hillStatusLabel.textContent = `${format} ${difficulty}: destroy every enemy wave while keeping at least one allied combat unit alive.`;
         } else if (isZombieMode(state) && getZombiePlayersFromState(state).length > 0) {
           const zombiePlayers = getZombiePlayersFromState(state);
           hillStatusPanel.classList.add('visible');
@@ -18803,6 +19025,28 @@
         if (objectiveModeZombieRadio.checked) {
           applyObjectiveMode('zombie');
         }
+      });
+
+      objectiveModeGauntletRadio.addEventListener('change', () => {
+        if (objectiveModeGauntletRadio.checked) applyObjectiveMode('gauntlet');
+      });
+
+      gauntletStyleSelect.addEventListener('change', () => {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          gauntletStyle: gauntletStyleSelect.value,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
+      });
+
+      gauntletDifficultySelect.addEventListener('change', () => {
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          gauntletDifficulty: gauntletDifficultySelect.value,
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
       });
 
       zombiePlayerSelect?.addEventListener('change', () => {

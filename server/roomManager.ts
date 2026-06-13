@@ -21,6 +21,7 @@ import {
   repairCarrierAtShipyard,
   resolveAttack,
   resolveAutoAttack,
+  spawnGauntletWave,
   setHelicopterLanded,
   setSubmarineSubmerged,
   unitRules,
@@ -99,6 +100,8 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   randomizeTerrain: true,
   weatherMode: 'clear',
   objectiveMode: 'carrier_elimination',
+  gauntletDifficulty: 'normal',
+  gauntletStyle: 'solo',
   islandDensity: 'normal',
   openOceanStartingResources: 30,
   customIslandCells: [],
@@ -972,12 +975,28 @@ export function normalizeGameSetupSettings(
     settings?.openOceanStartingResources === 50
       ? settings.openOceanStartingResources
       : 30;
-  const localPlayerCount = getConfiguredPlayerCount(settings);
+  const gauntletDifficulty = settings?.gauntletDifficulty === 'extreme' ? 'extreme' : 'normal';
+  const gauntletStyle = settings?.gauntletStyle === 'coop' ? 'coop' : 'solo';
+  const localPlayerCount = objectiveMode === 'gauntlet'
+    ? (gauntletStyle === 'coop'
+        ? (gauntletDifficulty === 'extreme' ? 4 : 3)
+        : (gauntletDifficulty === 'extreme' ? 3 : 2))
+    : getConfiguredPlayerCount(settings);
   const requestedLocalTeamMode = typeof settings?.localTeamMode === 'string' && settings.localTeamMode.trim().length > 0
     ? settings.localTeamMode
     : 'ffa';
-  const localTeamMode = objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
+  const localTeamMode = objectiveMode === 'gauntlet'
+    ? (gauntletStyle === 'coop'
+        ? (gauntletDifficulty === 'extreme' ? 'p12_vs_p34' : 'p12_vs_p3')
+        : 'ffa')
+    : objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
   const seatModes = normalizeSeatModes({ ...(settings ?? {}), localPlayerCount });
+  if (objectiveMode === 'gauntlet') {
+    const firstEnemy = gauntletStyle === 'coop' ? 3 : 2;
+    ([2, 3, 4] as PlayerNumber[]).forEach((player) => {
+      if (player >= firstEnemy && player <= localPlayerCount) seatModes[player] = 'cpu';
+    });
+  }
   const playerStartingResources = getNormalizedPlayerStartingResources({
     ...(settings ?? {}),
     localPlayerCount,
@@ -994,6 +1013,8 @@ export function normalizeGameSetupSettings(
     randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
     weatherMode,
     objectiveMode,
+    gauntletDifficulty,
+    gauntletStyle,
     islandDensity,
     openOceanStartingResources,
     customIslandCells,
@@ -1008,13 +1029,14 @@ export function normalizeGameSetupSettings(
 function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
-): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' {
+): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' {
   if (
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||
     objectiveMode === 'smear_engineer' ||
     objectiveMode === 'pirate_killer' ||
-    objectiveMode === 'zombie'
+    objectiveMode === 'zombie' ||
+    objectiveMode === 'gauntlet'
   ) {
     return objectiveMode;
   }
@@ -1433,6 +1455,15 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     phase: 'action',
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
+    gauntletRound: normalizedSettings.objectiveMode === 'gauntlet' ? 1 : undefined,
+    gauntletDifficulty: normalizedSettings.gauntletDifficulty,
+    gauntletStyle: normalizedSettings.gauntletStyle,
+    gauntletFriendlyPlayers: normalizedSettings.objectiveMode === 'gauntlet'
+      ? (normalizedSettings.gauntletStyle === 'coop' ? [1, 2] : [1])
+      : undefined,
+    gauntletEnemyPlayers: normalizedSettings.objectiveMode === 'gauntlet'
+      ? activePlayers.filter((player) => player > (normalizedSettings.gauntletStyle === 'coop' ? 2 : 1))
+      : undefined,
     zombiePlayer: zombiePlayers[0] ?? null,
     zombiePlayers,
     players: {
@@ -1456,6 +1487,12 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
     shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
     teamMode: normalizedSettings.localTeamMode,
+    teams: normalizedSettings.objectiveMode === 'gauntlet'
+      ? Object.fromEntries(activePlayers.map((player) => [
+          player,
+          player <= (normalizedSettings.gauntletStyle === 'coop' ? 2 : 1) ? 1 : 2,
+        ]))
+      : undefined,
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
     droppedResources: [],
     grid,
@@ -1500,9 +1537,14 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     });
   };
 
+  const gauntletEnemies = new Set(state.gauntletEnemyPlayers ?? []);
   activePlayers.forEach((playerNumber) => {
+    if (gauntletEnemies.has(playerNumber)) return;
     addStartingForce(playerNumber, resolvedMapData.startingUnits[getStartingUnitsKeyForPlayer(playerNumber)] ?? []);
   });
+  if (normalizedSettings.objectiveMode === 'gauntlet') {
+    spawnGauntletWave(state, 1);
+  }
 
   if (normalizedSettings.boardLayoutMode === 'arctic') {
     createArcticIcebergs(resolvedMapData, islands, normalizedSettings.islandDensity).forEach((iceberg, index) => {
@@ -2965,7 +3007,20 @@ export function attachRoomManager(io: SocketIOServer): void {
       const nextState = cloneGameState(room.state);
       const playerOrder = getConfiguredPlayersFromState(nextState);
       const currentIndex = playerOrder.indexOf(player);
-      const nextPlayer = playerOrder[(currentIndex + 1) % playerOrder.length] ?? 1;
+      const nextPlayer = (() => {
+        for (let offset = 1; offset <= playerOrder.length; offset += 1) {
+          const candidate = playerOrder[(currentIndex + offset) % playerOrder.length] ?? 1;
+          if (nextState.units.some((unit) =>
+            unit.owner === candidate &&
+            unit.type !== 'flag_bridge' &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId
+          )) {
+            return candidate;
+          }
+        }
+        return player;
+      })();
 
       nextState.units = nextState.units.map((unit) =>
         unit.owner === player
