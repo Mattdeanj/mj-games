@@ -453,7 +453,9 @@
       return true;
     }
 
-    return occupancy.friendlyOccupants.length + group.length <= config.maxUnitsPerTile;
+    const friendlySurfaceCount = occupancy.friendlyOccupants.filter((unit) => !unit.isAircraft).length;
+    const movingSurfaceCount = group.filter((unit) => !unit.isAircraft).length;
+    return friendlySurfaceCount + movingSurfaceCount <= config.maxUnitsPerTile;
   }
 
   function canUnitInitiateMovement(unitOrGroup, unitRules, state) {
@@ -586,8 +588,10 @@
             : group.every((unit) => unit.isAircraft)
               ? getAvailableFriendlyCarrierForAircraftGroup(group, nextRow, nextCol, state, unitRules)
               : null;
+        const friendlySurfaceCount = occupancy.friendlyOccupants.filter((unit) => !unit.isAircraft).length;
+        const movingSurfaceCount = group.filter((unit) => !unit.isAircraft).length;
         const exceedsFriendlyCapacity =
-          occupancy.friendlyOccupants.length + group.length > config.maxUnitsPerTile &&
+          friendlySurfaceCount + movingSurfaceCount > config.maxUnitsPerTile &&
           !allAircraft &&
           !landingCarrier &&
           !marineBoardingTransport;

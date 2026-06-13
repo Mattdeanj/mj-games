@@ -21,6 +21,7 @@ import {
   repairCarrierAtShipyard,
   resolveAttack,
   resolveAutoAttack,
+  setHelicopterLanded,
   setSubmarineSubmerged,
   unitRules,
 } from './gameEngine';
@@ -1917,20 +1918,21 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (requestedIds.length > config.maxUnitsPerTile) {
-        emitGameError(
-          socket,
-          `Convoys can include at most ${config.maxUnitsPerTile} units.`,
-        );
-        return;
-      }
-
       const movingUnits = requestedIds
         .map((unitId) => room.state.units.find((candidate) => candidate.id === unitId))
         .filter((unit): unit is Unit => Boolean(unit));
 
       if (movingUnits.length !== requestedIds.length) {
         emitGameError(socket, 'One or more units were not found.');
+        return;
+      }
+
+      const movingSurfaceCount = movingUnits.filter((unit) => !unit.isAircraft).length;
+      if (movingSurfaceCount > config.maxUnitsPerTile) {
+        emitGameError(
+          socket,
+          `Convoys can include at most ${config.maxUnitsPerTile} ships or infantry. Aircraft do not count toward this limit.`,
+        );
         return;
       }
 
@@ -2065,7 +2067,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
-    socket.on('auto_attack', () => {
+    socket.on('auto_attack', (payload?: { targetedUnitIds?: string[] }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
         return;
@@ -2081,8 +2083,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      const targetedUnitIds = Array.isArray(payload?.targetedUnitIds)
+        ? payload.targetedUnitIds.filter((unitId): unitId is string => typeof unitId === 'string').slice(0, 100)
+        : [];
       clearUndoMoveState(room);
-      const nextState = resolveAutoAttack(room.state, player);
+      const nextState = resolveAutoAttack(room.state, player, targetedUnitIds);
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -2496,6 +2501,53 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       clearUndoMoveState(room);
       const nextState = setSubmarineSubmerged(room.state, submarine.id, payload.submerged);
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('set_helicopter_landed', (payload: { unitId?: string; landed?: boolean }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, `${getPlayerLabel(player)} can only land or launch helicopters during the action phase.`);
+        return;
+      }
+
+      const helicopter = room.state.units.find((unit) => unit.id === payload.unitId);
+      if (!helicopter || helicopter.owner !== player || helicopter.type !== 'helicopter') {
+        emitGameError(socket, 'That helicopter is not available.');
+        return;
+      }
+
+      if (typeof payload.landed !== 'boolean') {
+        emitGameError(socket, 'Choose whether the helicopter is landing or taking off.');
+        return;
+      }
+
+      const nextState = setHelicopterLanded(room.state, helicopter.id, payload.landed);
+      const nextHelicopter = nextState.units.find((unit) => unit.id === helicopter.id);
+      if (Boolean(nextHelicopter?.dockedOnCarrierId) === Boolean(helicopter.dockedOnCarrierId)) {
+        emitGameError(
+          socket,
+          payload.landed
+            ? 'There is no compatible friendly ship with room for that helicopter here.'
+            : 'That helicopter cannot take off right now.',
+        );
+        return;
+      }
+
+      clearUndoMoveState(room);
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});

@@ -1069,7 +1069,7 @@ function resolveAircraftEmbark(state: GameState, movedUnits: Unit[]): void {
   }
 
   const unit = movedUnits[0];
-  if (!unit.isAircraft || unit.dockedOnCarrierId) {
+  if (!unit.isAircraft || unit.type === 'helicopter' || unit.dockedOnCarrierId) {
     return;
   }
 
@@ -1177,6 +1177,7 @@ function autoLoadLooseAircraftForPlayer(state: GameState, player: PlayerNumber):
     if (
       unit.owner !== player ||
       !unit.isAircraft ||
+      unit.type === 'helicopter' ||
       unit.dockedOnCarrierId ||
       unit.transportedByUnitId
     ) {
@@ -1812,6 +1813,55 @@ export function setSubmarineSubmerged(state: GameState, unitId: string, submerge
   return nextState;
 }
 
+export function setHelicopterLanded(state: GameState, unitId: string, landed: boolean): GameState {
+  const nextState = cloneGameState(state);
+  const helicopter = nextState.units.find((unit) => unit.id === unitId);
+
+  if (!helicopter || helicopter.type !== 'helicopter' || Boolean(helicopter.dockedOnCarrierId) === landed) {
+    return nextState;
+  }
+
+  const actionsUsed = getAircraftActionsUsed(helicopter);
+  if (actionsUsed >= 2) {
+    return nextState;
+  }
+
+  if (landed) {
+    const host = getAvailableFriendlyCarrierForAircraft(
+      nextState,
+      helicopter,
+      helicopter.row,
+      helicopter.col,
+    );
+    if (!host) {
+      return nextState;
+    }
+
+    helicopter.dockedOnCarrierId = host.id;
+    helicopter.row = host.row;
+    helicopter.col = host.col;
+    helicopter.aircraftActionsUsed = actionsUsed + 1;
+    helicopter.hasActed = true;
+    helicopter.remainingMove = undefined;
+    helicopter.aircraftActionStage = undefined;
+    nextState.log.push(
+      `Player ${helicopter.owner} landed a helicopter on ${host.type} at (${host.row}, ${host.col}).`,
+    );
+    return nextState;
+  }
+
+  const host = nextState.units.find((unit) => unit.id === helicopter.dockedOnCarrierId);
+  helicopter.dockedOnCarrierId = undefined;
+  helicopter.aircraftActionsUsed = actionsUsed + 1;
+  helicopter.hasActed = false;
+  helicopter.remainingMove = movement.getUnitMovementAllowance(helicopter, unitRules);
+  helicopter.aircraftActionStage = helicopter.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
+  nextState.log.push(
+    `Player ${helicopter.owner} launched a helicopter${host ? ` from ${host.type}` : ''} at (${helicopter.row}, ${helicopter.col}).`,
+  );
+  return nextState;
+}
+
 function isWaterTile(state: GameState, row: number, col: number): boolean {
   return Boolean(state.grid?.[row]?.[col] === 0);
 }
@@ -2380,9 +2430,10 @@ export function applyMove(
   const movedCarrierIds = new Set<string>();
   const grantsAdmiralConvoyBonus =
     units.length > 1 && units.some((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded);
+  const autoLandingAircraft = units.filter((unit) => unit.isAircraft && unit.type !== 'helicopter');
   const landingCarrierForGroup =
-    units.length > 1 && units.every((unit) => unit.isAircraft)
-      ? getAvailableFriendlyCarrierForAircraftGroup(nextState, units, row, col)
+    units.length > 1 && units.every((unit) => unit.isAircraft) && autoLandingAircraft.length > 0
+      ? getAvailableFriendlyCarrierForAircraftGroup(nextState, autoLandingAircraft, row, col)
       : undefined;
 
   units.forEach((unit) => {
@@ -2411,7 +2462,10 @@ export function applyMove(
 
     const usesSplitMove = unit.isAircraft || canUnitSplitMove(unit);
     if (units.length === 1 && usesSplitMove) {
-      const landingCarrier = getAvailableFriendlyCarrierForAircraft(nextState, unit, row, col);
+      const landingCarrier =
+        unit.type === 'helicopter'
+          ? undefined
+          : getAvailableFriendlyCarrierForAircraft(nextState, unit, row, col);
       const remainingAfterMove = Math.max(movementAllowance - distance, 0);
       const aircraftActionsAfterMove = unit.isAircraft
         ? getAircraftActionsUsed(unit) + (startedDocked ? 1 : 0) + (landingCarrier ? 1 : 0)
@@ -2440,9 +2494,11 @@ export function applyMove(
     } else if (units.length > 1 && usesSplitMove) {
       const remainingAfterMove = Math.max(movementAllowance - distance, 0);
       const aircraftActionsAfterMove = unit.isAircraft
-        ? getAircraftActionsUsed(unit) + (startedDocked ? 1 : 0) + (landingCarrierForGroup ? 1 : 0)
+        ? getAircraftActionsUsed(unit) +
+          (startedDocked ? 1 : 0) +
+          (unit.type !== 'helicopter' && landingCarrierForGroup ? 1 : 0)
         : 0;
-      if (unit.isAircraft && landingCarrierForGroup) {
+      if (unit.isAircraft && unit.type !== 'helicopter' && landingCarrierForGroup) {
         unit.aircraftActionsUsed = aircraftActionsAfterMove;
         unit.dockedOnCarrierId = landingCarrierForGroup.id;
         unit.hasActed = true;
@@ -2976,7 +3032,12 @@ export function resolveAttack(
   return nextState;
 }
 
-function getAutoAttackTarget(attacker: Unit, state: GameState): Unit | undefined {
+function getAutoAttackTarget(
+  attacker: Unit,
+  state: GameState,
+  targetedUnitIds?: Set<string>,
+  targetAssignmentCounts?: Map<string, number>,
+): Unit | undefined {
   const attackableTargets = state.units.filter((target) => {
     if (
       areOwnersAllied(state, attacker.owner, target.owner) ||
@@ -2994,6 +3055,27 @@ function getAutoAttackTarget(attacker: Unit, state: GameState): Unit | undefined
   });
   if (attackableTargets.length === 0) {
     return undefined;
+  }
+
+  const markedTargets = targetedUnitIds?.size
+    ? attackableTargets.filter((target) => targetedUnitIds.has(target.id))
+    : [];
+  if (markedTargets.length > 0) {
+    const closestMarkedDistance = Math.min(
+      ...markedTargets.map((target) => manhattanDistance(attacker.row, attacker.col, target.row, target.col)),
+    );
+    const closestMarkedTargets = markedTargets.filter(
+      (target) => manhattanDistance(attacker.row, attacker.col, target.row, target.col) === closestMarkedDistance,
+    );
+    const lowestMarkedHp = Math.min(...closestMarkedTargets.map((target) => target.hp));
+    const weakestMarkedTargets = closestMarkedTargets.filter((target) => target.hp === lowestMarkedHp);
+    const lowestAssignmentCount = Math.min(
+      ...weakestMarkedTargets.map((target) => targetAssignmentCounts?.get(target.id) ?? 0),
+    );
+    const leastAssignedTargets = weakestMarkedTargets.filter(
+      (target) => (targetAssignmentCounts?.get(target.id) ?? 0) === lowestAssignmentCount,
+    );
+    return leastAssignedTargets[Math.floor(Math.random() * leastAssignedTargets.length)];
   }
 
   const closestDistance = Math.min(
@@ -3014,19 +3096,34 @@ function getAutoAttackTarget(attacker: Unit, state: GameState): Unit | undefined
   return finalists[Math.floor(Math.random() * finalists.length)];
 }
 
-export function resolveAutoAttack(state: GameState, player: PlayerNumber): GameState {
+export function resolveAutoAttack(
+  state: GameState,
+  player: PlayerNumber,
+  targetedUnitIdList: string[] = [],
+): GameState {
   if (state.phase !== 'action' || state.winner || state.activePlayer !== player) {
     return cloneGameState(state);
   }
 
   let nextState = cloneGameState(state);
+  const targetedUnitIds = new Set(
+    targetedUnitIdList.filter((unitId) =>
+      nextState.units.some(
+        (unit) =>
+          unit.id === unitId &&
+          unit.hp > 0 &&
+          !areOwnersAllied(nextState, player, unit.owner),
+      ),
+    ),
+  );
+  const targetAssignmentCounts = new Map<string, number>();
   const attackerIds = nextState.units
     .filter(
       (unit) =>
         unit.owner === player &&
         !unit.dockedOnCarrierId &&
         canUnitInitiateManualAttack(unit) &&
-        Boolean(getAutoAttackTarget(unit, nextState)),
+        Boolean(getAutoAttackTarget(unit, nextState, targetedUnitIds)),
     )
     .map((unit) => unit.id);
 
@@ -3040,10 +3137,11 @@ export function resolveAutoAttack(state: GameState, player: PlayerNumber): GameS
       return;
     }
 
-    const target = getAutoAttackTarget(attacker, nextState);
+    const target = getAutoAttackTarget(attacker, nextState, targetedUnitIds, targetAssignmentCounts);
     if (!target) {
       return;
     }
+    targetAssignmentCounts.set(target.id, (targetAssignmentCounts.get(target.id) ?? 0) + 1);
 
     nextState = resolveAttack([attacker.id], target.id, nextState, 'unit');
   });
