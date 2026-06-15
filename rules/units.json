@@ -50,7 +50,7 @@
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "submarine": {
-    "hp": 2, "move": 3, "range": 5, "attackDice": 1, "cost": 6,
+    "hp": 2, "move": 3, "range": 5, "attackDice": 2, "cost": 6,
     "sealCapacity": 1,
     "marineCapacity": 1,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,

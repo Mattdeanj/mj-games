@@ -14483,7 +14483,7 @@
         const ownUnits = state.units.filter(
           (unit) =>
             unit.owner === player &&
-            !unit.dockedOnCarrierId &&
+            (!unit.dockedOnCarrierId || unit.isAircraft) &&
             !unit.transportedByUnitId,
         );
 
@@ -15148,6 +15148,9 @@
           }
 
           let score = -4;
+          if (unit.isAircraft && unit.dockedOnCarrierId) {
+            score += state.objectiveMode === 'gauntlet' ? 260 : 90;
+          }
           const currentThreat = getCpuEnemyThreatCountAtTile(state, player, unit.row, unit.col);
           const nextThreat = getCpuEnemyThreatCountAtTile(state, player, action.toRow, action.toCol);
           if (zombieCpu) {
