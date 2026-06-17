@@ -1571,11 +1571,35 @@ function persistRoomPlayers(roomId: string, players: RoomPlayers, state: GameSta
   );
 }
 
+function clearTransientGameStateEffects(state: GameState): boolean {
+  let changed = false;
+  const clearKey = (key: keyof GameState) => {
+    if (state[key] !== undefined) {
+      delete state[key];
+      changed = true;
+    }
+  };
+
+  clearKey('pendingHitTileKeys');
+  clearKey('pendingMissTileKeys');
+  clearKey('pendingBattleCryTileKeys');
+  clearKey('pendingFlareTileKeys');
+  clearKey('pendingProjectileAnimations');
+
+  return changed;
+}
+
+function createPersistableGameState(state: GameState): GameState {
+  const persistableState = JSON.parse(JSON.stringify(state)) as GameState;
+  clearTransientGameStateEffects(persistableState);
+  return persistableState;
+}
+
 function persistRoomState(roomId: string, state: GameState): void {
   const players = roomPlayersMap.get(roomId) ?? {};
   const status = getRoomStatus(state, players);
 
-  updateRoomStateStmt.run(JSON.stringify(state), status, state.winner, roomId);
+  updateRoomStateStmt.run(JSON.stringify(createPersistableGameState(state)), status, state.winner, roomId);
 }
 
 function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | null {
@@ -1592,8 +1616,13 @@ function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | 
     return null;
   }
 
+  const loadedState = normalizeStructureUnits(JSON.parse(row.game_state) as GameState);
+  if (clearTransientGameStateEffects(loadedState)) {
+    persistRoomState(roomId, loadedState);
+  }
+
   const room: RoomRecord = {
-    state: normalizeStructureUnits(JSON.parse(row.game_state) as GameState),
+    state: loadedState,
     sockets: {},
     undoMoveState: null,
     undoMovePlayer: null,
@@ -1712,11 +1741,15 @@ function broadcastState(
   players: RoomPlayers,
 ): void {
   const room = roomMap.get(roomId);
+  const payloadState = JSON.parse(JSON.stringify(state)) as GameState;
   io.to(roomId).emit('game_state', {
-    state,
-    playerNames: getRoomPlayerNames(players, state),
+    state: payloadState,
+    playerNames: getRoomPlayerNames(players, payloadState),
     undoMovePlayer: room?.undoMovePlayer ?? null,
   });
+  if (clearTransientGameStateEffects(state)) {
+    persistRoomState(roomId, state);
+  }
 }
 
 function clearUndoMoveState(room: RoomRecord): void {
