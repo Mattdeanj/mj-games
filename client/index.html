@@ -4457,6 +4457,7 @@
       const projectileImpactTimers = new Set();
       let combatResolutionAnimationActive = false;
       let queuedGameStateApplication = null;
+      const recentlyPlayedProjectileAnimationKeys = new Map();
       const AUTH_STORAGE_KEY = 'naval-warfare-auth';
       const LOBBY_SETTINGS_STORAGE_KEY = 'naval-warfare-lobby-settings';
       const LOCAL_GAMES_STORAGE_KEY = 'naval-warfare-local-games';
@@ -6432,6 +6433,7 @@
         clearLocalUndoMove();
         combatResolutionAnimationActive = false;
         queuedGameStateApplication = null;
+        recentlyPlayedProjectileAnimationKeys.clear();
         projectileImpactTimers.forEach((timer) => window.clearTimeout(timer));
         projectileImpactTimers.clear();
         if (boardGrid) {
@@ -6501,6 +6503,60 @@
           grid: state.grid.map((row) => [...row]),
           log: [...state.log],
         };
+      }
+
+      function pruneProjectileAnimationBatchMemory(now = Date.now()) {
+        recentlyPlayedProjectileAnimationKeys.forEach((expiresAt, key) => {
+          if (expiresAt <= now) {
+            recentlyPlayedProjectileAnimationKeys.delete(key);
+          }
+        });
+      }
+
+      function getProjectileAnimationBatchKey(state, projectiles) {
+        if (!state || !Array.isArray(projectiles) || projectiles.length === 0) {
+          return '';
+        }
+
+        const log = Array.isArray(state.log) ? state.log : [];
+        return JSON.stringify({
+          room: currentRoomId || 'local',
+          turn: state.turn,
+          activePlayer: state.activePlayer,
+          phase: state.phase,
+          logLength: log.length,
+          lastLog: log[log.length - 1] || '',
+          projectiles: projectiles.map((projectile) => ({
+            type: projectile.type,
+            attackerRow: projectile.attackerRow,
+            attackerCol: projectile.attackerCol,
+            targetRow: projectile.targetRow,
+            targetCol: projectile.targetCol,
+            attackerOwner: projectile.attackerOwner,
+            targetOwner: projectile.targetOwner,
+            sequenceIndex: projectile.sequenceIndex ?? 0,
+            sequenceCount: projectile.sequenceCount ?? 1,
+          })),
+        });
+      }
+
+      function hasRecentlyPlayedProjectileAnimationBatch(key) {
+        if (!key) {
+          return false;
+        }
+
+        const now = Date.now();
+        pruneProjectileAnimationBatchMemory(now);
+        return recentlyPlayedProjectileAnimationKeys.has(key);
+      }
+
+      function rememberProjectileAnimationBatch(key) {
+        if (!key) {
+          return;
+        }
+
+        pruneProjectileAnimationBatchMemory();
+        recentlyPlayedProjectileAnimationKeys.set(key, Date.now() + 30000);
       }
 
       function getNextUnitId(state, owner, type) {
@@ -7179,13 +7235,19 @@
 
       function applyGameState(state, playerNames, options = {}) {
         if (combatResolutionAnimationActive && !options.skipProjectileDelay) {
-          queuedGameStateApplication = { state, playerNames };
+          const queuedState = cloneGameState(state);
+          delete queuedState.pendingHitTileKeys;
+          delete queuedState.pendingMissTileKeys;
+          delete queuedState.pendingBattleCryTileKeys;
+          delete queuedState.pendingFlareTileKeys;
+          delete queuedState.pendingProjectileAnimations;
+          queuedGameStateApplication = { state: queuedState, playerNames };
           return;
         }
 
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
-        const normalizedState = normalizeStructureUnits(state);
+        const normalizedState = normalizeStructureUnits(cloneGameState(state));
         const turnOrPhaseChanged = Boolean(
           previousState &&
           (previousState.activePlayer !== normalizedState.activePlayer || previousState.phase !== normalizedState.phase)
@@ -7220,6 +7282,11 @@
             ))
             .map((entry) => ({ ...entry }))
           : [];
+        const projectileAnimationKey = getProjectileAnimationBatchKey(normalizedState, projectileAnimations);
+        const projectilesAlreadyPlayed = hasRecentlyPlayedProjectileAnimationBatch(projectileAnimationKey);
+        if (projectilesAlreadyPlayed) {
+          projectileAnimations.length = 0;
+        }
         const missedDiceByTile = new Map();
         (normalizedState.pendingMissTileKeys || []).filter(Boolean).forEach((tileKey) => {
           missedDiceByTile.set(tileKey, (missedDiceByTile.get(tileKey) || 0) + 1);
@@ -7247,6 +7314,7 @@
         delete normalizedState.pendingFlareTileKeys;
         delete normalizedState.pendingProjectileAnimations;
         if (projectileAnimations.length > 0 && previousState && !options.skipProjectileDelay) {
+          rememberProjectileAnimationBatch(projectileAnimationKey);
           combatResolutionAnimationActive = true;
           boardGrid.style.pointerEvents = 'none';
           triggerProjectileAnimations(projectileAnimations, [], () => {

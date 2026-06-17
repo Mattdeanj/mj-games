@@ -292,6 +292,37 @@
     return row >= 0 && col >= 0 && row < state.grid.length && col < state.grid[0].length;
   }
 
+  function isPlayerOwner(owner) {
+    return owner === 1 || owner === 2 || owner === 3 || owner === 4;
+  }
+
+  function getTeamIdForOwner(state, owner) {
+    if (!isPlayerOwner(owner)) {
+      return null;
+    }
+
+    return state.teams?.[owner] ?? owner;
+  }
+
+  function areOwnersAllied(state, ownerA, ownerB) {
+    if (ownerA === ownerB) {
+      return true;
+    }
+
+    if (!isPlayerOwner(ownerA) || !isPlayerOwner(ownerB)) {
+      return false;
+    }
+
+    if (state.objectiveMode === 'zombie') {
+      const zombiePlayers = Array.isArray(state.zombiePlayers) && state.zombiePlayers.length > 0
+        ? state.zombiePlayers
+        : (state.zombiePlayer ? [state.zombiePlayer] : []);
+      return zombiePlayers.includes(ownerA) === zombiePlayers.includes(ownerB);
+    }
+
+    return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
+  }
+
   function getDestinationOccupancy(unitOrGroup, row, col, state) {
     const group = normalizeGroup(unitOrGroup);
     const movingIds = new Set(group.map((unit) => unit.id));
@@ -302,8 +333,8 @@
     return {
       occupants,
       nonMineOccupants,
-      enemyOccupants: stackRelevantOccupants.filter((unit) => unit.owner !== group[0].owner),
-      friendlyOccupants: stackRelevantOccupants.filter((unit) => unit.owner === group[0].owner),
+      enemyOccupants: stackRelevantOccupants.filter((unit) => !areOwnersAllied(state, unit.owner, group[0].owner)),
+      friendlyOccupants: stackRelevantOccupants.filter((unit) => areOwnersAllied(state, unit.owner, group[0].owner)),
       mineOccupants: occupants.filter((unit) => unit.type === 'mine'),
     };
   }

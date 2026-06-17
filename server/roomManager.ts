@@ -110,6 +110,30 @@ const DEFAULT_GAME_SETUP_SETTINGS: GameSetupSettings = {
   playerStartingResources: {},
 };
 
+const TEAM_ASSIGNMENTS: Record<string, Partial<Record<PlayerNumber, number>>> = {
+  ffa: { 1: 1, 2: 2, 3: 3, 4: 4 },
+  p12_vs_p3: { 1: 1, 2: 1, 3: 2 },
+  p13_vs_p2: { 1: 1, 3: 1, 2: 2 },
+  p23_vs_p1: { 2: 1, 3: 1, 1: 2 },
+  p12_vs_p34: { 1: 1, 2: 1, 3: 2, 4: 2 },
+  p13_vs_p24: { 1: 1, 3: 1, 2: 2, 4: 2 },
+  p14_vs_p23: { 1: 1, 4: 1, 2: 2, 3: 2 },
+  p234_vs_p1: { 2: 1, 3: 1, 4: 1, 1: 2 },
+  p134_vs_p2: { 1: 1, 3: 1, 4: 1, 2: 2 },
+  p124_vs_p3: { 1: 1, 2: 1, 4: 1, 3: 2 },
+  p123_vs_p4: { 1: 1, 2: 1, 3: 1, 4: 2 },
+};
+
+function getTeamAssignmentsForPlayers(
+  teamMode: string | undefined,
+  activePlayers: PlayerNumber[],
+): Partial<Record<PlayerNumber, number>> {
+  const template = TEAM_ASSIGNMENTS[teamMode || 'ffa'] ?? TEAM_ASSIGNMENTS.ffa;
+  return Object.fromEntries(
+    activePlayers.map((player) => [player, template[player] ?? player]),
+  ) as Partial<Record<PlayerNumber, number>>;
+}
+
 function isArcticMode(settings?: Partial<GameSetupSettings> | null): boolean {
   return normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic';
 }
@@ -1487,12 +1511,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
     shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
     teamMode: normalizedSettings.localTeamMode,
-    teams: normalizedSettings.objectiveMode === 'gauntlet'
-      ? Object.fromEntries(activePlayers.map((player) => [
-          player,
-          player <= (normalizedSettings.gauntletStyle === 'coop' ? 2 : 1) ? 1 : 2,
-        ]))
-      : undefined,
+    teams: getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
     droppedResources: [],
     grid,
@@ -1595,6 +1614,28 @@ function createPersistableGameState(state: GameState): GameState {
   return persistableState;
 }
 
+function ensureGameStateTeamAssignments(state: GameState): boolean {
+  const activePlayers = Object.keys(state.players || {})
+    .map((key) => Number(key))
+    .filter((player): player is PlayerNumber => player >= 1 && player <= 4);
+  const expectedTeams = getTeamAssignmentsForPlayers(state.teamMode, activePlayers);
+  const existingTeams = state.teams || {};
+  let changed = false;
+
+  activePlayers.forEach((player) => {
+    if (existingTeams[player] !== expectedTeams[player]) {
+      changed = true;
+    }
+  });
+
+  if (changed || !state.teams) {
+    state.teams = expectedTeams;
+    return true;
+  }
+
+  return false;
+}
+
 function persistRoomState(roomId: string, state: GameState): void {
   const players = roomPlayersMap.get(roomId) ?? {};
   const status = getRoomStatus(state, players);
@@ -1617,7 +1658,10 @@ function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | 
   }
 
   const loadedState = normalizeStructureUnits(JSON.parse(row.game_state) as GameState);
-  if (clearTransientGameStateEffects(loadedState)) {
+  const clearedTransientEffects = clearTransientGameStateEffects(loadedState);
+  const repairedTeams = ensureGameStateTeamAssignments(loadedState);
+  const loadedStateChanged = clearedTransientEffects || repairedTeams;
+  if (loadedStateChanged) {
     persistRoomState(roomId, loadedState);
   }
 
@@ -1741,6 +1785,7 @@ function broadcastState(
   players: RoomPlayers,
 ): void {
   const room = roomMap.get(roomId);
+  ensureGameStateTeamAssignments(state);
   const payloadState = JSON.parse(JSON.stringify(state)) as GameState;
   io.to(roomId).emit('game_state', {
     state: payloadState,
