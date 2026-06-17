@@ -264,21 +264,97 @@ const GAUNTLET_WAVES: UnitType[][] = [
   ['carrier', 'f35', 'f35', 'f35', 'f35', 'f35', 'destroyer', 'destroyer', 'battleship', 'destroyer', 'destroyer', 'helicopter', 'helicopter'],
 ];
 
+function isGauntletShipType(type: UnitType): boolean {
+  return type === 'carrier' ||
+    type === 'battleship' ||
+    type === 'swcc' ||
+    type === 'destroyer' ||
+    type === 'frigate' ||
+    type === 'submarine' ||
+    type === 'amphibious';
+}
+
+function getRandomGauntletSpawnTile(
+  state: GameState,
+  excludedTileKeys: Set<string> = new Set(),
+): { row: number; col: number } | null {
+  const occupiedTiles = new Set(
+    state.units
+      .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
+      .map((unit) => `${unit.row},${unit.col}`),
+  );
+  const shipyardTiles = new Set((state.shipyards ?? []).map((shipyard) => `${shipyard.row},${shipyard.col}`));
+  const waterTiles: Array<{ row: number; col: number }> = [];
+  const openWaterTiles: Array<{ row: number; col: number }> = [];
+
+  for (let row = 0; row < state.grid.length; row += 1) {
+    for (let col = 0; col < state.grid[row].length; col += 1) {
+      const tileKey = `${row},${col}`;
+      if (state.grid[row][col] !== 0 || shipyardTiles.has(tileKey) || excludedTileKeys.has(tileKey)) {
+        continue;
+      }
+
+      const tile = { row, col };
+      waterTiles.push(tile);
+      if (!occupiedTiles.has(tileKey)) {
+        openWaterTiles.push(tile);
+      }
+    }
+  }
+
+  const candidates = openWaterTiles.length > 0 ? openWaterTiles : waterTiles;
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function getGauntletSpawnTilesForWave(state: GameState, wave: UnitType[]): Array<{ row: number; col: number }> {
+  const firstTile = getRandomGauntletSpawnTile(state);
+  if (!firstTile) {
+    return [];
+  }
+
+  const shipCount = wave.filter(isGauntletShipType).length;
+  if (shipCount <= 3) {
+    return [firstTile];
+  }
+
+  const secondTile = getRandomGauntletSpawnTile(state, new Set([`${firstTile.row},${firstTile.col}`]));
+  return secondTile ? [firstTile, secondTile] : [firstTile];
+}
+
+function syncCarriedUnitToHost(carriedUnit: Unit, host: Unit): void {
+  carriedUnit.row = host.row;
+  carriedUnit.col = host.col;
+}
+
 export function spawnGauntletWave(state: GameState, round = state.gauntletRound ?? 1): void {
   if (!isGauntletMode(state) || round < 1 || round > GAUNTLET_WAVES.length) {
     return;
   }
 
   const enemyPlayers = state.gauntletEnemyPlayers ?? [];
+  state.shipyards = (state.shipyards ?? []).filter((shipyard) => !enemyPlayers.includes(shipyard.player));
   enemyPlayers.forEach((owner) => {
-    const shipyard = state.shipyards?.find((candidate) => candidate.player === owner);
-    if (!shipyard) {
+    const wave = GAUNTLET_WAVES[round - 1];
+    const spawnTiles = getGauntletSpawnTilesForWave(state, wave);
+    if (spawnTiles.length === 0) {
+      state.log.push(`THE GAUNTLET: Round ${round} could not deploy Player ${owner}'s wave because no water tile was available.`);
       return;
     }
 
     const createdByType = new Map<UnitType, Unit[]>();
-    GAUNTLET_WAVES[round - 1].forEach((type) => {
-      const unit = createUnitFromRules(state, owner, type, shipyard.row, shipyard.col, false);
+    let shipIndex = 0;
+    wave.forEach((type) => {
+      const spawnTile = isGauntletShipType(type)
+        ? spawnTiles[shipIndex % spawnTiles.length]
+        : spawnTiles[0];
+      if (isGauntletShipType(type)) {
+        shipIndex += 1;
+      }
+      const unit = createUnitFromRules(state, owner, type, spawnTile.row, spawnTile.col, false);
       state.units.push(unit);
       const units = createdByType.get(type) ?? [];
       units.push(unit);
@@ -304,7 +380,10 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
       if (!host) return;
       types.forEach((type) => {
         const aircraft = (createdByType.get(type) ?? []).find((unit) => !unit.dockedOnCarrierId);
-        if (aircraft) aircraft.dockedOnCarrierId = host.id;
+        if (aircraft) {
+          aircraft.dockedOnCarrierId = host.id;
+          syncCarriedUnitToHost(aircraft, host);
+        }
       });
     };
     dockAircraft(['plane', 'plane', 'plane', 'plane', 'plane'], carriers[0]);
@@ -312,6 +391,7 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
     if (amphibious) {
       (createdByType.get('marine') ?? []).forEach((marine) => {
         marine.transportedByUnitId = amphibious.id;
+        syncCarriedUnitToHost(marine, amphibious);
       });
     }
     const helicopterHosts = [
@@ -325,11 +405,15 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
     helicopterHosts.forEach(({ unit, capacity }) => {
       helicopters.slice(helicopterIndex, helicopterIndex + capacity).forEach((helicopter) => {
         helicopter.dockedOnCarrierId = unit.id;
+        syncCarriedUnitToHost(helicopter, unit);
       });
       helicopterIndex += capacity;
     });
     (createdByType.get('seal') ?? []).forEach((seal, index) => {
-      if (swcc[index]) seal.transportedByUnitId = swcc[index].id;
+      if (swcc[index]) {
+        seal.transportedByUnitId = swcc[index].id;
+        syncCarriedUnitToHost(seal, swcc[index]);
+      }
     });
   });
   state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
@@ -2832,23 +2916,7 @@ function updateWinner(state: GameState): void {
       return;
     }
 
-    state.gauntletRound = completedRound + 1;
-    state.activePlayer = friendlyPlayers[0] ?? 1;
-    state.phase = 'action';
-    state.turn += 1;
-    state.units.forEach((unit) => {
-      if (friendlyPlayers.includes(unit.owner as PlayerNumber)) {
-        unit.hasActed = false;
-        unit.remainingMove = undefined;
-        unit.aircraftActionStage = undefined;
-        unit.aircraftActionsUsed = undefined;
-        unit.repairedThisTurn = false;
-        unit.movedThisTurn = false;
-        unit.attackedThisTurn = false;
-        unit.convoyAttackBonus = false;
-      }
-    });
-    spawnGauntletWave(state, state.gauntletRound);
+    state.gauntletPendingRound = state.gauntletPendingRound ?? completedRound + 1;
     state.winner = null;
     return;
   }

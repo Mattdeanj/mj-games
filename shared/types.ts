@@ -103,7 +103,9 @@ export interface GameState {
   phase: 'resource' | 'action' | 'build';
   weatherMode?: 'clear' | 'foggy';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet';
+  cpuDifficulty?: 'easy' | 'medium' | 'hard';
   gauntletRound?: number;
+  gauntletPendingRound?: number;
   gauntletDifficulty?: 'normal' | 'extreme';
   gauntletStyle?: 'solo' | 'coop';
   gauntletFriendlyPlayers?: PlayerNumber[];

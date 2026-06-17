@@ -886,6 +886,14 @@
         pointer-events: none;
       }
 
+      .gauntlet-enemy-counter {
+        min-width: 148px;
+        margin-top: 6px;
+        background: rgba(127, 29, 29, 0.12);
+        border-color: rgba(127, 29, 29, 0.18);
+        color: #7f1d1d;
+      }
+
       .bank-phase-row {
         display: flex;
         justify-content: center;
@@ -3065,6 +3073,10 @@
         display: none !important;
       }
 
+      .gauntlet-enemy-counter.hidden {
+        display: none !important;
+      }
+
       body[data-screen="game"] .report-banner {
         margin-top: 6px;
         justify-self: start;
@@ -3797,6 +3809,7 @@
                   <span id="player1-build-phase" class="phase-chip">Build</span>
                 </div>
                 <div id="game-room-label" class="game-room-label bank-room-label hidden" aria-live="polite"></div>
+                <div id="gauntlet-enemy-counter" class="game-room-label bank-room-label gauntlet-enemy-counter hidden" aria-live="polite"></div>
                 <button id="report-banner" class="report-banner" type="button" aria-label="Open game log">
                   <span id="report-banner-text">Log</span>
                 </button>
@@ -4334,6 +4347,7 @@
       const shareRoomBox = document.getElementById('share-room-box');
       const shareRoomCode = document.getElementById('share-room-code');
       const gameRoomLabel = document.getElementById('game-room-label');
+      const gauntletEnemyCounter = document.getElementById('gauntlet-enemy-counter');
       const captureActionList = document.getElementById('capture-action-list');
       const captureInlinePanel = document.getElementById('capture-inline-panel');
       const captureInlineTarget = document.getElementById('capture-inline-target');
@@ -7089,6 +7103,12 @@
         const zombiePlayers = normalizeGameSetupSettings(settings).objectiveMode === 'zombie'
           ? getNormalizedZombiePlayers(settings)
           : [];
+        const gauntletFriendlyPlayers = normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+          ? (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? [1, 2] : [1])
+          : undefined;
+        const gauntletEnemyPlayers = normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+          ? activePlayers.filter((player) => player > (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1))
+          : undefined;
         const units = [];
         const grid = Array.from({ length: activeMapData.gridSize }, () =>
           Array.from({ length: activeMapData.gridSize }, () => 0),
@@ -7133,15 +7153,12 @@
           phase: 'action',
           weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+          cpuDifficulty: normalizeGameSetupSettings(settings).cpuDifficulty,
           gauntletRound: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet' ? 1 : undefined,
           gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,
           gauntletStyle: normalizeGameSetupSettings(settings).gauntletStyle,
-          gauntletFriendlyPlayers: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
-            ? (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? [1, 2] : [1])
-            : undefined,
-          gauntletEnemyPlayers: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
-            ? activePlayers.filter((player) => player > (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1))
-            : undefined,
+          gauntletFriendlyPlayers,
+          gauntletEnemyPlayers,
           zombiePlayer: zombiePlayers[0] || null,
           zombiePlayers,
           teamMode: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
@@ -7173,7 +7190,9 @@
           flagPoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
           piratePoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
           flags: createFlagsForState(activeMapData, settings, grid, islands),
-          shipyards: activeMapData.shipyards.map((shipyard) => ({ ...shipyard })),
+          shipyards: activeMapData.shipyards
+            .filter((shipyard) => !(gauntletEnemyPlayers || []).includes(shipyard.player))
+            .map((shipyard) => ({ ...shipyard })),
           droppedResources: [],
           grid,
           log: [],
@@ -7839,11 +7858,15 @@
           setConnectionBanner(message);
         });
 
-        socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes }) => {
+        socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
           setGameMode('multiplayer');
           localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
           localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
           localPlayerNumber = localControlledPlayerNumbers[0] || localCpuPlayerNumbers[0] || 1;
+          localCpuDifficulty =
+            cpuDifficulty === 'easy' || cpuDifficulty === 'hard'
+              ? cpuDifficulty
+              : 'medium';
           currentRoomId = roomId || pendingJoinRoomId;
           pendingJoinRoomId = currentRoomId;
           if (seatModes) {
@@ -10419,14 +10442,81 @@
         ['carrier', 'f35', 'f35', 'f35', 'f35', 'f35', 'destroyer', 'destroyer', 'battleship', 'destroyer', 'destroyer', 'helicopter', 'helicopter'],
       ];
 
+      function isGauntletShipType(type) {
+        return [
+          'carrier',
+          'battleship',
+          'swcc',
+          'destroyer',
+          'frigate',
+          'submarine',
+          'amphibious',
+        ].includes(type);
+      }
+
+      function getRandomGauntletSpawnTile(state, excludedTileKeys = new Set()) {
+        const occupiedTiles = new Set(
+          state.units
+            .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
+            .map((unit) => `${unit.row},${unit.col}`),
+        );
+        const shipyardTiles = new Set((state.shipyards || []).map((shipyard) => `${shipyard.row},${shipyard.col}`));
+        const waterTiles = [];
+        const openWaterTiles = [];
+
+        for (let row = 0; row < state.grid.length; row += 1) {
+          for (let col = 0; col < state.grid[row].length; col += 1) {
+            const tileKey = `${row},${col}`;
+            if (state.grid[row][col] !== 0 || shipyardTiles.has(tileKey) || excludedTileKeys.has(tileKey)) {
+              continue;
+            }
+
+            const tile = { row, col };
+            waterTiles.push(tile);
+            if (!occupiedTiles.has(tileKey)) {
+              openWaterTiles.push(tile);
+            }
+          }
+        }
+
+        const candidates = openWaterTiles.length > 0 ? openWaterTiles : waterTiles;
+        return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+      }
+
+      function getGauntletSpawnTilesForWave(state, wave) {
+        const firstTile = getRandomGauntletSpawnTile(state);
+        if (!firstTile) return [];
+
+        const shipCount = wave.filter(isGauntletShipType).length;
+        if (shipCount <= 3) return [firstTile];
+
+        const secondTile = getRandomGauntletSpawnTile(state, new Set([`${firstTile.row},${firstTile.col}`]));
+        return secondTile ? [firstTile, secondTile] : [firstTile];
+      }
+
+      function syncCarriedUnitToHost(carriedUnit, host) {
+        carriedUnit.row = host.row;
+        carriedUnit.col = host.col;
+      }
+
       function spawnGauntletWave(state, round = state.gauntletRound || 1) {
         if (state.objectiveMode !== 'gauntlet' || !GAUNTLET_WAVES[round - 1]) return;
+        state.shipyards = (state.shipyards || []).filter((shipyard) => !(state.gauntletEnemyPlayers || []).includes(shipyard.player));
         (state.gauntletEnemyPlayers || []).forEach((owner) => {
-          const shipyard = state.shipyards.find((candidate) => candidate.player === owner);
-          if (!shipyard) return;
+          const wave = GAUNTLET_WAVES[round - 1];
+          const spawnTiles = getGauntletSpawnTilesForWave(state, wave);
+          if (!spawnTiles.length) {
+            state.log.push(`THE GAUNTLET: Round ${round} could not deploy Player ${owner}'s wave because no water tile was available.`);
+            return;
+          }
           const created = new Map();
-          GAUNTLET_WAVES[round - 1].forEach((type) => {
-            const unit = createUnitFromRules(state, owner, type, shipyard.row, shipyard.col, false);
+          let shipIndex = 0;
+          wave.forEach((type) => {
+            const spawnTile = isGauntletShipType(type)
+              ? spawnTiles[shipIndex % spawnTiles.length]
+              : spawnTiles[0];
+            if (isGauntletShipType(type)) shipIndex += 1;
+            const unit = createUnitFromRules(state, owner, type, spawnTile.row, spawnTile.col, false);
             state.units.push(unit);
             created.set(type, [...(created.get(type) || []), unit]);
           });
@@ -10443,6 +10533,7 @@
           }
           const dock = (type, host, count) => (created.get(type) || []).filter((unit) => !unit.dockedOnCarrierId).slice(0, count).forEach((unit) => {
             unit.dockedOnCarrierId = host?.id;
+            if (host) syncCarriedUnitToHost(unit, host);
           });
           dock('plane', carrier, 5);
           dock('f35', carrier, 5);
@@ -10457,11 +10548,19 @@
           helicopterHosts.forEach(({ unit, capacity }) => {
             helicopters.slice(helicopterIndex, helicopterIndex + capacity).forEach((helicopter) => {
               helicopter.dockedOnCarrierId = unit.id;
+              syncCarriedUnitToHost(helicopter, unit);
             });
             helicopterIndex += capacity;
           });
-          (created.get('marine') || []).forEach((unit) => { unit.transportedByUnitId = amphibious?.id; });
-          (created.get('seal') || []).forEach((unit, index) => { unit.transportedByUnitId = created.get('swcc')?.[index]?.id; });
+          (created.get('marine') || []).forEach((unit) => {
+            unit.transportedByUnitId = amphibious?.id;
+            if (amphibious) syncCarriedUnitToHost(unit, amphibious);
+          });
+          (created.get('seal') || []).forEach((unit, index) => {
+            const host = created.get('swcc')?.[index];
+            unit.transportedByUnitId = host?.id;
+            if (host) syncCarriedUnitToHost(unit, host);
+          });
         });
         state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
       }
@@ -10512,23 +10611,7 @@
             state.winner = friendlyPlayers[0] || 1;
             return;
           }
-          state.gauntletRound = (state.gauntletRound || 1) + 1;
-          state.activePlayer = friendlyPlayers[0] || 1;
-          state.phase = 'action';
-          state.turn += 1;
-          state.units.forEach((unit) => {
-            if (friendlyPlayers.includes(unit.owner)) {
-              unit.hasActed = false;
-              unit.remainingMove = undefined;
-              unit.aircraftActionStage = undefined;
-              unit.aircraftActionsUsed = undefined;
-              unit.repairedThisTurn = false;
-              unit.movedThisTurn = false;
-              unit.attackedThisTurn = false;
-              unit.convoyAttackBonus = false;
-            }
-          });
-          spawnGauntletWave(state, state.gauntletRound);
+          state.gauntletPendingRound = state.gauntletPendingRound || (state.gauntletRound || 1) + 1;
           state.winner = null;
           return;
         }
@@ -13595,8 +13678,16 @@
         const player = currentGameState.activePlayer;
         const nextState = cloneGameState(currentGameState);
         const playerNumbers = getPlayerNumbersFromState(nextState);
+        const pendingGauntletRound =
+          nextState.objectiveMode === 'gauntlet' && typeof nextState.gauntletPendingRound === 'number'
+            ? nextState.gauntletPendingRound
+            : null;
 
         const isPlayerStillInRotation = (state, playerNumber) => {
+          if (pendingGauntletRound && state.gauntletEnemyPlayers?.includes(playerNumber)) {
+            return true;
+          }
+
           if (state.objectiveMode === 'carrier_elimination') {
             return state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier');
           }
@@ -13641,6 +13732,11 @@
           nextState.turn = nextPlayer === playerNumbers[0] ? nextState.turn + 1 : nextState.turn;
           nextState.phase = 'action';
           nextState.log.push(`Player ${player} ended their turn.`);
+          if (pendingGauntletRound) {
+            nextState.gauntletRound = pendingGauntletRound;
+            nextState.gauntletPendingRound = undefined;
+            spawnGauntletWave(nextState, pendingGauntletRound);
+          }
 
           applyGameState(applyResourcePhase(nextState, nextPlayer), { ...LOCAL_PLAYER_NAMES });
         }
@@ -15763,6 +15859,10 @@
           return;
         }
 
+        if (!isLocalMode()) {
+          return;
+        }
+
         if (
           currentGameState &&
           !currentGameState.winner &&
@@ -17698,8 +17798,11 @@
         );
         const targetedEnemyIds = pruneAutoAttackTargets(state, localPlayerNumber);
         const focusedTileKey = focusedTile ? getTileKey(focusedTile.row, focusedTile.col) : null;
+        const visibleShipyards = (state.shipyards || []).filter(
+          (shipyard) => !(state.objectiveMode === 'gauntlet' && (state.gauntletEnemyPlayers || []).includes(shipyard.player)),
+        );
         const shipyardLookup = new Map(
-          (state.shipyards || []).map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
+          visibleShipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
         );
         const flagLookup = new Map((state.flags || []).map((flag) => [`${flag.row},${flag.col}`, flag]));
         const hillKey = isKingOfTheHillMode(state) && state.hill
@@ -18286,6 +18389,16 @@
         logList.replaceChildren(...items);
       }
 
+      function getRemainingGauntletEnemyUnitCount(state) {
+        if (state.objectiveMode !== 'gauntlet') {
+          return 0;
+        }
+        const enemyPlayers = new Set(state.gauntletEnemyPlayers || []);
+        return state.units.filter(
+          (unit) => enemyPlayers.has(unit.owner) && unit.hp > 0 && unit.type !== 'flag_bridge',
+        ).length;
+      }
+
       function formatUnitRange(unitType, rule) {
         if (unitType === 'amphibious') {
           const waterRange = rule.waterAttackRange ?? 0;
@@ -18812,10 +18925,15 @@
         } else if (state.objectiveMode === 'gauntlet') {
           const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
           const difficulty = state.gauntletDifficulty === 'extreme' ? 'Extreme' : 'Normal';
+          const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `The Gauntlet - Round ${state.gauntletRound || 1} of 10`;
-          hillStatusLabel.textContent = `${format} ${difficulty}: destroy every enemy wave while keeping at least one allied combat unit alive.`;
+          hillStatusLabel.textContent = `${format} ${difficulty}: ${remainingEnemies} enemy unit${remainingEnemies === 1 ? '' : 's'} remaining. Destroy every wave while keeping at least one allied combat unit alive.`;
+          if (gauntletEnemyCounter) {
+            gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
+            gauntletEnemyCounter.classList.remove('hidden');
+          }
         } else if (isZombieMode(state) && getZombiePlayersFromState(state).length > 0) {
           const zombiePlayers = getZombiePlayersFromState(state);
           hillStatusPanel.classList.add('visible');
@@ -18827,6 +18945,10 @@
           hillStatusPanel.setAttribute('aria-hidden', 'true');
           hillStatusTitle.textContent = 'King of the Hill';
           hillStatusLabel.textContent = 'No Hill in this match.';
+        }
+        if (state.objectiveMode !== 'gauntlet' && gauntletEnemyCounter) {
+          gauntletEnemyCounter.classList.add('hidden');
+          gauntletEnemyCounter.textContent = '';
         }
 
         endTurnButton.disabled = !interactionEnabled;

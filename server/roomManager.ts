@@ -798,6 +798,10 @@ function getConfiguredPlayersFromState(state: GameState): PlayerNumber[] {
   (state.shipyards ?? []).forEach((shipyard) => {
     configured.add(shipyard.player);
   });
+  if (state.objectiveMode === 'gauntlet') {
+    (state.gauntletFriendlyPlayers ?? []).forEach((player) => configured.add(player));
+    (state.gauntletEnemyPlayers ?? []).forEach((player) => configured.add(player));
+  }
   if (!configured.size) {
     configured.add(1);
     configured.add(2);
@@ -1436,6 +1440,12 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     normalizedSettings.objectiveMode === 'zombie'
       ? getNormalizedZombiePlayers(normalizedSettings)
       : [];
+  const gauntletFriendlyPlayers = normalizedSettings.objectiveMode === 'gauntlet'
+    ? (normalizedSettings.gauntletStyle === 'coop' ? [1, 2] as PlayerNumber[] : [1] as PlayerNumber[])
+    : undefined;
+  const gauntletEnemyPlayers = normalizedSettings.objectiveMode === 'gauntlet'
+    ? activePlayers.filter((player) => player > (normalizedSettings.gauntletStyle === 'coop' ? 2 : 1))
+    : undefined;
   const playerStartingResources = getNormalizedPlayerStartingResources(normalizedSettings);
   const units: Unit[] = [];
   const grid = Array.from({ length: resolvedMapData.gridSize }, () =>
@@ -1479,15 +1489,12 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     phase: 'action',
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
+    cpuDifficulty: normalizedSettings.cpuDifficulty,
     gauntletRound: normalizedSettings.objectiveMode === 'gauntlet' ? 1 : undefined,
     gauntletDifficulty: normalizedSettings.gauntletDifficulty,
     gauntletStyle: normalizedSettings.gauntletStyle,
-    gauntletFriendlyPlayers: normalizedSettings.objectiveMode === 'gauntlet'
-      ? (normalizedSettings.gauntletStyle === 'coop' ? [1, 2] : [1])
-      : undefined,
-    gauntletEnemyPlayers: normalizedSettings.objectiveMode === 'gauntlet'
-      ? activePlayers.filter((player) => player > (normalizedSettings.gauntletStyle === 'coop' ? 2 : 1))
-      : undefined,
+    gauntletFriendlyPlayers,
+    gauntletEnemyPlayers,
     zombiePlayer: zombiePlayers[0] ?? null,
     zombiePlayers,
     players: {
@@ -1509,7 +1516,9 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     flagPoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
     piratePoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
     flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
-    shipyards: resolvedMapData.shipyards.map((shipyard) => ({ ...shipyard })),
+    shipyards: resolvedMapData.shipyards
+      .filter((shipyard) => !(gauntletEnemyPlayers ?? []).includes(shipyard.player))
+      .map((shipyard) => ({ ...shipyard })),
     teamMode: normalizedSettings.localTeamMode,
     teams: getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
@@ -1868,6 +1877,7 @@ function emitRoomReady(io: SocketIOServer, roomId: string, room: RoomRecord): vo
       roomId,
       playerNames,
       seatModes: room.state.seatModes ?? {},
+      cpuDifficulty: room.state.cpuDifficulty ?? 'medium',
     });
   });
 }
@@ -3085,9 +3095,16 @@ export function attachRoomManager(io: SocketIOServer): void {
       const nextState = cloneGameState(room.state);
       const playerOrder = getConfiguredPlayersFromState(nextState);
       const currentIndex = playerOrder.indexOf(player);
+      const pendingGauntletRound =
+        nextState.objectiveMode === 'gauntlet' && typeof nextState.gauntletPendingRound === 'number'
+          ? nextState.gauntletPendingRound
+          : null;
       const nextPlayer = (() => {
         for (let offset = 1; offset <= playerOrder.length; offset += 1) {
           const candidate = playerOrder[(currentIndex + offset) % playerOrder.length] ?? 1;
+          if (pendingGauntletRound && nextState.gauntletEnemyPlayers?.includes(candidate)) {
+            return candidate;
+          }
           if (nextState.units.some((unit) =>
             unit.owner === candidate &&
             unit.type !== 'flag_bridge' &&
@@ -3120,6 +3137,11 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.turn = nextPlayer === playerOrder[0] ? nextState.turn + 1 : nextState.turn;
       nextState.phase = 'action';
       nextState.log.push(`${getPlayerLabel(player)} ended their turn.`);
+      if (pendingGauntletRound) {
+        nextState.gauntletRound = pendingGauntletRound;
+        nextState.gauntletPendingRound = undefined;
+        spawnGauntletWave(nextState, pendingGauntletRound);
+      }
 
       const resolvedState = applyResourcePhase(nextState, nextPlayer);
 
