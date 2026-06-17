@@ -96,6 +96,7 @@ export function cloneGameState(state: GameState): GameState {
       4: state.piratePoints?.[4] ?? 0,
     },
     shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
+    decorativeSailboats: (state.decorativeSailboats ?? []).map((sailboat) => ({ ...sailboat })),
     teams: state.teams ? { ...state.teams } : undefined,
     seatModes: state.seatModes ? { ...state.seatModes } : undefined,
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
@@ -120,6 +121,100 @@ export function getNextUnitId(state: GameState, owner: UnitOwner, type: UnitType
   });
 
   return `p${owner}-${type}-${maxIndex + 1}`;
+}
+
+function getHarborTownSailboatWaterTiles(state: GameState): Array<{ row: number; col: number }> {
+  if (state.objectiveMode !== 'harbor_town') {
+    return [];
+  }
+
+  const harborCells = state.islands
+    .filter((island) => island.isHarborTown)
+    .flatMap((island) => island.cells?.length ? island.cells : [{ row: island.row, col: island.col }]);
+  const candidates = new Map<string, { row: number; col: number }>();
+
+  harborCells.forEach((cell) => {
+    [
+      { row: cell.row - 1, col: cell.col },
+      { row: cell.row + 1, col: cell.col },
+      { row: cell.row, col: cell.col - 1 },
+      { row: cell.row, col: cell.col + 1 },
+    ].forEach((candidate) => {
+      if (
+        candidate.row >= 0 &&
+        candidate.row < state.grid.length &&
+        candidate.col >= 0 &&
+        candidate.col < (state.grid[candidate.row]?.length ?? 0) &&
+        state.grid[candidate.row][candidate.col] === 0
+      ) {
+        candidates.set(`${candidate.row},${candidate.col}`, candidate);
+      }
+    });
+  });
+
+  return Array.from(candidates.values()).sort((a, b) => a.row - b.row || a.col - b.col);
+}
+
+export function createHarborTownSailboats(state: GameState): Array<{ id: string; row: number; col: number; facingDegrees?: number }> {
+  const harborWaterTiles = getHarborTownSailboatWaterTiles(state);
+  const preferredIndexes = [0, 2, 4, 6, 8, 10];
+
+  return preferredIndexes.reduce<Array<{ id: string; row: number; col: number; facingDegrees?: number }>>((sailboats, index, sailboatIndex) => {
+    const tile = harborWaterTiles[index % harborWaterTiles.length];
+    if (tile) {
+      sailboats.push({
+        id: `harbor-sailboat-${sailboatIndex + 1}`,
+        row: tile.row,
+        col: tile.col,
+        facingDegrees: sailboatIndex % 2 === 0 ? 90 : 270,
+      });
+    }
+    return sailboats;
+  }, []);
+}
+
+function ensureHarborTownSailboats(state: GameState): void {
+  if (state.objectiveMode === 'harbor_town' && (!state.decorativeSailboats || state.decorativeSailboats.length === 0)) {
+    state.decorativeSailboats = createHarborTownSailboats(state);
+  }
+}
+
+function resolveHarborTownSailboatDrift(state: GameState): GameState {
+  if (state.objectiveMode !== 'harbor_town') {
+    return state;
+  }
+
+  const nextState = cloneGameState(state);
+  ensureHarborTownSailboats(nextState);
+  const harborWaterTiles = getHarborTownSailboatWaterTiles(nextState);
+  if (!nextState.decorativeSailboats || harborWaterTiles.length === 0) {
+    return nextState;
+  }
+
+  const waterTileKeys = new Set(harborWaterTiles.map((tile) => `${tile.row},${tile.col}`));
+  const occupied = new Set<string>();
+  nextState.decorativeSailboats = nextState.decorativeSailboats.map((sailboat, index) => {
+    const candidates = [
+      { row: sailboat.row, col: sailboat.col + 1 },
+      { row: sailboat.row + 1, col: sailboat.col },
+      { row: sailboat.row, col: sailboat.col - 1 },
+      { row: sailboat.row - 1, col: sailboat.col },
+    ].filter((candidate) => waterTileKeys.has(`${candidate.row},${candidate.col}`));
+    const openCandidates = candidates.filter((candidate) => !occupied.has(`${candidate.row},${candidate.col}`));
+    const destination = openCandidates[(state.turn + state.activePlayer + index) % Math.max(openCandidates.length, 1)] ?? sailboat;
+    occupied.add(`${destination.row},${destination.col}`);
+
+    return {
+      ...sailboat,
+      row: destination.row,
+      col: destination.col,
+      facingDegrees: destination.row === sailboat.row && destination.col === sailboat.col
+        ? sailboat.facingDegrees
+        : getMovementFacingDegrees(sailboat.row, sailboat.col, destination.row, destination.col),
+    };
+  });
+
+  return nextState;
 }
 
 export function createUnitFromRules(
@@ -248,7 +343,11 @@ function isSmearEngineerMode(state: GameState): boolean {
 }
 
 function isGauntletMode(state: GameState): boolean {
-  return state.objectiveMode === 'gauntlet';
+  return state.objectiveMode === 'gauntlet' || state.objectiveMode === 'harbor_town';
+}
+
+function isHarborTownMode(state: GameState): boolean {
+  return state.objectiveMode === 'harbor_town';
 }
 
 const GAUNTLET_WAVES: UnitType[][] = [
@@ -336,7 +435,9 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
   }
 
   const enemyPlayers = state.gauntletEnemyPlayers ?? [];
-  state.shipyards = (state.shipyards ?? []).filter((shipyard) => !enemyPlayers.includes(shipyard.player));
+  if (state.objectiveMode === 'gauntlet') {
+    state.shipyards = (state.shipyards ?? []).filter((shipyard) => !enemyPlayers.includes(shipyard.player));
+  }
   enemyPlayers.forEach((owner) => {
     const wave = GAUNTLET_WAVES[round - 1];
     const spawnTiles = getGauntletSpawnTilesForWave(state, wave);
@@ -417,6 +518,42 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
     });
   });
   state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+}
+
+function updateHarborTownShipyardControl(state: GameState): void {
+  if (!isHarborTownMode(state) || !state.shipyards?.length) {
+    return;
+  }
+
+  const harborShipyard = state.shipyards[0];
+  const occupyingShip = state.units.find(
+    (unit) =>
+      isPlayerNumber(unit.owner) &&
+      isNavalShipType(unit) &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId &&
+      unit.hp > 0 &&
+      unit.row === harborShipyard.row &&
+      unit.col === harborShipyard.col,
+  );
+
+  if (!occupyingShip || harborShipyard.player === occupyingShip.owner) {
+    return;
+  }
+
+  const occupyingOwner = occupyingShip.owner as PlayerNumber;
+  harborShipyard.player = occupyingOwner;
+  if ((state.gauntletFriendlyPlayers ?? [1]).includes(occupyingOwner)) {
+    if (!state.harborTownCaptured) {
+      state.harborTownCaptured = true;
+      state.gauntletRound = Math.max(state.gauntletRound ?? 4, 4);
+      state.log.push(`HARBOR TOWN: Player ${occupyingOwner}'s team captured the central shipyard.`);
+    } else {
+      state.log.push(`HARBOR TOWN: Player ${occupyingOwner}'s team retook the central shipyard.`);
+    }
+  } else {
+    state.log.push(`HARBOR TOWN: Player ${occupyingOwner}'s fleet controls the central shipyard.`);
+  }
 }
 
 function isArcticHillIsland(state: GameState, island: Island | null | undefined): boolean {
@@ -2882,6 +3019,7 @@ function removeDestroyedUnits(state: GameState): void {
 }
 
 function updateWinner(state: GameState): void {
+  updateHarborTownShipyardControl(state);
   const playerNumbers = Object.keys(state.players || {})
     .map((key) => Number(key))
     .filter((playerNumber): playerNumber is PlayerNumber =>
@@ -2910,13 +3048,18 @@ function updateWinner(state: GameState): void {
       return;
     }
 
+    if (isHarborTownMode(state) && !state.harborTownCaptured) {
+      state.winner = null;
+      return;
+    }
+
     const completedRound = state.gauntletRound ?? 1;
     if (completedRound >= 10) {
       state.winner = friendlyPlayers[0] ?? 1;
       return;
     }
 
-    state.gauntletPendingRound = state.gauntletPendingRound ?? completedRound + 1;
+    state.gauntletPendingRound = state.gauntletPendingRound ?? (isHarborTownMode(state) && completedRound < 5 ? 5 : completedRound + 1);
     state.winner = null;
     return;
   }
@@ -3731,6 +3874,8 @@ export function resolveSupplyChain(playerNumber: PlayerNumber, state: GameState)
 
 export function applyResourcePhase(state: GameState, player: PlayerNumber): GameState {
   let nextState = cloneGameState(state);
+  updateHarborTownShipyardControl(nextState);
+  nextState = resolveHarborTownSailboatDrift(nextState);
   nextState = resolveArcticIcebergDrift(nextState);
   if (isPirateKillerMode(nextState)) {
     nextState = resolvePirateTurn(nextState);
@@ -3771,7 +3916,7 @@ export function applyResourcePhase(state: GameState, player: PlayerNumber): Game
     }
   }
 
-  const hasShipyard = nextState.shipyards?.some((shipyard) => shipyard.player === player);
+  const hasShipyard = nextState.shipyards?.some((shipyard) => areOwnersAllied(nextState, shipyard.player, player));
   if (hasShipyard) {
     nextState.players[player]!.bank += config.shipyardIncomePerTurn;
     nextState.log.push(
@@ -3877,6 +4022,13 @@ export function captureIsland(
     return nextState;
   }
 
+  if (island.isRocky) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): rocky harbor approaches cannot hold new structures.`,
+    );
+    return nextState;
+  }
+
   // Step 1: Tower must be destroyed first via normal combat
   const towerOnIsland = nextState.units.some(
     (u) => u.type === 'tower' && u.row === island.row && u.col === island.col,
@@ -3947,6 +4099,9 @@ export function captureIsland(
 }
 
 function getHomeShipyardForPlayer(state: GameState, player: PlayerNumber): { row: number; col: number } | undefined {
+  if (state.objectiveMode === 'harbor_town') {
+    return state.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player));
+  }
   return state.shipyards?.find((shipyard) => shipyard.player === player)
     || mapData.shipyards.find((shipyard) => shipyard.player === player);
 }

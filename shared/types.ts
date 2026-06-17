@@ -95,6 +95,9 @@ export interface Island {
   continent?: string;
   cells?: Array<{ row: number; col: number }>;
   isFrozen?: boolean;
+  isRocky?: boolean;
+  isFortified?: boolean;
+  isHarborTown?: boolean;
 }
 
 export interface GameState {
@@ -102,7 +105,7 @@ export interface GameState {
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
   weatherMode?: 'clear' | 'foggy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
   gauntletRound?: number;
   gauntletPendingRound?: number;
@@ -110,6 +113,7 @@ export interface GameState {
   gauntletStyle?: 'solo' | 'coop';
   gauntletFriendlyPlayers?: PlayerNumber[];
   gauntletEnemyPlayers?: PlayerNumber[];
+  harborTownCaptured?: boolean;
   zombiePlayer?: PlayerNumber | null;
   zombiePlayers?: PlayerNumber[];
   players: PlayerBankRecord;
@@ -121,6 +125,7 @@ export interface GameState {
   flagPoints?: ScoreRecord;
   piratePoints?: ScoreRecord;
   shipyards?: Array<{ player: PlayerNumber; row: number; col: number }>;
+  decorativeSailboats?: Array<{ id: string; row: number; col: number; facingDegrees?: number }>;
   teamMode?: string;
   teams?: Partial<Record<PlayerNumber, number>>;
   seatModes?: Partial<Record<PlayerNumber, SeatMode>>;
@@ -195,7 +200,7 @@ export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
   weatherMode?: 'clear' | 'foggy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet';
+  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   gauntletDifficulty?: 'normal' | 'extreme';
   gauntletStyle?: 'solo' | 'coop';
   islandDensity?: 'scarce' | 'normal' | 'dense';
@@ -220,6 +225,9 @@ export interface MapIslandLayout {
   continent?: string;
   cells?: Array<{ row: number; col: number }>;
   isFrozen?: boolean;
+  isRocky?: boolean;
+  isFortified?: boolean;
+  isHarborTown?: boolean;
 }
 
 export interface MapData {

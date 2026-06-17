@@ -21,6 +21,7 @@ import {
   repairCarrierAtShipyard,
   resolveAttack,
   resolveAutoAttack,
+  createHarborTownSailboats,
   spawnGauntletWave,
   setHelicopterLanded,
   setSubmarineSubmerged,
@@ -426,6 +427,37 @@ function resolveMapDataForSettings(
 ): MapData {
   const normalizedSettings = normalizeGameSetupSettings(settings);
 
+  if (normalizedSettings.objectiveMode === 'harbor_town') {
+    const gridSize = 11;
+    const harborShipyard = { player: normalizedSettings.gauntletStyle === 'coop' ? 3 as const : 2 as const, row: 5, col: 5 };
+    const startingCol = normalizedSettings.gauntletStyle === 'coop' ? 1 : 0;
+    return {
+      ...baseMapData,
+      gridSize,
+      islands: [
+        { row: 4, col: 4, value: 3, territoryId: 'harbor-nw', territoryName: 'Harbor Town Northwest', territoryAbbr: 'HNW', isHarborTown: true },
+        { row: 4, col: 5, value: 3, territoryId: 'harbor-n', territoryName: 'Harbor Town North', territoryAbbr: 'HN', isHarborTown: true },
+        { row: 4, col: 6, value: 3, territoryId: 'harbor-ne', territoryName: 'Harbor Town Northeast', territoryAbbr: 'HNE', isHarborTown: true },
+        { row: 5, col: 4, value: 3, territoryId: 'harbor-w', territoryName: 'Harbor Town West', territoryAbbr: 'HW', isHarborTown: true },
+        { row: 5, col: 6, value: 3, territoryId: 'harbor-e', territoryName: 'Harbor Town East', territoryAbbr: 'HE', isHarborTown: true },
+        { row: 1, col: 5, value: 3, territoryName: 'North Battery', territoryAbbr: 'NBT', isFortified: true },
+        { row: 3, col: 8, value: 3, territoryName: 'East Battery', territoryAbbr: 'EBT', isFortified: true },
+        { row: 8, col: 5, value: 3, territoryName: 'South Battery', territoryAbbr: 'SBT', isFortified: true },
+        { row: 3, col: 2, value: 3, territoryName: 'West Battery', territoryAbbr: 'WBT', isFortified: true },
+        { row: 1, col: 2, value: 2, isRocky: true }, { row: 2, col: 8, value: 2, isRocky: true }, { row: 8, col: 2, value: 2, isRocky: true },
+        { row: 9, col: 8, value: 2, isRocky: true }, { row: 1, col: 7, value: 1, isRocky: true }, { row: 8, col: 4, value: 1, isRocky: true },
+      ],
+      shipyards: [harborShipyard],
+      startingUnits: {
+        player1: baseMapData.startingUnits.player1.map((entry) => ({ ...entry, row: 5, col: startingCol })),
+        player2: baseMapData.startingUnits.player2.map((entry) => ({ ...entry, row: 6, col: startingCol })),
+        player3: [],
+        player4: [],
+      },
+      startingResources: baseMapData.startingResources,
+    };
+  }
+
   if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
     if (normalizedSettings.boardLayoutMode === 'strait') {
       return buildStraitMapData(baseMapData, settings);
@@ -798,7 +830,7 @@ function getConfiguredPlayersFromState(state: GameState): PlayerNumber[] {
   (state.shipyards ?? []).forEach((shipyard) => {
     configured.add(shipyard.player);
   });
-  if (state.objectiveMode === 'gauntlet') {
+  if (state.objectiveMode === 'gauntlet' || state.objectiveMode === 'harbor_town') {
     (state.gauntletFriendlyPlayers ?? []).forEach((player) => configured.add(player));
     (state.gauntletEnemyPlayers ?? []).forEach((player) => configured.add(player));
   }
@@ -992,7 +1024,9 @@ export function normalizeGameSetupSettings(
     normalizedObjectiveMode(settings?.objectiveMode, boardLayoutMode);
   const weatherMode = settings?.weatherMode === 'foggy' ? 'foggy' : 'clear';
   const islandDensity =
-    settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
+    objectiveMode === 'harbor_town'
+      ? 'dense'
+      : settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
       ? settings.islandDensity
       : 'normal';
   const openOceanStartingResources =
@@ -1005,21 +1039,22 @@ export function normalizeGameSetupSettings(
       : 30;
   const gauntletDifficulty = settings?.gauntletDifficulty === 'extreme' ? 'extreme' : 'normal';
   const gauntletStyle = settings?.gauntletStyle === 'coop' ? 'coop' : 'solo';
-  const localPlayerCount = objectiveMode === 'gauntlet'
+  const isWaveObjective = objectiveMode === 'gauntlet' || objectiveMode === 'harbor_town';
+  const localPlayerCount = isWaveObjective
     ? (gauntletStyle === 'coop'
-        ? (gauntletDifficulty === 'extreme' ? 4 : 3)
-        : (gauntletDifficulty === 'extreme' ? 3 : 2))
+        ? (objectiveMode === 'harbor_town' ? 3 : (gauntletDifficulty === 'extreme' ? 4 : 3))
+        : (objectiveMode === 'harbor_town' ? 2 : (gauntletDifficulty === 'extreme' ? 3 : 2)))
     : getConfiguredPlayerCount(settings);
   const requestedLocalTeamMode = typeof settings?.localTeamMode === 'string' && settings.localTeamMode.trim().length > 0
     ? settings.localTeamMode
     : 'ffa';
-  const localTeamMode = objectiveMode === 'gauntlet'
+  const localTeamMode = isWaveObjective
     ? (gauntletStyle === 'coop'
-        ? (gauntletDifficulty === 'extreme' ? 'p12_vs_p34' : 'p12_vs_p3')
+        ? (objectiveMode === 'harbor_town' ? 'p12_vs_p3' : (gauntletDifficulty === 'extreme' ? 'p12_vs_p34' : 'p12_vs_p3'))
         : 'ffa')
     : objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
   const seatModes = normalizeSeatModes({ ...(settings ?? {}), localPlayerCount });
-  if (objectiveMode === 'gauntlet') {
+  if (isWaveObjective) {
     const firstEnemy = gauntletStyle === 'coop' ? 3 : 2;
     ([2, 3, 4] as PlayerNumber[]).forEach((player) => {
       if (player >= firstEnemy && player <= localPlayerCount) seatModes[player] = 'cpu';
@@ -1037,8 +1072,8 @@ export function normalizeGameSetupSettings(
   return {
     ...DEFAULT_GAME_SETUP_SETTINGS,
     ...(settings ?? {}),
-    boardLayoutMode,
-    randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
+    boardLayoutMode: objectiveMode === 'harbor_town' ? 'random' : boardLayoutMode,
+    randomizeTerrain: objectiveMode === 'harbor_town' || boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
     weatherMode,
     objectiveMode,
     gauntletDifficulty,
@@ -1057,14 +1092,15 @@ export function normalizeGameSetupSettings(
 function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
-): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' {
+): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town' {
   if (
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||
     objectiveMode === 'smear_engineer' ||
     objectiveMode === 'pirate_killer' ||
     objectiveMode === 'zombie' ||
-    objectiveMode === 'gauntlet'
+    objectiveMode === 'gauntlet' ||
+    objectiveMode === 'harbor_town'
   ) {
     return objectiveMode;
   }
@@ -1248,9 +1284,10 @@ function createBalancedRandomIslandLayout(
   map: MapData,
   density: GameSetupSettings['islandDensity'] = 'normal',
   random: () => number = Math.random,
-  options: { frozen?: boolean } = {},
+  options: { frozen?: boolean; reservedKeys?: Set<string> } = {},
 ): MapIslandLayout[] {
   const reserved = getReservedStartingKeys(map);
+  options.reservedKeys?.forEach((key) => reserved.add(key));
   const centerRow = Math.floor(map.gridSize / 2);
   const centerCol = Math.floor(map.gridSize / 2);
   const centerKey = `${centerRow},${centerCol}`;
@@ -1310,6 +1347,22 @@ export function createIslandLayout(
   random: () => number = Math.random,
 ): MapIslandLayout[] {
   const normalizedSettings = normalizeGameSetupSettings(settings);
+
+  if (normalizedSettings.objectiveMode === 'harbor_town') {
+    const specialIslands = map.islands.map((island) => ({
+      ...island,
+      cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+    }));
+    const specialKeys = new Set(
+      specialIslands.flatMap((island) =>
+        (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }])
+          .map((cell) => `${cell.row},${cell.col}`),
+      ),
+    );
+    const randomIslands = createBalancedRandomIslandLayout(map, 'dense', random, { reservedKeys: specialKeys })
+      .filter((island) => !specialKeys.has(`${island.row},${island.col}`));
+    return [...specialIslands, ...randomIslands];
+  }
 
   if (normalizedSettings.boardLayoutMode === 'open_ocean') {
     if (normalizedSettings.objectiveMode === 'king_of_hill') {
@@ -1431,19 +1484,20 @@ function isArcticHillIslandState(state: GameState, island: Island | null | undef
 
 function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
   const normalizedSettings = normalizeGameSetupSettings(settings);
-  const resolvedMapData = augmentMapDataForPlayerCount(
-    resolveMapDataForSettings(mapData, settings),
-    normalizedSettings,
-  );
+  const baseResolvedMapData = resolveMapDataForSettings(mapData, settings);
+  const resolvedMapData = normalizedSettings.objectiveMode === 'harbor_town'
+    ? baseResolvedMapData
+    : augmentMapDataForPlayerCount(baseResolvedMapData, normalizedSettings);
   const activePlayers = getConfiguredPlayers(normalizedSettings);
   const zombiePlayers =
     normalizedSettings.objectiveMode === 'zombie'
       ? getNormalizedZombiePlayers(normalizedSettings)
       : [];
-  const gauntletFriendlyPlayers = normalizedSettings.objectiveMode === 'gauntlet'
+  const isWaveObjective = normalizedSettings.objectiveMode === 'gauntlet' || normalizedSettings.objectiveMode === 'harbor_town';
+  const gauntletFriendlyPlayers = isWaveObjective
     ? (normalizedSettings.gauntletStyle === 'coop' ? [1, 2] as PlayerNumber[] : [1] as PlayerNumber[])
     : undefined;
-  const gauntletEnemyPlayers = normalizedSettings.objectiveMode === 'gauntlet'
+  const gauntletEnemyPlayers = isWaveObjective
     ? activePlayers.filter((player) => player > (normalizedSettings.gauntletStyle === 'coop' ? 2 : 1))
     : undefined;
   const playerStartingResources = getNormalizedPlayerStartingResources(normalizedSettings);
@@ -1480,6 +1534,9 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
       continent: island.continent,
       cells: cells.map((cell) => ({ ...cell })),
       isFrozen: island.isFrozen === true,
+      isRocky: island.isRocky === true,
+      isFortified: island.isFortified === true,
+      isHarborTown: island.isHarborTown === true,
     };
   });
 
@@ -1490,7 +1547,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
     cpuDifficulty: normalizedSettings.cpuDifficulty,
-    gauntletRound: normalizedSettings.objectiveMode === 'gauntlet' ? 1 : undefined,
+    gauntletRound: isWaveObjective ? (normalizedSettings.objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
     gauntletDifficulty: normalizedSettings.gauntletDifficulty,
     gauntletStyle: normalizedSettings.gauntletStyle,
     gauntletFriendlyPlayers,
@@ -1516,9 +1573,11 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     flagPoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
     piratePoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
     flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
+    harborTownCaptured: false,
     shipyards: resolvedMapData.shipyards
-      .filter((shipyard) => !(gauntletEnemyPlayers ?? []).includes(shipyard.player))
+      .filter((shipyard) => normalizedSettings.objectiveMode !== 'gauntlet' || !(gauntletEnemyPlayers ?? []).includes(shipyard.player))
       .map((shipyard) => ({ ...shipyard })),
+    decorativeSailboats: [],
     teamMode: normalizedSettings.localTeamMode,
     teams: getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
@@ -1565,6 +1624,22 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     });
   };
 
+  if (normalizedSettings.objectiveMode === 'harbor_town') {
+    const enemyOwner = state.gauntletEnemyPlayers?.[0] ?? 2;
+    const enemyHarbors = state.islands
+      .filter((island) => !island.isHarborTown && !island.isRocky)
+      .sort((a, b) => a.row - b.row || a.col - b.col)
+      .filter((_, index) => index % 2 === 0);
+    enemyHarbors.forEach((island) => {
+      island.owner = enemyOwner;
+      island.hasDock = true;
+      island.hasTower = true;
+      island.storedResources = island.value;
+    });
+    normalizeStructureUnits(state);
+    state.decorativeSailboats = createHarborTownSailboats(state);
+  }
+
   const gauntletEnemies = new Set(state.gauntletEnemyPlayers ?? []);
   activePlayers.forEach((playerNumber) => {
     if (gauntletEnemies.has(playerNumber)) return;
@@ -1572,6 +1647,10 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
   });
   if (normalizedSettings.objectiveMode === 'gauntlet') {
     spawnGauntletWave(state, 1);
+  } else if (normalizedSettings.objectiveMode === 'harbor_town') {
+    spawnGauntletWave(state, 1);
+    spawnGauntletWave(state, 2);
+    spawnGauntletWave(state, 3);
   }
 
   if (normalizedSettings.boardLayoutMode === 'arctic') {
@@ -1720,9 +1799,13 @@ function getBuildAnchorForPlayer(
   player: PlayerNumber,
   state?: GameState,
 ): { row: number; col: number } | undefined {
-  const stateShipyard = state?.shipyards?.find((shipyard) => shipyard.player === player);
+  const stateShipyard = state?.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player));
   if (stateShipyard) {
     return { row: stateShipyard.row, col: stateShipyard.col };
+  }
+
+  if (state?.objectiveMode === 'harbor_town') {
+    return undefined;
   }
 
   return getShipyardForPlayer(player);
@@ -2472,6 +2555,11 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
+        if (island.isRocky) {
+          emitGameError(socket, 'Rocky harbor approaches cannot hold docks or towers.');
+          return;
+        }
+
         if (payload.structureType === 'dock' && island.hasDock) {
           emitGameError(socket, 'That island already has a dock.');
           return;
@@ -3096,7 +3184,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       const playerOrder = getConfiguredPlayersFromState(nextState);
       const currentIndex = playerOrder.indexOf(player);
       const pendingGauntletRound =
-        nextState.objectiveMode === 'gauntlet' && typeof nextState.gauntletPendingRound === 'number'
+        (nextState.objectiveMode === 'gauntlet' || nextState.objectiveMode === 'harbor_town') && typeof nextState.gauntletPendingRound === 'number'
           ? nextState.gauntletPendingRound
           : null;
       const nextPlayer = (() => {

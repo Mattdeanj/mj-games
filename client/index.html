@@ -1330,6 +1330,136 @@
         box-shadow: inset 0 0 0 3px var(--shipyard);
       }
 
+      .tile.harbor-fort-island {
+        --tile-base-background:
+          radial-gradient(circle at 18% 78%, rgba(41, 31, 25, 0.8) 0 10%, transparent 11%),
+          radial-gradient(circle at 82% 20%, rgba(236, 215, 175, 0.46) 0 9%, transparent 10%),
+          linear-gradient(135deg, rgba(37, 35, 34, 0.92), rgba(116, 91, 67, 0.96) 38%, rgba(222, 183, 123, 0.9) 62%, rgba(61, 58, 52, 0.94));
+        background:
+          repeating-linear-gradient(0deg, rgba(255,255,255,0.16) 0 2px, transparent 2px 12px),
+          repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 2px, transparent 2px 15px),
+          var(--tile-base-background) !important;
+        border-color: rgba(67, 50, 38, 0.85);
+        box-shadow:
+          inset 0 0 0 3px rgba(245, 226, 184, 0.38),
+          inset 0 -12px 18px rgba(30, 22, 18, 0.42),
+          0 8px 18px rgba(36, 24, 16, 0.2);
+      }
+
+      .tile.harbor-town-island {
+        --tile-base-background:
+          radial-gradient(circle at 18% 82%, rgba(236, 247, 255, 0.95) 0 7%, transparent 8%),
+          radial-gradient(circle at 76% 24%, rgba(255, 214, 154, 0.5) 0 12%, transparent 13%),
+          linear-gradient(180deg, #f7d7a6 0 24%, #b85f44 25% 48%, #f8f1dd 49% 68%, #6f8f8e 69% 100%);
+        background:
+          linear-gradient(90deg, transparent 0 11%, rgba(255,255,255,0.86) 12% 20%, transparent 21% 36%, rgba(255,255,255,0.9) 37% 47%, transparent 48% 63%, rgba(255,255,255,0.84) 64% 73%, transparent 74% 100%),
+          repeating-linear-gradient(0deg, rgba(91, 55, 38, 0.14) 0 2px, transparent 2px 12px),
+          var(--tile-base-background) !important;
+        border-color: rgba(147, 89, 58, 0.85);
+        box-shadow:
+          inset 0 0 0 3px rgba(255, 250, 230, 0.42),
+          inset 0 -10px 16px rgba(78, 105, 105, 0.32),
+          0 8px 18px rgba(36, 24, 16, 0.16);
+      }
+
+      .harbor-fort-detail {
+        position: absolute;
+        inset: 9px 10px auto 10px;
+        height: 18px;
+        border-radius: 5px 5px 2px 2px;
+        background:
+          repeating-linear-gradient(90deg, rgba(30, 27, 24, 0.78) 0 7px, transparent 7px 14px),
+          linear-gradient(180deg, rgba(232, 216, 184, 0.9), rgba(112, 88, 64, 0.96));
+        box-shadow: 0 3px 0 rgba(42, 33, 27, 0.7);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .harbor-town-detail {
+        position: absolute;
+        inset: auto 8px 8px 8px;
+        height: 21px;
+        border-radius: 3px;
+        background:
+          radial-gradient(circle at 15% 70%, rgba(255,255,255,0.96) 0 7%, transparent 8%),
+          radial-gradient(circle at 82% 42%, rgba(255,255,255,0.96) 0 8%, transparent 9%),
+          linear-gradient(90deg, rgba(96, 56, 32, 0.9) 0 12%, transparent 13% 72%, rgba(96, 56, 32, 0.85) 73% 100%),
+          linear-gradient(180deg, rgba(247, 241, 223, 0.96), rgba(185, 111, 76, 0.92));
+        box-shadow:
+          0 -8px 0 -5px rgba(255, 255, 255, 0.9),
+          0 3px 0 rgba(80, 54, 35, 0.42);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .harbor-town-water {
+        background:
+          radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.3), transparent 31%),
+          linear-gradient(135deg, rgba(255, 229, 178, 0.18), transparent 35%),
+          linear-gradient(180deg, #6ab7d7 0%, #2f7fb8 100%) !important;
+      }
+
+      .decorative-sailboat {
+        position: absolute;
+        left: var(--sailboat-x, 48%);
+        top: var(--sailboat-y, 56%);
+        width: 30px;
+        height: 30px;
+        transform: translate(-50%, -50%) rotate(var(--sailboat-angle, 90deg));
+        pointer-events: none;
+        z-index: 2;
+        filter: drop-shadow(0 4px 5px rgba(12, 39, 66, 0.22));
+      }
+
+      .decorative-sailboat::before {
+        content: '';
+        position: absolute;
+        left: 12px;
+        top: 5px;
+        width: 2px;
+        height: 19px;
+        border-radius: 999px;
+        background: rgba(74, 92, 104, 0.92);
+      }
+
+      .decorative-sailboat::after {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 5px;
+        width: 18px;
+        height: 18px;
+        background:
+          linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0 54%, transparent 55%),
+          linear-gradient(225deg, rgba(245, 249, 252, 0.94) 0 45%, transparent 46%);
+        clip-path: polygon(48% 0, 100% 68%, 48% 58%, 0 88%, 48% 0);
+      }
+
+      .decorative-sailboat-hull {
+        position: absolute;
+        left: 7px;
+        bottom: 4px;
+        width: 18px;
+        height: 6px;
+        border-radius: 0 0 999px 999px;
+        background: #f8fbff;
+        box-shadow: inset 0 -2px 0 rgba(48, 83, 111, 0.38);
+      }
+
+      .tile.rocky-island {
+        --tile-base-background:
+          radial-gradient(circle at 25% 30%, rgba(216, 202, 178, 0.18) 0 8%, transparent 9%),
+          radial-gradient(circle at 72% 70%, rgba(18, 20, 22, 0.5) 0 12%, transparent 13%),
+          linear-gradient(145deg, #514942, #2f3435 48%, #171b1f 100%);
+        background:
+          repeating-linear-gradient(135deg, rgba(255,255,255,0.08) 0 3px, transparent 3px 13px),
+          var(--tile-base-background) !important;
+        border-color: rgba(20, 24, 27, 0.82);
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+          inset 0 -14px 18px rgba(0, 0, 0, 0.38);
+      }
+
       .tile.selected {
         background:
           linear-gradient(0deg, rgba(240, 200, 76, 0.42), rgba(240, 200, 76, 0.42)),
@@ -3398,13 +3528,20 @@
                         <small>Keep your fleet alive through ten escalating CPU waves.</small>
                       </span>
                     </label>
+                    <label class="layout-option" for="objective-mode-harbor-town">
+                      <input id="objective-mode-harbor-town" type="radio" name="objective-mode" value="harbor_town" />
+                      <span class="layout-option-copy">
+                        <strong>Harbor Town</strong>
+                        <small>Capture the central shipyard, then survive the enemy waves.</small>
+                      </span>
+                    </label>
                   </div>
                   <div id="gauntlet-controls" class="layout-option-list" style="margin: 6px 0 0 28px; display:none;">
                     <label class="layout-option">
                       <span class="layout-option-copy"><strong>Fleet</strong><small>Play alone or with Player 2 as a teammate.</small></span>
                       <select id="gauntlet-style-select"><option value="solo">Solo</option><option value="coop">Co-op</option></select>
                     </label>
-                    <label class="layout-option">
+                    <label id="gauntlet-difficulty-option" class="layout-option">
                       <span class="layout-option-copy"><strong>Difficulty</strong><small>Extreme adds a second enemy CPU and its own full wave.</small></span>
                       <select id="gauntlet-difficulty-select"><option value="normal">Normal</option><option value="extreme">Extreme</option></select>
                     </label>
@@ -4303,10 +4440,12 @@
       const objectiveModePirateKillerRadio = document.getElementById('objective-mode-pirate-killer');
       const objectiveModeZombieRadio = document.getElementById('objective-mode-zombie');
       const objectiveModeGauntletRadio = document.getElementById('objective-mode-gauntlet');
+      const objectiveModeHarborTownRadio = document.getElementById('objective-mode-harbor-town');
       const zombiePlayerControls = document.getElementById('zombie-player-controls');
       const zombiePlayerSelect = document.getElementById('zombie-player-select');
       const gauntletControls = document.getElementById('gauntlet-controls');
       const gauntletStyleSelect = document.getElementById('gauntlet-style-select');
+      const gauntletDifficultyOption = document.getElementById('gauntlet-difficulty-option');
       const gauntletDifficultySelect = document.getElementById('gauntlet-difficulty-select');
       const boardLayoutDefaultRadio = document.getElementById('board-layout-default');
       const boardLayoutRandomRadio = document.getElementById('board-layout-random');
@@ -5252,24 +5391,29 @@
             : 'medium';
         const gauntletStyle = settings?.gauntletStyle === 'coop' ? 'coop' : 'solo';
         const gauntletDifficulty = settings?.gauntletDifficulty === 'extreme' ? 'extreme' : 'normal';
-        const localPlayerCount = objectiveMode === 'gauntlet'
-          ? (gauntletStyle === 'coop' ? (gauntletDifficulty === 'extreme' ? 4 : 3) : (gauntletDifficulty === 'extreme' ? 3 : 2))
+        const isWaveObjective = objectiveMode === 'gauntlet' || objectiveMode === 'harbor_town';
+        const localPlayerCount = isWaveObjective
+          ? (gauntletStyle === 'coop'
+            ? (objectiveMode === 'harbor_town' ? 3 : (gauntletDifficulty === 'extreme' ? 4 : 3))
+            : (objectiveMode === 'harbor_town' ? 2 : (gauntletDifficulty === 'extreme' ? 3 : 2)))
           : (settings?.localPlayerCount === 3 || settings?.localPlayerCount === 4 ? settings.localPlayerCount : 2);
         const requestedLocalTeamMode = getValidLocalTeamModes(localPlayerCount).includes(settings?.localTeamMode)
           ? settings.localTeamMode
           : 'ffa';
-        const localTeamMode = objectiveMode === 'gauntlet'
-          ? (gauntletStyle === 'coop' ? (gauntletDifficulty === 'extreme' ? 'p12_vs_p34' : 'p12_vs_p3') : 'ffa')
+        const localTeamMode = isWaveObjective
+          ? (gauntletStyle === 'coop' ? (objectiveMode === 'harbor_town' ? 'p12_vs_p3' : (gauntletDifficulty === 'extreme' ? 'p12_vs_p34' : 'p12_vs_p3')) : 'ffa')
           : objectiveMode === 'zombie' ? 'ffa' : requestedLocalTeamMode;
         const seatModes = getNormalizedSeatModes({ ...(settings || {}), localPlayerCount });
-        if (objectiveMode === 'gauntlet') {
+        if (isWaveObjective) {
           const firstEnemy = gauntletStyle === 'coop' ? 3 : 2;
           for (let player = firstEnemy; player <= localPlayerCount; player += 1) seatModes[player] = 'cpu';
         }
         const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
         const zombiePlayers = getNormalizedZombiePlayers({ ...(settings || {}), localPlayerCount, seatModes });
         const islandDensity =
-          settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
+          objectiveMode === 'harbor_town'
+            ? 'dense'
+            : settings?.islandDensity === 'scarce' || settings?.islandDensity === 'dense'
             ? settings.islandDensity
             : 'normal';
         const openOceanStartingResources =
@@ -5288,8 +5432,8 @@
 
         return {
           ...DEFAULT_GAME_SETUP_SETTINGS,
-          boardLayoutMode,
-          randomizeTerrain: boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
+          boardLayoutMode: objectiveMode === 'harbor_town' ? 'random' : boardLayoutMode,
+          randomizeTerrain: objectiveMode === 'harbor_town' || boardLayoutMode === 'random' || boardLayoutMode === 'arctic',
           weatherMode,
           objectiveMode,
           gauntletStyle,
@@ -5314,7 +5458,8 @@
           objectiveMode === 'smear_engineer' ||
           objectiveMode === 'pirate_killer' ||
           objectiveMode === 'zombie' ||
-          objectiveMode === 'gauntlet'
+          objectiveMode === 'gauntlet' ||
+          objectiveMode === 'harbor_town'
         ) {
           return objectiveMode;
         }
@@ -5324,6 +5469,37 @@
 
       function resolveMapDataForSettings(settings = gameSetupSettings) {
         const normalizedSettings = normalizeGameSetupSettings(settings);
+
+        if (normalizedSettings.objectiveMode === 'harbor_town') {
+          const gridSize = 11;
+          const harborShipyard = { player: normalizedSettings.gauntletStyle === 'coop' ? 3 : 2, row: 5, col: 5 };
+          const startingCol = normalizedSettings.gauntletStyle === 'coop' ? 1 : 0;
+          return {
+            ...currentMapData,
+            gridSize,
+            islands: [
+              { row: 4, col: 4, value: 3, territoryId: 'harbor-nw', territoryName: 'Harbor Town Northwest', territoryAbbr: 'HNW', isHarborTown: true },
+              { row: 4, col: 5, value: 3, territoryId: 'harbor-n', territoryName: 'Harbor Town North', territoryAbbr: 'HN', isHarborTown: true },
+              { row: 4, col: 6, value: 3, territoryId: 'harbor-ne', territoryName: 'Harbor Town Northeast', territoryAbbr: 'HNE', isHarborTown: true },
+              { row: 5, col: 4, value: 3, territoryId: 'harbor-w', territoryName: 'Harbor Town West', territoryAbbr: 'HW', isHarborTown: true },
+              { row: 5, col: 6, value: 3, territoryId: 'harbor-e', territoryName: 'Harbor Town East', territoryAbbr: 'HE', isHarborTown: true },
+              { row: 1, col: 5, value: 3, territoryName: 'North Battery', territoryAbbr: 'NBT', isFortified: true },
+              { row: 3, col: 8, value: 3, territoryName: 'East Battery', territoryAbbr: 'EBT', isFortified: true },
+              { row: 8, col: 5, value: 3, territoryName: 'South Battery', territoryAbbr: 'SBT', isFortified: true },
+              { row: 3, col: 2, value: 3, territoryName: 'West Battery', territoryAbbr: 'WBT', isFortified: true },
+              { row: 1, col: 2, value: 2, isRocky: true }, { row: 2, col: 8, value: 2, isRocky: true }, { row: 8, col: 2, value: 2, isRocky: true },
+              { row: 9, col: 8, value: 2, isRocky: true }, { row: 1, col: 7, value: 1, isRocky: true }, { row: 8, col: 4, value: 1, isRocky: true },
+            ],
+            shipyards: [harborShipyard],
+            startingUnits: {
+              player1: currentMapData.startingUnits.player1.map((entry) => ({ ...entry, row: 5, col: startingCol })),
+              player2: currentMapData.startingUnits.player2.map((entry) => ({ ...entry, row: 6, col: startingCol })),
+              player3: [],
+              player4: [],
+            },
+            startingResources: currentMapData.startingResources,
+          };
+        }
 
         if (normalizedSettings.boardLayoutMode === 'strait') {
           const gridSize = 11;
@@ -5701,7 +5877,7 @@
       }
 
       function isWorldMapState(state) {
-        return Boolean(state?.islands?.some((island) => island.territoryId));
+        return Boolean(state?.islands?.some((island) => island.continent));
       }
 
       const WORLD_MAP_CONTINENT_COLORS = Object.freeze({
@@ -6159,14 +6335,19 @@
           gameSetupSettings.objectiveMode !== 'smear_engineer' &&
           gameSetupSettings.objectiveMode !== 'pirate_killer' &&
           gameSetupSettings.objectiveMode !== 'zombie' &&
-          gameSetupSettings.objectiveMode !== 'gauntlet';
+          gameSetupSettings.objectiveMode !== 'gauntlet' &&
+          gameSetupSettings.objectiveMode !== 'harbor_town';
         objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
         objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
         objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
         objectiveModeZombieRadio.checked = gameSetupSettings.objectiveMode === 'zombie';
         objectiveModeGauntletRadio.checked = gameSetupSettings.objectiveMode === 'gauntlet';
-        gauntletControls.style.display = gameSetupSettings.objectiveMode === 'gauntlet' ? 'grid' : 'none';
+        objectiveModeHarborTownRadio.checked = gameSetupSettings.objectiveMode === 'harbor_town';
+        gauntletControls.style.display = (gameSetupSettings.objectiveMode === 'gauntlet' || gameSetupSettings.objectiveMode === 'harbor_town') ? 'grid' : 'none';
+        if (gauntletDifficultyOption) {
+          gauntletDifficultyOption.style.display = gameSetupSettings.objectiveMode === 'harbor_town' ? 'none' : '';
+        }
         gauntletStyleSelect.value = gameSetupSettings.gauntletStyle || 'solo';
         gauntletDifficultySelect.value = gameSetupSettings.gauntletDifficulty || 'normal';
         if (zombiePlayerControls) {
@@ -6188,7 +6369,7 @@
         localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
         localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
         localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
-        const gauntletSetupLocked = gameSetupSettings.objectiveMode === 'gauntlet';
+        const gauntletSetupLocked = gameSetupSettings.objectiveMode === 'gauntlet' || gameSetupSettings.objectiveMode === 'harbor_town';
         localPlayerCount2Radio.disabled = gauntletSetupLocked;
         localPlayerCount3Radio.disabled = gauntletSetupLocked;
         localPlayerCount4Radio.disabled = gauntletSetupLocked;
@@ -6513,10 +6694,104 @@
           flagPoints: createPlayerScoreRecord(playerNumbers, state.flagPoints),
           piratePoints: createPlayerScoreRecord(playerNumbers, state.piratePoints),
           shipyards: (state.shipyards || []).map((shipyard) => ({ ...shipyard })),
+          decorativeSailboats: (state.decorativeSailboats || []).map((sailboat) => ({ ...sailboat })),
           droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
           grid: state.grid.map((row) => [...row]),
           log: [...state.log],
         };
+      }
+
+      function getHarborTownSailboatWaterTiles(state) {
+        if (state?.objectiveMode !== 'harbor_town') {
+          return [];
+        }
+
+        const candidates = new Map();
+        (state.islands || [])
+          .filter((island) => island.isHarborTown)
+          .flatMap((island) => island.cells?.length ? island.cells : [{ row: island.row, col: island.col }])
+          .forEach((cell) => {
+            [
+              { row: cell.row - 1, col: cell.col },
+              { row: cell.row + 1, col: cell.col },
+              { row: cell.row, col: cell.col - 1 },
+              { row: cell.row, col: cell.col + 1 },
+            ].forEach((candidate) => {
+              if (
+                candidate.row >= 0 &&
+                candidate.row < state.grid.length &&
+                candidate.col >= 0 &&
+                candidate.col < (state.grid[candidate.row]?.length || 0) &&
+                state.grid[candidate.row][candidate.col] === 0
+              ) {
+                candidates.set(`${candidate.row},${candidate.col}`, candidate);
+              }
+            });
+          });
+
+        return Array.from(candidates.values()).sort((a, b) => a.row - b.row || a.col - b.col);
+      }
+
+      function createHarborTownSailboats(state) {
+        const harborWaterTiles = getHarborTownSailboatWaterTiles(state);
+        const preferredIndexes = [0, 2, 4, 6, 8, 10];
+        return preferredIndexes
+          .map((index, sailboatIndex) => {
+            const tile = harborWaterTiles[index % harborWaterTiles.length];
+            return tile
+              ? {
+                  id: `harbor-sailboat-${sailboatIndex + 1}`,
+                  row: tile.row,
+                  col: tile.col,
+                  facingDegrees: sailboatIndex % 2 === 0 ? 90 : 270,
+                }
+              : null;
+          })
+          .filter(Boolean);
+      }
+
+      function ensureHarborTownSailboats(state) {
+        if (state?.objectiveMode === 'harbor_town' && (!state.decorativeSailboats || state.decorativeSailboats.length === 0)) {
+          state.decorativeSailboats = createHarborTownSailboats(state);
+        }
+      }
+
+      function resolveHarborTownSailboatDrift(state) {
+        if (state?.objectiveMode !== 'harbor_town') {
+          return state;
+        }
+
+        const nextState = cloneGameState(state);
+        ensureHarborTownSailboats(nextState);
+        const harborWaterTiles = getHarborTownSailboatWaterTiles(nextState);
+        if (!nextState.decorativeSailboats || harborWaterTiles.length === 0) {
+          return nextState;
+        }
+
+        const waterTileKeys = new Set(harborWaterTiles.map((tile) => `${tile.row},${tile.col}`));
+        const occupied = new Set();
+        nextState.decorativeSailboats = nextState.decorativeSailboats.map((sailboat, index) => {
+          const candidates = [
+            { row: sailboat.row, col: sailboat.col + 1 },
+            { row: sailboat.row + 1, col: sailboat.col },
+            { row: sailboat.row, col: sailboat.col - 1 },
+            { row: sailboat.row - 1, col: sailboat.col },
+          ].filter((candidate) => waterTileKeys.has(`${candidate.row},${candidate.col}`));
+          const openCandidates = candidates.filter((candidate) => !occupied.has(`${candidate.row},${candidate.col}`));
+          const destination = openCandidates[(state.turn + state.activePlayer + index) % Math.max(openCandidates.length, 1)] || sailboat;
+          occupied.add(`${destination.row},${destination.col}`);
+
+          return {
+            ...sailboat,
+            row: destination.row,
+            col: destination.col,
+            facingDegrees: destination.row === sailboat.row && destination.col === sailboat.col
+              ? sailboat.facingDegrees
+              : getMovementFacingDegrees(sailboat.row, sailboat.col, destination.row, destination.col),
+          };
+        });
+
+        return nextState;
       }
 
       function pruneProjectileAnimationBatchMemory(now = Date.now()) {
@@ -6701,6 +6976,14 @@
 
       function isZombieMode(state) {
         return state?.objectiveMode === 'zombie';
+      }
+
+      function isGauntletMode(state) {
+        return state?.objectiveMode === 'gauntlet' || state?.objectiveMode === 'harbor_town';
+      }
+
+      function isHarborTownMode(state) {
+        return state?.objectiveMode === 'harbor_town';
       }
 
       function getZombiePlayersFromState(state) {
@@ -6976,14 +7259,15 @@
       }
 
       function createBalancedRandomIslandLayout(map, options = {}) {
-        const { frozen = false } = options;
+        const { frozen = false, density = gameSetupSettings.islandDensity, reservedKeys = new Set() } = options;
         const reserved = getReservedStartingKeys(map);
+        reservedKeys.forEach((key) => reserved.add(key));
         const centerRow = Math.floor(map.gridSize / 2);
         const centerCol = Math.floor(map.gridSize / 2);
         const centerKey = `${centerRow},${centerCol}`;
-        const sideValues = gameSetupSettings.islandDensity === 'scarce'
+        const sideValues = density === 'scarce'
           ? [3, 2, 2, 1]
-          : gameSetupSettings.islandDensity === 'dense'
+          : density === 'dense'
             ? [3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1]
             : [3, 2, 2, 2, 1, 1];
         const sideCount = sideValues.length;
@@ -7057,6 +7341,22 @@
         const normalizedSettings = normalizeGameSetupSettings(settings);
         const activeMapData = mapOverride || resolveMapDataForSettings(settings);
 
+        if (normalizedSettings.objectiveMode === 'harbor_town') {
+          const specialIslands = activeMapData.islands.map((island) => ({
+            ...island,
+            cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+          }));
+          const specialKeys = new Set(
+            specialIslands.flatMap((island) =>
+              (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }])
+                .map((cell) => `${cell.row},${cell.col}`),
+            ),
+          );
+          const randomIslands = createBalancedRandomIslandLayout(activeMapData, { density: 'dense', reservedKeys: specialKeys })
+            .filter((island) => !specialKeys.has(`${island.row},${island.col}`));
+          return [...specialIslands, ...randomIslands];
+        }
+
         if (normalizedSettings.boardLayoutMode === 'open_ocean') {
           if (normalizedSettings.objectiveMode === 'king_of_hill') {
             const centerRow = Math.floor(activeMapData.gridSize / 2);
@@ -7097,16 +7397,20 @@
       }
 
       function createInitialLocalGameState(settings = gameSetupSettings) {
-        const activeMapData = augmentLocalMapDataForPlayerCount(resolveMapDataForSettings(settings), settings);
+        const baseActiveMapData = resolveMapDataForSettings(settings);
+        const activeMapData = normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town'
+          ? baseActiveMapData
+          : augmentLocalMapDataForPlayerCount(baseActiveMapData, settings);
         const normalizedStartingResources = getNormalizedPlayerStartingResources(settings);
         const activePlayers = getLocalPlayerNumbers(settings);
         const zombiePlayers = normalizeGameSetupSettings(settings).objectiveMode === 'zombie'
           ? getNormalizedZombiePlayers(settings)
           : [];
-        const gauntletFriendlyPlayers = normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+        const isWaveObjective = normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet' || normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town';
+        const gauntletFriendlyPlayers = isWaveObjective
           ? (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? [1, 2] : [1])
           : undefined;
-        const gauntletEnemyPlayers = normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+        const gauntletEnemyPlayers = isWaveObjective
           ? activePlayers.filter((player) => player > (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1))
           : undefined;
         const units = [];
@@ -7134,6 +7438,9 @@
             continent: island.continent,
             cells: cells.map((cell) => ({ ...cell })),
             isFrozen: island.isFrozen === true,
+            isRocky: island.isRocky === true,
+            isFortified: island.isFortified === true,
+            isHarborTown: island.isHarborTown === true,
           };
         });
         const hillIsland =
@@ -7154,17 +7461,18 @@
           weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
           cpuDifficulty: normalizeGameSetupSettings(settings).cpuDifficulty,
-          gauntletRound: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet' ? 1 : undefined,
+          gauntletRound: isWaveObjective ? (normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
           gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,
           gauntletStyle: normalizeGameSetupSettings(settings).gauntletStyle,
           gauntletFriendlyPlayers,
           gauntletEnemyPlayers,
           zombiePlayer: zombiePlayers[0] || null,
           zombiePlayers,
-          teamMode: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+          harborTownCaptured: false,
+          teamMode: isWaveObjective
             ? normalizeGameSetupSettings(settings).localTeamMode
             : getNormalizedLocalTeamMode(settings),
-          teams: normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet'
+          teams: isWaveObjective
             ? Object.fromEntries(activePlayers.map((player) => [
                 player,
                 player <= (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1) ? 1 : 2,
@@ -7191,8 +7499,9 @@
           piratePoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
           flags: createFlagsForState(activeMapData, settings, grid, islands),
           shipyards: activeMapData.shipyards
-            .filter((shipyard) => !(gauntletEnemyPlayers || []).includes(shipyard.player))
+            .filter((shipyard) => normalizeGameSetupSettings(settings).objectiveMode !== 'gauntlet' || !(gauntletEnemyPlayers || []).includes(shipyard.player))
             .map((shipyard) => ({ ...shipyard })),
+          decorativeSailboats: [],
           droppedResources: [],
           grid,
           log: [],
@@ -7232,6 +7541,22 @@
           });
         };
 
+        if (state.objectiveMode === 'harbor_town') {
+          const enemyOwner = state.gauntletEnemyPlayers?.[0] || 2;
+          state.islands
+            .filter((island) => !island.isHarborTown && !island.isRocky)
+            .sort((a, b) => a.row - b.row || a.col - b.col)
+            .filter((_, index) => index % 2 === 0)
+            .forEach((island) => {
+            island.owner = enemyOwner;
+            island.hasDock = true;
+            island.hasTower = true;
+            island.storedResources = island.value;
+          });
+          normalizeStructureUnits(state);
+          state.decorativeSailboats = createHarborTownSailboats(state);
+        }
+
         const gauntletEnemies = new Set(state.gauntletEnemyPlayers || []);
         getLocalPlayerNumbers(settings).forEach((playerNumber) => {
           if (gauntletEnemies.has(playerNumber)) return;
@@ -7239,6 +7564,10 @@
         });
         if (state.objectiveMode === 'gauntlet') {
           spawnGauntletWave(state, 1);
+        } else if (state.objectiveMode === 'harbor_town') {
+          spawnGauntletWave(state, 1);
+          spawnGauntletWave(state, 2);
+          spawnGauntletWave(state, 3);
         }
 
         if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic') {
@@ -7367,7 +7696,7 @@
           : (playerNames || currentPlayerNames);
         formattedLogEntries = formatLogEntries(currentGameState.log);
         if (
-          currentGameState.objectiveMode === 'gauntlet' &&
+          isGauntletMode(currentGameState) &&
           currentGameState.gauntletRound &&
           currentGameState.gauntletRound !== lastAnnouncedGauntletRound
         ) {
@@ -8337,13 +8666,17 @@
       }
 
       function getShipyardForPlayer(playerNumber) {
-        return currentGameState?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
+        return currentGameState?.shipyards?.find((shipyard) => areOwnersAllied(currentGameState, shipyard.player, playerNumber)) || null;
       }
 
       function getBuildAnchorForPlayer(playerNumber) {
         const stateShipyard = getShipyardForPlayer(playerNumber);
         if (stateShipyard) {
           return stateShipyard;
+        }
+
+        if (currentGameState?.objectiveMode === 'harbor_town') {
+          return null;
         }
 
         return currentMapData?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
@@ -9796,7 +10129,7 @@
         }
 
         return state.islands.filter((island) => {
-          if (island.isFrozen) {
+          if (island.isFrozen || island.isRocky) {
             return false;
           }
 
@@ -10500,8 +10833,10 @@
       }
 
       function spawnGauntletWave(state, round = state.gauntletRound || 1) {
-        if (state.objectiveMode !== 'gauntlet' || !GAUNTLET_WAVES[round - 1]) return;
-        state.shipyards = (state.shipyards || []).filter((shipyard) => !(state.gauntletEnemyPlayers || []).includes(shipyard.player));
+        if (!isGauntletMode(state) || !GAUNTLET_WAVES[round - 1]) return;
+        if (state.objectiveMode === 'gauntlet') {
+          state.shipyards = (state.shipyards || []).filter((shipyard) => !(state.gauntletEnemyPlayers || []).includes(shipyard.player));
+        }
         (state.gauntletEnemyPlayers || []).forEach((owner) => {
           const wave = GAUNTLET_WAVES[round - 1];
           const spawnTiles = getGauntletSpawnTilesForWave(state, wave);
@@ -10565,7 +10900,36 @@
         state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
       }
 
+      function updateHarborTownShipyardControl(state) {
+        if (!isHarborTownMode(state) || !state.shipyards?.length) return;
+        const harborShipyard = state.shipyards[0];
+        const occupyingShip = state.units.find((unit) =>
+          isHumanPlayerOwner(unit.owner) &&
+          isNavalShipType(unit) &&
+          !unit.dockedOnCarrierId &&
+          !unit.transportedByUnitId &&
+          unit.hp > 0 &&
+          unit.row === harborShipyard.row &&
+          unit.col === harborShipyard.col
+        );
+        if (!occupyingShip || harborShipyard.player === occupyingShip.owner) return;
+
+        harborShipyard.player = occupyingShip.owner;
+        if ((state.gauntletFriendlyPlayers || [1]).includes(occupyingShip.owner)) {
+          if (!state.harborTownCaptured) {
+            state.harborTownCaptured = true;
+            state.gauntletRound = Math.max(state.gauntletRound || 4, 4);
+            state.log.push(`HARBOR TOWN: Player ${occupyingShip.owner}'s team captured the central shipyard.`);
+          } else {
+            state.log.push(`HARBOR TOWN: Player ${occupyingShip.owner}'s team retook the central shipyard.`);
+          }
+        } else {
+          state.log.push(`HARBOR TOWN: Player ${occupyingShip.owner}'s fleet controls the central shipyard.`);
+        }
+      }
+
       function updateWinner(state) {
+        updateHarborTownShipyardControl(state);
         const playerNumbers = getPlayerNumbersFromState(state);
         const getSinglePointWinner = (scoreRecord, pointsToWin) => {
           const contenders = playerNumbers
@@ -10595,7 +10959,7 @@
           return null;
         };
 
-        if (state.objectiveMode === 'gauntlet') {
+        if (isGauntletMode(state)) {
           const friendlyPlayers = state.gauntletFriendlyPlayers || [1];
           const enemyPlayers = state.gauntletEnemyPlayers || playerNumbers.filter((player) => !friendlyPlayers.includes(player));
           const isCombatUnit = (unit) => !['flag_bridge', 'dock', 'tower', 'mine', 'iceberg'].includes(unit.type);
@@ -10607,11 +10971,15 @@
             state.winner = null;
             return;
           }
+          if (isHarborTownMode(state) && !state.harborTownCaptured) {
+            state.winner = null;
+            return;
+          }
           if ((state.gauntletRound || 1) >= 10) {
             state.winner = friendlyPlayers[0] || 1;
             return;
           }
-          state.gauntletPendingRound = state.gauntletPendingRound || (state.gauntletRound || 1) + 1;
+          state.gauntletPendingRound = state.gauntletPendingRound || (isHarborTownMode(state) && (state.gauntletRound || 1) < 5 ? 5 : (state.gauntletRound || 1) + 1);
           state.winner = null;
           return;
         }
@@ -12904,6 +13272,8 @@
 
       function applyResourcePhase(state, player) {
         let nextState = cloneGameState(state);
+        updateHarborTownShipyardControl(nextState);
+        nextState = resolveHarborTownSailboatDrift(nextState);
         nextState = resolveArcticIcebergDrift(nextState);
         if (isPirateKillerMode(nextState)) {
           nextState = resolvePirateTurn(nextState);
@@ -12944,7 +13314,7 @@
             }
           }
 
-          const hasShipyard = nextState.shipyards?.some((shipyard) => shipyard.player === player);
+          const hasShipyard = nextState.shipyards?.some((shipyard) => areOwnersAllied(nextState, shipyard.player, player));
           if (hasShipyard) {
             nextState.players[player].bank += currentConfig.shipyardIncomePerTurn;
             nextState.log.push(
@@ -13049,6 +13419,9 @@
       }
 
       function getHomeShipyardForPlayer(state, player) {
+        if (state.objectiveMode === 'harbor_town') {
+          return state.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player)) || null;
+        }
         return getShipyardForPlayer(player) || currentMapData?.shipyards?.find((shipyard) => shipyard.player === player) || null;
       }
 
@@ -13496,6 +13869,11 @@
             return;
           }
 
+          if (island.isRocky) {
+            showToast('Rocky harbor approaches cannot hold docks or towers.');
+            return;
+          }
+
           if ((structureType === 'dock' && island.hasDock) || (structureType === 'tower' && island.hasTower)) {
             showToast(`That island already has a ${structureType}.`);
             return;
@@ -13611,6 +13989,11 @@
             return;
           }
 
+          if (island.isRocky) {
+            showToast('Rocky harbor approaches cannot hold new structures.');
+            return;
+          }
+
           const towerOnIsland = nextState.units.some(
             (unit) => unit.type === 'tower' && unit.row === island.row && unit.col === island.col,
           );
@@ -13679,7 +14062,7 @@
         const nextState = cloneGameState(currentGameState);
         const playerNumbers = getPlayerNumbersFromState(nextState);
         const pendingGauntletRound =
-          nextState.objectiveMode === 'gauntlet' && typeof nextState.gauntletPendingRound === 'number'
+          isGauntletMode(nextState) && typeof nextState.gauntletPendingRound === 'number'
             ? nextState.gauntletPendingRound
             : null;
 
@@ -13803,9 +14186,13 @@
           return null;
         }
 
-        const visibleShipyard = state.shipyards?.find((shipyard) => shipyard.player === player);
+        const visibleShipyard = state.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player));
         if (visibleShipyard) {
           return visibleShipyard;
+        }
+
+        if (state.objectiveMode === 'harbor_town') {
+          return null;
         }
 
         return currentMapData?.shipyards?.find((shipyard) => shipyard.player === player) || null;
@@ -15590,7 +15977,7 @@
       function chooseCpuAction(state, difficulty = localCpuDifficulty) {
         const player = state.activePlayer;
         if (
-          state.objectiveMode === 'gauntlet' &&
+          isGauntletMode(state) &&
           state.gauntletEnemyPlayers?.includes(player) &&
           state.phase === 'build'
         ) {
@@ -15807,6 +16194,10 @@
             hasDock: island.hasDock,
             hasTower: island.hasTower,
             storedResources: island.storedResources,
+            isFrozen: island.isFrozen,
+            isRocky: island.isRocky,
+            isFortified: island.isFortified,
+            isHarborTown: island.isHarborTown,
           })),
           flags: (state.flags || []).map((flag) => ({
             owner: flag.owner,
@@ -17080,7 +17471,12 @@
 
         buildUnitList.replaceChildren(...unitButtons);
 
-        const ownedIslands = state.islands.filter((island) => island.owner === localPlayerNumber);
+        const ownedIslands = state.islands.filter(
+          (island) =>
+            island.owner === localPlayerNumber &&
+            !island.isRocky &&
+            !(island.isFrozen && !isArcticHillIsland(state, island)),
+        );
         const structureButtons = [];
 
         if (repairableCarrier) {
@@ -17808,6 +18204,21 @@
         const hillKey = isKingOfTheHillMode(state) && state.hill
           ? getTileKey(state.hill.row, state.hill.col)
           : null;
+        const harborSailboatWaterKeys = new Set(
+          getHarborTownSailboatWaterTiles(state).map((tile) => getTileKey(tile.row, tile.col)),
+        );
+        const decorativeSailboats = state.objectiveMode === 'harbor_town'
+          ? ((state.decorativeSailboats && state.decorativeSailboats.length > 0)
+              ? state.decorativeSailboats
+              : createHarborTownSailboats(state))
+          : [];
+        const decorativeSailboatsByTile = decorativeSailboats.reduce((lookup, sailboat) => {
+          const key = getTileKey(sailboat.row, sailboat.col);
+          const list = lookup.get(key) || [];
+          list.push(sailboat);
+          lookup.set(key, list);
+          return lookup;
+        }, new Map());
 
         boardGrid.style.gap = isWorldMap ? '0px' : '6px';
         boardGrid.style.padding = isWorldMap ? '8px' : '10px';
@@ -17855,6 +18266,18 @@
             }
             if (island?.isFrozen && !isArcticHillIsland(state, island)) {
               tile.classList.add('frozen-island');
+            }
+            if (island?.isFortified) {
+              tile.classList.add('harbor-fort-island');
+            }
+            if (island?.isHarborTown) {
+              tile.classList.add('harbor-town-island');
+            }
+            if (island?.isRocky) {
+              tile.classList.add('rocky-island');
+            }
+            if (state.objectiveMode === 'harbor_town' && harborSailboatWaterKeys.has(tileKey)) {
+              tile.classList.add('harbor-town-water');
             }
             if (isWorldMap) {
               tile.classList.add(state.grid[rowIndex][colIndex] === 1 ? 'world-map-land' : 'world-map-water');
@@ -17926,6 +18349,16 @@
               moveEffect.style.setProperty('--unit-facing-angle', `${activeMoveTrailEffect.facingDegrees}deg`);
               tile.append(moveEffect);
             }
+            if (island?.isFortified) {
+              const fortDetail = document.createElement('div');
+              fortDetail.className = 'harbor-fort-detail';
+              tile.append(fortDetail);
+            }
+            if (island?.isHarborTown) {
+              const harborTownDetail = document.createElement('div');
+              harborTownDetail.className = 'harbor-town-detail';
+              tile.append(harborTownDetail);
+            }
             const activeHitEffect = activeHitEffects.get(tileKey);
             if (activeHitEffect) {
               const hitEffect = document.createElement('div');
@@ -17952,6 +18385,19 @@
               }
               tile.append(hitEffect);
             }
+            const tileSailboats = decorativeSailboatsByTile.get(tileKey) || [];
+            tileSailboats.forEach((sailboat, index) => {
+              const sailboatElement = document.createElement('div');
+              sailboatElement.className = 'decorative-sailboat';
+              sailboatElement.setAttribute('aria-hidden', 'true');
+              sailboatElement.style.setProperty('--sailboat-angle', `${sailboat.facingDegrees ?? 90}deg`);
+              sailboatElement.style.setProperty('--sailboat-x', `${42 + (index % 2) * 18}%`);
+              sailboatElement.style.setProperty('--sailboat-y', `${54 + (index % 3) * 9}%`);
+              const hull = document.createElement('div');
+              hull.className = 'decorative-sailboat-hull';
+              sailboatElement.append(hull);
+              tile.append(sailboatElement);
+            });
             tile.addEventListener('click', (event) => {
               event.stopPropagation();
               if (isSealTarget && selectionModel.selectedUnit && sealTargetKeys.size > 0) {
@@ -18041,7 +18487,13 @@
                 islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
                 islandMarker.textContent = isWorldMap
                   ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
-                  : ((island.isFrozen && !isArcticHillIsland(state, island)) ? 'ICE' : `I${island.value}`);
+                  : island.isRocky
+                    ? 'ROCK'
+                    : island.isHarborTown
+                      ? 'HARBOR'
+                      : island.isFortified
+                        ? 'FORT'
+                      : ((island.isFrozen && !isArcticHillIsland(state, island)) ? 'ICE' : `I${island.value}`);
                 if (island.owner) {
                   islandMarker.classList.add(getTeamClass(island.owner));
                 }
@@ -18390,7 +18842,7 @@
       }
 
       function getRemainingGauntletEnemyUnitCount(state) {
-        if (state.objectiveMode !== 'gauntlet') {
+        if (!isGauntletMode(state)) {
           return 0;
         }
         const enemyPlayers = new Set(state.gauntletEnemyPlayers || []);
@@ -18934,6 +19386,21 @@
             gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
             gauntletEnemyCounter.classList.remove('hidden');
           }
+        } else if (state.objectiveMode === 'harbor_town') {
+          const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
+          const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
+          const harborOwner = state.shipyards?.[0]?.player;
+          const friendlyHarbor = harborOwner && (state.gauntletFriendlyPlayers || [1]).some((player) => areOwnersAllied(state, harborOwner, player));
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = `Harbor Town - ${state.harborTownCaptured ? `Wave ${state.gauntletRound || 5} of 10` : 'Capture the Harbor'}`;
+          hillStatusLabel.textContent = state.harborTownCaptured
+            ? `${format}: ${remainingEnemies} enemy unit${remainingEnemies === 1 ? '' : 's'} remaining. Hold the town and survive waves 5-10.`
+            : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive waves 5-10. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;
+          if (gauntletEnemyCounter) {
+            gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
+            gauntletEnemyCounter.classList.remove('hidden');
+          }
         } else if (isZombieMode(state) && getZombiePlayersFromState(state).length > 0) {
           const zombiePlayers = getZombiePlayersFromState(state);
           hillStatusPanel.classList.add('visible');
@@ -18946,7 +19413,7 @@
           hillStatusTitle.textContent = 'King of the Hill';
           hillStatusLabel.textContent = 'No Hill in this match.';
         }
-        if (state.objectiveMode !== 'gauntlet' && gauntletEnemyCounter) {
+        if (!isGauntletMode(state) && gauntletEnemyCounter) {
           gauntletEnemyCounter.classList.add('hidden');
           gauntletEnemyCounter.textContent = '';
         }
@@ -19222,6 +19689,10 @@
 
       objectiveModeGauntletRadio.addEventListener('change', () => {
         if (objectiveModeGauntletRadio.checked) applyObjectiveMode('gauntlet');
+      });
+
+      objectiveModeHarborTownRadio.addEventListener('change', () => {
+        if (objectiveModeHarborTownRadio.checked) applyObjectiveMode('harbor_town');
       });
 
       gauntletStyleSelect.addEventListener('change', () => {
