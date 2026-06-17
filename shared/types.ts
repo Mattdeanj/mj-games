@@ -114,6 +114,7 @@ export interface GameState {
   gauntletFriendlyPlayers?: PlayerNumber[];
   gauntletEnemyPlayers?: PlayerNumber[];
   harborTownCaptured?: boolean;
+  harborTownRoundTurnCounts?: Partial<Record<PlayerNumber, number>>;
   zombiePlayer?: PlayerNumber | null;
   zombiePlayers?: PlayerNumber[];
   players: PlayerBankRecord;

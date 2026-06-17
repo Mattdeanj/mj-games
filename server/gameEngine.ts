@@ -97,6 +97,7 @@ export function cloneGameState(state: GameState): GameState {
     },
     shipyards: (state.shipyards ?? []).map((shipyard) => ({ ...shipyard })),
     decorativeSailboats: (state.decorativeSailboats ?? []).map((sailboat) => ({ ...sailboat })),
+    harborTownRoundTurnCounts: state.harborTownRoundTurnCounts ? { ...state.harborTownRoundTurnCounts } : undefined,
     teams: state.teams ? { ...state.teams } : undefined,
     seatModes: state.seatModes ? { ...state.seatModes } : undefined,
     droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
@@ -136,9 +137,13 @@ function getHarborTownSailboatWaterTiles(state: GameState): Array<{ row: number;
   harborCells.forEach((cell) => {
     [
       { row: cell.row - 1, col: cell.col },
+      { row: cell.row - 1, col: cell.col + 1 },
       { row: cell.row + 1, col: cell.col },
+      { row: cell.row + 1, col: cell.col - 1 },
       { row: cell.row, col: cell.col - 1 },
+      { row: cell.row + 1, col: cell.col + 1 },
       { row: cell.row, col: cell.col + 1 },
+      { row: cell.row - 1, col: cell.col - 1 },
     ].forEach((candidate) => {
       if (
         candidate.row >= 0 &&
@@ -376,6 +381,7 @@ function isGauntletShipType(type: UnitType): boolean {
 function getRandomGauntletSpawnTile(
   state: GameState,
   excludedTileKeys: Set<string> = new Set(),
+  preferredTiles: Array<{ row: number; col: number }> = [],
 ): { row: number; col: number } | null {
   const occupiedTiles = new Set(
     state.units
@@ -401,7 +407,14 @@ function getRandomGauntletSpawnTile(
     }
   }
 
-  const candidates = openWaterTiles.length > 0 ? openWaterTiles : waterTiles;
+  const preferredKeys = new Set(preferredTiles.map((tile) => `${tile.row},${tile.col}`));
+  const preferredOpenWaterTiles = openWaterTiles.filter((tile) => preferredKeys.has(`${tile.row},${tile.col}`));
+  const preferredWaterTiles = waterTiles.filter((tile) => preferredKeys.has(`${tile.row},${tile.col}`));
+  const candidates =
+    preferredOpenWaterTiles.length > 0 ? preferredOpenWaterTiles :
+    preferredWaterTiles.length > 0 ? preferredWaterTiles :
+    openWaterTiles.length > 0 ? openWaterTiles :
+    waterTiles;
   if (candidates.length === 0) {
     return null;
   }
@@ -409,8 +422,44 @@ function getRandomGauntletSpawnTile(
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function getGauntletSpawnTilesForWave(state: GameState, wave: UnitType[]): Array<{ row: number; col: number }> {
-  const firstTile = getRandomGauntletSpawnTile(state);
+function getHarborTownGuardSpawnTiles(state: GameState): Array<{ row: number; col: number }> {
+  if (state.objectiveMode !== 'harbor_town') {
+    return [];
+  }
+
+  const harborCells = state.islands
+    .filter((island) => island.isHarborTown)
+    .flatMap((island) => island.cells?.length ? island.cells : [{ row: island.row, col: island.col }]);
+  const candidates: Array<{ row: number; col: number; distance: number }> = [];
+  const seen = new Set<string>();
+
+  for (let row = 0; row < state.grid.length; row += 1) {
+    for (let col = 0; col < state.grid[row].length; col += 1) {
+      const key = `${row},${col}`;
+      if (state.grid[row][col] !== 0 || seen.has(key)) {
+        continue;
+      }
+      const distance = harborCells.reduce(
+        (best, cell) => Math.min(best, manhattanDistance(row, col, cell.row, cell.col)),
+        Number.POSITIVE_INFINITY,
+      );
+      if (distance <= 3) {
+        candidates.push({ row, col, distance });
+        seen.add(key);
+      }
+    }
+  }
+
+  return candidates
+    .sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col)
+    .map(({ row, col }) => ({ row, col }));
+}
+
+function getGauntletSpawnTilesForWave(state: GameState, wave: UnitType[], round = state.gauntletRound ?? 1): Array<{ row: number; col: number }> {
+  const preferredTiles = state.objectiveMode === 'harbor_town' && (round === 1 || round === 3)
+    ? getHarborTownGuardSpawnTiles(state)
+    : [];
+  const firstTile = getRandomGauntletSpawnTile(state, new Set(), preferredTiles);
   if (!firstTile) {
     return [];
   }
@@ -420,7 +469,7 @@ function getGauntletSpawnTilesForWave(state: GameState, wave: UnitType[]): Array
     return [firstTile];
   }
 
-  const secondTile = getRandomGauntletSpawnTile(state, new Set([`${firstTile.row},${firstTile.col}`]));
+  const secondTile = getRandomGauntletSpawnTile(state, new Set([`${firstTile.row},${firstTile.col}`]), preferredTiles);
   return secondTile ? [firstTile, secondTile] : [firstTile];
 }
 
@@ -440,7 +489,7 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
   }
   enemyPlayers.forEach((owner) => {
     const wave = GAUNTLET_WAVES[round - 1];
-    const spawnTiles = getGauntletSpawnTilesForWave(state, wave);
+    const spawnTiles = getGauntletSpawnTilesForWave(state, wave, round);
     if (spawnTiles.length === 0) {
       state.log.push(`THE GAUNTLET: Round ${round} could not deploy Player ${owner}'s wave because no water tile was available.`);
       return;
@@ -518,6 +567,9 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
     });
   });
   state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+  if (state.objectiveMode === 'harbor_town') {
+    state.harborTownRoundTurnCounts = {};
+  }
 }
 
 function updateHarborTownShipyardControl(state: GameState): void {

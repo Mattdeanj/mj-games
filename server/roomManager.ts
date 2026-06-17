@@ -1360,7 +1360,8 @@ export function createIslandLayout(
       ),
     );
     const randomIslands = createBalancedRandomIslandLayout(map, 'dense', random, { reservedKeys: specialKeys })
-      .filter((island) => !specialKeys.has(`${island.row},${island.col}`));
+      .filter((island) => !specialKeys.has(`${island.row},${island.col}`))
+      .map((island) => ({ ...island, isRocky: true }));
     return [...specialIslands, ...randomIslands];
   }
 
@@ -1574,6 +1575,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     piratePoints: { 1: 0, 2: 0, 3: 0, 4: 0 },
     flags: createFlagsForState(resolvedMapData, normalizedSettings, grid, islandLayout),
     harborTownCaptured: false,
+    harborTownRoundTurnCounts: {},
     shipyards: resolvedMapData.shipyards
       .filter((shipyard) => normalizedSettings.objectiveMode !== 'gauntlet' || !(gauntletEnemyPlayers ?? []).includes(shipyard.player))
       .map((shipyard) => ({ ...shipyard })),
@@ -1626,10 +1628,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
 
   if (normalizedSettings.objectiveMode === 'harbor_town') {
     const enemyOwner = state.gauntletEnemyPlayers?.[0] ?? 2;
-    const enemyHarbors = state.islands
-      .filter((island) => !island.isHarborTown && !island.isRocky)
-      .sort((a, b) => a.row - b.row || a.col - b.col)
-      .filter((_, index) => index % 2 === 0);
+    const enemyHarbors = state.islands.filter((island) => island.isFortified);
     enemyHarbors.forEach((island) => {
       island.owner = enemyOwner;
       island.hasDock = true;
@@ -3183,10 +3182,34 @@ export function attachRoomManager(io: SocketIOServer): void {
       const nextState = cloneGameState(room.state);
       const playerOrder = getConfiguredPlayersFromState(nextState);
       const currentIndex = playerOrder.indexOf(player);
-      const pendingGauntletRound =
+      let pendingGauntletRound =
         (nextState.objectiveMode === 'gauntlet' || nextState.objectiveMode === 'harbor_town') && typeof nextState.gauntletPendingRound === 'number'
           ? nextState.gauntletPendingRound
           : null;
+      if (
+        nextState.objectiveMode === 'harbor_town' &&
+        nextState.harborTownCaptured &&
+        !pendingGauntletRound
+      ) {
+        const currentRound = nextState.gauntletRound ?? 4;
+        if (currentRound < 5) {
+          pendingGauntletRound = 5;
+          nextState.gauntletPendingRound = 5;
+        } else {
+          const turnCounts = { ...(nextState.harborTownRoundTurnCounts ?? {}) };
+          turnCounts[player] = (turnCounts[player] ?? 0) + 1;
+          nextState.harborTownRoundTurnCounts = turnCounts;
+          const everyoneFinishedFiveTurns = playerOrder.every((playerNumber) => (turnCounts[playerNumber] ?? 0) >= 5);
+          if (everyoneFinishedFiveTurns) {
+            if (currentRound >= 10) {
+              nextState.winner = nextState.gauntletFriendlyPlayers?.[0] ?? 1;
+            } else {
+              pendingGauntletRound = currentRound + 1;
+              nextState.gauntletPendingRound = pendingGauntletRound;
+            }
+          }
+        }
+      }
       const nextPlayer = (() => {
         for (let offset = 1; offset <= playerOrder.length; offset += 1) {
           const candidate = playerOrder[(currentIndex + offset) % playerOrder.length] ?? 1;
@@ -3225,7 +3248,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.turn = nextPlayer === playerOrder[0] ? nextState.turn + 1 : nextState.turn;
       nextState.phase = 'action';
       nextState.log.push(`${getPlayerLabel(player)} ended their turn.`);
-      if (pendingGauntletRound) {
+      if (pendingGauntletRound && !nextState.winner) {
         nextState.gauntletRound = pendingGauntletRound;
         nextState.gauntletPendingRound = undefined;
         spawnGauntletWave(nextState, pendingGauntletRound);

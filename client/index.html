@@ -6695,6 +6695,7 @@
           piratePoints: createPlayerScoreRecord(playerNumbers, state.piratePoints),
           shipyards: (state.shipyards || []).map((shipyard) => ({ ...shipyard })),
           decorativeSailboats: (state.decorativeSailboats || []).map((sailboat) => ({ ...sailboat })),
+          harborTownRoundTurnCounts: state.harborTownRoundTurnCounts ? { ...state.harborTownRoundTurnCounts } : undefined,
           droppedResources: state.droppedResources.map((pile) => ({ ...pile })),
           grid: state.grid.map((row) => [...row]),
           log: [...state.log],
@@ -6713,9 +6714,13 @@
           .forEach((cell) => {
             [
               { row: cell.row - 1, col: cell.col },
+              { row: cell.row - 1, col: cell.col + 1 },
               { row: cell.row + 1, col: cell.col },
+              { row: cell.row + 1, col: cell.col - 1 },
               { row: cell.row, col: cell.col - 1 },
+              { row: cell.row + 1, col: cell.col + 1 },
               { row: cell.row, col: cell.col + 1 },
+              { row: cell.row - 1, col: cell.col - 1 },
             ].forEach((candidate) => {
               if (
                 candidate.row >= 0 &&
@@ -7353,7 +7358,8 @@
             ),
           );
           const randomIslands = createBalancedRandomIslandLayout(activeMapData, { density: 'dense', reservedKeys: specialKeys })
-            .filter((island) => !specialKeys.has(`${island.row},${island.col}`));
+            .filter((island) => !specialKeys.has(`${island.row},${island.col}`))
+            .map((island) => ({ ...island, isRocky: true }));
           return [...specialIslands, ...randomIslands];
         }
 
@@ -7469,6 +7475,7 @@
           zombiePlayer: zombiePlayers[0] || null,
           zombiePlayers,
           harborTownCaptured: false,
+          harborTownRoundTurnCounts: {},
           teamMode: isWaveObjective
             ? normalizeGameSetupSettings(settings).localTeamMode
             : getNormalizedLocalTeamMode(settings),
@@ -7544,9 +7551,7 @@
         if (state.objectiveMode === 'harbor_town') {
           const enemyOwner = state.gauntletEnemyPlayers?.[0] || 2;
           state.islands
-            .filter((island) => !island.isHarborTown && !island.isRocky)
-            .sort((a, b) => a.row - b.row || a.col - b.col)
-            .filter((_, index) => index % 2 === 0)
+            .filter((island) => island.isFortified)
             .forEach((island) => {
             island.owner = enemyOwner;
             island.hasDock = true;
@@ -10787,7 +10792,7 @@
         ].includes(type);
       }
 
-      function getRandomGauntletSpawnTile(state, excludedTileKeys = new Set()) {
+      function getRandomGauntletSpawnTile(state, excludedTileKeys = new Set(), preferredTiles = []) {
         const occupiedTiles = new Set(
           state.units
             .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
@@ -10812,18 +10817,58 @@
           }
         }
 
-        const candidates = openWaterTiles.length > 0 ? openWaterTiles : waterTiles;
+        const preferredKeys = new Set(preferredTiles.map((tile) => `${tile.row},${tile.col}`));
+        const preferredOpenWaterTiles = openWaterTiles.filter((tile) => preferredKeys.has(`${tile.row},${tile.col}`));
+        const preferredWaterTiles = waterTiles.filter((tile) => preferredKeys.has(`${tile.row},${tile.col}`));
+        const candidates = preferredOpenWaterTiles.length > 0
+          ? preferredOpenWaterTiles
+          : preferredWaterTiles.length > 0
+            ? preferredWaterTiles
+            : openWaterTiles.length > 0
+              ? openWaterTiles
+              : waterTiles;
         return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
       }
 
-      function getGauntletSpawnTilesForWave(state, wave) {
-        const firstTile = getRandomGauntletSpawnTile(state);
+      function getHarborTownGuardSpawnTiles(state) {
+        if (state.objectiveMode !== 'harbor_town') return [];
+        const harborCells = (state.islands || [])
+          .filter((island) => island.isHarborTown)
+          .flatMap((island) => island.cells?.length ? island.cells : [{ row: island.row, col: island.col }]);
+        const candidates = [];
+        const seen = new Set();
+
+        for (let row = 0; row < state.grid.length; row += 1) {
+          for (let col = 0; col < state.grid[row].length; col += 1) {
+            const key = `${row},${col}`;
+            if (state.grid[row][col] !== 0 || seen.has(key)) continue;
+            const distance = harborCells.reduce(
+              (best, cell) => Math.min(best, getDistance(row, col, cell.row, cell.col)),
+              Number.POSITIVE_INFINITY,
+            );
+            if (distance <= 3) {
+              candidates.push({ row, col, distance });
+              seen.add(key);
+            }
+          }
+        }
+
+        return candidates
+          .sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col)
+          .map(({ row, col }) => ({ row, col }));
+      }
+
+      function getGauntletSpawnTilesForWave(state, wave, round = state.gauntletRound || 1) {
+        const preferredTiles = state.objectiveMode === 'harbor_town' && (round === 1 || round === 3)
+          ? getHarborTownGuardSpawnTiles(state)
+          : [];
+        const firstTile = getRandomGauntletSpawnTile(state, new Set(), preferredTiles);
         if (!firstTile) return [];
 
         const shipCount = wave.filter(isGauntletShipType).length;
         if (shipCount <= 3) return [firstTile];
 
-        const secondTile = getRandomGauntletSpawnTile(state, new Set([`${firstTile.row},${firstTile.col}`]));
+        const secondTile = getRandomGauntletSpawnTile(state, new Set([`${firstTile.row},${firstTile.col}`]), preferredTiles);
         return secondTile ? [firstTile, secondTile] : [firstTile];
       }
 
@@ -10839,7 +10884,7 @@
         }
         (state.gauntletEnemyPlayers || []).forEach((owner) => {
           const wave = GAUNTLET_WAVES[round - 1];
-          const spawnTiles = getGauntletSpawnTilesForWave(state, wave);
+          const spawnTiles = getGauntletSpawnTilesForWave(state, wave, round);
           if (!spawnTiles.length) {
             state.log.push(`THE GAUNTLET: Round ${round} could not deploy Player ${owner}'s wave because no water tile was available.`);
             return;
@@ -10898,6 +10943,9 @@
           });
         });
         state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+        if (state.objectiveMode === 'harbor_town') {
+          state.harborTownRoundTurnCounts = {};
+        }
       }
 
       function updateHarborTownShipyardControl(state) {
@@ -14061,10 +14109,34 @@
         const player = currentGameState.activePlayer;
         const nextState = cloneGameState(currentGameState);
         const playerNumbers = getPlayerNumbersFromState(nextState);
-        const pendingGauntletRound =
+        let pendingGauntletRound =
           isGauntletMode(nextState) && typeof nextState.gauntletPendingRound === 'number'
             ? nextState.gauntletPendingRound
             : null;
+        if (
+          nextState.objectiveMode === 'harbor_town' &&
+          nextState.harborTownCaptured &&
+          !pendingGauntletRound
+        ) {
+          const currentRound = nextState.gauntletRound || 4;
+          if (currentRound < 5) {
+            pendingGauntletRound = 5;
+            nextState.gauntletPendingRound = 5;
+          } else {
+            const turnCounts = { ...(nextState.harborTownRoundTurnCounts || {}) };
+            turnCounts[player] = (turnCounts[player] || 0) + 1;
+            nextState.harborTownRoundTurnCounts = turnCounts;
+            const everyoneFinishedFiveTurns = playerNumbers.every((playerNumber) => (turnCounts[playerNumber] || 0) >= 5);
+            if (everyoneFinishedFiveTurns) {
+              if (currentRound >= 10) {
+                nextState.winner = nextState.gauntletFriendlyPlayers?.[0] || 1;
+              } else {
+                pendingGauntletRound = currentRound + 1;
+                nextState.gauntletPendingRound = pendingGauntletRound;
+              }
+            }
+          }
+        }
 
         const isPlayerStillInRotation = (state, playerNumber) => {
           if (pendingGauntletRound && state.gauntletEnemyPlayers?.includes(playerNumber)) {
@@ -14115,7 +14187,7 @@
           nextState.turn = nextPlayer === playerNumbers[0] ? nextState.turn + 1 : nextState.turn;
           nextState.phase = 'action';
           nextState.log.push(`Player ${player} ended their turn.`);
-          if (pendingGauntletRound) {
+          if (pendingGauntletRound && !nextState.winner) {
             nextState.gauntletRound = pendingGauntletRound;
             nextState.gauntletPendingRound = undefined;
             spawnGauntletWave(nextState, pendingGauntletRound);
@@ -18847,7 +18919,10 @@
         }
         const enemyPlayers = new Set(state.gauntletEnemyPlayers || []);
         return state.units.filter(
-          (unit) => enemyPlayers.has(unit.owner) && unit.hp > 0 && unit.type !== 'flag_bridge',
+          (unit) =>
+            enemyPlayers.has(unit.owner) &&
+            unit.hp > 0 &&
+            !['flag_bridge', 'dock', 'tower', 'mine', 'iceberg'].includes(unit.type),
         ).length;
       }
 
@@ -19391,11 +19466,16 @@
           const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
           const harborOwner = state.shipyards?.[0]?.player;
           const friendlyHarbor = harborOwner && (state.gauntletFriendlyPlayers || [1]).some((player) => areOwnersAllied(state, harborOwner, player));
+          const turnCounts = state.harborTownRoundTurnCounts || {};
+          const playerNumbers = getPlayerNumbersFromState(state);
+          const lowestCompletedTurns = playerNumbers.length > 0
+            ? Math.min(...playerNumbers.map((player) => turnCounts[player] || 0))
+            : 0;
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `Harbor Town - ${state.harborTownCaptured ? `Wave ${state.gauntletRound || 5} of 10` : 'Capture the Harbor'}`;
           hillStatusLabel.textContent = state.harborTownCaptured
-            ? `${format}: ${remainingEnemies} enemy unit${remainingEnemies === 1 ? '' : 's'} remaining. Hold the town and survive waves 5-10.`
+            ? `${format}: ${remainingEnemies} mobile enemy unit${remainingEnemies === 1 ? '' : 's'} on the map. Next wave after everyone completes 5 turns (${lowestCompletedTurns}/5).`
             : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive waves 5-10. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;
           if (gauntletEnemyCounter) {
             gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
