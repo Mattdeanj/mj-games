@@ -436,6 +436,16 @@
         color: var(--muted);
       }
 
+      .setup-section-disabled {
+        opacity: 0.45;
+        filter: grayscale(0.35);
+      }
+
+      .setup-section-disabled .layout-option,
+      .setup-section-disabled .settings-choice-divider {
+        cursor: not-allowed;
+      }
+
       .custom-layout-controls {
         display: none;
         align-items: center;
@@ -3572,11 +3582,12 @@
                       <select id="zombie-player-select" style="min-width:220px;"></select>
                     </label>
                   </div>
-                  <div class="settings-choice-divider">
-                    <strong>Step 2: Choose a Map</strong>
-                    <span>This decides the battlefield layout and what the board looks like.</span>
-                  </div>
-                  <div class="layout-option-list">
+                  <div id="map-choice-section">
+                    <div class="settings-choice-divider">
+                      <strong>Step 2: Choose a Map</strong>
+                      <span id="map-choice-helper">This decides the battlefield layout and what the board looks like.</span>
+                    </div>
+                    <div class="layout-option-list">
                     <label class="layout-option" for="board-layout-random">
                       <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
                       <span class="layout-option-copy">
@@ -3665,6 +3676,7 @@
                         <small>Place each island yourself before the match starts.</small>
                       </span>
                     </label>
+                    </div>
                   </div>
                   <div class="settings-choice-divider">
                     <strong>Weather</strong>
@@ -4481,6 +4493,8 @@
       const weatherModeClearRadio = document.getElementById('weather-mode-clear');
       const weatherModeFoggyRadio = document.getElementById('weather-mode-foggy');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
+      const mapChoiceSection = document.getElementById('map-choice-section');
+      const mapChoiceHelper = document.getElementById('map-choice-helper');
       const localPlayerCount2Radio = document.getElementById('local-player-count-2');
       const localPlayerCount3Radio = document.getElementById('local-player-count-3');
       const localPlayerCount4Radio = document.getElementById('local-player-count-4');
@@ -6324,6 +6338,7 @@
         if (boardLayoutDefaultRadio) {
           boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
         }
+        const harborTownMapLocked = gameSetupSettings.objectiveMode === 'harbor_town';
         boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
         boardLayoutArcticRadio.checked = gameSetupSettings.boardLayoutMode === 'arctic';
         boardLayoutStraitRadio.checked = gameSetupSettings.boardLayoutMode === 'strait';
@@ -6335,17 +6350,42 @@
         arcticDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
         arcticDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
         arcticDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
-        islandDensityScarceRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
-        islandDensityNormalRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
-        islandDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'random';
-        arcticDensityScarceRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
-        arcticDensityNormalRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
-        arcticDensityDenseRadio.disabled = gameSetupSettings.boardLayoutMode !== 'arctic';
+        islandDensityScarceRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityNormalRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'random';
+        islandDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'random';
+        arcticDensityScarceRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticDensityNormalRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
+        arcticDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy';
         weatherModeFoggyRadio.checked = gameSetupSettings.weatherMode === 'foggy';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
+        [
+          boardLayoutDefaultRadio,
+          boardLayoutRandomRadio,
+          boardLayoutArcticRadio,
+          boardLayoutStraitRadio,
+          boardLayoutWorldMapRadio,
+          boardLayoutOpenOceanRadio,
+          boardLayoutCustomRadio,
+        ].filter(Boolean).forEach((radio) => {
+          radio.disabled = harborTownMapLocked;
+          const option = radio.closest('.layout-option');
+          if (option) {
+            option.title = harborTownMapLocked ? 'Harbor Town uses its own dedicated map.' : '';
+          }
+        });
+        if (mapChoiceSection) {
+          mapChoiceSection.classList.toggle('setup-section-disabled', harborTownMapLocked);
+          mapChoiceSection.setAttribute('aria-disabled', harborTownMapLocked ? 'true' : 'false');
+          mapChoiceSection.title = harborTownMapLocked ? 'Harbor Town uses its own dedicated map.' : '';
+        }
+        if (mapChoiceHelper) {
+          mapChoiceHelper.textContent = harborTownMapLocked
+            ? 'Harbor Town uses its own dedicated map, so this step is locked.'
+            : 'This decides the battlefield layout and what the board looks like.';
+        }
         objectiveModeStandardRadio.checked =
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
           gameSetupSettings.objectiveMode !== 'king_of_hill' &&
