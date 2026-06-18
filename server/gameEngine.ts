@@ -4081,6 +4081,13 @@ export function captureIsland(
     return nextState;
   }
 
+  if (island.isHarborTown) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): Harbor Town tiles cannot hold harbors or towers.`,
+    );
+    return nextState;
+  }
+
   // Step 1: Tower must be destroyed first via normal combat
   const towerOnIsland = nextState.units.some(
     (u) => u.type === 'tower' && u.row === island.row && u.col === island.col,

@@ -1331,65 +1331,85 @@
       }
 
       .tile.harbor-fort-island {
-        --tile-base-background:
-          radial-gradient(circle at 18% 78%, rgba(41, 31, 25, 0.8) 0 10%, transparent 11%),
-          radial-gradient(circle at 82% 20%, rgba(236, 215, 175, 0.46) 0 9%, transparent 10%),
-          linear-gradient(135deg, rgba(37, 35, 34, 0.92), rgba(116, 91, 67, 0.96) 38%, rgba(222, 183, 123, 0.9) 62%, rgba(61, 58, 52, 0.94));
-        background:
-          repeating-linear-gradient(0deg, rgba(255,255,255,0.16) 0 2px, transparent 2px 12px),
-          repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 2px, transparent 2px 15px),
-          var(--tile-base-background) !important;
-        border-color: rgba(67, 50, 38, 0.85);
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town-fort.jpeg") center / cover no-repeat;
+        background: var(--tile-base-background) !important;
+        border-color: rgba(36, 31, 24, 0.9);
+        border-radius: 18px;
         box-shadow:
-          inset 0 0 0 3px rgba(245, 226, 184, 0.38),
-          inset 0 -12px 18px rgba(30, 22, 18, 0.42),
-          0 8px 18px rgba(36, 24, 16, 0.2);
+          inset 0 0 0 3px rgba(255, 255, 255, 0.15),
+          inset 0 0 0 8px rgba(20, 17, 13, 0.34),
+          0 10px 20px rgba(36, 24, 16, 0.26);
       }
 
       .tile.harbor-town-island {
-        --tile-base-background:
-          radial-gradient(circle at 18% 82%, rgba(236, 247, 255, 0.95) 0 7%, transparent 8%),
-          radial-gradient(circle at 76% 24%, rgba(255, 214, 154, 0.5) 0 12%, transparent 13%),
-          linear-gradient(180deg, #f7d7a6 0 24%, #b85f44 25% 48%, #f8f1dd 49% 68%, #6f8f8e 69% 100%);
-        background:
-          linear-gradient(90deg, transparent 0 11%, rgba(255,255,255,0.86) 12% 20%, transparent 21% 36%, rgba(255,255,255,0.9) 37% 47%, transparent 48% 63%, rgba(255,255,255,0.84) 64% 73%, transparent 74% 100%),
-          repeating-linear-gradient(0deg, rgba(91, 55, 38, 0.14) 0 2px, transparent 2px 12px),
-          var(--tile-base-background) !important;
-        border-color: rgba(147, 89, 58, 0.85);
+        --tile-base-background: linear-gradient(180deg, #f7d7a6 0%, #6f8f8e 100%);
+        background: var(--tile-base-background) !important;
+        background-position: center !important;
+        background-size: cover !important;
+        background-repeat: no-repeat !important;
+        border-color: rgba(48, 36, 26, 0.88);
+        border-radius: 18px;
         box-shadow:
-          inset 0 0 0 3px rgba(255, 250, 230, 0.42),
-          inset 0 -10px 16px rgba(78, 105, 105, 0.32),
-          0 8px 18px rgba(36, 24, 16, 0.16);
+          inset 0 0 0 3px rgba(255, 255, 255, 0.12),
+          inset 0 0 0 8px rgba(32, 24, 17, 0.28),
+          0 10px 20px rgba(36, 24, 16, 0.22);
+      }
+
+      .tile.harbor-town-e5 {
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town/e5.jpg") center / cover no-repeat;
+      }
+
+      .tile.harbor-town-e6 {
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town/e6.jpg") center / cover no-repeat;
+      }
+
+      .tile.harbor-town-e7 {
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town/e7.jpg") center / cover no-repeat;
+      }
+
+      .tile.harbor-town-f5 {
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town/f5.jpg") center / cover no-repeat;
+      }
+
+      .tile.harbor-town-f7 {
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town/f7.jpg") center / cover no-repeat;
+      }
+
+      .tile.harbor-town-island .tile-top strong {
+        display: none;
+      }
+
+      .tile.harbor-town-f5::after,
+      .tile.harbor-town-f7::after {
+        position: absolute;
+        left: 8px;
+        top: 6px;
+        z-index: 3;
+        color: rgba(16, 36, 58, 0.75);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        line-height: 1;
+        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+        pointer-events: none;
+      }
+
+      .tile.harbor-town-f5::after {
+        content: 'F5';
+      }
+
+      .tile.harbor-town-f7::after {
+        content: 'F7';
       }
 
       .harbor-fort-detail {
-        position: absolute;
-        inset: 9px 10px auto 10px;
-        height: 18px;
-        border-radius: 5px 5px 2px 2px;
-        background:
-          repeating-linear-gradient(90deg, rgba(30, 27, 24, 0.78) 0 7px, transparent 7px 14px),
-          linear-gradient(180deg, rgba(232, 216, 184, 0.9), rgba(112, 88, 64, 0.96));
-        box-shadow: 0 3px 0 rgba(42, 33, 27, 0.7);
+        display: none;
         pointer-events: none;
-        z-index: 1;
       }
 
       .harbor-town-detail {
-        position: absolute;
-        inset: auto 8px 8px 8px;
-        height: 21px;
-        border-radius: 3px;
-        background:
-          radial-gradient(circle at 15% 70%, rgba(255,255,255,0.96) 0 7%, transparent 8%),
-          radial-gradient(circle at 82% 42%, rgba(255,255,255,0.96) 0 8%, transparent 9%),
-          linear-gradient(90deg, rgba(96, 56, 32, 0.9) 0 12%, transparent 13% 72%, rgba(96, 56, 32, 0.85) 73% 100%),
-          linear-gradient(180deg, rgba(247, 241, 223, 0.96), rgba(185, 111, 76, 0.92));
-        box-shadow:
-          0 -8px 0 -5px rgba(255, 255, 255, 0.9),
-          0 3px 0 rgba(80, 54, 35, 0.42);
+        display: none;
         pointer-events: none;
-        z-index: 1;
       }
 
       .harbor-town-water {
@@ -1447,17 +1467,14 @@
       }
 
       .tile.rocky-island {
-        --tile-base-background:
-          radial-gradient(circle at 25% 30%, rgba(216, 202, 178, 0.18) 0 8%, transparent 9%),
-          radial-gradient(circle at 72% 70%, rgba(18, 20, 22, 0.5) 0 12%, transparent 13%),
-          linear-gradient(145deg, #514942, #2f3435 48%, #171b1f 100%);
-        background:
-          repeating-linear-gradient(135deg, rgba(255,255,255,0.08) 0 3px, transparent 3px 13px),
-          var(--tile-base-background) !important;
-        border-color: rgba(20, 24, 27, 0.82);
+        --tile-base-background: url("__APP_BASE_PATH__/client/assets/terrain/harbor-town-rock.jpeg") center / cover no-repeat;
+        background: var(--tile-base-background) !important;
+        border-color: rgba(15, 24, 31, 0.9);
+        border-radius: 18px;
         box-shadow:
-          inset 0 0 0 2px rgba(255, 255, 255, 0.08),
-          inset 0 -14px 18px rgba(0, 0, 0, 0.38);
+          inset 0 0 0 3px rgba(255, 255, 255, 0.12),
+          inset 0 0 0 8px rgba(12, 22, 30, 0.36),
+          0 10px 20px rgba(12, 22, 30, 0.24);
       }
 
       .tile.selected {
@@ -10134,7 +10151,7 @@
         }
 
         return state.islands.filter((island) => {
-          if (island.isFrozen || island.isRocky) {
+          if (island.isFrozen || island.isRocky || island.isHarborTown) {
             return false;
           }
 
@@ -13922,6 +13939,11 @@
             return;
           }
 
+          if (island.isHarborTown) {
+            showToast('Harbor Town tiles cannot hold harbors or towers.');
+            return;
+          }
+
           if ((structureType === 'dock' && island.hasDock) || (structureType === 'tower' && island.hasTower)) {
             showToast(`That island already has a ${structureType}.`);
             return;
@@ -14039,6 +14061,11 @@
 
           if (island.isRocky) {
             showToast('Rocky harbor approaches cannot hold new structures.');
+            return;
+          }
+
+          if (island.isHarborTown) {
+            showToast('Harbor Town tiles cannot hold harbors or towers.');
             return;
           }
 
@@ -17547,6 +17574,7 @@
           (island) =>
             island.owner === localPlayerNumber &&
             !island.isRocky &&
+            !island.isHarborTown &&
             !(island.isFrozen && !isArcticHillIsland(state, island)),
         );
         const structureButtons = [];
@@ -18344,6 +18372,17 @@
             }
             if (island?.isHarborTown) {
               tile.classList.add('harbor-town-island');
+              const harborTownTileClassByKey = {
+                '4,4': 'harbor-town-e5',
+                '4,5': 'harbor-town-e6',
+                '4,6': 'harbor-town-e7',
+                '5,4': 'harbor-town-f5',
+                '5,6': 'harbor-town-f7',
+              };
+              const harborTownTileClass = harborTownTileClassByKey[tileKey];
+              if (harborTownTileClass) {
+                tile.classList.add(harborTownTileClass);
+              }
             }
             if (island?.isRocky) {
               tile.classList.add('rocky-island');
@@ -18553,7 +18592,11 @@
             }
 
             if (island) {
-              const shouldShowTerritoryMarker = !isWorldMap || (island.row === rowIndex && island.col === colIndex);
+              const shouldShowTerritoryMarker =
+                (!isWorldMap || (island.row === rowIndex && island.col === colIndex)) &&
+                !island.isRocky &&
+                !island.isFortified &&
+                !island.isHarborTown;
               if (shouldShowTerritoryMarker) {
                 const islandMarker = document.createElement('span');
                 islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;

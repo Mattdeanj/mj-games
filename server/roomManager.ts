@@ -2559,6 +2559,11 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
+        if (island.isHarborTown) {
+          emitGameError(socket, 'Harbor Town tiles cannot hold harbors or towers.');
+          return;
+        }
+
         if (payload.structureType === 'dock' && island.hasDock) {
           emitGameError(socket, 'That island already has a dock.');
           return;
