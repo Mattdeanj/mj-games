@@ -1490,7 +1490,7 @@
       .tile.selected {
         background:
           linear-gradient(0deg, rgba(240, 200, 76, 0.42), rgba(240, 200, 76, 0.42)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(240, 200, 76, 0.95);
       }
 
@@ -1501,42 +1501,42 @@
       .tile.move-target {
         background:
           linear-gradient(0deg, rgba(240, 200, 76, 0.34), rgba(240, 200, 76, 0.34)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(240, 200, 76, 0.95);
       }
 
       .tile.attack-target {
         background:
           linear-gradient(0deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.26)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(255, 255, 255, 0.92);
       }
 
       .tile.capturable-team-black {
         background:
           linear-gradient(0deg, rgba(16, 16, 16, 0.44), rgba(16, 16, 16, 0.44)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(16, 16, 16, 0.95);
       }
 
       .tile.capturable-team-grey {
         background:
           linear-gradient(0deg, rgba(128, 128, 128, 0.44), rgba(128, 128, 128, 0.44)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(128, 128, 128, 0.95);
       }
 
       .tile.capturable-team-green {
         background:
           linear-gradient(0deg, rgba(31, 133, 76, 0.44), rgba(31, 133, 76, 0.44)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(31, 133, 76, 0.95);
       }
 
       .tile.capturable-team-red {
         background:
           linear-gradient(0deg, rgba(174, 45, 45, 0.44), rgba(174, 45, 45, 0.44)),
-          var(--tile-base-background);
+          var(--tile-base-background) !important;
         border-color: rgba(174, 45, 45, 0.95);
       }
 
@@ -3137,10 +3137,54 @@
         animation: gauntlet-round-reveal 2.4s ease-in-out forwards;
       }
 
+      .gauntlet-round-banner.final-boss-fight {
+        color: #fff7ed;
+        font-size: clamp(2.6rem, 9vw, 7rem);
+        text-shadow:
+          0 5px 0 #7f1d1d,
+          0 0 18px rgba(255, 184, 77, 0.98),
+          0 0 40px rgba(239, 68, 68, 0.95),
+          0 0 70px rgba(154, 52, 18, 0.92);
+        background:
+          radial-gradient(circle at 50% 62%, rgba(255, 220, 120, 0.38), transparent 28%),
+          linear-gradient(0deg, rgba(127, 29, 29, 0.92), rgba(154, 52, 18, 0.36) 46%, rgba(10, 28, 48, 0.82));
+      }
+
+      .gauntlet-round-banner.final-boss-fight::before,
+      .gauntlet-round-banner.final-boss-fight::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: 42%;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse at 8% 100%, rgba(255, 199, 89, 0.92) 0 10%, transparent 22%),
+          radial-gradient(ellipse at 21% 100%, rgba(239, 68, 68, 0.9) 0 13%, transparent 28%),
+          radial-gradient(ellipse at 34% 100%, rgba(255, 237, 163, 0.9) 0 9%, transparent 24%),
+          radial-gradient(ellipse at 47% 100%, rgba(249, 115, 22, 0.95) 0 15%, transparent 31%),
+          radial-gradient(ellipse at 62% 100%, rgba(255, 214, 102, 0.9) 0 11%, transparent 26%),
+          radial-gradient(ellipse at 76% 100%, rgba(220, 38, 38, 0.92) 0 14%, transparent 30%),
+          radial-gradient(ellipse at 91% 100%, rgba(255, 237, 163, 0.88) 0 10%, transparent 25%);
+        filter: blur(1px);
+        animation: final-boss-flames 760ms ease-in-out infinite alternate;
+      }
+
+      .gauntlet-round-banner.final-boss-fight::after {
+        height: 32%;
+        opacity: 0.75;
+        transform: scaleX(-1);
+        animation-delay: 180ms;
+      }
+
       @keyframes gauntlet-round-reveal {
         0% { opacity: 0; transform: scale(0.45); }
         22%, 72% { opacity: 1; transform: scale(1); }
         100% { opacity: 0; transform: scale(1.16); }
+      }
+
+      @keyframes final-boss-flames {
+        0% { transform: translateY(4%) scaleY(0.94); opacity: 0.82; }
+        100% { transform: translateY(-4%) scaleY(1.08); opacity: 1; }
       }
 
       .report-banner.visible {
@@ -7048,6 +7092,39 @@
         return state?.objectiveMode === 'harbor_town';
       }
 
+      function getHarborTownDisplayRound(state) {
+        if (!isHarborTownMode(state) || !state.harborTownCaptured) {
+          return null;
+        }
+        return Math.max(1, (state.gauntletRound || 5) - 4);
+      }
+
+      function isHarborTownFinalBossFight(state) {
+        return isHarborTownMode(state) && state.harborTownCaptured && (state.gauntletRound || 0) >= 10;
+      }
+
+      function getWaveBannerText(state) {
+        const roundWords = ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN'];
+        if (isHarborTownMode(state)) {
+          if (isHarborTownFinalBossFight(state)) {
+            return 'FINAL BOSS FIGHT';
+          }
+          const harborRound = getHarborTownDisplayRound(state);
+          if (!harborRound) {
+            return 'TAKE HARBOR TOWN';
+          }
+          return `ROUND ${roundWords[harborRound] || harborRound}`;
+        }
+        return `ROUND ${roundWords[state.gauntletRound] || state.gauntletRound}`;
+      }
+
+      function getWaveLogLabel(state, round) {
+        if (isHarborTownMode(state)) {
+          return round >= 10 ? 'HARBOR TOWN: Final boss fight' : round < 5 ? 'HARBOR TOWN: Harbor guard' : `HARBOR TOWN: Round ${round - 4}`;
+        }
+        return `THE GAUNTLET: Round ${round}`;
+      }
+
       function getZombiePlayersFromState(state) {
         if (!isZombieMode(state)) {
           return [];
@@ -7765,7 +7842,10 @@
           lastAnnouncedGauntletRound = currentGameState.gauntletRound;
           const banner = document.createElement('div');
           banner.className = 'gauntlet-round-banner';
-          banner.textContent = `ROUND ${['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN'][currentGameState.gauntletRound] || currentGameState.gauntletRound}`;
+          if (isHarborTownFinalBossFight(currentGameState)) {
+            banner.classList.add('final-boss-fight');
+          }
+          banner.textContent = getWaveBannerText(currentGameState);
           document.body.append(banner);
           window.setTimeout(() => banner.remove(), 2500);
         }
@@ -10939,11 +11019,12 @@
         if (state.objectiveMode === 'gauntlet') {
           state.shipyards = (state.shipyards || []).filter((shipyard) => !(state.gauntletEnemyPlayers || []).includes(shipyard.player));
         }
+        const waveLabel = getWaveLogLabel(state, round);
         (state.gauntletEnemyPlayers || []).forEach((owner) => {
           const wave = GAUNTLET_WAVES[round - 1];
           const spawnTiles = getGauntletSpawnTilesForWave(state, wave, round);
           if (!spawnTiles.length) {
-            state.log.push(`THE GAUNTLET: Round ${round} could not deploy Player ${owner}'s wave because no water tile was available.`);
+            state.log.push(`${waveLabel} could not deploy Player ${owner}'s wave because no water tile was available.`);
             return;
           }
           const created = new Map();
@@ -10999,7 +11080,7 @@
             if (host) syncCarriedUnitToHost(unit, host);
           });
         });
-        state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+        state.log.push(`${waveLabel} enemy wave deployed.`);
         if (state.objectiveMode === 'harbor_town') {
           state.harborTownRoundTurnCounts = {};
         }
@@ -16683,15 +16764,16 @@
               return;
             }
 
-            if (exceedsCapacity) {
-              return;
-            }
-
             if (units.length === 1 && !canMarineOccupyDestination(units[0], state, nextRow, nextCol)) {
               return;
             }
 
             if ((groupHasFlagCarrier && occupancy.friendlyOccupants.length > 0) || tileHasFlagCarrier) {
+              return;
+            }
+
+            if (exceedsCapacity) {
+              queue.push({ row: nextRow, col: nextCol, distance: newDistance });
               return;
             }
 
@@ -19609,6 +19691,10 @@
         } else if (state.objectiveMode === 'harbor_town') {
           const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
           const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
+          const harborDisplayRound = getHarborTownDisplayRound(state);
+          const harborRoundLabel = isHarborTownFinalBossFight(state)
+            ? 'Final Boss Fight'
+            : (harborDisplayRound ? `Round ${harborDisplayRound} of 6` : 'Take Harbor Town');
           const harborOwner = state.shipyards?.[0]?.player;
           const friendlyHarbor = harborOwner && (state.gauntletFriendlyPlayers || [1]).some((player) => areOwnersAllied(state, harborOwner, player));
           const turnCounts = state.harborTownRoundTurnCounts || {};
@@ -19618,10 +19704,10 @@
             : 0;
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
-          hillStatusTitle.textContent = `Harbor Town - ${state.harborTownCaptured ? `Wave ${state.gauntletRound || 5} of 10` : 'Capture the Harbor'}`;
+          hillStatusTitle.textContent = `Harbor Town - ${harborRoundLabel}`;
           hillStatusLabel.textContent = state.harborTownCaptured
             ? `${format}: ${remainingEnemies} mobile enemy unit${remainingEnemies === 1 ? '' : 's'} on the map. Next wave after everyone completes 5 turns (${lowestCompletedTurns}/5).`
-            : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive waves 5-10. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;
+            : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive 6 Harbor Town rounds. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;
           if (gauntletEnemyCounter) {
             gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
             gauntletEnemyCounter.classList.remove('hidden');

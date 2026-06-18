@@ -500,6 +500,42 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(canUnitEndOnTile(convoy, 4, 1, state), false);
   });
 
+  it('single ships can pass through a full friendly tile but cannot stop there', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 1 }),
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 1 }),
+        makeUnit({ id: 'p1-frigate-0', type: 'frigate', owner: 1, row: 4, col: 1 }),
+      ],
+    });
+
+    const destroyer = state.units[0];
+    const moves = getValidMoves(destroyer, state);
+
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 1));
+    assert.ok(moves.some(([row, col]) => row === 4 && col === 2));
+    assert.strictEqual(canUnitEndOnTile(destroyer, 4, 1, state), false);
+  });
+
+  it('convoys can pass through a full friendly tile but cannot stop there', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 1 }),
+        makeUnit({ id: 'p1-frigate-0', type: 'frigate', owner: 1, row: 4, col: 1 }),
+      ],
+    });
+
+    const convoy = state.units.slice(0, 2);
+    const moves = getValidMoves(convoy, state);
+
+    assert.ok(!moves.some(([row, col]) => row === 4 && col === 1));
+    assert.ok(moves.some(([row, col]) => row === 4 && col === 2));
+    assert.strictEqual(canUnitEndOnTile(convoy, 4, 1, state), false);
+  });
+
   it('movement off-grid is rejected', () => {
     const state = makeEmptyState({
       units: [makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 0, col: 0 })],

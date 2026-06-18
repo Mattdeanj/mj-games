@@ -638,15 +638,16 @@
           continue;
         }
 
-        if (exceedsFriendlyCapacity) {
-          continue;
-        }
-
         if (group.length === 1 && !canMarineOccupyDestination(group[0], nextRow, nextCol, state, unitRules)) {
           continue;
         }
 
         if ((groupHasFlagCarrier && occupancy.friendlyOccupants.length > 0) || tileHasFlagCarrier) {
+          continue;
+        }
+
+        if (exceedsFriendlyCapacity) {
+          queue.push({ row: nextRow, col: nextCol, distance: newDistance });
           continue;
         }
 

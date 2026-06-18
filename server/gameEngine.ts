@@ -487,11 +487,14 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
   if (state.objectiveMode === 'gauntlet') {
     state.shipyards = (state.shipyards ?? []).filter((shipyard) => !enemyPlayers.includes(shipyard.player));
   }
+  const waveLabel = state.objectiveMode === 'harbor_town'
+    ? (round >= 10 ? 'HARBOR TOWN: Final boss fight' : round < 5 ? 'HARBOR TOWN: Harbor guard' : `HARBOR TOWN: Round ${round - 4}`)
+    : `THE GAUNTLET: Round ${round}`;
   enemyPlayers.forEach((owner) => {
     const wave = GAUNTLET_WAVES[round - 1];
     const spawnTiles = getGauntletSpawnTilesForWave(state, wave, round);
     if (spawnTiles.length === 0) {
-      state.log.push(`THE GAUNTLET: Round ${round} could not deploy Player ${owner}'s wave because no water tile was available.`);
+      state.log.push(`${waveLabel} could not deploy Player ${owner}'s wave because no water tile was available.`);
       return;
     }
 
@@ -566,7 +569,7 @@ export function spawnGauntletWave(state: GameState, round = state.gauntletRound 
       }
     });
   });
-  state.log.push(`THE GAUNTLET: Round ${round} enemy wave deployed.`);
+  state.log.push(`${waveLabel} enemy wave deployed.`);
   if (state.objectiveMode === 'harbor_town') {
     state.harborTownRoundTurnCounts = {};
   }
