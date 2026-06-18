@@ -14468,9 +14468,36 @@
         );
       }
 
+      function getCpuEnemyPlayers(state, player) {
+        return getPlayerNumbersFromState(state).filter((candidate) => !areOwnersAllied(state, candidate, player));
+      }
+
+      function getCpuPrimaryEnemyPlayer(state, player) {
+        const enemies = getCpuEnemyPlayers(state, player);
+        return enemies[0] || (player === 1 ? 2 : 1);
+      }
+
+      function isCpuEnemyOwner(state, owner, player) {
+        return !areOwnersAllied(state, owner, player);
+      }
+
+      function getCpuHarborTownShipyard(state) {
+        if (state?.objectiveMode !== 'harbor_town') {
+          return null;
+        }
+        return state.shipyards?.[0] || null;
+      }
+
+      function isCpuHarborTownFriendlyPlayer(state, player) {
+        if (state?.objectiveMode !== 'harbor_town') {
+          return false;
+        }
+        return (state.gauntletFriendlyPlayers || [1]).some((friendlyPlayer) => areOwnersAllied(state, friendlyPlayer, player));
+      }
+
       function getCpuEnemyThreatCountAtTile(state, player, row, col) {
         return state.units.filter((unit) => {
-          if (unit.owner === player || unit.dockedOnCarrierId || unit.transportedByUnitId) {
+          if (areOwnersAllied(state, unit.owner, player) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
             return false;
           }
 
@@ -14479,7 +14506,7 @@
       }
 
       function getCpuBestCarrierTarget(state, player) {
-        const enemyCarriers = state.units.filter((unit) => unit.owner !== player && unit.type === 'carrier');
+        const enemyCarriers = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.type === 'carrier');
         if (enemyCarriers.length === 0) {
           return null;
         }
@@ -14587,7 +14614,7 @@
       }
 
       function getCpuIslandTarget(state, player) {
-        const islands = state.islands.filter((island) => island.owner !== player);
+        const islands = state.islands.filter((island) => !island.owner || !areOwnersAllied(state, island.owner, player));
         if (islands.length === 0) {
           return null;
         }
@@ -14598,12 +14625,12 @@
           const aDistance = ownShipyard ? getDistance(ownShipyard.row, ownShipyard.col, a.row, a.col) : 0;
           const bDistance = ownShipyard ? getDistance(ownShipyard.row, ownShipyard.col, b.row, b.col) : 0;
           const aScore =
-            (a.owner && a.owner !== player ? 40 : 0) +
+            (a.owner && !areOwnersAllied(state, a.owner, player) ? 40 : 0) +
             (a.value >= 3 ? 240 : a.value === 2 ? 150 : 10) +
             (a.hasDock ? 30 : 0) -
             aDistance * (a.value >= 2 ? 10 : 18);
           const bScore =
-            (b.owner && b.owner !== player ? 40 : 0) +
+            (b.owner && !areOwnersAllied(state, b.owner, player) ? 40 : 0) +
             (b.value >= 3 ? 240 : b.value === 2 ? 150 : 10) +
             (b.hasDock ? 30 : 0) -
             bDistance * (b.value >= 2 ? 10 : 18);
@@ -14629,7 +14656,7 @@
         const distanceFromShipyard = ownShipyard ? getDistance(ownShipyard.row, ownShipyard.col, island.row, island.col) : 0;
         let score = (island.value >= 3 ? 220 : island.value === 2 ? 140 : 12) + (island.storedResources || 0) * 10;
 
-        if (island.owner && island.owner !== player) {
+        if (island.owner && !areOwnersAllied(state, island.owner, player)) {
           score += 34;
         }
 
@@ -14672,10 +14699,10 @@
 
         const scored = anchors.map((unit) => {
           const localDestroyers = getTileUnits(state, unit.row, unit.col).filter(
-            (candidate) => candidate.owner === player && candidate.type === 'destroyer',
+            (candidate) => areOwnersAllied(state, candidate.owner, player) && candidate.type === 'destroyer',
           ).length;
           const nearbyThreat = state.units.filter((candidate) => {
-            if (candidate.owner === player || candidate.dockedOnCarrierId || candidate.transportedByUnitId) {
+            if (areOwnersAllied(state, candidate.owner, player) || candidate.dockedOnCarrierId || candidate.transportedByUnitId) {
               return false;
             }
 
@@ -14709,10 +14736,10 @@
 
         const scored = carriers.map((carrier) => {
           const destroyersOnTile = getTileUnits(state, carrier.row, carrier.col).filter(
-            (unit) => unit.owner === player && unit.type === 'destroyer',
+            (unit) => areOwnersAllied(state, unit.owner, player) && unit.type === 'destroyer',
           ).length;
           const nearbyThreat = state.units.filter((candidate) => {
-            if (candidate.owner === player || candidate.dockedOnCarrierId || candidate.transportedByUnitId) {
+            if (areOwnersAllied(state, candidate.owner, player) || candidate.dockedOnCarrierId || candidate.transportedByUnitId) {
               return false;
             }
 
@@ -14730,7 +14757,7 @@
       }
 
       function getCpuEnemyFlag(state, player) {
-        return (state.flags || []).find((flag) => flag.owner !== player) || null;
+        return (state.flags || []).find((flag) => !areOwnersAllied(state, flag.owner, player)) || null;
       }
 
       function getCpuOwnFlag(state, player) {
@@ -14751,7 +14778,7 @@
         const ownShipyard = getCpuHomeShipyard(state, player);
         const enemySurfaceUnits = state.units.filter(
           (unit) =>
-            unit.owner !== player &&
+            !areOwnersAllied(state, unit.owner, player) &&
             !isPirateOwner(unit.owner, unit.type) &&
             !isNeutralOwner(unit.owner, unit.type) &&
             !unit.isAircraft &&
@@ -14763,7 +14790,7 @@
         const nearbyEnemies = enemySurfaceUnits.filter((unit) => getDistance(unit.row, unit.col, row, col) <= 2).length;
         const nearbyFriendlies = state.units.filter(
           (unit) =>
-            unit.owner === player &&
+            areOwnersAllied(state, unit.owner, player) &&
             !unit.isAircraft &&
             unit.type !== 'submarine' &&
             unit.type !== 'mine' &&
@@ -15298,12 +15325,12 @@
 
       function evaluateBuildOption(state, action, difficulty) {
         const player = state.activePlayer;
-        const enemy = player === 1 ? 2 : 1;
+        const enemy = getCpuPrimaryEnemyPlayer(state, player);
         const unitCounts = state.units.filter((unit) => unit.owner === player).reduce((counts, unit) => {
           counts[unit.type] = (counts[unit.type] || 0) + 1;
           return counts;
         }, {});
-        const enemyCounts = state.units.filter((unit) => unit.owner === enemy).reduce((counts, unit) => {
+        const enemyCounts = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player)).reduce((counts, unit) => {
           counts[unit.type] = (counts[unit.type] || 0) + 1;
           return counts;
         }, {});
@@ -15337,7 +15364,7 @@
 
           const nearbyEnemy = state.units.some(
             (unit) =>
-              unit.owner !== player &&
+              isCpuEnemyOwner(state, unit.owner, player) &&
               getDistance(unit.row, unit.col, island.row, island.col) <= 4,
           );
           return 10 + island.value * 8 + (nearbyEnemy ? 24 : 0) + (difficulty === 'hard' ? 12 : 0) - docklessPriorityIslands * 90;
@@ -15362,12 +15389,12 @@
           }
           const immediateTargets = getTomahawkTargetsForUnit(unit, state).length;
           const enemyStructures = state.units.filter(
-            (candidate) => candidate.owner === enemy && (candidate.type === 'dock' || candidate.type === 'tower'),
+            (candidate) => isCpuEnemyOwner(state, candidate.owner, player) && (candidate.type === 'dock' || candidate.type === 'tower'),
           ).length;
           if (immediateTargets === 0) {
             return enemyStructures > 0 ? -18 : -34;
           }
-          return 4 + immediateTargets * 16 + enemyStructures * 10 + (state.islands.some((island) => island.owner === enemy) ? 8 : 0);
+          return 4 + immediateTargets * 16 + enemyStructures * 10 + (state.islands.some((island) => island.owner && !areOwnersAllied(state, island.owner, player)) ? 8 : 0);
         }
 
         if (action.type === 'buy_mine') {
@@ -15389,7 +15416,7 @@
           }
           const enemyThreatNearby = state.units.some(
             (candidate) =>
-              candidate.owner !== player &&
+              !areOwnersAllied(state, candidate.owner, player) &&
               candidate.owner !== 'pirate' &&
               !candidate.isStructure &&
               getDistance(candidate.row, candidate.col, unit.row, unit.col) <= 5,
@@ -15566,7 +15593,7 @@
 
       function evaluateAction(state, action, difficulty = localCpuDifficulty) {
         const player = state.activePlayer;
-        const enemy = player === 1 ? 2 : 1;
+        const enemy = getCpuPrimaryEnemyPlayer(state, player);
         const zombieCpu = isZombieMode(state) && isZombieOwner(state, player);
         const zombieTargets = zombieCpu ? getCpuZombieInfectionTargets(state, player) : [];
         const bestEnemyCarrier = getCpuBestCarrierTarget(state, player);
@@ -15607,7 +15634,7 @@
             80 +
             (island.value >= 3 ? 260 : island.value === 2 ? 180 : 18) +
             island.storedResources * 10 +
-            (island.owner && island.owner !== player ? 35 : 0) +
+            (island.owner && !areOwnersAllied(state, island.owner, player) ? 35 : 0) +
             (state.objectiveMode === 'capture_flag' ? -20 : 0) +
             (state.hill && island.row === state.hill.row && island.col === state.hill.col ? 220 : 0)
           );
@@ -15631,12 +15658,12 @@
 
         if (action.type === 'deploy_seal_team') {
           const targetIsland = getIslandAtCell(state, action.targetRow, action.targetCol);
-          if (targetIsland && targetIsland.owner && targetIsland.owner !== player) {
+          if (targetIsland && targetIsland.owner && !areOwnersAllied(state, targetIsland.owner, player)) {
             return 100 + targetIsland.value * 20 + (targetIsland.hasTower ? 18 : 0) + (targetIsland.hasDock ? 20 : 0);
           }
 
           const targetUnit = getTileUnits(state, action.targetRow, action.targetCol).find(
-            (unit) => unit.owner !== player && isCapturableBySealUnit(unit),
+            (unit) => isCpuEnemyOwner(state, unit.owner, player) && isCapturableBySealUnit(unit),
           );
           return targetUnit ? 80 + getCpuUnitValue(targetUnit) : -100;
         }
@@ -15899,7 +15926,7 @@
 
           const enemyStructures = state.units.filter(
             (candidate) =>
-              candidate.owner !== player &&
+              isCpuEnemyOwner(state, candidate.owner, player) &&
               !candidate.dockedOnCarrierId &&
               !candidate.transportedByUnitId &&
               (candidate.type === 'dock' || candidate.type === 'tower'),
@@ -15916,7 +15943,7 @@
 
           const enemyCombatUnits = state.units.filter(
             (candidate) =>
-              candidate.owner !== player &&
+              isCpuEnemyOwner(state, candidate.owner, player) &&
               !candidate.dockedOnCarrierId &&
               !candidate.transportedByUnitId &&
               candidate.type !== 'dock' &&
@@ -15932,6 +15959,41 @@
               ...enemyCombatUnits.map((candidate) => getDistance(action.toRow, action.toCol, candidate.row, candidate.col)),
             );
             score += (currentEnemyDistance - nextEnemyDistance) * 12;
+          }
+
+          const harborTownShipyard = getCpuHarborTownShipyard(state);
+          if (
+            harborTownShipyard &&
+            isCpuHarborTownFriendlyPlayer(state, player) &&
+            !unit.isAircraft &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId
+          ) {
+            const oldHarborDistance = getDistance(unit.row, unit.col, harborTownShipyard.row, harborTownShipyard.col);
+            const newHarborDistance = getDistance(action.toRow, action.toCol, harborTownShipyard.row, harborTownShipyard.col);
+            const friendlyControlsHarbor = areOwnersAllied(state, harborTownShipyard.player, player);
+
+            if (!friendlyControlsHarbor) {
+              score += (oldHarborDistance - newHarborDistance) * (isNavalShipType(unit) ? 135 : 70);
+              if (
+                isNavalShipType(unit) &&
+                action.toRow === harborTownShipyard.row &&
+                action.toCol === harborTownShipyard.col
+              ) {
+                score += 1100;
+              }
+            } else {
+              score += Math.max(0, 4 - newHarborDistance) * 12;
+              if (enemyCombatUnits.length > 0) {
+                const currentEnemyDistance = Math.min(
+                  ...enemyCombatUnits.map((candidate) => getDistance(unit.row, unit.col, candidate.row, candidate.col)),
+                );
+                const nextEnemyDistance = Math.min(
+                  ...enemyCombatUnits.map((candidate) => getDistance(action.toRow, action.toCol, candidate.row, candidate.col)),
+                );
+                score += (currentEnemyDistance - nextEnemyDistance) * 28;
+              }
+            }
           }
 
           const carrierEscortNeed = difficulty === 'hard' && !zombieCpu ? getCpuCarrierEscortNeed(state, player) : null;
@@ -16095,7 +16157,7 @@
 
           if (difficulty === 'hard' && unit.type === 'amphibious' && bestIslandTarget) {
             score += 10;
-            if (bestIslandTarget.owner && bestIslandTarget.owner !== player) {
+            if (bestIslandTarget.owner && !areOwnersAllied(state, bestIslandTarget.owner, player)) {
               score += 14;
             }
             if (bestIslandTarget.hasDock) {
