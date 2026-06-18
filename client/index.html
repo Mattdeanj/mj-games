@@ -5548,7 +5548,6 @@
         if (normalizedSettings.objectiveMode === 'harbor_town') {
           const gridSize = 11;
           const harborShipyard = { player: normalizedSettings.gauntletStyle === 'coop' ? 3 : 2, row: 5, col: 5 };
-          const startingCol = normalizedSettings.gauntletStyle === 'coop' ? 1 : 0;
           return {
             ...currentMapData,
             gridSize,
@@ -5567,8 +5566,8 @@
             ],
             shipyards: [harborShipyard],
             startingUnits: {
-              player1: currentMapData.startingUnits.player1.map((entry) => ({ ...entry, row: 5, col: startingCol })),
-              player2: currentMapData.startingUnits.player2.map((entry) => ({ ...entry, row: 6, col: startingCol })),
+              player1: currentMapData.startingUnits.player1.map((entry) => ({ ...entry, row: 0, col: 0 })),
+              player2: currentMapData.startingUnits.player2.map((entry) => ({ ...entry, row: 0, col: 0 })),
               player3: [],
               player4: [],
             },
@@ -7397,6 +7396,24 @@
         return items;
       }
 
+      function getHarborTownApproachChannelKeys() {
+        return [
+          '0,0',
+          '1,0',
+          '2,0',
+          '3,0',
+          '4,0',
+          '5,0',
+          '6,0',
+          '6,1',
+          '6,2',
+          '6,3',
+          '6,4',
+          '6,5',
+          '5,5',
+        ];
+      }
+
       function createBalancedRandomIslandLayout(map, options = {}) {
         const { frozen = false, density = gameSetupSettings.islandDensity, reservedKeys = new Set() } = options;
         const reserved = getReservedStartingKeys(map);
@@ -7491,6 +7508,7 @@
                 .map((cell) => `${cell.row},${cell.col}`),
             ),
           );
+          getHarborTownApproachChannelKeys().forEach((key) => specialKeys.add(key));
           const randomIslands = createBalancedRandomIslandLayout(activeMapData, { density: 'dense', reservedKeys: specialKeys })
             .filter((island) => !specialKeys.has(`${island.row},${island.col}`))
             .map((island) => ({ ...island, isRocky: true }));

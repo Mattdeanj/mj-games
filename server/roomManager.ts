@@ -430,7 +430,6 @@ function resolveMapDataForSettings(
   if (normalizedSettings.objectiveMode === 'harbor_town') {
     const gridSize = 11;
     const harborShipyard = { player: normalizedSettings.gauntletStyle === 'coop' ? 3 as const : 2 as const, row: 5, col: 5 };
-    const startingCol = normalizedSettings.gauntletStyle === 'coop' ? 1 : 0;
     return {
       ...baseMapData,
       gridSize,
@@ -449,8 +448,8 @@ function resolveMapDataForSettings(
       ],
       shipyards: [harborShipyard],
       startingUnits: {
-        player1: baseMapData.startingUnits.player1.map((entry) => ({ ...entry, row: 5, col: startingCol })),
-        player2: baseMapData.startingUnits.player2.map((entry) => ({ ...entry, row: 6, col: startingCol })),
+        player1: baseMapData.startingUnits.player1.map((entry) => ({ ...entry, row: 0, col: 0 })),
+        player2: baseMapData.startingUnits.player2.map((entry) => ({ ...entry, row: 0, col: 0 })),
         player3: [],
         player4: [],
       },
@@ -1280,6 +1279,24 @@ function shuffleInPlace<T>(items: T[], random: () => number): T[] {
   return items;
 }
 
+function getHarborTownApproachChannelKeys(): string[] {
+  return [
+    '0,0',
+    '1,0',
+    '2,0',
+    '3,0',
+    '4,0',
+    '5,0',
+    '6,0',
+    '6,1',
+    '6,2',
+    '6,3',
+    '6,4',
+    '6,5',
+    '5,5',
+  ];
+}
+
 function createBalancedRandomIslandLayout(
   map: MapData,
   density: GameSetupSettings['islandDensity'] = 'normal',
@@ -1359,6 +1376,7 @@ export function createIslandLayout(
           .map((cell) => `${cell.row},${cell.col}`),
       ),
     );
+    getHarborTownApproachChannelKeys().forEach((key) => specialKeys.add(key));
     const randomIslands = createBalancedRandomIslandLayout(map, 'dense', random, { reservedKeys: specialKeys })
       .filter((island) => !specialKeys.has(`${island.row},${island.col}`))
       .map((island) => ({ ...island, isRocky: true }));
