@@ -2855,8 +2855,8 @@ export function applyMove(
         unit.remainingMove = remainingAfterMove;
         unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
       }
-    } else if (units.length > 1 && usesSplitMove) {
-      const remainingAfterMove = Math.max(movementAllowance - distance, 0);
+    } else if (units.length > 1) {
+      const remainingAfterMove = Math.max(movement.getUnitMovementAllowance(unit, unitRules) - distance, 0);
       const aircraftActionsAfterMove = unit.isAircraft
         ? getAircraftActionsUsed(unit) +
           (startedDocked ? 1 : 0) +
@@ -2878,15 +2878,21 @@ export function applyMove(
         unit.remainingMove = undefined;
         unit.aircraftActionStage = undefined;
       } else {
-        unit.hasActed = false;
-        unit.remainingMove = remainingAfterMove;
-        unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
+        unit.hasActed = Boolean(unit.attackedThisTurn);
+        unit.remainingMove = remainingAfterMove > 0 ? remainingAfterMove : undefined;
+        if (usesSplitMove) {
+          unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
+        }
       }
-      unit.movedThisTurn = true;
+      unit.movedThisTurn = remainingAfterMove <= 0;
       unit.convoyAttackBonus = grantsAdmiralConvoyBonus && isNavalShipType(unit);
     } else {
-      unit.movedThisTurn = true;
+      const remainingAfterMove = typeof unit.remainingMove === 'number'
+        ? Math.max(unit.remainingMove - distance, 0)
+        : 0;
+      unit.movedThisTurn = remainingAfterMove <= 0;
       unit.hasActed = Boolean(unit.attackedThisTurn);
+      unit.remainingMove = remainingAfterMove > 0 ? remainingAfterMove : undefined;
       unit.convoyAttackBonus = grantsAdmiralConvoyBonus && isNavalShipType(unit);
     }
   });

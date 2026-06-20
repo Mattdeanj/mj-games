@@ -46,7 +46,7 @@
   }
 
   function getUnitMovementAllowance(unit, unitRules) {
-    if ((getUnitRule(unit, unitRules).canSplitMove || unit.isAircraft) && typeof unit.remainingMove === 'number') {
+    if (typeof unit.remainingMove === 'number') {
       return unit.remainingMove;
     }
 

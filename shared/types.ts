@@ -44,7 +44,7 @@ export interface Unit {
   cargo: number; // resources being carried
   hasActed: boolean; // reset to false at start of each turn
   isAircraft: boolean;
-  remainingMove?: number; // aircraft remaining movement after split move
+  remainingMove?: number; // movement left after split or convoy movement
   aircraftActionStage?: 'moved' | 'attacked';
   aircraftActionsUsed?: number;
   dockedOnCarrierId?: string;
