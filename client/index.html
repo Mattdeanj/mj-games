@@ -17071,6 +17071,12 @@
 
         if (unit.isAircraft) {
           const actionsUsed = getAircraftActionsUsed(unit);
+          if (unit.type === 'drone') {
+            const hasMoveLeft = typeof unit.remainingMove === 'number'
+              ? unit.remainingMove > 0
+              : !unit.aircraftActionStage && !unit.hasActed;
+            return hasMoveLeft ? 'Move' : 'Acted';
+          }
           if (actionsUsed >= getAircraftAttackLimit(unit)) {
             return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
           }
