@@ -9955,7 +9955,7 @@
         }
 
         return (state?.shipyards || []).some((shipyard) => {
-          if (shipyard.player !== aircraft.owner) {
+          if (!areOwnersAllied(state, shipyard.player, aircraft.owner)) {
             return false;
           }
 
@@ -16935,6 +16935,100 @@
         return { row, col };
       }
 
+      function getDroneDiscoveryEnemyIdsAtPosition(state, drone, row, col, baselineEnemyIds) {
+        if (!state || !drone || drone.type !== 'drone') {
+          return [];
+        }
+
+        const projectedState = cloneGameState(state);
+        const projectedDrone = projectedState.units.find((unit) => unit.id === drone.id);
+        if (!projectedDrone) {
+          return [];
+        }
+        projectedDrone.row = row;
+        projectedDrone.col = col;
+        projectedDrone.dockedOnCarrierId = undefined;
+        projectedDrone.transportedByUnitId = undefined;
+
+        return projectedState.units
+          .filter((unit) =>
+            unit.id !== drone.id &&
+            unit.hp > 0 &&
+            !unit.dockedOnCarrierId &&
+            !unit.transportedByUnitId &&
+            unit.type !== 'mine' &&
+            unit.type !== 'iceberg' &&
+            unit.type !== 'flag_bridge' &&
+            !areOwnersAllied(projectedState, unit.owner, drone.owner) &&
+            !baselineEnemyIds.has(unit.id) &&
+            (
+              isUnitVisibleToOwner(projectedState, drone.owner, unit) ||
+              !hasActiveStealth(unit, projectedState)
+            )
+          )
+          .map((unit) => unit.id);
+      }
+
+      function getDroneDiscoveryMoveDestination(selectedMover, state, row, col) {
+        if (Array.isArray(selectedMover) || selectedMover?.type !== 'drone') {
+          return { row, col, interrupted: false };
+        }
+
+        const path = getShortestMovePathForUnit(selectedMover, state, row, col);
+        if (path.length < 2) {
+          return { row, col, interrupted: false };
+        }
+
+        const baselineEnemyIds = new Set(
+          state.units
+            .filter((unit) =>
+              unit.id !== selectedMover.id &&
+              unit.hp > 0 &&
+              !unit.dockedOnCarrierId &&
+              !unit.transportedByUnitId &&
+              unit.type !== 'mine' &&
+              unit.type !== 'iceberg' &&
+              unit.type !== 'flag_bridge' &&
+              !areOwnersAllied(state, unit.owner, selectedMover.owner) &&
+              (
+                isUnitVisibleToOwner(state, selectedMover.owner, unit) ||
+                !hasActiveStealth(unit, state)
+              )
+            )
+            .map((unit) => unit.id),
+        );
+
+        for (let index = 1; index < path.length; index += 1) {
+          const [pathRow, pathCol] = path[index];
+          const discoveredEnemyIds = getDroneDiscoveryEnemyIdsAtPosition(
+            state,
+            selectedMover,
+            pathRow,
+            pathCol,
+            baselineEnemyIds,
+          );
+          if (discoveredEnemyIds.length > 0) {
+            return { row: pathRow, col: pathCol, interrupted: pathRow !== row || pathCol !== col };
+          }
+        }
+
+        return { row, col, interrupted: false };
+      }
+
+      function getResolvedMoveDestination(selectedMover, state, row, col) {
+        const droneDestination = getDroneDiscoveryMoveDestination(selectedMover, state, row, col);
+        if (droneDestination.interrupted) {
+          return droneDestination;
+        }
+
+        const fogDestination = getResolvedFogMoveDestination(selectedMover, state, row, col);
+        return {
+          row: fogDestination.row,
+          col: fogDestination.col,
+          interrupted: fogDestination.row !== row || fogDestination.col !== col,
+        };
+      }
+
         function getAttackableTargets(unit, state) {
           if (!canUnitInitiateManualAttack(unit)) {
             return [];
@@ -17498,17 +17592,23 @@
         }
 
         focusedTile = null;
-        const resolvedDestination = getResolvedFogMoveDestination(selectedMover, currentGameState, row, col);
+        const resolvedDestination = getResolvedMoveDestination(selectedMover, currentGameState, row, col);
         const payload = Array.isArray(selectedMover)
           ? { unitIds: selectedMover.map((unit) => unit.id), toRow: resolvedDestination.row, toCol: resolvedDestination.col }
           : { unitId: selectedMover.id, toRow: resolvedDestination.row, toCol: resolvedDestination.col };
 
         if (isLocalMode()) {
           applyLocalMove(payload);
+          if (!Array.isArray(selectedMover) && selectedMover.type === 'drone' && resolvedDestination.interrupted) {
+            showToast('Drone stopped after revealing an enemy contact.');
+          }
           return;
         }
 
         ensureSocket().emit('move_unit', payload);
+        if (!Array.isArray(selectedMover) && selectedMover.type === 'drone' && resolvedDestination.interrupted) {
+          showToast('Drone stopped after revealing an enemy contact.');
+        }
       }
 
       function buildUnit(unitType) {

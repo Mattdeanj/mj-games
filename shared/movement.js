@@ -264,7 +264,7 @@
 
     const shipyards = state.shipyards || [];
     return shipyards.some((shipyard) => {
-      if (shipyard.player !== unit.owner) {
+      if (!areOwnersAllied(state, shipyard.player, unit.owner)) {
         return false;
       }
 
