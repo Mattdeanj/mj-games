@@ -875,6 +875,27 @@ function getCpuControlledSeatsForUser(
   );
 }
 
+function ensureCpuSeatsAssignedToHost(state: GameState, players: RoomPlayers): boolean {
+  const hostUserId = players[1];
+  if (!hostUserId) {
+    return false;
+  }
+
+  let changed = false;
+  getConfiguredPlayersFromState(state).forEach((playerNumber) => {
+    if (getSeatModeForPlayer(state, playerNumber) !== 'cpu') {
+      return;
+    }
+
+    if (players[playerNumber] !== hostUserId) {
+      players[playerNumber] = hostUserId;
+      changed = true;
+    }
+  });
+
+  return changed;
+}
+
 function getRoomStatus(state: GameState, players: RoomPlayers): 'waiting' | 'active' | 'finished' {
   if (state.winner) {
     return 'finished';
@@ -1777,6 +1798,9 @@ function loadRoom(roomId: string): { room: RoomRecord; players: RoomPlayers } | 
     undoMovePlayer: null,
   };
   const players = loadRoomPlayers(row);
+  if (ensureCpuSeatsAssignedToHost(loadedState, players)) {
+    persistRoomPlayers(roomId, players, loadedState);
+  }
 
   roomMap.set(roomId, room);
   roomPlayersMap.set(roomId, players);
@@ -1932,7 +1956,21 @@ function loadRoomForAction(
   }
 
   const activePlayer = loaded.room.state.activePlayer;
-  if (loaded.players[activePlayer] !== auth.userId) {
+  const activeSeatMode = getSeatModeForPlayer(loaded.room.state, activePlayer);
+  if (
+    activeSeatMode === 'cpu' &&
+    loaded.players[activePlayer] !== loaded.players[1] &&
+    loaded.players[1]
+  ) {
+    loaded.players[activePlayer] = loaded.players[1];
+    persistRoomPlayers(roomId, loaded.players, loaded.room.state);
+  }
+
+  const canControlActiveCpu =
+    activeSeatMode === 'cpu' &&
+    loaded.players[1] === auth.userId;
+
+  if (loaded.players[activePlayer] !== auth.userId && !canControlActiveCpu) {
     emitGameError(socket, 'You are not an active player in this room.');
     return null;
   }
