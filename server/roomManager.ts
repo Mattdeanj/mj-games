@@ -1840,13 +1840,14 @@ function getBuildAnchorForPlayer(
   player: PlayerNumber,
   state?: GameState,
 ): { row: number; col: number } | undefined {
-  const stateShipyard = state?.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player));
-  if (stateShipyard) {
-    return { row: stateShipyard.row, col: stateShipyard.col };
+  if (state?.objectiveMode === 'harbor_town') {
+    const alliedShipyard = state.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player));
+    return alliedShipyard ? { row: alliedShipyard.row, col: alliedShipyard.col } : undefined;
   }
 
-  if (state?.objectiveMode === 'harbor_town') {
-    return undefined;
+  const ownStateShipyard = state?.shipyards?.find((shipyard) => shipyard.player === player);
+  if (ownStateShipyard) {
+    return { row: ownStateShipyard.row, col: ownStateShipyard.col };
   }
 
   return getShipyardForPlayer(player);

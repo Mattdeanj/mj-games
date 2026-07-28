@@ -8835,17 +8835,19 @@
       }
 
       function getShipyardForPlayer(playerNumber) {
-        return currentGameState?.shipyards?.find((shipyard) => areOwnersAllied(currentGameState, shipyard.player, playerNumber)) || null;
+        return currentGameState?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
       }
 
       function getBuildAnchorForPlayer(playerNumber) {
+        if (currentGameState?.objectiveMode === 'harbor_town') {
+          return currentGameState.shipyards?.find((shipyard) =>
+            areOwnersAllied(currentGameState, shipyard.player, playerNumber)
+          ) || null;
+        }
+
         const stateShipyard = getShipyardForPlayer(playerNumber);
         if (stateShipyard) {
           return stateShipyard;
-        }
-
-        if (currentGameState?.objectiveMode === 'harbor_town') {
-          return null;
         }
 
         return currentMapData?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
