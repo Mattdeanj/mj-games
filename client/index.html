@@ -4861,6 +4861,7 @@
       let localOpponentType = 'human';
       let localCpuDifficulty = 'medium';
       let cpuTurnTimer = null;
+      let onlineCpuFallbackTimer = null;
       let cpuThinking = false;
       let cpuPhaseActionKey = '';
       let cpuPhaseActionCount = 0;
@@ -6753,6 +6754,10 @@
           window.clearTimeout(cpuTurnTimer);
           cpuTurnTimer = null;
         }
+        if (onlineCpuFallbackTimer) {
+          window.clearTimeout(onlineCpuFallbackTimer);
+          onlineCpuFallbackTimer = null;
+        }
         cpuThinking = false;
         shareRoomBox.style.display = 'none';
         setPlayerLeftBanner('');
@@ -7753,6 +7758,10 @@
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
         const normalizedState = normalizeStructureUnits(cloneGameState(state));
+        if (onlineCpuFallbackTimer) {
+          window.clearTimeout(onlineCpuFallbackTimer);
+          onlineCpuFallbackTimer = null;
+        }
         const turnOrPhaseChanged = Boolean(
           previousState &&
           (previousState.activePlayer !== normalizedState.activePlayer || previousState.phase !== normalizedState.phase)
@@ -16557,6 +16566,24 @@
         }
 
         if (!isLocalMode()) {
+          if (onlineCpuFallbackTimer) {
+            window.clearTimeout(onlineCpuFallbackTimer);
+          }
+          onlineCpuFallbackTimer = window.setTimeout(() => {
+            onlineCpuFallbackTimer = null;
+            if (
+              currentGameState &&
+              !currentGameState.winner &&
+              getCpuControlledPlayers().length > 0 &&
+              currentGameState.activePlayer === cpuPlayer &&
+              currentGameState.phase === beforePhase &&
+              getCpuTurnSnapshot(currentGameState) === beforeSnapshot
+            ) {
+              const fallbackLabel = beforePhase === 'build' ? 'ending its turn' : 'ending its phase';
+              setReportMessage(`${getCpuThinkingLabel()} stalled on an online action, so it is ${fallbackLabel}.`);
+              ensureSocket().emit(beforePhase === 'build' ? 'end_turn' : 'end_phase');
+            }
+          }, 1800);
           return;
         }
 
