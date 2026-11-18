@@ -1757,7 +1757,7 @@ function getTeamMembersForOwner(state: GameState, owner: UnitOwner): PlayerNumbe
 }
 
 function isFogWeather(state: GameState): boolean {
-  return state.weatherMode === 'foggy';
+  return state.weatherMode === 'foggy' || state.weatherMode === 'stormy';
 }
 
 function getUnitRevealRadius(unit: Unit): number {

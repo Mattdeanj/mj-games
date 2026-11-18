@@ -104,7 +104,7 @@ export interface GameState {
   turn: number;
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
-  weatherMode?: 'clear' | 'foggy';
+  weatherMode?: 'clear' | 'foggy' | 'stormy';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
   gauntletRound?: number;
@@ -202,7 +202,7 @@ export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | '
 export interface GameSetupSettings {
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
-  weatherMode?: 'clear' | 'foggy';
+  weatherMode?: 'clear' | 'foggy' | 'stormy';
   objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   gauntletDifficulty?: 'normal' | 'extreme';
   gauntletStyle?: 'solo' | 'coop';

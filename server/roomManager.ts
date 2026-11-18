@@ -1066,7 +1066,8 @@ export function normalizeGameSetupSettings(
 
   const objectiveMode =
     normalizedObjectiveMode(settings?.objectiveMode, boardLayoutMode);
-  const weatherMode = settings?.weatherMode === 'foggy' ? 'foggy' : 'clear';
+  const weatherMode: 'clear' | 'foggy' | 'stormy' =
+    settings?.weatherMode === 'foggy' || settings?.weatherMode === 'stormy' ? settings.weatherMode : 'clear';
   const islandDensity =
     objectiveMode === 'harbor_town'
       ? 'dense'

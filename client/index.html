@@ -4400,7 +4400,7 @@
       }
 
       .travel-trail .wake-core {
-        stroke: rgba(236, 248, 255, 0.7);
+        stroke: rgba(236, 248, 255, 0.42);
         stroke-width: calc(var(--tile-size, 72px) * 0.05);
       }
 
@@ -4963,6 +4963,14 @@
           flex: 1 1 26%;
         }
 
+        /* Context buttons (Deselect, Attack, Undo, Capture) get their own row. */
+        body[data-screen="game"] .actions-grid #deselect-unit-button,
+        body[data-screen="game"] .actions-grid #auto-attack-button,
+        body[data-screen="game"] .actions-grid #undo-move-button,
+        body[data-screen="game"] .actions-grid #capture-action-button {
+          flex: 1 1 40%;
+        }
+
         body[data-screen="game"] .actions-grid #end-turn-button {
           flex: 1.8 1 34%;
         }
@@ -5103,6 +5111,688 @@
 
         #nw-turn-callout {
           transition: none;
+        }
+      }
+
+      /* ================= Tactical overlays (range / threat zones) ================= */
+      .board-grid .zone-mark {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        border: 0 solid transparent;
+        animation: nw-zone-in 180ms ease-out both;
+      }
+
+      @keyframes nw-zone-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      .board-grid .zone-range {
+        --zone-line: rgba(255, 178, 140, 0.95);
+        background: rgba(255, 128, 92, 0.12);
+      }
+
+      .board-grid .zone-range.edge-n { border-top: 2px dashed var(--zone-line); }
+      .board-grid .zone-range.edge-s { border-bottom: 2px dashed var(--zone-line); }
+      .board-grid .zone-range.edge-w { border-left: 2px dashed var(--zone-line); }
+      .board-grid .zone-range.edge-e { border-right: 2px dashed var(--zone-line); }
+
+      .board-grid .zone-threat {
+        --zone-line: rgba(255, 86, 74, 0.95);
+        background: repeating-linear-gradient(135deg, rgba(255, 64, 52, 0.22) 0 5px, rgba(255, 64, 52, 0.06) 5px 11px);
+      }
+
+      .board-grid .zone-threat.zone-inner {
+        background:
+          radial-gradient(circle at 50% 50%, rgba(255, 214, 200, 0.42) 0 7%, transparent 8%),
+          repeating-linear-gradient(135deg, rgba(255, 64, 52, 0.3) 0 5px, rgba(255, 64, 52, 0.12) 5px 11px);
+      }
+
+      .board-grid .zone-threat.edge-n { border-top: 2px solid var(--zone-line); }
+      .board-grid .zone-threat.edge-s { border-bottom: 2px solid var(--zone-line); }
+      .board-grid .zone-threat.edge-w { border-left: 2px solid var(--zone-line); }
+      .board-grid .zone-threat.edge-e { border-right: 2px solid var(--zone-line); }
+
+      /* ================= Combat preview card ================= */
+      .combat-preview {
+        position: fixed;
+        z-index: 1200;
+        width: 232px;
+        padding: 10px 12px 10px;
+        border-radius: 12px;
+        color: #eef4fb;
+        font-family: var(--font-ui);
+        font-size: 12px;
+        line-height: 1.3;
+        background: linear-gradient(180deg, rgba(20, 38, 60, 0.97), rgba(10, 22, 38, 0.97));
+        border: 1px solid rgba(236, 217, 164, 0.45);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        pointer-events: none;
+        animation: nw-cp-in 140ms ease-out both;
+      }
+
+      .combat-preview.hidden {
+        display: none;
+      }
+
+      @keyframes nw-cp-in {
+        from { opacity: 0; transform: translateY(4px) scale(0.98); }
+        to { opacity: 1; transform: none; }
+      }
+
+      .combat-preview .cp-head {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        margin-bottom: 6px;
+      }
+
+      .combat-preview .cp-weapon {
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--brass-soft, #ecd9a4);
+      }
+
+      .combat-preview .cp-head strong {
+        font-size: 14px;
+        font-weight: 800;
+      }
+
+      .combat-preview .cp-arrow {
+        color: #ff8a7e;
+        padding: 0 2px;
+      }
+
+      .combat-preview .cp-hp {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+        color: #b9c8d8;
+        font-weight: 700;
+      }
+
+      .combat-preview .cp-pips {
+        display: flex;
+        gap: 3px;
+        flex: 1;
+        justify-content: flex-end;
+      }
+
+      .combat-preview .cp-pips i {
+        flex: 0 1 18px;
+        height: 7px;
+        border-radius: 2px;
+      }
+
+      .combat-preview .pip-hp { background: #59d18c; }
+      .combat-preview .pip-lost { background: repeating-linear-gradient(135deg, #ff6b5b 0 3px, #8f2c24 3px 6px); }
+      .combat-preview .pip-empty { background: rgba(255, 255, 255, 0.12); }
+
+      .combat-preview .cp-stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .combat-preview .cp-stats div {
+        display: flex;
+        flex-direction: column;
+        padding: 5px 7px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.06);
+      }
+
+      .combat-preview .cp-stats span {
+        font-size: 10px;
+        color: #93a7bb;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      .combat-preview .cp-stats b {
+        font-size: 15px;
+        font-weight: 800;
+      }
+
+      .combat-preview .cp-stats .good b { color: #7ff0a8; }
+      .combat-preview .cp-stats .bad b { color: #ff8a7e; }
+      .combat-preview .cp-stats .muted b { color: #6f8396; }
+
+      .combat-preview .cp-dist {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 42px;
+        margin-top: 8px;
+        padding-bottom: 12px;
+        position: relative;
+      }
+
+      .combat-preview .cp-dist span {
+        flex: 1;
+        height: 100%;
+        display: flex;
+        align-items: flex-end;
+        position: relative;
+      }
+
+      .combat-preview .cp-dist b {
+        width: 100%;
+        border-radius: 3px 3px 0 0;
+        background: rgba(236, 217, 164, 0.55);
+      }
+
+      .combat-preview .cp-dist span.lethal b {
+        background: #ff6b5b;
+      }
+
+      .combat-preview .cp-dist em {
+        position: absolute;
+        bottom: -12px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-style: normal;
+        font-size: 9px;
+        color: #7d92a7;
+      }
+
+      .combat-preview .cp-notes {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 8px;
+        color: #b9c8d8;
+        font-size: 11px;
+      }
+
+      .combat-preview .cp-notes span::before {
+        content: '• ';
+        color: var(--brass-soft, #ecd9a4);
+      }
+
+      .combat-preview .cp-confirm {
+        margin-top: 8px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        text-align: center;
+        font-weight: 800;
+        color: #1b0d08;
+        background: linear-gradient(180deg, #ffb19f, #ff7a66);
+        animation: nw-cp-pulse 1.1s ease-in-out infinite;
+      }
+
+      @keyframes nw-cp-pulse {
+        50% { filter: brightness(1.15); }
+      }
+
+      @media (max-width: 640px) {
+        .combat-preview {
+          width: 214px;
+          font-size: 11px;
+        }
+      }
+
+      /* ================= Fog of war ================= */
+      .board-grid .tile.weather-foggy::before {
+        background: none;
+        opacity: 0;
+      }
+
+      .board-grid .tile.weather-fog-hidden::before {
+        inset: -3px;
+        opacity: 1;
+        border-radius: 0;
+        z-index: 1;
+        background: rgba(168, 186, 202, 0.5);
+        filter: blur(2px);
+        --fn: #000;
+        --fs: #000;
+        --fw: #000;
+        --fe: #000;
+        -webkit-mask-image:
+          linear-gradient(to bottom, var(--fn) 0, #000 60%),
+          linear-gradient(to top, var(--fs) 0, #000 60%),
+          linear-gradient(to right, var(--fw) 0, #000 60%),
+          linear-gradient(to left, var(--fe) 0, #000 60%);
+        -webkit-mask-composite: source-in;
+        mask-image:
+          linear-gradient(to bottom, var(--fn) 0, #000 60%),
+          linear-gradient(to top, var(--fs) 0, #000 60%),
+          linear-gradient(to right, var(--fw) 0, #000 60%),
+          linear-gradient(to left, var(--fe) 0, #000 60%);
+        mask-composite: intersect;
+      }
+
+      .board-grid .tile.fog-edge-n::before { --fn: rgba(0, 0, 0, 0.15); }
+      .board-grid .tile.fog-edge-s::before { --fs: rgba(0, 0, 0, 0.15); }
+      .board-grid .tile.fog-edge-w::before { --fw: rgba(0, 0, 0, 0.15); }
+      .board-grid .tile.fog-edge-e::before { --fe: rgba(0, 0, 0, 0.15); }
+
+      .board-grid .tile.weather-fog-hidden .tile-top strong {
+        opacity: 0.55;
+      }
+
+      .board-grid .fog-ghost {
+        position: absolute;
+        inset: 14%;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        pointer-events: auto;
+        cursor: help;
+        opacity: 0.7;
+        filter: grayscale(0.8) brightness(1.1) drop-shadow(0 0 4px rgba(255, 255, 255, 0.55));
+        animation: nw-ghost 3.2s ease-in-out infinite;
+      }
+
+      .board-grid .fog-ghost img {
+        width: 72%;
+        height: 72%;
+        object-fit: contain;
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .board-grid .fog-ghost-tag {
+        position: absolute;
+        right: -6%;
+        bottom: -6%;
+        min-width: 18px;
+        padding: 1px 4px;
+        border-radius: 6px;
+        background: rgba(18, 30, 44, 0.9);
+        color: #fff;
+        font: 800 10px/1.2 var(--font-ui);
+        text-align: center;
+        filter: none;
+      }
+
+      @keyframes nw-ghost {
+        0%, 100% { opacity: 0.55; }
+        50% { opacity: 0.85; }
+      }
+
+      /* ================= Damage smoke on wounded units ================= */
+      .board-grid .damage-smoke {
+        position: absolute;
+        left: 50%;
+        top: 42%;
+        width: 0;
+        height: 0;
+        z-index: 4;
+        pointer-events: none;
+      }
+
+      .board-grid .damage-smoke i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: calc(var(--tile-size, 64px) * 0.2);
+        height: calc(var(--tile-size, 64px) * 0.2);
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(92, 92, 98, 0.7), rgba(80, 80, 86, 0.3) 45%, rgba(70, 70, 76, 0) 70%);
+        opacity: 0;
+        animation: nw-damage-smoke 2.6s ease-out infinite;
+      }
+
+      .board-grid .damage-smoke i:nth-child(2) { animation-delay: 0.87s; }
+      .board-grid .damage-smoke i:nth-child(3) { animation-delay: 1.73s; }
+
+      .board-grid .unit-critical .damage-smoke i {
+        background: radial-gradient(circle, rgba(40, 38, 40, 0.85), rgba(36, 34, 38, 0.4) 45%, rgba(30, 30, 34, 0) 70%);
+      }
+
+      .board-grid .unit-critical .damage-smoke::before {
+        content: '';
+        position: absolute;
+        width: calc(var(--tile-size, 64px) * 0.14);
+        height: calc(var(--tile-size, 64px) * 0.14);
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        background: radial-gradient(circle, #fff1b8 0, #ffae42 35%, #ff5a1f 55%, rgba(255, 80, 20, 0) 72%);
+        animation: nw-fire-flicker 0.42s ease-in-out infinite alternate;
+      }
+
+      @keyframes nw-damage-smoke {
+        0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+        18% { opacity: 0.85; }
+        100% { transform: translate(calc(-50% + 9px), calc(-50% - 26px)) scale(2.2); opacity: 0; }
+      }
+
+      @keyframes nw-fire-flicker {
+        from { opacity: 0.75; transform: translate(-50%, -50%) scale(0.85); }
+        to { opacity: 1; transform: translate(-50%, -55%) scale(1.15); }
+      }
+
+      /* ================= Weather ================= */
+      .weather-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        overflow: hidden;
+        pointer-events: none;
+        border-radius: inherit;
+      }
+
+      .weather-layer .mist {
+        position: absolute;
+        inset: -35%;
+        background:
+          radial-gradient(ellipse 22% 12% at 18% 28%, rgba(232, 240, 246, 0.2), transparent 70%),
+          radial-gradient(ellipse 26% 14% at 66% 58%, rgba(232, 240, 246, 0.16), transparent 70%),
+          radial-gradient(ellipse 30% 16% at 40% 84%, rgba(232, 240, 246, 0.14), transparent 70%),
+          radial-gradient(ellipse 18% 10% at 86% 18%, rgba(232, 240, 246, 0.14), transparent 70%);
+        filter: blur(10px);
+      }
+
+      .weather-layer .mist-b {
+        transform: scale(-1, 1);
+        opacity: 0.8;
+      }
+
+      .weather-stormy {
+        background: linear-gradient(180deg, rgba(8, 16, 30, 0.22), rgba(8, 16, 30, 0.1));
+      }
+
+      .weather-layer .rain {
+        position: absolute;
+        inset: -40%;
+        background-image: radial-gradient(1px 10px at 50% 50%, rgba(214, 232, 255, 0.5), rgba(214, 232, 255, 0) 100%);
+        background-size: 29px 57px;
+        transform: rotate(14deg);
+      }
+
+      .weather-layer .rain-far {
+        background-image: radial-gradient(0.8px 7px at 50% 50%, rgba(214, 232, 255, 0.35), rgba(214, 232, 255, 0) 100%);
+        background-size: 19px 41px;
+        background-position: 7px 13px;
+      }
+
+      .weather-layer .lightning {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        background: radial-gradient(ellipse 80% 60% at 30% 0%, rgba(236, 242, 255, 0.55), rgba(200, 214, 255, 0.14) 55%, transparent 80%);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .weather-layer .mist-a { animation: nw-mist-drift 46s ease-in-out infinite alternate; }
+        .weather-layer .mist-b { animation: nw-mist-drift-b 64s ease-in-out infinite alternate; }
+        .weather-layer .rain-near { animation: nw-rain-near 0.42s linear infinite; }
+        .weather-layer .rain-far { animation: nw-rain-far 0.6s linear infinite; }
+        .weather-layer .lightning { animation: nw-lightning 13s linear infinite 4s; }
+      }
+
+      @keyframes nw-mist-drift {
+        from { transform: translate3d(-6%, -2%, 0); }
+        to { transform: translate3d(6%, 3%, 0); }
+      }
+
+      @keyframes nw-mist-drift-b {
+        from { transform: scale(-1, 1) translate3d(-5%, 3%, 0); }
+        to { transform: scale(-1, 1) translate3d(7%, -2%, 0); }
+      }
+
+      @keyframes nw-rain-near {
+        from { transform: rotate(14deg) translate3d(0, 0, 0); }
+        to { transform: rotate(14deg) translate3d(0, 57px, 0); }
+      }
+
+      @keyframes nw-rain-far {
+        from { transform: rotate(14deg) translate3d(0, 0, 0); }
+        to { transform: rotate(14deg) translate3d(0, 41px, 0); }
+      }
+
+      @keyframes nw-lightning {
+        0%, 88% { opacity: 0; }
+        88.4% { opacity: 0.95; }
+        89% { opacity: 0.15; }
+        89.6% { opacity: 0.75; }
+        91.5%, 100% { opacity: 0; }
+      }
+
+      /* ================= Combat aftermath & wakes ================= */
+      .board-fx2 {
+        position: absolute;
+        width: 0;
+        height: 0;
+        z-index: 9;
+        pointer-events: none;
+      }
+
+      .board-fx2::before,
+      .board-fx2::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        border-radius: 50%;
+        animation-delay: inherit;
+        animation-fill-mode: both;
+      }
+
+      .fx-smoke::before {
+        width: calc(var(--tile-size, 64px) * 0.34);
+        height: calc(var(--tile-size, 64px) * 0.34);
+        background: radial-gradient(circle at 42% 40%, rgba(214, 214, 220, 0.78), rgba(160, 162, 170, 0.5) 45%, rgba(130, 132, 140, 0) 72%);
+        filter: blur(1.5px);
+        animation-name: nw-smoke-puff;
+        animation-duration: 2.1s;
+        animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+      }
+
+      .fx-smoke-dark::before {
+        background: radial-gradient(circle at 42% 40%, rgba(74, 72, 76, 0.88), rgba(46, 45, 50, 0.6) 45%, rgba(30, 30, 34, 0) 72%);
+        animation-duration: 2.6s;
+      }
+
+      .fx-smoke-trail::before {
+        animation-duration: 1.6s;
+      }
+
+      @keyframes nw-smoke-puff {
+        0% { transform: translate(-50%, -50%) scale(calc(var(--s, 1) * 0.3)); opacity: 0; }
+        14% { opacity: 0.95; }
+        100% { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -30px))) scale(calc(var(--s, 1) * 2.3)); opacity: 0; }
+      }
+
+      .fx-hit-fire::before {
+        width: calc(var(--tile-size, 64px) * 0.5);
+        height: calc(var(--tile-size, 64px) * 0.5);
+        background: radial-gradient(circle, #fff7d0 0, #ffc457 26%, #ff6a24 50%, rgba(255, 70, 20, 0) 72%);
+        animation: nw-fx-fireball 0.8s ease-out both;
+      }
+
+      .fx-wreck-blast::before {
+        width: calc(var(--tile-size, 64px) * 0.95);
+        height: calc(var(--tile-size, 64px) * 0.95);
+        background: radial-gradient(circle, #fffbe6 0, #ffd36b 22%, #ff7a2a 45%, rgba(190, 40, 10, 0.5) 60%, rgba(120, 20, 0, 0) 74%);
+        animation: nw-fx-fireball 0.85s ease-out both;
+      }
+
+      .fx-wreck-blast::after {
+        width: calc(var(--tile-size, 64px) * 0.5);
+        height: calc(var(--tile-size, 64px) * 0.5);
+        border: 2px solid rgba(255, 240, 210, 0.85);
+        animation: nw-blast-ring 0.8s ease-out both;
+      }
+
+      @keyframes nw-fx-fireball {
+        0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+        35% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.35); opacity: 0; }
+      }
+
+      @keyframes nw-blast-ring {
+        0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+      }
+
+      .fx-debris::before {
+        width: 5px;
+        height: 3px;
+        border-radius: 1px;
+        background: #2b2a2c;
+        box-shadow: 0 0 2px rgba(255, 140, 60, 0.8);
+        animation: nw-debris 0.85s cubic-bezier(0.15, 0.7, 0.4, 1) both;
+      }
+
+      @keyframes nw-debris {
+        0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; }
+        100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)); opacity: 0; }
+      }
+
+      .fx-oil-slick::before {
+        width: calc(var(--tile-size, 64px) * 0.95);
+        height: calc(var(--tile-size, 64px) * 0.5);
+        border-radius: 50%;
+        background:
+          radial-gradient(ellipse at 40% 45%, rgba(110, 70, 150, 0.22), transparent 55%),
+          radial-gradient(ellipse at 50% 50%, rgba(18, 22, 30, 0.55), rgba(30, 40, 60, 0.25) 55%, rgba(30, 40, 60, 0) 72%);
+        animation: nw-oil 4s ease-out both;
+      }
+
+      @keyframes nw-oil {
+        0% { transform: translate(-50%, -50%) rotate(calc(var(--heading, 0deg) + 90deg)) scale(0.3); opacity: 0; }
+        20% { opacity: 1; }
+        100% { transform: translate(-50%, -50%) rotate(calc(var(--heading, 0deg) + 90deg)) scale(1.5); opacity: 0; }
+      }
+
+      .fx-bubble::before {
+        width: 6px;
+        height: 6px;
+        border: 1.5px solid rgba(220, 242, 255, 0.85);
+        animation: nw-bubble 1s ease-out both;
+      }
+
+      @keyframes nw-bubble {
+        0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+        30% { opacity: 1; }
+        100% { transform: translate(-50%, calc(-50% - 8px)) scale(1.3); opacity: 0; }
+      }
+
+      .fx-crash-splash::before {
+        width: calc(var(--tile-size, 64px) * 0.35);
+        height: calc(var(--tile-size, 64px) * 0.35);
+        border: 2px solid rgba(240, 250, 255, 0.9);
+        animation: nw-blast-ring 1.1s ease-out both;
+      }
+
+      .fx-crash-splash::after {
+        width: calc(var(--tile-size, 64px) * 0.22);
+        height: calc(var(--tile-size, 64px) * 0.22);
+        background: radial-gradient(circle, #fff 0, rgba(220, 240, 255, 0.7) 40%, rgba(220, 240, 255, 0) 70%);
+        animation: nw-fx-fireball 0.7s ease-out both;
+      }
+
+      .fx-wake-chevron {
+        transform: rotate(var(--heading, 0deg));
+        z-index: 5;
+      }
+
+      .fx-wake-chevron::before,
+      .fx-wake-chevron::after {
+        width: var(--w, 26px);
+        height: 2px;
+        border-radius: 2px;
+        transform-origin: 0 50%;
+        background: linear-gradient(90deg, rgba(240, 250, 255, 0.85), rgba(240, 250, 255, 0));
+        filter: blur(0.4px);
+      }
+
+      .fx-wake-chevron::before { animation: nw-wake-left 2.5s ease-out both; }
+      .fx-wake-chevron::after { animation: nw-wake-right 2.5s ease-out both; }
+
+      .fx-wake-sub::before,
+      .fx-wake-sub::after {
+        background: repeating-linear-gradient(90deg, rgba(210, 240, 255, 0.6) 0 2px, transparent 2px 6px);
+      }
+
+      @keyframes nw-wake-left {
+        0% { transform: translateY(-50%) rotate(162deg) scaleX(0.35); opacity: 0.9; }
+        100% { transform: translateY(-50%) rotate(150deg) scaleX(1.25); opacity: 0; }
+      }
+
+      @keyframes nw-wake-right {
+        0% { transform: translateY(-50%) rotate(198deg) scaleX(0.35); opacity: 0.9; }
+        100% { transform: translateY(-50%) rotate(210deg) scaleX(1.25); opacity: 0; }
+      }
+
+      .combat-wreck {
+        position: absolute;
+        width: 0;
+        height: 0;
+        z-index: 8;
+        pointer-events: none;
+      }
+
+      .combat-wreck .wreck-body {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: calc(var(--tile-size, 64px) * 0.84);
+        height: calc(var(--tile-size, 64px) * 0.84);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-50%, -50%) rotate(var(--heading, 0deg));
+        transform-origin: 50% 50%;
+      }
+
+      .combat-wreck .wreck-body img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      .wreck-ship .wreck-body,
+      .wreck-sub .wreck-body {
+        animation: nw-sink 2.9s cubic-bezier(0.45, 0, 0.7, 1) both;
+      }
+
+      .wreck-air .wreck-body {
+        animation: nw-crash 1.35s cubic-bezier(0.5, 0, 0.85, 0.6) both;
+      }
+
+      .wreck-structure .wreck-body,
+      .wreck-infantry .wreck-body {
+        animation: nw-collapse 1.8s ease-in both;
+      }
+
+      @keyframes nw-sink {
+        0% { transform: translate(-50%, -50%) rotate(var(--heading, 0deg)) scale(1); filter: brightness(1.5); opacity: 1; }
+        14% { transform: translate(-50%, -50%) rotate(calc(var(--heading, 0deg) + 5deg)) scale(1.02) skewX(3deg); filter: brightness(0.9); }
+        50% { transform: translate(-50%, -48%) rotate(calc(var(--heading, 0deg) + 14deg)) scale(0.92) skewX(8deg); filter: brightness(0.55) saturate(0.4); opacity: 0.9; }
+        100% { transform: translate(-50%, -44%) rotate(calc(var(--heading, 0deg) + 24deg)) scale(0.7) skewX(12deg); filter: brightness(0.3) saturate(0.2) blur(2px); opacity: 0; }
+      }
+
+      @keyframes nw-crash {
+        0% { transform: translate(-50%, -50%) rotate(var(--heading, 0deg)) scale(1); opacity: 1; filter: brightness(1.4); }
+        100% {
+          transform: translate(calc(-50% + var(--tile-size, 64px) * 0.32), calc(-50% + var(--tile-size, 64px) * 0.42)) rotate(calc(var(--heading, 0deg) + 400deg)) scale(0.3);
+          opacity: 0;
+          filter: brightness(0.3);
+        }
+      }
+
+      @keyframes nw-collapse {
+        0% { transform: translate(-50%, -50%) rotate(var(--heading, 0deg)) scale(1); opacity: 1; filter: brightness(1.4); }
+        100% { transform: translate(-50%, -40%) rotate(var(--heading, 0deg)) scale(0.85, 0.45); opacity: 0; filter: brightness(0.25); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .board-fx2,
+        .combat-wreck,
+        .board-grid .damage-smoke {
+          display: none;
         }
       }
 
@@ -5344,7 +6034,7 @@
                   </div>
                   <div class="settings-choice-divider">
                     <strong>Weather</strong>
-                    <span>Clear keeps normal visibility. Foggy hides enemy units and harbors unless an allied piece is adjacent.</span>
+                    <span>Clear keeps normal visibility. Fog and storms hide enemy units and harbors unless an allied piece is close.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="weather-mode-clear">
@@ -5359,6 +6049,13 @@
                       <span class="layout-option-copy">
                         <strong>Foggy</strong>
                         <small>Enemy units and harbors stay hidden until an allied piece gets adjacent.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="weather-mode-stormy">
+                      <input id="weather-mode-stormy" type="radio" name="weather-mode" value="stormy" />
+                      <span class="layout-option-copy">
+                        <strong>Storm</strong>
+                        <small>Rain squalls and lightning. Same short sight lines as fog.</small>
                       </span>
                     </label>
                   </div>
@@ -6129,6 +6826,7 @@
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
       const weatherModeClearRadio = document.getElementById('weather-mode-clear');
       const weatherModeFoggyRadio = document.getElementById('weather-mode-foggy');
+      const weatherModeStormyRadio = document.getElementById('weather-mode-stormy');
       const boardLayoutCustomRadio = document.getElementById('board-layout-custom');
       const mapChoiceSection = document.getElementById('map-choice-section');
       const mapChoiceHelper = document.getElementById('map-choice-helper');
@@ -6260,6 +6958,10 @@
       let currentCaptureTarget = null;
       let currentContextAction = null;
       let pendingSpecialWeaponAction = null;
+      let threatPreviewUnitId = null; // enemy whose threat zone was tapped open
+      let hoverThreatUnitId = null; // enemy under the mouse
+      let armedAttackTargetId = null; // touch: first tap previews, second tap fires
+      let combatPreviewTargetId = null;
       let localUndoMoveState = null;
       let multiplayerUndoMovePlayer = null;
       const BATTLESHIP_ATTACK_MODES = {
@@ -6759,7 +7461,7 @@
       }
 
       function isFogWeather(state) {
-        return state?.weatherMode === 'foggy';
+        return state?.weatherMode === 'foggy' || state?.weatherMode === 'stormy';
       }
 
       function getVisibilityPerspectiveAnchor(state) {
@@ -7056,7 +7758,7 @@
               : 'random';
         const objectiveMode =
           gameSetupObjectiveMode(settings?.objectiveMode, boardLayoutMode);
-        const weatherMode = settings?.weatherMode === 'foggy' ? 'foggy' : 'clear';
+        const weatherMode = settings?.weatherMode === 'foggy' || settings?.weatherMode === 'stormy' ? settings.weatherMode : 'clear';
         const opponentType = settings?.opponentType === 'cpu' ? 'cpu' : 'human';
         const cpuDifficulty =
           settings?.cpuDifficulty === 'easy' || settings?.cpuDifficulty === 'hard'
@@ -7999,7 +8701,8 @@
         arcticDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
-        weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy';
+        weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy' && gameSetupSettings.weatherMode !== 'stormy';
+        if (weatherModeStormyRadio) weatherModeStormyRadio.checked = gameSetupSettings.weatherMode === 'stormy';
         weatherModeFoggyRadio.checked = gameSetupSettings.weatherMode === 'foggy';
         boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
         [
@@ -8280,6 +8983,8 @@
       }
 
       function clearSelectionState() {
+        threatPreviewUnitId = null;
+        armedAttackTargetId = null;
         selectedUnitId = null;
         selectedConvoyUnitIds = null;
         focusedTile = null;
@@ -9541,10 +10246,12 @@
         showHealthChangeFloaters(previousState, currentGameState);
         triggerMoveEffects(moveEffectDescriptors);
         triggerUnitTravelAnimations(moveEffectDescriptors);
+        const aftermathState = currentGameState;
         if (projectileAnimations.length > 0) {
-          triggerProjectileAnimations(projectileAnimations, hitEffectTileKeys);
+          triggerProjectileAnimations(projectileAnimations, hitEffectTileKeys, () => spawnCombatAftermathFx(previousState, aftermathState));
         } else {
           triggerHitEffects(hitEffectTileKeys);
+          spawnCombatAftermathFx(previousState, aftermathState);
         }
         scheduleCpuTurnIfNeeded();
       }
@@ -13865,6 +14572,7 @@
           const animation = travelSprite.animate(keyframes, { duration, easing, fill: 'forwards' });
           if (!reduceMotion) {
             drawTravelTrail(points, kind, duration, easing);
+            startWakeTrail(travelSprite, kind, duration);
             const start = points[0];
             const end = points[points.length - 1];
             if (kind === 'ship' || kind === 'sub') {
@@ -14049,6 +14757,685 @@
           boardGrid.append(floater);
           window.setTimeout(() => floater.remove(), 1600);
         });
+      }
+
+      /* ================================================================
+       * Tactical overlays: weapon range, enemy threat zones, combat preview,
+       * fog-of-war ghosts, damage smoke, wreck effects and weather.
+       * ================================================================ */
+      let lastPointerType = window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'mouse';
+      document.addEventListener('pointerdown', (event) => {
+        lastPointerType = event.pointerType || lastPointerType;
+      }, true);
+
+      function isTouchInteraction() {
+        return lastPointerType === 'touch' || lastPointerType === 'pen';
+      }
+
+      function getMaxAttackRange(unit, state) {
+        if (!unit) return 0;
+        const rule = currentUnitRules?.[unit.type];
+        const aura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
+        if (unit.type === 'amphibious') {
+          return Math.max(rule?.landAttackRange || 0, rule?.waterAttackRange || 0) + aura;
+        }
+        return (rule?.range || 0) + aura;
+      }
+
+      function addRangeDiamond(keys, state, row, col, radius) {
+        for (let dr = -radius; dr <= radius; dr += 1) {
+          const span = radius - Math.abs(dr);
+          for (let dc = -span; dc <= span; dc += 1) {
+            const r = row + dr;
+            const c = col + dc;
+            if (state.grid?.[r] && typeof state.grid[r][c] !== 'undefined') {
+              keys.add(getTileKey(r, c));
+            }
+          }
+        }
+      }
+
+      function canUnitThreaten(unit, state) {
+        return Boolean(unit) &&
+          unit.hp > 0 &&
+          !unit.dockedOnCarrierId &&
+          !unit.transportedByUnitId &&
+          !['mine', 'iceberg', 'flag_bridge'].includes(unit.type) &&
+          getMaxAttackRange(unit, state) > 0 &&
+          getUnitAttackDice(unit, null, state) > 0;
+      }
+
+      /** Tiles the unit could fire on right now from where it sits. */
+      function getUnitRangeKeys(unit, state) {
+        const keys = new Set();
+        if (canUnitThreaten(unit, state)) {
+          addRangeDiamond(keys, state, unit.row, unit.col, getMaxAttackRange(unit, state));
+        }
+        return keys;
+      }
+
+      /** Where an enemy could move next turn, and everything it could hit from there. */
+      function getUnitThreatZone(unit, state) {
+        const reach = new Set();
+        const threat = new Set();
+        if (!canUnitThreaten(unit, state)) {
+          return { reach, threat };
+        }
+        const fresh = {
+          ...unit,
+          hasActed: false,
+          movedThisTurn: false,
+          attackedThisTurn: false,
+          aircraftActionsUsed: 0,
+          aircraftActionStage: null,
+        };
+        delete fresh.remainingMove;
+        let tiles = [[unit.row, unit.col]];
+        try {
+          const moves = findReachableTiles(fresh, state).validMoves;
+          if (moves.length > 0) tiles = moves;
+        } catch (error) {
+          // Fall back to the unit's current tile.
+        }
+        const range = getMaxAttackRange(unit, state);
+        tiles.forEach(([row, col]) => {
+          reach.add(getTileKey(row, col));
+          addRangeDiamond(threat, state, row, col, range);
+        });
+        return { reach, threat };
+      }
+
+      function getBoardTileLookup() {
+        const lookup = new Map();
+        boardGrid?.querySelectorAll('.tile[data-tile-row]').forEach((tile) => {
+          lookup.set(getTileKey(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)), tile);
+        });
+        return lookup;
+      }
+
+      function paintZone(tileLookup, keys, className, innerKeys = null) {
+        const edges = [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]];
+        keys.forEach((key) => {
+          const tile = tileLookup.get(key);
+          if (!tile) return;
+          const [row, col] = key.split(',').map(Number);
+          const mark = document.createElement('div');
+          mark.className = `zone-mark ${className}`;
+          edges.forEach(([edge, dr, dc]) => {
+            if (!keys.has(getTileKey(row + dr, col + dc))) mark.classList.add(`edge-${edge}`);
+          });
+          if (innerKeys?.has(key)) mark.classList.add('zone-inner');
+          tile.append(mark);
+        });
+      }
+
+      function isEnemyOfViewer(state, unit) {
+        const viewers = getVisibilityPerspectivePlayers(state);
+        if (!viewers.length) return false;
+        return !viewers.some((player) => areOwnersAllied(state, player, unit.owner));
+      }
+
+      function applyTacticalOverlays(state) {
+        if (!boardGrid || !state) return;
+        boardGrid.querySelectorAll('.zone-mark').forEach((element) => element.remove());
+        boardGrid.classList.remove('showing-threat', 'showing-range');
+        const tileLookup = getBoardTileLookup();
+        const viewers = getVisibilityPerspectivePlayers(state);
+
+        const threatId = hoverThreatUnitId || threatPreviewUnitId;
+        const threatUnit = threatId ? state.units.find((unit) => unit.id === threatId) : null;
+        if (threatPreviewUnitId && !state.units.some((unit) => unit.id === threatPreviewUnitId)) {
+          threatPreviewUnitId = null;
+        }
+        if (threatUnit && isUnitVisibleToPlayers(state, threatUnit, viewers) && isEnemyOfViewer(state, threatUnit)) {
+          const { reach, threat } = getUnitThreatZone(threatUnit, state);
+          if (threat.size > 0) {
+            paintZone(tileLookup, threat, 'zone-threat', reach);
+            boardGrid.classList.add('showing-threat');
+            return;
+          }
+        }
+
+        const selected = getSelectedUnit(state);
+        if (selected && canInteract(state) && canUnitInitiateManualAttack(selected)) {
+          const keys = getUnitRangeKeys(selected, state);
+          if (keys.size > 0) {
+            paintZone(tileLookup, keys, 'zone-range');
+            boardGrid.classList.add('showing-range');
+          }
+        }
+      }
+
+      function setHoverThreatUnit(unitId) {
+        if (hoverThreatUnitId === unitId) return;
+        hoverThreatUnitId = unitId;
+        if (currentGameState) applyTacticalOverlays(currentGameState);
+      }
+
+      /* ---------- Combat preview ---------- */
+      function binomialDistribution(n, p) {
+        const out = [];
+        let coefficient = 1;
+        for (let k = 0; k <= n; k += 1) {
+          if (k > 0) coefficient = (coefficient * (n - k + 1)) / k;
+          out.push(coefficient * (p ** k) * ((1 - p) ** (n - k)));
+        }
+        return out;
+      }
+
+      function getAttackersForPreview(state, target) {
+        const selectedUnit = getSelectedUnit(state);
+        if (selectedUnit) return [selectedUnit];
+        const convoy = getSelectedConvoyUnits(state);
+        if (convoy) {
+          const attackers = getConvoyAttackersForTarget(convoy, target, state);
+          return attackers.length ? attackers : null;
+        }
+        return null;
+      }
+
+      function estimateAttackOutcome(attackers, target, state) {
+        const primary = attackers[0];
+        const special = pendingSpecialWeaponAction?.actorId === primary.id ? pendingSpecialWeaponAction.type : null;
+        const tileDestroyers = getTileUnits(state, target.row, target.col)
+          .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer');
+        const escorts = tileDestroyers.filter((unit) => unit.id !== target.id);
+        const notes = [];
+        let dice = 0;
+        let pHit = 0;
+        let fixedDamage = 0;
+        let perDie = false; // single-die rules (battleship modes, bombers)
+        let weapon = 'Guns';
+
+        if (special === 'fire_torpedo' || special === 'fire_tomahawk') {
+          fixedDamage = 2;
+          weapon = special === 'fire_torpedo' ? 'Torpedo' : 'Tomahawk';
+        } else if (primary.type === 'battleship' && special && getBattleshipResolvedAttackMode(special) !== BATTLESHIP_ATTACK_MODES.unit) {
+          const extra = getUnitAttackDice(primary, target, state) - (currentUnitRules?.battleship?.attackDice || 0);
+          dice = 1 + Math.max(0, extra);
+          pHit = 1 - getAttackHitChance(primary, target);
+          perDie = true;
+          weapon = 'Salvo';
+          notes.push('Splash dice hit neighbours');
+        } else if (primary.type === 'stealth_bomber') {
+          const others = getTileUnits(state, target.row, target.col).filter((candidate) =>
+            candidate.id !== target.id && !candidate.isAircraft && !candidate.dockedOnCarrierId &&
+            !candidate.transportedByUnitId && canAttackTarget(primary, candidate, state));
+          dice = others.length === 0 ? 3 : others.length === 1 ? 2 : 1;
+          pHit = 1 - getAttackHitChance(primary, target);
+          perDie = true;
+          weapon = 'Bombs';
+          if (others.length) notes.push('Bombs spread across the convoy');
+        } else {
+          dice = attackers.reduce((sum, attacker) => sum + getUnitAttackDice(attacker, target, state), 0);
+          pHit = 1 - getAttackHitChance(primary, target);
+          weapon = attackers.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : 'Guns');
+        }
+
+        const distribution = fixedDamage ? [0, 0, 1] : binomialDistribution(dice, pHit);
+        const escortSoaks = escorts.length > 0 && target.type !== 'destroyer';
+        const sharedAmong = !escortSoaks && target.type === 'destroyer' && !perDie ? tileDestroyers.length : 1;
+        if (escortSoaks) notes.push('Escort destroyer absorbs the hits');
+        if (sharedAmong > 1) notes.push(`Damage shared by ${sharedAmong} destroyers`);
+        const flares = Boolean(target.isAircraft && target.flareLoaded);
+        if (flares) notes.push('Flares will spoil one lethal volley');
+
+        const damageToTarget = (hits) => {
+          if (escortSoaks) return 0;
+          return sharedAmong > 1 ? Math.ceil(hits / sharedAmong) : hits;
+        };
+        let expected = 0;
+        let killChance = 0;
+        distribution.forEach((probability, hits) => {
+          const damage = damageToTarget(hits);
+          expected += probability * Math.min(damage, target.hp);
+          const lethal = flares ? (perDie ? damage > target.hp : false) : damage >= target.hp;
+          if (lethal) killChance += probability;
+        });
+
+        const adjacent = isOrthogonallyAdjacent(primary, target);
+        const canCounter = !fixedDamage && adjacent && canUnitCounterattackAgainst(target, primary, state);
+        const counterHit = canCounter ? 1 - getCounterattackHitChance(target, state) : 0;
+        const counterChance = canCounter ? (1 - killChance) * counterHit : 0;
+        let counterNote = 'No return fire';
+        if (!fixedDamage && !adjacent && getCounterattackDice(target) > 0) counterNote = 'Out of return-fire range';
+        if (canCounter) counterNote = primary.hp <= 1 ? 'Return fire could sink you' : 'Return fire if it survives';
+
+        return {
+          weapon,
+          dice,
+          pHit,
+          fixedDamage,
+          distribution,
+          expected,
+          killChance,
+          counterChance,
+          counterNote,
+          notes,
+          damageToTarget,
+        };
+      }
+
+      const combatPreviewCard = document.createElement('div');
+      combatPreviewCard.className = 'combat-preview hidden';
+      combatPreviewCard.setAttribute('role', 'status');
+      document.body.append(combatPreviewCard);
+
+      function formatPercent(value) {
+        if (value > 0 && value < 0.01) return '<1%';
+        if (value < 1 && value > 0.99) return '>99%';
+        return `${Math.round(value * 100)}%`;
+      }
+
+      function getKillWord(target) {
+        if (target.isAircraft) return 'Shoot down';
+        if (['dock', 'tower'].includes(target.type)) return 'Destroy';
+        if (['marine', 'marine_raider', 'seal'].includes(target.type)) return 'Eliminate';
+        return 'Sink';
+      }
+
+      function hideCombatPreview() {
+        combatPreviewTargetId = null;
+        combatPreviewCard.classList.add('hidden');
+      }
+
+      function showCombatPreview(target, options = {}) {
+        const state = currentGameState;
+        if (!state || !target) return hideCombatPreview();
+        const attackers = getAttackersForPreview(state, target);
+        if (!attackers) return hideCombatPreview();
+        const outcome = estimateAttackOutcome(attackers, target, state);
+        const primary = attackers[0];
+        const label = (unit) => UNIT_LABELS[unit.type] || unit.type;
+        const maxHp = target.maxHp || target.hp;
+
+        const pips = [];
+        const expectedLoss = Math.round(outcome.expected);
+        for (let index = 0; index < maxHp; index += 1) {
+          const alive = index < target.hp;
+          const lost = alive && index >= target.hp - expectedLoss;
+          pips.push(`<i class="${alive ? (lost ? 'pip-lost' : 'pip-hp') : 'pip-empty'}"></i>`);
+        }
+        const maxBar = Math.max(...outcome.distribution, 0.0001);
+        const bars = outcome.fixedDamage
+          ? ''
+          : `<div class="cp-dist" aria-hidden="true">${outcome.distribution.map((probability, hits) => {
+            const lethal = outcome.damageToTarget(hits) >= target.hp;
+            return `<span class="${lethal ? 'lethal' : ''}" title="${hits} hit${hits === 1 ? '' : 's'}: ${formatPercent(probability)}"><b style="height:${Math.max(4, (probability / maxBar) * 100)}%"></b><em>${hits}</em></span>`;
+          }).join('')}</div>`;
+        const diceText = outcome.fixedDamage
+          ? `${outcome.fixedDamage} dmg`
+          : `${outcome.dice} × ${formatPercent(outcome.pHit)}`;
+
+        combatPreviewCard.innerHTML = `
+          <div class="cp-head">
+            <span class="cp-weapon">${outcome.weapon}</span>
+            <strong>${attackers.length > 1 ? `${attackers.length} ships` : label(primary)} <span class="cp-arrow">→</span> ${label(target)}</strong>
+          </div>
+          <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
+          <div class="cp-stats">
+            <div><span>Dice</span><b>${diceText}</b></div>
+            <div><span>Avg dmg</span><b>${outcome.expected.toFixed(1)}</b></div>
+            <div class="${outcome.killChance >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(outcome.killChance)}</b></div>
+            <div class="${outcome.counterChance > 0 ? 'bad' : 'muted'}"><span>Return fire</span><b>${outcome.counterChance > 0 ? formatPercent(outcome.counterChance) : '—'}</b></div>
+          </div>
+          ${bars}
+          <div class="cp-notes">${[outcome.counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
+          ${options.confirm ? '<div class="cp-confirm">Tap the target again to fire</div>' : ''}
+        `;
+        combatPreviewCard.classList.toggle('cp-armed', Boolean(options.confirm));
+        combatPreviewCard.classList.remove('hidden');
+        combatPreviewTargetId = target.id;
+        positionCombatPreview(target);
+      }
+
+      function positionCombatPreview(target) {
+        const tile = boardGrid?.querySelector(`[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
+        if (!tile) return;
+        const rect = tile.getBoundingClientRect();
+        const card = combatPreviewCard.getBoundingClientRect();
+        const margin = 10;
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        let left = rect.right + margin;
+        if (left + card.width > viewportWidth - 8) left = rect.left - card.width - margin;
+        if (left < 8) left = Math.min(Math.max(8, rect.left + rect.width / 2 - card.width / 2), viewportWidth - card.width - 8);
+        let top = rect.top + rect.height / 2 - card.height / 2;
+        if (left === rect.right + margin || left === rect.left - card.width - margin) {
+          top = Math.min(Math.max(8, top), viewportHeight - card.height - 8);
+        } else {
+          top = rect.top - card.height - margin;
+          if (top < 8) top = rect.bottom + margin;
+        }
+        combatPreviewCard.style.left = `${Math.round(left)}px`;
+        combatPreviewCard.style.top = `${Math.round(Math.max(8, top))}px`;
+      }
+
+      function getPreviewTargetFromElement(element) {
+        if (!currentGameState || !(element instanceof Element)) return null;
+        const selectionModel = getSelectionModel(currentGameState);
+        const unitElement = element.closest('[data-unit-id]');
+        if (unitElement) {
+          const unit = currentGameState.units.find((candidate) => candidate.id === unitElement.dataset.unitId);
+          if (unit && selectionModel.attackableTargetIds.has(unit.id)) return unit;
+        }
+        const tile = element.closest('.tile.attack-target');
+        if (tile) {
+          const targets = currentGameState.units.filter((unit) =>
+            selectionModel.attackableTargetIds.has(unit.id) &&
+            unit.row === Number(tile.dataset.tileRow) && unit.col === Number(tile.dataset.tileCol));
+          if (targets.length === 1) return targets[0];
+        }
+        return null;
+      }
+
+      boardGrid?.addEventListener('pointerover', (event) => {
+        if (event.pointerType && event.pointerType !== 'mouse') return;
+        if (!currentGameState) return;
+        const target = getPreviewTargetFromElement(event.target);
+        if (target) {
+          setHoverThreatUnit(null);
+          if (combatPreviewTargetId !== target.id || combatPreviewCard.classList.contains('hidden')) {
+            showCombatPreview(target);
+          }
+          return;
+        }
+        if (!armedAttackTargetId) hideCombatPreview();
+        const unitElement = event.target instanceof Element ? event.target.closest('[data-unit-id]') : null;
+        const unit = unitElement
+          ? currentGameState.units.find((candidate) => candidate.id === unitElement.dataset.unitId)
+          : null;
+        setHoverThreatUnit(unit && isEnemyOfViewer(currentGameState, unit) && canUnitThreaten(unit, currentGameState) ? unit.id : null);
+      });
+      boardGrid?.addEventListener('pointerleave', () => {
+        if (!armedAttackTargetId) hideCombatPreview();
+        setHoverThreatUnit(null);
+      });
+      window.addEventListener('scroll', () => {
+        if (!armedAttackTargetId) hideCombatPreview();
+      }, { passive: true, capture: true });
+
+      /**
+       * Touch devices get a two-step attack: the first tap shows the odds, the second
+       * fires. Returns true when this tap only armed the preview.
+       */
+      function armAttackPreviewIfNeeded(unit, options = {}) {
+        if (options.confirmed || !isTouchInteraction()) {
+          armedAttackTargetId = null;
+          hideCombatPreview();
+          return false;
+        }
+        if (armedAttackTargetId === unit.id) {
+          armedAttackTargetId = null;
+          hideCombatPreview();
+          return false;
+        }
+        armedAttackTargetId = unit.id;
+        showCombatPreview(unit, { confirm: true });
+        return true;
+      }
+
+      function refreshArmedAttackPreview(state) {
+        if (!armedAttackTargetId) return;
+        const target = state.units.find((unit) => unit.id === armedAttackTargetId);
+        if (!target || !getSelectionModel(state).attackableTargetIds.has(target.id)) {
+          armedAttackTargetId = null;
+          hideCombatPreview();
+          return;
+        }
+        showCombatPreview(target, { confirm: true });
+      }
+
+      /* ---------- Fog of war: last-known enemy positions ---------- */
+      const fogGhostMemory = new Map();
+
+      function applyFogGhosts(state, viewerPlayers, revealedKeys) {
+        if (!boardGrid) return;
+        boardGrid.querySelectorAll('.fog-ghost').forEach((element) => element.remove());
+        if (!isFogWeather(state) || !viewerPlayers?.length) return;
+        const perspectiveKey = [...viewerPlayers].sort().join(',');
+        const turn = Number(state.turn) || 0;
+        let memory = fogGhostMemory.get(perspectiveKey);
+        if (!memory || turn < memory.turn) {
+          memory = { turn, seen: new Map() };
+          fogGhostMemory.set(perspectiveKey, memory);
+        }
+        memory.turn = turn;
+        const liveById = new Map(state.units.map((unit) => [unit.id, unit]));
+        state.units.forEach((unit) => {
+          if (!isEnemyOfViewer(state, unit) || unit.hp <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return;
+          if (['mine', 'iceberg', 'flag_bridge', 'dock', 'tower'].includes(unit.type)) return;
+          if (unit.type === 'submarine' && unit.submerged) return;
+          if (isUnitVisibleToPlayers(state, unit, viewerPlayers)) {
+            memory.seen.set(unit.id, { type: unit.type, owner: unit.owner, row: unit.row, col: unit.col, turn });
+          }
+        });
+        const ghostsByTile = new Map();
+        memory.seen.forEach((ghost, unitId) => {
+          const live = liveById.get(unitId);
+          if (live && isUnitVisibleToPlayers(state, live, viewerPlayers)) return;
+          if (revealedKeys.has(getTileKey(ghost.row, ghost.col))) {
+            memory.seen.delete(unitId);
+            return;
+          }
+          const key = getTileKey(ghost.row, ghost.col);
+          ghostsByTile.set(key, [...(ghostsByTile.get(key) || []), ghost]);
+        });
+        const tileLookup = getBoardTileLookup();
+        ghostsByTile.forEach((ghosts, key) => {
+          const tile = tileLookup.get(key);
+          if (!tile) return;
+          const ghostElement = document.createElement('div');
+          ghostElement.className = 'fog-ghost';
+          ghosts.slice(0, 2).forEach((ghost) => {
+            const icon = createUnitIcon({ type: ghost.type, owner: ghost.owner, size: 'normal', alt: '' });
+            ghostElement.append(icon);
+          });
+          const newest = Math.max(...ghosts.map((ghost) => ghost.turn));
+          const age = Math.max(0, turn - newest);
+          const tag = document.createElement('span');
+          tag.className = 'fog-ghost-tag';
+          tag.textContent = age === 0 ? '?' : `${age}T`;
+          ghostElement.append(tag);
+          ghostElement.title = `Last seen: ${ghosts.map((ghost) => UNIT_LABELS[ghost.type] || ghost.type).join(', ')}${age ? ` · ${age} turn${age === 1 ? '' : 's'} ago` : ' · this turn'}`;
+          tile.append(ghostElement);
+        });
+      }
+
+      /* ---------- Damage smoke on wounded units ---------- */
+      function decorateDamagedUnits(state) {
+        if (!boardGrid) return;
+        const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+        boardGrid.querySelectorAll('.unit-chip[data-unit-id], .unit-chip-mini[data-unit-id]').forEach((chip) => {
+          const unit = byId.get(chip.dataset.unitId);
+          if (!unit || !unit.maxHp || unit.maxHp <= 1 || unit.hp >= unit.maxHp) return;
+          if (['mine', 'iceberg', 'flag_bridge'].includes(unit.type)) return;
+          const ratio = unit.hp / unit.maxHp;
+          if (ratio > 0.5) return;
+          chip.classList.add('unit-damaged');
+          if (unit.hp === 1) chip.classList.add('unit-critical');
+          const smoke = document.createElement('span');
+          smoke.className = 'damage-smoke';
+          smoke.setAttribute('aria-hidden', 'true');
+          smoke.innerHTML = '<i></i><i></i><i></i>';
+          chip.append(smoke);
+        });
+      }
+
+      /* ---------- Weather layer ---------- */
+      function applyWeatherLayer(state) {
+        if (!boardGrid) return;
+        const mode = isWorldMapState(state) ? 'clear' : (state.weatherMode || 'clear');
+        let layer = boardGrid.querySelector('.weather-layer');
+        if (mode === 'clear') {
+          layer?.remove();
+          return;
+        }
+        if (!layer || layer.dataset.mode !== mode) {
+          layer?.remove();
+          layer = document.createElement('div');
+          layer.className = `weather-layer board-overlay weather-${mode}`;
+          layer.dataset.mode = mode;
+          layer.setAttribute('aria-hidden', 'true');
+          const parts = mode === 'stormy'
+            ? ['mist mist-a', 'rain rain-far', 'rain rain-near', 'lightning']
+            : ['mist mist-a', 'mist mist-b'];
+          parts.forEach((className) => {
+            const part = document.createElement('div');
+            part.className = className;
+            layer.append(part);
+          });
+          boardGrid.append(layer);
+        }
+      }
+
+      /* ---------- Combat aftermath: smoke, wrecks, crashing aircraft ---------- */
+      function spawnFx(className, left, top, { delay = 0, life = 1600, vars = {} } = {}) {
+        if (!boardGrid) return null;
+        const fx = document.createElement('div');
+        fx.className = `board-fx2 board-overlay ${className}`;
+        fx.style.left = `${left}px`;
+        fx.style.top = `${top}px`;
+        fx.style.animationDelay = `${delay}ms`;
+        Object.entries(vars).forEach(([name, value]) => fx.style.setProperty(name, value));
+        boardGrid.append(fx);
+        window.setTimeout(() => fx.remove(), delay + life);
+        return fx;
+      }
+
+      function spawnSmokePlume(center, count, { spread = 0.3, delay = 0, dark = false, life = 2400 } = {}) {
+        const size = currentBoardTileSize || 64;
+        for (let index = 0; index < count; index += 1) {
+          spawnFx(`fx-smoke${dark ? ' fx-smoke-dark' : ''}`,
+            center.left + (Math.random() - 0.5) * size * spread,
+            center.top + (Math.random() - 0.5) * size * spread,
+            {
+              delay: delay + index * 110 + Math.random() * 80,
+              life,
+              vars: {
+                '--dx': `${(Math.random() * 0.5 + 0.15) * size * (Math.random() < 0.5 ? -0.4 : 0.6)}px`,
+                '--dy': `${-(0.45 + Math.random() * 0.45) * size}px`,
+                '--s': `${0.55 + Math.random() * 0.6}`,
+              },
+            });
+        }
+      }
+
+      function spawnDebris(center, count) {
+        const size = currentBoardTileSize || 64;
+        for (let index = 0; index < count; index += 1) {
+          const angle = (Math.PI * 2 * index) / count + Math.random() * 0.6;
+          const distance = size * (0.35 + Math.random() * 0.35);
+          spawnFx('fx-debris', center.left, center.top, {
+            delay: Math.random() * 60,
+            life: 900,
+            vars: {
+              '--dx': `${Math.cos(angle) * distance}px`,
+              '--dy': `${Math.sin(angle) * distance}px`,
+              '--r': `${Math.round(Math.random() * 540 - 270)}deg`,
+            },
+          });
+        }
+      }
+
+      function spawnWreck(unit, center) {
+        const kind = ['dock', 'tower'].includes(unit.type) ? 'structure' : getTravelKind(unit.type);
+        const size = currentBoardTileSize || 64;
+        spawnFx('fx-wreck-blast', center.left, center.top, { life: 900 });
+        spawnDebris(center, kind === 'infantry' ? 4 : 9);
+
+        const wreck = document.createElement('div');
+        wreck.className = `combat-wreck board-overlay wreck-${kind}`;
+        wreck.style.left = `${center.left}px`;
+        wreck.style.top = `${center.top}px`;
+        const heading = canUnitReorient(unit) ? getUnitFacingDegrees(unit) : 0;
+        wreck.style.setProperty('--heading', `${heading}deg`);
+        const body = document.createElement('div');
+        body.className = 'wreck-body';
+        body.append(createUnitIcon({ type: unit.type, owner: unit.owner, size: 'normal', alt: '' }));
+        wreck.append(body);
+        boardGrid.append(wreck);
+        window.setTimeout(() => wreck.remove(), 3200);
+
+        if (kind === 'air') {
+          // Spiral down trailing smoke, then splash.
+          const drift = { x: size * 0.32, y: size * 0.42 };
+          for (let index = 0; index < 7; index += 1) {
+            const t = index / 6;
+            spawnFx('fx-smoke fx-smoke-dark fx-smoke-trail',
+              center.left + drift.x * t + Math.sin(t * 6) * size * 0.08,
+              center.top + drift.y * t,
+              { delay: index * 170, life: 1800, vars: { '--dx': '0px', '--dy': `${-size * 0.18}px`, '--s': `${0.45 + t * 0.3}` } });
+          }
+          spawnFx('fx-crash-splash', center.left + drift.x, center.top + drift.y, { delay: 1250, life: 1300 });
+        } else if (kind === 'ship' || kind === 'sub') {
+          spawnSmokePlume(center, 6, { spread: 0.45, dark: true, life: 2800 });
+          spawnFx('fx-oil-slick', center.left, center.top, { delay: 500, life: 4200, vars: { '--heading': `${heading}deg` } });
+          for (let index = 0; index < 6; index += 1) {
+            spawnFx('fx-bubble', center.left + (Math.random() - 0.5) * size * 0.4, center.top + (Math.random() - 0.5) * size * 0.3, {
+              delay: 900 + index * 180,
+              life: 1100,
+            });
+          }
+        } else {
+          spawnSmokePlume(center, kind === 'structure' ? 7 : 3, { spread: 0.5, dark: true, life: 2600 });
+        }
+      }
+
+      function spawnCombatAftermathFx(previousState, nextState) {
+        if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
+        const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
+        const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
+        const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+        previousState.units.forEach((before) => {
+          if (before.dockedOnCarrierId || before.transportedByUnitId) return;
+          if (['mine', 'flag_bridge', 'iceberg'].includes(before.type)) return;
+          if (!isUnitVisibleToPlayers(previousState, before, viewerPlayers)) return;
+          const after = nextById.get(before.id);
+          const center = getBoardTileCenter(before.row, before.col);
+          if (!center) return;
+          if (!after) {
+            if (newLogText.includes(`${String(before.type).toLowerCase()} was destroyed`)) {
+              spawnWreck(before, center);
+            }
+          } else if (after.owner === before.owner && after.hp < before.hp) {
+            const lost = before.hp - after.hp;
+            spawnFx('fx-hit-fire', center.left, center.top, { life: 900 });
+            spawnSmokePlume(center, 2 + lost, { spread: 0.35, life: 2000 });
+          }
+        });
+      }
+
+      /* ---------- Ship wakes: Kelvin chevrons left behind on the water ---------- */
+      function startWakeTrail(travelSprite, kind, duration) {
+        if (!boardGrid || (kind !== 'ship' && kind !== 'sub')) return;
+        const size = currentBoardTileSize || 64;
+        const spacing = Math.max(9, size * 0.2);
+        let last = null;
+        const start = performance.now();
+        const step = (now) => {
+          if (!travelSprite.isConnected || now - start > duration + 60) return;
+          const gridRect = boardGrid.getBoundingClientRect();
+          const rect = travelSprite.getBoundingClientRect();
+          const point = { x: rect.left - gridRect.left + rect.width / 2, y: rect.top - gridRect.top + rect.height / 2 };
+          if (!last) {
+            last = point;
+          } else {
+            const dx = point.x - last.x;
+            const dy = point.y - last.y;
+            const distance = Math.hypot(dx, dy);
+            if (distance >= spacing) {
+              const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+              spawnFx(kind === 'sub' ? 'fx-wake-chevron fx-wake-sub' : 'fx-wake-chevron', last.x, last.y, {
+                life: 2600,
+                vars: { '--heading': `${angle}deg`, '--w': `${size * 0.42}px` },
+              });
+              last = point;
+            }
+          }
+          window.requestAnimationFrame(step);
+        };
+        window.requestAnimationFrame(step);
       }
 
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
@@ -17130,7 +18517,7 @@
           if (detectsSubmergedSub) {
             score += 220;
           }
-          if (state.weatherMode === 'foggy') {
+          if (isFogWeather(state)) {
             score += 55;
           }
         });
@@ -17635,9 +19022,9 @@
             if (activeDroneCount >= 2) {
               score -= 1000;
             } else if (activeDroneCount === 1) {
-              score += state.weatherMode === 'foggy' || enemyStealthCount >= 2 ? 18 : -115;
+              score += isFogWeather(state) || enemyStealthCount >= 2 ? 18 : -115;
             } else {
-              score += state.weatherMode === 'foggy' ? 62 : enemyStealthCount > 0 ? 54 : 20;
+              score += isFogWeather(state) ? 62 : enemyStealthCount > 0 ? 54 : 20;
             }
             break;
           }
@@ -19499,7 +20886,7 @@
             : `${UNIT_LABELS[unit.type] || unit.type} • ${getUnitStatusLabel(unit)}`;
           button.addEventListener('click', () => {
             if (canToggleEnemyTarget) {
-              handleUnitClick(unit);
+              handleUnitClick(unit, { confirmed: true });
               openStackPicker(
                 row,
                 col,
@@ -19509,7 +20896,7 @@
               return;
             }
             closeStackPicker();
-            handleUnitClick(unit);
+            handleUnitClick(unit, { confirmed: true });
           });
 
           return button;
@@ -19526,12 +20913,15 @@
         stackPickerList.replaceChildren();
       }
 
-      function handleUnitClick(unit) {
+      function handleUnitClick(unit, options = {}) {
         if (!currentGameState || !canInteract(currentGameState)) {
           return;
         }
 
         if (isOwnUnit(unit)) {
+          threatPreviewUnitId = null;
+          armedAttackTargetId = null;
+          hideCombatPreview();
           clearPendingSpecialWeaponAction();
           selectedConvoyUnitIds = null;
           focusedTile = { row: unit.row, col: unit.col };
@@ -19545,10 +20935,12 @@
         const selectionModel = getSelectionModel(currentGameState);
 
         if (!selectedUnit && !selectedConvoyUnits) {
+          // Tapping an enemy with nothing selected shows where it can strike next turn.
+          threatPreviewUnitId = threatPreviewUnitId === unit.id ? null : unit.id;
           if (toggleAutoAttackTarget(unit)) {
             focusedTile = { row: unit.row, col: unit.col };
-            renderGame(currentGameState);
           }
+          renderGame(currentGameState);
           return;
         }
 
@@ -19556,6 +20948,9 @@
           // Combined attack: every convoy member that can hit this target fires together.
           const attackerIds = getConvoyAttackersForTarget(selectedConvoyUnits, unit, currentGameState).map((attacker) => attacker.id);
           if (attackerIds.length === 0) {
+            return;
+          }
+          if (armAttackPreviewIfNeeded(unit, options)) {
             return;
           }
           focusedTile = null;
@@ -19568,6 +20963,10 @@
         }
 
         if (!selectedUnit || !selectionModel.attackableTargetIds.has(unit.id)) {
+          return;
+        }
+
+        if (armAttackPreviewIfNeeded(unit, options)) {
           return;
         }
 
@@ -20794,6 +22193,13 @@
               tile.classList.add('weather-foggy');
               if (!tileRevealed) {
                 tile.classList.add('weather-fog-hidden');
+                // Soften the fog bank where it meets what you can see.
+                const fogEdges = [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]]
+                  .filter(([, dr, dc]) => fogRevealedTileKeys.has(getTileKey(rowIndex + dr, colIndex + dc)))
+                  .map(([edge]) => edge);
+                if (fogEdges.length > 0) {
+                  tile.classList.add('fog-edge', ...fogEdges.map((edge) => `fog-edge-${edge}`));
+                }
               }
             }
             if (island?.isFrozen && !isArcticHillIsland(state, island)) {
@@ -21433,6 +22839,15 @@
           boardGrid.append(shimmer);
         }
         boardGrid.querySelector('.water-shimmer')?.classList.toggle('hidden', isWorldMap);
+        applyFogGhosts(state, viewerPlayers, fogRevealedTileKeys);
+        decorateDamagedUnits(state);
+        applyWeatherLayer(state);
+        applyTacticalOverlays(state);
+        if (armedAttackTargetId) {
+          refreshArmedAttackPreview(state);
+        } else if (combatPreviewTargetId && !selectionModel.attackableTargetIds.has(combatPreviewTargetId)) {
+          hideCombatPreview();
+        }
       }
 
       function renderLog(state) {
@@ -22274,6 +23689,12 @@
       weatherModeFoggyRadio.addEventListener('change', () => {
         if (weatherModeFoggyRadio.checked) {
           applyWeatherModeSetting('foggy');
+        }
+      });
+
+      weatherModeStormyRadio?.addEventListener('change', () => {
+        if (weatherModeStormyRadio.checked) {
+          applyWeatherModeSetting('stormy');
         }
       });
 
