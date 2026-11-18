@@ -20633,9 +20633,21 @@
         const totalCarrierAircraft = getCpuCarrierAircraftCount(state, player);
         let score = 10 - cost;
 
+        // Diminishing returns: a mixed fleet beats a pile of one hull type.
+        if (!['marine', 'drone', 'plane', 'f35', 'helicopter'].includes(unitType)) {
+          score -= Math.max(0, (unitCounts[unitType] || 0) - 2) * 9;
+        }
+
         switch (unitType) {
+          case 'battleship': {
+            // Heavy guns: worth it once the yard can afford one and the enemy has ships to shell.
+            const enemySurface = (enemyCounts.destroyer || 0) + (enemyCounts.frigate || 0) + (enemyCounts.carrier || 0) + (enemyCounts.amphibious || 0);
+            score += 40 + Math.min(30, enemySurface * 4) + (unitCounts.battleship ? -30 : 0);
+            if (difficulty === 'hard') score += 10;
+            break;
+          }
           case 'destroyer':
-            score += 56;
+            score += 50;
             if ((enemyCounts.amphibious || 0) > (unitCounts.destroyer || 0)) {
               score += 18;
             }
@@ -20663,7 +20675,8 @@
             }
             break;
           case 'submarine':
-            score += 20 + getCarrierCountForPlayer(state, enemy) * 12;
+            // Long-range hunters; best when the enemy is light on destroyers to find them.
+            score += 30 + getCarrierCountForPlayer(state, enemy) * 12 + ((enemyCounts.destroyer || 0) <= 1 ? 14 : 0);
             break;
           case 'amphibious':
             score += state.islands.length > 0 ? 46 : 6;

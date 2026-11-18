@@ -15,7 +15,7 @@
     "terrainAllowed": ["water"]
   },
   "battleship": {
-    "hp": 5, "move": 2, "range": 4, "attackDice": 3, "cost": 20,
+    "hp": 5, "move": 2, "range": 4, "attackDice": 3, "cost": 16,
     "aircraftCapacity": 2,
     "sealCapacity": 1,
     "marineCapacity": 1,
@@ -32,7 +32,7 @@
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "destroyer": {
-    "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 4,
+    "hp": 2, "move": 4, "range": 3, "attackDice": 1, "cost": 5,
     "aircraftCapacity": 1,
     "sealCapacity": 1,
     "marineCapacity": 1,
