@@ -3710,10 +3710,12 @@
 
       .board-grid {
         background:
-          radial-gradient(circle at 50% 0%, rgba(130, 180, 225, 0.2), transparent 62%),
-          linear-gradient(180deg, #0d2338 0%, #071624 100%) !important;
+          radial-gradient(ellipse 70% 45% at 28% 18%, rgba(110, 175, 230, 0.32), transparent 70%),
+          radial-gradient(ellipse 65% 55% at 82% 88%, rgba(6, 30, 62, 0.5), transparent 72%),
+          radial-gradient(ellipse 40% 30% at 70% 35%, rgba(60, 140, 200, 0.18), transparent 70%),
+          linear-gradient(168deg, #2b77b3 0%, #1f6198 45%, #174c7b 100%) !important;
         border: 1px solid rgba(200, 160, 72, 0.6);
-        border-radius: 20px;
+        border-radius: 16px;
         touch-action: manipulation;
         -webkit-tap-highlight-color: transparent;
         box-shadow:
@@ -3722,25 +3724,21 @@
           0 20px 40px rgba(4, 16, 30, 0.35);
       }
 
-      /* Water: chart-paper grid over deep blue */
+      /* Water: the ocean is drawn once behind the board; cells are marked by hairlines */
       .tile.water {
         --tile-base-background:
-          radial-gradient(ellipse at 26% 16%, rgba(175, 222, 250, 0.22), transparent 58%),
-          repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 12px),
-          repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 12px),
-          linear-gradient(170deg, #2e7bb8 0%, #1e5f94 55%, #174b78 100%);
+          repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 12px),
+          repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 12px);
         background: var(--tile-base-background);
-        border: 1px solid rgba(6, 30, 52, 0.85);
-        border-radius: 10px;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.14),
-          inset 0 -10px 16px rgba(4, 22, 40, 0.28);
+        border: 0;
+        border-radius: 0;
+        box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.13);
       }
 
       /* Land: keep the existing terrain art and owner colours, add depth */
       .tile.island {
-        border-radius: 10px;
-        border-color: var(--island-border);
+        border-radius: 0;
+        border-color: transparent;
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.24),
           inset 0 -12px 18px rgba(28, 38, 14, 0.32);
@@ -3753,8 +3751,17 @@
       }
 
       .tile {
-        border-radius: 10px;
-        transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+        border-radius: 0;
+        transition: box-shadow 0.14s ease, filter 0.14s ease;
+      }
+
+      /* Cells sit edge to edge; let docks and health badges spill over the borders */
+      .board-grid .board-row {
+        z-index: auto;
+      }
+
+      .board-grid .tile {
+        overflow: visible;
       }
 
       .tile.clickable {
@@ -3762,11 +3769,8 @@
       }
 
       .tile.clickable:hover {
-        transform: translateY(-2px);
-        filter: brightness(1.08) saturate(1.05);
-        box-shadow:
-          0 10px 18px rgba(3, 14, 28, 0.42),
-          inset 0 0 0 1px rgba(255, 255, 255, 0.38);
+        filter: brightness(1.12) saturate(1.05);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
       }
 
       .tile.focused {
@@ -3781,9 +3785,7 @@
         border-color: var(--brass-soft);
         box-shadow:
           inset 0 0 0 2px var(--brass-soft),
-          0 0 0 3px rgba(200, 160, 72, 0.45),
-          0 12px 22px rgba(3, 14, 28, 0.45);
-        transform: translateY(-2px);
+          0 0 0 2px rgba(200, 160, 72, 0.45);
       }
 
       .tile.move-target {
@@ -4258,7 +4260,7 @@
           radial-gradient(ellipse 18% 14% at 66% 62%, rgba(46, 84, 34, 0.85) 0 55%, transparent 72%),
           radial-gradient(ellipse 15% 11% at 63% 30%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
           radial-gradient(ellipse 12% 9% at 38% 70%, rgba(96, 126, 60, 0.7) 0 55%, transparent 72%),
-          radial-gradient(ellipse 72% 72% at 50% 50%, #7ba65a 0 46%, #94ae67 55%, #d9c38c 65%, #c7ac71 78%, #8f7b50 100%);
+          radial-gradient(ellipse 72% 72% at 50% 50%, #7ba65a 0 46%, #94ae67 55%, #d9c38c 65%, #c8ad74 71%, rgba(110, 205, 215, 0.55) 78%, rgba(60, 150, 205, 0) 92%);
       }
 
       .tile.island:not(.frozen-island):not(.harbor-fort-island):not(.harbor-town-island):not(.rocky-island):not(.world-map-land) {
@@ -4289,7 +4291,7 @@
           radial-gradient(ellipse 24% 15% at 62% 44%, rgba(52, 90, 38, 0.85) 0 55%, transparent 72%),
           radial-gradient(ellipse 16% 13% at 34% 64%, rgba(46, 84, 34, 0.85) 0 55%, transparent 72%),
           radial-gradient(ellipse 13% 10% at 40% 32%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
-          radial-gradient(ellipse 70% 74% at 52% 50%, #79a458 0 44%, #92ad66 54%, #dcc690 64%, #c9ae73 78%, #8f7b50 100%);
+          radial-gradient(ellipse 70% 74% at 52% 50%, #79a458 0 44%, #92ad66 54%, #dcc690 64%, #c8ad74 70%, rgba(110, 205, 215, 0.55) 77%, rgba(60, 150, 205, 0) 91%);
       }
 
       .tile.island.island-v2 {
@@ -4298,7 +4300,7 @@
           radial-gradient(ellipse 30% 13% at 50% 46%, rgba(50, 88, 36, 0.85) 0 55%, transparent 72%),
           radial-gradient(ellipse 12% 10% at 30% 30%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
           radial-gradient(ellipse 14% 11% at 70% 68%, rgba(58, 96, 40, 0.8) 0 55%, transparent 72%),
-          radial-gradient(ellipse 76% 66% at 50% 52%, #7ea95c 0 46%, #96b069 56%, #d7c18a 66%, #c5aa6f 80%, #8c784d 100%);
+          radial-gradient(ellipse 76% 66% at 50% 52%, #7ea95c 0 46%, #96b069 56%, #d7c18a 66%, #c8ad74 72%, rgba(110, 205, 215, 0.55) 79%, rgba(60, 150, 205, 0) 93%);
       }
 
       .tile.island.island-v3 {
@@ -4307,7 +4309,7 @@
           radial-gradient(ellipse 18% 22% at 40% 46%, rgba(48, 86, 34, 0.86) 0 55%, transparent 72%),
           radial-gradient(ellipse 14% 12% at 68% 34%, rgba(64, 102, 44, 0.8) 0 55%, transparent 72%),
           radial-gradient(ellipse 12% 10% at 64% 70%, rgba(90, 122, 58, 0.75) 0 55%, transparent 72%),
-          radial-gradient(ellipse 66% 76% at 48% 50%, #76a256 0 45%, #90ab64 55%, #dac48d 65%, #c6ab70 79%, #8d794e 100%);
+          radial-gradient(ellipse 66% 76% at 48% 50%, #76a256 0 45%, #90ab64 55%, #dac48d 65%, #c8ad74 71%, rgba(110, 205, 215, 0.55) 78%, rgba(60, 150, 205, 0) 92%);
       }
 
       /* Keep the build panel inside the left gutter instead of over the board */
@@ -4590,8 +4592,8 @@
         position: absolute;
         inset: -50%;
         background:
-          repeating-linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34px, rgba(214, 238, 255, 0.07) 40px, rgba(255, 255, 255, 0) 48px),
-          repeating-linear-gradient(62deg, rgba(255, 255, 255, 0) 0 52px, rgba(180, 225, 255, 0.05) 58px, rgba(255, 255, 255, 0) 66px);
+          repeating-linear-gradient(112deg, rgba(255, 255, 255, 0) 0 70px, rgba(214, 238, 255, 0.045) 86px, rgba(255, 255, 255, 0) 102px);
+        filter: blur(6px);
       }
 
       @media (prefers-reduced-motion: no-preference) {
@@ -4612,14 +4614,123 @@
           radial-gradient(circle at 50% 90%, #20252a 0 3.5%, transparent 4.5%),
           radial-gradient(circle at 78% 90%, #20252a 0 3.5%, transparent 4.5%),
           linear-gradient(0deg, #959ba1 0 13%, #5a6167 13% 15.5%, rgba(0, 0, 0, 0.25) 15.5% 19%, transparent 19%),
-          repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 12px),
-          linear-gradient(170deg, #2a74ad 0%, #1c5a8e 55%, #164672 100%);
+          repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 12px);
         background: var(--tile-base-background);
+      }
+
+      /* Units on the board are buttons, but should not look like them */
+      .board-grid .unit-chip,
+      .board-grid .unit-chip-mini,
+      .board-grid .unit-chip:hover:not(:disabled),
+      .board-grid .unit-chip-mini:hover:not(:disabled),
+      .board-grid .unit-chip:active:not(:disabled),
+      .board-grid .unit-chip-mini:active:not(:disabled) {
+        background: transparent !important;
+        box-shadow: none !important;
+        transform: none;
+      }
+
+      .board-grid .tile.island {
+        box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.13);
+      }
+
+      /* ---------- Health badges ---------- */
+      /* A lone unit's badge sits on the tile's bottom border, clear of the artwork. */
+      .board-grid .unit-chip > .unit-chip-meta {
+        top: calc(100% + 4px);
+        bottom: auto;
+        left: 50%;
+        right: auto;
+        transform: translate(-50%, -50%);
+        z-index: 6;
+        padding: 1px 6px;
+        font-size: 0.58rem;
+        line-height: 1.3;
+        border: 1px solid rgba(236, 217, 164, 0.45);
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+      }
+
+      .board-grid.board-compact .unit-chip > .unit-chip-meta {
+        top: calc(100% + 1px);
+        font-size: 0.46rem;
+        padding: 0 3px;
+      }
+
+      /* Stacked units: a small plain number beside each unit. */
+      .board-grid .unit-chip-mini .unit-chip-meta-mini {
+        right: -4px !important;
+        bottom: -2px !important;
+        min-width: 11px;
+        text-align: center;
+        border: 1px solid rgba(236, 217, 164, 0.4);
+      }
+
+      /* ---------- Ship sizes relative to each other ---------- */
+      .board-grid .unit-icon.unit-type-carrier,
+      .board-grid .unit-icon.unit-type-battleship {
+        max-width: 100%;
+        max-height: 100%;
+      }
+
+      .board-grid .unit-icon.unit-type-amphibious {
+        max-width: 90%;
+        max-height: 90%;
+      }
+
+      .board-grid .unit-icon.unit-type-submarine {
+        max-width: 78%;
+        max-height: 78%;
+      }
+
+      .board-grid .unit-icon.unit-type-destroyer {
+        max-width: 72%;
+        max-height: 72%;
+      }
+
+      .board-grid .unit-icon.unit-type-frigate {
+        max-width: 64%;
+        max-height: 64%;
+      }
+
+      .board-grid .unit-icon.unit-type-swcc {
+        max-width: 50%;
+        max-height: 50%;
+      }
+
+      /* ---------- Docks hang over the island edge into the water ---------- */
+      .board-grid .tile-dock-overhang {
+        position: absolute;
+        z-index: 1;
+        width: 62%;
+        height: 62%;
+        pointer-events: none;
+        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+      }
+
+      .board-grid .tile-dock-overhang .unit-icon {
+        width: 100% !important;
+        height: 100% !important;
+        animation: none !important;
+      }
+
+      .board-grid .tile-dock-overhang.dock-n { top: -30%; left: 19%; transform: rotate(0deg); }
+      .board-grid .tile-dock-overhang.dock-s { bottom: -30%; left: 19%; transform: rotate(180deg); }
+      .board-grid .tile-dock-overhang.dock-w { left: -30%; top: 19%; transform: rotate(-90deg); }
+      .board-grid .tile-dock-overhang.dock-e { right: -30%; top: 19%; transform: rotate(90deg); }
+
+      .board-grid .tile-dock-hp {
+        top: auto !important;
+        left: 3px !important;
+        right: auto !important;
+        bottom: 3px !important;
+        transform: none !important;
+        z-index: 4;
+        font-size: 0.48rem;
+        padding: 0 3px;
       }
 
       /* ---------- Compact board (small tiles) ---------- */
       .board-grid.board-compact .tile {
-        border-radius: 6px;
         padding: 2px;
       }
 
@@ -5931,7 +6042,7 @@
         const img = document.createElement('img');
         img.src = iconPath;
         img.alt = alt || `${UNIT_LABELS[type] || type}`;
-        img.className = `unit-icon unit-icon-${size} ${getTeamClass(owner)}${emphasizedShipTypes.has(type) ? ' unit-icon-naval-large' : ''}${type === 'battleship' ? ' unit-icon-battleship' : ''}${aircraftSizingTypes.has(type) ? ` unit-icon-aircraft-${type}` : ''}`.trim();
+        img.className = `unit-icon unit-type-${type} unit-icon-${size} ${getTeamClass(owner)}${emphasizedShipTypes.has(type) ? ' unit-icon-naval-large' : ''}${type === 'battleship' ? ' unit-icon-battleship' : ''}${aircraftSizingTypes.has(type) ? ` unit-icon-aircraft-${type}` : ''}`.trim();
 
         // Add error handler for fallback
         img.onerror = () => {
@@ -20562,7 +20673,7 @@
       /** Tile size, gap and padding that fit the board to the screen. */
       function computeBoardMetrics(gridSize, isWorldMap) {
         const phone = isPhoneLayout();
-        const gap = isWorldMap ? 0 : (phone ? 3 : 6);
+        const gap = isWorldMap ? 0 : 1;
         const padding = isWorldMap ? 6 : (phone ? 6 : 14);
         const sideMargin = phone ? 8 : 24;
         const available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
@@ -20962,9 +21073,14 @@
               const dockVisible = dockUnit && isUnitVisibleToPlayers(state, dockUnit, viewerPlayers);
               const towerVisible = towerUnit && isUnitVisibleToPlayers(state, towerUnit, viewerPlayers);
 
+              // Face the dock toward adjacent water so its pier hangs over the tile edge.
+              const dockDirection = [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]]
+                .find(([, dr, dc]) => state.grid[rowIndex + dr]?.[colIndex + dc] === 0)?.[0] || null;
               if (island.hasDock && dockVisible) {
                 const dockChip = document.createElement('div');
-                dockChip.className = 'tile-structure-chip tile-structure-chip-dock';
+                dockChip.className = dockDirection
+                  ? `tile-structure-chip tile-structure-chip-dock tile-dock-overhang dock-${dockDirection}`
+                  : 'tile-structure-chip tile-structure-chip-dock';
                 const dockIcon = createUnitIcon({
                   type: 'dock',
                   owner: island.owner || 1,
@@ -20974,11 +21090,15 @@
                 dockChip.append(dockIcon);
                 if (dockUnit && shouldShowUnitHp(dockUnit)) {
                   const hpBadge = document.createElement('div');
-                  hpBadge.className = 'unit-chip-meta';
+                  hpBadge.className = dockDirection ? 'unit-chip-meta tile-dock-hp' : 'unit-chip-meta';
                   hpBadge.textContent = `${dockUnit.hp}/${dockUnit.maxHp}`;
-                  dockChip.append(hpBadge);
+                  (dockDirection ? tile : dockChip).append(hpBadge);
                 }
-                structureArea.append(dockChip);
+                if (dockDirection) {
+                  tile.append(dockChip);
+                } else {
+                  structureArea.append(dockChip);
+                }
               }
 
               if (island.hasTower && towerVisible) {
@@ -21223,7 +21343,7 @@
                   hpBadge.style.display = 'inline-flex';
                   hpBadge.style.alignItems = 'center';
                   hpBadge.style.gap = '1px';
-                  hpBadge.textContent = formatUnitHpBadgeText(unit, true);
+                  hpBadge.textContent = `${unit.hp}`;
                   const weaponIcons = createWeaponMarkerIcons(unit, 'mini', { forDarkBackground: true });
                   if (weaponIcons) {
                     hpBadge.append(weaponIcons);

@@ -810,7 +810,7 @@ const PER_TEAM = {
   carrier: ship(1.18, carrier),
   destroyer: ship(1.45, destroyer),
   frigate: ship(1.45, frigate),
-  battleship: ship(1.12, battleship),
+  battleship: ship(1.42, battleship),
   submarine: ship(1.2, submarine),
   amphibious: ship(1.1, amphibious),
   swcc,
