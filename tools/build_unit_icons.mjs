@@ -11,7 +11,7 @@
  * client rotates units to face their direction of travel. Change a fleet's
  * colours in TEAMS below and re-run the script to restyle every icon at once.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -142,61 +142,8 @@ function helipad(cx, cy, size, p) {
 }
 
 // ---------------------------------------------------------------- ships
-function destroyer(p) {
-  const hull = 'M32,4 C40,30 46,72 47,122 L47,330 C47,343 44,351 40,356 L24,356 C20,351 17,343 17,330 L17,122 C18,72 24,30 32,4 Z';
-  const deck = 'M32,12 C38,34 43,74 44,122 L44,328 C44,340 42,347 38,351 L26,351 C22,347 20,340 20,328 L20,122 C21,74 26,34 32,12 Z';
-  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
-    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
-  return svg(64, 360, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
-    `<path d="${deck}" fill="url(#deck)"/>` +
-    `<path d="M32,16 L32,40" stroke="${p.deckLine}" stroke-width=".8"/>` +
-    `<circle cx="27" cy="30" r="1.2" fill="${p.hullDark}"/><circle cx="37" cy="30" r="1.2" fill="${p.hullDark}"/>` +
-    gunMount(32, 60, 5.5, 18, p) +
-    vlsCells(25, 76, 4, 4, 2.6, 1, p.superDark, p.hullDark) +
-    // superstructure with SPY radar faces
-    `<path d="M22,106 L42,106 L43,170 L21,170 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<path d="M23,108 L28,106 L28,114 L23,116 Z M41,108 L36,106 L36,114 L41,116 Z" fill="${p.superDark}"/>` +
-    `<rect x="26" y="118" width="12" height="6" rx="1" fill="#1b2a38" opacity=".9"/>` +
-    `<path d="M32,128 L32,160 M24,146 L40,146" stroke="${p.superDark}" stroke-width="1.6"/>` +
-    `<circle cx="32" cy="146" r="2.6" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".8"/>` +
-    // funnels
-    `<rect x="24.5" y="178" width="15" height="17" rx="5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<ellipse cx="29" cy="186.5" rx="2.4" ry="5" fill="#0b0d10"/><ellipse cx="35" cy="186.5" rx="2.4" ry="5" fill="#0b0d10"/>` +
-    `<rect x="24.5" y="206" width="15" height="17" rx="5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<ellipse cx="29" cy="214.5" rx="2.4" ry="5" fill="#0b0d10"/><ellipse cx="35" cy="214.5" rx="2.4" ry="5" fill="#0b0d10"/>` +
-    `<circle cx="22.5" cy="200" r="2" fill="${p.superDark}"/><circle cx="41.5" cy="200" r="2" fill="${p.superDark}"/>` +
-    vlsCells(24.5, 234, 4, 7, 2.6, 1, p.superDark, p.hullDark) +
-    `<rect x="22" y="268" width="20" height="22" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="21" y="292" width="22" height="56" rx="2" fill="${p.deckLight}" opacity=".55"/>` +
-    helipad(32, 318, 16, p) +
-    `<rect x="20" y="340" width="24" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-function frigate(p) {
-  const hull = 'M28,4 C35,32 40,76 40,126 L40,330 C40,343 37,351 34,356 L22,356 C19,351 16,343 16,330 L16,126 C16,76 21,32 28,4 Z';
-  const deck = 'M28,12 C33,36 37,78 37,126 L37,328 C37,340 35,347 32,351 L24,351 C21,347 19,340 19,328 L19,126 C19,78 23,36 28,12 Z';
-  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
-    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
-  return svg(56, 360, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
-    `<path d="${deck}" fill="url(#deck)"/>` +
-    gunMount(28, 62, 4.6, 16, p) +
-    vlsCells(22, 80, 4, 4, 2.4, 0.9, p.superDark, p.hullDark) +
-    `<path d="M19.5,104 L36.5,104 L37,184 L19,184 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<rect x="22.5" y="112" width="11" height="5" rx="1" fill="#1b2a38" opacity=".9"/>` +
-    `<path d="M28,124 L28,168 M21,142 L35,142" stroke="${p.superDark}" stroke-width="1.4"/>` +
-    `<rect x="23.5" y="150" width="9" height="9" rx="1.5" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".8"/>` +
-    `<rect x="21.5" y="192" width="13" height="20" rx="5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<ellipse cx="28" cy="202" rx="3" ry="6" fill="#0b0d10"/>` +
-    `<circle cx="20.5" cy="228" r="2" fill="${p.superDark}"/><circle cx="35.5" cy="228" r="2" fill="${p.superDark}"/>` +
-    `<rect x="20" y="240" width="16" height="30" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="19" y="274" width="18" height="70" rx="2" fill="${p.deckLight}" opacity=".55"/>` +
-    helipad(28, 306, 14, p) +
-    `<rect x="19" y="338" width="18" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-function battleship(p) {
+function battleship(base) {
+  const p = shipPalette(base);
   const hull = 'M50,4 C66,38 82,90 84,150 L84,298 C84,328 74,348 60,356 L40,356 C26,348 16,328 16,298 L16,150 C18,90 34,38 50,4 Z';
   const deck = 'M50,14 C63,44 77,92 79,150 L79,296 C79,324 70,342 58,349 L42,349 C30,342 21,324 21,296 L21,150 C23,92 37,44 50,14 Z';
   let planks = '';
@@ -225,86 +172,8 @@ function battleship(p) {
     `<rect x="40" y="336" width="20" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
 }
 
-function submarine(p) {
-  const hull = 'M25,6 C36,6 40,30 40,62 L40,218 C40,248 34,270 25,286 C16,270 10,248 10,218 L10,62 C10,30 14,6 25,6 Z';
-  const defs = hullGrad('hull', p, p.hullDark, p.hull, p.hullLight) + blockGrad('sail', p.hullLight, p.hull);
-  return svg(50, 300, defs,
-    // stern planes and rudder sit under the hull
-    `<path d="M6,256 L44,256 L42,264 L8,264 Z" fill="${p.hullDark}"/>` +
-    `<rect x="23.4" y="248" width="3.2" height="40" rx="1.4" fill="${p.hullDark}"/>` +
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
-    `<path d="M25,14 L25,240" stroke="${p.hullLight}" stroke-width=".9" opacity=".35"/>` +
-    // sail with fairwater planes
-    `<rect x="12" y="86" width="26" height="4.5" rx="2" fill="${p.hullDark}"/>` +
-    `<rect x="19.5" y="70" width="11" height="38" rx="5.5" fill="url(#sail)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<circle cx="25" cy="78" r="1.6" fill="${p.hullLight}"/><circle cx="25" cy="85" r="1" fill="${p.hullLight}"/>` +
-    `<rect x="17.5" y="132" width="15" height="40" rx="2" fill="${p.hullDark}" opacity=".45"/>` +
-    `<circle cx="25" cy="190" r="1.8" fill="${p.hullDark}"/><circle cx="25" cy="44" r="1.8" fill="${p.hullDark}"/>` +
-    `<rect x="21" y="286" width="8" height="8" rx="3" fill="${p.hullDark}"/>` +
-    `<rect x="18" y="230" width="14" height="2.6" fill="${p.accent}" opacity=".85"/>`, BEAM);
-}
-
-function amphibious(p) {
-  const hull = 'M50,4 C70,20 84,60 86,112 L86,394 L14,394 L14,112 C16,60 30,20 50,4 Z';
-  const deck = 'M50,14 C66,28 80,64 82,112 L82,390 L18,390 L18,112 C20,64 34,28 50,14 Z';
-  let spots = '';
-  [96, 146, 196, 246, 296, 346].forEach((y) => {
-    spots += `<circle cx="36" cy="${y}" r="9" fill="none" stroke="${p.mark}" stroke-width="1" opacity=".6"/>` +
-      `<circle cx="36" cy="${y}" r="1.5" fill="${p.mark}" opacity=".6"/>`;
-  });
-  const defs = hullGrad('hull', p) + hullGrad('fd', p, p.flightDeck, p.flightDeck, p.flightDeckLight) +
-    blockGrad('super', p.superLight, p.super);
-  return svg(100, 400, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.4"/>` +
-    `<path d="${deck}" fill="url(#fd)"/>` +
-    `<path d="M50,40 V388" stroke="${p.mark}" stroke-width="1" stroke-dasharray="6 6" opacity=".5"/>` +
-    spots +
-    `<rect x="20" y="300" width="20" height="26" fill="none" stroke="${p.deckLine}" stroke-width="1" opacity=".7"/>` +
-    // island
-    `<path d="M70,168 L84,168 L84,262 L70,262 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<rect x="72" y="176" width="10" height="7" rx="1" fill="#1b2a38"/>` +
-    `<path d="M77,190 V232 M71,210 H83" stroke="${p.superDark}" stroke-width="1.6"/>` +
-    `<circle cx="77" cy="210" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".8"/>` +
-    `<rect x="72" y="238" width="10" height="16" rx="3" fill="${p.superDark}"/>` +
-    // parked helicopters / MV-22 shapes
-    `<g fill="${p.superDark}" opacity=".85"><rect x="58" y="96" width="5" height="16" rx="2"/><rect x="52" y="102" width="17" height="2"/>` +
-    `<rect x="58" y="296" width="5" height="16" rx="2"/><rect x="52" y="302" width="17" height="2"/></g>` +
-    `<rect x="14" y="390" width="72" height="4" fill="${p.hullDark}"/>` +
-    `<rect x="40" y="381" width="20" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-function carrier(p) {
-  const deck = 'M58,4 C78,10 92,40 94,92 L96,378 L104,390 L100,432 L36,432 L14,402 L10,330 L24,224 L28,130 L26,92 C28,40 40,10 58,4 Z';
-  const hull = 'M58,10 C76,16 88,44 90,92 L91,380 L88,428 L42,428 L30,398 L28,224 L30,130 L30,92 C32,44 42,16 58,10 Z';
-  const jet = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})" fill="${p.superDark}" opacity=".9">` +
-    `<path d="M0,-6 L1.4,-2 L6,1 L1.4,1.6 L1.2,4 L3,5.6 L-3,5.6 L-1.2,4 L-1.4,1.6 L-6,1 L-1.4,-2 Z"/></g>`;
-  const defs = hullGrad('hull', p) + hullGrad('fd', p, p.flightDeck, p.flightDeck, p.flightDeckLight) +
-    blockGrad('super', p.superLight, p.super);
-  return svg(120, 440, defs,
-    `<path d="${hull}" fill="url(#hull)"/>` +
-    `<path d="${deck}" fill="url(#fd)" stroke="${p.hullDark}" stroke-width="1.6"/>` +
-    // bow catapults
-    `<path d="M50,26 V150 M68,30 V150" stroke="${p.mark}" stroke-width="1.2" opacity=".55"/>` +
-    `<path d="M62,20 V230" stroke="${p.mark}" stroke-width="1.2" stroke-dasharray="7 7" opacity=".6"/>` +
-    // angled landing deck
-    `<path d="M22,236 L72,428" stroke="${p.mark}" stroke-width="1.6" stroke-dasharray="8 6" opacity=".9"/>` +
-    `<path d="M16,250 L58,430 M34,226 L84,424" stroke="${p.mark}" stroke-width="1.3" opacity=".75"/>` +
-    `<path d="M40,330 L50,326 M43,342 L53,338 M46,354 L56,350" stroke="${p.accent}" stroke-width="1.6" opacity=".9"/>` +
-    // elevators
-    `<rect x="88" y="170" width="10" height="22" fill="none" stroke="${p.deckLine}" stroke-width="1"/>` +
-    `<rect x="88" y="320" width="10" height="22" fill="none" stroke="${p.deckLine}" stroke-width="1"/>` +
-    // island
-    `<path d="M84,234 L100,234 L100,296 L84,296 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<rect x="86" y="240" width="12" height="8" rx="1" fill="#1b2a38"/>` +
-    `<path d="M92,252 V286 M85,268 H99" stroke="${p.superDark}" stroke-width="1.6"/>` +
-    `<circle cx="92" cy="268" r="3.4" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".8"/>` +
-    // parked aircraft along the bow and island
-    jet(82, 54, 0) + jet(82, 74, 0) + jet(82, 94, 0) + jet(80, 130, -20) +
-    jet(76, 196, 90) + jet(76, 214, 90) + jet(108 - 30, 320, 0) +
-    `<rect x="44" y="424" width="36" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-function swcc(p) {
+function swcc(base) {
+  const p = shipPalette(base);
   const hull = 'M25,4 C35,10 41,28 42,50 L42,112 L8,112 L8,50 C9,28 15,10 25,4 Z';
   const defs = hullGrad('hull', p) + radial('helmet', p.camo[1], p.camo[2]) +
     `<linearGradient id="wake" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>`;
@@ -321,6 +190,247 @@ function swcc(p) {
     crew +
     `<rect x="13" y="108" width="8" height="6" rx="1.5" fill="${p.superDark}"/><rect x="29" y="108" width="8" height="6" rx="1.5" fill="${p.superDark}"/>` +
     `<rect x="19" y="100" width="12" height="2.5" fill="${p.accent}" opacity=".9"/>`);
+}
+
+// Ships use fleet-tinted greys (real warships are haze grey); fleet colour also
+// shows in deck markings and flags.
+const SHIP_TINTS = {
+  black: { deck: '#2c3137', deckLight: '#3b4148', hull: '#3c434b', hullDark: '#191d21', hullLight: '#59626b', super: '#5c656e', superLight: '#838c95', superDark: '#2f353b', line: '#6b747d', flightDeck: '#30353b', flightDeckLight: '#41474e' },
+  grey: { deck: '#6b747c', deckLight: '#7f8890', hull: '#8f99a2', hullDark: '#5d666f', hullLight: '#b6bfc7', super: '#abb4bc', superLight: '#d5dbe0', superDark: '#76808a', line: '#9aa3ab', flightDeck: '#5c646c', flightDeckLight: '#6f777f' },
+  green: { deck: '#475e4e', deckLight: '#567060', hull: '#5d806a', hullDark: '#344a3c', hullLight: '#83a58f', super: '#7e9e88', superLight: '#a7c2b0', superDark: '#4b6553', line: '#7b9585', flightDeck: '#435547', flightDeckLight: '#536658' },
+  red: { deck: '#6a4b47', deckLight: '#7d5b56', hull: '#93655e', hullDark: '#583a36', hullLight: '#ba8f88', super: '#a98079', superLight: '#cfaaa4', superDark: '#6c4c47', line: '#977a76', flightDeck: '#583f3b', flightDeckLight: '#694c47' },
+};
+
+function shipPalette(p) {
+  return { ...p, ...(SHIP_TINTS[p.key] || {}) };
+}
+
+function darken(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c * (1 - amount));
+  const r = mix((n >> 16) & 255), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+/** Tiny parked jet (F/A-18 planform) for carrier and amphibious decks. */
+function parkedJet(x, y, rotation, fill, scale = 1) {
+  return `<g transform="translate(${x} ${y}) rotate(${rotation}) scale(${scale})" fill="${fill}" stroke="#0b0d10" stroke-width=".3">` +
+    `<path d="M0,-7 L1.2,-3 L1.6,-1 L6.5,1.4 L6.5,2.6 L1.6,2.2 L1.4,4.4 L3.4,5.8 L3.4,6.6 L-3.4,6.6 L-3.4,5.8 L-1.4,4.4 L-1.6,2.2 L-6.5,2.6 L-6.5,1.4 L-1.6,-1 L-1.2,-3 Z"/></g>`;
+}
+
+/** Tiny parked MV-22 Osprey (tiltrotor) for amphibious decks. */
+function parkedOsprey(x, y, rotation, fill) {
+  return `<g transform="translate(${x} ${y}) rotate(${rotation})" stroke="#0b0d10" stroke-width=".3">` +
+    `<rect x="-1.6" y="-8" width="3.2" height="16" rx="1.4" fill="${fill}"/><rect x="-8" y="-2" width="16" height="2.4" fill="${fill}"/>` +
+    `<circle cx="-8" cy="-0.8" r="4.6" fill="#ffffff" opacity=".18" stroke="none"/><circle cx="8" cy="-0.8" r="4.6" fill="#ffffff" opacity=".18" stroke="none"/>` +
+    `<rect x="-4" y="6" width="8" height="1.6" fill="${fill}"/></g>`;
+}
+
+function octagon(cx, cy, r, fill) {
+  const pts = Array.from({ length: 8 }, (_, i) => {
+    const a = Math.PI / 8 + (i * Math.PI) / 4;
+    return `${r1(cx + (Math.cos(a) * r) / BEAM)},${r1(cy + Math.sin(a) * r)}`;
+  }).join(' ');
+  return `<polygon points="${pts}" fill="${fill}" stroke="#0b0d10" stroke-width=".5"/>`;
+}
+
+/** Arleigh Burke-class destroyer (Flight IIA). */
+function destroyer(base) {
+  const p = shipPalette(base);
+  const hull = 'M32,4 C40,22 45,60 46.5,112 L47,332 C47,360 45,382 42,394 L22,394 C19,382 17,360 17,332 L17.5,112 C19,60 24,22 32,4 Z';
+  const deck = 'M32,10 C38,26 43,62 44.5,112 L45,330 C45,358 43,378 40.5,389 L23.5,389 C21,378 19,358 19,330 L19.5,112 C21,62 26,26 32,10 Z';
+  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
+    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
+  return svg(64, 400, defs,
+    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.1"/>` +
+    `<path d="${deck}" fill="url(#deck)"/>` +
+    `<path d="M24,56 L32,47 L40,56" fill="none" stroke="${p.superLight}" stroke-width="1"/>` +
+    `<circle cx="28.5" cy="34" r="1.1" fill="${p.hullDark}"/><circle cx="35.5" cy="34" r="1.1" fill="${p.hullDark}"/>` +
+    // Mk45 5-inch gun: faceted turret and long barrel
+    `<rect x="31" y="40" width="2" height="26" rx=".8" fill="${p.superDark}"/>` +
+    `<polygon points="28,64 36,64 38,70 37,79 27,79 26,70" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    // forward 32-cell VLS
+    vlsCells(25.2, 86, 4, 8, 2.6, 0.8, p.superDark, p.hullDark) +
+    // deckhouse with bridge and the forward SPY-1D faces
+    `<polygon points="22,122 42,122 44,131 44,180 20,180 20,131" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
+    `<rect x="22.5" y="126" width="19" height="3.6" rx="1" fill="#16222e"/>` +
+    octagon(22.6, 140, 4.6, '#2e3b48') + octagon(41.4, 140, 4.6, '#2e3b48') +
+    `<path d="M26,154 L32,166 L38,154 M21,160 H43" stroke="${p.superDark}" stroke-width="1.3" fill="none"/>` +
+    `<circle cx="32" cy="160" r="2.6" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".7"/>` +
+    // two boxy funnels with exhaust pipes
+    `<rect x="25" y="188" width="14" height="17" rx="3" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<circle cx="29" cy="194" r="2" fill="#0b0d10"/><circle cx="35" cy="194" r="2" fill="#0b0d10"/><circle cx="32" cy="200" r="1.8" fill="#0b0d10"/>` +
+    `<rect x="25" y="218" width="14" height="17" rx="3" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<circle cx="29" cy="224" r="2" fill="#0b0d10"/><circle cx="35" cy="224" r="2" fill="#0b0d10"/><circle cx="32" cy="230" r="1.8" fill="#0b0d10"/>` +
+    // RHIBs on davits
+    `<rect x="17.5" y="196" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
+    `<rect x="42.5" y="196" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
+    // aft deckhouse with aft-facing SPY-1D faces and CIWS
+    `<rect x="21" y="240" width="22" height="18" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    octagon(22.6, 252, 4.2, '#2e3b48') + octagon(41.4, 252, 4.2, '#2e3b48') +
+    `<circle cx="32" cy="246" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
+    // aft 64-cell VLS
+    vlsCells(25.2, 264, 4, 16, 2.6, 0.8, p.superDark, p.hullDark) +
+    // twin hangars and flight deck
+    `<rect x="21" y="324" width="22" height="22" rx="1.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<path d="M32,324 V346" stroke="${p.superDark}" stroke-width=".9"/>` +
+    `<rect x="20.5" y="348" width="23" height="40" rx="1.5" fill="${p.deckLight}" opacity=".6"/>` +
+    `<path d="M32,348 V388" stroke="${p.mark}" stroke-width=".8" stroke-dasharray="3 2" opacity=".85"/>` +
+    helipad(32, 366, 15, p) +
+    `<rect x="21" y="384" width="22" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
+}
+
+/** Constellation-class guided-missile frigate. */
+function frigate(base) {
+  const p = shipPalette(base);
+  const hull = 'M28,4 C35,24 40,66 40.5,118 L40.5,334 C40.5,362 38.5,382 36,394 L20,394 C17.5,382 15.5,362 15.5,334 L15.5,118 C16,66 21,24 28,4 Z';
+  const deck = 'M28,10 C33,28 37.5,68 38.5,118 L38.5,332 C38.5,360 36.5,378 34.5,389 L21.5,389 C19.5,378 17.5,360 17.5,332 L17.5,118 C18.5,68 23,28 28,10 Z';
+  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
+    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
+  return svg(56, 400, defs,
+    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.1"/>` +
+    `<path d="${deck}" fill="url(#deck)"/>` +
+    `<path d="M21,50 L28,42 L35,50" fill="none" stroke="${p.superLight}" stroke-width="1"/>` +
+    // Mk110 57 mm gun in a stealth shield
+    `<rect x="27.2" y="44" width="1.6" height="16" fill="${p.superDark}"/>` +
+    `<polygon points="25,58 31,58 33,64 31,70 25,70 23,64" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    // 32-cell VLS
+    vlsCells(21.4, 80, 4, 8, 2.4, 0.8, p.superDark, p.hullDark) +
+    // superstructure with integrated mast and SPY-6 arrays
+    `<polygon points="19,114 37,114 38.5,124 38.5,190 17.5,190 17.5,124" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
+    `<rect x="20" y="117" width="16" height="3.4" rx="1" fill="#16222e"/>` +
+    `<rect x="17.8" y="130" width="4" height="9" fill="#2e3b48"/><rect x="34.2" y="130" width="4" height="9" fill="#2e3b48"/>` +
+    `<polygon points="22,146 34,146 35.5,168 20.5,168" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".7"/>` +
+    `<circle cx="28" cy="157" r="3.2" fill="${p.superDark}"/>` +
+    `<rect x="24" y="180" width="8" height="5" fill="#2e3b48"/>` +
+    // single funnel
+    `<rect x="22" y="196" width="12" height="20" rx="4" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<ellipse cx="25.5" cy="206" rx="2" ry="5" fill="#0b0d10"/><ellipse cx="30.5" cy="206" rx="2" ry="5" fill="#0b0d10"/>` +
+    // NSM launchers set across the deck
+    `<g fill="${p.superDark}" stroke="${p.hullDark}" stroke-width=".4"><rect x="18" y="224" width="9" height="2" transform="rotate(-25 22 225)"/><rect x="18" y="228" width="9" height="2" transform="rotate(-25 22 229)"/>` +
+    `<rect x="29" y="224" width="9" height="2" transform="rotate(25 34 225)"/><rect x="29" y="228" width="9" height="2" transform="rotate(25 34 229)"/></g>` +
+    // hangar with RAM launcher, flight deck
+    `<rect x="18.5" y="244" width="19" height="52" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<circle cx="28" cy="252" r="3.2" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
+    `<rect x="18" y="298" width="20" height="88" rx="1.5" fill="${p.deckLight}" opacity=".55"/>` +
+    `<path d="M28,298 V386" stroke="${p.mark}" stroke-width=".8" stroke-dasharray="3 2" opacity=".85"/>` +
+    helipad(28, 330, 14, p) +
+    `<rect x="18.5" y="382" width="19" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
+}
+
+/** Virginia-class attack submarine. */
+function submarine(base) {
+  // Submarines are near-black whatever the fleet; the fleet shows as a tint.
+  const tinted = shipPalette(base);
+  const p = { ...tinted, hullDark: darken(tinted.hull, 0.72), hull: darken(tinted.hull, 0.55), hullLight: darken(tinted.hullLight, 0.35) };
+  const hull = 'M25,6 C34,6 40,22 40,48 L40,214 C40,244 34,266 28,282 L22,282 C16,266 10,244 10,214 L10,48 C10,22 16,6 25,6 Z';
+  let tiles = '';
+  for (let y = 20; y < 270; y += 6) tiles += `M10,${y} H40 `;
+  const defs = hullGrad('hull', p, p.hullDark, shade(p.hullDark, 0.18), shade(p.hull, 0.1)) + blockGrad('sail', shade(p.hull, 0.05), p.hullDark) +
+    `<clipPath id="hc"><path d="${hull}"/></clipPath>`;
+  return svg(50, 300, defs,
+    // stern planes with end plates and the upper rudder
+    `<path d="M10,256 L3,262 L3,268 L10,266 Z M40,256 L47,262 L47,268 L40,266 Z" fill="${p.hullDark}" stroke="#05070a" stroke-width=".5"/>` +
+    `<rect x="1.5" y="258" width="2.6" height="12" rx="1" fill="${p.hullDark}"/><rect x="45.9" y="258" width="2.6" height="12" rx="1" fill="${p.hullDark}"/>` +
+    `<path d="${hull}" fill="url(#hull)" stroke="#05070a" stroke-width="1.1"/>` +
+    // anechoic tile courses
+    `<path d="${tiles}" stroke="#000" stroke-width=".35" opacity=".35" clip-path="url(#hc)"/>` +
+    `<path d="M25,12 V270" stroke="${p.hullLight}" stroke-width=".8" opacity=".25"/>` +
+    // Virginia Payload Tubes ahead of the sail
+    `<circle cx="25" cy="36" r="5" fill="${p.hullDark}" stroke="${p.hullLight}" stroke-width=".6" opacity=".9"/>` +
+    `<circle cx="25" cy="52" r="5" fill="${p.hullDark}" stroke="${p.hullLight}" stroke-width=".6" opacity=".9"/>` +
+    // sail: clean teardrop, no sail planes, with masts
+    `<path d="M25,70 C30,70 31.6,79 31.6,90 L31.2,108 C31,111.5 28.5,114 25,114 C21.5,114 19,111.5 18.8,108 L18.4,90 C18.4,79 20,70 25,70 Z" fill="url(#sail)" stroke="#05070a" stroke-width=".9"/>` +
+    `<circle cx="25" cy="80" r="1.3" fill="${p.hullLight}"/><rect x="24" y="86" width="2" height="4" rx="1" fill="${p.hullLight}"/><circle cx="25" cy="95" r="1" fill="${p.hullLight}"/>` +
+    `<rect x="21" y="136" width="8" height="16" rx="2" fill="#000" opacity=".35"/>` +
+    // pumpjet propulsor
+    `<rect x="20" y="280" width="10" height="12" rx="3.5" fill="${p.hullDark}" stroke="#05070a" stroke-width=".6"/>` +
+    `<path d="M21,286 H29" stroke="${p.hullLight}" stroke-width=".5" opacity=".5"/>` +
+    `<rect x="20" y="226" width="10" height="2.6" fill="${p.accent}" opacity=".85"/>`, BEAM);
+}
+
+/** America-class amphibious assault ship. */
+function amphibious(base) {
+  const p = shipPalette(base);
+  const deck = 'M50,8 C64,10 77,24 83,50 L86,64 L86,392 L14,392 L14,64 L17,50 C23,24 36,10 50,8 Z';
+  const hull = 'M50,4 C66,6 80,22 86,50 L88,66 L88,396 L12,396 L12,66 L14,50 C20,22 34,6 50,4 Z';
+  let spots = '';
+  [78, 112, 146, 180, 214, 248, 282, 316, 350].forEach((y) => {
+    spots += `<circle cx="34" cy="${y}" r="10" fill="none" stroke="${p.mark}" stroke-width=".9" stroke-dasharray="2 1.6" opacity=".7"/>` +
+      `<circle cx="34" cy="${y}" r="1.4" fill="${p.mark}" opacity=".7"/>`;
+  });
+  const defs = hullGrad('hull', p) + hullGrad('fd', p, p.flightDeck, p.flightDeck, p.flightDeckLight) + blockGrad('super', p.superLight, p.super);
+  return svg(100, 400, defs,
+    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
+    `<path d="${deck}" fill="url(#fd)"/>` +
+    `<path d="M50,30 V390" stroke="${p.mark}" stroke-width=".8" opacity=".35"/>` +
+    `<path d="M52,40 V390" stroke="${p.accent}" stroke-width="1" stroke-dasharray="6 5" opacity=".7"/>` +
+    spots +
+    // deck-edge elevators (port mid, starboard aft of the island)
+    `<rect x="6" y="236" width="12" height="28" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
+    `<rect x="82" y="252" width="12" height="30" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
+    // island with bridge, two stacks, mast and radars
+    `<path d="M70,128 L84,124 L86,130 L86,212 L70,212 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".9"/>` +
+    `<rect x="71.5" y="132" width="12" height="4" rx="1" fill="#16222e"/>` +
+    `<rect x="72" y="146" width="10" height="12" rx="3" fill="${p.superDark}"/><ellipse cx="77" cy="152" rx="3" ry="4" fill="#0b0d10"/>` +
+    `<path d="M77,164 V194 M71,178 H85" stroke="${p.superDark}" stroke-width="1.4"/>` +
+    `<rect x="70.5" y="176" width="13" height="2.6" rx="1" fill="${p.superLight}"/>` +
+    `<circle cx="77" cy="188" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".7"/>` +
+    `<rect x="72" y="196" width="10" height="12" rx="3" fill="${p.superDark}"/><ellipse cx="77" cy="202" rx="3" ry="4" fill="#0b0d10"/>` +
+    // parked MV-22s and F-35Bs
+    parkedOsprey(74, 300, 0, p.superDark) + parkedOsprey(74, 330, 0, p.superDark) + parkedOsprey(74, 360, 0, p.superDark) +
+    parkedJet(72, 86, 0, p.superDark, 1.1) + parkedJet(72, 104, 0, p.superDark, 1.1) +
+    `<text x="50" y="52" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="${p.mark}" opacity=".75">6</text>` +
+    `<rect x="40" y="386" width="20" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
+}
+
+/** Gerald R. Ford-class carrier: island aft on starboard, 9-degree angled deck. */
+function carrier(base) {
+  const p = shipPalette(base);
+  const deck = 'M62,6 C74,8 84,22 88,44 L92,90 L94,92 L94,250 L96,252 L96,350 L94,352 L94,410 L90,428 L50,432 L34,430 L26,420 L14,378 L8,330 L6,300 L10,280 L20,232 L30,190 L34,150 L36,90 C38,46 46,18 62,6 Z';
+  // Angled-deck centreline runs about 9 degrees off the ship's axis.
+  const cl = { x0: 32, y0: 424, x1: 66, y1: 198 };
+  const len = Math.hypot(cl.x1 - cl.x0, cl.y1 - cl.y0);
+  const ux = (cl.x1 - cl.x0) / len;
+  const uy = (cl.y1 - cl.y0) / len;
+  const nx = -uy;
+  const ny = ux;
+  const along = (t, off) => [r1(cl.x0 + ux * len * t + nx * off), r1(cl.y0 + uy * len * t + ny * off)];
+  const line = (t0, t1, off) => { const [a, b] = along(t0, off); const [c, d] = along(t1, off); return `M${a},${b} L${c},${d}`; };
+  let wires = '';
+  [0.1, 0.14, 0.18].forEach((t) => { wires += line(t, t, 0) + ' '; const [a, b] = along(t, -12); const [c, d] = along(t, 12); wires += `M${a},${b} L${c},${d} `; });
+  const defs = hullGrad('fd', p, p.flightDeck, p.flightDeck, p.flightDeckLight) + blockGrad('super', p.superLight, p.super);
+  const jets = [
+    [84, 40, -20], [86, 58, -20], [87, 76, -20], [88, 120, 0], [88, 138, 0],
+    [86, 318, 180], [86, 336, 180], [86, 354, 180], [84, 380, 160], [80, 400, 160],
+    [44, 60, 20], [42, 78, 20],
+  ].map(([x, y, r]) => parkedJet(x, y, r, p.superDark, 1.15)).join('');
+  return svg(104, 440, defs,
+    `<path d="${deck}" fill="#000" opacity=".35" transform="translate(2 3)"/>` +
+    `<path d="${deck}" fill="url(#fd)" stroke="${p.hullDark}" stroke-width="1.4" stroke-linejoin="round"/>` +
+    // bow catapults with blast deflectors
+    `<path d="M54,26 V112 M72,30 V112" stroke="${p.mark}" stroke-width="1" opacity=".55"/>` +
+    `<rect x="50" y="114" width="8" height="3" fill="${p.line}"/><rect x="68" y="114" width="8" height="3" fill="${p.line}"/>` +
+    // angled landing area: edge lines, dashed centreline, foul line, arresting wires
+    `<path d="${line(0.02, 1, -13)} ${line(0.02, 1, 13)}" stroke="${p.mark}" stroke-width="1.1" opacity=".75"/>` +
+    `<path d="${line(0.02, 1, 0)}" stroke="${p.accent}" stroke-width="1.3" stroke-dasharray="7 5" opacity=".9"/>` +
+    `<path d="${wires}" stroke="${p.mark}" stroke-width=".9" opacity=".8"/>` +
+    // waist catapults on the angled deck
+    `<path d="${line(0.62, 0.95, -6)} ${line(0.55, 0.9, 6)}" stroke="${p.mark}" stroke-width=".9" opacity=".5"/>` +
+    `<path d="M66,198 L94,206" stroke="#d94a3a" stroke-width="1.2" stroke-dasharray="3 2" opacity=".85"/>` +
+    // deck-edge elevators: two starboard forward of the island, one port aft
+    `<rect x="93" y="150" width="10" height="24" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
+    `<rect x="93" y="200" width="10" height="24" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
+    `<rect x="1" y="338" width="11" height="24" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
+    // island set well aft (Ford), with bridge, mast and dual-band radar faces
+    `<path d="M84,272 L96,268 L100,274 L100,308 L96,312 L84,310 Z" fill="${p.super}" stroke="${p.hullDark}" stroke-width=".9"/>` +
+    `<rect x="86" y="274" width="11" height="4" rx="1" fill="#16222e"/>` +
+    octagon(86, 286, 3.6, '#2e3b48') + octagon(98, 286, 3.6, '#2e3b48') +
+    `<path d="M92,290 V306 M86,298 H99" stroke="${p.superDark}" stroke-width="1.3"/>` +
+    `<circle cx="92" cy="298" r="2.6" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
+    jets +
+    `<text x="62" y="52" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="17" fill="${p.mark}" opacity=".8">78</text>` +
+    `<rect x="48" y="424" width="30" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
 }
 
 // ---------------------------------------------------------------- aircraft
@@ -375,133 +485,136 @@ function roundel(x, y, r, color) {
     `<path d="M${x},${y - r * 0.7} L${r1(x + r * 0.2)},${r1(y - r * 0.15)} L${r1(x + r * 0.68)},${r1(y - r * 0.15)} L${r1(x + r * 0.3)},${r1(y + r * 0.2)} L${r1(x + r * 0.45)},${r1(y + r * 0.7)} L${x},${r1(y + r * 0.4)} L${r1(x - r * 0.45)},${r1(y + r * 0.7)} L${r1(x - r * 0.3)},${r1(y + r * 0.2)} L${r1(x - r * 0.68)},${r1(y - r * 0.15)} L${r1(x - r * 0.2)},${r1(y - r * 0.15)} Z" fill="${color}" opacity=".7"/>`;
 }
 
-/** F/A-18E/F Super Hornet: big LEX, trapezoid wings, twin canted tails. */
+// Aircraft are drawn on outlines traced from reference silhouettes
+// (tools/trace_aircraft.py -> tools/aircraft_outlines.json), so their planforms
+// match the real aircraft. Shading, glass, tails and fleet colours go on top.
+const OUTLINES = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'aircraft_outlines.json'), 'utf8'));
+
+function pathBounds(d) {
+  const nums = [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const xs = nums.map((n) => n[0]);
+  const ys = nums.map((n) => n[1]);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys), cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+/**
+ * Shared renderer for a traced airframe.
+ * options.glassBelow: holes whose centre is above this y are canopy glass; the rest are dark.
+ * options.accentFill: (bounds) => fill colour for lighter painted details, or null to skip.
+ * options.extras: (a, outline) => extra SVG drawn on top.
+ */
+function tracedAircraft(type, p, options = {}) {
+  const outline = OUTLINES[type];
+  const a = airframe(p);
+  const w = outline.width;
+  const h = outline.height;
+  const body = outline.outline.join(' ');
+  const glassTop = options.glassTop || '#cfe9ff';
+  const glassBottom = options.glassBottom || '#1b3550';
+  const defs = airDefs(a, glassTop, glassBottom) +
+    `<clipPath id="body"><path d="${body}"/></clipPath>` +
+    `<linearGradient id="lit" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset=".36" stop-color="#000" stop-opacity="0"/>` +
+    `<stop offset=".5" stop-color="#fff" stop-opacity=".24"/><stop offset=".64" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>` +
+    `<linearGradient id="litV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>`;
+  const holes = outline.holes.map((d) => {
+    const b = pathBounds(d);
+    const isGlass = b.cy < (options.glassBelow ?? h * 0.45);
+    return `<path d="${d}" fill="${isGlass ? 'url(#glass)' : '#14181c'}" stroke="#0b0e12" stroke-width=".7"/>`;
+  }).join('');
+  const accents = options.accentFill
+    ? outline.accents.map((d) => {
+      const fill = options.accentFill(pathBounds(d), a);
+      return fill ? `<path d="${d}" fill="${fill}" stroke="#0b0d10" stroke-width=".6"/>` : '';
+    }).join('')
+    : '';
+  return svg(w, h, defs,
+    `<path d="${body}" fill="${a.base}"/>` +
+    `<g clip-path="url(#body)"><rect width="${w}" height="${h}" fill="url(#lit)"/><rect width="${w}" height="${h}" fill="url(#litV)"/>` +
+    `<path d="M${r1(w / 2)},0 V${h}" stroke="${a.line}" stroke-width=".7" opacity=".7"/>${options.underlay ? options.underlay(a, outline) : ''}</g>` +
+    `<path d="${body}" fill="none" stroke="${a.dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+    holes + accents + (options.extras ? options.extras(a, outline) : ''));
+}
+
+/** F/A-18E/F Super Hornet: traced planform plus canted twin tails and twin nozzles. */
 function hornet(p) {
-  const a = airframe(p);
-  const stroke = `stroke="${a.dark}" stroke-width=".9" stroke-linejoin="round"`;
-  return svg(200, 240, airDefs(a),
-    // stabilators
-    sym('M110,190 L150,212 L149,226 L110,222 Z', `fill="url(#wingR)" ${stroke}`) +
-    // wings with leading-edge flaps, trailing-edge flaps and ailerons
-    sym('M118,100 L184,136 L186,152 L148,156 L120,160 Z', `fill="url(#wingR)" ${stroke}`) +
-    sym('M122,106 L182,139', `fill="none" stroke="${a.line}" stroke-width=".8"`) +
-    sym('M128,157 L150,154 M152,154 L184,150', `fill="none" stroke="${a.line}" stroke-width=".9"`) +
-    // wingtip AIM-9s
-    aim9(187, 118, 36) + aim9(13, 118, 36) +
-    // fuselage with LEX
-    `<path d="M100,4 C104,12 107,26 108,42 C110,56 113,70 118,96 L120,160 L113,204 L108,214 L92,214 L87,204 L80,160 L82,96 C87,70 90,56 92,42 C93,26 96,12 100,4 Z" fill="url(#fus)" ${stroke}/>` +
-    sym('M108,50 C112,66 116,80 120,100', `fill="none" stroke="${a.line}" stroke-width=".8"`) +
-    `<path d="M100,10 V40 M100,84 V200" stroke="${a.line}" stroke-width=".7" opacity=".7"/>` +
-    sym('M106,120 H116 M106,140 H118 M104,176 H114', `fill="none" stroke="${a.line}" stroke-width=".6" opacity=".8"`) +
-    // intakes peeking out under the LEX
-    sym('M113,96 L120,98 L120,118 L114,116 Z', `fill="#14181c"`) +
-    // canted vertical tails in squadron colour
-    sym('M110,150 L116,148 L130,196 L124,199 Z', `fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"`) +
-    sym('M115,162 L121,184', `fill="none" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"`) +
-    // canopy
-    `<path d="M100,40 C106,44 107,58 106,74 C105,82 102,86 100,86 C98,86 95,82 94,74 C93,58 94,44 100,40 Z" fill="url(#glass)" stroke="#11161b" stroke-width=".8"/>` +
-    `<path d="M94.5,62 H105.5" stroke="#11161b" stroke-width="1.1"/><path d="M98,46 C97,52 97,58 97.5,64" stroke="#ffffff" stroke-width="1" opacity=".55" fill="none"/>` +
-    // engine nozzles
-    `<rect x="88" y="204" width="11" height="16" rx="4" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
-    `<rect x="101" y="204" width="11" height="16" rx="4" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
-    roundel(160, 140, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(40, 140, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) +
-    `<rect x="96" y="26" width="8" height="3" rx="1" fill="${a.stripe}" opacity=".8"/>`);
+  return tracedAircraft('plane', p, {
+    glassBelow: 120,
+    underlay: (a) =>
+      // wing flap and leading-edge lines
+      `<path d="M30,174 L80,168 M121,168 L171,174 M38,152 L84,128 M163,152 L117,128" stroke="${a.line}" stroke-width=".8" fill="none"/>`,
+    extras: (a) =>
+      // one framed bubble canopy over the traced panes (two-seat F model)
+      `<path d="M100.5,57 C109,61 110.5,80 109.5,96 C108.5,106 105.5,113 100.5,114 C95.5,113 92.5,106 91.5,96 C90.5,80 92,61 100.5,57 Z" fill="url(#glass)" stroke="#0b0e12" stroke-width=".8"/>` +
+      `<path d="M92,76 H109 M91.6,95 H109.4" stroke="#10151a" stroke-width="1.2"/>` +
+      `<path d="M97,63 C95.5,72 95.5,82 96,92" stroke="#ffffff" stroke-width="1" opacity=".5" fill="none"/>` +
+      // drop-tank noses ahead of the wing
+      `<rect x="46" y="103" width="10" height="28" rx="5" fill="#c9ced3" stroke="#5a6168" stroke-width=".5"/>` +
+      `<rect x="145" y="103" width="10" height="28" rx="5" fill="#c9ced3" stroke="#5a6168" stroke-width=".5"/>` +
+      // canted vertical tails in squadron colour
+      `<path d="M81,166 L86,165 L90,206 L72,214 L69,210 Z" fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"/>` +
+      `<path d="M120,166 L115,165 L111,206 L129,214 L132,210 Z" fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"/>` +
+      `<path d="M80,180 L76,204 M121,180 L125,204" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"/>` +
+      // twin engine nozzles
+      `<ellipse cx="91" cy="219" rx="5.5" ry="6.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
+      `<ellipse cx="110" cy="219" rx="5.5" ry="6.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
+      // wingtip AIM-9s
+      `<rect x="7.5" y="140" width="4" height="36" rx="2" fill="#dfe3e6" stroke="#5a6168" stroke-width=".5"/>` +
+      `<rect x="189.5" y="140" width="4" height="36" rx="2" fill="#dfe3e6" stroke="#5a6168" stroke-width=".5"/>` +
+      roundel(52, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(149, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe),
+  });
 }
 
-/** F-35C Lightning II: blended body, large diamond wing, single engine. */
+/** F-35C Lightning II: traced planform; the canted tails come from the reference. */
 function f35(p) {
-  const a = airframe(p);
-  const stroke = `stroke="${a.dark}" stroke-width=".9" stroke-linejoin="round"`;
-  return svg(200, 220, airDefs(a, '#ffe7a3', '#5e4613'),
-    sym('M113,172 L152,190 L150,206 L113,204 Z', `fill="url(#wingR)" ${stroke}`) +
-    sym('M116,88 L186,138 L186,158 L116,164 Z', `fill="url(#wingR)" ${stroke}`) +
-    sym('M160,124 L160,160', `fill="none" stroke="${a.line}" stroke-width=".9" stroke-dasharray="3 2"`) +
-    sym('M120,94 L182,139', `fill="none" stroke="${a.line}" stroke-width=".7"`) +
-    sym('M130,161 L184,156', `fill="none" stroke="${a.line}" stroke-width=".8"`) +
-    // body: sharp chines, wide blended fuselage
-    `<path d="M100,3 C104,10 108,22 110,36 L116,62 L119,88 L119,166 L112,192 L106,200 L94,200 L88,192 L81,166 L81,88 L84,62 L90,36 C92,22 96,10 100,3 Z" fill="url(#fus)" ${stroke}/>` +
-    // diverterless intakes
-    sym('M110,62 C116,64 118,70 118,78 L112,80 C112,72 111,66 110,62 Z', `fill="#14181c"`) +
-    // weapons bay doors with sawtooth edges
-    `<path d="M93,104 L95,100 L97,104 L99,100 L101,104 L103,100 L105,104 L107,100 M93,150 L107,150 M93,104 V150 M107,104 V150" fill="none" stroke="${a.line}" stroke-width=".7" opacity=".85"/>` +
-    // canted twin tails
-    sym('M108,148 L114,146 L128,190 L122,193 Z', `fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"`) +
-    sym('M113,160 L119,178', `fill="none" stroke="${a.stripe}" stroke-width="1.5" opacity=".9"`) +
-    // frameless gold-tinted canopy
-    `<path d="M100,30 C107,34 108,50 107,66 C106,74 103,78 100,78 C97,78 94,74 93,66 C92,50 93,34 100,30 Z" fill="url(#glass)" stroke="#11161b" stroke-width=".8"/>` +
-    `<path d="M97.5,38 C96.5,46 96.5,54 97,60" stroke="#fff6d8" stroke-width="1" opacity=".6" fill="none"/>` +
-    // single engine with serrated nozzle
-    `<circle cx="100" cy="204" r="9" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".8"/>` +
-    `<circle cx="100" cy="204" r="9" fill="none" stroke="#6b737c" stroke-width="1.4" stroke-dasharray="2.2 1.4"/>` +
-    roundel(156, 146, 5.5, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(44, 146, 5.5, a.light === '#cdd4da' ? '#55606b' : a.stripe));
+  return tracedAircraft('f35', p, {
+    glassBelow: 75,
+    glassTop: '#ffe7a3',
+    glassBottom: '#5e4613',
+    underlay: (a) =>
+      `<path d="M104,90 L108,86 L112,90 L116,86 L120,90 L124,86 L128,90 L132,86 L136,90 M104,90 V150 M136,90 V150 M104,150 H136" stroke="${a.line}" stroke-width=".8" fill="none" opacity=".9"/>` +
+      `<path d="M24,152 L82,124 M216,152 L158,124 M22,166 L88,176 M218,166 L152,176" stroke="${a.line}" stroke-width=".8" fill="none"/>`,
+    // Lighter details in the reference: the two canted tails, and the nozzle chevrons.
+    accentFill: (b, a) => (Math.abs(b.cx - 120) < 18 ? '#2a3036' : 'url(#tail)'),
+    extras: (a) =>
+      `<path d="M83,170 L74,182 M157,170 L166,182" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"/>` +
+      roundel(50, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(190, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe),
+  });
 }
 
-/** MH-60R Seahawk: four-blade rotor over a stubby fuselage and long tail boom. */
+/** MH-60R Seahawk: traced airframe and blades, plus rotor disc, hub and tail markings. */
 function helicopter(p) {
-  const a = airframe(p);
-  const blade = (angle) => `<g transform="rotate(${angle} 100 92)"><path d="M98,92 L97,8 C97,4 103,4 103,8 L102,92 Z" fill="#1b1f24" opacity=".92"/>` +
-    `<rect x="97" y="8" width="6" height="7" rx="2" fill="${a.stripe}" opacity=".85"/></g>`;
-  return svg(200, 260, airDefs(a) +
-    `<radialGradient id="disc"><stop offset="0" stop-color="#ffffff" stop-opacity=".02"/><stop offset=".8" stop-color="#ffffff" stop-opacity=".13"/><stop offset="1" stop-color="#ffffff" stop-opacity=".02"/></radialGradient>`,
-    `<circle cx="100" cy="92" r="88" fill="url(#disc)"/>` +
-    // tail boom, stabilator, tail rotor
-    `<path d="M95,140 L105,140 L103,226 L97,226 Z" fill="url(#fus)" stroke="${a.dark}" stroke-width=".8"/>` +
-    `<path d="M76,214 L124,214 L122,222 L78,222 Z" fill="url(#wingR)" stroke="${a.dark}" stroke-width=".8"/>` +
-    `<rect x="96" y="222" width="10" height="18" rx="3" fill="url(#tail)" stroke="#0b0d10" stroke-width=".6"/>` +
-    `<ellipse cx="108" cy="232" rx="3" ry="18" fill="#1b1f24" opacity=".55"/>` +
-    // stub pylons with stores
-    `<path d="M80,104 L120,104 L120,112 L80,112 Z" fill="${a.base}" stroke="${a.dark}" stroke-width=".8"/>` +
-    `<rect x="72" y="98" width="6" height="22" rx="3" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/><rect x="122" y="98" width="6" height="22" rx="3" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/>` +
-    // cabin
-    `<path d="M100,30 C112,30 120,42 120,62 L120,130 C120,140 112,146 100,146 C88,146 80,140 80,130 L80,62 C80,42 88,30 100,30 Z" fill="url(#fus)" stroke="${a.dark}" stroke-width="1"/>` +
-    `<path d="M88,38 C92,33 108,33 112,38 L114,50 L86,50 Z" fill="url(#glass)" stroke="#11161b" stroke-width=".8"/>` +
-    `<path d="M100,34 V50" stroke="#11161b" stroke-width="1"/>` +
-    // engine nacelles and exhausts
-    `<rect x="85" y="74" width="12" height="34" rx="5" fill="${a.light}" stroke="${a.dark}" stroke-width=".8"/>` +
-    `<rect x="103" y="74" width="12" height="34" rx="5" fill="${a.light}" stroke="${a.dark}" stroke-width=".8"/>` +
-    `<rect x="87" y="104" width="8" height="6" rx="2" fill="#15181c"/><rect x="105" y="104" width="8" height="6" rx="2" fill="#15181c"/>` +
-    `<rect x="94" y="122" width="12" height="4" fill="${a.stripe}" opacity=".85"/>` +
-    blade(45) + blade(135) + blade(225) + blade(315) +
-    `<circle cx="100" cy="92" r="7" fill="#2a3036" stroke="${a.light}" stroke-width="1"/><circle cx="100" cy="92" r="2.5" fill="${a.light}"/>`);
+  return tracedAircraft('helicopter', p, {
+    glassBelow: 80,
+    extras: (a) =>
+      `<circle cx="91" cy="96" r="88" fill="#ffffff" opacity=".07"/>` +
+      `<rect x="86" y="182" width="10" height="5" fill="${a.stripe}" opacity=".9"/>` +
+      `<rect x="84" y="225" width="16" height="12" rx="3" fill="url(#tail)" opacity=".95"/>` +
+      `<circle cx="91" cy="96" r="7" fill="#22272c" stroke="${a.light}" stroke-width="1"/><circle cx="91" cy="96" r="2.6" fill="${a.light}"/>`,
+  });
 }
 
-/** MQ-9B SeaGuardian: very long straight wings, slender body, Y-tail, pusher prop. */
+/** MQ-9B SeaGuardian: traced airframe with satcom bulge, prop disc and markings. */
 function drone(p) {
-  const a = airframe(p);
-  const stroke = `stroke="${a.dark}" stroke-width=".8" stroke-linejoin="round"`;
-  return svg(240, 150, airDefs(a),
-    sym('M126,52 L234,56 L236,64 L232,66 L126,70 Z', `fill="url(#wingR)" ${stroke}`, 120) +
-    sym('M140,68 L228,64', `fill="none" stroke="${a.line}" stroke-width=".7"`, 120) +
-    `<rect x="164" y="70" width="5" height="14" rx="2.5" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/><rect x="71" y="70" width="5" height="14" rx="2.5" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/>` +
-    // Y-tail
-    sym('M122,118 L146,138 L143,141 L120,126 Z', `fill="url(#tail)" stroke="#0b0d10" stroke-width=".6"`, 120) +
-    // fuselage with satcom bulge
-    `<path d="M120,10 C128,10 131,22 131,36 L129,124 C128,130 124,134 120,134 C116,134 112,130 111,124 L109,36 C109,22 112,10 120,10 Z" fill="url(#fus)" ${stroke}/>` +
-    `<ellipse cx="120" cy="26" rx="8" ry="12" fill="${a.light}" opacity=".7"/>` +
-    `<path d="M120,40 V124" stroke="${a.line}" stroke-width=".6"/>` +
-    `<rect x="116" y="100" width="8" height="10" rx="2" fill="#2a3036"/>` +
-    // pusher propeller blur
-    `<ellipse cx="120" cy="138" rx="16" ry="3" fill="#1b1f24" opacity=".55"/><circle cx="120" cy="138" r="2.4" fill="#2a3036"/>` +
-    `<rect x="116" y="60" width="8" height="3" fill="${a.stripe}" opacity=".85"/>`);
+  return tracedAircraft('drone', p, {
+    extras: (a) =>
+      `<ellipse cx="120" cy="20" rx="7" ry="10" fill="${a.light}" opacity=".55"/>` +
+      `<ellipse cx="120" cy="176" rx="22" ry="3" fill="#1b1f24" opacity=".45"/>` +
+      `<rect x="115" y="70" width="10" height="4" fill="${a.stripe}" opacity=".9"/>` +
+      `<path d="M30,96 L60,95 M210,96 L180,95" stroke="${a.stripe}" stroke-width="2" opacity=".85"/>`,
+  });
 }
 
-/** B-2 Spirit: flying wing with the double-W trailing edge. */
+/** B-2 Spirit: traced flying wing, cockpit and exhaust cut-outs. */
 function stealthBomber(p) {
-  const a = airframe(p);
-  const dark = { ...a, base: shade(a.dark, 0.08), light: a.base, dark: shade(a.dark, -0.2 < 0 ? 0 : 0) };
-  return svg(260, 110, airDefs(dark, '#8fa3b5', '#121a22') +
-    `<linearGradient id="bw" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${a.base}"/><stop offset=".6" stop-color="${a.dark}"/><stop offset="1" stop-color="${shade(a.dark, 0.05)}"/></linearGradient>`,
-    `<path d="M130,6 L254,80 L238,90 L206,76 L178,98 L150,82 L130,96 L110,82 L82,98 L54,76 L22,90 L6,80 Z" fill="url(#bw)" stroke="#0e1114" stroke-width="1.2" stroke-linejoin="round"/>` +
-    `<path d="M130,10 L130,92" stroke="${a.light}" stroke-width=".7" opacity=".35"/>` +
-    // dorsal hump with serrated intakes and exhaust trenches
-    `<path d="M112,32 C118,24 142,24 148,32 L152,64 L108,64 Z" fill="${a.base}" opacity=".55"/>` +
-    `<path d="M111,40 L114,36 L117,40 L120,36 L123,40 M137,40 L140,36 L143,40 L146,36 L149,40" stroke="#0b0d10" stroke-width="2" fill="none"/>` +
-    `<path d="M108,66 L122,66 L120,80 L110,78 Z M138,66 L152,66 L150,78 L140,80 Z" fill="#2a3036" opacity=".8"/>` +
-    // cockpit panes
-    `<path d="M123,20 L128,18 L128,23 L123,24 Z M132,18 L137,20 L137,24 L132,23 Z" fill="url(#glass)"/>` +
-    // control surfaces
-    `<path d="M206,76 L238,90 M54,76 L22,90 M178,98 L150,82 M82,98 L110,82" stroke="${a.line}" stroke-width=".8" fill="none"/>` +
-    roundel(196, 58, 5, a.stripe) + roundel(64, 58, 5, a.stripe));
+  return tracedAircraft('stealth_bomber', p, {
+    glassBelow: 30,
+    glassTop: '#8fa3b5',
+    glassBottom: '#121a22',
+    underlay: (a) =>
+      `<ellipse cx="118" cy="44" rx="26" ry="20" fill="#ffffff" opacity=".07"/>` +
+      `<path d="M100,32 L103,28 L106,32 L109,28 L112,32 M124,32 L127,28 L130,32 L133,28 L136,32" stroke="#0b0d10" stroke-width="1.8" fill="none"/>`,
+    extras: (a) => roundel(70, 66, 5, a.stripe) + roundel(168, 66, 5, a.stripe),
+  });
 }
 
 // ---------------------------------------------------------------- infantry
@@ -694,11 +807,11 @@ function tomahawk() {
 
 // ---------------------------------------------------------------- build
 const PER_TEAM = {
-  carrier: ship(1.28, carrier),
+  carrier: ship(1.18, carrier),
   destroyer: ship(1.45, destroyer),
   frigate: ship(1.45, frigate),
   battleship: ship(1.12, battleship),
-  submarine: ship(1.35, submarine),
+  submarine: ship(1.2, submarine),
   amphibious: ship(1.1, amphibious),
   swcc,
   plane: hornet, f35, helicopter, drone, stealth_bomber: stealthBomber,
