@@ -545,3 +545,27 @@
     display: none;
   }
 }
+
+/* ---------- Invite button ---------- */
+body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
+  color: #1b1405;
+  background: linear-gradient(180deg, #f6dc94, #d9a845);
+  border-color: rgba(255, 236, 180, 0.8);
+  animation: nw-cp-pulse 1.6s ease-in-out infinite;
+}
+
+@media (max-width: 720px) {
+  body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
+    order: -1;
+    flex: 1 1 100%;
+  }
+
+  body[data-screen="game"] .actions-grid:not(.show-more) #invite-button:not(.invite-waiting) {
+    display: none;
+  }
+
+  body[data-screen="game"] .actions-grid.show-more #invite-button:not(.invite-waiting) {
+    order: 10;
+    flex: 1 1 40%;
+  }
+}

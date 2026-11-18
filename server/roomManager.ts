@@ -37,6 +37,7 @@ import type {
   Island,
   MapData,
   MapIslandLayout,
+  ScenarioSetup,
   SeatMode,
   Unit,
   UnitOwner,
@@ -1132,7 +1133,116 @@ export function normalizeGameSetupSettings(
     seatModes,
     playerStartingResources,
     zombiePlayers,
+    scenarioSetup: sanitizeScenarioSetup((settings as Partial<GameSetupSettings> | undefined)?.scenarioSetup),
   };
+}
+
+const SCENARIO_UNIT_TYPES = new Set<UnitType>([
+  'carrier', 'battleship', 'swcc', 'destroyer', 'frigate', 'submarine', 'amphibious',
+]);
+
+function sanitizeScenarioSetup(raw: unknown): ScenarioSetup | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const input = raw as ScenarioSetup;
+  const isPlayer = (value: unknown): value is PlayerNumber => value === 1 || value === 2 || value === 3 || value === 4;
+  const cleanTypes = (types: unknown): UnitType[] => (Array.isArray(types) ? types : [])
+    .filter((type): type is UnitType => SCENARIO_UNIT_TYPES.has(type as UnitType))
+    .slice(0, 8);
+  const setup: ScenarioSetup = {};
+  if (typeof input.missionId === 'string') setup.missionId = input.missionId.replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  if (input.fleets && typeof input.fleets === 'object') {
+    setup.fleets = {};
+    Object.entries(input.fleets).forEach(([player, types]) => {
+      const owner = Number(player);
+      if (isPlayer(owner)) setup.fleets![owner] = cleanTypes(types);
+    });
+  }
+  if (Array.isArray(input.reinforcements)) {
+    setup.reinforcements = input.reinforcements.slice(0, 4)
+      .filter((entry) => isPlayer(entry?.owner))
+      .map((entry) => ({ owner: entry.owner, types: cleanTypes(entry.types) }));
+  }
+  if (Array.isArray(input.forward)) {
+    setup.forward = input.forward.slice(0, 6)
+      .filter((entry) => isPlayer(entry?.owner) && isPlayer(entry?.from) && isPlayer(entry?.toward) && SCENARIO_UNIT_TYPES.has(entry?.type))
+      .map((entry) => ({
+        owner: entry.owner,
+        type: entry.type,
+        from: entry.from,
+        toward: entry.toward,
+        fraction: Math.min(1, Math.max(0, Number(entry.fraction) || 0)),
+        ...(Number.isFinite(entry.hp) ? { hp: Math.max(1, Math.floor(Number(entry.hp))) } : {}),
+      }));
+  }
+  if (input.bonusResources && typeof input.bonusResources === 'object') {
+    setup.bonusResources = {};
+    Object.entries(input.bonusResources).forEach(([player, amount]) => {
+      const owner = Number(player);
+      if (isPlayer(owner)) setup.bonusResources![owner] = Math.max(-50, Math.min(50, Math.floor(Number(amount) || 0)));
+    });
+  }
+  return setup;
+}
+
+/** Free water tiles nearest a shipyard, closest first. */
+function getScenarioDeployTiles(state: GameState, player: PlayerNumber): Array<{ row: number; col: number }> {
+  const yard = state.shipyards?.find((shipyard) => shipyard.player === player) ||
+    state.units.find((unit) => unit.owner === player && !unitRules[unit.type]?.isStructure && !unit.dockedOnCarrierId);
+  if (!yard) return [];
+  const occupied = new Set(state.units.map((unit) => `${unit.row},${unit.col}`));
+  const tiles: Array<{ row: number; col: number; distance: number }> = [];
+  state.grid.forEach((line, row) => line.forEach((cell, col) => {
+    if (cell !== 0 || occupied.has(`${row},${col}`)) return;
+    tiles.push({ row, col, distance: Math.abs(row - yard.row) + Math.abs(col - yard.col) });
+  }));
+  return tiles.sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col);
+}
+
+/**
+ * Applies campaign/scenario tweaks. The client has a mirror of this in
+ * client/src/app/07a-scenarios.js (applyScenarioSetup) for local games.
+ */
+function applyScenarioSetup(state: GameState, setup: ScenarioSetup | undefined): void {
+  if (!setup) return;
+  if (setup.missionId) state.campaignMission = setup.missionId;
+  Object.entries(setup.fleets ?? {}).forEach(([player, types]) => {
+    const owner = Number(player) as PlayerNumber;
+    const removed = new Set(state.units.filter((unit) => unit.owner === owner && !unitRules[unit.type]?.isStructure).map((unit) => unit.id));
+    state.units = state.units.filter((unit) => !removed.has(unit.id) && !removed.has(unit.dockedOnCarrierId ?? '') && !removed.has(unit.transportedByUnitId ?? ''));
+    const tiles = getScenarioDeployTiles(state, owner);
+    (types ?? []).forEach((type, index) => {
+      if (tiles[index]) state.units.push(createUnitFromRules(state, owner, type, tiles[index].row, tiles[index].col, false));
+    });
+  });
+  (setup.reinforcements ?? []).forEach(({ owner, types }) => {
+    const tiles = getScenarioDeployTiles(state, owner);
+    types.forEach((type, index) => {
+      if (tiles[index]) state.units.push(createUnitFromRules(state, owner, type, tiles[index].row, tiles[index].col, false));
+    });
+  });
+  (setup.forward ?? []).forEach(({ owner, type, from, toward, fraction, hp }) => {
+    const a = state.shipyards?.find((shipyard) => shipyard.player === from);
+    const b = state.shipyards?.find((shipyard) => shipyard.player === toward);
+    if (!a || !b) return;
+    const row = Math.round(a.row + (b.row - a.row) * fraction);
+    const col = Math.round(a.col + (b.col - a.col) * fraction);
+    const occupied = new Set(state.units.map((unit) => `${unit.row},${unit.col}`));
+    let best: { row: number; col: number; distance: number } | null = null;
+    state.grid.forEach((line, r) => line.forEach((cell, c) => {
+      if (cell !== 0 || occupied.has(`${r},${c}`)) return;
+      const distance = Math.abs(r - row) + Math.abs(c - col);
+      if (!best || distance < best.distance) best = { row: r, col: c, distance };
+    }));
+    if (!best) return;
+    const spot = best as { row: number; col: number };
+    const unit = createUnitFromRules(state, owner, type, spot.row, spot.col, false);
+    if (hp) unit.hp = Math.min(unit.maxHp, hp);
+    state.units.push(unit);
+  });
+  Object.entries(setup.bonusResources ?? {}).forEach(([player, amount]) => {
+    const record = state.players[Number(player) as PlayerNumber];
+    if (record) record.bank = Math.max(0, record.bank + (amount ?? 0));
+  });
 }
 
 function normalizedObjectiveMode(
@@ -1726,6 +1836,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     });
   }
 
+  applyScenarioSetup(state, normalizedSettings.scenarioSetup);
   return state;
 }
 

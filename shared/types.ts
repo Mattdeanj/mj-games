@@ -101,6 +101,8 @@ export interface Island {
 }
 
 export interface GameState {
+  /** Campaign mission this game belongs to, if any. */
+  campaignMission?: string;
   turn: number;
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
@@ -199,7 +201,21 @@ export interface GameConfig {
 
 export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map' | 'arctic' | 'strait';
 
+/** Hand-made mission tweaks applied after the normal game setup (campaign/scenarios). */
+export interface ScenarioSetup {
+  missionId?: string;
+  /** Replace these players' starting ships (structures stay). */
+  fleets?: Partial<Record<PlayerNumber, UnitType[]>>;
+  /** Extra units placed near the player's shipyard. */
+  reinforcements?: Array<{ owner: PlayerNumber; types: UnitType[] }>;
+  /** Units placed part-way between two shipyards. */
+  forward?: Array<{ owner: PlayerNumber; type: UnitType; from: PlayerNumber; toward: PlayerNumber; fraction: number; hp?: number }>;
+  /** Extra starting bank per player. */
+  bonusResources?: Partial<Record<PlayerNumber, number>>;
+}
+
 export interface GameSetupSettings {
+  scenarioSetup?: ScenarioSetup;
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
   weatherMode?: 'clear' | 'foggy' | 'stormy';

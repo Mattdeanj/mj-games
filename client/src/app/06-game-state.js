@@ -267,6 +267,7 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
     });
   }
 
+  applyScenarioSetup(state, settings?.scenarioSetup);
   return state;
 }
 

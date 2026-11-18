@@ -989,3 +989,81 @@
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 102, 0.85), 0 0 0 0 rgba(255, 214, 102, 0.4); }
   50% { box-shadow: 0 0 0 4px rgba(255, 214, 102, 0.85), 0 0 18px 8px rgba(255, 214, 102, 0.35); }
 }
+
+/* ================= Campaign picker ================= */
+.scenario-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.scenario-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.scenario-section-head strong {
+  font-size: 15px;
+}
+
+.scenario-section-head span {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.scenario-card {
+  cursor: default;
+}
+
+.scenario-card:hover {
+  transform: none;
+}
+
+.scenario-card.scenario-locked {
+  filter: grayscale(0.8);
+  opacity: 0.6;
+}
+
+.scenario-card.scenario-complete {
+  border-color: rgba(127, 240, 168, 0.55);
+}
+
+.scenario-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.scenario-modes button {
+  margin: 0;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font: 800 11.5px/1.2 var(--font-ui);
+  color: #14263c;
+  background: linear-gradient(180deg, #f6e7bd, #e3c47c);
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.scenario-modes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.tutorial-coach .coach-note {
+  font-size: 12px;
+  color: var(--brass-soft, #ecd9a4);
+}

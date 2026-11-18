@@ -344,6 +344,7 @@ async function authenticate(endpoint) {
     setGameMode(null);
     showScreen('lobby');
     await loadOpenRooms();
+    consumePendingInvite();
   } catch (error) {
     setAuthError(error.message);
   }
@@ -883,6 +884,11 @@ function applyObjectiveMode(mode) {
 }
 
 function startConfiguredGame() {
+  // Lobby games never carry campaign tweaks from an earlier mission.
+  if (gameSetupSettings.scenarioSetup) {
+    gameSetupSettings = { ...gameSetupSettings };
+    delete gameSetupSettings.scenarioSetup;
+  }
   if (gameSetupSettings.boardLayoutMode === 'custom') {
     openCustomBoardModal('start');
     return;

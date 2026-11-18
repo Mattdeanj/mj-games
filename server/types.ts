@@ -12,4 +12,5 @@ export type {
   UnitRule,
   GameConfig,
   MapData,
+  ScenarioSetup,
 } from '../shared/types';

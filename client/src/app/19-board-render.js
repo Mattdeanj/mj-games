@@ -750,6 +750,7 @@ function renderBoard(state) {
   renderUnitSheet(state);
   updateScenarioOverlay(state);
   updateTurnTitleAlert(state);
+  syncInviteButton(state);
   if (!isWorldMap) maybeShowPinchHint();
   if (armedAttackTargetId) {
     refreshArmedAttackPreview(state);

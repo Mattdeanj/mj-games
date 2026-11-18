@@ -866,7 +866,8 @@ hydratePersistedAuth();
 setAccountPill();
 if (!(await restoreSession())) {
   showScreen('login');
+  rememberPendingInvite();
 } else {
-  consumeRoomDeepLink();
+  consumePendingInvite();
 }
 refreshTurnReminderButtons();

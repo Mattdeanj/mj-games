@@ -123,16 +123,27 @@ await check('phone: unit sheet swipes open', () => withPage({ width: 390, height
   assert(await page.locator('#unit-sheet.sheet-expanded').count() === 1, 'sheet did not expand');
 }));
 
-await check('scenarios start and the tutorial coach appears', () => withPage({}, async (page) => {
-  await page.evaluate(() => window.__nw.run(`openScenarioModal()`));
-  const cards = await page.locator('[data-scenario-id]').count();
-  assert(cards >= 5, `only ${cards} scenarios listed`);
-  for (const id of ['wolfpack', 'storm-front', 'hold-the-line', 'island-hopper', 'admirals-exam', 'tutorial']) {
-    await page.evaluate((scenarioId) => window.__nw.run(`startScenario(${JSON.stringify(scenarioId)})`), id);
-    await page.waitForTimeout(300);
-    const ok = await page.evaluate(() => Boolean(window.__nw.state && window.__nw.run('activeScenario?.id')));
-    assert(ok, `scenario ${id} did not start`);
+await check('campaign missions start solo and co-op, tutorial coach appears', () => withPage({}, async (page) => {
+  await page.evaluate(() => {
+    localStorage.setItem('nw-scenarios-complete', JSON.stringify(['c1-shakedown', 'c2-wolfpack', 'c3-storm-front', 'c4-hold-the-line', 'c5-harbor-assault']));
+    window.__nw.run('openScenarioModal()');
+  });
+  const cards = await page.locator('.scenario-card').count();
+  assert(cards >= 7, `only ${cards} missions listed`);
+  for (const id of ['c1-shakedown', 'c2-wolfpack', 'c3-storm-front', 'c4-hold-the-line', 'c5-harbor-assault', 'c6-trident']) {
+    for (const mode of ['solo', 'coop-local']) {
+      const result = await page.evaluate(([missionId, missionMode]) => window.__nw.run(`(() => {
+        startScenario(${JSON.stringify(missionId)}, ${JSON.stringify(missionMode)});
+        return { mission: currentGameState?.campaignMission, humans: localControlledPlayerNumbers.length };
+      })()`), [id, mode]);
+      assert(result.mission === id, `${id} (${mode}) did not start`);
+      assert(result.humans === (mode === 'solo' ? 1 : 2), `${id} (${mode}) has ${result.humans} human seats`);
+    }
   }
+  const wolfpack = await page.evaluate(() => window.__nw.run(`(() => { startScenario('c2-wolfpack', 'solo'); return currentGameState.units.filter((u) => u.owner === 1 && u.type === 'submarine').length; })()`));
+  assert(wolfpack === 3, `wolfpack gave ${wolfpack} submarines`);
+  await page.evaluate(() => window.__nw.run(`startScenario('tutorial', 'solo')`));
+  await page.waitForTimeout(200);
   assert(await page.locator('.tutorial-coach:not(.hidden)').isVisible(), 'tutorial coach missing');
 }));
 

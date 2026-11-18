@@ -73,6 +73,7 @@ function normalizeGameSetupSettings(settings) {
     seatModes,
     playerStartingResources,
     zombiePlayers,
+    ...(settings?.scenarioSetup ? { scenarioSetup: settings.scenarioSetup } : {}),
   };
 }
 
