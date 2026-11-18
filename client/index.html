@@ -3714,8 +3714,8 @@
           linear-gradient(180deg, #0d2338 0%, #071624 100%) !important;
         border: 1px solid rgba(200, 160, 72, 0.6);
         border-radius: 20px;
-        padding: 14px !important;
-        gap: 6px;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
         box-shadow:
           inset 0 0 0 1px rgba(255, 255, 255, 0.04),
           inset 0 0 40px rgba(0, 0, 0, 0.35),
@@ -4371,6 +4371,564 @@
         }
       }
 
+      /* ---------- Trails, route preview, floaters ---------- */
+      .travel-trail,
+      .move-path-preview {
+        position: absolute;
+        left: 0;
+        top: 0;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .travel-trail {
+        z-index: 7;
+      }
+
+      .travel-trail path {
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .travel-trail .wake-foam {
+        stroke: rgba(255, 255, 255, 0.26);
+        stroke-width: calc(var(--tile-size, 72px) * 0.26);
+        filter: blur(2px);
+      }
+
+      .travel-trail .wake-core {
+        stroke: rgba(236, 248, 255, 0.7);
+        stroke-width: calc(var(--tile-size, 72px) * 0.05);
+      }
+
+      .travel-trail .contrail {
+        stroke: rgba(255, 255, 255, 0.8);
+        stroke-width: 1.6;
+        filter: blur(0.6px);
+      }
+
+      .travel-trail .bubbles {
+        stroke: rgba(196, 238, 255, 0.75);
+        stroke-width: 3;
+        stroke-dasharray: 0.5 8;
+      }
+
+      .move-path-preview {
+        z-index: 6;
+      }
+
+      .move-path-preview .preview-line {
+        fill: none;
+        stroke: var(--brass-soft);
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 7 6;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+        animation: nw-march 0.7s linear infinite;
+      }
+
+      .move-path-preview .preview-dot {
+        fill: var(--brass-soft);
+      }
+
+      .move-path-preview .preview-end {
+        fill: rgba(236, 217, 164, 0.18);
+        stroke: var(--brass-soft);
+        stroke-width: 2;
+      }
+
+      @keyframes nw-march {
+        to {
+          stroke-dashoffset: -13;
+        }
+      }
+
+      .board-floater {
+        position: absolute;
+        z-index: 11;
+        pointer-events: none;
+        font-family: var(--font-ui);
+        font-weight: 900;
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+        text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 10px rgba(0, 0, 0, 0.6);
+        animation: nw-floater 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+      }
+
+      .floater-damage {
+        color: #ff6b5b;
+        font-size: 1.15rem;
+      }
+
+      .floater-heal {
+        color: #74e8a0;
+        font-size: 1.05rem;
+      }
+
+      .floater-sunk {
+        color: #ffd36b;
+        font-size: 0.9rem;
+        letter-spacing: 0.12em;
+      }
+
+      @keyframes nw-floater {
+        0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; }
+        14% { transform: translate(-50%, -60%) scale(1.3); opacity: 1; }
+        30% { transform: translate(-50%, -75%) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, -190%) scale(1); opacity: 0; }
+      }
+
+      .fx-depart-spray::before {
+        width: 22px;
+        height: 22px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(214, 240, 255, 0.5) 45%, rgba(214, 240, 255, 0) 72%);
+        animation-name: nw-flash;
+        animation-duration: 0.55s;
+        animation-timing-function: ease-out;
+      }
+
+      .fx-arrive-ripple::before,
+      .fx-arrive-ripple::after,
+      .fx-air-touchdown::before {
+        width: 20px;
+        height: 20px;
+        border: 2px solid rgba(235, 248, 255, 0.75);
+        animation-name: nw-ring;
+        animation-timing-function: ease-out;
+      }
+
+      .fx-arrive-ripple::before {
+        animation-duration: 1.1s;
+      }
+
+      .fx-arrive-ripple::after {
+        width: 12px;
+        height: 12px;
+        animation-duration: 1.4s;
+      }
+
+      .fx-air-touchdown::before {
+        border-color: rgba(236, 217, 164, 0.8);
+        animation-duration: 0.7s;
+      }
+
+      /* ---------- Idle life on the board ---------- */
+      @media (prefers-reduced-motion: no-preference) {
+        .tile.water .unit-chip .unit-icon,
+        .tile.water .unit-chip-mini .unit-icon {
+          animation: nw-bob 4s ease-in-out infinite;
+        }
+
+        .unit-chip .unit-icon[class*="unit-icon-aircraft-"],
+        .unit-chip-mini .unit-icon[class*="unit-icon-aircraft-"] {
+          animation: nw-hover 2.8s ease-in-out infinite;
+        }
+
+        .board-row .tile:nth-child(3n) .unit-icon {
+          animation-delay: -1.3s;
+        }
+
+        .board-row .tile:nth-child(3n + 1) .unit-icon {
+          animation-delay: -2.6s;
+        }
+
+        .unit-chip.acted .unit-icon,
+        .unit-chip-mini.acted .unit-icon {
+          animation-play-state: paused;
+        }
+      }
+
+      @keyframes nw-bob {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        50% { transform: translateY(-1.4px) rotate(1.4deg); }
+      }
+
+      @keyframes nw-hover {
+        0%, 100% { transform: scale(1); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+        50% { transform: scale(1.05); filter: drop-shadow(3px 6px 3px rgba(0, 0, 0, 0.3)); }
+      }
+
+      .unit-chip.selected::after {
+        content: "";
+        position: absolute;
+        inset: 6%;
+        border-radius: 50%;
+        border: 2px solid rgba(236, 217, 164, 0.95);
+        pointer-events: none;
+        animation: nw-select-ring 1.5s ease-out infinite;
+      }
+
+      @keyframes nw-select-ring {
+        0% { transform: scale(0.75); opacity: 0.95; }
+        100% { transform: scale(1.25); opacity: 0; }
+      }
+
+      .unit-chip.acted .unit-icon,
+      .unit-chip-mini.acted .unit-icon {
+        filter: saturate(0.55) brightness(0.85);
+      }
+
+      /* ---------- Living water and naval yards ---------- */
+      .water-shimmer {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        overflow: hidden;
+        border-radius: inherit;
+        pointer-events: none;
+        mix-blend-mode: screen;
+        opacity: 0.9;
+      }
+
+      .water-shimmer.hidden {
+        display: none;
+      }
+
+      .water-shimmer > div {
+        position: absolute;
+        inset: -50%;
+        background:
+          repeating-linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34px, rgba(214, 238, 255, 0.07) 40px, rgba(255, 255, 255, 0) 48px),
+          repeating-linear-gradient(62deg, rgba(255, 255, 255, 0) 0 52px, rgba(180, 225, 255, 0.05) 58px, rgba(255, 255, 255, 0) 66px);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .water-shimmer > div {
+          animation: nw-water-drift 26s linear infinite;
+          will-change: transform;
+        }
+      }
+
+      @keyframes nw-water-drift {
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(-96px, -48px, 0); }
+      }
+
+      .tile.water.shipyard {
+        --tile-base-background:
+          radial-gradient(circle at 22% 90%, #20252a 0 3.5%, transparent 4.5%),
+          radial-gradient(circle at 50% 90%, #20252a 0 3.5%, transparent 4.5%),
+          radial-gradient(circle at 78% 90%, #20252a 0 3.5%, transparent 4.5%),
+          linear-gradient(0deg, #959ba1 0 13%, #5a6167 13% 15.5%, rgba(0, 0, 0, 0.25) 15.5% 19%, transparent 19%),
+          repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 12px),
+          linear-gradient(170deg, #2a74ad 0%, #1c5a8e 55%, #164672 100%);
+        background: var(--tile-base-background);
+      }
+
+      /* ---------- Compact board (small tiles) ---------- */
+      .board-grid.board-compact .tile {
+        border-radius: 6px;
+        padding: 2px;
+      }
+
+      .board-grid.board-compact .tile .tile-top {
+        top: 1px;
+        left: 2px;
+        right: 1px;
+      }
+
+      .board-grid.board-compact .tile .tile-top strong {
+        display: none;
+      }
+
+      .board-grid.board-compact .tile .tile-markers .marker {
+        font-size: 0.4rem;
+        padding: 0 2px;
+        max-width: 100%;
+        overflow: hidden;
+      }
+
+      .board-grid.board-compact .tile .tile-unit-area {
+        inset: 1px;
+      }
+
+      .board-grid.board-compact .unit-chip-meta {
+        font-size: 0.48rem;
+        padding: 0 2px;
+        border-radius: 3px;
+      }
+
+      .board-grid.board-tiny .tile .tile-markers .marker {
+        font-size: 0.34rem;
+        padding: 0 1px;
+      }
+
+      .board-grid.board-compact {
+        border-radius: 12px;
+      }
+
+      .mobile-only {
+        display: none;
+      }
+
+      .stack-overlap .unit-chip-meta-mini {
+        display: none !important;
+      }
+
+      .stack-count-badge {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        z-index: 3;
+        padding: 0 3px;
+        border-radius: 4px;
+        background: rgba(7, 20, 34, 0.88);
+        border: 1px solid rgba(236, 217, 164, 0.5);
+        color: #f6efdc;
+        font-size: 0.42rem;
+        font-weight: 800;
+        line-height: 1.25;
+        pointer-events: none;
+      }
+
+      /* Touch screens: no sticky hover lift */
+      @media (hover: none) {
+        .tile.clickable:hover {
+          transform: none;
+          filter: none;
+        }
+      }
+
+      /* ---------- Phone layout ---------- */
+      @media (max-width: 720px) {
+        .brand p {
+          font-size: 0.9rem;
+        }
+
+        body[data-screen="game"] .app-shell {
+          width: 100%;
+          padding: 6px 0 calc(92px + env(safe-area-inset-bottom));
+        }
+
+        body[data-screen="game"] .topbar,
+        body[data-screen="game"] .banner-stack:empty {
+          display: none;
+        }
+
+        body[data-screen="game"] .game-layout {
+          display: block;
+        }
+
+        body[data-screen="game"] .board-panel {
+          grid-template-columns: minmax(0, 1fr);
+          min-width: 0;
+          padding: 4px 0 8px;
+          background: transparent;
+          border: 0;
+          box-shadow: none;
+        }
+
+        body[data-screen="game"] .board-wrap {
+          min-width: 0;
+          width: 100%;
+          flex-direction: column;
+          align-items: center;
+          padding-top: 0;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        body[data-screen="game"] .board-wrap.board-zoomed {
+          align-items: flex-start;
+        }
+
+        body[data-screen="game"] .board-wrap.board-zoomed .bank-row {
+          position: sticky;
+          left: 8px;
+        }
+
+        body[data-screen="game"] .board-wrap.board-zoomed .board-grid {
+          margin: 0 8px;
+        }
+
+        body[data-screen="game"] .bank-row {
+          position: static;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 6px;
+          width: calc(100% - 16px);
+          margin: 0 8px 8px;
+          pointer-events: auto;
+        }
+
+        body[data-screen="game"] .bank-slot {
+          position: static !important;
+          transform: none !important;
+          width: auto;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+        }
+
+        body[data-screen="game"] .bank-slot.hidden {
+          display: none;
+        }
+
+        body[data-screen="game"] .bank-slot {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          width: calc(50% - 3px);
+        }
+
+        body[data-screen="game"] .bank-slot.player-2,
+        body[data-screen="game"] .bank-slot.player-4 {
+          justify-content: flex-end;
+        }
+
+        body[data-screen="game"] .bank-slot .bank-card {
+          flex-basis: 100%;
+        }
+
+        body[data-screen="game"] .bank-room-label {
+          display: none !important;
+        }
+
+        body[data-screen="game"] .bank-card {
+          min-width: 0;
+          padding: 5px 10px;
+          font-size: 0.7rem;
+          border-radius: 10px;
+        }
+
+        body[data-screen="game"] .bank-card strong {
+          font-size: 0.58rem;
+        }
+
+        body[data-screen="game"] .bank-phase-row {
+          gap: 4px;
+          width: auto;
+          flex: 0 0 auto;
+          justify-content: flex-start;
+          margin: 0;
+        }
+
+        body[data-screen="game"] .phase-chip {
+          padding: 2px 6px;
+          font-size: 0.5rem;
+          letter-spacing: 0.02em;
+        }
+
+        body[data-screen="game"] .report-banner {
+          position: static;
+          margin: 0;
+          min-width: 0;
+          padding: 2px 8px;
+          font-size: 0.6rem;
+          line-height: 1.4;
+        }
+
+        body[data-screen="game"] .actions-grid {
+          left: 8px;
+          right: 8px;
+          bottom: calc(8px + env(safe-area-inset-bottom));
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: stretch;
+          gap: 6px;
+          padding: 6px;
+          border-radius: 18px;
+          background: rgba(8, 22, 38, 0.9);
+          border: 1px solid rgba(236, 217, 164, 0.3);
+          box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+          backdrop-filter: blur(8px);
+        }
+
+        body[data-screen="game"] .actions-grid button {
+          min-width: 0;
+          flex: 1 1 0;
+          padding: 11px 6px;
+          font-size: 0.8rem;
+          border-radius: 12px;
+          box-shadow: none;
+        }
+
+        body[data-screen="game"] .actions-grid .mobile-only {
+          flex: 1 1 26%;
+        }
+
+        body[data-screen="game"] .actions-grid #end-turn-button {
+          flex: 1.8 1 34%;
+        }
+
+        body[data-screen="game"] .actions-grid .mobile-only {
+          display: block;
+        }
+
+        body[data-screen="game"] .actions-grid button.hidden {
+          display: none;
+        }
+
+        body[data-screen="game"] .actions-grid:not(.show-more) #return-lobby-button,
+        body[data-screen="game"] .actions-grid:not(.show-more) #end-game-button {
+          display: none;
+        }
+
+        body[data-screen="game"] .actions-grid.show-more #return-lobby-button,
+        body[data-screen="game"] .actions-grid.show-more #end-game-button {
+          order: 10;
+          flex: 1 1 40%;
+        }
+
+        body[data-screen="game"] .floating-build-panel {
+          left: 8px;
+          right: 8px;
+          width: auto;
+          bottom: calc(76px + env(safe-area-inset-bottom));
+          max-height: 46vh;
+          padding: 12px;
+          border-radius: 16px;
+        }
+
+        body[data-screen="game"] .build-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px;
+        }
+
+        body[data-screen="game"] #winner-box {
+          top: 8px;
+          left: 8px;
+          right: 8px;
+          width: auto;
+        }
+
+        body[data-screen="game"] .hill-status-panel.visible {
+          width: calc(100% - 16px);
+          margin: 0 8px 8px;
+          text-align: left;
+        }
+
+        #nw-turn-callout {
+          top: 18%;
+          min-width: 0;
+          width: min(82vw, 320px);
+          padding: 10px 16px 12px;
+        }
+
+        #nw-turn-callout .nw-turn-title {
+          font-size: 1.25rem;
+        }
+
+        .modal-shell .modal-card {
+          width: calc(100vw - 16px);
+          max-height: calc(100vh - 32px);
+          padding: 16px;
+        }
+
+        body[data-screen="game"] .unit-reference-panel {
+          padding: 0 8px;
+        }
+
+        body[data-screen="game"] .unit-reference-stats {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+
       /* Unit icons are pre-coloured per fleet, so no colour-shift filters */
       .unit-icon.team-green,
       .unit-icon.team-red {
@@ -4445,7 +5003,7 @@
       <header class="topbar">
         <div class="brand">
           <h1>Naval Warfare: Strike Groups</h1>
-          <p>Server-authoritative multiplayer. The browser renders state and sends player intent.</p>
+          <p>Command a carrier strike group. Seize islands, build your fleet, and sink the enemy carriers.</p>
         </div>
         <div id="account-pill" class="account-pill"></div>
       </header>
@@ -5026,7 +5584,9 @@
             <button id="undo-move-button" type="button" class="secondary-button hidden">Undo Move</button>
             <button id="deselect-unit-button" type="button" class="secondary-button hidden">Deselect</button>
             <button id="auto-attack-button" type="button" class="hidden">Attack</button>
+            <button id="board-zoom-button" type="button" class="secondary-button mobile-only" aria-pressed="false">Zoom</button>
             <button id="end-turn-button" type="button">End Phase</button>
+            <button id="more-actions-button" type="button" class="secondary-button mobile-only" aria-expanded="false">More</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
               Return to Lobby
             </button>
@@ -8867,6 +9427,7 @@
         }
 
         renderGame(currentGameState);
+        showHealthChangeFloaters(previousState, currentGameState);
         triggerMoveEffects(moveEffectDescriptors);
         triggerUnitTravelAnimations(moveEffectDescriptors);
         if (projectileAnimations.length > 0) {
@@ -13084,7 +13645,7 @@
           return;
         }
         const fx = document.createElement('div');
-        fx.className = `board-fx ${className}`;
+        fx.className = `board-fx board-overlay ${className}`;
         fx.style.left = `${left}px`;
         fx.style.top = `${top}px`;
         fx.style.setProperty('--fx-angle', `${angleDegrees}deg`);
@@ -13099,7 +13660,7 @@
         }
 
         const layer = document.createElement('div');
-        layer.className = 'board-travel-layer';
+        layer.className = 'board-travel-layer board-overlay';
         boardGrid.append(layer);
 
         let activeAnimations = 0;
@@ -13150,8 +13711,8 @@
           });
 
           const steps = path.length - 1;
-          const perStep = kind === 'air' ? 120 : kind === 'infantry' ? 230 : 180;
-          const duration = reduceMotion ? 200 : Math.max(380, Math.min(1300, 220 + steps * perStep));
+          const perStep = kind === 'air' ? 150 : kind === 'infantry' ? 300 : 250;
+          const duration = reduceMotion ? 200 : Math.max(480, Math.min(1700, 260 + steps * perStep));
 
           const travelSprite = document.createElement('div');
           travelSprite.className = `traveling-unit travel-${kind}`;
@@ -13191,6 +13752,17 @@
 
           const easing = 'cubic-bezier(0.42, 0, 0.3, 1)';
           const animation = travelSprite.animate(keyframes, { duration, easing, fill: 'forwards' });
+          if (!reduceMotion) {
+            drawTravelTrail(points, kind, duration, easing);
+            const start = points[0];
+            const end = points[points.length - 1];
+            if (kind === 'ship' || kind === 'sub') {
+              spawnBoardFx('fx-depart-spray', start.left, start.top, 0, waypointHeadings[0], 900);
+              spawnBoardFx('fx-arrive-ripple', end.left, end.top, duration - 120, 0, 1400);
+            } else if (kind === 'air') {
+              spawnBoardFx('fx-air-touchdown', end.left, end.top, duration - 80, 0, 900);
+            }
+          }
           if (!reduceMotion && kind === 'air') {
             body.animate(
               [{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.45 }, { transform: 'scale(1)' }],
@@ -13231,6 +13803,141 @@
         if (activeAnimations <= 0) {
           cleanup();
         }
+      }
+
+      /**
+       * A wake (ships), contrails (aircraft) or bubble line (submarines) that is drawn
+       * along the route as the unit travels, then fades away.
+       */
+      function drawTravelTrail(points, kind, duration, easing) {
+        if (!boardGrid || points.length < 2 || kind === 'infantry') {
+          return;
+        }
+        const svgNs = 'http://www.w3.org/2000/svg';
+        const trail = document.createElementNS(svgNs, 'svg');
+        trail.setAttribute('class', `travel-trail board-overlay trail-${kind}`);
+        trail.setAttribute('width', String(boardGrid.scrollWidth));
+        trail.setAttribute('height', String(boardGrid.scrollHeight));
+        const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.left.toFixed(1)},${point.top.toFixed(1)}`).join(' ');
+        const lines = kind === 'air'
+          ? [{ cls: 'contrail', offset: -3 }, { cls: 'contrail', offset: 3 }]
+          : kind === 'sub'
+            ? [{ cls: 'bubbles', offset: 0 }]
+            : [{ cls: 'wake-foam', offset: 0 }, { cls: 'wake-core', offset: 0 }];
+        const paths = lines.map(({ cls, offset }) => {
+          const path = document.createElementNS(svgNs, 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('class', cls);
+          if (offset) {
+            path.setAttribute('transform', `translate(${offset} ${offset})`);
+          }
+          trail.append(path);
+          return path;
+        });
+        boardGrid.append(trail);
+        paths.forEach((path) => {
+          const length = path.getTotalLength();
+          if (path.getAttribute('class') !== 'bubbles') {
+            path.style.strokeDasharray = `${length}`;
+            path.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }], { duration, easing, fill: 'forwards' });
+          } else {
+            path.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.6, fill: 'forwards' });
+          }
+        });
+        trail.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1300, delay: duration + 250, fill: 'forwards' });
+        window.setTimeout(() => trail.remove(), duration + 1700);
+      }
+
+      /** Dashed route preview from the selected unit to the hovered move target. */
+      function clearMovePathPreview() {
+        boardGrid?.querySelectorAll('.move-path-preview').forEach((element) => element.remove());
+      }
+
+      function showMovePathPreview(row, col) {
+        clearMovePathPreview();
+        if (!currentGameState || !boardGrid) return;
+        const mover = getSelectedConvoyUnits(currentGameState) ?? getSelectedUnit(currentGameState);
+        if (!mover) return;
+        const path = Array.isArray(mover)
+          ? getShortestMovePathForGroup(mover, currentGameState, row, col)
+          : getShortestMovePathForUnit(mover, currentGameState, row, col);
+        if (!path || path.length < 2) return;
+        const points = path.map(([pathRow, pathCol]) => getBoardTileCenter(pathRow, pathCol));
+        if (points.some((point) => !point)) return;
+        const svgNs = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNs, 'svg');
+        svg.setAttribute('class', 'move-path-preview board-overlay');
+        svg.setAttribute('width', String(boardGrid.scrollWidth));
+        svg.setAttribute('height', String(boardGrid.scrollHeight));
+        const line = document.createElementNS(svgNs, 'path');
+        line.setAttribute('d', points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.left.toFixed(1)},${point.top.toFixed(1)}`).join(' '));
+        line.setAttribute('class', 'preview-line');
+        svg.append(line);
+        points.slice(1, -1).forEach((point) => {
+          const dot = document.createElementNS(svgNs, 'circle');
+          dot.setAttribute('cx', point.left.toFixed(1));
+          dot.setAttribute('cy', point.top.toFixed(1));
+          dot.setAttribute('r', '3');
+          dot.setAttribute('class', 'preview-dot');
+          svg.append(dot);
+        });
+        const end = points[points.length - 1];
+        const ring = document.createElementNS(svgNs, 'circle');
+        ring.setAttribute('cx', end.left.toFixed(1));
+        ring.setAttribute('cy', end.top.toFixed(1));
+        ring.setAttribute('r', String(Math.max(8, currentBoardTileSize * 0.3)));
+        ring.setAttribute('class', 'preview-end');
+        svg.append(ring);
+        boardGrid.append(svg);
+      }
+
+      boardGrid?.addEventListener('pointerover', (event) => {
+        if (event.pointerType && event.pointerType !== 'mouse') return;
+        const tile = event.target instanceof Element ? event.target.closest('.tile') : null;
+        if (!tile || !tile.classList.contains('move-target')) {
+          clearMovePathPreview();
+          return;
+        }
+        showMovePathPreview(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
+      });
+      boardGrid?.addEventListener('pointerleave', clearMovePathPreview);
+      boardGrid?.addEventListener('click', clearMovePathPreview, true);
+
+      /** Floating "-2", "+1" or "SUNK" over units whose health changed. */
+      function showHealthChangeFloaters(previousState, nextState) {
+        if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
+        const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
+        const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
+        const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+        previousState.units.forEach((before) => {
+          if (before.dockedOnCarrierId || before.transportedByUnitId) return;
+          if (!isUnitVisibleToPlayers(previousState, before, viewerPlayers)) return;
+          const after = nextById.get(before.id);
+          let text = null;
+          let variant = 'damage';
+          if (!after) {
+            const typeLabel = String(before.type || '').toLowerCase();
+            const wasDestroyed = newLogText.includes(`${typeLabel} was destroyed`);
+            if (wasDestroyed && !['mine', 'flag_bridge'].includes(before.type)) {
+              text = before.isAircraft ? 'DOWN' : (['dock', 'tower'].includes(before.type) ? 'DESTROYED' : 'SUNK');
+              variant = 'sunk';
+            }
+          } else if (after.owner === before.owner && after.hp !== before.hp) {
+            const delta = after.hp - before.hp;
+            text = delta > 0 ? `+${delta}` : `${delta}`;
+            variant = delta > 0 ? 'heal' : 'damage';
+          }
+          if (!text) return;
+          const center = getBoardTileCenter(before.row, before.col);
+          if (!center) return;
+          const floater = document.createElement('div');
+          floater.className = `board-floater board-overlay floater-${variant}`;
+          floater.textContent = text;
+          floater.style.left = `${center.left}px`;
+          floater.style.top = `${center.top}px`;
+          boardGrid.append(floater);
+          window.setTimeout(() => floater.remove(), 1600);
+        });
       }
 
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
@@ -13392,7 +14099,7 @@
         }
 
         const layer = document.createElement('div');
-        layer.className = 'board-travel-layer';
+        layer.className = 'board-travel-layer board-overlay';
         boardGrid.append(layer);
 
         let activeAnimations = 0;
@@ -13468,6 +14175,29 @@
             fill: 'both',
           });
           sprite.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'forwards' });
+
+          // Recoil on the shooter and a jolt on the target when the shot connects.
+          if (!prefersReducedMotion() && (sequenceIndex === 0 || projectile.type !== 'bullets')) {
+            const unitDistance = Math.hypot(deltaX, deltaY) || 1;
+            const recoilX = (-deltaX / unitDistance) * 4;
+            const recoilY = (-deltaY / unitDistance) * 4;
+            boardGrid.querySelector(`.tile[data-tile-row="${projectile.attackerRow}"][data-tile-col="${projectile.attackerCol}"] .tile-unit-area`)?.animate(
+              [{ transform: 'translate(0, 0)' }, { transform: `translate(${recoilX}px, ${recoilY}px)`, offset: 0.2 }, { transform: 'translate(0, 0)' }],
+              { duration: 320, delay, easing: 'ease-out' },
+            );
+            if (!projectile.missed) {
+              boardGrid.querySelector(`.tile[data-tile-row="${projectile.targetRow}"][data-tile-col="${projectile.targetCol}"] .tile-unit-area`)?.animate(
+                [
+                  { transform: 'translate(0, 0)', filter: 'none' },
+                  { transform: 'translate(-3px, 1px)', filter: 'brightness(1.8) sepia(1) saturate(4) hue-rotate(-30deg)', offset: 0.15 },
+                  { transform: 'translate(3px, -1px)', offset: 0.35 },
+                  { transform: 'translate(-2px, 0)', offset: 0.6 },
+                  { transform: 'translate(0, 0)', filter: 'none' },
+                ],
+                { duration: 420, delay: delay + duration - 20, easing: 'ease-out' },
+              );
+            }
+          }
 
           // Launch flash at the shooter, impact flash or splash where the shot lands.
           const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : 'fx-muzzle';
@@ -19822,6 +20552,38 @@
         captureInlinePanel.classList.add('visible');
       }
 
+      let currentBoardTileSize = 72;
+      let boardZoomed = false;
+
+      function isPhoneLayout() {
+        return window.innerWidth <= 720;
+      }
+
+      /** Tile size, gap and padding that fit the board to the screen. */
+      function computeBoardMetrics(gridSize, isWorldMap) {
+        const phone = isPhoneLayout();
+        const gap = isWorldMap ? 0 : (phone ? 3 : 6);
+        const padding = isWorldMap ? 6 : (phone ? 6 : 14);
+        const sideMargin = phone ? 8 : 24;
+        const available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
+        const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
+        let tileSize = Math.max(20, Math.min(72, fitted));
+        if (boardZoomed && phone) {
+          tileSize = Math.min(72, Math.max(48, Math.round(tileSize * 1.7)));
+        }
+        return { tileSize, gap, padding };
+      }
+
+      let boardResizeTimer = null;
+      window.addEventListener('resize', () => {
+        window.clearTimeout(boardResizeTimer);
+        boardResizeTimer = window.setTimeout(() => {
+          if (currentGameState && document.body.dataset.screen === 'game') {
+            renderGame(currentGameState);
+          }
+        }, 150);
+      });
+
       function renderBoard(state) {
         if (!currentMapData || !currentConfig) {
           boardGrid.replaceChildren();
@@ -19872,8 +20634,15 @@
           return lookup;
         }, new Map());
 
-        boardGrid.style.gap = isWorldMap ? '0px' : '6px';
-        boardGrid.style.padding = isWorldMap ? '8px' : '10px';
+        // Size tiles to the screen: full size on desktop, fitted (or zoomed) on phones.
+        const boardMetrics = computeBoardMetrics(gridSize, isWorldMap);
+        currentBoardTileSize = boardMetrics.tileSize;
+        boardGrid.style.setProperty('--tile-size', `${boardMetrics.tileSize}px`);
+        boardGrid.style.setProperty('--board-gap', `${boardMetrics.gap}px`);
+        boardGrid.classList.toggle('board-compact', boardMetrics.tileSize < 46);
+        boardGrid.classList.toggle('board-tiny', boardMetrics.tileSize < 36);
+        boardGrid.style.gap = `${boardMetrics.gap}px`;
+        boardGrid.style.padding = `${boardMetrics.padding}px`;
         boardGrid.style.background = isWorldMap
           ? 'radial-gradient(circle at top, rgba(255,255,255,0.18), transparent 42%), linear-gradient(180deg, rgba(18, 48, 76, 0.78), rgba(9, 31, 52, 0.92))'
           : 'rgba(255, 255, 255, 0.32)';
@@ -19882,7 +20651,7 @@
           const rowElement = document.createElement('div');
           rowElement.className = 'board-row';
           rowElement.style.gridTemplateColumns = `repeat(${gridSize}, var(--tile-size))`;
-          rowElement.style.gap = isWorldMap ? '0px' : '6px';
+          rowElement.style.gap = `${boardMetrics.gap}px`;
 
           const cells = Array.from({ length: gridSize }, (_, colIndex) => {
             const tile = document.createElement('div');
@@ -20353,8 +21122,14 @@
               const isThreeUnitStack = displayUnits.length >= 3;
               // Units use the whole tile (the coordinate label is an overlay), so stacks
               // are laid out two-up and kept as large as the tile allows.
-              const buttonSize = isThreeUnitStack ? 30 : 31;
-              const iconSize = isThreeUnitStack ? 28 : 30;
+              // Small tiles (phones) overlap the stack diagonally at a readable size
+              // and show a count instead of per-unit badges.
+              const overlapStack = currentBoardTileSize < 46;
+              const stackCell = overlapStack
+                ? Math.max(14, Math.round(currentBoardTileSize * 0.84))
+                : Math.max(12, Math.floor((currentBoardTileSize - 10) / 2));
+              const buttonSize = stackCell;
+              const iconSize = Math.max(10, stackCell - 2);
               const unitsContainer = document.createElement('div');
               unitsContainer.style.display = 'grid';
               unitsContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
@@ -20487,8 +21262,26 @@
                   openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
                 });
 
+                if (overlapStack) {
+                  const stackIndex = unitsContainer.childElementCount;
+                  const step = Math.max(2, Math.round((currentBoardTileSize - 2 - buttonSize) / Math.max(1, displayUnits.length - 1)));
+                  unitButton.style.position = 'absolute';
+                  unitButton.style.left = `${stackIndex * step}px`;
+                  unitButton.style.top = `${stackIndex * step}px`;
+                  unitButton.classList.add('stack-overlap');
+                }
                 unitsContainer.append(unitButton);
               });
+
+              if (overlapStack) {
+                unitsContainer.style.display = 'block';
+                unitsContainer.style.position = 'relative';
+                unitsContainer.style.padding = '0';
+                const countBadge = document.createElement('span');
+                countBadge.className = 'stack-count-badge';
+                countBadge.textContent = `×${displayUnits.length}`;
+                unitsContainer.append(countBadge);
+              }
 
               unitArea.append(unitsContainer);
             }
@@ -20504,7 +21297,22 @@
         const nextChildren = isWorldMap
           ? [createWorldMapTerrainOverlay(state), ...rows]
           : rows;
-        boardGrid.replaceChildren(...nextChildren);
+        // Animation overlays (moving units, shots, trails, effects) live inside the
+        // board; keep them attached so a re-render never cuts an animation short.
+        Array.from(boardGrid.children).forEach((child) => {
+          if (!child.classList?.contains('board-overlay')) {
+            child.remove();
+          }
+        });
+        boardGrid.prepend(...nextChildren);
+        if (!isWorldMap && !boardGrid.querySelector('.water-shimmer')) {
+          // One board-wide layer of drifting light on the water (GPU-animated).
+          const shimmer = document.createElement('div');
+          shimmer.className = 'water-shimmer board-overlay';
+          shimmer.append(document.createElement('div'));
+          boardGrid.append(shimmer);
+        }
+        boardGrid.querySelector('.water-shimmer')?.classList.toggle('hidden', isWorldMap);
       }
 
       function renderLog(state) {
@@ -21632,6 +22440,43 @@
 
       winnerReturnButton.addEventListener('click', () => {
         leaveCurrentGame();
+      });
+
+      // Phone controls: zoom the board in and out, and tuck rarely used buttons away.
+      const boardZoomButton = document.getElementById('board-zoom-button');
+      const moreActionsButton = document.getElementById('more-actions-button');
+      const actionsGridElement = document.querySelector('.actions-grid');
+      boardZoomButton?.addEventListener('click', () => {
+        boardZoomed = !boardZoomed;
+        boardZoomButton.textContent = boardZoomed ? 'Fit' : 'Zoom';
+        boardZoomButton.setAttribute('aria-pressed', String(boardZoomed));
+        const wrap = boardGrid.closest('.board-wrap');
+        wrap?.classList.toggle('board-zoomed', boardZoomed);
+        if (currentGameState) {
+          renderGame(currentGameState);
+        }
+        if (wrap && boardZoomed) {
+          const focusUnit = getSelectedUnit(currentGameState) || getSelectedConvoyUnits(currentGameState)?.[0];
+          const focusCenter = focusUnit ? getBoardTileCenter(focusUnit.row, focusUnit.col) : null;
+          wrap.scrollLeft = focusCenter
+            ? Math.max(0, focusCenter.left - (wrap.clientWidth / 2))
+            : (wrap.scrollWidth - wrap.clientWidth) / 2;
+        }
+      });
+      // Close the phone "More" row after any other action button is used.
+      actionsGridElement?.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (button && button !== moreActionsButton && actionsGridElement.classList.contains('show-more')) {
+          actionsGridElement.classList.remove('show-more');
+          moreActionsButton?.setAttribute('aria-expanded', 'false');
+          if (moreActionsButton) moreActionsButton.textContent = 'More';
+        }
+      });
+      moreActionsButton?.addEventListener('click', () => {
+        const open = !actionsGridElement.classList.contains('show-more');
+        actionsGridElement.classList.toggle('show-more', open);
+        moreActionsButton.setAttribute('aria-expanded', String(open));
+        moreActionsButton.textContent = open ? 'Less' : 'More';
       });
 
       // Rematch: same settings and players, fresh board.

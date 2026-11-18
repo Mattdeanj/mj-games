@@ -324,71 +324,184 @@ function swcc(p) {
 }
 
 // ---------------------------------------------------------------- aircraft
+// Real naval aircraft are painted in greys, so each fleet gets a tinted grey
+// airframe and carries its colour on the tails and squadron markings.
+const AIRFRAMES = {
+  black: { base: '#4a525b', light: '#6c757f', dark: '#272c32', line: '#2f353c', tail: '#15181c', stripe: '#f2c94c' },
+  grey: { base: '#a7b1ba', light: '#cdd4da', dark: '#77828c', line: '#8b959f', tail: '#1f4e7a', stripe: '#ffffff' },
+  green: { base: '#6c8f76', light: '#95b79e', dark: '#43614b', line: '#56745e', tail: '#1f5a37', stripe: '#c8f7d4' },
+  red: { base: '#a87e79', light: '#cba6a0', dark: '#734f4a', line: '#8c615c', tail: '#b0261f', stripe: '#ffd9cf' },
+};
+
+function airframe(p) {
+  return AIRFRAMES[p.key] || AIRFRAMES.grey;
+}
+
+function airDefs(a, glassTop = '#cfe9ff', glassBottom = '#1b3550') {
+  return `<linearGradient id="fus" x1="0" x2="1"><stop offset="0" stop-color="${a.dark}"/><stop offset=".3" stop-color="${a.base}"/>` +
+    `<stop offset=".5" stop-color="${a.light}"/><stop offset=".7" stop-color="${a.base}"/><stop offset="1" stop-color="${a.dark}"/></linearGradient>` +
+    `<linearGradient id="wingR" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${a.light}"/><stop offset="1" stop-color="${a.base}"/></linearGradient>` +
+    `<linearGradient id="wingL" x1="1" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${a.light}"/><stop offset="1" stop-color="${a.base}"/></linearGradient>` +
+    `<linearGradient id="tail" x1="0" x2="1"><stop offset="0" stop-color="${a.tail}"/><stop offset="1" stop-color="${shade(a.tail, 0.25)}"/></linearGradient>` +
+    `<radialGradient id="glass" cx=".35" cy=".25" r=".8"><stop offset="0" stop-color="${glassTop}"/><stop offset=".55" stop-color="${glassBottom}"/><stop offset="1" stop-color="#0b1622"/></radialGradient>` +
+    `<radialGradient id="nozzle"><stop offset="0" stop-color="#05070a"/><stop offset=".6" stop-color="#2a2f35"/><stop offset="1" stop-color="#5b636c"/></radialGradient>`;
+}
+
+function shade(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c + (255 - c) * amount);
+  const r = mix((n >> 16) & 255), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+/** Mirror a right-side path (x > 100) onto the left side of a 200-wide drawing. */
+function mirrorX(d, axis = 100) {
+  return d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${r1(axis * 2 - Number(x))},${y}`);
+}
+
+function sym(d, attrs, axis = 100) {
+  const right = d.replace(/^M/, 'M');
+  return `<path d="${right}" ${attrs.replace('url(#wingL)', 'url(#wingR)')}/><path d="${mirrorX(right, axis)}" ${attrs.replace('url(#wingR)', 'url(#wingL)')}/>`;
+}
+
+function aim9(x, y, length = 34) {
+  return `<rect x="${x - 1.6}" y="${y}" width="3.2" height="${length}" rx="1.6" fill="#d9dde0" stroke="#5a6168" stroke-width=".5"/>` +
+    `<path d="M${x - 4},${y + length - 4} L${x + 4},${y + length - 4} L${x},${y + length - 9} Z M${x - 3.5},${y + 6} L${x + 3.5},${y + 6} L${x},${y + 2} Z" fill="#9aa1a8"/>` +
+    `<circle cx="${x}" cy="${y + 1}" r="1.4" fill="#7a8a96"/>`;
+}
+
+function roundel(x, y, r, color) {
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${color}" stroke-width="1.2" opacity=".75"/>` +
+    `<path d="M${x},${y - r * 0.7} L${r1(x + r * 0.2)},${r1(y - r * 0.15)} L${r1(x + r * 0.68)},${r1(y - r * 0.15)} L${r1(x + r * 0.3)},${r1(y + r * 0.2)} L${r1(x + r * 0.45)},${r1(y + r * 0.7)} L${x},${r1(y + r * 0.4)} L${r1(x - r * 0.45)},${r1(y + r * 0.7)} L${r1(x - r * 0.3)},${r1(y + r * 0.2)} L${r1(x - r * 0.68)},${r1(y - r * 0.15)} L${r1(x - r * 0.2)},${r1(y - r * 0.15)} Z" fill="${color}" opacity=".7"/>`;
+}
+
+/** F/A-18E/F Super Hornet: big LEX, trapezoid wings, twin canted tails. */
 function hornet(p) {
-  const defs = hullGrad('fus', p, p.hullDark, p.hull, p.hullLight) + blockGrad('wing', p.hullLight, p.hull) +
-    radial('glass', '#bfe3ff', '#1d3c58', '.4', '.3');
-  return svg(100, 116, defs,
-    `<path d="M45,92 L24,104 L26,111 L45,106 Z M55,92 L76,104 L74,111 L55,106 Z" fill="url(#wing)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<path d="M44,54 L7,74 L7,82 L45,82 Z M56,54 L93,74 L93,82 L55,82 Z" fill="url(#wing)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<path d="M45,34 L35,58 L45,60 Z M55,34 L65,58 L55,60 Z" fill="${p.hull}" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<path d="M50,4 C54,14 55.5,26 56,40 L57,104 L43,104 L44,40 C44.5,26 46,14 50,4 Z" fill="url(#fus)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<path d="M43,76 L38,100 L41,101 L46,80 Z M57,76 L62,100 L59,101 L54,80 Z" fill="${p.hullDark}"/>` +
-    `<ellipse cx="50" cy="27" rx="3.2" ry="8" fill="url(#glass)"/>` +
-    `<rect x="44" y="103" width="5" height="7" rx="1.6" fill="#15181b"/><rect x="51" y="103" width="5" height="7" rx="1.6" fill="#15181b"/>` +
-    `<circle cx="22" cy="74" r="2.6" fill="${p.accent}"/><circle cx="78" cy="74" r="2.6" fill="${p.accent}"/>` +
-    `<path d="M10,80 H42 M58,80 H90" stroke="${p.hullDark}" stroke-width=".7" opacity=".6"/>`);
+  const a = airframe(p);
+  const stroke = `stroke="${a.dark}" stroke-width=".9" stroke-linejoin="round"`;
+  return svg(200, 240, airDefs(a),
+    // stabilators
+    sym('M110,190 L150,212 L149,226 L110,222 Z', `fill="url(#wingR)" ${stroke}`) +
+    // wings with leading-edge flaps, trailing-edge flaps and ailerons
+    sym('M118,100 L184,136 L186,152 L148,156 L120,160 Z', `fill="url(#wingR)" ${stroke}`) +
+    sym('M122,106 L182,139', `fill="none" stroke="${a.line}" stroke-width=".8"`) +
+    sym('M128,157 L150,154 M152,154 L184,150', `fill="none" stroke="${a.line}" stroke-width=".9"`) +
+    // wingtip AIM-9s
+    aim9(187, 118, 36) + aim9(13, 118, 36) +
+    // fuselage with LEX
+    `<path d="M100,4 C104,12 107,26 108,42 C110,56 113,70 118,96 L120,160 L113,204 L108,214 L92,214 L87,204 L80,160 L82,96 C87,70 90,56 92,42 C93,26 96,12 100,4 Z" fill="url(#fus)" ${stroke}/>` +
+    sym('M108,50 C112,66 116,80 120,100', `fill="none" stroke="${a.line}" stroke-width=".8"`) +
+    `<path d="M100,10 V40 M100,84 V200" stroke="${a.line}" stroke-width=".7" opacity=".7"/>` +
+    sym('M106,120 H116 M106,140 H118 M104,176 H114', `fill="none" stroke="${a.line}" stroke-width=".6" opacity=".8"`) +
+    // intakes peeking out under the LEX
+    sym('M113,96 L120,98 L120,118 L114,116 Z', `fill="#14181c"`) +
+    // canted vertical tails in squadron colour
+    sym('M110,150 L116,148 L130,196 L124,199 Z', `fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"`) +
+    sym('M115,162 L121,184', `fill="none" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"`) +
+    // canopy
+    `<path d="M100,40 C106,44 107,58 106,74 C105,82 102,86 100,86 C98,86 95,82 94,74 C93,58 94,44 100,40 Z" fill="url(#glass)" stroke="#11161b" stroke-width=".8"/>` +
+    `<path d="M94.5,62 H105.5" stroke="#11161b" stroke-width="1.1"/><path d="M98,46 C97,52 97,58 97.5,64" stroke="#ffffff" stroke-width="1" opacity=".55" fill="none"/>` +
+    // engine nozzles
+    `<rect x="88" y="204" width="11" height="16" rx="4" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
+    `<rect x="101" y="204" width="11" height="16" rx="4" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
+    roundel(160, 140, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(40, 140, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) +
+    `<rect x="96" y="26" width="8" height="3" rx="1" fill="${a.stripe}" opacity=".8"/>`);
 }
 
+/** F-35C Lightning II: blended body, large diamond wing, single engine. */
 function f35(p) {
-  const defs = hullGrad('fus', p, p.hullDark, p.hull, p.hullLight) + blockGrad('wing', p.hullLight, p.hull) +
-    radial('glass', '#ffe7a6', '#6b4a12', '.4', '.3');
-  return svg(100, 100, defs,
-    `<path d="M44,78 L21,90 L23,96 L45,92 Z M56,78 L79,90 L77,96 L55,92 Z" fill="url(#wing)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<path d="M42,38 L5,66 L8,74 L44,72 Z M58,38 L95,66 L92,74 L56,72 Z" fill="url(#wing)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<path d="M50,3 C55,12 57,22 58,36 L59,88 L41,88 L42,36 C43,22 45,12 50,3 Z" fill="url(#fus)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<path d="M42,30 L37,40 L42,44 Z M58,30 L63,40 L58,44 Z" fill="${p.hullDark}"/>` +
-    `<path d="M44,66 L38,84 L41,85 L47,70 Z M56,66 L62,84 L59,85 L53,70 Z" fill="${p.hullDark}"/>` +
-    `<ellipse cx="50" cy="22" rx="3.4" ry="8" fill="url(#glass)"/>` +
-    `<circle cx="50" cy="91" r="4.2" fill="#15181b" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<circle cx="24" cy="64" r="2.4" fill="${p.accent}" opacity=".85"/><circle cx="76" cy="64" r="2.4" fill="${p.accent}" opacity=".85"/>`);
+  const a = airframe(p);
+  const stroke = `stroke="${a.dark}" stroke-width=".9" stroke-linejoin="round"`;
+  return svg(200, 220, airDefs(a, '#ffe7a3', '#5e4613'),
+    sym('M113,172 L152,190 L150,206 L113,204 Z', `fill="url(#wingR)" ${stroke}`) +
+    sym('M116,88 L186,138 L186,158 L116,164 Z', `fill="url(#wingR)" ${stroke}`) +
+    sym('M160,124 L160,160', `fill="none" stroke="${a.line}" stroke-width=".9" stroke-dasharray="3 2"`) +
+    sym('M120,94 L182,139', `fill="none" stroke="${a.line}" stroke-width=".7"`) +
+    sym('M130,161 L184,156', `fill="none" stroke="${a.line}" stroke-width=".8"`) +
+    // body: sharp chines, wide blended fuselage
+    `<path d="M100,3 C104,10 108,22 110,36 L116,62 L119,88 L119,166 L112,192 L106,200 L94,200 L88,192 L81,166 L81,88 L84,62 L90,36 C92,22 96,10 100,3 Z" fill="url(#fus)" ${stroke}/>` +
+    // diverterless intakes
+    sym('M110,62 C116,64 118,70 118,78 L112,80 C112,72 111,66 110,62 Z', `fill="#14181c"`) +
+    // weapons bay doors with sawtooth edges
+    `<path d="M93,104 L95,100 L97,104 L99,100 L101,104 L103,100 L105,104 L107,100 M93,150 L107,150 M93,104 V150 M107,104 V150" fill="none" stroke="${a.line}" stroke-width=".7" opacity=".85"/>` +
+    // canted twin tails
+    sym('M108,148 L114,146 L128,190 L122,193 Z', `fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"`) +
+    sym('M113,160 L119,178', `fill="none" stroke="${a.stripe}" stroke-width="1.5" opacity=".9"`) +
+    // frameless gold-tinted canopy
+    `<path d="M100,30 C107,34 108,50 107,66 C106,74 103,78 100,78 C97,78 94,74 93,66 C92,50 93,34 100,30 Z" fill="url(#glass)" stroke="#11161b" stroke-width=".8"/>` +
+    `<path d="M97.5,38 C96.5,46 96.5,54 97,60" stroke="#fff6d8" stroke-width="1" opacity=".6" fill="none"/>` +
+    // single engine with serrated nozzle
+    `<circle cx="100" cy="204" r="9" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".8"/>` +
+    `<circle cx="100" cy="204" r="9" fill="none" stroke="#6b737c" stroke-width="1.4" stroke-dasharray="2.2 1.4"/>` +
+    roundel(156, 146, 5.5, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(44, 146, 5.5, a.light === '#cdd4da' ? '#55606b' : a.stripe));
 }
 
+/** MH-60R Seahawk: four-blade rotor over a stubby fuselage and long tail boom. */
 function helicopter(p) {
-  const defs = hullGrad('fus', p, p.hullDark, p.hull, p.hullLight) + radial('glass', '#bfe3ff', '#1d3c58', '.4', '.3') +
-    `<radialGradient id="disc"><stop offset="0" stop-color="#ffffff" stop-opacity=".02"/><stop offset=".85" stop-color="#ffffff" stop-opacity=".16"/><stop offset="1" stop-color="#ffffff" stop-opacity=".03"/></radialGradient>`;
-  const blade = (angle) => `<rect x="48.6" y="4" width="2.8" height="44" rx="1.2" fill="${p.hullDark}" transform="rotate(${angle} 50 48)" opacity=".92"/>`;
-  return svg(100, 132, defs,
-    `<circle cx="50" cy="48" r="45" fill="url(#disc)"/>` +
-    `<rect x="47.8" y="74" width="4.4" height="46" rx="2" fill="url(#fus)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="38" y="108" width="24" height="4" rx="2" fill="${p.hull}" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<rect x="52" y="112" width="2" height="16" rx="1" fill="${p.hullDark}"/>` +
-    `<path d="M50,20 C59,20 62,32 62,48 C62,66 58,80 50,82 C42,80 38,66 38,48 C38,32 41,20 50,20 Z" fill="url(#fus)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<path d="M44,26 C46,22 54,22 56,26 L55,34 L45,34 Z" fill="url(#glass)"/>` +
-    `<rect x="35" y="50" width="4" height="12" rx="1.5" fill="${p.hullDark}"/><rect x="61" y="50" width="4" height="12" rx="1.5" fill="${p.hullDark}"/>` +
+  const a = airframe(p);
+  const blade = (angle) => `<g transform="rotate(${angle} 100 92)"><path d="M98,92 L97,8 C97,4 103,4 103,8 L102,92 Z" fill="#1b1f24" opacity=".92"/>` +
+    `<rect x="97" y="8" width="6" height="7" rx="2" fill="${a.stripe}" opacity=".85"/></g>`;
+  return svg(200, 260, airDefs(a) +
+    `<radialGradient id="disc"><stop offset="0" stop-color="#ffffff" stop-opacity=".02"/><stop offset=".8" stop-color="#ffffff" stop-opacity=".13"/><stop offset="1" stop-color="#ffffff" stop-opacity=".02"/></radialGradient>`,
+    `<circle cx="100" cy="92" r="88" fill="url(#disc)"/>` +
+    // tail boom, stabilator, tail rotor
+    `<path d="M95,140 L105,140 L103,226 L97,226 Z" fill="url(#fus)" stroke="${a.dark}" stroke-width=".8"/>` +
+    `<path d="M76,214 L124,214 L122,222 L78,222 Z" fill="url(#wingR)" stroke="${a.dark}" stroke-width=".8"/>` +
+    `<rect x="96" y="222" width="10" height="18" rx="3" fill="url(#tail)" stroke="#0b0d10" stroke-width=".6"/>` +
+    `<ellipse cx="108" cy="232" rx="3" ry="18" fill="#1b1f24" opacity=".55"/>` +
+    // stub pylons with stores
+    `<path d="M80,104 L120,104 L120,112 L80,112 Z" fill="${a.base}" stroke="${a.dark}" stroke-width=".8"/>` +
+    `<rect x="72" y="98" width="6" height="22" rx="3" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/><rect x="122" y="98" width="6" height="22" rx="3" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/>` +
+    // cabin
+    `<path d="M100,30 C112,30 120,42 120,62 L120,130 C120,140 112,146 100,146 C88,146 80,140 80,130 L80,62 C80,42 88,30 100,30 Z" fill="url(#fus)" stroke="${a.dark}" stroke-width="1"/>` +
+    `<path d="M88,38 C92,33 108,33 112,38 L114,50 L86,50 Z" fill="url(#glass)" stroke="#11161b" stroke-width=".8"/>` +
+    `<path d="M100,34 V50" stroke="#11161b" stroke-width="1"/>` +
+    // engine nacelles and exhausts
+    `<rect x="85" y="74" width="12" height="34" rx="5" fill="${a.light}" stroke="${a.dark}" stroke-width=".8"/>` +
+    `<rect x="103" y="74" width="12" height="34" rx="5" fill="${a.light}" stroke="${a.dark}" stroke-width=".8"/>` +
+    `<rect x="87" y="104" width="8" height="6" rx="2" fill="#15181c"/><rect x="105" y="104" width="8" height="6" rx="2" fill="#15181c"/>` +
+    `<rect x="94" y="122" width="12" height="4" fill="${a.stripe}" opacity=".85"/>` +
     blade(45) + blade(135) + blade(225) + blade(315) +
-    `<circle cx="50" cy="48" r="4" fill="${p.superDark}" stroke="${p.hullLight}" stroke-width=".8"/>` +
-    `<rect x="45" y="64" width="10" height="2.4" fill="${p.accent}" opacity=".9"/>`);
+    `<circle cx="100" cy="92" r="7" fill="#2a3036" stroke="${a.light}" stroke-width="1"/><circle cx="100" cy="92" r="2.5" fill="${a.light}"/>`);
 }
 
+/** MQ-9B SeaGuardian: very long straight wings, slender body, Y-tail, pusher prop. */
 function drone(p) {
-  const defs = hullGrad('fus', p, p.hullDark, p.hullLight, p.hullLight) + blockGrad('wing', p.hullLight, p.hull);
-  return svg(140, 92, defs,
-    `<path d="M6,32 L134,32 L134,39 L70,43 L6,39 Z" fill="url(#wing)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<path d="M70,66 L54,80 L56,82 L70,72 L84,82 L86,80 Z" fill="${p.hull}" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<path d="M70,4 C75,8 77,18 77,30 L75,76 L65,76 L63,30 C63,18 65,8 70,4 Z" fill="url(#fus)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<ellipse cx="70" cy="14" rx="3" ry="4" fill="${p.hullDark}" opacity=".55"/>` +
-    `<rect x="60" y="78" width="20" height="2.4" rx="1" fill="${p.hullDark}"/><circle cx="70" cy="79" r="2" fill="${p.superDark}"/>` +
-    `<circle cx="22" cy="36.5" r="2" fill="${p.accent}"/><circle cx="118" cy="36.5" r="2" fill="${p.accent}"/>`);
+  const a = airframe(p);
+  const stroke = `stroke="${a.dark}" stroke-width=".8" stroke-linejoin="round"`;
+  return svg(240, 150, airDefs(a),
+    sym('M126,52 L234,56 L236,64 L232,66 L126,70 Z', `fill="url(#wingR)" ${stroke}`, 120) +
+    sym('M140,68 L228,64', `fill="none" stroke="${a.line}" stroke-width=".7"`, 120) +
+    `<rect x="164" y="70" width="5" height="14" rx="2.5" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/><rect x="71" y="70" width="5" height="14" rx="2.5" fill="#cfd4d8" stroke="#5a6168" stroke-width=".5"/>` +
+    // Y-tail
+    sym('M122,118 L146,138 L143,141 L120,126 Z', `fill="url(#tail)" stroke="#0b0d10" stroke-width=".6"`, 120) +
+    // fuselage with satcom bulge
+    `<path d="M120,10 C128,10 131,22 131,36 L129,124 C128,130 124,134 120,134 C116,134 112,130 111,124 L109,36 C109,22 112,10 120,10 Z" fill="url(#fus)" ${stroke}/>` +
+    `<ellipse cx="120" cy="26" rx="8" ry="12" fill="${a.light}" opacity=".7"/>` +
+    `<path d="M120,40 V124" stroke="${a.line}" stroke-width=".6"/>` +
+    `<rect x="116" y="100" width="8" height="10" rx="2" fill="#2a3036"/>` +
+    // pusher propeller blur
+    `<ellipse cx="120" cy="138" rx="16" ry="3" fill="#1b1f24" opacity=".55"/><circle cx="120" cy="138" r="2.4" fill="#2a3036"/>` +
+    `<rect x="116" y="60" width="8" height="3" fill="${a.stripe}" opacity=".85"/>`);
 }
 
+/** B-2 Spirit: flying wing with the double-W trailing edge. */
 function stealthBomber(p) {
-  const defs = blockGrad('wing', p.hullLight, p.hullDark) + radial('glass', '#7d8fa0', '#111820', '.4', '.3');
-  return svg(160, 70, defs,
-    `<path d="M80,4 L156,50 L140,62 L124,54 L108,62 L92,54 L80,62 L68,54 L52,62 L36,54 L20,62 L4,50 Z" fill="url(#wing)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
-    `<path d="M80,6 L80,58" stroke="${p.hullLight}" stroke-width=".8" opacity=".35"/>` +
-    `<ellipse cx="66" cy="30" rx="7" ry="4" fill="${p.hullDark}" opacity=".6"/><ellipse cx="94" cy="30" rx="7" ry="4" fill="${p.hullDark}" opacity=".6"/>` +
-    `<path d="M76,14 L84,14 L82,19 L78,19 Z" fill="url(#glass)"/>` +
-    `<circle cx="40" cy="42" r="2.2" fill="${p.accent}" opacity=".8"/><circle cx="120" cy="42" r="2.2" fill="${p.accent}" opacity=".8"/>`);
+  const a = airframe(p);
+  const dark = { ...a, base: shade(a.dark, 0.08), light: a.base, dark: shade(a.dark, -0.2 < 0 ? 0 : 0) };
+  return svg(260, 110, airDefs(dark, '#8fa3b5', '#121a22') +
+    `<linearGradient id="bw" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${a.base}"/><stop offset=".6" stop-color="${a.dark}"/><stop offset="1" stop-color="${shade(a.dark, 0.05)}"/></linearGradient>`,
+    `<path d="M130,6 L254,80 L238,90 L206,76 L178,98 L150,82 L130,96 L110,82 L82,98 L54,76 L22,90 L6,80 Z" fill="url(#bw)" stroke="#0e1114" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<path d="M130,10 L130,92" stroke="${a.light}" stroke-width=".7" opacity=".35"/>` +
+    // dorsal hump with serrated intakes and exhaust trenches
+    `<path d="M112,32 C118,24 142,24 148,32 L152,64 L108,64 Z" fill="${a.base}" opacity=".55"/>` +
+    `<path d="M111,40 L114,36 L117,40 L120,36 L123,40 M137,40 L140,36 L143,40 L146,36 L149,40" stroke="#0b0d10" stroke-width="2" fill="none"/>` +
+    `<path d="M108,66 L122,66 L120,80 L110,78 Z M138,66 L152,66 L150,78 L140,80 Z" fill="#2a3036" opacity=".8"/>` +
+    // cockpit panes
+    `<path d="M123,20 L128,18 L128,23 L123,24 Z M132,18 L137,20 L137,24 L132,23 Z" fill="url(#glass)"/>` +
+    // control surfaces
+    `<path d="M206,76 L238,90 M54,76 L22,90 M178,98 L150,82 M82,98 L110,82" stroke="${a.line}" stroke-width=".8" fill="none"/>` +
+    roundel(196, 58, 5, a.stripe) + roundel(64, 58, 5, a.stripe));
 }
 
 // ---------------------------------------------------------------- infantry
@@ -603,6 +716,7 @@ function write(relPath, content) {
 let total = 0;
 let count = 0;
 for (const [team, palette] of Object.entries(TEAMS)) {
+  palette.key = team;
   for (const [type, draw] of Object.entries(PER_TEAM)) {
     total += write(`${team}/${type}.svg`, draw(palette));
     count += 1;
