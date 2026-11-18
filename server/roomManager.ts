@@ -28,6 +28,7 @@ import {
   unitRules,
 } from './gameEngine';
 import { db } from './db';
+import { hasSubscriptions, sendPushToUser } from './push';
 import type {
   BoardLayoutMode,
   FlagState,
@@ -1952,9 +1953,51 @@ function broadcastState(
     playerNames: getRoomPlayerNames(players, payloadState),
     undoMovePlayer: room?.undoMovePlayer ?? null,
   });
+  notifyTurnChange(io, roomId, state, players);
   if (clearTransientGameStateEffects(state)) {
     persistRoomState(roomId, state);
   }
+}
+
+const lastActivePlayerByRoom = new Map<string, string>();
+const lastPushAt = new Map<string, number>();
+
+/**
+ * Turn reminders: when a new player becomes active and that player isn't looking
+ * at the game (no connected, visible socket), send them a Web Push notification.
+ */
+function notifyTurnChange(io: SocketIOServer, roomId: string, state: GameState, players: RoomPlayers): void {
+  const active = state.activePlayer as PlayerNumber;
+  const key = `${state.turn}:${active}`;
+  const previous = lastActivePlayerByRoom.get(roomId);
+  lastActivePlayerByRoom.set(roomId, key);
+  if (!previous || previous.split(':')[1] === String(active) || state.winner) {
+    return;
+  }
+  if (getSeatModeForPlayer(state, active) === 'cpu') {
+    return;
+  }
+  const userId = players[active];
+  if (!userId || !hasSubscriptions(userId)) {
+    return;
+  }
+  const room = roomMap.get(roomId);
+  const socketId = room?.sockets[active];
+  const watching = Boolean(socketId && io.sockets.sockets.get(socketId) && socketVisibility.get(socketId) !== false);
+  if (watching) {
+    return;
+  }
+  const throttleKey = `${userId}:${roomId}`;
+  if (Date.now() - (lastPushAt.get(throttleKey) || 0) < 30_000) {
+    return;
+  }
+  lastPushAt.set(throttleKey, Date.now());
+  void sendPushToUser(userId, {
+    title: 'Your turn, Commander',
+    body: `Room ${roomId}: your fleet is up (turn ${state.turn}).`,
+    url: `?room=${encodeURIComponent(roomId)}`,
+    tag: `turn-${roomId}`,
+  }).catch(() => undefined);
 }
 
 function clearUndoMoveState(room: RoomRecord): void {

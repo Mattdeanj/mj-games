@@ -9,6 +9,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { db, init as initDb } from './db';
 import { resolveProjectPath } from './paths';
 import { attachRoomManager, endRoomForUser } from './roomManager';
+import { addSubscription, getVapidKeys, isValidSubscription, removeSubscription } from './push';
 
 type AuthUserRow = {
   id: number;
@@ -263,6 +264,38 @@ app.get(withBasePath('/my-games'), (req, res) => {
       player4_username: row.player4_username,
     })),
   );
+});
+
+// Turn reminders (Web Push).
+app.get(withBasePath('/push/public-key'), (_req, res) => {
+  res.json({ publicKey: getVapidKeys().publicKey });
+});
+
+app.post(withBasePath('/push/subscribe'), (req, res) => {
+  const auth = getAuthenticatedRequestUser(req);
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  const subscription = req.body?.subscription;
+  if (!isValidSubscription(subscription)) {
+    res.status(400).json({ error: 'Invalid subscription' });
+    return;
+  }
+  addSubscription(auth.userId, subscription);
+  res.json({ ok: true });
+});
+
+app.post(withBasePath('/push/unsubscribe'), (req, res) => {
+  const auth = getAuthenticatedRequestUser(req);
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  if (typeof req.body?.endpoint === 'string') {
+    removeSubscription(auth.userId, req.body.endpoint);
+  }
+  res.json({ ok: true });
 });
 
 app.post(withBasePath('/rooms/:roomId/end'), (req, res) => {

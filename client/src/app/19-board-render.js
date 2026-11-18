@@ -748,6 +748,8 @@ function renderBoard(state) {
   applyWeatherLayer(state);
   applyTacticalOverlays(state);
   renderUnitSheet(state);
+  updateScenarioOverlay(state);
+  updateTurnTitleAlert(state);
   if (!isWorldMap) maybeShowPinchHint();
   if (armedAttackTargetId) {
     refreshArmedAttackPreview(state);

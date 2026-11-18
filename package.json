@@ -8,8 +8,12 @@
     "start": "node dist/server/index.js",
     "deploy:webhook": "node scripts/deploy-webhook.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test server/tests/phase1.test.ts server/tests/phase2.test.ts server/tests/phase3.test.ts",
-    "build:client": "node tools/build_client.mjs"
+    "test": "tsx --test server/tests/phase1.test.ts server/tests/phase2.test.ts server/tests/phase3.test.ts server/tests/push.test.ts",
+    "build:client": "node tools/build_client.mjs",
+    "test:client": "node tests/check-client-syntax.mjs",
+    "test:e2e": "node tests/e2e/ui-smoke.mjs",
+    "soak": "node tests/e2e/soak.mjs",
+    "bench:cpu": "node tests/e2e/bench-cpu.mjs"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+/**
+ * Browser regression checks for the game client. Each check starts a local
+ * game, drives the UI like a player and asserts on the resulting state.
+ *   node tests/e2e/ui-smoke.mjs            run everything
+ *   SHOTS=/tmp/shots node tests/e2e/...    also save screenshots
+ */
+import { startTestServer, launchBrowser } from './harness.mjs';
+
+const SHOTS = process.env.SHOTS || '';
+const { server, url } = await startTestServer(Number(process.env.PORT || 3211));
+const browser = await launchBrowser();
+const failures = [];
+
+async function withPage({ width = 1440, height = 1000, touch = false } = {}, fn) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${url}/?hook=1`);
+  await page.waitForFunction(() => window.__nw);
+  try {
+    await fn(page, context);
+  } finally {
+    if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+}
+
+async function check(name, fn) {
+  const started = Date.now();
+  try {
+    await fn();
+    console.log(`ok    ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    failures.push(name);
+    console.log(`FAIL  ${name}: ${error.message}`);
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+/** Two-player local game with a hand-placed skirmish. */
+async function setupSkirmish(page, units) {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  return page.evaluate((list) => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.units = s.units.filter((u) => getUnitRule(u).isStructure);
+    const mid = Math.floor(s.grid.length / 2);
+    const ids = ${JSON.stringify(list)}.map(([owner, type, dr, dc, hp]) => {
+      const u = createUnitFromRules(s, owner, type, mid + dr, dc, false);
+      if (hp) u.hp = hp;
+      s.units.push(u);
+      return u.id;
+    });
+    s.activePlayer = 1; s.phase = 'action';
+    renderGame(s);
+    return ids;
+  })()`), units);
+}
+
+await check('volley planner lists every unit in range and fires them in order', () => withPage({}, async (page) => {
+  const [me, , , , foe] = await setupSkirmish(page, [
+    [1, 'destroyer', 0, 3], [1, 'frigate', 1, 5], [1, 'battleship', -2, 5], [1, 'destroyer', 0, 7], [2, 'amphibious', 0, 5],
+  ]);
+  await page.locator(`[data-unit-id="${me}"]`).first().click();
+  await page.locator(`[data-unit-id="${foe}"]`).first().click();
+  await page.waitForTimeout(200);
+  const rows = await page.locator('.combat-preview .cp-att').count();
+  assert(rows === 4, `expected 4 units in range, saw ${rows}`);
+  await page.locator('.combat-preview .cp-att').nth(2).click(); // hold the battleship back
+  const firing = await page.locator('.combat-preview .cp-att.on').count();
+  assert(firing === 3, `expected 3 units left in the volley, saw ${firing}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/smoke-volley.png` });
+  await page.locator('.combat-preview .cp-fire').click();
+  await page.waitForFunction(() => window.__nw.state.log.filter((line) => / attacked Player 2 /.test(line)).length >= 3
+    || !window.__nw.state.units.some((unit) => unit.owner === 2 && unit.type === 'amphibious'), null, { timeout: 15000 });
+  const battleshipFired = await page.evaluate(() => window.__nw.state.log.some((line) => /battleship attacked/.test(line)));
+  assert(!battleshipFired, 'held-back battleship fired anyway');
+}));
+
+await check('phone: first tap previews, Fire button attacks', () => withPage({ width: 390, height: 844, touch: true }, async (page) => {
+  const [me, foe] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [2, 'frigate', 0, 3]]);
+  await page.locator(`[data-unit-id="${me}"]`).first().tap();
+  await page.locator(`[data-unit-id="${foe}"]`).first().tap();
+  await page.waitForTimeout(200);
+  assert(await page.locator('.combat-preview.cp-armed').isVisible(), 'combat card did not open on first tap');
+  const attacksBefore = await page.evaluate(() => window.__nw.state.log.filter((line) => / attacked /.test(line)).length);
+  assert(attacksBefore === 0, 'first tap fired');
+  await page.locator('.combat-preview .cp-fire').tap();
+  await page.waitForFunction(() => window.__nw.state.log.some((line) => / attacked /.test(line)), null, { timeout: 8000 });
+}));
+
+await check('phone: pinch zooms the board', () => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const before = await page.evaluate(() => window.__nw.run('currentBoardTileSize'));
+  const box = await page.locator('#board-grid').boundingBox();
+  const cdp = await context.newCDPSession(page);
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const points = (d) => [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(30) });
+  for (let d = 35; d <= 70; d += 5) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(d) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => window.__nw.run('currentBoardTileSize'));
+  assert(after > before * 1.5, `tile size ${before} -> ${after}`);
+}));
+
+await check('phone: unit sheet swipes open', () => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
+  await setupSkirmish(page, [[1, 'destroyer', 0, 4]]);
+  const peek = await page.locator('#unit-sheet-peek').boundingBox();
+  const cdp = await context.newCDPSession(page);
+  const x = peek.x + peek.width / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: peek.y + 20 }] });
+  for (let i = 1; i <= 5; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: peek.y + 20 - i * 25 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(300);
+  assert(await page.locator('#unit-sheet.sheet-expanded').count() === 1, 'sheet did not expand');
+}));
+
+await check('scenarios start and the tutorial coach appears', () => withPage({}, async (page) => {
+  await page.evaluate(() => window.__nw.run(`openScenarioModal()`));
+  const cards = await page.locator('[data-scenario-id]').count();
+  assert(cards >= 5, `only ${cards} scenarios listed`);
+  for (const id of ['wolfpack', 'storm-front', 'hold-the-line', 'island-hopper', 'admirals-exam', 'tutorial']) {
+    await page.evaluate((scenarioId) => window.__nw.run(`startScenario(${JSON.stringify(scenarioId)})`), id);
+    await page.waitForTimeout(300);
+    const ok = await page.evaluate(() => Boolean(window.__nw.state && window.__nw.run('activeScenario?.id')));
+    assert(ok, `scenario ${id} did not start`);
+  }
+  assert(await page.locator('.tutorial-coach:not(.hidden)').isVisible(), 'tutorial coach missing');
+}));
+
+await check('threat zone paints when hovering an enemy', () => withPage({}, async (page) => {
+  const [, foe] = await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 6]]);
+  await page.locator(`[data-unit-id="${foe}"]`).first().hover();
+  await page.waitForTimeout(200);
+  const marks = await page.locator('.zone-threat').count();
+  assert(marks > 10, `only ${marks} threat tiles`);
+}));
+
+await browser.close();
+server.close();
+if (failures.length) {
+  console.log(`\n${failures.length} check(s) failed.`);
+  process.exit(1);
+}
+console.log('\nAll UI checks passed.');

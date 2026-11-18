@@ -511,6 +511,8 @@ const LOCAL_TEAM_ASSIGNMENTS = {
   p124_vs_p3: { 1: 1, 2: 1, 4: 1, 3: 2 },
   p123_vs_p4: { 1: 1, 2: 1, 3: 1, 4: 2 },
 };
+let activeScenario = null; // { id, tutorial, step } while a training mission is running
+
 const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
   boardLayoutMode: 'random',
   randomizeTerrain: true,

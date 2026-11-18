@@ -6225,8 +6225,132 @@
           max-height: 132px;
         }
       }
+
+      /* ================= Training & scenarios ================= */
+      .scenario-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 10px;
+        max-height: 64vh;
+        overflow-y: auto;
+      }
+
+      .scenario-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        margin: 0;
+        padding: 14px 16px;
+        min-height: 112px;
+        border-radius: 14px;
+        text-align: left;
+        color: #eef4fb;
+        background: linear-gradient(160deg, #1d3a5a, #0e1f33);
+        border: 1px solid rgba(236, 217, 164, 0.3);
+        box-shadow: none;
+        cursor: pointer;
+      }
+
+      .scenario-card:hover {
+        border-color: rgba(236, 217, 164, 0.75);
+        transform: translateY(-1px);
+      }
+
+      .scenario-card.scenario-tutorial {
+        background: linear-gradient(160deg, #6d5320, #2a1f0c);
+      }
+
+      .scenario-card strong {
+        font-size: 17px;
+      }
+
+      .scenario-tag {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--brass-soft, #ecd9a4);
+      }
+
+      .scenario-blurb {
+        font-size: 12.5px;
+        line-height: 1.35;
+        color: #c4d2e0;
+      }
+
+      .tutorial-coach {
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        z-index: 1100;
+        width: min(440px, calc(100vw - 24px));
+        transform: translateX(-50%);
+        padding: 12px 14px;
+        border-radius: 14px;
+        color: #eef4fb;
+        font-family: var(--font-ui);
+        background: linear-gradient(180deg, rgba(40, 30, 10, 0.96), rgba(22, 16, 6, 0.96));
+        border: 1px solid rgba(236, 217, 164, 0.6);
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+        animation: nw-cp-in 200ms ease-out both;
+      }
+
+      .tutorial-coach.hidden {
+        display: none;
+      }
+
+      .tutorial-coach .coach-progress {
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--brass-soft, #ecd9a4);
+      }
+
+      .tutorial-coach strong {
+        display: block;
+        margin-top: 2px;
+        font-size: 16px;
+      }
+
+      .tutorial-coach p {
+        margin: 4px 0 8px;
+        font-size: 13px;
+        line-height: 1.4;
+        color: #e6dcc4;
+      }
+
+      .tutorial-coach .coach-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .tutorial-coach .coach-actions button {
+        margin: 0;
+        min-width: 0;
+        padding: 6px 12px;
+        font-size: 12px;
+      }
+
+      .tutorial-pulse {
+        animation: nw-tutorial-pulse 1.3s ease-in-out infinite !important;
+      }
+
+      @keyframes nw-tutorial-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 102, 0.85), 0 0 0 0 rgba(255, 214, 102, 0.4); }
+        50% { box-shadow: 0 0 0 4px rgba(255, 214, 102, 0.85), 0 0 18px 8px rgba(255, 214, 102, 0.35); }
+      }
     </style>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230d2238%27/%3E%3Cpath d=%27M32 12v36M20 28h24M18 42c0 7 6 11 14 11s14-4 14-11%27 stroke=%27%23c8a048%27 stroke-width=%275%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3Ccircle cx=%2732%27 cy=%2712%27 r=%274%27 fill=%27none%27 stroke=%27%23c8a048%27 stroke-width=%273%27/%3E%3C/svg%3E" />
+    <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="__APP_BASE_PATH__/client/assets/app-icon/apple-touch-icon.png" />
+    <link rel="manifest" href="__APP_BASE_PATH__/client/assets/app-icon/manifest.webmanifest" />
+    <meta name="theme-color" content="#0d2238" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Naval Warfare" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   </head>
   <body>
     <div class="app-shell">
@@ -6259,6 +6383,9 @@
             <button id="play-local-login-button" class="secondary-button" type="button">
               Play Locally
             </button>
+            <button class="secondary-button scenario-open-button" type="button" data-open-scenarios>
+              Training &amp; Scenarios
+            </button>
           </div>
 
           <div id="auth-error" class="form-error"></div>
@@ -6276,6 +6403,8 @@
 
               <div class="button-row">
                 <button id="logout-button" class="secondary-button" type="button">Logout</button>
+                <button class="secondary-button scenario-open-button" type="button" data-open-scenarios>Training &amp; Scenarios</button>
+                <button class="secondary-button turn-reminders-button" type="button" data-turn-reminders aria-pressed="false">Turn reminders: Off</button>
               </div>
 
               <div class="lobby-settings-card">
@@ -6923,6 +7052,19 @@
         </div>
       </div>
 
+      <div id="scenario-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card scenario-modal-card" role="dialog" aria-modal="true" aria-labelledby="scenario-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="scenario-title">Training &amp; Scenarios</h2>
+              <p class="hint">Start with the guided battle, then take on hand-made missions against the CPU.</p>
+            </div>
+            <button id="close-scenario-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div id="scenario-list" class="scenario-list"></div>
+        </div>
+      </div>
+
       <div id="stack-picker-modal" class="modal-shell" aria-hidden="true">
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stack-picker-title">
           <div class="modal-top">
@@ -7477,6 +7619,8 @@
         p124_vs_p3: { 1: 1, 2: 1, 4: 1, 3: 2 },
         p123_vs_p4: { 1: 1, 2: 1, 3: 1, 4: 2 },
       };
+      let activeScenario = null; // { id, tutorial, step } while a training mission is running
+
       const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
         boardLayoutMode: 'random',
         randomizeTerrain: true,
@@ -9456,6 +9600,7 @@
       }
 
       function resetGameSessionState() {
+        activeScenario = null;
         stopVictoryCelebration();
         clearSelectionState();
         autoAttackTargetIdsByPlayer.clear();
@@ -10764,6 +10909,11 @@
         }
 
         syncExitControls();
+        try {
+          refreshTurnReminderButtons()?.catch?.(() => {});
+        } catch (error) {
+          // Called during boot before the reminder controls exist.
+        }
       }
 
       function setAuthError(message) {
@@ -11769,6 +11919,477 @@
         }) || null;
       }
 
+      /* ================================================================
+       * Training & scenarios: a guided first match and a set of hand-made
+       * missions, each a local game against the CPU with a custom fleet.
+       * ================================================================ */
+      const SCENARIO_PROGRESS_KEY = 'nw-scenarios-complete';
+
+      function getScenarioProgress() {
+        try {
+          return new Set(JSON.parse(window.localStorage.getItem(SCENARIO_PROGRESS_KEY) || '[]'));
+        } catch (error) {
+          return new Set();
+        }
+      }
+
+      function markScenarioComplete(id) {
+        const done = getScenarioProgress();
+        done.add(id);
+        try {
+          window.localStorage.setItem(SCENARIO_PROGRESS_KEY, JSON.stringify([...done]));
+        } catch (error) {
+          // Storage may be unavailable (private mode); progress just isn't kept.
+        }
+      }
+
+      /** Water tiles nearest the player's shipyard that nothing occupies yet. */
+      function getScenarioDeployTiles(state, player, { skip = 0 } = {}) {
+        const yard = state.shipyards?.find((shipyard) => shipyard.player === player);
+        if (!yard) return [];
+        const occupied = new Set(state.units.map((unit) => getTileKey(unit.row, unit.col)));
+        const tiles = [];
+        state.grid.forEach((row, r) => row.forEach((cell, c) => {
+          if (cell !== 0 || occupied.has(getTileKey(r, c))) return;
+          tiles.push({ row: r, col: c, distance: getDistance(r, c, yard.row, yard.col) });
+        }));
+        tiles.sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col);
+        return tiles.slice(skip);
+      }
+
+      function replaceScenarioFleet(state, player, types) {
+        const removed = new Set(state.units
+          .filter((unit) => unit.owner === player && !getUnitRule(unit).isStructure)
+          .map((unit) => unit.id));
+        state.units = state.units.filter((unit) => !removed.has(unit.id) && !removed.has(unit.dockedOnCarrierId) && !removed.has(unit.transportedByUnitId));
+        addScenarioUnits(state, player, types);
+      }
+
+      function addScenarioUnits(state, player, types, options = {}) {
+        const tiles = getScenarioDeployTiles(state, player, options);
+        types.forEach((type, index) => {
+          const tile = tiles[index];
+          if (!tile) return;
+          state.units.push(createUnitFromRules(state, player, type, tile.row, tile.col, false));
+        });
+      }
+
+      /** Places a unit on the nearest free water tile `steps` tiles from the player's yard toward the enemy. */
+      function addScenarioForwardUnit(state, owner, type, fromPlayer, toPlayer, fraction, hp = null) {
+        const from = state.shipyards?.find((shipyard) => shipyard.player === fromPlayer);
+        const to = state.shipyards?.find((shipyard) => shipyard.player === toPlayer);
+        if (!from || !to) return null;
+        const row = Math.round(from.row + (to.row - from.row) * fraction);
+        const col = Math.round(from.col + (to.col - from.col) * fraction);
+        const occupied = new Set(state.units.map((unit) => getTileKey(unit.row, unit.col)));
+        let best = null;
+        state.grid.forEach((line, r) => line.forEach((cell, c) => {
+          if (cell !== 0 || occupied.has(getTileKey(r, c))) return;
+          const distance = getDistance(r, c, row, col);
+          if (!best || distance < best.distance) best = { row: r, col: c, distance };
+        }));
+        if (!best) return null;
+        const unit = createUnitFromRules(state, owner, type, best.row, best.col, false);
+        if (hp) unit.hp = hp;
+        state.units.push(unit);
+        return unit;
+      }
+
+      const SCENARIOS = [
+        {
+          id: 'tutorial',
+          tutorial: true,
+          title: 'First Command',
+          tag: 'Tutorial',
+          blurb: 'A guided first battle: select, move, read the threat zones, fire, and build.',
+          briefing: 'Welcome aboard, Commander. An enemy scout has wandered close to your shipyard. Follow the coach at the top of the screen.',
+          settings: { objectiveMode: 'carrier_elimination', boardLayoutMode: 'open_ocean', cpuDifficulty: 'easy', weatherMode: 'clear' },
+          setup(state) {
+            addScenarioForwardUnit(state, 2, 'frigate', 1, 2, 0.32, 1);
+          },
+        },
+        {
+          id: 'wolfpack',
+          title: 'Wolfpack',
+          tag: 'Submarines',
+          blurb: 'Three submarines and one destroyer against a carrier group. Strike from the deep.',
+          briefing: 'Your boats are quiet and fast. The enemy carrier is the only target that matters. Torpedoes hit hard; keep the destroyer close as a screen.',
+          settings: { objectiveMode: 'carrier_elimination', boardLayoutMode: 'open_ocean', cpuDifficulty: 'medium', weatherMode: 'clear', openOceanStartingResources: 20 },
+          setup(state) {
+            replaceScenarioFleet(state, 1, ['submarine', 'submarine', 'submarine', 'destroyer']);
+          },
+        },
+        {
+          id: 'storm-front',
+          title: 'Storm Front',
+          tag: 'Weather',
+          blurb: 'A squall line hides both fleets. Scout, find their carrier, and strike first.',
+          briefing: 'Visibility is down to a single tile. Ghost markers show where you last saw enemy ships. Move in pairs and use the threat overlay.',
+          settings: { objectiveMode: 'carrier_elimination', boardLayoutMode: 'strait', cpuDifficulty: 'medium', weatherMode: 'stormy' },
+          setup() {},
+        },
+        {
+          id: 'hold-the-line',
+          title: 'Hold the Line',
+          tag: 'Survival',
+          blurb: 'A battleship-led squadron must survive ten escalating enemy waves.',
+          briefing: 'Waves arrive every turn. Keep the battleship screened by frigates and let the enemy come to you.',
+          settings: { objectiveMode: 'gauntlet', gauntletStyle: 'solo', gauntletDifficulty: 'normal', boardLayoutMode: 'open_ocean', weatherMode: 'clear' },
+          setup(state) {
+            addScenarioUnits(state, 1, ['battleship', 'frigate', 'frigate']);
+          },
+        },
+        {
+          id: 'island-hopper',
+          title: 'Island Hopper',
+          tag: 'Territory',
+          blurb: 'King of the Hill with two extra amphibious ships. Take the hill island and hold it.',
+          briefing: 'Amphibious ships capture islands. Seize the marked central island, build a harbor, and score a point every turn you hold it.',
+          settings: { objectiveMode: 'king_of_hill', boardLayoutMode: 'random', cpuDifficulty: 'medium', weatherMode: 'clear' },
+          setup(state) {
+            addScenarioUnits(state, 1, ['amphibious', 'amphibious']);
+          },
+        },
+        {
+          id: 'admirals-exam',
+          title: "Admiral's Exam",
+          tag: 'Hard CPU',
+          blurb: 'Even fleets, fog of war, and the CPU at its sharpest. Prove you can command.',
+          briefing: 'The Hard CPU focuses fire, keeps its carrier out of reach and shoots from stand-off range. So should you.',
+          settings: { objectiveMode: 'carrier_elimination', boardLayoutMode: 'random', cpuDifficulty: 'hard', weatherMode: 'foggy' },
+          setup() {},
+        },
+      ];
+
+      function startScenario(id) {
+        const scenario = SCENARIOS.find((entry) => entry.id === id);
+        if (!scenario) return;
+        closeScenarioModal();
+        const settings = normalizeGameSetupSettings({
+          ...DEFAULT_GAME_SETUP_SETTINGS,
+          ...scenario.settings,
+          opponentType: 'cpu',
+          localPlayerCount: 2,
+          localTeamMode: 'ffa',
+          seatModes: { 1: 'host', 2: 'cpu' },
+        });
+        const state = createInitialLocalGameState(settings);
+        scenario.setup(state);
+        const started = startLocalGame({
+          state,
+          settings,
+          localOpponentType: 'cpu',
+          localCpuDifficulty: settings.cpuDifficulty,
+          localExitScreen: authToken ? 'lobby' : 'login',
+        });
+        if (!started) return;
+        activeScenario = { id: scenario.id, tutorial: Boolean(scenario.tutorial), step: 0, done: false };
+        showToast(`${scenario.title}: ${scenario.briefing}`);
+        if (currentGameState) renderGame(currentGameState);
+      }
+
+      /* ---------- Scenario picker ---------- */
+      const scenarioModal = document.getElementById('scenario-modal');
+      const scenarioList = document.getElementById('scenario-list');
+
+      function openScenarioModal() {
+        if (!scenarioModal || !scenarioList) return;
+        const done = getScenarioProgress();
+        scenarioList.innerHTML = SCENARIOS.map((scenario) => `
+          <button type="button" class="scenario-card${scenario.tutorial ? ' scenario-tutorial' : ''}" data-scenario-id="${scenario.id}">
+            <span class="scenario-tag">${scenario.tag}${done.has(scenario.id) ? ' · ✓ Complete' : ''}</span>
+            <strong>${scenario.title}</strong>
+            <span class="scenario-blurb">${scenario.blurb}</span>
+          </button>`).join('');
+        scenarioModal.classList.add('visible');
+        scenarioModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeScenarioModal() {
+        scenarioModal?.classList.remove('visible');
+        scenarioModal?.setAttribute('aria-hidden', 'true');
+      }
+
+      scenarioList?.addEventListener('click', (event) => {
+        const card = event.target instanceof Element ? event.target.closest('[data-scenario-id]') : null;
+        if (card) startScenario(card.dataset.scenarioId);
+      });
+      document.getElementById('close-scenario-button')?.addEventListener('click', closeScenarioModal);
+      scenarioModal?.addEventListener('click', (event) => {
+        if (event.target === scenarioModal) closeScenarioModal();
+      });
+      document.querySelectorAll('[data-open-scenarios]').forEach((button) => {
+        button.addEventListener('click', openScenarioModal);
+      });
+
+      /* ---------- Tutorial coach ---------- */
+      const TUTORIAL_STEPS = [
+        {
+          title: 'Select a ship',
+          text: 'Your fleet is <b>black</b> and starts stacked at your shipyard. Tap the glowing stack and choose the <b>Destroyer</b> from the list.',
+          highlight: (state) => state.units.filter((unit) => unit.owner === 1 && unit.type === 'destroyer'),
+          done: (state) => getSelectedUnit(state)?.owner === 1,
+        },
+        {
+          title: 'Move',
+          text: 'Outlined tiles show where it can sail this turn. Move toward the enemy <b>frigate</b>.',
+          highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
+          done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn),
+        },
+        {
+          title: 'Read the threat',
+          text: 'With nothing selected, tap (or hover) the enemy frigate. The <b>red striped zone</b> is everywhere it could hit next turn.',
+          highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
+          done: () => Boolean(threatPreviewUnitId || hoverThreatUnitId),
+          skippable: true,
+        },
+        {
+          title: 'Open fire',
+          text: 'Select a ship in range, then tap the frigate. The card shows your dice, sink chance and return fire, and lists every unit that can join the volley. Press <b>Fire</b>. Out of range? End the phase and close in next turn.',
+          highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
+          done: (state) => (state.log || []).some((line) => /^Player 1 [a-z_]+ attacked/.test(line)),
+          skippable: true,
+        },
+        {
+          title: 'End the action phase',
+          text: 'When your ships are done, press <b>End Phase</b>.',
+          highlightSelector: '#end-turn-button',
+          done: (state) => state.phase === 'build' || state.activePlayer !== 1,
+        },
+        {
+          title: 'Build',
+          text: 'In the build phase, spend your bank at the shipyard: new ships, torpedoes, flares and more. Then press <b>End Turn</b> to let the enemy move.',
+          highlightSelector: '#end-turn-button',
+          done: (state) => state.activePlayer !== 1,
+        },
+        {
+          title: 'You have the conn',
+          text: 'That is the loop: move, fire, build. Capture islands for income and <b>sink the enemy carrier</b> to win. On phones, pinch to zoom and swipe up the unit sheet for stats.',
+          final: true,
+        },
+      ];
+
+      const tutorialCoach = document.createElement('div');
+      tutorialCoach.className = 'tutorial-coach hidden';
+      tutorialCoach.setAttribute('role', 'status');
+      document.body.append(tutorialCoach);
+
+      tutorialCoach.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button || !activeScenario) return;
+        if (button.dataset.coach === 'next') {
+          activeScenario.step += 1;
+        } else if (button.dataset.coach === 'close') {
+          activeScenario.tutorial = false;
+          if (activeScenario.step >= TUTORIAL_STEPS.length - 1) markScenarioComplete('tutorial');
+        }
+        if (currentGameState) updateScenarioOverlay(currentGameState);
+      });
+
+      function updateScenarioOverlay(state) {
+        document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
+        if (!activeScenario || document.body.dataset.screen !== 'game') {
+          tutorialCoach.classList.add('hidden');
+          return;
+        }
+        if (state.winner && !activeScenario.done) {
+          activeScenario.done = true;
+          if (state.winner === 1 || (Array.isArray(state.winner) && state.winner.includes(1))) {
+            markScenarioComplete(activeScenario.id);
+            showToast('Mission complete. Well commanded.');
+          }
+        }
+        if (!activeScenario.tutorial) {
+          tutorialCoach.classList.add('hidden');
+          return;
+        }
+        // Advance through any steps already satisfied.
+        while (activeScenario.step < TUTORIAL_STEPS.length - 1 && TUTORIAL_STEPS[activeScenario.step].done?.(state)) {
+          activeScenario.step += 1;
+        }
+        const step = TUTORIAL_STEPS[activeScenario.step];
+        tutorialCoach.innerHTML = `
+          <div class="coach-progress">Training · ${activeScenario.step + 1} / ${TUTORIAL_STEPS.length}</div>
+          <strong>${step.title}</strong>
+          <p>${step.text}</p>
+          <div class="coach-actions">
+            <button type="button" class="secondary-button" data-coach="close">${step.final ? 'Got it' : 'End tutorial'}</button>
+            ${step.skippable ? '<button type="button" class="secondary-button" data-coach="next">Skip</button>' : ''}
+          </div>`;
+        tutorialCoach.classList.remove('hidden');
+        if (step.highlight) {
+          step.highlight(state).forEach((unit) => {
+            boardGrid?.querySelectorAll(`[data-unit-id="${unit.id}"]`).forEach((element) => element.classList.add('tutorial-pulse'));
+          });
+        }
+        if (step.highlightSelector) {
+          document.querySelector(step.highlightSelector)?.classList.add('tutorial-pulse');
+        }
+      }
+      /* ================================================================
+       * Turn reminders: Web Push notifications when it's your turn in an online
+       * game you aren't looking at, plus a tab-title alert while the tab is in the
+       * background. The server decides when to push (see server/push.ts).
+       * ================================================================ */
+      const turnReminderButtons = [...document.querySelectorAll('[data-turn-reminders]')];
+      const BASE_DOCUMENT_TITLE = document.title;
+      let turnReminderRegistration = null;
+
+      function isPushSupported() {
+        return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      }
+
+      function isIosBrowserTab() {
+        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const standalone = window.navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+        return ios && !standalone;
+      }
+
+      function urlBase64ToUint8Array(value) {
+        const padding = '='.repeat((4 - (value.length % 4)) % 4);
+        const raw = window.atob((value + padding).replace(/-/g, '+').replace(/_/g, '/'));
+        return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+      }
+
+      async function getTurnReminderRegistration() {
+        if (turnReminderRegistration) return turnReminderRegistration;
+        const registration = await navigator.serviceWorker.register(withBasePath('/client/sw.js'), { scope: withBasePath('/client/') });
+        // `navigator.serviceWorker.ready` only resolves for workers that control this page,
+        // and this one is scoped to /client/, so wait for activation directly.
+        const worker = registration.installing || registration.waiting || registration.active;
+        if (worker && worker.state !== 'activated') {
+          await new Promise((resolve) => {
+            worker.addEventListener('statechange', () => {
+              if (worker.state === 'activated') resolve();
+            });
+            window.setTimeout(resolve, 4000);
+          });
+        }
+        turnReminderRegistration = registration;
+        return registration;
+      }
+
+      async function getCurrentPushSubscription() {
+        if (!isPushSupported()) return null;
+        try {
+          const registration = await navigator.serviceWorker.getRegistration(withBasePath('/client/'));
+          return registration ? await registration.pushManager.getSubscription() : null;
+        } catch (error) {
+          return null;
+        }
+      }
+
+      async function refreshTurnReminderButtons() {
+        if (!turnReminderButtons.length) return;
+        let label = 'Turn reminders: Off';
+        let disabled = false;
+        let title = 'Get a notification when it is your turn in an online game.';
+        if (!authToken) {
+          label = 'Turn reminders (log in first)';
+          disabled = true;
+        } else if (isIosBrowserTab()) {
+          label = 'Turn reminders: add to Home Screen first';
+          title = 'On iPhone and iPad, notifications work once the game is added to your Home Screen (Share → Add to Home Screen).';
+        } else if (!isPushSupported()) {
+          label = 'Turn reminders unavailable here';
+          disabled = true;
+        } else if (Notification.permission === 'denied') {
+          label = 'Turn reminders blocked in browser settings';
+          disabled = true;
+        } else if (await getCurrentPushSubscription()) {
+          label = 'Turn reminders: On';
+        }
+        turnReminderButtons.forEach((button) => {
+          button.textContent = label;
+          button.disabled = disabled;
+          button.title = title;
+          button.setAttribute('aria-pressed', String(label.endsWith('On')));
+        });
+      }
+
+      async function toggleTurnReminders() {
+        if (isIosBrowserTab()) {
+          showToast('On iPhone/iPad: tap Share → Add to Home Screen, open the game from there, then turn reminders on.');
+          return;
+        }
+        if (!authToken || !isPushSupported()) return;
+        try {
+          const existing = await getCurrentPushSubscription();
+          if (existing) {
+            await fetchJson(withBasePath('/push/unsubscribe'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ endpoint: existing.endpoint }),
+            }).catch(() => undefined);
+            await existing.unsubscribe();
+            showToast('Turn reminders off.');
+          } else {
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+              showToast('Notifications were not allowed, so reminders stay off.');
+            } else {
+              const { publicKey } = await fetchJson(withBasePath('/push/public-key'));
+              const registration = await getTurnReminderRegistration();
+              const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(publicKey),
+              });
+              await fetchJson(withBasePath('/push/subscribe'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subscription: subscription.toJSON() }),
+              });
+              showToast('Turn reminders on. You will be notified when your fleet is up.');
+            }
+          }
+        } catch (error) {
+          showToast('Could not change turn reminders on this device.');
+        }
+        refreshTurnReminderButtons();
+      }
+
+      turnReminderButtons.forEach((button) => button.addEventListener('click', toggleTurnReminders));
+
+      /** Background tab: put the turn in the title so it shows in the tab strip. */
+      let turnTitleAlertActive = false;
+      function updateTurnTitleAlert(state) {
+        const myTurn = Boolean(state && !isLocalMode() && !state.winner && canInteract(state));
+        if (myTurn && document.hidden && !turnTitleAlertActive) {
+          turnTitleAlertActive = true;
+          document.title = '▶ Your turn · Naval Warfare';
+        } else if (!myTurn && turnTitleAlertActive) {
+          turnTitleAlertActive = false;
+          document.title = BASE_DOCUMENT_TITLE;
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && turnTitleAlertActive) {
+          turnTitleAlertActive = false;
+          document.title = BASE_DOCUMENT_TITLE;
+        }
+      });
+
+      /** Opening a reminder lands in that room (?room=CODE), once logged in. */
+      function consumeRoomDeepLink() {
+        const params = new URLSearchParams(window.location.search);
+        const roomId = params.get('room');
+        if (!roomId || !authToken) return false;
+        params.delete('room');
+        const query = params.toString();
+        window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+        joinRoom(roomId, gameSetupSettings, false);
+        return true;
+      }
+
+      navigator.serviceWorker?.addEventListener('message', (event) => {
+        if (event.data?.type !== 'open-room' || !event.data.url) return;
+        const url = new URL(event.data.url);
+        const roomId = url.searchParams.get('room');
+        if (roomId && authToken && currentRoomId !== roomId) {
+          joinRoom(roomId, gameSetupSettings, false);
+        }
+      });
       function canUnitTransportSeal(unit) {
         return (getUnitRule(unit).sealCapacity || 0) > 0;
       }
@@ -18493,7 +19114,7 @@
         }
 
         if (difficulty === 'hard') {
-          return { topPoolSize: 2, noise: 8, minimumScoreToAct: -5 };
+          return { topPoolSize: 2, noise: 4, minimumScoreToAct: -5 };
         }
 
         return { topPoolSize: 4, noise: 24, minimumScoreToAct: -10 };
@@ -20010,6 +20631,10 @@
             score -= 30 + getCpuUnitValue(attacker) * 0.25;
           }
 
+          if (!zombieCpu) {
+            score += getCpuAttackTacticsBonus(state, attacker, target, difficulty);
+          }
+
           if (attacker.isAircraft) {
             const returnDistance = getCpuNearestAircraftLandingDistance(state, attacker, attacker.row, attacker.col);
             const remainingAfterAttack = typeof attacker.remainingMove === 'number'
@@ -20373,6 +20998,10 @@
 
           if (nextThreat > 0 && !zombieCpu) {
             score -= Math.min(getCpuUnitValue(unit) * 0.18, 55);
+          }
+
+          if (!zombieCpu && !unit.isAircraft) {
+            score += getCpuMoveTacticsBonus(state, unit, action.toRow, action.toCol, difficulty);
           }
 
           return score;
@@ -20826,6 +21455,198 @@
           return friendlySurfaceCount + 1 <= currentConfig.maxUnitsPerTile;
         }
 
+      /* ================================================================
+       * CPU tactics layer.
+       *
+       * The base CPU scores one action at a time with hand-tuned heuristics. This
+       * layer adds probability-aware judgement on top:
+       *   - attacks are valued by real kill odds and expected damage, not dice count
+       *   - focus fire: finish wounded units, set up kills other units can complete
+       *   - return fire: weigh the counterattack risk, let ranged units shoot first
+       *   - escorts: don't waste shots that a destroyer will soak
+       *   - moves: read a next-turn threat map, keep valuable ships out of it, retreat
+       *     wounded ships, and step into firing positions (ideally outside the
+       *     enemy's own reach)
+       * Medium uses it at reduced weight, Hard at full weight.
+       * ================================================================ */
+      const cpuTacticsCache = new WeakMap();
+
+      function getCpuTacticsWeight(difficulty) {
+        if (difficulty === 'hard') return 1;
+        if (difficulty === 'medium' || !difficulty) return 0.55;
+        return 0;
+      }
+
+      function getCpuHitChance(attacker, target) {
+        return Math.max(0, Math.min(1, 1 - getAttackHitChance(attacker, target)));
+      }
+
+      function getCpuReadyAttackers(state, player) {
+        return state.units.filter((unit) =>
+          unit.owner === player &&
+          unit.hp > 0 &&
+          !unit.dockedOnCarrierId &&
+          !unit.transportedByUnitId &&
+          (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
+          canUnitInitiateManualAttack(unit));
+      }
+
+      function canCpuUnitHitTargetNow(unit, target, state) {
+        return canAttackTarget(unit, target, state) &&
+          getUnitAttackDice(unit, target, state) > 0 &&
+          getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
+      }
+
+      /** Per-state context: enemy threat map for next turn and our ready shooters. */
+      function getCpuTacticalContext(state, player) {
+        const cached = cpuTacticsCache.get(state);
+        if (cached && cached.player === player) return cached;
+        const threat = new Map(); // tileKey -> expected hits an enemy volley could land there next turn
+        const threatSources = new Map(); // tileKey -> number of enemy units that can reach it
+        state.units.forEach((enemyUnit) => {
+          if (!isCpuEnemyOwner(state, enemyUnit.owner, player)) return;
+          if (!canUnitThreaten(enemyUnit, state)) return;
+          const dice = getUnitAttackDice(enemyUnit, null, state);
+          const { threat: zone } = getUnitThreatZone(enemyUnit, state);
+          zone.forEach((key) => {
+            threat.set(key, (threat.get(key) || 0) + dice * 0.6);
+            threatSources.set(key, (threatSources.get(key) || 0) + 1);
+          });
+        });
+        const context = { player, threat, threatSources, readyAttackers: getCpuReadyAttackers(state, player) };
+        cpuTacticsCache.set(state, context);
+        return context;
+      }
+
+      function getCpuThreatAt(context, row, col) {
+        return context.threat.get(getTileKey(row, col)) || 0;
+      }
+
+      /** Odds for one attacker firing at one target (mirrors the combat preview rules). */
+      function getCpuAttackOdds(attacker, target, state) {
+        const dice = getUnitAttackDice(attacker, target, state);
+        const pHit = getCpuHitChance(attacker, target);
+        const escorts = getTileUnits(state, target.row, target.col)
+          .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id);
+        const escortSoaks = escorts.length > 0 && target.type !== 'destroyer';
+        const flares = Boolean(target.isAircraft && target.flareLoaded);
+        const distribution = binomialDistribution(dice, pHit);
+        let killChance = 0;
+        let expected = 0;
+        distribution.forEach((probability, hits) => {
+          const damage = escortSoaks ? 0 : hits;
+          expected += probability * Math.min(damage, target.hp);
+          if (!flares && damage >= target.hp) killChance += probability;
+        });
+        const exposed = isOrthogonallyAdjacent(attacker, target) && canUnitCounterattackAgainst(target, attacker, state);
+        const counterChance = exposed ? (1 - killChance) * (1 - getCounterattackHitChance(target, state)) : 0;
+        return { dice, pHit, expected, killChance, escortSoaks, exposed, counterChance };
+      }
+
+      /** Extra score for an attack action. */
+      function getCpuAttackTacticsBonus(state, attacker, target, difficulty) {
+        const weight = getCpuTacticsWeight(difficulty);
+        if (!weight || !attacker || !target) return 0;
+        const player = attacker.owner;
+        const context = getCpuTacticalContext(state, player);
+        const odds = getCpuAttackOdds(attacker, target, state);
+        const targetValue = getCpuUnitValue(target);
+        const attackerValue = getCpuUnitValue(attacker);
+        const maxHp = target.maxHp || target.hp || 1;
+        let bonus = 0;
+
+        // Kill odds and real expected damage.
+        bonus += odds.killChance * (120 + targetValue * 0.7);
+        bonus += (odds.expected / maxHp) * targetValue * 0.45;
+
+        // Focus fire: wounded targets are worth finishing.
+        bonus += (1 - target.hp / maxHp) * 70;
+
+        // Set-up kills: can the rest of the fleet finish what this shot starts?
+        const followUps = context.readyAttackers.filter((unit) =>
+          unit.id !== attacker.id && canCpuUnitHitTargetNow(unit, target, state));
+        const followUpExpected = followUps.reduce((sum, unit) =>
+          sum + getUnitAttackDice(unit, target, state) * getCpuHitChance(unit, target), 0);
+        if (!odds.escortSoaks && odds.killChance < 0.9 && odds.expected + followUpExpected >= target.hp) {
+          bonus += 55;
+        }
+
+        // Shots a destroyer escort will soak are mostly wasted on the escorted ship.
+        if (odds.escortSoaks) {
+          bonus -= 70 + targetValue * 0.25;
+        }
+
+        // Return fire: weigh the risk, and let units that won't draw it shoot first.
+        if (odds.exposed) {
+          const lethal = attacker.hp <= 1;
+          bonus -= odds.counterChance * (attackerValue * (lethal ? 0.9 : 0.3) + 20);
+          const safeShooterAvailable = followUps.some((unit) =>
+            !(isOrthogonallyAdjacent(unit, target) && canUnitCounterattackAgainst(target, unit, state)));
+          if (safeShooterAvailable && odds.killChance < 0.95) {
+            bonus -= 45;
+          }
+        }
+
+        return bonus * weight;
+      }
+
+      /** Extra score for a single-unit move. */
+      function getCpuMoveTacticsBonus(state, unit, toRow, toCol, difficulty) {
+        const weight = getCpuTacticsWeight(difficulty);
+        if (!weight || !unit) return 0;
+        const player = unit.owner;
+        const context = getCpuTacticalContext(state, player);
+        const unitValue = getCpuUnitValue(unit);
+        const maxHp = unit.maxHp || unit.hp || 1;
+        const hp = Math.max(1, unit.hp);
+        const precious = unit.type === 'carrier' || Boolean(unit.carryingFlagOwner) || unit.admiralLoaded;
+        let bonus = 0;
+
+        // Danger next turn: expected hits relative to remaining HP.
+        const riskAt = (row, col) => Math.min(1.5, getCpuThreatAt(context, row, col) / hp);
+        const riskBefore = riskAt(unit.row, unit.col);
+        const riskAfter = riskAt(toRow, toCol);
+        const riskWeight = unitValue * (precious ? 0.75 : 0.4);
+        bonus -= riskAfter * riskWeight;
+        bonus += riskBefore * riskWeight * 0.5; // credit for getting out of danger
+
+        // Wounded ships pull back toward the home yard.
+        if (!unit.isAircraft && unit.hp / maxHp <= 0.5) {
+          const yard = getCpuHomeShipyard(state, player);
+          if (yard) {
+            const closer = getDistance(unit.row, unit.col, yard.row, yard.col) - getDistance(toRow, toCol, yard.row, yard.col);
+            bonus += closer * 14;
+          }
+        }
+
+        // Firing positions: step into range of something worth shooting.
+        const canStillAttack = canUnitInitiateManualAttack(unit) && getUnitAttackDice(unit, null, state) > 0;
+        if (canStillAttack && !unit.isAircraft) {
+          const moved = { ...unit, row: toRow, col: toCol };
+          let bestTarget = null;
+          let bestValue = 0;
+          state.units.forEach((enemyUnit) => {
+            if (!isCpuEnemyOwner(state, enemyUnit.owner, player) || enemyUnit.hp <= 0) return;
+            if (enemyUnit.dockedOnCarrierId || enemyUnit.transportedByUnitId) return;
+            if (!canCpuUnitHitTargetNow(moved, enemyUnit, state)) return;
+            const value = getCpuUnitValue(enemyUnit) * (1 + (1 - enemyUnit.hp / (enemyUnit.maxHp || 1)));
+            if (value > bestValue) {
+              bestValue = value;
+              bestTarget = enemyUnit;
+            }
+          });
+          if (bestTarget) {
+            bonus += Math.min(70, 18 + bestValue * 0.22);
+            // Stand-off: in our range but outside theirs.
+            const theirRange = getMaxAttackRange(bestTarget, state);
+            if (getDistance(toRow, toCol, bestTarget.row, bestTarget.col) > theirRange) {
+              bonus += 28;
+            }
+          }
+        }
+
+        return bonus * weight;
+      }
       function findReachableTiles(unitOrGroup, state) {
         const units = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
 
@@ -23687,6 +24508,8 @@
         applyWeatherLayer(state);
         applyTacticalOverlays(state);
         renderUnitSheet(state);
+        updateScenarioOverlay(state);
+        updateTurnTitleAlert(state);
         if (!isWorldMap) maybeShowPinchHint();
         if (armedAttackTargetId) {
           refreshArmedAttackPreview(state);
@@ -25082,7 +25905,10 @@
       setAccountPill();
       if (!(await restoreSession())) {
         showScreen('login');
+      } else {
+        consumeRoomDeepLink();
       }
+      refreshTurnReminderButtons();
     </script>
     <script>
       /* v2: turn callout. Watches the bank cards and announces whose fleet is acting. */

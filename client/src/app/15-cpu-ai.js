@@ -22,7 +22,7 @@ function getCpuDifficultyProfile(difficulty = localCpuDifficulty) {
   }
 
   if (difficulty === 'hard') {
-    return { topPoolSize: 2, noise: 8, minimumScoreToAct: -5 };
+    return { topPoolSize: 2, noise: 4, minimumScoreToAct: -5 };
   }
 
   return { topPoolSize: 4, noise: 24, minimumScoreToAct: -10 };
@@ -1539,6 +1539,10 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       score -= 30 + getCpuUnitValue(attacker) * 0.25;
     }
 
+    if (!zombieCpu) {
+      score += getCpuAttackTacticsBonus(state, attacker, target, difficulty);
+    }
+
     if (attacker.isAircraft) {
       const returnDistance = getCpuNearestAircraftLandingDistance(state, attacker, attacker.row, attacker.col);
       const remainingAfterAttack = typeof attacker.remainingMove === 'number'
@@ -1902,6 +1906,10 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
 
     if (nextThreat > 0 && !zombieCpu) {
       score -= Math.min(getCpuUnitValue(unit) * 0.18, 55);
+    }
+
+    if (!zombieCpu && !unit.isAircraft) {
+      score += getCpuMoveTacticsBonus(state, unit, action.toRow, action.toCol, difficulty);
     }
 
     return score;

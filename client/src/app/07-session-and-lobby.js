@@ -74,6 +74,11 @@ function setAccountPill() {
   }
 
   syncExitControls();
+  try {
+    refreshTurnReminderButtons()?.catch?.(() => {});
+  } catch (error) {
+    // Called during boot before the reminder controls exist.
+  }
 }
 
 function setAuthError(message) {

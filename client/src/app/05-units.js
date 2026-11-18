@@ -88,6 +88,7 @@ function canShowUndoMoveButton(state = currentGameState) {
 }
 
 function resetGameSessionState() {
+  activeScenario = null;
   stopVictoryCelebration();
   clearSelectionState();
   autoAttackTargetIdsByPlayer.clear();

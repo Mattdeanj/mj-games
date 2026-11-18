@@ -1,0 +1,17 @@
+{
+  "name": "Naval Warfare: Strike Groups",
+  "short_name": "Naval Warfare",
+  "description": "Command a carrier strike group. Seize islands, build your fleet, and sink the enemy carriers.",
+  "start_url": "../../../",
+  "scope": "../../../",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1624",
+  "theme_color": "#0d2238",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

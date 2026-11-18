@@ -866,4 +866,7 @@ hydratePersistedAuth();
 setAccountPill();
 if (!(await restoreSession())) {
   showScreen('login');
+} else {
+  consumeRoomDeepLink();
 }
+refreshTurnReminderButtons();
