@@ -398,16 +398,7 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
       ? `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
       : `${UNIT_LABELS[unit.type] || unit.type} • ${getUnitStatusLabel(unit)}`;
     button.addEventListener('click', () => {
-      if (canToggleEnemyTarget) {
-        handleUnitClick(unit, { fromPicker: true });
-        openStackPicker(
-          row,
-          col,
-          getTilePickerUnits(currentGameState, row, col),
-          getSelectionModel(currentGameState),
-        );
-        return;
-      }
+      // Picking a unit always closes the list; picking an enemy opens the attack card.
       closeStackPicker();
       handleUnitClick(unit, { fromPicker: true });
     });
@@ -448,7 +439,17 @@ function handleUnitClick(unit, options = {}) {
   const selectionModel = getSelectionModel(currentGameState);
 
   if (!selectedUnit && !selectedConvoyUnits) {
-    // Tapping an enemy with nothing selected shows where it can strike next turn.
+    // Nothing selected: if any of your units can reach this enemy, open the attack
+    // card listing all of them. Otherwise show where the enemy can strike next turn.
+    const volleyCandidates = getVolleyCandidates(currentGameState, unit);
+    if (volleyCandidates.length > 0) {
+      threatPreviewUnitId = null;
+      if (armAttackPreviewIfNeeded(unit, { ...options, forceArm: true })) {
+        return;
+      }
+      fireVolley(unit);
+      return;
+    }
     threatPreviewUnitId = threatPreviewUnitId === unit.id ? null : unit.id;
     if (toggleAutoAttackTarget(unit)) {
       focusedTile = { row: unit.row, col: unit.col };

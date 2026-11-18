@@ -434,7 +434,7 @@ function armAttackPreviewIfNeeded(unit, options = {}) {
   if (options.confirmed || armedAttackTargetId === unit.id) {
     return fireNow();
   }
-  if (!isTouchInteraction() && !options.fromPicker) {
+  if (!isTouchInteraction() && !options.fromPicker && !options.forceArm) {
     const candidates = currentGameState ? getVolleyCandidates(currentGameState, unit) : [];
     if (candidates.length <= 1) {
       return fireNow();
@@ -552,7 +552,7 @@ document.addEventListener('pointerdown', (event) => {
 function refreshArmedAttackPreview(state) {
   if (!armedAttackTargetId) return;
   const target = state.units.find((unit) => unit.id === armedAttackTargetId);
-  if (!target || !getSelectionModel(state).attackableTargetIds.has(target.id)) {
+  if (!target || getVolleyCandidates(state, target).length === 0) {
     armedAttackTargetId = null;
     hideCombatPreview();
     return;

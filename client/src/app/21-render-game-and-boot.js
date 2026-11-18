@@ -214,6 +214,20 @@ autoAttackButton.addEventListener('click', () => {
     return;
   }
 
+  // Review the odds first: open the attack card for the first marked target.
+  if (!armedAttackTargetId) {
+    const targetedIds = [...pruneAutoAttackTargets(currentGameState, currentGameState.activePlayer)];
+    const target = targetedIds
+      .map((id) => currentGameState.units.find((unit) => unit.id === id))
+      .find((unit) => unit && getVolleyCandidates(currentGameState, unit).length > 0);
+    if (target && targetedIds.length === 1) {
+      clearSelectionState();
+      armedAttackTargetId = target.id;
+      showCombatPreview(target, { confirm: true });
+      return;
+    }
+  }
+
   if (isLocalMode()) {
     applyLocalAutoAttack();
     return;

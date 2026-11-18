@@ -17013,7 +17013,7 @@
         if (options.confirmed || armedAttackTargetId === unit.id) {
           return fireNow();
         }
-        if (!isTouchInteraction() && !options.fromPicker) {
+        if (!isTouchInteraction() && !options.fromPicker && !options.forceArm) {
           const candidates = currentGameState ? getVolleyCandidates(currentGameState, unit) : [];
           if (candidates.length <= 1) {
             return fireNow();
@@ -17131,7 +17131,7 @@
       function refreshArmedAttackPreview(state) {
         if (!armedAttackTargetId) return;
         const target = state.units.find((unit) => unit.id === armedAttackTargetId);
-        if (!target || !getSelectionModel(state).attackableTargetIds.has(target.id)) {
+        if (!target || getVolleyCandidates(state, target).length === 0) {
           armedAttackTargetId = null;
           hideCombatPreview();
           return;
@@ -22802,16 +22802,7 @@
             ? `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
             : `${UNIT_LABELS[unit.type] || unit.type} • ${getUnitStatusLabel(unit)}`;
           button.addEventListener('click', () => {
-            if (canToggleEnemyTarget) {
-              handleUnitClick(unit, { fromPicker: true });
-              openStackPicker(
-                row,
-                col,
-                getTilePickerUnits(currentGameState, row, col),
-                getSelectionModel(currentGameState),
-              );
-              return;
-            }
+            // Picking a unit always closes the list; picking an enemy opens the attack card.
             closeStackPicker();
             handleUnitClick(unit, { fromPicker: true });
           });
@@ -22852,7 +22843,17 @@
         const selectionModel = getSelectionModel(currentGameState);
 
         if (!selectedUnit && !selectedConvoyUnits) {
-          // Tapping an enemy with nothing selected shows where it can strike next turn.
+          // Nothing selected: if any of your units can reach this enemy, open the attack
+          // card listing all of them. Otherwise show where the enemy can strike next turn.
+          const volleyCandidates = getVolleyCandidates(currentGameState, unit);
+          if (volleyCandidates.length > 0) {
+            threatPreviewUnitId = null;
+            if (armAttackPreviewIfNeeded(unit, { ...options, forceArm: true })) {
+              return;
+            }
+            fireVolley(unit);
+            return;
+          }
           threatPreviewUnitId = threatPreviewUnitId === unit.id ? null : unit.id;
           if (toggleAutoAttackTarget(unit)) {
             focusedTile = { row: unit.row, col: unit.col };
@@ -25622,6 +25623,20 @@
           getAutoAttackers(currentGameState).length === 0
         ) {
           return;
+        }
+
+        // Review the odds first: open the attack card for the first marked target.
+        if (!armedAttackTargetId) {
+          const targetedIds = [...pruneAutoAttackTargets(currentGameState, currentGameState.activePlayer)];
+          const target = targetedIds
+            .map((id) => currentGameState.units.find((unit) => unit.id === id))
+            .find((unit) => unit && getVolleyCandidates(currentGameState, unit).length > 0);
+          if (target && targetedIds.length === 1) {
+            clearSelectionState();
+            armedAttackTargetId = target.id;
+            showCombatPreview(target, { confirm: true });
+            return;
+          }
         }
 
         if (isLocalMode()) {

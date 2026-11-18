@@ -94,6 +94,18 @@ await check('phone: first tap previews, Fire button attacks', () => withPage({ w
   await page.waitForFunction(() => window.__nw.state.log.some((line) => / attacked /.test(line)), null, { timeout: 8000 });
 }));
 
+await check('phone: tapping a stacked enemy with nothing selected closes the list and opens the attack card', () => withPage({ width: 390, height: 844, touch: true }, async (page) => {
+  const [, , foe] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [1, 'destroyer', 1, 3], [2, 'frigate', 0, 4], [2, 'amphibious', 0, 4]]);
+  await page.locator(`[data-unit-id="${foe}"]`).first().tap({ force: true });
+  await page.locator('#stack-picker-modal button', { hasText: 'Frigate' }).first().tap();
+  await page.waitForTimeout(200);
+  const pickerOpen = await page.evaluate(() => document.getElementById('stack-picker-modal').classList.contains('visible'));
+  assert(!pickerOpen, 'unit list stayed open');
+  assert(await page.locator('.combat-preview.cp-armed').isVisible(), 'attack card did not open');
+  const rows = await page.locator('.combat-preview .cp-att').count();
+  assert(rows === 2, `expected both destroyers listed, saw ${rows}`);
+}));
+
 await check('phone: pinch zooms the board', () => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(600);
