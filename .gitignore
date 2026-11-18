@@ -3,3 +3,5 @@ dist/
 node_modules/
 data/*.db-shm
 data/*.db-wal
+data/*.db
+data/backup-*/
