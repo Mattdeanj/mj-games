@@ -3987,6 +3987,367 @@
         padding: 12px 16px;
       }
 
+      /* Tiles: coordinate label and markers overlay the top edge so units get the
+         full tile instead of a strip under the label. */
+      .tile {
+        padding: 4px;
+      }
+
+      .tile .tile-top {
+        position: absolute;
+        top: 3px;
+        left: 5px;
+        right: 4px;
+        z-index: 4;
+        pointer-events: none;
+        align-items: center;
+      }
+
+      .tile .tile-top strong {
+        font-size: 0.58rem;
+        letter-spacing: 0.02em;
+        opacity: 0.78;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      }
+
+      .tile .tile-markers .marker {
+        font-size: 0.5rem;
+        line-height: 1.15;
+        padding: 1px 4px;
+        white-space: nowrap;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+
+      .tile .tile-unit-area {
+        position: absolute;
+        inset: 4px;
+      }
+
+      /* ---------- Movement animation ---------- */
+      .traveling-unit {
+        filter: drop-shadow(0 6px 8px rgba(3, 12, 24, 0.45));
+      }
+
+      .travel-body {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .travel-body .unit-icon,
+      .travel-shadow .unit-icon {
+        max-width: 92%;
+        max-height: 92%;
+      }
+
+      .travel-shadow {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: brightness(0) blur(1.6px);
+        opacity: 0.2;
+      }
+
+      .travel-wake {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 0;
+        width: 50%;
+        height: 115%;
+        transform: translate(-50%, 6%);
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(214, 238, 255, 0.35) 40%, rgba(255, 255, 255, 0) 100%);
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+        filter: blur(1.4px);
+        opacity: 0;
+        animation: nw-wake-in 0.3s ease-out forwards;
+      }
+
+      .travel-sub .travel-wake {
+        width: 30%;
+        background: linear-gradient(180deg, rgba(190, 232, 255, 0.5), rgba(190, 232, 255, 0));
+      }
+
+      .travel-sub .travel-body {
+        opacity: 0.82;
+      }
+
+      @keyframes nw-wake-in {
+        to {
+          opacity: 0.85;
+        }
+      }
+
+      .unit-chip.in-transit,
+      .unit-chip-mini.in-transit {
+        opacity: 0 !important;
+      }
+
+      .unit-chip.just-arrived,
+      .unit-chip-mini.just-arrived {
+        animation: nw-unit-arrive 0.4s ease-out;
+      }
+
+      @keyframes nw-unit-arrive {
+        0% {
+          transform: scale(1.12);
+          filter: brightness(1.35) drop-shadow(0 0 6px rgba(236, 217, 164, 0.9));
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      /* ---------- Combat effects ---------- */
+      .board-grid.board-shake {
+        animation: nw-board-shake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+      }
+
+      @keyframes nw-board-shake {
+        10%, 90% { transform: translate(-1px, 1px); }
+        20%, 80% { transform: translate(3px, -2px); }
+        30%, 50%, 70% { transform: translate(-4px, 2px); }
+        40%, 60% { transform: translate(4px, -1px); }
+      }
+
+      .board-fx {
+        position: absolute;
+        width: 0;
+        height: 0;
+        z-index: 9;
+        pointer-events: none;
+      }
+
+      .board-fx::before,
+      .board-fx::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        border-radius: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        animation-delay: inherit;
+        animation-fill-mode: both;
+      }
+
+      .fx-muzzle::before,
+      .fx-muzzle-small::before {
+        width: 28px;
+        height: 28px;
+        background: radial-gradient(circle, #ffffff 0%, #fff2b0 25%, #ffb03a 55%, rgba(255, 96, 24, 0) 75%);
+        mix-blend-mode: screen;
+        animation-name: nw-flash;
+        animation-duration: 0.26s;
+        animation-timing-function: ease-out;
+      }
+
+      .fx-muzzle::after {
+        width: 34px;
+        height: 34px;
+        background: radial-gradient(circle, rgba(225, 228, 232, 0.6) 0%, rgba(160, 168, 176, 0.35) 45%, rgba(160, 168, 176, 0) 72%);
+        animation-name: nw-smoke;
+        animation-duration: 0.7s;
+        animation-timing-function: ease-out;
+      }
+
+      .fx-muzzle-small::before {
+        width: 14px;
+        height: 14px;
+      }
+
+      .fx-torpedo-launch::before,
+      .fx-splash::after {
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(235, 248, 255, 0.85);
+        animation-name: nw-ring;
+        animation-duration: 0.7s;
+        animation-timing-function: ease-out;
+      }
+
+      .fx-impact::before {
+        width: 46px;
+        height: 46px;
+        background: radial-gradient(circle, #ffffff 0%, #fff4b8 18%, #ffb02e 40%, #ff5a1a 62%, rgba(150, 30, 10, 0) 78%);
+        mix-blend-mode: screen;
+        animation-name: nw-fireball;
+        animation-duration: 0.55s;
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+      }
+
+      .fx-impact::after {
+        width: 24px;
+        height: 24px;
+        border: 2px solid rgba(255, 222, 168, 0.9);
+        animation-name: nw-shockwave;
+        animation-duration: 0.6s;
+        animation-timing-function: ease-out;
+      }
+
+      .fx-impact-small::before {
+        width: 16px;
+        height: 16px;
+        background: radial-gradient(circle, #ffffff 0%, #ffd36b 40%, rgba(255, 120, 30, 0) 72%);
+        mix-blend-mode: screen;
+        animation-name: nw-flash;
+        animation-duration: 0.3s;
+      }
+
+      .fx-splash::before {
+        width: 26px;
+        height: 26px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(214, 240, 255, 0.7) 40%, rgba(214, 240, 255, 0) 72%);
+        animation-name: nw-flash;
+        animation-duration: 0.45s;
+        animation-timing-function: ease-out;
+      }
+
+      @keyframes nw-flash {
+        0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+      }
+
+      @keyframes nw-smoke {
+        0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.7; }
+        100% { transform: translate(-50%, -60%) scale(1.9); opacity: 0; }
+      }
+
+      @keyframes nw-ring {
+        0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+      }
+
+      @keyframes nw-fireball {
+        0% { transform: translate(-50%, -50%) scale(0.25); opacity: 1; }
+        40% { opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+      }
+
+      @keyframes nw-shockwave {
+        0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; border-width: 3px; }
+        100% { transform: translate(-50%, -50%) scale(4); opacity: 0; border-width: 1px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .board-fx,
+        .travel-wake {
+          display: none;
+        }
+
+        .board-grid.board-shake,
+        .unit-chip.just-arrived,
+        .unit-chip-mini.just-arrived {
+          animation: none;
+        }
+      }
+
+      /* ---------- Island terrain ---------- */
+      .tile.island {
+        --nw-owner-tint: linear-gradient(transparent, transparent);
+        --nw-island-terrain:
+          radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.22), transparent 36%),
+          radial-gradient(ellipse 22% 16% at 34% 42%, rgba(52, 90, 38, 0.85) 0 55%, transparent 72%),
+          radial-gradient(ellipse 18% 14% at 66% 62%, rgba(46, 84, 34, 0.85) 0 55%, transparent 72%),
+          radial-gradient(ellipse 15% 11% at 63% 30%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
+          radial-gradient(ellipse 12% 9% at 38% 70%, rgba(96, 126, 60, 0.7) 0 55%, transparent 72%),
+          radial-gradient(ellipse 72% 72% at 50% 50%, #7ba65a 0 46%, #94ae67 55%, #d9c38c 65%, #c7ac71 78%, #8f7b50 100%);
+      }
+
+      .tile.island:not(.frozen-island):not(.harbor-fort-island):not(.harbor-town-island):not(.rocky-island):not(.world-map-land) {
+        --tile-base-background: var(--nw-owner-tint), var(--nw-island-terrain);
+        background: var(--tile-base-background);
+      }
+
+      .tile.island.owned-team-black {
+        --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(12, 14, 17, 0.88) 100%);
+      }
+
+      .tile.island.owned-team-grey {
+        --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(238, 243, 247, 0.92) 100%);
+      }
+
+      .tile.island.owned-team-green {
+        --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(34, 170, 88, 0.9) 100%);
+      }
+
+      .tile.island.owned-team-red {
+        --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(214, 48, 40, 0.9) 100%);
+      }
+
+      /* Island variety: four vegetation layouts picked per tile */
+      .tile.island.island-v1 {
+        --nw-island-terrain:
+          radial-gradient(circle at 68% 26%, rgba(255, 255, 255, 0.2), transparent 36%),
+          radial-gradient(ellipse 24% 15% at 62% 44%, rgba(52, 90, 38, 0.85) 0 55%, transparent 72%),
+          radial-gradient(ellipse 16% 13% at 34% 64%, rgba(46, 84, 34, 0.85) 0 55%, transparent 72%),
+          radial-gradient(ellipse 13% 10% at 40% 32%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
+          radial-gradient(ellipse 70% 74% at 52% 50%, #79a458 0 44%, #92ad66 54%, #dcc690 64%, #c9ae73 78%, #8f7b50 100%);
+      }
+
+      .tile.island.island-v2 {
+        --nw-island-terrain:
+          radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.16), transparent 34%),
+          radial-gradient(ellipse 30% 13% at 50% 46%, rgba(50, 88, 36, 0.85) 0 55%, transparent 72%),
+          radial-gradient(ellipse 12% 10% at 30% 30%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
+          radial-gradient(ellipse 14% 11% at 70% 68%, rgba(58, 96, 40, 0.8) 0 55%, transparent 72%),
+          radial-gradient(ellipse 76% 66% at 50% 52%, #7ea95c 0 46%, #96b069 56%, #d7c18a 66%, #c5aa6f 80%, #8c784d 100%);
+      }
+
+      .tile.island.island-v3 {
+        --nw-island-terrain:
+          radial-gradient(circle at 60% 72%, rgba(255, 255, 255, 0.16), transparent 34%),
+          radial-gradient(ellipse 18% 22% at 40% 46%, rgba(48, 86, 34, 0.86) 0 55%, transparent 72%),
+          radial-gradient(ellipse 14% 12% at 68% 34%, rgba(64, 102, 44, 0.8) 0 55%, transparent 72%),
+          radial-gradient(ellipse 12% 10% at 64% 70%, rgba(90, 122, 58, 0.75) 0 55%, transparent 72%),
+          radial-gradient(ellipse 66% 76% at 48% 50%, #76a256 0 45%, #90ab64 55%, #dac48d 65%, #c6ab70 79%, #8d794e 100%);
+      }
+
+      /* Keep the build panel inside the left gutter instead of over the board */
+      @media (min-width: 900px) {
+        body[data-screen="game"] .floating-build-panel {
+          width: clamp(230px, calc(50vw - 470px), 320px);
+        }
+      }
+
+      /* The reference panel sits directly on the dark game backdrop */
+      body[data-screen="game"] .unit-reference-panel {
+        color: #f2ead6;
+      }
+
+      body[data-screen="game"] .unit-reference-panel .unit-reference-card,
+      body[data-screen="game"] .unit-reference-panel .weapon-reference-rules {
+        color: var(--text);
+      }
+
+      body[data-screen="game"] .unit-reference-panel > div:first-child h2,
+      body[data-screen="game"] .unit-reference-panel > div:first-child p {
+        color: #f2ead6;
+      }
+
+      body[data-screen="game"] .unit-reference-panel > div:first-child p {
+        opacity: 0.75;
+      }
+
+      body[data-screen="game"] .unit-reference-group-title {
+        color: var(--brass-soft);
+        font-family: var(--font-ui);
+        letter-spacing: 0.16em;
+      }
+
+      /* Unit icons are pre-coloured per fleet, so no colour-shift filters */
+      .unit-icon.team-green,
+      .unit-icon.team-red {
+        filter: none;
+      }
+
       /* Turn callout: announces whose fleet is acting */
       #nw-turn-callout {
         position: fixed;
@@ -4788,7 +5149,7 @@
 
       document.documentElement.style.setProperty(
         '--login-lobby-bg',
-        `url("${withBasePath('/client/assets/backgrounds/login-lobby-bg.png')}")`,
+        `url("${withBasePath('/client/assets/backgrounds/login-lobby-bg.jpg')}")`,
       );
 
       const UNIT_LABELS = {
@@ -4861,70 +5222,39 @@
         engineer: 'team-engineer',
       };
 
-      // Unit icon paths
+      // Unit icon paths. Icons are SVGs generated by tools/build_unit_icons.mjs,
+      // one folder per fleet colour so players 3 and 4 get their own artwork.
+      const ICON_TEAM_FOLDERS = { 1: 'black', 2: 'grey', 3: 'green', 4: 'red' };
+      const TEAM_ICON_TYPES = [
+        'carrier', 'destroyer', 'frigate', 'battleship', 'submarine', 'amphibious', 'swcc',
+        'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber',
+        'marine', 'marine_raider', 'seal', 'dock', 'tower', 'mine',
+      ];
+      const getIconAssetPath = (relativePath) => withBasePath(`/client/assets/icons/${relativePath}.svg`);
       const UNIT_ICON_PATHS = {
-        1: {
-          admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
-          battleship: withBasePath('/client/assets/units/black/battleship-tight-v2.png'),
-          carrier: withBasePath('/client/assets/units/black/carrier.png'),
-          flag_bridge: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
-          swcc: withBasePath('/client/assets/units/black/swcc-tight-v2.png'),
-          destroyer: withBasePath('/client/assets/units/black/destroyer.png'),
-          frigate: withBasePath('/client/assets/units/black/frigate-tight-v2.png'),
-          submarine: withBasePath('/client/assets/units/black/submarine.png'),
-          amphibious: withBasePath('/client/assets/units/black/amphibious.png'),
-          marine: withBasePath('/client/assets/units/black/marine-tight-v2.png'),
-          marine_raider: withBasePath('/client/assets/units/black/marine_raider-tight-v2.png'),
-          drone: withBasePath('/client/assets/units/black/drone-tight-v2.png'),
-          plane: withBasePath('/client/assets/units/black/plane-tight-v2.png'),
-          f35: withBasePath('/client/assets/units/black/f35-tight-v2.png'),
-          helicopter: withBasePath('/client/assets/units/black/helicopter-tight-v2.png'),
-          stealth_bomber: withBasePath('/client/assets/units/black/stealth_bomber-tight-v2.png'),
-          mine: withBasePath('/client/assets/units/black/mine-tight-v2.png'),
-          seal: withBasePath('/client/assets/units/black/seal-tight-v2.png'),
-          dock: withBasePath('/client/assets/units/black/dock-tight-v2.png'),
-          tower: withBasePath('/client/assets/units/black/tower-tight-v2.png'),
-        },
-        2: {
-          admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
-          battleship: withBasePath('/client/assets/units/grey/battleship-tight-v2.png'),
-          carrier: withBasePath('/client/assets/units/grey/carrier.png'),
-          flag_bridge: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
-          swcc: withBasePath('/client/assets/units/grey/swcc-tight-v2.png'),
-          destroyer: withBasePath('/client/assets/units/grey/destroyer.png'),
-          frigate: withBasePath('/client/assets/units/grey/frigate-tight-v2.png'),
-          submarine: withBasePath('/client/assets/units/grey/submarine.png'),
-          amphibious: withBasePath('/client/assets/units/grey/amphibious.png'),
-          marine: withBasePath('/client/assets/units/grey/marine-tight-v2.png'),
-          marine_raider: withBasePath('/client/assets/units/grey/marine_raider-tight-v2.png'),
-          drone: withBasePath('/client/assets/units/grey/drone-tight-v2.png'),
-          plane: withBasePath('/client/assets/units/grey/plane-tight-v2.png'),
-          f35: withBasePath('/client/assets/units/grey/f35-tight-v2.png'),
-          helicopter: withBasePath('/client/assets/units/grey/helicopter-tight-v2.png'),
-          stealth_bomber: withBasePath('/client/assets/units/grey/stealth_bomber-tight-v2.png'),
-          mine: withBasePath('/client/assets/units/grey/mine-tight-v2.png'),
-          seal: withBasePath('/client/assets/units/grey/seal-tight-v2.png'),
-          dock: withBasePath('/client/assets/units/grey/dock-tight-v2.png'),
-          tower: withBasePath('/client/assets/units/grey/tower-tight-v2.png'),
-        },
         pirate: {
-          pirate: withBasePath('/client/assets/units/black/pirate-tight-v2.png'),
+          pirate: getIconAssetPath('neutral/pirate'),
         },
         neutral: {
-          iceberg: withBasePath('/client/assets/units/black/iceberg-tight-v2.png'),
-        },
-        3: {
-          drone: withBasePath('/client/assets/units/green/drone-tight-v2.png'),
-        },
-        4: {
-          drone: withBasePath('/client/assets/units/red/drone-tight-v2.png'),
+          iceberg: getIconAssetPath('neutral/iceberg'),
         },
       };
+      Object.entries(ICON_TEAM_FOLDERS).forEach(([owner, folder]) => {
+        UNIT_ICON_PATHS[owner] = {
+          admiral: getIconAssetPath('weapons/admiral'),
+          flag_bridge: getIconAssetPath('weapons/admiral'),
+          pirate: getIconAssetPath('neutral/pirate'),
+          iceberg: getIconAssetPath('neutral/iceberg'),
+        };
+        TEAM_ICON_TYPES.forEach((type) => {
+          UNIT_ICON_PATHS[owner][type] = getIconAssetPath(`${folder}/${type}`);
+        });
+      });
 
       const SPECIAL_WEAPON_ICON_PATHS = {
-        torpedo: withBasePath('/client/assets/units/black/torpedo-tight-v2.png'),
-        tomahawk: withBasePath('/client/assets/units/black/tomahawk-tight-v2.png'),
-        mine: withBasePath('/client/assets/units/black/mine-tight-v2.png'),
+        torpedo: getIconAssetPath('weapons/torpedo'),
+        tomahawk: getIconAssetPath('weapons/tomahawk'),
+        mine: getIconAssetPath('weapons/mine'),
         flare: `data:image/svg+xml;utf8,${encodeURIComponent(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
             <defs>
@@ -4957,9 +5287,9 @@
             </g>
           </svg>
         `.trim())}`,
-        admiral: withBasePath('/client/assets/units/shared/admiral-tight-v2.png'),
+        admiral: getIconAssetPath('weapons/admiral'),
       };
-      const ADMIRAL_ICON_PATH = withBasePath('/client/assets/units/shared/admiral-tight-v2.png');
+      const ADMIRAL_ICON_PATH = getIconAssetPath('weapons/admiral');
       const STEALTH_GHOST_ICON_PATH = `data:image/svg+xml;utf8,${encodeURIComponent(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
           <path d="M13 53V29C13 17.4 21.5 8 32 8s19 9.4 19 21v24l-8-6-7 7-7-7-8 6-8-6Z"
@@ -5210,6 +5540,8 @@
       let currentRoomId = null;
       let pendingJoinRoomId = null;
       let pendingJoinSettings = null;
+      // True while a "create new room" request is waiting for the socket to connect.
+      let pendingCreateRoomRequested = false;
       let currentGameState = null;
       let currentPlayerNames = { 1: null, 2: null, 3: null, 4: null };
       let currentMapData = null;
@@ -5424,6 +5756,7 @@
       let cpuTurnTimer = null;
       let onlineCpuFallbackTimer = null;
       let cpuThinking = false;
+      let lastGameStateAppliedAt = Date.now();
       let cpuPhaseActionKey = '';
       let cpuPhaseActionCount = 0;
       let pendingBuildPlacementUnitType = null;
@@ -7305,6 +7638,7 @@
         currentRoomId = null;
         pendingJoinRoomId = null;
         pendingJoinSettings = null;
+        pendingCreateRoomRequested = false;
         currentGameState = null;
         cpuPhaseActionKey = '';
         cpuPhaseActionCount = 0;
@@ -8316,6 +8650,7 @@
           return;
         }
 
+        lastGameStateAppliedAt = Date.now();
         const previousLogLength = currentGameState?.log.length ?? 0;
         const previousState = currentGameState;
         const normalizedState = normalizeStructureUnits(cloneGameState(state));
@@ -8888,6 +9223,10 @@
 
           if (pendingJoinRoomId) {
             socket.emit('join_room', createJoinRoomPayload(pendingJoinRoomId));
+          } else if (pendingCreateRoomRequested) {
+            // A new room was requested before the socket finished connecting.
+            pendingCreateRoomRequested = false;
+            socket.emit('join_room', createJoinRoomPayload(undefined));
           }
         });
 
@@ -8928,6 +9267,7 @@
               : 'medium';
           currentRoomId = roomId || pendingJoinRoomId;
           pendingJoinRoomId = currentRoomId;
+          pendingCreateRoomRequested = false;
           if (seatModes) {
             gameSetupSettings = normalizeGameSetupSettings({
               ...gameSetupSettings,
@@ -8940,6 +9280,22 @@
           showToast('Room Ready.');
           showScreen('game');
           scrollGameViewToBoard();
+          reportClientVisibility();
+          if (currentGameState) {
+            scheduleCpuTurnIfNeeded();
+          }
+        });
+
+        socket.on('cpu_driver', ({ cpuPlayerNumbers }) => {
+          // The server decides which connected player's browser runs the CPU seats.
+          localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
+          if (localCpuPlayerNumbers.length === 0 && onlineCpuFallbackTimer) {
+            window.clearTimeout(onlineCpuFallbackTimer);
+            onlineCpuFallbackTimer = null;
+          }
+          if (currentGameState) {
+            scheduleCpuTurnIfNeeded();
+          }
         });
 
         socket.on('game_state', ({ state, playerNames, undoMovePlayer }) => {
@@ -8969,6 +9325,14 @@
         socket.connect();
         return socket;
       }
+
+      function reportClientVisibility() {
+        if (socket?.connected && currentRoomId && !isLocalMode()) {
+          socket.emit('client_visibility', { visible: !document.hidden });
+        }
+      }
+
+      document.addEventListener('visibilitychange', reportClientVisibility);
 
       async function endSavedGame(roomId) {
         if (!authToken) {
@@ -9162,6 +9526,7 @@
 
         pendingJoinRoomId = normalizedRoomId || null;
         pendingJoinSettings = normalizeGameSetupSettings(settings);
+        pendingCreateRoomRequested = !normalizedRoomId;
         currentRoomId = normalizedRoomId || null;
         setGameMode('multiplayer');
         syncRoomLabels();
@@ -12119,7 +12484,7 @@
           return nextState;
         }
 
-        const validMoves = getValidMoves(activePirate, nextState);
+        const validMoves = getValidMovesForUnit(activePirate, nextState);
         if (validMoves.length > 0) {
           validMoves.sort((a, b) => {
             const aDistance = getDistance(a[0], a[1], nearestTarget.row, nearestTarget.col);
@@ -12298,6 +12663,12 @@
         }
 
         let shouldRerenderImmediately = false;
+        if (boardGrid && !prefersReducedMotion() && tileEffects.some(({ effectType }) => effectType === 'destroy')) {
+          boardGrid.classList.remove('board-shake');
+          void boardGrid.offsetWidth;
+          boardGrid.classList.add('board-shake');
+          window.setTimeout(() => boardGrid?.classList.remove('board-shake'), 520);
+        }
         tileEffects.forEach(({ tileKey, effectType }) => {
           const nextEffectType = effectType === 'destroy'
             ? 'destroy'
@@ -12607,6 +12978,75 @@
         };
       }
 
+      // Units whose travel sprite is still moving; their destination icon stays hidden
+      // until the sprite arrives so the unit is never drawn twice.
+      const unitsInTransit = new Map();
+
+      function setUnitInTransit(unitId, inTransit) {
+        if (!unitId) {
+          return;
+        }
+        const count = unitsInTransit.get(unitId) || 0;
+        if (inTransit) {
+          unitsInTransit.set(unitId, count + 1);
+        } else if (count <= 1) {
+          unitsInTransit.delete(unitId);
+        } else {
+          unitsInTransit.set(unitId, count - 1);
+        }
+        const stillMoving = unitsInTransit.has(unitId);
+        boardGrid?.querySelectorAll(`[data-unit-id="${CSS.escape(unitId)}"]`).forEach((element) => {
+          element.classList.toggle('in-transit', stillMoving);
+          if (!stillMoving) {
+            element.classList.add('just-arrived');
+            window.setTimeout(() => element.classList.remove('just-arrived'), 420);
+          }
+        });
+      }
+
+      function unwrapHeadings(angles) {
+        const unwrapped = [];
+        angles.forEach((angle, index) => {
+          let next = angle;
+          if (index > 0) {
+            const previous = unwrapped[index - 1];
+            while (next - previous > 180) next -= 360;
+            while (next - previous < -180) next += 360;
+          }
+          unwrapped.push(next);
+        });
+        return unwrapped;
+      }
+
+      function getTravelKind(unitType) {
+        if (['plane', 'f35', 'helicopter', 'drone', 'stealth_bomber'].includes(unitType)) {
+          return 'air';
+        }
+        if (['marine', 'marine_raider', 'seal'].includes(unitType)) {
+          return 'infantry';
+        }
+        return unitType === 'submarine' ? 'sub' : 'ship';
+      }
+
+      function prefersReducedMotion() {
+        return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      }
+
+      /** Short-lived effect element on the board (muzzle flash, impact, splash). */
+      function spawnBoardFx(className, left, top, delayMs = 0, angleDegrees = 0, lifetimeMs = 1100) {
+        if (!boardGrid) {
+          return;
+        }
+        const fx = document.createElement('div');
+        fx.className = `board-fx ${className}`;
+        fx.style.left = `${left}px`;
+        fx.style.top = `${top}px`;
+        fx.style.setProperty('--fx-angle', `${angleDegrees}deg`);
+        fx.style.animationDelay = `${Math.max(0, delayMs)}ms`;
+        boardGrid.append(fx);
+        window.setTimeout(() => fx.remove(), Math.max(0, delayMs) + lifetimeMs);
+      }
+
       function triggerUnitTravelAnimations(moveEffects) {
         if (!moveEffects?.length || !boardGrid) {
           return;
@@ -12622,82 +13062,156 @@
             layer.remove();
           }
         };
+        const reduceMotion = prefersReducedMotion();
 
         moveEffects.forEach((moveEffect) => {
           if (!canViewerSeeMoveAnimation(currentGameState, moveEffect)) {
             return;
           }
 
-          const keyframes = moveEffect.path
-            .map(([row, col], index, path) => {
-              const center = getBoardTileCenter(row, col);
-              if (!center) {
-                return null;
-              }
-              const directionIndex = Math.min(index + 1, path.length - 1);
-              const previousIndex = Math.max(0, directionIndex - 1);
-              const facingDegrees = getMovementFacingDegrees(
-                path[previousIndex][0],
-                path[previousIndex][1],
-                path[directionIndex][0],
-                path[directionIndex][1],
-              );
-              return {
-                left: `${center.left}px`,
-                top: `${center.top}px`,
-                transform: `translate(-50%, -50%) rotate(${facingDegrees}deg)`,
-                offset: path.length <= 1 ? 1 : index / (path.length - 1),
-              };
-            })
-            .filter(Boolean);
-
-          if (keyframes.length < 2) {
+          const path = moveEffect.path || [];
+          const points = path.map(([row, col]) => getBoardTileCenter(row, col));
+          if (points.length < 2 || points.some((point) => !point)) {
             return;
           }
 
+          const kind = getTravelKind(moveEffect.unitType);
+          const canTurn = canUnitReorient(moveEffect.unitType);
+          // Heading of each leg, unwrapped so turns take the short way round.
+          const legHeadings = unwrapHeadings(path.slice(1).map(([row, col], index) =>
+            getMovementFacingDegrees(path[index][0], path[index][1], row, col)));
+          // At each waypoint face the average of the legs on either side, so the unit
+          // banks through corners instead of snapping.
+          const waypointHeadings = points.map((_, index) => {
+            if (!canTurn) return 0;
+            if (index === 0) return legHeadings[0];
+            if (index === points.length - 1) return legHeadings[legHeadings.length - 1];
+            return (legHeadings[index - 1] + legHeadings[index]) / 2;
+          });
+
+          const legLengths = points.slice(1).map((point, index) =>
+            Math.hypot(point.left - points[index].left, point.top - points[index].top));
+          const totalLength = legLengths.reduce((sum, length) => sum + length, 0) || 1;
+          let travelled = 0;
+          const keyframes = points.map((point, index) => {
+            if (index > 0) travelled += legLengths[index - 1];
+            return {
+              left: `${point.left}px`,
+              top: `${point.top}px`,
+              transform: `translate(-50%, -50%) rotate(${waypointHeadings[index]}deg)`,
+              offset: index === points.length - 1 ? 1 : travelled / totalLength,
+            };
+          });
+
+          const steps = path.length - 1;
+          const perStep = kind === 'air' ? 120 : kind === 'infantry' ? 230 : 180;
+          const duration = reduceMotion ? 200 : Math.max(380, Math.min(1300, 220 + steps * perStep));
+
           const travelSprite = document.createElement('div');
-          travelSprite.className = 'traveling-unit';
-          travelSprite.append(createUnitIcon({
+          travelSprite.className = `traveling-unit travel-${kind}`;
+          const body = document.createElement('div');
+          body.className = 'travel-body';
+          body.append(createUnitIcon({
             type: moveEffect.unitType,
             owner: moveEffect.owner,
             size: 'normal',
             alt: UNIT_LABELS[moveEffect.unitType] || moveEffect.unitType,
           }));
 
+          if (kind === 'ship' || kind === 'sub') {
+            const wake = document.createElement('div');
+            wake.className = 'travel-wake';
+            travelSprite.append(wake);
+          }
+
+          let shadow = null;
+          if (kind === 'air') {
+            shadow = document.createElement('div');
+            shadow.className = 'travel-shadow';
+            shadow.append(createUnitIcon({ type: moveEffect.unitType, owner: moveEffect.owner, size: 'normal' }));
+            travelSprite.append(shadow);
+          }
+
+          travelSprite.append(body);
           if (moveEffect.showJetFlare) {
             const jetFlare = document.createElement('div');
             jetFlare.className = 'jet-engine-flare';
-            travelSprite.append(jetFlare);
+            body.append(jetFlare);
           }
 
           layer.append(travelSprite);
           activeAnimations += 1;
-          const animation = travelSprite.animate(keyframes, {
-            duration: Math.max(280, Math.min(780, (keyframes.length - 1) * 140)),
-            easing: 'linear',
-            fill: 'forwards',
-          });
+          setUnitInTransit(moveEffect.unitId, true);
 
-          animation.addEventListener('finish', () => {
+          const easing = 'cubic-bezier(0.42, 0, 0.3, 1)';
+          const animation = travelSprite.animate(keyframes, { duration, easing, fill: 'forwards' });
+          if (!reduceMotion && kind === 'air') {
+            body.animate(
+              [{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.45 }, { transform: 'scale(1)' }],
+              { duration, easing: 'ease-in-out' },
+            );
+            shadow?.animate(
+              [
+                { transform: 'translate(0px, 0px) scale(0.95)', opacity: 0.18 },
+                { transform: 'translate(9px, 13px) scale(0.9)', opacity: 0.32, offset: 0.45 },
+                { transform: 'translate(0px, 0px) scale(0.95)', opacity: 0.18 },
+              ],
+              { duration, easing: 'ease-in-out', fill: 'forwards' },
+            );
+          } else if (!reduceMotion && kind === 'infantry') {
+            body.animate(
+              [{ transform: 'translateY(0)' }, { transform: 'translateY(-3px)' }, { transform: 'translateY(0)' }],
+              { duration: 260, iterations: Math.max(1, Math.round(duration / 260)), easing: 'ease-in-out' },
+            );
+          }
+
+          let settled = false;
+          const settle = () => {
+            if (settled) return;
+            settled = true;
             travelSprite.remove();
+            setUnitInTransit(moveEffect.unitId, false);
             activeAnimations -= 1;
             if (activeAnimations <= 0) {
               cleanup();
             }
-          });
-
-          animation.addEventListener('cancel', () => {
-            travelSprite.remove();
-            activeAnimations -= 1;
-            if (activeAnimations <= 0) {
-              cleanup();
-            }
-          });
+          };
+          animation.addEventListener('finish', settle);
+          animation.addEventListener('cancel', settle);
+          // Safety net in case the browser drops the finish event (e.g. hidden tab).
+          window.setTimeout(settle, duration + 1500);
         });
 
         if (activeAnimations <= 0) {
           cleanup();
         }
+      }
+
+      /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
+      function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
+        const frames = [];
+        const steps = 10;
+        let previousAngle = null;
+        for (let index = 0; index <= steps; index += 1) {
+          const t = index / steps;
+          const lift = Math.sin(Math.PI * t) * arcHeight;
+          const dx = x1 - x0;
+          const dy = (y1 - y0) - Math.cos(Math.PI * t) * Math.PI * arcHeight;
+          let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+          if (previousAngle !== null) {
+            while (angle - previousAngle > 180) angle -= 360;
+            while (angle - previousAngle < -180) angle += 360;
+          }
+          previousAngle = angle;
+          const scale = 1 + Math.sin(Math.PI * t) * 0.3;
+          frames.push({
+            left: `${x0 + dx * t}px`,
+            top: `${y0 + (y1 - y0) * t - lift}px`,
+            transform: `translate(-50%, -50%) rotate(${angle}deg) scale(${scale})`,
+            offset: t,
+          });
+        }
+        return frames;
       }
 
       function canViewerSeeProjectileAnimation(state, projectile) {
@@ -12890,23 +13404,36 @@
           layer.append(sprite);
           activeAnimations += 1;
 
-          const animation = sprite.animate([
-            {
-              left: `${startLeft}px`,
-              top: `${startTop}px`,
-              offset: 0,
-            },
-            {
-              left: `${endLeft}px`,
-              top: `${endTop}px`,
-              offset: 1,
-            },
-          ], {
+          const isMissile = projectile.type === 'tomahawk' || projectile.type === 'sm6' || projectile.type === 'agm';
+          const arcHeight = projectile.type === 'agm'
+            ? Math.min(34, 10 + pathLength * 0.12)
+            : Math.min(76, 18 + pathLength * 0.22);
+          const keyframes = isMissile && !prefersReducedMotion()
+            ? buildMissileArcKeyframes(startLeft, startTop, endLeft, endTop, arcHeight)
+            : [
+              { left: `${startLeft}px`, top: `${startTop}px`, transform: `translate(-50%, -50%) rotate(${angleDegrees}deg)`, offset: 0 },
+              { left: `${endLeft}px`, top: `${endTop}px`, transform: `translate(-50%, -50%) rotate(${angleDegrees}deg)`, offset: 1 },
+            ];
+          sprite.style.opacity = '0';
+          const animation = sprite.animate(keyframes, {
             duration,
             delay,
-            easing: 'linear',
-            fill: 'forwards',
+            easing: isMissile ? 'cubic-bezier(0.45, 0, 0.7, 1)' : projectile.type === 'torpedo' ? 'cubic-bezier(0.3, 0, 0.6, 1)' : 'linear',
+            fill: 'both',
           });
+          sprite.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'forwards' });
+
+          // Launch flash at the shooter, impact flash or splash where the shot lands.
+          const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : 'fx-muzzle';
+          if (sequenceIndex === 0 || projectile.type !== 'bullets') {
+            spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
+          }
+          if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
+            const impactClass = projectile.missed
+              ? 'fx-splash'
+              : projectile.type === 'bullets' ? 'fx-impact-small' : 'fx-impact';
+            spawnBoardFx(impactClass, endLeft, endTop, delay + duration - 20, angleDegrees, 1200);
+          }
 
           const finish = () => {
             sprite.remove();
@@ -17044,27 +17571,15 @@
           return 'no-state';
         }
 
+        // Compare every player's bank and every unit field, so purchases by players 3-4
+        // (or weapon/flare buys that only change a unit's loadout) count as progress.
         return JSON.stringify({
           turn: state.turn,
           activePlayer: state.activePlayer,
           phase: state.phase,
           winner: state.winner,
-          bank1: state.players?.[1]?.bank ?? 0,
-          bank2: state.players?.[2]?.bank ?? 0,
-          units: state.units.map((unit) => ({
-            id: unit.id,
-            owner: unit.owner,
-            row: unit.row,
-            col: unit.col,
-            hp: unit.hp,
-            hasActed: unit.hasActed,
-            movedThisTurn: unit.movedThisTurn,
-            attackedThisTurn: unit.attackedThisTurn,
-            carryingFlagOwner: unit.carryingFlagOwner,
-            carryingSealTeamId: unit.carryingSealTeamId,
-            transportedByUnitId: unit.transportedByUnitId,
-            dockedOnCarrierId: unit.dockedOnCarrierId,
-          })),
+          players: state.players,
+          units: state.units,
           islands: state.islands.map((island) => ({
             row: island.row,
             col: island.col,
@@ -17086,11 +17601,45 @@
         });
       }
 
+      function forceCpuPhaseEnd(message) {
+        if (message) {
+          setReportMessage(message);
+        }
+        try {
+          if (isLocalMode()) {
+            applyLocalEndTurn();
+          } else {
+            ensureSocket().emit(currentGameState?.phase === 'build' ? 'end_turn' : 'end_phase');
+          }
+        } catch (error) {
+          console.error('CPU could not end its phase', error);
+          showToast('The CPU hit an error ending its turn. Press End Phase to continue.');
+        }
+      }
+
       function runCpuTurn() {
+        try {
+          runCpuTurnStep();
+        } catch (error) {
+          // Never let an exception silently kill the CPU loop: log it and end the phase.
+          console.error('CPU turn failed', error);
+          if (currentGameState && !currentGameState.winner && getCpuControlledPlayers().includes(currentGameState.activePlayer)) {
+            const fallbackLabel = currentGameState.phase === 'build' ? 'ending its turn' : 'ending its phase';
+            forceCpuPhaseEnd(`${getCpuThinkingLabel()} hit a snag and is ${fallbackLabel}.`);
+          }
+        }
+      }
+
+      function runCpuTurnStep() {
         clearCpuTurnTimer();
         cpuThinking = false;
 
         if (!currentGameState || currentGameState.winner || getCpuControlledPlayers().length === 0) {
+          return;
+        }
+
+        if (combatResolutionAnimationActive) {
+          // The resolved state is applied (and the CPU rescheduled) when the shots land.
           return;
         }
 
@@ -17118,13 +17667,9 @@
         try {
           executeCpuAction(action);
         } catch (error) {
+          console.error('CPU action failed', action, error);
           const fallbackLabel = beforePhase === 'build' ? 'ending its turn' : 'ending its phase';
-          setReportMessage(`${getCpuThinkingLabel()} hit a snag and is ${fallbackLabel}.`);
-          if (isLocalMode()) {
-            applyLocalEndTurn();
-          } else {
-            ensureSocket().emit(currentGameState?.phase === 'build' ? 'end_turn' : 'end_phase');
-          }
+          forceCpuPhaseEnd(`${getCpuThinkingLabel()} hit a snag and is ${fallbackLabel}.`);
           return;
         }
 
@@ -17181,6 +17726,10 @@
           return;
         }
 
+        if (combatResolutionAnimationActive) {
+          return;
+        }
+
         cpuThinking = true;
         setReportMessage(`${getCpuThinkingLabel()} is thinking...`);
         cpuTurnTimer = window.setTimeout(() => {
@@ -17188,6 +17737,25 @@
           runCpuTurn();
         }, 500);
       }
+
+      // Safety net: if a CPU seat is active but nothing is scheduled, waiting on the
+      // server, or animating, restart its turn loop instead of leaving the game stuck.
+      window.setInterval(() => {
+        if (
+          !currentGameState ||
+          currentGameState.winner ||
+          cpuTurnTimer ||
+          onlineCpuFallbackTimer ||
+          combatResolutionAnimationActive ||
+          document.hidden ||
+          !getCpuControlledPlayers().includes(currentGameState.activePlayer) ||
+          Date.now() - lastGameStateAppliedAt < 4000
+        ) {
+          return;
+        }
+        lastGameStateAppliedAt = Date.now();
+        scheduleCpuTurnIfNeeded();
+      }, 2000);
 
       function canUnitEndOnTile(unit, state, row, col) {
         if (!currentConfig || !isWithinBounds(state, row, col)) {
@@ -19291,6 +19859,12 @@
             if (island?.isRocky) {
               tile.classList.add('rocky-island');
             }
+            if (island) {
+              const islandVariant = ((rowIndex * 7) + (colIndex * 13)) % 4;
+              if (islandVariant > 0) {
+                tile.classList.add(`island-v${islandVariant}`);
+              }
+            }
             if (state.objectiveMode === 'harbor_town' && harborSailboatWaterKeys.has(tileKey)) {
               tile.classList.add('harbor-town-water');
             }
@@ -19306,6 +19880,11 @@
             }
             if (island?.owner) {
               tile.classList.add(`owned-player-${island.owner}`);
+              // The ownership styles are keyed by team colour (owned-team-black, ...).
+              const ownerTeamClass = getTeamClass(island.owner);
+              if (ownerTeamClass) {
+                tile.classList.add(`owned-${ownerTeamClass}`);
+              }
             }
             if (isWorldMap && island) {
               tile.style.background = 'transparent';
@@ -19613,6 +20192,9 @@
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
               unitButton.dataset.unitId = unit.id;
+              if (unitsInTransit.has(unit.id)) {
+                unitButton.classList.add('in-transit');
+              }
               if (shouldShowZombieMistForUnit(state, unit)) {
                 unitButton.classList.add('zombie-aura');
               }
@@ -19689,16 +20271,18 @@
               const convoyShips = displayUnits.filter((unit) => !unit.isAircraft && getShipBadgePrefix(unit));
               const isThreeShipConvoy = convoyShips.length >= 3;
               const isThreeUnitStack = displayUnits.length >= 3;
-              const buttonSize = isThreeShipConvoy ? 20 : (isThreeUnitStack ? 22 : 28);
-              const iconSize = isThreeShipConvoy ? 16 : (isThreeUnitStack ? 18 : 24);
+              // Units use the whole tile (the coordinate label is an overlay), so stacks
+              // are laid out two-up and kept as large as the tile allows.
+              const buttonSize = isThreeUnitStack ? 30 : 31;
+              const iconSize = isThreeUnitStack ? 28 : 30;
               const unitsContainer = document.createElement('div');
               unitsContainer.style.display = 'grid';
-              unitsContainer.style.gridTemplateColumns = isThreeShipConvoy ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)';
-              unitsContainer.style.gridTemplateRows = isThreeShipConvoy ? '1fr' : (isThreeUnitStack ? 'repeat(2, minmax(0, 1fr))' : '1fr');
+              unitsContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
+              unitsContainer.style.gridTemplateRows = isThreeUnitStack ? 'repeat(2, minmax(0, 1fr))' : '1fr';
               unitsContainer.style.gap = '2px';
               unitsContainer.style.width = '100%';
               unitsContainer.style.height = '100%';
-              unitsContainer.style.padding = isThreeShipConvoy ? '1px' : '2px';
+              unitsContainer.style.padding = '1px';
               unitsContainer.style.alignContent = 'center';
               unitsContainer.style.justifyItems = 'center';
               unitsContainer.style.alignItems = 'center';
@@ -19709,6 +20293,9 @@
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
                 unitButton.dataset.unitId = unit.id;
+                if (unitsInTransit.has(unit.id)) {
+                  unitButton.classList.add('in-transit');
+                }
                 if (shouldShowZombieMistForUnit(state, unit)) {
                   unitButton.classList.add('zombie-aura');
                 }

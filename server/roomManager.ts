@@ -659,6 +659,10 @@ function isBuildPhaseMarineRaiderAction(unit: Unit | undefined): boolean {
 const roomMap = new Map<string, RoomRecord>();
 const roomPlayersMap = new Map<string, RoomPlayers>();
 const socketToRoom = new Map<string, string>();
+// Whether each connected client currently has the game visible (tab in front).
+const socketVisibility = new Map<string, boolean>();
+// Which connected client is running the CPU seats for each room.
+const cpuDriverSocketByRoom = new Map<string, string>();
 
 const NAVY_ROOM_NAMES = Object.freeze([
   'SEAL TEAM SIX',
@@ -1969,7 +1973,7 @@ function loadRoomForAction(
 
   const canControlActiveCpu =
     activeSeatMode === 'cpu' &&
-    loaded.players[1] === auth.userId;
+    (loaded.players[1] === auth.userId || cpuDriverSocketByRoom.get(roomId) === socket.id);
 
   if (loaded.players[activePlayer] !== auth.userId && !canControlActiveCpu) {
     emitGameError(socket, 'You are not an active player in this room.');
@@ -1991,6 +1995,75 @@ function findRoomBySocket(socketId: string): { roomId: string; room: RoomRecord 
   }
 
   return { roomId, room };
+}
+
+function getRoomCpuSeats(state: GameState): PlayerNumber[] {
+  return getConfiguredPlayersFromState(state).filter(
+    (playerNumber) => getSeatModeForPlayer(state, playerNumber) === 'cpu',
+  );
+}
+
+function getConnectedRoomSocketIds(room: RoomRecord): string[] {
+  const socketIds: string[] = [];
+  ([1, 2, 3, 4] as PlayerNumber[]).forEach((seat) => {
+    const socketId = room.sockets[seat];
+    if (socketId && !socketIds.includes(socketId)) {
+      socketIds.push(socketId);
+    }
+  });
+  return socketIds;
+}
+
+/**
+ * CPU seats are simulated in a player's browser. The host (player 1) drives them by
+ * default, but if the host disconnects or backgrounds the tab (browsers throttle or
+ * freeze hidden tabs), another connected, visible player takes over so co-op games
+ * never stall on a CPU turn. The current driver is kept while it stays connected and
+ * visible, to avoid flapping between clients.
+ */
+function chooseCpuDriverSocket(roomId: string, room: RoomRecord): string | null {
+  const connected = getConnectedRoomSocketIds(room);
+  if (connected.length === 0) {
+    return null;
+  }
+
+  const isVisible = (socketId: string) => socketVisibility.get(socketId) !== false;
+  const current = cpuDriverSocketByRoom.get(roomId);
+  if (current && connected.includes(current) && isVisible(current)) {
+    return current;
+  }
+
+  const hostSocketId = room.sockets[1];
+  if (hostSocketId && isVisible(hostSocketId)) {
+    return hostSocketId;
+  }
+
+  const visibleSocketId = connected.find(isVisible);
+  if (visibleSocketId) {
+    return visibleSocketId;
+  }
+
+  if (current && connected.includes(current)) {
+    return current;
+  }
+
+  return hostSocketId ?? connected[0];
+}
+
+function syncCpuDriver(io: SocketIOServer, roomId: string, room: RoomRecord): void {
+  const cpuSeats = getRoomCpuSeats(room.state);
+  const driverSocketId = cpuSeats.length > 0 ? chooseCpuDriverSocket(roomId, room) : null;
+  if (driverSocketId) {
+    cpuDriverSocketByRoom.set(roomId, driverSocketId);
+  } else {
+    cpuDriverSocketByRoom.delete(roomId);
+  }
+
+  getConnectedRoomSocketIds(room).forEach((socketId) => {
+    io.to(socketId).emit('cpu_driver', {
+      cpuPlayerNumbers: socketId === driverSocketId ? cpuSeats : [],
+    });
+  });
 }
 
 function emitRoomReady(io: SocketIOServer, roomId: string, room: RoomRecord): void {
@@ -2107,6 +2180,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         socketToRoom.set(socket.id, roomId);
         socket.join(roomId);
         emitRoomReady(io, roomId, room);
+        syncCpuDriver(io, roomId, room);
         if (initialStatus === 'active') {
           broadcastState(io, roomId, room.state, players);
         } else {
@@ -2147,6 +2221,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       socket.join(roomId);
 
       emitRoomReady(io, roomId, room);
+      syncCpuDriver(io, roomId, room);
 
       if (
         configuredPlayers.every((seat) =>
@@ -3370,7 +3445,20 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       socketToRoom.delete(socket.id);
+      socketVisibility.delete(socket.id);
       socket.leave(roomId);
+      if (cpuDriverSocketByRoom.get(roomId) === socket.id) {
+        cpuDriverSocketByRoom.delete(roomId);
+      }
+      syncCpuDriver(io, roomId, room);
+    });
+
+    socket.on('client_visibility', (payload: { visible?: unknown } | undefined) => {
+      socketVisibility.set(socket.id, payload?.visible !== false);
+      const located = findRoomBySocket(socket.id);
+      if (located) {
+        syncCpuDriver(io, located.roomId, located.room);
+      }
     });
   });
 }
