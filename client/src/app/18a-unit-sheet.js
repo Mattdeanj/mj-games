@@ -1,0 +1,125 @@
+/* ================================================================
+ * Unit sheet: a summary of the selected (or inspected) unit. On phones it
+ * is a bottom sheet that peeks above the action bar and swipes up to show
+ * the full unit guide.
+ * ================================================================ */
+const unitSheetElement = document.getElementById('unit-sheet');
+const unitSheetPeek = document.getElementById('unit-sheet-peek');
+const unitSheetSummary = document.getElementById('unit-sheet-summary');
+let unitSheetExpanded = false;
+
+function setUnitSheetExpanded(expanded) {
+  unitSheetExpanded = Boolean(expanded);
+  unitSheetElement?.classList.toggle('sheet-expanded', unitSheetExpanded);
+  unitSheetPeek?.setAttribute('aria-expanded', String(unitSheetExpanded));
+  document.body.classList.toggle('unit-sheet-open', unitSheetExpanded);
+}
+
+function getUnitSheetSubject(state) {
+  const selected = getSelectedUnit(state);
+  if (selected) return { unit: selected, kind: 'selected' };
+  const convoy = getSelectedConvoyUnits(state);
+  if (convoy?.length) return { convoy, kind: 'convoy' };
+  const inspectedId = threatPreviewUnitId || hoverThreatUnitId;
+  const inspected = inspectedId ? state.units.find((unit) => unit.id === inspectedId) : null;
+  if (inspected) return { unit: inspected, kind: 'enemy' };
+  return null;
+}
+
+function renderUnitSheetStat(label, value, extraClass = '') {
+  return `<span class="sheet-stat ${extraClass}"><small>${label}</small><b>${value}</b></span>`;
+}
+
+function renderUnitSheet(state) {
+  if (!unitSheetSummary || !state) return;
+  const subject = getUnitSheetSubject(state);
+  unitSheetElement?.classList.toggle('sheet-has-subject', Boolean(subject));
+  if (!subject) {
+    unitSheetSummary.innerHTML = `<div class="sheet-empty"><strong>Unit guide</strong><span>Tap a unit for details · swipe up for every unit's stats</span></div>`;
+    return;
+  }
+  if (subject.kind === 'convoy') {
+    const units = subject.convoy;
+    const totalHp = units.reduce((sum, unit) => sum + unit.hp, 0);
+    const icons = units.slice(0, 5).map((unit) => {
+      const src = getUnitIconPath(unit.type, unit.owner);
+      return src ? `<img src="${src}" alt="" />` : '';
+    }).join('');
+    unitSheetSummary.innerHTML = `<div class="sheet-row">
+      <div class="sheet-icons">${icons}</div>
+      <div class="sheet-name"><strong>Convoy · ${units.length} units</strong><span>${totalHp} HP total</span></div>
+    </div>`;
+    return;
+  }
+  const { unit, kind } = subject;
+  const rule = currentUnitRules?.[unit.type] || {};
+  const label = UNIT_LABELS[unit.type] || unit.type;
+  const src = getUnitIconPath(unit.type, unit.owner);
+  const maxHp = unit.maxHp || unit.hp;
+  const pips = Array.from({ length: Math.min(maxHp, 12) }, (_, index) => `<i class="${index < unit.hp ? 'on' : ''}"></i>`).join('');
+  const allowance = getMovementAllowance(unit);
+  const moveLeft = typeof unit.remainingMove === 'number' ? unit.remainingMove : (unit.movedThisTurn ? 0 : allowance);
+  const range = getMaxAttackRange(unit, state);
+  const dice = getUnitAttackDice(unit, null, state);
+  const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
+  const status = kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit);
+  unitSheetSummary.innerHTML = `<div class="sheet-row">
+    ${src ? `<img class="sheet-icon" src="${src}" alt="" />` : ''}
+    <div class="sheet-name">
+      <strong>${label}</strong>
+      <span>${status}${weapons ? ` · ${weapons}` : ''}</span>
+    </div>
+    <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
+  </div>
+  <div class="sheet-stats">
+    ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
+    ${renderUnitSheetStat('Range', range || '—')}
+    ${renderUnitSheetStat('Attack', dice ? `${dice}d` : '—')}
+    ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d` : '—')}
+  </div>`;
+}
+
+// Swipe (or tap) the peek bar to open and close the sheet.
+let unitSheetDrag = null;
+unitSheetPeek?.addEventListener('pointerdown', (event) => {
+  unitSheetDrag = { y: event.clientY, moved: false, id: event.pointerId };
+  try { unitSheetPeek.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+});
+unitSheetPeek?.addEventListener('pointermove', (event) => {
+  if (!unitSheetDrag || unitSheetDrag.id !== event.pointerId) return;
+  if (Math.abs(event.clientY - unitSheetDrag.y) > 8) unitSheetDrag.moved = true;
+});
+unitSheetPeek?.addEventListener('pointerup', (event) => {
+  if (!unitSheetDrag) return;
+  const dy = event.clientY - unitSheetDrag.y;
+  const drag = unitSheetDrag;
+  unitSheetDrag = null;
+  if (!drag.moved) {
+    setUnitSheetExpanded(!unitSheetExpanded);
+  } else if (dy < -24) {
+    setUnitSheetExpanded(true);
+  } else if (dy > 24) {
+    setUnitSheetExpanded(false);
+  }
+});
+unitSheetPeek?.addEventListener('pointercancel', () => {
+  unitSheetDrag = null;
+});
+unitSheetPeek?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    setUnitSheetExpanded(!unitSheetExpanded);
+  }
+});
+// Touching the board closes an open sheet so it never hides the action.
+boardGrid?.addEventListener('pointerdown', () => {
+  if (unitSheetExpanded) setUnitSheetExpanded(false);
+});
+
+// Keep the sheet sitting right on top of the action bar, whatever its height.
+const unitSheetActionBar = document.querySelector('.actions-grid');
+if (unitSheetActionBar && 'ResizeObserver' in window) {
+  new ResizeObserver(() => {
+    document.body.style.setProperty('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
+  }).observe(unitSheetActionBar);
+}

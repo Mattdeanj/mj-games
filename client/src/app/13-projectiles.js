@@ -1,0 +1,298 @@
+/** Keyframes for a missile that climbs, cruises, and dives onto its target. */
+function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
+  const frames = [];
+  const steps = 10;
+  let previousAngle = null;
+  for (let index = 0; index <= steps; index += 1) {
+    const t = index / steps;
+    const lift = Math.sin(Math.PI * t) * arcHeight;
+    const dx = x1 - x0;
+    const dy = (y1 - y0) - Math.cos(Math.PI * t) * Math.PI * arcHeight;
+    let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (previousAngle !== null) {
+      while (angle - previousAngle > 180) angle -= 360;
+      while (angle - previousAngle < -180) angle += 360;
+    }
+    previousAngle = angle;
+    const scale = 1 + Math.sin(Math.PI * t) * 0.3;
+    frames.push({
+      left: `${x0 + dx * t}px`,
+      top: `${y0 + (y1 - y0) * t - lift}px`,
+      transform: `translate(-50%, -50%) rotate(${angle}deg) scale(${scale})`,
+      offset: t,
+    });
+  }
+  return frames;
+}
+
+function canViewerSeeProjectileAnimation(state, projectile) {
+  if (!projectile || !state) {
+    return false;
+  }
+
+  if (!isFogWeather(state)) {
+    return true;
+  }
+
+  const viewerPlayers = getVisibilityPerspectivePlayers(state);
+  if (!viewerPlayers.length) {
+    return false;
+  }
+
+  return viewerPlayers.some((playerNumber) =>
+    areOwnersAllied(state, playerNumber, projectile.attackerOwner) ||
+    areOwnersAllied(state, playerNumber, projectile.targetOwner),
+  );
+}
+
+function getProjectileSvgDataUri(type) {
+  const svgMarkupByType = {
+    sm6: `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 32">
+        <defs>
+          <linearGradient id="sm6Body" x1="0" x2="1">
+            <stop offset="0%" stop-color="#495563"/>
+            <stop offset="58%" stop-color="#d6dde3"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+        </defs>
+        <g>
+          <rect x="14" y="11" width="78" height="10" rx="5" fill="url(#sm6Body)"/>
+          <polygon points="92,11 114,16 92,21" fill="#f8fbff"/>
+          <polygon points="8,16 16,10 16,22" fill="#7f8a96"/>
+          <polygon points="28,10 39,4 39,10" fill="#8e99a5"/>
+          <polygon points="28,22 39,28 39,22" fill="#8e99a5"/>
+          <polygon points="70,9 82,3 82,10" fill="#bac3cb"/>
+          <polygon points="70,23 82,29 82,22" fill="#bac3cb"/>
+          <rect x="42" y="12.5" width="8" height="7" rx="1.5" fill="#9aa5af" opacity="0.85"/>
+        </g>
+      </svg>`,
+    agm: `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 38">
+        <defs>
+          <linearGradient id="agmBody" x1="0" x2="1">
+            <stop offset="0%" stop-color="#444f5c"/>
+            <stop offset="62%" stop-color="#d9e0e6"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+        </defs>
+        <g>
+          <rect x="16" y="14" width="52" height="10" rx="5" fill="url(#agmBody)"/>
+          <polygon points="68,14 88,19 68,24" fill="#f8fbff"/>
+          <polygon points="11,19 18,13 18,25" fill="#7e8995"/>
+          <polygon points="32,14 48,4 48,14" fill="#8f9aa6"/>
+          <polygon points="32,24 48,34 48,24" fill="#8f9aa6"/>
+          <polygon points="58,13 68,8 68,14" fill="#bcc4cc"/>
+          <polygon points="58,25 68,30 68,24" fill="#bcc4cc"/>
+        </g>
+      </svg>`,
+  };
+
+  const markup = svgMarkupByType[type];
+  if (!markup) {
+    return '';
+  }
+
+  return `data:image/svg+xml;utf8,${encodeURIComponent(markup.trim())}`;
+}
+
+function createProjectileSprite(type, angleDegrees) {
+  const sprite = document.createElement('div');
+  sprite.className = `projectile-sprite projectile-sprite-${type}`;
+  sprite.style.setProperty('--projectile-angle', `${angleDegrees}deg`);
+
+  if (type === 'torpedo' || type === 'tomahawk' || type === 'sm6' || type === 'agm') {
+    const icon = document.createElement('img');
+    icon.className = 'projectile-icon';
+    if (type === 'torpedo') {
+      icon.src = SPECIAL_WEAPON_ICON_PATHS.torpedo;
+      icon.alt = 'Torpedo';
+    } else if (type === 'tomahawk') {
+      icon.src = SPECIAL_WEAPON_ICON_PATHS.tomahawk;
+      icon.alt = 'Tomahawk missile';
+    } else if (type === 'sm6') {
+      icon.src = getProjectileSvgDataUri('sm6');
+      icon.alt = 'SM-6 missile';
+    } else {
+      icon.src = getProjectileSvgDataUri('agm');
+      icon.alt = 'AGM-65 missile';
+    }
+    sprite.append(icon);
+  } else if (type === 'bullets') {
+    const burst = document.createElement('div');
+    burst.className = 'projectile-bullet-burst';
+    const tracer = document.createElement('span');
+    tracer.className = 'projectile-bullet-tracer';
+    burst.append(tracer);
+    sprite.append(burst);
+  }
+
+  if (type === 'torpedo') {
+    const bubbles = document.createElement('div');
+    bubbles.className = 'projectile-bubble-trail';
+    sprite.append(bubbles);
+  } else if (type === 'tomahawk' || type === 'sm6' || type === 'agm') {
+    const smoke = document.createElement('div');
+    smoke.className = 'projectile-smoke-trail';
+    const flame = document.createElement('div');
+    flame.className = 'projectile-flame-trail';
+    sprite.append(smoke, flame);
+  }
+
+  return sprite;
+}
+
+function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpact = null) {
+  if (!boardGrid) {
+    onImpact?.();
+    triggerHitEffects(delayedHitEffects);
+    return;
+  }
+
+  const visibleProjectiles = (projectiles || []).filter((projectile) => canViewerSeeProjectileAnimation(currentGameState, projectile));
+  if (visibleProjectiles.length === 0) {
+    onImpact?.();
+    triggerHitEffects(delayedHitEffects);
+    return;
+  }
+
+  const layer = document.createElement('div');
+  layer.className = 'board-travel-layer board-overlay';
+  boardGrid.append(layer);
+
+  let activeAnimations = 0;
+  let longestDuration = 0;
+  const cleanup = () => {
+    if (layer.isConnected) {
+      layer.remove();
+    }
+  };
+
+  visibleProjectiles.forEach((projectile) => {
+    const startCenter = getBoardTileCenter(projectile.attackerRow, projectile.attackerCol);
+    const endCenter = getBoardTileCenter(projectile.targetRow, projectile.targetCol);
+    if (!startCenter || !endCenter) {
+      return;
+    }
+
+    const deltaX = endCenter.left - startCenter.left;
+    const deltaY = endCenter.top - startCenter.top;
+    const angleDegrees = (Math.atan2(deltaY, deltaX) * 180) / Math.PI;
+    const sequenceIndex = Number.isFinite(projectile.sequenceIndex) ? projectile.sequenceIndex : 0;
+    const sequenceCount = Number.isFinite(projectile.sequenceCount) ? projectile.sequenceCount : 1;
+    const spreadScale = 11;
+    const lateralOffset = projectile.type === 'bullets'
+      ? 0
+      : sequenceCount > 1
+        ? (sequenceIndex - ((sequenceCount - 1) / 2)) * spreadScale
+        : 0;
+    const pathLength = Math.hypot(deltaX, deltaY) || 1;
+    const normalX = -deltaY / pathLength;
+    const normalY = deltaX / pathLength;
+    const startLeft = startCenter.left + (normalX * lateralOffset);
+    const startTop = startCenter.top + (normalY * lateralOffset);
+    const missOffset = projectile.missed
+      ? (sequenceIndex % 2 === 0 ? 30 : -30)
+      : 0;
+    const endLeft = endCenter.left + (normalX * (lateralOffset + missOffset));
+    const endTop = endCenter.top + (normalY * (lateralOffset + missOffset));
+    const travelDistance = Math.abs(projectile.attackerRow - projectile.targetRow) + Math.abs(projectile.attackerCol - projectile.targetCol);
+    const duration = projectile.type === 'torpedo'
+      ? Math.max(900, travelDistance * 380)
+      : projectile.type === 'tomahawk'
+        ? Math.max(980, travelDistance * 340)
+        : projectile.type === 'sm6'
+          ? Math.max(820, travelDistance * 300)
+          : projectile.type === 'agm'
+            ? Math.max(740, travelDistance * 270)
+            : Math.max(420, travelDistance * 180);
+    const delay = projectile.type === 'bullets'
+      ? sequenceIndex * 75
+      : Math.min(180, sequenceIndex * 70);
+    longestDuration = Math.max(longestDuration, duration + delay);
+
+    const sprite = createProjectileSprite(projectile.type, angleDegrees);
+    layer.append(sprite);
+    activeAnimations += 1;
+
+    const isMissile = projectile.type === 'tomahawk' || projectile.type === 'sm6' || projectile.type === 'agm';
+    const arcHeight = projectile.type === 'agm'
+      ? Math.min(34, 10 + pathLength * 0.12)
+      : Math.min(76, 18 + pathLength * 0.22);
+    const keyframes = isMissile && !prefersReducedMotion()
+      ? buildMissileArcKeyframes(startLeft, startTop, endLeft, endTop, arcHeight)
+      : [
+        { left: `${startLeft}px`, top: `${startTop}px`, transform: `translate(-50%, -50%) rotate(${angleDegrees}deg)`, offset: 0 },
+        { left: `${endLeft}px`, top: `${endTop}px`, transform: `translate(-50%, -50%) rotate(${angleDegrees}deg)`, offset: 1 },
+      ];
+    sprite.style.opacity = '0';
+    const animation = sprite.animate(keyframes, {
+      duration,
+      delay,
+      easing: isMissile ? 'cubic-bezier(0.45, 0, 0.7, 1)' : projectile.type === 'torpedo' ? 'cubic-bezier(0.3, 0, 0.6, 1)' : 'linear',
+      fill: 'both',
+    });
+    sprite.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'forwards' });
+
+    // Recoil on the shooter and a jolt on the target when the shot connects.
+    if (!prefersReducedMotion() && (sequenceIndex === 0 || projectile.type !== 'bullets')) {
+      const unitDistance = Math.hypot(deltaX, deltaY) || 1;
+      const recoilX = (-deltaX / unitDistance) * 4;
+      const recoilY = (-deltaY / unitDistance) * 4;
+      boardGrid.querySelector(`.tile[data-tile-row="${projectile.attackerRow}"][data-tile-col="${projectile.attackerCol}"] .tile-unit-area`)?.animate(
+        [{ transform: 'translate(0, 0)' }, { transform: `translate(${recoilX}px, ${recoilY}px)`, offset: 0.2 }, { transform: 'translate(0, 0)' }],
+        { duration: 320, delay, easing: 'ease-out' },
+      );
+      if (!projectile.missed) {
+        boardGrid.querySelector(`.tile[data-tile-row="${projectile.targetRow}"][data-tile-col="${projectile.targetCol}"] .tile-unit-area`)?.animate(
+          [
+            { transform: 'translate(0, 0)', filter: 'none' },
+            { transform: 'translate(-3px, 1px)', filter: 'brightness(1.8) sepia(1) saturate(4) hue-rotate(-30deg)', offset: 0.15 },
+            { transform: 'translate(3px, -1px)', offset: 0.35 },
+            { transform: 'translate(-2px, 0)', offset: 0.6 },
+            { transform: 'translate(0, 0)', filter: 'none' },
+          ],
+          { duration: 420, delay: delay + duration - 20, easing: 'ease-out' },
+        );
+      }
+    }
+
+    // Launch flash at the shooter, impact flash or splash where the shot lands.
+    const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : 'fx-muzzle';
+    if (sequenceIndex === 0 || projectile.type !== 'bullets') {
+      spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
+    }
+    if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
+      const impactClass = projectile.missed
+        ? 'fx-splash'
+        : projectile.type === 'bullets' ? 'fx-impact-small' : 'fx-impact';
+      spawnBoardFx(impactClass, endLeft, endTop, delay + duration - 20, angleDegrees, 1200);
+    }
+
+    const finish = () => {
+      sprite.remove();
+      activeAnimations -= 1;
+      if (activeAnimations <= 0) {
+        cleanup();
+      }
+    };
+
+    animation.addEventListener('finish', finish, { once: true });
+    animation.addEventListener('cancel', finish, { once: true });
+  });
+
+  if (activeAnimations <= 0) {
+    cleanup();
+    onImpact?.();
+    triggerHitEffects(delayedHitEffects);
+    return;
+  }
+
+  const impactTimer = window.setTimeout(() => {
+    projectileImpactTimers.delete(impactTimer);
+    onImpact?.();
+    triggerHitEffects(delayedHitEffects);
+  }, longestDuration + 40);
+  projectileImpactTimers.add(impactTimer);
+}
+

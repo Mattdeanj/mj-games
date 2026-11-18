@@ -1,0 +1,268 @@
+function renderCaptureActions(state) {
+  const selectedUnit = getSelectedUnit(state);
+  const capturableIslands = getCapturableIslandsForUnit(selectedUnit, state);
+  const loadableSeal = getLoadableSealForUnit(selectedUnit, state);
+  const boardableTransports = getBoardableTransportsForSeal(selectedUnit, state);
+  const sealTargets = getSealDeploymentTargetsForUnit(selectedUnit, state);
+  const torpedoTargets = getTorpedoTargetsForUnit(selectedUnit, state);
+  const tomahawkTargets = getTomahawkTargetsForUnit(selectedUnit, state);
+  const mineTargets = getMinePlacementTilesForUnit(selectedUnit, state);
+  const battleshipUnitTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.unit);
+  const battleshipVerticalTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.vertical);
+  const battleshipHorizontalTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.horizontal);
+  const battleshipConvoyTargets = getBattleshipUnitTargetsForMode(selectedUnit, state, BATTLESHIP_ATTACK_MODES.convoy);
+  const focusedCapturableIsland = focusedTile
+    ? capturableIslands.find((island) => islandContainsCell(island, focusedTile.row, focusedTile.col))
+    : null;
+  currentCaptureTarget = focusedCapturableIsland || capturableIslands[0] || null;
+  currentContextAction = null;
+
+  if (!canInteract(state) || state.phase !== 'action') {
+    captureActionList.replaceChildren();
+    captureActionList.classList.add('hidden');
+    currentCaptureTarget = null;
+    currentContextAction = null;
+    captureActionButton.disabled = true;
+    captureActionButton.textContent = 'Action';
+    captureActionButton.classList.add('hidden');
+    captureInlineTarget.textContent = 'Select an amphibious unit to capture an island or a transport carrying a SEAL Team to load or deploy it.';
+    captureInlinePanel.classList.remove('visible');
+    return;
+  }
+
+  captureActionList.replaceChildren();
+  captureActionList.classList.add('hidden');
+
+  const actionOptions = [];
+
+  if (boardableTransports.length > 0) {
+    boardableTransports.forEach((transport) => {
+      actionOptions.push({
+        type: 'board_seal',
+        transportId: transport.id,
+        label: `Board on ${UNIT_LABELS[transport.type] || transport.type}`,
+        description: 'This SEAL Team can board a friendly transport on the same tile right now.',
+      });
+    });
+  }
+
+  if (loadableSeal) {
+    actionOptions.push({
+      type: 'load_seal',
+      actorId: selectedUnit.id,
+      label: 'Load SEAL Team',
+      description: 'This transport is on the same tile as a friendly SEAL Team and can pick it up now.',
+    });
+  }
+
+  sealTargets.forEach((target) => {
+    actionOptions.push({
+      type: 'deploy_seal',
+      actorId: selectedUnit.id,
+      row: target.row,
+      col: target.col,
+      label: `Deploy SEAL on ${getSealTargetLabel(target, state)}`,
+      description: 'This SEAL Team can take over an adjacent destroyer, amphibious assault ship, tower, harbor, or enemy island and is consumed when it succeeds.',
+    });
+  });
+
+  if (selectedUnit?.type === 'submarine' && !selectedUnit.attackedThisTurn && !selectedUnit.carryingFlagOwner) {
+    actionOptions.push({
+      type: selectedUnit.submerged ? 'resurface_submarine' : 'submerge_submarine',
+      actorId: selectedUnit.id,
+      label: selectedUnit.submerged ? 'Resurface' : 'Submerge',
+      description: selectedUnit.submerged
+        ? 'Resurface this submarine. It gives up its normal attack this turn but can still move and use torpedoes on later turns.'
+        : 'Submerge this submarine. It gives up its normal attack this turn but becomes untargetable except by torpedoes until it resurfaces.',
+    });
+  }
+
+  if (selectedUnit?.type === 'helicopter' && getAircraftActionsUsed(selectedUnit) < 2) {
+    if (selectedUnit.dockedOnCarrierId) {
+      actionOptions.push({
+        type: 'take_off_helicopter',
+        actorId: selectedUnit.id,
+        label: 'Take Off',
+        description: 'Launch this helicopter from its ship and hover on the same tile with its movement still available.',
+      });
+    } else {
+      const helicopterLandingHost = getAvailableFriendlyCarrierForAircraft(
+        state,
+        selectedUnit,
+        selectedUnit.row,
+        selectedUnit.col,
+      );
+      if (helicopterLandingHost) {
+        actionOptions.push({
+          type: 'land_helicopter',
+          actorId: selectedUnit.id,
+          label: `Land on ${UNIT_LABELS[helicopterLandingHost.type] || helicopterLandingHost.type}`,
+          description: 'Land this hovering helicopter on the compatible friendly ship sharing its tile.',
+        });
+      }
+    }
+  }
+
+  if (torpedoTargets.length > 0) {
+    actionOptions.push({
+      type: 'fire_torpedo',
+      actorId: selectedUnit.id,
+      label: 'Use Torpedo',
+      description: 'Select torpedo targeting, then click an enemy ship to fire a straight-line 2-damage shot.',
+    });
+  }
+
+  if (tomahawkTargets.length > 0) {
+    actionOptions.push({
+      type: 'fire_tomahawk',
+      actorId: selectedUnit.id,
+      label: 'Use Tomahawk',
+      description: 'Select Tomahawk targeting, then click an enemy ship or land target to fire a 2-damage strike.',
+    });
+  }
+
+  if (mineTargets.length > 0) {
+    actionOptions.push({
+      type: 'place_mine',
+      actorId: selectedUnit.id,
+      label: 'Place Mine',
+      description: 'Select mine placement, then click an adjacent water tile to drop it.',
+    });
+  }
+
+  if (battleshipUnitTargets.length > 0) {
+    actionOptions.push({
+      type: BATTLESHIP_ATTACK_MODES.unit,
+      actorId: selectedUnit.id,
+      label: 'Unit Target',
+      description: 'Select one enemy unit to take all 3 battleship attack dice.',
+    });
+  }
+
+  if (battleshipVerticalTargets.length > 0) {
+    actionOptions.push({
+      type: BATTLESHIP_ATTACK_MODES.vertical,
+      actorId: selectedUnit.id,
+      label: 'Vertical Target',
+      description: 'Select a target to roll 1 die on it and 1 die on a random eligible unit directly above and below.',
+    });
+  }
+
+  if (battleshipHorizontalTargets.length > 0) {
+    actionOptions.push({
+      type: BATTLESHIP_ATTACK_MODES.horizontal,
+      actorId: selectedUnit.id,
+      label: 'Horizontal Target',
+      description: 'Select a target to roll 1 die on it and 1 die on a random eligible unit directly left and right.',
+    });
+  }
+
+  if (battleshipConvoyTargets.length > 0) {
+    actionOptions.push({
+      type: BATTLESHIP_ATTACK_MODES.convoy,
+      actorId: selectedUnit.id,
+      label: 'Convoy Target',
+      description: 'Select a stacked enemy tile to spread 1 die across up to 3 eligible units on that tile.',
+    });
+  }
+
+  if (capturableIslands.length > 0 && currentCaptureTarget) {
+    const islandLabel = currentCaptureTarget.territoryName || formatBoardCoordinateLabel(currentCaptureTarget.row, currentCaptureTarget.col);
+    actionOptions.push({
+      type: 'capture_island',
+      row: currentCaptureTarget.row,
+      col: currentCaptureTarget.col,
+      label: `Capture ${islandLabel}`,
+      description: capturableIslands.length > 1
+        ? 'Multiple islands are in range. The focused island is used first, otherwise the first available target is captured.'
+        : 'Capture builds a harbor immediately and costs 2 materials.',
+    });
+  }
+
+  if (actionOptions.length === 0) {
+    currentCaptureTarget = null;
+    currentContextAction = null;
+    captureActionButton.disabled = true;
+    captureActionButton.textContent = 'Action';
+    captureActionButton.classList.add('hidden');
+    captureInlineTarget.textContent = pendingSpecialWeaponAction
+      ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
+      : 'Select an amphibious ship, SEAL transport, special-weapon ship, or battleship to use a special action.';
+    captureInlinePanel.classList.remove('visible');
+    return;
+  }
+
+  if (actionOptions.length === 1) {
+    currentContextAction = actionOptions[0];
+    captureActionButton.disabled = false;
+    captureActionButton.textContent = actionOptions[0].label;
+    captureActionButton.classList.remove('hidden');
+    captureInlineTarget.textContent = actionOptions[0].description;
+    captureInlinePanel.classList.add('visible');
+    return;
+  }
+
+  actionOptions.forEach((action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      if (
+        action.type === 'fire_torpedo' ||
+        action.type === 'fire_tomahawk' ||
+        action.type === 'place_mine' ||
+        action.type === BATTLESHIP_ATTACK_MODES.unit ||
+        action.type === BATTLESHIP_ATTACK_MODES.vertical ||
+        action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
+        action.type === BATTLESHIP_ATTACK_MODES.convoy
+      ) {
+        setPendingSpecialWeaponAction(action);
+        return;
+      }
+      executeContextAction(action);
+    });
+    captureActionList.append(button);
+  });
+
+  captureActionList.classList.remove('hidden');
+  captureActionButton.classList.add('hidden');
+  captureActionButton.disabled = true;
+  captureInlineTarget.textContent = pendingSpecialWeaponAction
+    ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
+    : 'Choose which special action to use.';
+  captureInlinePanel.classList.add('visible');
+}
+
+let currentBoardTileSize = 72;
+let boardZoomLevel = 1; // phones: 1 = whole board fits the screen; pinch to raise
+const BOARD_MAX_TILE_SIZE = 96;
+
+function isPhoneLayout() {
+  return window.innerWidth <= 720;
+}
+
+/** Tile size, gap and padding that fit the board to the screen. */
+function computeBoardMetrics(gridSize, isWorldMap) {
+  const phone = isPhoneLayout();
+  const gap = isWorldMap ? 0 : 1;
+  const padding = isWorldMap ? 6 : (phone ? 6 : 14);
+  const sideMargin = phone ? 8 : 24;
+  const available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
+  const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
+  let tileSize = Math.max(20, Math.min(72, fitted));
+  if (phone && boardZoomLevel > 1) {
+    tileSize = Math.min(BOARD_MAX_TILE_SIZE, Math.round(tileSize * boardZoomLevel));
+  }
+  return { tileSize, gap, padding };
+}
+
+let boardResizeTimer = null;
+window.addEventListener('resize', () => {
+  window.clearTimeout(boardResizeTimer);
+  boardResizeTimer = window.setTimeout(() => {
+    if (currentGameState && document.body.dataset.screen === 'game') {
+      renderGame(currentGameState);
+    }
+  }, 150);
+});
+

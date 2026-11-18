@@ -1,0 +1,1081 @@
+function startLocalGame(restoredGame, settings = gameSetupSettings) {
+  resetGameSessionState();
+  const requestedSettings = normalizeGameSetupSettings(restoredGame?.settings || settings);
+  const normalizedSettings = normalizeGameSetupSettings({
+    ...requestedSettings,
+    seatModes: getEffectiveLocalSeatModes(requestedSettings),
+  });
+  const localSeatModes = getEffectiveLocalSeatModes(normalizedSettings);
+  gameSetupSettings = normalizedSettings;
+  currentRoomId = normalizeRoomName(restoredGame?.id) || generateLocalRoomId();
+  if (!currentRoomId) {
+    showToast('All Navy room names are currently in use. End one of your saved games before starting another.');
+    showScreen(authToken ? 'lobby' : 'login');
+    return false;
+  }
+  localExitScreen = restoredGame?.localExitScreen || (authToken ? 'lobby' : 'login');
+  setGameMode('local');
+  localOpponentType = restoredGame?.localOpponentType || normalizedSettings.opponentType || 'human';
+  localCpuDifficulty = restoredGame?.localCpuDifficulty || normalizedSettings.cpuDifficulty || 'medium';
+  localControlledPlayerNumbers = getLocalPlayerNumbers(normalizedSettings).filter(
+    (playerNumber) => localSeatModes[playerNumber] !== 'cpu',
+  );
+  localCpuPlayerNumbers = getLocalPlayerNumbers(normalizedSettings).filter(
+    (playerNumber) => localSeatModes[playerNumber] === 'cpu',
+  );
+  localPlayerNumber =
+    restoredGame?.localPlayerNumber && localControlledPlayerNumbers.includes(restoredGame.localPlayerNumber)
+      ? restoredGame.localPlayerNumber
+      : (localControlledPlayerNumbers[0] || localCpuPlayerNumbers[0] || 1);
+  currentPlayerNames =
+    restoredGame?.currentPlayerNames || getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty, normalizedSettings);
+  restoreAutoAttackTargets(restoredGame?.autoAttackTargets);
+  showScreen('game');
+  applyGameState(
+    restoredGame?.state ? cloneGameState(restoredGame.state) : createInitialLocalGameState(normalizedSettings),
+    currentPlayerNames,
+  );
+  scrollGameViewToBoard();
+  showToast(restoredGame ? `Restored ${currentRoomId}.` : `Started ${currentRoomId}.`);
+  return true;
+}
+
+function restoreLocalGame(roomId) {
+  const normalizedRoomId = normalizeRoomName(roomId);
+  if (!normalizedRoomId) {
+    return false;
+  }
+
+  const savedGame = getSavedLocalGames().find((game) => normalizeRoomName(game.id) === normalizedRoomId);
+  if (!savedGame?.state) {
+    removeSavedLocalGame(normalizedRoomId);
+    return false;
+  }
+
+  return Boolean(startLocalGame({
+    id: savedGame.id,
+    state: savedGame.state,
+    settings: savedGame.settings,
+    localPlayerNumber: savedGame.localPlayerNumber,
+    currentPlayerNames: savedGame.currentPlayerNames,
+    localExitScreen: savedGame.localExitScreen,
+    localOpponentType: savedGame.localOpponentType,
+    localCpuDifficulty: savedGame.localCpuDifficulty,
+  }));
+}
+
+function setAccountPill() {
+  if (authUsername) {
+    accountPill.textContent = authUsername;
+    accountPill.classList.add('visible');
+  } else {
+    accountPill.textContent = '';
+    accountPill.classList.remove('visible');
+  }
+
+  syncExitControls();
+}
+
+function setAuthError(message) {
+  authError.textContent = message || '';
+}
+
+function showToast(message) {
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+  }
+
+  toastBanner.textContent = message;
+  toastBanner.classList.add('visible');
+
+  toastTimer = window.setTimeout(() => {
+    toastBanner.classList.remove('visible');
+    toastBanner.textContent = '';
+  }, 3000);
+}
+
+function setConnectionBanner(message) {
+  connectionBanner.textContent = message || '';
+  connectionBanner.classList.toggle('visible', Boolean(message));
+}
+
+function setPlayerLeftBanner(message) {
+  playerLeftBanner.textContent = message || '';
+  playerLeftBanner.classList.toggle('visible', Boolean(message));
+}
+
+function getPlayerDisplayName(playerNumber) {
+  return currentPlayerNames[playerNumber] || `Player ${playerNumber}`;
+}
+
+function getPossessiveName(name) {
+  return name.endsWith('s') ? `${name}'` : `${name}'s`;
+}
+
+function formatLogEntries(entries) {
+  let attackContext = null;
+
+  return entries.map((entry) => {
+    const moveMatch = entry.match(
+      /^Player (\d) (\w+) moved from \((\d+), (\d+)\) to \((\d+), (\d+)\)\.$/,
+    );
+    if (moveMatch) {
+      return `${getPlayerDisplayName(Number(moveMatch[1]))} moved ${UNIT_LABELS[moveMatch[2]] || moveMatch[2]} from ${moveMatch[3]},${moveMatch[4]} to ${moveMatch[5]},${moveMatch[6]}.`;
+    }
+
+    const attackStartMatch = entry.match(
+      /^Player (\d) attacks Player (\d) (\w+) with (\d+) (?:dice|dies|die)\.$/,
+    );
+    if (attackStartMatch) {
+      attackContext = {
+        attacker: Number(attackStartMatch[1]),
+        defender: Number(attackStartMatch[2]),
+        defenderType: attackStartMatch[3],
+      };
+      return `${getPlayerDisplayName(Number(attackStartMatch[1]))} attacked ${getPossessiveName(getPlayerDisplayName(Number(attackStartMatch[2])))} ${UNIT_LABELS[attackStartMatch[3]] || attackStartMatch[3]}.`;
+    }
+
+    const attackRollMatch = entry.match(/^Attack roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/);
+    if (attackRollMatch && attackContext) {
+      return `${getPlayerDisplayName(attackContext.attacker)} rolled a ${attackRollMatch[3]}${attackRollMatch[2] === 'hit' ? ' for a hit.' : '.'}`;
+    }
+
+    const damageMatch = entry.match(
+      /^Player (\d) (\w+) attacked Player (\d) (\w+) for (\d+) damage\.$/,
+    );
+    if (damageMatch) {
+      return `${getPossessiveName(getPlayerDisplayName(Number(damageMatch[1])))} ${UNIT_LABELS[damageMatch[2]] || damageMatch[2]} hit ${getPossessiveName(getPlayerDisplayName(Number(damageMatch[3])))} ${UNIT_LABELS[damageMatch[4]] || damageMatch[4]} for ${damageMatch[5]} damage.`;
+    }
+
+    const destroyMatch = entry.match(/^Player (\d) (\w+) was destroyed(?: by counterattack| by tower)?\.$/);
+    if (destroyMatch) {
+      return `${getPossessiveName(getPlayerDisplayName(Number(destroyMatch[1])))} ${UNIT_LABELS[destroyMatch[2]] || destroyMatch[2]} was destroyed.`;
+    }
+
+    const counterRollMatch = entry.match(/^Counterattack roll: (hit|miss) \((0?\.\d+)\)\.$/);
+    if (counterRollMatch && attackContext) {
+      return `${getPlayerDisplayName(attackContext.defender)} rolled a ${counterRollMatch[2]} on counterattack${counterRollMatch[1] === 'hit' ? ' for a hit.' : '.'}`;
+    }
+
+    const counterHitMatch = entry.match(
+      /^Counterattack: Player (\d) (\w+) hit Player (\d) (\w+) for (\d+) damage\.$/,
+    );
+    if (counterHitMatch) {
+      return `${getPossessiveName(getPlayerDisplayName(Number(counterHitMatch[1])))} ${UNIT_LABELS[counterHitMatch[2]] || counterHitMatch[2]} hit ${getPossessiveName(getPlayerDisplayName(Number(counterHitMatch[3])))} ${UNIT_LABELS[counterHitMatch[4]] || counterHitMatch[4]} for ${counterHitMatch[5]} damage.`;
+    }
+
+    const builtMatch = entry.match(/^Player (\d) built (\w+) at shipyard \((\d+), (\d+)\)\.$/);
+    if (builtMatch) {
+      return `${getPlayerDisplayName(Number(builtMatch[1]))} built ${UNIT_LABELS[builtMatch[2]] || builtMatch[2]} at shipyard ${builtMatch[3]},${builtMatch[4]}.`;
+    }
+
+    const torpedoLoadMatch = entry.match(/^Player (\d) loaded a torpedo onto (\w+) at shipyard \((\d+), (\d+)\)\.$/);
+    if (torpedoLoadMatch) {
+      return `${getPlayerDisplayName(Number(torpedoLoadMatch[1]))} loaded a torpedo onto ${UNIT_LABELS[torpedoLoadMatch[2]] || torpedoLoadMatch[2]} at shipyard ${torpedoLoadMatch[3]},${torpedoLoadMatch[4]}.`;
+    }
+
+    const tomahawkLoadMatch = entry.match(/^Player (\d) loaded a Tomahawk missile onto (\w+) at shipyard \((\d+), (\d+)\)\.$/);
+    if (tomahawkLoadMatch) {
+      return `${getPlayerDisplayName(Number(tomahawkLoadMatch[1]))} loaded a Tomahawk onto ${UNIT_LABELS[tomahawkLoadMatch[2]] || tomahawkLoadMatch[2]} at shipyard ${tomahawkLoadMatch[3]},${tomahawkLoadMatch[4]}.`;
+    }
+
+    const structureMatch = entry.match(/^Player (\d) built (\w+) on island \((\d+), (\d+)\)\.$/);
+    if (structureMatch) {
+      return `${getPlayerDisplayName(Number(structureMatch[1]))} built ${UNIT_LABELS[structureMatch[2]] || structureMatch[2]} on island ${structureMatch[3]},${structureMatch[4]}.`;
+    }
+
+    return entry.replace(/Player ([12])/g, (_match, player) =>
+      getPlayerDisplayName(Number(player)),
+    );
+  });
+}
+
+function isRollReportEntry(entry) {
+  return entry.includes(' rolled a ');
+}
+
+function setReportMessage(message) {
+  reportBannerText.textContent = 'Log';
+  reportBanner.classList.add('visible');
+}
+
+function playNextReportEntry() {
+  if (reportPlaybackTimer || reportQueue.length === 0) {
+    return;
+  }
+
+  const nextEntry = reportQueue.shift();
+  if (!nextEntry) {
+    return;
+  }
+
+  setReportMessage(nextEntry.message);
+  reportPlaybackTimer = window.setTimeout(() => {
+    reportPlaybackTimer = null;
+    playNextReportEntry();
+  }, nextEntry.delayMs);
+}
+
+function enqueueReportEntries(entries) {
+  reportQueue = [];
+  if (reportPlaybackTimer) {
+    window.clearTimeout(reportPlaybackTimer);
+    reportPlaybackTimer = null;
+  }
+  setReportMessage('Log');
+}
+
+async function fetchJson(url, options) {
+  const headers = new Headers(options?.headers || {});
+  if (authToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${authToken}`);
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Request failed');
+  }
+
+  return data;
+}
+
+function persistAuth() {
+  if (authToken && authUsername) {
+    localStorage.setItem(
+      AUTH_STORAGE_KEY,
+      JSON.stringify({ token: authToken, username: authUsername }),
+    );
+    return;
+  }
+
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+
+function clearPersistedAuth() {
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+
+function hydratePersistedAuth() {
+  const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+  if (!saved) {
+    return false;
+  }
+
+  try {
+    const parsed = JSON.parse(saved);
+    if (typeof parsed?.token !== 'string' || typeof parsed?.username !== 'string') {
+      clearPersistedAuth();
+      return false;
+    }
+
+    authToken = parsed.token;
+    authUsername = parsed.username;
+    return true;
+  } catch {
+    clearPersistedAuth();
+    return false;
+  }
+}
+
+async function restoreSession() {
+  if (!authToken || !authUsername) {
+    if (!hydratePersistedAuth()) {
+      return false;
+    }
+  }
+
+  try {
+    const session = await fetchJson(withBasePath('/session'));
+    authUsername = session.username;
+    persistAuth();
+    setAccountPill();
+    setGameMode(null);
+    showScreen('lobby');
+    await loadOpenRooms();
+    return true;
+  } catch {
+    authToken = null;
+    authUsername = null;
+    clearPersistedAuth();
+    setAccountPill();
+    return false;
+  }
+}
+
+async function loadRules() {
+  const [mapData, unitRules, config] = await Promise.all([
+    fetchJson(withBasePath('/rules/map.json')),
+    fetchJson(withBasePath('/rules/units.json')),
+    fetchJson(withBasePath('/rules/config.json')),
+  ]);
+
+  currentMapData = mapData;
+  currentUnitRules = unitRules;
+  currentConfig = config;
+}
+
+async function authenticate(endpoint) {
+  const username = usernameInput.value.trim();
+  const password = passwordInput.value;
+
+  setAuthError('');
+
+  try {
+    const data = await fetchJson(withBasePath(`/${endpoint}`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+
+    authToken = data.token;
+    authUsername = data.username;
+    persistAuth();
+    setAccountPill();
+    setGameMode(null);
+    showScreen('lobby');
+    await loadOpenRooms();
+  } catch (error) {
+    setAuthError(error.message);
+  }
+}
+
+function createJoinRoomPayload(roomId) {
+  return {
+    roomId,
+    settings: normalizeGameSetupSettings(pendingJoinSettings ?? gameSetupSettings),
+  };
+}
+
+function normalizeRoomName(roomId) {
+  return (roomId || '').replace(/\s+/g, ' ').trim().toUpperCase();
+}
+
+function ensureSocket() {
+  if (socket) {
+    socket.auth = { token: authToken };
+    if (!socket.connected) {
+      socket.connect();
+    }
+    return socket;
+  }
+
+  socket = io({
+    autoConnect: false,
+    auth: { token: authToken },
+    path: withBasePath('/socket.io'),
+    reconnection: true,
+  });
+
+  socket.on('connect', () => {
+    setConnectionBanner('');
+
+    if (pendingJoinRoomId) {
+      socket.emit('join_room', createJoinRoomPayload(pendingJoinRoomId));
+    } else if (pendingCreateRoomRequested) {
+      // A new room was requested before the socket finished connecting.
+      pendingCreateRoomRequested = false;
+      socket.emit('join_room', createJoinRoomPayload(undefined));
+    }
+  });
+
+  socket.on('disconnect', () => {
+    if (currentRoomId) {
+      setConnectionBanner('Connection lost. Attempting to reconnect...');
+      pendingJoinRoomId = currentRoomId;
+    }
+  });
+
+  socket.on('connect_error', (error) => {
+    const message = error?.message === 'Unauthorized'
+      ? 'Unauthorized. Please log in again.'
+      : `Connection failed: ${error?.message || 'Unknown error'}`;
+
+    if (error?.message === 'Unauthorized') {
+      authToken = null;
+      authUsername = null;
+      clearPersistedAuth();
+      resetGameSessionState();
+      setGameMode(null);
+      setAccountPill();
+      setAuthError('Your session expired. Please log in again.');
+      showScreen('login');
+    }
+
+    setConnectionBanner(message);
+  });
+
+  socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
+    setGameMode('multiplayer');
+    localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
+    localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
+    localPlayerNumber = localControlledPlayerNumbers[0] || localCpuPlayerNumbers[0] || 1;
+    localCpuDifficulty =
+      cpuDifficulty === 'easy' || cpuDifficulty === 'hard'
+        ? cpuDifficulty
+        : 'medium';
+    currentRoomId = roomId || pendingJoinRoomId;
+    pendingJoinRoomId = currentRoomId;
+    pendingCreateRoomRequested = false;
+    if (seatModes) {
+      gameSetupSettings = normalizeGameSetupSettings({
+        ...gameSetupSettings,
+        seatModes,
+      });
+    }
+    currentPlayerNames = playerNames || currentPlayerNames;
+    syncRoomLabels();
+    setPlayerLeftBanner('');
+    showToast('Room Ready.');
+    showScreen('game');
+    scrollGameViewToBoard();
+    reportClientVisibility();
+    if (currentGameState) {
+      scheduleCpuTurnIfNeeded();
+    }
+  });
+
+  socket.on('cpu_driver', ({ cpuPlayerNumbers }) => {
+    // The server decides which connected player's browser runs the CPU seats.
+    localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
+    if (localCpuPlayerNumbers.length === 0 && onlineCpuFallbackTimer) {
+      window.clearTimeout(onlineCpuFallbackTimer);
+      onlineCpuFallbackTimer = null;
+    }
+    if (currentGameState) {
+      scheduleCpuTurnIfNeeded();
+    }
+  });
+
+  socket.on('game_state', ({ state, playerNames, undoMovePlayer }) => {
+    multiplayerUndoMovePlayer = undoMovePlayer ?? null;
+    if (currentGameState?.winner && state && !state.winner && state.turn <= 1) {
+      // A rematch replaced the finished game: start clean instead of animating
+      // every unit from its old position.
+      stopVictoryCelebration();
+      clearSelectionState();
+      lastAnnouncedGauntletRound = null;
+      currentGameState = null;
+      if (winnerRematchButton) {
+        winnerRematchButton.disabled = false;
+        winnerRematchButton.textContent = 'Play Again';
+      }
+    }
+    applyGameState(state, playerNames);
+  });
+
+  socket.on('game_error', ({ message }) => {
+    showToast(message);
+  });
+
+  socket.on('player_left', () => {
+    setPlayerLeftBanner('Opponent disconnected. Waiting for them to rejoin...');
+  });
+
+  socket.on('room_closed', ({ roomId }) => {
+    if (!roomId || roomId !== currentRoomId) {
+      return;
+    }
+
+    showToast('This online game was ended and removed from the lobby.');
+    resetGameSessionState();
+    loadOpenRooms();
+    showScreen('lobby');
+  });
+
+  socket.connect();
+  return socket;
+}
+
+function reportClientVisibility() {
+  if (socket?.connected && currentRoomId && !isLocalMode()) {
+    socket.emit('client_visibility', { visible: !document.hidden });
+  }
+}
+
+document.addEventListener('visibilitychange', reportClientVisibility);
+
+async function endSavedGame(roomId) {
+  if (!authToken) {
+    showToast('Log in before managing online games.');
+    return;
+  }
+
+  if (!roomId || !window.confirm(`End game ${roomId} and remove it from Your Games?`)) {
+    return;
+  }
+
+  try {
+    await fetchJson(withBasePath(`/rooms/${encodeURIComponent(roomId)}/end`), {
+      method: 'POST',
+    });
+    if (currentRoomId === roomId) {
+      resetGameSessionState();
+      showScreen('lobby');
+    }
+    await loadOpenRooms();
+    showToast(`Ended game ${roomId}.`);
+  } catch (error) {
+    showToast(error?.message || 'Unable to end that game.');
+  }
+}
+
+function renderLocalActiveGames() {
+  return getSavedLocalGames().map((game) => ({
+    ...game,
+    source: 'local',
+    updated_at: game.updatedAt || new Date().toISOString(),
+  }));
+}
+
+async function loadOpenRooms() {
+  const localGames = renderLocalActiveGames();
+
+  try {
+    let rooms = [];
+    let activeGames = [];
+    if (authToken) {
+      [rooms, activeGames] = await Promise.all([
+        fetchJson(withBasePath('/rooms')),
+        fetchJson(withBasePath('/my-games')),
+      ]);
+    }
+    cachedOpenRooms = rooms;
+    cachedActiveOnlineGames = activeGames;
+
+    if (!rooms.length) {
+      const emptyState = document.createElement('div');
+      emptyState.className = 'empty-state';
+      emptyState.textContent = authToken
+        ? 'No open rooms right now. Start a game with a remote seat to open one.'
+        : 'Log in to view public rooms.';
+      openRoomList.replaceChildren(emptyState);
+    } else {
+      const roomCards = rooms.map((room) => {
+        const item = document.createElement('div');
+        item.className = 'open-room';
+
+        const meta = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = room.id;
+        const subtitle = document.createElement('small');
+        const waitingPlayers =
+          [room.player1_username, room.player2_username, room.player3_username, room.player4_username]
+            .filter(Boolean);
+        const seatSummary = waitingPlayers.length ? waitingPlayers.join(' | ') : 'Waiting for players';
+        subtitle.textContent = `Status: ${room.status} | ${seatSummary} | Created ${new Date(room.created_at).toLocaleString()}`;
+        meta.append(title, subtitle);
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Join';
+        button.addEventListener('click', () => {
+          joinRoom(room.id);
+        });
+
+        item.append(meta, button);
+        return item;
+      });
+
+      openRoomList.replaceChildren(...roomCards);
+    }
+
+    const allActiveGames = [
+      ...localGames,
+      ...activeGames.map((game) => ({ ...game, source: 'online' })),
+    ];
+
+    if (!allActiveGames.length) {
+      const emptyState = document.createElement('div');
+      emptyState.className = 'empty-state';
+      emptyState.textContent = 'No saved games yet.';
+      activeGameList.replaceChildren(emptyState);
+    } else {
+      const activeCards = allActiveGames
+        .sort((a, b) => new Date(b.updated_at || b.updatedAt || 0).getTime() - new Date(a.updated_at || a.updatedAt || 0).getTime())
+        .map((game) => {
+        const item = document.createElement('div');
+        item.className = 'open-room';
+
+        const meta = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = game.id;
+        const subtitle = document.createElement('small');
+        if (game.source === 'local') {
+          const seatSummary = getLocalPlayerNumbers(game.settings || DEFAULT_GAME_SETUP_SETTINGS)
+            .map((playerNumber) => {
+              const name = game.currentPlayerNames?.[playerNumber] || LOCAL_PLAYER_NAMES[playerNumber];
+              return name;
+            })
+            .join(' | ');
+          subtitle.textContent = `Local game | ${seatSummary} | Saved ${new Date(game.updated_at || game.updatedAt).toLocaleString()}`;
+        } else {
+          const opponent =
+            [game.player1_username, game.player2_username, game.player3_username, game.player4_username]
+              .filter((name) => name && name !== authUsername)
+              .join(' vs ') || 'Waiting for opponent';
+          subtitle.textContent =
+            `${game.status} | ${opponent} | Updated ${new Date(game.updated_at).toLocaleString()}`;
+        }
+        meta.append(title, subtitle);
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.alignItems = 'center';
+        actions.style.gap = '8px';
+
+        const resumeButton = document.createElement('button');
+        resumeButton.type = 'button';
+        resumeButton.textContent = 'Resume';
+        resumeButton.addEventListener('click', () => {
+          if (game.source === 'local') {
+            restoreLocalGame(game.id);
+          } else {
+            joinRoom(game.id);
+          }
+        });
+
+        const endButton = document.createElement('button');
+        endButton.type = 'button';
+        endButton.textContent = 'End Game';
+        endButton.style.background = '#7f1d1d';
+        endButton.style.borderColor = '#7f1d1d';
+        endButton.addEventListener('click', () => {
+          if (game.source === 'local') {
+            if (!window.confirm(`End game ${game.id} and remove it from Your Games?`)) {
+              return;
+            }
+            removeSavedLocalGame(game.id);
+            if (currentRoomId === game.id && isLocalMode()) {
+              resetGameSessionState();
+              showScreen(authToken ? 'lobby' : 'login');
+            }
+            loadOpenRooms();
+            showToast(`Ended game ${game.id}.`);
+          } else {
+            endSavedGame(game.id);
+          }
+        });
+
+        actions.append(resumeButton, endButton);
+        item.append(meta, actions);
+        return item;
+      });
+
+      activeGameList.replaceChildren(...activeCards);
+    }
+  } catch (error) {
+    const emptyState = document.createElement('div');
+    emptyState.className = 'empty-state';
+    emptyState.textContent = error.message || 'Unable to load open rooms.';
+    openRoomList.replaceChildren(emptyState);
+    activeGameList.replaceChildren(emptyState.cloneNode(true));
+  }
+}
+
+function joinRoom(roomId, settings = gameSetupSettings, allowCreate = false) {
+  if (!authToken) {
+    showToast('Log in before joining a room.');
+    return;
+  }
+
+  const normalizedRoomId = normalizeRoomName(roomId);
+
+  if (!normalizedRoomId && !allowCreate) {
+    showToast('Enter a room name first.');
+    return;
+  }
+
+  pendingJoinRoomId = normalizedRoomId || null;
+  pendingJoinSettings = normalizeGameSetupSettings(settings);
+  pendingCreateRoomRequested = !normalizedRoomId;
+  currentRoomId = normalizedRoomId || null;
+  setGameMode('multiplayer');
+  syncRoomLabels();
+  ensureSocket();
+  if (socket.connected) {
+    socket.emit('join_room', createJoinRoomPayload(normalizedRoomId || undefined));
+  }
+}
+
+function leaveCurrentGame() {
+  const destination = getExitScreen();
+
+  if (isLocalMode() && currentGameState?.winner) {
+    removeSavedLocalGame();
+  }
+
+  resetGameSessionState();
+  setGameMode(null);
+  showScreen(destination);
+
+  if (destination === 'lobby' && authToken) {
+    loadOpenRooms();
+  }
+}
+
+function logout() {
+  clearPersistedAuth();
+  resetGameSessionState();
+  authToken = null;
+  authUsername = null;
+  setGameMode(null);
+  setAccountPill();
+  setAuthError('');
+  showScreen('login');
+}
+
+function startFreshLocalGame(settings = gameSetupSettings) {
+  startLocalGame(undefined, settings);
+}
+
+function renderCustomBoardEditor() {
+  if (!currentMapData) {
+    customBoardGrid.replaceChildren();
+    return;
+  }
+
+  const selectedLookup = new Map(
+    customBoardDraft.map((cell, index) => [`${cell.row},${cell.col}`, index]),
+  );
+  const shipyardLookup = new Map(
+    currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
+  );
+
+  customBoardCountLabel.textContent =
+    `${customBoardDraft.length}/${getRequiredCustomIslandCount()} island tiles selected`;
+  saveCustomBoardButton.disabled = customBoardDraft.length !== getRequiredCustomIslandCount();
+
+  const rows = Array.from({ length: currentMapData.gridSize }, (_, rowIndex) => {
+    const rowElement = document.createElement('div');
+    rowElement.className = 'board-row';
+    rowElement.style.gridTemplateColumns = `repeat(${currentMapData.gridSize}, var(--tile-size))`;
+
+    const cells = Array.from({ length: currentMapData.gridSize }, (_, colIndex) => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+
+      const tileKey = `${rowIndex},${colIndex}`;
+      const selectedIndex = selectedLookup.get(tileKey);
+      const isSelected = selectedIndex !== undefined;
+      const isReserved = isReservedCustomTile(rowIndex, colIndex);
+      const shipyardOwner = shipyardLookup.get(tileKey);
+
+      tile.className = `tile ${isSelected ? 'island' : 'water'}`;
+      if (shipyardOwner) {
+        tile.classList.add('shipyard', 'disabled');
+      } else {
+        tile.classList.add('clickable');
+      }
+
+      tile.disabled = isReserved;
+      tile.addEventListener('click', () => {
+        const existingIndex = customBoardDraft.findIndex(
+          (cell) => cell.row === rowIndex && cell.col === colIndex,
+        );
+
+        if (existingIndex >= 0) {
+          customBoardDraft.splice(existingIndex, 1);
+        } else if (customBoardDraft.length < getRequiredCustomIslandCount()) {
+          customBoardDraft.push({ row: rowIndex, col: colIndex });
+        }
+
+        renderCustomBoardEditor();
+      });
+
+      const top = document.createElement('div');
+      top.className = 'tile-top';
+
+      const coords = document.createElement('strong');
+      coords.textContent = formatBoardCoordinateLabel(rowIndex, colIndex);
+      top.append(coords);
+
+      const markers = document.createElement('div');
+      markers.className = 'tile-markers';
+
+      if (shipyardOwner) {
+        const marker = document.createElement('span');
+        marker.className = 'marker';
+        marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+        marker.classList.add(getTeamClass(shipyardOwner));
+        markers.append(marker);
+      }
+
+      if (isSelected) {
+        const islandMarker = document.createElement('span');
+        islandMarker.className = 'marker';
+        islandMarker.textContent = `I${currentMapData.islands[selectedIndex].value}`;
+        markers.append(islandMarker);
+      }
+
+      top.append(markers);
+      tile.append(top, document.createElement('div'));
+      return tile;
+    });
+
+    rowElement.append(...cells);
+    return rowElement;
+  });
+
+  customBoardGrid.replaceChildren(...rows);
+}
+
+function openCustomBoardModal(action = null) {
+  customBoardDraft = normalizeGameSetupSettings(gameSetupSettings).customIslandCells.map((cell) => ({ ...cell }));
+  pendingCustomBoardAction = action;
+  customBoardSubtitle.textContent = action
+    ? 'Tap tiles to place islands, then create the game from this board.'
+    : 'Tap tiles to place islands, then save this custom board for later.';
+  saveCustomBoardButton.textContent = action ? 'Create Game' : 'Save Board';
+  customBoardModal.classList.add('visible');
+  customBoardModal.setAttribute('aria-hidden', 'false');
+  renderCustomBoardEditor();
+}
+
+function closeCustomBoardModal() {
+  customBoardModal.classList.remove('visible');
+  customBoardModal.setAttribute('aria-hidden', 'true');
+  pendingCustomBoardAction = null;
+}
+
+function applyBoardLayoutMode(mode) {
+  gameSetupSettings = normalizeGameSetupSettings({
+    ...gameSetupSettings,
+    boardLayoutMode: mode,
+  });
+  persistLobbySettings();
+  syncLobbySettingsForm();
+}
+
+function applyIslandDensitySetting(islandDensity) {
+  gameSetupSettings = normalizeGameSetupSettings({
+    ...gameSetupSettings,
+    islandDensity,
+  });
+  persistLobbySettings();
+  syncLobbySettingsForm();
+}
+
+function applyWeatherModeSetting(weatherMode) {
+  gameSetupSettings = normalizeGameSetupSettings({
+    ...gameSetupSettings,
+    weatherMode,
+  });
+  persistLobbySettings();
+  syncLobbySettingsForm();
+}
+
+function applyObjectiveMode(mode) {
+  gameSetupSettings = normalizeGameSetupSettings({
+    ...gameSetupSettings,
+    objectiveMode: mode,
+  });
+  persistLobbySettings();
+  syncLobbySettingsForm();
+}
+
+function startConfiguredGame() {
+  if (gameSetupSettings.boardLayoutMode === 'custom') {
+    openCustomBoardModal('start');
+    return;
+  }
+
+  const hasRemoteSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+    (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
+  );
+
+  if (hasRemoteSeat) {
+    if (!authToken) {
+      showToast('Log in before starting a game with remote players.');
+      return;
+    }
+    joinRoom('', gameSetupSettings, true);
+    return;
+  }
+
+  startFreshLocalGame(gameSetupSettings);
+}
+
+function openSettingsModal(mode = 'settings') {
+  const logOnly = mode === 'log';
+  settingsModal.classList.toggle('log-only', logOnly);
+  settingsTitle.textContent = logOnly ? 'Game Log' : 'Settings';
+  settingsSubtitle.textContent = logOnly
+    ? 'Review everything that has happened in the match.'
+    : 'Quick controls and the full match report.';
+  settingsModal.classList.add('visible');
+  settingsModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeSettingsModal() {
+  settingsModal.classList.remove('visible');
+  settingsModal.setAttribute('aria-hidden', 'true');
+}
+
+function openRulesModal() {
+  rulesModal.classList.add('visible');
+  rulesModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeRulesModal() {
+  rulesModal.classList.remove('visible');
+  rulesModal.setAttribute('aria-hidden', 'true');
+}
+
+function getShipyardForPlayer(playerNumber) {
+  return currentGameState?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
+}
+
+function getBuildAnchorForPlayer(playerNumber) {
+  if (currentGameState?.objectiveMode === 'harbor_town') {
+    return currentGameState.shipyards?.find((shipyard) =>
+      areOwnersAllied(currentGameState, shipyard.player, playerNumber)
+    ) || null;
+  }
+
+  const stateShipyard = getShipyardForPlayer(playerNumber);
+  if (stateShipyard) {
+    return stateShipyard;
+  }
+
+  return currentMapData?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
+}
+
+function getSelectedUnit(state) {
+  if (selectedConvoyUnitIds?.length) {
+    return null;
+  }
+
+  if (!selectedUnitId) {
+    return null;
+  }
+
+  return state.units.find((unit) => unit.id === selectedUnitId) || null;
+}
+
+function getSelectedConvoyUnits(state) {
+  if (!selectedConvoyUnitIds?.length) {
+    return null;
+  }
+
+  const units = selectedConvoyUnitIds
+    .map((unitId) => state.units.find((unit) => unit.id === unitId))
+    .filter((unit) => Boolean(unit));
+
+  if (units.length !== selectedConvoyUnitIds.length) {
+    return null;
+  }
+
+  return units;
+}
+
+function getTileKey(row, col) {
+  return `${row},${col}`;
+}
+
+function getDistance(rowA, colA, rowB, colB) {
+  return Math.abs(rowA - rowB) + Math.abs(colA - colB);
+}
+
+function getTileUnits(state, row, col) {
+  return state.units.filter(
+    (unit) => unit.row === row && unit.col === col && !unit.dockedOnCarrierId && !unit.transportedByUnitId,
+  );
+}
+
+function getDockedAircraftForCarrier(state, carrierId) {
+  return state.units.filter((unit) => unit.dockedOnCarrierId === carrierId);
+}
+
+function getTransportedSealForUnit(state, unitId) {
+  return state.units.find((unit) => unit.type === 'seal' && unit.transportedByUnitId === unitId) || null;
+}
+
+function isSubmergedSubmarine(unit) {
+  return Boolean(unit && unit.type === 'submarine' && unit.submerged);
+}
+
+function isUnitEmbarkedOnSubmergedSubmarine(state, unit) {
+  if (!unit?.transportedByUnitId) {
+    return false;
+  }
+
+  const transport = state.units.find((candidate) => candidate.id === unit.transportedByUnitId) || null;
+  return isSubmergedSubmarine(transport);
+}
+
+function getSealActionUnit(state, actorId) {
+  const actor = state.units.find((unit) => unit.id === actorId) || null;
+  if (!actor) {
+    return null;
+  }
+
+  if (actor.type === 'seal') {
+    if (isUnitEmbarkedOnSubmergedSubmarine(state, actor)) {
+      return null;
+    }
+    return { seal: actor, actingUnit: actor };
+  }
+
+  if (isSubmergedSubmarine(actor)) {
+    return null;
+  }
+
+  const transportedSeal = getTransportedSealForUnit(state, actor.id);
+  if (!transportedSeal) {
+    return null;
+  }
+
+  return { seal: transportedSeal, actingUnit: actor };
+}
+
+function hasSealMarker(unit, state = currentGameState) {
+  return Boolean(unit?.carryingSealTeamId || (state && getTransportedSealForUnit(state, unit.id)));
+}
+
+function getMarineCapacity(unit) {
+  return getUnitRule(unit).marineCapacity || 0;
+}
+
+function canUnitTransportMarine(unit) {
+  return getMarineCapacity(unit) > 0;
+}
+
+function getTransportedMarinesForUnit(state, unitId) {
+  return state.units.filter(
+    (unit) => (unit.type === 'marine' || unit.type === 'marine_raider') && unit.transportedByUnitId === unitId,
+  );
+}
+
+function getTransportedInfantryCountForUnit(state, unitId) {
+  return getTransportedMarinesForUnit(state, unitId).length + (getTransportedSealForUnit(state, unitId) ? 1 : 0);
+}
+
+function getAvailableFriendlyTransportForMarine(state, marine, row, col) {
+  if (!marine || (marine.type !== 'marine' && marine.type !== 'marine_raider')) {
+    return null;
+  }
+
+  return getTileUnits(state, row, col).find((candidate) => {
+    if (candidate.owner !== marine.owner || candidate.id === marine.id || !canUnitTransportMarine(candidate)) {
+      return false;
+    }
+
+    if (isSubmergedSubmarine(candidate)) {
+      return false;
+    }
+
+    if (candidate.type === 'swcc') {
+      return getTransportedInfantryCountForUnit(state, candidate.id) < 1;
+    }
+
+    const transportedMarines = getTransportedMarinesForUnit(state, candidate.id).filter(
+      (unit) => unit.id !== marine.id,
+    );
+    return transportedMarines.length < getMarineCapacity(candidate);
+  }) || null;
+}
+

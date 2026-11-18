@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "nodemon --watch server --watch shared --watch client --ext ts,html --exec ts-node server/index.ts",
-    "build": "tsc",
+    "dev": "nodemon --watch server --watch shared --watch client/src --ext ts,js,css,html --exec \"node tools/build_client.mjs && ts-node server/index.ts\"",
+    "build": "node tools/build_client.mjs && tsc",
     "start": "node dist/server/index.js",
     "deploy:webhook": "node scripts/deploy-webhook.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test server/tests/phase1.test.ts server/tests/phase2.test.ts server/tests/phase3.test.ts"
+    "test": "tsx --test server/tests/phase1.test.ts server/tests/phase2.test.ts server/tests/phase3.test.ts",
+    "build:client": "node tools/build_client.mjs"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

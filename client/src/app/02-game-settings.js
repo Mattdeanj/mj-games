@@ -1,0 +1,409 @@
+function getDefaultStartingResourcesForSettings(settings = gameSetupSettings) {
+  const boardLayoutMode = settings?.boardLayoutMode;
+  if (boardLayoutMode === 'open_ocean' || boardLayoutMode === 'arctic') {
+    return settings?.openOceanStartingResources ?? 30;
+  }
+  return currentMapData?.startingResources ?? 30;
+}
+
+function getZombiePlayerPresetOptions(playerCount) {
+  const players = [1, 2, 3, 4].slice(0, playerCount);
+  const options = [];
+
+  function buildOptions(startIndex, current) {
+    if (current.length > 0 && current.length < players.length) {
+      options.push([...current]);
+    }
+    for (let index = startIndex; index < players.length; index += 1) {
+      current.push(players[index]);
+      buildOptions(index + 1, current);
+      current.pop();
+    }
+  }
+
+  buildOptions(0, []);
+  return options;
+}
+
+function formatZombiePlayerPresetLabel(players) {
+  if (!Array.isArray(players) || players.length === 0) {
+    return 'No zombies';
+  }
+  if (players.length === 1) {
+    return `Player ${players[0]} starts as the zombie`;
+  }
+  return `Players ${players.join(' & ')} start as zombies`;
+}
+
+function getDefaultZombiePlayersForSettings(settings = gameSetupSettings) {
+  const playerCount = getNormalizedLocalPlayerCount(settings);
+  return [playerCount];
+}
+
+function getNormalizedZombiePlayers(settings = gameSetupSettings) {
+  const playerCount = getNormalizedLocalPlayerCount(settings);
+  const allowed = new Set([1, 2, 3, 4].slice(0, playerCount));
+  const source = Array.isArray(settings?.zombiePlayers) ? settings.zombiePlayers : [];
+  const normalized = source
+    .map((value) => Number(value))
+    .filter((value, index, array) => allowed.has(value) && array.indexOf(value) === index)
+    .sort((a, b) => a - b);
+
+  if (normalized.length > 0 && normalized.length < playerCount) {
+    return normalized;
+  }
+
+  return getDefaultZombiePlayersForSettings(settings);
+}
+
+function getNormalizedPlayerStartingResources(settings = gameSetupSettings) {
+  const defaultAmount = getDefaultStartingResourcesForSettings(settings);
+  const source = settings?.playerStartingResources || {};
+  return getLocalPlayerNumbers(settings).reduce((resources, playerNumber) => {
+    const requested = Number(source[playerNumber]);
+    resources[playerNumber] = Number.isFinite(requested) && requested >= 0
+      ? Math.round(requested)
+      : defaultAmount;
+    return resources;
+  }, {});
+}
+
+function getLocalTeamAssignmentsForSettings(settings = gameSetupSettings) {
+  const assignmentTemplate = LOCAL_TEAM_ASSIGNMENTS[getNormalizedLocalTeamMode(settings)] || LOCAL_TEAM_ASSIGNMENTS.ffa;
+  return getLocalPlayerNumbers(settings).reduce((assignments, playerNumber) => {
+    assignments[playerNumber] = assignmentTemplate[playerNumber] ?? playerNumber;
+    return assignments;
+  }, {});
+}
+
+function getPlayerNumbersFromState(state) {
+  return Object.keys(state?.players || {})
+    .map((key) => Number(key))
+    .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4)
+    .sort((a, b) => a - b);
+}
+
+function getTeamIdForOwner(state, owner) {
+  if (!isHumanPlayerOwner(owner)) {
+    return null;
+  }
+  return state?.teams?.[owner] ?? owner;
+}
+
+function areOwnersAllied(state, ownerA, ownerB) {
+  if (ownerA === ownerB) {
+    return true;
+  }
+  if (!isHumanPlayerOwner(ownerA) || !isHumanPlayerOwner(ownerB)) {
+    return false;
+  }
+  if (isZombieMode(state)) {
+    const zombiePlayers = getZombiePlayersFromState(state);
+    return zombiePlayers.includes(ownerA) === zombiePlayers.includes(ownerB);
+  }
+  return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
+}
+
+function getTeamMembersForOwner(state, owner) {
+  if (!isHumanPlayerOwner(owner)) {
+    return [];
+  }
+  if (isZombieMode(state)) {
+    const zombiePlayers = getZombiePlayersFromState(state);
+    const ownerIsZombie = zombiePlayers.includes(owner);
+    return getPlayerNumbersFromState(state).filter((playerNumber) =>
+      ownerIsZombie ? zombiePlayers.includes(playerNumber) : !zombiePlayers.includes(playerNumber)
+    );
+  }
+  const teamId = getTeamIdForOwner(state, owner);
+  return getPlayerNumbersFromState(state).filter((playerNumber) => getTeamIdForOwner(state, playerNumber) === teamId);
+}
+
+function isFogWeather(state) {
+  return state?.weatherMode === 'foggy' || state?.weatherMode === 'stormy';
+}
+
+function getVisibilityPerspectiveAnchor(state) {
+  if (!state) {
+    return null;
+  }
+
+  if (isLocalMode()) {
+    if (localControlledPlayerNumbers.includes(state.activePlayer)) {
+      return state.activePlayer;
+    }
+    return localPlayerNumber || localControlledPlayerNumbers[0] || null;
+  }
+
+  if (localControlledPlayerNumbers.includes(state.activePlayer)) {
+    return state.activePlayer;
+  }
+
+  return localPlayerNumber || localControlledPlayerNumbers[0] || null;
+}
+
+function getVisibilityPerspectivePlayers(state) {
+  const anchor = getVisibilityPerspectiveAnchor(state);
+  return anchor ? getTeamMembersForOwner(state, anchor) : [];
+}
+
+function getUnitRevealRadius(unit) {
+  return Math.max(1, getUnitRule(unit).revealRadius || 1);
+}
+
+function isTileWithinDroneReveal(unit, row, col) {
+  return (Math.abs(unit.row - row) + Math.abs(unit.col - col)) <= getUnitRevealRadius(unit);
+}
+
+function hasAlliedSeaGuardianCoverageAtTile(state, ownerOrPlayers, row, col) {
+  if (!state) {
+    return false;
+  }
+
+  const viewerPlayers = Array.isArray(ownerOrPlayers)
+    ? ownerOrPlayers
+    : getTeamMembersForOwner(state, ownerOrPlayers);
+  if (!Array.isArray(viewerPlayers) || viewerPlayers.length === 0) {
+    return false;
+  }
+
+  return state.units.some((unit) =>
+    unit.type === 'drone' &&
+    unit.hp > 0 &&
+    !unit.dockedOnCarrierId &&
+    !unit.transportedByUnitId &&
+    viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)) &&
+    isTileWithinDroneReveal(unit, row, col)
+  );
+}
+
+function getFogRevealTileKeysForPlayers(state, viewerPlayers) {
+  const revealed = new Set();
+  if (!state || !Array.isArray(viewerPlayers) || viewerPlayers.length === 0) {
+    return revealed;
+  }
+
+  state.units.forEach((unit) => {
+    if (
+      !viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner)) ||
+      unit.hp <= 0 ||
+      unit.dockedOnCarrierId ||
+      unit.transportedByUnitId ||
+      unit.type === 'mine' ||
+      unit.type === 'flag_bridge'
+    ) {
+      return;
+    }
+
+    const revealRadius = getUnitRevealRadius(unit);
+    for (let rowDelta = -revealRadius; rowDelta <= revealRadius; rowDelta += 1) {
+      for (let colDelta = -revealRadius; colDelta <= revealRadius; colDelta += 1) {
+        if ((Math.abs(rowDelta) + Math.abs(colDelta)) > revealRadius) {
+          continue;
+        }
+        const row = unit.row + rowDelta;
+        const col = unit.col + colDelta;
+        if (!state.grid?.[row] || typeof state.grid[row][col] === 'undefined') {
+          continue;
+        }
+        revealed.add(getTileKey(row, col));
+      }
+    }
+  });
+
+  return revealed;
+}
+
+function isUnitVisibleToPlayers(state, unit, viewerPlayers) {
+  if (!unit) {
+    return false;
+  }
+
+  if (!isFogWeather(state)) {
+    return true;
+  }
+
+  if (viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, unit.owner))) {
+    return true;
+  }
+
+  if (hasAlliedSeaGuardianCoverageAtTile(state, viewerPlayers, unit.row, unit.col)) {
+    return true;
+  }
+
+  const revealed = getFogRevealTileKeysForPlayers(state, viewerPlayers);
+  return revealed.has(getTileKey(unit.row, unit.col));
+}
+
+function isUnitVisibleToOwner(state, owner, unit) {
+  const viewerPlayers = getTeamMembersForOwner(state, owner);
+  return isUnitVisibleToPlayers(state, unit, viewerPlayers);
+}
+
+function getAutoAttackTargetIds(player = localPlayerNumber) {
+  if (!player) {
+    return new Set();
+  }
+  if (!autoAttackTargetIdsByPlayer.has(player)) {
+    autoAttackTargetIdsByPlayer.set(player, new Set());
+  }
+  return autoAttackTargetIdsByPlayer.get(player);
+}
+
+function serializeAutoAttackTargets() {
+  return Object.fromEntries(
+    [...autoAttackTargetIdsByPlayer.entries()].map(([player, targetIds]) => [
+      player,
+      [...targetIds],
+    ]),
+  );
+}
+
+function restoreAutoAttackTargets(savedTargets) {
+  autoAttackTargetIdsByPlayer.clear();
+  if (!savedTargets || typeof savedTargets !== 'object') {
+    return;
+  }
+  Object.entries(savedTargets).forEach(([player, targetIds]) => {
+    const playerNumber = Number(player);
+    if (!Number.isInteger(playerNumber) || !Array.isArray(targetIds)) {
+      return;
+    }
+    autoAttackTargetIdsByPlayer.set(
+      playerNumber,
+      new Set(targetIds.filter((unitId) => typeof unitId === 'string')),
+    );
+  });
+}
+
+function isEnemyUnitTargetableByPlayer(unit, state, player = localPlayerNumber) {
+  if (
+    !unit ||
+    !state ||
+    !player ||
+    unit.hp <= 0 ||
+    unit.dockedOnCarrierId ||
+    unit.transportedByUnitId ||
+    areOwnersAllied(state, player, unit.owner) ||
+    !isUnitVisibleToOwner(state, player, unit) ||
+    (unit.type === 'submarine' && unit.submerged)
+  ) {
+    return false;
+  }
+
+  if (!hasActiveStealth(unit, state)) {
+    return true;
+  }
+
+  return state.units.some(
+    (candidate) =>
+      areOwnersAllied(state, player, candidate.owner) &&
+      candidate.hp > 0 &&
+      !candidate.dockedOnCarrierId &&
+      !candidate.transportedByUnitId &&
+      getDistance(candidate.row, candidate.col, unit.row, unit.col) <= 1 &&
+      canAttackTarget(candidate, unit, state),
+  );
+}
+
+function pruneAutoAttackTargets(state, player = localPlayerNumber) {
+  const targetIds = getAutoAttackTargetIds(player);
+  [...targetIds].forEach((unitId) => {
+    const unit = state?.units?.find((candidate) => candidate.id === unitId);
+    if (!isEnemyUnitTargetableByPlayer(unit, state, player)) {
+      targetIds.delete(unitId);
+    }
+  });
+  return targetIds;
+}
+
+function toggleAutoAttackTarget(unit) {
+  if (!isEnemyUnitTargetableByPlayer(unit, currentGameState, localPlayerNumber)) {
+    return false;
+  }
+
+  const targetIds = pruneAutoAttackTargets(currentGameState, localPlayerNumber);
+  if (targetIds.has(unit.id)) {
+    targetIds.delete(unit.id);
+  } else {
+    targetIds.add(unit.id);
+  }
+  persistLocalGame();
+  return true;
+}
+
+function createTargetCrosshairIcon() {
+  const wrap = document.createElement('div');
+  wrap.className = 'target-crosshair';
+  wrap.setAttribute('aria-hidden', 'true');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '7');
+  svg.setAttribute('stroke-linecap', 'round');
+  const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  circle.setAttribute('cx', '50');
+  circle.setAttribute('cy', '50');
+  circle.setAttribute('r', '31');
+  const paths = [
+    ['M50 2V21'],
+    ['M50 79V98'],
+    ['M2 50H21'],
+    ['M79 50H98'],
+  ];
+  svg.append(circle);
+  paths.forEach(([pathData]) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathData);
+    svg.append(path);
+  });
+  wrap.append(svg);
+  return wrap;
+}
+
+function getWinningTeamLabel(state, owner) {
+  const members = getTeamMembersForOwner(state, owner);
+  if (isZombieMode(state)) {
+    const zombiePlayers = getZombiePlayersFromState(state);
+    return zombiePlayers.includes(owner)
+      ? `Zombie Fleet (${members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')})`
+      : `Survivors (${members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')})`;
+  }
+  if (members.length <= 1) {
+    return currentPlayerNames[owner] || `Player ${owner}`;
+  }
+  return members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ');
+}
+
+function createPlayerScoreRecord(playerNumbers, source = {}) {
+  const record = {};
+  playerNumbers.forEach((playerNumber) => {
+    record[playerNumber] = source?.[playerNumber] ?? 0;
+  });
+  return record;
+}
+
+function getLocalPlayerNamesForSettings(
+  opponentType = localOpponentType,
+  difficulty = localCpuDifficulty,
+  settings = gameSetupSettings,
+) {
+  const seatModes = getEffectiveLocalSeatModes(settings);
+  const playerCount = getNormalizedLocalPlayerCount(settings);
+  if (opponentType === 'cpu' && playerCount === 2 && seatModes[2] !== 'cpu') {
+    return { ...(LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium) };
+  }
+
+  const playerNames = {};
+  getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+    if (seatModes[playerNumber] === 'cpu') {
+      const cpuLabel = (LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium)?.[2] || 'CPU';
+      playerNames[playerNumber] = `${cpuLabel} P${playerNumber}`;
+    } else {
+      playerNames[playerNumber] = LOCAL_PLAYER_NAMES[playerNumber];
+    }
+  });
+  return playerNames;
+}
+

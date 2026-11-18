@@ -1,0 +1,565 @@
+/* ================================================================
+ * Combat preview & volleys.
+ *
+ * Picking a target lists every one of your units that can hit it. Each unit
+ * can be toggled in or out, and the odds update live. Firing resolves the
+ * volley as a sequence of ordinary attacks (units on the same tile fire
+ * together), ranged units first, and stops as soon as the target goes down
+ * so leftover units keep their action.
+ * ================================================================ */
+let volleyExcludedIds = new Set();
+let volleyTargetId = null;
+let volleyInFlight = false;
+
+function binomialDistribution(n, p) {
+  const out = [];
+  let coefficient = 1;
+  for (let k = 0; k <= n; k += 1) {
+    if (k > 0) coefficient = (coefficient * (n - k + 1)) / k;
+    out.push(coefficient * (p ** k) * ((1 - p) ** (n - k)));
+  }
+  return out;
+}
+
+function isSpecialAttackPendingFor(unit) {
+  return Boolean(unit && pendingSpecialWeaponAction?.actorId === unit.id);
+}
+
+function canUnitJoinVolley(unit, target, state) {
+  return Boolean(unit) &&
+    isOwnUnit(unit) &&
+    !unit.dockedOnCarrierId &&
+    !unit.transportedByUnitId &&
+    (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
+    !areOwnersAllied(state, target.owner, unit.owner) &&
+    canUnitInitiateManualAttack(unit) &&
+    canAttackTarget(unit, target, state) &&
+    getUnitAttackDice(unit, target, state) > 0 &&
+    getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
+}
+
+/** Every unit of yours that could fire on the target, the one you picked first. */
+function getVolleyCandidates(state, target) {
+  const selectedUnit = getSelectedUnit(state);
+  const convoy = getSelectedConvoyUnits(state);
+  if (selectedUnit && isSpecialAttackPendingFor(selectedUnit)) {
+    return [selectedUnit];
+  }
+  if (state.phase !== 'action') {
+    return selectedUnit ? [selectedUnit] : (convoy ? getConvoyAttackersForTarget(convoy, target, state) : []);
+  }
+  const lead = selectedUnit ? [selectedUnit] : (convoy ? getConvoyAttackersForTarget(convoy, target, state) : []);
+  const leadIds = new Set(lead.map((unit) => unit.id));
+  const others = state.units
+    .filter((unit) => !leadIds.has(unit.id) && canUnitJoinVolley(unit, target, state))
+    .sort((a, b) => getDistance(a.row, a.col, target.row, target.col) - getDistance(b.row, b.col, target.row, target.col));
+  return [...lead, ...others];
+}
+
+function canGroupDrawReturnFire(group, target, state) {
+  const primary = group[0];
+  return isOrthogonallyAdjacent(primary, target) && canUnitCounterattackAgainst(target, primary, state);
+}
+
+/**
+ * Splits the chosen attackers into firing groups (one per tile, since only units
+ * sharing a tile can roll together) and orders them so units that would draw
+ * return fire shoot last.
+ */
+function buildVolleyGroups(attackers, target, state) {
+  const byTile = new Map();
+  attackers.forEach((unit) => {
+    const key = getTileKey(unit.row, unit.col);
+    byTile.set(key, [...(byTile.get(key) || []), unit]);
+  });
+  const groups = [...byTile.values()];
+  const leadId = attackers[0]?.id;
+  return groups
+    .map((group, index) => ({ group, index, exposed: canGroupDrawReturnFire(group, target, state), lead: group.some((unit) => unit.id === leadId) }))
+    .sort((a, b) => (a.exposed - b.exposed) || (b.lead - a.lead) || (a.index - b.index))
+    .map(({ group }) => group);
+}
+
+/** Damage model for one firing group: hit distribution plus how the hits land. */
+function describeFiringGroup(group, target, state, special) {
+  const primary = group[0];
+  let dice = 0;
+  let pHit = 0;
+  let fixedDamage = 0;
+  let perDie = false;
+  let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : 'Guns');
+  const notes = [];
+
+  if (special === 'fire_torpedo' || special === 'fire_tomahawk') {
+    fixedDamage = 2;
+    weapon = special === 'fire_torpedo' ? 'Torpedo' : 'Tomahawk';
+  } else if (primary.type === 'battleship' && special && getBattleshipResolvedAttackMode(special) !== BATTLESHIP_ATTACK_MODES.unit) {
+    const extra = getUnitAttackDice(primary, target, state) - (currentUnitRules?.battleship?.attackDice || 0);
+    dice = 1 + Math.max(0, extra);
+    pHit = 1 - getAttackHitChance(primary, target);
+    perDie = true;
+    weapon = 'Salvo';
+    notes.push('Splash dice also hit neighbouring units');
+  } else if (primary.type === 'stealth_bomber' && group.length === 1) {
+    const others = getTileUnits(state, target.row, target.col).filter((candidate) =>
+      candidate.id !== target.id && !candidate.isAircraft && !candidate.dockedOnCarrierId &&
+      !candidate.transportedByUnitId && canAttackTarget(primary, candidate, state));
+    dice = others.length === 0 ? 3 : others.length === 1 ? 2 : 1;
+    pHit = 1 - getAttackHitChance(primary, target);
+    perDie = true;
+    weapon = 'Bombs';
+    if (others.length) notes.push('Bombs spread across the convoy');
+  } else {
+    dice = group.reduce((sum, unit) => sum + getUnitAttackDice(unit, target, state), 0);
+    pHit = 1 - getAttackHitChance(primary, target);
+  }
+  const counterHit = !fixedDamage && canGroupDrawReturnFire(group, target, state)
+    ? 1 - getCounterattackHitChance(target, state)
+    : 0;
+  return {
+    group,
+    dice,
+    pHit,
+    fixedDamage,
+    perDie,
+    weapon,
+    notes,
+    counterHit,
+    distribution: fixedDamage ? [0, 0, 1] : binomialDistribution(dice, pHit),
+  };
+}
+
+/**
+ * Walks the volley group by group over the target's possible states
+ * (escort hit points, target hit points, flares loaded).
+ */
+function estimateVolleyOutcome(groups, target, state) {
+  const primary = groups[0]?.[0];
+  const special = isSpecialAttackPendingFor(primary) ? pendingSpecialWeaponAction.type : null;
+  const tileDestroyers = getTileUnits(state, target.row, target.col)
+    .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer');
+  const escorts = tileDestroyers.filter((unit) => unit.id !== target.id);
+  const escortSoaks = escorts.length > 0 && target.type !== 'destroyer';
+  const sharedAmong = target.type === 'destroyer' ? tileDestroyers.length : 1;
+  const hasFlares = Boolean(target.isAircraft && target.flareLoaded);
+  const notes = [];
+  if (escortSoaks) notes.push(`Escort destroyer${escorts.length > 1 ? 's' : ''} soak hits until sunk (${escorts.reduce((sum, unit) => sum + unit.hp, 0)} HP)`);
+  if (sharedAmong > 1) notes.push(`Damage is shared by ${sharedAmong} destroyers`);
+  if (hasFlares) notes.push('Flares will spoil one lethal volley');
+
+  const described = groups.map((group, index) => describeFiringGroup(group, target, state, index === 0 ? special : null));
+  described.forEach((entry) => entry.notes.forEach((note) => { if (!notes.includes(note)) notes.push(note); }));
+
+  let states = new Map([[`${escortSoaks ? escorts.reduce((sum, unit) => sum + unit.hp, 0) : 0}|${target.hp}|${hasFlares ? 1 : 0}`, 1]]);
+  const perGroup = [];
+  described.forEach((entry) => {
+    const next = new Map();
+    let firesChance = 0;
+    let aliveAfter = 0;
+    states.forEach((probability, key) => {
+      const [escortHp, hp, flare] = key.split('|').map(Number);
+      if (hp <= 0) {
+        next.set(key, (next.get(key) || 0) + probability);
+        return;
+      }
+      firesChance += probability;
+      entry.distribution.forEach((hitChance, hits) => {
+        if (hitChance <= 0) return;
+        let nextEscort = escortHp;
+        let nextHp = hp;
+        let nextFlare = flare;
+        if (escortHp > 0) {
+          nextEscort = Math.max(0, escortHp - hits);
+        } else {
+          const damage = sharedAmong > 1 ? Math.ceil(hits / sharedAmong) : hits;
+          if (damage >= hp && nextFlare && !entry.perDie) {
+            nextFlare = 0;
+          } else {
+            nextHp = hp - damage;
+          }
+        }
+        const nextKey = `${nextEscort}|${Math.max(0, nextHp)}|${nextFlare}`;
+        const weight = probability * hitChance;
+        next.set(nextKey, (next.get(nextKey) || 0) + weight);
+        if (nextHp > 0) aliveAfter += weight;
+      });
+    });
+    perGroup.push({ ...entry, firesChance, counterChance: aliveAfter * entry.counterHit });
+    states = next;
+  });
+
+  let killChance = 0;
+  let expectedHp = 0;
+  const hpDistribution = new Array(target.hp + 1).fill(0);
+  states.forEach((probability, key) => {
+    const hp = Number(key.split('|')[1]);
+    if (hp <= 0) killChance += probability;
+    expectedHp += probability * hp;
+    hpDistribution[Math.max(0, hp)] += probability;
+  });
+  return {
+    perGroup,
+    killChance,
+    expected: target.hp - expectedHp,
+    hpDistribution,
+    counterChance: 1 - perGroup.reduce((stay, entry) => stay * (1 - entry.counterChance), 1),
+    notes,
+    special,
+  };
+}
+
+function getVolleyPlan(state, target) {
+  if (volleyTargetId !== target.id) {
+    volleyTargetId = target.id;
+    volleyExcludedIds = new Set();
+  }
+  const candidates = getVolleyCandidates(state, target);
+  let included = candidates.filter((unit) => !volleyExcludedIds.has(unit.id));
+  if (included.length === 0 && candidates.length > 0) {
+    volleyExcludedIds.delete(candidates[0].id);
+    included = [candidates[0]];
+  }
+  const groups = buildVolleyGroups(included, target, state);
+  const outcome = groups.length ? estimateVolleyOutcome(groups, target, state) : null;
+  return { candidates, included, groups, outcome };
+}
+
+const combatPreviewCard = document.createElement('div');
+combatPreviewCard.className = 'combat-preview hidden';
+combatPreviewCard.setAttribute('role', 'dialog');
+combatPreviewCard.setAttribute('aria-label', 'Attack preview');
+document.body.append(combatPreviewCard);
+
+function formatPercent(value) {
+  if (value > 0 && value < 0.01) return '<1%';
+  if (value < 1 && value > 0.99) return '>99%';
+  return `${Math.round(value * 100)}%`;
+}
+
+function getKillWord(target) {
+  if (target.isAircraft) return 'Shoot down';
+  if (['dock', 'tower'].includes(target.type)) return 'Destroy';
+  if (['marine', 'marine_raider', 'seal'].includes(target.type)) return 'Eliminate';
+  return 'Sink';
+}
+
+function hideCombatPreview() {
+  combatPreviewTargetId = null;
+  combatPreviewCard.classList.add('hidden');
+}
+
+function renderVolleyRows(plan, target, state, interactive) {
+  if (plan.candidates.length <= 1) return '';
+  const groupIndexById = new Map();
+  plan.groups.forEach((group, index) => group.forEach((unit) => groupIndexById.set(unit.id, index)));
+  const rows = plan.candidates.map((unit) => {
+    const included = !volleyExcludedIds.has(unit.id);
+    const groupIndex = groupIndexById.get(unit.id);
+    const entry = groupIndex !== undefined ? plan.outcome?.perGroup[groupIndex] : null;
+    const dice = getUnitAttackDice(unit, target, state);
+    const exposed = canGroupDrawReturnFire([unit], target, state);
+    let meta = 'Held back';
+    if (included && entry) {
+      const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;
+      const fires = entry.firesChance > 0.995 ? 'fires' : `fires ${formatPercent(entry.firesChance)}`;
+      meta = `${order} · ${fires}${exposed && entry.counterChance > 0 ? ` · return fire ${formatPercent(entry.counterChance)}` : ''}`;
+    }
+    const icon = getUnitIconPath(unit.type, unit.owner);
+    return `<button type="button" class="cp-att${included ? ' on' : ''}" data-volley-unit="${unit.id}" ${interactive ? '' : 'tabindex="-1"'} aria-pressed="${included}">
+      <span class="cp-check" aria-hidden="true"></span>
+      ${icon ? `<img src="${icon}" alt="" />` : ''}
+      <span class="cp-att-name">${UNIT_LABELS[unit.type] || unit.type}<small>${meta}</small></span>
+      <span class="cp-att-dice">${dice}d${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
+    </button>`;
+  }).join('');
+  return `<div class="cp-volley">
+    <div class="cp-volley-head"><span>In range (${plan.included.length}/${plan.candidates.length})</span>${interactive ? '<span>tap to toggle</span>' : '<span>click target to plan</span>'}</div>
+    <div class="cp-volley-list">${rows}</div>
+  </div>`;
+}
+
+function showCombatPreview(target, options = {}) {
+  const state = currentGameState;
+  if (!state || !target) return hideCombatPreview();
+  const plan = getVolleyPlan(state, target);
+  if (!plan.outcome) return hideCombatPreview();
+  const { outcome } = plan;
+  const label = (unit) => UNIT_LABELS[unit.type] || unit.type;
+  const maxHp = target.maxHp || target.hp;
+  const lead = plan.included[0];
+  const single = outcome.perGroup.length === 1 ? outcome.perGroup[0] : null;
+
+  const pips = [];
+  const expectedLoss = Math.round(outcome.expected);
+  for (let index = 0; index < maxHp; index += 1) {
+    const alive = index < target.hp;
+    const lost = alive && index >= target.hp - expectedLoss;
+    pips.push(`<i class="${alive ? (lost ? 'pip-lost' : 'pip-hp') : 'pip-empty'}"></i>`);
+  }
+  // Chart: chance of each remaining-HP outcome, sunk first.
+  const maxBar = Math.max(...outcome.hpDistribution, 0.0001);
+  const bars = `<div class="cp-dist" aria-hidden="true">${outcome.hpDistribution.map((probability, hp) => (
+    `<span class="${hp === 0 ? 'lethal' : ''}" title="${hp === 0 ? getKillWord(target) : `${hp} HP left`}: ${formatPercent(probability)}"><b style="height:${Math.max(4, (probability / maxBar) * 100)}%"></b><em>${hp === 0 ? '✕' : hp}</em></span>`
+  )).join('')}</div><div class="cp-dist-caption">HP left after the attack</div>`;
+  const totalDice = outcome.perGroup.reduce((sum, entry) => sum + entry.dice, 0);
+  const diceText = single?.fixedDamage
+    ? `${single.fixedDamage} dmg`
+    : `${totalDice} × ${formatPercent(outcome.perGroup[0].pHit)}`;
+  const counterNote = outcome.counterChance > 0
+    ? 'Adjacent units draw return fire if it survives'
+    : 'No return fire';
+  const interactive = Boolean(options.confirm);
+  const title = plan.included.length > 1 ? `${plan.included.length} units` : label(lead);
+  const weapon = plan.included.length > 1 ? 'Volley' : outcome.perGroup[0].weapon;
+
+  combatPreviewCard.innerHTML = `
+    <div class="cp-head">
+      <span class="cp-weapon">${weapon}</span>
+      <strong>${title} <span class="cp-arrow">→</span> ${label(target)}</strong>
+    </div>
+    <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
+    <div class="cp-stats">
+      <div><span>Dice</span><b>${diceText}</b></div>
+      <div><span>Avg dmg</span><b>${outcome.expected.toFixed(1)}</b></div>
+      <div class="${outcome.killChance >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(outcome.killChance)}</b></div>
+      <div class="${outcome.counterChance > 0 ? 'bad' : 'muted'}"><span>Return fire</span><b>${outcome.counterChance > 0 ? formatPercent(outcome.counterChance) : '—'}</b></div>
+    </div>
+    ${renderVolleyRows(plan, target, state, interactive)}
+    ${bars}
+    <div class="cp-notes">${[counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
+    ${interactive ? `<div class="cp-actions">
+      <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
+      <button type="button" class="cp-fire">Fire${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
+    </div>
+    <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>` : ''}
+  `;
+  combatPreviewCard.classList.toggle('cp-armed', interactive);
+  combatPreviewCard.classList.toggle('cp-has-volley', plan.candidates.length > 1);
+  combatPreviewCard.classList.remove('hidden');
+  combatPreviewTargetId = target.id;
+  positionCombatPreview(target);
+}
+
+function positionCombatPreview(target) {
+  if (combatPreviewCard.classList.contains('cp-armed') && window.innerWidth < 700) {
+    // Phones: dock the card right above the action bar so Fire sits under the thumb.
+    const width = Math.min(420, window.innerWidth - 16);
+    combatPreviewCard.style.width = `${width}px`;
+    const bar = document.querySelector('.actions-grid');
+    const barTop = bar?.getBoundingClientRect().top || window.innerHeight;
+    combatPreviewCard.style.maxHeight = `${Math.max(200, barTop - 16)}px`;
+    const height = combatPreviewCard.getBoundingClientRect().height;
+    combatPreviewCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
+    combatPreviewCard.style.top = `${Math.round(Math.max(8, barTop - height - 8))}px`;
+    return;
+  }
+  combatPreviewCard.style.width = '';
+  combatPreviewCard.style.maxHeight = `${window.innerHeight - 16}px`;
+  const tile = boardGrid?.querySelector(`[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
+  if (!tile) return;
+  const rect = tile.getBoundingClientRect();
+  const card = combatPreviewCard.getBoundingClientRect();
+  const margin = 10;
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  let left = rect.right + margin;
+  if (left + card.width > viewportWidth - 8) left = rect.left - card.width - margin;
+  if (left < 8) left = Math.min(Math.max(8, rect.left + rect.width / 2 - card.width / 2), viewportWidth - card.width - 8);
+  let top = rect.top + rect.height / 2 - card.height / 2;
+  if (left === rect.right + margin || left === rect.left - card.width - margin) {
+    top = Math.min(Math.max(8, top), viewportHeight - card.height - 8);
+  } else {
+    top = rect.top - card.height - margin;
+    if (top < 8) top = rect.bottom + margin;
+  }
+  combatPreviewCard.style.left = `${Math.round(left)}px`;
+  combatPreviewCard.style.top = `${Math.round(Math.max(8, top))}px`;
+}
+
+function getPreviewTargetFromElement(element) {
+  if (!currentGameState || !(element instanceof Element)) return null;
+  const selectionModel = getSelectionModel(currentGameState);
+  const unitElement = element.closest('[data-unit-id]');
+  if (unitElement) {
+    const unit = currentGameState.units.find((candidate) => candidate.id === unitElement.dataset.unitId);
+    if (unit && selectionModel.attackableTargetIds.has(unit.id)) return unit;
+  }
+  const tile = element.closest('.tile.attack-target');
+  if (tile) {
+    const targets = currentGameState.units.filter((unit) =>
+      selectionModel.attackableTargetIds.has(unit.id) &&
+      unit.row === Number(tile.dataset.tileRow) && unit.col === Number(tile.dataset.tileCol));
+    if (targets.length >= 1) return targets[0];
+  }
+  return null;
+}
+
+boardGrid?.addEventListener('pointerover', (event) => {
+  if (event.pointerType && event.pointerType !== 'mouse') return;
+  if (!currentGameState || armedAttackTargetId) return;
+  const target = getPreviewTargetFromElement(event.target);
+  if (target) {
+    setHoverThreatUnit(null);
+    if (combatPreviewTargetId !== target.id || combatPreviewCard.classList.contains('hidden')) {
+      showCombatPreview(target);
+    }
+    return;
+  }
+  hideCombatPreview();
+  const unitElement = event.target instanceof Element ? event.target.closest('[data-unit-id]') : null;
+  const unit = unitElement
+    ? currentGameState.units.find((candidate) => candidate.id === unitElement.dataset.unitId)
+    : null;
+  setHoverThreatUnit(unit && isEnemyOfViewer(currentGameState, unit) && canUnitThreaten(unit, currentGameState) ? unit.id : null);
+});
+boardGrid?.addEventListener('pointerleave', () => {
+  if (!armedAttackTargetId) hideCombatPreview();
+  setHoverThreatUnit(null);
+});
+window.addEventListener('scroll', (event) => {
+  if (!armedAttackTargetId && !combatPreviewCard.contains(event.target)) hideCombatPreview();
+}, { passive: true, capture: true });
+
+/**
+ * Decides whether a click on a target fires straight away or opens the plan.
+ * Touch always previews first; a mouse previews when other units could join in.
+ * Returns true when the click only opened (armed) the preview.
+ */
+function armAttackPreviewIfNeeded(unit, options = {}) {
+  const fireNow = () => {
+    armedAttackTargetId = null;
+    hideCombatPreview();
+    return false;
+  };
+  if (options.confirmed || armedAttackTargetId === unit.id) {
+    return fireNow();
+  }
+  if (!isTouchInteraction() && !options.fromPicker) {
+    const candidates = currentGameState ? getVolleyCandidates(currentGameState, unit) : [];
+    if (candidates.length <= 1) {
+      return fireNow();
+    }
+  }
+  armedAttackTargetId = unit.id;
+  showCombatPreview(unit, { confirm: true });
+  return true;
+}
+
+function cancelArmedAttack() {
+  armedAttackTargetId = null;
+  hideCombatPreview();
+}
+
+function isBoardSettled() {
+  return !combatResolutionAnimationActive && !queuedGameStateApplication;
+}
+
+/** Resolves once a new game state has landed and its combat animation has played out. */
+function waitForVolleyStep(previousState, timeoutMs) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const poll = () => {
+      const advanced = currentGameState !== previousState;
+      if ((advanced && isBoardSettled()) || Date.now() - started > timeoutMs) {
+        resolve();
+        return;
+      }
+      window.setTimeout(poll, 40);
+    };
+    poll();
+  });
+}
+
+/** Fires the planned volley group by group, stopping once the target is gone. */
+async function fireVolley(target) {
+  const state = currentGameState;
+  if (!state || volleyInFlight) return;
+  const plan = getVolleyPlan(state, target);
+  armedAttackTargetId = null;
+  hideCombatPreview();
+  volleyTargetId = null;
+  volleyExcludedIds = new Set();
+  focusedTile = null;
+  if (!plan.groups.length) return;
+  volleyInFlight = true;
+  try {
+    if (!isBoardSettled()) await waitForVolleyStep(null, 4000);
+    for (let index = 0; index < plan.groups.length; index += 1) {
+      const live = currentGameState?.units.find((unit) => unit.id === target.id);
+      if (!live || live.hp <= 0 || !canInteract(currentGameState)) break;
+      const attackerIds = plan.groups[index]
+        .map((unit) => currentGameState.units.find((candidate) => candidate.id === unit.id))
+        .filter((unit) => unit && canUnitJoinVolley(unit, live, currentGameState))
+        .map((unit) => unit.id);
+      if (!attackerIds.length) continue;
+      const before = currentGameState;
+      if (isLocalMode()) {
+        applyLocalAttack({ attackerIds, targetId: target.id });
+      } else {
+        ensureSocket().emit('attack', { attackerIds, targetId: target.id });
+      }
+      if (index < plan.groups.length - 1) {
+        await waitForVolleyStep(before, 6000);
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+      }
+    }
+  } finally {
+    volleyInFlight = false;
+  }
+}
+
+combatPreviewCard.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button') : null;
+  if (!button || !currentGameState) return;
+  event.stopPropagation();
+  const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
+  if (button.classList.contains('cp-cancel') || !target) {
+    cancelArmedAttack();
+    return;
+  }
+  if (button.dataset.volleyUnit) {
+    const unitId = button.dataset.volleyUnit;
+    if (volleyExcludedIds.has(unitId)) {
+      volleyExcludedIds.delete(unitId);
+    } else {
+      const plan = getVolleyPlan(currentGameState, target);
+      if (plan.included.length <= 1) return; // keep at least one shooter
+      volleyExcludedIds.add(unitId);
+    }
+    const scroll = combatPreviewCard.querySelector('.cp-volley-list')?.scrollTop || 0;
+    showCombatPreview(target, { confirm: true });
+    const list = combatPreviewCard.querySelector('.cp-volley-list');
+    if (list) list.scrollTop = scroll;
+    return;
+  }
+  if (button.classList.contains('cp-fire')) {
+    handleUnitClick(target, { confirmed: true });
+  }
+});
+
+// Tapping anywhere else (another tile, a menu) stands the attack down.
+document.addEventListener('pointerdown', (event) => {
+  if (!armedAttackTargetId || !currentGameState) return;
+  const element = event.target instanceof Element ? event.target : null;
+  if (!element || combatPreviewCard.contains(element) || element.closest('#stack-picker-modal, [role="dialog"]')) return;
+  const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
+  const tile = element.closest('.tile[data-tile-row]');
+  if (target && tile && Number(tile.dataset.tileRow) === target.row && Number(tile.dataset.tileCol) === target.col) return;
+  if (element.closest('.tile.attack-target, .board-grid [data-unit-id]')) return; // re-arms on the new target
+  cancelArmedAttack();
+}, true);
+
+function refreshArmedAttackPreview(state) {
+  if (!armedAttackTargetId) return;
+  const target = state.units.find((unit) => unit.id === armedAttackTargetId);
+  if (!target || !getSelectionModel(state).attackableTargetIds.has(target.id)) {
+    armedAttackTargetId = null;
+    hideCombatPreview();
+    return;
+  }
+  const scroll = combatPreviewCard.querySelector('.cp-volley-list')?.scrollTop || 0;
+  showCombatPreview(target, { confirm: true });
+  const list = combatPreviewCard.querySelector('.cp-volley-list');
+  if (list) list.scrollTop = scroll;
+}
+

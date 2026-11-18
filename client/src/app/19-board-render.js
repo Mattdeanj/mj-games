@@ -1,0 +1,758 @@
+function renderBoard(state) {
+  if (!currentMapData || !currentConfig) {
+    boardGrid.replaceChildren();
+    closeStackPicker();
+    return;
+  }
+
+  const gridSize = state.grid.length;
+  const isWorldMap = isWorldMapState(state);
+  const selectionModel = getSelectionModel(state);
+  const viewerPlayers = getVisibilityPerspectivePlayers(state);
+  const fogRevealedTileKeys = getFogRevealTileKeysForPlayers(state, viewerPlayers);
+  const capturableIslandKeys = new Set(
+    getCapturableIslandsForUnit(selectionModel.selectedUnit, state).flatMap((island) =>
+      getIslandCells(island).map((cell) => getTileKey(cell.row, cell.col)),
+    ),
+  );
+  const sealTargetKeys = new Set(
+    getSealDeploymentTargetsForUnit(selectionModel.selectedUnit, state).map((target) =>
+      getTileKey(target.row, target.col),
+    ),
+  );
+  const targetedEnemyIds = pruneAutoAttackTargets(state, localPlayerNumber);
+  const focusedTileKey = focusedTile ? getTileKey(focusedTile.row, focusedTile.col) : null;
+  const visibleShipyards = (state.shipyards || []).filter(
+    (shipyard) => !(state.objectiveMode === 'gauntlet' && (state.gauntletEnemyPlayers || []).includes(shipyard.player)),
+  );
+  const shipyardLookup = new Map(
+    visibleShipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
+  );
+  const flagLookup = new Map((state.flags || []).map((flag) => [`${flag.row},${flag.col}`, flag]));
+  const hillKey = isKingOfTheHillMode(state) && state.hill
+    ? getTileKey(state.hill.row, state.hill.col)
+    : null;
+  const harborSailboatWaterKeys = new Set(
+    getHarborTownSailboatWaterTiles(state).map((tile) => getTileKey(tile.row, tile.col)),
+  );
+  const decorativeSailboats = state.objectiveMode === 'harbor_town'
+    ? ((state.decorativeSailboats && state.decorativeSailboats.length > 0)
+        ? state.decorativeSailboats
+        : createHarborTownSailboats(state))
+    : [];
+  const decorativeSailboatsByTile = decorativeSailboats.reduce((lookup, sailboat) => {
+    const key = getTileKey(sailboat.row, sailboat.col);
+    const list = lookup.get(key) || [];
+    list.push(sailboat);
+    lookup.set(key, list);
+    return lookup;
+  }, new Map());
+
+  // Size tiles to the screen: full size on desktop, fitted (or zoomed) on phones.
+  const boardMetrics = computeBoardMetrics(gridSize, isWorldMap);
+  currentBoardTileSize = boardMetrics.tileSize;
+  boardGrid.style.setProperty('--tile-size', `${boardMetrics.tileSize}px`);
+  boardGrid.style.setProperty('--board-gap', `${boardMetrics.gap}px`);
+  boardGrid.classList.toggle('board-compact', boardMetrics.tileSize < 46);
+  boardGrid.classList.toggle('board-tiny', boardMetrics.tileSize < 36);
+  boardGrid.style.gap = `${boardMetrics.gap}px`;
+  boardGrid.style.padding = `${boardMetrics.padding}px`;
+  boardGrid.style.background = isWorldMap
+    ? 'radial-gradient(circle at top, rgba(255,255,255,0.18), transparent 42%), linear-gradient(180deg, rgba(18, 48, 76, 0.78), rgba(9, 31, 52, 0.92))'
+    : 'rgba(255, 255, 255, 0.32)';
+
+  const rows = Array.from({ length: gridSize }, (_, rowIndex) => {
+    const rowElement = document.createElement('div');
+    rowElement.className = 'board-row';
+    rowElement.style.gridTemplateColumns = `repeat(${gridSize}, var(--tile-size))`;
+    rowElement.style.gap = `${boardMetrics.gap}px`;
+
+    const cells = Array.from({ length: gridSize }, (_, colIndex) => {
+      const tile = document.createElement('div');
+      const tileUnits = getTileUnits(state, rowIndex, colIndex);
+      const tilePickerUnits = getTilePickerUnits(state, rowIndex, colIndex);
+      const island = getIslandAtCell(state, rowIndex, colIndex);
+      const tileKey = `${rowIndex},${colIndex}`;
+      const tileRevealed = !isFogWeather(state) || fogRevealedTileKeys.has(tileKey);
+      const shipyardOwner = shipyardLookup.get(tileKey);
+      const flag = flagLookup.get(tileKey);
+      const tileSelected =
+        (
+          selectionModel.selectedConvoyUnits?.[0] &&
+          selectionModel.selectedConvoyUnits[0].row === rowIndex &&
+          selectionModel.selectedConvoyUnits[0].col === colIndex
+        ) || (
+          selectionModel.selectedUnit &&
+          selectionModel.selectedUnit.row === rowIndex &&
+          selectionModel.selectedUnit.col === colIndex
+        );
+      const isMoveTarget = selectionModel.validMoveKeys.has(tileKey);
+      const isAttackTarget = selectionModel.attackableTileKeys.has(tileKey);
+      const isSpecialTileTarget = selectionModel.specialActionTileKeys.has(tileKey);
+      const isCapturableTarget = capturableIslandKeys.has(tileKey);
+      const isSealTarget = sealTargetKeys.has(tileKey);
+
+      tile.className = `tile ${state.grid[rowIndex][colIndex] === 1 ? 'island' : 'water'}`;
+      if (isFogWeather(state)) {
+        tile.classList.add('weather-foggy');
+        if (!tileRevealed) {
+          tile.classList.add('weather-fog-hidden');
+          // Soften the fog bank where it meets what you can see.
+          const fogEdges = [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]]
+            .filter(([, dr, dc]) => fogRevealedTileKeys.has(getTileKey(rowIndex + dr, colIndex + dc)))
+            .map(([edge]) => edge);
+          if (fogEdges.length > 0) {
+            tile.classList.add('fog-edge', ...fogEdges.map((edge) => `fog-edge-${edge}`));
+          }
+        }
+      }
+      if (island?.isFrozen && !isArcticHillIsland(state, island)) {
+        tile.classList.add('frozen-island');
+      }
+      if (island?.isFortified) {
+        tile.classList.add('harbor-fort-island');
+      }
+      if (island?.isHarborTown) {
+        tile.classList.add('harbor-town-island');
+        const harborTownTileClassByKey = {
+          '4,4': 'harbor-town-e5',
+          '4,5': 'harbor-town-e6',
+          '4,6': 'harbor-town-e7',
+          '5,4': 'harbor-town-f5',
+          '5,6': 'harbor-town-f7',
+        };
+        const harborTownTileClass = harborTownTileClassByKey[tileKey];
+        if (harborTownTileClass) {
+          tile.classList.add(harborTownTileClass);
+        }
+      }
+      if (island?.isRocky) {
+        tile.classList.add('rocky-island');
+      }
+      if (island) {
+        const islandVariant = ((rowIndex * 7) + (colIndex * 13)) % 4;
+        if (islandVariant > 0) {
+          tile.classList.add(`island-v${islandVariant}`);
+        }
+      }
+      if (state.objectiveMode === 'harbor_town' && harborSailboatWaterKeys.has(tileKey)) {
+        tile.classList.add('harbor-town-water');
+      }
+      if (isWorldMap) {
+        tile.classList.add(state.grid[rowIndex][colIndex] === 1 ? 'world-map-land' : 'world-map-water');
+        tile.style.setProperty('--tile-base-background', 'transparent');
+      } else {
+        tile.classList.remove('world-map-land', 'world-map-water');
+        tile.style.removeProperty('--tile-base-background');
+      }
+      if (shipyardOwner) {
+        tile.classList.add('shipyard');
+      }
+      if (island?.owner) {
+        tile.classList.add(`owned-player-${island.owner}`);
+        // The ownership styles are keyed by team colour (owned-team-black, ...).
+        const ownerTeamClass = getTeamClass(island.owner);
+        if (ownerTeamClass) {
+          tile.classList.add(`owned-${ownerTeamClass}`);
+        }
+      }
+      if (isWorldMap && island) {
+        tile.style.background = 'transparent';
+        tile.style.borderRadius = '0px';
+        tile.style.borderTopColor = 'transparent';
+        tile.style.borderBottomColor = 'transparent';
+        tile.style.borderLeftColor = 'transparent';
+        tile.style.borderRightColor = 'transparent';
+        tile.style.boxShadow = 'none';
+      } else {
+        tile.style.background = '';
+        tile.style.borderRadius = '';
+        tile.style.borderTopColor = '';
+        tile.style.borderBottomColor = '';
+        tile.style.borderLeftColor = '';
+        tile.style.borderRightColor = '';
+        tile.style.boxShadow = '';
+      }
+      if (hillKey && tileKey === hillKey) {
+        tile.classList.add('focused');
+      }
+      if (tileSelected) {
+        tile.classList.add('selected');
+      }
+      if (tileKey === focusedTileKey) {
+        tile.classList.add('focused');
+      }
+      if (isMoveTarget) {
+        tile.classList.add('move-target');
+      }
+      if (isAttackTarget || isSpecialTileTarget) {
+        tile.classList.add('attack-target');
+      }
+      if (isSealTarget) {
+        tile.classList.add('attack-target');
+      }
+      if (isCapturableTarget && localPlayerNumber) {
+        tile.classList.add(`capturable-player-${localPlayerNumber}`);
+      }
+      tile.dataset.tileRow = String(rowIndex);
+      tile.dataset.tileCol = String(colIndex);
+      if (isCapturableTarget) {
+        tile.dataset.capturableIsland = 'true';
+      } else {
+        delete tile.dataset.capturableIsland;
+      }
+      if (canInteract(state) && (isMoveTarget || isAttackTarget || isSpecialTileTarget || isCapturableTarget || isSealTarget || tilePickerUnits.length > 0)) {
+        tile.classList.add('clickable');
+      }
+      const activeMoveTrailEffect = activeMoveTrailEffects.get(tileKey);
+      if (activeMoveTrailEffect) {
+        const moveEffect = document.createElement('div');
+        moveEffect.className = activeMoveTrailEffect.type === 'smoke'
+          ? 'tile-smoke-effect'
+          : 'tile-wake-effect';
+        moveEffect.style.setProperty('--unit-facing-angle', `${activeMoveTrailEffect.facingDegrees}deg`);
+        tile.append(moveEffect);
+      }
+      if (island?.isFortified) {
+        const fortDetail = document.createElement('div');
+        fortDetail.className = 'harbor-fort-detail';
+        tile.append(fortDetail);
+      }
+      if (island?.isHarborTown) {
+        const harborTownDetail = document.createElement('div');
+        harborTownDetail.className = 'harbor-town-detail';
+        tile.append(harborTownDetail);
+      }
+      const activeHitEffect = activeHitEffects.get(tileKey);
+      if (activeHitEffect) {
+        const hitEffect = document.createElement('div');
+        if (activeHitEffect === 'destroy') {
+          hitEffect.className = 'tile-destroy-effect';
+          const flames = document.createElement('div');
+          flames.className = 'tile-destroy-flames';
+          hitEffect.append(flames);
+        } else if (activeHitEffect === 'hooyah') {
+          hitEffect.className = 'tile-hooyah-effect';
+        } else if (activeHitEffect === 'flare') {
+          hitEffect.className = 'tile-flare-effect';
+          ['left', 'center', 'right'].forEach((position) => {
+            const burst = document.createElement('div');
+            burst.className = `tile-flare-burst ${position}`;
+            hitEffect.append(burst);
+          });
+        } else if (activeHitEffect === 'miss') {
+          hitEffect.className = state.grid[rowIndex][colIndex] === 1
+            ? 'tile-miss-land-effect'
+            : 'tile-miss-water-effect';
+        } else {
+          hitEffect.className = 'tile-hit-effect';
+        }
+        tile.append(hitEffect);
+      }
+      const tileSailboats = decorativeSailboatsByTile.get(tileKey) || [];
+      tileSailboats.forEach((sailboat, index) => {
+        const sailboatElement = document.createElement('div');
+        sailboatElement.className = 'decorative-sailboat';
+        sailboatElement.setAttribute('aria-hidden', 'true');
+        sailboatElement.style.setProperty('--sailboat-angle', `${sailboat.facingDegrees ?? 90}deg`);
+        sailboatElement.style.setProperty('--sailboat-x', `${42 + (index % 2) * 18}%`);
+        sailboatElement.style.setProperty('--sailboat-y', `${54 + (index % 3) * 9}%`);
+        const hull = document.createElement('div');
+        hull.className = 'decorative-sailboat-hull';
+        sailboatElement.append(hull);
+        tile.append(sailboatElement);
+      });
+      tile.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (isSealTarget && selectionModel.selectedUnit && sealTargetKeys.size > 0) {
+          if (isLocalMode()) {
+            applyLocalDeploySealTeam(selectionModel.selectedUnit.id, rowIndex, colIndex);
+          } else {
+            ensureSocket().emit('deploy_seal_team', {
+              transportId: selectionModel.selectedUnit.id,
+              targetRow: rowIndex,
+              targetCol: colIndex,
+            });
+          }
+        } else if (isMoveTarget) {
+          handleTileClick(rowIndex, colIndex);
+        } else if (isAttackTarget) {
+          if (tilePickerUnits.length > 1) {
+            openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
+          } else if (tileUnits.length === 1) {
+            handleUnitClick(tileUnits[0]);
+          } else if (tilePickerUnits.length === 1) {
+            handleUnitClick(tilePickerUnits[0]);
+          }
+        } else if (isSpecialTileTarget) {
+          handleTileClick(rowIndex, colIndex);
+        } else if (isCapturableTarget) {
+          captureSelectedIsland(rowIndex, colIndex);
+        } else if (tilePickerUnits.length > 1) {
+          openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
+        } else if (tileUnits.length === 1) {
+          handleUnitClick(tileUnits[0]);
+        } else if (tilePickerUnits.length === 1) {
+          handleUnitClick(tilePickerUnits[0]);
+        }
+      });
+
+      const top = document.createElement('div');
+      top.className = 'tile-top';
+
+      const coords = document.createElement('strong');
+      coords.textContent = formatBoardCoordinateLabel(rowIndex, colIndex);
+      top.append(coords);
+
+      const markers = document.createElement('div');
+      markers.className = 'tile-markers';
+
+      if (shipyardOwner) {
+        const marker = document.createElement('span');
+        marker.className = 'marker';
+        marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+        marker.classList.add(getTeamClass(shipyardOwner));
+        markers.append(marker);
+      }
+
+      const canShowFlagMarker =
+        flag &&
+        (
+          !isFogWeather(state) ||
+          !flag.carriedByUnitId ||
+          tileRevealed ||
+          viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, flag.owner))
+        );
+      if (canShowFlagMarker) {
+        const flagMarker = document.createElement('span');
+        flagMarker.className = 'marker';
+        flagMarker.textContent = flag.carriedByUnitId
+          ? `${getTeamName(flag.owner)} Flag Onboard`
+          : `${getTeamName(flag.owner)} Flag`;
+        flagMarker.classList.add(getTeamClass(flag.owner));
+        markers.append(flagMarker);
+      }
+
+      if (hillKey && tileKey === hillKey) {
+        const hillMarker = document.createElement('span');
+        hillMarker.className = 'marker marker-hill';
+        hillMarker.textContent = 'Hill';
+        const controller = getHillController(state);
+        if (controller) {
+          hillMarker.classList.add(getTeamClass(controller));
+        }
+        markers.append(hillMarker);
+      }
+
+      if (island) {
+        const shouldShowTerritoryMarker =
+          (!isWorldMap || (island.row === rowIndex && island.col === colIndex)) &&
+          !island.isRocky &&
+          !island.isFortified &&
+          !island.isHarborTown;
+        if (shouldShowTerritoryMarker) {
+          const islandMarker = document.createElement('span');
+          islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
+          islandMarker.textContent = isWorldMap
+            ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
+            : island.isRocky
+              ? 'ROCK'
+              : island.isHarborTown
+                ? 'HARBOR'
+                : island.isFortified
+                  ? 'FORT'
+                : ((island.isFrozen && !isArcticHillIsland(state, island)) ? 'ICE' : `I${island.value}`);
+          if (island.owner) {
+            islandMarker.classList.add(getTeamClass(island.owner));
+          }
+          markers.append(islandMarker);
+        }
+      }
+
+      top.append(markers);
+
+      if (island && (island.hasDock || island.hasTower)) {
+        const structureArea = document.createElement('div');
+        structureArea.className = 'tile-structure-area';
+        const dockUnit = state.units.find(
+          (unit) => unit.type === 'dock' && unit.row === rowIndex && unit.col === colIndex && unit.hp > 0,
+        ) || null;
+        const towerUnit = state.units.find(
+          (unit) => unit.type === 'tower' && unit.row === rowIndex && unit.col === colIndex && unit.hp > 0,
+        ) || null;
+        const dockVisible = dockUnit && isUnitVisibleToPlayers(state, dockUnit, viewerPlayers);
+        const towerVisible = towerUnit && isUnitVisibleToPlayers(state, towerUnit, viewerPlayers);
+
+        // Face the dock toward adjacent water so its pier hangs over the tile edge.
+        const dockDirection = [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]]
+          .find(([, dr, dc]) => state.grid[rowIndex + dr]?.[colIndex + dc] === 0)?.[0] || null;
+        if (island.hasDock && dockVisible) {
+          const dockChip = document.createElement('div');
+          dockChip.className = dockDirection
+            ? `tile-structure-chip tile-structure-chip-dock tile-dock-overhang dock-${dockDirection}`
+            : 'tile-structure-chip tile-structure-chip-dock';
+          const dockIcon = createUnitIcon({
+            type: 'dock',
+            owner: island.owner || 1,
+            size: 'normal',
+            alt: 'Dock',
+          });
+          dockChip.append(dockIcon);
+          if (dockUnit && shouldShowUnitHp(dockUnit)) {
+            const hpBadge = document.createElement('div');
+            hpBadge.className = dockDirection ? 'unit-chip-meta tile-dock-hp' : 'unit-chip-meta';
+            hpBadge.textContent = `${dockUnit.hp}/${dockUnit.maxHp}`;
+            (dockDirection ? tile : dockChip).append(hpBadge);
+          }
+          if (dockDirection) {
+            tile.append(dockChip);
+          } else {
+            structureArea.append(dockChip);
+          }
+        }
+
+        if (island.hasTower && towerVisible) {
+          const towerChip = document.createElement('div');
+          towerChip.className = 'tile-structure-chip tile-structure-chip-tower';
+          const towerIcon = createUnitIcon({
+            type: 'tower',
+            owner: island.owner || 1,
+            size: 'normal',
+            alt: 'Tower',
+          });
+          towerChip.append(towerIcon);
+          if (towerUnit && shouldShowUnitHp(towerUnit)) {
+            const hpBadge = document.createElement('div');
+            hpBadge.className = 'unit-chip-meta';
+            hpBadge.textContent = `${towerUnit.hp}/${towerUnit.maxHp}`;
+            towerChip.append(hpBadge);
+          }
+          structureArea.append(towerChip);
+        }
+
+        if (structureArea.childElementCount > 0) {
+          tile.append(structureArea);
+        }
+      }
+
+      const mineUnit = tileUnits.find(
+        (unit) => unit.type === 'mine' && isUnitVisibleToPlayers(state, unit, viewerPlayers),
+      );
+      if (mineUnit) {
+        const mineArea = document.createElement('div');
+        mineArea.className = 'tile-mine-area';
+
+        const mineChip = document.createElement('div');
+        mineChip.className = 'tile-mine-chip';
+        const mineIcon = createUnitIcon({
+          type: 'mine',
+          owner: mineUnit.owner || 1,
+          size: 'small',
+          alt: 'Mine',
+        });
+        mineChip.append(mineIcon);
+        mineArea.append(mineChip);
+        tile.append(mineArea);
+      }
+
+      const unitArea = document.createElement('div');
+      unitArea.className = 'tile-unit-area';
+      const displayUnits = tileUnits.filter(
+        (unit) =>
+          !getUnitRule(unit).isStructure &&
+          unit.type !== 'mine' &&
+          isUnitVisibleToPlayers(state, unit, viewerPlayers),
+      );
+
+      if (displayUnits.length === 1) {
+        const [unit] = displayUnits;
+        const hideSubmarineIcon = unit.type === 'submarine' && unit.submerged;
+        const unitButton = document.createElement('button');
+        unitButton.type = 'button';
+        unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
+        unitButton.dataset.unitId = unit.id;
+        if (unitsInTransit.has(unit.id)) {
+          unitButton.classList.add('in-transit');
+        }
+        if (shouldShowZombieMistForUnit(state, unit)) {
+          unitButton.classList.add('zombie-aura');
+        }
+        if (isUnitFullySpent(unit)) {
+          unitButton.classList.add('acted');
+        }
+        if (selectedUnitId === unit.id) {
+          unitButton.classList.add('selected');
+        }
+        if (selectionModel.attackableTargetIds.has(unit.id)) {
+          unitButton.classList.add('attackable');
+        }
+        if (targetedEnemyIds.has(unit.id)) {
+          unitButton.classList.add('auto-attack-targeted');
+        }
+
+        // Create icon wrapper
+        const iconWrap = document.createElement('div');
+        iconWrap.className = 'unit-chip-icon-wrap';
+        applyUnitFacing(iconWrap, unit);
+
+        // Add unit icon
+          if (!hideSubmarineIcon) {
+            const unitIcon = createUnitIcon({
+              type: unit.type,
+              owner: unit.owner,
+              size: 'normal',
+              alt: `${UNIT_LABELS[unit.type] || unit.type}`
+            });
+            iconWrap.append(unitIcon);
+            if (targetedEnemyIds.has(unit.id)) {
+              iconWrap.append(createTargetCrosshairIcon());
+            }
+            if (activeJetFlareUnitIds.has(unit.id)) {
+              const jetFlare = document.createElement('div');
+              jetFlare.className = 'jet-engine-flare';
+              iconWrap.append(jetFlare);
+            }
+          }
+
+        if (shouldShowUnitHp(unit)) {
+          const hpBadge = document.createElement('div');
+          hpBadge.className = `unit-chip-meta${hideSubmarineIcon ? ' submerged-badge' : ''}`;
+          hpBadge.style.display = 'inline-flex';
+          hpBadge.style.alignItems = 'center';
+          hpBadge.style.gap = '2px';
+          hpBadge.textContent = formatUnitHpBadgeText(unit, false);
+          const weaponIcons = createWeaponMarkerIcons(unit, 'normal', { forDarkBackground: true });
+          if (weaponIcons) {
+            hpBadge.append(weaponIcons);
+          }
+          unitButton.append(iconWrap, hpBadge);
+        } else {
+          unitButton.append(iconWrap);
+        }
+        unitButton.title = shouldShowUnitHp(unit)
+          ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+          : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
+        unitButton.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (isMoveTarget) {
+            handleTileClick(rowIndex, colIndex);
+            return;
+          }
+          if (tilePickerUnits.length > 1) {
+            openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
+            return;
+          }
+          handleUnitClick(unit);
+        });
+        unitArea.append(unitButton);
+      } else if (displayUnits.length > 1) {
+        // Show each unit individually in the tile
+        const convoyShips = displayUnits.filter((unit) => !unit.isAircraft && getShipBadgePrefix(unit));
+        const isThreeShipConvoy = convoyShips.length >= 3;
+        const isThreeUnitStack = displayUnits.length >= 3;
+        // Units use the whole tile (the coordinate label is an overlay), so stacks
+        // are laid out two-up and kept as large as the tile allows.
+        // Small tiles (phones) overlap the stack diagonally at a readable size
+        // and show a count instead of per-unit badges.
+        const overlapStack = currentBoardTileSize < 46;
+        const stackCell = overlapStack
+          ? Math.max(14, Math.round(currentBoardTileSize * 0.84))
+          : Math.max(12, Math.floor((currentBoardTileSize - 10) / 2));
+        const buttonSize = stackCell;
+        const iconSize = Math.max(10, stackCell - 2);
+        const unitsContainer = document.createElement('div');
+        unitsContainer.style.display = 'grid';
+        unitsContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
+        unitsContainer.style.gridTemplateRows = isThreeUnitStack ? 'repeat(2, minmax(0, 1fr))' : '1fr';
+        unitsContainer.style.gap = '2px';
+        unitsContainer.style.width = '100%';
+        unitsContainer.style.height = '100%';
+        unitsContainer.style.padding = '1px';
+        unitsContainer.style.alignContent = 'center';
+        unitsContainer.style.justifyItems = 'center';
+        unitsContainer.style.alignItems = 'center';
+
+        displayUnits.forEach((unit) => {
+          const hideSubmarineIcon = unit.type === 'submarine' && unit.submerged;
+          const unitButton = document.createElement('button');
+          unitButton.type = 'button';
+          unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
+          unitButton.dataset.unitId = unit.id;
+          if (unitsInTransit.has(unit.id)) {
+            unitButton.classList.add('in-transit');
+          }
+          if (shouldShowZombieMistForUnit(state, unit)) {
+            unitButton.classList.add('zombie-aura');
+          }
+          unitButton.style.background = 'transparent';
+          unitButton.style.border = 'none';
+          unitButton.style.padding = '0';
+          unitButton.style.position = 'relative';
+          unitButton.style.display = 'flex';
+          unitButton.style.alignItems = 'center';
+          unitButton.style.justifyContent = 'center';
+          unitButton.style.cursor = 'pointer';
+
+          if (isUnitFullySpent(unit)) {
+            unitButton.classList.add('acted');
+            unitButton.style.opacity = '0.6';
+          }
+          if (selectedUnitId === unit.id) {
+            unitButton.classList.add('selected');
+            unitButton.style.filter = 'drop-shadow(0 0 2px rgba(240, 200, 76, 0.9))';
+          }
+          if (selectionModel.attackableTargetIds.has(unit.id)) {
+            unitButton.classList.add('attackable');
+            unitButton.style.filter = 'drop-shadow(0 0 2px rgba(255, 255, 255, 0.8))';
+          }
+          if (targetedEnemyIds.has(unit.id)) {
+            unitButton.classList.add('auto-attack-targeted');
+            unitButton.style.filter = 'drop-shadow(0 0 3px rgba(239, 43, 45, 0.95))';
+          }
+
+          unitButton.style.width = `${buttonSize}px`;
+          unitButton.style.height = `${buttonSize}px`;
+          let unitIcon = null;
+          const unitVisualWrap = document.createElement('div');
+          unitVisualWrap.style.width = '100%';
+          unitVisualWrap.style.height = '100%';
+          unitVisualWrap.style.display = 'flex';
+          unitVisualWrap.style.alignItems = 'center';
+          unitVisualWrap.style.justifyContent = 'center';
+          unitVisualWrap.style.position = 'relative';
+          applyUnitFacing(unitVisualWrap, unit);
+          if (!hideSubmarineIcon) {
+            unitIcon = createUnitIcon({
+              type: unit.type,
+              owner: unit.owner,
+              size: 'tiny',
+              alt: `${UNIT_LABELS[unit.type] || unit.type}`
+            });
+            unitIcon.style.width = `${iconSize}px`;
+            unitIcon.style.height = `${iconSize}px`;
+            if (targetedEnemyIds.has(unit.id)) {
+              unitVisualWrap.append(createTargetCrosshairIcon());
+            }
+          }
+
+          if (shouldShowUnitHp(unit)) {
+            const hpBadge = document.createElement('div');
+            hpBadge.className = `unit-chip-meta-mini${hideSubmarineIcon ? ' submerged-badge' : ''}`;
+            hpBadge.style.position = 'absolute';
+            hpBadge.style.bottom = '0';
+            hpBadge.style.right = '0';
+            if (!hideSubmarineIcon) {
+              hpBadge.style.background = 'rgba(0, 0, 0, 0.7)';
+              hpBadge.style.color = '#fff';
+            }
+            hpBadge.style.fontSize = isThreeShipConvoy ? '0.38rem' : (isThreeUnitStack ? '0.42rem' : '0.5rem');
+            hpBadge.style.fontWeight = '700';
+            hpBadge.style.padding = isThreeShipConvoy ? '1px 1px' : (isThreeUnitStack ? '1px 1px' : '1px 2px');
+            hpBadge.style.borderRadius = '3px';
+            hpBadge.style.lineHeight = '1';
+            hpBadge.style.display = 'inline-flex';
+            hpBadge.style.alignItems = 'center';
+            hpBadge.style.gap = '1px';
+            hpBadge.textContent = `${unit.hp}`;
+            const weaponIcons = createWeaponMarkerIcons(unit, 'mini', { forDarkBackground: true });
+            if (weaponIcons) {
+              hpBadge.append(weaponIcons);
+            }
+            if (unitIcon) {
+              unitVisualWrap.append(unitIcon);
+              if (activeJetFlareUnitIds.has(unit.id)) {
+                const jetFlare = document.createElement('div');
+                jetFlare.className = 'jet-engine-flare';
+                unitVisualWrap.append(jetFlare);
+              }
+              unitButton.append(unitVisualWrap, hpBadge);
+            } else {
+              unitButton.append(hpBadge);
+            }
+          } else {
+            if (unitIcon) {
+              unitVisualWrap.append(unitIcon);
+              if (activeJetFlareUnitIds.has(unit.id)) {
+                const jetFlare = document.createElement('div');
+                jetFlare.className = 'jet-engine-flare';
+                unitVisualWrap.append(jetFlare);
+              }
+              unitButton.append(unitVisualWrap);
+            }
+          }
+          unitButton.title = shouldShowUnitHp(unit)
+            ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
+            : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
+          unitButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (isMoveTarget) {
+              handleTileClick(rowIndex, colIndex);
+              return;
+            }
+            openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
+          });
+
+          if (overlapStack) {
+            const stackIndex = unitsContainer.childElementCount;
+            const step = Math.max(2, Math.round((currentBoardTileSize - 2 - buttonSize) / Math.max(1, displayUnits.length - 1)));
+            unitButton.style.position = 'absolute';
+            unitButton.style.left = `${stackIndex * step}px`;
+            unitButton.style.top = `${stackIndex * step}px`;
+            unitButton.classList.add('stack-overlap');
+          }
+          unitsContainer.append(unitButton);
+        });
+
+        if (overlapStack) {
+          unitsContainer.style.display = 'block';
+          unitsContainer.style.position = 'relative';
+          unitsContainer.style.padding = '0';
+          const countBadge = document.createElement('span');
+          countBadge.className = 'stack-count-badge';
+          countBadge.textContent = `×${displayUnits.length}`;
+          unitsContainer.append(countBadge);
+        }
+
+        unitArea.append(unitsContainer);
+      }
+
+      tile.append(top, unitArea);
+      return tile;
+    });
+
+    rowElement.append(...cells);
+    return rowElement;
+  });
+
+  const nextChildren = isWorldMap
+    ? [createWorldMapTerrainOverlay(state), ...rows]
+    : rows;
+  // Animation overlays (moving units, shots, trails, effects) live inside the
+  // board; keep them attached so a re-render never cuts an animation short.
+  Array.from(boardGrid.children).forEach((child) => {
+    if (!child.classList?.contains('board-overlay')) {
+      child.remove();
+    }
+  });
+  boardGrid.prepend(...nextChildren);
+  if (!isWorldMap && !boardGrid.querySelector('.water-shimmer')) {
+    // One board-wide layer of drifting light on the water (GPU-animated).
+    const shimmer = document.createElement('div');
+    shimmer.className = 'water-shimmer board-overlay';
+    shimmer.append(document.createElement('div'));
+    boardGrid.append(shimmer);
+  }
+  boardGrid.querySelector('.water-shimmer')?.classList.toggle('hidden', isWorldMap);
+  applyFogGhosts(state, viewerPlayers, fogRevealedTileKeys);
+  decorateDamagedUnits(state);
+  applyWeatherLayer(state);
+  applyTacticalOverlays(state);
+  renderUnitSheet(state);
+  if (!isWorldMap) maybeShowPinchHint();
+  if (armedAttackTargetId) {
+    refreshArmedAttackPreview(state);
+  } else if (combatPreviewTargetId && !selectionModel.attackableTargetIds.has(combatPreviewTargetId)) {
+    hideCombatPreview();
+  }
+}
+

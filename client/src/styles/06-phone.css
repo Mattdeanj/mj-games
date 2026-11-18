@@ -1,0 +1,547 @@
+/* ---------- Phone layout ---------- */
+@media (max-width: 720px) {
+  .brand p {
+    font-size: 0.9rem;
+  }
+
+  body[data-screen="game"] .app-shell {
+    width: 100%;
+    padding: 6px 0 calc(92px + env(safe-area-inset-bottom));
+  }
+
+  body[data-screen="game"] .topbar,
+  body[data-screen="game"] .banner-stack:empty {
+    display: none;
+  }
+
+  body[data-screen="game"] .game-layout {
+    display: block;
+  }
+
+  body[data-screen="game"] .board-panel {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    padding: 4px 0 8px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  body[data-screen="game"] .board-wrap {
+    min-width: 0;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body[data-screen="game"] .board-wrap.board-zoomed {
+    align-items: flex-start;
+  }
+
+  body[data-screen="game"] .board-wrap.board-zoomed .bank-row {
+    position: sticky;
+    left: 8px;
+  }
+
+  body[data-screen="game"] .board-wrap.board-zoomed .board-grid {
+    margin: 0 8px;
+  }
+
+  body[data-screen="game"] .bank-row {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    width: calc(100% - 16px);
+    margin: 0 8px 8px;
+    pointer-events: auto;
+  }
+
+  body[data-screen="game"] .bank-slot {
+    position: static !important;
+    transform: none !important;
+    width: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  body[data-screen="game"] .bank-slot.hidden {
+    display: none;
+  }
+
+  body[data-screen="game"] .bank-slot {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: calc(50% - 3px);
+  }
+
+  body[data-screen="game"] .bank-slot.player-2,
+  body[data-screen="game"] .bank-slot.player-4 {
+    justify-content: flex-end;
+  }
+
+  body[data-screen="game"] .bank-slot .bank-card {
+    flex-basis: 100%;
+  }
+
+  body[data-screen="game"] .bank-room-label {
+    display: none !important;
+  }
+
+  body[data-screen="game"] .bank-card {
+    min-width: 0;
+    padding: 5px 10px;
+    font-size: 0.7rem;
+    border-radius: 10px;
+  }
+
+  body[data-screen="game"] .bank-card strong {
+    font-size: 0.58rem;
+  }
+
+  body[data-screen="game"] .bank-phase-row {
+    gap: 4px;
+    width: auto;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  body[data-screen="game"] .phase-chip {
+    padding: 2px 6px;
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  body[data-screen="game"] .report-banner {
+    position: static;
+    margin: 0;
+    min-width: 0;
+    padding: 2px 8px;
+    font-size: 0.6rem;
+    line-height: 1.4;
+  }
+
+  body[data-screen="game"] .actions-grid {
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 18px;
+    background: rgba(8, 22, 38, 0.9);
+    border: 1px solid rgba(236, 217, 164, 0.3);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+  }
+
+  body[data-screen="game"] .actions-grid button {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 11px 6px;
+    font-size: 0.8rem;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  body[data-screen="game"] .actions-grid .mobile-only {
+    flex: 1 1 18%;
+  }
+
+  /* Context buttons (Deselect, Attack, Undo, Capture) get their own row. */
+  body[data-screen="game"] .actions-grid #deselect-unit-button,
+  body[data-screen="game"] .actions-grid #auto-attack-button,
+  body[data-screen="game"] .actions-grid #undo-move-button,
+  body[data-screen="game"] .actions-grid #capture-action-button {
+    flex: 1 1 40%;
+  }
+
+  body[data-screen="game"] .actions-grid #end-turn-button {
+    flex: 1.8 1 34%;
+  }
+
+  body[data-screen="game"] .actions-grid .mobile-only {
+    display: block;
+  }
+
+  body[data-screen="game"] .actions-grid button.hidden {
+    display: none;
+  }
+
+  body[data-screen="game"] .actions-grid:not(.show-more) #return-lobby-button,
+  body[data-screen="game"] .actions-grid:not(.show-more) #end-game-button {
+    display: none;
+  }
+
+  body[data-screen="game"] .actions-grid.show-more #return-lobby-button,
+  body[data-screen="game"] .actions-grid.show-more #end-game-button {
+    order: 10;
+    flex: 1 1 40%;
+  }
+
+  body[data-screen="game"] .floating-build-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    max-height: 46vh;
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  body[data-screen="game"] .build-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  body[data-screen="game"] #winner-box {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+
+  body[data-screen="game"] .hill-status-panel.visible {
+    width: calc(100% - 16px);
+    margin: 0 8px 8px;
+    text-align: left;
+  }
+
+  #nw-turn-callout {
+    top: 18%;
+    min-width: 0;
+    width: min(82vw, 320px);
+    padding: 10px 16px 12px;
+  }
+
+  #nw-turn-callout .nw-turn-title {
+    font-size: 1.25rem;
+  }
+
+  .modal-shell .modal-card {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 32px);
+    padding: 16px;
+  }
+
+  body[data-screen="game"] .unit-reference-panel {
+    padding: 0 8px;
+  }
+
+  body[data-screen="game"] .unit-reference-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Unit icons are pre-coloured per fleet, so no colour-shift filters */
+.unit-icon.team-green,
+.unit-icon.team-red {
+  filter: none;
+}
+
+/* Turn callout: announces whose fleet is acting */
+#nw-turn-callout {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  transform: translate(-50%, -12px) scale(0.96);
+  z-index: 9000;
+  pointer-events: none;
+  padding: 14px 28px 16px;
+  min-width: 280px;
+  text-align: center;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(14, 34, 56, 0.94), rgba(8, 22, 38, 0.94));
+  border: 1px solid rgba(236, 217, 164, 0.55);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+  color: #f6efdc;
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+#nw-turn-callout.is-showing {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+#nw-turn-callout .nw-turn-kicker {
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--brass-soft);
+}
+
+#nw-turn-callout .nw-turn-title {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  margin: 4px 0 2px;
+}
+
+#nw-turn-callout .nw-turn-sub {
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  opacity: 0.82;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile.move-target,
+  .tile.attack-target,
+  .tile.capturable-team-black,
+  .tile.capturable-team-grey,
+  .tile.capturable-team-green,
+  .tile.capturable-team-red {
+    animation: none;
+  }
+
+  #nw-turn-callout {
+    transition: none;
+  }
+}
+
+
+/* ---------- Pinch-to-zoom board ---------- */
+@media (max-width: 720px) {
+  body[data-screen="game"] .board-wrap {
+    touch-action: pan-x pan-y;
+  }
+}
+
+.board-grid.board-pinching {
+  will-change: transform;
+  transition: none !important;
+}
+
+/* ---------- Unit sheet (phone bottom sheet) ---------- */
+.unit-sheet-peek {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  body[data-screen="game"] .app-shell {
+    padding-bottom: calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom));
+  }
+
+  body[data-screen="game"] .unit-reference-panel {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--action-bar-height, 64px) + 14px + env(safe-area-inset-bottom));
+    z-index: 13;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto;
+    margin: 0;
+    padding: 0 12px 0;
+    max-height: 68px;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid rgba(236, 217, 164, 0.3);
+    background: rgba(8, 22, 38, 0.96);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(8px);
+    transition: max-height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  body[data-screen="game"] .unit-reference-panel.sheet-expanded {
+    max-height: min(72vh, calc(100vh - var(--action-bar-height, 64px) - 60px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 12px;
+  }
+
+  body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded) > :not(.unit-sheet-peek) {
+    visibility: hidden;
+  }
+
+  body[data-screen="game"] .unit-sheet-peek {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 -12px;
+    padding: 6px 12px 8px;
+    min-height: 66px;
+    background: rgba(8, 22, 38, 0.98);
+    border-bottom: 1px solid transparent;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  body[data-screen="game"] .unit-reference-panel.sheet-expanded .unit-sheet-peek {
+    border-bottom-color: rgba(236, 217, 164, 0.18);
+  }
+
+  body[data-screen="game"] .floating-build-panel:not(.hidden) ~ .unit-reference-panel {
+    display: none;
+  }
+}
+
+.unit-sheet-handle {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.unit-sheet-summary {
+  color: #eef4fb;
+  font-family: var(--font-ui);
+}
+
+.unit-sheet-summary .sheet-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.unit-sheet-summary .sheet-empty strong {
+  font-size: 13px;
+  color: var(--brass-soft, #ecd9a4);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.unit-sheet-summary .sheet-empty span {
+  font-size: 11px;
+  color: #93a7bb;
+}
+
+.unit-sheet-summary .sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.unit-sheet-summary .sheet-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: none;
+}
+
+.unit-sheet-summary .sheet-icons {
+  display: flex;
+}
+
+.unit-sheet-summary .sheet-icons img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  margin-right: -6px;
+}
+
+.unit-sheet-summary .sheet-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.unit-sheet-summary .sheet-name strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unit-sheet-summary .sheet-name span {
+  font-size: 11px;
+  color: #93a7bb;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unit-sheet-summary .sheet-hp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.unit-sheet-summary .sheet-hp small {
+  font-size: 10px;
+  font-weight: 800;
+  color: #b9c8d8;
+}
+
+.unit-sheet-summary .sheet-pips {
+  display: flex;
+  gap: 2px;
+}
+
+.unit-sheet-summary .sheet-pips i {
+  width: 9px;
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.unit-sheet-summary .sheet-pips i.on {
+  background: #59d18c;
+}
+
+.unit-sheet-summary .sheet-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.unit-sheet-summary .sheet-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.unit-sheet-summary .sheet-stat small {
+  font-size: 9px;
+  color: #93a7bb;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.unit-sheet-summary .sheet-stat b {
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  body[data-screen="game"] .unit-reference-panel.sheet-has-subject {
+    max-height: 112px;
+  }
+
+  body[data-screen="game"] .unit-reference-panel.sheet-has-subject.sheet-expanded {
+    max-height: min(72vh, calc(100vh - var(--action-bar-height, 64px) - 60px));
+  }
+}
+
+@media (max-width: 720px) {
+  body[data-screen="game"] .unit-reference-panel > * {
+    flex: none;
+  }
+
+  body[data-screen="game"] .unit-reference-panel > .unit-sheet-title p {
+    display: none;
+  }
+}

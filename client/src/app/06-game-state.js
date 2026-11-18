@@ -1,0 +1,482 @@
+function createArcticIcebergs(map, islands, density = gameSetupSettings.islandDensity) {
+  const icebergCount = density === 'scarce'
+    ? 2
+    : density === 'dense'
+      ? 6
+      : 4;
+  const reserved = getReservedStartingKeys(map);
+  const islandKeys = new Set(
+    islands
+      .flatMap((island) => (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }]))
+      .map((cell) => `${cell.row},${cell.col}`),
+  );
+  const candidates = [];
+
+  for (let row = 0; row < map.gridSize; row += 1) {
+    for (let col = 0; col < map.gridSize; col += 1) {
+      const key = `${row},${col}`;
+      if (reserved.has(key) || islandKeys.has(key)) {
+        continue;
+      }
+      candidates.push({ row, col });
+    }
+  }
+
+  return shuffleInPlace(candidates).slice(0, icebergCount);
+}
+
+function createIslandLayout(settings = gameSetupSettings, mapOverride = null) {
+  const normalizedSettings = normalizeGameSetupSettings(settings);
+  const activeMapData = mapOverride || resolveMapDataForSettings(settings);
+
+  if (normalizedSettings.objectiveMode === 'harbor_town') {
+    const specialIslands = activeMapData.islands.map((island) => ({
+      ...island,
+      cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+    }));
+    const specialKeys = new Set(
+      specialIslands.flatMap((island) =>
+        (island.cells?.length ? island.cells : [{ row: island.row, col: island.col }])
+          .map((cell) => `${cell.row},${cell.col}`),
+      ),
+    );
+    getHarborTownApproachChannelKeys().forEach((key) => specialKeys.add(key));
+    const randomIslands = createBalancedRandomIslandLayout(activeMapData, { density: 'dense', reservedKeys: specialKeys })
+      .filter((island) => !specialKeys.has(`${island.row},${island.col}`))
+      .map((island) => ({ ...island, isRocky: true }));
+    return [...specialIslands, ...randomIslands];
+  }
+
+  if (normalizedSettings.boardLayoutMode === 'open_ocean') {
+    if (normalizedSettings.objectiveMode === 'king_of_hill') {
+      const centerRow = Math.floor(activeMapData.gridSize / 2);
+      const centerCol = Math.floor(activeMapData.gridSize / 2);
+      return [{ row: centerRow, col: centerCol, value: 3 }];
+    }
+
+    return [];
+  }
+
+  if (normalizedSettings.boardLayoutMode === 'world_map') {
+    return WORLD_MAP_TERRITORIES.map((island) => ({
+      ...island,
+      cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+    }));
+  }
+
+  if (normalizedSettings.boardLayoutMode === 'arctic') {
+    return createBalancedRandomIslandLayout(activeMapData, { frozen: true });
+  }
+
+  if (normalizedSettings.boardLayoutMode === 'custom') {
+    return activeMapData.islands.map((island, index) => ({
+      row: normalizedSettings.customIslandCells[index].row,
+      col: normalizedSettings.customIslandCells[index].col,
+      value: island.value,
+    }));
+  }
+
+  if (!normalizedSettings.randomizeTerrain) {
+    return activeMapData.islands.map((island) => ({
+      ...island,
+      cells: island.cells?.map((cell) => ({ ...cell })) ?? [],
+    }));
+  }
+
+  return createBalancedRandomIslandLayout(activeMapData);
+}
+
+function createInitialLocalGameState(settings = gameSetupSettings) {
+  const baseActiveMapData = resolveMapDataForSettings(settings);
+  const activeMapData = normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town'
+    ? baseActiveMapData
+    : augmentLocalMapDataForPlayerCount(baseActiveMapData, settings);
+  const normalizedStartingResources = getNormalizedPlayerStartingResources(settings);
+  const activePlayers = getLocalPlayerNumbers(settings);
+  const zombiePlayers = normalizeGameSetupSettings(settings).objectiveMode === 'zombie'
+    ? getNormalizedZombiePlayers(settings)
+    : [];
+  const isWaveObjective = normalizeGameSetupSettings(settings).objectiveMode === 'gauntlet' || normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town';
+  const gauntletFriendlyPlayers = isWaveObjective
+    ? (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? [1, 2] : [1])
+    : undefined;
+  const gauntletEnemyPlayers = isWaveObjective
+    ? activePlayers.filter((player) => player > (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1))
+    : undefined;
+  const units = [];
+  const grid = Array.from({ length: activeMapData.gridSize }, () =>
+    Array.from({ length: activeMapData.gridSize }, () => 0),
+  );
+
+  const islands = createIslandLayout(settings, activeMapData).map((island) => {
+    const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+    cells.forEach((cell) => {
+      grid[cell.row][cell.col] = 1;
+    });
+
+    return {
+      row: island.row,
+      col: island.col,
+      value: island.value,
+      owner: null,
+      hasDock: false,
+      hasTower: false,
+      storedResources: 0,
+      territoryId: island.territoryId,
+      territoryName: island.territoryName,
+      territoryAbbr: island.territoryAbbr,
+      continent: island.continent,
+      cells: cells.map((cell) => ({ ...cell })),
+      isFrozen: island.isFrozen === true,
+      isRocky: island.isRocky === true,
+      isFortified: island.isFortified === true,
+      isHarborTown: island.isHarborTown === true,
+    };
+  });
+  const hillIsland =
+    normalizeGameSetupSettings(settings).objectiveMode === 'king_of_hill'
+      ? resolveHillIslandLayout(activeMapData, islands)
+      : null;
+  if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic' && hillIsland) {
+    hillIsland.isFrozen = false;
+  }
+  if (hillIsland) {
+    grid[hillIsland.row][hillIsland.col] = 1;
+  }
+
+  const state = {
+    turn: 1,
+    activePlayer: 1,
+    phase: 'action',
+    weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
+    objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+    cpuDifficulty: normalizeGameSetupSettings(settings).cpuDifficulty,
+    gauntletRound: isWaveObjective ? (normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
+    gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,
+    gauntletStyle: normalizeGameSetupSettings(settings).gauntletStyle,
+    gauntletFriendlyPlayers,
+    gauntletEnemyPlayers,
+    zombiePlayer: zombiePlayers[0] || null,
+    zombiePlayers,
+    harborTownCaptured: false,
+    harborTownRoundTurnCounts: {},
+    teamMode: isWaveObjective
+      ? normalizeGameSetupSettings(settings).localTeamMode
+      : getNormalizedLocalTeamMode(settings),
+    teams: isWaveObjective
+      ? Object.fromEntries(activePlayers.map((player) => [
+          player,
+          player <= (normalizeGameSetupSettings(settings).gauntletStyle === 'coop' ? 2 : 1) ? 1 : 2,
+        ]))
+      : getLocalTeamAssignmentsForSettings(settings),
+    seatModes: getNormalizedSeatModes(settings),
+    players: getLocalPlayerNumbers(settings).reduce((players, playerNumber) => {
+      players[playerNumber] = {
+        bank: normalizedStartingResources[playerNumber] ?? activeMapData.startingResources,
+      };
+      return players;
+    }, {}),
+    units,
+    islands,
+    hill: hillIsland
+      ? {
+          row: hillIsland.row,
+          col: hillIsland.col,
+          pointsToWin: 5,
+        }
+      : null,
+    hillPoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
+    flagPoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
+    piratePoints: createPlayerScoreRecord(getLocalPlayerNumbers(settings)),
+    flags: createFlagsForState(activeMapData, settings, grid, islands),
+    shipyards: activeMapData.shipyards
+      .filter((shipyard) => normalizeGameSetupSettings(settings).objectiveMode !== 'gauntlet' || !(gauntletEnemyPlayers || []).includes(shipyard.player))
+      .map((shipyard) => ({ ...shipyard })),
+    decorativeSailboats: [],
+    droppedResources: [],
+    grid,
+    log: [],
+    winner: null,
+  };
+
+  if (zombiePlayers.length > 0) {
+    state.log.push(`${zombiePlayers.map((playerNumber) => `Player ${playerNumber}`).join(' & ')} begin${zombiePlayers.length > 1 ? '' : 's'} the match as the zombie fleet.`);
+  }
+
+  const addStartingForce = (owner, entries) => {
+    entries.forEach((entry) => {
+      const createdUnit = createUnitFromRules(state, owner, entry.type, entry.row, entry.col, false);
+      state.units.push(createdUnit);
+
+      if (entry.type === 'carrier') {
+        for (let index = 0; index < activeMapData.carrierStartingPlanes; index += 1) {
+          const plane = createUnitFromRules(state, owner, 'plane', entry.row, entry.col, false);
+          plane.dockedOnCarrierId = createdUnit.id;
+          state.units.push(plane);
+        }
+      }
+
+      if (entry.type === 'amphibious') {
+        for (let index = 0; index < activeMapData.amphStartingHelicopters; index += 1) {
+          const helicopter = createUnitFromRules(state, owner, 'helicopter', entry.row, entry.col, false);
+          helicopter.dockedOnCarrierId = createdUnit.id;
+          state.units.push(helicopter);
+        }
+
+        for (let index = 0; index < activeMapData.amphStartingMarines; index += 1) {
+          const marine = createUnitFromRules(state, owner, 'marine', entry.row, entry.col, false);
+          marine.transportedByUnitId = createdUnit.id;
+          state.units.push(marine);
+        }
+      }
+    });
+  };
+
+  if (state.objectiveMode === 'harbor_town') {
+    const enemyOwner = state.gauntletEnemyPlayers?.[0] || 2;
+    state.islands
+      .filter((island) => island.isFortified)
+      .forEach((island) => {
+      island.owner = enemyOwner;
+      island.hasDock = true;
+      island.hasTower = true;
+      island.storedResources = island.value;
+    });
+    normalizeStructureUnits(state);
+    state.decorativeSailboats = createHarborTownSailboats(state);
+  }
+
+  const gauntletEnemies = new Set(state.gauntletEnemyPlayers || []);
+  getLocalPlayerNumbers(settings).forEach((playerNumber) => {
+    if (gauntletEnemies.has(playerNumber)) return;
+    addStartingForce(playerNumber, activeMapData.startingUnits[getStartingUnitsKeyForPlayer(playerNumber)] || []);
+  });
+  if (state.objectiveMode === 'gauntlet') {
+    spawnGauntletWave(state, 1);
+  } else if (state.objectiveMode === 'harbor_town') {
+    spawnGauntletWave(state, 1);
+    spawnGauntletWave(state, 2);
+    spawnGauntletWave(state, 3);
+  }
+
+  if (normalizeGameSetupSettings(settings).boardLayoutMode === 'arctic') {
+    createArcticIcebergs(activeMapData, islands, normalizeGameSetupSettings(settings).islandDensity).forEach((iceberg, index) => {
+      const createdIceberg = createUnitFromRules(state, 'neutral', 'iceberg', iceberg.row, iceberg.col, false);
+      createdIceberg.id = `iceberg-${index}`;
+      state.units.push(createdIceberg);
+    });
+  }
+
+  return state;
+}
+
+function applyGameState(state, playerNames, options = {}) {
+  if (combatResolutionAnimationActive && !options.skipProjectileDelay) {
+    const queuedState = cloneGameState(state);
+    delete queuedState.pendingHitTileKeys;
+    delete queuedState.pendingMissTileKeys;
+    delete queuedState.pendingBattleCryTileKeys;
+    delete queuedState.pendingFlareTileKeys;
+    delete queuedState.pendingProjectileAnimations;
+    queuedGameStateApplication = { state: queuedState, playerNames };
+    return;
+  }
+
+  lastGameStateAppliedAt = Date.now();
+  const previousLogLength = currentGameState?.log.length ?? 0;
+  const previousState = currentGameState;
+  const normalizedState = normalizeStructureUnits(cloneGameState(state));
+  if (onlineCpuFallbackTimer) {
+    window.clearTimeout(onlineCpuFallbackTimer);
+    onlineCpuFallbackTimer = null;
+  }
+  const turnOrPhaseChanged = Boolean(
+    previousState &&
+    (previousState.activePlayer !== normalizedState.activePlayer || previousState.phase !== normalizedState.phase)
+  );
+  const moveEffectDescriptors = getMoveAnimationDescriptors(previousState, normalizedState);
+  const hitEffectsByTile = new Map();
+  getHitEffectTileKeys(previousState, normalizedState).forEach(({ tileKey, effectType }) => {
+    hitEffectsByTile.set(tileKey, effectType);
+  });
+  ((normalizedState.pendingHitTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+    hitEffectsByTile.set(tileKey, 'destroy');
+  });
+  ((normalizedState.pendingMissTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+    if (!hitEffectsByTile.has(tileKey)) {
+      hitEffectsByTile.set(tileKey, 'miss');
+    }
+  });
+  ((normalizedState.pendingBattleCryTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+    hitEffectsByTile.set(tileKey, 'hooyah');
+  });
+  ((normalizedState.pendingFlareTileKeys || []).filter(Boolean)).forEach((tileKey) => {
+    hitEffectsByTile.set(tileKey, 'flare');
+  });
+  const projectileAnimations = Array.isArray(normalizedState.pendingProjectileAnimations)
+    ? normalizedState.pendingProjectileAnimations
+      .filter((entry) => entry && (
+        entry.type === 'torpedo' ||
+        entry.type === 'tomahawk' ||
+        entry.type === 'bullets' ||
+        entry.type === 'sm6' ||
+        entry.type === 'agm'
+      ))
+      .map((entry) => ({ ...entry }))
+    : [];
+  const projectileAnimationKey = getProjectileAnimationBatchKey(normalizedState, projectileAnimations);
+  const projectilesAlreadyPlayed = hasRecentlyPlayedProjectileAnimationBatch(projectileAnimationKey);
+  if (projectilesAlreadyPlayed) {
+    projectileAnimations.length = 0;
+  }
+  const missedDiceByTile = new Map();
+  (normalizedState.pendingMissTileKeys || []).filter(Boolean).forEach((tileKey) => {
+    missedDiceByTile.set(tileKey, (missedDiceByTile.get(tileKey) || 0) + 1);
+  });
+  missedDiceByTile.forEach((missedDice, tileKey) => {
+    const tileProjectiles = projectileAnimations.filter(
+      (projectile) => `${projectile.targetRow},${projectile.targetCol}` === tileKey,
+    );
+    const projectilesPerDie = tileProjectiles.every((projectile) => projectile.type === 'bullets') ? 3 : 1;
+    tileProjectiles
+      .slice(-Math.min(tileProjectiles.length, missedDice * projectilesPerDie))
+      .forEach((projectile) => {
+        projectile.missed = true;
+      });
+  });
+  const hitEffectTileKeys = options.forcedHitEffects || Array.from(hitEffectsByTile.entries()).map(
+    ([tileKey, effectType]) => ({
+      tileKey,
+      effectType,
+    }),
+  );
+  delete normalizedState.pendingHitTileKeys;
+  delete normalizedState.pendingMissTileKeys;
+  delete normalizedState.pendingBattleCryTileKeys;
+  delete normalizedState.pendingFlareTileKeys;
+  delete normalizedState.pendingProjectileAnimations;
+  if (projectileAnimations.length > 0 && previousState && !options.skipProjectileDelay) {
+    rememberProjectileAnimationBatch(projectileAnimationKey);
+    combatResolutionAnimationActive = true;
+    boardGrid.style.pointerEvents = 'none';
+    triggerProjectileAnimations(projectileAnimations, [], () => {
+      combatResolutionAnimationActive = false;
+      boardGrid.style.pointerEvents = '';
+      applyGameState(normalizedState, playerNames, {
+        skipProjectileDelay: true,
+        forcedHitEffects: hitEffectTileKeys,
+      });
+
+      const queuedApplication = queuedGameStateApplication;
+      queuedGameStateApplication = null;
+      if (queuedApplication) {
+        applyGameState(queuedApplication.state, queuedApplication.playerNames);
+      }
+    });
+    return;
+  }
+
+  if (turnOrPhaseChanged) {
+    clearSelectionState();
+  }
+  const nextCpuPhaseKey = getCpuPhaseActionKey(normalizedState);
+  if (cpuPhaseActionKey !== nextCpuPhaseKey) {
+    cpuPhaseActionKey = nextCpuPhaseKey;
+    cpuPhaseActionCount = 0;
+  }
+  currentGameState = normalizedState;
+  currentPlayerNames = isLocalMode()
+    ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
+    : (playerNames || currentPlayerNames);
+  formattedLogEntries = formatLogEntries(currentGameState.log);
+  if (
+    isGauntletMode(currentGameState) &&
+    currentGameState.gauntletRound &&
+    currentGameState.gauntletRound !== lastAnnouncedGauntletRound
+  ) {
+    lastAnnouncedGauntletRound = currentGameState.gauntletRound;
+    const banner = document.createElement('div');
+    banner.className = 'gauntlet-round-banner';
+    if (isHarborTownFinalBossFight(currentGameState)) {
+      banner.classList.add('final-boss-fight');
+    }
+    banner.textContent = getWaveBannerText(currentGameState);
+    document.body.append(banner);
+    window.setTimeout(() => banner.remove(), 2500);
+  }
+
+  reportBannerText.textContent = 'Log';
+
+  if (
+    selectedUnitId &&
+    !currentGameState.units.some((unit) => unit.id === selectedUnitId && unit.owner === localPlayerNumber)
+  ) {
+    selectedUnitId = null;
+  }
+
+  if (
+    selectedConvoyUnitIds &&
+    !selectedConvoyUnitIds.every((unitId) =>
+      currentGameState.units.some((unit) => unit.id === unitId && unit.owner === localPlayerNumber),
+    )
+  ) {
+    selectedConvoyUnitIds = null;
+  }
+
+  if (
+    focusedTile &&
+    !currentGameState.units.some((unit) => unit.row === focusedTile.row && unit.col === focusedTile.col)
+  ) {
+    focusedTile = null;
+  }
+
+  setPlayerLeftBanner('');
+  if (isLocalMode()) {
+    if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+      localPlayerNumber = currentGameState.activePlayer;
+    } else if (localControlledPlayerNumbers.length > 0) {
+      localPlayerNumber = localControlledPlayerNumbers[0];
+    } else {
+      localPlayerNumber = localCpuPlayerNumbers.includes(currentGameState.activePlayer)
+        ? currentGameState.activePlayer
+        : (localCpuPlayerNumbers[0] || 1);
+    }
+    persistLocalGame();
+  } else if (Array.isArray(localControlledPlayerNumbers) && localControlledPlayerNumbers.length > 0) {
+    if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+      localPlayerNumber = currentGameState.activePlayer;
+    } else {
+      localPlayerNumber = localControlledPlayerNumbers[0];
+    }
+  } else if (Array.isArray(localCpuPlayerNumbers) && localCpuPlayerNumbers.length > 0) {
+    localPlayerNumber = localCpuPlayerNumbers.includes(currentGameState.activePlayer)
+      ? currentGameState.activePlayer
+      : localCpuPlayerNumbers[0];
+  }
+
+  getControlledPlayerNumbers().forEach((playerNumber) => {
+    pruneAutoAttackTargets(currentGameState, playerNumber);
+  });
+
+  const activeMarineRaider = getActiveMarineRaiderBuildUnit(currentGameState);
+  if (activeMarineRaider) {
+    selectedUnitId = activeMarineRaider.id;
+    selectedConvoyUnitIds = null;
+    focusedTile = { row: activeMarineRaider.row, col: activeMarineRaider.col };
+    pendingBuildPlacementUnitType = null;
+  }
+
+  renderGame(currentGameState);
+  showHealthChangeFloaters(previousState, currentGameState);
+  triggerMoveEffects(moveEffectDescriptors);
+  triggerUnitTravelAnimations(moveEffectDescriptors);
+  const aftermathState = currentGameState;
+  if (projectileAnimations.length > 0) {
+    triggerProjectileAnimations(projectileAnimations, hitEffectTileKeys, () => spawnCombatAftermathFx(previousState, aftermathState));
+  } else {
+    triggerHitEffects(hitEffectTileKeys);
+    spawnCombatAftermathFx(previousState, aftermathState);
+  }
+  scheduleCpuTurnIfNeeded();
+}
+

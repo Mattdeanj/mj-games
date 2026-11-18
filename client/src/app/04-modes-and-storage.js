@@ -1,0 +1,313 @@
+function isKingOfTheHillMode(state) {
+  return state?.objectiveMode === 'king_of_hill';
+}
+
+function getHillIsland(state) {
+  if (!state?.hill) {
+    return null;
+  }
+
+  return getIslandAtCell(state, state.hill.row, state.hill.col);
+}
+
+function getHillController(state) {
+  const hillIsland = getHillIsland(state);
+  if (!hillIsland || !hillIsland.owner || !hillIsland.hasDock) {
+    return null;
+  }
+
+  return hillIsland.owner;
+}
+
+function logHillControlTransition(previousState, nextState) {
+  if (!isKingOfTheHillMode(nextState) || !nextState.hill) {
+    return;
+  }
+
+  const previousController = getHillController(previousState);
+  const nextController = getHillController(nextState);
+
+  if (previousController === nextController) {
+    return;
+  }
+
+  if (previousController && !nextController) {
+    nextState.log.push(`Player ${previousController} lost control of the Hill.`);
+    return;
+  }
+
+  if (!previousController && nextController) {
+    nextState.log.push(`Player ${nextController} captured the Hill.`);
+    return;
+  }
+
+  if (previousController && nextController) {
+    nextState.log.push(`Player ${previousController} lost control of the Hill.`);
+    nextState.log.push(`Player ${nextController} captured the Hill.`);
+  }
+}
+
+function persistLobbySettings() {
+  localStorage.setItem(
+    LOBBY_SETTINGS_STORAGE_KEY,
+    JSON.stringify(gameSetupSettings),
+  );
+}
+
+function syncLobbySettingsForm() {
+  if (boardLayoutDefaultRadio) {
+    boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
+  }
+  const harborTownMapLocked = gameSetupSettings.objectiveMode === 'harbor_town';
+  boardLayoutRandomRadio.checked = gameSetupSettings.boardLayoutMode === 'random';
+  boardLayoutArcticRadio.checked = gameSetupSettings.boardLayoutMode === 'arctic';
+  boardLayoutStraitRadio.checked = gameSetupSettings.boardLayoutMode === 'strait';
+  randomDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'random' ? 'grid' : 'none';
+  arcticDensityControls.style.display = gameSetupSettings.boardLayoutMode === 'arctic' ? 'grid' : 'none';
+  islandDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
+  islandDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
+  islandDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
+  arcticDensityScarceRadio.checked = gameSetupSettings.islandDensity === 'scarce';
+  arcticDensityNormalRadio.checked = gameSetupSettings.islandDensity === 'normal';
+  arcticDensityDenseRadio.checked = gameSetupSettings.islandDensity === 'dense';
+  islandDensityScarceRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'random';
+  islandDensityNormalRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'random';
+  islandDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'random';
+  arcticDensityScarceRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
+  arcticDensityNormalRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
+  arcticDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
+  boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
+  boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
+  weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy' && gameSetupSettings.weatherMode !== 'stormy';
+  if (weatherModeStormyRadio) weatherModeStormyRadio.checked = gameSetupSettings.weatherMode === 'stormy';
+  weatherModeFoggyRadio.checked = gameSetupSettings.weatherMode === 'foggy';
+  boardLayoutCustomRadio.checked = gameSetupSettings.boardLayoutMode === 'custom';
+  [
+    boardLayoutDefaultRadio,
+    boardLayoutRandomRadio,
+    boardLayoutArcticRadio,
+    boardLayoutStraitRadio,
+    boardLayoutWorldMapRadio,
+    boardLayoutOpenOceanRadio,
+    boardLayoutCustomRadio,
+  ].filter(Boolean).forEach((radio) => {
+    radio.disabled = harborTownMapLocked;
+    const option = radio.closest('.layout-option');
+    if (option) {
+      option.title = harborTownMapLocked ? 'Harbor Town uses its own dedicated map.' : '';
+    }
+  });
+  if (mapChoiceSection) {
+    mapChoiceSection.classList.toggle('setup-section-disabled', harborTownMapLocked);
+    mapChoiceSection.setAttribute('aria-disabled', harborTownMapLocked ? 'true' : 'false');
+    mapChoiceSection.title = harborTownMapLocked ? 'Harbor Town uses its own dedicated map.' : '';
+  }
+  if (mapChoiceHelper) {
+    mapChoiceHelper.textContent = harborTownMapLocked
+      ? 'Harbor Town uses its own dedicated map, so this step is locked.'
+      : 'This decides the battlefield layout and what the board looks like.';
+  }
+  objectiveModeStandardRadio.checked =
+    gameSetupSettings.objectiveMode !== 'capture_flag' &&
+    gameSetupSettings.objectiveMode !== 'king_of_hill' &&
+    gameSetupSettings.objectiveMode !== 'smear_engineer' &&
+    gameSetupSettings.objectiveMode !== 'pirate_killer' &&
+    gameSetupSettings.objectiveMode !== 'zombie' &&
+    gameSetupSettings.objectiveMode !== 'gauntlet' &&
+    gameSetupSettings.objectiveMode !== 'harbor_town';
+  objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
+  objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
+  objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
+  objectiveModePirateKillerRadio.checked = gameSetupSettings.objectiveMode === 'pirate_killer';
+  objectiveModeZombieRadio.checked = gameSetupSettings.objectiveMode === 'zombie';
+  objectiveModeGauntletRadio.checked = gameSetupSettings.objectiveMode === 'gauntlet';
+  objectiveModeHarborTownRadio.checked = gameSetupSettings.objectiveMode === 'harbor_town';
+  gauntletControls.style.display = (gameSetupSettings.objectiveMode === 'gauntlet' || gameSetupSettings.objectiveMode === 'harbor_town') ? 'grid' : 'none';
+  if (gauntletDifficultyOption) {
+    gauntletDifficultyOption.style.display = gameSetupSettings.objectiveMode === 'harbor_town' ? 'none' : '';
+  }
+  gauntletStyleSelect.value = gameSetupSettings.gauntletStyle || 'solo';
+  gauntletDifficultySelect.value = gameSetupSettings.gauntletDifficulty || 'normal';
+  if (zombiePlayerControls) {
+    zombiePlayerControls.style.display = gameSetupSettings.objectiveMode === 'zombie' ? 'grid' : 'none';
+  }
+  if (zombiePlayerSelect) {
+    const playerCount = getNormalizedLocalPlayerCount(gameSetupSettings);
+    const zombiePlayers = getNormalizedZombiePlayers(gameSetupSettings);
+    const zombieValue = zombiePlayers.join(',');
+    zombiePlayerSelect.innerHTML = '';
+    getZombiePlayerPresetOptions(playerCount).forEach((players) => {
+      const option = document.createElement('option');
+      option.value = players.join(',');
+      option.textContent = formatZombiePlayerPresetLabel(players);
+      zombiePlayerSelect.append(option);
+    });
+    zombiePlayerSelect.value = zombieValue;
+  }
+  localPlayerCount2Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 2;
+  localPlayerCount3Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 3;
+  localPlayerCount4Radio.checked = getNormalizedLocalPlayerCount(gameSetupSettings) === 4;
+  const gauntletSetupLocked = gameSetupSettings.objectiveMode === 'gauntlet' || gameSetupSettings.objectiveMode === 'harbor_town';
+  localPlayerCount2Radio.disabled = gauntletSetupLocked;
+  localPlayerCount3Radio.disabled = gauntletSetupLocked;
+  localPlayerCount4Radio.disabled = gauntletSetupLocked;
+  [localPlayerCount2Radio, localPlayerCount3Radio, localPlayerCount4Radio].forEach((radio) => {
+    const option = radio.closest('.layout-option');
+    if (option) {
+      option.style.opacity = gauntletSetupLocked ? '0.45' : '';
+      option.title = gauntletSetupLocked ? 'Gauntlet player count is set by Solo/Co-op and Normal/Extreme.' : '';
+    }
+  });
+  const seatModes = getNormalizedSeatModes(gameSetupSettings);
+  const playerStartingResources = getNormalizedPlayerStartingResources(gameSetupSettings);
+  if (onlineSeatModeControls) {
+    onlineSeatModeControls.style.display = 'grid';
+  }
+  onlineSeatModeSelects.forEach((select) => {
+    const playerNumber = Number(select.dataset.seatModeSelect);
+    const isVisible = playerNumber <= getNormalizedLocalPlayerCount(gameSetupSettings);
+    select.value = seatModes[playerNumber] || 'online';
+    select.disabled = !isVisible;
+    const option = select.closest('.layout-option');
+    if (option) {
+      option.style.display = isVisible ? '' : 'none';
+    }
+  });
+  playerStartingResourceInputs.forEach((input) => {
+    const playerNumber = Number(input.dataset.playerStartingResources);
+    const isVisible = playerNumber <= getNormalizedLocalPlayerCount(gameSetupSettings);
+    input.value = String(playerStartingResources[playerNumber] ?? getDefaultStartingResourcesForSettings(gameSetupSettings));
+    input.disabled = !isVisible;
+    const option = input.closest('.layout-option');
+    if (option && playerNumber !== 1) {
+      option.style.display = isVisible ? '' : 'none';
+    }
+  });
+  const validTeamModes = new Set(getValidLocalTeamModes(getNormalizedLocalPlayerCount(gameSetupSettings)));
+  const showTeamModeControls = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
+  const zombieTeamsLocked = gameSetupSettings.objectiveMode === 'zombie';
+  const teamsLocked = zombieTeamsLocked || gauntletSetupLocked;
+  if (localTeamModeControls) {
+    localTeamModeControls.style.display = showTeamModeControls ? 'grid' : 'none';
+    localTeamModeControls.style.opacity = teamsLocked ? '0.45' : '';
+    localTeamModeControls.style.pointerEvents = teamsLocked ? 'none' : '';
+    localTeamModeControls.setAttribute('aria-disabled', teamsLocked ? 'true' : 'false');
+    localTeamModeControls.title = zombieTeamsLocked
+      ? 'Zombie Fleet automatically teams all survivors against the selected zombie players.'
+      : gauntletSetupLocked
+        ? 'The Gauntlet automatically teams the co-op players against every enemy CPU.'
+        : '';
+  }
+  localTeamModeRadios.forEach((radio) => {
+    radio.checked = gameSetupSettings.localTeamMode === radio.value;
+    radio.disabled = teamsLocked || !validTeamModes.has(radio.value) || !showTeamModeControls;
+    const option = radio.closest('.layout-option');
+    if (option) {
+      option.style.display = validTeamModes.has(radio.value) && showTeamModeControls ? '' : 'none';
+    }
+  });
+  cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
+  cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
+  cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
+  const seatModesForDifficulty = getEffectiveLocalSeatModes(gameSetupSettings);
+  const hasConfiguredCpuSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+    (playerNumber) => seatModesForDifficulty[playerNumber] === 'cpu',
+  );
+  const cpuDifficultyEnabled = hasConfiguredCpuSeat;
+  cpuDifficultyEasyRadio.disabled = !cpuDifficultyEnabled;
+  cpuDifficultyMediumRadio.disabled = !cpuDifficultyEnabled;
+  cpuDifficultyHardRadio.disabled = !cpuDifficultyEnabled;
+  cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
+  cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
+  cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
+
+  const requiredIslands = currentMapData?.islands?.length ?? 0;
+  const selectedCount = gameSetupSettings.customIslandCells?.length ?? 0;
+  const isReady = isCustomBoardReady(gameSetupSettings);
+  customLayoutControls.classList.toggle('visible', gameSetupSettings.boardLayoutMode === 'custom');
+  customLayoutStatus.textContent =
+    selectedCount === 0
+      ? `No custom board saved yet. Select ${requiredIslands} island tiles.`
+      : `${selectedCount}/${requiredIslands} island tiles selected.`;
+  customLayoutStatus.classList.toggle('ready', isReady);
+  if (startGameButton) {
+    const hasRemoteSeat = getLocalPlayerNumbers(gameSetupSettings).some(
+      (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
+    );
+    startGameButton.textContent = hasRemoteSeat ? 'Start Online Game' : 'Start Game';
+  }
+}
+
+function hydrateLobbySettings() {
+  const saved = localStorage.getItem(LOBBY_SETTINGS_STORAGE_KEY);
+  if (!saved) {
+    gameSetupSettings = normalizeGameSetupSettings();
+    syncLobbySettingsForm();
+    return;
+  }
+
+  try {
+    gameSetupSettings = normalizeGameSetupSettings(JSON.parse(saved));
+  } catch {
+    gameSetupSettings = normalizeGameSetupSettings();
+  }
+
+  syncLobbySettingsForm();
+}
+
+function getSavedLocalGames() {
+  const legacySave = localStorage.getItem(LOCAL_GAME_STORAGE_KEY);
+  const saved = localStorage.getItem(LOCAL_GAMES_STORAGE_KEY);
+
+  let localGames = [];
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        localGames = parsed.filter((game) => game?.id && game?.state);
+      }
+    } catch {
+      localGames = [];
+    }
+  }
+
+  if (legacySave) {
+    try {
+      const parsed = JSON.parse(legacySave);
+      if (parsed?.state) {
+        const migratedId = normalizeRoomName(parsed.id) || NAVY_ROOM_NAMES[0];
+        if (!localGames.some((game) => game.id === migratedId)) {
+          localGames.push({
+            id: migratedId,
+            ...parsed,
+          });
+        }
+      }
+    } catch {
+      // Ignore bad legacy saves.
+    }
+    localStorage.removeItem(LOCAL_GAME_STORAGE_KEY);
+    localStorage.setItem(LOCAL_GAMES_STORAGE_KEY, JSON.stringify(localGames));
+  }
+
+  return localGames;
+}
+
+function setSavedLocalGames(localGames) {
+  localStorage.setItem(LOCAL_GAMES_STORAGE_KEY, JSON.stringify(localGames));
+}
+
+function removeSavedLocalGame(roomId = currentRoomId) {
+  const normalizedRoomId = normalizeRoomName(roomId);
+  if (!normalizedRoomId) {
+    return;
+  }
+  const remainingGames = getSavedLocalGames().filter((game) => normalizeRoomName(game.id) !== normalizedRoomId);
+  setSavedLocalGames(remainingGames);
+}
+
+function clearLocalGameStorage() {
+  localStorage.removeItem(LOCAL_GAME_STORAGE_KEY);
+  localStorage.removeItem(LOCAL_GAMES_STORAGE_KEY);
+}
+

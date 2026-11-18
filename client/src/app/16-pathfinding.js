@@ -1,0 +1,385 @@
+function findReachableTiles(unitOrGroup, state) {
+  const units = Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
+
+  if (
+    !currentConfig ||
+    units.length === 0 ||
+    !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
+    !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
+  ) {
+    return { validMoves: [], minDistanceToTile: new Map(), previousTileByKey: new Map() };
+  }
+
+  const originRow = units[0].row;
+  const originCol = units[0].col;
+  const maxDistance = units.reduce(
+    (slowest, unit) => Math.min(slowest, getMovementAllowance(unit)),
+    Number.POSITIVE_INFINITY,
+  );
+  const allAircraft = units.every((unit) => unit.isAircraft);
+  const queue = [{ row: originRow, col: originCol, distance: 0 }];
+  const minDistanceToTile = new Map([[getTileKey(originRow, originCol), 0]]);
+  const previousTileByKey = new Map();
+  const validMoves = [[originRow, originCol]];
+  const directions = [
+    { rowDelta: -1, colDelta: 0, cost: 1 },
+    { rowDelta: 1, colDelta: 0, cost: 1 },
+    { rowDelta: 0, colDelta: -1, cost: 1 },
+    { rowDelta: 0, colDelta: 1, cost: 1 },
+    { rowDelta: -1, colDelta: -1, cost: 2 },
+    { rowDelta: -1, colDelta: 1, cost: 2 },
+    { rowDelta: 1, colDelta: -1, cost: 2 },
+    { rowDelta: 1, colDelta: 1, cost: 2 },
+  ];
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || current.distance >= maxDistance) {
+      continue;
+    }
+
+    directions.forEach(({ rowDelta, colDelta, cost }) => {
+      const nextRow = current.row + rowDelta;
+      const nextCol = current.col + colDelta;
+      const stepCost =
+        units.length === 1
+          ? getMarineStepCost(units[0], current.row, current.col, nextRow, nextCol, state)
+          : cost;
+      const newDistance = current.distance + stepCost;
+      const nextKey = getTileKey(nextRow, nextCol);
+
+      if (!isWithinBounds(state, nextRow, nextCol) || newDistance > maxDistance) {
+        return;
+      }
+
+      const existingDistance = minDistanceToTile.get(nextKey);
+      if (existingDistance !== undefined && existingDistance <= newDistance) {
+        return;
+      }
+
+      minDistanceToTile.set(nextKey, newDistance);
+      previousTileByKey.set(nextKey, getTileKey(current.row, current.col));
+
+      const terrainAllowed = units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol));
+      if (!terrainAllowed) {
+        return;
+      }
+
+        if (units.length === 1 && !canMarineContinuePath(units[0], state)) {
+          return;
+        }
+
+        if (units.length === 1 && !hasCompatibleSupportTransport(state, units[0], nextRow, nextCol)) {
+          return;
+        }
+
+        if (allAircraft && !units.every((unit) => hasCompatibleSupportTransport(state, unit, nextRow, nextCol))) {
+          return;
+        }
+
+        const occupancy = Array.isArray(unitOrGroup)
+          ? getDestinationOccupancyForGroup(units, state, nextRow, nextCol)
+          : getDestinationOccupancy(units[0], state, nextRow, nextCol);
+        const marineBoardingTransport =
+          units.length === 1 && (units[0].type === 'marine' || units[0].type === 'marine_raider')
+            ? getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol)
+            : null;
+        const landingCarrier =
+          units.length === 1
+            ? getAvailableFriendlyCarrierForAircraft(state, units[0], nextRow, nextCol)
+            : units.every((unit) => unit.isAircraft)
+              ? getAvailableFriendlyCarrierForAircraftGroup(state, units, nextRow, nextCol)
+              : null;
+        const friendlySurfaceCount = occupancy.friendlyOccupants.filter((unit) => !unit.isAircraft).length;
+        const movingSurfaceCount = units.filter((unit) => !unit.isAircraft).length;
+        const exceedsCapacity =
+          friendlySurfaceCount + movingSurfaceCount > currentConfig.maxUnitsPerTile &&
+          !allAircraft &&
+          !landingCarrier &&
+          !marineBoardingTransport;
+        const groupHasFlagCarrier = units.some((unit) => unit.carryingFlagOwner || (hasSealMarker(unit, state) && unit.type !== 'swcc'));
+        const tileHasFlagCarrier = occupancy.friendlyOccupants.some((unit) => unit.carryingFlagOwner || (hasSealMarker(unit, state) && unit.type !== 'swcc'));
+
+      if (occupancy.enemyOccupants.length > 0) {
+        const canMaskHiddenEnemyTile = canMaskFogEnemyTileForMover(
+          Array.isArray(unitOrGroup) ? units : units[0],
+          state,
+          nextRow,
+          nextCol,
+        );
+
+        if (canMaskHiddenEnemyTile) {
+          if (!validMoves.some(([row, col]) => row === nextRow && col === nextCol)) {
+            validMoves.push([nextRow, nextCol]);
+          }
+          queue.push({ row: nextRow, col: nextCol, distance: newDistance });
+        }
+        if (allAircraft && !canMaskHiddenEnemyTile) {
+          queue.push({ row: nextRow, col: nextCol, distance: newDistance });
+        }
+        return;
+      }
+
+      if (units.length === 1 && !canMarineOccupyDestination(units[0], state, nextRow, nextCol)) {
+        return;
+      }
+
+      if ((groupHasFlagCarrier && occupancy.friendlyOccupants.length > 0) || tileHasFlagCarrier) {
+        return;
+      }
+
+      if (exceedsCapacity) {
+        queue.push({ row: nextRow, col: nextCol, distance: newDistance });
+        return;
+      }
+
+      if (!validMoves.some(([row, col]) => row === nextRow && col === nextCol)) {
+        validMoves.push([nextRow, nextCol]);
+      }
+      queue.push({ row: nextRow, col: nextCol, distance: newDistance });
+    });
+  }
+
+  return { validMoves, minDistanceToTile, previousTileByKey };
+}
+
+function getShortestMoveDistanceForUnit(unit, state, row, col) {
+  return findReachableTiles(unit, state).minDistanceToTile.get(getTileKey(row, col));
+}
+
+function getShortestMoveDistanceForGroup(units, state, row, col) {
+  return findReachableTiles(units, state).minDistanceToTile.get(getTileKey(row, col));
+}
+
+function getValidMovesForGroup(units, state) {
+  return findReachableTiles(units, state).validMoves;
+}
+
+function getValidMovesForUnit(unit, state) {
+  return findReachableTiles(unit, state).validMoves;
+}
+
+function reconstructPathFromReachability(reachability, row, col) {
+  const destinationKey = getTileKey(row, col);
+  if (!reachability.minDistanceToTile.has(destinationKey)) {
+    return [];
+  }
+
+  const path = [];
+  let currentKey = destinationKey;
+
+  while (currentKey) {
+    const [pathRow, pathCol] = currentKey.split(',').map(Number);
+    path.unshift([pathRow, pathCol]);
+    currentKey = reachability.previousTileByKey.get(currentKey);
+  }
+
+  return path;
+}
+
+function getShortestMovePathForUnit(unit, state, row, col) {
+  return reconstructPathFromReachability(findReachableTiles(unit, state), row, col);
+}
+
+function getShortestMovePathForGroup(units, state, row, col) {
+  return reconstructPathFromReachability(findReachableTiles(units, state), row, col);
+}
+
+function getFogInterceptionDestination(selectedMover, state, blockedRow, blockedCol, previousRow, previousCol) {
+  if (getDistance(previousRow, previousCol, blockedRow, blockedCol) === 1) {
+    return { row: previousRow, col: previousCol };
+  }
+
+  const reachability = findReachableTiles(selectedMover, state);
+  const validMoveKeys = new Set(
+    reachability.validMoves.map(([candidateRow, candidateCol]) => getTileKey(candidateRow, candidateCol)),
+  );
+  const candidates = [
+    [blockedRow - 1, blockedCol],
+    [blockedRow + 1, blockedCol],
+    [blockedRow, blockedCol - 1],
+    [blockedRow, blockedCol + 1],
+  ]
+    .filter(([candidateRow, candidateCol]) =>
+      isWithinBounds(state, candidateRow, candidateCol) &&
+      validMoveKeys.has(getTileKey(candidateRow, candidateCol)) &&
+      !canMaskFogEnemyTileForMover(selectedMover, state, candidateRow, candidateCol),
+    )
+    .sort(([rowA, colA], [rowB, colB]) => {
+      const previousDistanceDelta =
+        getDistance(previousRow, previousCol, rowA, colA) -
+        getDistance(previousRow, previousCol, rowB, colB);
+      if (previousDistanceDelta !== 0) {
+        return previousDistanceDelta;
+      }
+
+      return (
+        (reachability.minDistanceToTile.get(getTileKey(rowA, colA)) ?? Number.POSITIVE_INFINITY) -
+        (reachability.minDistanceToTile.get(getTileKey(rowB, colB)) ?? Number.POSITIVE_INFINITY)
+      );
+    });
+
+  const [bestCandidate] = candidates;
+  return bestCandidate
+    ? { row: bestCandidate[0], col: bestCandidate[1] }
+    : { row: previousRow, col: previousCol };
+}
+
+function getResolvedFogMoveDestination(selectedMover, state, row, col) {
+  if (!canMaskFogEnemyTileForMover(selectedMover, state, row, col)) {
+    const path = Array.isArray(selectedMover)
+      ? getShortestMovePathForGroup(selectedMover, state, row, col)
+      : getShortestMovePathForUnit(selectedMover, state, row, col);
+    if (path.length >= 2) {
+      for (let index = 1; index < path.length; index += 1) {
+        const [pathRow, pathCol] = path[index];
+        if (canMaskFogEnemyTileForMover(selectedMover, state, pathRow, pathCol)) {
+          const [previousRow, previousCol] = path[index - 1];
+          return getFogInterceptionDestination(
+            selectedMover,
+            state,
+            pathRow,
+            pathCol,
+            previousRow,
+            previousCol,
+          );
+        }
+      }
+    }
+    return { row, col };
+  }
+
+  const path = Array.isArray(selectedMover)
+    ? getShortestMovePathForGroup(selectedMover, state, row, col)
+    : getShortestMovePathForUnit(selectedMover, state, row, col);
+  if (path.length >= 2) {
+    const [previousRow, previousCol] = path[path.length - 2];
+    return getFogInterceptionDestination(
+      selectedMover,
+      state,
+      row,
+      col,
+      previousRow,
+      previousCol,
+    );
+  }
+
+  return { row, col };
+}
+
+function getDroneDiscoveryEnemyIdsAtPosition(state, drone, row, col, baselineEnemyIds) {
+  if (!state || !drone || drone.type !== 'drone') {
+    return [];
+  }
+
+  const projectedState = cloneGameState(state);
+  const projectedDrone = projectedState.units.find((unit) => unit.id === drone.id);
+  if (!projectedDrone) {
+    return [];
+  }
+  projectedDrone.row = row;
+  projectedDrone.col = col;
+  projectedDrone.dockedOnCarrierId = undefined;
+  projectedDrone.transportedByUnitId = undefined;
+
+  return projectedState.units
+    .filter((unit) =>
+      unit.id !== drone.id &&
+      unit.hp > 0 &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId &&
+      unit.type !== 'mine' &&
+      unit.type !== 'iceberg' &&
+      unit.type !== 'flag_bridge' &&
+      !areOwnersAllied(projectedState, unit.owner, drone.owner) &&
+      !baselineEnemyIds.has(unit.id) &&
+      (
+        isUnitVisibleToOwner(projectedState, drone.owner, unit) ||
+        !hasActiveStealth(unit, projectedState)
+      )
+    )
+    .map((unit) => unit.id);
+}
+
+function getDroneDiscoveryMoveDestination(selectedMover, state, row, col) {
+  if (Array.isArray(selectedMover) || selectedMover?.type !== 'drone') {
+    return { row, col, interrupted: false };
+  }
+
+  const path = getShortestMovePathForUnit(selectedMover, state, row, col);
+  if (path.length < 2) {
+    return { row, col, interrupted: false };
+  }
+
+  const baselineEnemyIds = new Set(
+    state.units
+      .filter((unit) =>
+        unit.id !== selectedMover.id &&
+        unit.hp > 0 &&
+        !unit.dockedOnCarrierId &&
+        !unit.transportedByUnitId &&
+        unit.type !== 'mine' &&
+        unit.type !== 'iceberg' &&
+        unit.type !== 'flag_bridge' &&
+        !areOwnersAllied(state, unit.owner, selectedMover.owner) &&
+        (
+          isUnitVisibleToOwner(state, selectedMover.owner, unit) ||
+          !hasActiveStealth(unit, state)
+        )
+      )
+      .map((unit) => unit.id),
+  );
+
+  for (let index = 1; index < path.length; index += 1) {
+    const [pathRow, pathCol] = path[index];
+    const discoveredEnemyIds = getDroneDiscoveryEnemyIdsAtPosition(
+      state,
+      selectedMover,
+      pathRow,
+      pathCol,
+      baselineEnemyIds,
+    );
+    if (discoveredEnemyIds.length > 0) {
+      return { row: pathRow, col: pathCol, interrupted: pathRow !== row || pathCol !== col };
+    }
+  }
+
+  return { row, col, interrupted: false };
+}
+
+function getResolvedMoveDestination(selectedMover, state, row, col) {
+  const droneDestination = getDroneDiscoveryMoveDestination(selectedMover, state, row, col);
+  if (droneDestination.interrupted) {
+    return droneDestination;
+  }
+
+  const fogDestination = getResolvedFogMoveDestination(selectedMover, state, row, col);
+  return {
+    row: fogDestination.row,
+    col: fogDestination.col,
+    interrupted: fogDestination.row !== row || fogDestination.col !== col,
+  };
+}
+
+  function getAttackableTargets(unit, state) {
+    if (!canUnitInitiateManualAttack(unit)) {
+      return [];
+    }
+
+  return state.units.filter((candidate) => {
+    if (areOwnersAllied(state, candidate.owner, unit.owner)) {
+      return false;
+    }
+
+      if (!canAttackTarget(unit, candidate, state)) {
+        return false;
+      }
+
+      const distance = Math.abs(candidate.row - unit.row) + Math.abs(candidate.col - unit.col);
+      return (
+        getUnitAttackDice(unit, candidate, state) > 0 &&
+        distance <= getUnitAttackRange(unit, candidate, state)
+      );
+    });
+  }
+

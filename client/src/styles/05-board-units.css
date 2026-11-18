@@ -1,0 +1,168 @@
+/* ---------- Health badges ---------- */
+/* A lone unit's badge sits on the tile's bottom border, clear of the artwork. */
+.board-grid .unit-chip > .unit-chip-meta {
+  top: calc(100% + 4px);
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  padding: 1px 6px;
+  font-size: 0.58rem;
+  line-height: 1.3;
+  border: 1px solid rgba(236, 217, 164, 0.45);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+.board-grid.board-compact .unit-chip > .unit-chip-meta {
+  top: calc(100% + 1px);
+  font-size: 0.46rem;
+  padding: 0 3px;
+}
+
+/* Stacked units: a small plain number beside each unit. */
+.board-grid .unit-chip-mini .unit-chip-meta-mini {
+  right: -4px !important;
+  bottom: -2px !important;
+  min-width: 11px;
+  text-align: center;
+  border: 1px solid rgba(236, 217, 164, 0.4);
+}
+
+/* ---------- Ship sizes relative to each other ---------- */
+.board-grid .unit-icon.unit-type-carrier,
+.board-grid .unit-icon.unit-type-battleship {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.board-grid .unit-icon.unit-type-amphibious {
+  max-width: 90%;
+  max-height: 90%;
+}
+
+.board-grid .unit-icon.unit-type-submarine {
+  max-width: 78%;
+  max-height: 78%;
+}
+
+.board-grid .unit-icon.unit-type-destroyer {
+  max-width: 72%;
+  max-height: 72%;
+}
+
+.board-grid .unit-icon.unit-type-frigate {
+  max-width: 64%;
+  max-height: 64%;
+}
+
+.board-grid .unit-icon.unit-type-swcc {
+  max-width: 50%;
+  max-height: 50%;
+}
+
+/* ---------- Docks hang over the island edge into the water ---------- */
+.board-grid .tile-dock-overhang {
+  position: absolute;
+  z-index: 1;
+  width: 62%;
+  height: 62%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+
+.board-grid .tile-dock-overhang .unit-icon {
+  width: 100% !important;
+  height: 100% !important;
+  animation: none !important;
+}
+
+.board-grid .tile-dock-overhang.dock-n { top: -30%; left: 19%; transform: rotate(0deg); }
+.board-grid .tile-dock-overhang.dock-s { bottom: -30%; left: 19%; transform: rotate(180deg); }
+.board-grid .tile-dock-overhang.dock-w { left: -30%; top: 19%; transform: rotate(-90deg); }
+.board-grid .tile-dock-overhang.dock-e { right: -30%; top: 19%; transform: rotate(90deg); }
+
+.board-grid .tile-dock-hp {
+  top: auto !important;
+  left: 3px !important;
+  right: auto !important;
+  bottom: 3px !important;
+  transform: none !important;
+  z-index: 4;
+  font-size: 0.48rem;
+  padding: 0 3px;
+}
+
+/* ---------- Compact board (small tiles) ---------- */
+.board-grid.board-compact .tile {
+  padding: 2px;
+}
+
+.board-grid.board-compact .tile .tile-top {
+  top: 1px;
+  left: 2px;
+  right: 1px;
+}
+
+.board-grid.board-compact .tile .tile-top strong {
+  display: none;
+}
+
+.board-grid.board-compact .tile .tile-markers .marker {
+  font-size: 0.4rem;
+  padding: 0 2px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.board-grid.board-compact .tile .tile-unit-area {
+  inset: 1px;
+}
+
+.board-grid.board-compact .unit-chip-meta {
+  font-size: 0.48rem;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.board-grid.board-tiny .tile .tile-markers .marker {
+  font-size: 0.34rem;
+  padding: 0 1px;
+}
+
+.board-grid.board-compact {
+  border-radius: 12px;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.stack-overlap .unit-chip-meta-mini {
+  display: none !important;
+}
+
+.stack-count-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(7, 20, 34, 0.88);
+  border: 1px solid rgba(236, 217, 164, 0.5);
+  color: #f6efdc;
+  font-size: 0.42rem;
+  font-weight: 800;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+/* Touch screens: no sticky hover lift */
+@media (hover: none) {
+  .tile.clickable:hover {
+    transform: none;
+    filter: none;
+  }
+}
+

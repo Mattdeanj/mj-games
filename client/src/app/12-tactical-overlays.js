@@ -1,0 +1,408 @@
+/* ================================================================
+ * Tactical overlays: weapon range, enemy threat zones, combat preview,
+ * fog-of-war ghosts, damage smoke, wreck effects and weather.
+ * ================================================================ */
+let lastPointerType = window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'mouse';
+document.addEventListener('pointerdown', (event) => {
+  lastPointerType = event.pointerType || lastPointerType;
+}, true);
+
+function isTouchInteraction() {
+  return lastPointerType === 'touch' || lastPointerType === 'pen';
+}
+
+function getMaxAttackRange(unit, state) {
+  if (!unit) return 0;
+  const rule = currentUnitRules?.[unit.type];
+  const aura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
+  if (unit.type === 'amphibious') {
+    return Math.max(rule?.landAttackRange || 0, rule?.waterAttackRange || 0) + aura;
+  }
+  return (rule?.range || 0) + aura;
+}
+
+function addRangeDiamond(keys, state, row, col, radius) {
+  for (let dr = -radius; dr <= radius; dr += 1) {
+    const span = radius - Math.abs(dr);
+    for (let dc = -span; dc <= span; dc += 1) {
+      const r = row + dr;
+      const c = col + dc;
+      if (state.grid?.[r] && typeof state.grid[r][c] !== 'undefined') {
+        keys.add(getTileKey(r, c));
+      }
+    }
+  }
+}
+
+function canUnitThreaten(unit, state) {
+  return Boolean(unit) &&
+    unit.hp > 0 &&
+    !unit.dockedOnCarrierId &&
+    !unit.transportedByUnitId &&
+    !['mine', 'iceberg', 'flag_bridge'].includes(unit.type) &&
+    getMaxAttackRange(unit, state) > 0 &&
+    getUnitAttackDice(unit, null, state) > 0;
+}
+
+/** Tiles the unit could fire on right now from where it sits. */
+function getUnitRangeKeys(unit, state) {
+  const keys = new Set();
+  if (canUnitThreaten(unit, state)) {
+    addRangeDiamond(keys, state, unit.row, unit.col, getMaxAttackRange(unit, state));
+  }
+  return keys;
+}
+
+/** Where an enemy could move next turn, and everything it could hit from there. */
+function getUnitThreatZone(unit, state) {
+  const reach = new Set();
+  const threat = new Set();
+  if (!canUnitThreaten(unit, state)) {
+    return { reach, threat };
+  }
+  const fresh = {
+    ...unit,
+    hasActed: false,
+    movedThisTurn: false,
+    attackedThisTurn: false,
+    aircraftActionsUsed: 0,
+    aircraftActionStage: null,
+  };
+  delete fresh.remainingMove;
+  let tiles = [[unit.row, unit.col]];
+  try {
+    const moves = findReachableTiles(fresh, state).validMoves;
+    if (moves.length > 0) tiles = moves;
+  } catch (error) {
+    // Fall back to the unit's current tile.
+  }
+  const range = getMaxAttackRange(unit, state);
+  tiles.forEach(([row, col]) => {
+    reach.add(getTileKey(row, col));
+    addRangeDiamond(threat, state, row, col, range);
+  });
+  return { reach, threat };
+}
+
+function getBoardTileLookup() {
+  const lookup = new Map();
+  boardGrid?.querySelectorAll('.tile[data-tile-row]').forEach((tile) => {
+    lookup.set(getTileKey(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)), tile);
+  });
+  return lookup;
+}
+
+function paintZone(tileLookup, keys, className, innerKeys = null) {
+  const edges = [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]];
+  keys.forEach((key) => {
+    const tile = tileLookup.get(key);
+    if (!tile) return;
+    const [row, col] = key.split(',').map(Number);
+    const mark = document.createElement('div');
+    mark.className = `zone-mark ${className}`;
+    edges.forEach(([edge, dr, dc]) => {
+      if (!keys.has(getTileKey(row + dr, col + dc))) mark.classList.add(`edge-${edge}`);
+    });
+    if (innerKeys?.has(key)) mark.classList.add('zone-inner');
+    tile.append(mark);
+  });
+}
+
+function isEnemyOfViewer(state, unit) {
+  const viewers = getVisibilityPerspectivePlayers(state);
+  if (!viewers.length) return false;
+  return !viewers.some((player) => areOwnersAllied(state, player, unit.owner));
+}
+
+function applyTacticalOverlays(state) {
+  if (!boardGrid || !state) return;
+  boardGrid.querySelectorAll('.zone-mark').forEach((element) => element.remove());
+  boardGrid.classList.remove('showing-threat', 'showing-range');
+  const tileLookup = getBoardTileLookup();
+  const viewers = getVisibilityPerspectivePlayers(state);
+
+  const threatId = hoverThreatUnitId || threatPreviewUnitId;
+  const threatUnit = threatId ? state.units.find((unit) => unit.id === threatId) : null;
+  if (threatPreviewUnitId && !state.units.some((unit) => unit.id === threatPreviewUnitId)) {
+    threatPreviewUnitId = null;
+  }
+  if (threatUnit && isUnitVisibleToPlayers(state, threatUnit, viewers) && isEnemyOfViewer(state, threatUnit)) {
+    const { reach, threat } = getUnitThreatZone(threatUnit, state);
+    if (threat.size > 0) {
+      paintZone(tileLookup, threat, 'zone-threat', reach);
+      boardGrid.classList.add('showing-threat');
+      return;
+    }
+  }
+
+  const selected = getSelectedUnit(state);
+  if (selected && canInteract(state) && canUnitInitiateManualAttack(selected)) {
+    const keys = getUnitRangeKeys(selected, state);
+    if (keys.size > 0) {
+      paintZone(tileLookup, keys, 'zone-range');
+      boardGrid.classList.add('showing-range');
+    }
+  }
+}
+
+function setHoverThreatUnit(unitId) {
+  if (hoverThreatUnitId === unitId) return;
+  hoverThreatUnitId = unitId;
+  if (currentGameState) {
+    applyTacticalOverlays(currentGameState);
+    renderUnitSheet(currentGameState);
+  }
+}
+
+/* ---------- Fog of war: last-known enemy positions ---------- */
+const fogGhostMemory = new Map();
+
+function applyFogGhosts(state, viewerPlayers, revealedKeys) {
+  if (!boardGrid) return;
+  boardGrid.querySelectorAll('.fog-ghost').forEach((element) => element.remove());
+  if (!isFogWeather(state) || !viewerPlayers?.length) return;
+  const perspectiveKey = [...viewerPlayers].sort().join(',');
+  const turn = Number(state.turn) || 0;
+  let memory = fogGhostMemory.get(perspectiveKey);
+  if (!memory || turn < memory.turn) {
+    memory = { turn, seen: new Map() };
+    fogGhostMemory.set(perspectiveKey, memory);
+  }
+  memory.turn = turn;
+  const liveById = new Map(state.units.map((unit) => [unit.id, unit]));
+  state.units.forEach((unit) => {
+    if (!isEnemyOfViewer(state, unit) || unit.hp <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return;
+    if (['mine', 'iceberg', 'flag_bridge', 'dock', 'tower'].includes(unit.type)) return;
+    if (unit.type === 'submarine' && unit.submerged) return;
+    if (isUnitVisibleToPlayers(state, unit, viewerPlayers)) {
+      memory.seen.set(unit.id, { type: unit.type, owner: unit.owner, row: unit.row, col: unit.col, turn });
+    }
+  });
+  const ghostsByTile = new Map();
+  memory.seen.forEach((ghost, unitId) => {
+    const live = liveById.get(unitId);
+    if (live && isUnitVisibleToPlayers(state, live, viewerPlayers)) return;
+    if (revealedKeys.has(getTileKey(ghost.row, ghost.col))) {
+      memory.seen.delete(unitId);
+      return;
+    }
+    const key = getTileKey(ghost.row, ghost.col);
+    ghostsByTile.set(key, [...(ghostsByTile.get(key) || []), ghost]);
+  });
+  const tileLookup = getBoardTileLookup();
+  ghostsByTile.forEach((ghosts, key) => {
+    const tile = tileLookup.get(key);
+    if (!tile) return;
+    const ghostElement = document.createElement('div');
+    ghostElement.className = 'fog-ghost';
+    ghosts.slice(0, 2).forEach((ghost) => {
+      const icon = createUnitIcon({ type: ghost.type, owner: ghost.owner, size: 'normal', alt: '' });
+      ghostElement.append(icon);
+    });
+    const newest = Math.max(...ghosts.map((ghost) => ghost.turn));
+    const age = Math.max(0, turn - newest);
+    const tag = document.createElement('span');
+    tag.className = 'fog-ghost-tag';
+    tag.textContent = age === 0 ? '?' : `${age}T`;
+    ghostElement.append(tag);
+    ghostElement.title = `Last seen: ${ghosts.map((ghost) => UNIT_LABELS[ghost.type] || ghost.type).join(', ')}${age ? ` · ${age} turn${age === 1 ? '' : 's'} ago` : ' · this turn'}`;
+    tile.append(ghostElement);
+  });
+}
+
+/* ---------- Damage smoke on wounded units ---------- */
+function decorateDamagedUnits(state) {
+  if (!boardGrid) return;
+  const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+  boardGrid.querySelectorAll('.unit-chip[data-unit-id], .unit-chip-mini[data-unit-id]').forEach((chip) => {
+    const unit = byId.get(chip.dataset.unitId);
+    if (!unit || !unit.maxHp || unit.maxHp <= 1 || unit.hp >= unit.maxHp) return;
+    if (['mine', 'iceberg', 'flag_bridge'].includes(unit.type)) return;
+    const ratio = unit.hp / unit.maxHp;
+    if (ratio > 0.5) return;
+    chip.classList.add('unit-damaged');
+    if (unit.hp === 1) chip.classList.add('unit-critical');
+    const smoke = document.createElement('span');
+    smoke.className = 'damage-smoke';
+    smoke.setAttribute('aria-hidden', 'true');
+    smoke.innerHTML = '<i></i><i></i><i></i>';
+    chip.append(smoke);
+  });
+}
+
+/* ---------- Weather layer ---------- */
+function applyWeatherLayer(state) {
+  if (!boardGrid) return;
+  const mode = isWorldMapState(state) ? 'clear' : (state.weatherMode || 'clear');
+  let layer = boardGrid.querySelector('.weather-layer');
+  if (mode === 'clear') {
+    layer?.remove();
+    return;
+  }
+  if (!layer || layer.dataset.mode !== mode) {
+    layer?.remove();
+    layer = document.createElement('div');
+    layer.className = `weather-layer board-overlay weather-${mode}`;
+    layer.dataset.mode = mode;
+    layer.setAttribute('aria-hidden', 'true');
+    const parts = mode === 'stormy'
+      ? ['mist mist-a', 'rain rain-far', 'rain rain-near', 'lightning']
+      : ['mist mist-a', 'mist mist-b'];
+    parts.forEach((className) => {
+      const part = document.createElement('div');
+      part.className = className;
+      layer.append(part);
+    });
+    boardGrid.append(layer);
+  }
+}
+
+/* ---------- Combat aftermath: smoke, wrecks, crashing aircraft ---------- */
+function spawnFx(className, left, top, { delay = 0, life = 1600, vars = {} } = {}) {
+  if (!boardGrid) return null;
+  const fx = document.createElement('div');
+  fx.className = `board-fx2 board-overlay ${className}`;
+  fx.style.left = `${left}px`;
+  fx.style.top = `${top}px`;
+  fx.style.animationDelay = `${delay}ms`;
+  Object.entries(vars).forEach(([name, value]) => fx.style.setProperty(name, value));
+  boardGrid.append(fx);
+  window.setTimeout(() => fx.remove(), delay + life);
+  return fx;
+}
+
+function spawnSmokePlume(center, count, { spread = 0.3, delay = 0, dark = false, life = 2400 } = {}) {
+  const size = currentBoardTileSize || 64;
+  for (let index = 0; index < count; index += 1) {
+    spawnFx(`fx-smoke${dark ? ' fx-smoke-dark' : ''}`,
+      center.left + (Math.random() - 0.5) * size * spread,
+      center.top + (Math.random() - 0.5) * size * spread,
+      {
+        delay: delay + index * 110 + Math.random() * 80,
+        life,
+        vars: {
+          '--dx': `${(Math.random() * 0.5 + 0.15) * size * (Math.random() < 0.5 ? -0.4 : 0.6)}px`,
+          '--dy': `${-(0.45 + Math.random() * 0.45) * size}px`,
+          '--s': `${0.55 + Math.random() * 0.6}`,
+        },
+      });
+  }
+}
+
+function spawnDebris(center, count) {
+  const size = currentBoardTileSize || 64;
+  for (let index = 0; index < count; index += 1) {
+    const angle = (Math.PI * 2 * index) / count + Math.random() * 0.6;
+    const distance = size * (0.35 + Math.random() * 0.35);
+    spawnFx('fx-debris', center.left, center.top, {
+      delay: Math.random() * 60,
+      life: 900,
+      vars: {
+        '--dx': `${Math.cos(angle) * distance}px`,
+        '--dy': `${Math.sin(angle) * distance}px`,
+        '--r': `${Math.round(Math.random() * 540 - 270)}deg`,
+      },
+    });
+  }
+}
+
+function spawnWreck(unit, center) {
+  const kind = ['dock', 'tower'].includes(unit.type) ? 'structure' : getTravelKind(unit.type);
+  const size = currentBoardTileSize || 64;
+  spawnFx('fx-wreck-blast', center.left, center.top, { life: 900 });
+  spawnDebris(center, kind === 'infantry' ? 4 : 9);
+
+  const wreck = document.createElement('div');
+  wreck.className = `combat-wreck board-overlay wreck-${kind}`;
+  wreck.style.left = `${center.left}px`;
+  wreck.style.top = `${center.top}px`;
+  const heading = canUnitReorient(unit) ? getUnitFacingDegrees(unit) : 0;
+  wreck.style.setProperty('--heading', `${heading}deg`);
+  const body = document.createElement('div');
+  body.className = 'wreck-body';
+  body.append(createUnitIcon({ type: unit.type, owner: unit.owner, size: 'normal', alt: '' }));
+  wreck.append(body);
+  boardGrid.append(wreck);
+  window.setTimeout(() => wreck.remove(), 3200);
+
+  if (kind === 'air') {
+    // Spiral down trailing smoke, then splash.
+    const drift = { x: size * 0.32, y: size * 0.42 };
+    for (let index = 0; index < 7; index += 1) {
+      const t = index / 6;
+      spawnFx('fx-smoke fx-smoke-dark fx-smoke-trail',
+        center.left + drift.x * t + Math.sin(t * 6) * size * 0.08,
+        center.top + drift.y * t,
+        { delay: index * 170, life: 1800, vars: { '--dx': '0px', '--dy': `${-size * 0.18}px`, '--s': `${0.45 + t * 0.3}` } });
+    }
+    spawnFx('fx-crash-splash', center.left + drift.x, center.top + drift.y, { delay: 1250, life: 1300 });
+  } else if (kind === 'ship' || kind === 'sub') {
+    spawnSmokePlume(center, 6, { spread: 0.45, dark: true, life: 2800 });
+    spawnFx('fx-oil-slick', center.left, center.top, { delay: 500, life: 4200, vars: { '--heading': `${heading}deg` } });
+    for (let index = 0; index < 6; index += 1) {
+      spawnFx('fx-bubble', center.left + (Math.random() - 0.5) * size * 0.4, center.top + (Math.random() - 0.5) * size * 0.3, {
+        delay: 900 + index * 180,
+        life: 1100,
+      });
+    }
+  } else {
+    spawnSmokePlume(center, kind === 'structure' ? 7 : 3, { spread: 0.5, dark: true, life: 2600 });
+  }
+}
+
+function spawnCombatAftermathFx(previousState, nextState) {
+  if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
+  const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
+  const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
+  const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+  previousState.units.forEach((before) => {
+    if (before.dockedOnCarrierId || before.transportedByUnitId) return;
+    if (['mine', 'flag_bridge', 'iceberg'].includes(before.type)) return;
+    if (!isUnitVisibleToPlayers(previousState, before, viewerPlayers)) return;
+    const after = nextById.get(before.id);
+    const center = getBoardTileCenter(before.row, before.col);
+    if (!center) return;
+    if (!after) {
+      if (newLogText.includes(`${String(before.type).toLowerCase()} was destroyed`)) {
+        spawnWreck(before, center);
+      }
+    } else if (after.owner === before.owner && after.hp < before.hp) {
+      const lost = before.hp - after.hp;
+      spawnFx('fx-hit-fire', center.left, center.top, { life: 900 });
+      spawnSmokePlume(center, 2 + lost, { spread: 0.35, life: 2000 });
+    }
+  });
+}
+
+/* ---------- Ship wakes: Kelvin chevrons left behind on the water ---------- */
+function startWakeTrail(travelSprite, kind, duration) {
+  if (!boardGrid || (kind !== 'ship' && kind !== 'sub')) return;
+  const size = currentBoardTileSize || 64;
+  const spacing = Math.max(9, size * 0.2);
+  let last = null;
+  const start = performance.now();
+  const step = (now) => {
+    if (!travelSprite.isConnected || now - start > duration + 60) return;
+    const gridRect = boardGrid.getBoundingClientRect();
+    const rect = travelSprite.getBoundingClientRect();
+    const point = { x: rect.left - gridRect.left + rect.width / 2, y: rect.top - gridRect.top + rect.height / 2 };
+    if (!last) {
+      last = point;
+    } else {
+      const dx = point.x - last.x;
+      const dy = point.y - last.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= spacing) {
+        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+        spawnFx(kind === 'sub' ? 'fx-wake-chevron fx-wake-sub' : 'fx-wake-chevron', last.x, last.y, {
+          life: 2600,
+          vars: { '--heading': `${angle}deg`, '--w': `${size * 0.42}px` },
+        });
+        last = point;
+      }
+    }
+    window.requestAnimationFrame(step);
+  };
+  window.requestAnimationFrame(step);
+}
+

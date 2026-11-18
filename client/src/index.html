@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+  <!-- Generated from client/src by tools/build_client.mjs. Edit the files there, then run: npm run build:client -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Naval Warfare: Strike Groups</title>
+    <style>
+<!-- @styles -->
+    </style>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230d2238%27/%3E%3Cpath d=%27M32 12v36M20 28h24M18 42c0 7 6 11 14 11s14-4 14-11%27 stroke=%27%23c8a048%27 stroke-width=%275%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3Ccircle cx=%2732%27 cy=%2712%27 r=%274%27 fill=%27none%27 stroke=%27%23c8a048%27 stroke-width=%273%27/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>Naval Warfare: Strike Groups</h1>
+          <p>Command a carrier strike group. Seize islands, build your fleet, and sink the enemy carriers.</p>
+        </div>
+        <div id="account-pill" class="account-pill"></div>
+      </header>
+
+      <div class="banner-stack">
+        <div id="toast-banner" class="banner toast"></div>
+        <div id="connection-banner" class="banner warning"></div>
+        <div id="player-left-banner" class="banner notice"></div>
+      </div>
+
+      <section id="login-screen" class="screen visible">
+        <div class="panel login-panel">
+          <h2>Login</h2>
+          <p>Sign in or create an account to enter the multiplayer lobby.</p>
+
+          <div class="form-grid">
+            <input id="username-input" type="text" placeholder="Username" maxlength="20" />
+            <input id="password-input" type="password" placeholder="Password" maxlength="128" />
+            <div class="button-row">
+              <button id="login-button" type="button">Login</button>
+              <button id="register-button" type="button">Register</button>
+            </div>
+            <button id="play-local-login-button" class="secondary-button" type="button">
+              Play Locally
+            </button>
+          </div>
+
+          <div id="auth-error" class="form-error"></div>
+        </div>
+      </section>
+
+      <section id="lobby-screen" class="screen">
+        <div class="lobby-layout">
+          <div class="panel lobby-panel">
+            <div class="stack">
+              <div>
+                <h2>Lobby</h2>
+                <p>Create a room, join by code, or jump into an open room.</p>
+              </div>
+
+              <div class="button-row">
+                <button id="logout-button" class="secondary-button" type="button">Logout</button>
+              </div>
+
+              <div class="lobby-settings-card">
+                <div>
+                  <div class="section-label">Game Settings</div>
+                  <p>These options apply only to newly created local or multiplayer matches. Choose both a win condition and a map before starting.</p>
+                </div>
+                <div class="settings-choice-block">
+                  <div class="settings-choice-divider">
+                    <strong>Step 1: Choose a Win Condition</strong>
+                    <span>This decides how players actually win the match.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="objective-mode-standard">
+                      <input id="objective-mode-standard" type="radio" name="objective-mode" value="carrier_elimination" />
+                      <span class="layout-option-copy">
+                        <strong>Carrier Hunt</strong>
+                        <small>Destroy all enemy aircraft carriers to win.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-capture-flag">
+                      <input id="objective-mode-capture-flag" type="radio" name="objective-mode" value="capture_flag" />
+                      <span class="layout-option-copy">
+                        <strong>Capture the Flag</strong>
+                        <small>Steal the enemy flag and carry it back to your shipyard with a boat.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-king-of-hill">
+                      <input id="objective-mode-king-of-hill" type="radio" name="objective-mode" value="king_of_hill" />
+                      <span class="layout-option-copy">
+                        <strong>King of the Hill</strong>
+                        <small>Control the marked central island with a harbor and earn 1 Hill Point at the start of your turn. First to 5 wins.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-smear-engineer">
+                      <input id="objective-mode-smear-engineer" type="radio" name="objective-mode" value="smear_engineer" />
+                      <span class="layout-option-copy">
+                        <strong>Smear the Engineer</strong>
+                        <small>Grab the neutral center flag with a ship and earn 1 point at the start of each turn while carrying it. First to 5 wins.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-pirate-killer">
+                      <input id="objective-mode-pirate-killer" type="radio" name="objective-mode" value="pirate_killer" />
+                      <span class="layout-option-copy">
+                        <strong>Pirate Killer</strong>
+                        <small>A roaming pirate ship appears each turn on open water. Destroy pirate ships to earn points. First to 10 wins.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-zombie">
+                      <input id="objective-mode-zombie" type="radio" name="objective-mode" value="zombie" />
+                      <span class="layout-option-copy">
+                        <strong>Zombie Fleet</strong>
+                        <small>Choose which players start infected. Zombies convert destroyed enemy units and win by infecting the last enemy ship.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-gauntlet">
+                      <input id="objective-mode-gauntlet" type="radio" name="objective-mode" value="gauntlet" />
+                      <span class="layout-option-copy">
+                        <strong>The Gauntlet</strong>
+                        <small>Keep your fleet alive through ten escalating CPU waves.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="objective-mode-harbor-town">
+                      <input id="objective-mode-harbor-town" type="radio" name="objective-mode" value="harbor_town" />
+                      <span class="layout-option-copy">
+                        <strong>Harbor Town</strong>
+                        <small>Capture the central shipyard, then survive the enemy waves.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div id="gauntlet-controls" class="layout-option-list" style="margin: 6px 0 0 28px; display:none;">
+                    <label class="layout-option">
+                      <span class="layout-option-copy"><strong>Fleet</strong><small>Play alone or with Player 2 as a teammate.</small></span>
+                      <select id="gauntlet-style-select"><option value="solo">Solo</option><option value="coop">Co-op</option></select>
+                    </label>
+                    <label id="gauntlet-difficulty-option" class="layout-option">
+                      <span class="layout-option-copy"><strong>Difficulty</strong><small>Extreme adds a second enemy CPU and its own full wave.</small></span>
+                      <select id="gauntlet-difficulty-select"><option value="normal">Normal</option><option value="extreme">Extreme</option></select>
+                    </label>
+                  </div>
+                  <div id="zombie-player-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                    <label class="layout-option" for="zombie-player-select">
+                      <span class="layout-option-copy">
+                        <strong>Zombie Players</strong>
+                        <small>Choose which seats begin infected. Everyone else shares the survivor side.</small>
+                      </span>
+                      <select id="zombie-player-select" style="min-width:220px;"></select>
+                    </label>
+                  </div>
+                  <div id="map-choice-section">
+                    <div class="settings-choice-divider">
+                      <strong>Step 2: Choose a Map</strong>
+                      <span id="map-choice-helper">This decides the battlefield layout and what the board looks like.</span>
+                    </div>
+                    <div class="layout-option-list">
+                    <label class="layout-option" for="board-layout-random">
+                      <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
+                      <span class="layout-option-copy">
+                        <strong>Island Chain</strong>
+                        <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
+                      </span>
+                    </label>
+                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="island-density-scarce">
+                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce islands</strong>
+                          <small>Fewer islands overall, with one I3 on each half.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-normal">
+                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal islands</strong>
+                          <small>The default random setup, balanced side-to-side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-dense">
+                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense islands</strong>
+                          <small>Very crowded waters, with enough islands to make navigation tight while keeping both halves fair.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <label class="layout-option" for="board-layout-arctic">
+                      <input id="board-layout-arctic" type="radio" name="board-layout-mode" value="arctic" />
+                      <span class="layout-option-copy">
+                        <strong>Arctic Passage</strong>
+                        <small>Frozen white floes and drifting icebergs. Use density to decide how packed the ice field is.</small>
+                      </span>
+                    </label>
+                    <div id="arctic-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="arctic-density-scarce">
+                        <input id="arctic-density-scarce" type="radio" name="arctic-island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce ice fields</strong>
+                          <small>Fewer frozen tiles overall, with more open sea lanes.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-density-normal">
+                        <input id="arctic-density-normal" type="radio" name="arctic-island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal ice fields</strong>
+                          <small>The default Arctic setup, balanced side-to-side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="arctic-density-dense">
+                        <input id="arctic-density-dense" type="radio" name="arctic-island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense ice fields</strong>
+                          <small>Tighter routes with more frozen obstacles and crowded waters.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <label class="layout-option" for="board-layout-strait">
+                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
+                      <span class="layout-option-copy">
+                        <strong>The Strait</strong>
+                        <small>Two small harbors sit on opposite sides, with most of the map turned into land and a single narrow sea lane connecting them.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-world-map">
+                      <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
+                      <span class="layout-option-copy">
+                        <strong>World Map Draft</strong>
+                        <small>A continent-style island layout inspired by a Risk-like world board.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-open-ocean">
+                      <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
+                      <span class="layout-option-copy">
+                        <strong>Open Ocean Combat</strong>
+                        <small>No normal islands, shipyards still present, and pure sea combat.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="board-layout-custom">
+                      <input id="board-layout-custom" type="radio" name="board-layout-mode" value="custom" />
+                      <span class="layout-option-copy">
+                        <strong>Custom board</strong>
+                        <small>Place each island yourself before the match starts.</small>
+                      </span>
+                    </label>
+                    </div>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Weather</strong>
+                    <span>Clear keeps normal visibility. Fog and storms hide enemy units and harbors unless an allied piece is close.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="weather-mode-clear">
+                      <input id="weather-mode-clear" type="radio" name="weather-mode" value="clear" />
+                      <span class="layout-option-copy">
+                        <strong>Clear</strong>
+                        <small>Normal visibility across the whole map.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="weather-mode-foggy">
+                      <input id="weather-mode-foggy" type="radio" name="weather-mode" value="foggy" />
+                      <span class="layout-option-copy">
+                        <strong>Foggy</strong>
+                        <small>Enemy units and harbors stay hidden until an allied piece gets adjacent.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="weather-mode-stormy">
+                      <input id="weather-mode-stormy" type="radio" name="weather-mode" value="stormy" />
+                      <span class="layout-option-copy">
+                        <strong>Storm</strong>
+                        <small>Rain squalls and lightning. Same short sight lines as fog.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 3: Player Count</strong>
+                    <span>Phase 1 adds local hot-seat support for up to four players.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="local-player-count-2">
+                      <input id="local-player-count-2" type="radio" name="local-player-count" value="2" />
+                      <span class="layout-option-copy">
+                        <strong>2 Players</strong>
+                        <small>Standard two-fleet match.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-player-count-3">
+                      <input id="local-player-count-3" type="radio" name="local-player-count" value="3" />
+                      <span class="layout-option-copy">
+                        <strong>3 Players</strong>
+                        <small>Add a green fleet at the top-center shipyard.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-player-count-4">
+                      <input id="local-player-count-4" type="radio" name="local-player-count" value="4" />
+                      <span class="layout-option-copy">
+                        <strong>4 Players</strong>
+                        <small>Add green and red fleets at the top and bottom shipyards.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 4: Seat Setup</strong>
+                    <span>Choose which seats stay on this device, wait for remote players, or run as CPUs.</span>
+                  </div>
+                  <div id="online-seat-mode-controls" class="layout-option-list">
+                    <label class="layout-option" for="player-1-starting-resources">
+                      <span class="layout-option-copy">
+                        <strong>Player 1 Seat</strong>
+                        <small>Black fleet stays on this device. Adjust its starting materials if you want a handicap or boost.</small>
+                      </span>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span class="marker team-black" style="white-space:nowrap;">This Device</span>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-1-starting-resources" data-player-starting-resources="1" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
+                    </label>
+                    <label class="layout-option" for="online-seat-2-mode">
+                      <span class="layout-option-copy">
+                        <strong>Player 2 Seat</strong>
+                        <small>Choose how the Grey fleet is controlled in online rooms.</small>
+                      </span>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <select id="online-seat-2-mode" data-seat-mode-select="2">
+                          <option value="online">Remote Player</option>
+                          <option value="host">This Device</option>
+                          <option value="cpu">CPU</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-2-starting-resources" data-player-starting-resources="2" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
+                    </label>
+                    <label class="layout-option" for="online-seat-3-mode">
+                      <span class="layout-option-copy">
+                        <strong>Player 3 Seat</strong>
+                        <small>Choose how the Green fleet is controlled in online rooms.</small>
+                      </span>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <select id="online-seat-3-mode" data-seat-mode-select="3">
+                          <option value="online">Remote Player</option>
+                          <option value="host">This Device</option>
+                          <option value="cpu">CPU</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-3-starting-resources" data-player-starting-resources="3" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
+                    </label>
+                    <label class="layout-option" for="online-seat-4-mode">
+                      <span class="layout-option-copy">
+                        <strong>Player 4 Seat</strong>
+                        <small>Choose how the Red fleet is controlled in online rooms.</small>
+                      </span>
+                      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <select id="online-seat-4-mode" data-seat-mode-select="4">
+                          <option value="online">Remote Player</option>
+                          <option value="host">This Device</option>
+                          <option value="cpu">CPU</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px;">
+                          <span style="font-size:0.82rem; font-weight:700;">Materials</span>
+                          <input id="player-4-starting-resources" data-player-starting-resources="4" type="number" min="0" step="1" style="width:88px;" />
+                        </label>
+                      </div>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 5: Team Setup</strong>
+                    <span>For 3- and 4-player local games, choose whether fleets stand alone or share a side.</span>
+                  </div>
+                  <div id="local-team-mode-controls" class="layout-option-list">
+                    <label class="layout-option" for="local-team-mode-ffa">
+                      <input id="local-team-mode-ffa" type="radio" name="local-team-mode" value="ffa" />
+                      <span class="layout-option-copy">
+                        <strong>Free For All</strong>
+                        <small>Every fleet fights for itself.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p12-vs-p3">
+                      <input id="local-team-mode-p12-vs-p3" type="radio" name="local-team-mode" value="p12_vs_p3" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 2 vs 3</strong>
+                        <small>Black and Grey share a win against Green.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p13-vs-p2">
+                      <input id="local-team-mode-p13-vs-p2" type="radio" name="local-team-mode" value="p13_vs_p2" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 3 vs 2</strong>
+                        <small>Black and Green team up against Grey.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p23-vs-p1">
+                      <input id="local-team-mode-p23-vs-p1" type="radio" name="local-team-mode" value="p23_vs_p1" />
+                      <span class="layout-option-copy">
+                        <strong>Players 2 &amp; 3 vs 1</strong>
+                        <small>Grey and Green team up against Black.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p12-vs-p34">
+                      <input id="local-team-mode-p12-vs-p34" type="radio" name="local-team-mode" value="p12_vs_p34" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 2 vs 3 &amp; 4</strong>
+                        <small>Classic two-side fleet battle.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p13-vs-p24">
+                      <input id="local-team-mode-p13-vs-p24" type="radio" name="local-team-mode" value="p13_vs_p24" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 3 vs 2 &amp; 4</strong>
+                        <small>Diagonal alliance across the board.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p14-vs-p23">
+                      <input id="local-team-mode-p14-vs-p23" type="radio" name="local-team-mode" value="p14_vs_p23" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1 &amp; 4 vs 2 &amp; 3</strong>
+                        <small>Cross-map alliance with flanking pressure.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p234-vs-p1">
+                      <input id="local-team-mode-p234-vs-p1" type="radio" name="local-team-mode" value="p234_vs_p1" />
+                      <span class="layout-option-copy">
+                        <strong>Players 2, 3 &amp; 4 vs 1</strong>
+                        <small>Three fleets try to bring down Black.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p134-vs-p2">
+                      <input id="local-team-mode-p134-vs-p2" type="radio" name="local-team-mode" value="p134_vs_p2" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1, 3 &amp; 4 vs 2</strong>
+                        <small>Grey stands alone against the rest.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p124-vs-p3">
+                      <input id="local-team-mode-p124-vs-p3" type="radio" name="local-team-mode" value="p124_vs_p3" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1, 2 &amp; 4 vs 3</strong>
+                        <small>Green must survive a three-fleet siege.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="local-team-mode-p123-vs-p4">
+                      <input id="local-team-mode-p123-vs-p4" type="radio" name="local-team-mode" value="p123_vs_p4" />
+                      <span class="layout-option-copy">
+                        <strong>Players 1, 2 &amp; 3 vs 4</strong>
+                        <small>Red stands alone at the southern shipyard.</small>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-choice-divider">
+                    <strong>Step 6: CPU Difficulty</strong>
+                    <span>Used for any seat that is set to CPU.</span>
+                  </div>
+                  <div class="layout-option-list">
+                    <label class="layout-option" for="cpu-difficulty-easy">
+                      <input id="cpu-difficulty-easy" type="radio" name="cpu-difficulty" value="easy" />
+                      <span class="layout-option-copy">
+                        <strong>Easy</strong>
+                        <small>Mostly random legal choices with occasional obvious attacks and captures.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="cpu-difficulty-medium">
+                      <input id="cpu-difficulty-medium" type="radio" name="cpu-difficulty" value="medium" />
+                      <span class="layout-option-copy">
+                        <strong>Medium</strong>
+                        <small>Heuristic-driven choices with some controlled randomness.</small>
+                      </span>
+                    </label>
+                    <label class="layout-option" for="cpu-difficulty-hard">
+                      <input id="cpu-difficulty-hard" type="radio" name="cpu-difficulty" value="hard" />
+                      <span class="layout-option-copy">
+                        <strong>Hard</strong>
+                        <small>Stronger heuristic play with tighter win-condition and economy priorities.</small>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+                <div id="custom-layout-controls" class="custom-layout-controls">
+                  <span id="custom-layout-status" class="custom-layout-status"></span>
+                  <button id="edit-custom-board-button" class="secondary-button" type="button">
+                    Customize Board
+                  </button>
+                </div>
+                <button id="start-game-button" type="button">Start Game</button>
+              </div>
+
+              <div id="share-room-box" class="room-code" style="display: none">
+                <strong>Share this name</strong>
+                <span id="share-room-code"></span>
+              </div>
+
+              <div>
+                <div class="section-label">Join by Name</div>
+                <div class="form-grid">
+                  <input
+                    id="join-room-input"
+                    type="text"
+                    maxlength="28"
+                    placeholder="Enter room name"
+                    style="text-transform: uppercase"
+                  />
+                  <div class="button-row">
+                    <button id="join-room-button" type="button">Join Room</button>
+                    <button id="refresh-rooms-button" class="refresh-button" type="button">
+                      Refresh Rooms
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel lobby-panel">
+            <div class="section-label">Your Games</div>
+            <p>Jump back into any match you already have going.</p>
+            <div id="active-game-list" class="open-room-list"></div>
+
+            <div class="section-label" style="margin-top: 18px">Open Rooms</div>
+            <p>Waiting rooms are public and do not include full game state.</p>
+            <div id="open-room-list" class="open-room-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="game-screen" class="screen">
+        <div class="game-layout">
+          <main class="panel board-panel">
+            <div class="board-header">
+              <div class="board-header-meta">
+                <h2>Battlefield</h2>
+                <p>The client renders server state and sends intent. Invalid actions are rejected by the server.</p>
+              </div>
+            </div>
+
+            <div class="board-wrap">
+              <div class="bank-row">
+                <div class="bank-slot player-1">
+                  <div id="player1-bank-card" class="bank-card">
+                    <strong>Black Bank</strong>
+                    <span id="player1-bank-label">0</span>
+                  </div>
+                <div class="bank-phase-row">
+                  <span id="player1-action-phase" class="phase-chip">Action</span>
+                  <span id="player1-build-phase" class="phase-chip">Build</span>
+                </div>
+                <div id="game-room-label" class="game-room-label bank-room-label hidden" aria-live="polite"></div>
+                <div id="gauntlet-enemy-counter" class="game-room-label bank-room-label gauntlet-enemy-counter hidden" aria-live="polite"></div>
+                <button id="report-banner" class="report-banner" type="button" aria-label="Open game log">
+                  <span id="report-banner-text">Log</span>
+                </button>
+              </div>
+                <div class="bank-slot player-2">
+                  <div id="player2-bank-card" class="bank-card">
+                    <strong>Grey Bank</strong>
+                    <span id="player2-bank-label">0</span>
+                  </div>
+                  <div class="bank-phase-row">
+                    <span id="player2-action-phase" class="phase-chip">Action</span>
+                    <span id="player2-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+                <div class="bank-slot player-3">
+                  <div id="player3-bank-card" class="bank-card">
+                    <strong>Green Bank</strong>
+                    <span id="player3-bank-label">0</span>
+                  </div>
+                  <div class="bank-phase-row">
+                    <span id="player3-action-phase" class="phase-chip">Action</span>
+                    <span id="player3-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+                <div class="bank-slot player-4">
+                  <div id="player4-bank-card" class="bank-card">
+                    <strong>Red Bank</strong>
+                    <span id="player4-bank-label">0</span>
+                  </div>
+                  <div class="bank-phase-row">
+                    <span id="player4-action-phase" class="phase-chip">Action</span>
+                    <span id="player4-build-phase" class="phase-chip">Build</span>
+                  </div>
+                </div>
+              </div>
+              <div id="hill-status-panel" class="hill-status-panel" aria-hidden="true">
+                <strong id="hill-status-title">King of the Hill</strong>
+                <span id="hill-status-label">No Hill in this match.</span>
+              </div>
+              <div id="board-grid" class="board-grid"></div>
+              <div id="victory-celebration-layer" class="victory-celebration-layer hidden" aria-hidden="true"></div>
+            </div>
+            <div id="capture-inline-panel" class="inline-action-panel">
+              <div class="section-label">Special Action</div>
+              <div class="inline-action-hint">Use the action button in the lower-right controls for island capture or SEAL Team actions.</div>
+              <div id="capture-inline-target" class="inline-action-hint"></div>
+            </div>
+          </main>
+
+          <div class="actions-grid">
+            <div id="capture-action-list" class="capture-action-list hidden"></div>
+            <button id="capture-action-button" type="button" class="hidden">Capture</button>
+            <button id="undo-move-button" type="button" class="secondary-button hidden">Undo Move</button>
+            <button id="deselect-unit-button" type="button" class="secondary-button hidden">Deselect</button>
+            <button id="auto-attack-button" type="button" class="hidden">Attack</button>
+            <button id="end-turn-button" type="button">End Phase</button>
+            <button id="more-actions-button" type="button" class="secondary-button mobile-only" aria-expanded="false">More</button>
+            <button id="return-lobby-button" class="secondary-button" type="button">
+              Return to Lobby
+            </button>
+            <button id="end-game-button" class="secondary-button" type="button">
+              End Game
+            </button>
+          </div>
+
+          <div id="build-units-panel" class="floating-build-panel hidden">
+            <div class="section-label">Build Units</div>
+            <div id="build-unit-list" class="build-grid"></div>
+            <div class="section-label">Build Structures</div>
+            <div id="build-structure-list" class="build-grid"></div>
+          </div>
+
+          <div id="marine-raider-deployment-panel" class="floating-build-panel hidden">
+            <div class="section-label">Marine Raider Deployment</div>
+            <div id="marine-raider-deployment-status" class="empty-state"></div>
+            <button id="cancel-marine-raider-button" class="secondary-button" type="button">
+              Cancel Marine Raiders
+            </button>
+          </div>
+
+          <div id="winner-box" class="winner-box">
+            <strong id="winner-text"></strong>
+            <div class="winner-actions">
+              <button id="winner-rematch-button" type="button">Play Again</button>
+              <button id="winner-return-button" class="secondary-button" type="button">Back to Lobby</button>
+            </div>
+          </div>
+
+          <aside class="panel sidebar-panel unit-reference-panel" id="unit-sheet">
+            <div id="unit-sheet-peek" class="unit-sheet-peek" role="button" tabindex="0" aria-expanded="false" aria-controls="unit-sheet">
+              <span class="unit-sheet-handle" aria-hidden="true"></span>
+              <div id="unit-sheet-summary" class="unit-sheet-summary"></div>
+            </div>
+            <div class="unit-sheet-title">
+              <h2>Unit Reference</h2>
+              <p>Quick reminder of movement, range, and attack for each unit.</p>
+            </div>
+            <div id="reference-tab-row" class="reference-tab-row" role="tablist" aria-label="Reference tabs">
+              <button id="unit-reference-tab-button" class="reference-tab-button active" type="button" role="tab" data-reference-tab="units" aria-selected="true" aria-controls="unit-reference-tab-panel">Units</button>
+              <button id="weapon-reference-tab-button" class="reference-tab-button" type="button" role="tab" data-reference-tab="weapons" aria-selected="false" aria-controls="weapon-reference-tab-panel">Special Weapons</button>
+            </div>
+            <div id="unit-reference-tab-panel" class="reference-tab-panel" role="tabpanel">
+              <div id="unit-reference-list" class="unit-reference-list"></div>
+            </div>
+            <div id="weapon-reference-tab-panel" class="reference-tab-panel hidden" role="tabpanel">
+              <div id="weapon-reference-list" class="unit-reference-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <button id="game-rules-button" class="game-rules-button secondary-button" type="button">
+        Rules
+      </button>
+      <button id="game-settings-button" class="game-settings-button secondary-button" type="button">
+        Settings
+      </button>
+
+      <div id="rules-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="rules-title">Rules</h2>
+              <p class="hint">Quick reminders for the flow.</p>
+            </div>
+            <button id="close-rules-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="stack-picker-list">
+            <div class="empty-state">Select a unit, move on highlighted tiles, then attack highlighted enemies if available.</div>
+            <div class="empty-state">Aircraft can move, attack once, then finish their remaining movement.</div>
+            <div class="empty-state">Stacked tiles open a chooser so you can pick exactly which unit to act with.</div>
+            <div class="empty-state">Build units at your shipyard and build docks or towers on islands you own.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="settings-title">Settings</h2>
+              <p id="settings-subtitle" class="hint">Quick controls and the full match report.</p>
+            </div>
+            <button id="close-settings-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="stack-picker-list">
+            <button id="settings-return-lobby-button" class="secondary-button" type="button">Return to Lobby</button>
+            <button id="settings-end-game-button" class="secondary-button" type="button">End Game</button>
+            <button id="settings-logout-button" class="secondary-button" type="button">Logout</button>
+            <div>
+              <h3 style="margin: 0 0 10px">Report Log</h3>
+              <ol id="log-list" class="log-list"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="stack-picker-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stack-picker-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="stack-picker-title">Choose Piece</h2>
+              <p id="stack-picker-subtitle" class="hint">Pick one unit from this group.</p>
+            </div>
+            <button id="close-stack-picker-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div id="stack-picker-list" class="stack-picker-list"></div>
+        </div>
+      </div>
+
+      <div id="custom-board-modal" class="modal-shell" aria-hidden="true">
+        <div class="modal-card custom-board-modal-card" role="dialog" aria-modal="true" aria-labelledby="custom-board-title">
+          <div class="modal-top">
+            <div>
+              <h2 id="custom-board-title">Custom Board</h2>
+              <p id="custom-board-subtitle" class="hint">Choose where each island goes before creating the game.</p>
+            </div>
+            <button id="close-custom-board-button" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="custom-board-shell">
+            <div class="custom-board-copy">
+              <strong id="custom-board-count-label"></strong>
+              <p class="hint">Tap tiles to switch them between water and island. Island values are assigned in the order you select tiles.</p>
+            </div>
+            <div class="custom-board-grid-wrap">
+              <div id="custom-board-grid" class="board-grid custom-board-board"></div>
+            </div>
+            <div class="custom-board-actions">
+              <button id="reset-custom-board-button" class="secondary-button" type="button">Reset Board</button>
+              <button id="save-custom-board-button" type="button">Save Board</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="__APP_BASE_PATH__/socket.io/socket.io.js"></script>
+    <script type="module">
+<!-- @app -->
+    </script>
+    <script>
+      /* v2: turn callout. Watches the bank cards and announces whose fleet is acting. */
+      (() => {
+        const callout = document.createElement('div');
+        callout.id = 'nw-turn-callout';
+        callout.setAttribute('role', 'status');
+        callout.setAttribute('aria-live', 'polite');
+        callout.innerHTML =
+          '<div class="nw-turn-kicker">Now acting</div>' +
+          '<div class="nw-turn-title"></div>' +
+          '<div class="nw-turn-sub"></div>';
+        document.body.appendChild(callout);
+
+        let hideTimer = null;
+        const gameVisible = () => document.getElementById('game-screen')?.classList.contains('visible');
+
+        const show = (card) => {
+          const slot = card.closest('.bank-slot');
+          const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
+          const phase = slot?.querySelector('.phase-chip.current')?.textContent?.trim() || '';
+          callout.querySelector('.nw-turn-title').textContent = `${name} fleet`;
+          callout.querySelector('.nw-turn-sub').textContent = phase ? `${phase} phase` : '';
+          callout.classList.add('is-showing');
+          clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => callout.classList.remove('is-showing'), 1500);
+        };
+
+        const cards = Array.from(document.querySelectorAll('.bank-card'));
+        const wasActive = new Map(cards.map((card) => [card, card.classList.contains('active')]));
+
+        const observer = new MutationObserver(() => {
+          cards.forEach((card) => {
+            const isActive = card.classList.contains('active');
+            if (isActive && !wasActive.get(card) && gameVisible()) {
+              setTimeout(() => show(card), 0);
+            }
+            wasActive.set(card, isActive);
+          });
+        });
+
+        cards.forEach((card) => observer.observe(card, { attributes: true, attributeFilter: ['class'] }));
+      })();
+    </script>
+  </body>
+</html>

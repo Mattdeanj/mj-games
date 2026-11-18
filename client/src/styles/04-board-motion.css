@@ -1,0 +1,609 @@
+/* ---------- Movement animation ---------- */
+.traveling-unit {
+  filter: drop-shadow(0 6px 8px rgba(3, 12, 24, 0.45));
+}
+
+.travel-body {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.travel-body .unit-icon,
+.travel-shadow .unit-icon {
+  max-width: 92%;
+  max-height: 92%;
+}
+
+.travel-shadow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: brightness(0) blur(1.6px);
+  opacity: 0.2;
+}
+
+.travel-wake {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  width: 50%;
+  height: 115%;
+  transform: translate(-50%, 6%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(214, 238, 255, 0.35) 40%, rgba(255, 255, 255, 0) 100%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  filter: blur(1.4px);
+  opacity: 0;
+  animation: nw-wake-in 0.3s ease-out forwards;
+}
+
+.travel-sub .travel-wake {
+  width: 30%;
+  background: linear-gradient(180deg, rgba(190, 232, 255, 0.5), rgba(190, 232, 255, 0));
+}
+
+.travel-sub .travel-body {
+  opacity: 0.82;
+}
+
+@keyframes nw-wake-in {
+  to {
+    opacity: 0.85;
+  }
+}
+
+.unit-chip.in-transit,
+.unit-chip-mini.in-transit {
+  opacity: 0 !important;
+}
+
+.unit-chip.just-arrived,
+.unit-chip-mini.just-arrived {
+  animation: nw-unit-arrive 0.4s ease-out;
+}
+
+@keyframes nw-unit-arrive {
+  0% {
+    transform: scale(1.12);
+    filter: brightness(1.35) drop-shadow(0 0 6px rgba(236, 217, 164, 0.9));
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ---------- Combat effects ---------- */
+.board-grid.board-shake {
+  animation: nw-board-shake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes nw-board-shake {
+  10%, 90% { transform: translate(-1px, 1px); }
+  20%, 80% { transform: translate(3px, -2px); }
+  30%, 50%, 70% { transform: translate(-4px, 2px); }
+  40%, 60% { transform: translate(4px, -1px); }
+}
+
+.board-fx {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.board-fx::before,
+.board-fx::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  animation-delay: inherit;
+  animation-fill-mode: both;
+}
+
+.fx-muzzle::before,
+.fx-muzzle-small::before {
+  width: 28px;
+  height: 28px;
+  background: radial-gradient(circle, #ffffff 0%, #fff2b0 25%, #ffb03a 55%, rgba(255, 96, 24, 0) 75%);
+  mix-blend-mode: screen;
+  animation-name: nw-flash;
+  animation-duration: 0.26s;
+  animation-timing-function: ease-out;
+}
+
+.fx-muzzle::after {
+  width: 34px;
+  height: 34px;
+  background: radial-gradient(circle, rgba(225, 228, 232, 0.6) 0%, rgba(160, 168, 176, 0.35) 45%, rgba(160, 168, 176, 0) 72%);
+  animation-name: nw-smoke;
+  animation-duration: 0.7s;
+  animation-timing-function: ease-out;
+}
+
+.fx-muzzle-small::before {
+  width: 14px;
+  height: 14px;
+}
+
+.fx-torpedo-launch::before,
+.fx-splash::after {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(235, 248, 255, 0.85);
+  animation-name: nw-ring;
+  animation-duration: 0.7s;
+  animation-timing-function: ease-out;
+}
+
+.fx-impact::before {
+  width: 46px;
+  height: 46px;
+  background: radial-gradient(circle, #ffffff 0%, #fff4b8 18%, #ffb02e 40%, #ff5a1a 62%, rgba(150, 30, 10, 0) 78%);
+  mix-blend-mode: screen;
+  animation-name: nw-fireball;
+  animation-duration: 0.55s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.fx-impact::after {
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(255, 222, 168, 0.9);
+  animation-name: nw-shockwave;
+  animation-duration: 0.6s;
+  animation-timing-function: ease-out;
+}
+
+.fx-impact-small::before {
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle, #ffffff 0%, #ffd36b 40%, rgba(255, 120, 30, 0) 72%);
+  mix-blend-mode: screen;
+  animation-name: nw-flash;
+  animation-duration: 0.3s;
+}
+
+.fx-splash::before {
+  width: 26px;
+  height: 26px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(214, 240, 255, 0.7) 40%, rgba(214, 240, 255, 0) 72%);
+  animation-name: nw-flash;
+  animation-duration: 0.45s;
+  animation-timing-function: ease-out;
+}
+
+@keyframes nw-flash {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+@keyframes nw-smoke {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.7; }
+  100% { transform: translate(-50%, -60%) scale(1.9); opacity: 0; }
+}
+
+@keyframes nw-ring {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+}
+
+@keyframes nw-fireball {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 1; }
+  40% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+
+@keyframes nw-shockwave {
+  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; border-width: 3px; }
+  100% { transform: translate(-50%, -50%) scale(4); opacity: 0; border-width: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-fx,
+  .travel-wake {
+    display: none;
+  }
+
+  .board-grid.board-shake,
+  .unit-chip.just-arrived,
+  .unit-chip-mini.just-arrived {
+    animation: none;
+  }
+}
+
+/* ---------- Island terrain ---------- */
+.tile.island {
+  --nw-owner-tint: linear-gradient(transparent, transparent);
+  --nw-island-terrain:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.22), transparent 36%),
+    radial-gradient(ellipse 22% 16% at 34% 42%, rgba(52, 90, 38, 0.85) 0 55%, transparent 72%),
+    radial-gradient(ellipse 18% 14% at 66% 62%, rgba(46, 84, 34, 0.85) 0 55%, transparent 72%),
+    radial-gradient(ellipse 15% 11% at 63% 30%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
+    radial-gradient(ellipse 12% 9% at 38% 70%, rgba(96, 126, 60, 0.7) 0 55%, transparent 72%),
+    radial-gradient(ellipse 72% 72% at 50% 50%, #7ba65a 0 46%, #94ae67 55%, #d9c38c 65%, #c8ad74 71%, rgba(110, 205, 215, 0.55) 78%, rgba(60, 150, 205, 0) 92%);
+}
+
+.tile.island:not(.frozen-island):not(.harbor-fort-island):not(.harbor-town-island):not(.rocky-island):not(.world-map-land) {
+  --tile-base-background: var(--nw-owner-tint), var(--nw-island-terrain);
+  background: var(--tile-base-background);
+}
+
+.tile.island.owned-team-black {
+  --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(12, 14, 17, 0.88) 100%);
+}
+
+.tile.island.owned-team-grey {
+  --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(238, 243, 247, 0.92) 100%);
+}
+
+.tile.island.owned-team-green {
+  --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(34, 170, 88, 0.9) 100%);
+}
+
+.tile.island.owned-team-red {
+  --nw-owner-tint: radial-gradient(ellipse 74% 74% at 50% 50%, transparent 52%, rgba(214, 48, 40, 0.9) 100%);
+}
+
+/* Island variety: four vegetation layouts picked per tile */
+.tile.island.island-v1 {
+  --nw-island-terrain:
+    radial-gradient(circle at 68% 26%, rgba(255, 255, 255, 0.2), transparent 36%),
+    radial-gradient(ellipse 24% 15% at 62% 44%, rgba(52, 90, 38, 0.85) 0 55%, transparent 72%),
+    radial-gradient(ellipse 16% 13% at 34% 64%, rgba(46, 84, 34, 0.85) 0 55%, transparent 72%),
+    radial-gradient(ellipse 13% 10% at 40% 32%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
+    radial-gradient(ellipse 70% 74% at 52% 50%, #79a458 0 44%, #92ad66 54%, #dcc690 64%, #c8ad74 70%, rgba(110, 205, 215, 0.55) 77%, rgba(60, 150, 205, 0) 91%);
+}
+
+.tile.island.island-v2 {
+  --nw-island-terrain:
+    radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.16), transparent 34%),
+    radial-gradient(ellipse 30% 13% at 50% 46%, rgba(50, 88, 36, 0.85) 0 55%, transparent 72%),
+    radial-gradient(ellipse 12% 10% at 30% 30%, rgba(70, 108, 46, 0.8) 0 55%, transparent 72%),
+    radial-gradient(ellipse 14% 11% at 70% 68%, rgba(58, 96, 40, 0.8) 0 55%, transparent 72%),
+    radial-gradient(ellipse 76% 66% at 50% 52%, #7ea95c 0 46%, #96b069 56%, #d7c18a 66%, #c8ad74 72%, rgba(110, 205, 215, 0.55) 79%, rgba(60, 150, 205, 0) 93%);
+}
+
+.tile.island.island-v3 {
+  --nw-island-terrain:
+    radial-gradient(circle at 60% 72%, rgba(255, 255, 255, 0.16), transparent 34%),
+    radial-gradient(ellipse 18% 22% at 40% 46%, rgba(48, 86, 34, 0.86) 0 55%, transparent 72%),
+    radial-gradient(ellipse 14% 12% at 68% 34%, rgba(64, 102, 44, 0.8) 0 55%, transparent 72%),
+    radial-gradient(ellipse 12% 10% at 64% 70%, rgba(90, 122, 58, 0.75) 0 55%, transparent 72%),
+    radial-gradient(ellipse 66% 76% at 48% 50%, #76a256 0 45%, #90ab64 55%, #dac48d 65%, #c8ad74 71%, rgba(110, 205, 215, 0.55) 78%, rgba(60, 150, 205, 0) 92%);
+}
+
+/* Keep the build panel inside the left gutter instead of over the board */
+@media (min-width: 900px) {
+  body[data-screen="game"] .floating-build-panel {
+    width: clamp(230px, calc(50vw - 470px), 320px);
+  }
+}
+
+/* The reference panel sits directly on the dark game backdrop */
+body[data-screen="game"] .unit-reference-panel {
+  color: #f2ead6;
+}
+
+body[data-screen="game"] .unit-reference-panel .unit-reference-card,
+body[data-screen="game"] .unit-reference-panel .weapon-reference-rules {
+  color: var(--text);
+}
+
+body[data-screen="game"] .unit-reference-panel > .unit-sheet-title h2,
+body[data-screen="game"] .unit-reference-panel > .unit-sheet-title p {
+  color: #f2ead6;
+}
+
+body[data-screen="game"] .unit-reference-panel > .unit-sheet-title p {
+  opacity: 0.75;
+}
+
+body[data-screen="game"] .unit-reference-group-title {
+  color: var(--brass-soft);
+  font-family: var(--font-ui);
+  letter-spacing: 0.16em;
+}
+
+.winner-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.winner-actions button {
+  flex: 1 1 140px;
+  padding: 10px 16px;
+}
+
+/* Objective status (hill, flags, zombies): a compact card in the right gutter
+   instead of a full-height column that pushed the board aside. */
+@media (min-width: 900px) {
+  body[data-screen="game"] .hill-status-panel.visible {
+    position: absolute;
+    top: 128px;
+    right: 0;
+    width: clamp(200px, calc(50vw - 470px), 300px);
+    max-width: none;
+    height: auto;
+    margin: 0;
+    z-index: 3;
+    text-align: left;
+    border-top: 3px solid var(--brass);
+    box-shadow: 0 12px 26px rgba(3, 12, 24, 0.35);
+  }
+}
+
+/* ---------- Trails, route preview, floaters ---------- */
+.travel-trail,
+.move-path-preview {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.travel-trail {
+  z-index: 7;
+}
+
+.travel-trail path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.travel-trail .wake-foam {
+  stroke: rgba(255, 255, 255, 0.26);
+  stroke-width: calc(var(--tile-size, 72px) * 0.26);
+  filter: blur(2px);
+}
+
+.travel-trail .wake-core {
+  stroke: rgba(236, 248, 255, 0.42);
+  stroke-width: calc(var(--tile-size, 72px) * 0.05);
+}
+
+.travel-trail .contrail {
+  stroke: rgba(255, 255, 255, 0.8);
+  stroke-width: 1.6;
+  filter: blur(0.6px);
+}
+
+.travel-trail .bubbles {
+  stroke: rgba(196, 238, 255, 0.75);
+  stroke-width: 3;
+  stroke-dasharray: 0.5 8;
+}
+
+.move-path-preview {
+  z-index: 6;
+}
+
+.move-path-preview .preview-line {
+  fill: none;
+  stroke: var(--brass-soft);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 7 6;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  animation: nw-march 0.7s linear infinite;
+}
+
+.move-path-preview .preview-dot {
+  fill: var(--brass-soft);
+}
+
+.move-path-preview .preview-end {
+  fill: rgba(236, 217, 164, 0.18);
+  stroke: var(--brass-soft);
+  stroke-width: 2;
+}
+
+@keyframes nw-march {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+
+.board-floater {
+  position: absolute;
+  z-index: 11;
+  pointer-events: none;
+  font-family: var(--font-ui);
+  font-weight: 900;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 10px rgba(0, 0, 0, 0.6);
+  animation: nw-floater 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.floater-damage {
+  color: #ff6b5b;
+  font-size: 1.15rem;
+}
+
+.floater-heal {
+  color: #74e8a0;
+  font-size: 1.05rem;
+}
+
+.floater-sunk {
+  color: #ffd36b;
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+}
+
+@keyframes nw-floater {
+  0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; }
+  14% { transform: translate(-50%, -60%) scale(1.3); opacity: 1; }
+  30% { transform: translate(-50%, -75%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -190%) scale(1); opacity: 0; }
+}
+
+.fx-depart-spray::before {
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(214, 240, 255, 0.5) 45%, rgba(214, 240, 255, 0) 72%);
+  animation-name: nw-flash;
+  animation-duration: 0.55s;
+  animation-timing-function: ease-out;
+}
+
+.fx-arrive-ripple::before,
+.fx-arrive-ripple::after,
+.fx-air-touchdown::before {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(235, 248, 255, 0.75);
+  animation-name: nw-ring;
+  animation-timing-function: ease-out;
+}
+
+.fx-arrive-ripple::before {
+  animation-duration: 1.1s;
+}
+
+.fx-arrive-ripple::after {
+  width: 12px;
+  height: 12px;
+  animation-duration: 1.4s;
+}
+
+.fx-air-touchdown::before {
+  border-color: rgba(236, 217, 164, 0.8);
+  animation-duration: 0.7s;
+}
+
+/* ---------- Idle life on the board ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .tile.water .unit-chip .unit-icon,
+  .tile.water .unit-chip-mini .unit-icon {
+    animation: nw-bob 4s ease-in-out infinite;
+  }
+
+  .unit-chip .unit-icon[class*="unit-icon-aircraft-"],
+  .unit-chip-mini .unit-icon[class*="unit-icon-aircraft-"] {
+    animation: nw-hover 2.8s ease-in-out infinite;
+  }
+
+  .board-row .tile:nth-child(3n) .unit-icon {
+    animation-delay: -1.3s;
+  }
+
+  .board-row .tile:nth-child(3n + 1) .unit-icon {
+    animation-delay: -2.6s;
+  }
+
+  .unit-chip.acted .unit-icon,
+  .unit-chip-mini.acted .unit-icon {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes nw-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-1.4px) rotate(1.4deg); }
+}
+
+@keyframes nw-hover {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+  50% { transform: scale(1.05); filter: drop-shadow(3px 6px 3px rgba(0, 0, 0, 0.3)); }
+}
+
+.unit-chip.selected::after {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 2px solid rgba(236, 217, 164, 0.95);
+  pointer-events: none;
+  animation: nw-select-ring 1.5s ease-out infinite;
+}
+
+@keyframes nw-select-ring {
+  0% { transform: scale(0.75); opacity: 0.95; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+
+.unit-chip.acted .unit-icon,
+.unit-chip-mini.acted .unit-icon {
+  filter: saturate(0.55) brightness(0.85);
+}
+
+/* ---------- Living water and naval yards ---------- */
+.water-shimmer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.9;
+}
+
+.water-shimmer.hidden {
+  display: none;
+}
+
+.water-shimmer > div {
+  position: absolute;
+  inset: -50%;
+  background:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0) 0 70px, rgba(214, 238, 255, 0.045) 86px, rgba(255, 255, 255, 0) 102px);
+  filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .water-shimmer > div {
+    animation: nw-water-drift 26s linear infinite;
+    will-change: transform;
+  }
+}
+
+@keyframes nw-water-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-96px, -48px, 0); }
+}
+
+.tile.water.shipyard {
+  --tile-base-background:
+    radial-gradient(circle at 22% 90%, #20252a 0 3.5%, transparent 4.5%),
+    radial-gradient(circle at 50% 90%, #20252a 0 3.5%, transparent 4.5%),
+    radial-gradient(circle at 78% 90%, #20252a 0 3.5%, transparent 4.5%),
+    linear-gradient(0deg, #959ba1 0 13%, #5a6167 13% 15.5%, rgba(0, 0, 0, 0.25) 15.5% 19%, transparent 19%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 12px);
+  background: var(--tile-base-background);
+}
+
+/* Units on the board are buttons, but should not look like them */
+.board-grid .unit-chip,
+.board-grid .unit-chip-mini,
+.board-grid .unit-chip:hover:not(:disabled),
+.board-grid .unit-chip-mini:hover:not(:disabled),
+.board-grid .unit-chip:active:not(:disabled),
+.board-grid .unit-chip-mini:active:not(:disabled) {
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none;
+}
+
+.board-grid .tile.island {
+  box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.13);
+}
+
