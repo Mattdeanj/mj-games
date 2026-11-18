@@ -130,6 +130,8 @@ export interface GameState {
   teamMode?: string;
   teams?: Partial<Record<PlayerNumber, number>>;
   seatModes?: Partial<Record<PlayerNumber, SeatMode>>;
+  /** The setup used to create this match, so a rematch can recreate it. */
+  setupSettings?: GameSetupSettings;
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
   log: string[]; // human-readable event log for debugging

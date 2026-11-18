@@ -62,26 +62,31 @@ describe('Phase 1 — Game Logic', () => {
     mock.restoreAll();
   });
 
-  it('normalizes missing game setup settings to fixed terrain', () => {
-    assert.deepStrictEqual(normalizeGameSetupSettings(), {
-      boardLayoutMode: 'default',
-      randomizeTerrain: false,
-      customIslandCells: [],
-    });
-    assert.deepStrictEqual(normalizeGameSetupSettings({ randomizeTerrain: true }), {
-      boardLayoutMode: 'random',
-      randomizeTerrain: true,
-      customIslandCells: [],
-    });
+  it('normalizes missing game setup settings to the random-terrain defaults', () => {
+    const defaults = normalizeGameSetupSettings();
+    assert.strictEqual(defaults.boardLayoutMode, 'random');
+    assert.strictEqual(defaults.randomizeTerrain, true);
+    assert.strictEqual(defaults.objectiveMode, 'carrier_elimination');
+    assert.strictEqual(defaults.localPlayerCount, 2);
+    assert.deepStrictEqual(defaults.customIslandCells, []);
+
+    // The fixed "default" board was retired, so asking for it falls back to random terrain.
+    assert.strictEqual(normalizeGameSetupSettings({ randomizeTerrain: false }).boardLayoutMode, 'random');
+    assert.strictEqual(
+      normalizeGameSetupSettings({ boardLayoutMode: 'default' as never }).boardLayoutMode,
+      'random',
+    );
   });
 
-  it('returns the fixed island layout when terrain randomization is disabled', () => {
-    const layout = createIslandLayout(mapData, { randomizeTerrain: false });
+  it('open ocean boards have no islands except the King of the Hill centre', () => {
+    assert.deepStrictEqual(createIslandLayout(mapData, { boardLayoutMode: 'open_ocean' }), []);
 
-    assert.deepStrictEqual(layout, mapData.islands);
+    const hillLayout = createIslandLayout(mapData, { boardLayoutMode: 'open_ocean', objectiveMode: 'king_of_hill' });
+    const center = Math.floor(mapData.gridSize / 2);
+    assert.deepStrictEqual(hillLayout, [{ row: center, col: center, value: 3 }]);
   });
 
-  it('randomized terrain preserves island values and avoids reserved starting tiles', () => {
+  it('randomized terrain uses the provided rng and avoids reserved starting tiles', () => {
     let callCount = 0;
     mock.method(Math, 'random', () => {
       callCount += 1;
@@ -99,16 +104,12 @@ describe('Phase 1 — Game Logic', () => {
     const layoutKeys = new Set(layout.map((island) => `${island.row},${island.col}`));
 
     assert.ok(callCount > 0, 'random terrain should use the provided rng');
-    assert.strictEqual(layout.length, mapData.islands.length, 'island count should stay the same');
-    assert.deepStrictEqual(
-      layout.map((island) => island.value).sort((a, b) => a - b),
-      mapData.islands.map((island) => island.value).sort((a, b) => a - b),
-      'island values should be preserved',
-    );
+    assert.ok(layout.length > 0, 'random terrain should place islands');
     assert.strictEqual(layoutKeys.size, layout.length, 'randomized islands should not overlap');
     layout.forEach((island) => {
       assert.ok(island.row >= 0 && island.row < mapData.gridSize);
       assert.ok(island.col >= 0 && island.col < mapData.gridSize);
+      assert.ok(island.value >= 1, 'every island should be worth something');
       assert.ok(!reserved.has(`${island.row},${island.col}`), 'reserved starting tiles must stay open');
     });
   });
@@ -335,6 +336,7 @@ describe('Phase 1 — Game Logic', () => {
     const state = makeEmptyState({
       activePlayer: 1,
       players: { 1: { bank: 2 }, 2: { bank: 0 } },
+      shipyards: [{ player: 1, row: 4, col: 0 }],
       islands: [
         {
           row: 4,
@@ -391,7 +393,11 @@ describe('Phase 1 — Game Logic', () => {
 
     const state = makeEmptyState({
       grid,
-      units: [makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 })],
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 }),
+        // Aircraft must stay within support range of a friendly carrier or shipyard.
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 5, col: 0 }),
+      ],
     });
 
     const plane = state.units[0];
@@ -405,6 +411,7 @@ describe('Phase 1 — Game Logic', () => {
     const state = makeEmptyState({
       units: [
         makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 5, col: 0 }),
         makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 1 }),
       ],
     });
@@ -488,8 +495,9 @@ describe('Phase 1 — Game Logic', () => {
       units: [
         makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 }),
         makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 4, col: 0 }),
+        // Aircraft don't count toward the stacking limit, so fill the tile with ships.
         makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 1 }),
-        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 1 }),
+        makeUnit({ id: 'p1-frigate-0', type: 'frigate', owner: 1, row: 4, col: 1 }),
       ],
     });
 
@@ -546,7 +554,7 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(canUnitEndOnTile(destroyer, 0, -1, state), false);
   });
 
-  it('a unit with hasActed true cannot move', () => {
+  it('a ship that already moved this turn cannot move again', () => {
     const state = makeEmptyState({
       units: [
         makeUnit({
@@ -555,7 +563,7 @@ describe('Phase 1 — Game Logic', () => {
           owner: 1,
           row: 4,
           col: 0,
-          hasActed: true,
+          movedThisTurn: true,
         }),
       ],
     });
@@ -601,8 +609,9 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(destroyer.col, 2);
     assert.strictEqual(carrier.row, 4);
     assert.strictEqual(carrier.col, 2);
-    assert.strictEqual(destroyer.hasActed, true);
-    assert.strictEqual(carrier.hasActed, true);
+    // The convoy moves at the carrier's speed; the faster destroyer keeps its leftover movement.
+    assert.strictEqual(carrier.movedThisTurn, true);
+    assert.strictEqual(destroyer.remainingMove, (unitRules.destroyer.move ?? 0) - 2);
   });
 
   it('aircraft can still move after attacking before their final move', () => {
@@ -611,7 +620,9 @@ describe('Phase 1 — Game Logic', () => {
     const state = makeEmptyState({
       units: [
         makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 4 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 3, col: 4 }),
         makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 5 }),
+        makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 8, col: 8 }),
       ],
     });
 
@@ -629,9 +640,9 @@ describe('Phase 1 — Game Logic', () => {
     assert.ok(planeAfterMove);
     assert.strictEqual(planeAfterMove.row, 2);
     assert.strictEqual(planeAfterMove.col, 4);
-    assert.strictEqual(planeAfterMove.hasActed, true);
-    assert.strictEqual(planeAfterMove.aircraftActionStage, undefined);
-    assert.strictEqual(planeAfterMove.remainingMove, undefined);
+    // Aircraft keep whatever movement they have left after the post-attack hop.
+    assert.strictEqual(planeAfterMove.remainingMove, (unitRules.plane.move ?? 0) - 2);
+    assert.strictEqual(planeAfterMove.aircraftActionStage, 'attacked');
   });
 
   it('aircraft keep their remaining movement when they attack after moving first', () => {
@@ -640,7 +651,9 @@ describe('Phase 1 — Game Logic', () => {
     const state = makeEmptyState({
       units: [
         makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 5, col: 1 }),
         makeUnit({ id: 'p2-submarine-0', type: 'submarine', owner: 2, row: 4, col: 3 }),
+        makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 8, col: 8 }),
       ],
     });
 
@@ -648,7 +661,7 @@ describe('Phase 1 — Game Logic', () => {
     const planeAfterMove = movedState.units.find((unit) => unit.id === 'p1-plane-0');
 
     assert.ok(planeAfterMove);
-    assert.strictEqual(planeAfterMove.remainingMove, 8);
+    assert.strictEqual(planeAfterMove.remainingMove, (unitRules.plane.move ?? 0) - 2);
     assert.strictEqual(planeAfterMove.aircraftActionStage, 'moved');
 
     const attackedState = resolveAttack(['p1-plane-0'], 'p2-submarine-0', movedState);
@@ -657,7 +670,7 @@ describe('Phase 1 — Game Logic', () => {
     assert.ok(planeAfterAttack);
     assert.strictEqual(planeAfterAttack.hasActed, false);
     assert.strictEqual(planeAfterAttack.aircraftActionStage, 'attacked');
-    assert.strictEqual(planeAfterAttack.remainingMove, 8);
+    assert.strictEqual(planeAfterAttack.remainingMove, (unitRules.plane.move ?? 0) - 2);
   });
 
   it('unit picks up island resources after moving onto island', () => {
@@ -677,7 +690,11 @@ describe('Phase 1 — Game Logic', () => {
         },
       ],
       grid,
-      units: [makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 })],
+      units: [
+        makeUnit({ id: 'p1-plane-0', type: 'plane', owner: 1, row: 4, col: 0 }),
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 5, col: 0 }),
+        makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 8, col: 8 }),
+      ],
     });
 
     const result = applyMove(state.units[0], 4, 1, state);
@@ -691,6 +708,8 @@ describe('Phase 1 — Game Logic', () => {
   it('unit delivers cargo after moving onto its shipyard', () => {
     const state = makeEmptyState({
       players: { 1: { bank: 2 }, 2: { bank: 0 } },
+      // Delivery uses the game's own shipyards, not the static map file.
+      shipyards: [{ player: 1, row: 4, col: 0 }],
       units: [
         makeUnit({
           id: 'p1-destroyer-0',

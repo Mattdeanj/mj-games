@@ -693,7 +693,12 @@
         );
       }
 
-      const shipyard = mapData.shipyards.find(
+      // Use the game's own shipyards: 3-4 player games and some layouts place
+      // yards differently from the static rules/map.json list.
+      const shipyards = Array.isArray(state.shipyards) && state.shipyards.length > 0
+        ? state.shipyards
+        : mapData.shipyards;
+      const shipyard = shipyards.find(
         (candidate) =>
           candidate.player === unit.owner &&
           candidate.row === unit.row &&

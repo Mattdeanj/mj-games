@@ -4342,6 +4342,35 @@
         letter-spacing: 0.16em;
       }
 
+      .winner-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .winner-actions button {
+        flex: 1 1 140px;
+        padding: 10px 16px;
+      }
+
+      /* Objective status (hill, flags, zombies): a compact card in the right gutter
+         instead of a full-height column that pushed the board aside. */
+      @media (min-width: 900px) {
+        body[data-screen="game"] .hill-status-panel.visible {
+          position: absolute;
+          top: 128px;
+          right: 0;
+          width: clamp(200px, calc(50vw - 470px), 300px);
+          max-width: none;
+          height: auto;
+          margin: 0;
+          z-index: 3;
+          text-align: left;
+          border-top: 3px solid var(--brass);
+          box-shadow: 0 12px 26px rgba(3, 12, 24, 0.35);
+        }
+      }
+
       /* Unit icons are pre-coloured per fleet, so no colour-shift filters */
       .unit-icon.team-green,
       .unit-icon.team-red {
@@ -5023,8 +5052,10 @@
 
           <div id="winner-box" class="winner-box">
             <strong id="winner-text"></strong>
-            <p>Play Again?</p>
-            <button id="winner-return-button" type="button">Back to Lobby</button>
+            <div class="winner-actions">
+              <button id="winner-rematch-button" type="button">Play Again</button>
+              <button id="winner-return-button" class="secondary-button" type="button">Back to Lobby</button>
+            </div>
           </div>
 
           <aside class="panel sidebar-panel unit-reference-panel">
@@ -5472,6 +5503,7 @@
       const winnerBox = document.getElementById('winner-box');
       const winnerText = document.getElementById('winner-text');
       const winnerReturnButton = document.getElementById('winner-return-button');
+      const winnerRematchButton = document.getElementById('winner-rematch-button');
       const hillStatusPanel = document.getElementById('hill-status-panel');
       const hillStatusTitle = document.getElementById('hill-status-title');
       const hillStatusLabel = document.getElementById('hill-status-label');
@@ -8971,7 +9003,7 @@
           }
 
           const attackStartMatch = entry.match(
-            /^Player (\d) attacks Player (\d) (\w+) with (\d+) die(?:s)?\.$/,
+            /^Player (\d) attacks Player (\d) (\w+) with (\d+) (?:dice|dies|die)\.$/,
           );
           if (attackStartMatch) {
             attackContext = {
@@ -9300,6 +9332,18 @@
 
         socket.on('game_state', ({ state, playerNames, undoMovePlayer }) => {
           multiplayerUndoMovePlayer = undoMovePlayer ?? null;
+          if (currentGameState?.winner && state && !state.winner && state.turn <= 1) {
+            // A rematch replaced the finished game: start clean instead of animating
+            // every unit from its old position.
+            stopVictoryCelebration();
+            clearSelectionState();
+            lastAnnouncedGauntletRound = null;
+            currentGameState = null;
+            if (winnerRematchButton) {
+              winnerRematchButton.disabled = false;
+              winnerRematchButton.textContent = 'Play Again';
+            }
+          }
           applyGameState(state, playerNames);
         });
 
@@ -12369,7 +12413,7 @@
         const totalAttackDice = getUnitAttackDice(pirate, target, nextState);
         let totalDamage = 0;
         nextState.log.push(
-          `Player ${pirate.owner} ${pirate.type} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+          `Player ${pirate.owner} ${pirate.type} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} ${totalAttackDice === 1 ? 'die' : 'dice'}.`,
         );
 
         const attackHitChance = getAttackHitChance(pirate, target);
@@ -12383,6 +12427,8 @@
     }
     nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
   }
+
+        const targetHpBeforeAttack = target.hp;
 
         let damageForTarget = totalDamage;
         const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -12407,7 +12453,7 @@
         }
 
         nextState.log.push(
-          `Player ${pirate.owner} ${pirate.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+          `Player ${pirate.owner} ${pirate.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
         );
 
         if (target.hp <= 0) {
@@ -13898,7 +13944,7 @@
           let totalDamage = 0;
 
           nextState.log.push(
-            `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+            `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} ${totalAttackDice === 1 ? 'die' : 'dice'}.`,
           );
 
           const attackHitChance = getAttackHitChance(primaryAttacker, target);
@@ -13912,6 +13958,8 @@
       }
       nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
     }
+
+          const targetHpBeforeAttack = target.hp;
 
           damageForTarget = totalDamage;
           const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -13943,7 +13991,7 @@
           nextState.log.push(
             primaryTargetInfected
               ? `Player ${primaryAttacker.owner} ${primaryAttacker.type} infected Player ${originalOwner} ${target.type}.`
-              : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+              : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
           );
         }
 
@@ -18209,6 +18257,12 @@
           });
         }
 
+      function getConvoyAttackersForTarget(convoyUnits, target, state) {
+        return (convoyUnits || []).filter(
+          (unit) => unit.type !== 'battleship' && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id),
+        );
+      }
+
       function getSelectionModel(state) {
         const selectedUnit = getSelectedUnit(state);
         const selectedConvoyUnits = getSelectedConvoyUnits(state);
@@ -18236,6 +18290,17 @@
               attackableTargetIds.add(target.id);
               attackableTileKeys.add(getTileKey(target.row, target.col));
             });
+          } else if (Array.isArray(selectedMover)) {
+            // A selected convoy can make a combined attack: any enemy that at least
+            // one convoy member can hit is a target.
+            selectedMover
+              .filter((unit) => unit.type !== 'battleship')
+              .forEach((unit) => {
+                getAttackableTargets(unit, state).forEach((target) => {
+                  attackableTargetIds.add(target.id);
+                  attackableTileKeys.add(getTileKey(target.row, target.col));
+                });
+              });
           }
         }
 
@@ -18642,6 +18707,21 @@
           if (toggleAutoAttackTarget(unit)) {
             focusedTile = { row: unit.row, col: unit.col };
             renderGame(currentGameState);
+          }
+          return;
+        }
+
+        if (!selectedUnit && selectedConvoyUnits && selectionModel.attackableTargetIds.has(unit.id)) {
+          // Combined attack: every convoy member that can hit this target fires together.
+          const attackerIds = getConvoyAttackersForTarget(selectedConvoyUnits, unit, currentGameState).map((attacker) => attacker.id);
+          if (attackerIds.length === 0) {
+            return;
+          }
+          focusedTile = null;
+          if (isLocalMode()) {
+            applyLocalAttack({ attackerIds, targetId: unit.id });
+          } else {
+            ensureSocket().emit('attack', { attackerIds, targetId: unit.id });
           }
           return;
         }
@@ -21552,6 +21632,24 @@
 
       winnerReturnButton.addEventListener('click', () => {
         leaveCurrentGame();
+      });
+
+      // Rematch: same settings and players, fresh board.
+      winnerRematchButton?.addEventListener('click', () => {
+        if (!currentGameState?.winner) {
+          return;
+        }
+        if (isLocalMode()) {
+          startFreshLocalGame(gameSetupSettings);
+          return;
+        }
+        winnerRematchButton.disabled = true;
+        winnerRematchButton.textContent = 'Starting...';
+        ensureSocket().emit('request_rematch');
+        window.setTimeout(() => {
+          winnerRematchButton.disabled = false;
+          winnerRematchButton.textContent = 'Play Again';
+        }, 4000);
       });
 
       closeStackPickerButton.addEventListener('click', () => {

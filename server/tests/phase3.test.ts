@@ -10,6 +10,7 @@ import {
   canUnitInitiateManualAttack,
   canTargetUnit,
   repairCarrierAtShipyard,
+  setHelicopterLanded,
   loadSealTeam,
   deploySealTeam,
   unitRules,
@@ -435,7 +436,7 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.strictEqual(sub.hp, 2, 'submarine should take 0 counterattack damage');
 
     assert.ok(destroyer, 'destroyer should survive');
-    assert.strictEqual(destroyer.hp, 2, 'destroyer should have taken 1 attack damage (3-1=2)');
+    assert.strictEqual(destroyer.hp, 1, 'destroyer should have taken 2 attack damage from both sub dice (3-2=1)');
 
     assert.ok(
       result.log.some((entry) => entry.includes('Counterattack: none (attacker out of range).')),
@@ -446,9 +447,10 @@ describe('Phase 3 — Supply Chain BFS', () => {
   it('adjacent attack allows defender counterattack when defender survives', () => {
     mock.method(Math, 'random', () => 0.9);
 
+    // Submarines are immune to counterattacks, so use a destroyer duel.
     const state = makeEmptyState({
       units: [
-        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 3 }),
+        makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 3, hp: 3, maxHp: 3 }),
         makeUnit({
           id: 'p2-destroyer-0',
           type: 'destroyer',
@@ -461,21 +463,38 @@ describe('Phase 3 — Supply Chain BFS', () => {
       ],
     });
 
-    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+    const result = resolveAttack(['p1-destroyer-0'], 'p2-destroyer-0', state);
 
-    const sub = result.units.find((u) => u.id === 'p1-submarine-0');
-    const destroyer = result.units.find((u) => u.id === 'p2-destroyer-0');
+    const attacker = result.units.find((u) => u.id === 'p1-destroyer-0');
+    const defender = result.units.find((u) => u.id === 'p2-destroyer-0');
 
-    assert.ok(sub, 'submarine should survive');
-    assert.strictEqual(sub.hp, 1, 'submarine should have taken 1 counterattack damage (2-1=1)');
+    assert.ok(attacker, 'attacker should survive');
+    assert.strictEqual(attacker.hp, 2, 'attacker should have taken 1 counterattack damage (3-1=2)');
 
-    assert.ok(destroyer, 'destroyer should survive');
-    assert.strictEqual(destroyer.hp, 2, 'destroyer should have taken 1 attack damage (3-1=2)');
+    assert.ok(defender, 'defender should survive');
+    assert.strictEqual(defender.hp, 2, 'defender should have taken 1 attack damage (3-1=2)');
 
     assert.ok(
       result.log.some((entry) => entry.includes('Counterattack roll:')),
       'should have a counterattack roll at adjacent distance',
     );
+  });
+
+  it('submarines are immune to counterattacks even when adjacent', () => {
+    mock.method(Math, 'random', () => 0.9);
+
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 3 }),
+        makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 4, hp: 3, maxHp: 3 }),
+      ],
+    });
+
+    const result = resolveAttack(['p1-submarine-0'], 'p2-destroyer-0', state);
+    const sub = result.units.find((u) => u.id === 'p1-submarine-0');
+
+    assert.ok(sub, 'submarine should survive');
+    assert.strictEqual(sub.hp, sub.maxHp, 'submarine should take no counterattack damage');
   });
 
   it('same-tile attack does not trigger counterattack because units are not adjacent', () => {
@@ -702,9 +721,9 @@ describe('Phase 3 — Supply Chain BFS', () => {
     assert.ok(landedPlane, 'plane should still exist after landing');
     assert.strictEqual(landedPlane.dockedOnCarrierId, 'p1-carrier-0', 'plane should be stored on the carrier');
     assert.strictEqual(
-      getValidMoves(carrier, result).some(([row, col]) => row === 4 && col === 4),
+      getValidMoves(result.units.find((unit) => unit.id === 'p1-carrier-0')!, result).length > 1,
       true,
-      'carrier should still be treated as the visible occupant on the tile',
+      'the landed plane should not stop its carrier from moving',
     );
     assert.strictEqual(canTargetUnit(destroyer, landedPlane), false, 'landed aircraft should not be targetable');
   });
@@ -760,11 +779,12 @@ describe('Phase 3 — Supply Chain BFS', () => {
   });
 
   it('helicopters can land on amphibious ships', () => {
-    const helicopter = makeUnit({ id: 'p1-helicopter-0', type: 'helicopter', owner: 1, row: 4, col: 2 });
+    const helicopter = makeUnit({ id: 'p1-helicopter-0', type: 'helicopter', owner: 1, row: 4, col: 3 });
     const amphibious = makeUnit({ id: 'p1-amphibious-0', type: 'amphibious', owner: 1, row: 4, col: 3 });
     const state = makeEmptyState({ units: [helicopter, amphibious] });
 
-    const result = applyMove(helicopter, 4, 3, state);
+    // Helicopters move freely over ships; landing is an explicit action.
+    const result = setHelicopterLanded(state, 'p1-helicopter-0', true);
     const landedHelicopter = result.units.find((unit) => unit.id === 'p1-helicopter-0');
 
     assert.ok(landedHelicopter, 'helicopter should still exist');
@@ -912,6 +932,7 @@ describe('Phase 3 — Supply Chain BFS', () => {
     const state = makeEmptyState({
       phase: 'build',
       players: { 1: { bank: 4 }, 2: { bank: 0 } },
+      shipyards: [{ player: 1, row: 4, col: 0 }],
       units: [carrier],
     });
 
@@ -938,6 +959,7 @@ describe('Phase 3 — Supply Chain BFS', () => {
     const state = makeEmptyState({
       phase: 'build',
       players: { 1: { bank: 4 }, 2: { bank: 0 } },
+      shipyards: [{ player: 1, row: 4, col: 0 }],
       units: [carrier],
     });
 
@@ -952,7 +974,9 @@ describe('Phase 3 — Supply Chain BFS', () => {
 
     const destroyer = makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 0 });
     const enemyCarrier = makeUnit({ id: 'p2-carrier-0', type: 'carrier', owner: 2, row: 4, col: 4 });
-    const state = makeEmptyState({ units: [destroyer, enemyCarrier] });
+    // Player 1 needs a carrier of its own, or the move ends the game before the attack.
+    const homeCarrier = makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 8, col: 0 });
+    const state = makeEmptyState({ units: [destroyer, enemyCarrier, homeCarrier] });
 
     const movedState = applyMove(destroyer, 4, 1, state);
     const movedDestroyer = movedState.units.find((unit) => unit.id === 'p1-destroyer-0');

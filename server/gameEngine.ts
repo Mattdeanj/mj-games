@@ -924,7 +924,7 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
   const totalAttackDice = getAttackDice(pirate, target, nextState);
   let totalDamage = 0;
   nextState.log.push(
-    `Player ${pirate.owner} ${pirate.type} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+    `Player ${pirate.owner} ${pirate.type} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} ${totalAttackDice === 1 ? 'die' : 'dice'}.`,
   );
 
   const attackHitChance = getAttackHitChance(pirate, target);
@@ -938,6 +938,8 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
     }
     nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
   }
+
+  const targetHpBeforeAttack = target.hp;
 
   let damageForTarget = totalDamage;
   const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -962,7 +964,7 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
   }
 
   nextState.log.push(
-    `Player ${pirate.owner} ${pirate.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+    `Player ${pirate.owner} ${pirate.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
   );
 
   if (target.hp <= 0) {
@@ -3275,7 +3277,7 @@ export function resolveAttack(
     let totalDamage = 0;
 
     nextState.log.push(
-      `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} die${totalAttackDice === 1 ? '' : 's'}.`,
+      `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} ${totalAttackDice === 1 ? 'die' : 'dice'}.`,
     );
 
     const attackHitChance = getAttackHitChance(primaryAttacker, target);
@@ -3289,6 +3291,8 @@ export function resolveAttack(
       }
       nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
     }
+
+    const targetHpBeforeAttack = target.hp;
 
     let damageForTarget = totalDamage;
     const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
@@ -3322,7 +3326,7 @@ export function resolveAttack(
     nextState.log.push(
       primaryTargetInfected
         ? `Player ${primaryAttacker.owner} ${primaryAttacker.type} infected Player ${originalOwner} ${target.type}.`
-        : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${damageForTarget} damage.`,
+        : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
     );
 
     if (target.hp <= 0 && !primaryTargetInfected) {
@@ -4022,7 +4026,7 @@ export function processTowerAttacks(state: GameState): GameState {
     let totalDamage = 0;
 
     nextState.log.push(
-      `Tower ${tower.id} attacks Player ${target.owner} ${target.type} with ${towerDice} die${towerDice === 1 ? '' : 's'}.`,
+      `Tower ${tower.id} attacks Player ${target.owner} ${target.type} with ${towerDice} ${towerDice === 1 ? 'die' : 'dice'}.`,
     );
 
     for (let i = 0; i < towerDice; i++) {

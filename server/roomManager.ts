@@ -828,6 +828,26 @@ function getPlayerLabel(player: PlayerNumber): string {
   return `Player ${player}`;
 }
 
+/** Settings for a rematch: the stored setup, or a best-effort rebuild for older rooms. */
+function getRematchSettings(state: GameState): GameSetupSettings {
+  if (state.setupSettings) {
+    return normalizeGameSetupSettings(state.setupSettings);
+  }
+
+  const players = getConfiguredPlayersFromState(state);
+  return normalizeGameSetupSettings({
+    objectiveMode: state.objectiveMode,
+    weatherMode: state.weatherMode,
+    cpuDifficulty: state.cpuDifficulty,
+    gauntletStyle: state.gauntletStyle,
+    gauntletDifficulty: state.gauntletDifficulty,
+    localPlayerCount: players.length >= 3 ? (players.length as 3 | 4) : 2,
+    localTeamMode: state.teamMode,
+    seatModes: state.seatModes,
+    zombiePlayers: state.zombiePlayers,
+  } as Partial<GameSetupSettings>);
+}
+
 function getConfiguredPlayersFromState(state: GameState): PlayerNumber[] {
   const configured = new Set<PlayerNumber>();
   (state.shipyards ?? []).forEach((shipyard) => {
@@ -1626,6 +1646,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     teamMode: normalizedSettings.localTeamMode,
     teams: getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
+    setupSettings: JSON.parse(JSON.stringify(normalizedSettings)) as GameSetupSettings,
     droppedResources: [],
     grid,
     log: [],
@@ -3450,6 +3471,43 @@ export function attachRoomManager(io: SocketIOServer): void {
       if (cpuDriverSocketByRoom.get(roomId) === socket.id) {
         cpuDriverSocketByRoom.delete(roomId);
       }
+      syncCpuDriver(io, roomId, room);
+    });
+
+    socket.on('request_rematch', () => {
+      const auth = getSocketAuth(socket);
+      const located = findRoomBySocket(socket.id);
+      if (!auth || !located) {
+        emitGameError(socket, 'Join a room before requesting a rematch.');
+        return;
+      }
+
+      const { roomId, room } = located;
+      const players = roomPlayersMap.get(roomId) ?? {};
+      const isPlayerInRoom = ([1, 2, 3, 4] as PlayerNumber[]).some((seat) => players[seat] === auth.userId);
+      if (!isPlayerInRoom) {
+        emitGameError(socket, 'Only players in this room can start a rematch.');
+        return;
+      }
+
+      if (!room.state.winner) {
+        emitGameError(socket, 'The current match is still in progress.');
+        return;
+      }
+
+      let nextState: GameState;
+      try {
+        nextState = createInitialGameState(getRematchSettings(room.state));
+      } catch (error) {
+        emitGameError(socket, error instanceof Error ? error.message : 'Unable to start a rematch.');
+        return;
+      }
+
+      nextState.log.push(`Rematch started by ${auth.username}.`);
+      room.state = nextState;
+      clearUndoMoveState(room);
+      persistRoomState(roomId, room.state);
+      broadcastState(io, roomId, room.state, players);
       syncCpuDriver(io, roomId, room);
     });
 
