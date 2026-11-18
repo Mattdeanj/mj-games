@@ -40,8 +40,27 @@ if [[ "$CURRENT_BRANCH" != "$DEPLOY_BRANCH" ]]; then
   git checkout "$DEPLOY_BRANCH"
 fi
 
-log "Pulling latest commit with fast-forward only."
-git pull --ff-only origin "$DEPLOY_BRANCH"
+TARGET_REF="origin/${DEPLOY_BRANCH}"
+
+# The SQLite database used to be committed. When it stops being tracked upstream,
+# move the live copy (and its WAL files) aside so the reset below can't fail on it;
+# the app then starts with a fresh database. The old data stays in data/backup-*/.
+DB_REL="data/naval_warfare.db"
+if git ls-files --error-unmatch "$DB_REL" >/dev/null 2>&1 && ! git cat-file -e "${TARGET_REF}:${DB_REL}" 2>/dev/null; then
+  BACKUP_DIR="data/backup-$(date -u +'%Y%m%dT%H%M%SZ')"
+  log "Database is no longer tracked upstream; moving it to ${BACKUP_DIR}."
+  mkdir -p "$BACKUP_DIR"
+  for db_file in "$DB_REL" "${DB_REL}-wal" "${DB_REL}-shm"; do
+    if [[ -e "$db_file" ]]; then
+      mv "$db_file" "$BACKUP_DIR/"
+    fi
+  done
+fi
+
+# Match the remote branch exactly. This also clears files that npm ci rewrote
+# while node_modules was still committed. Untracked files (.env, data) are kept.
+log "Resetting working tree to ${TARGET_REF}."
+git reset --hard "$TARGET_REF"
 
 log "Installing dependencies."
 npm ci
