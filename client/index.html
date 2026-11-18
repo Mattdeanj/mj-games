@@ -5166,7 +5166,7 @@
         font-family: var(--font-ui);
         font-size: 12px;
         line-height: 1.3;
-        background: linear-gradient(180deg, rgba(20, 38, 60, 0.97), rgba(10, 22, 38, 0.97));
+        background: linear-gradient(180deg, #14263c, #0a1626);
         border: 1px solid rgba(236, 217, 164, 0.45);
         box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         pointer-events: none;
@@ -5316,15 +5316,47 @@
         color: var(--brass-soft, #ecd9a4);
       }
 
-      .combat-preview .cp-confirm {
-        margin-top: 8px;
-        padding: 6px 8px;
-        border-radius: 8px;
-        text-align: center;
-        font-weight: 800;
+      .combat-preview.cp-armed {
+        pointer-events: auto;
+      }
+
+      .combat-preview .cp-actions {
+        display: grid;
+        grid-template-columns: 1fr 2.2fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .combat-preview .cp-actions button {
+        margin: 0;
+        min-height: 44px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font: 800 15px/1 var(--font-ui);
+        cursor: pointer;
+        box-shadow: none;
+      }
+
+      .combat-preview .cp-cancel {
+        color: #dbe6f1;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+
+      .combat-preview .cp-fire {
         color: #1b0d08;
-        background: linear-gradient(180deg, #ffb19f, #ff7a66);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: linear-gradient(180deg, #ffb19f, #ff6a55);
+        border: 1px solid rgba(255, 220, 210, 0.6);
         animation: nw-cp-pulse 1.1s ease-in-out infinite;
+      }
+
+      .combat-preview .cp-hint {
+        margin-top: 5px;
+        text-align: center;
+        font-size: 10px;
+        color: #8ea3b7;
       }
 
       @keyframes nw-cp-pulse {
@@ -5335,6 +5367,25 @@
         .combat-preview {
           width: 214px;
           font-size: 11px;
+        }
+      }
+
+      @media (max-width: 699px) {
+        .combat-preview.cp-armed .cp-dist {
+          display: none;
+        }
+
+        .combat-preview.cp-armed .cp-stats {
+          grid-template-columns: repeat(4, 1fr);
+          gap: 4px;
+        }
+
+        .combat-preview.cp-armed .cp-stats div {
+          padding: 4px 6px;
+        }
+
+        .combat-preview.cp-armed .cp-stats b {
+          font-size: 14px;
         }
       }
 
@@ -15081,7 +15132,11 @@
           </div>
           ${bars}
           <div class="cp-notes">${[outcome.counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
-          ${options.confirm ? '<div class="cp-confirm">Tap the target again to fire</div>' : ''}
+          ${options.confirm ? `<div class="cp-actions">
+            <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
+            <button type="button" class="cp-fire">Fire</button>
+          </div>
+          <div class="cp-hint">or tap the target again</div>` : ''}
         `;
         combatPreviewCard.classList.toggle('cp-armed', Boolean(options.confirm));
         combatPreviewCard.classList.remove('hidden');
@@ -15090,6 +15145,18 @@
       }
 
       function positionCombatPreview(target) {
+        if (combatPreviewCard.classList.contains('cp-armed') && window.innerWidth < 700) {
+          // Phones: dock the card right above the action bar so Fire sits under the thumb.
+          const width = Math.min(420, window.innerWidth - 16);
+          combatPreviewCard.style.width = `${width}px`;
+          const bar = document.querySelector('.actions-grid');
+          const barTop = bar?.getBoundingClientRect().top || window.innerHeight;
+          const height = combatPreviewCard.getBoundingClientRect().height;
+          combatPreviewCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
+          combatPreviewCard.style.top = `${Math.round(Math.max(8, barTop - height - 8))}px`;
+          return;
+        }
+        combatPreviewCard.style.width = '';
         const tile = boardGrid?.querySelector(`[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
         if (!tile) return;
         const rect = tile.getBoundingClientRect();
@@ -15124,7 +15191,7 @@
           const targets = currentGameState.units.filter((unit) =>
             selectionModel.attackableTargetIds.has(unit.id) &&
             unit.row === Number(tile.dataset.tileRow) && unit.col === Number(tile.dataset.tileCol));
-          if (targets.length === 1) return targets[0];
+          if (targets.length >= 1) return targets[0];
         }
         return null;
       }
@@ -15174,6 +15241,41 @@
         showCombatPreview(unit, { confirm: true });
         return true;
       }
+
+      function cancelArmedAttack() {
+        armedAttackTargetId = null;
+        hideCombatPreview();
+      }
+
+      combatPreviewCard.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button || !currentGameState) return;
+        event.stopPropagation();
+        if (button.classList.contains('cp-cancel')) {
+          cancelArmedAttack();
+          return;
+        }
+        if (button.classList.contains('cp-fire')) {
+          const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
+          if (!target) {
+            cancelArmedAttack();
+            return;
+          }
+          handleUnitClick(target, { confirmed: true });
+        }
+      });
+
+      // Tapping anywhere else (another tile, a menu) stands the attack down.
+      document.addEventListener('pointerdown', (event) => {
+        if (!armedAttackTargetId || !currentGameState) return;
+        const element = event.target instanceof Element ? event.target : null;
+        if (!element || combatPreviewCard.contains(element) || element.closest('#stack-picker-modal, [role="dialog"]')) return;
+        const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
+        const tile = element.closest('.tile[data-tile-row]');
+        if (target && tile && Number(tile.dataset.tileRow) === target.row && Number(tile.dataset.tileCol) === target.col) return;
+        if (element.closest('.tile.attack-target, .board-grid [data-unit-id]')) return; // re-arms on the new target
+        cancelArmedAttack();
+      }, true);
 
       function refreshArmedAttackPreview(state) {
         if (!armedAttackTargetId) return;
@@ -20886,7 +20988,7 @@
             : `${UNIT_LABELS[unit.type] || unit.type} • ${getUnitStatusLabel(unit)}`;
           button.addEventListener('click', () => {
             if (canToggleEnemyTarget) {
-              handleUnitClick(unit, { confirmed: true });
+              handleUnitClick(unit, { fromPicker: true });
               openStackPicker(
                 row,
                 col,
@@ -20896,7 +20998,7 @@
               return;
             }
             closeStackPicker();
-            handleUnitClick(unit, { confirmed: true });
+            handleUnitClick(unit, { fromPicker: true });
           });
 
           return button;
