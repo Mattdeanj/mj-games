@@ -484,23 +484,9 @@ function handleUnitClick(unit, options = {}) {
     pendingSpecialWeaponAction &&
     pendingSpecialWeaponAction.actorId === selectedUnit.id
   ) {
-    if (pendingSpecialWeaponAction.type === 'fire_torpedo') {
-      clearPendingSpecialWeaponAction();
-      if (isLocalMode()) {
-        applyLocalFireTorpedo(selectedUnit.id, unit.id);
-      } else {
-        ensureSocket().emit('fire_torpedo', { attackerId: selectedUnit.id, targetId: unit.id });
-      }
-      return;
-    }
-
-    if (pendingSpecialWeaponAction.type === 'fire_tomahawk') {
-      clearPendingSpecialWeaponAction();
-      if (isLocalMode()) {
-        applyLocalFireTomahawk(selectedUnit.id, unit.id);
-      } else {
-        ensureSocket().emit('fire_tomahawk', { attackerId: selectedUnit.id, targetId: unit.id });
-      }
+    if (pendingSpecialWeaponAction.type === 'fire_torpedo' || pendingSpecialWeaponAction.type === 'fire_tomahawk') {
+      // Fires the selected unit's weapon plus any others left in the salvo.
+      fireVolley(unit);
       return;
     }
 

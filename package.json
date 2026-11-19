@@ -14,7 +14,8 @@
     "test:e2e": "node tests/e2e/ui-smoke.mjs",
     "soak": "node tests/e2e/soak.mjs",
     "bench:cpu": "node tests/e2e/bench-cpu.mjs",
-    "balance": "node tests/e2e/balance.mjs"
+    "balance": "node tests/e2e/balance.mjs",
+    "test:odds": "node tests/e2e/odds-check.mjs"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

@@ -5,6 +5,7 @@
 | `npm run test:client` | `client/index.html` is freshly built from `client/src`, and its scripts parse | Node |
 | `npm test` | Server rules and game engine (`server/tests`) | Node, project deps |
 | `npm run test:e2e` | Browser checks: volley planner, phone tap-to-fire, pinch zoom, unit sheet, scenarios, threat zones | Playwright |
+| `npm run test:odds` | Attack-card odds vs thousands of simulated attacks through the real rules | Playwright |
 | `npm run soak` | CPU-vs-CPU games across every mode, looking for stalls and page errors | Playwright |
 | `npm run bench:cpu` | Hard CPU with the tactics layer vs without it | Playwright |
 | `npm run balance` | Per-unit stats from CPU-vs-CPU games (see `BALANCE.md`) | Playwright |

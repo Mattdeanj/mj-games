@@ -16637,9 +16637,32 @@
       }
 
       /** Every unit of yours that could fire on the target, the one you picked first. */
+      const SALVO_WEAPONS = new Set(['fire_torpedo', 'fire_tomahawk']);
+
+      /** Torpedo/Tomahawk currently armed on the selected unit, if any. */
+      function getPendingSalvoWeapon(state) {
+        const selectedUnit = getSelectedUnit(state);
+        return selectedUnit && isSpecialAttackPendingFor(selectedUnit) && SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)
+          ? pendingSpecialWeaponAction.type
+          : null;
+      }
+
+      function canUnitFireSalvoWeapon(unit, target, state, weapon) {
+        if (!unit || !isOwnUnit(unit) || unit.dockedOnCarrierId) return false;
+        return weapon === 'fire_torpedo'
+          ? canUnitUseTorpedo(unit) && isValidTorpedoTarget(unit, target, state)
+          : canUnitUseTomahawk(unit) && isValidTomahawkTarget(unit, target, state);
+      }
+
       function getVolleyCandidates(state, target) {
         const selectedUnit = getSelectedUnit(state);
         const convoy = getSelectedConvoyUnits(state);
+        const weapon = getPendingSalvoWeapon(state);
+        if (weapon) {
+          // Every unit that could put the same weapon on this target can join the salvo.
+          const others = state.units.filter((unit) => unit.id !== selectedUnit.id && canUnitFireSalvoWeapon(unit, target, state, weapon));
+          return [selectedUnit, ...others];
+        }
         if (selectedUnit && isSpecialAttackPendingFor(selectedUnit)) {
           return [selectedUnit];
         }
@@ -16664,7 +16687,10 @@
        * sharing a tile can roll together) and orders them so units that would draw
        * return fire shoot last.
        */
-      function buildVolleyGroups(attackers, target, state) {
+      function buildVolleyGroups(attackers, target, state, weapon = null) {
+        if (weapon) {
+          return attackers.map((unit) => [unit]);
+        }
         const byTile = new Map();
         attackers.forEach((unit) => {
           // Aircraft roll on their own: their attacks spend an aircraft action.
@@ -16681,6 +16707,7 @@
 
       /** Damage model for one firing group: hit distribution plus how the hits land. */
       function describeFiringGroup(group, target, state, special) {
+        // special: pending weapon for this group (torpedo/Tomahawk/battleship mode) or null.
         const primary = group[0];
         let dice = 0;
         let pHit = 0;
@@ -16732,21 +16759,47 @@
        * Walks the volley group by group over the target's possible states
        * (escort hit points, target hit points, flares loaded).
        */
-      function estimateVolleyOutcome(groups, target, state) {
+      /**
+       * How much of a volley actually lands on the target, following the game's
+       * escort rules:
+       *  - normal attacks: a non-destroyer behind escort destroyers takes nothing
+       *    (the escorts soak it); a destroyer target shares the damage with every
+       *    friendly destroyer on its tile, dealt out in tile order
+       *  - torpedo / Tomahawk: fixed 2 damage, soaked by escorts unless the target
+       *    is itself a destroyer (no sharing)
+       *  - single-die rolls (battleship salvos, bombers): each hit is soaked by an
+       *    escort unless the target is a destroyer
+       */
+      function getTargetShareOfDamage(hits, target, state, entry) {
+        if (entry.fixedDamage || entry.perDie || target.type !== 'destroyer') return hits;
+        const destroyers = getTileUnits(state, target.row, target.col)
+          .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer');
+        if (destroyers.length <= 1) return hits;
+        let remaining = hits;
+        for (let index = 0; index < destroyers.length; index += 1) {
+          const assigned = Math.ceil(remaining / (destroyers.length - index));
+          if (destroyers[index].id === target.id) return assigned;
+          remaining -= assigned;
+        }
+        return 0;
+      }
+
+      function estimateVolleyOutcome(groups, target, state, weapon = null) {
         const primary = groups[0]?.[0];
-        const special = isSpecialAttackPendingFor(primary) ? pendingSpecialWeaponAction.type : null;
+        const special = weapon || (isSpecialAttackPendingFor(primary) ? pendingSpecialWeaponAction.type : null);
         const tileDestroyers = getTileUnits(state, target.row, target.col)
           .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer');
         const escorts = tileDestroyers.filter((unit) => unit.id !== target.id);
         const escortSoaks = escorts.length > 0 && target.type !== 'destroyer';
-        const sharedAmong = target.type === 'destroyer' ? tileDestroyers.length : 1;
         const hasFlares = Boolean(target.isAircraft && target.flareLoaded);
         const notes = [];
         if (escortSoaks) notes.push(`Escort destroyer${escorts.length > 1 ? 's' : ''} soak hits until sunk (${escorts.reduce((sum, unit) => sum + unit.hp, 0)} HP)`);
-        if (sharedAmong > 1) notes.push(`Damage is shared by ${sharedAmong} destroyers`);
-        if (hasFlares) notes.push('Flares will spoil one lethal volley');
+        if (hasFlares) notes.push('Flares will spoil one lethal hit');
 
-        const described = groups.map((group, index) => describeFiringGroup(group, target, state, index === 0 ? special : null));
+        const described = groups.map((group, index) => describeFiringGroup(group, target, state, weapon || index === 0 ? special : null));
+        if (!weapon && target.type === 'destroyer' && tileDestroyers.length > 1 && described.some((entry) => !entry.fixedDamage && !entry.perDie)) {
+          notes.push(`Gunfire is shared by the ${tileDestroyers.length} destroyers on that tile`);
+        }
         described.forEach((entry) => entry.notes.forEach((note) => { if (!notes.includes(note)) notes.push(note); }));
 
         let states = new Map([[`${escortSoaks ? escorts.reduce((sum, unit) => sum + unit.hp, 0) : 0}|${target.hp}|${hasFlares ? 1 : 0}`, 1]]);
@@ -16770,9 +16823,11 @@
               if (escortHp > 0) {
                 nextEscort = Math.max(0, escortHp - hits);
               } else {
-                const damage = sharedAmong > 1 ? Math.ceil(hits / sharedAmong) : hits;
-                if (damage >= hp && nextFlare && !entry.perDie) {
+                const damage = getTargetShareOfDamage(hits, target, state, entry);
+                if (nextFlare && damage >= hp) {
                   nextFlare = 0;
+                  // A full attack is spoiled outright; single-die rolls lose just the lethal hit.
+                  nextHp = entry.perDie ? hp - (damage - 1) : hp;
                 } else {
                   nextHp = hp - damage;
                 }
@@ -16791,10 +16846,10 @@
         let expectedHp = 0;
         const hpDistribution = new Array(target.hp + 1).fill(0);
         states.forEach((probability, key) => {
-          const hp = Number(key.split('|')[1]);
+          const hp = Math.max(0, Number(key.split('|')[1]));
           if (hp <= 0) killChance += probability;
           expectedHp += probability * hp;
-          hpDistribution[Math.max(0, hp)] += probability;
+          hpDistribution[hp] += probability;
         });
         return {
           perGroup,
@@ -16818,9 +16873,10 @@
           volleyExcludedIds.delete(candidates[0].id);
           included = [candidates[0]];
         }
-        const groups = buildVolleyGroups(included, target, state);
-        const outcome = groups.length ? estimateVolleyOutcome(groups, target, state) : null;
-        return { candidates, included, groups, outcome };
+        const weapon = getPendingSalvoWeapon(state);
+        const groups = buildVolleyGroups(included, target, state, weapon);
+        const outcome = groups.length ? estimateVolleyOutcome(groups, target, state, weapon) : null;
+        return { candidates, included, groups, outcome, weapon };
       }
 
       const combatPreviewCard = document.createElement('div');
@@ -16860,7 +16916,7 @@
           const groupIndex = groupIndexById.get(unit.id);
           const entry = groupIndex !== undefined ? plan.outcome?.perGroup[groupIndex] : null;
           const dice = getUnitAttackDice(unit, target, state);
-          const exposed = canGroupDrawReturnFire([unit], target, state);
+          const exposed = !plan.weapon && canGroupDrawReturnFire([unit], target, state);
           let meta = 'Held back';
           if (included && entry) {
             const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;
@@ -16872,7 +16928,7 @@
             <span class="cp-check" aria-hidden="true"></span>
             ${icon ? `<img src="${icon}" alt="" />` : ''}
             <span class="cp-att-name">${UNIT_LABELS[unit.type] || unit.type}<small>${meta}</small></span>
-            <span class="cp-att-dice">${dice}d${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
+            <span class="cp-att-dice">${plan.weapon ? '2 dmg' : `${dice}d`}${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
           </button>`;
         }).join('');
         return `<div class="cp-volley">
@@ -16905,15 +16961,19 @@
           `<span class="${hp === 0 ? 'lethal' : ''}" title="${hp === 0 ? getKillWord(target) : `${hp} HP left`}: ${formatPercent(probability)}"><b style="height:${Math.max(4, (probability / maxBar) * 100)}%"></b><em>${hp === 0 ? '✕' : hp}</em></span>`
         )).join('')}</div><div class="cp-dist-caption">HP left after the attack</div>`;
         const totalDice = outcome.perGroup.reduce((sum, entry) => sum + entry.dice, 0);
-        const diceText = single?.fixedDamage
-          ? `${single.fixedDamage} dmg`
-          : `${totalDice} × ${formatPercent(outcome.perGroup[0].pHit)}`;
+        const diceText = plan.weapon
+          ? `${plan.included.length} × 2 dmg`
+          : single?.fixedDamage
+            ? `${single.fixedDamage} dmg`
+            : `${totalDice} × ${formatPercent(outcome.perGroup[0].pHit)}`;
         const counterNote = outcome.counterChance > 0
           ? 'Adjacent units draw return fire if it survives'
           : 'No return fire';
         const interactive = Boolean(options.confirm);
         const title = plan.included.length > 1 ? `${plan.included.length} units` : label(lead);
-        const weapon = plan.included.length > 1 ? 'Volley' : outcome.perGroup[0].weapon;
+        const weapon = plan.weapon
+          ? `${outcome.perGroup[0].weapon}${plan.included.length > 1 ? ' salvo' : ''}`
+          : plan.included.length > 1 ? 'Volley' : outcome.perGroup[0].weapon;
 
         combatPreviewCard.innerHTML = `
           <div class="cp-head">
@@ -17085,19 +17145,29 @@
         volleyExcludedIds = new Set();
         focusedTile = null;
         if (!plan.groups.length) return;
+        const weapon = plan.weapon;
+        if (weapon) clearPendingSpecialWeaponAction();
         volleyInFlight = true;
         try {
           if (!isBoardSettled()) await waitForVolleyStep(null, 4000);
           for (let index = 0; index < plan.groups.length; index += 1) {
             const live = currentGameState?.units.find((unit) => unit.id === target.id);
             if (!live || live.hp <= 0 || !canInteract(currentGameState)) break;
-            const attackerIds = plan.groups[index]
+            const ready = plan.groups[index]
               .map((unit) => currentGameState.units.find((candidate) => candidate.id === unit.id))
-              .filter((unit) => unit && canUnitJoinVolley(unit, live, currentGameState))
-              .map((unit) => unit.id);
-            if (!attackerIds.length) continue;
+              .filter((unit) => unit && (weapon
+                ? canUnitFireSalvoWeapon(unit, live, currentGameState, weapon)
+                : canUnitJoinVolley(unit, live, currentGameState)));
+            if (!ready.length) continue;
+            const attackerIds = ready.map((unit) => unit.id);
             const before = currentGameState;
-            if (isLocalMode()) {
+            if (weapon === 'fire_torpedo') {
+              if (isLocalMode()) applyLocalFireTorpedo(attackerIds[0], target.id);
+              else ensureSocket().emit('fire_torpedo', { attackerId: attackerIds[0], targetId: target.id });
+            } else if (weapon === 'fire_tomahawk') {
+              if (isLocalMode()) applyLocalFireTomahawk(attackerIds[0], target.id);
+              else ensureSocket().emit('fire_tomahawk', { attackerId: attackerIds[0], targetId: target.id });
+            } else if (isLocalMode()) {
               applyLocalAttack({ attackerIds, targetId: target.id });
             } else {
               ensureSocket().emit('attack', { attackerIds, targetId: target.id });
@@ -22921,23 +22991,9 @@
           pendingSpecialWeaponAction &&
           pendingSpecialWeaponAction.actorId === selectedUnit.id
         ) {
-          if (pendingSpecialWeaponAction.type === 'fire_torpedo') {
-            clearPendingSpecialWeaponAction();
-            if (isLocalMode()) {
-              applyLocalFireTorpedo(selectedUnit.id, unit.id);
-            } else {
-              ensureSocket().emit('fire_torpedo', { attackerId: selectedUnit.id, targetId: unit.id });
-            }
-            return;
-          }
-
-          if (pendingSpecialWeaponAction.type === 'fire_tomahawk') {
-            clearPendingSpecialWeaponAction();
-            if (isLocalMode()) {
-              applyLocalFireTomahawk(selectedUnit.id, unit.id);
-            } else {
-              ensureSocket().emit('fire_tomahawk', { attackerId: selectedUnit.id, targetId: unit.id });
-            }
+          if (pendingSpecialWeaponAction.type === 'fire_torpedo' || pendingSpecialWeaponAction.type === 'fire_tomahawk') {
+            // Fires the selected unit's weapon plus any others left in the salvo.
+            fireVolley(unit);
             return;
           }
 
