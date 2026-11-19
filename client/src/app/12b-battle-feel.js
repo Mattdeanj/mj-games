@@ -308,3 +308,115 @@ function applyOilSlicks(state) {
     return true;
   });
 }
+
+/* ---------- Ram / prize-crew confirmation ---------- */
+const shipActionCard = document.createElement('div');
+shipActionCard.className = 'combat-preview ship-action-card hidden';
+shipActionCard.setAttribute('role', 'dialog');
+document.body.append(shipActionCard);
+let pendingShipAction = null;
+
+function describeShip(unit) {
+  if (!unit) return '';
+  const label = UNIT_LABELS[unit.type] || unit.type;
+  const name = NavalExtras.formatShipName(unit);
+  return name ? `${name} <small>(${label})</small>` : label;
+}
+
+function closeShipActionCard() {
+  pendingShipAction = null;
+  shipActionCard.classList.add('hidden');
+  shipActionCard.classList.remove('cp-armed');
+}
+
+function confirmShipAction(action) {
+  const state = currentGameState;
+  const actor = state?.units.find((unit) => unit.id === action.actorId);
+  const target = state?.units.find((unit) => unit.id === action.targetId);
+  if (!actor || !target) return;
+  pendingShipAction = action;
+  let body;
+  if (action.type === 'ram_ship') {
+    const preview = NavalExtras.previewRam(actor, target, state);
+    body = `
+      <div class="cp-head"><span class="cp-weapon">Ram</span><strong>${describeShip(actor)} <span class="cp-arrow">→</span> ${describeShip(target)}</strong></div>
+      <div class="cp-stats">
+        <div><span>Damage</span><b>${preview.escort ? '—' : preview.damage}</b></div>
+        <div class="${preview.sinksTarget || preview.escort ? 'good' : ''}"><span>${preview.escort ? 'Escort' : 'Target'}</span><b>${preview.escort ? 'Sinks' : preview.sinksTarget ? 'Sinks' : `${target.hp - preview.damage} HP left`}</b></div>
+        <div class="bad"><span>Your ship</span><b>Lost</b></div>
+        <div class="muted"><span>Return fire</span><b>—</b></div>
+      </div>
+      <div class="cp-notes"><span>${preview.escort
+        ? `Escort ${describeShip(preview.escort)} throws itself in the way and sinks; the target is untouched.`
+        : `Your ship hits with the ${preview.damage} HP it has left, then goes down.`}</span><span>One ram per turn.</span></div>`;
+  } else {
+    body = `
+      <div class="cp-head"><span class="cp-weapon">Prize crew</span><strong>Marines <span class="cp-arrow">→</span> ${describeShip(target)}</strong></div>
+      <div class="cp-notes"><span>The crippled ship joins your fleet with 1 HP and can act from next turn.</span><span>The marines become its crew (the marine unit is used up). Anything the enemy had aboard is lost.</span></div>`;
+  }
+  shipActionCard.innerHTML = `${body}
+    <div class="cp-actions">
+      <button type="button" class="cp-cancel">Cancel</button>
+      <button type="button" class="cp-fire">${action.type === 'ram_ship' ? 'Ram' : 'Board'}</button>
+    </div>`;
+  shipActionCard.classList.remove('hidden');
+  shipActionCard.classList.add('cp-armed');
+  // Same placement as the attack card: above the action bar on phones, beside the target otherwise.
+  if (window.innerWidth < 700) {
+    const width = Math.min(420, window.innerWidth - 16);
+    shipActionCard.style.width = `${width}px`;
+    const barTop = document.querySelector('.actions-grid')?.getBoundingClientRect().top || window.innerHeight;
+    shipActionCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
+    shipActionCard.style.top = `${Math.round(Math.max(8, barTop - shipActionCard.getBoundingClientRect().height - 8))}px`;
+  } else {
+    shipActionCard.style.width = '';
+    const tile = boardGrid?.querySelector(`.tile[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
+    const rect = tile?.getBoundingClientRect();
+    const card = shipActionCard.getBoundingClientRect();
+    const left = rect ? Math.min(rect.right + 10, window.innerWidth - card.width - 8) : (window.innerWidth - card.width) / 2;
+    const top = rect ? Math.min(Math.max(8, rect.top + rect.height / 2 - card.height / 2), window.innerHeight - card.height - 8) : 80;
+    shipActionCard.style.left = `${Math.round(left)}px`;
+    shipActionCard.style.top = `${Math.round(top)}px`;
+  }
+}
+
+shipActionCard.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button') : null;
+  if (!button) return;
+  const action = pendingShipAction;
+  closeShipActionCard();
+  if (!action || !button.classList.contains('cp-fire')) return;
+  if (action.type === 'ram_ship') {
+    if (isLocalMode()) applyLocalRam(action.actorId, action.targetId);
+    else ensureSocket().emit('ram_ship', { rammerId: action.actorId, targetId: action.targetId });
+  } else if (action.type === 'board_ship') {
+    if (isLocalMode()) applyLocalBoarding(action.actorId, action.targetId);
+    else ensureSocket().emit('board_ship', { marineId: action.actorId, targetId: action.targetId });
+  }
+});
+
+document.addEventListener('pointerdown', (event) => {
+  if (!pendingShipAction) return;
+  if (event.target instanceof Element && (shipActionCard.contains(event.target) || event.target.closest('#capture-action-list, #capture-action-button'))) return;
+  closeShipActionCard();
+}, true);
+
+/* ---------- Service record: stars for kills ---------- */
+function renderServiceStars(unit) {
+  const kills = unit?.kills || 0;
+  if (!kills && !unit?.damageDealt) return '';
+  const stars = kills > 5 ? `★×${kills}` : '★'.repeat(kills);
+  return `<span class="service-record">${stars ? `<span class="service-stars" title="${kills} kill${kills === 1 ? '' : 's'}">${stars}</span>` : ''}${unit.damageDealt ? `<span class="service-damage">${unit.damageDealt} dmg dealt</span>` : ''}</span>`;
+}
+
+/** Hover titles on the board show each ship's name and record. */
+function decorateUnitNames(state) {
+  if (!boardGrid) return;
+  const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+  boardGrid.querySelectorAll('[data-unit-id]').forEach((element) => {
+    const unit = byId.get(element.dataset.unitId);
+    if (!unit?.name) return;
+    const kills = unit.kills ? ` · ${'★'.repeat(Math.min(5, unit.kills))}${unit.kills > 5 ? `×${unit.kills}` : ''}` : '';
+    element.title = `${NavalExtras.formatShipName(unit)} (${UNIT_LABELS[unit.type] || unit.type}) · HP ${unit.hp}/${unit.maxHp}${kills}`;
+  });
+}

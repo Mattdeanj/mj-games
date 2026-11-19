@@ -268,6 +268,7 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
   }
 
   applyScenarioSetup(state, settings?.scenarioSetup);
+  NavalExtras.assignShipNames(state);
   return state;
 }
 

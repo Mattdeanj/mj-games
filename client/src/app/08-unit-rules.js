@@ -743,6 +743,11 @@ function executeContextAction(action) {
     return;
   }
 
+  if (action.type === 'ram_ship' || action.type === 'board_ship') {
+    confirmShipAction(action);
+    return;
+  }
+
   if (action.type === 'deploy_seal') {
     if (isLocalMode()) {
       applyLocalDeploySealTeam(action.actorId, action.row, action.col);

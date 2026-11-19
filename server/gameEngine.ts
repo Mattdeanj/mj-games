@@ -44,6 +44,15 @@ type MovementApi = {
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const movement: MovementApi = require('../shared/movement.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+export const navalExtras = require('../shared/naval-extras.js') as {
+  assignShipNames: (state: GameState) => GameState;
+  creditCombat: (previous: GameState, next: GameState, options: { actorIds: string[]; defenderId?: string | null; selfLossIds?: string[] }) => void;
+  getRamTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
+  applyRam: (state: GameState, rammerId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string };
+  getBoardTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
+  applyBoarding: (state: GameState, marineId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string; creditUnitId?: string | null };
+};
 
 // ---------------------------------------------------------------------------
 // Rules loaded at module level — all game functions read from these.
@@ -4379,4 +4388,35 @@ export function deploySealTeam(
   updateWinner(nextState);
   logHillControlTransition(previousState, nextState);
   return nextState;
+}
+
+
+/** Ramming: a damaged ship sinks itself into an adjacent enemy ship (see shared/naval-extras.js). */
+export function ramShip(rammerId: string, targetId: string, state: GameState): { state: GameState; error?: string } {
+  const nextState = cloneGameState(state);
+  const previousState = cloneGameState(state);
+  const isEnemy = (a: UnitOwner, b: UnitOwner) => !areOwnersAllied(nextState, a, b);
+  const result = navalExtras.applyRam(nextState, rammerId, targetId, isEnemy);
+  if (!result.ok) return { state, error: result.error };
+  navalExtras.creditCombat(previousState, nextState, { actorIds: [rammerId], defenderId: null, selfLossIds: [rammerId] });
+  removeDestroyedUnits(nextState);
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  return { state: nextState };
+}
+
+/** Prize crew: marines capture a crippled (1 HP) enemy ship next to them. */
+export function boardShip(marineId: string, targetId: string, state: GameState): { state: GameState; error?: string } {
+  const nextState = cloneGameState(state);
+  const previousState = cloneGameState(state);
+  const isEnemy = (a: UnitOwner, b: UnitOwner) => !areOwnersAllied(nextState, a, b);
+  const result = navalExtras.applyBoarding(nextState, marineId, targetId, isEnemy);
+  if (!result.ok) return { state, error: result.error };
+  if (result.creditUnitId) {
+    const credited = nextState.units.find((unit) => unit.id === result.creditUnitId);
+    if (credited) credited.kills = (credited.kills ?? 0) + 1;
+  }
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  return { state: nextState };
 }

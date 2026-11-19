@@ -1302,3 +1302,40 @@ body.killcam-on::after { bottom: 0; }
 body.killcam-on .board-grid {
   will-change: transform;
 }
+
+/* ================= Names & service record ================= */
+.unit-sheet-summary .sheet-name strong em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 11px;
+  color: #93a7bb;
+  margin-left: 4px;
+}
+
+.service-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+}
+
+.service-stars {
+  color: #ffd36b;
+  letter-spacing: 1px;
+  text-shadow: 0 0 6px rgba(255, 211, 107, 0.5);
+}
+
+.service-damage {
+  color: #ffb19f;
+  font-weight: 700;
+}
+
+.ship-action-card .cp-fire {
+  animation: none;
+}
+
+.combat-preview .cp-head strong small {
+  font-weight: 600;
+  font-size: 11px;
+  color: #93a7bb;
+}

@@ -607,7 +607,7 @@ function applyLocalAttack(payload) {
   }
 
   clearSelectionState();
-  applyLocalResolvedState(nextState);
+  applyLocalResolvedState(nextState, { credit: { actorIds: payload.attackerIds, defenderId: payload.targetId } });
 }
 
 function applyLocalFireTorpedo(attackerId, targetId) {
@@ -695,7 +695,7 @@ function applyLocalFireTorpedo(attackerId, targetId) {
   updateWinner(nextState);
   logHillControlTransition(previousState, nextState);
   clearSelectionState();
-  applyLocalResolvedState(nextState);
+  applyLocalResolvedState(nextState, { credit: { actorIds: [attackerId], defenderId: null } });
 }
 
 function getAutoAttackTarget(attacker, state, targetedUnitIds = null, targetAssignmentCounts = null) {
@@ -1001,7 +1001,7 @@ function applyLocalFireTomahawk(attackerId, targetId) {
   updateWinner(nextState);
   logHillControlTransition(previousState, nextState);
   clearSelectionState();
-  applyLocalResolvedState(nextState);
+  applyLocalResolvedState(nextState, { credit: { actorIds: [attackerId], defenderId: null } });
 }
 
 function chooseMineTriggerUnit(units) {
@@ -2005,3 +2005,41 @@ function applyLocalEndTurn() {
     applyGameState(applyResourcePhase(nextState, nextPlayer), { ...LOCAL_PLAYER_NAMES });
   }
 
+
+
+/** Ramming (local games): see shared/naval-extras.js for the rules. */
+function applyLocalRam(rammerId, targetId) {
+  const nextState = cloneGameState(currentGameState);
+  const previousState = cloneGameState(currentGameState);
+  const isEnemy = (a, b) => !areOwnersAllied(nextState, a, b);
+  const result = NavalExtras.applyRam(nextState, rammerId, targetId, isEnemy);
+  if (!result.ok) {
+    showToast(result.error);
+    return;
+  }
+  removeDestroyedUnits(nextState);
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  clearSelectionState();
+  applyLocalResolvedState(nextState, { credit: { actorIds: [rammerId], defenderId: null, selfLossIds: [rammerId] }, previousState });
+}
+
+/** Prize crew (local games): marines capture a crippled enemy ship. */
+function applyLocalBoarding(marineId, targetId) {
+  const nextState = cloneGameState(currentGameState);
+  const previousState = cloneGameState(currentGameState);
+  const isEnemy = (a, b) => !areOwnersAllied(nextState, a, b);
+  const result = NavalExtras.applyBoarding(nextState, marineId, targetId, isEnemy);
+  if (!result.ok) {
+    showToast(result.error);
+    return;
+  }
+  if (result.creditUnitId) {
+    const credited = nextState.units.find((unit) => unit.id === result.creditUnitId);
+    if (credited) credited.kills = (credited.kills || 0) + 1;
+  }
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  clearSelectionState();
+  applyLocalResolvedState(nextState);
+}

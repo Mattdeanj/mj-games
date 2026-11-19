@@ -377,7 +377,7 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
     const primaryText = document.createElement('span');
     primaryText.style.fontWeight = '700';
     primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `${UNIT_LABELS[unit.type] || unit.type}`;
+    primaryText.textContent = `${UNIT_LABELS[unit.type] || unit.type}${unit.name ? ` · ${NavalExtras.formatShipName(unit)}` : ''}${unit.kills ? ` ${unit.kills > 5 ? `★×${unit.kills}` : '★'.repeat(unit.kills)}` : ''}`;
 
     const secondaryText = document.createElement('span');
     secondaryText.style.fontSize = '0.7rem';

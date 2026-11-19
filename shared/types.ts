@@ -34,6 +34,14 @@ export type PlayerBankRecord = {
 
 export interface Unit {
   id: string; // unique: e.g. "p1-carrier-0"
+  /** Real U.S. Navy name for ships ("Nimitz"), unique within a game. */
+  name?: string;
+  /** Enemy units this unit has sunk or killed. */
+  kills?: number;
+  /** Damage this unit has dealt. */
+  damageDealt?: number;
+  /** Owner the ship was captured from by a prize crew. */
+  capturedFrom?: UnitOwner;
   type: UnitType;
   owner: UnitOwner;
   hp: number;
@@ -101,6 +109,10 @@ export interface Island {
 }
 
 export interface GameState {
+  /** Ship names already given out this game (never reused). */
+  usedShipNames?: string[];
+  /** Turn key (turn:activePlayer) of each player's last ram. */
+  ramUsedBy?: Partial<Record<number, string>>;
   /** Campaign mission this game belongs to, if any. */
   campaignMission?: string;
   turn: number;

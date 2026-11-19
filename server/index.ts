@@ -157,6 +157,7 @@ app.get(withBasePath('/'), (_req, res) => {
 });
 app.use(withBasePath('/client'), express.static(clientDir));
 app.use(withBasePath('/rules'), express.static(rulesDir));
+app.use(withBasePath('/shared'), express.static(resolveProjectPath('shared')));
 
 function getBearerToken(req: express.Request): string | null {
   const header = req.header('authorization');

@@ -6692,6 +6692,43 @@
       body.killcam-on .board-grid {
         will-change: transform;
       }
+
+      /* ================= Names & service record ================= */
+      .unit-sheet-summary .sheet-name strong em {
+        font-style: normal;
+        font-weight: 600;
+        font-size: 11px;
+        color: #93a7bb;
+        margin-left: 4px;
+      }
+
+      .service-record {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-right: 6px;
+      }
+
+      .service-stars {
+        color: #ffd36b;
+        letter-spacing: 1px;
+        text-shadow: 0 0 6px rgba(255, 211, 107, 0.5);
+      }
+
+      .service-damage {
+        color: #ffb19f;
+        font-weight: 700;
+      }
+
+      .ship-action-card .cp-fire {
+        animation: none;
+      }
+
+      .combat-preview .cp-head strong small {
+        font-weight: 600;
+        font-size: 11px;
+        color: #93a7bb;
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -7458,6 +7495,7 @@
     </div>
 
     <script src="__APP_BASE_PATH__/socket.io/socket.io.js"></script>
+    <script src="__APP_BASE_PATH__/shared/naval-extras.js"></script>
     <script type="module">
       const BASE_PATH = "__APP_BASE_PATH__";
 
@@ -9934,6 +9972,10 @@
         if (!options.preserveUndoMove) {
           clearLocalUndoMove();
         }
+        if (options.credit && currentGameState) {
+          NavalExtras.creditCombat(options.previousState || currentGameState, nextState, options.credit);
+        }
+        NavalExtras.assignShipNames(nextState);
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
@@ -10975,6 +11017,7 @@
         }
 
         applyScenarioSetup(state, settings?.scenarioSetup);
+        NavalExtras.assignShipNames(state);
         return state;
       }
 
@@ -13740,6 +13783,11 @@
           } else {
             ensureSocket().emit('load_seal_team', { transportId: action.transportId });
           }
+          return;
+        }
+
+        if (action.type === 'ram_ship' || action.type === 'board_ship') {
+          confirmShipAction(action);
           return;
         }
 
@@ -17815,6 +17863,118 @@
           return true;
         });
       }
+
+      /* ---------- Ram / prize-crew confirmation ---------- */
+      const shipActionCard = document.createElement('div');
+      shipActionCard.className = 'combat-preview ship-action-card hidden';
+      shipActionCard.setAttribute('role', 'dialog');
+      document.body.append(shipActionCard);
+      let pendingShipAction = null;
+
+      function describeShip(unit) {
+        if (!unit) return '';
+        const label = UNIT_LABELS[unit.type] || unit.type;
+        const name = NavalExtras.formatShipName(unit);
+        return name ? `${name} <small>(${label})</small>` : label;
+      }
+
+      function closeShipActionCard() {
+        pendingShipAction = null;
+        shipActionCard.classList.add('hidden');
+        shipActionCard.classList.remove('cp-armed');
+      }
+
+      function confirmShipAction(action) {
+        const state = currentGameState;
+        const actor = state?.units.find((unit) => unit.id === action.actorId);
+        const target = state?.units.find((unit) => unit.id === action.targetId);
+        if (!actor || !target) return;
+        pendingShipAction = action;
+        let body;
+        if (action.type === 'ram_ship') {
+          const preview = NavalExtras.previewRam(actor, target, state);
+          body = `
+            <div class="cp-head"><span class="cp-weapon">Ram</span><strong>${describeShip(actor)} <span class="cp-arrow">→</span> ${describeShip(target)}</strong></div>
+            <div class="cp-stats">
+              <div><span>Damage</span><b>${preview.escort ? '—' : preview.damage}</b></div>
+              <div class="${preview.sinksTarget || preview.escort ? 'good' : ''}"><span>${preview.escort ? 'Escort' : 'Target'}</span><b>${preview.escort ? 'Sinks' : preview.sinksTarget ? 'Sinks' : `${target.hp - preview.damage} HP left`}</b></div>
+              <div class="bad"><span>Your ship</span><b>Lost</b></div>
+              <div class="muted"><span>Return fire</span><b>—</b></div>
+            </div>
+            <div class="cp-notes"><span>${preview.escort
+              ? `Escort ${describeShip(preview.escort)} throws itself in the way and sinks; the target is untouched.`
+              : `Your ship hits with the ${preview.damage} HP it has left, then goes down.`}</span><span>One ram per turn.</span></div>`;
+        } else {
+          body = `
+            <div class="cp-head"><span class="cp-weapon">Prize crew</span><strong>Marines <span class="cp-arrow">→</span> ${describeShip(target)}</strong></div>
+            <div class="cp-notes"><span>The crippled ship joins your fleet with 1 HP and can act from next turn.</span><span>The marines become its crew (the marine unit is used up). Anything the enemy had aboard is lost.</span></div>`;
+        }
+        shipActionCard.innerHTML = `${body}
+          <div class="cp-actions">
+            <button type="button" class="cp-cancel">Cancel</button>
+            <button type="button" class="cp-fire">${action.type === 'ram_ship' ? 'Ram' : 'Board'}</button>
+          </div>`;
+        shipActionCard.classList.remove('hidden');
+        shipActionCard.classList.add('cp-armed');
+        // Same placement as the attack card: above the action bar on phones, beside the target otherwise.
+        if (window.innerWidth < 700) {
+          const width = Math.min(420, window.innerWidth - 16);
+          shipActionCard.style.width = `${width}px`;
+          const barTop = document.querySelector('.actions-grid')?.getBoundingClientRect().top || window.innerHeight;
+          shipActionCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
+          shipActionCard.style.top = `${Math.round(Math.max(8, barTop - shipActionCard.getBoundingClientRect().height - 8))}px`;
+        } else {
+          shipActionCard.style.width = '';
+          const tile = boardGrid?.querySelector(`.tile[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
+          const rect = tile?.getBoundingClientRect();
+          const card = shipActionCard.getBoundingClientRect();
+          const left = rect ? Math.min(rect.right + 10, window.innerWidth - card.width - 8) : (window.innerWidth - card.width) / 2;
+          const top = rect ? Math.min(Math.max(8, rect.top + rect.height / 2 - card.height / 2), window.innerHeight - card.height - 8) : 80;
+          shipActionCard.style.left = `${Math.round(left)}px`;
+          shipActionCard.style.top = `${Math.round(top)}px`;
+        }
+      }
+
+      shipActionCard.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button) return;
+        const action = pendingShipAction;
+        closeShipActionCard();
+        if (!action || !button.classList.contains('cp-fire')) return;
+        if (action.type === 'ram_ship') {
+          if (isLocalMode()) applyLocalRam(action.actorId, action.targetId);
+          else ensureSocket().emit('ram_ship', { rammerId: action.actorId, targetId: action.targetId });
+        } else if (action.type === 'board_ship') {
+          if (isLocalMode()) applyLocalBoarding(action.actorId, action.targetId);
+          else ensureSocket().emit('board_ship', { marineId: action.actorId, targetId: action.targetId });
+        }
+      });
+
+      document.addEventListener('pointerdown', (event) => {
+        if (!pendingShipAction) return;
+        if (event.target instanceof Element && (shipActionCard.contains(event.target) || event.target.closest('#capture-action-list, #capture-action-button'))) return;
+        closeShipActionCard();
+      }, true);
+
+      /* ---------- Service record: stars for kills ---------- */
+      function renderServiceStars(unit) {
+        const kills = unit?.kills || 0;
+        if (!kills && !unit?.damageDealt) return '';
+        const stars = kills > 5 ? `★×${kills}` : '★'.repeat(kills);
+        return `<span class="service-record">${stars ? `<span class="service-stars" title="${kills} kill${kills === 1 ? '' : 's'}">${stars}</span>` : ''}${unit.damageDealt ? `<span class="service-damage">${unit.damageDealt} dmg dealt</span>` : ''}</span>`;
+      }
+
+      /** Hover titles on the board show each ship's name and record. */
+      function decorateUnitNames(state) {
+        if (!boardGrid) return;
+        const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+        boardGrid.querySelectorAll('[data-unit-id]').forEach((element) => {
+          const unit = byId.get(element.dataset.unitId);
+          if (!unit?.name) return;
+          const kills = unit.kills ? ` · ${'★'.repeat(Math.min(5, unit.kills))}${unit.kills > 5 ? `×${unit.kills}` : ''}` : '';
+          element.title = `${NavalExtras.formatShipName(unit)} (${UNIT_LABELS[unit.type] || unit.type}) · HP ${unit.hp}/${unit.maxHp}${kills}`;
+        });
+      }
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
       function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
         const frames = [];
@@ -18722,7 +18882,7 @@
         }
 
         clearSelectionState();
-        applyLocalResolvedState(nextState);
+        applyLocalResolvedState(nextState, { credit: { actorIds: payload.attackerIds, defenderId: payload.targetId } });
       }
 
       function applyLocalFireTorpedo(attackerId, targetId) {
@@ -18810,7 +18970,7 @@
         updateWinner(nextState);
         logHillControlTransition(previousState, nextState);
         clearSelectionState();
-        applyLocalResolvedState(nextState);
+        applyLocalResolvedState(nextState, { credit: { actorIds: [attackerId], defenderId: null } });
       }
 
       function getAutoAttackTarget(attacker, state, targetedUnitIds = null, targetAssignmentCounts = null) {
@@ -19116,7 +19276,7 @@
         updateWinner(nextState);
         logHillControlTransition(previousState, nextState);
         clearSelectionState();
-        applyLocalResolvedState(nextState);
+        applyLocalResolvedState(nextState, { credit: { actorIds: [attackerId], defenderId: null } });
       }
 
       function chooseMineTriggerUnit(units) {
@@ -20120,6 +20280,44 @@
           applyGameState(applyResourcePhase(nextState, nextPlayer), { ...LOCAL_PLAYER_NAMES });
         }
 
+
+
+      /** Ramming (local games): see shared/naval-extras.js for the rules. */
+      function applyLocalRam(rammerId, targetId) {
+        const nextState = cloneGameState(currentGameState);
+        const previousState = cloneGameState(currentGameState);
+        const isEnemy = (a, b) => !areOwnersAllied(nextState, a, b);
+        const result = NavalExtras.applyRam(nextState, rammerId, targetId, isEnemy);
+        if (!result.ok) {
+          showToast(result.error);
+          return;
+        }
+        removeDestroyedUnits(nextState);
+        updateWinner(nextState);
+        logHillControlTransition(previousState, nextState);
+        clearSelectionState();
+        applyLocalResolvedState(nextState, { credit: { actorIds: [rammerId], defenderId: null, selfLossIds: [rammerId] }, previousState });
+      }
+
+      /** Prize crew (local games): marines capture a crippled enemy ship. */
+      function applyLocalBoarding(marineId, targetId) {
+        const nextState = cloneGameState(currentGameState);
+        const previousState = cloneGameState(currentGameState);
+        const isEnemy = (a, b) => !areOwnersAllied(nextState, a, b);
+        const result = NavalExtras.applyBoarding(nextState, marineId, targetId, isEnemy);
+        if (!result.ok) {
+          showToast(result.error);
+          return;
+        }
+        if (result.creditUnitId) {
+          const credited = nextState.units.find((unit) => unit.id === result.creditUnitId);
+          if (credited) credited.kills = (credited.kills || 0) + 1;
+        }
+        updateWinner(nextState);
+        logHillControlTransition(previousState, nextState);
+        clearSelectionState();
+        applyLocalResolvedState(nextState);
+      }
       function clearCpuTurnTimer() {
         if (cpuTurnTimer) {
           window.clearTimeout(cpuTurnTimer);
@@ -21054,6 +21252,13 @@
 
       function getLegalActionPhaseActions(state, player) {
         const actions = [];
+        // Last-ditch rams and prize crews (see shared/naval-extras.js).
+        const isEnemyOwner = (a, b) => !areOwnersAllied(state, a, b);
+        state.units.forEach((unit) => {
+          if (unit.owner !== player) return;
+          NavalExtras.getRamTargets(unit, state, isEnemyOwner).forEach((target) => actions.push({ type: 'ram', unitId: unit.id, targetId: target.id }));
+          NavalExtras.getBoardTargets(unit, state, isEnemyOwner).forEach((target) => actions.push({ type: 'board', unitId: unit.id, targetId: target.id }));
+        });
         const ownUnits = state.units.filter(
           (unit) =>
             unit.owner === player &&
@@ -21462,6 +21667,9 @@
       }
 
       function evaluateAction(state, action, difficulty = localCpuDifficulty) {
+        if (action.type === 'ram' || action.type === 'board') {
+          return evaluateCpuRamOrBoard(state, action);
+        }
         const player = state.activePlayer;
         const enemy = getCpuPrimaryEnemyPlayer(state, player);
         const zombieCpu = isZombieMode(state) && isZombieOwner(state, player);
@@ -22123,6 +22331,12 @@
             case 'attack':
               liveSocket.emit('attack', { attackerIds: [action.attackerId], targetId: action.targetId });
               return;
+            case 'ram':
+              liveSocket.emit('ram_ship', { rammerId: action.unitId, targetId: action.targetId });
+              return;
+            case 'board':
+              liveSocket.emit('board_ship', { marineId: action.unitId, targetId: action.targetId });
+              return;
             case 'capture_island':
               liveSocket.emit('capture_island', { islandRow: action.islandRow, islandCol: action.islandCol });
               return;
@@ -22190,6 +22404,12 @@
             return;
           case 'attack':
             applyLocalAttack({ attackerIds: [action.attackerId], targetId: action.targetId });
+            return;
+          case 'ram':
+            applyLocalRam(action.unitId, action.targetId);
+            return;
+          case 'board':
+            applyLocalBoarding(action.unitId, action.targetId);
             return;
           case 'capture_island':
             applyLocalCaptureIsland(action.islandRow, action.islandCol);
@@ -22498,6 +22718,32 @@
           return friendlySurfaceCount + 1 <= currentConfig.maxUnitsPerTile;
         }
 
+
+
+      /**
+       * Rams only when the ship is likely lost anyway (crippled and under threat) or
+       * the ram finishes something valuable. Captures are almost always worth it.
+       */
+      function evaluateCpuRamOrBoard(state, action) {
+        const unit = state.units.find((candidate) => candidate.id === action.unitId);
+        const target = state.units.find((candidate) => candidate.id === action.targetId);
+        if (!unit || !target) return -Infinity;
+        const targetValue = getCpuUnitValue(target);
+        if (action.type === 'board') {
+          return 60 + targetValue * 1.1;
+        }
+        const unitValue = getCpuUnitValue(unit);
+        const preview = NavalExtras.previewRam(unit, target, state);
+        const threatened = getCpuEnemyThreatCountAtTile(state, unit.owner, unit.row, unit.col) > 0;
+        const doomed = unit.hp <= 1 && threatened;
+        let score = preview.escort
+          ? getCpuUnitValue(preview.escort) * 0.8
+          : preview.sinksTarget
+            ? targetValue * 1.1 + (target.type === 'carrier' ? 200 : 0)
+            : (preview.damage / Math.max(1, target.maxHp || target.hp)) * targetValue * 0.5;
+        score -= doomed ? unitValue * 0.15 : unitValue * 0.9;
+        return score - 20;
+      }
       /* ================================================================
        * CPU tactics layer.
        *
@@ -23454,7 +23700,7 @@
           const primaryText = document.createElement('span');
           primaryText.style.fontWeight = '700';
           primaryText.style.fontSize = '0.8rem';
-          primaryText.textContent = `${UNIT_LABELS[unit.type] || unit.type}`;
+          primaryText.textContent = `${UNIT_LABELS[unit.type] || unit.type}${unit.name ? ` · ${NavalExtras.formatShipName(unit)}` : ''}${unit.kills ? ` ${unit.kills > 5 ? `★×${unit.kills}` : '★'.repeat(unit.kills)}` : ''}`;
 
           const secondaryText = document.createElement('span');
           secondaryText.style.fontSize = '0.7rem';
@@ -24500,6 +24746,39 @@
           }
         }
 
+        // Last-ditch ram: a damaged ship sinks itself into an adjacent enemy ship.
+        if (selectedUnit && state.phase === 'action' && canInteract(state)) {
+          const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
+          NavalExtras.getRamTargets(selectedUnit, state, isEnemy).forEach((target) => {
+            const preview = NavalExtras.previewRam(selectedUnit, target, state);
+            actionOptions.push({
+              type: 'ram_ship',
+              actorId: selectedUnit.id,
+              targetId: target.id,
+              label: `Ram ${UNIT_LABELS[target.type] || target.type}${preview.escort ? ' (escorted)' : ''}`,
+              description: preview.escort
+                ? 'An escort destroyer will throw itself in the way and sink. Your ship sinks too.'
+                : `Deals ${preview.damage} damage (your ship's remaining HP). Your ship sinks.`,
+            });
+          });
+
+          // Prize crew: marines (aboard this ship, or selected directly) capture a 1-HP enemy ship.
+          const boarders = ['marine', 'marine_raider'].includes(selectedUnit.type)
+            ? [selectedUnit]
+            : state.units.filter((unit) => unit.transportedByUnitId === selectedUnit.id && ['marine', 'marine_raider'].includes(unit.type));
+          boarders.forEach((marine) => {
+            NavalExtras.getBoardTargets(marine, state, isEnemy).forEach((target) => {
+              actionOptions.push({
+                type: 'board_ship',
+                actorId: marine.id,
+                targetId: target.id,
+                label: `Board & capture ${UNIT_LABELS[target.type] || target.type}`,
+                description: 'Your marines take the crippled ship: it joins your fleet with 1 HP. The marines become its crew.',
+              });
+            });
+          });
+        }
+
         if (torpedoTargets.length > 0) {
           actionOptions.push({
             type: 'fire_torpedo',
@@ -24731,8 +25010,8 @@
         unitSheetSummary.innerHTML = `<div class="sheet-row">
           ${src ? `<img class="sheet-icon" src="${src}" alt="" />` : ''}
           <div class="sheet-name">
-            <strong>${label}</strong>
-            <span>${status}${weapons ? ` · ${weapons}` : ''}</span>
+            <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
+            <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
           </div>
           <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
         </div>
@@ -25544,6 +25823,7 @@
         syncNextReadyButton(state);
         applyTeamPings(state);
         applyOilSlicks(state);
+        decorateUnitNames(state);
         if (!isWorldMap) maybeShowPinchHint();
         if (armedAttackTargetId) {
           refreshArmedAttackPreview(state);

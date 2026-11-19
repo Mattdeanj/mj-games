@@ -1,0 +1,283 @@
+/**
+ * Ship names, combat credit (kills/damage), ramming and prize crews.
+ * Shared by the server (require) and the browser client (window.NavalExtras),
+ * so online and local games follow exactly the same rules.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+  root.NavalExtras = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  /* ---------- Real U.S. Navy names by hull type ---------- */
+  const SHIP_NAMES = {
+    carrier: [
+      'Nimitz', 'Dwight D. Eisenhower', 'Carl Vinson', 'Theodore Roosevelt', 'Abraham Lincoln', 'George Washington',
+      'John C. Stennis', 'Harry S. Truman', 'Ronald Reagan', 'George H.W. Bush', 'Gerald R. Ford', 'John F. Kennedy',
+      'Enterprise', 'Doris Miller', 'Yorktown', 'Hornet', 'Lexington', 'Saratoga', 'Essex', 'Intrepid', 'Midway',
+      'Forrestal', 'Ranger', 'Independence', 'Kitty Hawk', 'Constellation', 'Coral Sea', 'Franklin', 'Bunker Hill',
+      'Ticonderoga', 'Oriskany', 'Shangri-La', 'Langley', 'Franklin D. Roosevelt', 'Princeton', 'Leyte',
+    ],
+    battleship: [
+      'Iowa', 'New Jersey', 'Missouri', 'Wisconsin', 'North Carolina', 'Washington', 'South Dakota', 'Indiana',
+      'Massachusetts', 'Alabama', 'Texas', 'Arizona', 'Nevada', 'Oklahoma', 'Pennsylvania', 'Tennessee', 'California',
+      'Maryland', 'West Virginia', 'Colorado', 'Mississippi', 'New Mexico', 'Idaho', 'New York', 'Arkansas', 'Wyoming',
+      'Utah', 'Florida',
+    ],
+    destroyer: [
+      'Arleigh Burke', 'Barry', 'John Paul Jones', 'Curtis Wilbur', 'Stout', 'John S. McCain', 'Mitscher', 'Laboon',
+      'Russell', 'Paul Hamilton', 'Ramage', 'Fitzgerald', 'Stethem', 'Carney', 'Benfold', 'Gonzalez', 'Cole',
+      'The Sullivans', 'Milius', 'Hopper', 'Ross', 'Mahan', 'Decatur', 'McFaul', 'Donald Cook', 'Higgins', "O'Kane",
+      'Porter', 'Oscar Austin', 'Roosevelt', 'Winston S. Churchill', 'Lassen', 'Howard', 'Bulkeley', 'McCampbell',
+      'Shoup', 'Mason', 'Preble', 'Mustin', 'Chafee', 'Pinckney', 'Momsen', 'Chung-Hoon', 'Nitze', 'James E. Williams',
+      'Bainbridge', 'Halsey', 'Forrest Sherman', 'Farragut', 'Kidd', 'Gridley', 'Sampson', 'Truxtun', 'Sterett',
+      'Dewey', 'Stockdale', 'Gravely', 'Wayne E. Meyer', 'Jason Dunham', 'William P. Lawrence', 'Spruance',
+      'Michael Murphy', 'Rafael Peralta', 'Thomas Hudner', 'Paul Ignatius', 'Daniel Inouye', 'Delbert D. Black',
+      'Frank E. Petersen Jr.', 'Lenah Sutcliffe Higbee', 'Jack H. Lucas', 'Carl M. Levin', 'John Basilone',
+      'Zumwalt', 'Michael Monsoor', 'Lyndon B. Johnson', 'Fletcher', 'Johnston', 'Hoel', 'Laffey', 'Heermann',
+      'Kimberly', 'Callaghan', 'Hazelwood',
+    ],
+    submarine: [
+      'Virginia', 'Texas', 'Hawaii', 'North Carolina', 'New Hampshire', 'New Mexico', 'Missouri', 'California',
+      'Mississippi', 'Minnesota', 'North Dakota', 'John Warner', 'Illinois', 'Washington', 'Colorado', 'Indiana',
+      'South Dakota', 'Delaware', 'Vermont', 'Oregon', 'Montana', 'Hyman G. Rickover', 'Seawolf', 'Connecticut',
+      'Jimmy Carter', 'Los Angeles', 'Columbia', 'Annapolis', 'Greeneville', 'Key West', 'Olympia', 'Alexandria',
+      'Jefferson City', 'Albuquerque', 'Asheville', 'Springfield', 'Topeka', 'San Francisco', 'Boise', 'Toledo',
+      'Helena', 'Ohio', 'Michigan', 'Georgia', 'Nautilus', 'Triton', 'Scorpion', 'Thresher', 'Wahoo', 'Tang', 'Barb',
+      'Gato', 'Parche', 'Archerfish', 'Harder',
+    ],
+    frigate: [
+      'Constellation', 'Congress', 'Chesapeake', 'Lafayette', 'Hull', 'Oliver Hazard Perry', 'McInerney', 'Wadsworth',
+      'Duncan', 'Clark', 'George Philip', 'Samuel Eliot Morison', 'John H. Sides', 'Estocin', 'Clifton Sprague',
+      'John A. Moore', 'Antrim', 'Flatley', 'Fahrion', 'Lewis B. Puller', 'Jack Williams', 'Copeland', 'Gallery',
+      'Mahlon S. Tisdale', 'Boone', 'Stephen W. Groves', 'Reid', 'Stark', 'John L. Hall', 'Jarrett', 'Aubrey Fitch',
+      'Underwood', 'Crommelin', 'Curts', 'Doyle', 'Halyburton', 'McClusky', 'Klakring', 'Thach', 'De Wert', 'Rentz',
+      'Nicholas', 'Vandegrift', 'Robert G. Bradley', 'Taylor', 'Gary', 'Carr', 'Hawes', 'Elrod', 'Simpson',
+      'Rodney M. Davis', 'Ingraham', 'Kauffman', 'Samuel B. Roberts',
+    ],
+    amphibious: [
+      'Wasp', 'Kearsarge', 'Boxer', 'Bataan', 'Bonhomme Richard', 'Iwo Jima', 'Makin Island', 'America', 'Tripoli',
+      'Bougainville', 'Tarawa', 'Saipan', 'Belleau Wood', 'Nassau', 'Peleliu', 'San Antonio', 'New Orleans',
+      'Mesa Verde', 'Green Bay', 'San Diego', 'Anchorage', 'Arlington', 'Somerset', 'John P. Murtha', 'Portland',
+      'Fort Lauderdale', 'Richard M. McCool Jr.', 'Whidbey Island', 'Germantown', 'Fort McHenry', 'Gunston Hall',
+      'Comstock', 'Tortuga', 'Rushmore', 'Ashland', 'Harpers Ferry', 'Carter Hall', 'Oak Hill', 'Pearl Harbor',
+    ],
+    swcc: [
+      'Viper', 'Cobra', 'Mako', 'Barracuda', 'Stingray', 'Marlin', 'Kingfish', 'Moray', 'Piranha', 'Hammerhead',
+      'Sailfish', 'Tarpon', 'Bonefish', 'Wolf Eel', 'Lionfish', 'Wahoo', 'Dorado', 'Snook', 'Cutlass', 'Trident',
+    ],
+  };
+
+  const isPlayerOwner = (owner) => owner === 1 || owner === 2 || owner === 3 || owner === 4;
+
+  function formatShipName(unit) {
+    if (!unit?.name) return '';
+    return unit.type === 'swcc' ? `Craft ${unit.name}` : `USS ${unit.name}`;
+  }
+
+  /**
+   * Gives every player-owned ship without a name a real U.S. Navy name for its
+   * hull type. Names are not reused within a game, even after a ship sinks.
+   */
+  function assignShipNames(state, random = Math.random) {
+    if (!state || !Array.isArray(state.units)) return state;
+    const used = new Set(Array.isArray(state.usedShipNames) ? state.usedShipNames : []);
+    state.units.forEach((unit) => { if (unit.name) used.add(unit.name); });
+    let changed = false;
+    state.units.forEach((unit) => {
+      const pool = SHIP_NAMES[unit.type];
+      if (unit.name || !pool || !isPlayerOwner(unit.owner)) return;
+      const free = pool.filter((name) => !used.has(name));
+      let name;
+      if (free.length) {
+        name = free[Math.floor(random() * free.length)];
+      } else {
+        // Every name taken: start a second generation ("Nimitz II").
+        let generation = 2;
+        while (!name) {
+          const suffix = generation === 2 ? 'II' : generation === 3 ? 'III' : `${generation}`;
+          const candidate = pool.map((base) => `${base} ${suffix}`).find((value) => !used.has(value));
+          if (candidate) name = candidate;
+          generation += 1;
+        }
+      }
+      unit.name = name;
+      used.add(name);
+      changed = true;
+    });
+    if (changed || !Array.isArray(state.usedShipNames)) state.usedShipNames = [...used];
+    return state;
+  }
+
+  /* ---------- Combat credit ---------- */
+  /**
+   * Credits damage and kills from one action. Damage done to the other side goes
+   * to the lead attacker; anything the attackers lose to return fire goes to the
+   * defender. Units in `selfLossIds` (a ship that rammed) give no credit.
+   */
+  function creditCombat(previousState, nextState, { actorIds = [], defenderId = null, selfLossIds = [] } = {}) {
+    if (!previousState || !nextState || !actorIds.length) return;
+    const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
+    const previousById = new Map(previousState.units.map((unit) => [unit.id, unit]));
+    const leadBefore = previousById.get(actorIds[0]);
+    if (!leadBefore) return;
+    const actorOwner = leadBefore.owner;
+    const actorSet = new Set(actorIds);
+    const selfLoss = new Set(selfLossIds);
+    const credit = (unitId, damage, kills) => {
+      const unit = nextById.get(unitId);
+      if (!unit || (!damage && !kills)) return;
+      unit.damageDealt = (unit.damageDealt || 0) + damage;
+      unit.kills = (unit.kills || 0) + kills;
+    };
+    let toLead = { damage: 0, kills: 0 };
+    let toDefender = { damage: 0, kills: 0 };
+    previousState.units.forEach((before) => {
+      if (selfLoss.has(before.id) || before.hp <= 0) return;
+      const after = nextById.get(before.id);
+      const lost = Math.max(0, before.hp - (after && after.owner === before.owner ? Math.max(0, after.hp) : 0));
+      const killed = !after;
+      if (!lost && !killed) return;
+      if (before.owner !== actorOwner) {
+        toLead = { damage: toLead.damage + lost, kills: toLead.kills + (killed ? 1 : 0) };
+      } else if (defenderId && (actorSet.has(before.id) || before.owner === actorOwner)) {
+        toDefender = { damage: toDefender.damage + lost, kills: toDefender.kills + (killed ? 1 : 0) };
+      }
+    });
+    credit(actorIds[0], toLead.damage, toLead.kills);
+    if (defenderId) credit(defenderId, toDefender.damage, toDefender.kills);
+  }
+
+  /* ---------- Ramming ---------- */
+  const RAM_TYPES = new Set(['destroyer', 'amphibious', 'battleship']);
+  const SHIP_TYPES = new Set(['carrier', 'battleship', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc']);
+
+  const isAdjacent = (a, b) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1;
+  const turnKey = (state) => `${state.turn}:${state.activePlayer}`;
+
+  function isFloatingShip(unit) {
+    return Boolean(unit) && SHIP_TYPES.has(unit.type) && unit.hp > 0 && !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId && !(unit.type === 'submarine' && unit.submerged);
+  }
+
+  /** A damaged destroyer, amphibious ship or battleship that hasn't attacked yet. */
+  function canUnitRam(unit, state) {
+    if (!unit || !state || !RAM_TYPES.has(unit.type) || !isPlayerOwner(unit.owner)) return false;
+    if (unit.hp <= 0 || unit.hp >= (unit.maxHp || unit.hp + 1)) return false;
+    if (unit.attackedThisTurn || unit.hasActed || unit.dockedOnCarrierId || unit.transportedByUnitId) return false;
+    return state.ramUsedBy?.[unit.owner] !== turnKey(state);
+  }
+
+  /** Enemy ships directly next to the rammer. `isEnemy(ownerA, ownerB)` comes from the caller. */
+  function getRamTargets(unit, state, isEnemy) {
+    if (!canUnitRam(unit, state)) return [];
+    return state.units.filter((target) => isFloatingShip(target) && isEnemy(unit.owner, target.owner) && isAdjacent(unit, target));
+  }
+
+  function getRamEscort(target, state) {
+    if (target.type === 'destroyer') return null;
+    return state.units.find((unit) => unit.id !== target.id && unit.owner === target.owner && unit.type === 'destroyer' &&
+      unit.hp > 0 && unit.row === target.row && unit.col === target.col && !unit.transportedByUnitId) || null;
+  }
+
+  /** What a ram would do, for previews: { damage, escort } */
+  function previewRam(rammer, target, state) {
+    const escort = getRamEscort(target, state);
+    return { damage: rammer.hp, escort, sinksTarget: !escort && rammer.hp >= target.hp };
+  }
+
+  /**
+   * Applies a ram to `state` in place: the rammer sinks and deals damage equal to
+   * the hit points it had left. An escort destroyer sharing the target's tile
+   * throws itself in the way and is sunk instead. The caller removes destroyed
+   * units and checks for a winner afterwards.
+   */
+  function applyRam(state, rammerId, targetId, isEnemy) {
+    const rammer = state.units.find((unit) => unit.id === rammerId);
+    const target = state.units.find((unit) => unit.id === targetId);
+    if (!rammer || !target || !getRamTargets(rammer, state, isEnemy).some((unit) => unit.id === targetId)) {
+      return { ok: false, error: 'That ram is not available.' };
+    }
+    const damage = rammer.hp;
+    const escort = getRamEscort(target, state);
+    const shipLabel = (unit) => `Player ${unit.owner} ${unit.type}${unit.name ? ` (${formatShipName(unit)})` : ''}`;
+    if (escort) {
+      escort.hp = 0;
+      state.log.push(`${shipLabel(rammer)} rammed toward Player ${target.owner} ${target.type}; escort ${shipLabel(escort)} took the blow.`);
+      state.log.push(`Player ${escort.owner} destroyer was destroyed.`);
+    } else {
+      target.hp -= damage;
+      state.log.push(`${shipLabel(rammer)} rammed ${shipLabel(target)} for ${damage} damage.`);
+      if (target.hp <= 0) state.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+    }
+    rammer.hp = 0;
+    rammer.attackedThisTurn = true;
+    rammer.hasActed = true;
+    state.log.push(`Player ${rammer.owner} ${rammer.type} was destroyed.`);
+    state.ramUsedBy = { ...(state.ramUsedBy || {}), [rammer.owner]: turnKey(state) };
+    return { ok: true, damage, escortId: escort?.id || null };
+  }
+
+  /* ---------- Prize crews (boarding) ---------- */
+  const BOARDER_TYPES = new Set(['marine', 'marine_raider']);
+
+  function canUnitBoard(unit) {
+    return Boolean(unit) && BOARDER_TYPES.has(unit.type) && isPlayerOwner(unit.owner) && unit.hp > 0 &&
+      !unit.attackedThisTurn && !unit.hasActed && !unit.dockedOnCarrierId;
+  }
+
+  /** Crippled (1 HP) enemy ships next to the marines, or next to the ship carrying them. Not carriers. */
+  function getBoardTargets(unit, state, isEnemy) {
+    if (!canUnitBoard(unit)) return [];
+    return state.units.filter((target) => {
+      if (!isFloatingShip(target) || target.type === 'carrier' || target.hp !== 1) return false;
+      if (!isEnemy(unit.owner, target.owner) || !isAdjacent(unit, target)) return false;
+      // Their own marines or SEALs aboard fight off the boarding party.
+      return !state.units.some((cargo) => cargo.transportedByUnitId === target.id && cargo.owner === target.owner &&
+        (BOARDER_TYPES.has(cargo.type) || cargo.type === 'seal'));
+    });
+  }
+
+  /**
+   * Marines take a crippled enemy ship: it changes sides with 1 HP and can't act
+   * this turn. The boarding party becomes its crew (the marine unit is used up).
+   * Anything the enemy had aboard is lost.
+   */
+  function applyBoarding(state, marineId, targetId, isEnemy) {
+    const marine = state.units.find((unit) => unit.id === marineId);
+    const target = state.units.find((unit) => unit.id === targetId);
+    if (!marine || !target || !getBoardTargets(marine, state, isEnemy).some((unit) => unit.id === targetId)) {
+      return { ok: false, error: 'That ship cannot be boarded.' };
+    }
+    const previousOwner = target.owner;
+    const carrierOfMarine = marine.transportedByUnitId ? state.units.find((unit) => unit.id === marine.transportedByUnitId) : null;
+    const lostCargo = new Set(state.units
+      .filter((cargo) => cargo.transportedByUnitId === target.id || cargo.dockedOnCarrierId === target.id)
+      .map((cargo) => cargo.id));
+    state.units = state.units.filter((unit) => unit.id !== marine.id && !lostCargo.has(unit.id));
+    target.owner = marine.owner;
+    target.hasActed = true;
+    target.movedThisTurn = true;
+    target.attackedThisTurn = true;
+    target.remainingMove = undefined;
+    target.submerged = false;
+    target.capturedFrom = previousOwner;
+    state.log.push(`Player ${marine.owner} marines boarded and captured Player ${previousOwner} ${target.type}${target.name ? ` (${formatShipName(target)})` : ''}.`);
+    return { ok: true, creditUnitId: carrierOfMarine?.id || null, previousOwner };
+  }
+
+  return {
+    SHIP_NAMES,
+    formatShipName,
+    assignShipNames,
+    creditCombat,
+    canUnitRam,
+    getRamTargets,
+    previewRam,
+    applyRam,
+    canUnitBoard,
+    getBoardTargets,
+    applyBoarding,
+  };
+});

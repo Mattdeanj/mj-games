@@ -103,6 +103,39 @@ function renderCaptureActions(state) {
     }
   }
 
+  // Last-ditch ram: a damaged ship sinks itself into an adjacent enemy ship.
+  if (selectedUnit && state.phase === 'action' && canInteract(state)) {
+    const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
+    NavalExtras.getRamTargets(selectedUnit, state, isEnemy).forEach((target) => {
+      const preview = NavalExtras.previewRam(selectedUnit, target, state);
+      actionOptions.push({
+        type: 'ram_ship',
+        actorId: selectedUnit.id,
+        targetId: target.id,
+        label: `Ram ${UNIT_LABELS[target.type] || target.type}${preview.escort ? ' (escorted)' : ''}`,
+        description: preview.escort
+          ? 'An escort destroyer will throw itself in the way and sink. Your ship sinks too.'
+          : `Deals ${preview.damage} damage (your ship's remaining HP). Your ship sinks.`,
+      });
+    });
+
+    // Prize crew: marines (aboard this ship, or selected directly) capture a 1-HP enemy ship.
+    const boarders = ['marine', 'marine_raider'].includes(selectedUnit.type)
+      ? [selectedUnit]
+      : state.units.filter((unit) => unit.transportedByUnitId === selectedUnit.id && ['marine', 'marine_raider'].includes(unit.type));
+    boarders.forEach((marine) => {
+      NavalExtras.getBoardTargets(marine, state, isEnemy).forEach((target) => {
+        actionOptions.push({
+          type: 'board_ship',
+          actorId: marine.id,
+          targetId: target.id,
+          label: `Board & capture ${UNIT_LABELS[target.type] || target.type}`,
+          description: 'Your marines take the crippled ship: it joins your fleet with 1 HP. The marines become its crew.',
+        });
+      });
+    });
+  }
+
   if (torpedoTargets.length > 0) {
     actionOptions.push({
       type: 'fire_torpedo',

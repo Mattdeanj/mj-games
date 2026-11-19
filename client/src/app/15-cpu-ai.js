@@ -932,6 +932,13 @@ function getLegalBuildActions(state, player) {
 
 function getLegalActionPhaseActions(state, player) {
   const actions = [];
+  // Last-ditch rams and prize crews (see shared/naval-extras.js).
+  const isEnemyOwner = (a, b) => !areOwnersAllied(state, a, b);
+  state.units.forEach((unit) => {
+    if (unit.owner !== player) return;
+    NavalExtras.getRamTargets(unit, state, isEnemyOwner).forEach((target) => actions.push({ type: 'ram', unitId: unit.id, targetId: target.id }));
+    NavalExtras.getBoardTargets(unit, state, isEnemyOwner).forEach((target) => actions.push({ type: 'board', unitId: unit.id, targetId: target.id }));
+  });
   const ownUnits = state.units.filter(
     (unit) =>
       unit.owner === player &&
@@ -1340,6 +1347,9 @@ function evaluateBuildOption(state, action, difficulty) {
 }
 
 function evaluateAction(state, action, difficulty = localCpuDifficulty) {
+  if (action.type === 'ram' || action.type === 'board') {
+    return evaluateCpuRamOrBoard(state, action);
+  }
   const player = state.activePlayer;
   const enemy = getCpuPrimaryEnemyPlayer(state, player);
   const zombieCpu = isZombieMode(state) && isZombieOwner(state, player);
@@ -2001,6 +2011,12 @@ function executeCpuAction(action) {
       case 'attack':
         liveSocket.emit('attack', { attackerIds: [action.attackerId], targetId: action.targetId });
         return;
+      case 'ram':
+        liveSocket.emit('ram_ship', { rammerId: action.unitId, targetId: action.targetId });
+        return;
+      case 'board':
+        liveSocket.emit('board_ship', { marineId: action.unitId, targetId: action.targetId });
+        return;
       case 'capture_island':
         liveSocket.emit('capture_island', { islandRow: action.islandRow, islandCol: action.islandCol });
         return;
@@ -2068,6 +2084,12 @@ function executeCpuAction(action) {
       return;
     case 'attack':
       applyLocalAttack({ attackerIds: [action.attackerId], targetId: action.targetId });
+      return;
+    case 'ram':
+      applyLocalRam(action.unitId, action.targetId);
+      return;
+    case 'board':
+      applyLocalBoarding(action.unitId, action.targetId);
       return;
     case 'capture_island':
       applyLocalCaptureIsland(action.islandRow, action.islandCol);
@@ -2376,3 +2398,29 @@ function canUnitEndOnTile(unit, state, row, col) {
     return friendlySurfaceCount + 1 <= currentConfig.maxUnitsPerTile;
   }
 
+
+
+/**
+ * Rams only when the ship is likely lost anyway (crippled and under threat) or
+ * the ram finishes something valuable. Captures are almost always worth it.
+ */
+function evaluateCpuRamOrBoard(state, action) {
+  const unit = state.units.find((candidate) => candidate.id === action.unitId);
+  const target = state.units.find((candidate) => candidate.id === action.targetId);
+  if (!unit || !target) return -Infinity;
+  const targetValue = getCpuUnitValue(target);
+  if (action.type === 'board') {
+    return 60 + targetValue * 1.1;
+  }
+  const unitValue = getCpuUnitValue(unit);
+  const preview = NavalExtras.previewRam(unit, target, state);
+  const threatened = getCpuEnemyThreatCountAtTile(state, unit.owner, unit.row, unit.col) > 0;
+  const doomed = unit.hp <= 1 && threatened;
+  let score = preview.escort
+    ? getCpuUnitValue(preview.escort) * 0.8
+    : preview.sinksTarget
+      ? targetValue * 1.1 + (target.type === 'carrier' ? 200 : 0)
+      : (preview.damage / Math.max(1, target.maxHp || target.hp)) * targetValue * 0.5;
+  score -= doomed ? unitValue * 0.15 : unitValue * 0.9;
+  return score - 20;
+}

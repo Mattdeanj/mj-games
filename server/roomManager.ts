@@ -12,6 +12,9 @@ import {
   deploySealTeam,
   fireTorpedo,
   fireTomahawk,
+  boardShip,
+  navalExtras,
+  ramShip,
   getValidMoves,
   loadAdmiral,
   loadSealTeam,
@@ -1837,6 +1840,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
   }
 
   applyScenarioSetup(state, normalizedSettings.scenarioSetup);
+  navalExtras.assignShipNames(state);
   return state;
 }
 
@@ -1901,6 +1905,7 @@ function ensureGameStateTeamAssignments(state: GameState): boolean {
 }
 
 function persistRoomState(roomId: string, state: GameState): void {
+  navalExtras.assignShipNames(state); // every newly built or spawned ship gets a name
   const players = roomPlayersMap.get(roomId) ?? {};
   const status = getRoomStatus(state, players);
 
@@ -2058,6 +2063,7 @@ function broadcastState(
 ): void {
   const room = roomMap.get(roomId);
   ensureGameStateTeamAssignments(state);
+  navalExtras.assignShipNames(state);
   const payloadState = JSON.parse(JSON.stringify(state)) as GameState;
   io.to(roomId).emit('game_state', {
     state: payloadState,
@@ -2583,6 +2589,7 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       clearUndoMoveState(room);
       const nextState = resolveAttack(attackerIds, target.id, room.state, payload.attackMode);
+      navalExtras.creditCombat(room.state, nextState, { actorIds: attackerIds, defenderId: target.id });
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -2638,6 +2645,54 @@ export function attachRoomManager(io: SocketIOServer): void {
       });
     });
 
+    socket.on('ram_ship', (payload: { rammerId?: string; targetId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) return;
+      const { roomId, room, player } = loaded;
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Ramming is only possible during the action phase.');
+        return;
+      }
+      const rammer = room.state.units.find((unit) => unit.id === payload?.rammerId);
+      if (!rammer || rammer.owner !== player || !payload?.targetId) {
+        emitGameError(socket, 'That ram is not available.');
+        return;
+      }
+      const result = ramShip(rammer.id, payload.targetId, room.state);
+      if (result.error) {
+        emitGameError(socket, result.error);
+        return;
+      }
+      clearUndoMoveState(room);
+      persistRoomState(roomId, result.state);
+      room.state = result.state;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('board_ship', (payload: { marineId?: string; targetId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) return;
+      const { roomId, room, player } = loaded;
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Boarding is only possible during the action phase.');
+        return;
+      }
+      const marine = room.state.units.find((unit) => unit.id === payload?.marineId);
+      if (!marine || marine.owner !== player || !payload?.targetId) {
+        emitGameError(socket, 'That boarding is not available.');
+        return;
+      }
+      const result = boardShip(marine.id, payload.targetId, room.state);
+      if (result.error) {
+        emitGameError(socket, result.error);
+        return;
+      }
+      clearUndoMoveState(room);
+      persistRoomState(roomId, result.state);
+      room.state = result.state;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on('fire_torpedo', (payload: { attackerId?: string; targetId?: string }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
@@ -2670,6 +2725,7 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       clearUndoMoveState(room);
       const nextState = fireTorpedo(payload.attackerId, payload.targetId, room.state);
+      navalExtras.creditCombat(room.state, nextState, { actorIds: [payload.attackerId], defenderId: null });
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -2707,6 +2763,7 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       clearUndoMoveState(room);
       const nextState = fireTomahawk(payload.attackerId, payload.targetId, room.state);
+      navalExtras.creditCombat(room.state, nextState, { actorIds: [payload.attackerId], defenderId: null });
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});

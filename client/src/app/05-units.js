@@ -68,6 +68,10 @@ function applyLocalResolvedState(nextState, options = {}) {
   if (!options.preserveUndoMove) {
     clearLocalUndoMove();
   }
+  if (options.credit && currentGameState) {
+    NavalExtras.creditCombat(options.previousState || currentGameState, nextState, options.credit);
+  }
+  NavalExtras.assignShipNames(nextState);
   applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
 }
 

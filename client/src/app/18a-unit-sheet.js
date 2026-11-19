@@ -66,8 +66,8 @@ function renderUnitSheet(state) {
   unitSheetSummary.innerHTML = `<div class="sheet-row">
     ${src ? `<img class="sheet-icon" src="${src}" alt="" />` : ''}
     <div class="sheet-name">
-      <strong>${label}</strong>
-      <span>${status}${weapons ? ` · ${weapons}` : ''}</span>
+      <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
+      <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
     </div>
     <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
   </div>
