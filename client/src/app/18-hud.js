@@ -104,7 +104,7 @@ function renderCaptureActions(state) {
   }
 
   // Last-ditch ram: a damaged ship sinks itself into an adjacent enemy ship.
-  if (selectedUnit && state.phase === 'action' && canInteract(state)) {
+  if (selectedUnit && selectedUnit.owner === state.activePlayer && state.phase === 'action' && canInteract(state)) {
     const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
     NavalExtras.getRamTargets(selectedUnit, state, isEnemy).forEach((target) => {
       const preview = NavalExtras.previewRam(selectedUnit, target, state);

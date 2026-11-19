@@ -1000,6 +1000,8 @@ function resolveSinglePirateAction(state, pirateId) {
   return nextState;
 }
 
+const MAX_ACTIVE_PIRATES = 6;
+
 function resolvePirateTurn(state) {
   try {
     let nextState = cloneGameState(state);
@@ -1008,15 +1010,19 @@ function resolvePirateTurn(state) {
       return nextState;
     }
 
-    const spawnTile = getRandomPirateSpawnTile(nextState);
-    if (!spawnTile) {
-      nextState.log.push('Pirate Killer: no open water tile was available for a pirate spawn.');
-      return nextState;
-    }
+    // Cap the pirate fleet so a side that loses its ships can rebuild instead of being swarmed forever.
+    const livePirates = nextState.units.filter((unit) => unit.type === 'pirate').length;
+    if (livePirates < MAX_ACTIVE_PIRATES) {
+      const spawnTile = getRandomPirateSpawnTile(nextState);
+      if (!spawnTile) {
+        nextState.log.push('Pirate Killer: no open water tile was available for a pirate spawn.');
+        return nextState;
+      }
 
-    const pirate = createUnitFromRules(nextState, 'pirate', 'pirate', spawnTile.row, spawnTile.col, false);
-    nextState.units.push(pirate);
-    nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
+      const pirate = createUnitFromRules(nextState, 'pirate', 'pirate', spawnTile.row, spawnTile.col, false);
+      nextState.units.push(pirate);
+      nextState.log.push(`A pirate ship appeared at (${spawnTile.row}, ${spawnTile.col}).`);
+    }
 
     try {
       const pirateIds = nextState.units

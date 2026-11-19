@@ -273,6 +273,8 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
 }
 
 function applyGameState(state, playerNames, options = {}) {
+  // Ships spawned outside the normal action path (waves, turn start) get named here too.
+  if (state && isLocalMode()) NavalExtras.assignShipNames(state);
   if (combatResolutionAnimationActive && !options.skipProjectileDelay) {
     const queuedState = cloneGameState(state);
     delete queuedState.pendingHitTileKeys;

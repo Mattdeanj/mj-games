@@ -46,7 +46,38 @@ const scenarios = [
   ['ocean-2p', { boardLayoutMode: 'open_ocean' }, { allCpu: true }],
   ['world-4p-team', { boardLayoutMode: 'world_map', localPlayerCount: 4, localTeamMode: 'p12_vs_p34', seatModes: cpuSeats(4) }, { allCpu: true }],
   ['world-2p', { boardLayoutMode: 'world_map' }, { allCpu: true }],
+  ['storm-2p', { weatherMode: 'stormy' }, { allCpu: true }],
+  ['storm-4p-ffa', { localPlayerCount: 4, seatModes: cpuSeats(4), weatherMode: 'stormy' }, { allCpu: true }],
 ].filter(([name]) => !ONLY || ONLY.test(name));
+
+/** Runs in the page: things that should never be true of a game state. */
+function checkInvariants() {
+  const s = window.__nw.state;
+  if (!s) return [];
+  const problems = [];
+  const ids = new Map();
+  const rows = s.grid?.length || 0;
+  const cols = s.grid?.[0]?.length || 0;
+  s.units.forEach((u) => {
+    if (ids.has(u.id)) problems.push(`duplicate id ${u.id}`);
+    ids.set(u.id, u);
+    if (!Number.isFinite(u.hp) || u.hp <= 0) problems.push(`${u.type} ${u.id} alive with hp=${u.hp}`);
+    if (u.maxHp && u.hp > u.maxHp) problems.push(`${u.type} ${u.id} hp ${u.hp} > max ${u.maxHp}`);
+    if (!(u.row >= 0 && u.row < rows && u.col >= 0 && u.col < cols)) problems.push(`${u.type} ${u.id} off board at ${u.row},${u.col}`);
+  });
+  s.units.forEach((u) => {
+    if (u.transportedByUnitId && !ids.has(u.transportedByUnitId)) problems.push(`${u.type} ${u.id} rides missing ${u.transportedByUnitId}`);
+    if (u.dockedOnCarrierId && !ids.has(u.dockedOnCarrierId)) problems.push(`${u.type} ${u.id} docked on missing ${u.dockedOnCarrierId}`);
+    const host = ids.get(u.transportedByUnitId || u.dockedOnCarrierId);
+    if (host && (host.row !== u.row || host.col !== u.col)) problems.push(`${u.type} ${u.id} not on its carrier/transport tile`);
+  });
+  Object.entries(s.players || {}).forEach(([p, info]) => {
+    if (info && (!Number.isFinite(info.bank) || info.bank < 0)) problems.push(`player ${p} bank=${info?.bank}`);
+  });
+  const names = s.units.filter((u) => u.name).map((u) => u.name);
+  if (new Set(names).size !== names.length) problems.push('duplicate ship names');
+  return problems.map((p) => p.replace(/-\d+\b/g, '-N'));
+}
 
 const { server, url } = await startTestServer(Number(process.env.PORT || 3212));
 const browser = await launchBrowser();
@@ -74,6 +105,8 @@ async function run([name, settings, opts]) {
         const sig = [s.turn, s.activePlayer, s.phase, s.log?.length, s.units.length, s.units.reduce((a, u) => a + (u.hp || 0) * 7 + (u.row || 0) * 3 + (u.col || 0), 0), JSON.stringify(Object.values(s.players || {}).map((p) => p?.bank))].join('|');
         return { sig, winner: s.winner, turn: s.turn, active: s.activePlayer, phase: s.phase };
       });
+      const broken = await page.evaluate(checkInvariants);
+      broken.forEach((problem) => { if (!result.invariants?.includes(problem)) (result.invariants ||= []).push(problem); });
       if (snap.winner) { result.winner = snap.winner; result.turn = snap.turn; break; }
       if (snap.sig !== lastSig) { lastSig = snap.sig; lastChange = Date.now(); }
       else if (Date.now() - lastChange > STALL_MS) {
@@ -99,6 +132,7 @@ await Promise.all(Array.from({ length: CONC }, async () => { while (queue.length
 if (process.env.RESULTS) writeFileSync(process.env.RESULTS, JSON.stringify(results, null, 1));
 await browser.close();
 server.close();
-const bad = results.filter((r) => r.stall || r.harnessError || r.errors.length);
+results.filter((r) => r.invariants?.length).forEach((r) => console.log(`INVARIANT ${r.name}: ${r.invariants.slice(0, 6).join('; ')}`));
+const bad = results.filter((r) => r.stall || r.harnessError || r.errors.length || r.invariants?.length);
 console.log(bad.length ? `\n${bad.length} scenario(s) stalled or errored.` : '\nNo stalls or errors.');
 process.exit(bad.length ? 1 : 0);

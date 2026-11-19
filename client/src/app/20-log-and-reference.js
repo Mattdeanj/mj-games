@@ -323,6 +323,42 @@ function renderWeaponReference() {
         'Same-tile destroyers still intercept first, and if the Flag Bridge or flagship is destroyed, the Admiral is lost immediately.',
       ],
     },
+    {
+      key: 'ram',
+      label: 'Ram',
+      subtitle: 'Last-ditch move for a damaged ship',
+      iconPath: null,
+      fallbackText: 'R',
+      stats: [
+        ['Damage', 'Ship\'s HP left'],
+        ['Range', 'Adjacent'],
+        ['Per turn', '1'],
+      ],
+      rules: [
+        'A damaged Destroyer, Amphibious Assault Ship or Battleship that has not acted can ram an enemy ship next to it.',
+        'It deals damage equal to the HP it has left, then sinks.',
+        'If the target is not a destroyer and an enemy destroyer shares its tile, that destroyer takes the blow and sinks instead.',
+        'Submerged submarines cannot be rammed. Each player can ram once per turn.',
+      ],
+    },
+    {
+      key: 'prize',
+      label: 'Prize Crew',
+      subtitle: 'Marines capture a crippled ship',
+      iconPath: null,
+      fallbackText: 'P',
+      stats: [
+        ['Target HP', '1'],
+        ['Range', 'Adjacent'],
+        ['Cost', 'The marines'],
+      ],
+      rules: [
+        'Marines or Raiders next to an enemy ship with 1 HP left can board it, even from aboard their transport.',
+        'The ship joins your fleet with 1 HP and can act from your next turn. The marine unit becomes its crew.',
+        'Carriers cannot be boarded, nor can a ship sharing its tile with other units or carrying its own marines or SEALs.',
+        'Anything the enemy had aboard is lost, and a carried flag is dropped where the ship lies.',
+      ],
+    },
   ];
 
   const cards = weaponCards.map((weapon) => {

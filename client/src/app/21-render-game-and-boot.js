@@ -1,6 +1,8 @@
 function renderGame(state) {
   const scrollPosition = captureGameScrollPosition();
   const interactionEnabled = canInteract(state);
+  // A unit list left open when your turn ends would go stale while others move.
+  if (!interactionEnabled && stackPickerModal.classList.contains('visible')) closeStackPicker();
   const playerNumbers = getPlayerNumbersFromState(state);
   const scoreLine = (scoreRecord) =>
     playerNumbers.map((playerNumber) => `${currentPlayerNames[playerNumber] || getTeamName(playerNumber)} ${scoreRecord?.[playerNumber] ?? 0}`).join(' • ');

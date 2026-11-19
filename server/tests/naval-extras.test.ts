@@ -85,6 +85,31 @@ describe('Prize crews', () => {
   });
 });
 
+describe('Prize crew edge cases', () => {
+  it('escorts on the same tile block a boarding', () => {
+    const state = makeState([
+      makeUnit({ id: 'm', type: 'marine', owner: 1, row: 4, col: 4 }),
+      makeUnit({ id: 'ff', type: 'frigate', owner: 2, row: 4, col: 5, hp: 1 }),
+      makeUnit({ id: 'esc', type: 'destroyer', owner: 2, row: 4, col: 5 }),
+    ]);
+    assert.ok(boardShip('m', 'ff', state).error);
+  });
+
+  it('a captured ship drops the flag it was carrying', () => {
+    const state = makeState([
+      makeUnit({ id: 'm', type: 'marine', owner: 1, row: 4, col: 4 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 4, col: 5, hp: 1, carryingFlagOwner: 1 }),
+    ]);
+    (state as GameState & { flags: unknown[] }).flags = [{ owner: 1, row: 0, col: 0, homeRow: 0, homeCol: 0, carriedByUnitId: 'dd' }];
+    const { state: next } = boardShip('m', 'dd', state);
+    const prize = next.units.find((u) => u.id === 'dd')!;
+    assert.equal(prize.carryingFlagOwner, undefined);
+    const flag = (next as GameState & { flags: Array<{ carriedByUnitId?: string; row: number; col: number }> }).flags[0];
+    assert.equal(flag.carriedByUnitId, undefined);
+    assert.deepEqual([flag.row, flag.col], [4, 5]);
+  });
+});
+
 describe('Ship names', () => {
   it('gives every ship a unique real name', () => {
     const units = Array.from({ length: 40 }, (_, i) => makeUnit({ id: `d${i}`, type: 'destroyer', owner: (i % 2 + 1) as 1 | 2 }));

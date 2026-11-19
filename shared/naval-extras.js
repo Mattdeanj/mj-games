@@ -233,6 +233,10 @@
     return state.units.filter((target) => {
       if (!isFloatingShip(target) || target.type === 'carrier' || target.hp !== 1) return false;
       if (!isEnemy(unit.owner, target.owner) || !isAdjacent(unit, target)) return false;
+      // Escorts or anything else sharing its tile keep a boarding party off.
+      const tileShared = state.units.some((other) => other.id !== target.id && other.row === target.row && other.col === target.col &&
+        other.transportedByUnitId !== target.id && other.dockedOnCarrierId !== target.id);
+      if (tileShared) return false;
       // Their own marines or SEALs aboard fight off the boarding party.
       return !state.units.some((cargo) => cargo.transportedByUnitId === target.id && cargo.owner === target.owner &&
         (BOARDER_TYPES.has(cargo.type) || cargo.type === 'seal'));
@@ -256,6 +260,16 @@
       .filter((cargo) => cargo.transportedByUnitId === target.id || cargo.dockedOnCarrierId === target.id)
       .map((cargo) => cargo.id));
     state.units = state.units.filter((unit) => unit.id !== marine.id && !lostCargo.has(unit.id));
+    if (target.carryingFlagOwner) {
+      // A captured ship drops any flag it was carrying where it lies.
+      const flag = (state.flags || []).find((candidate) => candidate.carriedByUnitId === target.id);
+      if (flag) {
+        flag.carriedByUnitId = undefined;
+        flag.row = target.row;
+        flag.col = target.col;
+      }
+      target.carryingFlagOwner = undefined;
+    }
     target.owner = marine.owner;
     target.hasActed = true;
     target.movedThisTurn = true;
