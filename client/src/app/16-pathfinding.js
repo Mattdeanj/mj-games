@@ -39,7 +39,15 @@ function findReachableTiles(unitOrGroup, state) {
       continue;
     }
 
-    directions.forEach(({ rowDelta, colDelta, cost }) => {
+    // World map: troops on land can also step to any square of their own or a bordering territory.
+    const territorySteps = units.length === 1
+      ? WorldMap.getTroopLandNeighbors(units[0], current.row, current.col, state).map((cell) => ({
+        rowDelta: cell.row - current.row,
+        colDelta: cell.col - current.col,
+        cost: 1,
+      }))
+      : [];
+    directions.concat(territorySteps).forEach(({ rowDelta, colDelta, cost }) => {
       const nextRow = current.row + rowDelta;
       const nextCol = current.col + colDelta;
       const stepCost =

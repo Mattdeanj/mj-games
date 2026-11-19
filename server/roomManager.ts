@@ -151,6 +151,8 @@ function territoryCells(...pairs: Array<[number, number]>): Array<{ row: number;
 // The world map lives in shared/world-map.js so the server and browser agree.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const worldMap = require('../shared/world-map.js') as {
+  GRID_SIZE: number;
+  SHIPYARDS: Record<number, { row: number; col: number }>;
   getTerritories: () => MapIslandLayout[];
   getTerritoryAttackRange: (unit: Unit, target: Unit | undefined, state: GameState | undefined) => number | null;
 };
@@ -415,13 +417,13 @@ function resolveMapDataForSettings(
       return baseMapData;
     }
 
-    const centerRow = 17;
-    const leftCol = 1;
-    const rightCol = 32;
+    const centerRow = worldMap.SHIPYARDS[1].row;
+    const leftCol = worldMap.SHIPYARDS[1].col;
+    const rightCol = worldMap.SHIPYARDS[2].col;
 
     return {
       ...baseMapData,
-      gridSize: 34,
+      gridSize: worldMap.GRID_SIZE,
       islands: WORLD_MAP_TERRITORIES.map((island) => ({
         ...island,
         cells: island.cells?.map((cell) => ({ ...cell })) ?? [],

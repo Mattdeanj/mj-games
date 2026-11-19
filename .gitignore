@@ -6,3 +6,6 @@ data/*.db-wal
 data/*.db
 data/backup-*/
 data/*.json
+tools/world-map/*.npy
+tools/world-map/out.json
+tools/world-map/__pycache__/

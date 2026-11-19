@@ -520,7 +520,7 @@
   }
 
   function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
-    const territoryCost = worldMap.getLandStepCost(unit, fromRow, fromCol, toRow, toCol, state);
+    const territoryCost = !worldMap ? null : worldMap.getLandStepCost(unit, fromRow, fromCol, toRow, toCol, state);
     if (territoryCost !== null) {
       return territoryCost;
     }
@@ -578,7 +578,14 @@
         continue;
       }
 
-      for (const { rowDelta, colDelta, cost } of directions) {
+      const territorySteps = group.length === 1 && worldMap
+        ? worldMap.getTroopLandNeighbors(group[0], current.row, current.col, state).map((cell) => ({
+          rowDelta: cell.row - current.row,
+          colDelta: cell.col - current.col,
+          cost: 1,
+        }))
+        : [];
+      for (const { rowDelta, colDelta, cost } of directions.concat(territorySteps)) {
         const nextRow = current.row + rowDelta;
         const nextCol = current.col + colDelta;
         const stepCost =
