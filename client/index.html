@@ -7051,6 +7051,362 @@
           display: none;
         }
       }
+
+      /* ================= Veteran ranks ================= */
+      .board-grid .unit-veteran .unit-icon {
+        filter: drop-shadow(0 0 1.5px #ffd36b) drop-shadow(0 0 4px rgba(255, 211, 107, 0.55));
+      }
+
+      .board-grid .unit-rank-ace .unit-icon {
+        filter: drop-shadow(0 0 1.5px #fff1b8) drop-shadow(0 0 6px rgba(255, 200, 80, 0.85));
+      }
+
+      .board-grid .vet-pennant {
+        position: absolute;
+        top: 6%;
+        right: 10%;
+        width: calc(var(--tile-size, 64px) * 0.16);
+        height: calc(var(--tile-size, 64px) * 0.11);
+        min-width: 7px;
+        min-height: 5px;
+        background: linear-gradient(180deg, #ffe08a, #d9a531);
+        clip-path: polygon(0 0, 100% 0, 72% 50%, 100% 100%, 0 100%);
+        box-shadow: 0 0 4px rgba(255, 211, 107, 0.7);
+        z-index: 5;
+        pointer-events: none;
+        transform-origin: 0 50%;
+        animation: nw-pennant 2.4s ease-in-out infinite;
+      }
+
+      .board-grid .vet-pennant::before {
+        content: '';
+        position: absolute;
+        left: -1.5px;
+        top: -1px;
+        width: 1.5px;
+        height: 180%;
+        background: #e8e2d0;
+      }
+
+      .board-grid .unit-rank-ace .vet-pennant {
+        background: linear-gradient(180deg, #fff1b8, #ffc94d);
+        box-shadow: 0 0 6px rgba(255, 220, 120, 0.95);
+      }
+
+      .board-grid .unit-rank-ace .vet-pennant::after {
+        content: '★';
+        position: absolute;
+        left: 12%;
+        top: 50%;
+        transform: translateY(-52%);
+        font-size: calc(var(--tile-size, 64px) * 0.085);
+        line-height: 1;
+        color: #8a5a00;
+      }
+
+      @keyframes nw-pennant {
+        0%, 100% { transform: skewY(0deg) scaleX(1); }
+        50% { transform: skewY(-6deg) scaleX(0.9); }
+      }
+
+      /* ================= Last stand ================= */
+      .board-grid .unit-last-stand .unit-icon {
+        animation: nw-last-stand-glow 1.1s ease-in-out infinite;
+      }
+
+      @keyframes nw-last-stand-glow {
+        0%, 100% { filter: drop-shadow(0 0 2px rgba(255, 90, 30, 0.75)) drop-shadow(0 0 5px rgba(255, 60, 20, 0.4)); }
+        50% { filter: drop-shadow(0 0 3px rgba(255, 140, 50, 0.95)) drop-shadow(0 0 9px rgba(255, 70, 20, 0.7)); }
+      }
+
+      .board-grid .last-stand-fire {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+        z-index: 5;
+        pointer-events: none;
+      }
+
+      .board-grid .last-stand-fire i {
+        position: absolute;
+        width: calc(var(--tile-size, 64px) * 0.13);
+        height: calc(var(--tile-size, 64px) * 0.2);
+        border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+        background: radial-gradient(ellipse at 50% 75%, #fff4c0 0, #ffb347 35%, #ff5a1f 62%, rgba(255, 70, 20, 0) 78%);
+        transform-origin: 50% 100%;
+        animation: nw-flame 0.5s ease-in-out infinite alternate;
+      }
+
+      .board-grid .last-stand-fire i:nth-child(1) { left: -10%; top: -0.6em; transform: translate(-50%, -100%); }
+      .board-grid .last-stand-fire i:nth-child(2) { left: 14%; top: 0.1em; animation-delay: 0.17s; transform: translate(-50%, -100%) scale(0.75); }
+      .board-grid .last-stand-fire i:nth-child(3) { left: -28%; top: 0.4em; animation-delay: 0.31s; transform: translate(-50%, -100%) scale(0.6); }
+
+      @keyframes nw-flame {
+        0% { transform: translate(-50%, -100%) scale(0.85, 0.8); opacity: 0.85; }
+        100% { transform: translate(-50%, -100%) scale(1.05, 1.2); opacity: 1; }
+      }
+
+      .travel-last-stand .travel-body .unit-icon {
+        filter: drop-shadow(0 0 3px rgba(255, 110, 40, 0.95)) brightness(0.85);
+      }
+
+      .critical-vignette {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        pointer-events: none;
+        box-shadow: inset 0 0 50px 8px rgba(220, 30, 20, 0.55);
+        opacity: 0;
+        display: none;
+      }
+
+      body.carrier-critical .critical-vignette {
+        display: block;
+        animation: nw-critical-pulse 1.6s ease-in-out infinite;
+      }
+
+      @keyframes nw-critical-pulse {
+        0%, 100% { opacity: 0.35; }
+        50% { opacity: 1; }
+      }
+
+      /* ================= Dice tray ================= */
+      .dice-tray {
+        position: fixed;
+        z-index: 1160;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 12px;
+        border-radius: 14px;
+        background: rgba(7, 20, 34, 0.96);
+        border: 1px solid rgba(236, 217, 164, 0.35);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+        max-width: calc(100vw - 16px);
+      }
+
+      .dice-tray.dice-in {
+        animation: nw-tray-in 0.22s ease-out both;
+      }
+
+      .dice-tray.dice-out {
+        animation: nw-tray-out 0.32s ease-in both;
+      }
+
+      @keyframes nw-tray-in {
+        from { transform: translateY(-8px); opacity: 0; }
+        to { transform: none; opacity: 1; }
+      }
+
+      @keyframes nw-tray-out {
+        to { transform: translateY(-6px); opacity: 0; }
+      }
+
+      .dice-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dice-who {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        min-width: 52px;
+      }
+
+      .dice-unit {
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+      }
+
+      .dice-arrow {
+        color: #ff8a7e;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .dice-enemy .dice-arrow {
+        color: #ffb36b;
+      }
+
+      .dice-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        max-width: 230px;
+      }
+
+      .die {
+        position: relative;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: linear-gradient(145deg, #f4efe2, #c9c0aa);
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 2px 4px rgba(0, 0, 0, 0.4);
+        animation: nw-die-roll 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+        animation-delay: calc(var(--i, 0) * 90ms);
+      }
+
+      .die b {
+        position: absolute;
+        inset: 5px;
+        border-radius: 50%;
+        opacity: 0;
+        animation: nw-die-face 0.25s ease-out both;
+        animation-delay: calc(var(--i, 0) * 90ms + 420ms);
+      }
+
+      /* Hit: a lit bullseye. Miss: a faded splash ring. */
+      .die-hit b {
+        background: radial-gradient(circle, #fff1b8 0 18%, #ff5a1f 20% 38%, transparent 40% 52%, #ff5a1f 54% 68%, transparent 70%);
+      }
+
+      .die-hit {
+        animation-name: nw-die-roll, nw-die-glow;
+        animation-duration: 0.5s, 0.6s;
+        animation-delay: calc(var(--i, 0) * 90ms), calc(var(--i, 0) * 90ms + 450ms);
+        animation-fill-mode: both, forwards;
+      }
+
+      .die-miss b {
+        inset: 6px;
+        border: 2px solid rgba(70, 120, 160, 0.75);
+        background: radial-gradient(circle, rgba(120, 170, 210, 0.6) 0 22%, transparent 26%);
+      }
+
+      .die-miss {
+        animation-name: nw-die-roll, nw-die-fade;
+        animation-duration: 0.5s, 0.4s;
+        animation-delay: calc(var(--i, 0) * 90ms), calc(var(--i, 0) * 90ms + 480ms);
+        animation-fill-mode: both, forwards;
+      }
+
+      @keyframes nw-die-roll {
+        0% { transform: translateY(-14px) rotate(-200deg) scale(0.6); opacity: 0; }
+        60% { transform: translateY(2px) rotate(15deg) scale(1.05); opacity: 1; }
+        100% { transform: none; opacity: 1; }
+      }
+
+      @keyframes nw-die-face {
+        from { opacity: 0; transform: scale(0.4); }
+        to { opacity: 1; transform: none; }
+      }
+
+      @keyframes nw-die-glow {
+        to { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 0 0 2px #ffb347, 0 0 12px rgba(255, 140, 50, 0.85); }
+      }
+
+      @keyframes nw-die-fade {
+        to { opacity: 0.45; filter: grayscale(0.6); }
+      }
+
+      .dice-count {
+        font-size: 12px;
+        color: #93a7bb;
+        white-space: nowrap;
+      }
+
+      .dice-count b {
+        color: #fff;
+        font-size: 15px;
+      }
+
+      .dice-counter .dice-count b {
+        color: #ffb19f;
+      }
+
+      /* ================= Danger preview on move tiles ================= */
+      .board-grid .tile.move-danger::after {
+        content: '';
+        position: absolute;
+        inset: 2px;
+        border-radius: inherit;
+        pointer-events: none;
+        z-index: 3;
+        background: repeating-linear-gradient(135deg, rgba(255, 70, 50, 0.1) 0 3px, transparent 3px 9px);
+        box-shadow: inset 0 0 0 1px rgba(255, 90, 70, 0.4);
+      }
+
+      .board-grid .tile.move-danger.danger-2::after {
+        background: repeating-linear-gradient(135deg, rgba(255, 60, 40, 0.26) 0 4px, transparent 4px 8px);
+        box-shadow: inset 0 0 0 2px rgba(255, 80, 60, 0.75);
+      }
+
+      .board-grid .tile.move-danger.danger-3::after {
+        background: repeating-linear-gradient(135deg, rgba(255, 40, 30, 0.36) 0 5px, transparent 5px 8px);
+        box-shadow: inset 0 0 0 2px rgba(255, 60, 50, 0.95);
+      }
+
+      .board-grid .danger-badge {
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        z-index: 6;
+        min-width: 14px;
+        height: 14px;
+        padding: 0 3px;
+        border-radius: 7px;
+        background: #d8352a;
+        color: #fff;
+        font: 800 9px/14px var(--font-ui, system-ui);
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        pointer-events: none;
+      }
+
+      .board-grid .threat-source {
+        animation: nw-threat-source 0.7s ease-in-out infinite alternate;
+        z-index: 7;
+      }
+
+      @keyframes nw-threat-source {
+        from { filter: drop-shadow(0 0 2px rgba(255, 60, 40, 0.9)); }
+        to { filter: drop-shadow(0 0 3px #ff3b2a) drop-shadow(0 0 10px rgba(255, 40, 30, 0.9)); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .board-grid .vet-pennant,
+        .board-grid .unit-last-stand .unit-icon,
+        .board-grid .last-stand-fire i,
+        .die,
+        .die b {
+          animation: none;
+        }
+        .die b { opacity: 1; }
+      }
+
+      /* Long-pressing a unit must not trigger the phone's image preview / drag. */
+      .board-grid,
+      .board-grid * {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      .board-grid img {
+        -webkit-user-drag: none;
+        pointer-events: none;
+      }
+
+      .ping-menu .ping-head {
+        padding: 4px 8px 6px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #ecd9a4;
+        border-bottom: 1px solid rgba(236, 217, 164, 0.2);
+        margin-bottom: 4px;
+        grid-column: 1 / -1;
+        text-align: center;
+      }
+
+      .board-grid .team-ping.ping-on-unit .team-ping-ring {
+        border-style: dashed;
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -16614,6 +16970,11 @@
           if (!reduceMotion) {
             drawTravelTrail(points, kind, duration, easing);
             startWakeTrail(travelSprite, kind, duration);
+            if (isLastStandUnit(currentGameState?.units.find((unit) => unit.id === moveEffect.unitId))) {
+              // Crippled: it limps along burning, trailing black smoke.
+              travelSprite.classList.add('travel-last-stand');
+              startProjectileTrail(travelSprite, 'smoke', 0, duration);
+            }
             const start = points[0];
             const end = points[points.length - 1];
             if (kind === 'ship' || kind === 'sub') {
@@ -17176,6 +17537,7 @@
       }
 
       function spawnCombatAftermathFx(previousState, nextState) {
+        showDiceTray(previousState, nextState);
         if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
         const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
         const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
@@ -18226,7 +18588,9 @@
       }
 
       function addTeamPing(ping) {
-        teamPings = teamPings.filter((entry) => !(entry.row === ping.row && entry.col === ping.col && entry.player === ping.player));
+        teamPings = teamPings.filter((entry) => entry.player !== ping.player || (ping.unitId
+          ? entry.unitId !== ping.unitId
+          : entry.unitId || entry.row !== ping.row || entry.col !== ping.col));
         teamPings.push({ ...ping, at: Date.now() });
         if (currentGameState) applyTeamPings(currentGameState);
         window.setTimeout(() => {
@@ -18235,12 +18599,12 @@
         }, PING_LIFETIME_MS + 50);
       }
 
-      function sendTeamPing(kind, row, col) {
+      function sendTeamPing(kind, row, col, unitId = null) {
         const state = currentGameState;
         if (!state || !PING_KINDS[kind]) return;
-        const ping = { kind, row, col, player: getPingSender(state) };
+        const ping = { kind, row, col, unitId: unitId || undefined, player: getPingSender(state) };
         addTeamPing(ping);
-        if (!isLocalMode()) ensureSocket().emit('team_ping', { kind, row, col });
+        if (!isLocalMode()) ensureSocket().emit('team_ping', { kind, row, col, unitId: unitId || undefined });
         if (navigator.vibrate) navigator.vibrate(15);
       }
 
@@ -18250,20 +18614,44 @@
         const now = Date.now();
         teamPings = teamPings.filter((entry) => now - entry.at < PING_LIFETIME_MS);
         const lookup = getBoardTileLookup();
+        // Pings on a unit follow it; if that unit is gone, so is the ping.
+        teamPings = teamPings.filter((entry) => !entry.unitId || state.units.some((unit) => unit.id === entry.unitId));
         teamPings.forEach((ping) => {
-          const tile = lookup.get(getTileKey(ping.row, ping.col));
+          const unit = ping.unitId ? state.units.find((candidate) => candidate.id === ping.unitId) : null;
+          const tile = lookup.get(unit ? getTileKey(unit.row, unit.col) : getTileKey(ping.row, ping.col));
           if (!tile) return;
           const marker = document.createElement('div');
-          marker.className = `team-ping ping-${ping.kind} ${getTeamClass(ping.player)}`;
+          marker.className = `team-ping ping-${ping.kind} ${getTeamClass(ping.player)}${unit ? ' ping-on-unit' : ''}`;
           marker.style.animationDelay = `${-(now - ping.at)}ms`;
           marker.innerHTML = `<span class="team-ping-ring"></span><span class="team-ping-icon">${PING_KINDS[ping.kind].icon}</span>`;
-          marker.title = `${getTeamName(ping.player)}: ${PING_KINDS[ping.kind].label}`;
+          marker.title = `${getTeamName(ping.player)}: ${PING_KINDS[ping.kind].label}${unit ? ` · ${describePingUnit(unit)}` : ''}`;
           tile.append(marker);
         });
       }
 
-      function openPingMenu(row, col, clientX, clientY) {
-        pingMenuTile = { row, col };
+      function describePingUnit(unit) {
+        const label = UNIT_LABELS[unit.type] || unit.type;
+        return unit.name ? `${NavalExtras.formatShipName(unit)} (${label})` : label;
+      }
+
+      /** The unit a press landed on, or the most relevant unit on that tile. */
+      function getPingUnitAt(state, row, col, element) {
+        const pressed = element?.closest?.('[data-unit-id]')?.dataset.unitId;
+        const viewers = getVisibilityPerspectivePlayers(state);
+        const visible = state.units.filter((unit) => unit.row === row && unit.col === col &&
+          !unit.dockedOnCarrierId && !unit.transportedByUnitId && isUnitVisibleToPlayers(state, unit, viewers) &&
+          !['dock', 'tower', 'mine', 'iceberg', 'flag_bridge'].includes(unit.type));
+        return visible.find((unit) => unit.id === pressed) ||
+          visible.find((unit) => isEnemyOfViewer(state, unit)) ||
+          visible[0] || null;
+      }
+
+      function openPingMenu(row, col, clientX, clientY, element = null) {
+        const unit = currentGameState ? getPingUnitAt(currentGameState, row, col, element) : null;
+        pingMenuTile = { row, col, unitId: unit?.id || null };
+        const head = pingMenu.querySelector('.ping-head') || pingMenu.insertBefore(document.createElement('div'), pingMenu.firstChild);
+        head.className = 'ping-head';
+        head.textContent = unit ? `On ${describePingUnit(unit)} · follows it` : `On square ${formatBoardCoordinateLabel(row, col)}`;
         pingMenu.classList.remove('hidden');
         const rect = pingMenu.getBoundingClientRect();
         pingMenu.style.left = `${Math.round(Math.min(Math.max(8, clientX - rect.width / 2), window.innerWidth - rect.width - 8))}px`;
@@ -18280,7 +18668,7 @@
         if (!button) return;
         const tile = pingMenuTile;
         closePingMenu();
-        if (button.dataset.ping && tile) sendTeamPing(button.dataset.ping, tile.row, tile.col);
+        if (button.dataset.ping && tile) sendTeamPing(button.dataset.ping, tile.row, tile.col, tile.unitId);
       });
 
       document.addEventListener('pointerdown', (event) => {
@@ -18297,12 +18685,13 @@
         const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
         if (!tile) return;
         const start = { x: event.clientX, y: event.clientY };
+        const pressedElement = event.target;
         longPress = {
           start,
           timer: window.setTimeout(() => {
             suppressNextBoardClick = true;
             longPress = null;
-            openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), start.x, start.y);
+            openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), start.x, start.y, pressedElement);
           }, 520),
         };
       });
@@ -18321,11 +18710,12 @@
         }
       }, true);
       boardGrid?.addEventListener('contextmenu', (event) => {
+        // Never show the phone's own image/link menu on the board.
+        event.preventDefault();
         if (!currentGameState || !hasHumanAlly(currentGameState)) return;
         const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
         if (!tile) return;
-        event.preventDefault();
-        openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), event.clientX, event.clientY);
+        openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), event.clientX, event.clientY, event.target);
       });
 
       function handleIncomingTeamPing(payload) {
@@ -18333,8 +18723,9 @@
         if (!state || !payload || !PING_KINDS[payload.kind]) return;
         if (payload.player === localPlayerNumber) return;
         if (!areOwnersAllied(state, payload.player, localPlayerNumber)) return;
-        addTeamPing({ kind: payload.kind, row: payload.row, col: payload.col, player: payload.player });
-        showToast(`${currentPlayerNames?.[payload.player] || getTeamName(payload.player)}: ${PING_KINDS[payload.kind].label} (${formatBoardCoordinateLabel(payload.row, payload.col)})`);
+        const unit = payload.unitId ? state.units.find((candidate) => candidate.id === payload.unitId) : null;
+        addTeamPing({ kind: payload.kind, row: payload.row, col: payload.col, unitId: unit?.id, player: payload.player });
+        showToast(`${currentPlayerNames?.[payload.player] || getTeamName(payload.player)}: ${PING_KINDS[payload.kind].label} (${unit ? describePingUnit(unit) : formatBoardCoordinateLabel(payload.row, payload.col)})`);
         if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
       }
 
@@ -18728,6 +19119,284 @@
 
         return handled;
       }
+      /* ================================================================
+       * Engagement: veteran ranks, visible dice, last stands and danger
+       * preview on move tiles.
+       * ================================================================ */
+
+      /* ---------- Veteran ranks ----------
+       * 3+ kills: gold trim and a pennant. 6+ kills: an ace pennant with a star.
+       * Purely cosmetic.
+       */
+      const VETERAN_KILLS = 3;
+      const ACE_KILLS = 6;
+
+      function getVeteranRank(unit) {
+        const kills = unit?.kills || 0;
+        if (kills >= ACE_KILLS) return 'ace';
+        if (kills >= VETERAN_KILLS) return 'veteran';
+        return null;
+      }
+
+      function decorateVeterans(state) {
+        if (!boardGrid) return;
+        const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+        boardGrid.querySelectorAll('.unit-chip[data-unit-id], .unit-chip-mini[data-unit-id]').forEach((chip) => {
+          const rank = getVeteranRank(byId.get(chip.dataset.unitId));
+          if (!rank) return;
+          chip.classList.add('unit-veteran', `unit-rank-${rank}`);
+          if (!chip.querySelector('.vet-pennant')) {
+            const pennant = document.createElement('span');
+            pennant.className = 'vet-pennant';
+            pennant.setAttribute('aria-hidden', 'true');
+            chip.append(pennant);
+          }
+        });
+      }
+
+      /* ---------- Last stand ----------
+       * Units down to their last hit point burn harder; ships trail smoke when they
+       * move. If your carrier is on 1 HP, the screen edge pulses red on your turn.
+       */
+      function isLastStandUnit(unit) {
+        return Boolean(unit && unit.maxHp > 1 && unit.hp === 1 &&
+          !['mine', 'iceberg', 'flag_bridge', 'dock', 'tower'].includes(unit.type));
+      }
+
+      const criticalVignette = document.createElement('div');
+      criticalVignette.className = 'critical-vignette';
+      criticalVignette.setAttribute('aria-hidden', 'true');
+      document.body.append(criticalVignette);
+
+      function applyLastStand(state) {
+        if (!boardGrid) return;
+        const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+        boardGrid.querySelectorAll('.unit-chip[data-unit-id]').forEach((chip) => {
+          if (!isLastStandUnit(byId.get(chip.dataset.unitId))) return;
+          chip.classList.add('unit-last-stand');
+          if (!chip.querySelector('.last-stand-fire')) {
+            const fire = document.createElement('span');
+            fire.className = 'last-stand-fire';
+            fire.setAttribute('aria-hidden', 'true');
+            fire.innerHTML = '<i></i><i></i><i></i>';
+            chip.append(fire);
+          }
+        });
+
+        const myTurn = canInteract(state);
+        const controlled = new Set(getControlledPlayerNumbers());
+        const carrierCritical = myTurn && state.units.some((unit) =>
+          unit.type === 'carrier' && unit.hp === 1 && controlled.has(unit.owner) && unit.owner === state.activePlayer);
+        document.body.classList.toggle('carrier-critical', carrierCritical && !prefersReducedMotion());
+      }
+
+      /* ---------- Visible dice ----------
+       * After an attack resolves, a dice tray shows each die landing: hits light up,
+       * misses fade. Return fire gets its own row.
+       */
+      const diceTray = document.createElement('div');
+      diceTray.className = 'dice-tray hidden';
+      diceTray.setAttribute('aria-live', 'polite');
+      document.body.append(diceTray);
+      let diceTrayTimer = null;
+
+      function parseAttackRolls(lines) {
+        const batches = [];
+        let current = null;
+        const start = (header) => {
+          current = { header, attackerType: null, attackerOwner: null, targetType: null, targetOwner: null, rolls: [], counter: [] };
+          batches.push(current);
+        };
+        lines.forEach((line) => {
+          const attackMatch = line.match(/^Player (\S+) attacks Player (\S+) (\S+) with/);
+          if (attackMatch) {
+            start(line);
+            current.attackerOwner = attackMatch[1];
+            current.targetOwner = attackMatch[2];
+            current.targetType = attackMatch[3];
+            return;
+          }
+          const towerRoll = /^Tower attack roll \d+: (hit|miss)/.exec(line);
+          if (towerRoll) {
+            if (!current || current.attackerType !== 'tower') {
+              start(line);
+              current.attackerType = 'tower';
+            }
+            current.rolls.push(towerRoll[1] === 'hit');
+            return;
+          }
+          const roll = /^(?:Attack roll \d+|Primary die|Splash die \d+): (hit|miss)/.exec(line);
+          if (roll) {
+            if (!current) start(line);
+            current.rolls.push(roll[1] === 'hit');
+            return;
+          }
+          const counter = /^Counterattack roll: (hit|miss)/.exec(line);
+          if (counter && current) {
+            current.counter.push(counter[1] === 'hit');
+            return;
+          }
+          const who = /^Player (\S+) (\w+) (?:attacked|hit) Player (\S+) (\w+)/.exec(line);
+          if (who && current && !current.attackerType) {
+            current.attackerOwner = who[1];
+            current.attackerType = who[2];
+            if (!current.targetType) {
+              current.targetOwner = who[3];
+              current.targetType = who[4];
+            }
+          }
+        });
+        return batches.filter((batch) => batch.rolls.length > 0);
+      }
+
+      function renderDiceIcon(type, owner) {
+        if (!type) return '';
+        const ownerNumber = Number(owner);
+        const path = getUnitIconPath(type, Number.isFinite(ownerNumber) ? ownerNumber : owner);
+        return path ? `<img class="dice-unit" src="${path}" alt="${UNIT_LABELS[type] || type}" />` : '';
+      }
+
+      function renderDiceRow(results, offset = 0) {
+        return results.map((hit, index) => `<span class="die ${hit ? 'die-hit' : 'die-miss'}" style="--i:${index + offset}"><b></b></span>`).join('');
+      }
+
+      function showDiceTray(previousState, nextState) {
+        if (!previousState || !nextState) return;
+        const newLines = (nextState.log || []).slice((previousState.log || []).length);
+        if (!newLines.length) return;
+        const batches = parseAttackRolls(newLines);
+        if (!batches.length) return;
+        const batch = batches[batches.length - 1];
+        const hits = batch.rolls.filter(Boolean).length;
+        const viewers = getVisibilityPerspectivePlayers(nextState);
+        const mine = viewers.some((player) => String(player) === String(batch.attackerOwner));
+        diceTray.innerHTML = `
+          <div class="dice-line">
+            <span class="dice-who ${mine ? 'dice-mine' : 'dice-enemy'}">${renderDiceIcon(batch.attackerType, batch.attackerOwner)}<span class="dice-arrow">→</span>${renderDiceIcon(batch.targetType, batch.targetOwner)}</span>
+            <span class="dice-row">${renderDiceRow(batch.rolls)}</span>
+            <span class="dice-count"><b>${hits}</b>/${batch.rolls.length}</span>
+          </div>
+          ${batch.counter.length ? `<div class="dice-line dice-counter">
+            <span class="dice-who">${renderDiceIcon(batch.targetType, batch.targetOwner)}<span class="dice-arrow">↩</span></span>
+            <span class="dice-row">${renderDiceRow(batch.counter, batch.rolls.length)}</span>
+            <span class="dice-count"><b>${batch.counter.filter(Boolean).length}</b>/${batch.counter.length}</span>
+          </div>` : ''}`;
+        diceTray.classList.remove('hidden', 'dice-out');
+        // Restart the tumble animation.
+        void diceTray.offsetWidth;
+        diceTray.classList.add('dice-in');
+        positionDiceTray();
+        window.clearTimeout(diceTrayTimer);
+        const settle = 550 + (batch.rolls.length + batch.counter.length) * 90;
+        diceTrayTimer = window.setTimeout(() => {
+          diceTray.classList.add('dice-out');
+          diceTrayTimer = window.setTimeout(() => diceTray.classList.add('hidden'), 350);
+        }, settle + 1500);
+      }
+
+      function positionDiceTray() {
+        const rect = boardGrid?.getBoundingClientRect();
+        const shellRect = boardGrid?.parentElement?.getBoundingClientRect();
+        const width = diceTray.getBoundingClientRect().width;
+        if (!rect) return;
+        // Just inside the top of the visible board, clear of the score banners.
+        const top = Math.min(window.innerHeight - 120, Math.max(8, rect.top, shellRect?.top || 0) + 10);
+        diceTray.style.top = `${Math.round(top)}px`;
+        diceTray.style.left = `${Math.round(Math.max(8, rect.left + rect.width / 2 - width / 2))}px`;
+      }
+
+      /* ---------- Danger preview on move tiles ----------
+       * Each tile you could move to shows how many visible enemies could hit you
+       * there next turn. Pressing (or hovering) a tile lights up those enemies.
+       */
+      let dangerCache = { state: null, viewerKey: '', zones: [] };
+
+      function getEnemyThreatZones(state) {
+        const viewers = getVisibilityPerspectivePlayers(state);
+        const viewerKey = viewers.join(',');
+        if (dangerCache.state === state && dangerCache.viewerKey === viewerKey) return dangerCache.zones;
+        const zones = state.units
+          .filter((unit) => isEnemyOfViewer(state, unit) && isUnitVisibleToPlayers(state, unit, viewers) && canUnitThreaten(unit, state))
+          .map((unit) => ({ unit, threat: getUnitThreatZone(unit, state).threat }));
+        dangerCache = { state, viewerKey, zones };
+        return zones;
+      }
+
+      function getThreatsAgainst(state, mover, row, col) {
+        const key = getTileKey(row, col);
+        const moved = { ...mover, row, col };
+        return getEnemyThreatZones(state)
+          .filter(({ unit, threat }) => {
+            if (!threat.has(key)) return false;
+            try {
+              return getUnitAttackDice(unit, moved, state) > 0;
+            } catch (error) {
+              return true;
+            }
+          })
+          .map(({ unit }) => unit);
+      }
+
+      function applyDangerPreview(state) {
+        if (!boardGrid) return;
+        boardGrid.querySelectorAll('.danger-badge').forEach((badge) => badge.remove());
+        boardGrid.querySelectorAll('.move-danger').forEach((tile) => tile.classList.remove('move-danger', 'danger-1', 'danger-2', 'danger-3'));
+        const mover = getSelectedUnit(state);
+        if (!mover || !canInteract(state)) return;
+        const moveTiles = boardGrid.querySelectorAll('.tile.move-target[data-tile-row]');
+        if (!moveTiles.length) return;
+        moveTiles.forEach((tile) => {
+          const row = Number(tile.dataset.tileRow);
+          const col = Number(tile.dataset.tileCol);
+          const count = getThreatsAgainst(state, mover, row, col).length;
+          if (!count) return;
+          tile.classList.add('move-danger', `danger-${Math.min(3, count)}`);
+          const badge = document.createElement('span');
+          badge.className = 'danger-badge';
+          badge.textContent = count;
+          badge.title = `${count} enemy unit${count === 1 ? '' : 's'} could hit you here next turn`;
+          tile.append(badge);
+        });
+      }
+
+      function highlightThreatSources(row, col) {
+        clearThreatSources();
+        const state = currentGameState;
+        const mover = state && getSelectedUnit(state);
+        if (!mover) return;
+        getThreatsAgainst(state, mover, row, col).forEach((unit) => {
+          boardGrid?.querySelectorAll(`[data-unit-id="${CSS.escape(unit.id)}"]`).forEach((element) => element.classList.add('threat-source'));
+        });
+      }
+
+      function clearThreatSources() {
+        boardGrid?.querySelectorAll('.threat-source').forEach((element) => element.classList.remove('threat-source'));
+      }
+
+      boardGrid?.addEventListener('pointerover', (event) => {
+        const tile = event.target instanceof Element ? event.target.closest('.tile.move-danger') : null;
+        if (!tile) {
+          if (event.pointerType === 'mouse') clearThreatSources();
+          return;
+        }
+        if (event.pointerType === 'mouse') highlightThreatSources(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
+      });
+      boardGrid?.addEventListener('pointerdown', (event) => {
+        const tile = event.target instanceof Element ? event.target.closest('.tile.move-danger') : null;
+        if (tile) highlightThreatSources(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => {
+        boardGrid?.addEventListener(type, (event) => {
+          if (type === 'pointerleave' || event.pointerType !== 'mouse') window.setTimeout(clearThreatSources, type === 'pointerup' ? 250 : 0);
+        });
+      });
+
+      /** Called after each board render. */
+      function applyEngagementLayers(state) {
+        decorateVeterans(state);
+        applyLastStand(state);
+        applyDangerPreview(state);
+      }
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
       function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
         const frames = [];
@@ -19104,7 +19773,7 @@
       function startProjectileTrail(sprite, type, startDelay, duration) {
         if (!boardGrid || prefersReducedMotion()) return;
         const size = currentBoardTileSize || 64;
-        const spacing = type === 'torpedo' ? Math.max(5, size * 0.09) : Math.max(6, size * 0.12);
+        const spacing = type === 'torpedo' ? Math.max(5, size * 0.09) : type === 'smoke' ? Math.max(8, size * 0.18) : Math.max(6, size * 0.12);
         let last = null;
         let begin = null;
         const step = (now) => {
@@ -19119,7 +19788,12 @@
               return;
             }
             if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= spacing) {
-              if (type === 'torpedo') {
+              if (type === 'smoke') {
+                spawnFx('fx-smoke fx-smoke-dark fx-smoke-trail', point.x, point.y, {
+                  life: 1700,
+                  vars: { '--dx': `${(Math.random() - 0.5) * size * 0.15}px`, '--dy': `${-size * 0.25}px`, '--s': `${0.45 + Math.random() * 0.25}` },
+                });
+              } else if (type === 'torpedo') {
                 spawnFx('fx-torp-bubble', point.x + (Math.random() - 0.5) * 4, point.y + (Math.random() - 0.5) * 4, {
                   life: 1500,
                   vars: { '--b': `${2 + Math.random() * 3}px` },
@@ -23723,7 +24397,6 @@
           unit.hp > 0 &&
           !unit.dockedOnCarrierId &&
           !unit.transportedByUnitId &&
-          (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
           canUnitInitiateManualAttack(unit));
       }
 
@@ -26778,6 +27451,7 @@
         applyTeamPings(state);
         applyOilSlicks(state);
         decorateUnitNames(state);
+        applyEngagementLayers(state);
         if (!isWorldMap) maybeShowPinchHint();
         if (armedAttackTargetId) {
           refreshArmedAttackPreview(state);

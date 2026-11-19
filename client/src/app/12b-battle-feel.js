@@ -135,7 +135,9 @@ function getPingSender(state) {
 }
 
 function addTeamPing(ping) {
-  teamPings = teamPings.filter((entry) => !(entry.row === ping.row && entry.col === ping.col && entry.player === ping.player));
+  teamPings = teamPings.filter((entry) => entry.player !== ping.player || (ping.unitId
+    ? entry.unitId !== ping.unitId
+    : entry.unitId || entry.row !== ping.row || entry.col !== ping.col));
   teamPings.push({ ...ping, at: Date.now() });
   if (currentGameState) applyTeamPings(currentGameState);
   window.setTimeout(() => {
@@ -144,12 +146,12 @@ function addTeamPing(ping) {
   }, PING_LIFETIME_MS + 50);
 }
 
-function sendTeamPing(kind, row, col) {
+function sendTeamPing(kind, row, col, unitId = null) {
   const state = currentGameState;
   if (!state || !PING_KINDS[kind]) return;
-  const ping = { kind, row, col, player: getPingSender(state) };
+  const ping = { kind, row, col, unitId: unitId || undefined, player: getPingSender(state) };
   addTeamPing(ping);
-  if (!isLocalMode()) ensureSocket().emit('team_ping', { kind, row, col });
+  if (!isLocalMode()) ensureSocket().emit('team_ping', { kind, row, col, unitId: unitId || undefined });
   if (navigator.vibrate) navigator.vibrate(15);
 }
 
@@ -159,20 +161,44 @@ function applyTeamPings(state) {
   const now = Date.now();
   teamPings = teamPings.filter((entry) => now - entry.at < PING_LIFETIME_MS);
   const lookup = getBoardTileLookup();
+  // Pings on a unit follow it; if that unit is gone, so is the ping.
+  teamPings = teamPings.filter((entry) => !entry.unitId || state.units.some((unit) => unit.id === entry.unitId));
   teamPings.forEach((ping) => {
-    const tile = lookup.get(getTileKey(ping.row, ping.col));
+    const unit = ping.unitId ? state.units.find((candidate) => candidate.id === ping.unitId) : null;
+    const tile = lookup.get(unit ? getTileKey(unit.row, unit.col) : getTileKey(ping.row, ping.col));
     if (!tile) return;
     const marker = document.createElement('div');
-    marker.className = `team-ping ping-${ping.kind} ${getTeamClass(ping.player)}`;
+    marker.className = `team-ping ping-${ping.kind} ${getTeamClass(ping.player)}${unit ? ' ping-on-unit' : ''}`;
     marker.style.animationDelay = `${-(now - ping.at)}ms`;
     marker.innerHTML = `<span class="team-ping-ring"></span><span class="team-ping-icon">${PING_KINDS[ping.kind].icon}</span>`;
-    marker.title = `${getTeamName(ping.player)}: ${PING_KINDS[ping.kind].label}`;
+    marker.title = `${getTeamName(ping.player)}: ${PING_KINDS[ping.kind].label}${unit ? ` · ${describePingUnit(unit)}` : ''}`;
     tile.append(marker);
   });
 }
 
-function openPingMenu(row, col, clientX, clientY) {
-  pingMenuTile = { row, col };
+function describePingUnit(unit) {
+  const label = UNIT_LABELS[unit.type] || unit.type;
+  return unit.name ? `${NavalExtras.formatShipName(unit)} (${label})` : label;
+}
+
+/** The unit a press landed on, or the most relevant unit on that tile. */
+function getPingUnitAt(state, row, col, element) {
+  const pressed = element?.closest?.('[data-unit-id]')?.dataset.unitId;
+  const viewers = getVisibilityPerspectivePlayers(state);
+  const visible = state.units.filter((unit) => unit.row === row && unit.col === col &&
+    !unit.dockedOnCarrierId && !unit.transportedByUnitId && isUnitVisibleToPlayers(state, unit, viewers) &&
+    !['dock', 'tower', 'mine', 'iceberg', 'flag_bridge'].includes(unit.type));
+  return visible.find((unit) => unit.id === pressed) ||
+    visible.find((unit) => isEnemyOfViewer(state, unit)) ||
+    visible[0] || null;
+}
+
+function openPingMenu(row, col, clientX, clientY, element = null) {
+  const unit = currentGameState ? getPingUnitAt(currentGameState, row, col, element) : null;
+  pingMenuTile = { row, col, unitId: unit?.id || null };
+  const head = pingMenu.querySelector('.ping-head') || pingMenu.insertBefore(document.createElement('div'), pingMenu.firstChild);
+  head.className = 'ping-head';
+  head.textContent = unit ? `On ${describePingUnit(unit)} · follows it` : `On square ${formatBoardCoordinateLabel(row, col)}`;
   pingMenu.classList.remove('hidden');
   const rect = pingMenu.getBoundingClientRect();
   pingMenu.style.left = `${Math.round(Math.min(Math.max(8, clientX - rect.width / 2), window.innerWidth - rect.width - 8))}px`;
@@ -189,7 +215,7 @@ pingMenu.addEventListener('click', (event) => {
   if (!button) return;
   const tile = pingMenuTile;
   closePingMenu();
-  if (button.dataset.ping && tile) sendTeamPing(button.dataset.ping, tile.row, tile.col);
+  if (button.dataset.ping && tile) sendTeamPing(button.dataset.ping, tile.row, tile.col, tile.unitId);
 });
 
 document.addEventListener('pointerdown', (event) => {
@@ -206,12 +232,13 @@ boardGrid?.addEventListener('pointerdown', (event) => {
   const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
   if (!tile) return;
   const start = { x: event.clientX, y: event.clientY };
+  const pressedElement = event.target;
   longPress = {
     start,
     timer: window.setTimeout(() => {
       suppressNextBoardClick = true;
       longPress = null;
-      openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), start.x, start.y);
+      openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), start.x, start.y, pressedElement);
     }, 520),
   };
 });
@@ -230,11 +257,12 @@ boardGrid?.addEventListener('click', (event) => {
   }
 }, true);
 boardGrid?.addEventListener('contextmenu', (event) => {
+  // Never show the phone's own image/link menu on the board.
+  event.preventDefault();
   if (!currentGameState || !hasHumanAlly(currentGameState)) return;
   const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
   if (!tile) return;
-  event.preventDefault();
-  openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), event.clientX, event.clientY);
+  openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), event.clientX, event.clientY, event.target);
 });
 
 function handleIncomingTeamPing(payload) {
@@ -242,8 +270,9 @@ function handleIncomingTeamPing(payload) {
   if (!state || !payload || !PING_KINDS[payload.kind]) return;
   if (payload.player === localPlayerNumber) return;
   if (!areOwnersAllied(state, payload.player, localPlayerNumber)) return;
-  addTeamPing({ kind: payload.kind, row: payload.row, col: payload.col, player: payload.player });
-  showToast(`${currentPlayerNames?.[payload.player] || getTeamName(payload.player)}: ${PING_KINDS[payload.kind].label} (${formatBoardCoordinateLabel(payload.row, payload.col)})`);
+  const unit = payload.unitId ? state.units.find((candidate) => candidate.id === payload.unitId) : null;
+  addTeamPing({ kind: payload.kind, row: payload.row, col: payload.col, unitId: unit?.id, player: payload.player });
+  showToast(`${currentPlayerNames?.[payload.player] || getTeamName(payload.player)}: ${PING_KINDS[payload.kind].label} (${unit ? describePingUnit(unit) : formatBoardCoordinateLabel(payload.row, payload.col)})`);
   if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
 }
 

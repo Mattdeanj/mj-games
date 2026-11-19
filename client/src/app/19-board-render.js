@@ -758,6 +758,7 @@ function renderBoard(state) {
   applyTeamPings(state);
   applyOilSlicks(state);
   decorateUnitNames(state);
+  applyEngagementLayers(state);
   if (!isWorldMap) maybeShowPinchHint();
   if (armedAttackTargetId) {
     refreshArmedAttackPreview(state);

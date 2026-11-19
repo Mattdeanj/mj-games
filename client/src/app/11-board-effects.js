@@ -491,6 +491,11 @@ function triggerUnitTravelAnimations(moveEffects) {
     if (!reduceMotion) {
       drawTravelTrail(points, kind, duration, easing);
       startWakeTrail(travelSprite, kind, duration);
+      if (isLastStandUnit(currentGameState?.units.find((unit) => unit.id === moveEffect.unitId))) {
+        // Crippled: it limps along burning, trailing black smoke.
+        travelSprite.classList.add('travel-last-stand');
+        startProjectileTrail(travelSprite, 'smoke', 0, duration);
+      }
       const start = points[0];
       const end = points[points.length - 1];
       if (kind === 'ship' || kind === 'sub') {

@@ -52,7 +52,7 @@ function playWeaponCam(startPoint, endPoint, flightMs) {
 function startProjectileTrail(sprite, type, startDelay, duration) {
   if (!boardGrid || prefersReducedMotion()) return;
   const size = currentBoardTileSize || 64;
-  const spacing = type === 'torpedo' ? Math.max(5, size * 0.09) : Math.max(6, size * 0.12);
+  const spacing = type === 'torpedo' ? Math.max(5, size * 0.09) : type === 'smoke' ? Math.max(8, size * 0.18) : Math.max(6, size * 0.12);
   let last = null;
   let begin = null;
   const step = (now) => {
@@ -67,7 +67,12 @@ function startProjectileTrail(sprite, type, startDelay, duration) {
         return;
       }
       if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= spacing) {
-        if (type === 'torpedo') {
+        if (type === 'smoke') {
+          spawnFx('fx-smoke fx-smoke-dark fx-smoke-trail', point.x, point.y, {
+            life: 1700,
+            vars: { '--dx': `${(Math.random() - 0.5) * size * 0.15}px`, '--dy': `${-size * 0.25}px`, '--s': `${0.45 + Math.random() * 0.25}` },
+          });
+        } else if (type === 'torpedo') {
           spawnFx('fx-torp-bubble', point.x + (Math.random() - 0.5) * 4, point.y + (Math.random() - 0.5) * 4, {
             life: 1500,
             vars: { '--b': `${2 + Math.random() * 3}px` },

@@ -30,7 +30,6 @@ function getCpuReadyAttackers(state, player) {
     unit.hp > 0 &&
     !unit.dockedOnCarrierId &&
     !unit.transportedByUnitId &&
-    (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
     canUnitInitiateManualAttack(unit));
 }
 

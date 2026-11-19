@@ -2574,7 +2574,7 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         return (
           unit.owner === player &&
-          (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
+          // Aircraft get two actions; canUnitInitiateManualAttack enforces the limit.
           canUnitInitiateManualAttack(unit) &&
           canAttackTarget(unit, target, room.state) &&
           getUnitAttackDice(unit, target, room.state) > 0 &&
@@ -2622,7 +2622,7 @@ export function attachRoomManager(io: SocketIOServer): void {
     });
 
     // Team pings: a marker on a tile, relayed only to allied seats. Works on any turn.
-    socket.on('team_ping', (payload: { kind?: string; row?: number; col?: number }) => {
+    socket.on('team_ping', (payload: { kind?: string; row?: number; col?: number; unitId?: string }) => {
       const auth = getSocketAuth(socket);
       const roomId = socketToRoom.get(socket.id);
       const room = roomId ? roomMap.get(roomId) : undefined;
@@ -2634,6 +2634,10 @@ export function attachRoomManager(io: SocketIOServer): void {
       const now = Date.now();
       if (now - (lastPingAtBySocket.get(socket.id) || 0) < 600) return;
       lastPingAtBySocket.set(socket.id, now);
+      // A ping on a unit follows that unit as it moves.
+      const unitId = typeof payload?.unitId === 'string' && room.state.units.some((unit) => unit.id === payload.unitId)
+        ? payload.unitId
+        : undefined;
       const seats = ([1, 2, 3, 4] as PlayerNumber[]);
       const sender = seats.find((seat) => room.sockets[seat] === socket.id);
       if (!sender) return;
@@ -2641,7 +2645,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         const targetSocket = room.sockets[seat];
         if (seat === sender || !targetSocket || targetSocket === socket.id) return;
         if (!areOwnersAllied(room.state, sender, seat)) return;
-        io.to(targetSocket).emit('team_ping', { kind: payload.kind, row, col, player: sender });
+        io.to(targetSocket).emit('team_ping', { kind: payload.kind, row, col, unitId, player: sender });
       });
     });
 

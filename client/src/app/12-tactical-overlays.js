@@ -374,6 +374,7 @@ function spawnSinkingBubbles(center, size) {
 }
 
 function spawnCombatAftermathFx(previousState, nextState) {
+  showDiceTray(previousState, nextState);
   if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
   const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
   const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
