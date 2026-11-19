@@ -162,6 +162,9 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
 
   let activeAnimations = 0;
   let longestDuration = 0;
+  // Special weapons: give the camera a moment to push in before the shot leaves.
+  const cinematic = isCinematicProjectileBatch(visibleProjectiles) && !prefersReducedMotion() && !killcamActive;
+  const camLead = cinematic ? 380 : 0;
   const cleanup = () => {
     if (layer.isConnected) {
       layer.remove();
@@ -206,9 +209,11 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
           : projectile.type === 'agm'
             ? Math.max(740, travelDistance * 270)
             : Math.max(420, travelDistance * 180);
-    const delay = projectile.type === 'bullets'
+    const delay = camLead + (projectile.type === 'bullets'
       ? sequenceIndex * 75
-      : Math.min(180, sequenceIndex * 70);
+      : projectile.type === 'sm6' && cinematic
+        ? sequenceIndex * 130
+        : Math.min(180, sequenceIndex * 70));
     longestDuration = Math.max(longestDuration, duration + delay);
 
     const sprite = createProjectileSprite(projectile.type, angleDegrees);
@@ -262,6 +267,11 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     if (sequenceIndex === 0 || projectile.type !== 'bullets') {
       spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
     }
+    if (SPECIAL_PROJECTILES.has(projectile.type)) {
+      spawnSpecialWeaponLaunch(projectile, startCenter, angleDegrees, delay);
+      spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + duration - 20);
+      if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, duration);
+    }
     if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
       const impactClass = projectile.missed
         ? 'fx-splash'
@@ -280,6 +290,20 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     animation.addEventListener('finish', finish, { once: true });
     animation.addEventListener('cancel', finish, { once: true });
   });
+
+  if (cinematic && activeAnimations > 0) {
+    const first = visibleProjectiles[0];
+    const start = getBoardTileCenter(first.attackerRow, first.attackerCol);
+    const targets = visibleProjectiles.map((projectile) => getBoardTileCenter(projectile.targetRow, projectile.targetCol)).filter(Boolean);
+    if (start && targets.length) {
+      const end = {
+        left: targets.reduce((sum, point) => sum + point.left, 0) / targets.length,
+        top: targets.reduce((sum, point) => sum + point.top, 0) / targets.length,
+      };
+      scrollTileIntoView(first.targetRow, first.targetCol);
+      playWeaponCam(start, end, longestDuration - camLead);
+    }
+  }
 
   if (activeAnimations <= 0) {
     cleanup();

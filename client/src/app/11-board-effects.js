@@ -313,9 +313,11 @@ function getBoardTileCenter(row, col) {
   }
   const tileRect = tile.getBoundingClientRect();
   const gridRect = boardGrid.getBoundingClientRect();
+  // Undo any camera zoom on the board so effects land in board coordinates.
+  const scale = boardGrid.offsetWidth ? gridRect.width / boardGrid.offsetWidth : 1;
   return {
-    left: (tileRect.left - gridRect.left) + (tileRect.width / 2),
-    top: (tileRect.top - gridRect.top) + (tileRect.height / 2),
+    left: ((tileRect.left - gridRect.left) + (tileRect.width / 2)) / scale,
+    top: ((tileRect.top - gridRect.top) + (tileRect.height / 2)) / scale,
   };
 }
 

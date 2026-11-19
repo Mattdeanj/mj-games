@@ -415,9 +415,13 @@ function startWakeTrail(travelSprite, kind, duration) {
   const start = performance.now();
   const step = (now) => {
     if (!travelSprite.isConnected || now - start > duration + 60) return;
-    const gridRect = boardGrid.getBoundingClientRect();
-    const rect = travelSprite.getBoundingClientRect();
-    const point = { x: rect.left - gridRect.left + rect.width / 2, y: rect.top - gridRect.top + rect.height / 2 };
+    // Layout position (not screen position): the camera may be zooming the board.
+    const style = getComputedStyle(travelSprite);
+    const point = { x: parseFloat(style.left), y: parseFloat(style.top) };
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      window.requestAnimationFrame(step);
+      return;
+    }
     if (!last) {
       last = point;
     } else {

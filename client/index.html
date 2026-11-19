@@ -1645,6 +1645,9 @@
           radial-gradient(circle at 50% 72%, rgba(255, 241, 184, 0.98) 0 16%, rgba(255, 171, 58, 0.92) 26%, rgba(198, 47, 12, 0.72) 54%, rgba(198, 47, 12, 0) 76%),
           radial-gradient(circle at 82% 82%, rgba(255, 224, 138, 0.95) 0 18%, rgba(255, 116, 28, 0.88) 28%, rgba(171, 34, 8, 0.64) 50%, rgba(171, 34, 8, 0) 74%);
         filter: blur(0.2px);
+        /* Soft edges: without this the flame gradients get clipped into a visible box. */
+        -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 60%, #000 55%, transparent 100%);
+        mask-image: radial-gradient(ellipse 50% 50% at 50% 60%, #000 55%, transparent 100%);
         opacity: 0;
         animation: tile-destroy-flames 1280ms ease-out forwards;
       }
@@ -6891,6 +6894,160 @@
         .fx-ram-shock,
         .fx-ram-spark,
         .fx-ram-spray {
+          display: none;
+        }
+      }
+
+      /* ================= Special-weapon effects ================= */
+      /* Torpedo: bubble track and a column of white water. */
+      .fx-torp-bubble::before {
+        width: var(--b, 3px);
+        height: var(--b, 3px);
+        border: 1px solid rgba(235, 248, 255, 0.85);
+        background: rgba(255, 255, 255, 0.25);
+        animation: nw-torp-bubble 1.4s ease-out both;
+      }
+
+      @keyframes nw-torp-bubble {
+        0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; }
+        60% { opacity: 0.7; }
+        100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+      }
+
+      .fx-water-column::before {
+        width: calc(var(--tile-size, 64px) * 0.42);
+        height: calc(var(--tile-size, 64px) * 1.2);
+        border-radius: 45% 45% 30% 30% / 60% 60% 25% 25%;
+        background:
+          radial-gradient(ellipse at 50% 85%, rgba(255, 255, 255, 0.95), rgba(220, 240, 255, 0.85) 35%, rgba(200, 230, 255, 0.4) 60%, rgba(190, 225, 255, 0) 75%);
+        filter: blur(1.2px);
+        transform-origin: 50% 100%;
+        animation: nw-water-column 1.5s cubic-bezier(0.2, 0.75, 0.35, 1) both;
+      }
+
+      .fx-water-column::after {
+        width: calc(var(--tile-size, 64px) * 0.9);
+        height: calc(var(--tile-size, 64px) * 0.5);
+        background: radial-gradient(ellipse, rgba(255, 255, 255, 0.85), rgba(220, 240, 255, 0.5) 45%, rgba(200, 230, 255, 0) 72%);
+        filter: blur(1.5px);
+        animation: nw-foam-ring 1.6s ease-out both;
+      }
+
+      .fx-water-column-small::before {
+        height: calc(var(--tile-size, 64px) * 0.7);
+        width: calc(var(--tile-size, 64px) * 0.3);
+      }
+
+      @keyframes nw-water-column {
+        0% { transform: translate(-50%, -100%) scaleY(0.05) scaleX(0.6); opacity: 0.95; }
+        30% { transform: translate(-50%, -100%) scaleY(1) scaleX(1); opacity: 1; }
+        65% { transform: translate(-50%, -100%) scaleY(0.85) scaleX(1.35); opacity: 0.75; }
+        100% { transform: translate(-50%, -100%) scaleY(0.2) scaleX(1.8); opacity: 0; }
+      }
+
+      @keyframes nw-foam-ring {
+        0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.9; }
+        100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+      }
+
+      /* Missiles: exhaust trail, launch flare, big blast. */
+      .fx-exhaust::before {
+        width: calc(var(--tile-size, 64px) * 0.16);
+        height: calc(var(--tile-size, 64px) * 0.16);
+        background: radial-gradient(circle, rgba(255, 220, 160, 0.9) 0, rgba(225, 225, 230, 0.75) 30%, rgba(200, 200, 210, 0) 72%);
+        animation: nw-exhaust 1.25s ease-out both;
+      }
+
+      .fx-exhaust-thin::before {
+        width: calc(var(--tile-size, 64px) * 0.11);
+        height: calc(var(--tile-size, 64px) * 0.11);
+      }
+
+      @keyframes nw-exhaust {
+        0% { transform: translate(-50%, -50%) scale(calc(var(--s, 1) * 0.5)); opacity: 1; }
+        100% { transform: translate(-50%, calc(-50% - 6px)) scale(calc(var(--s, 1) * 2.6)); opacity: 0; }
+      }
+
+      .fx-launch-flare::before {
+        width: calc(var(--tile-size, 64px) * 0.8);
+        height: calc(var(--tile-size, 64px) * 0.8);
+        background: radial-gradient(circle, #fffdf0 0, #ffe7a0 22%, #ffa340 45%, rgba(255, 120, 40, 0) 70%);
+        mix-blend-mode: screen;
+        animation: nw-ram-flash 0.6s ease-out both;
+      }
+
+      .fx-gun-blast::before {
+        width: calc(var(--tile-size, 64px) * 1.1);
+        height: calc(var(--tile-size, 64px) * 1.1);
+      }
+
+      .fx-launch-flare::after {
+        width: calc(var(--tile-size, 64px) * 0.5);
+        height: calc(var(--tile-size, 64px) * 0.5);
+        border: 2px solid rgba(255, 245, 225, 0.8);
+        animation: nw-blast-ring 0.7s ease-out both;
+      }
+
+      .fx-big-blast::before {
+        width: calc(var(--tile-size, 64px) * 1.5);
+        height: calc(var(--tile-size, 64px) * 1.5);
+        background: radial-gradient(circle, #ffffff 0, #fff3c4 14%, #ffc457 30%, #ff6a24 50%, rgba(160, 30, 10, 0.55) 62%, rgba(90, 20, 0, 0) 74%);
+        animation: nw-big-blast 1.1s cubic-bezier(0.1, 0.75, 0.3, 1) both;
+      }
+
+      .fx-big-blast::after {
+        width: calc(var(--tile-size, 64px) * 0.7);
+        height: calc(var(--tile-size, 64px) * 0.95);
+        border-radius: 50% 50% 45% 45%;
+        background: radial-gradient(ellipse at 50% 70%, rgba(255, 170, 70, 0.8), rgba(110, 60, 40, 0.65) 45%, rgba(50, 40, 40, 0) 72%);
+        transform-origin: 50% 100%;
+        animation: nw-blast-column 1.3s ease-out both;
+      }
+
+      .fx-big-blast-small::before {
+        width: calc(var(--tile-size, 64px) * 0.95);
+        height: calc(var(--tile-size, 64px) * 0.95);
+      }
+
+      .fx-big-blast-small::after {
+        width: calc(var(--tile-size, 64px) * 0.45);
+        height: calc(var(--tile-size, 64px) * 0.6);
+      }
+
+      @keyframes nw-big-blast {
+        0% { transform: translate(-50%, -50%) scale(0.1); opacity: 1; }
+        22% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
+      }
+
+      @keyframes nw-blast-column {
+        0% { transform: translate(-50%, -100%) scaleY(0.1); opacity: 0; }
+        20% { opacity: 1; }
+        100% { transform: translate(-50%, calc(-100% - 10px)) scaleY(1) scaleX(1.4); opacity: 0; }
+      }
+
+      /* Battleship shells. */
+      .fx-shell-burst::before {
+        width: calc(var(--tile-size, 64px) * 0.8);
+        height: calc(var(--tile-size, 64px) * 0.8);
+        background: radial-gradient(circle, #fffbe6 0, #ffd36b 22%, #ff7a2a 46%, rgba(160, 40, 10, 0) 70%);
+        animation: nw-big-blast 0.8s cubic-bezier(0.1, 0.75, 0.3, 1) both;
+      }
+
+      .fx-shell-burst::after {
+        width: calc(var(--tile-size, 64px) * 0.4);
+        height: calc(var(--tile-size, 64px) * 0.4);
+        border: 2px solid rgba(255, 240, 210, 0.8);
+        animation: nw-blast-ring 0.7s ease-out both;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .fx-torp-bubble,
+        .fx-water-column,
+        .fx-exhaust,
+        .fx-launch-flare,
+        .fx-big-blast,
+        .fx-shell-burst {
           display: none;
         }
       }
@@ -16279,9 +16436,11 @@
         }
         const tileRect = tile.getBoundingClientRect();
         const gridRect = boardGrid.getBoundingClientRect();
+        // Undo any camera zoom on the board so effects land in board coordinates.
+        const scale = boardGrid.offsetWidth ? gridRect.width / boardGrid.offsetWidth : 1;
         return {
-          left: (tileRect.left - gridRect.left) + (tileRect.width / 2),
-          top: (tileRect.top - gridRect.top) + (tileRect.height / 2),
+          left: ((tileRect.left - gridRect.left) + (tileRect.width / 2)) / scale,
+          top: ((tileRect.top - gridRect.top) + (tileRect.height / 2)) / scale,
         };
       }
 
@@ -17058,9 +17217,13 @@
         const start = performance.now();
         const step = (now) => {
           if (!travelSprite.isConnected || now - start > duration + 60) return;
-          const gridRect = boardGrid.getBoundingClientRect();
-          const rect = travelSprite.getBoundingClientRect();
-          const point = { x: rect.left - gridRect.left + rect.width / 2, y: rect.top - gridRect.top + rect.height / 2 };
+          // Layout position (not screen position): the camera may be zooming the board.
+          const style = getComputedStyle(travelSprite);
+          const point = { x: parseFloat(style.left), y: parseFloat(style.top) };
+          if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+            window.requestAnimationFrame(step);
+            return;
+          }
           if (!last) {
             last = point;
           } else {
@@ -18729,6 +18892,9 @@
 
         let activeAnimations = 0;
         let longestDuration = 0;
+        // Special weapons: give the camera a moment to push in before the shot leaves.
+        const cinematic = isCinematicProjectileBatch(visibleProjectiles) && !prefersReducedMotion() && !killcamActive;
+        const camLead = cinematic ? 380 : 0;
         const cleanup = () => {
           if (layer.isConnected) {
             layer.remove();
@@ -18773,9 +18939,11 @@
                 : projectile.type === 'agm'
                   ? Math.max(740, travelDistance * 270)
                   : Math.max(420, travelDistance * 180);
-          const delay = projectile.type === 'bullets'
+          const delay = camLead + (projectile.type === 'bullets'
             ? sequenceIndex * 75
-            : Math.min(180, sequenceIndex * 70);
+            : projectile.type === 'sm6' && cinematic
+              ? sequenceIndex * 130
+              : Math.min(180, sequenceIndex * 70));
           longestDuration = Math.max(longestDuration, duration + delay);
 
           const sprite = createProjectileSprite(projectile.type, angleDegrees);
@@ -18829,6 +18997,11 @@
           if (sequenceIndex === 0 || projectile.type !== 'bullets') {
             spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
           }
+          if (SPECIAL_PROJECTILES.has(projectile.type)) {
+            spawnSpecialWeaponLaunch(projectile, startCenter, angleDegrees, delay);
+            spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + duration - 20);
+            if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, duration);
+          }
           if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
             const impactClass = projectile.missed
               ? 'fx-splash'
@@ -18848,6 +19021,20 @@
           animation.addEventListener('cancel', finish, { once: true });
         });
 
+        if (cinematic && activeAnimations > 0) {
+          const first = visibleProjectiles[0];
+          const start = getBoardTileCenter(first.attackerRow, first.attackerCol);
+          const targets = visibleProjectiles.map((projectile) => getBoardTileCenter(projectile.targetRow, projectile.targetCol)).filter(Boolean);
+          if (start && targets.length) {
+            const end = {
+              left: targets.reduce((sum, point) => sum + point.left, 0) / targets.length,
+              top: targets.reduce((sum, point) => sum + point.top, 0) / targets.length,
+            };
+            scrollTileIntoView(first.targetRow, first.targetCol);
+            playWeaponCam(start, end, longestDuration - camLead);
+          }
+        }
+
         if (activeAnimations <= 0) {
           cleanup();
           onImpact?.();
@@ -18863,6 +19050,176 @@
         projectileImpactTimers.add(impactTimer);
       }
 
+      /* ---------- Special-weapon camera and effects ----------
+       * Torpedoes, Tomahawks, battleship barrages and stealth-bomber strikes get the
+       * cinematic treatment: the camera pushes in on the shooter, follows the shot
+       * to the target and holds through the impact, with weapon-specific effects.
+       * Ordinary gunfire is left alone so regular turns stay quick.
+       */
+      const SPECIAL_PROJECTILES = new Set(['torpedo', 'tomahawk', 'sm6', 'agm']);
+
+      /** Which projectile batches deserve the camera. */
+      function isCinematicProjectileBatch(projectiles) {
+        if (!projectiles.length) return false;
+        if (projectiles.some((projectile) => ['torpedo', 'tomahawk', 'agm'].includes(projectile.type))) return true;
+        // Battleship: only the area barrages (vertical / horizontal / convoy), not a plain shot at one unit.
+        const sm6Tiles = new Set(projectiles.filter((projectile) => projectile.type === 'sm6')
+          .map((projectile) => `${projectile.targetRow},${projectile.targetCol}`));
+        return sm6Tiles.size > 1;
+      }
+
+      /**
+       * Camera move: zoom in on the launcher, pan along with the shot, hold on the
+       * impact, ease back out. Pans by sliding the transform origin while zoomed.
+       */
+      function playWeaponCam(startPoint, endPoint, flightMs) {
+        if (!boardGrid || killcamActive || prefersReducedMotion() || boardGrid.classList.contains('board-pinching')) return;
+        const tileWidth = currentBoardTileSize || 64;
+        const distance = Math.hypot(endPoint.left - startPoint.left, endPoint.top - startPoint.top);
+        // Long shots get a wider frame so you can follow them.
+        const zoom = Math.min(2.1, Math.max(1.35, 150 / Math.max(24, tileWidth) - distance / (tileWidth * 14)));
+        const origin = (point) => `${point.left}px ${point.top}px`;
+        const lead = 380;
+        const hold = 1500;
+        const total = lead + flightMs + hold;
+        killcamActive = true;
+        document.body.classList.add('killcam-on');
+        const animation = boardGrid.animate([
+          { transform: 'scale(1)', transformOrigin: origin(startPoint), offset: 0 },
+          { transform: `scale(${zoom})`, transformOrigin: origin(startPoint), offset: lead / total },
+          { transform: `scale(${zoom})`, transformOrigin: origin(endPoint), offset: (lead + flightMs * 0.92) / total },
+          { transform: `scale(${zoom * 1.07})`, transformOrigin: origin(endPoint), offset: (lead + flightMs + hold * 0.55) / total },
+          { transform: 'scale(1)', transformOrigin: origin(endPoint), offset: 1 },
+        ], { duration: total, easing: 'cubic-bezier(0.35, 0, 0.25, 1)' });
+        const finish = () => {
+          killcamActive = false;
+          document.body.classList.remove('killcam-on');
+        };
+        animation.addEventListener('finish', finish);
+        animation.addEventListener('cancel', finish);
+        return lead;
+      }
+
+      /** Drops trail particles behind a moving sprite (bubbles for torpedoes, exhaust for missiles). */
+      function startProjectileTrail(sprite, type, startDelay, duration) {
+        if (!boardGrid || prefersReducedMotion()) return;
+        const size = currentBoardTileSize || 64;
+        const spacing = type === 'torpedo' ? Math.max(5, size * 0.09) : Math.max(6, size * 0.12);
+        let last = null;
+        let begin = null;
+        const step = (now) => {
+          if (!sprite.isConnected) return;
+          if (begin === null) begin = now;
+          if (now - begin > startDelay + duration + 60) return;
+          if (now - begin >= startDelay) {
+            const style = getComputedStyle(sprite);
+            const point = { x: parseFloat(style.left), y: parseFloat(style.top) };
+            if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+              window.requestAnimationFrame(step);
+              return;
+            }
+            if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= spacing) {
+              if (type === 'torpedo') {
+                spawnFx('fx-torp-bubble', point.x + (Math.random() - 0.5) * 4, point.y + (Math.random() - 0.5) * 4, {
+                  life: 1500,
+                  vars: { '--b': `${2 + Math.random() * 3}px` },
+                });
+              } else {
+                spawnFx(type === 'tomahawk' ? 'fx-exhaust' : 'fx-exhaust fx-exhaust-thin', point.x, point.y, {
+                  life: 1300,
+                  vars: { '--s': `${0.6 + Math.random() * 0.4}` },
+                });
+              }
+              last = point;
+            }
+          }
+          window.requestAnimationFrame(step);
+        };
+        window.requestAnimationFrame(step);
+      }
+
+      function spawnSparkBurst(point, count, size, life = 700) {
+        for (let index = 0; index < count; index += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const distance = size * (0.35 + Math.random() * 0.6);
+          spawnFx('fx-ram-spark', point.left, point.top, {
+            delay: Math.random() * 80,
+            life,
+            vars: {
+              '--dx': `${Math.cos(angle) * distance}px`,
+              '--dy': `${Math.sin(angle) * distance}px`,
+              '--a': `${(angle * 180) / Math.PI}deg`,
+            },
+          });
+        }
+      }
+
+      /** Weapon-specific impact, timed to land when the projectile does. */
+      function spawnSpecialWeaponImpact(projectile, point, delay) {
+        if (!boardGrid || prefersReducedMotion()) return;
+        const size = currentBoardTileSize || 64;
+        window.setTimeout(() => {
+          if (projectile.type === 'torpedo') {
+            // Under-hull detonation: a column of white water and a ring of foam.
+            spawnFx(projectile.missed ? 'fx-water-column fx-water-column-small' : 'fx-water-column', point.left, point.top, { life: 1700 });
+            spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { life: 1000 });
+            for (let index = 0; index < 8; index += 1) {
+              const angle = (Math.PI * 2 * index) / 8;
+              spawnFx('fx-ram-spray', point.left, point.top, {
+                delay: 60 + Math.random() * 80,
+                life: 1200,
+                vars: { '--dx': `${Math.cos(angle) * size * 0.4}px`, '--dy': `${Math.sin(angle) * size * 0.4 - size * 0.15}px`, '--s': '1' },
+              });
+            }
+            if (!projectile.missed) {
+              spawnFx('fx-hit-fire', point.left, point.top, { delay: 120, life: 900 });
+              spawnSmokePlume(point, 3, { spread: 0.3, delay: 300, dark: true, life: 2200 });
+            }
+            shakeBoard(projectile.missed ? 0.5 : 1.2);
+            if (navigator.vibrate) navigator.vibrate([30, 30, 70]);
+          } else if (projectile.type === 'tomahawk' || projectile.type === 'agm') {
+            const big = projectile.type === 'tomahawk';
+            if (projectile.missed) {
+              spawnFx('fx-water-column fx-water-column-small', point.left, point.top, { life: 1700 });
+            } else {
+              spawnFx(big ? 'fx-big-blast' : 'fx-big-blast fx-big-blast-small', point.left, point.top, { life: 1300 });
+              spawnSparkBurst(point, big ? 16 : 9, size);
+              spawnDebris(point, big ? 12 : 6);
+              spawnSmokePlume(point, big ? 7 : 4, { spread: 0.35, delay: 250, dark: true, life: 3000 });
+            }
+            spawnFx('fx-ram-shock', point.left, point.top, { life: 900 });
+            if (big) spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { delay: 110, life: 1000 });
+            shakeBoard(big ? 1.5 : 0.8);
+            if (navigator.vibrate) navigator.vibrate(big ? [50, 30, 110] : 40);
+          } else if (projectile.type === 'sm6') {
+            // Heavy shells: each lands with a burst (or a tall splash on a miss / empty water).
+            spawnFx(projectile.missed ? 'fx-water-column fx-water-column-small' : 'fx-shell-burst', point.left, point.top, { life: 1300 });
+            if (!projectile.missed) {
+              spawnSparkBurst(point, 6, size * 0.8, 600);
+              spawnSmokePlume(point, 2, { spread: 0.3, delay: 200, life: 2000 });
+            }
+            if ((projectile.sequenceIndex || 0) % 2 === 0) shakeBoard(0.7);
+            if (navigator.vibrate && (projectile.sequenceIndex || 0) === 0) navigator.vibrate(35);
+          }
+        }, Math.max(0, delay));
+      }
+
+      /** Launch effects: smoke on the launcher for missiles, a hard muzzle blast for battleship guns. */
+      function spawnSpecialWeaponLaunch(projectile, point, angle, delay) {
+        if (!boardGrid || prefersReducedMotion()) return;
+        window.setTimeout(() => {
+          if (projectile.type === 'tomahawk') {
+            spawnFx('fx-launch-flare', point.left, point.top, { life: 900, vars: { '--heading': `${angle}deg` } });
+            spawnSmokePlume(point, 5, { spread: 0.25, life: 2400 });
+          } else if (projectile.type === 'sm6' && (projectile.sequenceIndex || 0) === 0) {
+            spawnFx('fx-launch-flare fx-gun-blast', point.left, point.top, { life: 800, vars: { '--heading': `${angle}deg` } });
+            spawnSmokePlume(point, 4, { spread: 0.4, life: 2000 });
+            shakeBoard(0.5);
+          } else if (projectile.type === 'torpedo') {
+            spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { life: 800 });
+          }
+        }, Math.max(0, delay));
+      }
       function areTilesAlignedForSupplyChain(rowA, colA, rowB, colB) {
         const rowDelta = rowB - rowA;
         const colDelta = colB - colA;
