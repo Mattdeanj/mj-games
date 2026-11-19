@@ -7,6 +7,10 @@
 
   root.NavalMovement = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const worldMap = typeof module === 'object' && module.exports && typeof require === 'function'
+    ? require('./world-map.js')
+    : globalThis.WorldMap;
+
   function normalizeGroup(unitOrGroup) {
     return Array.isArray(unitOrGroup) ? unitOrGroup : [unitOrGroup];
   }
@@ -516,6 +520,10 @@
   }
 
   function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
+    const territoryCost = worldMap.getLandStepCost(unit, fromRow, fromCol, toRow, toCol, state);
+    if (territoryCost !== null) {
+      return territoryCost;
+    }
     if ((unit.type !== 'marine' && unit.type !== 'marine_raider') || unit.transportedByUnitId) {
       return Math.abs(fromRow - toRow) === 1 && Math.abs(fromCol - toCol) === 1 ? 2 : 1;
     }
@@ -566,7 +574,7 @@
     while (queue.length > 0) {
       const current = queue.shift();
 
-      if (!current || current.distance >= maxDistance) {
+      if (!current || current.distance > maxDistance) {
         continue;
       }
 

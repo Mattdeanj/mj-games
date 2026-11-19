@@ -34,7 +34,8 @@ function findReachableTiles(unitOrGroup, state) {
 
   while (queue.length > 0) {
     const current = queue.shift();
-    if (!current || current.distance >= maxDistance) {
+    // '>' not '>=': free steps inside a world-map territory can continue at full spend.
+    if (!current || current.distance > maxDistance) {
       continue;
     }
 

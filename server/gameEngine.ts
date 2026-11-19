@@ -44,6 +44,8 @@ type MovementApi = {
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const movement: MovementApi = require('../shared/movement.js');
+type TerritoryRangeFn = (unit: Unit, target: Unit | undefined, state: GameState | undefined) => number | null;
+const worldMapRules = require('../shared/world-map.js') as { getTerritoryAttackRange: TerritoryRangeFn };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
   assignShipNames: (state: GameState) => GameState;
@@ -1994,6 +1996,11 @@ function getFriendlyFrigateAuraUnit(state: GameState, unit: Unit): Unit | undefi
 }
 
 function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
+  const territoryRange = worldMapRules.getTerritoryAttackRange(unit, target, state);
+  return Math.max(territoryRange ?? 0, getBaseAttackRange(unit, target, state));
+}
+
+function getBaseAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
   const rangeAura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
 

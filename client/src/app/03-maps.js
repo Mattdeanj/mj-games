@@ -505,21 +505,7 @@ function isWorldMapState(state) {
   return Boolean(state?.islands?.some((island) => island.continent));
 }
 
-const WORLD_MAP_CONTINENT_COLORS = Object.freeze({
-  'north-america': '#d9c424',
-  'south-america': '#d55731',
-  europe: '#4aa8c7',
-  africa: '#a88924',
-  asia: '#7fcb76',
-  australia: '#9d47c6',
-});
 
-const WORLD_MAP_RENDER_CONFIG = Object.freeze({
-  padding: 8,
-  coastInsetRatio: 0.08,
-  coastBulgeRatio: 0.18,
-  cornerRatio: 0.2,
-});
 
 function createSvgElement(tagName, attributes = {}) {
   const element = document.createElementNS('http://www.w3.org/2000/svg', tagName);
@@ -531,9 +517,6 @@ function createSvgElement(tagName, attributes = {}) {
   return element;
 }
 
-function getWorldMapTileSize() {
-  return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tile-size')) || 64;
-}
 
 function clampColorChannel(value) {
   return Math.max(0, Math.min(255, Math.round(value)));
@@ -580,295 +563,303 @@ function hashText(text) {
   return Math.abs(hash);
 }
 
-function getWorldMapTerritoryColor(island) {
-  const continentBase = WORLD_MAP_CONTINENT_COLORS[island.continent] || '#75a667';
-  const variance = ((hashText(island.territoryId || island.territoryName || `${island.row},${island.col}`) % 5) - 2) * 0.045;
-  const variedBase = shadeHexColor(continentBase, variance);
-  if (island.owner === 1) {
-    return mixHexColors(variedBase, '#161616', 0.18);
-  }
-  if (island.owner === 2) {
-    return mixHexColors(variedBase, '#ebe7df', 0.22);
-  }
-  return variedBase;
+/* ================================================================
+ * World map board, drawn like a classic world-conquest board: pale ocean
+ * with coastal shallows, continents in their traditional colours, jagged
+ * hand-drawn borders, serif territory names, sea routes and a compass rose.
+ * Drawn once per layout/ownership in grid units and reused across renders.
+ * ================================================================ */
+const WORLD_MAP_TEAM_COLORS = Object.freeze({
+  'team-black': '#1c1c1f',
+  'team-grey': '#8c97a3',
+  'team-green': '#2f8a5a',
+  'team-red': '#a83232',
+});
+let worldMapOverlayCache = { key: '', svg: null };
+
+function worldMapNoise(x, y, salt) {
+  // Deterministic jitter so neighbouring territories share identical borders.
+  const n = Math.sin((x * 127.1) + (y * 311.7) + (salt * 74.7)) * 43758.5453;
+  return n - Math.floor(n);
 }
 
-function getWorldMapBorderColor(island, isCoast) {
-  const base = getWorldMapTerritoryColor(island);
-  return isCoast ? shadeHexColor(base, -0.48) : shadeHexColor(base, -0.34);
-}
-
-function getWorldMapTerritoryLookup(state) {
-  const lookup = new Map();
-  state.islands.forEach((island) => {
-    getIslandCells(island).forEach((cell) => {
-      lookup.set(getTileKey(cell.row, cell.col), island);
-    });
-  });
-  return lookup;
-}
-
-function createWorldMapCellPath(x, y, size, neighbors) {
-  const inset = size * WORLD_MAP_RENDER_CONFIG.coastInsetRatio;
-  const bulge = size * WORLD_MAP_RENDER_CONFIG.coastBulgeRatio;
-  const corner = size * WORLD_MAP_RENDER_CONFIG.cornerRatio;
-
-  const topY = neighbors.n ? y : y + inset;
-  const rightX = neighbors.e ? x + size : x + size - inset;
-  const bottomY = neighbors.s ? y + size : y + size - inset;
-  const leftX = neighbors.w ? x : x + inset;
-
-  const topLeftX = neighbors.w ? x : x + corner;
-  const topRightX = neighbors.e ? x + size : x + size - corner;
-  const rightTopY = neighbors.n ? y : y + corner;
-  const rightBottomY = neighbors.s ? y + size : y + size - corner;
-  const bottomRightX = neighbors.e ? x + size : x + size - corner;
-  const bottomLeftX = neighbors.w ? x : x + corner;
-  const leftBottomY = neighbors.s ? y + size : y + size - corner;
-  const leftTopY = neighbors.n ? y : y + corner;
-
-  const topEdge = neighbors.n
-    ? `L ${topRightX} ${topY}`
-    : `Q ${x + (size / 2)} ${y - bulge} ${topRightX} ${topY}`;
-  const rightEdge = neighbors.e
-    ? `L ${rightX} ${rightBottomY}`
-    : `Q ${x + size + bulge} ${y + (size / 2)} ${rightX} ${rightBottomY}`;
-  const bottomEdge = neighbors.s
-    ? `L ${bottomLeftX} ${bottomY}`
-    : `Q ${x + (size / 2)} ${y + size + bulge} ${bottomLeftX} ${bottomY}`;
-  const leftEdge = neighbors.w
-    ? `L ${leftX} ${leftTopY}`
-    : `Q ${x - bulge} ${y + (size / 2)} ${leftX} ${leftTopY}`;
-
+function getWorldMapVertex(x, y, gridSize) {
+  if (x <= 0 || y <= 0 || x >= gridSize || y >= gridSize) return [x, y];
   return [
-    `M ${topLeftX} ${topY}`,
-    topEdge,
-    `Q ${rightX} ${topY} ${rightX} ${rightTopY}`,
-    rightEdge,
-    `Q ${rightX} ${bottomY} ${bottomRightX} ${bottomY}`,
-    bottomEdge,
-    `Q ${leftX} ${bottomY} ${leftX} ${leftBottomY}`,
-    leftEdge,
-    `Q ${leftX} ${topY} ${topLeftX} ${topY}`,
-    'Z',
-  ].join(' ');
+    x + ((worldMapNoise(x, y, 1) - 0.5) * 0.34),
+    y + ((worldMapNoise(x, y, 2) - 0.5) * 0.34),
+  ];
 }
 
-function createWorldMapTerrainOverlay(state) {
-  const tileSize = getWorldMapTileSize();
-  const padding = WORLD_MAP_RENDER_CONFIG.padding;
-  const width = (state.grid.length * tileSize) + (padding * 2);
-  const height = (state.grid.length * tileSize) + (padding * 2);
-  const territoryLookup = getWorldMapTerritoryLookup(state);
+function getWorldMapMidpoint(x1, y1, x2, y2) {
+  // Wobble along each cell edge, also keyed only on position.
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const wobble = (worldMapNoise(mx * 2, my * 2, 3) - 0.5) * 0.3;
+  return x1 === x2 ? [mx + wobble, my] : [mx, my + wobble];
+}
 
+/** Outline loops (in grid units) around a set of cells. */
+function traceCellOutline(cellKeys) {
+  const edges = new Map();
+  const addEdge = (x1, y1, x2, y2) => {
+    const key = `${x1},${y1}`;
+    if (!edges.has(key)) edges.set(key, []);
+    edges.get(key).push([x2, y2]);
+  };
+  cellKeys.forEach((key) => {
+    const [row, col] = key.split(',').map(Number);
+    if (!cellKeys.has(`${row - 1},${col}`)) addEdge(col, row, col + 1, row);
+    if (!cellKeys.has(`${row},${col + 1}`)) addEdge(col + 1, row, col + 1, row + 1);
+    if (!cellKeys.has(`${row + 1},${col}`)) addEdge(col + 1, row + 1, col, row + 1);
+    if (!cellKeys.has(`${row},${col - 1}`)) addEdge(col, row + 1, col, row);
+  });
+  const loops = [];
+  edges.forEach((targets, startKey) => {
+    while (targets.length) {
+      const loop = [startKey.split(',').map(Number)];
+      let next = targets.pop();
+      let guard = 0;
+      while (next && guard < 10000) {
+        guard += 1;
+        const nextKey = `${next[0]},${next[1]}`;
+        if (nextKey === startKey) break;
+        loop.push(next);
+        const options = edges.get(nextKey);
+        next = options && options.length ? options.pop() : null;
+      }
+      loops.push(loop);
+    }
+  });
+  return loops;
+}
+
+function loopsToWorldMapPath(loops, gridSize) {
+  return loops.map((loop) => {
+    const points = [];
+    loop.forEach(([x, y], index) => {
+      const [nx, ny] = loop[(index + 1) % loop.length];
+      points.push(getWorldMapVertex(x, y, gridSize));
+      points.push(getWorldMapMidpoint(x, y, nx, ny));
+    });
+    return `M${points.map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join('L')}Z`;
+  }).join('');
+}
+
+function getWorldMapFill(island) {
+  const base = WorldMap.CONTINENTS[island.continent]?.color || '#8fae6a';
+  const shades = [-0.1, -0.03, 0.05, 0.11];
+  return shadeHexColor(base, shades[hashText(island.territoryId || island.territoryName || '') % shades.length]);
+}
+
+function splitWorldMapName(name) {
+  const words = String(name || '').toUpperCase().split(' ');
+  if (words.length === 1 || name.length <= 9) return [words.join(' ')];
+  let best = [name.toUpperCase()];
+  let bestDiff = Infinity;
+  for (let index = 1; index < words.length; index += 1) {
+    const top = words.slice(0, index).join(' ');
+    const bottom = words.slice(index).join(' ');
+    const diff = Math.abs(top.length - bottom.length);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = [top, bottom];
+    }
+  }
+  return best;
+}
+
+function drawCompassRose(group, cx, cy, radius) {
+  const ring = createSvgElement('circle', { cx, cy, r: radius, fill: 'rgba(250, 243, 222, 0.35)', stroke: '#2e3b4c', 'stroke-width': 0.06 });
+  const ringInner = createSvgElement('circle', { cx, cy, r: radius * 0.82, fill: 'none', stroke: '#2e3b4c', 'stroke-width': 0.03 });
+  group.append(ring, ringInner);
+  [0, 90, 180, 270, 45, 135, 225, 315].forEach((angle, index) => {
+    const long = index < 4;
+    const length = radius * (long ? 1.18 : 0.72);
+    const width = radius * (long ? 0.2 : 0.13);
+    const rad = (angle - 90) * (Math.PI / 180);
+    const tip = [cx + Math.cos(rad) * length, cy + Math.sin(rad) * length];
+    const left = [cx + Math.cos(rad - Math.PI / 2) * width, cy + Math.sin(rad - Math.PI / 2) * width];
+    const right = [cx + Math.cos(rad + Math.PI / 2) * width, cy + Math.sin(rad + Math.PI / 2) * width];
+    group.append(
+      createSvgElement('path', { d: `M${cx} ${cy}L${left.join(' ')}L${tip.join(' ')}Z`, fill: long ? '#2e3b4c' : '#6b7480' }),
+      createSvgElement('path', { d: `M${cx} ${cy}L${right.join(' ')}L${tip.join(' ')}Z`, fill: long ? '#f4ead0' : '#e2d8bd', stroke: '#2e3b4c', 'stroke-width': 0.02 }),
+    );
+  });
+  const north = createSvgElement('text', { x: cx, y: cy - radius * 1.32, class: 'wm-compass-n' });
+  north.textContent = 'N';
+  group.append(north);
+}
+
+function buildWorldMapOverlay(state) {
+  const gridSize = state.grid.length;
   const svg = createSvgElement('svg', {
-    class: 'board-grid-terrain',
-    viewBox: `0 0 ${width} ${height}`,
-    width,
-    height,
+    class: 'board-grid-terrain world-map-terrain',
+    viewBox: `0 0 ${gridSize} ${gridSize}`,
     preserveAspectRatio: 'none',
     'aria-hidden': 'true',
   });
 
   const defs = createSvgElement('defs');
-  const shadowFilter = createSvgElement('filter', {
-    id: 'world-map-shadow',
-    x: '-20%',
-    y: '-20%',
-    width: '140%',
-    height: '140%',
-  });
-  shadowFilter.append(
-    createSvgElement('feDropShadow', {
-      dx: '0',
-      dy: '3',
-      stdDeviation: '3',
-      'flood-color': 'rgba(12, 24, 36, 0.28)',
-    }),
-  );
-  defs.append(shadowFilter);
+  defs.innerHTML = `
+    <linearGradient id="wm-ocean" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9cc9df"/>
+      <stop offset="0.55" stop-color="#83b8d6"/>
+      <stop offset="1" stop-color="#6ea6c9"/>
+    </linearGradient>
+    <pattern id="wm-waves" width="3" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0.2 1.1 q0.3 -0.22 0.6 0 t0.6 0" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.04"/>
+      <path d="M1.7 0.35 q0.25 -0.18 0.5 0 t0.5 0" fill="none" stroke="rgba(40,90,130,0.12)" stroke-width="0.035"/>
+    </pattern>
+    <pattern id="wm-stipple" width="0.5" height="0.5" patternUnits="userSpaceOnUse">
+      <circle cx="0.12" cy="0.14" r="0.025" fill="rgba(60,40,10,0.16)"/>
+      <circle cx="0.37" cy="0.38" r="0.02" fill="rgba(255,255,240,0.18)"/>
+    </pattern>
+    <linearGradient id="wm-sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="rgba(255,255,255,0.18)"/>
+      <stop offset="1" stop-color="rgba(0,0,0,0.1)"/>
+    </linearGradient>`;
   svg.append(defs);
 
-  const glowBackdrop = createSvgElement('rect', {
-    x: 0,
-    y: 0,
-    width,
-    height,
-    rx: 20,
-    fill: 'rgba(16, 36, 58, 0.08)',
+  // Ocean
+  svg.append(
+    createSvgElement('rect', { x: 0, y: 0, width: gridSize, height: gridSize, fill: 'url(#wm-ocean)' }),
+    createSvgElement('rect', { x: 0, y: 0, width: gridSize, height: gridSize, fill: 'url(#wm-waves)' }),
+  );
+
+  const territories = state.islands.filter((island) => island.territoryId && island.continent);
+  const allLand = new Set();
+  territories.forEach((island) => (island.cells || []).forEach((cell) => allLand.add(`${cell.row},${cell.col}`)));
+  const coastPath = loopsToWorldMapPath(traceCellOutline(allLand), gridSize);
+
+  // Coastal shallows: pale halo around every coast.
+  const shallows = createSvgElement('g', { class: 'wm-shallows' });
+  shallows.append(
+    createSvgElement('path', { d: coastPath, fill: 'none', stroke: '#c4e6f1', 'stroke-width': 1.1, 'stroke-linejoin': 'round', opacity: 0.5 }),
+    createSvgElement('path', { d: coastPath, fill: 'none', stroke: '#e1f3f8', 'stroke-width': 0.5, 'stroke-linejoin': 'round', opacity: 0.7 }),
+  );
+  svg.append(shallows);
+
+  // Sea routes (decorative, as on the classic board).
+  const byId = new Map(territories.map((island) => [island.territoryId, island]));
+  const routes = createSvgElement('g', { class: 'wm-routes' });
+  const closestPair = (a, b) => {
+    let best = null;
+    (a.cells || []).forEach((ca) => (b.cells || []).forEach((cb) => {
+      const distance = Math.hypot(ca.row - cb.row, ca.col - cb.col);
+      if (!best || distance < best.distance) best = { distance, ca, cb };
+    }));
+    return best;
+  };
+  WorldMap.SEA_ROUTES.forEach(([fromId, toId]) => {
+    const from = byId.get(fromId);
+    if (!from) return;
+    let x1; let y1; let x2; let y2;
+    if (toId === '<west' || toId === '>east') {
+      const edgeCell = (from.cells || []).slice().sort((a, b) => (toId === '<west' ? a.col - b.col : b.col - a.col))[0];
+      x1 = edgeCell.col + 0.5; y1 = edgeCell.row + 0.5;
+      x2 = toId === '<west' ? 0 : gridSize; y2 = y1;
+    } else {
+      const to = byId.get(toId);
+      if (!to) return;
+      const pair = closestPair(from, to);
+      x1 = pair.ca.col + 0.5; y1 = pair.ca.row + 0.5; x2 = pair.cb.col + 0.5; y2 = pair.cb.row + 0.5;
+    }
+    routes.append(createSvgElement('line', {
+      x1, y1, x2, y2,
+      stroke: 'rgba(30, 44, 60, 0.55)', 'stroke-width': 0.07, 'stroke-dasharray': '0.25 0.18', 'stroke-linecap': 'round',
+    }));
   });
-  svg.append(glowBackdrop);
+  svg.append(routes);
 
-  const fillLayer = createSvgElement('g', { filter: 'url(#world-map-shadow)' });
-  const borderLayer = createSvgElement('g');
-
-  state.islands.forEach((island) => {
-    const fill = getWorldMapTerritoryColor(island);
-    const coastStroke = getWorldMapBorderColor(island, true);
-    const territoryStroke = getWorldMapBorderColor(island, false);
-    const highlight = mixHexColors(fill, '#ffffff', 0.18);
-    const blobInsetX = tileSize * 0.08;
-    const blobInsetY = tileSize * 0.1;
-    const blobWidth = tileSize - (blobInsetX * 2);
-    const blobHeight = tileSize - (blobInsetY * 2);
-    const blobRadius = tileSize * 0.28;
-    const bridgeThickness = tileSize * 0.48;
-    const bridgeInset = (tileSize - bridgeThickness) / 2;
-
-    getIslandCells(island).forEach((cell) => {
-      const x = padding + (cell.col * tileSize);
-      const y = padding + (cell.row * tileSize);
-      const neighbors = {
-        n: islandContainsCell(island, cell.row - 1, cell.col),
-        e: islandContainsCell(island, cell.row, cell.col + 1),
-        s: islandContainsCell(island, cell.row + 1, cell.col),
-        w: islandContainsCell(island, cell.row, cell.col - 1),
-      };
-
-      fillLayer.append(
-        createSvgElement('rect', {
-          x: x + blobInsetX,
-          y: y + blobInsetY,
-          width: blobWidth,
-          height: blobHeight,
-          rx: blobRadius,
-          fill,
-        }),
+  // Territories: continent colours, shared jagged borders.
+  const land = createSvgElement('g', { class: 'wm-land' });
+  const ownership = createSvgElement('g', { class: 'wm-ownership' });
+  territories.forEach((island) => {
+    const keys = new Set((island.cells || []).map((cell) => `${cell.row},${cell.col}`));
+    const d = loopsToWorldMapPath(traceCellOutline(keys), gridSize);
+    land.append(createSvgElement('path', {
+      d,
+      fill: getWorldMapFill(island),
+      stroke: '#3b2f1e',
+      'stroke-width': 0.055,
+      'stroke-linejoin': 'round',
+    }));
+    const teamColor = island.owner ? WORLD_MAP_TEAM_COLORS[getTeamClass(island.owner)] : null;
+    if (teamColor) {
+      // Owner's colour washed over the territory with a bold inner rim.
+      const clipId = `wm-clip-${island.territoryId}`;
+      const clip = createSvgElement('clipPath', { id: clipId });
+      clip.append(createSvgElement('path', { d }));
+      defs.append(clip);
+      ownership.append(
+        createSvgElement('path', { d, fill: teamColor, opacity: 0.22 }),
+        createSvgElement('path', { d, fill: 'none', stroke: teamColor, 'stroke-width': 0.32, 'clip-path': `url(#${clipId})`, opacity: 0.9 }),
       );
+    }
+  });
+  const texture = createSvgElement('path', { d: coastPath, fill: 'url(#wm-stipple)' });
+  const sheen = createSvgElement('path', { d: coastPath, fill: 'url(#wm-sheen)' });
+  const coast = createSvgElement('path', { d: coastPath, fill: 'none', stroke: '#24303d', 'stroke-width': 0.1, 'stroke-linejoin': 'round' });
+  svg.append(land, texture, sheen, ownership, coast);
 
-      fillLayer.append(
-        createSvgElement('ellipse', {
-          cx: x + (tileSize * 0.48),
-          cy: y + (tileSize * 0.34),
-          rx: tileSize * 0.2,
-          ry: tileSize * 0.11,
-          fill: highlight,
-          opacity: 0.18,
-        }),
-      );
-
-      if (neighbors.e) {
-        fillLayer.append(
-          createSvgElement('rect', {
-            x: x + (tileSize / 2),
-            y: y + bridgeInset,
-            width: (tileSize / 2) + blobInsetX,
-            height: bridgeThickness,
-            rx: tileSize * 0.22,
-            fill,
-          }),
-        );
-      }
-
-      if (neighbors.s) {
-        fillLayer.append(
-          createSvgElement('rect', {
-            x: x + bridgeInset,
-            y: y + (tileSize / 2),
-            width: bridgeThickness,
-            height: (tileSize / 2) + blobInsetY,
-            rx: tileSize * 0.22,
-            fill,
-          }),
-        );
-      }
-
-      const northIsland = territoryLookup.get(getTileKey(cell.row - 1, cell.col)) || null;
-      const southIsland = territoryLookup.get(getTileKey(cell.row + 1, cell.col)) || null;
-      const eastIsland = territoryLookup.get(getTileKey(cell.row, cell.col + 1)) || null;
-      const westIsland = territoryLookup.get(getTileKey(cell.row, cell.col - 1)) || null;
-
-      if (eastIsland && eastIsland.territoryId !== island.territoryId) {
-        fillLayer.append(
-          createSvgElement('rect', {
-            x: x + (tileSize / 2),
-            y: y + bridgeInset,
-            width: (tileSize / 2) + blobInsetX,
-            height: bridgeThickness,
-            rx: tileSize * 0.22,
-            fill: mixHexColors(fill, getWorldMapTerritoryColor(eastIsland), 0.5),
-            opacity: 0.98,
-          }),
-        );
-      }
-
-      if (southIsland && southIsland.territoryId !== island.territoryId) {
-        fillLayer.append(
-          createSvgElement('rect', {
-            x: x + bridgeInset,
-            y: y + (tileSize / 2),
-            width: bridgeThickness,
-            height: (tileSize / 2) + blobInsetY,
-            rx: tileSize * 0.22,
-            fill: mixHexColors(fill, getWorldMapTerritoryColor(southIsland), 0.5),
-            opacity: 0.98,
-          }),
-        );
-      }
-
-      if (!eastIsland || eastIsland.territoryId !== island.territoryId) {
-        borderLayer.append(
-          createSvgElement('line', {
-            x1: x + tileSize,
-            y1: y + 4,
-            x2: x + tileSize,
-            y2: y + tileSize - 4,
-            stroke: eastIsland ? territoryStroke : coastStroke,
-            'stroke-width': eastIsland ? 1.8 : 2.8,
-            'stroke-linecap': 'round',
-            opacity: eastIsland ? 0.72 : 0.88,
-          }),
-        );
-      }
-
-      if (!southIsland || southIsland.territoryId !== island.territoryId) {
-        borderLayer.append(
-          createSvgElement('line', {
-            x1: x + 4,
-            y1: y + tileSize,
-            x2: x + tileSize - 4,
-            y2: y + tileSize,
-            stroke: southIsland ? territoryStroke : coastStroke,
-            'stroke-width': southIsland ? 1.8 : 2.8,
-            'stroke-linecap': 'round',
-            opacity: southIsland ? 0.72 : 0.88,
-          }),
-        );
-      }
-
-      if (!northIsland) {
-        borderLayer.append(
-          createSvgElement('line', {
-            x1: x + 4,
-            y1: y,
-            x2: x + tileSize - 4,
-            y2: y,
-            stroke: coastStroke,
-            'stroke-width': 2.8,
-            'stroke-linecap': 'round',
-            opacity: 0.88,
-          }),
-        );
-      }
-
-      if (!westIsland) {
-        borderLayer.append(
-          createSvgElement('line', {
-            x1: x,
-            y1: y + 4,
-            x2: x,
-            y2: y + tileSize - 4,
-            stroke: coastStroke,
-            'stroke-width': 2.8,
-            'stroke-linecap': 'round',
-            opacity: 0.88,
-          }),
-        );
-      }
+  // Names, in the board's classic serif capitals.
+  const labels = createSvgElement('g', { class: 'wm-labels' });
+  territories.forEach((island) => {
+    const cells = island.cells || [];
+    if (!cells.length) return;
+    const centerRow = cells.reduce((sum, cell) => sum + cell.row, 0) / cells.length + 0.5;
+    const centerCol = cells.reduce((sum, cell) => sum + cell.col, 0) / cells.length + 0.5;
+    const lines = splitWorldMapName(island.territoryName);
+    // Fit the name inside the territory: its width across the middle row.
+    const middleRow = Math.round(centerRow - 0.5);
+    const rowCells = cells.filter((cell) => Math.abs(cell.row - middleRow) <= 1);
+    const span = rowCells.length
+      ? Math.max(...rowCells.map((cell) => cell.col)) - Math.min(...rowCells.map((cell) => cell.col)) + 1
+      : 2;
+    const longest = Math.max(...lines.map((line) => line.length));
+    const size = Math.max(0.24, Math.min(cells.length <= 4 ? 0.34 : 0.44, (span * 0.92) / (longest * 0.66)));
+    const text = createSvgElement('text', { x: centerCol, y: centerRow - ((lines.length - 1) * size * 0.55), class: 'wm-name', 'font-size': size });
+    lines.forEach((line, index) => {
+      const span = createSvgElement('tspan', { x: centerCol, dy: index === 0 ? 0 : size * 1.1 });
+      span.textContent = line;
+      text.append(span);
     });
+    labels.append(text);
+    const teamColor = island.owner ? WORLD_MAP_TEAM_COLORS[getTeamClass(island.owner)] : null;
+    if (teamColor) {
+      labels.append(createSvgElement('circle', {
+        cx: centerCol, cy: centerRow + (lines.length * size * 0.55) + 0.18, r: 0.2,
+        fill: teamColor, stroke: '#fbf4e0', 'stroke-width': 0.06,
+      }));
+    }
   });
+  Object.entries(WorldMap.CONTINENTS).forEach(([, continent]) => {
+    const text = createSvgElement('text', { x: continent.label.col, y: continent.label.row + 0.7, class: 'wm-continent' });
+    text.textContent = continent.name.toUpperCase();
+    labels.append(text);
+  });
+  const compass = createSvgElement('g', { class: 'wm-compass' });
+  drawCompassRose(compass, 23.4, 30.4, 1.35);
+  svg.append(labels, compass);
+  return svg;
+}
 
-  svg.append(fillLayer, borderLayer);
+function createWorldMapTerrainOverlay(state, metrics) {
+  const ownerKey = state.islands.map((island) => `${island.territoryId}:${island.owner || 0}`).join('|');
+  const key = `${state.grid.length}|${ownerKey}`;
+  if (worldMapOverlayCache.key !== key || !worldMapOverlayCache.svg) {
+    worldMapOverlayCache = { key, svg: buildWorldMapOverlay(state) };
+  }
+  const { svg } = worldMapOverlayCache;
+  const padding = metrics?.padding ?? 6;
+  const tile = metrics?.tileSize ?? currentBoardTileSize ?? 40;
+  const gap = metrics?.gap ?? 0;
+  const size = (state.grid.length * tile) + ((state.grid.length - 1) * gap);
+  svg.style.left = `${padding}px`;
+  svg.style.top = `${padding}px`;
+  svg.style.width = `${size}px`;
+  svg.style.height = `${size}px`;
   return svg;
 }
 

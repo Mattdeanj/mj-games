@@ -57,9 +57,8 @@ function renderBoard(state) {
   boardGrid.classList.toggle('board-tiny', boardMetrics.tileSize < 36);
   boardGrid.style.gap = `${boardMetrics.gap}px`;
   boardGrid.style.padding = `${boardMetrics.padding}px`;
-  boardGrid.style.background = isWorldMap
-    ? 'radial-gradient(circle at top, rgba(255,255,255,0.18), transparent 42%), linear-gradient(180deg, rgba(18, 48, 76, 0.78), rgba(9, 31, 52, 0.92))'
-    : 'rgba(255, 255, 255, 0.32)';
+  boardGrid.style.background = isWorldMap ? '#6ea6c9' : 'rgba(255, 255, 255, 0.32)';
+  boardGrid.classList.toggle('world-map-board', isWorldMap);
 
   const rows = Array.from({ length: gridSize }, (_, rowIndex) => {
     const rowElement = document.createElement('div');
@@ -347,7 +346,8 @@ function renderBoard(state) {
 
       if (island) {
         const shouldShowTerritoryMarker =
-          (!isWorldMap || (island.row === rowIndex && island.col === colIndex)) &&
+          // The world map draws its own territory names.
+          !isWorldMap &&
           !island.isRocky &&
           !island.isFortified &&
           !island.isHarborTown;
@@ -728,7 +728,7 @@ function renderBoard(state) {
   });
 
   const nextChildren = isWorldMap
-    ? [createWorldMapTerrainOverlay(state), ...rows]
+    ? [createWorldMapTerrainOverlay(state, boardMetrics), ...rows]
     : rows;
   // Animation overlays (moving units, shots, trails, effects) live inside the
   // board; keep them attached so a re-render never cuts an animation short.

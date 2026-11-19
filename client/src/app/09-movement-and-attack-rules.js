@@ -465,6 +465,11 @@ function canMarineContinuePath(unit, state) {
 }
 
 function getMarineStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
+  // World map: a land territory is one big tile for troops.
+  const territoryCost = WorldMap.getLandStepCost(unit, fromRow, fromCol, toRow, toCol, state);
+  if (territoryCost !== null) {
+    return territoryCost;
+  }
   if ((unit.type !== 'marine' && unit.type !== 'marine_raider') || unit.transportedByUnitId) {
     return Math.abs(fromRow - toRow) === 1 && Math.abs(fromCol - toCol) === 1 ? 2 : 1;
   }
@@ -507,6 +512,11 @@ function getCapturableIslandsForUnit(unit, state) {
 }
 
 function getUnitAttackRange(unit, target, state = currentGameState) {
+  const territoryRange = WorldMap.getTerritoryAttackRange(unit, target, state);
+  return Math.max(territoryRange ?? 0, getBaseUnitAttackRange(unit, target, state));
+}
+
+function getBaseUnitAttackRange(unit, target, state = currentGameState) {
   const rule = currentUnitRules?.[unit.type];
   const rangeAura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
 

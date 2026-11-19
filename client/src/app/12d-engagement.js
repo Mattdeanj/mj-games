@@ -224,12 +224,21 @@ function applyDangerPreview(state) {
   if (!mover || !canInteract(state)) return;
   const moveTiles = boardGrid.querySelectorAll('.tile.move-target[data-tile-row]');
   if (!moveTiles.length) return;
+  // World map: one badge per territory (on its anchor square), not one per square.
+  const territoryBadged = new Set();
   moveTiles.forEach((tile) => {
     const row = Number(tile.dataset.tileRow);
     const col = Number(tile.dataset.tileCol);
     const count = getThreatsAgainst(state, mover, row, col).length;
     if (!count) return;
     tile.classList.add('move-danger', `danger-${Math.min(3, count)}`);
+    const territoryId = WorldMap.getTerritoryAt(state, row, col);
+    if (territoryId) {
+      const island = state.islands.find((candidate) => candidate.territoryId === territoryId);
+      const isAnchor = island && island.row === row && island.col === col;
+      if (!isAnchor || territoryBadged.has(territoryId)) return;
+      territoryBadged.add(territoryId);
+    }
     const badge = document.createElement('span');
     badge.className = 'danger-badge';
     badge.textContent = count;

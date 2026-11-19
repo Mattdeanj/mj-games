@@ -808,10 +808,11 @@
 }
 
 .tile.world-map-water {
-  background:
-    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.22), transparent 36%),
-    linear-gradient(180deg, #2f71b8 0%, #225895 52%, #1b456e 100%);
-  border-color: rgba(28, 76, 120, 0.82);
+  /* The painted ocean shows through; just a faint chart grid on the water. */
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .tile.world-map-land {
