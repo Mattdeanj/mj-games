@@ -602,16 +602,94 @@
 }
 
 .fx-bubble::before {
-  width: 6px;
-  height: 6px;
-  border: 1.5px solid rgba(220, 242, 255, 0.85);
-  animation: nw-bubble 1s ease-out both;
+  width: var(--b, 6px);
+  height: var(--b, 6px);
+  border: 1.5px solid rgba(224, 244, 255, 0.9);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85) 0 18%, rgba(200, 235, 255, 0.18) 40%, transparent 70%);
+  box-shadow: 0 0 3px rgba(200, 235, 255, 0.5);
+  animation: nw-bubble 1.4s cubic-bezier(0.3, 0.6, 0.4, 1) both;
+}
+
+.fx-bubble-big::before {
+  border-width: 2px;
 }
 
 @keyframes nw-bubble {
-  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
-  30% { opacity: 1; }
-  100% { transform: translate(-50%, calc(-50% - 8px)) scale(1.3); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  20% { opacity: 1; }
+  80% { transform: translate(calc(-50% + var(--drift, 0px)), calc(-50% + var(--rise, -10px))) scale(1); opacity: 0.95; }
+  88% { transform: translate(calc(-50% + var(--drift, 0px)), calc(-50% + var(--rise, -10px))) scale(1.35); opacity: 0.6; }
+  100% { transform: translate(calc(-50% + var(--drift, 0px)), calc(-50% + var(--rise, -10px))) scale(1.6); opacity: 0; }
+}
+
+/* The big "gulp" as trapped air escapes: a foam ring spreading on the surface. */
+.fx-gulp-ring::before {
+  width: var(--ring, 22px);
+  height: calc(var(--ring, 22px) * 0.72);
+  border: 2px solid rgba(236, 248, 255, 0.85);
+  background: radial-gradient(ellipse, rgba(236, 248, 255, 0.35), transparent 65%);
+  animation: nw-gulp 1.3s ease-out both;
+}
+
+@keyframes nw-gulp {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+
+/* ---------- Oil left on the water after a sinking ---------- */
+.board-grid .tile-oil {
+  position: absolute;
+  inset: -4%;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 46% 54% 40% 60% / 55% 42% 58% 45%;
+  transition: opacity 1.2s ease;
+}
+
+.board-grid .tile-oil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* Rainbow sheen only around the rim, so the middle stays black. */
+  background: conic-gradient(from 30deg, rgba(150, 90, 200, 0.55), rgba(60, 170, 170, 0.45), rgba(210, 180, 70, 0.5), rgba(150, 90, 200, 0.55));
+  -webkit-mask-image: radial-gradient(closest-side, transparent 58%, #000 78%, transparent 100%);
+  mask-image: radial-gradient(closest-side, transparent 58%, #000 78%, transparent 100%);
+  opacity: 0.5;
+  filter: blur(2px);
+}
+
+.board-grid .tile-oil.oil-dark {
+  background:
+    radial-gradient(ellipse 62% 56% at 42% 44%, rgba(3, 5, 8, 0.96), transparent 82%),
+    radial-gradient(ellipse 60% 52% at 60% 58%, rgba(5, 7, 11, 0.92), transparent 84%),
+    radial-gradient(closest-side, rgba(10, 13, 19, 0.88) 55%, rgba(10, 13, 19, 0) 100%);
+  filter: blur(1px);
+}
+
+.board-grid .tile-oil.oil-light {
+  background:
+    radial-gradient(ellipse 60% 54% at 42% 46%, rgba(18, 24, 32, 0.45), transparent 82%),
+    radial-gradient(closest-side, rgba(24, 30, 40, 0.35) 50%, rgba(24, 30, 40, 0) 100%);
+  filter: blur(2px);
+}
+
+.board-grid .tile-oil.oil-light::after {
+  opacity: 0.6;
+}
+
+.board-grid .tile-oil.oil-shape-1 { border-radius: 58% 42% 55% 45% / 40% 60% 40% 60%; transform: rotate(40deg); }
+.board-grid .tile-oil.oil-shape-2 { border-radius: 40% 60% 62% 38% / 52% 38% 62% 48%; transform: rotate(-25deg); }
+.board-grid .tile-oil.oil-shape-3 { border-radius: 50% 50% 38% 62% / 60% 45% 55% 40%; transform: rotate(75deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .board-grid .tile-oil::after {
+    animation: nw-oil-sheen 9s linear infinite;
+  }
+}
+
+@keyframes nw-oil-sheen {
+  to { transform: rotate(360deg); }
 }
 
 .fx-crash-splash::before {
@@ -1088,4 +1166,139 @@
   color: #1b0d08;
   background: #ff8a7e;
   border-style: solid;
+}
+
+
+/* ================= Next ready unit ================= */
+body[data-screen="game"] .actions-grid #next-ready-button {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  body[data-screen="game"] .actions-grid #next-ready-button {
+    flex: 1 1 26%;
+    order: 2;
+  }
+}
+
+/* ================= Team pings ================= */
+.ping-menu {
+  position: fixed;
+  z-index: 1300;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 248px;
+  padding: 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #14263c, #0a1626);
+  border: 1px solid rgba(236, 217, 164, 0.45);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  animation: nw-cp-in 140ms ease-out both;
+}
+
+.ping-menu.hidden {
+  display: none;
+}
+
+.ping-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font: 700 12.5px/1.2 var(--font-ui);
+  color: #eef4fb;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+.ping-menu button span {
+  font-size: 16px;
+}
+
+.ping-menu .ping-cancel {
+  grid-column: 1 / -1;
+  justify-content: center;
+  min-height: 36px;
+  color: #b9c8d8;
+}
+
+.board-grid .team-ping {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  --ping-color: #ffd36b;
+  animation: nw-ping-life 20s linear both;
+}
+
+.board-grid .team-ping.ping-attack { --ping-color: #ff6b5b; }
+.board-grid .team-ping.ping-defend { --ping-color: #6bc6ff; }
+.board-grid .team-ping.ping-danger { --ping-color: #ffb13b; }
+.board-grid .team-ping.ping-moving { --ping-color: #7ff0a8; }
+
+.board-grid .team-ping-ring {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 3px solid var(--ping-color);
+  box-shadow: 0 0 12px var(--ping-color), inset 0 0 8px var(--ping-color);
+  animation: nw-ping-pulse 1.4s ease-out infinite;
+}
+
+.board-grid .team-ping-icon {
+  position: absolute;
+  top: -12%;
+  right: -10%;
+  display: grid;
+  place-items: center;
+  width: 46%;
+  min-width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: calc(var(--tile-size, 64px) * 0.24);
+  color: #10161e;
+  background: var(--ping-color);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes nw-ping-pulse {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(1.15); opacity: 0.25; }
+}
+
+@keyframes nw-ping-life {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ================= Killcam ================= */
+body.killcam-on::before,
+body.killcam-on::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 1150;
+  height: 7vh;
+  background: #05080d;
+  pointer-events: none;
+  animation: nw-letterbox 2.3s ease both;
+}
+
+body.killcam-on::before { top: 0; }
+body.killcam-on::after { bottom: 0; }
+
+@keyframes nw-letterbox {
+  0% { transform: scaleY(0); }
+  18%, 80% { transform: scaleY(1); }
+  100% { transform: scaleY(0); }
+}
+
+body.killcam-on .board-grid {
+  will-change: transform;
 }

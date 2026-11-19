@@ -338,16 +338,39 @@ function spawnWreck(unit, center) {
     spawnFx('fx-crash-splash', center.left + drift.x, center.top + drift.y, { delay: 1250, life: 1300 });
   } else if (kind === 'ship' || kind === 'sub') {
     spawnSmokePlume(center, 6, { spread: 0.45, dark: true, life: 2800 });
-    spawnFx('fx-oil-slick', center.left, center.top, { delay: 500, life: 4200, vars: { '--heading': `${heading}deg` } });
-    for (let index = 0; index < 6; index += 1) {
-      spawnFx('fx-bubble', center.left + (Math.random() - 0.5) * size * 0.4, center.top + (Math.random() - 0.5) * size * 0.3, {
-        delay: 900 + index * 180,
-        life: 1100,
-      });
-    }
+    // Oil spreads out from the hull, then stays on the tile (see applyOilSlicks).
+    spawnFx('fx-oil-slick', center.left, center.top, { delay: 500, life: 2600, vars: { '--heading': `${heading}deg` } });
+    spawnSinkingBubbles(center, size);
   } else {
     spawnSmokePlume(center, kind === 'structure' ? 7 : 3, { spread: 0.5, dark: true, life: 2600 });
   }
+}
+
+/** Air escaping as the hull goes under: streams of bubbles, a few big gulps, foam rings. */
+function spawnSinkingBubbles(center, size) {
+  const spread = size * 0.42;
+  for (let index = 0; index < 26; index += 1) {
+    const big = index % 6 === 0;
+    spawnFx(`fx-bubble${big ? ' fx-bubble-big' : ''}`,
+      center.left + (Math.random() - 0.5) * spread,
+      center.top + (Math.random() - 0.5) * spread * 0.7,
+      {
+        delay: 700 + Math.random() * 3200,
+        life: 1500,
+        vars: {
+          '--b': `${(big ? 9 : 3) + Math.random() * (big ? 6 : 5)}px`,
+          '--rise': `${-(6 + Math.random() * 12)}px`,
+          '--drift': `${(Math.random() - 0.5) * 8}px`,
+        },
+      });
+  }
+  [1100, 2200, 3300].forEach((delay, index) => {
+    spawnFx('fx-gulp-ring', center.left + (Math.random() - 0.5) * size * 0.15, center.top + (Math.random() - 0.5) * size * 0.15, {
+      delay,
+      life: 1400,
+      vars: { '--ring': `${size * (0.32 - index * 0.06)}px` },
+    });
+  });
 }
 
 function spawnCombatAftermathFx(previousState, nextState) {
@@ -365,6 +388,12 @@ function spawnCombatAftermathFx(previousState, nextState) {
     if (!after) {
       if (newLogText.includes(`${String(before.type).toLowerCase()} was destroyed`)) {
         spawnWreck(before, center);
+        const kind = getTravelKind(before.type);
+        if ((kind === 'ship' || kind === 'sub') && !['dock', 'tower'].includes(before.type)) {
+          recordOilSlick(nextState, before.row, before.col);
+          applyOilSlicks(nextState);
+          playKillcam(before.row, before.col);
+        }
       }
     } else if (after.owner === before.owner && after.hp < before.hp) {
       const lost = before.hp - after.hp;

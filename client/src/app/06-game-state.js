@@ -468,7 +468,6 @@ function applyGameState(state, playerNames, options = {}) {
   }
 
   renderGame(currentGameState);
-  showHealthChangeFloaters(previousState, currentGameState);
   triggerMoveEffects(moveEffectDescriptors);
   triggerUnitTravelAnimations(moveEffectDescriptors);
   const aftermathState = currentGameState;

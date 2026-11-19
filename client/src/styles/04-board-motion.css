@@ -465,7 +465,6 @@ body[data-screen="game"] .unit-reference-group-title {
 }
 
 .fx-arrive-ripple::before,
-.fx-arrive-ripple::after,
 .fx-air-touchdown::before {
   width: 20px;
   height: 20px;
@@ -474,14 +473,23 @@ body[data-screen="game"] .unit-reference-group-title {
   animation-timing-function: ease-out;
 }
 
+/* Settling ripple where a ship stops: a single faint ring, not a splash. */
 .fx-arrive-ripple::before {
-  animation-duration: 1.1s;
+  width: 14px;
+  height: 14px;
+  border-width: 1px;
+  border-color: rgba(235, 248, 255, 0.35);
+  animation-name: nw-ring-soft;
+  animation-duration: 1.2s;
 }
 
 .fx-arrive-ripple::after {
-  width: 12px;
-  height: 12px;
-  animation-duration: 1.4s;
+  display: none;
+}
+
+@keyframes nw-ring-soft {
+  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.8; }
+  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
 }
 
 .fx-air-touchdown::before {

@@ -751,6 +751,9 @@ function renderBoard(state) {
   updateScenarioOverlay(state);
   updateTurnTitleAlert(state);
   syncInviteButton(state);
+  syncNextReadyButton(state);
+  applyTeamPings(state);
+  applyOilSlicks(state);
   if (!isWorldMap) maybeShowPinchHint();
   if (armedAttackTargetId) {
     refreshArmedAttackPreview(state);

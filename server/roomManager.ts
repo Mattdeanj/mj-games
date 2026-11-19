@@ -2070,6 +2070,7 @@ function broadcastState(
   }
 }
 
+const lastPingAtBySocket = new Map<string, number>();
 const lastActivePlayerByRoom = new Map<string, string>();
 const lastPushAt = new Map<string, number>();
 
@@ -2611,6 +2612,30 @@ export function attachRoomManager(io: SocketIOServer): void {
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    // Team pings: a marker on a tile, relayed only to allied seats. Works on any turn.
+    socket.on('team_ping', (payload: { kind?: string; row?: number; col?: number }) => {
+      const auth = getSocketAuth(socket);
+      const roomId = socketToRoom.get(socket.id);
+      const room = roomId ? roomMap.get(roomId) : undefined;
+      if (!auth || !roomId || !room) return;
+      if (!['attack', 'defend', 'danger', 'moving'].includes(String(payload?.kind))) return;
+      const row = Number(payload?.row);
+      const col = Number(payload?.col);
+      if (!Number.isInteger(row) || !Number.isInteger(col) || !room.state.grid[row] || room.state.grid[row][col] === undefined) return;
+      const now = Date.now();
+      if (now - (lastPingAtBySocket.get(socket.id) || 0) < 600) return;
+      lastPingAtBySocket.set(socket.id, now);
+      const seats = ([1, 2, 3, 4] as PlayerNumber[]);
+      const sender = seats.find((seat) => room.sockets[seat] === socket.id);
+      if (!sender) return;
+      seats.forEach((seat) => {
+        const targetSocket = room.sockets[seat];
+        if (seat === sender || !targetSocket || targetSocket === socket.id) return;
+        if (!areOwnersAllied(room.state, sender, seat)) return;
+        io.to(targetSocket).emit('team_ping', { kind: payload.kind, row, col, player: sender });
+      });
     });
 
     socket.on('fire_torpedo', (payload: { attackerId?: string; targetId?: string }) => {

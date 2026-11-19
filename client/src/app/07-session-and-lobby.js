@@ -415,6 +415,8 @@ function ensureSocket() {
     setConnectionBanner(message);
   });
 
+  socket.on('team_ping', (payload) => handleIncomingTeamPing(payload));
+
   socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
     setGameMode('multiplayer');
     localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];

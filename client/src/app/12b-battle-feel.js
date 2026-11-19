@@ -1,0 +1,290 @@
+/* ================================================================
+ * Battle feel: "Next ready" unit cycling, team pings for allies,
+ * a killcam when a ship goes down, and oil slicks that linger.
+ * ================================================================ */
+
+/* ---------- Next ready unit ---------- */
+const nextReadyButton = document.getElementById('next-ready-button');
+
+/** Your units that can still do something this action phase, shooters first. */
+function getReadyUnits(state) {
+  if (!state || state.phase !== 'action' || state.winner || !canInteract(state)) return [];
+  const ready = [];
+  state.units.forEach((unit) => {
+    if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || unit.hasActed) return;
+    if (['mine', 'iceberg', 'flag_bridge', 'dock'].includes(unit.type) || unit.transportedByUnitId) return;
+    let canShoot = false;
+    let canMove = false;
+    try {
+      canShoot = canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).length > 0;
+      canMove = !unit.movedThisTurn && findReachableTiles(unit, state).validMoves.some(([row, col]) => row !== unit.row || col !== unit.col);
+    } catch (error) {
+      return;
+    }
+    if (canShoot || canMove) ready.push({ unit, canShoot });
+  });
+  ready.sort((a, b) => (b.canShoot - a.canShoot) || a.unit.row - b.unit.row || a.unit.col - b.unit.col);
+  return ready.map((entry) => entry.unit);
+}
+
+function scrollTileIntoView(row, col) {
+  const tile = boardGrid?.querySelector(`.tile[data-tile-row="${row}"][data-tile-col="${col}"]`);
+  if (!tile) return;
+  const rect = tile.getBoundingClientRect();
+  const margin = 80;
+  const offscreen = rect.top < margin || rect.bottom > window.innerHeight - 180 || rect.left < 0 || rect.right > window.innerWidth;
+  if (offscreen) tile.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+}
+
+function selectNextReadyUnit() {
+  const state = currentGameState;
+  const ready = getReadyUnits(state);
+  if (!ready.length) {
+    showToast('Every unit has acted. End the phase when you are ready.');
+    return;
+  }
+  const currentIndex = ready.findIndex((unit) => unit.id === selectedUnitId);
+  const next = ready[(currentIndex + 1) % ready.length];
+  threatPreviewUnitId = null;
+  armedAttackTargetId = null;
+  hideCombatPreview();
+  clearPendingSpecialWeaponAction();
+  selectedConvoyUnitIds = null;
+  selectedUnitId = next.id;
+  focusedTile = { row: next.row, col: next.col };
+  renderGame(state);
+  scrollTileIntoView(next.row, next.col);
+}
+
+function syncNextReadyButton(state) {
+  if (!nextReadyButton) return;
+  const count = getReadyUnits(state).length;
+  nextReadyButton.classList.toggle('hidden', count === 0);
+  nextReadyButton.textContent = `Next ready · ${count}`;
+  nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
+}
+
+nextReadyButton?.addEventListener('click', selectNextReadyUnit);
+
+/* ---------- Team pings ---------- */
+const PING_KINDS = {
+  attack: { icon: '⚔', label: 'Attack here' },
+  defend: { icon: '🛡', label: 'Defend here' },
+  danger: { icon: '⚠', label: 'Danger' },
+  moving: { icon: '➜', label: 'Heading here' },
+};
+const PING_LIFETIME_MS = 20000;
+let teamPings = [];
+let pingMenuTile = null;
+
+const pingMenu = document.createElement('div');
+pingMenu.className = 'ping-menu hidden';
+pingMenu.setAttribute('role', 'menu');
+pingMenu.innerHTML = Object.entries(PING_KINDS)
+  .map(([kind, info]) => `<button type="button" role="menuitem" data-ping="${kind}"><span>${info.icon}</span>${info.label}</button>`)
+  .join('') + '<button type="button" class="ping-cancel" data-ping="">Cancel</button>';
+document.body.append(pingMenu);
+
+/** Pings are for teammates: allied human seats on this device or online. */
+function hasHumanAlly(state) {
+  if (!state) return false;
+  const me = isLocalMode() ? state.activePlayer : localPlayerNumber;
+  const humans = isLocalMode()
+    ? (localControlledPlayerNumbers || [])
+    : [1, 2, 3, 4].filter((player) => (state.seatModes?.[player] || 'online') !== 'cpu' && player <= (Number(state.setupSettings?.localPlayerCount) || 4));
+  return humans.some((player) => player !== me && areOwnersAllied(state, me, player));
+}
+
+function getPingSender(state) {
+  return isLocalMode() ? state.activePlayer : localPlayerNumber;
+}
+
+function addTeamPing(ping) {
+  teamPings = teamPings.filter((entry) => !(entry.row === ping.row && entry.col === ping.col && entry.player === ping.player));
+  teamPings.push({ ...ping, at: Date.now() });
+  if (currentGameState) applyTeamPings(currentGameState);
+  window.setTimeout(() => {
+    teamPings = teamPings.filter((entry) => Date.now() - entry.at < PING_LIFETIME_MS);
+    if (currentGameState) applyTeamPings(currentGameState);
+  }, PING_LIFETIME_MS + 50);
+}
+
+function sendTeamPing(kind, row, col) {
+  const state = currentGameState;
+  if (!state || !PING_KINDS[kind]) return;
+  const ping = { kind, row, col, player: getPingSender(state) };
+  addTeamPing(ping);
+  if (!isLocalMode()) ensureSocket().emit('team_ping', { kind, row, col });
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+
+function applyTeamPings(state) {
+  if (!boardGrid) return;
+  boardGrid.querySelectorAll('.team-ping').forEach((element) => element.remove());
+  const now = Date.now();
+  teamPings = teamPings.filter((entry) => now - entry.at < PING_LIFETIME_MS);
+  const lookup = getBoardTileLookup();
+  teamPings.forEach((ping) => {
+    const tile = lookup.get(getTileKey(ping.row, ping.col));
+    if (!tile) return;
+    const marker = document.createElement('div');
+    marker.className = `team-ping ping-${ping.kind} ${getTeamClass(ping.player)}`;
+    marker.style.animationDelay = `${-(now - ping.at)}ms`;
+    marker.innerHTML = `<span class="team-ping-ring"></span><span class="team-ping-icon">${PING_KINDS[ping.kind].icon}</span>`;
+    marker.title = `${getTeamName(ping.player)}: ${PING_KINDS[ping.kind].label}`;
+    tile.append(marker);
+  });
+}
+
+function openPingMenu(row, col, clientX, clientY) {
+  pingMenuTile = { row, col };
+  pingMenu.classList.remove('hidden');
+  const rect = pingMenu.getBoundingClientRect();
+  pingMenu.style.left = `${Math.round(Math.min(Math.max(8, clientX - rect.width / 2), window.innerWidth - rect.width - 8))}px`;
+  pingMenu.style.top = `${Math.round(Math.min(Math.max(8, clientY - rect.height - 16), window.innerHeight - rect.height - 8))}px`;
+}
+
+function closePingMenu() {
+  pingMenuTile = null;
+  pingMenu.classList.add('hidden');
+}
+
+pingMenu.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button') : null;
+  if (!button) return;
+  const tile = pingMenuTile;
+  closePingMenu();
+  if (button.dataset.ping && tile) sendTeamPing(button.dataset.ping, tile.row, tile.col);
+});
+
+document.addEventListener('pointerdown', (event) => {
+  if (pingMenu.classList.contains('hidden')) return;
+  if (event.target instanceof Element && pingMenu.contains(event.target)) return;
+  closePingMenu();
+}, true);
+
+// Long-press a tile (phones) or right-click it (desktop) to ping your team.
+let longPress = null;
+let suppressNextBoardClick = false;
+boardGrid?.addEventListener('pointerdown', (event) => {
+  if (!currentGameState || !hasHumanAlly(currentGameState) || event.button > 0) return;
+  const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
+  if (!tile) return;
+  const start = { x: event.clientX, y: event.clientY };
+  longPress = {
+    start,
+    timer: window.setTimeout(() => {
+      suppressNextBoardClick = true;
+      longPress = null;
+      openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), start.x, start.y);
+    }, 520),
+  };
+});
+const cancelLongPress = (event) => {
+  if (!longPress) return;
+  if (event?.type === 'pointermove' && Math.hypot(event.clientX - longPress.start.x, event.clientY - longPress.start.y) < 10) return;
+  window.clearTimeout(longPress.timer);
+  longPress = null;
+};
+['pointerup', 'pointercancel', 'pointermove'].forEach((type) => boardGrid?.addEventListener(type, cancelLongPress));
+boardGrid?.addEventListener('click', (event) => {
+  if (suppressNextBoardClick) {
+    suppressNextBoardClick = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }
+}, true);
+boardGrid?.addEventListener('contextmenu', (event) => {
+  if (!currentGameState || !hasHumanAlly(currentGameState)) return;
+  const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
+  if (!tile) return;
+  event.preventDefault();
+  openPingMenu(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), event.clientX, event.clientY);
+});
+
+function handleIncomingTeamPing(payload) {
+  const state = currentGameState;
+  if (!state || !payload || !PING_KINDS[payload.kind]) return;
+  if (payload.player === localPlayerNumber) return;
+  if (!areOwnersAllied(state, payload.player, localPlayerNumber)) return;
+  addTeamPing({ kind: payload.kind, row: payload.row, col: payload.col, player: payload.player });
+  showToast(`${currentPlayerNames?.[payload.player] || getTeamName(payload.player)}: ${PING_KINDS[payload.kind].label} (${formatBoardCoordinateLabel(payload.row, payload.col)})`);
+  if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+}
+
+/* ---------- Killcam ---------- */
+let killcamActive = false;
+
+/** Briefly pushes the camera in on a ship as it goes down. */
+function playKillcam(row, col) {
+  if (!boardGrid || killcamActive || prefersReducedMotion() || boardGrid.classList.contains('board-pinching')) return;
+  const tile = boardGrid.querySelector(`.tile[data-tile-row="${row}"][data-tile-col="${col}"]`);
+  if (!tile) return;
+  killcamActive = true;
+  scrollTileIntoView(row, col);
+  const gridRect = boardGrid.getBoundingClientRect();
+  const tileRect = tile.getBoundingClientRect();
+  const originX = tileRect.left - gridRect.left + tileRect.width / 2;
+  const originY = tileRect.top - gridRect.top + tileRect.height / 2;
+  const zoom = Math.min(2.1, Math.max(1.5, 170 / Math.max(24, tileRect.width)));
+  document.body.classList.add('killcam-on');
+  const animation = boardGrid.animate([
+    { transform: 'scale(1)', transformOrigin: `${originX}px ${originY}px` },
+    { transform: `scale(${zoom})`, transformOrigin: `${originX}px ${originY}px`, offset: 0.22 },
+    { transform: `scale(${zoom * 1.04})`, transformOrigin: `${originX}px ${originY}px`, offset: 0.78 },
+    { transform: 'scale(1)', transformOrigin: `${originX}px ${originY}px` },
+  ], { duration: 2300, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
+  const finish = () => {
+    killcamActive = false;
+    document.body.classList.remove('killcam-on');
+  };
+  animation.addEventListener('finish', finish);
+  animation.addEventListener('cancel', finish);
+}
+
+/* ---------- Oil slicks that linger ----------
+ * A sunk ship leaves dark oil for one full round, a lighter sheen for the
+ * next round, and then the water is clear again.
+ */
+let oilSlicks = [];
+let oilSlickGameKey = null;
+
+function getRoundClock(state) {
+  return { turn: Number(state.turn) || 0, player: Number(state.activePlayer) || 0 };
+}
+
+function compareRoundClock(a, b) {
+  return a.turn - b.turn || a.player - b.player;
+}
+
+function recordOilSlick(state, row, col) {
+  const clock = getRoundClock(state);
+  oilSlicks = oilSlicks.filter((slick) => !(slick.row === row && slick.col === col));
+  oilSlicks.push({ row, col, ...clock, seed: Math.floor(Math.random() * 4) });
+}
+
+function applyOilSlicks(state) {
+  if (!boardGrid || !state) return;
+  const gameKey = `${currentRoomId || 'local'}`;
+  const now = getRoundClock(state);
+  if (oilSlickGameKey !== gameKey || oilSlicks.some((slick) => compareRoundClock(now, slick) < 0)) {
+    // New game, or the clock went backwards (rematch, undo): start clean.
+    oilSlicks = oilSlicks.filter((slick) => oilSlickGameKey === gameKey && compareRoundClock(now, slick) >= 0);
+    oilSlickGameKey = gameKey;
+  }
+  boardGrid.querySelectorAll('.tile-oil').forEach((element) => element.remove());
+  const lookup = getBoardTileLookup();
+  oilSlicks = oilSlicks.filter((slick) => {
+    const darkUntil = { turn: slick.turn + 1, player: slick.player };
+    const gone = { turn: slick.turn + 2, player: slick.player };
+    if (compareRoundClock(now, gone) >= 0) return false;
+    const tile = lookup.get(getTileKey(slick.row, slick.col));
+    if (tile) {
+      const oil = document.createElement('div');
+      oil.className = `tile-oil oil-shape-${slick.seed} ${compareRoundClock(now, darkUntil) < 0 ? 'oil-dark' : 'oil-light'}`;
+      oil.setAttribute('aria-hidden', 'true');
+      tile.append(oil);
+    }
+    return true;
+  });
+}
