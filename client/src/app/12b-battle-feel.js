@@ -6,12 +6,32 @@
 /* ---------- Next ready unit ---------- */
 const nextReadyButton = document.getElementById('next-ready-button');
 
-/** Your units that can still do something this action phase, shooters first. */
+/* Where every unit stood when the current action phase began, so a unit that
+   has moved at all (alone or in a convoy) no longer counts as ready. */
+let turnStartPositions = { key: null, positions: new Map() };
+
+function syncTurnStartPositions(state) {
+  const key = `${currentRoomId || 'local'}:${state.turn}:${state.activePlayer}:${state.phase}`;
+  if (turnStartPositions.key === key) return;
+  turnStartPositions = { key, positions: new Map(state.units.map((unit) => [unit.id, `${unit.row},${unit.col}`])) };
+}
+
+/** True once a unit has done anything this turn: moved (alone or in a convoy), fired, or flown. */
+function hasUnitBeenUsedThisTurn(unit) {
+  if (unit.hasActed || unit.movedThisTurn || unit.attackedThisTurn) return true;
+  if ((unit.aircraftActionsUsed || 0) > 0 || unit.aircraftActionStage) return true;
+  if (typeof unit.remainingMove === 'number') return true; // part of its move already spent
+  const start = turnStartPositions.positions.get(unit.id);
+  return Boolean(start && start !== `${unit.row},${unit.col}`);
+}
+
+/** Units you haven't touched yet this action phase that could still do something, shooters first. */
 function getReadyUnits(state) {
   if (!state || state.phase !== 'action' || state.winner || !canInteract(state)) return [];
+  syncTurnStartPositions(state);
   const ready = [];
   state.units.forEach((unit) => {
-    if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || unit.hasActed) return;
+    if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || hasUnitBeenUsedThisTurn(unit)) return;
     if (['mine', 'iceberg', 'flag_bridge', 'dock'].includes(unit.type) || unit.transportedByUnitId) return;
     let canShoot = false;
     let canMove = false;
