@@ -10,6 +10,8 @@
 let volleyExcludedIds = new Set();
 let volleyTargetId = null;
 let volleyInFlight = false;
+// Weapon picked on the attack card: null = guns (or whatever the selected unit has armed).
+let volleyWeaponMode = null;
 
 function binomialDistribution(n, p) {
   const out = [];
@@ -55,14 +57,27 @@ function canUnitFireSalvoWeapon(unit, target, state, weapon) {
     : canUnitUseTomahawk(unit) && isValidTomahawkTarget(unit, target, state);
 }
 
+/** Your units that could put a torpedo / Tomahawk on this target right now. */
+function getSalvoShooters(state, target, weapon) {
+  return state.units.filter((unit) => canUnitFireSalvoWeapon(unit, target, state, weapon));
+}
+
+/** Torpedo/Tomahawk this attack will use: picked on the card, or armed on the selected unit. */
+function getActiveSalvoWeapon(state, target) {
+  if (volleyWeaponMode && target && getSalvoShooters(state, target, volleyWeaponMode).length > 0) {
+    return volleyWeaponMode;
+  }
+  return getPendingSalvoWeapon(state);
+}
+
 function getVolleyCandidates(state, target) {
   const selectedUnit = getSelectedUnit(state);
   const convoy = getSelectedConvoyUnits(state);
-  const weapon = getPendingSalvoWeapon(state);
+  const weapon = getActiveSalvoWeapon(state, target);
   if (weapon) {
-    // Every unit that could put the same weapon on this target can join the salvo.
-    const others = state.units.filter((unit) => unit.id !== selectedUnit.id && canUnitFireSalvoWeapon(unit, target, state, weapon));
-    return [selectedUnit, ...others];
+    // Only units carrying that weapon (selected one first); everyone else stands down.
+    const shooters = getSalvoShooters(state, target, weapon);
+    return shooters.sort((a, b) => (b.id === selectedUnit?.id) - (a.id === selectedUnit?.id));
   }
   if (selectedUnit && isSpecialAttackPendingFor(selectedUnit)) {
     return [selectedUnit];
@@ -267,6 +282,7 @@ function getVolleyPlan(state, target) {
   if (volleyTargetId !== target.id) {
     volleyTargetId = target.id;
     volleyExcludedIds = new Set();
+    volleyWeaponMode = null;
   }
   const candidates = getVolleyCandidates(state, target);
   let included = candidates.filter((unit) => !volleyExcludedIds.has(unit.id));
@@ -274,7 +290,7 @@ function getVolleyPlan(state, target) {
     volleyExcludedIds.delete(candidates[0].id);
     included = [candidates[0]];
   }
-  const weapon = getPendingSalvoWeapon(state);
+  const weapon = getActiveSalvoWeapon(state, target);
   const groups = buildVolleyGroups(included, target, state, weapon);
   const outcome = groups.length ? estimateVolleyOutcome(groups, target, state, weapon) : null;
   return { candidates, included, groups, outcome, weapon };
@@ -338,6 +354,28 @@ function renderVolleyRows(plan, target, state, interactive) {
   </div>`;
 }
 
+/** Guns / Torpedo / Tomahawk switch, shown when a special weapon can reach the target. */
+function renderWeaponToggle(plan, target, state) {
+  const selectedUnit = getSelectedUnit(state);
+  // A battleship firing mode is its own thing; don't offer a switch on top of it.
+  if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) return '';
+  const options = [
+    { key: 'fire_torpedo', label: 'Torpedo' },
+    { key: 'fire_tomahawk', label: 'Tomahawk' },
+  ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
+    .filter((option) => option.count > 0);
+  if (!options.length) return '';
+  const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
+  const buttons = [
+    gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
+    ...options,
+  ].filter(Boolean).map((option) => {
+    const active = option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
+    return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
+  }).join('');
+  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>`;
+}
+
 function showCombatPreview(target, options = {}) {
   const state = currentGameState;
   if (!state || !target) return hideCombatPreview();
@@ -388,6 +426,7 @@ function showCombatPreview(target, options = {}) {
       <div class="${outcome.killChance >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(outcome.killChance)}</b></div>
       <div class="${outcome.counterChance > 0 ? 'bad' : 'muted'}"><span>Return fire</span><b>${outcome.counterChance > 0 ? formatPercent(outcome.counterChance) : '—'}</b></div>
     </div>
+    ${interactive ? renderWeaponToggle(plan, target, state) : ''}
     ${renderVolleyRows(plan, target, state, interactive)}
     ${bars}
     <div class="cp-notes">${[counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
@@ -512,6 +551,7 @@ function armAttackPreviewIfNeeded(unit, options = {}) {
 
 function cancelArmedAttack() {
   armedAttackTargetId = null;
+  volleyWeaponMode = null;
   hideCombatPreview();
 }
 
@@ -544,6 +584,7 @@ async function fireVolley(target) {
   hideCombatPreview();
   volleyTargetId = null;
   volleyExcludedIds = new Set();
+  volleyWeaponMode = null;
   focusedTile = null;
   if (!plan.groups.length) return;
   const weapon = plan.weapon;
@@ -598,6 +639,18 @@ combatPreviewCard.addEventListener('click', (event) => {
     hideCombatPreview();
     renderGame(currentGameState);
     showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
+    return;
+  }
+  if (button.dataset.weaponMode) {
+    const mode = button.dataset.weaponMode;
+    if (mode === 'guns') {
+      volleyWeaponMode = null;
+      if (getPendingSalvoWeapon(currentGameState)) clearPendingSpecialWeaponAction();
+    } else {
+      volleyWeaponMode = mode;
+    }
+    volleyExcludedIds = new Set();
+    showCombatPreview(target, { confirm: true });
     return;
   }
   if (button.dataset.volleyUnit) {

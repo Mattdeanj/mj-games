@@ -1339,3 +1339,45 @@ body.killcam-on .board-grid {
   font-size: 11px;
   color: #93a7bb;
 }
+
+/* Weapon switch on the attack card */
+.cp-weapon-toggle {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+
+.cp-weapon-opt {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(147, 167, 187, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+  color: #c9d6e3;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cp-weapon-opt small {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cp-weapon-opt.on {
+  background: linear-gradient(180deg, #ffb36b, #f07b45);
+  border-color: #ffc58f;
+  color: #1b1208;
+}
+
+.cp-weapon-opt.on small {
+  background: rgba(0, 0, 0, 0.18);
+}

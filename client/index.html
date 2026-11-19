@@ -6729,6 +6729,48 @@
         font-size: 11px;
         color: #93a7bb;
       }
+
+      /* Weapon switch on the attack card */
+      .cp-weapon-toggle {
+        display: flex;
+        gap: 6px;
+        margin: 8px 0 2px;
+      }
+
+      .cp-weapon-opt {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 38px;
+        border-radius: 10px;
+        border: 1px solid rgba(147, 167, 187, 0.35);
+        background: rgba(255, 255, 255, 0.04);
+        color: #c9d6e3;
+        font: inherit;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      .cp-weapon-opt small {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .cp-weapon-opt.on {
+        background: linear-gradient(180deg, #ffb36b, #f07b45);
+        border-color: #ffc58f;
+        color: #1b1208;
+      }
+
+      .cp-weapon-opt.on small {
+        background: rgba(0, 0, 0, 0.18);
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -16917,6 +16959,8 @@
       let volleyExcludedIds = new Set();
       let volleyTargetId = null;
       let volleyInFlight = false;
+      // Weapon picked on the attack card: null = guns (or whatever the selected unit has armed).
+      let volleyWeaponMode = null;
 
       function binomialDistribution(n, p) {
         const out = [];
@@ -16962,14 +17006,27 @@
           : canUnitUseTomahawk(unit) && isValidTomahawkTarget(unit, target, state);
       }
 
+      /** Your units that could put a torpedo / Tomahawk on this target right now. */
+      function getSalvoShooters(state, target, weapon) {
+        return state.units.filter((unit) => canUnitFireSalvoWeapon(unit, target, state, weapon));
+      }
+
+      /** Torpedo/Tomahawk this attack will use: picked on the card, or armed on the selected unit. */
+      function getActiveSalvoWeapon(state, target) {
+        if (volleyWeaponMode && target && getSalvoShooters(state, target, volleyWeaponMode).length > 0) {
+          return volleyWeaponMode;
+        }
+        return getPendingSalvoWeapon(state);
+      }
+
       function getVolleyCandidates(state, target) {
         const selectedUnit = getSelectedUnit(state);
         const convoy = getSelectedConvoyUnits(state);
-        const weapon = getPendingSalvoWeapon(state);
+        const weapon = getActiveSalvoWeapon(state, target);
         if (weapon) {
-          // Every unit that could put the same weapon on this target can join the salvo.
-          const others = state.units.filter((unit) => unit.id !== selectedUnit.id && canUnitFireSalvoWeapon(unit, target, state, weapon));
-          return [selectedUnit, ...others];
+          // Only units carrying that weapon (selected one first); everyone else stands down.
+          const shooters = getSalvoShooters(state, target, weapon);
+          return shooters.sort((a, b) => (b.id === selectedUnit?.id) - (a.id === selectedUnit?.id));
         }
         if (selectedUnit && isSpecialAttackPendingFor(selectedUnit)) {
           return [selectedUnit];
@@ -17174,6 +17231,7 @@
         if (volleyTargetId !== target.id) {
           volleyTargetId = target.id;
           volleyExcludedIds = new Set();
+          volleyWeaponMode = null;
         }
         const candidates = getVolleyCandidates(state, target);
         let included = candidates.filter((unit) => !volleyExcludedIds.has(unit.id));
@@ -17181,7 +17239,7 @@
           volleyExcludedIds.delete(candidates[0].id);
           included = [candidates[0]];
         }
-        const weapon = getPendingSalvoWeapon(state);
+        const weapon = getActiveSalvoWeapon(state, target);
         const groups = buildVolleyGroups(included, target, state, weapon);
         const outcome = groups.length ? estimateVolleyOutcome(groups, target, state, weapon) : null;
         return { candidates, included, groups, outcome, weapon };
@@ -17245,6 +17303,28 @@
         </div>`;
       }
 
+      /** Guns / Torpedo / Tomahawk switch, shown when a special weapon can reach the target. */
+      function renderWeaponToggle(plan, target, state) {
+        const selectedUnit = getSelectedUnit(state);
+        // A battleship firing mode is its own thing; don't offer a switch on top of it.
+        if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) return '';
+        const options = [
+          { key: 'fire_torpedo', label: 'Torpedo' },
+          { key: 'fire_tomahawk', label: 'Tomahawk' },
+        ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
+          .filter((option) => option.count > 0);
+        if (!options.length) return '';
+        const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
+        const buttons = [
+          gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
+          ...options,
+        ].filter(Boolean).map((option) => {
+          const active = option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
+          return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
+        }).join('');
+        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>`;
+      }
+
       function showCombatPreview(target, options = {}) {
         const state = currentGameState;
         if (!state || !target) return hideCombatPreview();
@@ -17295,6 +17375,7 @@
             <div class="${outcome.killChance >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(outcome.killChance)}</b></div>
             <div class="${outcome.counterChance > 0 ? 'bad' : 'muted'}"><span>Return fire</span><b>${outcome.counterChance > 0 ? formatPercent(outcome.counterChance) : '—'}</b></div>
           </div>
+          ${interactive ? renderWeaponToggle(plan, target, state) : ''}
           ${renderVolleyRows(plan, target, state, interactive)}
           ${bars}
           <div class="cp-notes">${[counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
@@ -17419,6 +17500,7 @@
 
       function cancelArmedAttack() {
         armedAttackTargetId = null;
+        volleyWeaponMode = null;
         hideCombatPreview();
       }
 
@@ -17451,6 +17533,7 @@
         hideCombatPreview();
         volleyTargetId = null;
         volleyExcludedIds = new Set();
+        volleyWeaponMode = null;
         focusedTile = null;
         if (!plan.groups.length) return;
         const weapon = plan.weapon;
@@ -17505,6 +17588,18 @@
           hideCombatPreview();
           renderGame(currentGameState);
           showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
+          return;
+        }
+        if (button.dataset.weaponMode) {
+          const mode = button.dataset.weaponMode;
+          if (mode === 'guns') {
+            volleyWeaponMode = null;
+            if (getPendingSalvoWeapon(currentGameState)) clearPendingSpecialWeaponAction();
+          } else {
+            volleyWeaponMode = mode;
+          }
+          volleyExcludedIds = new Set();
+          showCombatPreview(target, { confirm: true });
           return;
         }
         if (button.dataset.volleyUnit) {
@@ -17564,11 +17659,16 @@
       /* Where every unit stood when the current action phase began, so a unit that
          has moved at all (alone or in a convoy) no longer counts as ready. */
       let turnStartPositions = { key: null, positions: new Map() };
+      /* Units you cycled past with Next ready without doing anything: dropped from the count this turn. */
+      let skippedReadyIds = new Set();
+      let lastNextReadyId = null;
 
       function syncTurnStartPositions(state) {
         const key = `${currentRoomId || 'local'}:${state.turn}:${state.activePlayer}:${state.phase}`;
         if (turnStartPositions.key === key) return;
         turnStartPositions = { key, positions: new Map(state.units.map((unit) => [unit.id, `${unit.row},${unit.col}`])) };
+        skippedReadyIds = new Set();
+        lastNextReadyId = null;
       }
 
       /** True once a unit has done anything this turn: moved (alone or in a convoy), fired, or flown. */
@@ -17587,6 +17687,7 @@
         const ready = [];
         state.units.forEach((unit) => {
           if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || hasUnitBeenUsedThisTurn(unit)) return;
+          if (skippedReadyIds.has(unit.id)) return;
           if (['mine', 'iceberg', 'flag_bridge', 'dock'].includes(unit.type) || unit.transportedByUnitId) return;
           let canShoot = false;
           let canMove = false;
@@ -17614,12 +17715,21 @@
       function selectNextReadyUnit() {
         const state = currentGameState;
         const ready = getReadyUnits(state);
-        if (!ready.length) {
-          showToast('Every unit has acted. End the phase when you are ready.');
+        const currentIndex = ready.findIndex((unit) => unit.id === selectedUnitId);
+        // Pressing Next ready again on a unit it handed you (and you left alone) skips it for the turn.
+        const skipping = currentIndex >= 0 && selectedUnitId === lastNextReadyId;
+        if (skipping) skippedReadyIds.add(selectedUnitId);
+        const remaining = skipping ? [...ready.slice(currentIndex + 1), ...ready.slice(0, currentIndex)] : ready;
+        if (!remaining.length) {
+          lastNextReadyId = null;
+          selectedUnitId = null;
+          selectedConvoyUnitIds = null;
+          renderGame(state);
+          showToast('No units left to act. End the phase when you are ready.');
           return;
         }
-        const currentIndex = ready.findIndex((unit) => unit.id === selectedUnitId);
-        const next = ready[(currentIndex + 1) % ready.length];
+        const next = skipping ? remaining[0] : ready[(currentIndex + 1) % ready.length];
+        lastNextReadyId = next.id;
         threatPreviewUnitId = null;
         armedAttackTargetId = null;
         hideCombatPreview();

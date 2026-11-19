@@ -9,11 +9,16 @@ const nextReadyButton = document.getElementById('next-ready-button');
 /* Where every unit stood when the current action phase began, so a unit that
    has moved at all (alone or in a convoy) no longer counts as ready. */
 let turnStartPositions = { key: null, positions: new Map() };
+/* Units you cycled past with Next ready without doing anything: dropped from the count this turn. */
+let skippedReadyIds = new Set();
+let lastNextReadyId = null;
 
 function syncTurnStartPositions(state) {
   const key = `${currentRoomId || 'local'}:${state.turn}:${state.activePlayer}:${state.phase}`;
   if (turnStartPositions.key === key) return;
   turnStartPositions = { key, positions: new Map(state.units.map((unit) => [unit.id, `${unit.row},${unit.col}`])) };
+  skippedReadyIds = new Set();
+  lastNextReadyId = null;
 }
 
 /** True once a unit has done anything this turn: moved (alone or in a convoy), fired, or flown. */
@@ -32,6 +37,7 @@ function getReadyUnits(state) {
   const ready = [];
   state.units.forEach((unit) => {
     if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || hasUnitBeenUsedThisTurn(unit)) return;
+    if (skippedReadyIds.has(unit.id)) return;
     if (['mine', 'iceberg', 'flag_bridge', 'dock'].includes(unit.type) || unit.transportedByUnitId) return;
     let canShoot = false;
     let canMove = false;
@@ -59,12 +65,21 @@ function scrollTileIntoView(row, col) {
 function selectNextReadyUnit() {
   const state = currentGameState;
   const ready = getReadyUnits(state);
-  if (!ready.length) {
-    showToast('Every unit has acted. End the phase when you are ready.');
+  const currentIndex = ready.findIndex((unit) => unit.id === selectedUnitId);
+  // Pressing Next ready again on a unit it handed you (and you left alone) skips it for the turn.
+  const skipping = currentIndex >= 0 && selectedUnitId === lastNextReadyId;
+  if (skipping) skippedReadyIds.add(selectedUnitId);
+  const remaining = skipping ? [...ready.slice(currentIndex + 1), ...ready.slice(0, currentIndex)] : ready;
+  if (!remaining.length) {
+    lastNextReadyId = null;
+    selectedUnitId = null;
+    selectedConvoyUnitIds = null;
+    renderGame(state);
+    showToast('No units left to act. End the phase when you are ready.');
     return;
   }
-  const currentIndex = ready.findIndex((unit) => unit.id === selectedUnitId);
-  const next = ready[(currentIndex + 1) % ready.length];
+  const next = skipping ? remaining[0] : ready[(currentIndex + 1) % ready.length];
+  lastNextReadyId = next.id;
   threatPreviewUnitId = null;
   armedAttackTargetId = null;
   hideCombatPreview();
