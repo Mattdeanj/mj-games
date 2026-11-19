@@ -46,8 +46,14 @@
     left: 8px;
   }
 
+  /* Zoomed in: the grid grows with its tiles, so the ocean, border and overlays
+     cover the whole board instead of stopping at the screen edge. */
   body[data-screen="game"] .board-wrap.board-zoomed .board-grid {
     margin: 0 8px;
+    width: max-content;
+    min-width: calc(100% - 16px);
+    max-width: none;
+    flex: none;
   }
 
   body[data-screen="game"] .bank-row {

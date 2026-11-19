@@ -121,6 +121,11 @@ await check('phone: pinch zooms the board', () => withPage({ width: 390, height:
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => window.__nw.run('currentBoardTileSize'));
   assert(after > before * 1.5, `tile size ${before} -> ${after}`);
+  const widths = await page.evaluate(() => {
+    const grid = document.getElementById('board-grid');
+    return { grid: grid.getBoundingClientRect().width, row: grid.querySelector('.board-row').getBoundingClientRect().width };
+  });
+  assert(widths.grid >= widths.row, `zoomed board spills out of its frame (${widths.grid}px frame, ${widths.row}px rows)`);
 }));
 
 await check('phone: unit sheet swipes open', () => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
