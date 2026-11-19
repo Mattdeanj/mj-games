@@ -6771,6 +6771,129 @@
       .cp-weapon-opt.on small {
         background: rgba(0, 0, 0, 0.18);
       }
+
+      /* ================= Ram ================= */
+      .ram-sprite {
+        z-index: 11;
+        pointer-events: none;
+        filter: drop-shadow(0 8px 10px rgba(3, 12, 24, 0.5));
+      }
+
+      .ram-sprite .unit-icon {
+        max-width: 92%;
+        max-height: 92%;
+      }
+
+      /* White water piling up at the bow while it surges. */
+      .ram-bow-wave {
+        position: absolute;
+        left: 50%;
+        top: 2%;
+        width: 78%;
+        height: 34%;
+        transform: translateX(-50%);
+        border-radius: 50% 50% 40% 40%;
+        background:
+          radial-gradient(ellipse at 50% 20%, rgba(255, 255, 255, 0.95), rgba(220, 240, 255, 0.6) 40%, rgba(200, 230, 255, 0) 70%);
+        filter: blur(1.5px);
+        opacity: 0;
+        z-index: 1;
+      }
+
+      .fx-ram-flash::before {
+        width: calc(var(--tile-size, 64px) * 1.25);
+        height: calc(var(--tile-size, 64px) * 1.25);
+        background: radial-gradient(circle, #ffffff 0, #fff6d6 18%, #ffd36b 34%, #ff8a2a 52%, rgba(255, 90, 20, 0) 72%);
+        mix-blend-mode: screen;
+        animation: nw-ram-flash 0.65s cubic-bezier(0.1, 0.8, 0.3, 1) both;
+      }
+
+      .fx-ram-flash::after {
+        width: calc(var(--tile-size, 64px) * 2.4);
+        height: calc(var(--tile-size, 64px) * 0.16);
+        border-radius: 50%;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fffbe8 50%, rgba(255, 255, 255, 0));
+        animation: nw-ram-streak 0.45s ease-out both;
+      }
+
+      @keyframes nw-ram-flash {
+        0% { transform: translate(-50%, -50%) scale(0.15); opacity: 1; }
+        25% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+      }
+
+      @keyframes nw-ram-streak {
+        0% { transform: translate(-50%, -50%) scaleX(0.1); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scaleX(1); opacity: 0; }
+      }
+
+      .fx-ram-shock::before {
+        width: calc(var(--tile-size, 64px) * 0.6);
+        height: calc(var(--tile-size, 64px) * 0.6);
+        border: 3px solid rgba(255, 255, 255, 0.9);
+        box-shadow: 0 0 10px rgba(255, 220, 160, 0.7), inset 0 0 8px rgba(255, 255, 255, 0.5);
+        animation: nw-ram-shock 0.8s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+      }
+
+      .fx-ram-shock-late::before {
+        border-width: 2px;
+        border-color: rgba(190, 230, 255, 0.75);
+        box-shadow: none;
+        animation-duration: 1s;
+      }
+
+      @keyframes nw-ram-shock {
+        0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
+      }
+
+      .fx-ram-spark::before {
+        width: 12px;
+        height: 2.5px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, rgba(255, 140, 40, 0), #ffd36b 40%, #fffbe8);
+        box-shadow: 0 0 6px rgba(255, 190, 90, 0.9);
+        animation: nw-ram-spark 0.6s cubic-bezier(0.1, 0.7, 0.35, 1) both;
+      }
+
+      @keyframes nw-ram-spark {
+        0% { transform: translate(-50%, -50%) rotate(var(--a)) scaleX(0.4); opacity: 1; }
+        70% { opacity: 1; }
+        100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--a)) scaleX(1.4); opacity: 0; }
+      }
+
+      .fx-ram-spray::before {
+        width: calc(var(--tile-size, 64px) * 0.36);
+        height: calc(var(--tile-size, 64px) * 0.36);
+        background: radial-gradient(circle at 50% 50%, rgba(240, 249, 255, 0.75), rgba(214, 238, 255, 0.35) 40%, rgba(190, 225, 255, 0) 68%);
+        filter: blur(2.5px);
+        animation: nw-ram-spray 1.1s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+      }
+
+      @keyframes nw-ram-spray {
+        0% { transform: translate(-50%, -50%) scale(calc(var(--s, 1) * 0.2)); opacity: 0.95; }
+        40% { opacity: 0.9; }
+        100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(calc(var(--s, 1) * 1.8)); opacity: 0; }
+      }
+
+      .combat-preview .cp-weapon.cp-weapon-ram {
+        color: #ff8a5c;
+      }
+
+      .cp-fire.cp-fire-ram {
+        background: linear-gradient(180deg, #ff7a4a, #c8361c);
+        color: #fff;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ram-sprite,
+        .fx-ram-flash,
+        .fx-ram-shock,
+        .fx-ram-spark,
+        .fx-ram-spray {
+          display: none;
+        }
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -16898,7 +17021,10 @@
         const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
         const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
         const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+        const ram = getNewRam(previousState, nextState);
+        const ramHandled = ram ? playRamCinematic(previousState, nextState, ram) : new Set();
         previousState.units.forEach((before) => {
+          if (ramHandled.has(before.id)) return;
           if (before.dockedOnCarrierId || before.transportedByUnitId) return;
           if (['mine', 'flag_bridge', 'iceberg'].includes(before.type)) return;
           if (!isUnitVisibleToPlayers(previousState, before, viewerPlayers)) return;
@@ -16969,6 +17095,25 @@
       let volleyInFlight = false;
       // Weapon picked on the attack card: null = guns (or whatever the selected unit has armed).
       let volleyWeaponMode = null;
+      // Which of your ships does the ramming when the card is in Ram mode.
+      let ramRammerId = null;
+
+      /** Your ships that could ram this target right now. */
+      function getRammersFor(state, target) {
+        if (!state || !target || state.phase !== 'action') return [];
+        const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
+        return state.units.filter((unit) => unit.owner === state.activePlayer && isOwnUnit(unit) &&
+          NavalExtras.getRamTargets(unit, state, isEnemy).some((candidate) => candidate.id === target.id));
+      }
+
+      function syncVolleyTarget(target) {
+        if (volleyTargetId !== target.id) {
+          volleyTargetId = target.id;
+          volleyExcludedIds = new Set();
+          volleyWeaponMode = null;
+          ramRammerId = null;
+        }
+      }
 
       function binomialDistribution(n, p) {
         const out = [];
@@ -17021,6 +17166,7 @@
 
       /** Torpedo/Tomahawk this attack will use: picked on the card, or armed on the selected unit. */
       function getActiveSalvoWeapon(state, target) {
+        if (volleyWeaponMode === 'ram') return null;
         if (volleyWeaponMode && target && getSalvoShooters(state, target, volleyWeaponMode).length > 0) {
           return volleyWeaponMode;
         }
@@ -17028,6 +17174,10 @@
       }
 
       function getVolleyCandidates(state, target) {
+        if (volleyWeaponMode === 'ram' && volleyTargetId === target?.id) {
+          const rammers = getRammersFor(state, target);
+          if (rammers.length) return rammers;
+        }
         const selectedUnit = getSelectedUnit(state);
         const convoy = getSelectedConvoyUnits(state);
         const weapon = getActiveSalvoWeapon(state, target);
@@ -17236,11 +17386,7 @@
       }
 
       function getVolleyPlan(state, target) {
-        if (volleyTargetId !== target.id) {
-          volleyTargetId = target.id;
-          volleyExcludedIds = new Set();
-          volleyWeaponMode = null;
-        }
+        syncVolleyTarget(target);
         const candidates = getVolleyCandidates(state, target);
         let included = candidates.filter((unit) => !volleyExcludedIds.has(unit.id));
         if (included.length === 0 && candidates.length > 0) {
@@ -17321,13 +17467,17 @@
           { key: 'fire_tomahawk', label: 'Tomahawk' },
         ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
           .filter((option) => option.count > 0);
+        const rammerCount = getRammersFor(state, target).length;
+        if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount });
         if (!options.length) return '';
         const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
         const buttons = [
           gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
           ...options,
         ].filter(Boolean).map((option) => {
-          const active = option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
+          const active = volleyWeaponMode === 'ram'
+            ? option.key === 'ram'
+            : option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
           return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
         }).join('');
         return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>`;
@@ -17336,7 +17486,18 @@
       function showCombatPreview(target, options = {}) {
         const state = currentGameState;
         if (!state || !target) return hideCombatPreview();
+        syncVolleyTarget(target);
+        if (options.confirm) {
+          const rammers = getRammersFor(state, target);
+          if (volleyWeaponMode === 'ram' && rammers.length) return showRamPreview(target, rammers, state);
+          if (volleyWeaponMode === 'ram') volleyWeaponMode = null;
+        }
         const plan = getVolleyPlan(state, target);
+        if (!plan.outcome && options.confirm && getRammersFor(state, target).length) {
+          // Nothing can shoot it, but something can ram it.
+          volleyWeaponMode = 'ram';
+          return showRamPreview(target, getRammersFor(state, target), state);
+        }
         if (!plan.outcome) return hideCombatPreview();
         const { outcome } = plan;
         const label = (unit) => UNIT_LABELS[unit.type] || unit.type;
@@ -17399,6 +17560,90 @@
         combatPreviewCard.classList.remove('hidden');
         combatPreviewTargetId = target.id;
         positionCombatPreview(target);
+      }
+
+      function describeCardShip(unit) {
+        const label = UNIT_LABELS[unit.type] || unit.type;
+        return unit.name ? `${NavalExtras.formatShipName(unit)} <small>${label}</small>` : label;
+      }
+
+      /** The attack card in Ram mode: pick the rammer, see what the hit does. */
+      function showRamPreview(target, rammers, state) {
+        const selectedUnit = getSelectedUnit(state);
+        const rammer = rammers.find((unit) => unit.id === ramRammerId) ||
+          rammers.find((unit) => unit.id === selectedUnit?.id) || rammers[0];
+        ramRammerId = rammer.id;
+        const preview = NavalExtras.previewRam(rammer, target, state);
+        const maxHp = target.maxHp || target.hp;
+        const lost = preview.escort ? 0 : Math.min(target.hp, preview.damage);
+        const pips = [];
+        for (let index = 0; index < maxHp; index += 1) {
+          const alive = index < target.hp;
+          pips.push(`<i class="${alive ? (index >= target.hp - lost ? 'pip-lost' : 'pip-hp') : 'pip-empty'}"></i>`);
+        }
+        const rows = rammers.length > 1 ? `<div class="cp-volley">
+          <div class="cp-volley-head"><span>Can ram (${rammers.length})</span><span>pick one</span></div>
+          <div class="cp-volley-list">${rammers.map((unit) => {
+            const on = unit.id === rammer.id;
+            const icon = getUnitIconPath(unit.type, unit.owner);
+            return `<button type="button" class="cp-att cp-ram-pick${on ? ' on' : ''}" data-ram-unit="${unit.id}" aria-pressed="${on}">
+              <span class="cp-check" aria-hidden="true"></span>
+              ${icon ? `<img src="${icon}" alt="" />` : ''}
+              <span class="cp-att-name">${describeCardShip(unit)}<small>${unit.hp}/${unit.maxHp} HP left</small></span>
+              <span class="cp-att-dice">${unit.hp} dmg</span>
+            </button>`;
+          }).join('')}</div>
+        </div>` : '';
+        const outcome = preview.escort ? 'Escort sinks' : preview.sinksTarget ? getKillWord(target) : `${target.hp - preview.damage} HP left`;
+        combatPreviewCard.innerHTML = `
+          <div class="cp-head">
+            <span class="cp-weapon cp-weapon-ram">Ram</span>
+            <strong>${describeCardShip(rammer)} <span class="cp-arrow">→</span> ${describeCardShip(target)}</strong>
+          </div>
+          <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
+          <div class="cp-stats">
+            <div><span>Damage</span><b>${preview.escort ? '—' : preview.damage}</b></div>
+            <div class="${preview.sinksTarget || preview.escort ? 'good' : ''}"><span>Result</span><b>${outcome}</b></div>
+            <div class="bad"><span>Your ship</span><b>Sinks</b></div>
+            <div class="muted"><span>Odds</span><b>Certain</b></div>
+          </div>
+          ${renderWeaponToggle({ weapon: null }, target, state)}
+          ${rows}
+          <div class="cp-notes"><span>${preview.escort
+            ? `Escort ${describeCardShip(preview.escort)} is on that tile and will take the hit instead.`
+            : `Rams with the ${preview.damage} HP it has left, then goes down.`}</span><span>One ram per turn.</span></div>
+          <div class="cp-actions">
+            <button type="button" class="cp-cancel" aria-label="Cancel ram">Cancel</button>
+            <button type="button" class="cp-fire cp-fire-ram">Ram</button>
+          </div>
+          <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>
+        `;
+        combatPreviewCard.classList.add('cp-armed');
+        combatPreviewCard.classList.toggle('cp-has-volley', rammers.length > 1);
+        combatPreviewCard.classList.remove('hidden');
+        combatPreviewTargetId = target.id;
+        positionCombatPreview(target);
+      }
+
+      function executeRamFromCard(target) {
+        const rammerId = ramRammerId;
+        armedAttackTargetId = null;
+        volleyWeaponMode = null;
+        ramRammerId = null;
+        hideCombatPreview();
+        if (!rammerId || !target) return;
+        if (isLocalMode()) applyLocalRam(rammerId, target.id);
+        else ensureSocket().emit('ram_ship', { rammerId, targetId: target.id });
+      }
+
+      /** Opens the attack card on `target` already switched to Ram (e.g. from the ship's own Ram button). */
+      function openRamCard(rammerId, target) {
+        syncVolleyTarget(target);
+        volleyWeaponMode = 'ram';
+        ramRammerId = rammerId;
+        armedAttackTargetId = target.id;
+        captureActionList?.classList.add('hidden');
+        showCombatPreview(target, { confirm: true });
       }
 
       function positionCombatPreview(target) {
@@ -17492,6 +17737,10 @@
           hideCombatPreview();
           return false;
         };
+        if ((options.confirmed || armedAttackTargetId === unit.id) && volleyWeaponMode === 'ram' && volleyTargetId === unit.id) {
+          executeRamFromCard(unit);
+          return true;
+        }
         if (options.confirmed || armedAttackTargetId === unit.id) {
           return fireNow();
         }
@@ -17506,9 +17755,19 @@
         return true;
       }
 
+      /** Tapping the tile of the armed target again fires, even on a stacked tile. */
+      function confirmArmedTargetAt(row, col) {
+        if (!armedAttackTargetId || !currentGameState) return false;
+        const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
+        if (!target || target.row !== row || target.col !== col) return false;
+        handleUnitClick(target, { confirmed: true });
+        return true;
+      }
+
       function cancelArmedAttack() {
         armedAttackTargetId = null;
         volleyWeaponMode = null;
+        ramRammerId = null;
         hideCombatPreview();
       }
 
@@ -17600,7 +17859,9 @@
         }
         if (button.dataset.weaponMode) {
           const mode = button.dataset.weaponMode;
-          if (mode === 'guns') {
+          if (mode === 'ram') {
+            volleyWeaponMode = 'ram';
+          } else if (mode === 'guns') {
             volleyWeaponMode = null;
             if (getPendingSalvoWeapon(currentGameState)) clearPendingSpecialWeaponAction();
           } else {
@@ -17608,6 +17869,15 @@
           }
           volleyExcludedIds = new Set();
           showCombatPreview(target, { confirm: true });
+          return;
+        }
+        if (button.dataset.ramUnit) {
+          ramRammerId = button.dataset.ramUnit;
+          showCombatPreview(target, { confirm: true });
+          return;
+        }
+        if (button.classList.contains('cp-fire') && volleyWeaponMode === 'ram') {
+          executeRamFromCard(target);
           return;
         }
         if (button.dataset.volleyUnit) {
@@ -18007,6 +18277,10 @@
         const actor = state?.units.find((unit) => unit.id === action.actorId);
         const target = state?.units.find((unit) => unit.id === action.targetId);
         if (!actor || !target) return;
+        if (action.type === 'ram_ship') {
+          openRamCard(actor.id, target);
+          return;
+        }
         pendingShipAction = action;
         let body;
         if (action.type === 'ram_ship') {
@@ -18092,6 +18366,204 @@
           const kills = unit.kills ? ` · ${'★'.repeat(Math.min(5, unit.kills))}${unit.kills > 5 ? `×${unit.kills}` : ''}` : '';
           element.title = `${NavalExtras.formatShipName(unit)} (${UNIT_LABELS[unit.type] || unit.type}) · HP ${unit.hp}/${unit.maxHp}${kills}`;
         });
+      }
+      /* ---------- Ram cinematic ----------
+       * The rammer winds back, surges across the gap throwing up a bow wave, and
+       * slams into the target: white-hot flash, shock rings, sparks raking sideways,
+       * spray, debris and a board shake. The target is knocked sideways (or goes
+       * down), then the rammer, crushed, settles and sinks in its own smoke.
+       * Driven by state.lastRam so every player sees it, local or online.
+       */
+      const RAM_DURATION = 1500;
+      const RAM_IMPACT_AT = 0.52;
+
+      function getNewRam(previousState, nextState) {
+        const ram = nextState?.lastRam;
+        if (!ram || ram.seq === previousState?.lastRam?.seq) return null;
+        return ram;
+      }
+
+      function shakeBoard(strength = 1) {
+        const shell = boardGrid?.parentElement;
+        if (!shell || prefersReducedMotion()) return;
+        const amp = 6 * strength;
+        shell.animate([
+          { transform: 'translate(0, 0)' },
+          { transform: `translate(${amp}px, ${-amp * 0.6}px)` },
+          { transform: `translate(${-amp * 0.8}px, ${amp * 0.5}px)` },
+          { transform: `translate(${amp * 0.5}px, ${amp * 0.4}px)` },
+          { transform: `translate(${-amp * 0.3}px, ${-amp * 0.2}px)` },
+          { transform: 'translate(0, 0)' },
+        ], { duration: 420, easing: 'ease-out' });
+      }
+
+      function spawnRamImpact(point, headingDeg, size) {
+        const rad = ((headingDeg - 90) * Math.PI) / 180; // travel direction in screen space
+        const dir = { x: Math.cos(rad), y: Math.sin(rad) };
+        const side = { x: -dir.y, y: dir.x };
+
+        spawnFx('fx-ram-flash', point.left, point.top, { life: 700 });
+        spawnFx('fx-ram-shock', point.left, point.top, { life: 900 });
+        spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { delay: 120, life: 1000 });
+
+        // Sparks rake out sideways and forward from the point of contact.
+        for (let index = 0; index < 18; index += 1) {
+          const sign = index % 2 === 0 ? 1 : -1;
+          const spread = Math.random();
+          const vx = side.x * sign * (0.6 + spread) + dir.x * (0.2 + Math.random() * 0.6);
+          const vy = side.y * sign * (0.6 + spread) + dir.y * (0.2 + Math.random() * 0.6);
+          const distance = size * (0.35 + Math.random() * 0.55);
+          const length = Math.hypot(vx, vy) || 1;
+          spawnFx('fx-ram-spark', point.left, point.top, {
+            delay: Math.random() * 90,
+            life: 700,
+            vars: {
+              '--dx': `${(vx / length) * distance}px`,
+              '--dy': `${(vy / length) * distance}px`,
+              '--a': `${(Math.atan2(vy, vx) * 180) / Math.PI}deg`,
+            },
+          });
+        }
+
+        // Walls of spray thrown up on both beams.
+        [-1, 1].forEach((sign) => {
+          for (let index = 0; index < 4; index += 1) {
+            spawnFx('fx-ram-spray', point.left + side.x * sign * size * 0.08, point.top + side.y * sign * size * 0.08, {
+              delay: index * 60,
+              life: 1200,
+              vars: {
+                '--dx': `${side.x * sign * size * (0.25 + index * 0.1)}px`,
+                '--dy': `${side.y * sign * size * (0.25 + index * 0.1) - size * 0.12}px`,
+                '--s': `${0.7 + Math.random() * 0.5}`,
+              },
+            });
+          }
+        });
+        spawnDebris(point, 12);
+        spawnSmokePlume(point, 4, { spread: 0.3, delay: 150, dark: true, life: 2200 });
+      }
+
+      /** Pushes the camera in on the clash for the whole ram, letterboxed like the killcam. */
+      function ramCamera(point) {
+        if (!boardGrid || killcamActive || prefersReducedMotion() || boardGrid.classList.contains('board-pinching')) return;
+        const tileWidth = currentBoardTileSize || 64;
+        const zoom = Math.min(2.3, Math.max(1.5, 160 / Math.max(24, tileWidth)));
+        const origin = `${point.left}px ${point.top}px`;
+        killcamActive = true;
+        document.body.classList.add('killcam-on');
+        const animation = boardGrid.animate([
+          { transform: 'scale(1)', transformOrigin: origin },
+          { transform: `scale(${zoom})`, transformOrigin: origin, offset: 0.16 },
+          { transform: `scale(${zoom * 1.06})`, transformOrigin: origin, offset: 0.34 },
+          { transform: `scale(${zoom * 1.06})`, transformOrigin: origin, offset: 0.8 },
+          { transform: 'scale(1)', transformOrigin: origin },
+        ], { duration: RAM_DURATION + 1500, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
+        const finish = () => {
+          killcamActive = false;
+          document.body.classList.remove('killcam-on');
+        };
+        animation.addEventListener('finish', finish);
+        animation.addEventListener('cancel', finish);
+      }
+
+      /** Knocks the (surviving) target's sprite back along the ram's line. */
+      function jolt(unitId, headingDeg, size) {
+        const element = boardGrid?.querySelector(`[data-unit-id="${CSS.escape(unitId)}"]`);
+        if (!element) return;
+        const rad = ((headingDeg - 90) * Math.PI) / 180;
+        const push = size * 0.14;
+        element.animate([
+          { translate: '0 0', rotate: '0deg' },
+          { translate: `${Math.cos(rad) * push}px ${Math.sin(rad) * push}px`, rotate: '9deg', offset: 0.18 },
+          { translate: `${-Math.cos(rad) * push * 0.25}px ${-Math.sin(rad) * push * 0.25}px`, rotate: '-4deg', offset: 0.5 },
+          { translate: '0 0', rotate: '0deg' },
+        ], { duration: 650, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+      }
+
+      /**
+       * Plays the ram. Returns the unit ids it takes care of, so the generic combat
+       * aftermath doesn't also blow them up at the wrong moment.
+       */
+      function playRamCinematic(previousState, nextState, ram) {
+        const handled = new Set([ram.rammerId, ram.targetId, ram.escortId].filter(Boolean));
+        const rammer = previousState.units.find((unit) => unit.id === ram.rammerId);
+        const from = getBoardTileCenter(ram.from.row, ram.from.col);
+        const to = getBoardTileCenter(ram.to.row, ram.to.col);
+        if (!rammer || !from || !to || !boardGrid) return new Set();
+
+        const size = currentBoardTileSize || 64;
+        const heading = getMovementFacingDegrees(ram.from.row, ram.from.col, ram.to.row, ram.to.col);
+        const at = (t) => ({ left: from.left + (to.left - from.left) * t, top: from.top + (to.top - from.top) * t });
+        const windUp = at(-0.14);
+        const contact = at(0.6);
+        const recoil = at(0.4);
+
+        scrollTileIntoView(ram.to.row, ram.to.col);
+        ramCamera(at(0.5));
+
+        const sprite = document.createElement('div');
+        sprite.className = 'traveling-unit travel-ship ram-sprite board-overlay';
+        const body = document.createElement('div');
+        body.className = 'travel-body';
+        body.append(createUnitIcon({ type: rammer.type, owner: rammer.owner, size: 'normal', alt: '' }));
+        const bowWave = document.createElement('div');
+        bowWave.className = 'ram-bow-wave';
+        sprite.append(bowWave, body);
+        boardGrid.append(sprite);
+
+        const frame = (point, extra = {}) => ({
+          left: `${point.left}px`,
+          top: `${point.top}px`,
+          transform: `translate(-50%, -50%) rotate(${heading + (extra.tilt || 0)}deg) scale(${extra.scale ?? 1})`,
+          opacity: extra.opacity ?? 1,
+          filter: extra.filter || 'none',
+          offset: extra.offset,
+        });
+        const animation = sprite.animate([
+          frame(from, { offset: 0 }),
+          frame(windUp, { offset: 0.24, scale: 0.97 }),
+          frame(contact, { offset: RAM_IMPACT_AT, scale: 1.04 }),
+          frame(recoil, { offset: 0.62, tilt: -10, filter: 'brightness(0.75) sepia(0.35)' }),
+          frame(recoil, { offset: 0.8, tilt: -16, scale: 0.94, filter: 'brightness(0.55) sepia(0.5)' }),
+          frame(recoil, { offset: 1, tilt: -24, scale: 0.62, opacity: 0, filter: 'brightness(0.4) sepia(0.6) blur(1px)' }),
+        ], { duration: RAM_DURATION, easing: 'linear', fill: 'forwards' });
+        // Surge segment eases in hard so it reads as full speed at contact.
+        bowWave.animate([{ opacity: 0 }, { opacity: 0, offset: 0.26 }, { opacity: 1, offset: 0.48 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }],
+          { duration: RAM_DURATION, fill: 'forwards' });
+        window.setTimeout(() => startWakeTrail(sprite, 'ship', RAM_DURATION * (RAM_IMPACT_AT - 0.24)), RAM_DURATION * 0.24);
+        animation.addEventListener('finish', () => sprite.remove());
+        animation.addEventListener('cancel', () => sprite.remove());
+
+        window.setTimeout(() => {
+          const impact = at(0.5);
+          spawnRamImpact(impact, heading, size);
+          shakeBoard(ram.targetSunk || ram.escortId ? 1.4 : 1);
+          if (navigator.vibrate) navigator.vibrate([40, 30, 90]);
+
+          const sunkId = ram.escortId || (ram.targetSunk ? ram.targetId : null);
+          if (sunkId) {
+            const sunk = previousState.units.find((unit) => unit.id === sunkId);
+            if (sunk) spawnWreck(sunk, to);
+            recordOilSlick(nextState, ram.to.row, ram.to.col);
+            applyOilSlicks(nextState);
+            if (ram.escortId) jolt(ram.targetId, heading, size);
+          } else {
+            jolt(ram.targetId, heading, size);
+            spawnFx('fx-hit-fire', to.left, to.top, { life: 900 });
+            spawnSmokePlume(to, 3 + ram.damage, { spread: 0.4, life: 2400 });
+          }
+        }, RAM_DURATION * RAM_IMPACT_AT);
+
+        // The rammer, holed and burning, goes down where it stopped.
+        window.setTimeout(() => {
+          spawnSmokePlume(recoil, 6, { spread: 0.4, dark: true, life: 2800 });
+          spawnFx('fx-oil-slick', recoil.left, recoil.top, { delay: 300, life: 2600, vars: { '--heading': `${heading}deg` } });
+          spawnSinkingBubbles(recoil, size);
+          recordOilSlick(nextState, ram.from.row, ram.from.col);
+          applyOilSlicks(nextState);
+        }, RAM_DURATION * 0.68);
+
+        return handled;
       }
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
       function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
@@ -23913,6 +24385,10 @@
         }
 
         if (!selectedUnit || !selectionModel.attackableTargetIds.has(unit.id)) {
+          if (selectedUnit && getRammersFor(currentGameState, unit).some((rammer) => rammer.id === selectedUnit.id)) {
+            if (armedAttackTargetId === unit.id && volleyWeaponMode === 'ram') executeRamFromCard(unit);
+            else openRamCard(selectedUnit.id, unit);
+          }
           return;
         }
 
@@ -25451,6 +25927,7 @@
             });
             tile.addEventListener('click', (event) => {
               event.stopPropagation();
+              if (!isMoveTarget && confirmArmedTargetAt(rowIndex, colIndex)) return;
               if (isSealTarget && selectionModel.selectedUnit && sealTargetKeys.size > 0) {
                 if (isLocalMode()) {
                   applyLocalDeploySealTeam(selectionModel.selectedUnit.id, rowIndex, colIndex);
@@ -25725,6 +26202,7 @@
                   handleTileClick(rowIndex, colIndex);
                   return;
                 }
+                if (confirmArmedTargetAt(rowIndex, colIndex)) return;
                 if (tilePickerUnits.length > 1) {
                   openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
                   return;
@@ -25876,6 +26354,7 @@
                     handleTileClick(rowIndex, colIndex);
                     return;
                   }
+                  if (confirmArmedTargetAt(rowIndex, colIndex)) return;
                   openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
                 });
 

@@ -113,6 +113,16 @@ export interface GameState {
   usedShipNames?: string[];
   /** Turn key (turn:activePlayer) of each player's last ram. */
   ramUsedBy?: Partial<Record<number, string>>;
+  lastRam?: {
+    seq: number;
+    rammerId: string;
+    targetId: string;
+    escortId: string | null;
+    damage: number;
+    from: { row: number; col: number };
+    to: { row: number; col: number };
+    targetSunk: boolean;
+  };
   /** Campaign mission this game belongs to, if any. */
   campaignMission?: string;
   turn: number;

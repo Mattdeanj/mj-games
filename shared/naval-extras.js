@@ -216,6 +216,17 @@
     rammer.hasActed = true;
     state.log.push(`Player ${rammer.owner} ${rammer.type} was destroyed.`);
     state.ramUsedBy = { ...(state.ramUsedBy || {}), [rammer.owner]: turnKey(state) };
+    // Lets every client play the ram cinematic, whoever made the move.
+    state.lastRam = {
+      seq: ((state.lastRam && state.lastRam.seq) || 0) + 1,
+      rammerId: rammer.id,
+      targetId: target.id,
+      escortId: escort ? escort.id : null,
+      damage: escort ? 0 : damage,
+      from: { row: rammer.row, col: rammer.col },
+      to: { row: target.row, col: target.col },
+      targetSunk: !escort && target.hp <= 0,
+    };
     return { ok: true, damage, escortId: escort?.id || null };
   }
 

@@ -1381,3 +1381,126 @@ body.killcam-on .board-grid {
 .cp-weapon-opt.on small {
   background: rgba(0, 0, 0, 0.18);
 }
+
+/* ================= Ram ================= */
+.ram-sprite {
+  z-index: 11;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(3, 12, 24, 0.5));
+}
+
+.ram-sprite .unit-icon {
+  max-width: 92%;
+  max-height: 92%;
+}
+
+/* White water piling up at the bow while it surges. */
+.ram-bow-wave {
+  position: absolute;
+  left: 50%;
+  top: 2%;
+  width: 78%;
+  height: 34%;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 40% 40%;
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(255, 255, 255, 0.95), rgba(220, 240, 255, 0.6) 40%, rgba(200, 230, 255, 0) 70%);
+  filter: blur(1.5px);
+  opacity: 0;
+  z-index: 1;
+}
+
+.fx-ram-flash::before {
+  width: calc(var(--tile-size, 64px) * 1.25);
+  height: calc(var(--tile-size, 64px) * 1.25);
+  background: radial-gradient(circle, #ffffff 0, #fff6d6 18%, #ffd36b 34%, #ff8a2a 52%, rgba(255, 90, 20, 0) 72%);
+  mix-blend-mode: screen;
+  animation: nw-ram-flash 0.65s cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+
+.fx-ram-flash::after {
+  width: calc(var(--tile-size, 64px) * 2.4);
+  height: calc(var(--tile-size, 64px) * 0.16);
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fffbe8 50%, rgba(255, 255, 255, 0));
+  animation: nw-ram-streak 0.45s ease-out both;
+}
+
+@keyframes nw-ram-flash {
+  0% { transform: translate(-50%, -50%) scale(0.15); opacity: 1; }
+  25% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+@keyframes nw-ram-streak {
+  0% { transform: translate(-50%, -50%) scaleX(0.1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scaleX(1); opacity: 0; }
+}
+
+.fx-ram-shock::before {
+  width: calc(var(--tile-size, 64px) * 0.6);
+  height: calc(var(--tile-size, 64px) * 0.6);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 10px rgba(255, 220, 160, 0.7), inset 0 0 8px rgba(255, 255, 255, 0.5);
+  animation: nw-ram-shock 0.8s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+.fx-ram-shock-late::before {
+  border-width: 2px;
+  border-color: rgba(190, 230, 255, 0.75);
+  box-shadow: none;
+  animation-duration: 1s;
+}
+
+@keyframes nw-ram-shock {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
+}
+
+.fx-ram-spark::before {
+  width: 12px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 140, 40, 0), #ffd36b 40%, #fffbe8);
+  box-shadow: 0 0 6px rgba(255, 190, 90, 0.9);
+  animation: nw-ram-spark 0.6s cubic-bezier(0.1, 0.7, 0.35, 1) both;
+}
+
+@keyframes nw-ram-spark {
+  0% { transform: translate(-50%, -50%) rotate(var(--a)) scaleX(0.4); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--a)) scaleX(1.4); opacity: 0; }
+}
+
+.fx-ram-spray::before {
+  width: calc(var(--tile-size, 64px) * 0.36);
+  height: calc(var(--tile-size, 64px) * 0.36);
+  background: radial-gradient(circle at 50% 50%, rgba(240, 249, 255, 0.75), rgba(214, 238, 255, 0.35) 40%, rgba(190, 225, 255, 0) 68%);
+  filter: blur(2.5px);
+  animation: nw-ram-spray 1.1s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+
+@keyframes nw-ram-spray {
+  0% { transform: translate(-50%, -50%) scale(calc(var(--s, 1) * 0.2)); opacity: 0.95; }
+  40% { opacity: 0.9; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(calc(var(--s, 1) * 1.8)); opacity: 0; }
+}
+
+.combat-preview .cp-weapon.cp-weapon-ram {
+  color: #ff8a5c;
+}
+
+.cp-fire.cp-fire-ram {
+  background: linear-gradient(180deg, #ff7a4a, #c8361c);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ram-sprite,
+  .fx-ram-flash,
+  .fx-ram-shock,
+  .fx-ram-spark,
+  .fx-ram-spray {
+    display: none;
+  }
+}

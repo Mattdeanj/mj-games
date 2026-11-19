@@ -349,6 +349,10 @@ function confirmShipAction(action) {
   const actor = state?.units.find((unit) => unit.id === action.actorId);
   const target = state?.units.find((unit) => unit.id === action.targetId);
   if (!actor || !target) return;
+  if (action.type === 'ram_ship') {
+    openRamCard(actor.id, target);
+    return;
+  }
   pendingShipAction = action;
   let body;
   if (action.type === 'ram_ship') {

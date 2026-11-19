@@ -472,6 +472,10 @@ function handleUnitClick(unit, options = {}) {
   }
 
   if (!selectedUnit || !selectionModel.attackableTargetIds.has(unit.id)) {
+    if (selectedUnit && getRammersFor(currentGameState, unit).some((rammer) => rammer.id === selectedUnit.id)) {
+      if (armedAttackTargetId === unit.id && volleyWeaponMode === 'ram') executeRamFromCard(unit);
+      else openRamCard(selectedUnit.id, unit);
+    }
     return;
   }
 

@@ -264,6 +264,7 @@ function renderBoard(state) {
       });
       tile.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (!isMoveTarget && confirmArmedTargetAt(rowIndex, colIndex)) return;
         if (isSealTarget && selectionModel.selectedUnit && sealTargetKeys.size > 0) {
           if (isLocalMode()) {
             applyLocalDeploySealTeam(selectionModel.selectedUnit.id, rowIndex, colIndex);
@@ -538,6 +539,7 @@ function renderBoard(state) {
             handleTileClick(rowIndex, colIndex);
             return;
           }
+          if (confirmArmedTargetAt(rowIndex, colIndex)) return;
           if (tilePickerUnits.length > 1) {
             openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
             return;
@@ -689,6 +691,7 @@ function renderBoard(state) {
               handleTileClick(rowIndex, colIndex);
               return;
             }
+            if (confirmArmedTargetAt(rowIndex, colIndex)) return;
             openStackPicker(rowIndex, colIndex, tilePickerUnits, selectionModel);
           });
 

@@ -378,7 +378,10 @@ function spawnCombatAftermathFx(previousState, nextState) {
   const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
   const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
   const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+  const ram = getNewRam(previousState, nextState);
+  const ramHandled = ram ? playRamCinematic(previousState, nextState, ram) : new Set();
   previousState.units.forEach((before) => {
+    if (ramHandled.has(before.id)) return;
     if (before.dockedOnCarrierId || before.transportedByUnitId) return;
     if (['mine', 'flag_bridge', 'iceberg'].includes(before.type)) return;
     if (!isUnitVisibleToPlayers(previousState, before, viewerPlayers)) return;

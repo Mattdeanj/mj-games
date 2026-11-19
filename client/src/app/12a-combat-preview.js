@@ -12,6 +12,25 @@ let volleyTargetId = null;
 let volleyInFlight = false;
 // Weapon picked on the attack card: null = guns (or whatever the selected unit has armed).
 let volleyWeaponMode = null;
+// Which of your ships does the ramming when the card is in Ram mode.
+let ramRammerId = null;
+
+/** Your ships that could ram this target right now. */
+function getRammersFor(state, target) {
+  if (!state || !target || state.phase !== 'action') return [];
+  const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
+  return state.units.filter((unit) => unit.owner === state.activePlayer && isOwnUnit(unit) &&
+    NavalExtras.getRamTargets(unit, state, isEnemy).some((candidate) => candidate.id === target.id));
+}
+
+function syncVolleyTarget(target) {
+  if (volleyTargetId !== target.id) {
+    volleyTargetId = target.id;
+    volleyExcludedIds = new Set();
+    volleyWeaponMode = null;
+    ramRammerId = null;
+  }
+}
 
 function binomialDistribution(n, p) {
   const out = [];
@@ -64,6 +83,7 @@ function getSalvoShooters(state, target, weapon) {
 
 /** Torpedo/Tomahawk this attack will use: picked on the card, or armed on the selected unit. */
 function getActiveSalvoWeapon(state, target) {
+  if (volleyWeaponMode === 'ram') return null;
   if (volleyWeaponMode && target && getSalvoShooters(state, target, volleyWeaponMode).length > 0) {
     return volleyWeaponMode;
   }
@@ -71,6 +91,10 @@ function getActiveSalvoWeapon(state, target) {
 }
 
 function getVolleyCandidates(state, target) {
+  if (volleyWeaponMode === 'ram' && volleyTargetId === target?.id) {
+    const rammers = getRammersFor(state, target);
+    if (rammers.length) return rammers;
+  }
   const selectedUnit = getSelectedUnit(state);
   const convoy = getSelectedConvoyUnits(state);
   const weapon = getActiveSalvoWeapon(state, target);
@@ -279,11 +303,7 @@ function estimateVolleyOutcome(groups, target, state, weapon = null) {
 }
 
 function getVolleyPlan(state, target) {
-  if (volleyTargetId !== target.id) {
-    volleyTargetId = target.id;
-    volleyExcludedIds = new Set();
-    volleyWeaponMode = null;
-  }
+  syncVolleyTarget(target);
   const candidates = getVolleyCandidates(state, target);
   let included = candidates.filter((unit) => !volleyExcludedIds.has(unit.id));
   if (included.length === 0 && candidates.length > 0) {
@@ -364,13 +384,17 @@ function renderWeaponToggle(plan, target, state) {
     { key: 'fire_tomahawk', label: 'Tomahawk' },
   ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
     .filter((option) => option.count > 0);
+  const rammerCount = getRammersFor(state, target).length;
+  if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount });
   if (!options.length) return '';
   const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
   const buttons = [
     gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
     ...options,
   ].filter(Boolean).map((option) => {
-    const active = option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
+    const active = volleyWeaponMode === 'ram'
+      ? option.key === 'ram'
+      : option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
     return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
   }).join('');
   return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>`;
@@ -379,7 +403,18 @@ function renderWeaponToggle(plan, target, state) {
 function showCombatPreview(target, options = {}) {
   const state = currentGameState;
   if (!state || !target) return hideCombatPreview();
+  syncVolleyTarget(target);
+  if (options.confirm) {
+    const rammers = getRammersFor(state, target);
+    if (volleyWeaponMode === 'ram' && rammers.length) return showRamPreview(target, rammers, state);
+    if (volleyWeaponMode === 'ram') volleyWeaponMode = null;
+  }
   const plan = getVolleyPlan(state, target);
+  if (!plan.outcome && options.confirm && getRammersFor(state, target).length) {
+    // Nothing can shoot it, but something can ram it.
+    volleyWeaponMode = 'ram';
+    return showRamPreview(target, getRammersFor(state, target), state);
+  }
   if (!plan.outcome) return hideCombatPreview();
   const { outcome } = plan;
   const label = (unit) => UNIT_LABELS[unit.type] || unit.type;
@@ -442,6 +477,90 @@ function showCombatPreview(target, options = {}) {
   combatPreviewCard.classList.remove('hidden');
   combatPreviewTargetId = target.id;
   positionCombatPreview(target);
+}
+
+function describeCardShip(unit) {
+  const label = UNIT_LABELS[unit.type] || unit.type;
+  return unit.name ? `${NavalExtras.formatShipName(unit)} <small>${label}</small>` : label;
+}
+
+/** The attack card in Ram mode: pick the rammer, see what the hit does. */
+function showRamPreview(target, rammers, state) {
+  const selectedUnit = getSelectedUnit(state);
+  const rammer = rammers.find((unit) => unit.id === ramRammerId) ||
+    rammers.find((unit) => unit.id === selectedUnit?.id) || rammers[0];
+  ramRammerId = rammer.id;
+  const preview = NavalExtras.previewRam(rammer, target, state);
+  const maxHp = target.maxHp || target.hp;
+  const lost = preview.escort ? 0 : Math.min(target.hp, preview.damage);
+  const pips = [];
+  for (let index = 0; index < maxHp; index += 1) {
+    const alive = index < target.hp;
+    pips.push(`<i class="${alive ? (index >= target.hp - lost ? 'pip-lost' : 'pip-hp') : 'pip-empty'}"></i>`);
+  }
+  const rows = rammers.length > 1 ? `<div class="cp-volley">
+    <div class="cp-volley-head"><span>Can ram (${rammers.length})</span><span>pick one</span></div>
+    <div class="cp-volley-list">${rammers.map((unit) => {
+      const on = unit.id === rammer.id;
+      const icon = getUnitIconPath(unit.type, unit.owner);
+      return `<button type="button" class="cp-att cp-ram-pick${on ? ' on' : ''}" data-ram-unit="${unit.id}" aria-pressed="${on}">
+        <span class="cp-check" aria-hidden="true"></span>
+        ${icon ? `<img src="${icon}" alt="" />` : ''}
+        <span class="cp-att-name">${describeCardShip(unit)}<small>${unit.hp}/${unit.maxHp} HP left</small></span>
+        <span class="cp-att-dice">${unit.hp} dmg</span>
+      </button>`;
+    }).join('')}</div>
+  </div>` : '';
+  const outcome = preview.escort ? 'Escort sinks' : preview.sinksTarget ? getKillWord(target) : `${target.hp - preview.damage} HP left`;
+  combatPreviewCard.innerHTML = `
+    <div class="cp-head">
+      <span class="cp-weapon cp-weapon-ram">Ram</span>
+      <strong>${describeCardShip(rammer)} <span class="cp-arrow">→</span> ${describeCardShip(target)}</strong>
+    </div>
+    <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
+    <div class="cp-stats">
+      <div><span>Damage</span><b>${preview.escort ? '—' : preview.damage}</b></div>
+      <div class="${preview.sinksTarget || preview.escort ? 'good' : ''}"><span>Result</span><b>${outcome}</b></div>
+      <div class="bad"><span>Your ship</span><b>Sinks</b></div>
+      <div class="muted"><span>Odds</span><b>Certain</b></div>
+    </div>
+    ${renderWeaponToggle({ weapon: null }, target, state)}
+    ${rows}
+    <div class="cp-notes"><span>${preview.escort
+      ? `Escort ${describeCardShip(preview.escort)} is on that tile and will take the hit instead.`
+      : `Rams with the ${preview.damage} HP it has left, then goes down.`}</span><span>One ram per turn.</span></div>
+    <div class="cp-actions">
+      <button type="button" class="cp-cancel" aria-label="Cancel ram">Cancel</button>
+      <button type="button" class="cp-fire cp-fire-ram">Ram</button>
+    </div>
+    <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>
+  `;
+  combatPreviewCard.classList.add('cp-armed');
+  combatPreviewCard.classList.toggle('cp-has-volley', rammers.length > 1);
+  combatPreviewCard.classList.remove('hidden');
+  combatPreviewTargetId = target.id;
+  positionCombatPreview(target);
+}
+
+function executeRamFromCard(target) {
+  const rammerId = ramRammerId;
+  armedAttackTargetId = null;
+  volleyWeaponMode = null;
+  ramRammerId = null;
+  hideCombatPreview();
+  if (!rammerId || !target) return;
+  if (isLocalMode()) applyLocalRam(rammerId, target.id);
+  else ensureSocket().emit('ram_ship', { rammerId, targetId: target.id });
+}
+
+/** Opens the attack card on `target` already switched to Ram (e.g. from the ship's own Ram button). */
+function openRamCard(rammerId, target) {
+  syncVolleyTarget(target);
+  volleyWeaponMode = 'ram';
+  ramRammerId = rammerId;
+  armedAttackTargetId = target.id;
+  captureActionList?.classList.add('hidden');
+  showCombatPreview(target, { confirm: true });
 }
 
 function positionCombatPreview(target) {
@@ -535,6 +654,10 @@ function armAttackPreviewIfNeeded(unit, options = {}) {
     hideCombatPreview();
     return false;
   };
+  if ((options.confirmed || armedAttackTargetId === unit.id) && volleyWeaponMode === 'ram' && volleyTargetId === unit.id) {
+    executeRamFromCard(unit);
+    return true;
+  }
   if (options.confirmed || armedAttackTargetId === unit.id) {
     return fireNow();
   }
@@ -549,9 +672,19 @@ function armAttackPreviewIfNeeded(unit, options = {}) {
   return true;
 }
 
+/** Tapping the tile of the armed target again fires, even on a stacked tile. */
+function confirmArmedTargetAt(row, col) {
+  if (!armedAttackTargetId || !currentGameState) return false;
+  const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
+  if (!target || target.row !== row || target.col !== col) return false;
+  handleUnitClick(target, { confirmed: true });
+  return true;
+}
+
 function cancelArmedAttack() {
   armedAttackTargetId = null;
   volleyWeaponMode = null;
+  ramRammerId = null;
   hideCombatPreview();
 }
 
@@ -643,7 +776,9 @@ combatPreviewCard.addEventListener('click', (event) => {
   }
   if (button.dataset.weaponMode) {
     const mode = button.dataset.weaponMode;
-    if (mode === 'guns') {
+    if (mode === 'ram') {
+      volleyWeaponMode = 'ram';
+    } else if (mode === 'guns') {
       volleyWeaponMode = null;
       if (getPendingSalvoWeapon(currentGameState)) clearPendingSpecialWeaponAction();
     } else {
@@ -651,6 +786,15 @@ combatPreviewCard.addEventListener('click', (event) => {
     }
     volleyExcludedIds = new Set();
     showCombatPreview(target, { confirm: true });
+    return;
+  }
+  if (button.dataset.ramUnit) {
+    ramRammerId = button.dataset.ramUnit;
+    showCombatPreview(target, { confirm: true });
+    return;
+  }
+  if (button.classList.contains('cp-fire') && volleyWeaponMode === 'ram') {
+    executeRamFromCard(target);
     return;
   }
   if (button.dataset.volleyUnit) {
