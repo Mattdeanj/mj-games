@@ -25,17 +25,16 @@ function isSpecialAttackPendingFor(unit) {
   return Boolean(unit && pendingSpecialWeaponAction?.actorId === unit.id);
 }
 
+/**
+ * Same eligibility the selection model uses (getAttackableTargets), so airborne
+ * aircraft and marines riding on a ship can join in, not just ships. Aircraft
+ * landed on a carrier have to launch first.
+ */
 function canUnitJoinVolley(unit, target, state) {
-  return Boolean(unit) &&
+  return Boolean(unit && target) &&
     isOwnUnit(unit) &&
-    !unit.dockedOnCarrierId &&
-    !unit.transportedByUnitId &&
-    (!unit.isAircraft || unit.aircraftActionStage !== 'attacked') &&
-    !areOwnersAllied(state, target.owner, unit.owner) &&
-    canUnitInitiateManualAttack(unit) &&
-    canAttackTarget(unit, target, state) &&
-    getUnitAttackDice(unit, target, state) > 0 &&
-    getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
+    unit.hp > 0 &&
+    getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id);
 }
 
 /** Every unit of yours that could fire on the target, the one you picked first. */
@@ -69,7 +68,8 @@ function canGroupDrawReturnFire(group, target, state) {
 function buildVolleyGroups(attackers, target, state) {
   const byTile = new Map();
   attackers.forEach((unit) => {
-    const key = getTileKey(unit.row, unit.col);
+    // Aircraft roll on their own: their attacks spend an aircraft action.
+    const key = `${getTileKey(unit.row, unit.col)}${unit.isAircraft ? ':air' : ''}`;
     byTile.set(key, [...(byTile.get(key) || []), unit]);
   });
   const groups = [...byTile.values()];
@@ -243,6 +243,10 @@ function getKillWord(target) {
   return 'Sink';
 }
 
+function isTargetMarked(target) {
+  return Boolean(target && currentGameState && pruneAutoAttackTargets(currentGameState, localPlayerNumber).has(target.id));
+}
+
 function hideCombatPreview() {
   combatPreviewTargetId = null;
   combatPreviewCard.classList.add('hidden');
@@ -331,6 +335,7 @@ function showCombatPreview(target, options = {}) {
       <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
       <button type="button" class="cp-fire">Fire${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
     </div>
+    <button type="button" class="cp-mark${isTargetMarked(target) ? ' marked' : ''}">${isTargetMarked(target) ? '⌖ Remove target marker' : '⌖ Mark as target for the Attack button'}</button>
     <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>` : ''}
   `;
   combatPreviewCard.classList.toggle('cp-armed', interactive);
@@ -515,6 +520,14 @@ combatPreviewCard.addEventListener('click', (event) => {
   const target = currentGameState.units.find((unit) => unit.id === armedAttackTargetId);
   if (button.classList.contains('cp-cancel') || !target) {
     cancelArmedAttack();
+    return;
+  }
+  if (button.classList.contains('cp-mark')) {
+    toggleAutoAttackTarget(target);
+    armedAttackTargetId = null;
+    hideCombatPreview();
+    renderGame(currentGameState);
+    showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
     return;
   }
   if (button.dataset.volleyUnit) {
