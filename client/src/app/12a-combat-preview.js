@@ -363,7 +363,7 @@ function renderVolleyRows(plan, target, state, interactive) {
     const icon = getUnitIconPath(unit.type, unit.owner);
     return `<button type="button" class="cp-att${included ? ' on' : ''}" data-volley-unit="${unit.id}" ${interactive ? '' : 'tabindex="-1"'} aria-pressed="${included}">
       <span class="cp-check" aria-hidden="true"></span>
-      ${icon ? `<img src="${icon}" alt="" />` : ''}
+      ${icon ? `<img class="${getVeteranIconClass(unit).trim()}" src="${icon}" alt="" />` : ''}
       <span class="cp-att-name">${UNIT_LABELS[unit.type] || unit.type}<small>${meta}</small></span>
       <span class="cp-att-dice">${plan.weapon ? '2 dmg' : `${dice}d`}${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
     </button>`;
@@ -505,7 +505,7 @@ function showRamPreview(target, rammers, state) {
       const icon = getUnitIconPath(unit.type, unit.owner);
       return `<button type="button" class="cp-att cp-ram-pick${on ? ' on' : ''}" data-ram-unit="${unit.id}" aria-pressed="${on}">
         <span class="cp-check" aria-hidden="true"></span>
-        ${icon ? `<img src="${icon}" alt="" />` : ''}
+        ${icon ? `<img class="${getVeteranIconClass(unit).trim()}" src="${icon}" alt="" />` : ''}
         <span class="cp-att-name">${describeCardShip(unit)}<small>${unit.hp}/${unit.maxHp} HP left</small></span>
         <span class="cp-att-dice">${unit.hp} dmg</span>
       </button>`;

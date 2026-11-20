@@ -2097,3 +2097,16 @@ body.carrier-critical .critical-vignette {
   color: #ffd36b;
   margin-left: 3px;
 }
+
+/* Veteran glow off the board too: unit list, attack card, unit summary. */
+.vet-icon.vet-icon-veteran,
+.vet-icon-veteran .unit-icon,
+img.vet-icon-veteran {
+  filter: drop-shadow(0 0 1.5px #f2b51e) drop-shadow(0 0 4px rgba(242, 181, 30, 0.95)) drop-shadow(0 0 8px rgba(255, 200, 60, 0.6)) !important;
+}
+
+.vet-icon.vet-icon-ace,
+.vet-icon-ace .unit-icon,
+img.vet-icon-ace {
+  filter: drop-shadow(0 0 2px #ffcf3d) drop-shadow(0 0 6px rgba(255, 190, 40, 1)) drop-shadow(0 0 12px rgba(255, 210, 90, 0.85)) !important;
+}

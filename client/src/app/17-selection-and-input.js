@@ -363,6 +363,8 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
       size: 'small',
       alt: `${UNIT_LABELS[unit.type] || unit.type}`
     });
+    const veteranClass = getVeteranIconClass(unit).trim();
+    if (veteranClass) unitIcon.classList.add(...veteranClass.split(' '));
     const pickerWeaponIcons = createWeaponMarkerIcons(unit, 'normal');
     if (pickerWeaponIcons) {
       pickerWeaponIcons.style.marginLeft = '6px';

@@ -43,7 +43,7 @@ function renderUnitSheet(state) {
     const totalHp = units.reduce((sum, unit) => sum + unit.hp, 0);
     const icons = units.slice(0, 5).map((unit) => {
       const src = getUnitIconPath(unit.type, unit.owner);
-      return src ? `<img src="${src}" alt="" />` : '';
+      return src ? `<img class="${getVeteranIconClass(unit).trim()}" src="${src}" alt="" />` : '';
     }).join('');
     unitSheetSummary.innerHTML = `<div class="sheet-row">
       <div class="sheet-icons">${icons}</div>
@@ -64,7 +64,7 @@ function renderUnitSheet(state) {
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
   const status = kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit);
   unitSheetSummary.innerHTML = `<div class="sheet-row">
-    ${src ? `<img class="sheet-icon" src="${src}" alt="" />` : ''}
+    ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
     <div class="sheet-name">
       <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
       <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>

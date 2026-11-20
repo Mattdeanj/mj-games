@@ -17,6 +17,12 @@ function getVeteranRank(unit) {
   return null;
 }
 
+/** CSS class for a unit icon anywhere outside the board (picker, cards, summary). */
+function getVeteranIconClass(unit) {
+  const rank = getVeteranRank(unit);
+  return rank ? ` vet-icon vet-icon-${rank}` : '';
+}
+
 function decorateVeterans(state) {
   if (!boardGrid) return;
   const byId = new Map(state.units.map((unit) => [unit.id, unit]));

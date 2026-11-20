@@ -7491,6 +7491,19 @@
         color: #ffd36b;
         margin-left: 3px;
       }
+
+      /* Veteran glow off the board too: unit list, attack card, unit summary. */
+      .vet-icon.vet-icon-veteran,
+      .vet-icon-veteran .unit-icon,
+      img.vet-icon-veteran {
+        filter: drop-shadow(0 0 1.5px #f2b51e) drop-shadow(0 0 4px rgba(242, 181, 30, 0.95)) drop-shadow(0 0 8px rgba(255, 200, 60, 0.6)) !important;
+      }
+
+      .vet-icon.vet-icon-ace,
+      .vet-icon-ace .unit-icon,
+      img.vet-icon-ace {
+        filter: drop-shadow(0 0 2px #ffcf3d) drop-shadow(0 0 6px rgba(255, 190, 40, 1)) drop-shadow(0 0 12px rgba(255, 210, 90, 0.85)) !important;
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -17910,7 +17923,7 @@
           const icon = getUnitIconPath(unit.type, unit.owner);
           return `<button type="button" class="cp-att${included ? ' on' : ''}" data-volley-unit="${unit.id}" ${interactive ? '' : 'tabindex="-1"'} aria-pressed="${included}">
             <span class="cp-check" aria-hidden="true"></span>
-            ${icon ? `<img src="${icon}" alt="" />` : ''}
+            ${icon ? `<img class="${getVeteranIconClass(unit).trim()}" src="${icon}" alt="" />` : ''}
             <span class="cp-att-name">${UNIT_LABELS[unit.type] || unit.type}<small>${meta}</small></span>
             <span class="cp-att-dice">${plan.weapon ? '2 dmg' : `${dice}d`}${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
           </button>`;
@@ -18052,7 +18065,7 @@
             const icon = getUnitIconPath(unit.type, unit.owner);
             return `<button type="button" class="cp-att cp-ram-pick${on ? ' on' : ''}" data-ram-unit="${unit.id}" aria-pressed="${on}">
               <span class="cp-check" aria-hidden="true"></span>
-              ${icon ? `<img src="${icon}" alt="" />` : ''}
+              ${icon ? `<img class="${getVeteranIconClass(unit).trim()}" src="${icon}" alt="" />` : ''}
               <span class="cp-att-name">${describeCardShip(unit)}<small>${unit.hp}/${unit.maxHp} HP left</small></span>
               <span class="cp-att-dice">${unit.hp} dmg</span>
             </button>`;
@@ -19075,6 +19088,12 @@
         if (kills >= ACE_KILLS) return 'ace';
         if (kills >= VETERAN_KILLS) return 'veteran';
         return null;
+      }
+
+      /** CSS class for a unit icon anywhere outside the board (picker, cards, summary). */
+      function getVeteranIconClass(unit) {
+        const rank = getVeteranRank(unit);
+        return rank ? ` vet-icon vet-icon-${rank}` : '';
       }
 
       function decorateVeterans(state) {
@@ -25263,6 +25282,8 @@
             size: 'small',
             alt: `${UNIT_LABELS[unit.type] || unit.type}`
           });
+          const veteranClass = getVeteranIconClass(unit).trim();
+          if (veteranClass) unitIcon.classList.add(...veteranClass.split(' '));
           const pickerWeaponIcons = createWeaponMarkerIcons(unit, 'normal');
           if (pickerWeaponIcons) {
             pickerWeaponIcons.style.marginLeft = '6px';
@@ -26569,7 +26590,7 @@
           const totalHp = units.reduce((sum, unit) => sum + unit.hp, 0);
           const icons = units.slice(0, 5).map((unit) => {
             const src = getUnitIconPath(unit.type, unit.owner);
-            return src ? `<img src="${src}" alt="" />` : '';
+            return src ? `<img class="${getVeteranIconClass(unit).trim()}" src="${src}" alt="" />` : '';
           }).join('');
           unitSheetSummary.innerHTML = `<div class="sheet-row">
             <div class="sheet-icons">${icons}</div>
@@ -26590,7 +26611,7 @@
         const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
         const status = kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit);
         unitSheetSummary.innerHTML = `<div class="sheet-row">
-          ${src ? `<img class="sheet-icon" src="${src}" alt="" />` : ''}
+          ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
           <div class="sheet-name">
             <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
             <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
