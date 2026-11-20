@@ -70,7 +70,7 @@ const UNIT_ABBREVIATIONS = {
 // Team configuration
 const TEAM_NAMES = {
   1: 'Black',
-  2: 'Grey',
+  2: 'Gray',
   3: 'Green',
   4: 'Red',
   pirate: 'Pirates',
@@ -482,16 +482,17 @@ const NAVY_ROOM_NAMES = Object.freeze([
   'AEGIS LINE',
   'ATLANTIC SPEAR',
 ]);
+// Players go by their fleet colour.
 const LOCAL_PLAYER_NAMES = {
-  1: 'Local Player 1',
-  2: 'Local Player 2',
-  3: 'Local Player 3',
-  4: 'Local Player 4',
+  1: 'Black',
+  2: 'Gray',
+  3: 'Green',
+  4: 'Red',
 };
 const LOCAL_CPU_PLAYER_NAMES = {
-  easy: { 1: 'Local Player 1', 2: 'CPU Easy', 3: 'Local Player 3', 4: 'Local Player 4' },
-  medium: { 1: 'Local Player 1', 2: 'CPU Medium', 3: 'Local Player 3', 4: 'Local Player 4' },
-  hard: { 1: 'Local Player 1', 2: 'CPU Hard', 3: 'Local Player 3', 4: 'Local Player 4' },
+  easy: { 1: 'Black', 2: 'Gray (CPU Easy)', 3: 'Green', 4: 'Red' },
+  medium: { 1: 'Black', 2: 'Gray (CPU Medium)', 3: 'Green', 4: 'Red' },
+  hard: { 1: 'Black', 2: 'Gray (CPU Hard)', 3: 'Green', 4: 'Red' },
 };
 const LOCAL_TEAM_MODES_BY_PLAYER_COUNT = {
   2: ['ffa'],

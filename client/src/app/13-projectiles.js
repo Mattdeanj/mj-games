@@ -60,10 +60,10 @@ function getProjectileSvgDataUri(type) {
           <rect x="14" y="11" width="78" height="10" rx="5" fill="url(#sm6Body)"/>
           <polygon points="92,11 114,16 92,21" fill="#f8fbff"/>
           <polygon points="8,16 16,10 16,22" fill="#7f8a96"/>
-          <polygon points="28,10 39,4 39,10" fill="#8e99a5"/>
-          <polygon points="28,22 39,28 39,22" fill="#8e99a5"/>
-          <polygon points="70,9 82,3 82,10" fill="#bac3cb"/>
-          <polygon points="70,23 82,29 82,22" fill="#bac3cb"/>
+          <polygon points="39,10 28,4 28,10" fill="#8e99a5"/>
+          <polygon points="39,22 28,28 28,22" fill="#8e99a5"/>
+          <polygon points="82,9 70,3 70,10" fill="#bac3cb"/>
+          <polygon points="82,23 70,29 70,22" fill="#bac3cb"/>
           <rect x="42" y="12.5" width="8" height="7" rx="1.5" fill="#9aa5af" opacity="0.85"/>
         </g>
       </svg>`,
@@ -80,10 +80,10 @@ function getProjectileSvgDataUri(type) {
           <rect x="16" y="14" width="52" height="10" rx="5" fill="url(#agmBody)"/>
           <polygon points="68,14 88,19 68,24" fill="#f8fbff"/>
           <polygon points="11,19 18,13 18,25" fill="#7e8995"/>
-          <polygon points="32,14 48,4 48,14" fill="#8f9aa6"/>
-          <polygon points="32,24 48,34 48,24" fill="#8f9aa6"/>
-          <polygon points="58,13 68,8 68,14" fill="#bcc4cc"/>
-          <polygon points="58,25 68,30 68,24" fill="#bcc4cc"/>
+          <polygon points="48,14 32,4 32,14" fill="#8f9aa6"/>
+          <polygon points="48,24 32,34 32,24" fill="#8f9aa6"/>
+          <polygon points="68,13 58,8 58,14" fill="#bcc4cc"/>
+          <polygon points="68,25 58,30 58,24" fill="#bcc4cc"/>
         </g>
       </svg>`,
   };

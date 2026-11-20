@@ -367,13 +367,13 @@ function getWinningTeamLabel(state, owner) {
   if (isZombieMode(state)) {
     const zombiePlayers = getZombiePlayersFromState(state);
     return zombiePlayers.includes(owner)
-      ? `Zombie Fleet (${members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')})`
-      : `Survivors (${members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')})`;
+      ? `Zombie Fleet (${members.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')})`
+      : `Survivors (${members.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')})`;
   }
   if (members.length <= 1) {
-    return currentPlayerNames[owner] || `Player ${owner}`;
+    return currentPlayerNames[owner] || getTeamName(owner);
   }
-  return members.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ');
+  return members.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ');
 }
 
 function createPlayerScoreRecord(playerNumbers, source = {}) {
@@ -398,8 +398,8 @@ function getLocalPlayerNamesForSettings(
   const playerNames = {};
   getLocalPlayerNumbers(settings).forEach((playerNumber) => {
     if (seatModes[playerNumber] === 'cpu') {
-      const cpuLabel = (LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium)?.[2] || 'CPU';
-      playerNames[playerNumber] = `${cpuLabel} P${playerNumber}`;
+      const level = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }[difficulty] || 'Medium';
+      playerNames[playerNumber] = `${getTeamName(playerNumber)} (CPU ${level})`;
     } else {
       playerNames[playerNumber] = LOCAL_PLAYER_NAMES[playerNumber];
     }

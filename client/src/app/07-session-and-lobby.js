@@ -110,7 +110,7 @@ function setPlayerLeftBanner(message) {
 }
 
 function getPlayerDisplayName(playerNumber) {
-  return currentPlayerNames[playerNumber] || `Player ${playerNumber}`;
+  return currentPlayerNames[playerNumber] || getTeamName(playerNumber);
 }
 
 function getPossessiveName(name) {
@@ -189,7 +189,7 @@ function formatLogEntries(entries) {
       return `${getPlayerDisplayName(Number(structureMatch[1]))} built ${UNIT_LABELS[structureMatch[2]] || structureMatch[2]} on island ${structureMatch[3]},${structureMatch[4]}.`;
     }
 
-    return entry.replace(/Player ([12])/g, (_match, player) =>
+    return entry.replace(/Player ([1-4])/g, (_match, player) =>
       getPlayerDisplayName(Number(player)),
     );
   });

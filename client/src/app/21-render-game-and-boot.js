@@ -25,7 +25,7 @@ function renderGame(state) {
     hillStatusPanel.setAttribute('aria-hidden', 'false');
     hillStatusTitle.textContent = `King of the Hill (${scoreLine(state.hillPoints)})`;
     hillStatusLabel.textContent = controller
-      ? `${currentPlayerNames[controller] || `Player ${controller}`} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
+      ? `${currentPlayerNames[controller] || getTeamName(controller)} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
       : `The Hill at ${state.hill.row},${state.hill.col} is uncontrolled. First to ${state.hill.pointsToWin} wins.`;
   } else if (isPirateKillerMode(state)) {
     hillStatusPanel.classList.add('visible');
@@ -78,7 +78,7 @@ function renderGame(state) {
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
     hillStatusTitle.textContent = 'Zombie Fleet';
-    hillStatusLabel.textContent = `${zombiePlayers.map((playerNumber) => currentPlayerNames[playerNumber] || `Player ${playerNumber}`).join(' & ')} start${zombiePlayers.length > 1 ? '' : 's'} infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
+    hillStatusLabel.textContent = `${zombiePlayers.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')} start${zombiePlayers.length > 1 ? '' : 's'} infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
   } else {
     hillStatusPanel.classList.remove('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'true');

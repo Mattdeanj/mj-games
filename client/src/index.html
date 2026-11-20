@@ -143,7 +143,7 @@
                   </div>
                   <div id="gauntlet-controls" class="layout-option-list" style="margin: 6px 0 0 28px; display:none;">
                     <label class="layout-option">
-                      <span class="layout-option-copy"><strong>Fleet</strong><small>Play alone or with Player 2 as a teammate.</small></span>
+                      <span class="layout-option-copy"><strong>Fleet</strong><small>Play alone or with Gray as a teammate.</small></span>
                       <select id="gauntlet-style-select"><option value="solo">Solo</option><option value="coop">Co-op</option></select>
                     </label>
                     <label id="gauntlet-difficulty-option" class="layout-option">
@@ -317,7 +317,7 @@
                   <div id="online-seat-mode-controls" class="layout-option-list">
                     <label class="layout-option" for="player-1-starting-resources">
                       <span class="layout-option-copy">
-                        <strong>Player 1 Seat</strong>
+                        <strong>Black Seat</strong>
                         <small>Black fleet stays on this device. Adjust its starting materials if you want a handicap or boost.</small>
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -330,8 +330,8 @@
                     </label>
                     <label class="layout-option" for="online-seat-2-mode">
                       <span class="layout-option-copy">
-                        <strong>Player 2 Seat</strong>
-                        <small>Choose how the Grey fleet is controlled in online rooms.</small>
+                        <strong>Gray Seat</strong>
+                        <small>Choose how the Gray fleet is controlled in online rooms.</small>
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <select id="online-seat-2-mode" data-seat-mode-select="2">
@@ -347,7 +347,7 @@
                     </label>
                     <label class="layout-option" for="online-seat-3-mode">
                       <span class="layout-option-copy">
-                        <strong>Player 3 Seat</strong>
+                        <strong>Green Seat</strong>
                         <small>Choose how the Green fleet is controlled in online rooms.</small>
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -364,7 +364,7 @@
                     </label>
                     <label class="layout-option" for="online-seat-4-mode">
                       <span class="layout-option-copy">
-                        <strong>Player 4 Seat</strong>
+                        <strong>Red Seat</strong>
                         <small>Choose how the Red fleet is controlled in online rooms.</small>
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -395,70 +395,70 @@
                     <label class="layout-option" for="local-team-mode-p12-vs-p3">
                       <input id="local-team-mode-p12-vs-p3" type="radio" name="local-team-mode" value="p12_vs_p3" />
                       <span class="layout-option-copy">
-                        <strong>Players 1 &amp; 2 vs 3</strong>
-                        <small>Black and Grey share a win against Green.</small>
+                        <strong>Black &amp; Gray vs Green</strong>
+                        <small>Black and Gray share a win against Green.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p13-vs-p2">
                       <input id="local-team-mode-p13-vs-p2" type="radio" name="local-team-mode" value="p13_vs_p2" />
                       <span class="layout-option-copy">
-                        <strong>Players 1 &amp; 3 vs 2</strong>
-                        <small>Black and Green team up against Grey.</small>
+                        <strong>Black &amp; Green vs Gray</strong>
+                        <small>Black and Green team up against Gray.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p23-vs-p1">
                       <input id="local-team-mode-p23-vs-p1" type="radio" name="local-team-mode" value="p23_vs_p1" />
                       <span class="layout-option-copy">
-                        <strong>Players 2 &amp; 3 vs 1</strong>
-                        <small>Grey and Green team up against Black.</small>
+                        <strong>Gray &amp; Green vs Black</strong>
+                        <small>Gray and Green team up against Black.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p12-vs-p34">
                       <input id="local-team-mode-p12-vs-p34" type="radio" name="local-team-mode" value="p12_vs_p34" />
                       <span class="layout-option-copy">
-                        <strong>Players 1 &amp; 2 vs 3 &amp; 4</strong>
+                        <strong>Black &amp; Gray vs Green &amp; Red</strong>
                         <small>Classic two-side fleet battle.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p13-vs-p24">
                       <input id="local-team-mode-p13-vs-p24" type="radio" name="local-team-mode" value="p13_vs_p24" />
                       <span class="layout-option-copy">
-                        <strong>Players 1 &amp; 3 vs 2 &amp; 4</strong>
+                        <strong>Black &amp; Green vs Gray &amp; Red</strong>
                         <small>Diagonal alliance across the board.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p14-vs-p23">
                       <input id="local-team-mode-p14-vs-p23" type="radio" name="local-team-mode" value="p14_vs_p23" />
                       <span class="layout-option-copy">
-                        <strong>Players 1 &amp; 4 vs 2 &amp; 3</strong>
+                        <strong>Black &amp; Red vs Gray &amp; Green</strong>
                         <small>Cross-map alliance with flanking pressure.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p234-vs-p1">
                       <input id="local-team-mode-p234-vs-p1" type="radio" name="local-team-mode" value="p234_vs_p1" />
                       <span class="layout-option-copy">
-                        <strong>Players 2, 3 &amp; 4 vs 1</strong>
+                        <strong>Gray, Green &amp; Red vs Black</strong>
                         <small>Three fleets try to bring down Black.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p134-vs-p2">
                       <input id="local-team-mode-p134-vs-p2" type="radio" name="local-team-mode" value="p134_vs_p2" />
                       <span class="layout-option-copy">
-                        <strong>Players 1, 3 &amp; 4 vs 2</strong>
-                        <small>Grey stands alone against the rest.</small>
+                        <strong>Black, Green &amp; Red vs Gray</strong>
+                        <small>Gray stands alone against the rest.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p124-vs-p3">
                       <input id="local-team-mode-p124-vs-p3" type="radio" name="local-team-mode" value="p124_vs_p3" />
                       <span class="layout-option-copy">
-                        <strong>Players 1, 2 &amp; 4 vs 3</strong>
+                        <strong>Black, Gray &amp; Red vs Green</strong>
                         <small>Green must survive a three-fleet siege.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-team-mode-p123-vs-p4">
                       <input id="local-team-mode-p123-vs-p4" type="radio" name="local-team-mode" value="p123_vs_p4" />
                       <span class="layout-option-copy">
-                        <strong>Players 1, 2 &amp; 3 vs 4</strong>
+                        <strong>Black, Gray &amp; Green vs Red</strong>
                         <small>Red stands alone at the southern shipyard.</small>
                       </span>
                     </label>
@@ -567,7 +567,7 @@
               </div>
                 <div class="bank-slot player-2">
                   <div id="player2-bank-card" class="bank-card">
-                    <strong>Grey Bank</strong>
+                    <strong>Gray Bank</strong>
                     <span id="player2-bank-label">0</span>
                   </div>
                   <div class="bank-phase-row">
