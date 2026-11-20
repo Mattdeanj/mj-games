@@ -7484,6 +7484,13 @@
       .board-grid.world-map-board .tile.world-map-water {
         border-color: rgba(255, 255, 255, 0.1);
       }
+
+      .unit-sheet-summary .vet-bonus {
+        font-size: 10px;
+        font-weight: 700;
+        color: #ffd36b;
+        margin-left: 3px;
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -14996,6 +15003,12 @@
       }
 
       function getUnitAttackDice(unit, target, state = currentGameState) {
+        const base = getBaseUnitAttackDice(unit, target, state);
+        // Veterans: +1 die at 3 kills, +2 at 6 (only for units that roll dice at all).
+        return base > 0 ? base + NavalExtras.getVeteranDiceBonus(unit) : base;
+      }
+
+      function getBaseUnitAttackDice(unit, target, state = currentGameState) {
         const rule = currentUnitRules?.[unit.type];
 
         if (unit.type === 'amphibious') {
@@ -19151,7 +19164,7 @@
             current.rolls.push(towerRoll[1] === 'hit');
             return;
           }
-          const roll = /^(?:Attack roll \d+|Primary die|Splash die \d+): (hit|miss)/.exec(line);
+          const roll = /^(?:Attack roll \d+|Primary die|Splash die \d+|(?:Admiral )?[Bb]onus die(?: \d+)?): (hit|miss)/.exec(line);
           if (roll) {
             if (!current) start(line);
             current.rolls.push(roll[1] === 'hit');
@@ -20231,7 +20244,7 @@
                 nextState,
                 primaryAttacker,
                 refreshedPrimaryTarget,
-                extraPrimaryDie === 1 ? 'Admiral bonus die' : `Admiral bonus die ${extraIndex + 1}`,
+                extraPrimaryDie === 1 ? 'Bonus die' : `Bonus die ${extraIndex + 1}`,
               );
               if (infectTargetIfZombieKill(nextState, primaryAttacker, refreshedPrimaryTarget)) {
                 primaryTargetInfected = true;
@@ -26587,7 +26600,7 @@
         <div class="sheet-stats">
           ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
           ${renderUnitSheetStat('Range', range || '—')}
-          ${renderUnitSheetStat('Attack', dice ? `${dice}d` : '—')}
+          ${renderUnitSheetStat('Attack', dice ? `${dice}d${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
           ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d` : '—')}
         </div>`;
       }
@@ -27746,6 +27759,23 @@
               'It deals damage equal to the HP it has left, then sinks.',
               'If the target is not a destroyer and an enemy destroyer shares its tile, that destroyer takes the blow and sinks instead.',
               'Submerged submarines cannot be rammed. Each player can ram once per turn.',
+            ],
+          },
+          {
+            key: 'veteran',
+            label: 'Veterans',
+            subtitle: 'Experience pays off',
+            iconPath: null,
+            fallbackText: '★',
+            stats: [
+              ['3 kills', '+1 attack die'],
+              ['6 kills', '+2 attack dice'],
+              ['Return fire', 'Unchanged'],
+            ],
+            rules: [
+              'Any unit that rolls attack dice earns a gold pennant at 3 kills and an ace pennant at 6.',
+              'Veterans roll one extra attack die; aces roll two. Battleships fire the extra dice at their main target.',
+              'Kills count toward the unit that made them; its stars show in the unit summary.',
             ],
           },
           {

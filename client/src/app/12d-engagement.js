@@ -104,7 +104,7 @@ function parseAttackRolls(lines) {
       current.rolls.push(towerRoll[1] === 'hit');
       return;
     }
-    const roll = /^(?:Attack roll \d+|Primary die|Splash die \d+): (hit|miss)/.exec(line);
+    const roll = /^(?:Attack roll \d+|Primary die|Splash die \d+|(?:Admiral )?[Bb]onus die(?: \d+)?): (hit|miss)/.exec(line);
     if (roll) {
       if (!current) start(line);
       current.rolls.push(roll[1] === 'hit');

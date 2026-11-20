@@ -74,7 +74,7 @@ function renderUnitSheet(state) {
   <div class="sheet-stats">
     ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
     ${renderUnitSheetStat('Range', range || '—')}
-    ${renderUnitSheetStat('Attack', dice ? `${dice}d` : '—')}
+    ${renderUnitSheetStat('Attack', dice ? `${dice}d${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
     ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d` : '—')}
   </div>`;
 }

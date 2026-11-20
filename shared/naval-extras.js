@@ -292,7 +292,18 @@
     return { ok: true, creditUnitId: carrierOfMarine?.id || null, previousOwner };
   }
 
+  /** Veteran bonus dice: +1 at 3 kills, +2 at 6. */
+  const VETERAN_KILLS = 3;
+  const ACE_KILLS = 6;
+  function getVeteranDiceBonus(unit) {
+    const kills = (unit && unit.kills) || 0;
+    if (kills >= ACE_KILLS) return 2;
+    if (kills >= VETERAN_KILLS) return 1;
+    return 0;
+  }
+
   return {
+    getVeteranDiceBonus,
     SHIP_NAMES,
     formatShipName,
     assignShipNames,

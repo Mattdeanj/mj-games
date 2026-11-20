@@ -2090,3 +2090,10 @@ body.carrier-critical .critical-vignette {
 .board-grid.world-map-board .tile.world-map-water {
   border-color: rgba(255, 255, 255, 0.1);
 }
+
+.unit-sheet-summary .vet-bonus {
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffd36b;
+  margin-left: 3px;
+}

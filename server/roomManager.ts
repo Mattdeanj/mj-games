@@ -1976,6 +1976,11 @@ function hasAdmiralAttackAura(state: GameState | undefined, unit: Unit): boolean
 }
 
 function getUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
+  const base = getBaseUnitAttackDice(unit, target, state);
+  return base > 0 ? base + navalExtras.getVeteranDiceBonus(unit) : base;
+}
+
+function getBaseUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
   const grantsConvoyAttackBonus =
     (unit.convoyAttackBonus || hasAdmiralAttackAura(state, unit)) &&

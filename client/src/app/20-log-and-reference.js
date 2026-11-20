@@ -342,6 +342,23 @@ function renderWeaponReference() {
       ],
     },
     {
+      key: 'veteran',
+      label: 'Veterans',
+      subtitle: 'Experience pays off',
+      iconPath: null,
+      fallbackText: '★',
+      stats: [
+        ['3 kills', '+1 attack die'],
+        ['6 kills', '+2 attack dice'],
+        ['Return fire', 'Unchanged'],
+      ],
+      rules: [
+        'Any unit that rolls attack dice earns a gold pennant at 3 kills and an ace pennant at 6.',
+        'Veterans roll one extra attack die; aces roll two. Battleships fire the extra dice at their main target.',
+        'Kills count toward the unit that made them; its stars show in the unit summary.',
+      ],
+    },
+    {
       key: 'prize',
       label: 'Prize Crew',
       subtitle: 'Marines capture a crippled ship',

@@ -532,6 +532,12 @@ function getBaseUnitAttackRange(unit, target, state = currentGameState) {
 }
 
 function getUnitAttackDice(unit, target, state = currentGameState) {
+  const base = getBaseUnitAttackDice(unit, target, state);
+  // Veterans: +1 die at 3 kills, +2 at 6 (only for units that roll dice at all).
+  return base > 0 ? base + NavalExtras.getVeteranDiceBonus(unit) : base;
+}
+
+function getBaseUnitAttackDice(unit, target, state = currentGameState) {
   const rule = currentUnitRules?.[unit.type];
 
   if (unit.type === 'amphibious') {

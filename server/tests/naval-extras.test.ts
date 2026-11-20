@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ramShip, boardShip, navalExtras, unitRules } from '../gameEngine';
+import { ramShip, boardShip, navalExtras, unitRules, resolveAttack } from '../gameEngine';
 import type { Unit, GameState, UnitType } from '../../shared/types';
 
 function makeUnit(overrides: Partial<Unit> & { id: string; type: UnitType; owner: 1 | 2 }): Unit {
@@ -107,6 +107,27 @@ describe('Prize crew edge cases', () => {
     const flag = (next as GameState & { flags: Array<{ carriedByUnitId?: string; row: number; col: number }> }).flags[0];
     assert.equal(flag.carriedByUnitId, undefined);
     assert.deepEqual([flag.row, flag.col], [4, 5]);
+  });
+});
+
+describe('Veteran dice', () => {
+  it('adds one die at 3 kills and two at 6', () => {
+    assert.equal(navalExtras.getVeteranDiceBonus(makeUnit({ id: 'a', type: 'destroyer', owner: 1, kills: 2 })), 0);
+    assert.equal(navalExtras.getVeteranDiceBonus(makeUnit({ id: 'b', type: 'destroyer', owner: 1, kills: 3 })), 1);
+    assert.equal(navalExtras.getVeteranDiceBonus(makeUnit({ id: 'c', type: 'destroyer', owner: 1, kills: 7 })), 2);
+  });
+
+  it('a veteran actually rolls the extra dice', () => {
+    const rolls = (kills: number) => {
+      const state = makeState([
+        makeUnit({ id: 'd', type: 'destroyer', owner: 1, row: 4, col: 4, kills }),
+        makeUnit({ id: 't', type: 'battleship', owner: 2, row: 4, col: 5, hp: 30, maxHp: 30 }),
+      ]);
+      return resolveAttack(['d'], 't', state).log.filter((line) => /^Attack roll/.test(line)).length;
+    };
+    const base = rolls(0);
+    assert.equal(rolls(3), base + 1);
+    assert.equal(rolls(6), base + 2);
   });
 });
 

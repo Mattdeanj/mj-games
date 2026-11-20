@@ -48,6 +48,7 @@ type TerritoryRangeFn = (unit: Unit, target: Unit | undefined, state: GameState 
 const worldMapRules = require('../shared/world-map.js') as { getTerritoryAttackRange: TerritoryRangeFn };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
+  getVeteranDiceBonus: (unit: Unit) => number;
   assignShipNames: (state: GameState) => GameState;
   creditCombat: (previous: GameState, next: GameState, options: { actorIds: string[]; defenderId?: string | null; selfLossIds?: string[] }) => void;
   getRamTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
@@ -2102,6 +2103,12 @@ export function canAttackTarget(attacker: Unit, target: Unit, state: GameState):
 }
 
 function getAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
+  const base = getBaseAttackDice(unit, target, state);
+  // Veterans: +1 die at 3 kills, +2 at 6 (only for units that roll dice at all).
+  return base > 0 ? base + navalExtras.getVeteranDiceBonus(unit) : base;
+}
+
+function getBaseAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
   const rule = unitRules[unit.type];
 
   if (unit.type === 'amphibious') {
@@ -3268,7 +3275,7 @@ export function resolveAttack(
           nextState,
           primaryAttacker,
           refreshedPrimaryTarget,
-          extraPrimaryDie === 1 ? 'Admiral bonus die' : `Admiral bonus die ${extraIndex + 1}`,
+          extraPrimaryDie === 1 ? 'Bonus die' : `Bonus die ${extraIndex + 1}`,
         );
         if (infectTargetIfZombieKill(nextState, primaryAttacker, refreshedPrimaryTarget)) {
           primaryTargetInfected = true;

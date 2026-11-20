@@ -400,7 +400,7 @@ function resolveAttackOnState(state, payload, options = {}) {
           nextState,
           primaryAttacker,
           refreshedPrimaryTarget,
-          extraPrimaryDie === 1 ? 'Admiral bonus die' : `Admiral bonus die ${extraIndex + 1}`,
+          extraPrimaryDie === 1 ? 'Bonus die' : `Bonus die ${extraIndex + 1}`,
         );
         if (infectTargetIfZombieKill(nextState, primaryAttacker, refreshedPrimaryTarget)) {
           primaryTargetInfected = true;
