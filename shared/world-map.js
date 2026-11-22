@@ -557,10 +557,38 @@
   // Lose the least valuable troops first: Marines before Raiders, rookies before veterans.
   const troopValue = (unit) => (unit.type === 'marine_raider' ? 10 : 0) + (unit.kills || 0);
 
-  function rollDice(count, rng) {
+  /* Marine Raiders fight with an edge: each Raider in the battle takes a die
+     slot (Raiders roll first) and rolls two dice for it, keeping the higher.
+     Side limits stay Risk's 3 attack / 2 defence dice. */
+  function rollDice(count, rng, advantaged) {
     const dice = [];
-    for (let i = 0; i < count; i += 1) dice.push(1 + Math.floor(rng() * 6));
-    return dice.sort((a, b) => b - a);
+    for (let i = 0; i < count; i += 1) {
+      const first = 1 + Math.floor(rng() * 6);
+      if (i < (advantaged || 0)) {
+        const second = 1 + Math.floor(rng() * 6);
+        dice.push({ value: Math.max(first, second), raider: true, pair: [first, second] });
+      } else {
+        dice.push({ value: first, raider: false });
+      }
+    }
+    return dice.sort((a, b) => b.value - a.value || (b.raider - a.raider));
+  }
+
+  const isRaider = (unit) => unit.type === 'marine_raider';
+
+  /** Who rolls for each side this round: dice counts and how many are Raider dice. */
+  function getRiskArmyMakeup(armies) {
+    const raiders = armies.attackers.filter(isRaider).length;
+    const marines = armies.attackers.length - raiders;
+    // The troop that stays home is a Marine if there is one.
+    const fightingRaiders = armies.from === armies.to ? raiders : (marines > 0 ? raiders : Math.max(0, raiders - 1));
+    const defendRaiders = armies.defenders.filter(isRaider).length;
+    return {
+      attackDice: armies.attackDice,
+      attackRaiderDice: Math.min(fightingRaiders, armies.attackDice),
+      defendDice: armies.defendDice,
+      defendRaiderDice: Math.min(defendRaiders, armies.defendDice),
+    };
   }
 
   /**
@@ -592,8 +620,11 @@
     for (let guard = 0; guard < 200; guard += 1) {
       armies = getRiskArmies(state, lead, target.hp > 0 && state.units.includes(target) ? target : (armies.defenders.find((unit) => state.units.includes(unit)) || target), isAllied);
       if (!armies.defenders.length || armies.attackDice < 1) break;
-      const attackRoll = rollDice(armies.attackDice, random);
-      const defendRoll = rollDice(armies.defendDice, random);
+      const makeup = getRiskArmyMakeup(armies);
+      const attackDice = rollDice(makeup.attackDice, random, makeup.attackRaiderDice);
+      const defendDice = rollDice(makeup.defendDice, random, makeup.defendRaiderDice);
+      const attackRoll = attackDice.map((die) => die.value);
+      const defendRoll = defendDice.map((die) => die.value);
       let aLoss = 0;
       let dLoss = 0;
       for (let i = 0; i < Math.min(attackRoll.length, defendRoll.length); i += 1) {
@@ -608,7 +639,10 @@
       state.units = state.units.filter((unit) => !dead.has(unit.id));
       attackLost += aLoss;
       defendLost += dLoss;
-      rounds.push({ attack: attackRoll, defend: defendRoll, attackLost: aLoss, defendLost: dLoss });
+      rounds.push({
+        attack: attackRoll, defend: defendRoll, attackLost: aLoss, defendLost: dLoss,
+        attackRaider: attackDice.map((die) => die.raider), defendRaider: defendDice.map((die) => die.raider),
+      });
       if (state.log) {
         state.log.push('Battle for ' + name(to) + ': ' + who(owner) + ' rolled ' + attackRoll.join('-') + ', ' + who(defenderOwner) +
           ' rolled ' + defendRoll.join('-') + ' (attacker lost ' + aLoss + ', defender lost ' + dLoss + ').');
@@ -686,6 +720,76 @@
     }
     return table;
   })();
+
+  // One round's outcomes for a dice line-up, with Raider dice rolled as best-of-two.
+  const roundOddsCache = new Map();
+  function getRoundOdds(aDice, aAdv, dDice, dAdv) {
+    const key = aDice + '.' + aAdv + 'v' + dDice + '.' + dAdv;
+    if (roundOddsCache.has(key)) return roundOddsCache.get(key);
+    const weight = (value, advantaged) => (advantaged ? (2 * value - 1) / 36 : 1 / 6);
+    const outcomes = {};
+    const slots = [];
+    for (let i = 0; i < aDice; i += 1) slots.push({ side: 'a', adv: i < aAdv });
+    for (let i = 0; i < dDice; i += 1) slots.push({ side: 'd', adv: i < dAdv });
+    const recurse = (index, values, p) => {
+      if (index === slots.length) {
+        const att = values.filter((_, i) => slots[i].side === 'a').sort((x, y) => y - x);
+        const def = values.filter((_, i) => slots[i].side === 'd').sort((x, y) => y - x);
+        let aLoss = 0; let dLoss = 0;
+        for (let i = 0; i < Math.min(att.length, def.length); i += 1) { if (att[i] > def[i]) dLoss += 1; else aLoss += 1; }
+        const k = aLoss + ',' + dLoss;
+        outcomes[k] = (outcomes[k] || 0) + p;
+        return;
+      }
+      for (let face = 1; face <= 6; face += 1) recurse(index + 1, values.concat(face), p * weight(face, slots[index].adv));
+    };
+    recurse(0, [], 1);
+    const list = Object.keys(outcomes).map((k) => {
+      const [aLoss, dLoss] = k.split(',').map(Number);
+      return { aLoss, dLoss, p: outcomes[k] };
+    });
+    roundOddsCache.set(key, list);
+    return list;
+  }
+
+  /**
+   * Blitz odds for armies with Raiders: am/ar = attacking Marines/Raiders in the
+   * territory (one stays home when crossing a border), dm/dr = defenders.
+   * Marines fall first on both sides.
+   */
+  const battleOddsCache = new Map();
+  function getRiskBattleOdds(am, ar, dm, dr, crossing) {
+    const cacheKey = [am, ar, dm, dr, crossing ? 1 : 0].join(',');
+    if (battleOddsCache.has(cacheKey)) return battleOddsCache.get(cacheKey);
+    const memo = new Map();
+    const solve = (m, r, x, y) => {
+      if (x + y <= 0) return { win: 1, aLoss: 0, dLoss: 0 };
+      const fighting = crossing ? m + r - 1 : m + r;
+      if (fighting <= 0) return { win: 0, aLoss: 0, dLoss: 0 };
+      const k = m + ',' + r + ',' + x + ',' + y;
+      if (memo.has(k)) return memo.get(k);
+      const aDice = Math.min(3, fighting);
+      const fightingRaiders = crossing ? (m > 0 ? r : r - 1) : r;
+      const aAdv = Math.min(fightingRaiders, aDice);
+      const dDice = Math.min(2, x + y);
+      const dAdv = Math.min(y, dDice);
+      let win = 0; let aLoss = 0; let dLoss = 0;
+      getRoundOdds(aDice, aAdv, dDice, dAdv).forEach((o) => {
+        const lostMarines = Math.min(m, o.aLoss);
+        const lostDefMarines = Math.min(x, o.dLoss);
+        const next = solve(m - lostMarines, r - (o.aLoss - lostMarines), x - lostDefMarines, y - (o.dLoss - lostDefMarines));
+        win += o.p * next.win;
+        aLoss += o.p * (o.aLoss + next.aLoss);
+        dLoss += o.p * (o.dLoss + next.dLoss);
+      });
+      const result = { win, aLoss, dLoss };
+      memo.set(k, result);
+      return result;
+    };
+    const result = solve(am, ar, dm, dr);
+    battleOddsCache.set(cacheKey, result);
+    return result;
+  }
 
   const oddsCache = new Map();
   function getRiskOdds(attackingTroops, defenders) {
@@ -816,6 +920,8 @@
     canRiskAttack,
     resolveRiskBattle,
     getRiskOdds,
+    getRiskBattleOdds,
+    getRiskArmyMakeup,
     hasTerritoryAirSupport,
     AIR_SUPPORT_RANGE,
     getFortifyCells,

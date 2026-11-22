@@ -245,6 +245,17 @@ function focusTile(row, col) {
 }
 
 function openStackPicker(row, col, tileUnits, selectionModel) {
+  // World map: troops aboard a ship are handled through the ship (Land Marines), not picked one by one.
+  if (currentGameState && WorldMap.isWorldState(currentGameState)) {
+    const withoutCargo = tileUnits.filter((unit) => !(WorldMap.isFootTroop(unit) && unit.transportedByUnitId));
+    if (withoutCargo.length !== tileUnits.length) {
+      if (withoutCargo.length === 1) {
+        handleUnitClick(withoutCargo[0], { fromPicker: true });
+        return;
+      }
+      tileUnits = withoutCargo;
+    }
+  }
   // World map: a square of only your troops opens the territory's army instead.
   const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
   if (ownTroops.length > 0 && ownTroops.length === tileUnits.length) {

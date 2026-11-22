@@ -7694,6 +7694,22 @@
         padding: 0 14px;
         font-size: 14px;
       }
+
+      .actions-grid #land-troops-button {
+        color: #1b1405;
+        background: linear-gradient(180deg, #f6dc94, #d9a845);
+        border-color: rgba(255, 236, 180, 0.8);
+      }
+
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] .actions-grid #land-troops-button {
+          order: -1;
+          flex: 1 1 100%;
+        }
+      }
+
+      .risk-die.raider { box-shadow: 0 0 0 2px #f2c65b, inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35); }
+      .combat-preview .cp-stats b small { margin-left: 3px; font-size: 0.6em; color: #f2c65b; }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -8486,6 +8502,7 @@
             <button id="invite-button" type="button" class="secondary-button hidden">Invite link</button>
             <button id="place-reinforcements-button" type="button" class="hidden">Place Marines</button>
             <button id="regroup-button" type="button" class="secondary-button hidden">Regroup troops</button>
+            <button id="land-troops-button" type="button" class="hidden">Land Marines</button>
             <button id="next-ready-button" type="button" class="secondary-button hidden">Next ready</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="more-actions-button" type="button" class="secondary-button mobile-only" aria-expanded="false">More</button>
@@ -19938,6 +19955,7 @@
         noteKeepAttacking(state);
         showRiskDiceTray(state);
         continueRiskBattle(state);
+        syncLandTroopsButton(state);
         if (!placeReinforcementsButton) return;
         const count = getLocalReinforcementCount(state);
         noteNewReinforcements(state, count);
@@ -20197,8 +20215,14 @@
         const state = currentGameState;
         const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
         const crossing = armies.from !== armies.to;
-        const rolling = crossing ? armies.attackers.length - 1 : armies.attackers.length;
-        const odds = WorldMap.getRiskOdds(rolling, armies.defenders.length);
+        const raiders = (list) => list.filter((unit) => unit.type === 'marine_raider').length;
+        const odds = WorldMap.getRiskBattleOdds(
+          armies.attackers.length - raiders(armies.attackers), raiders(armies.attackers),
+          armies.defenders.length - raiders(armies.defenders), raiders(armies.defenders), crossing);
+        const makeup = WorldMap.getRiskArmyMakeup(armies);
+        const raiderNote = makeup.attackRaiderDice || makeup.defendRaiderDice
+          ? `<span>★ Raider dice roll two and keep the best (yours ${makeup.attackRaiderDice}, theirs ${makeup.defendRaiderDice}).</span>`
+          : '';
         const name = (id) => state.islands.find((island) => island.territoryId === id)?.territoryName || id;
         const interactive = Boolean(options.confirm);
         const others = countNormalAttackers(state, target);
@@ -20209,12 +20233,12 @@
             <strong>${armies.attackers.length} troop${armies.attackers.length === 1 ? '' : 's'} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
           </div>
           <div class="cp-stats">
-            <div><span>Your dice</span><b>${armies.attackDice}</b></div>
-            <div><span>Their dice</span><b>${armies.defendDice}</b></div>
+            <div><span>Your dice</span><b>${armies.attackDice}${makeup.attackRaiderDice ? `<small>★${makeup.attackRaiderDice}</small>` : ''}</b></div>
+            <div><span>Their dice</span><b>${armies.defendDice}${makeup.defendRaiderDice ? `<small>★${makeup.defendRaiderDice}</small>` : ''}</b></div>
             <div class="${odds.win >= 0.5 ? 'good' : 'bad'}"><span>Blitz wins</span><b>${pct(odds.win)}</b></div>
             <div><span>Losses</span><b>~${odds.aLoss.toFixed(1)} / ${odds.dLoss.toFixed(1)}</b></div>
           </div>
-          <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
+          <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${raiderNote}${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
           ${interactive ? `<div class="cp-actions risk-actions">
             <button type="button" class="cp-cancel" aria-label="Retreat">Retreat</button>
             <button type="button" class="cp-risk" data-risk-mode="risk_round">Roll once</button>
@@ -20299,10 +20323,10 @@
         lastRiskTraySeq = battle.seq;
         const last = battle.rounds[battle.rounds.length - 1];
         if (!last) return;
-        const face = (value, kind, lost) => `<span class="risk-die ${kind}${lost ? ' lost' : ''}">${value}</span>`;
+        const face = (value, kind, lost, raider) => `<span class="risk-die ${kind}${lost ? ' lost' : ''}${raider ? ' raider' : ''}">${value}</span>`;
         const pairs = Math.min(last.attack.length, last.defend.length);
-        const attack = last.attack.map((value, i) => face(value, 'att', i < pairs && value <= last.defend[i])).join('');
-        const defend = last.defend.map((value, i) => face(value, 'def', i < pairs && last.attack[i] > value)).join('');
+        const attack = last.attack.map((value, i) => face(value, 'att', i < pairs && value <= last.defend[i], last.attackRaider?.[i])).join('');
+        const defend = last.defend.map((value, i) => face(value, 'def', i < pairs && last.attack[i] > value, last.defendRaider?.[i])).join('');
         const name = state.islands.find((island) => island.territoryId === battle.to)?.territoryName || battle.to;
         const result = battle.won ? `${name} cleared` : battle.rounds.length > 1 ? 'Stopped' : '';
         diceTray.innerHTML = `
@@ -20370,13 +20394,18 @@
         }
         if (state.phase !== 'action') return targets;
         if (movers.length) {
-          // A single troop moving shows the same territories (and can board a ship).
+          // Ships next to the territory with room aboard.
+          getValidMovesForUnit(movers[0], state).forEach(([row, col]) => {
+            if (!WorldMap.getTerritoryAt(state, row, col) && getFreeTroopSpace(state, army.owner, row, col) > 0) {
+              targets.set(getTileKey(row, col), { kind: 'board', row, col });
+            }
+          });
           const probe = movers.length === 1 ? movers[0] : movers;
           const moves = movers.length === 1 ? getValidMovesForUnit(probe, state) : getValidMovesForGroup(probe, state);
           moves.forEach(([row, col]) => {
             const territoryId = WorldMap.getTerritoryAt(state, row, col);
-            if (territoryId === army.territoryId) return;
-            targets.set(getTileKey(row, col), territoryId ? { kind: 'move', territoryId } : { kind: 'board', row, col });
+            if (!territoryId || territoryId === army.territoryId) return;
+            targets.set(getTileKey(row, col), { kind: 'move', territoryId });
           });
           // Every square of a reachable territory counts (the army gathers on one anyway).
           const lookup = WorldMap.getCellTerritoryLookup(state);
@@ -20401,6 +20430,54 @@
         return targets;
       }
 
+      /* ---------- Ships and troops ---------- */
+      /** Troops aboard this ship that can still land, per territory they can reach. */
+      function getLandingPlan(state, ship) {
+        const plan = new Map();
+        if (!ship || state.phase !== 'action' || !WorldMap.isWorldState(state)) return plan;
+        state.units.forEach((unit) => {
+          if (unit.transportedByUnitId !== ship.id || !WorldMap.isFootTroop(unit) || unit.movedThisTurn) return;
+          const seen = new Set();
+          getValidMovesForUnit(unit, state).forEach(([row, col]) => {
+            const territoryId = WorldMap.getTerritoryAt(state, row, col);
+            if (!territoryId || seen.has(territoryId)) return;
+            seen.add(territoryId);
+            if (!plan.has(territoryId)) plan.set(territoryId, []);
+            plan.get(territoryId).push(unit);
+          });
+        });
+        return plan;
+      }
+
+      /** Room left for troops on the transports at a square. */
+      function getFreeTroopSpace(state, owner, row, col) {
+        return getTileUnits(state, row, col)
+          .filter((unit) => unit.owner === owner && canUnitTransportMarine(unit) && !isSubmergedSubmarine(unit))
+          .reduce((sum, ship) => sum + Math.max(0, (ship.type === 'swcc' ? 1 : getMarineCapacity(ship)) - getTransportedMarinesForUnit(state, ship.id).length), 0);
+      }
+
+      function getLandCellFor(state, unit, territoryId) {
+        const preferred = WorldMap.getTroopCell(state, territoryId, unit.owner, areOwnersAllied);
+        const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col) === territoryId);
+        return legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || null;
+      }
+
+      /** Moves troops one at a time (each landing/boarding is its own legal move). */
+      function sendTroopMoves(moves) {
+        if (isLocalMode()) {
+          moves.forEach((build) => {
+            const payload = build(currentGameState);
+            if (payload) applyLocalMove(payload);
+          });
+        } else {
+          const snapshot = currentGameState;
+          moves.forEach((build) => {
+            const payload = build(snapshot);
+            if (payload) ensureSocket().emit('move_unit', payload);
+          });
+        }
+      }
+
       /** Keeps the army selection in step with the selected unit, and adds its targets to the board highlights. */
       function decorateArmySelection(state, model) {
         if (!state || !WorldMap.isWorldState(state)) {
@@ -20408,6 +20485,21 @@
           return model;
         }
         const selected = model.selectedUnit || getSelectedUnit(state);
+        // A ship carrying troops: the territories they can land on light up too.
+        if (selected && isOwnUnit(selected) && !WorldMap.isFootTroop(selected)) {
+          const landing = getLandingPlan(state, selected);
+          if (landing.size) {
+            const lookup = WorldMap.getCellTerritoryLookup(state);
+            model.landingTargets = new Map();
+            landing.forEach((units, territoryId) => {
+              (lookup.cellsById.get(territoryId) || []).forEach((cell) => {
+                const key = getTileKey(cell.row, cell.col);
+                model.validMoveKeys.add(key);
+                model.landingTargets.set(key, territoryId);
+              });
+            });
+          }
+        }
         if (selected && isOwnUnit(selected) && isWorldTroopOnLand(selected, state)) {
           selectedArmy = { territoryId: WorldMap.getTerritoryAt(state, selected.row, selected.col), owner: selected.owner };
         } else {
@@ -20478,17 +20570,24 @@
           regroup: `Regroup to ${territoryName(state, sheet.to)}`,
           reinforce: `Deploy to ${territoryName(state, sheet.to)}`,
           buy: `Raise Marines in ${territoryName(state, sheet.to)}`,
+          land: `Land on ${territoryName(state, sheet.to)}`,
+          board: 'Board the ship',
         };
         const staying = (sheet.total || 0) - sheet.count;
-        const subtitle = sheet.kind === 'move' || sheet.kind === 'regroup'
+        const ship = sheet.shipId ? state.units.find((unit) => unit.id === sheet.shipId) : null;
+        const subtitle = sheet.kind === 'land'
+          ? `From ${UNIT_LABELS[ship?.type] || 'the ship'} · ${sheet.max} aboard can land`
+          : sheet.kind === 'board'
+            ? `From ${territoryName(state, sheet.from)} · ${staying} stay${staying === 1 ? 's' : ''} behind · room for ${sheet.max}`
+            : sheet.kind === 'move' || sheet.kind === 'regroup'
           ? `From ${territoryName(state, sheet.from)} · ${staying} stay${staying === 1 ? 's' : ''} behind`
           : sheet.kind === 'reinforce'
             ? `${sheet.max} Marine${sheet.max === 1 ? '' : 's'} waiting to deploy`
             : `${sheet.cost} each · you have ${sheet.bank}`;
-        const verb = { move: 'Move', regroup: 'Regroup', reinforce: 'Deploy', buy: 'Raise' }[sheet.kind];
+        const verb = { move: 'Move', regroup: 'Regroup', reinforce: 'Deploy', buy: 'Raise', land: 'Land', board: 'Board' }[sheet.kind];
         combatPreviewCard.innerHTML = `
           <div class="cp-head">
-            <span class="cp-weapon">${sheet.kind === 'buy' ? 'Build phase' : sheet.kind === 'regroup' ? 'End of turn' : 'Troops'}</span>
+            <span class="cp-weapon">${sheet.kind === 'buy' ? 'Build phase' : sheet.kind === 'regroup' ? 'End of turn' : sheet.kind === 'land' ? 'Amphibious landing' : 'Troops'}</span>
             <strong>${titles[sheet.kind]}</strong>
           </div>
           <div class="army-sub">${subtitle}</div>
@@ -20506,7 +20605,7 @@
         combatPreviewCard.classList.remove('hidden', 'cp-has-volley');
         combatPreviewTargetId = null;
         const lookup = WorldMap.getCellTerritoryLookup(state);
-        const cell = (lookup.cellsById.get(sheet.to) || [])[0];
+        const cell = sheet.to ? (lookup.cellsById.get(sheet.to) || [])[0] : { row: sheet.row, col: sheet.col };
         positionCombatPreview(cell ? { row: cell.row, col: cell.col } : { row: 0, col: 0 });
       }
 
@@ -20539,6 +20638,23 @@
           }
           selectedUnitId = null;
           if (isLocalMode()) renderGame(currentGameState);
+          return;
+        }
+        if (sheet.kind === 'land') {
+          const ship = state.units.find((unit) => unit.id === sheet.shipId);
+          const units = (getLandingPlan(state, ship).get(sheet.to) || []).slice(0, count).map((unit) => unit.id);
+          selectedUnitId = null;
+          sendTroopMoves(units.map((id) => (current) => {
+            const unit = current.units.find((candidate) => candidate.id === id);
+            const cell = unit && getLandCellFor(current, unit, sheet.to);
+            return cell ? { unitId: id, toRow: cell[0], toCol: cell[1] } : null;
+          }));
+          return;
+        }
+        if (sheet.kind === 'board') {
+          const units = getArmyMovers(state, { territoryId: sheet.from, owner: state.activePlayer }).slice(0, count).map((unit) => unit.id);
+          selectedUnitId = null;
+          sendTroopMoves(units.map((id) => () => ({ unitId: id, toRow: sheet.row, toCol: sheet.col })));
           return;
         }
         const army = { territoryId: sheet.from, owner: state.activePlayer };
@@ -20618,6 +20734,17 @@
 
         if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
 
+        // A ship carrying troops is selected: tap a lit territory to land them.
+        const selectedShip = getSelectedUnit(state);
+        if (selectedShip && isOwnUnit(selectedShip) && !WorldMap.isFootTroop(selectedShip) && territoryId) {
+          const landing = getLandingPlan(state, selectedShip);
+          if (landing.has(territoryId)) {
+            const max = landing.get(territoryId).length;
+            openArmySheet({ kind: 'land', shipId: selectedShip.id, to: territoryId, max, count: max });
+            return true;
+          }
+        }
+
         if (selectedArmy) {
           const target = getSelectionModel(state).armyTargets?.get(getTileKey(row, col));
           if (target?.kind === 'move' || target?.kind === 'regroup') {
@@ -20630,11 +20757,15 @@
             return true;
           }
           if (target?.kind === 'board') {
-            const [unit] = getArmyMovers(state, selectedArmy);
-            if (!unit) return true;
-            const payload = { unitId: unit.id, toRow: row, toCol: col };
-            selectedUnitId = null;
-            if (isLocalMode()) applyLocalMove(payload); else ensureSocket().emit('move_unit', payload);
+            const movers = getArmyMovers(state, selectedArmy);
+            const space = getFreeTroopSpace(state, selectedArmy.owner, row, col);
+            const max = Math.min(movers.length, space);
+            if (max < 1) {
+              showToast('No room aboard.');
+              return true;
+            }
+            const troops = getArmyTroops(state, selectedArmy.territoryId, selectedArmy.owner);
+            openArmySheet({ kind: 'board', from: selectedArmy.territoryId, row, col, max, count: max, total: troops.length });
             return true;
           }
           if (target?.kind === 'attack') {
@@ -20691,6 +20822,30 @@
           event.preventDefault();
         }
       }, true);
+
+      /* "Land Marines" button for a selected ship with troops aboard. */
+      const landTroopsButton = document.getElementById('land-troops-button');
+      function syncLandTroopsButton(state) {
+        if (!landTroopsButton) return;
+        const ship = state && isMyTurnForArmies(state) ? getSelectedUnit(state) : null;
+        const plan = ship && isOwnUnit(ship) && !WorldMap.isFootTroop(ship) ? getLandingPlan(state, ship) : new Map();
+        const aboard = new Set();
+        plan.forEach((units) => units.forEach((unit) => aboard.add(unit.id)));
+        landTroopsButton.classList.toggle('hidden', aboard.size === 0);
+        landTroopsButton.textContent = `Land Marines · ${aboard.size}`;
+      }
+
+      landTroopsButton?.addEventListener('click', () => {
+        const state = currentGameState;
+        const ship = state && getSelectedUnit(state);
+        const plan = ship ? getLandingPlan(state, ship) : new Map();
+        if (plan.size === 1) {
+          const [[territoryId, units]] = [...plan.entries()];
+          openArmySheet({ kind: 'land', shipId: ship.id, to: territoryId, max: units.length, count: units.length });
+        } else if (plan.size > 1) {
+          showToast('Tap a lit territory to land them there.');
+        }
+      });
 
       /* ---------- Army counters ---------- */
       /** One counter per army on its square, in the player's colour (instead of a pile of Marine icons). */
@@ -26246,8 +26401,10 @@
           const target = state.units.find((unit) => unit.id === action.targetId);
           if (attacker && target && WorldMap.isRiskBattle(attacker, target, state)) {
             const armies = WorldMap.getRiskArmies(state, attacker, target, areOwnersAllied);
-            const rolling = armies.from === armies.to ? armies.attackers.length : armies.attackers.length - 1;
-            const odds = WorldMap.getRiskOdds(rolling, armies.defenders.length);
+            const raiders = (list) => list.filter((unit) => unit.type === 'marine_raider').length;
+            const odds = WorldMap.getRiskBattleOdds(
+              armies.attackers.length - raiders(armies.attackers), raiders(armies.attackers),
+              armies.defenders.length - raiders(armies.defenders), raiders(armies.defenders), armies.from !== armies.to);
             const prize = plan.territoryValue(armies.to) + (plan.isMine(plan.islandById.get(armies.to)?.owner) ? 120 : 60);
             // Losing an army on the border also opens our own territory.
             const exposure = plan.isMine(plan.islandById.get(armies.from)?.owner) ? Math.max(0, plan.need(armies.from, -Math.round(odds.aLoss))) * 15 : 0;
@@ -26406,6 +26563,11 @@
               return;
             }
             if (troopBlock === 'water' && !(units.length === 1 && getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol))) {
+              return;
+            }
+            // ...and troops aboard a ship step off onto land or another ship, never into open sea.
+            if (units.length === 1 && units[0].transportedByUnitId && WorldMap.isWorldState(state) && WorldMap.isFootTroop(units[0]) &&
+              !WorldMap.getTerritoryAt(state, nextRow, nextCol) && !getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol)) {
               return;
             }
 
@@ -26975,6 +27137,17 @@
       }
 
       function openStackPicker(row, col, tileUnits, selectionModel) {
+        // World map: troops aboard a ship are handled through the ship (Land Marines), not picked one by one.
+        if (currentGameState && WorldMap.isWorldState(currentGameState)) {
+          const withoutCargo = tileUnits.filter((unit) => !(WorldMap.isFootTroop(unit) && unit.transportedByUnitId));
+          if (withoutCargo.length !== tileUnits.length) {
+            if (withoutCargo.length === 1) {
+              handleUnitClick(withoutCargo[0], { fromPicker: true });
+              return;
+            }
+            tileUnits = withoutCargo;
+          }
+        }
         // World map: a square of only your troops opens the territory's army instead.
         const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
         if (ownTroops.length > 0 && ownTroops.length === tileUnits.length) {

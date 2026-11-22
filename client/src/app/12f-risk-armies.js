@@ -50,13 +50,18 @@ function getArmyTargets(state, army) {
   }
   if (state.phase !== 'action') return targets;
   if (movers.length) {
-    // A single troop moving shows the same territories (and can board a ship).
+    // Ships next to the territory with room aboard.
+    getValidMovesForUnit(movers[0], state).forEach(([row, col]) => {
+      if (!WorldMap.getTerritoryAt(state, row, col) && getFreeTroopSpace(state, army.owner, row, col) > 0) {
+        targets.set(getTileKey(row, col), { kind: 'board', row, col });
+      }
+    });
     const probe = movers.length === 1 ? movers[0] : movers;
     const moves = movers.length === 1 ? getValidMovesForUnit(probe, state) : getValidMovesForGroup(probe, state);
     moves.forEach(([row, col]) => {
       const territoryId = WorldMap.getTerritoryAt(state, row, col);
-      if (territoryId === army.territoryId) return;
-      targets.set(getTileKey(row, col), territoryId ? { kind: 'move', territoryId } : { kind: 'board', row, col });
+      if (!territoryId || territoryId === army.territoryId) return;
+      targets.set(getTileKey(row, col), { kind: 'move', territoryId });
     });
     // Every square of a reachable territory counts (the army gathers on one anyway).
     const lookup = WorldMap.getCellTerritoryLookup(state);
@@ -81,6 +86,54 @@ function getArmyTargets(state, army) {
   return targets;
 }
 
+/* ---------- Ships and troops ---------- */
+/** Troops aboard this ship that can still land, per territory they can reach. */
+function getLandingPlan(state, ship) {
+  const plan = new Map();
+  if (!ship || state.phase !== 'action' || !WorldMap.isWorldState(state)) return plan;
+  state.units.forEach((unit) => {
+    if (unit.transportedByUnitId !== ship.id || !WorldMap.isFootTroop(unit) || unit.movedThisTurn) return;
+    const seen = new Set();
+    getValidMovesForUnit(unit, state).forEach(([row, col]) => {
+      const territoryId = WorldMap.getTerritoryAt(state, row, col);
+      if (!territoryId || seen.has(territoryId)) return;
+      seen.add(territoryId);
+      if (!plan.has(territoryId)) plan.set(territoryId, []);
+      plan.get(territoryId).push(unit);
+    });
+  });
+  return plan;
+}
+
+/** Room left for troops on the transports at a square. */
+function getFreeTroopSpace(state, owner, row, col) {
+  return getTileUnits(state, row, col)
+    .filter((unit) => unit.owner === owner && canUnitTransportMarine(unit) && !isSubmergedSubmarine(unit))
+    .reduce((sum, ship) => sum + Math.max(0, (ship.type === 'swcc' ? 1 : getMarineCapacity(ship)) - getTransportedMarinesForUnit(state, ship.id).length), 0);
+}
+
+function getLandCellFor(state, unit, territoryId) {
+  const preferred = WorldMap.getTroopCell(state, territoryId, unit.owner, areOwnersAllied);
+  const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col) === territoryId);
+  return legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || null;
+}
+
+/** Moves troops one at a time (each landing/boarding is its own legal move). */
+function sendTroopMoves(moves) {
+  if (isLocalMode()) {
+    moves.forEach((build) => {
+      const payload = build(currentGameState);
+      if (payload) applyLocalMove(payload);
+    });
+  } else {
+    const snapshot = currentGameState;
+    moves.forEach((build) => {
+      const payload = build(snapshot);
+      if (payload) ensureSocket().emit('move_unit', payload);
+    });
+  }
+}
+
 /** Keeps the army selection in step with the selected unit, and adds its targets to the board highlights. */
 function decorateArmySelection(state, model) {
   if (!state || !WorldMap.isWorldState(state)) {
@@ -88,6 +141,21 @@ function decorateArmySelection(state, model) {
     return model;
   }
   const selected = model.selectedUnit || getSelectedUnit(state);
+  // A ship carrying troops: the territories they can land on light up too.
+  if (selected && isOwnUnit(selected) && !WorldMap.isFootTroop(selected)) {
+    const landing = getLandingPlan(state, selected);
+    if (landing.size) {
+      const lookup = WorldMap.getCellTerritoryLookup(state);
+      model.landingTargets = new Map();
+      landing.forEach((units, territoryId) => {
+        (lookup.cellsById.get(territoryId) || []).forEach((cell) => {
+          const key = getTileKey(cell.row, cell.col);
+          model.validMoveKeys.add(key);
+          model.landingTargets.set(key, territoryId);
+        });
+      });
+    }
+  }
   if (selected && isOwnUnit(selected) && isWorldTroopOnLand(selected, state)) {
     selectedArmy = { territoryId: WorldMap.getTerritoryAt(state, selected.row, selected.col), owner: selected.owner };
   } else {
@@ -158,17 +226,24 @@ function renderArmySheet() {
     regroup: `Regroup to ${territoryName(state, sheet.to)}`,
     reinforce: `Deploy to ${territoryName(state, sheet.to)}`,
     buy: `Raise Marines in ${territoryName(state, sheet.to)}`,
+    land: `Land on ${territoryName(state, sheet.to)}`,
+    board: 'Board the ship',
   };
   const staying = (sheet.total || 0) - sheet.count;
-  const subtitle = sheet.kind === 'move' || sheet.kind === 'regroup'
+  const ship = sheet.shipId ? state.units.find((unit) => unit.id === sheet.shipId) : null;
+  const subtitle = sheet.kind === 'land'
+    ? `From ${UNIT_LABELS[ship?.type] || 'the ship'} · ${sheet.max} aboard can land`
+    : sheet.kind === 'board'
+      ? `From ${territoryName(state, sheet.from)} · ${staying} stay${staying === 1 ? 's' : ''} behind · room for ${sheet.max}`
+      : sheet.kind === 'move' || sheet.kind === 'regroup'
     ? `From ${territoryName(state, sheet.from)} · ${staying} stay${staying === 1 ? 's' : ''} behind`
     : sheet.kind === 'reinforce'
       ? `${sheet.max} Marine${sheet.max === 1 ? '' : 's'} waiting to deploy`
       : `${sheet.cost} each · you have ${sheet.bank}`;
-  const verb = { move: 'Move', regroup: 'Regroup', reinforce: 'Deploy', buy: 'Raise' }[sheet.kind];
+  const verb = { move: 'Move', regroup: 'Regroup', reinforce: 'Deploy', buy: 'Raise', land: 'Land', board: 'Board' }[sheet.kind];
   combatPreviewCard.innerHTML = `
     <div class="cp-head">
-      <span class="cp-weapon">${sheet.kind === 'buy' ? 'Build phase' : sheet.kind === 'regroup' ? 'End of turn' : 'Troops'}</span>
+      <span class="cp-weapon">${sheet.kind === 'buy' ? 'Build phase' : sheet.kind === 'regroup' ? 'End of turn' : sheet.kind === 'land' ? 'Amphibious landing' : 'Troops'}</span>
       <strong>${titles[sheet.kind]}</strong>
     </div>
     <div class="army-sub">${subtitle}</div>
@@ -186,7 +261,7 @@ function renderArmySheet() {
   combatPreviewCard.classList.remove('hidden', 'cp-has-volley');
   combatPreviewTargetId = null;
   const lookup = WorldMap.getCellTerritoryLookup(state);
-  const cell = (lookup.cellsById.get(sheet.to) || [])[0];
+  const cell = sheet.to ? (lookup.cellsById.get(sheet.to) || [])[0] : { row: sheet.row, col: sheet.col };
   positionCombatPreview(cell ? { row: cell.row, col: cell.col } : { row: 0, col: 0 });
 }
 
@@ -219,6 +294,23 @@ function executeArmySheet() {
     }
     selectedUnitId = null;
     if (isLocalMode()) renderGame(currentGameState);
+    return;
+  }
+  if (sheet.kind === 'land') {
+    const ship = state.units.find((unit) => unit.id === sheet.shipId);
+    const units = (getLandingPlan(state, ship).get(sheet.to) || []).slice(0, count).map((unit) => unit.id);
+    selectedUnitId = null;
+    sendTroopMoves(units.map((id) => (current) => {
+      const unit = current.units.find((candidate) => candidate.id === id);
+      const cell = unit && getLandCellFor(current, unit, sheet.to);
+      return cell ? { unitId: id, toRow: cell[0], toCol: cell[1] } : null;
+    }));
+    return;
+  }
+  if (sheet.kind === 'board') {
+    const units = getArmyMovers(state, { territoryId: sheet.from, owner: state.activePlayer }).slice(0, count).map((unit) => unit.id);
+    selectedUnitId = null;
+    sendTroopMoves(units.map((id) => () => ({ unitId: id, toRow: sheet.row, toCol: sheet.col })));
     return;
   }
   const army = { territoryId: sheet.from, owner: state.activePlayer };
@@ -298,6 +390,17 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
 
   if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
 
+  // A ship carrying troops is selected: tap a lit territory to land them.
+  const selectedShip = getSelectedUnit(state);
+  if (selectedShip && isOwnUnit(selectedShip) && !WorldMap.isFootTroop(selectedShip) && territoryId) {
+    const landing = getLandingPlan(state, selectedShip);
+    if (landing.has(territoryId)) {
+      const max = landing.get(territoryId).length;
+      openArmySheet({ kind: 'land', shipId: selectedShip.id, to: territoryId, max, count: max });
+      return true;
+    }
+  }
+
   if (selectedArmy) {
     const target = getSelectionModel(state).armyTargets?.get(getTileKey(row, col));
     if (target?.kind === 'move' || target?.kind === 'regroup') {
@@ -310,11 +413,15 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
       return true;
     }
     if (target?.kind === 'board') {
-      const [unit] = getArmyMovers(state, selectedArmy);
-      if (!unit) return true;
-      const payload = { unitId: unit.id, toRow: row, toCol: col };
-      selectedUnitId = null;
-      if (isLocalMode()) applyLocalMove(payload); else ensureSocket().emit('move_unit', payload);
+      const movers = getArmyMovers(state, selectedArmy);
+      const space = getFreeTroopSpace(state, selectedArmy.owner, row, col);
+      const max = Math.min(movers.length, space);
+      if (max < 1) {
+        showToast('No room aboard.');
+        return true;
+      }
+      const troops = getArmyTroops(state, selectedArmy.territoryId, selectedArmy.owner);
+      openArmySheet({ kind: 'board', from: selectedArmy.territoryId, row, col, max, count: max, total: troops.length });
       return true;
     }
     if (target?.kind === 'attack') {
@@ -371,6 +478,30 @@ boardGrid?.addEventListener('click', (event) => {
     event.preventDefault();
   }
 }, true);
+
+/* "Land Marines" button for a selected ship with troops aboard. */
+const landTroopsButton = document.getElementById('land-troops-button');
+function syncLandTroopsButton(state) {
+  if (!landTroopsButton) return;
+  const ship = state && isMyTurnForArmies(state) ? getSelectedUnit(state) : null;
+  const plan = ship && isOwnUnit(ship) && !WorldMap.isFootTroop(ship) ? getLandingPlan(state, ship) : new Map();
+  const aboard = new Set();
+  plan.forEach((units) => units.forEach((unit) => aboard.add(unit.id)));
+  landTroopsButton.classList.toggle('hidden', aboard.size === 0);
+  landTroopsButton.textContent = `Land Marines · ${aboard.size}`;
+}
+
+landTroopsButton?.addEventListener('click', () => {
+  const state = currentGameState;
+  const ship = state && getSelectedUnit(state);
+  const plan = ship ? getLandingPlan(state, ship) : new Map();
+  if (plan.size === 1) {
+    const [[territoryId, units]] = [...plan.entries()];
+    openArmySheet({ kind: 'land', shipId: ship.id, to: territoryId, max: units.length, count: units.length });
+  } else if (plan.size > 1) {
+    showToast('Tap a lit territory to land them there.');
+  }
+});
 
 /* ---------- Army counters ---------- */
 /** One counter per army on its square, in the player's colour (instead of a pile of Marine icons). */

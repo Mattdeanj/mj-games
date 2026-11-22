@@ -60,6 +60,7 @@ function syncReinforcementButton(state) {
   noteKeepAttacking(state);
   showRiskDiceTray(state);
   continueRiskBattle(state);
+  syncLandTroopsButton(state);
   if (!placeReinforcementsButton) return;
   const count = getLocalReinforcementCount(state);
   noteNewReinforcements(state, count);
@@ -319,8 +320,14 @@ function showRiskPreview(target, lead, options = {}) {
   const state = currentGameState;
   const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
   const crossing = armies.from !== armies.to;
-  const rolling = crossing ? armies.attackers.length - 1 : armies.attackers.length;
-  const odds = WorldMap.getRiskOdds(rolling, armies.defenders.length);
+  const raiders = (list) => list.filter((unit) => unit.type === 'marine_raider').length;
+  const odds = WorldMap.getRiskBattleOdds(
+    armies.attackers.length - raiders(armies.attackers), raiders(armies.attackers),
+    armies.defenders.length - raiders(armies.defenders), raiders(armies.defenders), crossing);
+  const makeup = WorldMap.getRiskArmyMakeup(armies);
+  const raiderNote = makeup.attackRaiderDice || makeup.defendRaiderDice
+    ? `<span>★ Raider dice roll two and keep the best (yours ${makeup.attackRaiderDice}, theirs ${makeup.defendRaiderDice}).</span>`
+    : '';
   const name = (id) => state.islands.find((island) => island.territoryId === id)?.territoryName || id;
   const interactive = Boolean(options.confirm);
   const others = countNormalAttackers(state, target);
@@ -331,12 +338,12 @@ function showRiskPreview(target, lead, options = {}) {
       <strong>${armies.attackers.length} troop${armies.attackers.length === 1 ? '' : 's'} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
     </div>
     <div class="cp-stats">
-      <div><span>Your dice</span><b>${armies.attackDice}</b></div>
-      <div><span>Their dice</span><b>${armies.defendDice}</b></div>
+      <div><span>Your dice</span><b>${armies.attackDice}${makeup.attackRaiderDice ? `<small>★${makeup.attackRaiderDice}</small>` : ''}</b></div>
+      <div><span>Their dice</span><b>${armies.defendDice}${makeup.defendRaiderDice ? `<small>★${makeup.defendRaiderDice}</small>` : ''}</b></div>
       <div class="${odds.win >= 0.5 ? 'good' : 'bad'}"><span>Blitz wins</span><b>${pct(odds.win)}</b></div>
       <div><span>Losses</span><b>~${odds.aLoss.toFixed(1)} / ${odds.dLoss.toFixed(1)}</b></div>
     </div>
-    <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
+    <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${raiderNote}${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
     ${interactive ? `<div class="cp-actions risk-actions">
       <button type="button" class="cp-cancel" aria-label="Retreat">Retreat</button>
       <button type="button" class="cp-risk" data-risk-mode="risk_round">Roll once</button>
@@ -421,10 +428,10 @@ function showRiskDiceTray(state) {
   lastRiskTraySeq = battle.seq;
   const last = battle.rounds[battle.rounds.length - 1];
   if (!last) return;
-  const face = (value, kind, lost) => `<span class="risk-die ${kind}${lost ? ' lost' : ''}">${value}</span>`;
+  const face = (value, kind, lost, raider) => `<span class="risk-die ${kind}${lost ? ' lost' : ''}${raider ? ' raider' : ''}">${value}</span>`;
   const pairs = Math.min(last.attack.length, last.defend.length);
-  const attack = last.attack.map((value, i) => face(value, 'att', i < pairs && value <= last.defend[i])).join('');
-  const defend = last.defend.map((value, i) => face(value, 'def', i < pairs && last.attack[i] > value)).join('');
+  const attack = last.attack.map((value, i) => face(value, 'att', i < pairs && value <= last.defend[i], last.attackRaider?.[i])).join('');
+  const defend = last.defend.map((value, i) => face(value, 'def', i < pairs && last.attack[i] > value, last.defendRaider?.[i])).join('');
   const name = state.islands.find((island) => island.territoryId === battle.to)?.territoryName || battle.to;
   const result = battle.won ? `${name} cleared` : battle.rounds.length > 1 ? 'Stopped' : '';
   diceTray.innerHTML = `

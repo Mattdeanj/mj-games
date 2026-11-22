@@ -630,6 +630,11 @@
         if (troopBlock === 'water' && !(group.length === 1 && getAvailableFriendlyTransportForMarine(group[0], nextRow, nextCol, state, unitRules))) {
           continue;
         }
+        // ...and troops aboard a ship step off onto land or another ship, never into open sea.
+        if (worldMap && group.length === 1 && group[0].transportedByUnitId && worldMap.isWorldState(state) && worldMap.isFootTroop(group[0]) &&
+          !worldMap.getTerritoryAt(state, nextRow, nextCol) && !getAvailableFriendlyTransportForMarine(group[0], nextRow, nextCol, state, unitRules)) {
+          continue;
+        }
 
         if (group.length === 1 && !canMarineContinuePath(group[0], originRow, originCol, state, unitRules)) {
           continue;

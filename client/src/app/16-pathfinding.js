@@ -84,6 +84,11 @@ function findReachableTiles(unitOrGroup, state) {
       if (troopBlock === 'water' && !(units.length === 1 && getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol))) {
         return;
       }
+      // ...and troops aboard a ship step off onto land or another ship, never into open sea.
+      if (units.length === 1 && units[0].transportedByUnitId && WorldMap.isWorldState(state) && WorldMap.isFootTroop(units[0]) &&
+        !WorldMap.getTerritoryAt(state, nextRow, nextCol) && !getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol)) {
+        return;
+      }
 
         if (units.length === 1 && !canMarineContinuePath(units[0], state)) {
           return;

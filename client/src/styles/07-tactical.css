@@ -2300,3 +2300,19 @@ img.vet-icon-ace {
   padding: 0 14px;
   font-size: 14px;
 }
+
+.actions-grid #land-troops-button {
+  color: #1b1405;
+  background: linear-gradient(180deg, #f6dc94, #d9a845);
+  border-color: rgba(255, 236, 180, 0.8);
+}
+
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] .actions-grid #land-troops-button {
+    order: -1;
+    flex: 1 1 100%;
+  }
+}
+
+.risk-die.raider { box-shadow: 0 0 0 2px #f2c65b, inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35); }
+.combat-preview .cp-stats b small { margin-left: 3px; font-size: 0.6em; color: #f2c65b; }

@@ -267,5 +267,20 @@ describe('World map Risk rules', () => {
     const troops = placed.units.filter((u) => worldMap.getTerritoryAt(placed, u.row, u.col) === 'brazil');
     assert.equal(troops.length, 6);
     assert.equal(new Set(troops.map((u) => u.row + ',' + u.col)).size, 1, 'one army, one square');
+
+    it('Raider dice roll two and keep the best; Marines fall first', () => {
+      const allied = (_state: GameState, a: any, b: any) => a === b;
+      const dice = (faces: number[]) => { let i = 0; return () => (faces[i++ % faces.length] - 1) / 6 + 0.01; };
+      const units: Unit[] = [marine('a0', 1, 'brazil'), marine('a1', 1, 'brazil'), marine('a2', 1, 'brazil')];
+      units.push(makeUnit({ id: 'r', type: 'marine_raider', owner: 2, ...cellOf('north_africa') }));
+      units.push(marine('d1', 2, 'north_africa', 1));
+      const state = makeWorldState(units);
+      // Attack 2 dice: 5,4. Defence: Raider slot rolls 2 and 6 (keeps 6), Marine rolls 1.
+      const result = worldMap.resolveRiskBattle(state, 'a0', 'r', 'round', allied, null, dice([5, 4, 2, 6, 1]));
+      assert.deepEqual(result.rounds[0].defend, [6, 1]);
+      assert.equal(result.attackLost, 1, '5 loses to the Raider 6');
+      assert.equal(result.defendLost, 1, '4 beats the Marine 1');
+      assert.ok(state.units.some((u) => u.id === 'r'), 'the Marine fell before the Raider');
+    });
   });
 });
