@@ -95,7 +95,7 @@ function syncNextReadyButton(state) {
   if (!nextReadyButton) return;
   const count = getReadyUnits(state).length;
   nextReadyButton.classList.toggle('hidden', count === 0);
-  nextReadyButton.textContent = `Next ready · ${count}`;
+  nextReadyButton.textContent = `${isPhoneLandscape() && window.innerWidth < 760 ? "Next" : "Next ready"} · ${count}`;
   nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
 }
 
@@ -410,12 +410,11 @@ function confirmShipAction(action) {
   shipActionCard.classList.remove('hidden');
   shipActionCard.classList.add('cp-armed');
   // Same placement as the attack card: above the action bar on phones, beside the target otherwise.
-  if (window.innerWidth < 700) {
-    const width = Math.min(420, window.innerWidth - 16);
-    shipActionCard.style.width = `${width}px`;
-    const barTop = document.querySelector('.actions-grid')?.getBoundingClientRect().top || window.innerHeight;
-    shipActionCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
-    shipActionCard.style.top = `${Math.round(Math.max(8, barTop - shipActionCard.getBoundingClientRect().height - 8))}px`;
+  if (window.innerWidth < 700 || isPhoneLandscape()) {
+    const dock = getPhoneCardDock();
+    shipActionCard.style.width = `${dock.width}px`;
+    shipActionCard.style.left = `${Math.round(dock.left)}px`;
+    shipActionCard.style.top = `${Math.round(Math.max(8, dock.barTop - shipActionCard.getBoundingClientRect().height - 8))}px`;
   } else {
     shipActionCard.style.width = '';
     const tile = boardGrid?.querySelector(`.tile[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);

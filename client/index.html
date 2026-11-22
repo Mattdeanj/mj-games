@@ -3383,7 +3383,7 @@
         }
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         :root {
           --tile-size: 52px;
         }
@@ -4816,7 +4816,7 @@
       }
 
       /* ---------- Phone layout ---------- */
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         .brand p {
           font-size: 0.9rem;
         }
@@ -5135,7 +5135,7 @@
 
 
       /* ---------- Pinch-to-zoom board ---------- */
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .board-wrap {
           touch-action: pan-x pan-y;
         }
@@ -5151,7 +5151,7 @@
         display: none;
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .app-shell {
           padding-bottom: calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom));
         }
@@ -5349,7 +5349,7 @@
         font-size: 13px;
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .unit-reference-panel.sheet-has-subject {
           max-height: 112px;
         }
@@ -5359,7 +5359,7 @@
         }
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .unit-reference-panel > * {
           flex: none;
         }
@@ -5377,7 +5377,7 @@
         animation: nw-cp-pulse 1.6s ease-in-out infinite;
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
           order: -1;
           flex: 1 1 100%;
@@ -5648,7 +5648,7 @@
         }
       }
 
-      @media (max-width: 699px) {
+      @media (max-width: 699px), (orientation: landscape) and (max-height: 500px) {
         .combat-preview.cp-armed .cp-dist {
           display: none;
         }
@@ -6335,7 +6335,7 @@
         letter-spacing: 0.06em;
       }
 
-      @media (max-width: 699px) {
+      @media (max-width: 699px), (orientation: landscape) and (max-height: 500px) {
         .combat-preview.cp-armed .cp-dist,
         .combat-preview.cp-armed .cp-dist-caption {
           display: none;
@@ -6568,7 +6568,7 @@
         white-space: nowrap;
       }
 
-      @media (max-width: 720px) {
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .actions-grid #next-ready-button {
           flex: 1 1 26%;
           order: 2;
@@ -7515,6 +7515,186 @@
         paint-order: stroke;
         stroke: rgba(230, 244, 250, 0.7);
         stroke-width: 0.04px;
+      }
+      /* ---------- Phone held sideways ----------
+         The phone rules above also apply here; this rearranges them. The board is
+         fitted to the screen height on the left, and the player cards, unit card
+         and buttons stack in a rail on the right (--landscape-rail, set from JS). */
+      @media (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] {
+          --rail-right: calc(6px + env(safe-area-inset-right));
+          --rail-w: var(--landscape-rail, 260px);
+        }
+
+        body[data-screen="game"] .app-shell {
+          width: 100%;
+          max-width: none;
+          margin: 0;
+          padding: 6px calc(var(--rail-w) + env(safe-area-inset-right) + 12px) 6px calc(4px + env(safe-area-inset-left)) !important;
+        }
+
+        body[data-screen="game"] .board-panel {
+          padding: 0;
+        }
+
+        body[data-screen="game"] .board-wrap {
+          min-height: calc(100vh - 12px);
+          justify-content: center;
+        }
+
+        body[data-screen="game"] .board-wrap.board-zoomed {
+          justify-content: flex-start;
+        }
+
+        /* Rail, top: player cards. */
+        body[data-screen="game"] .bank-row,
+        body[data-screen="game"] .board-wrap.board-zoomed .bank-row {
+          position: fixed;
+          top: calc(6px + env(safe-area-inset-top));
+          right: var(--rail-right);
+          left: auto;
+          z-index: 12;
+          width: var(--rail-w);
+          margin: 0;
+          gap: 4px;
+        }
+
+        body[data-screen="game"] .bank-slot {
+          width: calc(50% - 2px);
+          gap: 3px;
+        }
+
+        body[data-screen="game"] .bank-card {
+          padding: 3px 8px;
+          font-size: 0.66rem;
+          border-radius: 9px;
+        }
+
+        body[data-screen="game"] .bank-card strong {
+          font-size: 0.52rem;
+        }
+
+        body[data-screen="game"] .hill-status-panel.visible {
+          position: fixed;
+          left: calc(8px + env(safe-area-inset-left));
+          bottom: 6px;
+          z-index: 11;
+          width: auto;
+          max-width: 46vw;
+          margin: 0;
+          font-size: 0.7rem;
+        }
+
+        /* Rail, bottom: the buttons. */
+        body[data-screen="game"] .actions-grid {
+          left: auto;
+          right: var(--rail-right);
+          bottom: calc(6px + env(safe-area-inset-bottom));
+          width: var(--rail-w);
+          box-sizing: border-box;
+          gap: 5px;
+          padding: 5px;
+          border-radius: 14px;
+        }
+
+        body[data-screen="game"] .actions-grid button {
+          padding: 9px 4px;
+          font-size: 0.74rem;
+          border-radius: 10px;
+        }
+
+        /* Rail, middle: the unit card, opening upward over the player cards. */
+        body[data-screen="game"] .unit-reference-panel {
+          left: auto;
+          right: var(--rail-right);
+          width: var(--rail-w);
+          box-sizing: border-box;
+          bottom: calc(var(--action-bar-height, 64px) + 12px + env(safe-area-inset-bottom));
+          padding: 0 10px;
+          border-radius: 14px;
+          max-height: 62px;
+        }
+
+        body[data-screen="game"] .unit-sheet-peek {
+          margin: 0 -10px;
+          padding: 5px 10px 6px;
+          min-height: 58px;
+        }
+
+        body[data-screen="game"] .unit-reference-panel.sheet-has-subject {
+          max-height: 104px;
+        }
+
+        body[data-screen="game"] .unit-reference-panel.sheet-expanded,
+        body[data-screen="game"] .unit-reference-panel.sheet-has-subject.sheet-expanded {
+          z-index: 14;
+          max-height: calc(100vh - var(--action-bar-height, 64px) - 24px - env(safe-area-inset-bottom));
+        }
+
+        body[data-screen="game"] .unit-reference-stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        body[data-screen="game"] .unit-sheet-summary .sheet-icon {
+          width: 28px;
+          height: 28px;
+        }
+
+        body[data-screen="game"] .unit-sheet-summary .sheet-stats {
+          margin-top: 4px;
+        }
+
+        /* Build menu fills the rail above the buttons. */
+        body[data-screen="game"] .floating-build-panel {
+          left: auto;
+          right: var(--rail-right);
+          width: var(--rail-w);
+          box-sizing: border-box;
+          top: calc(6px + env(safe-area-inset-top));
+          bottom: calc(var(--action-bar-height, 64px) + 12px + env(safe-area-inset-bottom));
+          max-height: none;
+          padding: 10px;
+          z-index: 15;
+        }
+
+        /* Centre pop-ups over the board, not the whole screen. */
+        #nw-turn-callout {
+          top: 26%;
+          left: calc((100vw - var(--landscape-rail, 260px)) / 2);
+        }
+
+        body[data-screen="game"] #winner-box {
+          left: calc(8px + env(safe-area-inset-left));
+          right: calc(var(--rail-w) + 18px + env(safe-area-inset-right));
+        }
+
+        .modal-shell .modal-card {
+          width: min(620px, calc(100vw - 24px));
+          max-height: calc(100vh - 16px);
+          padding: 12px 16px;
+        }
+
+        /* Docked attack/ram cards live in the rail; keep them compact. */
+        .combat-preview.cp-armed {
+          z-index: 1200;
+          overflow-y: auto;
+        }
+      }
+
+      @media (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] .actions-grid button {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        body[data-screen="game"] .actions-grid #next-ready-button {
+          flex: 1.3 1 26%;
+        }
+
+        body[data-screen="game"] .unit-sheet-summary .sheet-empty span {
+          font-size: 10px;
+        }
       }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
@@ -18176,17 +18356,26 @@
         showCombatPreview(target, { confirm: true });
       }
 
+      /** Where a docked phone card goes: centred above the action bar, or in the landscape rail. */
+      function getPhoneCardDock() {
+        const bar = document.querySelector('.actions-grid')?.getBoundingClientRect();
+        const barTop = bar?.top || window.innerHeight;
+        if (isPhoneLandscape() && bar) {
+          return { left: bar.left, width: bar.width, barTop };
+        }
+        const width = Math.min(420, window.innerWidth - 16);
+        return { left: (window.innerWidth - width) / 2, width, barTop };
+      }
+
       function positionCombatPreview(target) {
-        if (combatPreviewCard.classList.contains('cp-armed') && window.innerWidth < 700) {
+        if (combatPreviewCard.classList.contains('cp-armed') && (window.innerWidth < 700 || isPhoneLandscape())) {
           // Phones: dock the card right above the action bar so Fire sits under the thumb.
-          const width = Math.min(420, window.innerWidth - 16);
-          combatPreviewCard.style.width = `${width}px`;
-          const bar = document.querySelector('.actions-grid');
-          const barTop = bar?.getBoundingClientRect().top || window.innerHeight;
-          combatPreviewCard.style.maxHeight = `${Math.max(200, barTop - 16)}px`;
+          const dock = getPhoneCardDock();
+          combatPreviewCard.style.width = `${dock.width}px`;
+          combatPreviewCard.style.maxHeight = `${Math.max(160, dock.barTop - 16)}px`;
           const height = combatPreviewCard.getBoundingClientRect().height;
-          combatPreviewCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
-          combatPreviewCard.style.top = `${Math.round(Math.max(8, barTop - height - 8))}px`;
+          combatPreviewCard.style.left = `${Math.round(dock.left)}px`;
+          combatPreviewCard.style.top = `${Math.round(Math.max(8, dock.barTop - height - 8))}px`;
           return;
         }
         combatPreviewCard.style.width = '';
@@ -18553,7 +18742,7 @@
         if (!nextReadyButton) return;
         const count = getReadyUnits(state).length;
         nextReadyButton.classList.toggle('hidden', count === 0);
-        nextReadyButton.textContent = `Next ready · ${count}`;
+        nextReadyButton.textContent = `${isPhoneLandscape() && window.innerWidth < 760 ? "Next" : "Next ready"} · ${count}`;
         nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
       }
 
@@ -18868,12 +19057,11 @@
         shipActionCard.classList.remove('hidden');
         shipActionCard.classList.add('cp-armed');
         // Same placement as the attack card: above the action bar on phones, beside the target otherwise.
-        if (window.innerWidth < 700) {
-          const width = Math.min(420, window.innerWidth - 16);
-          shipActionCard.style.width = `${width}px`;
-          const barTop = document.querySelector('.actions-grid')?.getBoundingClientRect().top || window.innerHeight;
-          shipActionCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
-          shipActionCard.style.top = `${Math.round(Math.max(8, barTop - shipActionCard.getBoundingClientRect().height - 8))}px`;
+        if (window.innerWidth < 700 || isPhoneLandscape()) {
+          const dock = getPhoneCardDock();
+          shipActionCard.style.width = `${dock.width}px`;
+          shipActionCard.style.left = `${Math.round(dock.left)}px`;
+          shipActionCard.style.top = `${Math.round(Math.max(8, dock.barTop - shipActionCard.getBoundingClientRect().height - 8))}px`;
         } else {
           shipActionCard.style.width = '';
           const tile = boardGrid?.querySelector(`.tile[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
@@ -26568,9 +26756,43 @@
       let boardZoomLevel = 1; // phones: 1 = whole board fits the screen; pinch to raise
       const BOARD_MAX_TILE_SIZE = 96;
 
-      function isPhoneLayout() {
-        return window.innerWidth <= 720;
+      const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+
+      /** A phone held sideways: short and wide. The board sits left, controls in a rail on the right. */
+      function isPhoneLandscape() {
+        return Boolean(window.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches);
       }
+
+      function isPhoneLayout() {
+        return window.innerWidth <= 720 || isPhoneLandscape();
+      }
+
+      /** Notch/rounded-corner insets (env() is not readable from JS, so measure a probe). */
+      const safeAreaProbe = document.createElement('div');
+      safeAreaProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
+      document.body.appendChild(safeAreaProbe);
+      function getSafeAreaInsets() {
+        const style = getComputedStyle(safeAreaProbe);
+        return { left: parseFloat(style.paddingLeft) || 0, right: parseFloat(style.paddingRight) || 0 };
+      }
+
+      /** Width of the landscape control rail: whatever the square board leaves over, within limits. */
+      function getLandscapeRailWidth() {
+        const insets = getSafeAreaInsets();
+        const width = document.documentElement.clientWidth || window.innerWidth;
+        const spare = width - window.innerHeight - insets.left - insets.right - 20;
+        return Math.round(Math.min(340, Math.max(232, spare)));
+      }
+
+      function updateLandscapeRail() {
+        const root = document.documentElement;
+        if (isPhoneLandscape()) {
+          root.style.setProperty('--landscape-rail', `${getLandscapeRailWidth()}px`);
+        } else {
+          root.style.removeProperty('--landscape-rail');
+        }
+      }
+      updateLandscapeRail();
 
       /** Tile size, gap and padding that fit the board to the screen. */
       function computeBoardMetrics(gridSize, isWorldMap) {
@@ -26578,7 +26800,15 @@
         const gap = isWorldMap ? 0 : 1;
         const padding = isWorldMap ? 6 : (phone ? 6 : 14);
         const sideMargin = phone ? 8 : 24;
-        const available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
+        let available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
+        if (isPhoneLandscape()) {
+          // Fit the square board to the screen height, beside the control rail.
+          const insets = getSafeAreaInsets();
+          const width = (document.documentElement.clientWidth || window.innerWidth) - getLandscapeRailWidth() - insets.left - insets.right - 20;
+          // The world map's wooden frame adds a border around the grid.
+          const height = window.innerHeight - (isWorldMap ? 34 : 12);
+          available = Math.max(160, Math.min(width, height));
+        }
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
         let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));
@@ -26590,6 +26820,7 @@
 
       let boardResizeTimer = null;
       window.addEventListener('resize', () => {
+        updateLandscapeRail();
         window.clearTimeout(boardResizeTimer);
         boardResizeTimer = window.setTimeout(() => {
           if (currentGameState && document.body.dataset.screen === 'game') {

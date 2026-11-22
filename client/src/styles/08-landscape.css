@@ -1,0 +1,180 @@
+/* ---------- Phone held sideways ----------
+   The phone rules above also apply here; this rearranges them. The board is
+   fitted to the screen height on the left, and the player cards, unit card
+   and buttons stack in a rail on the right (--landscape-rail, set from JS). */
+@media (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] {
+    --rail-right: calc(6px + env(safe-area-inset-right));
+    --rail-w: var(--landscape-rail, 260px);
+  }
+
+  body[data-screen="game"] .app-shell {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 6px calc(var(--rail-w) + env(safe-area-inset-right) + 12px) 6px calc(4px + env(safe-area-inset-left)) !important;
+  }
+
+  body[data-screen="game"] .board-panel {
+    padding: 0;
+  }
+
+  body[data-screen="game"] .board-wrap {
+    min-height: calc(100vh - 12px);
+    justify-content: center;
+  }
+
+  body[data-screen="game"] .board-wrap.board-zoomed {
+    justify-content: flex-start;
+  }
+
+  /* Rail, top: player cards. */
+  body[data-screen="game"] .bank-row,
+  body[data-screen="game"] .board-wrap.board-zoomed .bank-row {
+    position: fixed;
+    top: calc(6px + env(safe-area-inset-top));
+    right: var(--rail-right);
+    left: auto;
+    z-index: 12;
+    width: var(--rail-w);
+    margin: 0;
+    gap: 4px;
+  }
+
+  body[data-screen="game"] .bank-slot {
+    width: calc(50% - 2px);
+    gap: 3px;
+  }
+
+  body[data-screen="game"] .bank-card {
+    padding: 3px 8px;
+    font-size: 0.66rem;
+    border-radius: 9px;
+  }
+
+  body[data-screen="game"] .bank-card strong {
+    font-size: 0.52rem;
+  }
+
+  body[data-screen="game"] .hill-status-panel.visible {
+    position: fixed;
+    left: calc(8px + env(safe-area-inset-left));
+    bottom: 6px;
+    z-index: 11;
+    width: auto;
+    max-width: 46vw;
+    margin: 0;
+    font-size: 0.7rem;
+  }
+
+  /* Rail, bottom: the buttons. */
+  body[data-screen="game"] .actions-grid {
+    left: auto;
+    right: var(--rail-right);
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    width: var(--rail-w);
+    box-sizing: border-box;
+    gap: 5px;
+    padding: 5px;
+    border-radius: 14px;
+  }
+
+  body[data-screen="game"] .actions-grid button {
+    padding: 9px 4px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+  }
+
+  /* Rail, middle: the unit card, opening upward over the player cards. */
+  body[data-screen="game"] .unit-reference-panel {
+    left: auto;
+    right: var(--rail-right);
+    width: var(--rail-w);
+    box-sizing: border-box;
+    bottom: calc(var(--action-bar-height, 64px) + 12px + env(safe-area-inset-bottom));
+    padding: 0 10px;
+    border-radius: 14px;
+    max-height: 62px;
+  }
+
+  body[data-screen="game"] .unit-sheet-peek {
+    margin: 0 -10px;
+    padding: 5px 10px 6px;
+    min-height: 58px;
+  }
+
+  body[data-screen="game"] .unit-reference-panel.sheet-has-subject {
+    max-height: 104px;
+  }
+
+  body[data-screen="game"] .unit-reference-panel.sheet-expanded,
+  body[data-screen="game"] .unit-reference-panel.sheet-has-subject.sheet-expanded {
+    z-index: 14;
+    max-height: calc(100vh - var(--action-bar-height, 64px) - 24px - env(safe-area-inset-bottom));
+  }
+
+  body[data-screen="game"] .unit-reference-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-screen="game"] .unit-sheet-summary .sheet-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  body[data-screen="game"] .unit-sheet-summary .sheet-stats {
+    margin-top: 4px;
+  }
+
+  /* Build menu fills the rail above the buttons. */
+  body[data-screen="game"] .floating-build-panel {
+    left: auto;
+    right: var(--rail-right);
+    width: var(--rail-w);
+    box-sizing: border-box;
+    top: calc(6px + env(safe-area-inset-top));
+    bottom: calc(var(--action-bar-height, 64px) + 12px + env(safe-area-inset-bottom));
+    max-height: none;
+    padding: 10px;
+    z-index: 15;
+  }
+
+  /* Centre pop-ups over the board, not the whole screen. */
+  #nw-turn-callout {
+    top: 26%;
+    left: calc((100vw - var(--landscape-rail, 260px)) / 2);
+  }
+
+  body[data-screen="game"] #winner-box {
+    left: calc(8px + env(safe-area-inset-left));
+    right: calc(var(--rail-w) + 18px + env(safe-area-inset-right));
+  }
+
+  .modal-shell .modal-card {
+    width: min(620px, calc(100vw - 24px));
+    max-height: calc(100vh - 16px);
+    padding: 12px 16px;
+  }
+
+  /* Docked attack/ram cards live in the rail; keep them compact. */
+  .combat-preview.cp-armed {
+    z-index: 1200;
+    overflow-y: auto;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] .actions-grid button {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body[data-screen="game"] .actions-grid #next-ready-button {
+    flex: 1.3 1 26%;
+  }
+
+  body[data-screen="game"] .unit-sheet-summary .sheet-empty span {
+    font-size: 10px;
+  }
+}

@@ -270,9 +270,43 @@ let currentBoardTileSize = 72;
 let boardZoomLevel = 1; // phones: 1 = whole board fits the screen; pinch to raise
 const BOARD_MAX_TILE_SIZE = 96;
 
-function isPhoneLayout() {
-  return window.innerWidth <= 720;
+const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+
+/** A phone held sideways: short and wide. The board sits left, controls in a rail on the right. */
+function isPhoneLandscape() {
+  return Boolean(window.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches);
 }
+
+function isPhoneLayout() {
+  return window.innerWidth <= 720 || isPhoneLandscape();
+}
+
+/** Notch/rounded-corner insets (env() is not readable from JS, so measure a probe). */
+const safeAreaProbe = document.createElement('div');
+safeAreaProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
+document.body.appendChild(safeAreaProbe);
+function getSafeAreaInsets() {
+  const style = getComputedStyle(safeAreaProbe);
+  return { left: parseFloat(style.paddingLeft) || 0, right: parseFloat(style.paddingRight) || 0 };
+}
+
+/** Width of the landscape control rail: whatever the square board leaves over, within limits. */
+function getLandscapeRailWidth() {
+  const insets = getSafeAreaInsets();
+  const width = document.documentElement.clientWidth || window.innerWidth;
+  const spare = width - window.innerHeight - insets.left - insets.right - 20;
+  return Math.round(Math.min(340, Math.max(232, spare)));
+}
+
+function updateLandscapeRail() {
+  const root = document.documentElement;
+  if (isPhoneLandscape()) {
+    root.style.setProperty('--landscape-rail', `${getLandscapeRailWidth()}px`);
+  } else {
+    root.style.removeProperty('--landscape-rail');
+  }
+}
+updateLandscapeRail();
 
 /** Tile size, gap and padding that fit the board to the screen. */
 function computeBoardMetrics(gridSize, isWorldMap) {
@@ -280,7 +314,15 @@ function computeBoardMetrics(gridSize, isWorldMap) {
   const gap = isWorldMap ? 0 : 1;
   const padding = isWorldMap ? 6 : (phone ? 6 : 14);
   const sideMargin = phone ? 8 : 24;
-  const available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
+  let available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
+  if (isPhoneLandscape()) {
+    // Fit the square board to the screen height, beside the control rail.
+    const insets = getSafeAreaInsets();
+    const width = (document.documentElement.clientWidth || window.innerWidth) - getLandscapeRailWidth() - insets.left - insets.right - 20;
+    // The world map's wooden frame adds a border around the grid.
+    const height = window.innerHeight - (isWorldMap ? 34 : 12);
+    available = Math.max(160, Math.min(width, height));
+  }
   const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
   // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
   let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));
@@ -292,6 +334,7 @@ function computeBoardMetrics(gridSize, isWorldMap) {
 
 let boardResizeTimer = null;
 window.addEventListener('resize', () => {
+  updateLandscapeRail();
   window.clearTimeout(boardResizeTimer);
   boardResizeTimer = window.setTimeout(() => {
     if (currentGameState && document.body.dataset.screen === 'game') {

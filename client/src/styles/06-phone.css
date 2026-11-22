@@ -1,5 +1,5 @@
 /* ---------- Phone layout ---------- */
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   .brand p {
     font-size: 0.9rem;
   }
@@ -318,7 +318,7 @@
 
 
 /* ---------- Pinch-to-zoom board ---------- */
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .board-wrap {
     touch-action: pan-x pan-y;
   }
@@ -334,7 +334,7 @@
   display: none;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .app-shell {
     padding-bottom: calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom));
   }
@@ -532,7 +532,7 @@
   font-size: 13px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .unit-reference-panel.sheet-has-subject {
     max-height: 112px;
   }
@@ -542,7 +542,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .unit-reference-panel > * {
     flex: none;
   }
@@ -560,7 +560,7 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
   animation: nw-cp-pulse 1.6s ease-in-out infinite;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
     order: -1;
     flex: 1 1 100%;

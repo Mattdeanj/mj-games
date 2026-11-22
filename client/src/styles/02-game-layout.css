@@ -2866,7 +2866,7 @@ body[data-screen="game"] .board-header {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   :root {
     --tile-size: 52px;
   }

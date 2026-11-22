@@ -563,17 +563,26 @@ function openRamCard(rammerId, target) {
   showCombatPreview(target, { confirm: true });
 }
 
+/** Where a docked phone card goes: centred above the action bar, or in the landscape rail. */
+function getPhoneCardDock() {
+  const bar = document.querySelector('.actions-grid')?.getBoundingClientRect();
+  const barTop = bar?.top || window.innerHeight;
+  if (isPhoneLandscape() && bar) {
+    return { left: bar.left, width: bar.width, barTop };
+  }
+  const width = Math.min(420, window.innerWidth - 16);
+  return { left: (window.innerWidth - width) / 2, width, barTop };
+}
+
 function positionCombatPreview(target) {
-  if (combatPreviewCard.classList.contains('cp-armed') && window.innerWidth < 700) {
+  if (combatPreviewCard.classList.contains('cp-armed') && (window.innerWidth < 700 || isPhoneLandscape())) {
     // Phones: dock the card right above the action bar so Fire sits under the thumb.
-    const width = Math.min(420, window.innerWidth - 16);
-    combatPreviewCard.style.width = `${width}px`;
-    const bar = document.querySelector('.actions-grid');
-    const barTop = bar?.getBoundingClientRect().top || window.innerHeight;
-    combatPreviewCard.style.maxHeight = `${Math.max(200, barTop - 16)}px`;
+    const dock = getPhoneCardDock();
+    combatPreviewCard.style.width = `${dock.width}px`;
+    combatPreviewCard.style.maxHeight = `${Math.max(160, dock.barTop - 16)}px`;
     const height = combatPreviewCard.getBoundingClientRect().height;
-    combatPreviewCard.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
-    combatPreviewCard.style.top = `${Math.round(Math.max(8, barTop - height - 8))}px`;
+    combatPreviewCard.style.left = `${Math.round(dock.left)}px`;
+    combatPreviewCard.style.top = `${Math.round(Math.max(8, dock.barTop - height - 8))}px`;
     return;
   }
   combatPreviewCard.style.width = '';

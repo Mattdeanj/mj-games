@@ -254,7 +254,7 @@
   }
 }
 
-@media (max-width: 699px) {
+@media (max-width: 699px), (orientation: landscape) and (max-height: 500px) {
   .combat-preview.cp-armed .cp-dist {
     display: none;
   }
@@ -941,7 +941,7 @@
   letter-spacing: 0.06em;
 }
 
-@media (max-width: 699px) {
+@media (max-width: 699px), (orientation: landscape) and (max-height: 500px) {
   .combat-preview.cp-armed .cp-dist,
   .combat-preview.cp-armed .cp-dist-caption {
     display: none;
@@ -1174,7 +1174,7 @@ body[data-screen="game"] .actions-grid #next-ready-button {
   white-space: nowrap;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .actions-grid #next-ready-button {
     flex: 1 1 26%;
     order: 2;
