@@ -31,8 +31,36 @@
   const COMPASS = {"x": 13.8, "y": 14.8};
   const SHIPYARDS = { 1: { row: 10, col: 0 }, 2: { row: 10, col: 19 } };
 
+  /*
+   * Sea passages: squares opened to ships where real ships get through
+   * (canals and straits). They are water in play; the board draws a channel
+   * through the land so the picture matches. Troops still cross the land
+   * borders on either side as usual.
+   */
+  const PASSAGES = [
+    { id: 'panama', name: 'Panama Canal', kind: 'canal', cells: [[11, 4]], path: [[3.85, 11.62], [4.35, 11.45], [4.7, 11.6], [5.15, 11.45]], label: [4.5, 12.55] },
+    { id: 'suez', name: 'Suez Canal', kind: 'canal', cells: [[10, 11]], path: [[10.85, 10.45], [11.25, 10.55], [11.5, 10.95]], label: [11.15, 10.12] },
+    { id: 'red_sea', name: 'Red Sea', kind: 'strait', cells: [[11, 11]], path: [[11.5, 10.95], [11.7, 11.45], [12.15, 11.75]] },
+    { id: 'gibraltar', name: 'Strait of Gibraltar', kind: 'strait', cells: [[10, 8]], path: [[7.7, 10.4], [8.5, 10.33], [9.3, 10.36]], label: [7.2, 9.95] },
+    { id: 'north_sea', name: 'North Sea Passage', kind: 'strait', cells: [[7, 8]], path: [[7.85, 7.55], [8.5, 7.45], [9.15, 7.5]] },
+    { id: 'malacca', name: 'Strait of Malacca', kind: 'strait', cells: [[12, 15]], path: [[14.7, 12.5], [15.5, 12.4], [16.3, 12.3]], label: [14.4, 12.05] },
+    { id: 'denmark', name: 'Denmark Strait', kind: 'strait', cells: [[5, 7]], path: [[6.85, 5.55], [7.5, 5.45], [8.15, 5.5]], branch: [[7.5, 5.5], [7.5, 6.15]] },
+    { id: 'greenland_sea', name: 'Greenland Sea', kind: 'strait', cells: [[4, 8]], path: [[8.6, 5.3], [8.8, 4.6], [8.85, 3.8]] },
+    { id: 'west_africa', name: 'Gulf of Guinea', kind: 'strait', cells: [[11, 7]], path: [[6.85, 11.5], [7.45, 11.6], [7.55, 12.15]] },
+  ];
+  const PASSAGE_KEYS = new Set();
+  PASSAGES.forEach((passage) => passage.cells.forEach(([row, col]) => PASSAGE_KEYS.add(row + ',' + col)));
+
   function getTerritories() {
-    return TERRITORIES.map((territory) => ({
+    return TERRITORIES.map((territory) => {
+      let cells = territory.cells.filter((cell) => !PASSAGE_KEYS.has(cell.row + ',' + cell.col));
+      if (!cells.length) cells = territory.cells.slice(0, 1);
+      // Keep the anchor on land: nearest remaining square to the original one.
+      const anchor = cells.slice().sort((a, b) =>
+        (Math.abs(a.row - territory.row) + Math.abs(a.col - territory.col)) -
+        (Math.abs(b.row - territory.row) + Math.abs(b.col - territory.col)))[0];
+      return { ...territory, cells, row: anchor.row, col: anchor.col };
+    }).map((territory) => ({
       territoryId: territory.territoryId,
       territoryName: territory.territoryName,
       territoryAbbr: territory.territoryAbbr,
@@ -131,6 +159,7 @@
     COMPASS,
     SEA_ROUTES,
     SHIPYARDS,
+    PASSAGES,
     getTerritories,
     getTerritoryArt,
     getCellTerritoryLookup,

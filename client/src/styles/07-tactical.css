@@ -2110,3 +2110,15 @@ img.vet-icon-veteran {
 img.vet-icon-ace {
   filter: drop-shadow(0 0 2px #ffcf3d) drop-shadow(0 0 6px rgba(255, 190, 40, 1)) drop-shadow(0 0 12px rgba(255, 210, 90, 0.85)) !important;
 }
+
+.world-map-terrain .wm-passage-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.2px;
+  font-weight: 700;
+  fill: rgba(16, 38, 62, 0.85);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(230, 244, 250, 0.7);
+  stroke-width: 0.04px;
+}

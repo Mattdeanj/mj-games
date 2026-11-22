@@ -711,6 +711,46 @@ function buildWorldMapOverlay(state) {
   const coast = createSvgElement('path', { d: coastPath, fill: 'none', stroke: '#1c232c', 'stroke-width': 0.05, 'stroke-linejoin': 'round' });
   svg.append(land, texture, ownership, coast);
 
+  // Canals and straits ships can use: channels cut through the land.
+  // Clipped to the land, so a channel only shows where it actually cuts through a coast.
+  const landClip = createSvgElement('clipPath', { id: 'wm-land-clip' });
+  landClip.append(createSvgElement('path', { d: coastPath }));
+  defs.append(landClip);
+  const passages = createSvgElement('g', { class: 'wm-passages', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const channels = createSvgElement('g', { 'clip-path': 'url(#wm-land-clip)' });
+  passages.append(channels);
+  const toPath = (points) => `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`;
+  (WorldMap.PASSAGES || []).forEach((passage) => {
+    const paths = [passage.path, passage.branch].filter(Boolean).map(toPath);
+    paths.forEach((d) => {
+      if (passage.kind === 'canal') {
+        channels.append(
+          createSvgElement('path', { d, stroke: '#1c232c', 'stroke-width': 0.24 }),
+          createSvgElement('path', { d, stroke: '#9fcbe0', 'stroke-width': 0.15 }),
+          createSvgElement('path', { d, stroke: '#e9f5fa', 'stroke-width': 0.035, 'stroke-dasharray': '0.06 0.14', opacity: 0.9 }),
+        );
+      } else {
+        channels.append(
+          createSvgElement('path', { d, stroke: '#1c232c', 'stroke-width': 0.42 }),
+          createSvgElement('path', { d, stroke: '#cfe8f2', 'stroke-width': 0.36 }),
+          createSvgElement('path', { d, stroke: '#97c4dc', 'stroke-width': 0.26 }),
+        );
+      }
+    });
+    if (passage.kind === 'canal') {
+      // Lock gates at each end.
+      [passage.path[0], passage.path[passage.path.length - 1]].forEach(([x, y]) => {
+        passages.append(createSvgElement('circle', { cx: x, cy: y, r: 0.07, fill: '#f4ead0', stroke: '#1c232c', 'stroke-width': 0.025 }));
+      });
+    }
+    if (passage.label) {
+      const text = createSvgElement('text', { x: passage.label[0], y: passage.label[1], class: 'wm-passage-name' });
+      text.textContent = passage.name;
+      passages.append(text);
+    }
+  });
+  svg.append(passages);
+
   // Names in the board's capitals, sized to fit each territory.
   const labels = createSvgElement('g', { class: 'wm-labels' });
   territories.forEach((island) => {
