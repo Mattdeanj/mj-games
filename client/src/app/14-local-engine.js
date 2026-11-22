@@ -1351,7 +1351,13 @@ function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
   );
   autoLoadLooseSealsForPlayer(nextState, currentGameState.activePlayer);
   autoLoadLooseMarinesForPlayer(nextState, currentGameState.activePlayer);
-  if (worldMarineDrop) WorldMap.consolidateTroops(nextState, areOwnersAllied);
+  if (unitType === 'marine_raider' && WorldMap.isWorldState(nextState)) {
+    // World map: Raiders dropped into a territory with no enemies claim it.
+    WorldMap.applyTroopCaptures(nextState, createdUnits, areOwnersAllied);
+    WorldMap.consolidateTroops(nextState, areOwnersAllied);
+  } else if (worldMarineDrop) {
+    WorldMap.consolidateTroops(nextState, areOwnersAllied);
+  }
 
   pendingBuildPlacementUnitType = null;
   selectedUnitId = worldMarineDrop ? null : (createdUnits[0]?.id || null);

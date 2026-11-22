@@ -65,6 +65,14 @@ export const worldMapRules = require('../shared/world-map.js') as {
   resolveRiskBattle: (state: GameState, attackerId: string, targetId: string, mode: string, isAllied: AlliedFn) => { error?: string };
 };
 
+/** World map: troops dropped onto land (Marine Raiders) claim it if no enemies are there. */
+export function captureWithDroppedTroops(state: GameState, units: Unit[]): GameState {
+  if (!worldMapRules.isWorldState(state)) return state;
+  worldMapRules.applyTroopCaptures(state, units, areOwnersAllied);
+  worldMapRules.consolidateTroops(state, areOwnersAllied);
+  return state;
+}
+
 /** World map: gather each player's troops in a territory into one army. */
 export function consolidateWorldTroops(state: GameState): GameState {
   return worldMapRules.consolidateTroops(state, areOwnersAllied);

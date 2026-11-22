@@ -2364,3 +2364,29 @@ img.vet-icon-ace {
 }
 
 .army-ghost { transform: translate(-50%, -50%); }
+
+/* Target switcher on the attack card */
+.combat-preview .cp-targets {
+  display: flex;
+  gap: 6px;
+  margin: -2px 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.combat-preview .cp-target-chip {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(236, 217, 164, 0.35);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e8eef5;
+  font: 700 12px/1.1 var(--font-ui, system-ui);
+  white-space: nowrap;
+}
+
+.combat-preview .cp-target-chip.active {
+  background: #f2c65b;
+  color: #1b1405;
+  border-color: #f2c65b;
+}

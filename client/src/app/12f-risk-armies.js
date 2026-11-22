@@ -498,6 +498,17 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
 
   if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
 
+  // Dropping Marine Raiders: tap anywhere in a territory; they land on a free square there.
+  if (pendingBuildPlacementUnitType === 'marine_raider' && state.phase === 'build') {
+    if (!territoryId) return false;
+    const drops = getMarineRaiderDeploymentTiles(state, player);
+    const here = drops.find((tile) => tile.row === row && tile.col === col) ||
+      drops.find((tile) => WorldMap.getTerritoryAt(state, tile.row, tile.col) === territoryId);
+    if (here) handleTileClick(here.row, here.col);
+    else showToast('Raiders can\'t drop there.');
+    return true;
+  }
+
   // A ship carrying troops is selected: tap a red shore to storm it, a lit one to land.
   const selectedShip = getSelectedUnit(state);
   if (selectedShip && isOwnUnit(selectedShip) && !WorldMap.isFootTroop(selectedShip) && territoryId) {
@@ -671,7 +682,7 @@ function createWorldHighlightLayer(state, metrics, model) {
     if (here) kinds.set(here, 'source');
   }
   mark(model.attackableTileKeys, 'attack');
-  if (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine') mark(model.specialActionTileKeys, 'place');
+  if (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine' || pendingBuildPlacementUnitType === 'marine_raider') mark(model.specialActionTileKeys, 'place');
   mark(model.validMoveKeys, model.landingTargets ? 'land' : 'move');
   kinds.forEach((kind, territoryId) => {
     const art = WorldMap.getTerritoryArt(territoryId);

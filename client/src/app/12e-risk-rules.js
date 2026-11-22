@@ -394,6 +394,7 @@ const showCombatPreviewBase = showCombatPreview;
 showCombatPreview = function showCombatPreviewWithTroopOption(target, options = {}) {
   const result = showCombatPreviewBase(target, options);
   const state = currentGameState;
+  if (state && options.confirm && !combatPreviewCard.classList.contains('army-sheet')) addTargetSwitcher(state, target);
   if (!state || !options.confirm || !WorldMap.isWorldState(state) || combatPreviewCard.classList.contains('army-sheet')) return result;
   if (getSelectedUnit(state) || getRiskCardLead(state, target)) return result; // already a battle card, or a unit chose
   const lead = getBestRiskArmyLead(state, target);
@@ -411,12 +412,72 @@ showCombatPreview = function showCombatPreviewWithTroopOption(target, options = 
   return result;
 };
 
+/* ---------- Switching targets on the attack card ----------
+ * Several enemies in one place (an army plus a plane or two over it, or a
+ * stack at sea): a row of chips on the card switches between them. On the
+ * world map "one place" is the whole territory; an army is one chip. */
+function getSwitchableTargets(state, target) {
+  const viewers = getVisibilityPerspectivePlayers(state);
+  const territoryId = WorldMap.isWorldState(state) ? WorldMap.getTerritoryAt(state, target.row, target.col) : null;
+  const sameSpot = (unit) => (territoryId
+    ? WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId
+    : unit.row === target.row && unit.col === target.col);
+  const enemies = state.units.filter((unit) => unit.type !== 'mine' && !unit.transportedByUnitId && !unit.dockedOnCarrierId &&
+    !isOwnUnit(unit) && !areOwnersAllied(state, unit.owner, state.activePlayer) && sameSpot(unit) &&
+    isUnitVisibleToPlayers(state, unit, viewers));
+  const chips = [];
+  const armies = new Map();
+  enemies.forEach((unit) => {
+    if (territoryId && WorldMap.isTroopOnLand(unit, state)) {
+      if (!armies.has(unit.owner)) armies.set(unit.owner, []);
+      armies.get(unit.owner).push(unit);
+      return;
+    }
+    chips.push({ unit, label: UNIT_LABELS[unit.type] || unit.type, ids: [unit.id] });
+  });
+  armies.forEach((troops) => {
+    const lead = troops.find((unit) => unit.id === target.id) || troops[0];
+    chips.unshift({ unit: lead, label: `Army ×${troops.length}`, ids: troops.map((unit) => unit.id) });
+  });
+  return chips.filter((chip) => getVolleyCandidates(state, chip.unit).length > 0);
+}
+
+function addTargetSwitcher(state, target) {
+  const chips = getSwitchableTargets(state, target);
+  if (chips.length < 2) return;
+  const row = document.createElement('div');
+  row.className = 'cp-targets';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Switch target');
+  chips.forEach((chip) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `cp-target-chip ${getTeamClass(chip.unit.owner)}${chip.ids.includes(target.id) ? ' active' : ''}`;
+    button.dataset.switchTarget = chip.unit.id;
+    button.textContent = chip.label;
+    row.append(button);
+  });
+  combatPreviewCard.prepend(row);
+  positionCombatPreview(target);
+}
+
 // Battle-card buttons (before the general card handler).
 combatPreviewCard.addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('button') : null;
   if (!button || !currentGameState) return;
   const target = currentGameState.units.find((unit) => unit.id === combatPreviewTargetId);
   if (!target) return;
+  if (button.dataset.switchTarget) {
+    event.stopImmediatePropagation();
+    const next = currentGameState.units.find((unit) => unit.id === button.dataset.switchTarget);
+    if (!next || next.id === target.id) return;
+    riskPreferredTargetId = null;
+    riskSuppressedTargetId = null;
+    volleyWeaponMode = null;
+    armedAttackTargetId = next.id;
+    showCombatPreview(next, { confirm: true });
+    return;
+  }
   if (button.dataset.riskPrefer) {
     event.stopImmediatePropagation();
     riskPreferredTargetId = target.id;

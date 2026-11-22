@@ -7758,6 +7758,32 @@
       }
 
       .army-ghost { transform: translate(-50%, -50%); }
+
+      /* Target switcher on the attack card */
+      .combat-preview .cp-targets {
+        display: flex;
+        gap: 6px;
+        margin: -2px 0 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .combat-preview .cp-target-chip {
+        flex: 0 0 auto;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(236, 217, 164, 0.35);
+        background: rgba(255, 255, 255, 0.07);
+        color: #e8eef5;
+        font: 700 12px/1.1 var(--font-ui, system-ui);
+        white-space: nowrap;
+      }
+
+      .combat-preview .cp-target-chip.active {
+        background: #f2c65b;
+        color: #1b1405;
+        border-color: #f2c65b;
+      }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -20354,6 +20380,7 @@
       showCombatPreview = function showCombatPreviewWithTroopOption(target, options = {}) {
         const result = showCombatPreviewBase(target, options);
         const state = currentGameState;
+        if (state && options.confirm && !combatPreviewCard.classList.contains('army-sheet')) addTargetSwitcher(state, target);
         if (!state || !options.confirm || !WorldMap.isWorldState(state) || combatPreviewCard.classList.contains('army-sheet')) return result;
         if (getSelectedUnit(state) || getRiskCardLead(state, target)) return result; // already a battle card, or a unit chose
         const lead = getBestRiskArmyLead(state, target);
@@ -20371,12 +20398,72 @@
         return result;
       };
 
+      /* ---------- Switching targets on the attack card ----------
+       * Several enemies in one place (an army plus a plane or two over it, or a
+       * stack at sea): a row of chips on the card switches between them. On the
+       * world map "one place" is the whole territory; an army is one chip. */
+      function getSwitchableTargets(state, target) {
+        const viewers = getVisibilityPerspectivePlayers(state);
+        const territoryId = WorldMap.isWorldState(state) ? WorldMap.getTerritoryAt(state, target.row, target.col) : null;
+        const sameSpot = (unit) => (territoryId
+          ? WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId
+          : unit.row === target.row && unit.col === target.col);
+        const enemies = state.units.filter((unit) => unit.type !== 'mine' && !unit.transportedByUnitId && !unit.dockedOnCarrierId &&
+          !isOwnUnit(unit) && !areOwnersAllied(state, unit.owner, state.activePlayer) && sameSpot(unit) &&
+          isUnitVisibleToPlayers(state, unit, viewers));
+        const chips = [];
+        const armies = new Map();
+        enemies.forEach((unit) => {
+          if (territoryId && WorldMap.isTroopOnLand(unit, state)) {
+            if (!armies.has(unit.owner)) armies.set(unit.owner, []);
+            armies.get(unit.owner).push(unit);
+            return;
+          }
+          chips.push({ unit, label: UNIT_LABELS[unit.type] || unit.type, ids: [unit.id] });
+        });
+        armies.forEach((troops) => {
+          const lead = troops.find((unit) => unit.id === target.id) || troops[0];
+          chips.unshift({ unit: lead, label: `Army ×${troops.length}`, ids: troops.map((unit) => unit.id) });
+        });
+        return chips.filter((chip) => getVolleyCandidates(state, chip.unit).length > 0);
+      }
+
+      function addTargetSwitcher(state, target) {
+        const chips = getSwitchableTargets(state, target);
+        if (chips.length < 2) return;
+        const row = document.createElement('div');
+        row.className = 'cp-targets';
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'Switch target');
+        chips.forEach((chip) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = `cp-target-chip ${getTeamClass(chip.unit.owner)}${chip.ids.includes(target.id) ? ' active' : ''}`;
+          button.dataset.switchTarget = chip.unit.id;
+          button.textContent = chip.label;
+          row.append(button);
+        });
+        combatPreviewCard.prepend(row);
+        positionCombatPreview(target);
+      }
+
       // Battle-card buttons (before the general card handler).
       combatPreviewCard.addEventListener('click', (event) => {
         const button = event.target instanceof Element ? event.target.closest('button') : null;
         if (!button || !currentGameState) return;
         const target = currentGameState.units.find((unit) => unit.id === combatPreviewTargetId);
         if (!target) return;
+        if (button.dataset.switchTarget) {
+          event.stopImmediatePropagation();
+          const next = currentGameState.units.find((unit) => unit.id === button.dataset.switchTarget);
+          if (!next || next.id === target.id) return;
+          riskPreferredTargetId = null;
+          riskSuppressedTargetId = null;
+          volleyWeaponMode = null;
+          armedAttackTargetId = next.id;
+          showCombatPreview(next, { confirm: true });
+          return;
+        }
         if (button.dataset.riskPrefer) {
           event.stopImmediatePropagation();
           riskPreferredTargetId = target.id;
@@ -20951,6 +21038,17 @@
 
         if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
 
+        // Dropping Marine Raiders: tap anywhere in a territory; they land on a free square there.
+        if (pendingBuildPlacementUnitType === 'marine_raider' && state.phase === 'build') {
+          if (!territoryId) return false;
+          const drops = getMarineRaiderDeploymentTiles(state, player);
+          const here = drops.find((tile) => tile.row === row && tile.col === col) ||
+            drops.find((tile) => WorldMap.getTerritoryAt(state, tile.row, tile.col) === territoryId);
+          if (here) handleTileClick(here.row, here.col);
+          else showToast('Raiders can\'t drop there.');
+          return true;
+        }
+
         // A ship carrying troops is selected: tap a red shore to storm it, a lit one to land.
         const selectedShip = getSelectedUnit(state);
         if (selectedShip && isOwnUnit(selectedShip) && !WorldMap.isFootTroop(selectedShip) && territoryId) {
@@ -21124,7 +21222,7 @@
           if (here) kinds.set(here, 'source');
         }
         mark(model.attackableTileKeys, 'attack');
-        if (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine') mark(model.specialActionTileKeys, 'place');
+        if (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine' || pendingBuildPlacementUnitType === 'marine_raider') mark(model.specialActionTileKeys, 'place');
         mark(model.validMoveKeys, model.landingTargets ? 'land' : 'move');
         kinds.forEach((kind, territoryId) => {
           const art = WorldMap.getTerritoryArt(territoryId);
@@ -23014,7 +23112,13 @@
         );
         autoLoadLooseSealsForPlayer(nextState, currentGameState.activePlayer);
         autoLoadLooseMarinesForPlayer(nextState, currentGameState.activePlayer);
-        if (worldMarineDrop) WorldMap.consolidateTroops(nextState, areOwnersAllied);
+        if (unitType === 'marine_raider' && WorldMap.isWorldState(nextState)) {
+          // World map: Raiders dropped into a territory with no enemies claim it.
+          WorldMap.applyTroopCaptures(nextState, createdUnits, areOwnersAllied);
+          WorldMap.consolidateTroops(nextState, areOwnersAllied);
+        } else if (worldMarineDrop) {
+          WorldMap.consolidateTroops(nextState, areOwnersAllied);
+        }
 
         pendingBuildPlacementUnitType = null;
         selectedUnitId = worldMarineDrop ? null : (createdUnits[0]?.id || null);

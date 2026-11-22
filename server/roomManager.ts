@@ -3,6 +3,7 @@ import {
   applyMove,
   applyResourcePhase,
   autoPlaceReinforcements,
+  captureWithDroppedTroops,
   consolidateWorldTroops,
   fortifyTroops,
   isWorldMarineDropTile,
@@ -2918,7 +2919,10 @@ export function attachRoomManager(io: SocketIOServer): void {
       );
       autoLoadLooseSealsForPlayer(nextState, player);
       autoLoadLooseMarinesForPlayer(nextState, player);
-      if (worldMarineDrop) {
+      if (unitType === 'marine_raider') {
+        // World map: Raiders dropped into a territory with no enemies claim it.
+        captureWithDroppedTroops(nextState, createdUnits);
+      } else if (worldMarineDrop) {
         consolidateWorldTroops(nextState);
       }
       clearUndoMoveState(room);
