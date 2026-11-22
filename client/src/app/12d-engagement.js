@@ -228,6 +228,8 @@ function applyDangerPreview(state) {
   boardGrid.querySelectorAll('.move-danger').forEach((tile) => tile.classList.remove('move-danger', 'danger-1', 'danger-2', 'danger-3'));
   const mover = getSelectedUnit(state);
   if (!mover || !canInteract(state)) return;
+  // World map: aircraft range over dozens of squares; badges there are noise.
+  if (mover.isAircraft && WorldMap.isWorldState(state)) return;
   const moveTiles = boardGrid.querySelectorAll('.tile.move-target[data-tile-row]');
   if (!moveTiles.length) return;
   // World map: one badge per territory (on its anchor square), not one per square.
@@ -235,6 +237,7 @@ function applyDangerPreview(state) {
   moveTiles.forEach((tile) => {
     const row = Number(tile.dataset.tileRow);
     const col = Number(tile.dataset.tileCol);
+    if (WorldMap.getTerritoryAt(state, row, col)) return; // world-map land: no per-square danger badges
     const count = getThreatsAgainst(state, mover, row, col).length;
     if (!count) return;
     tile.classList.add('move-danger', `danger-${Math.min(3, count)}`);

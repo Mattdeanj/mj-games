@@ -61,6 +61,7 @@ function syncReinforcementButton(state) {
   showRiskDiceTray(state);
   continueRiskBattle(state);
   syncLandTroopsButton(state);
+  followArmy(state);
   if (!placeReinforcementsButton) return;
   const count = getLocalReinforcementCount(state);
   noteNewReinforcements(state, count);
@@ -368,6 +369,8 @@ function executeRiskAttack(target, lead, mode) {
   pendingRiskContinue = mode === 'risk_round'
     ? { leadId: lead.id, to: armies.to, seq: state.lastRiskBattle?.seq || 0 }
     : null;
+  // If they win and move in, keep the army picked up so it can push on.
+  armyToFollow = { territoryId: armies.to, owner: lead.owner, turn: state.turn };
   const payload = { attackerIds: [lead.id], targetId: target.id, attackMode: mode };
   if (isLocalMode()) {
     applyLocalAttack(payload);

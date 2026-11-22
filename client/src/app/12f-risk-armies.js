@@ -156,6 +156,19 @@ function decorateArmySelection(state, model) {
     return model;
   }
   const selected = model.selectedUnit || getSelectedUnit(state);
+  // A plane or ship: any enemy army it can hit lights up as a whole territory.
+  if (selected && isOwnUnit(selected) && !WorldMap.isFootTroop(selected)) {
+    const lookupForStrike = WorldMap.getCellTerritoryLookup(state);
+    state.units.forEach((enemy) => {
+      if (!model.attackableTargetIds.has(enemy.id) || !WorldMap.isTroopOnLand(enemy, state)) return;
+      const territoryId = WorldMap.getTerritoryAt(state, enemy.row, enemy.col);
+      (lookupForStrike.cellsById.get(territoryId) || []).forEach((cell) => {
+        const key = getTileKey(cell.row, cell.col);
+        model.attackableTileKeys.add(key);
+        model.validMoveKeys.delete(key);
+      });
+    });
+  }
   // A ship carrying troops: the territories they can land on light up too,
   // and enemy armies on the shore they can storm show red.
   if (selected && isOwnUnit(selected) && !WorldMap.isFootTroop(selected)) {
@@ -327,6 +340,12 @@ function executeArmySheet() {
     const ship = state.units.find((unit) => unit.id === sheet.shipId);
     const units = (getLandingPlan(state, ship).get(sheet.to) || []).slice(0, count).map((unit) => unit.id);
     selectedUnitId = null;
+    if (ship) {
+      // Ghost counter from the ship's square onto the shore.
+      const shipTile = boardGrid.querySelector(`.tile[data-tile-row="${ship.row}"][data-tile-col="${ship.col}"]`);
+      const lookup = WorldMap.getCellTerritoryLookup(state);
+      if (shipTile && lookup) slideArmyFromTile(state, shipTile, sheet.to, units.length);
+    }
     sendTroopMoves(units.map((id) => (current) => {
       const unit = current.units.find((candidate) => candidate.id === id);
       const cell = unit && getLandCellFor(current, unit, sheet.to);
@@ -359,8 +378,70 @@ function executeArmySheet() {
   const payload = group.length === 1
     ? { unitId: group[0].id, toRow: row, toCol: col }
     : { unitIds: group.map((unit) => unit.id), toRow: row, toCol: col };
+  slideArmyToken(state, sheet.from, sheet.to, count);
+  armyToFollow = { territoryId: sheet.to, owner: state.activePlayer, turn: state.turn };
   if (isLocalMode()) applyLocalMove(payload);
   else ensureSocket().emit('move_unit', payload);
+}
+
+/* After taking enemy land the army is fresh: keep it picked up so it can push on. */
+let armyToFollow = null;
+function followArmy(state) {
+  if (!armyToFollow || !state || state.turn !== armyToFollow.turn || state.phase !== 'action') {
+    armyToFollow = null;
+    return;
+  }
+  const { territoryId, owner } = armyToFollow;
+  const troops = getArmyTroops(state, territoryId, owner);
+  if (!troops.length) return; // the move may not have arrived yet (online)
+  armyToFollow = null;
+  if (troops.some((unit) => unit.blitzTurn === state.turn && !unit.movedThisTurn) && getArmyTargets(state, { territoryId, owner }).size) {
+    window.setTimeout(() => selectArmy(currentGameState, territoryId, owner), 0);
+  }
+}
+
+function slideArmyFromTile(state, fromTile, toTerritory, count) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const toCell = WorldMap.getTroopCell(state, toTerritory, state.activePlayer, areOwnersAllied);
+  const toTile = toCell && boardGrid.querySelector(`.tile[data-tile-row="${toCell.row}"][data-tile-col="${toCell.col}"]`);
+  if (!toTile) return;
+  const a = fromTile.getBoundingClientRect();
+  const b = toTile.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = `army-token army-ghost ${getTeamClass(state.activePlayer)}`;
+  ghost.textContent = String(count);
+  ghost.style.cssText = `position:fixed;left:${a.left + a.width / 2}px;top:${a.top + a.height / 2}px;--tile-size:${a.width}px;z-index:50;pointer-events:none;transition:left .38s cubic-bezier(.3,.7,.2,1),top .38s cubic-bezier(.3,.7,.2,1),opacity .2s .3s;`;
+  document.body.append(ghost);
+  requestAnimationFrame(() => {
+    ghost.style.left = `${b.left + b.width / 2}px`;
+    ghost.style.top = `${b.top + b.height / 2}px`;
+    ghost.style.opacity = '0';
+  });
+  window.setTimeout(() => ghost.remove(), 650);
+}
+
+/** A counter slides from one territory to the other while the move resolves. */
+function slideArmyToken(state, fromTerritory, toTerritory, count) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const fromCell = fromTerritory === 'sea' ? null : WorldMap.getTroopCell(state, fromTerritory, state.activePlayer, areOwnersAllied);
+  const toCell = WorldMap.getTroopCell(state, toTerritory, state.activePlayer, areOwnersAllied);
+  const tileAt = (cell) => cell && boardGrid.querySelector(`.tile[data-tile-row="${cell.row}"][data-tile-col="${cell.col}"]`);
+  const fromTile = tileAt(fromCell);
+  const toTile = tileAt(toCell);
+  if (!fromTile || !toTile) return;
+  const a = fromTile.getBoundingClientRect();
+  const b = toTile.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = `army-token army-ghost ${getTeamClass(state.activePlayer)}`;
+  ghost.textContent = String(count);
+  ghost.style.cssText = `position:fixed;left:${a.left + a.width / 2}px;top:${a.top + a.height / 2}px;--tile-size:${a.width}px;z-index:50;pointer-events:none;transition:left .38s cubic-bezier(.3,.7,.2,1),top .38s cubic-bezier(.3,.7,.2,1),opacity .2s .3s;`;
+  document.body.append(ghost);
+  requestAnimationFrame(() => {
+    ghost.style.left = `${b.left + b.width / 2}px`;
+    ghost.style.top = `${b.top + b.height / 2}px`;
+    ghost.style.opacity = '0';
+  });
+  window.setTimeout(() => ghost.remove(), 650);
 }
 
 combatPreviewCard.addEventListener('click', (event) => {
@@ -425,6 +506,14 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
       handleUnitClick(assault);
       return true;
     }
+    // A plane or ship that can hit the enemy army there: attack it (anywhere in the territory).
+    const model = getSelectionModel(state);
+    const struck = state.units.find((unit) => model.attackableTargetIds.has(unit.id) && WorldMap.isTroopOnLand(unit, state) &&
+      WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId);
+    if (struck) {
+      handleUnitClick(struck);
+      return true;
+    }
     const landing = getLandingPlan(state, selectedShip);
     if (landing.has(territoryId)) {
       const max = landing.get(territoryId).length;
@@ -434,7 +523,14 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
   }
 
   if (selectedArmy) {
-    const target = getSelectionModel(state).armyTargets?.get(getTileKey(row, col));
+    // Something the army can shoot on this very square (an enemy plane overhead) comes first.
+    const modelHere = getSelectionModel(state);
+    const shootHere = getTileUnits(state, row, col).find((unit) => modelHere.attackableTargetIds.has(unit.id) && !WorldMap.isTroopOnLand(unit, state));
+    if (shootHere) {
+      handleUnitClick(shootHere);
+      return true;
+    }
+    const target = modelHere.armyTargets?.get(getTileKey(row, col));
     if (target?.kind === 'move' || target?.kind === 'regroup') {
       const movers = getArmyMovers(state, selectedArmy);
       const troops = getArmyTroops(state, selectedArmy.territoryId, selectedArmy.owner);
@@ -459,6 +555,15 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
     if (target?.kind === 'attack') {
       const defender = state.units.find((unit) => unit.id === target.defenderId);
       if (defender) handleUnitClick(defender);
+      return true;
+    }
+    // Enemy aircraft (or anything else the army can shoot) on the tapped square or territory.
+    const model = getSelectionModel(state);
+    const shootable = getTileUnits(state, row, col).find((unit) => model.attackableTargetIds.has(unit.id) && !WorldMap.isTroopOnLand(unit, state)) ||
+      (territoryId && state.units.find((unit) => model.attackableTargetIds.has(unit.id) && !WorldMap.isTroopOnLand(unit, state) &&
+        WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId));
+    if (shootable) {
+      handleUnitClick(shootable);
       return true;
     }
     if (territoryId === selectedArmy.territoryId) {
@@ -534,6 +639,48 @@ landTroopsButton?.addEventListener('click', () => {
     showToast('Tap a lit territory to land them there.');
   }
 });
+
+/* ---------- Territory-shaped highlights ---------- */
+/**
+ * The square-by-square highlights don't fit Risk-shaped land, so on the
+ * world map whole territories light up instead: where the selected army is,
+ * where it can go, what it can attack, where Marines can be placed.
+ */
+function createWorldHighlightLayer(state, metrics, model) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'wm-highlight-layer');
+  svg.setAttribute('viewBox', `0 0 ${WorldMap.GRID_SIZE} ${WorldMap.GRID_SIZE}`);
+  const padding = metrics?.padding ?? 6;
+  const tile = metrics?.tileSize ?? currentBoardTileSize ?? 40;
+  const gap = metrics?.gap ?? 0;
+  const size = (state.grid.length * tile) + ((state.grid.length - 1) * gap);
+  svg.style.cssText = `left:${padding}px;top:${padding}px;width:${size}px;height:${size}px;`;
+  if (!model || !canInteract(state)) return svg;
+  const kinds = new Map();
+  const mark = (keys, kind) => keys?.forEach((key) => {
+    const [row, col] = key.split(',').map(Number);
+    const territoryId = WorldMap.getTerritoryAt(state, row, col);
+    if (territoryId && !kinds.has(territoryId)) kinds.set(territoryId, kind);
+  });
+  if (selectedArmy) kinds.set(selectedArmy.territoryId, 'source');
+  const selected = getSelectedUnit(state);
+  if (selected && !selectedArmy) {
+    const here = WorldMap.getTerritoryAt(state, selected.row, selected.col);
+    if (here) kinds.set(here, 'source');
+  }
+  mark(model.attackableTileKeys, 'attack');
+  if (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine') mark(model.specialActionTileKeys, 'place');
+  mark(model.validMoveKeys, model.landingTargets ? 'land' : 'move');
+  kinds.forEach((kind, territoryId) => {
+    const art = WorldMap.getTerritoryArt(territoryId);
+    if (!art?.path) return;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', art.path);
+    path.setAttribute('class', `wm-hl wm-hl-${kind}`);
+    svg.append(path);
+  });
+  return svg;
+}
 
 /* ---------- Army counters ---------- */
 /** One counter per army on its square, in the player's colour (instead of a pile of Marine icons). */

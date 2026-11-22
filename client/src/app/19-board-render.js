@@ -734,7 +734,7 @@ function renderBoard(state) {
   });
 
   const nextChildren = isWorldMap
-    ? [createWorldMapTerrainOverlay(state, boardMetrics), ...rows]
+    ? [createWorldMapTerrainOverlay(state, boardMetrics), createWorldHighlightLayer(state, boardMetrics, selectionModel), ...rows]
     : rows;
   // Animation overlays (moving units, shots, trails, effects) live inside the
   // board; keep them attached so a re-render never cuts an animation short.

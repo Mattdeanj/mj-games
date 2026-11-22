@@ -378,4 +378,17 @@ describe('World map Risk rules', () => {
     const viaEngine = resolveAttack(['m1'], 'd0', build(), 'risk_blitz');
     assert.ok(viaEngine.lastRiskBattle);
   });
+  it('aircraft count territories over land: move and strike a territory at a time', () => {
+    const v = cellOf('venezuela');
+    const plane = makeUnit({ id: 'p', type: 'plane', owner: 1, row: v.row, col: v.col });
+    const enemy = marine('e', 2, 'central_america');
+    const state = makeWorldState([plane, enemy]);
+    ['venezuela', 'brazil', 'peru', 'argentina'].forEach((id) => { state.islands.find((i: any) => i.territoryId === id)!.owner = 1; });
+    assert.ok(canAttackTarget(state.units[0], state.units[1], state), 'plane over Venezuela hits the army in neighbouring Central America');
+    const reached = new Set(getValidMoves(state.units[0], state).map(([r, c]) => worldMap.getTerritoryAt(state, r, c)).filter(Boolean));
+    assert.ok(reached.has('argentina'), 'crosses land a territory at a time');
+    // Troops hit aircraft over a neighbouring territory.
+    const troops = makeWorldState([marine('a', 1, 'brazil'), makeUnit({ id: 'ep', type: 'plane', owner: 2, ...cellOf('venezuela') })]);
+    assert.ok(canAttackTarget(troops.units[0], troops.units[1], troops), 'troops shoot at a plane over a bordering territory');
+  });
 });

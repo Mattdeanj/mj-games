@@ -192,6 +192,14 @@
 
   /** Step cost for troops on land: 0 inside a territory, 1 into a bordering one. */
   function getLandStepCost(unit, fromRow, fromCol, toRow, toCol, state) {
+    // Aircraft over land also count territories, not squares (over water: squares).
+    if (unit && unit.isAircraft && !unit.dockedOnCarrierId && !unit.transportedByUnitId) {
+      const fromLand = getTerritoryAt(state, fromRow, fromCol);
+      const toLand = getTerritoryAt(state, toRow, toCol);
+      if (!fromLand || !toLand) return null;
+      if (fromLand === toLand) return 0;
+      return areTerritoriesAdjacent(fromLand, toLand) ? 1 : null;
+    }
     if (!unit || !TROOP_TYPES.has(unit.type) || unit.transportedByUnitId) return null;
     const from = getTerritoryAt(state, fromRow, fromCol);
     const to = getTerritoryAt(state, toRow, toCol);
@@ -207,7 +215,7 @@
    * look like on the grid (territory shapes don't follow the squares).
    */
   function getTroopLandNeighbors(unit, row, col, state) {
-    if (!unit || !TROOP_TYPES.has(unit.type) || unit.transportedByUnitId) return [];
+    if (!unit || unit.transportedByUnitId || unit.dockedOnCarrierId || (!TROOP_TYPES.has(unit.type) && !unit.isAircraft)) return [];
     const lookup = getCellTerritoryLookup(state);
     if (!lookup) return [];
     const here = lookup.byKey.get(row + ',' + col);
@@ -940,7 +948,17 @@
 
   /** Troops on land fight anything on land in their own or a bordering territory. */
   function getTerritoryAttackRange(unit, target, state) {
-    if (!unit || !target || !state || !TROOP_TYPES.has(unit.type)) return null;
+    if (!unit || !target || !state || !isWorldState(state)) return null;
+    // Aircraft count territories too: over land they hit their own or a bordering
+    // territory; over water, a territory touching their square.
+    if (unit.isAircraft && !unit.dockedOnCarrierId) {
+      const to = getTerritoryAt(state, target.row, target.col);
+      if (!to) return null;
+      const from = getTerritoryAt(state, unit.row, unit.col);
+      const reaches = from ? (from === to || areTerritoriesAdjacent(from, to)) : isAmphibiousReach(state, unit, target);
+      return reaches ? Math.abs(unit.row - target.row) + Math.abs(unit.col - target.col) : null;
+    }
+    if (!TROOP_TYPES.has(unit.type)) return null;
     // Troops aboard a ship reach an army anywhere in a territory touching the ship.
     if (unit.transportedByUnitId) {
       if (!isTroopOnLand(target, state) || !isAmphibiousReach(state, unit, target)) return null;
