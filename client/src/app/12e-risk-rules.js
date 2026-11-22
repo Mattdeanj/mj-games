@@ -320,13 +320,10 @@ function showRiskPreview(target, lead, options = {}) {
   const state = currentGameState;
   const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
   const crossing = armies.from !== armies.to;
-  const raiders = (list) => list.filter((unit) => unit.type === 'marine_raider').length;
-  const odds = WorldMap.getRiskBattleOdds(
-    armies.attackers.length - raiders(armies.attackers), raiders(armies.attackers),
-    armies.defenders.length - raiders(armies.defenders), raiders(armies.defenders), crossing);
+  const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), crossing);
   const makeup = WorldMap.getRiskArmyMakeup(armies);
   const raiderNote = makeup.attackRaiderDice || makeup.defendRaiderDice
-    ? `<span>★ Raider dice roll two and keep the best (yours ${makeup.attackRaiderDice}, theirs ${makeup.defendRaiderDice}).</span>`
+    ? `<span>★ Raider/SEAL dice roll two and keep the best (yours ${makeup.attackRaiderDice}, theirs ${makeup.defendRaiderDice}).</span>`
     : '';
   const name = (id) => state.islands.find((island) => island.territoryId === id)?.territoryName || id;
   const interactive = Boolean(options.confirm);

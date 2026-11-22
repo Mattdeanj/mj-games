@@ -197,7 +197,8 @@
     const to = getTerritoryAt(state, toRow, toCol);
     if (!from || !to) return null;
     if (from === to) return 0;
-    return areTerritoriesAdjacent(from, to) ? 1 : BLOCKED;
+    // One territory per turn on land, whatever the troop's move (SEALs move 2).
+    return areTerritoriesAdjacent(from, to) ? Math.max(1, (unit.type === 'seal' ? 2 : 1)) : BLOCKED;
   }
 
   /**
@@ -225,9 +226,9 @@
     return Boolean(getCellTerritoryLookup(state));
   }
 
-  /** Foot soldiers: the troops that march, convoy and take ground. */
+  /** Foot soldiers: the troops that march, convoy and take ground (SEALs too, once ashore). */
   function isFootTroop(unit) {
-    return Boolean(unit) && (unit.type === 'marine' || unit.type === 'marine_raider');
+    return Boolean(unit) && (unit.type === 'marine' || unit.type === 'marine_raider' || unit.type === 'seal');
   }
 
   function isTroopOnLand(unit, state) {
@@ -251,7 +252,8 @@
     if (!isTerritoryGroup(group, state)) return null;
     const from = getTerritoryAt(state, group[0].row, group[0].col);
     const to = getTerritoryAt(state, toRow, toCol);
-    if (!to) return 'water';
+    // SEALs swim: they can slip back into the sea. Everyone else needs a ship.
+    if (!to) return group.every((unit) => unit.type === 'seal') ? null : 'water';
     if (to === from) return null;
     const moving = new Set(group.map((unit) => unit.id));
     const staying = (state.units || []).some((unit) =>
@@ -554,11 +556,13 @@
     return armies.attackDice > 0 && armies.defenders.length > 0;
   }
 
-  // Lose the least valuable troops first: Marines before Raiders, rookies before veterans.
-  const troopValue = (unit) => (unit.type === 'marine_raider' ? 10 : 0) + (unit.kills || 0);
+  // Elite troops (Raiders, SEALs) roll best-of-two. Losses: Raiders fall first,
+  // then Marines, and SEALs last (they cost the most); rookies before veterans.
+  const isElite = (unit) => unit.type === 'marine_raider' || unit.type === 'seal';
+  const troopValue = (unit) => (unit.type === 'marine_raider' ? 0 : unit.type === 'seal' ? 20 : 10) + (unit.kills || 0);
 
-  /* Marine Raiders fight with an edge: each Raider in the battle takes a die
-     slot (Raiders roll first) and rolls two dice for it, keeping the higher.
+  /* Raiders and SEALs fight with an edge: each one in the battle takes a die
+     slot (they roll first) and rolls two dice for it, keeping the higher.
      Side limits stay Risk's 3 attack / 2 defence dice. */
   function rollDice(count, rng, advantaged) {
     const dice = [];
@@ -574,13 +578,13 @@
     return dice.sort((a, b) => b.value - a.value || (b.raider - a.raider));
   }
 
-  const isRaider = (unit) => unit.type === 'marine_raider';
+  const isRaider = isElite;
 
   /** Who rolls for each side this round: dice counts and how many are Raider dice. */
   function getRiskArmyMakeup(armies) {
     const raiders = armies.attackers.filter(isRaider).length;
     const marines = armies.attackers.length - raiders;
-    // The troop that stays home is a Marine if there is one.
+    // The troop that stays home is a Marine if there is one (elites go and fight).
     const fightingRaiders = armies.from === armies.to ? raiders : (marines > 0 ? raiders : Math.max(0, raiders - 1));
     const defendRaiders = armies.defenders.filter(isRaider).length;
     return {
@@ -753,31 +757,42 @@
   }
 
   /**
-   * Blitz odds for armies with Raiders: am/ar = attacking Marines/Raiders in the
-   * territory (one stays home when crossing a border), dm/dr = defenders.
-   * Marines fall first on both sides.
+   * Blitz odds. att/def = { marines, raiders, seals } in the two territories
+   * (when crossing a border one attacker stays home: a Marine if possible).
+   * Raiders and SEALs roll best-of-two; losses take Raiders, then Marines,
+   * then SEALs.
    */
   const battleOddsCache = new Map();
-  function getRiskBattleOdds(am, ar, dm, dr, crossing) {
-    const cacheKey = [am, ar, dm, dr, crossing ? 1 : 0].join(',');
+  function getRiskBattleOdds(att, def, crossing) {
+    const a0 = [att.marines || 0, att.raiders || 0, att.seals || 0];
+    const d0 = [def.marines || 0, def.raiders || 0, def.seals || 0];
+    const cacheKey = a0.concat(d0).join(',') + (crossing ? 'x' : '');
     if (battleOddsCache.has(cacheKey)) return battleOddsCache.get(cacheKey);
+    // Losses in order: raiders, marines, seals.
+    const takeLosses = ([m, r, s], n) => {
+      const lr = Math.min(r, n); n -= lr;
+      const lm = Math.min(m, n); n -= lm;
+      const ls = Math.min(s, n);
+      return [m - lm, r - lr, s - ls];
+    };
     const memo = new Map();
-    const solve = (m, r, x, y) => {
-      if (x + y <= 0) return { win: 1, aLoss: 0, dLoss: 0 };
-      const fighting = crossing ? m + r - 1 : m + r;
+    const solve = (a, d) => {
+      const defenders = d[0] + d[1] + d[2];
+      if (defenders <= 0) return { win: 1, aLoss: 0, dLoss: 0 };
+      const total = a[0] + a[1] + a[2];
+      const fighting = crossing ? total - 1 : total;
       if (fighting <= 0) return { win: 0, aLoss: 0, dLoss: 0 };
-      const k = m + ',' + r + ',' + x + ',' + y;
+      const k = a.join(',') + '|' + d.join(',');
       if (memo.has(k)) return memo.get(k);
       const aDice = Math.min(3, fighting);
-      const fightingRaiders = crossing ? (m > 0 ? r : r - 1) : r;
-      const aAdv = Math.min(fightingRaiders, aDice);
-      const dDice = Math.min(2, x + y);
-      const dAdv = Math.min(y, dDice);
+      const elites = a[1] + a[2];
+      const fightingElites = crossing && a[0] === 0 ? elites - 1 : elites;
+      const aAdv = Math.min(fightingElites, aDice);
+      const dDice = Math.min(2, defenders);
+      const dAdv = Math.min(d[1] + d[2], dDice);
       let win = 0; let aLoss = 0; let dLoss = 0;
       getRoundOdds(aDice, aAdv, dDice, dAdv).forEach((o) => {
-        const lostMarines = Math.min(m, o.aLoss);
-        const lostDefMarines = Math.min(x, o.dLoss);
-        const next = solve(m - lostMarines, r - (o.aLoss - lostMarines), x - lostDefMarines, y - (o.dLoss - lostDefMarines));
+        const next = solve(takeLosses(a, o.aLoss), takeLosses(d, o.dLoss));
         win += o.p * next.win;
         aLoss += o.p * (o.aLoss + next.aLoss);
         dLoss += o.p * (o.dLoss + next.dLoss);
@@ -786,9 +801,18 @@
       memo.set(k, result);
       return result;
     };
-    const result = solve(am, ar, dm, dr);
+    const result = solve(a0, d0);
     battleOddsCache.set(cacheKey, result);
     return result;
+  }
+
+  /** Counts of each troop type in a list, for getRiskBattleOdds. */
+  function countTroopTypes(units) {
+    return {
+      marines: units.filter((unit) => unit.type === 'marine').length,
+      raiders: units.filter((unit) => unit.type === 'marine_raider').length,
+      seals: units.filter((unit) => unit.type === 'seal').length,
+    };
   }
 
   const oddsCache = new Map();
@@ -921,6 +945,7 @@
     resolveRiskBattle,
     getRiskOdds,
     getRiskBattleOdds,
+    countTroopTypes,
     getRiskArmyMakeup,
     hasTerritoryAirSupport,
     AIR_SUPPORT_RANGE,

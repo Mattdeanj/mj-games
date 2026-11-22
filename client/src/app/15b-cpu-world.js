@@ -246,10 +246,7 @@ function evaluateCpuWorldAction(state, action, difficulty) {
     const target = state.units.find((unit) => unit.id === action.targetId);
     if (attacker && target && WorldMap.isRiskBattle(attacker, target, state)) {
       const armies = WorldMap.getRiskArmies(state, attacker, target, areOwnersAllied);
-      const raiders = (list) => list.filter((unit) => unit.type === 'marine_raider').length;
-      const odds = WorldMap.getRiskBattleOdds(
-        armies.attackers.length - raiders(armies.attackers), raiders(armies.attackers),
-        armies.defenders.length - raiders(armies.defenders), raiders(armies.defenders), armies.from !== armies.to);
+          const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), armies.from !== armies.to);
       const prize = plan.territoryValue(armies.to) + (plan.isMine(plan.islandById.get(armies.to)?.owner) ? 120 : 60);
       // Losing an army on the border also opens our own territory.
       const exposure = plan.isMine(plan.islandById.get(armies.from)?.owner) ? Math.max(0, plan.need(armies.from, -Math.round(odds.aLoss))) * 15 : 0;

@@ -267,8 +267,10 @@ describe('World map Risk rules', () => {
     const troops = placed.units.filter((u) => worldMap.getTerritoryAt(placed, u.row, u.col) === 'brazil');
     assert.equal(troops.length, 6);
     assert.equal(new Set(troops.map((u) => u.row + ',' + u.col)).size, 1, 'one army, one square');
+  });
 
-    it('Raider dice roll two and keep the best; Marines fall first', () => {
+  describe('elite troops', () => {
+    it('Raider dice roll two and keep the best; Raiders fall first', () => {
       const allied = (_state: GameState, a: any, b: any) => a === b;
       const dice = (faces: number[]) => { let i = 0; return () => (faces[i++ % faces.length] - 1) / 6 + 0.01; };
       const units: Unit[] = [marine('a0', 1, 'brazil'), marine('a1', 1, 'brazil'), marine('a2', 1, 'brazil')];
@@ -280,7 +282,45 @@ describe('World map Risk rules', () => {
       assert.deepEqual(result.rounds[0].defend, [6, 1]);
       assert.equal(result.attackLost, 1, '5 loses to the Raider 6');
       assert.equal(result.defendLost, 1, '4 beats the Marine 1');
-      assert.ok(state.units.some((u) => u.id === 'r'), 'the Marine fell before the Raider');
+      assert.ok(!state.units.some((u) => u.id === 'r'), 'the Raider fell first');
+      assert.ok(state.units.some((u) => u.id === 'd1'), 'the Marine is still there');
+    });
+
+    it('SEALs ashore fight like Raiders and still swim', () => {
+      const allied = (_state: GameState, a: any, b: any) => a === b;
+      const seal = makeUnit({ id: 's', type: 'seal', owner: 2, ...cellOf('north_africa') });
+      const state = makeWorldState([marine('a0', 1, 'brazil'), marine('a1', 1, 'brazil'), seal]);
+      assert.ok(worldMap.isRiskBattle(state.units[0], seal, state), 'Marines vs a SEAL ashore is a Risk battle');
+      const armies = worldMap.getRiskArmies(state, state.units[0], seal, allied);
+      assert.equal(worldMap.getRiskArmyMakeup(armies).defendRaiderDice, 1, 'the SEAL rolls best-of-two');
+      const lone = makeWorldState([makeUnit({ id: 's2', type: 'seal', owner: 1, ...cellOf('brazil') })]);
+      const reached = new Set(getValidMoves(lone.units[0], lone).map(([r, c]) => worldMap.getTerritoryAt(lone, r, c) || 'WATER'));
+      assert.ok(reached.has('WATER'), 'a SEAL can slip back into the sea');
+      assert.ok(!reached.has('argentina') && !reached.has('congo'), 'a lone SEAL holds its territory');
+    });
+
+    it('losses: Raiders first, then Marines, SEALs last', () => {
+      const allied = (_state: GameState, a: any, b: any) => a === b;
+      const dice = (faces: number[]) => { let i = 0; return () => (faces[i++ % faces.length] - 1) / 6 + 0.01; };
+      const state = makeWorldState([
+        makeUnit({ id: 's', type: 'seal', owner: 1, ...cellOf('brazil') }),
+        makeUnit({ id: 'r', type: 'marine_raider', owner: 1, ...cellOf('brazil') }),
+        marine('m', 1, 'brazil'), marine('m2', 1, 'brazil'),
+        marine('d0', 2, 'north_africa'), marine('d1', 2, 'north_africa'),
+      ]);
+      // Every die a 1: the attacker loses both compared pairs.
+      worldMap.resolveRiskBattle(state, 'm', 'd0', 'round', allied, null, dice([1]));
+      const left = state.units.filter((u) => u.owner === 1).map((u) => u.id).sort();
+      assert.equal(left.length, 2, 'two lost (one Raider, one Marine)');
+      assert.ok(!left.includes('r'), 'the Raider fell first');
+      assert.ok(left.includes('s'), 'the SEAL is the last to fall');
+    });
+
+    it('odds count SEALs and Raiders', () => {
+      const plain = worldMap.getRiskBattleOdds({ marines: 4 }, { marines: 2 }, true).win;
+      assert.ok(Math.abs(plain - worldMap.getRiskOdds(3, 2).win) < 1e-9, 'Marines-only matches classic Risk');
+      const withSeal = worldMap.getRiskBattleOdds({ marines: 3, seals: 1 }, { marines: 2 }, true).win;
+      assert.ok(withSeal > plain, 'a SEAL makes the army stronger');
     });
   });
 });
