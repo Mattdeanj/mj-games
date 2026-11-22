@@ -303,19 +303,29 @@ function getRiskCardLead(state, target) {
   if (getSelectedConvoyUnits(state)) {
     return getSelectedConvoyUnits(state).find(able) || null;
   }
-  // Nothing selected: the biggest army that can reach it.
+  // Nothing selected: aircraft and ships in range strike first; if none can,
+  // the biggest neighbouring army fights (or the player chose troops on the card).
+  if (riskPreferredTargetId !== target.id && countNormalAttackers(state, target) > 0) return null;
+  return getBestRiskArmyLead(state, target);
+}
+
+/** The troop leading your biggest army that can attack this target (land armies before ships' troops). */
+function getBestRiskArmyLead(state, target) {
   let best = null;
-  let bestDice = 0;
+  let bestSize = 0;
   state.units.forEach((unit) => {
-    if (!able(unit)) return;
-    const dice = WorldMap.getRiskArmies(state, unit, target, areOwnersAllied).attackers.length;
-    if (dice > bestDice) {
+    if (!unit || !isOwnUnit(unit) || unit.owner !== state.activePlayer) return;
+    if (!WorldMap.isRiskBattle(unit, target, state) || !WorldMap.canRiskAttack(state, unit, target, areOwnersAllied)) return;
+    const size = WorldMap.getRiskArmies(state, unit, target, areOwnersAllied).attackers.length + (unit.transportedByUnitId ? 0 : 0.5);
+    if (size > bestSize) {
       best = unit;
-      bestDice = dice;
+      bestSize = size;
     }
   });
   return best;
 }
+
+let riskPreferredTargetId = null; // "attack with troops instead" chosen on the strike card
 
 function countNormalAttackers(state, target) {
   return state.units.filter((unit) => unit.owner === state.activePlayer && canUnitJoinVolley(unit, target, state)).length;
@@ -379,15 +389,45 @@ function executeRiskAttack(target, lead, mode) {
   }
 }
 
+// On the aircraft/ships card for an enemy army, offer the troop battle too.
+const showCombatPreviewBase = showCombatPreview;
+showCombatPreview = function showCombatPreviewWithTroopOption(target, options = {}) {
+  const result = showCombatPreviewBase(target, options);
+  const state = currentGameState;
+  if (!state || !options.confirm || !WorldMap.isWorldState(state) || combatPreviewCard.classList.contains('army-sheet')) return result;
+  if (getSelectedUnit(state) || getRiskCardLead(state, target)) return result; // already a battle card, or a unit chose
+  const lead = getBestRiskArmyLead(state, target);
+  if (!lead) return result;
+  const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
+  const from = armies.amphibious ? 'your ships' : (state.islands.find((island) => island.territoryId === armies.from)?.territoryName || 'next door');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'cp-mark';
+  button.dataset.riskPrefer = '1';
+  button.textContent = `Attack with troops instead (${armies.attackers.length} in ${from})`;
+  const hint = combatPreviewCard.querySelector('.cp-hint');
+  if (hint) hint.before(button); else combatPreviewCard.append(button);
+  positionCombatPreview(target);
+  return result;
+};
+
 // Battle-card buttons (before the general card handler).
 combatPreviewCard.addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('button') : null;
   if (!button || !currentGameState) return;
   const target = currentGameState.units.find((unit) => unit.id === combatPreviewTargetId);
   if (!target) return;
+  if (button.dataset.riskPrefer) {
+    event.stopImmediatePropagation();
+    riskPreferredTargetId = target.id;
+    riskSuppressedTargetId = null;
+    showCombatPreview(target, { confirm: true });
+    return;
+  }
   if (button.dataset.riskNormal) {
     event.stopImmediatePropagation();
     riskSuppressedTargetId = target.id;
+    riskPreferredTargetId = null;
     showCombatPreview(target, { confirm: true });
     return;
   }

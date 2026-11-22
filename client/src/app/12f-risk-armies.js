@@ -585,12 +585,14 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
     }
   }
 
-  // Tapping an enemy army: the battle card, if one of your armies can reach it.
-  if (territoryId && state.phase === 'action') {
+  // Tapping an enemy army with nothing picked up: your aircraft and ships in range
+  // strike first; if none can, your biggest army next door attacks.
+  if (territoryId && state.phase === 'action' && !getSelectedUnit(state)) {
     const defender = state.units.find((unit) => WorldMap.isTroopOnLand(unit, state) &&
       WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId && !areOwnersAllied(state, unit.owner, player));
-    if (defender && getRiskCardLead(state, defender)) {
-      selectedUnitId = null;
+    if (defender && (countNormalAttackers(state, defender) > 0 || getBestRiskArmyLead(state, defender))) {
+      riskPreferredTargetId = null;
+      riskSuppressedTargetId = null;
       handleUnitClick(defender);
       return true;
     }
