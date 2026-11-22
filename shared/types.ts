@@ -26,10 +26,10 @@ export type UnitOwner = PlayerNumber | 'pirate' | 'neutral';
 export type SeatMode = 'host' | 'online' | 'cpu';
 export type ScoreRecord = { 1: number; 2: number; 3?: number; 4?: number };
 export type PlayerBankRecord = {
-  1: { bank: number };
-  2: { bank: number };
-  3?: { bank: number };
-  4?: { bank: number };
+  1: { bank: number; reinforcements?: number };
+  2: { bank: number; reinforcements?: number };
+  3?: { bank: number; reinforcements?: number };
+  4?: { bank: number; reinforcements?: number };
 };
 
 export interface Unit {

@@ -622,6 +622,38 @@ function drawCompassRose(group, cx, cy, radius) {
   group.append(north);
 }
 
+let worldSeaLaneSegments = null;
+/** Short dashed lines between the nearest coasts of each sea-lane pair (Alaska-Kamchatka wraps off the edges). */
+function getWorldSeaLaneSegments() {
+  if (worldSeaLaneSegments) return worldSeaLaneSegments;
+  const pointsFor = (id) => {
+    const numbers = (WorldMap.getTerritoryArt(id)?.path || '').match(/-?\d+(?:\.\d+)?/g) || [];
+    const points = [];
+    for (let i = 0; i + 1 < numbers.length; i += 2) points.push([Number(numbers[i]), Number(numbers[i + 1])]);
+    return points;
+  };
+  const size = WorldMap.GRID_SIZE;
+  worldSeaLaneSegments = [];
+  WorldMap.SEA_LANES.forEach(([a, b]) => {
+    const pa = pointsFor(a);
+    const pb = pointsFor(b);
+    if (!pa.length || !pb.length) return;
+    if ((a === 'alaska' && b === 'kamchatka') || (a === 'kamchatka' && b === 'alaska')) {
+      const west = pointsFor('alaska').reduce((best, p) => (p[0] < best[0] ? p : best));
+      const east = pointsFor('kamchatka').reduce((best, p) => (p[0] > best[0] ? p : best));
+      worldSeaLaneSegments.push([west[0], west[1], 0, west[1]], [east[0], east[1], size, east[1]]);
+      return;
+    }
+    let best = null;
+    pa.forEach((p) => pb.forEach((q) => {
+      const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+      if (!best || d < best.d) best = { d, p, q };
+    }));
+    if (best) worldSeaLaneSegments.push([best.p[0], best.p[1], best.q[0], best.q[1]]);
+  });
+  return worldSeaLaneSegments;
+}
+
 function buildWorldMapOverlay(state) {
   const gridSize = state.grid.length;
   const svg = createSvgElement('svg', {
@@ -670,12 +702,12 @@ function buildWorldMapOverlay(state) {
   shore.append(createSvgElement('path', { d: coastPath, stroke: '#cfe8f2', 'stroke-width': 0.26, opacity: 0.85 }));
   svg.append(shore, createSvgElement('rect', { x: 0, y: 0, width: gridSize, height: gridSize, fill: 'url(#wm-vignette)' }));
 
-  // Sea routes (decorative, as on the classic board).
+  // Sea lanes, as on the classic board: the only places troops cross water on foot.
   const routes = createSvgElement('g', { class: 'wm-routes' });
-  WorldMap.SEA_ROUTES.forEach(([x1, y1, x2, y2]) => {
+  getWorldSeaLaneSegments().forEach(([x1, y1, x2, y2]) => {
     routes.append(createSvgElement('line', {
       x1, y1, x2, y2,
-      stroke: 'rgba(28, 40, 56, 0.7)', 'stroke-width': 0.035, 'stroke-dasharray': '0.13 0.09', 'stroke-linecap': 'round',
+      stroke: 'rgba(24, 34, 48, 0.85)', 'stroke-width': 0.05, 'stroke-dasharray': '0.14 0.09', 'stroke-linecap': 'round',
     }));
   });
   svg.append(routes);

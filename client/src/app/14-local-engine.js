@@ -292,6 +292,7 @@ function resolveMoveOnState(state, payload, options = {}) {
   resolveMarineEmbark(postMoveState, units);
   resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
+  WorldMap.applyTroopCaptures(postMoveState, units, areOwnersAllied);
   updateWinner(postMoveState);
   return postMoveState;
 }
@@ -1176,8 +1177,43 @@ function applyResourcePhase(state, player) {
   });
 
     nextState = resolveSupplyChain(player, nextState);
+    // World map: whole continents earn Marines to place, as in Risk.
+    WorldMap.grantContinentBonus(nextState, player);
+    if (localCpuPlayerNumbers.includes(player)) {
+      autoPlaceLocalReinforcements(nextState, player);
+    }
     return nextState;
   }
+
+/** Puts down any continent Marines a player hasn't placed, on their border territories. */
+function autoPlaceLocalReinforcements(state, player) {
+  const record = state.players?.[player];
+  const count = record?.reinforcements || 0;
+  if (!record || count <= 0) return state;
+  const cells = WorldMap.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
+  cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
+  record.reinforcements = 0;
+  if (cells.length) {
+    state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
+  }
+  return state;
+}
+
+/** World map: set down one continent-bonus Marine on a square of land you hold. */
+function applyLocalPlaceReinforcement(row, col) {
+  const player = currentGameState.activePlayer;
+  if (!WorldMap.canPlaceReinforcement(currentGameState, player, row, col, areOwnersAllied)) {
+    showToast('Reinforcements go on a territory you hold.');
+    return;
+  }
+  const nextState = cloneGameState(currentGameState);
+  const record = nextState.players[player];
+  record.reinforcements = Math.max(0, (record.reinforcements || 0) - 1);
+  nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
+  nextState.log.push(`Player ${player} placed a reinforcement Marine (${record.reinforcements} left).`);
+  clearLocalUndoMove();
+  applyLocalResolvedState(nextState);
+}
 
 function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
   const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
@@ -1917,6 +1953,8 @@ function applyLocalEndTurn() {
 
   const player = currentGameState.activePlayer;
   const nextState = cloneGameState(currentGameState);
+  // Unplaced continent Marines don't go to waste: they take up border positions.
+  autoPlaceLocalReinforcements(nextState, player);
   const playerNumbers = getPlayerNumbersFromState(nextState);
   let pendingGauntletRound =
     isGauntletMode(nextState) && typeof nextState.gauntletPendingRound === 'number'

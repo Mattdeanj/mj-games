@@ -7516,6 +7516,36 @@
         stroke: rgba(230, 244, 250, 0.7);
         stroke-width: 0.04px;
       }
+
+      /* ================= World map: Risk reinforcements ================= */
+      .actions-grid #place-reinforcements-button {
+        color: #1b1405;
+        background: linear-gradient(180deg, #f6dc94, #d9a845);
+        border-color: rgba(255, 236, 180, 0.8);
+      }
+
+      .actions-grid #place-reinforcements-button.placing {
+        animation: nw-cp-pulse 1.6s ease-in-out infinite;
+        box-shadow: 0 0 0 2px rgba(255, 236, 180, 0.65);
+      }
+
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] .actions-grid #place-reinforcements-button {
+          order: -1;
+          flex: 1 1 100%;
+        }
+      }
+
+      /* Squares of your own land where continent Marines can go. */
+      .board-grid.world-map-board .tile.world-map-land.reinforce-target {
+        background: rgba(246, 210, 110, 0.42) !important;
+        border-radius: 0 !important;
+        animation: nw-reinforce-glow 1.6s ease-in-out infinite;
+      }
+
+      @keyframes nw-reinforce-glow {
+        50% { background: rgba(246, 210, 110, 0.22); }
+      }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -8306,6 +8336,7 @@
             <button id="deselect-unit-button" type="button" class="secondary-button hidden">Deselect</button>
             <button id="auto-attack-button" type="button" class="hidden">Attack</button>
             <button id="invite-button" type="button" class="secondary-button hidden">Invite link</button>
+            <button id="place-reinforcements-button" type="button" class="hidden">Place Marines</button>
             <button id="next-ready-button" type="button" class="secondary-button hidden">Next ready</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="more-actions-button" type="button" class="secondary-button mobile-only" aria-expanded="false">More</button>
@@ -10243,6 +10274,38 @@
         group.append(north);
       }
 
+      let worldSeaLaneSegments = null;
+      /** Short dashed lines between the nearest coasts of each sea-lane pair (Alaska-Kamchatka wraps off the edges). */
+      function getWorldSeaLaneSegments() {
+        if (worldSeaLaneSegments) return worldSeaLaneSegments;
+        const pointsFor = (id) => {
+          const numbers = (WorldMap.getTerritoryArt(id)?.path || '').match(/-?\d+(?:\.\d+)?/g) || [];
+          const points = [];
+          for (let i = 0; i + 1 < numbers.length; i += 2) points.push([Number(numbers[i]), Number(numbers[i + 1])]);
+          return points;
+        };
+        const size = WorldMap.GRID_SIZE;
+        worldSeaLaneSegments = [];
+        WorldMap.SEA_LANES.forEach(([a, b]) => {
+          const pa = pointsFor(a);
+          const pb = pointsFor(b);
+          if (!pa.length || !pb.length) return;
+          if ((a === 'alaska' && b === 'kamchatka') || (a === 'kamchatka' && b === 'alaska')) {
+            const west = pointsFor('alaska').reduce((best, p) => (p[0] < best[0] ? p : best));
+            const east = pointsFor('kamchatka').reduce((best, p) => (p[0] > best[0] ? p : best));
+            worldSeaLaneSegments.push([west[0], west[1], 0, west[1]], [east[0], east[1], size, east[1]]);
+            return;
+          }
+          let best = null;
+          pa.forEach((p) => pb.forEach((q) => {
+            const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+            if (!best || d < best.d) best = { d, p, q };
+          }));
+          if (best) worldSeaLaneSegments.push([best.p[0], best.p[1], best.q[0], best.q[1]]);
+        });
+        return worldSeaLaneSegments;
+      }
+
       function buildWorldMapOverlay(state) {
         const gridSize = state.grid.length;
         const svg = createSvgElement('svg', {
@@ -10291,12 +10354,12 @@
         shore.append(createSvgElement('path', { d: coastPath, stroke: '#cfe8f2', 'stroke-width': 0.26, opacity: 0.85 }));
         svg.append(shore, createSvgElement('rect', { x: 0, y: 0, width: gridSize, height: gridSize, fill: 'url(#wm-vignette)' }));
 
-        // Sea routes (decorative, as on the classic board).
+        // Sea lanes, as on the classic board: the only places troops cross water on foot.
         const routes = createSvgElement('g', { class: 'wm-routes' });
-        WorldMap.SEA_ROUTES.forEach(([x1, y1, x2, y2]) => {
+        getWorldSeaLaneSegments().forEach(([x1, y1, x2, y2]) => {
           routes.append(createSvgElement('line', {
             x1, y1, x2, y2,
-            stroke: 'rgba(28, 40, 56, 0.7)', 'stroke-width': 0.035, 'stroke-dasharray': '0.13 0.09', 'stroke-linecap': 'round',
+            stroke: 'rgba(24, 34, 48, 0.85)', 'stroke-width': 0.05, 'stroke-dasharray': '0.14 0.09', 'stroke-linecap': 'round',
           }));
         });
         svg.append(routes);
@@ -19605,6 +19668,142 @@
         applyLastStand(state);
         applyDangerPreview(state);
       }
+      /*
+       * World map, Risk rules on the client: placing continent-bonus Marines and
+       * marching a territory's troops together. The rules themselves live in
+       * shared/world-map.js so the server and local games agree.
+       */
+      const placeReinforcementsButton = document.getElementById('place-reinforcements-button');
+      let placingReinforcements = false;
+      let reinforcementToastTurnKey = null;
+
+      function getLocalReinforcementCount(state) {
+        if (!state || state.winner || !canInteract(state) || !WorldMap.isWorldState(state)) return 0;
+        if (state.activePlayer !== localPlayerNumber && !localControlledPlayerNumbers.includes(state.activePlayer)) return 0;
+        return state.players?.[state.activePlayer]?.reinforcements || 0;
+      }
+
+      /** New Marines this turn: switch placing on once and say where they came from. */
+      function noteNewReinforcements(state, count) {
+        const key = `${state.turn}:${state.activePlayer}`;
+        if (count <= 0 || reinforcementToastTurnKey === key) return;
+        reinforcementToastTurnKey = key;
+        placingReinforcements = true;
+        const bonus = WorldMap.getContinentBonus(state, state.activePlayer);
+        const names = bonus.continents.map((continent) => WorldMap.CONTINENT_NAMES[continent]).join(' & ');
+        window.setTimeout(() => showToast(`${names ? `You hold ${names}: ` : ''}${count} Marines to place. Tap gold squares on your land.`), 0);
+      }
+
+      function isPlacingReinforcements(state) {
+        const count = getLocalReinforcementCount(state);
+        noteNewReinforcements(state, count);
+        return placingReinforcements && count > 0;
+      }
+
+      function getLocalReinforcementCells(state) {
+        return WorldMap.getReinforcementCells(state, state.activePlayer, areOwnersAllied);
+      }
+
+      function placeReinforcementAt(row, col) {
+        if (isLocalMode()) {
+          applyLocalPlaceReinforcement(row, col);
+        } else {
+          ensureSocket().emit('place_reinforcement', { row, col });
+        }
+      }
+
+      function syncReinforcementButton(state) {
+        if (!placeReinforcementsButton) return;
+        const count = getLocalReinforcementCount(state);
+        noteNewReinforcements(state, count);
+        if (count <= 0) placingReinforcements = false;
+        placeReinforcementsButton.classList.toggle('hidden', count <= 0);
+        placeReinforcementsButton.classList.toggle('placing', placingReinforcements && count > 0);
+        placeReinforcementsButton.textContent = placingReinforcements ? `Placing · ${count} left` : `Place Marines · ${count}`;
+      }
+
+      placeReinforcementsButton?.addEventListener('click', () => {
+        placingReinforcements = !placingReinforcements;
+        if (placingReinforcements) {
+          selectedUnitId = null;
+          selectedConvoyUnitIds = null;
+        }
+        if (currentGameState) renderGame(currentGameState);
+      });
+
+      /** Your troops in the same territory as this one that can still march this turn. */
+      function getTerritoryMarchGroup(unit, state) {
+        if (!WorldMap.isTroopOnLand(unit, state)) return null;
+        const here = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+        const troops = state.units.filter((candidate) =>
+          candidate.owner === unit.owner &&
+          WorldMap.isTroopOnLand(candidate, state) &&
+          WorldMap.getTerritoryAt(state, candidate.row, candidate.col) === here);
+        const ready = troops.filter((candidate) => !candidate.movedThisTurn);
+        // One troop always stays to hold the territory.
+        const marching = ready.length === troops.length ? ready.filter((candidate) => candidate.id !== unit.id).concat(unit).slice(1) : ready;
+        return { here, troops, ready, marching };
+      }
+
+      /** Tapping a troop where you have an army: choose one, or march them all (one stays). */
+      function maybeOpenTerritoryMarch(unit) {
+        const state = currentGameState;
+        if (!state || state.phase !== 'action' || !WorldMap.isWorldState(state)) return false;
+        const group = getTerritoryMarchGroup(unit, state);
+        if (!group || group.troops.length < 2) return false;
+        if (selectedUnitId === unit.id || (selectedConvoyUnitIds || []).includes(unit.id)) {
+          // Tapping the selection again clears it, as with any unit.
+          selectedUnitId = null;
+          selectedConvoyUnitIds = null;
+          renderGame(state);
+          return true;
+        }
+        const island = state.islands.find((candidate) => candidate.territoryId === group.here);
+        stackPickerSubtitle.textContent = `${island?.territoryName || 'Territory'}: ${group.troops.length} troops. One must stay to hold it.`;
+        const actions = [];
+        if (group.marching.length >= 2) {
+          const march = document.createElement('button');
+          march.type = 'button';
+          march.className = 'secondary-button';
+          march.textContent = `March ${group.marching.length} together (1 stays)`;
+          march.addEventListener('click', () => {
+            selectedUnitId = null;
+            selectedConvoyUnitIds = group.marching.map((candidate) => candidate.id);
+            closeStackPicker();
+            renderGame(state);
+          });
+          actions.push(march);
+        }
+        const buttons = group.troops.map((troop) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = `picker-unit-button ${getTeamClass(troop.owner)}`;
+          button.disabled = Boolean(troop.movedThisTurn) && !canUnitInitiateManualAttack(troop);
+          const label = document.createElement('span');
+          label.style.fontWeight = '700';
+          label.style.fontSize = '0.8rem';
+          label.textContent = `${UNIT_LABELS[troop.type] || troop.type}${troop.kills ? ` ${'★'.repeat(Math.min(troop.kills, 6))}` : ''}`;
+          const status = document.createElement('span');
+          status.style.fontSize = '0.7rem';
+          status.style.marginLeft = '8px';
+          status.textContent = getUnitStatusLabel(troop);
+          const icon = createUnitIcon({ type: troop.type, owner: troop.owner, size: 'small', alt: UNIT_LABELS[troop.type] || troop.type });
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:10px;width:100%';
+          row.append(icon, label, status);
+          button.append(row);
+          button.addEventListener('click', () => {
+            closeStackPicker();
+            handleUnitClick(troop, { fromPicker: true });
+          });
+          return button;
+        });
+        focusedTile = { row: unit.row, col: unit.col };
+        stackPickerList.replaceChildren(...actions, ...buttons);
+        stackPickerModal.classList.add('visible');
+        stackPickerModal.setAttribute('aria-hidden', 'false');
+        return true;
+      }
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
       function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
         const frames = [];
@@ -20396,6 +20595,7 @@
         resolveMarineEmbark(postMoveState, units);
         resolveAircraftEmbark(postMoveState, units);
         resolveFlagInteractions(postMoveState, units);
+        WorldMap.applyTroopCaptures(postMoveState, units, areOwnersAllied);
         updateWinner(postMoveState);
         return postMoveState;
       }
@@ -21280,8 +21480,43 @@
         });
 
           nextState = resolveSupplyChain(player, nextState);
+          // World map: whole continents earn Marines to place, as in Risk.
+          WorldMap.grantContinentBonus(nextState, player);
+          if (localCpuPlayerNumbers.includes(player)) {
+            autoPlaceLocalReinforcements(nextState, player);
+          }
           return nextState;
         }
+
+      /** Puts down any continent Marines a player hasn't placed, on their border territories. */
+      function autoPlaceLocalReinforcements(state, player) {
+        const record = state.players?.[player];
+        const count = record?.reinforcements || 0;
+        if (!record || count <= 0) return state;
+        const cells = WorldMap.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
+        cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
+        record.reinforcements = 0;
+        if (cells.length) {
+          state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
+        }
+        return state;
+      }
+
+      /** World map: set down one continent-bonus Marine on a square of land you hold. */
+      function applyLocalPlaceReinforcement(row, col) {
+        const player = currentGameState.activePlayer;
+        if (!WorldMap.canPlaceReinforcement(currentGameState, player, row, col, areOwnersAllied)) {
+          showToast('Reinforcements go on a territory you hold.');
+          return;
+        }
+        const nextState = cloneGameState(currentGameState);
+        const record = nextState.players[player];
+        record.reinforcements = Math.max(0, (record.reinforcements || 0) - 1);
+        nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
+        nextState.log.push(`Player ${player} placed a reinforcement Marine (${record.reinforcements} left).`);
+        clearLocalUndoMove();
+        applyLocalResolvedState(nextState);
+      }
 
       function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
         const shipyard = getBuildAnchorForPlayer(currentGameState.activePlayer);
@@ -22021,6 +22256,8 @@
 
         const player = currentGameState.activePlayer;
         const nextState = cloneGameState(currentGameState);
+        // Unplaced continent Marines don't go to waste: they take up border positions.
+        autoPlaceLocalReinforcements(nextState, player);
         const playerNumbers = getPlayerNumbersFromState(nextState);
         let pendingGauntletRound =
           isGauntletMode(nextState) && typeof nextState.gauntletPendingRound === 'number'
@@ -24771,7 +25008,7 @@
           !currentConfig ||
           units.length === 0 ||
           !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
-          !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
+          (!units.every((unit) => unit.row === units[0].row && unit.col === units[0].col) && !WorldMap.isTerritoryGroup(units, state))
         ) {
           return { validMoves: [], minDistanceToTile: new Map(), previousTileByKey: new Map() };
         }
@@ -24783,6 +25020,8 @@
           Number.POSITIVE_INFINITY,
         );
         const allAircraft = units.every((unit) => unit.isAircraft);
+        // World map: troops anywhere in one territory march together, like an army in Risk.
+        const territoryGroup = units.length > 1 && WorldMap.isTerritoryGroup(units, state);
         const queue = [{ row: originRow, col: originCol, distance: 0 }];
         const minDistanceToTile = new Map([[getTileKey(originRow, originCol), 0]]);
         const previousTileByKey = new Map();
@@ -24806,7 +25045,7 @@
           }
 
           // World map: troops on land can also step to any square of their own or a bordering territory.
-          const territorySteps = units.length === 1
+          const territorySteps = units.length === 1 || territoryGroup
             ? WorldMap.getTroopLandNeighbors(units[0], current.row, current.col, state).map((cell) => ({
               rowDelta: cell.row - current.row,
               colDelta: cell.col - current.col,
@@ -24817,7 +25056,7 @@
             const nextRow = current.row + rowDelta;
             const nextCol = current.col + colDelta;
             const stepCost =
-              units.length === 1
+              units.length === 1 || territoryGroup
                 ? getMarineStepCost(units[0], current.row, current.col, nextRow, nextCol, state)
                 : cost;
             const newDistance = current.distance + stepCost;
@@ -24837,6 +25076,15 @@
 
             const terrainAllowed = units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol));
             if (!terrainAllowed) {
+              return;
+            }
+
+            // World map troops stay on land (boarding a ship is fine) and always leave one behind.
+            const troopBlock = WorldMap.getTroopMoveBlock(units, nextRow, nextCol, state);
+            if (troopBlock === 'hold') {
+              return;
+            }
+            if (troopBlock === 'water' && !(units.length === 1 && getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol))) {
               return;
             }
 
@@ -24869,6 +25117,7 @@
               const movingSurfaceCount = units.filter((unit) => !unit.isAircraft).length;
               const exceedsCapacity =
                 friendlySurfaceCount + movingSurfaceCount > currentConfig.maxUnitsPerTile &&
+                !WorldMap.troopsIgnoreStackLimit(units, nextRow, nextCol, state) &&
                 !allAircraft &&
                 !landingCarrier &&
                 !marineBoardingTransport;
@@ -25205,6 +25454,10 @@
           }
         }
 
+        if (isPlacingReinforcements(state)) {
+          getLocalReinforcementCells(state).forEach((cell) => specialActionTileKeys.add(getTileKey(cell.row, cell.col)));
+        }
+
         if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
           getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
             specialActionTileKeys.add(getTileKey(target.row, target.col));
@@ -25389,6 +25642,11 @@
       }
 
       function openStackPicker(row, col, tileUnits, selectionModel) {
+        // World map: a square of only your troops opens the territory's army instead.
+        const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
+        if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && maybeOpenTerritoryMarch(ownTroops[0])) {
+          return;
+        }
         focusedTile = { row, col };
         stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
         const stackActions = [];
@@ -25584,6 +25842,10 @@
           return;
         }
 
+        if (isOwnUnit(unit) && !options.fromPicker && maybeOpenTerritoryMarch(unit)) {
+          return;
+        }
+
         if (isOwnUnit(unit)) {
           threatPreviewUnitId = null;
           armedAttackTargetId = null;
@@ -25679,6 +25941,12 @@
 
       function handleTileClick(row, col) {
         if (!currentGameState || !canInteract(currentGameState)) {
+          return;
+        }
+
+        if (isPlacingReinforcements(currentGameState) &&
+          getLocalReinforcementCells(currentGameState).some((cell) => cell.row === row && cell.col === col)) {
+          placeReinforcementAt(row, col);
           return;
         }
 
@@ -27143,6 +27411,9 @@
             if (isAttackTarget || isSpecialTileTarget) {
               tile.classList.add('attack-target');
             }
+            if (isSpecialTileTarget && isPlacingReinforcements(state)) {
+              tile.classList.add('reinforce-target');
+            }
             if (isSealTarget) {
               tile.classList.add('attack-target');
             }
@@ -27711,6 +27982,7 @@
         updateTurnTitleAlert(state);
         syncInviteButton(state);
         syncNextReadyButton(state);
+        syncReinforcementButton(state);
         applyTeamPings(state);
         applyOilSlicks(state);
         decorateUnitNames(state);

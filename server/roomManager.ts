@@ -2,6 +2,8 @@ import type { Server as SocketIOServer, Socket } from 'socket.io';
 import {
   applyMove,
   applyResourcePhase,
+  autoPlaceReinforcements,
+  placeReinforcement,
   autoLoadLooseMarinesForPlayer,
   autoLoadLooseSealsForPlayer,
   canAttackTarget,
@@ -2759,6 +2761,33 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
+    socket.on('place_reinforcement', (payload: { row?: number; col?: number }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+
+      const { roomId, room, player } = loaded;
+      if (room.state.activePlayer !== player || room.state.winner) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+      if (typeof payload?.row !== 'number' || typeof payload?.col !== 'number') {
+        emitGameError(socket, 'Reinforcement square is invalid.');
+        return;
+      }
+
+      const result = placeReinforcement(room.state, player, payload.row, payload.col);
+      if (result.error) {
+        emitGameError(socket, result.error);
+        return;
+      }
+      clearUndoMoveState(room);
+      persistRoomState(roomId, result.state);
+      room.state = result.state;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on('build_unit', (payload: { unitType?: string; atRow?: number; atCol?: number }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
@@ -3529,6 +3558,8 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       clearUndoMoveState(room);
       const nextState = cloneGameState(room.state);
+      // Unplaced continent Marines don't go to waste: they take up border positions.
+      autoPlaceReinforcements(nextState, player);
       const playerOrder = getConfiguredPlayersFromState(nextState);
       const currentIndex = playerOrder.indexOf(player);
       let pendingGauntletRound =
@@ -3604,6 +3635,9 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const resolvedState = applyResourcePhase(nextState, nextPlayer);
+      if (getSeatModeForPlayer(resolvedState, nextPlayer) === 'cpu') {
+        autoPlaceReinforcements(resolvedState, nextPlayer);
+      }
 
       persistRoomState(roomId, resolvedState);
       room.state = resolvedState;

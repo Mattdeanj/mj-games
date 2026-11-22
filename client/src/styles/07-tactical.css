@@ -2122,3 +2122,33 @@ img.vet-icon-ace {
   stroke: rgba(230, 244, 250, 0.7);
   stroke-width: 0.04px;
 }
+
+/* ================= World map: Risk reinforcements ================= */
+.actions-grid #place-reinforcements-button {
+  color: #1b1405;
+  background: linear-gradient(180deg, #f6dc94, #d9a845);
+  border-color: rgba(255, 236, 180, 0.8);
+}
+
+.actions-grid #place-reinforcements-button.placing {
+  animation: nw-cp-pulse 1.6s ease-in-out infinite;
+  box-shadow: 0 0 0 2px rgba(255, 236, 180, 0.65);
+}
+
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] .actions-grid #place-reinforcements-button {
+    order: -1;
+    flex: 1 1 100%;
+  }
+}
+
+/* Squares of your own land where continent Marines can go. */
+.board-grid.world-map-board .tile.world-map-land.reinforce-target {
+  background: rgba(246, 210, 110, 0.42) !important;
+  border-radius: 0 !important;
+  animation: nw-reinforce-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes nw-reinforce-glow {
+  50% { background: rgba(246, 210, 110, 0.22); }
+}

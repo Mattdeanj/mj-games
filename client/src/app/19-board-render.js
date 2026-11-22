@@ -187,6 +187,9 @@ function renderBoard(state) {
       if (isAttackTarget || isSpecialTileTarget) {
         tile.classList.add('attack-target');
       }
+      if (isSpecialTileTarget && isPlacingReinforcements(state)) {
+        tile.classList.add('reinforce-target');
+      }
       if (isSealTarget) {
         tile.classList.add('attack-target');
       }
@@ -755,6 +758,7 @@ function renderBoard(state) {
   updateTurnTitleAlert(state);
   syncInviteButton(state);
   syncNextReadyButton(state);
+  syncReinforcementButton(state);
   applyTeamPings(state);
   applyOilSlicks(state);
   decorateUnitNames(state);

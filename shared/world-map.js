@@ -104,9 +104,88 @@
     return lookup ? lookup.byKey.get(row + ',' + col) || null : null;
   }
 
+  /*
+   * Troops follow the classic Risk board: the land borders plus the dashed
+   * sea lanes (Brazil-North Africa, Alaska-Kamchatka, ...). This is the full
+   * classic connection list; anything here that is not a drawn land border is
+   * a sea lane.
+   */
+  const RISK_LINKS = {
+    alaska: ['northwest', 'alberta', 'kamchatka'],
+    northwest: ['alaska', 'alberta', 'ontario', 'greenland'],
+    greenland: ['northwest', 'ontario', 'quebec', 'iceland'],
+    alberta: ['alaska', 'northwest', 'ontario', 'western_us'],
+    ontario: ['northwest', 'alberta', 'western_us', 'eastern_us', 'quebec', 'greenland'],
+    quebec: ['ontario', 'eastern_us', 'greenland'],
+    western_us: ['alberta', 'ontario', 'eastern_us', 'central_america'],
+    eastern_us: ['western_us', 'ontario', 'quebec', 'central_america'],
+    central_america: ['western_us', 'eastern_us', 'venezuela'],
+    venezuela: ['central_america', 'peru', 'brazil'],
+    peru: ['venezuela', 'brazil', 'argentina'],
+    brazil: ['venezuela', 'peru', 'argentina', 'north_africa'],
+    argentina: ['peru', 'brazil'],
+    iceland: ['greenland', 'great_britain', 'scandinavia'],
+    scandinavia: ['iceland', 'great_britain', 'northern_europe', 'ukraine'],
+    great_britain: ['iceland', 'scandinavia', 'northern_europe', 'western_europe'],
+    northern_europe: ['great_britain', 'scandinavia', 'ukraine', 'southern_europe', 'western_europe'],
+    western_europe: ['great_britain', 'northern_europe', 'southern_europe', 'north_africa'],
+    southern_europe: ['western_europe', 'northern_europe', 'ukraine', 'middle_east', 'egypt', 'north_africa'],
+    ukraine: ['scandinavia', 'northern_europe', 'southern_europe', 'middle_east', 'afghanistan', 'ural'],
+    north_africa: ['western_europe', 'southern_europe', 'egypt', 'east_africa', 'congo', 'brazil'],
+    egypt: ['southern_europe', 'middle_east', 'east_africa', 'north_africa'],
+    east_africa: ['egypt', 'middle_east', 'madagascar', 'south_africa', 'congo', 'north_africa'],
+    congo: ['north_africa', 'east_africa', 'south_africa'],
+    south_africa: ['congo', 'east_africa', 'madagascar'],
+    madagascar: ['east_africa', 'south_africa'],
+    ural: ['ukraine', 'siberia', 'china', 'afghanistan'],
+    siberia: ['ural', 'yakutsk', 'irkutsk', 'mongolia', 'china'],
+    yakutsk: ['siberia', 'kamchatka', 'irkutsk'],
+    kamchatka: ['yakutsk', 'irkutsk', 'mongolia', 'japan', 'alaska'],
+    irkutsk: ['siberia', 'yakutsk', 'kamchatka', 'mongolia'],
+    mongolia: ['siberia', 'irkutsk', 'kamchatka', 'japan', 'china'],
+    japan: ['kamchatka', 'mongolia'],
+    afghanistan: ['ukraine', 'ural', 'china', 'india', 'middle_east'],
+    china: ['afghanistan', 'ural', 'siberia', 'mongolia', 'siam', 'india'],
+    middle_east: ['ukraine', 'afghanistan', 'india', 'east_africa', 'egypt', 'southern_europe'],
+    india: ['middle_east', 'afghanistan', 'china', 'siam'],
+    siam: ['india', 'china', 'indonesia'],
+    indonesia: ['siam', 'new_guinea', 'western_australia'],
+    new_guinea: ['indonesia', 'eastern_australia', 'western_australia'],
+    western_australia: ['indonesia', 'new_guinea', 'eastern_australia'],
+    eastern_australia: ['new_guinea', 'western_australia'],
+  };
+
   function areTerritoriesAdjacent(a, b) {
-    return Boolean(a && b && ADJACENCY[a] && ADJACENCY[a].indexOf(b) >= 0);
+    if (!a || !b || a === b) return false;
+    return Boolean((RISK_LINKS[a] && RISK_LINKS[a].indexOf(b) >= 0) ||
+      (ADJACENCY[a] && ADJACENCY[a].indexOf(b) >= 0));
   }
+
+  /** Classic connections that cross water (drawn as dashed sea lanes). */
+  const SEA_LANES = [];
+  Object.keys(RISK_LINKS).forEach((a) => RISK_LINKS[a].forEach((b) => {
+    if (a < b && !(ADJACENCY[a] && ADJACENCY[a].indexOf(b) >= 0) && !(ADJACENCY[b] && ADJACENCY[b].indexOf(a) >= 0)) {
+      SEA_LANES.push([a, b]);
+    }
+  }));
+
+  /* Classic Risk continent bonuses, in Marines placed at the start of your turn. */
+  const CONTINENT_BONUS = {
+    'north-america': 5,
+    'south-america': 2,
+    europe: 5,
+    africa: 3,
+    asia: 7,
+    australia: 2,
+  };
+  const CONTINENT_NAMES = {
+    'north-america': 'North America',
+    'south-america': 'South America',
+    europe: 'Europe',
+    africa: 'Africa',
+    asia: 'Asia',
+    australia: 'Australia',
+  };
 
   const TROOP_TYPES = new Set(['marine', 'marine_raider', 'seal']);
   const BLOCKED = 99;
@@ -133,11 +212,178 @@
     const here = lookup.byKey.get(row + ',' + col);
     if (!here) return [];
     const out = [];
-    [here].concat(ADJACENCY[here] || []).forEach((territoryId) => {
+    const linked = new Set((RISK_LINKS[here] || []).concat(ADJACENCY[here] || []));
+    [here].concat([...linked]).forEach((territoryId) => {
       (lookup.cellsById.get(territoryId) || []).forEach((cell) => {
         if (cell.row !== row || cell.col !== col) out.push(cell);
       });
     });
+    return out;
+  }
+
+  function isWorldState(state) {
+    return Boolean(getCellTerritoryLookup(state));
+  }
+
+  /** Foot soldiers: the troops that march, convoy and take ground. */
+  function isFootTroop(unit) {
+    return Boolean(unit) && (unit.type === 'marine' || unit.type === 'marine_raider');
+  }
+
+  function isTroopOnLand(unit, state) {
+    return isFootTroop(unit) && !unit.transportedByUnitId && Boolean(getTerritoryAt(state, unit.row, unit.col));
+  }
+
+  /** Troops standing anywhere in one territory move together, like an army in Risk. */
+  function isTerritoryGroup(group, state) {
+    if (!group || group.length === 0 || !isWorldState(state)) return false;
+    if (!group.every((unit) => isTroopOnLand(unit, state) && unit.owner === group[0].owner)) return false;
+    const here = getTerritoryAt(state, group[0].row, group[0].col);
+    return group.every((unit) => getTerritoryAt(state, unit.row, unit.col) === here);
+  }
+
+  /**
+   * Why troops on land can't make this move, or null if they can:
+   *  'water' - troops don't wade into the sea (they can still board a ship there)
+   *  'hold'  - the territory they leave must keep at least one of your troops
+   */
+  function getTroopMoveBlock(group, toRow, toCol, state) {
+    if (!isTerritoryGroup(group, state)) return null;
+    const from = getTerritoryAt(state, group[0].row, group[0].col);
+    const to = getTerritoryAt(state, toRow, toCol);
+    if (!to) return 'water';
+    if (to === from) return null;
+    const moving = new Set(group.map((unit) => unit.id));
+    const staying = (state.units || []).some((unit) =>
+      !moving.has(unit.id) &&
+      unit.owner === group[0].owner &&
+      isTroopOnLand(unit, state) &&
+      getTerritoryAt(state, unit.row, unit.col) === from);
+    return staying ? null : 'hold';
+  }
+
+  /** A territory is one big space for troops: no per-square stacking limit on land. */
+  function troopsIgnoreStackLimit(group, toRow, toCol, state) {
+    return Boolean(group && group.length && group.every(isFootTroop) && getTerritoryAt(state, toRow, toCol));
+  }
+
+  function getTerritoryIsland(state, territoryId) {
+    return (state.islands || []).find((island) => island.territoryId === territoryId) || null;
+  }
+
+  function territoryHasEnemy(state, territoryId, player, isAllied) {
+    const lookup = getCellTerritoryLookup(state);
+    if (!lookup) return false;
+    return (state.units || []).some((unit) =>
+      unit.type !== 'mine' &&
+      !unit.transportedByUnitId &&
+      !isAllied(state, unit.owner, player) &&
+      lookup.byKey.get(unit.row + ',' + unit.col) === territoryId);
+  }
+
+  /**
+   * Troops that march into a territory with no enemy units in it take it.
+   * Returns what changed hands, for logs and effects.
+   */
+  function applyTroopCaptures(state, movedUnits, isAllied, labelFor) {
+    if (!isWorldState(state)) return [];
+    const taken = [];
+    const seen = new Set();
+    (movedUnits || []).forEach((unit) => {
+      if (!isTroopOnLand(unit, state)) return;
+      const territoryId = getTerritoryAt(state, unit.row, unit.col);
+      if (!territoryId || seen.has(territoryId)) return;
+      seen.add(territoryId);
+      const island = getTerritoryIsland(state, territoryId);
+      if (!island || island.owner === unit.owner) return;
+      if (island.owner !== null && island.owner !== undefined && isAllied(state, island.owner, unit.owner)) return;
+      if (territoryHasEnemy(state, territoryId, unit.owner, isAllied)) return;
+      const previousOwner = island.owner;
+      island.owner = unit.owner;
+      island.hasDock = false;
+      const raided = island.storedResources || 0;
+      island.storedResources = 0;
+      if (raided && state.players && state.players[unit.owner]) state.players[unit.owner].bank += raided;
+      taken.push({ territoryId, previousOwner, player: unit.owner, raided });
+      if (state.log) {
+        const who = labelFor ? labelFor(unit.owner) : 'Player ' + unit.owner;
+        state.log.push(who + "'s troops took " + (island.territoryName || territoryId) + (raided ? ' and seized ' + raided + ' stored resources.' : '.'));
+      }
+    });
+    return taken;
+  }
+
+  /** Continents a player holds every territory of, and the Marines that earns. */
+  function getContinentBonus(state, player) {
+    if (!isWorldState(state)) return { total: 0, continents: [] };
+    const byContinent = new Map();
+    (state.islands || []).forEach((island) => {
+      if (!island.territoryId || !island.continent) return;
+      const entry = byContinent.get(island.continent) || { all: 0, held: 0 };
+      entry.all += 1;
+      if (island.owner === player) entry.held += 1;
+      byContinent.set(island.continent, entry);
+    });
+    const continents = [];
+    let total = 0;
+    byContinent.forEach((entry, continent) => {
+      if (entry.all > 0 && entry.held === entry.all && CONTINENT_BONUS[continent]) {
+        continents.push(continent);
+        total += CONTINENT_BONUS[continent];
+      }
+    });
+    return { total, continents };
+  }
+
+  /** Start of a turn: add this player's continent Marines to place. */
+  function grantContinentBonus(state, player, labelFor) {
+    const bonus = getContinentBonus(state, player);
+    if (!bonus.total || !state.players || !state.players[player]) return 0;
+    state.players[player].reinforcements = (state.players[player].reinforcements || 0) + bonus.total;
+    if (state.log) {
+      const who = labelFor ? labelFor(player) : 'Player ' + player;
+      const names = bonus.continents.map((continent) => CONTINENT_NAMES[continent] + ' +' + CONTINENT_BONUS[continent]).join(', ');
+      state.log.push(who + ' holds ' + names + ': ' + bonus.total + ' Marines to place on their land.');
+    }
+    return bonus.total;
+  }
+
+  /** Squares where a player may set down reinforcements: their own territories, free of enemies. */
+  function getReinforcementCells(state, player, isAllied) {
+    const lookup = getCellTerritoryLookup(state);
+    if (!lookup) return [];
+    const out = [];
+    (state.islands || []).forEach((island) => {
+      if (!island.territoryId || island.owner !== player) return;
+      if (territoryHasEnemy(state, island.territoryId, player, isAllied)) return;
+      (lookup.cellsById.get(island.territoryId) || []).forEach((cell) => out.push({ row: cell.row, col: cell.col }));
+    });
+    return out;
+  }
+
+  function canPlaceReinforcement(state, player, row, col, isAllied) {
+    if (!state.players || !state.players[player] || !(state.players[player].reinforcements > 0)) return false;
+    return getReinforcementCells(state, player, isAllied).some((cell) => cell.row === row && cell.col === col);
+  }
+
+  /** Where unplaced Marines go automatically: spread over your border territories first. */
+  function pickAutoReinforcementCells(state, player, count, isAllied) {
+    const lookup = getCellTerritoryLookup(state);
+    if (!lookup || count <= 0) return [];
+    const held = (state.islands || []).filter((island) =>
+      island.territoryId && island.owner === player && !territoryHasEnemy(state, island.territoryId, player, isAllied));
+    if (!held.length) return [];
+    const ownerOf = new Map((state.islands || []).filter((island) => island.territoryId).map((island) => [island.territoryId, island.owner]));
+    const isFrontier = (island) => (RISK_LINKS[island.territoryId] || []).some((other) => ownerOf.get(other) !== player);
+    const frontier = held.filter(isFrontier);
+    const targets = frontier.length ? frontier : held;
+    const out = [];
+    for (let i = 0; i < count; i += 1) {
+      const island = targets[i % targets.length];
+      const cells = lookup.cellsById.get(island.territoryId) || [];
+      const cell = cells.find((c) => c.row === island.row && c.col === island.col) || cells[0];
+      if (cell) out.push({ row: cell.row, col: cell.col });
+    }
     return out;
   }
 
@@ -160,6 +406,22 @@
     SEA_ROUTES,
     SHIPYARDS,
     PASSAGES,
+    RISK_LINKS,
+    SEA_LANES,
+    CONTINENT_BONUS,
+    CONTINENT_NAMES,
+    isWorldState,
+    isFootTroop,
+    isTroopOnLand,
+    isTerritoryGroup,
+    getTroopMoveBlock,
+    troopsIgnoreStackLimit,
+    applyTroopCaptures,
+    getContinentBonus,
+    grantContinentBonus,
+    getReinforcementCells,
+    canPlaceReinforcement,
+    pickAutoReinforcementCells,
     getTerritories,
     getTerritoryArt,
     getCellTerritoryLookup,

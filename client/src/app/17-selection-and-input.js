@@ -45,6 +45,10 @@ function getSelectionModel(state) {
     }
   }
 
+  if (isPlacingReinforcements(state)) {
+    getLocalReinforcementCells(state).forEach((cell) => specialActionTileKeys.add(getTileKey(cell.row, cell.col)));
+  }
+
   if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
     getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
       specialActionTileKeys.add(getTileKey(target.row, target.col));
@@ -229,6 +233,11 @@ function focusTile(row, col) {
 }
 
 function openStackPicker(row, col, tileUnits, selectionModel) {
+  // World map: a square of only your troops opens the territory's army instead.
+  const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
+  if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && maybeOpenTerritoryMarch(ownTroops[0])) {
+    return;
+  }
   focusedTile = { row, col };
   stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
   const stackActions = [];
@@ -424,6 +433,10 @@ function handleUnitClick(unit, options = {}) {
     return;
   }
 
+  if (isOwnUnit(unit) && !options.fromPicker && maybeOpenTerritoryMarch(unit)) {
+    return;
+  }
+
   if (isOwnUnit(unit)) {
     threatPreviewUnitId = null;
     armedAttackTargetId = null;
@@ -519,6 +532,12 @@ function handleUnitClick(unit, options = {}) {
 
 function handleTileClick(row, col) {
   if (!currentGameState || !canInteract(currentGameState)) {
+    return;
+  }
+
+  if (isPlacingReinforcements(currentGameState) &&
+    getLocalReinforcementCells(currentGameState).some((cell) => cell.row === row && cell.col === col)) {
+    placeReinforcementAt(row, col);
     return;
   }
 

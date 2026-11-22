@@ -490,6 +490,9 @@
 
     const friendlySurfaceCount = occupancy.friendlyOccupants.filter((unit) => !unit.isAircraft).length;
     const movingSurfaceCount = group.filter((unit) => !unit.isAircraft).length;
+    if (worldMap && worldMap.troopsIgnoreStackLimit(group, row, col, state)) {
+      return true;
+    }
     return friendlySurfaceCount + movingSurfaceCount <= config.maxUnitsPerTile;
   }
 
@@ -549,8 +552,10 @@
     const originRow = group[0].row;
     const originCol = group[0].col;
     const sameOrigin = group.every((unit) => unit.row === originRow && unit.col === originCol);
+    // World map: troops anywhere in one territory march together.
+    const territoryGroup = Boolean(worldMap && worldMap.isTerritoryGroup(group, state));
 
-    if (!sameOrigin) {
+    if (!sameOrigin && !territoryGroup) {
       return [];
     }
 
@@ -578,7 +583,7 @@
         continue;
       }
 
-      const territorySteps = group.length === 1 && worldMap
+      const territorySteps = (group.length === 1 || territoryGroup) && worldMap
         ? worldMap.getTroopLandNeighbors(group[0], current.row, current.col, state).map((cell) => ({
           rowDelta: cell.row - current.row,
           colDelta: cell.col - current.col,
@@ -589,7 +594,7 @@
         const nextRow = current.row + rowDelta;
         const nextCol = current.col + colDelta;
         const stepCost =
-          group.length === 1
+          group.length === 1 || territoryGroup
             ? getMarineStepCost(group[0], current.row, current.col, nextRow, nextCol, state)
             : cost;
         const newDistance = current.distance + stepCost;
@@ -612,6 +617,16 @@
         minDistanceToTile.set(tileKey, newDistance);
 
         if (!canGroupUseTerrain(group, nextRow, nextCol, state, unitRules)) {
+          continue;
+        }
+
+        // World map troops: no wading into the sea (boarding a ship is fine), and
+        // the territory they leave keeps at least one of your troops.
+        const troopBlock = worldMap ? worldMap.getTroopMoveBlock(group, nextRow, nextCol, state) : null;
+        if (troopBlock === 'hold') {
+          continue;
+        }
+        if (troopBlock === 'water' && !(group.length === 1 && getAvailableFriendlyTransportForMarine(group[0], nextRow, nextCol, state, unitRules))) {
           continue;
         }
 
@@ -638,6 +653,7 @@
         const movingSurfaceCount = group.filter((unit) => !unit.isAircraft).length;
         const exceedsFriendlyCapacity =
           friendlySurfaceCount + movingSurfaceCount > config.maxUnitsPerTile &&
+          !(worldMap && worldMap.troopsIgnoreStackLimit(group, nextRow, nextCol, state)) &&
           !allAircraft &&
           !landingCarrier &&
           !marineBoardingTransport;

@@ -5,7 +5,7 @@ function findReachableTiles(unitOrGroup, state) {
     !currentConfig ||
     units.length === 0 ||
     !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
-    !units.every((unit) => unit.row === units[0].row && unit.col === units[0].col)
+    (!units.every((unit) => unit.row === units[0].row && unit.col === units[0].col) && !WorldMap.isTerritoryGroup(units, state))
   ) {
     return { validMoves: [], minDistanceToTile: new Map(), previousTileByKey: new Map() };
   }
@@ -17,6 +17,8 @@ function findReachableTiles(unitOrGroup, state) {
     Number.POSITIVE_INFINITY,
   );
   const allAircraft = units.every((unit) => unit.isAircraft);
+  // World map: troops anywhere in one territory march together, like an army in Risk.
+  const territoryGroup = units.length > 1 && WorldMap.isTerritoryGroup(units, state);
   const queue = [{ row: originRow, col: originCol, distance: 0 }];
   const minDistanceToTile = new Map([[getTileKey(originRow, originCol), 0]]);
   const previousTileByKey = new Map();
@@ -40,7 +42,7 @@ function findReachableTiles(unitOrGroup, state) {
     }
 
     // World map: troops on land can also step to any square of their own or a bordering territory.
-    const territorySteps = units.length === 1
+    const territorySteps = units.length === 1 || territoryGroup
       ? WorldMap.getTroopLandNeighbors(units[0], current.row, current.col, state).map((cell) => ({
         rowDelta: cell.row - current.row,
         colDelta: cell.col - current.col,
@@ -51,7 +53,7 @@ function findReachableTiles(unitOrGroup, state) {
       const nextRow = current.row + rowDelta;
       const nextCol = current.col + colDelta;
       const stepCost =
-        units.length === 1
+        units.length === 1 || territoryGroup
           ? getMarineStepCost(units[0], current.row, current.col, nextRow, nextCol, state)
           : cost;
       const newDistance = current.distance + stepCost;
@@ -71,6 +73,15 @@ function findReachableTiles(unitOrGroup, state) {
 
       const terrainAllowed = units.every((unit) => canUnitUseTerrain(unit, state, nextRow, nextCol));
       if (!terrainAllowed) {
+        return;
+      }
+
+      // World map troops stay on land (boarding a ship is fine) and always leave one behind.
+      const troopBlock = WorldMap.getTroopMoveBlock(units, nextRow, nextCol, state);
+      if (troopBlock === 'hold') {
+        return;
+      }
+      if (troopBlock === 'water' && !(units.length === 1 && getAvailableFriendlyTransportForMarine(state, units[0], nextRow, nextCol))) {
         return;
       }
 
@@ -103,6 +114,7 @@ function findReachableTiles(unitOrGroup, state) {
         const movingSurfaceCount = units.filter((unit) => !unit.isAircraft).length;
         const exceedsCapacity =
           friendlySurfaceCount + movingSurfaceCount > currentConfig.maxUnitsPerTile &&
+          !WorldMap.troopsIgnoreStackLimit(units, nextRow, nextCol, state) &&
           !allAircraft &&
           !landingCarrier &&
           !marineBoardingTransport;

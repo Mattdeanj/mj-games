@@ -45,7 +45,16 @@ type MovementApi = {
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const movement: MovementApi = require('../shared/movement.js');
 type TerritoryRangeFn = (unit: Unit, target: Unit | undefined, state: GameState | undefined) => number | null;
-const worldMapRules = require('../shared/world-map.js') as { getTerritoryAttackRange: TerritoryRangeFn };
+type AlliedFn = (state: GameState, ownerA: UnitOwner, ownerB: UnitOwner) => boolean;
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+export const worldMapRules = require('../shared/world-map.js') as {
+  getTerritoryAttackRange: TerritoryRangeFn;
+  isWorldState: (state: GameState) => boolean;
+  applyTroopCaptures: (state: GameState, units: Unit[], isAllied: AlliedFn) => Array<{ territoryId: string }>;
+  grantContinentBonus: (state: GameState, player: PlayerNumber) => number;
+  canPlaceReinforcement: (state: GameState, player: PlayerNumber, row: number, col: number, isAllied: AlliedFn) => boolean;
+  pickAutoReinforcementCells: (state: GameState, player: PlayerNumber, count: number, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
+};
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
   getVeteranDiceBonus: (unit: Unit) => number;
@@ -2961,8 +2970,38 @@ export function applyMove(
   resolveMarineEmbark(postMoveState, units);
   resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
+  worldMapRules.applyTroopCaptures(postMoveState, units, areOwnersAllied);
   updateWinner(postMoveState);
   return postMoveState;
+}
+
+/** World map: set down one continent-bonus Marine on a square of land you hold. */
+export function placeReinforcement(state: GameState, player: PlayerNumber, row: number, col: number): { state: GameState; error?: string } {
+  if (!worldMapRules.canPlaceReinforcement(state, player, row, col, areOwnersAllied)) {
+    return { state, error: 'Reinforcements go on a territory you hold.' };
+  }
+  const nextState = cloneGameState(state);
+  const record = nextState.players[player]!;
+  record.reinforcements = Math.max(0, (record.reinforcements ?? 0) - 1);
+  nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
+  nextState.log.push(`Player ${player} placed a reinforcement Marine (${record.reinforcements} left).`);
+  return { state: nextState };
+}
+
+/** Puts down any reinforcements a player hasn't placed, on their border territories. */
+export function autoPlaceReinforcements(state: GameState, player: PlayerNumber): GameState {
+  const record = state.players[player];
+  const count = record?.reinforcements ?? 0;
+  if (!record || count <= 0) {
+    return state;
+  }
+  const cells = worldMapRules.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
+  cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
+  record.reinforcements = 0;
+  if (cells.length) {
+    state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
+  }
+  return state;
 }
 
 // ---------------------------------------------------------------------------
@@ -4025,6 +4064,8 @@ export function applyResourcePhase(state: GameState, player: PlayerNumber): Game
   });
 
   nextState = resolveSupplyChain(player, nextState);
+  // World map: whole continents earn Marines to place, as in Risk.
+  worldMapRules.grantContinentBonus(nextState, player);
 
   return nextState;
 }
