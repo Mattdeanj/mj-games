@@ -337,6 +337,21 @@ function resolveAttackOnState(state, payload, options = {}) {
     return null;
   }
 
+  // World map: troops against troops fight a Risk battle (3 attack dice vs 2, ties to the defender).
+  if (WorldMap.isRiskBattle(attackers[0], target, nextState)) {
+    if (nextState.phase !== 'action' || attackers[0].owner !== activePlayer) {
+      if (showToastOnError) showToast('Attacks are only available during your action phase.');
+      return null;
+    }
+    const result = WorldMap.resolveRiskBattle(nextState, attackers[0].id, target.id, payload.attackMode === 'risk_round' ? 'round' : 'blitz', areOwnersAllied);
+    if (result.error) {
+      if (showToastOnError) showToast(result.error);
+      return null;
+    }
+    updateWinner(nextState);
+    return nextState;
+  }
+
   const [origin] = attackers;
   const sameTile = attackers.every((unit) => unit.row === origin.row && unit.col === origin.col);
   const allValidAttackers = attackers.every((unit) => {

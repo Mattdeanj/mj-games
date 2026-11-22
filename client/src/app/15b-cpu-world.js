@@ -240,6 +240,22 @@ function evaluateCpuWorldAction(state, action, difficulty) {
     return -30;
   }
 
+  // Troops against troops: a Risk battle, judged by its real odds.
+  if (action.type === 'attack') {
+    const attacker = state.units.find((unit) => unit.id === action.attackerId);
+    const target = state.units.find((unit) => unit.id === action.targetId);
+    if (attacker && target && WorldMap.isRiskBattle(attacker, target, state)) {
+      const armies = WorldMap.getRiskArmies(state, attacker, target, areOwnersAllied);
+      const rolling = armies.from === armies.to ? armies.attackers.length : armies.attackers.length - 1;
+      const odds = WorldMap.getRiskOdds(rolling, armies.defenders.length);
+      const prize = plan.territoryValue(armies.to) + (plan.isMine(plan.islandById.get(armies.to)?.owner) ? 120 : 60);
+      // Losing an army on the border also opens our own territory.
+      const exposure = plan.isMine(plan.islandById.get(armies.from)?.owner) ? Math.max(0, plan.need(armies.from, -Math.round(odds.aLoss))) * 15 : 0;
+      const score = odds.win * prize + odds.dLoss * 22 - odds.aLoss * 26 - exposure;
+      return (odds.win < (difficulty === 'easy' ? 0.3 : 0.45) ? Math.min(score, -10) : score) * sharp;
+    }
+  }
+
   if (action.type === 'capture_island') {
     const id = WorldMap.getTerritoryAt(state, action.islandRow, action.islandCol);
     return id ? (140 + plan.territoryValue(id)) * sharp : null;

@@ -7553,6 +7553,61 @@
           flex: 1 1 100%;
         }
       }
+
+      /* ================= Risk battle dice ================= */
+      .risk-line {
+        align-items: center;
+        gap: 8px;
+      }
+
+      .risk-die {
+        display: inline-grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin: 0 2px;
+        border-radius: 6px;
+        font: 800 15px/1 var(--font-ui, system-ui);
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35);
+      }
+
+      .risk-die.att { background: #c8352e; color: #fff; }
+      .risk-die.def { background: #f4efe2; color: #1b2430; }
+      .risk-die.lost { opacity: 0.45; filter: grayscale(0.6); }
+
+      .risk-vs {
+        font: 700 11px/1 var(--font-ui, system-ui);
+        color: #93a7bb;
+        text-transform: uppercase;
+      }
+
+      .risk-summary {
+        justify-content: center;
+        font: 600 11px/1.3 var(--font-ui, system-ui);
+        color: #dfe8f1;
+      }
+
+      .combat-preview .cp-actions .cp-risk {
+        flex: 1;
+        border-radius: 10px;
+        padding: 10px 8px;
+        font-weight: 800;
+        background: rgba(255, 255, 255, 0.1);
+        color: #f6efdc;
+        border: 1px solid rgba(236, 217, 164, 0.4);
+      }
+
+      .combat-preview .cp-actions.risk-actions {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr;
+        gap: 6px;
+      }
+
+      .combat-preview .cp-actions.risk-actions > button {
+        min-width: 0;
+        padding-left: 8px;
+        padding-right: 8px;
+      }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -15493,6 +15548,10 @@
         }
 
       function canAttackTarget(attacker, target, state) {
+          // World map troop battles follow Risk: you need an army to attack from (one stays).
+          if (WorldMap.isRiskBattle(attacker, target, state) && !WorldMap.canRiskAttack(state, attacker, target, areOwnersAllied)) {
+            return false;
+          }
           return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
         }
 
@@ -17948,6 +18007,8 @@
        */
       function canUnitJoinVolley(unit, target, state) {
         return Boolean(unit && target) &&
+          // World map troops fight troops in Risk battles, not in gun volleys.
+          !WorldMap.isRiskBattle(unit, target, state) &&
           isOwnUnit(unit) &&
           unit.hp > 0 &&
           getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id);
@@ -17990,6 +18051,8 @@
           const rammers = getRammersFor(state, target);
           if (rammers.length) return rammers;
         }
+        const riskLead = getRiskCardLead(state, target);
+        if (riskLead) return [riskLead];
         const selectedUnit = getSelectedUnit(state);
         const convoy = getSelectedConvoyUnits(state);
         const weapon = getActiveSalvoWeapon(state, target);
@@ -18304,6 +18367,8 @@
           if (volleyWeaponMode === 'ram' && rammers.length) return showRamPreview(target, rammers, state);
           if (volleyWeaponMode === 'ram') volleyWeaponMode = null;
         }
+        const riskLead = getRiskCardLead(state, target);
+        if (riskLead) return showRiskPreview(target, riskLead, options);
         const plan = getVolleyPlan(state, target);
         if (!plan.outcome && options.confirm && getRammersFor(state, target).length) {
           // Nothing can shoot it, but something can ram it.
@@ -18616,6 +18681,12 @@
       async function fireVolley(target) {
         const state = currentGameState;
         if (!state || volleyInFlight) return;
+        const riskLead = getRiskCardLead(state, target);
+        if (riskLead) {
+          // Tapping the target again on a battle card blitzes.
+          executeRiskAttack(target, riskLead, 'risk_blitz');
+          return;
+        }
         const plan = getVolleyPlan(state, target);
         armedAttackTargetId = null;
         hideCombatPreview();
@@ -19771,6 +19842,8 @@
 
       function syncReinforcementButton(state) {
         noteKeepAttacking(state);
+        showRiskDiceTray(state);
+        continueRiskBattle(state);
         if (!placeReinforcementsButton) return;
         const count = getLocalReinforcementCount(state);
         noteNewReinforcements(state, count);
@@ -19987,6 +20060,165 @@
         stackPickerModal.classList.add('visible');
         stackPickerModal.setAttribute('aria-hidden', 'false');
         return true;
+      }
+
+      /* ---------- Risk battles: troops against troops ---------- */
+      let riskSuppressedTargetId = null; // "use ships/aircraft instead" for this target
+      let pendingRiskContinue = null;
+
+      /** The troop that leads a Risk battle against this target, or null for a normal attack. */
+      function getRiskCardLead(state, target) {
+        if (!state || !target || state.phase !== 'action' || !WorldMap.isWorldState(state) || !WorldMap.isTroopOnLand(target, state)) return null;
+        if (riskSuppressedTargetId === target.id) return null;
+        const selected = getSelectedUnit(state);
+        const able = (unit) => unit && isOwnUnit(unit) && unit.owner === state.activePlayer &&
+          WorldMap.isRiskBattle(unit, target, state) && WorldMap.canRiskAttack(state, unit, target, areOwnersAllied);
+        if (selected) return able(selected) ? selected : null;
+        if (getSelectedConvoyUnits(state)) {
+          return getSelectedConvoyUnits(state).find(able) || null;
+        }
+        // Nothing selected: the biggest army that can reach it.
+        let best = null;
+        let bestDice = 0;
+        state.units.forEach((unit) => {
+          if (!able(unit)) return;
+          const dice = WorldMap.getRiskArmies(state, unit, target, areOwnersAllied).attackers.length;
+          if (dice > bestDice) {
+            best = unit;
+            bestDice = dice;
+          }
+        });
+        return best;
+      }
+
+      function countNormalAttackers(state, target) {
+        return state.units.filter((unit) => unit.owner === state.activePlayer && canUnitJoinVolley(unit, target, state)).length;
+      }
+
+      function showRiskPreview(target, lead, options = {}) {
+        const state = currentGameState;
+        const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
+        const crossing = armies.from !== armies.to;
+        const rolling = crossing ? armies.attackers.length - 1 : armies.attackers.length;
+        const odds = WorldMap.getRiskOdds(rolling, armies.defenders.length);
+        const name = (id) => state.islands.find((island) => island.territoryId === id)?.territoryName || id;
+        const interactive = Boolean(options.confirm);
+        const others = countNormalAttackers(state, target);
+        const pct = (value) => `${Math.round(value * 100)}%`;
+        combatPreviewCard.innerHTML = `
+          <div class="cp-head">
+            <span class="cp-weapon">Battle for ${name(armies.to)}</span>
+            <strong>${armies.attackers.length} troop${armies.attackers.length === 1 ? '' : 's'} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
+          </div>
+          <div class="cp-stats">
+            <div><span>Your dice</span><b>${armies.attackDice}</b></div>
+            <div><span>Their dice</span><b>${armies.defendDice}</b></div>
+            <div class="${odds.win >= 0.5 ? 'good' : 'bad'}"><span>Blitz wins</span><b>${pct(odds.win)}</b></div>
+            <div><span>Losses</span><b>~${odds.aLoss.toFixed(1)} / ${odds.dLoss.toFixed(1)}</b></div>
+          </div>
+          <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
+          ${interactive ? `<div class="cp-actions risk-actions">
+            <button type="button" class="cp-cancel" aria-label="Retreat">Retreat</button>
+            <button type="button" class="cp-risk" data-risk-mode="risk_round">Roll once</button>
+            <button type="button" class="cp-fire" data-risk-mode="risk_blitz">Blitz</button>
+          </div>
+          ${others ? `<button type="button" class="cp-mark" data-risk-normal="1">Fire ships/aircraft instead (${others})</button>` : ''}
+          <div class="cp-hint">Blitz keeps rolling until you win or can't attack any more</div>` : ''}
+        `;
+        combatPreviewCard.classList.toggle('cp-armed', interactive);
+        combatPreviewCard.classList.remove('cp-has-volley');
+        combatPreviewCard.classList.remove('hidden');
+        combatPreviewTargetId = target.id;
+        positionCombatPreview(target);
+      }
+
+      function executeRiskAttack(target, lead, mode) {
+        armedAttackTargetId = null;
+        hideCombatPreview();
+        const state = currentGameState;
+        const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
+        pendingRiskContinue = mode === 'risk_round'
+          ? { leadId: lead.id, to: armies.to, seq: state.lastRiskBattle?.seq || 0 }
+          : null;
+        const payload = { attackerIds: [lead.id], targetId: target.id, attackMode: mode };
+        if (isLocalMode()) {
+          applyLocalAttack(payload);
+        } else {
+          ensureSocket().emit('attack', payload);
+        }
+      }
+
+      // Battle-card buttons (before the general card handler).
+      combatPreviewCard.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button || !currentGameState) return;
+        const target = currentGameState.units.find((unit) => unit.id === combatPreviewTargetId);
+        if (!target) return;
+        if (button.dataset.riskNormal) {
+          event.stopImmediatePropagation();
+          riskSuppressedTargetId = target.id;
+          showCombatPreview(target, { confirm: true });
+          return;
+        }
+        if (button.dataset.riskMode) {
+          const lead = getRiskCardLead(currentGameState, target);
+          if (!lead) return;
+          event.stopImmediatePropagation();
+          executeRiskAttack(target, lead, button.dataset.riskMode);
+        }
+      }, true);
+
+      /** After "Roll once", offer the next roll (or say how it ended). */
+      function continueRiskBattle(state) {
+        const battle = state?.lastRiskBattle;
+        if (!pendingRiskContinue || !battle || battle.seq <= pendingRiskContinue.seq) return;
+        const { leadId, to } = pendingRiskContinue;
+        pendingRiskContinue = null;
+        if (battle.won || state.phase !== 'action' || !canInteract(state)) return;
+        const lead = state.units.find((unit) => unit.id === leadId);
+        const defender = lead && state.units.find((unit) => WorldMap.isTroopOnLand(unit, state) &&
+          WorldMap.getTerritoryAt(state, unit.row, unit.col) === to && !areOwnersAllied(state, unit.owner, lead.owner));
+        if (!lead || !defender || !WorldMap.canRiskAttack(state, lead, defender, areOwnersAllied)) return;
+        window.setTimeout(() => {
+          if (!currentGameState || currentGameState.phase !== 'action') return;
+          selectedUnitId = lead.id;
+          armedAttackTargetId = defender.id;
+          showCombatPreview(defender, { confirm: true });
+        }, 700);
+      }
+
+      /* Risk dice tray: red attack dice against white defence dice, last round shown. */
+      let lastRiskTraySeq = null;
+      function showRiskDiceTray(state) {
+        const battle = state?.lastRiskBattle;
+        if (!state || typeof diceTray === 'undefined' || !diceTray) return;
+        if (lastRiskTraySeq === null) {
+          // First look at this game: don't replay a battle from before it loaded.
+          lastRiskTraySeq = battle ? battle.seq : 0;
+          return;
+        }
+        if (!battle || battle.seq === lastRiskTraySeq) return;
+        lastRiskTraySeq = battle.seq;
+        const last = battle.rounds[battle.rounds.length - 1];
+        if (!last) return;
+        const face = (value, kind, lost) => `<span class="risk-die ${kind}${lost ? ' lost' : ''}">${value}</span>`;
+        const pairs = Math.min(last.attack.length, last.defend.length);
+        const attack = last.attack.map((value, i) => face(value, 'att', i < pairs && value <= last.defend[i])).join('');
+        const defend = last.defend.map((value, i) => face(value, 'def', i < pairs && last.attack[i] > value)).join('');
+        const name = state.islands.find((island) => island.territoryId === battle.to)?.territoryName || battle.to;
+        const result = battle.won ? `${name} cleared` : battle.rounds.length > 1 ? 'Stopped' : '';
+        diceTray.innerHTML = `
+          <div class="dice-line risk-line"><span class="dice-row">${attack}</span><span class="risk-vs">vs</span><span class="dice-row">${defend}</span></div>
+          <div class="dice-line risk-summary">${battle.rounds.length > 1 ? `${battle.rounds.length} rounds · ` : ''}lost ${battle.attackLost} · destroyed ${battle.defendLost}${result ? ` · <b>${result}</b>` : ''}</div>`;
+        diceTray.classList.remove('hidden', 'dice-out');
+        void diceTray.offsetWidth;
+        diceTray.classList.add('dice-in');
+        if (typeof positionDiceTray === 'function') positionDiceTray();
+        window.clearTimeout(diceTrayTimer);
+        diceTrayTimer = window.setTimeout(() => {
+          diceTray.classList.add('dice-out');
+          diceTrayTimer = window.setTimeout(() => diceTray.classList.add('hidden'), 350);
+        }, 2200);
       }
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
       function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
@@ -20822,6 +21054,21 @@
             showToast('Attack payload is invalid.');
           }
           return null;
+        }
+
+        // World map: troops against troops fight a Risk battle (3 attack dice vs 2, ties to the defender).
+        if (WorldMap.isRiskBattle(attackers[0], target, nextState)) {
+          if (nextState.phase !== 'action' || attackers[0].owner !== activePlayer) {
+            if (showToastOnError) showToast('Attacks are only available during your action phase.');
+            return null;
+          }
+          const result = WorldMap.resolveRiskBattle(nextState, attackers[0].id, target.id, payload.attackMode === 'risk_round' ? 'round' : 'blitz', areOwnersAllied);
+          if (result.error) {
+            if (showToastOnError) showToast(result.error);
+            return null;
+          }
+          updateWinner(nextState);
+          return nextState;
         }
 
         const [origin] = attackers;
@@ -25484,6 +25731,22 @@
             return (help - 15 - exposure * 0.5) * sharp;
           }
           return -30;
+        }
+
+        // Troops against troops: a Risk battle, judged by its real odds.
+        if (action.type === 'attack') {
+          const attacker = state.units.find((unit) => unit.id === action.attackerId);
+          const target = state.units.find((unit) => unit.id === action.targetId);
+          if (attacker && target && WorldMap.isRiskBattle(attacker, target, state)) {
+            const armies = WorldMap.getRiskArmies(state, attacker, target, areOwnersAllied);
+            const rolling = armies.from === armies.to ? armies.attackers.length : armies.attackers.length - 1;
+            const odds = WorldMap.getRiskOdds(rolling, armies.defenders.length);
+            const prize = plan.territoryValue(armies.to) + (plan.isMine(plan.islandById.get(armies.to)?.owner) ? 120 : 60);
+            // Losing an army on the border also opens our own territory.
+            const exposure = plan.isMine(plan.islandById.get(armies.from)?.owner) ? Math.max(0, plan.need(armies.from, -Math.round(odds.aLoss))) * 15 : 0;
+            const score = odds.win * prize + odds.dLoss * 22 - odds.aLoss * 26 - exposure;
+            return (odds.win < (difficulty === 'easy' ? 0.3 : 0.45) ? Math.min(score, -10) : score) * sharp;
+          }
         }
 
         if (action.type === 'capture_island') {

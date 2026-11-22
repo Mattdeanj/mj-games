@@ -2159,3 +2159,58 @@ img.vet-icon-ace {
     flex: 1 1 100%;
   }
 }
+
+/* ================= Risk battle dice ================= */
+.risk-line {
+  align-items: center;
+  gap: 8px;
+}
+
+.risk-die {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 2px;
+  border-radius: 6px;
+  font: 800 15px/1 var(--font-ui, system-ui);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.risk-die.att { background: #c8352e; color: #fff; }
+.risk-die.def { background: #f4efe2; color: #1b2430; }
+.risk-die.lost { opacity: 0.45; filter: grayscale(0.6); }
+
+.risk-vs {
+  font: 700 11px/1 var(--font-ui, system-ui);
+  color: #93a7bb;
+  text-transform: uppercase;
+}
+
+.risk-summary {
+  justify-content: center;
+  font: 600 11px/1.3 var(--font-ui, system-ui);
+  color: #dfe8f1;
+}
+
+.combat-preview .cp-actions .cp-risk {
+  flex: 1;
+  border-radius: 10px;
+  padding: 10px 8px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6efdc;
+  border: 1px solid rgba(236, 217, 164, 0.4);
+}
+
+.combat-preview .cp-actions.risk-actions {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 6px;
+}
+
+.combat-preview .cp-actions.risk-actions > button {
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
+}

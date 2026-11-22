@@ -486,6 +486,196 @@
     return allHeld ? firstOwner : null;
   }
 
+  /* ---------- Risk battles: troops against troops ----------
+   * Attacker rolls up to 3 six-sided dice (one fewer than the troops in the
+   * territory it attacks from: one always stays), defender up to 2. Highest
+   * dice are compared pair by pair, ties go to the defender, and each lost
+   * pair costs that side one troop. Ships, aircraft and Marines aboard ships
+   * still fight the normal way.
+   */
+  function isRiskBattle(attacker, target, state) {
+    if (!isWorldState(state) || !isTroopOnLand(attacker, state) || !isTroopOnLand(target, state)) return false;
+    const from = getTerritoryAt(state, attacker.row, attacker.col);
+    const to = getTerritoryAt(state, target.row, target.col);
+    return from === to || areTerritoriesAdjacent(from, to);
+  }
+
+  function getRiskArmies(state, attacker, target, isAllied) {
+    const from = getTerritoryAt(state, attacker.row, attacker.col);
+    const to = getTerritoryAt(state, target.row, target.col);
+    const inTerritory = (unit, id) => isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === id;
+    const attackers = (state.units || []).filter((unit) => unit.owner === attacker.owner && inTerritory(unit, from));
+    const defenders = (state.units || []).filter((unit) => inTerritory(unit, to) &&
+      isAllied(state, unit.owner, target.owner) && !isAllied(state, unit.owner, attacker.owner));
+    // Across a border one troop stays home; fighting inside a territory, all can roll.
+    const fighting = from === to ? attackers.length : attackers.length - 1;
+    return { from, to, attackers, defenders, attackDice: Math.min(3, Math.max(0, fighting)), defendDice: Math.min(2, defenders.length) };
+  }
+
+  function canRiskAttack(state, attacker, target, isAllied) {
+    const armies = getRiskArmies(state, attacker, target, isAllied);
+    return armies.attackDice > 0 && armies.defenders.length > 0;
+  }
+
+  // Lose the least valuable troops first: Marines before Raiders, rookies before veterans.
+  const troopValue = (unit) => (unit.type === 'marine_raider' ? 10 : 0) + (unit.kills || 0);
+
+  function rollDice(count, rng) {
+    const dice = [];
+    for (let i = 0; i < count; i += 1) dice.push(1 + Math.floor(rng() * 6));
+    return dice.sort((a, b) => b - a);
+  }
+
+  /**
+   * Fights one round ('round') or until the territory is cleared or the
+   * attackers can't go on ('blitz'). If the defenders are wiped out, every
+   * attacking troop but one advances into the territory (taking it when no
+   * other enemy units remain there).
+   */
+  function resolveRiskBattle(state, attackerId, targetId, mode, isAllied, labelFor, rng) {
+    const random = rng || Math.random;
+    const attacker = (state.units || []).find((unit) => unit.id === attackerId);
+    const target = (state.units || []).find((unit) => unit.id === targetId);
+    if (!attacker || !target || !isRiskBattle(attacker, target, state)) return { error: 'That is not a troop battle.' };
+    if (!canRiskAttack(state, attacker, target, isAllied)) {
+      return { error: 'You need at least two troops in a territory to attack from it (one stays).' };
+    }
+    const owner = attacker.owner;
+    const defenderOwner = target.owner;
+    const firstArmies = getRiskArmies(state, attacker, target, isAllied);
+    const { from, to } = firstArmies;
+    const name = (id) => ((state.islands || []).find((island) => island.territoryId === id) || {}).territoryName || id;
+    const who = (player) => (labelFor ? labelFor(player) : 'Player ' + player);
+    const rounds = [];
+    let attackLost = 0;
+    let defendLost = 0;
+    let armies = firstArmies;
+    // Remember the attacking army by id: losses come out of it.
+    const lead = attacker;
+    for (let guard = 0; guard < 200; guard += 1) {
+      armies = getRiskArmies(state, lead, target.hp > 0 && state.units.includes(target) ? target : (armies.defenders.find((unit) => state.units.includes(unit)) || target), isAllied);
+      if (!armies.defenders.length || armies.attackDice < 1) break;
+      const attackRoll = rollDice(armies.attackDice, random);
+      const defendRoll = rollDice(armies.defendDice, random);
+      let aLoss = 0;
+      let dLoss = 0;
+      for (let i = 0; i < Math.min(attackRoll.length, defendRoll.length); i += 1) {
+        if (attackRoll[i] > defendRoll[i]) dLoss += 1; else aLoss += 1;
+      }
+      const remove = (pool, count) => pool.slice().sort((a, b) => troopValue(a) - troopValue(b)).slice(0, count).map((unit) => unit.id);
+      // The lead troop is the last of the attackers to fall.
+      const attackPool = armies.attackers.filter((unit) => unit.id !== lead.id).concat(armies.attackers.filter((unit) => unit.id === lead.id));
+      const dead = new Set(remove(attackPool.slice(0, attackPool.length), 0));
+      attackPool.slice().sort((a, b) => (a.id === lead.id) - (b.id === lead.id) || troopValue(a) - troopValue(b)).slice(0, aLoss).forEach((unit) => dead.add(unit.id));
+      remove(armies.defenders, dLoss).forEach((id) => dead.add(id));
+      state.units = state.units.filter((unit) => !dead.has(unit.id));
+      attackLost += aLoss;
+      defendLost += dLoss;
+      rounds.push({ attack: attackRoll, defend: defendRoll, attackLost: aLoss, defendLost: dLoss });
+      if (state.log) {
+        state.log.push('Battle for ' + name(to) + ': ' + who(owner) + ' rolled ' + attackRoll.join('-') + ', ' + who(defenderOwner) +
+          ' rolled ' + defendRoll.join('-') + ' (attacker lost ' + aLoss + ', defender lost ' + dLoss + ').');
+      }
+      if (mode === 'round') break;
+    }
+
+    const leadAlive = state.units.includes(lead);
+    const remainingDefenders = leadAlive
+      ? (state.units || []).filter((unit) => isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === to &&
+        isAllied(state, unit.owner, defenderOwner) && !isAllied(state, unit.owner, owner))
+      : armies.defenders.filter((unit) => state.units.includes(unit));
+    const won = remainingDefenders.length === 0;
+    let advanced = [];
+    let taken = [];
+    if (won) {
+      const army = (state.units || []).filter((unit) => unit.owner === owner && isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === from);
+      if (from !== to) {
+        // Everyone but one moves in, onto a square with no enemy on it.
+        const blocked = new Set((state.units || []).filter((unit) => !isAllied(state, unit.owner, owner) && unit.type !== 'mine')
+          .map((unit) => unit.row + ',' + unit.col));
+        const lookup = getCellTerritoryLookup(state);
+        const cells = (lookup.cellsById.get(to) || []).filter((cell) => !blocked.has(cell.row + ',' + cell.col));
+        const cell = cells.find((c) => c.row === target.row && c.col === target.col) || cells[0];
+        if (cell && army.length > 1) {
+          advanced = army.filter((unit) => unit.id !== army[army.length - 1].id);
+          if (advanced.indexOf(lead) < 0 && leadAlive) advanced = [lead].concat(advanced.slice(0, advanced.length - 1));
+          advanced.forEach((unit) => { unit.row = cell.row; unit.col = cell.col; });
+        }
+      } else {
+        advanced = army;
+      }
+      taken = applyTroopCaptures(state, advanced, isAllied, labelFor);
+    }
+    if (state.log) {
+      state.log.push(who(owner) + (won ? ' won the battle for ' : ' broke off the battle for ') + name(to) +
+        ' (lost ' + attackLost + ', destroyed ' + defendLost + ')' + (advanced.length && from !== to ? '; ' + advanced.length + ' moved in.' : '.'));
+    }
+    state.lastRiskBattle = {
+      seq: ((state.lastRiskBattle && state.lastRiskBattle.seq) || 0) + 1,
+      from, to, attacker: owner, defender: defenderOwner, rounds, won, attackLost, defendLost,
+      advanced: advanced.length && from !== to ? advanced.length : 0, taken: taken.length > 0,
+    };
+    return { won, rounds, attackLost, defendLost };
+  }
+
+  /* Chance an attacking army of a (troops that roll, plus the one that stays)
+     beats d defenders if it keeps rolling, and the troops it expects to lose. */
+  const ROUND_ODDS = (() => {
+    const table = {};
+    for (let a = 1; a <= 3; a += 1) {
+      for (let d = 1; d <= 2; d += 1) {
+        const outcomes = {};
+        let total = 0;
+        const recurse = (dice, rolls) => {
+          if (dice === 0) {
+            const att = rolls.slice(0, a).sort((x, y) => y - x);
+            const def = rolls.slice(a).sort((x, y) => y - x);
+            let aLoss = 0; let dLoss = 0;
+            for (let i = 0; i < Math.min(a, d); i += 1) { if (att[i] > def[i]) dLoss += 1; else aLoss += 1; }
+            const key = aLoss + ',' + dLoss;
+            outcomes[key] = (outcomes[key] || 0) + 1;
+            total += 1;
+            return;
+          }
+          for (let face = 1; face <= 6; face += 1) recurse(dice - 1, rolls.concat(face));
+        };
+        recurse(a + d, []);
+        table[a + 'v' + d] = Object.keys(outcomes).map((key) => {
+          const [aLoss, dLoss] = key.split(',').map(Number);
+          return { aLoss, dLoss, p: outcomes[key] / total };
+        });
+      }
+    }
+    return table;
+  })();
+
+  const oddsCache = new Map();
+  function getRiskOdds(attackingTroops, defenders) {
+    const key = attackingTroops + ':' + defenders;
+    if (oddsCache.has(key)) return oddsCache.get(key);
+    // State: a = troops able to roll (army minus the one that stays), d = defenders.
+    const memo = new Map();
+    const solve = (a, d) => {
+      if (d <= 0) return { win: 1, aLoss: 0, dLoss: 0 };
+      if (a <= 0) return { win: 0, aLoss: 0, dLoss: 0 };
+      const k = a + ',' + d;
+      if (memo.has(k)) return memo.get(k);
+      let win = 0; let aLoss = 0; let dLoss = 0;
+      ROUND_ODDS[Math.min(3, a) + 'v' + Math.min(2, d)].forEach((o) => {
+        const next = solve(a - o.aLoss, d - o.dLoss);
+        win += o.p * next.win;
+        aLoss += o.p * (o.aLoss + next.aLoss);
+        dLoss += o.p * (o.dLoss + next.dLoss);
+      });
+      const result = { win, aLoss, dLoss };
+      memo.set(k, result);
+      return result;
+    };
+    const result = solve(attackingTroops, defenders);
+    oddsCache.set(key, result);
+    return result;
+  }
+
   /* ---------- End-of-turn regroup (Risk's fortify) ---------- */
   function canFortifyThisTurn(state, player) {
     const record = state.players && state.players[player];
@@ -580,6 +770,11 @@
     grantContinentBonus,
     getReinforcementCells,
     getConquestWinner,
+    isRiskBattle,
+    getRiskArmies,
+    canRiskAttack,
+    resolveRiskBattle,
+    getRiskOdds,
     hasTerritoryAirSupport,
     AIR_SUPPORT_RANGE,
     getFortifyCells,

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyMove, applyResourcePhase, autoPlaceReinforcements, fortifyTroops, getValidMoves, isWorldMarineDropTile,
-  placeReinforcement, unitRules, updateWinner, worldMapRules,
+  placeReinforcement, unitRules, updateWinner, worldMapRules, canAttackTarget, resolveAttack,
 } from '../gameEngine';
 import type { Unit, GameState, UnitType } from '../../shared/types';
 
@@ -185,5 +185,73 @@ describe('World map Risk rules', () => {
     ship.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 2;
     const flown = applyMove(ship.units[0], na.row, na.col, ship);
     assert.equal(flown.islands.find((i: any) => i.territoryId === 'north_africa')!.owner, 2);
+  });
+
+  describe('Risk battles', () => {
+    const allied = (state: GameState, a: any, b: any) => a === b;
+    // Dice faces from a list: value 6 -> rng 0.99, value 1 -> rng 0.
+    const dice = (faces: number[]) => { let i = 0; return () => (faces[i++ % faces.length] - 1) / 6 + 0.01; };
+    const battle = (attackers: number, defenders: number) => {
+      const units: Unit[] = [];
+      for (let i = 0; i < attackers; i += 1) units.push(marine('a' + i, 1, 'brazil', i));
+      for (let i = 0; i < defenders; i += 1) units.push(marine('d' + i, 2, 'north_africa', i));
+      const state = makeWorldState(units);
+      state.islands.find((i: any) => i.territoryId === 'brazil')!.owner = 1;
+      state.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 2;
+      return state;
+    };
+    const count = (state: GameState, owner: number, id: string) =>
+      state.units.filter((u) => u.owner === owner && worldMap.getTerritoryAt(state, u.row, u.col) === id).length;
+
+    it('a lone troop cannot attack across a border', () => {
+      const state = battle(1, 1);
+      assert.equal(canAttackTarget(state.units[0], state.units[1], state), false);
+      const two = battle(2, 1);
+      assert.equal(canAttackTarget(two.units[0], two.units[2], two), true);
+    });
+
+    it('3 dice against 2, highest pairs, attacker wins and moves all but one in', () => {
+      const state = battle(4, 2);
+      // Attacker rolls 6-6-6, defender 1-1: defender loses 2.
+      const result = worldMap.resolveRiskBattle(state, 'a0', 'd0', 'blitz', allied, null, dice([6, 6, 6, 1, 1]));
+      assert.equal(result.won, true);
+      assert.equal(result.rounds.length, 1);
+      assert.deepEqual(result.rounds[0].attack, [6, 6, 6]);
+      assert.deepEqual(result.rounds[0].defend, [1, 1]);
+      assert.equal(count(state, 2, 'north_africa'), 0);
+      assert.equal(count(state, 1, 'north_africa'), 3);
+      assert.equal(count(state, 1, 'brazil'), 1);
+      assert.equal(state.islands.find((i: any) => i.territoryId === 'north_africa')!.owner, 1);
+    });
+
+    it('ties go to the defender; blitz stops when only one troop is left at home', () => {
+      const state = battle(4, 2);
+      const result = worldMap.resolveRiskBattle(state, 'a0', 'd0', 'blitz', allied, null, dice([3]));
+      assert.equal(result.won, false);
+      assert.equal(count(state, 1, 'brazil'), 1, 'the troop at home survives');
+      assert.equal(count(state, 2, 'north_africa'), 2, 'defenders untouched');
+      assert.equal(result.attackLost, 3);
+    });
+
+    it('roll once fights a single round', () => {
+      const state = battle(4, 3);
+      const result = worldMap.resolveRiskBattle(state, 'a0', 'd0', 'round', allied, null, dice([6, 2, 2, 5, 1]));
+      // 6-2-2 vs 5-1: 6>5 defender loses, 2>1 defender loses.
+      assert.equal(result.rounds.length, 1);
+      assert.equal(result.defendLost, 2);
+      assert.equal(result.attackLost, 0);
+      assert.equal(count(state, 2, 'north_africa'), 1);
+    });
+
+    it('goes through the engine attack, and aircraft against troops still use normal dice', () => {
+      const state = battle(3, 1);
+      const next = resolveAttack(['a0'], 'd0', state, 'risk_blitz');
+      assert.ok(next.lastRiskBattle, 'troop battle recorded');
+      const plane = makeUnit({ id: 'p', type: 'plane', owner: 1, ...cellOf('brazil', 2) });
+      const air = battle(2, 1);
+      air.units.push(plane);
+      const shot = resolveAttack(['p'], 'd0', air);
+      assert.equal(shot.lastRiskBattle, undefined, 'plane attack is not a Risk battle');
+    });
   });
 });

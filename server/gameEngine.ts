@@ -57,6 +57,9 @@ export const worldMapRules = require('../shared/world-map.js') as {
   getReinforcementCells: (state: GameState, player: PlayerNumber, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
   getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
   applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
+  isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
+  canRiskAttack: (state: GameState, attacker: Unit, target: Unit, isAllied: AlliedFn) => boolean;
+  resolveRiskBattle: (state: GameState, attackerId: string, targetId: string, mode: string, isAllied: AlliedFn) => { error?: string };
 };
 
 /** World map: a bought Marine may go on any square of a territory you hold. */
@@ -2128,6 +2131,10 @@ export function canAttackTarget(attacker: Unit, target: Unit, state: GameState):
   if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
     return false;
   }
+  // World map troop battles follow Risk: you need an army to attack from (one stays).
+  if (worldMapRules.isRiskBattle(attacker, target, state) && !worldMapRules.canRiskAttack(state, attacker, target, areOwnersAllied)) {
+    return false;
+  }
   return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
 }
 
@@ -3291,6 +3298,17 @@ export function resolveAttack(
   const target = nextState.units.find((u) => u.id === targetId);
 
   if (attackers.length === 0 || !target || nextState.winner) {
+    return nextState;
+  }
+
+  // World map: troops against troops fight a Risk battle (3 attack dice vs 2, ties to the defender).
+  if (worldMapRules.isRiskBattle(attackers[0], target, nextState)) {
+    const result = worldMapRules.resolveRiskBattle(nextState, attackers[0].id, target.id, attackMode === 'risk_round' ? 'round' : 'blitz', areOwnersAllied);
+    if (result.error) {
+      nextState.log.push(result.error);
+      return nextState;
+    }
+    updateWinner(nextState);
     return nextState;
   }
 

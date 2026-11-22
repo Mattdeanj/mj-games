@@ -681,6 +681,10 @@ function canTargetUnit(attacker, target, state = currentGameState) {
   }
 
 function canAttackTarget(attacker, target, state) {
+    // World map troop battles follow Risk: you need an army to attack from (one stays).
+    if (WorldMap.isRiskBattle(attacker, target, state) && !WorldMap.canRiskAttack(state, attacker, target, areOwnersAllied)) {
+      return false;
+    }
     return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
   }
 

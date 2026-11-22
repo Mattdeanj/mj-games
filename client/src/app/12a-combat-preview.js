@@ -53,6 +53,8 @@ function isSpecialAttackPendingFor(unit) {
  */
 function canUnitJoinVolley(unit, target, state) {
   return Boolean(unit && target) &&
+    // World map troops fight troops in Risk battles, not in gun volleys.
+    !WorldMap.isRiskBattle(unit, target, state) &&
     isOwnUnit(unit) &&
     unit.hp > 0 &&
     getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id);
@@ -95,6 +97,8 @@ function getVolleyCandidates(state, target) {
     const rammers = getRammersFor(state, target);
     if (rammers.length) return rammers;
   }
+  const riskLead = getRiskCardLead(state, target);
+  if (riskLead) return [riskLead];
   const selectedUnit = getSelectedUnit(state);
   const convoy = getSelectedConvoyUnits(state);
   const weapon = getActiveSalvoWeapon(state, target);
@@ -409,6 +413,8 @@ function showCombatPreview(target, options = {}) {
     if (volleyWeaponMode === 'ram' && rammers.length) return showRamPreview(target, rammers, state);
     if (volleyWeaponMode === 'ram') volleyWeaponMode = null;
   }
+  const riskLead = getRiskCardLead(state, target);
+  if (riskLead) return showRiskPreview(target, riskLead, options);
   const plan = getVolleyPlan(state, target);
   if (!plan.outcome && options.confirm && getRammersFor(state, target).length) {
     // Nothing can shoot it, but something can ram it.
@@ -721,6 +727,12 @@ function waitForVolleyStep(previousState, timeoutMs) {
 async function fireVolley(target) {
   const state = currentGameState;
   if (!state || volleyInFlight) return;
+  const riskLead = getRiskCardLead(state, target);
+  if (riskLead) {
+    // Tapping the target again on a battle card blitzes.
+    executeRiskAttack(target, riskLead, 'risk_blitz');
+    return;
+  }
   const plan = getVolleyPlan(state, target);
   armedAttackTargetId = null;
   hideCombatPreview();

@@ -110,6 +110,7 @@ export interface Island {
 }
 
 export interface GameState {
+  lastRiskBattle?: { seq: number; from: string; to: string; attacker: number; defender: number; rounds: Array<{ attack: number[]; defend: number[]; attackLost: number; defendLost: number }>; won: boolean; attackLost: number; defendLost: number; advanced: number; taken: boolean };
   /** Ship names already given out this game (never reused). */
   usedShipNames?: string[];
   /** Turn key (turn:activePlayer) of each player's last ram. */
