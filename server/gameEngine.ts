@@ -58,6 +58,7 @@ export const worldMapRules = require('../shared/world-map.js') as {
   getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
   applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
   isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
+  isFootTroop: (unit: Unit) => boolean;
   consolidateTroops: (state: GameState, isAllied: AlliedFn) => GameState;
   canRiskAttack: (state: GameState, attacker: Unit, target: Unit, isAllied: AlliedFn) => boolean;
   resolveRiskBattle: (state: GameState, attackerId: string, targetId: string, mode: string, isAllied: AlliedFn) => { error?: string };
@@ -2141,6 +2142,10 @@ export function canAttackTarget(attacker: Unit, target: Unit, state: GameState):
   if (worldMapRules.isRiskBattle(attacker, target, state) && !worldMapRules.canRiskAttack(state, attacker, target, areOwnersAllied)) {
     return false;
   }
+  // World map: docks change hands with the land; only aircraft and ships can destroy one.
+  if (target.type === 'dock' && worldMapRules.isWorldState(state) && worldMapRules.isFootTroop(attacker)) {
+    return false;
+  }
   return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
 }
 
@@ -3156,7 +3161,11 @@ function removeDestroyedUnits(state: GameState): void {
       return;
     }
 
-    if (unit.type === 'dock') {
+    if (unit.type === 'dock' && worldMapRules.isWorldState(state)) {
+      // World map: the income stops, but the land stays with whoever holds it.
+      island.hasDock = false;
+      island.storedResources = 0;
+    } else if (unit.type === 'dock') {
       island.hasDock = false;
       island.hasTower = false;
       island.owner = null;

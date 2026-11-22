@@ -37,7 +37,8 @@ function getCpuWorldPlan(state, player) {
     if (WorldMap.isFootTroop(unit)) {
       const map = unit.owner === player ? mineIn : isEnemy(unit.owner) ? enemyIn : null;
       if (map) map.set(territoryId, (map.get(territoryId) || 0) + 1);
-    } else if (isEnemy(unit.owner)) {
+    } else if (isEnemy(unit.owner) && unit.type !== 'dock') {
+      // Docks don't stop troops: they come with the land.
       enemyStructuresIn.set(territoryId, (enemyStructuresIn.get(territoryId) || 0) + 1);
     }
   });
@@ -99,6 +100,7 @@ function getCpuWorldPlan(state, player) {
       if (isEnemy(island.owner) && entry.enemy === entry.all) value += 70 + bonus * 12;
     }
     if (isEnemy(island.owner)) value += 15;
+    if (island.hasDock && !isMine(island.owner)) value += 30; // its dock's income comes with it
     return value;
   };
 

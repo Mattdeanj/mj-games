@@ -685,6 +685,10 @@ function canAttackTarget(attacker, target, state) {
     if (WorldMap.isRiskBattle(attacker, target, state) && !WorldMap.canRiskAttack(state, attacker, target, areOwnersAllied)) {
       return false;
     }
+    // World map: docks change hands with the land; only aircraft and ships can destroy one.
+    if (target.type === 'dock' && WorldMap.isWorldState(state) && WorldMap.isFootTroop(attacker)) {
+      return false;
+    }
     return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
   }
 

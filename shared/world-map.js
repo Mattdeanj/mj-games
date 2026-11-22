@@ -283,6 +283,8 @@
     if (!lookup) return false;
     return (state.units || []).some((unit) =>
       unit.type !== 'mine' &&
+      // A dock doesn't defend its territory: whoever takes the land takes the dock.
+      unit.type !== 'dock' &&
       !unit.transportedByUnitId &&
       !unit.dockedOnCarrierId &&
       !(groundOnly && unit.isAircraft) &&
@@ -309,7 +311,11 @@
       if (territoryHasEnemy(state, territoryId, unit.owner, isAllied)) return;
       const previousOwner = island.owner;
       island.owner = unit.owner;
-      island.hasDock = false;
+      // The territory's dock (and its income) changes hands with the land.
+      const docks = (state.units || []).filter((candidate) => candidate.type === 'dock' && candidate.hp > 0 &&
+        getTerritoryAt(state, candidate.row, candidate.col) === territoryId);
+      docks.forEach((dock) => { dock.owner = unit.owner; });
+      island.hasDock = docks.length > 0;
       const raided = island.storedResources || 0;
       island.storedResources = 0;
       if (raided && state.players && state.players[unit.owner]) state.players[unit.owner].bank += raided;
@@ -331,7 +337,7 @@
       taken.push({ territoryId, previousOwner, player: unit.owner, raided, keepAttacking: fresh });
       if (state.log) {
         const who = labelFor ? labelFor(unit.owner) : 'Player ' + unit.owner;
-        state.log.push(who + "'s troops took " + (island.territoryName || territoryId) + (raided ? ' and seized ' + raided + ' stored resources' : '') +
+        state.log.push(who + "'s troops took " + (island.territoryName || territoryId) + (docks.length ? ' and its dock' : '') + (raided ? ' and seized ' + raided + ' stored resources' : '') +
           (fresh.length ? ' and can keep attacking.' : '.'));
       }
     });

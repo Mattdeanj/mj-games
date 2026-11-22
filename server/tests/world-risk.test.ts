@@ -323,4 +323,25 @@ describe('World map Risk rules', () => {
       assert.ok(withSeal > plain, 'a SEAL makes the army stronger');
     });
   });
+
+  it('taking a territory takes its dock and income; only aircraft and ships can destroy it', () => {
+    const na = cellOf('north_africa');
+    const dock = makeUnit({ id: 'dk', type: 'dock', owner: 2, row: na.row, col: na.col });
+    const state = makeWorldState([marine('a', 1, 'brazil'), marine('b', 1, 'brazil', 1), dock]);
+    const island = state.islands.find((i: any) => i.territoryId === 'north_africa')!;
+    island.owner = 2;
+    island.hasDock = true;
+    island.row = na.row;
+    island.col = na.col;
+    assert.equal(canAttackTarget(state.units[0], dock, state), false, 'troops cannot attack a dock');
+    const into = cellOf('north_africa', 1);
+    const next = applyMove(state.units[0], into.row, into.col, state);
+    const taken = next.islands.find((i: any) => i.territoryId === 'north_africa')!;
+    assert.equal(taken.owner, 1, 'the dock did not stop the capture');
+    assert.equal(taken.hasDock, true);
+    assert.equal(next.units.find((u) => u.id === 'dk')!.owner, 1, 'the dock changed hands');
+    const income = applyResourcePhase(next, 1);
+    assert.ok((income.islands.find((i: any) => i.territoryId === 'north_africa')!.storedResources || 0) > 0 ||
+      income.players[1].bank > next.players[1].bank, 'the new owner earns from it');
+  });
 });

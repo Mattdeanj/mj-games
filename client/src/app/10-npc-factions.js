@@ -311,7 +311,11 @@ function removeDestroyedUnits(state) {
         return;
       }
 
-      if (unit.type === 'dock') {
+      if (unit.type === 'dock' && WorldMap.isWorldState(state)) {
+        // World map: the income stops, but the land stays with whoever holds it.
+        island.hasDock = false;
+        island.storedResources = 0;
+      } else if (unit.type === 'dock') {
         island.hasDock = false;
         island.hasTower = false;
         island.owner = null;

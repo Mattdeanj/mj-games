@@ -15655,6 +15655,10 @@
           if (WorldMap.isRiskBattle(attacker, target, state) && !WorldMap.canRiskAttack(state, attacker, target, areOwnersAllied)) {
             return false;
           }
+          // World map: docks change hands with the land; only aircraft and ships can destroy one.
+          if (target.type === 'dock' && WorldMap.isWorldState(state) && WorldMap.isFootTroop(attacker)) {
+            return false;
+          }
           return canTargetUnit(attacker, target, state) && !isDockProtectedByTower(target, state);
         }
 
@@ -16083,7 +16087,11 @@
               return;
             }
 
-            if (unit.type === 'dock') {
+            if (unit.type === 'dock' && WorldMap.isWorldState(state)) {
+              // World map: the income stops, but the land stays with whoever holds it.
+              island.hasDock = false;
+              island.storedResources = 0;
+            } else if (unit.type === 'dock') {
               island.hasDock = false;
               island.hasTower = false;
               island.owner = null;
@@ -26189,7 +26197,8 @@
           if (WorldMap.isFootTroop(unit)) {
             const map = unit.owner === player ? mineIn : isEnemy(unit.owner) ? enemyIn : null;
             if (map) map.set(territoryId, (map.get(territoryId) || 0) + 1);
-          } else if (isEnemy(unit.owner)) {
+          } else if (isEnemy(unit.owner) && unit.type !== 'dock') {
+            // Docks don't stop troops: they come with the land.
             enemyStructuresIn.set(territoryId, (enemyStructuresIn.get(territoryId) || 0) + 1);
           }
         });
@@ -26251,6 +26260,7 @@
             if (isEnemy(island.owner) && entry.enemy === entry.all) value += 70 + bonus * 12;
           }
           if (isEnemy(island.owner)) value += 15;
+          if (island.hasDock && !isMine(island.owner)) value += 30; // its dock's income comes with it
           return value;
         };
 
