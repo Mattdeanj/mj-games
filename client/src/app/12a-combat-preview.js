@@ -123,7 +123,7 @@ function getVolleyCandidates(state, target) {
 
 function canGroupDrawReturnFire(group, target, state) {
   const primary = group[0];
-  return isOrthogonallyAdjacent(primary, target) && canUnitCounterattackAgainst(target, primary, state);
+  return isInCounterReach(primary, target, state) && canUnitCounterattackAgainst(target, primary, state);
 }
 
 /**

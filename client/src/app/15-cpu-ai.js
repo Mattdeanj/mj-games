@@ -1578,7 +1578,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       }
     }
 
-    if (isOrthogonallyAdjacent(attacker, target) && canUnitCounterattackAgainst(target, attacker, state) && attacker.hp === 1) {
+    if (isInCounterReach(attacker, target, state) && canUnitCounterattackAgainst(target, attacker, state) && attacker.hp === 1) {
       score -= 30 + getCpuUnitValue(attacker) * 0.25;
     }
 

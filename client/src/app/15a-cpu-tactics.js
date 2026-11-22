@@ -80,7 +80,7 @@ function getCpuAttackOdds(attacker, target, state) {
     expected += probability * Math.min(damage, target.hp);
     if (!flares && damage >= target.hp) killChance += probability;
   });
-  const exposed = isOrthogonallyAdjacent(attacker, target) && canUnitCounterattackAgainst(target, attacker, state);
+  const exposed = isInCounterReach(attacker, target, state) && canUnitCounterattackAgainst(target, attacker, state);
   const counterChance = exposed ? (1 - killChance) * (1 - getCounterattackHitChance(target, state)) : 0;
   return { dice, pHit, expected, killChance, escortSoaks, exposed, counterChance };
 }
@@ -123,7 +123,7 @@ function getCpuAttackTacticsBonus(state, attacker, target, difficulty) {
     const lethal = attacker.hp <= 1;
     bonus -= odds.counterChance * (attackerValue * (lethal ? 0.9 : 0.3) + 20);
     const safeShooterAvailable = followUps.some((unit) =>
-      !(isOrthogonallyAdjacent(unit, target) && canUnitCounterattackAgainst(target, unit, state)));
+      !(isInCounterReach(unit, target, state) && canUnitCounterattackAgainst(target, unit, state)));
     if (safeShooterAvailable && odds.killChance < 0.95) {
       bonus -= 45;
     }

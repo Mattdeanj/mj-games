@@ -3479,12 +3479,14 @@ export function resolveAttack(
   }
 
   const survivingTarget = nextState.units.find((u) => u.id === targetId);
+  // World map: troops also hit back at anything striking them from their own
+  // or a bordering territory (aircraft reach a territory away there).
   const canCounterattack = isOrthogonallyAdjacent(
     primaryAttacker.row,
     primaryAttacker.col,
     target.row,
     target.col,
-  );
+  ) || worldMapRules.getTerritoryAttackRange(target, primaryAttacker, nextState) !== null;
   const noCounterattack =
     !survivingTarget ||
     primaryTargetInfected ||

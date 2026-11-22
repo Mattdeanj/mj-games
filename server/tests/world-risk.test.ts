@@ -391,4 +391,20 @@ describe('World map Risk rules', () => {
     const troops = makeWorldState([marine('a', 1, 'brazil'), makeUnit({ id: 'ep', type: 'plane', owner: 2, ...cellOf('venezuela') })]);
     assert.ok(canAttackTarget(troops.units[0], troops.units[1], troops), 'troops shoot at a plane over a bordering territory');
   });
+  it('troops counterattack a plane striking them from a bordering territory', () => {
+    const v = cellOf('venezuela');
+    const state = makeWorldState([makeUnit({ id: 'p', type: 'plane', owner: 1, row: v.row, col: v.col }), marine('e', 2, 'central_america')]);
+    state.islands.find((i: any) => i.territoryId === 'venezuela')!.owner = 1;
+    const realRandom = Math.random;
+    try {
+      // Attack misses (low roll), counterattack hits (high roll).
+      const rolls = [0.01, 0.99];
+      Math.random = () => rolls.shift() ?? 0.99;
+      const next = resolveAttack(['p'], 'e', state);
+      assert.ok(next.log.some((line) => /Counterattack roll/.test(line)), 'a counterattack was rolled');
+      assert.ok(!next.log.some((line) => /attacker out of range/.test(line)));
+    } finally {
+      Math.random = realRandom;
+    }
+  });
 });

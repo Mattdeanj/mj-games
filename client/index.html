@@ -16007,6 +16007,12 @@
         return true;
       }
 
+      /** Can the defender hit back? Next door on the grid, or (world map) from its own or a bordering territory. */
+      function isInCounterReach(attacker, defender, state = currentGameState) {
+        return isOrthogonallyAdjacent(attacker, defender) ||
+          Boolean(state && WorldMap.getTerritoryAttackRange(defender, attacker, state) !== null);
+      }
+
       function isOrthogonallyAdjacent(unitA, unitB) {
         return Math.abs(unitA.row - unitB.row) + Math.abs(unitA.col - unitB.col) === 1;
       }
@@ -18236,7 +18242,7 @@
 
       function canGroupDrawReturnFire(group, target, state) {
         const primary = group[0];
-        return isOrthogonallyAdjacent(primary, target) && canUnitCounterattackAgainst(target, primary, state);
+        return isInCounterReach(primary, target, state) && canUnitCounterattackAgainst(target, primary, state);
       }
 
       /**
@@ -22133,7 +22139,7 @@
         }
 
         const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
-        const canCounterattack = isOrthogonallyAdjacent(primaryAttacker, target);
+        const canCounterattack = isInCounterReach(primaryAttacker, target, nextState);
         const noCounterattack =
           !survivingTarget ||
           primaryTargetInfected ||
@@ -25327,7 +25333,7 @@
             }
           }
 
-          if (isOrthogonallyAdjacent(attacker, target) && canUnitCounterattackAgainst(target, attacker, state) && attacker.hp === 1) {
+          if (isInCounterReach(attacker, target, state) && canUnitCounterattackAgainst(target, attacker, state) && attacker.hp === 1) {
             score -= 30 + getCpuUnitValue(attacker) * 0.25;
           }
 
@@ -26286,7 +26292,7 @@
           expected += probability * Math.min(damage, target.hp);
           if (!flares && damage >= target.hp) killChance += probability;
         });
-        const exposed = isOrthogonallyAdjacent(attacker, target) && canUnitCounterattackAgainst(target, attacker, state);
+        const exposed = isInCounterReach(attacker, target, state) && canUnitCounterattackAgainst(target, attacker, state);
         const counterChance = exposed ? (1 - killChance) * (1 - getCounterattackHitChance(target, state)) : 0;
         return { dice, pHit, expected, killChance, escortSoaks, exposed, counterChance };
       }
@@ -26329,7 +26335,7 @@
           const lethal = attacker.hp <= 1;
           bonus -= odds.counterChance * (attackerValue * (lethal ? 0.9 : 0.3) + 20);
           const safeShooterAvailable = followUps.some((unit) =>
-            !(isOrthogonallyAdjacent(unit, target) && canUnitCounterattackAgainst(target, unit, state)));
+            !(isInCounterReach(unit, target, state) && canUnitCounterattackAgainst(target, unit, state)));
           if (safeShooterAvailable && odds.killChance < 0.95) {
             bonus -= 45;
           }

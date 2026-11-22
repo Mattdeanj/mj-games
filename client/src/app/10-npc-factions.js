@@ -183,6 +183,12 @@ function canUnitCounterattackAgainst(defender, attacker, state = currentGameStat
   return true;
 }
 
+/** Can the defender hit back? Next door on the grid, or (world map) from its own or a bordering territory. */
+function isInCounterReach(attacker, defender, state = currentGameState) {
+  return isOrthogonallyAdjacent(attacker, defender) ||
+    Boolean(state && WorldMap.getTerritoryAttackRange(defender, attacker, state) !== null);
+}
+
 function isOrthogonallyAdjacent(unitA, unitB) {
   return Math.abs(unitA.row - unitB.row) + Math.abs(unitA.col - unitB.col) === 1;
 }

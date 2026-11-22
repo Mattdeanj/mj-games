@@ -518,7 +518,7 @@ function resolveAttackOnState(state, payload, options = {}) {
   }
 
   const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
-  const canCounterattack = isOrthogonallyAdjacent(primaryAttacker, target);
+  const canCounterattack = isInCounterReach(primaryAttacker, target, nextState);
   const noCounterattack =
     !survivingTarget ||
     primaryTargetInfected ||
