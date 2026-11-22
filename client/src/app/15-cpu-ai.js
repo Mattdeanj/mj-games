@@ -6,6 +6,10 @@ function clearCpuTurnTimer() {
 }
 
 function getCpuPhaseActionLimit(state) {
+  // The world map has armies to march and Marines to raise: allow more per phase.
+  if (state && WorldMap.isWorldState(state)) {
+    return state.phase === 'build' ? 10 : 28;
+  }
   return state?.phase === 'build' ? 4 : 14;
 }
 
@@ -230,14 +234,30 @@ function isCpuHarborTownFriendlyPlayer(state, player) {
   return (state.gauntletFriendlyPlayers || [1]).some((friendlyPlayer) => areOwnersAllied(state, friendlyPlayer, player));
 }
 
+// How many enemy units can hit something on each tile. Worked out once per
+// state and player (it was redone for every candidate move, which dominated
+// CPU thinking time on crowded boards).
+const cpuThreatCountCache = new WeakMap();
 function getCpuEnemyThreatCountAtTile(state, player, row, col) {
-  return state.units.filter((unit) => {
-    if (areOwnersAllied(state, unit.owner, player) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
-      return false;
-    }
-
-    return getAttackableTargets(unit, state).some((target) => target.row === row && target.col === col);
-  }).length;
+  let byPlayer = cpuThreatCountCache.get(state);
+  if (!byPlayer) {
+    byPlayer = new Map();
+    cpuThreatCountCache.set(state, byPlayer);
+  }
+  let counts = byPlayer.get(player);
+  if (!counts || counts.unitCount !== state.units.length) {
+    counts = new Map();
+    counts.unitCount = state.units.length;
+    state.units.forEach((unit) => {
+      if (areOwnersAllied(state, unit.owner, player) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
+        return;
+      }
+      const tiles = new Set(getAttackableTargets(unit, state).map((target) => `${target.row},${target.col}`));
+      tiles.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
+    });
+    byPlayer.set(player, counts);
+  }
+  return counts.get(`${row},${col}`) || 0;
 }
 
 function getCpuBestCarrierTarget(state, player) {
@@ -2021,7 +2041,11 @@ function executeCpuAction(action) {
         liveSocket.emit('capture_island', { islandRow: action.islandRow, islandCol: action.islandCol });
         return;
       case 'build_unit':
-        liveSocket.emit('build_unit', { unitType: action.unitType });
+        // The server needs to know where: the shipyard, or (world map) a territory for Marines.
+        liveSocket.emit('build_unit', { unitType: action.unitType, atRow: action.row, atCol: action.col });
+        return;
+      case 'fortify':
+        liveSocket.emit('fortify', { unitIds: action.unitIds, row: action.toRow, col: action.toCol });
         return;
       case 'build_structure':
         liveSocket.emit('build_structure', {
@@ -2095,7 +2119,11 @@ function executeCpuAction(action) {
       applyLocalCaptureIsland(action.islandRow, action.islandCol);
       return;
     case 'build_unit':
-      applyLocalBuildUnit(action.unitType);
+      if (action.worldDrop) {
+        applyLocalBuildUnit(action.unitType, action.row, action.col);
+      } else {
+        applyLocalBuildUnit(action.unitType);
+      }
       return;
     case 'build_structure':
       applyLocalBuildStructure(action.structureType, action.islandRow, action.islandCol);
@@ -2132,6 +2160,9 @@ function executeCpuAction(action) {
       return;
     case 'place_mine':
       applyLocalPlaceMine(action.actorId, action.row, action.col);
+      return;
+    case 'fortify':
+      applyLocalFortify(action.unitIds, action.toRow, action.toCol);
       return;
     case 'end_phase':
     case 'end_turn':

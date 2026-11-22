@@ -377,12 +377,30 @@
     const isFrontier = (island) => (RISK_LINKS[island.territoryId] || []).some((other) => ownerOf.get(other) !== player);
     const frontier = held.filter(isFrontier);
     const targets = frontier.length ? frontier : held;
+    // Troops on each territory: ours, and enemies that could strike.
+    const mine = new Map();
+    const enemy = new Map();
+    (state.units || []).forEach((unit) => {
+      if (!isFootTroop(unit) || unit.transportedByUnitId) return;
+      const id = lookup.byKey.get(unit.row + ',' + unit.col);
+      if (!id) return;
+      if (unit.owner === player) mine.set(id, (mine.get(id) || 0) + 1);
+      else if (!isAllied(state, unit.owner, player)) enemy.set(id, (enemy.get(id) || 0) + 1);
+    });
+    const threatOf = (id) => (enemy.get(id) || 0) + (RISK_LINKS[id] || []).reduce((sum, next) => sum + (enemy.get(next) || 0), 0);
+    const openNeighbours = (id) => (RISK_LINKS[id] || []).filter((next) => ownerOf.get(next) !== player).length;
     const out = [];
     for (let i = 0; i < count; i += 1) {
-      const island = targets[i % targets.length];
+      // Each Marine goes where the border is thinnest against what faces it.
+      const island = targets.slice().sort((a, b) =>
+        ((threatOf(b.territoryId) + 1 - (mine.get(b.territoryId) || 0)) * 10 + openNeighbours(b.territoryId)) -
+        ((threatOf(a.territoryId) + 1 - (mine.get(a.territoryId) || 0)) * 10 + openNeighbours(a.territoryId)))[0];
       const cells = lookup.cellsById.get(island.territoryId) || [];
       const cell = cells.find((c) => c.row === island.row && c.col === island.col) || cells[0];
-      if (cell) out.push({ row: cell.row, col: cell.col });
+      if (cell) {
+        out.push({ row: cell.row, col: cell.col });
+        mine.set(island.territoryId, (mine.get(island.territoryId) || 0) + 1);
+      }
     }
     return out;
   }

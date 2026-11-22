@@ -76,11 +76,22 @@ function getLocalTeamAssignmentsForSettings(settings = gameSetupSettings) {
   }, {});
 }
 
+// Called thousands of times per CPU decision: cache per players record (a new
+// record comes with every cloned state). Callers get their own copy.
+const playerNumbersCache = new WeakMap();
 function getPlayerNumbersFromState(state) {
-  return Object.keys(state?.players || {})
-    .map((key) => Number(key))
-    .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4)
-    .sort((a, b) => a - b);
+  const players = state?.players;
+  if (!players) return [];
+  let cached = playerNumbersCache.get(players);
+  if (!cached || cached.keyCount !== Object.keys(players).length) {
+    const list = Object.keys(players)
+      .map((key) => Number(key))
+      .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4)
+      .sort((a, b) => a - b);
+    cached = { list, keyCount: Object.keys(players).length };
+    playerNumbersCache.set(players, cached);
+  }
+  return cached.list.slice();
 }
 
 function getTeamIdForOwner(state, owner) {
@@ -104,6 +115,7 @@ function areOwnersAllied(state, ownerA, ownerB) {
   return getTeamIdForOwner(state, ownerA) === getTeamIdForOwner(state, ownerB);
 }
 
+const teamMembersCache = new WeakMap();
 function getTeamMembersForOwner(state, owner) {
   if (!isHumanPlayerOwner(owner)) {
     return [];
@@ -115,8 +127,16 @@ function getTeamMembersForOwner(state, owner) {
       ownerIsZombie ? zombiePlayers.includes(playerNumber) : !zombiePlayers.includes(playerNumber)
     );
   }
-  const teamId = getTeamIdForOwner(state, owner);
-  return getPlayerNumbersFromState(state).filter((playerNumber) => getTeamIdForOwner(state, playerNumber) === teamId);
+  let byOwner = teamMembersCache.get(state);
+  if (!byOwner || byOwner.teams !== state.teams) {
+    byOwner = { teams: state.teams, members: new Map() };
+    teamMembersCache.set(state, byOwner);
+  }
+  if (!byOwner.members.has(owner)) {
+    const teamId = getTeamIdForOwner(state, owner);
+    byOwner.members.set(owner, getPlayerNumbersFromState(state).filter((playerNumber) => getTeamIdForOwner(state, playerNumber) === teamId));
+  }
+  return byOwner.members.get(owner).slice();
 }
 
 function isFogWeather(state) {
