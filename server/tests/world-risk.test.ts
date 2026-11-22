@@ -407,4 +407,28 @@ describe('World map Risk rules', () => {
       Math.random = realRandom;
     }
   });
+  it('a comrade avenges a troop killed by aircraft; stealth aircraft without a drone are spared', () => {
+    const v = cellOf('venezuela');
+    const setup = (type: any) => {
+      const state = makeWorldState([makeUnit({ id: 'p', type, owner: 1, row: v.row, col: v.col }), marine('e1', 2, 'central_america'), marine('e2', 2, 'central_america')]);
+      state.islands.find((i: any) => i.territoryId === 'venezuela')!.owner = 1;
+      return state;
+    };
+    const realRandom = Math.random;
+    try {
+      Math.random = () => 0.99; // every roll hits
+      const next = resolveAttack(['p'], 'e1', setup('plane'));
+      assert.ok(!next.units.some((u) => u.id === 'e1'), 'the Marine fell');
+      assert.ok(next.log.some((line) => /avenge the fallen/.test(line)), 'its comrade fired back');
+      assert.ok(!next.units.some((u) => u.id === 'p'), 'and shot the plane down');
+      const stealth = resolveAttack(['p'], 'e1', setup('f35'));
+      assert.ok(!stealth.log.some((line) => /avenge the fallen|Counterattack roll/.test(line)), 'stealth: no counterattack');
+      // Alone: nobody left to avenge.
+      const alone = makeWorldState([makeUnit({ id: 'p', type: 'plane', owner: 1, row: v.row, col: v.col }), marine('e1', 2, 'central_america')]);
+      const lone = resolveAttack(['p'], 'e1', alone);
+      assert.ok(lone.units.some((u) => u.id === 'p'), 'no comrades, no counterattack');
+    } finally {
+      Math.random = realRandom;
+    }
+  });
 });

@@ -518,11 +518,15 @@ function resolveAttackOnState(state, payload, options = {}) {
   }
 
   const survivingTarget = nextState.units.find((unit) => unit.id === payload.targetId);
-  const canCounterattack = isInCounterReach(primaryAttacker, target, nextState);
+  // World map: if aircraft killed a troop, a comrade in that territory avenges it.
+  const avenger = survivingTarget ? null : WorldMap.findAvenger(nextState, primaryAttacker, target, areOwnersAllied,
+    (unit, attacker) => getCounterattackDice(unit) > 0 && canUnitCounterattackAgainst(unit, attacker, nextState));
+  const counterUnit = survivingTarget ? target : avenger;
+  const canCounterattack = Boolean(avenger) || isInCounterReach(primaryAttacker, target, nextState);
   const noCounterattack =
-    !survivingTarget ||
+    !counterUnit ||
     primaryTargetInfected ||
-    !canUnitCounterattackAgainst(target, primaryAttacker, nextState) ||
+    !canUnitCounterattackAgainst(counterUnit, primaryAttacker, nextState) ||
     !canCounterattack;
 
   if (noCounterattack) {
@@ -536,8 +540,11 @@ function resolveAttackOnState(state, payload, options = {}) {
       nextState.log.push('Counterattack: defender destroyed.');
     }
   } else {
+    if (avenger) {
+      nextState.log.push(`Counterattack: a ${avenger.type === 'marine_raider' ? 'Raider' : 'Marine'} in the same territory fires back to avenge the fallen.`);
+    }
     const counterRoll = Math.random();
-    const counterHit = counterRoll >= getCounterattackHitChance(target, nextState);
+    const counterHit = counterRoll >= getCounterattackHitChance(counterUnit, nextState);
     const updatedPrimaryAttacker = nextState.units.find((unit) => unit.id === primaryAttacker.id);
 
     nextState.log.push(
@@ -547,12 +554,12 @@ function resolveAttackOnState(state, payload, options = {}) {
     if (counterHit && updatedPrimaryAttacker) {
       if (consumeAircraftFlareIfNeeded(nextState, updatedPrimaryAttacker, 1)) {
         nextState.log.push(
-          `Counterattack: Player ${target.owner} ${target.type} forced Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} to burn flares.`,
+          `Counterattack: Player ${counterUnit.owner} ${counterUnit.type} forced Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} to burn flares.`,
         );
       } else {
         updatedPrimaryAttacker.hp -= 1;
         nextState.log.push(
-          `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
+          `Counterattack: Player ${counterUnit.owner} ${counterUnit.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
         );
 
         if (updatedPrimaryAttacker.hp <= 0) {

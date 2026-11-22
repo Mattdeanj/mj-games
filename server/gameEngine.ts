@@ -57,6 +57,7 @@ export const worldMapRules = require('../shared/world-map.js') as {
   getReinforcementCells: (state: GameState, player: PlayerNumber, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
   getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
   applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
+  findAvenger: (state: GameState, attacker: Unit, fallen: Unit, isAllied: AlliedFn, canCounter: (unit: Unit, attacker: Unit) => boolean) => Unit | null;
   isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
   isFootTroop: (unit: Unit) => boolean;
   consolidateTroops: (state: GameState, isAllied: AlliedFn) => GameState;
@@ -3479,18 +3480,22 @@ export function resolveAttack(
   }
 
   const survivingTarget = nextState.units.find((u) => u.id === targetId);
+  // World map: if aircraft killed a troop, a comrade in that territory avenges it.
+  const avenger = survivingTarget ? null : worldMapRules.findAvenger(nextState, primaryAttacker, target, areOwnersAllied,
+    (unit, attacker) => getCounterattackDice(unit) > 0 && canUnitCounterattackAgainst(unit, attacker, nextState));
+  const counterUnit = survivingTarget ? target : avenger;
   // World map: troops also hit back at anything striking them from their own
   // or a bordering territory (aircraft reach a territory away there).
-  const canCounterattack = isOrthogonallyAdjacent(
+  const canCounterattack = Boolean(avenger) || isOrthogonallyAdjacent(
     primaryAttacker.row,
     primaryAttacker.col,
     target.row,
     target.col,
   ) || worldMapRules.getTerritoryAttackRange(target, primaryAttacker, nextState) !== null;
   const noCounterattack =
-    !survivingTarget ||
+    !counterUnit ||
     primaryTargetInfected ||
-    !canUnitCounterattackAgainst(target, primaryAttacker, nextState) ||
+    !canUnitCounterattackAgainst(counterUnit, primaryAttacker, nextState) ||
     !canCounterattack;
 
   if (noCounterattack) {
@@ -3504,8 +3509,11 @@ export function resolveAttack(
       nextState.log.push('Counterattack: defender destroyed.');
     }
   } else {
+    if (avenger) {
+      nextState.log.push(`Counterattack: a ${avenger.type === 'marine_raider' ? 'Raider' : 'Marine'} in the same territory fires back to avenge the fallen.`);
+    }
     const counterRoll = Math.random();
-    const counterHit = counterRoll >= getCounterattackHitChance(target, nextState);
+    const counterHit = counterRoll >= getCounterattackHitChance(counterUnit!, nextState);
     const updatedPrimaryAttacker = nextState.units.find((u) => u.id === primaryAttacker.id);
 
     nextState.log.push(
@@ -3515,12 +3523,12 @@ export function resolveAttack(
     if (counterHit && updatedPrimaryAttacker) {
       if (consumeAircraftFlareIfNeeded(nextState, updatedPrimaryAttacker, 1)) {
         nextState.log.push(
-          `Counterattack: Player ${target.owner} ${target.type} forced Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} to burn flares.`,
+          `Counterattack: Player ${counterUnit!.owner} ${counterUnit!.type} forced Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} to burn flares.`,
         );
       } else {
         updatedPrimaryAttacker.hp -= 1;
         nextState.log.push(
-          `Counterattack: Player ${target.owner} ${target.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
+          `Counterattack: Player ${counterUnit!.owner} ${counterUnit!.type} hit Player ${updatedPrimaryAttacker.owner} ${updatedPrimaryAttacker.type} for 1 damage.`,
         );
 
         if (updatedPrimaryAttacker.hp <= 0) {

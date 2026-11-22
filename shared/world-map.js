@@ -885,6 +885,22 @@
     return result;
   }
 
+  /**
+   * World map: when aircraft kill a troop, a comrade left in that territory
+   * fires back in its place. canCounter is the engine's own check (stealth,
+   * drone spotting, counterattack dice).
+   */
+  function findAvenger(state, attacker, fallen, isAllied, canCounter) {
+    if (!isWorldState(state) || !attacker || !attacker.isAircraft || !fallen || !isFootTroop(fallen)) return null;
+    const territoryId = getTerritoryAt(state, fallen.row, fallen.col);
+    if (!territoryId) return null;
+    return (state.units || []).find((unit) => unit.id !== fallen.id && unit.hp > 0 &&
+      isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === territoryId &&
+      isAllied(state, unit.owner, fallen.owner) &&
+      getTerritoryAttackRange(unit, attacker, state) !== null &&
+      canCounter(unit, attacker)) || null;
+  }
+
   /* ---------- End-of-turn regroup (Risk's fortify) ---------- */
   function canFortifyThisTurn(state, player) {
     const record = state.players && state.players[player];
@@ -995,6 +1011,7 @@
     grantContinentBonus,
     getReinforcementCells,
     getConquestWinner,
+    findAvenger,
     getTroopCell,
     consolidateTroops,
     isRiskBattle,
