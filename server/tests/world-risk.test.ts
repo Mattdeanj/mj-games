@@ -94,7 +94,9 @@ describe('World map Risk rules', () => {
     assert.ok(fortifyTroops(state, 1, ['a', 'b', 'c'], ve.row, ve.col).error, 'one has to stay');
     const done = fortifyTroops(state, 1, ['a', 'b'], ve.row, ve.col);
     assert.equal(done.error, undefined);
-    assert.equal(done.state.units.filter((u) => u.row === ve.row && u.col === ve.col).length, 2);
+    assert.equal(done.state.units.filter((u) => worldMap.getTerritoryAt(done.state, u.row, u.col) === 'venezuela').length, 2);
+    const squares = new Set(done.state.units.filter((u) => worldMap.getTerritoryAt(done.state, u.row, u.col) === 'venezuela').map((u) => u.row + ',' + u.col));
+    assert.equal(squares.size, 1, 'one army, one square');
     const na = cellOf('north_africa');
     assert.ok(fortifyTroops(done.state, 1, ['a'], ve.row, ve.col).error, 'once per turn');
     state.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 2;
@@ -253,5 +255,17 @@ describe('World map Risk rules', () => {
       const shot = resolveAttack(['p'], 'd0', air);
       assert.equal(shot.lastRiskBattle, undefined, 'plane attack is not a Risk battle');
     });
+  });
+
+  it('armies gather on one square, and deploying several at once works', () => {
+    const state = makeWorldState([marine('a', 1, 'brazil', 0), marine('b', 1, 'brazil', 1)]);
+    state.islands.find((i: any) => i.territoryId === 'brazil')!.owner = 1;
+    state.players[1].reinforcements = 5;
+    const cell = cellOf('brazil', 1);
+    const placed = placeReinforcement(state, 1, cell.row, cell.col, 4).state;
+    assert.equal(placed.players[1].reinforcements, 1);
+    const troops = placed.units.filter((u) => worldMap.getTerritoryAt(placed, u.row, u.col) === 'brazil');
+    assert.equal(troops.length, 6);
+    assert.equal(new Set(troops.map((u) => u.row + ',' + u.col)).size, 1, 'one army, one square');
   });
 });

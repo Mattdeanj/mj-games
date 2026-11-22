@@ -182,7 +182,8 @@ function isRegrouping(state) {
     regroupMode = false;
     fortifyUnitIds = null;
   }
-  return regroupMode || Boolean(fortifyUnitIds);
+  // An army picked up in the build phase is a regroup too: keep the build menu out of the way.
+  return regroupMode || Boolean(fortifyUnitIds) || Boolean(state?.phase === 'build' && selectedArmy);
 }
 
 function syncRegroupButton(state) {
@@ -192,20 +193,23 @@ function syncRegroupButton(state) {
     regroupMode = false;
     fortifyUnitIds = null;
   }
+  const active = regroupMode || fortifyUnitIds || (state?.phase === 'build' && selectedArmy);
   regroupButton.classList.toggle('hidden', !offer);
-  regroupButton.textContent = regroupMode || fortifyUnitIds ? 'Cancel regroup' : 'Regroup troops';
+  regroupButton.textContent = active ? 'Done regrouping' : 'Regroup troops';
 }
 
 regroupButton?.addEventListener('click', () => {
-  if (regroupMode || fortifyUnitIds) {
+  if (regroupMode || fortifyUnitIds || selectedArmy) {
     regroupMode = false;
     fortifyUnitIds = null;
+    selectedUnitId = null;
+    closeArmySheet();
   } else {
     regroupMode = true;
     pendingBuildPlacementUnitType = null;
     selectedUnitId = null;
     selectedConvoyUnitIds = null;
-    showToast('Tap a territory with 2+ of your troops. Once per turn, they can move through land you hold; one stays.');
+    showToast('Tap the army to regroup from, then where it should go. Once per turn, through land you hold; one stays.');
   }
   if (currentGameState) renderGame(currentGameState);
 });

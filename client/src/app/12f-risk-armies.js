@@ -1,0 +1,401 @@
+/*
+ * World map armies, played like the Risk app:
+ *  - each player's troops in a territory are one army with one counter;
+ *  - tap anywhere in a territory to pick it (no hunting for unit icons);
+ *  - tap your army, then a highlighted territory to move or attack;
+ *  - a count sheet (−/+) decides how many go; deploying works the same way.
+ * Rules live in shared/world-map.js; this file is the touch layer.
+ */
+let selectedArmy = null; // { territoryId, owner }
+let armySheet = null; // { kind: 'move' | 'regroup' | 'reinforce' | 'buy', ... }
+
+const isWorldTroopOnLand = (unit, state) => Boolean(state) && WorldMap.isWorldState(state) && WorldMap.isTroopOnLand(unit, state);
+
+function getArmyTroops(state, territoryId, owner) {
+  return state.units.filter((unit) => unit.owner === owner && WorldMap.isTroopOnLand(unit, state) &&
+    WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId);
+}
+
+function territoryName(state, territoryId) {
+  return state.islands.find((island) => island.territoryId === territoryId)?.territoryName || territoryId;
+}
+
+function isMyTurnForArmies(state) {
+  return Boolean(state) && canInteract(state) && !state.winner &&
+    (state.activePlayer === localPlayerNumber || localControlledPlayerNumbers.includes(state.activePlayer));
+}
+
+/** Troops that can go: in the action phase the ready ones, in the build phase (regroup) any; one always stays. */
+function getArmyMovers(state, army) {
+  const troops = getArmyTroops(state, army.territoryId, army.owner)
+    .sort((a, b) => (b.kills || 0) - (a.kills || 0) || (b.type === 'marine_raider') - (a.type === 'marine_raider'));
+  if (state.phase === 'build') return troops.slice(0, Math.max(0, troops.length - 1));
+  const ready = troops.filter((unit) => !unit.movedThisTurn);
+  return ready.length === troops.length ? ready.slice(0, ready.length - 1) : ready;
+}
+
+/** Where this army can go: territory id per highlighted square (plus water squares to board a ship). */
+function getArmyTargets(state, army) {
+  const targets = new Map();
+  const troops = getArmyTroops(state, army.territoryId, army.owner);
+  if (!troops.length) return targets;
+  const movers = getArmyMovers(state, army);
+  if (state.phase === 'build') {
+    if (movers.length && WorldMap.canFortifyThisTurn(state, army.owner)) {
+      WorldMap.getFortifyCells(movers, state, areOwnersAllied).forEach((cell) => {
+        targets.set(getTileKey(cell.row, cell.col), { kind: 'regroup', territoryId: WorldMap.getTerritoryAt(state, cell.row, cell.col) });
+      });
+    }
+    return targets;
+  }
+  if (state.phase !== 'action') return targets;
+  if (movers.length) {
+    // A single troop moving shows the same territories (and can board a ship).
+    const probe = movers.length === 1 ? movers[0] : movers;
+    const moves = movers.length === 1 ? getValidMovesForUnit(probe, state) : getValidMovesForGroup(probe, state);
+    moves.forEach(([row, col]) => {
+      const territoryId = WorldMap.getTerritoryAt(state, row, col);
+      if (territoryId === army.territoryId) return;
+      targets.set(getTileKey(row, col), territoryId ? { kind: 'move', territoryId } : { kind: 'board', row, col });
+    });
+    // Every square of a reachable territory counts (the army gathers on one anyway).
+    const lookup = WorldMap.getCellTerritoryLookup(state);
+    [...new Set([...targets.values()].filter((t) => t.territoryId).map((t) => t.territoryId))].forEach((territoryId) => {
+      (lookup.cellsById.get(territoryId) || []).forEach((cell) => {
+        const key = getTileKey(cell.row, cell.col);
+        if (!targets.has(key)) targets.set(key, { kind: 'move', territoryId });
+      });
+    });
+  }
+  // Risk battles against neighbouring enemy armies.
+  const lead = troops[0];
+  state.units.forEach((enemy) => {
+    if (!WorldMap.isTroopOnLand(enemy, state) || areOwnersAllied(state, enemy.owner, army.owner)) return;
+    if (!WorldMap.isRiskBattle(lead, enemy, state) || !WorldMap.canRiskAttack(state, lead, enemy, areOwnersAllied)) return;
+    const territoryId = WorldMap.getTerritoryAt(state, enemy.row, enemy.col);
+    const lookup = WorldMap.getCellTerritoryLookup(state);
+    (lookup.cellsById.get(territoryId) || []).forEach((cell) => {
+      targets.set(getTileKey(cell.row, cell.col), { kind: 'attack', territoryId, defenderId: enemy.id });
+    });
+  });
+  return targets;
+}
+
+/** Keeps the army selection in step with the selected unit, and adds its targets to the board highlights. */
+function decorateArmySelection(state, model) {
+  if (!state || !WorldMap.isWorldState(state)) {
+    selectedArmy = null;
+    return model;
+  }
+  const selected = model.selectedUnit || getSelectedUnit(state);
+  if (selected && isOwnUnit(selected) && isWorldTroopOnLand(selected, state)) {
+    selectedArmy = { territoryId: WorldMap.getTerritoryAt(state, selected.row, selected.col), owner: selected.owner };
+  } else {
+    selectedArmy = null;
+    return model;
+  }
+  const targets = getArmyTargets(state, selectedArmy);
+  model.validMoveKeys = new Set();
+  targets.forEach((target, key) => {
+    if (target.kind === 'attack') {
+      model.attackableTileKeys.add(key);
+      model.attackableTargetIds.add(target.defenderId);
+    } else {
+      model.validMoveKeys.add(key);
+    }
+  });
+  model.armyTargets = targets;
+  return model;
+}
+
+const getSelectionModelBase = getSelectionModel;
+getSelectionModel = function getSelectionModelWithArmies(state) {
+  return decorateArmySelection(state, getSelectionModelBase(state));
+};
+
+function selectArmy(state, territoryId, owner) {
+  const troops = getArmyTroops(state, territoryId, owner);
+  if (!troops.length) return;
+  closeArmySheet();
+  hideCombatPreview();
+  armedAttackTargetId = null;
+  selectedConvoyUnitIds = null;
+  pendingSpecialWeaponAction = null;
+  const lead = troops.find((unit) => !unit.movedThisTurn) || troops[0];
+  selectedUnitId = lead.id;
+  focusedTile = { row: lead.row, col: lead.col };
+  renderGame(state);
+  const targets = getArmyTargets(state, { territoryId, owner });
+  if (!targets.size) {
+    showToast(state.phase === 'build'
+      ? (WorldMap.canFortifyThisTurn(state, owner) ? `${territoryName(state, territoryId)}: one troop has to stay, and no land you hold connects to it.` : 'You have already regrouped this turn.')
+      : troops.length === 1 ? `${territoryName(state, territoryId)} has one troop: it has to stay and hold it.` : 'These troops have already moved this turn.');
+  }
+}
+
+/* ---------- Count sheet (move / regroup / deploy / raise) ---------- */
+// Anything that hides the attack card also drops a count sheet that was using it.
+const hideCombatPreviewBase = hideCombatPreview;
+hideCombatPreview = function hideCombatPreviewAndSheet() {
+  armySheet = null;
+  combatPreviewCard.classList.remove('army-sheet');
+  hideCombatPreviewBase();
+};
+
+function closeArmySheet() {
+  if (!armySheet) return;
+  armySheet = null;
+  combatPreviewCard.classList.add('hidden');
+  combatPreviewCard.classList.remove('army-sheet');
+}
+
+function renderArmySheet() {
+  const state = currentGameState;
+  if (!armySheet || !state) return;
+  const sheet = armySheet;
+  const titles = {
+    move: `Move to ${territoryName(state, sheet.to)}`,
+    regroup: `Regroup to ${territoryName(state, sheet.to)}`,
+    reinforce: `Deploy to ${territoryName(state, sheet.to)}`,
+    buy: `Raise Marines in ${territoryName(state, sheet.to)}`,
+  };
+  const staying = (sheet.total || 0) - sheet.count;
+  const subtitle = sheet.kind === 'move' || sheet.kind === 'regroup'
+    ? `From ${territoryName(state, sheet.from)} · ${staying} stay${staying === 1 ? 's' : ''} behind`
+    : sheet.kind === 'reinforce'
+      ? `${sheet.max} Marine${sheet.max === 1 ? '' : 's'} waiting to deploy`
+      : `${sheet.cost} each · you have ${sheet.bank}`;
+  const verb = { move: 'Move', regroup: 'Regroup', reinforce: 'Deploy', buy: 'Raise' }[sheet.kind];
+  combatPreviewCard.innerHTML = `
+    <div class="cp-head">
+      <span class="cp-weapon">${sheet.kind === 'buy' ? 'Build phase' : sheet.kind === 'regroup' ? 'End of turn' : 'Troops'}</span>
+      <strong>${titles[sheet.kind]}</strong>
+    </div>
+    <div class="army-sub">${subtitle}</div>
+    <div class="army-stepper" role="group" aria-label="How many">
+      <button type="button" data-army-step="-1" ${sheet.count <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button>
+      <output>${sheet.count}</output>
+      <button type="button" data-army-step="1" ${sheet.count >= sheet.max ? 'disabled' : ''} aria-label="More">+</button>
+      <button type="button" class="army-max" data-army-max="1" ${sheet.count >= sheet.max ? 'disabled' : ''}>All ${sheet.max}</button>
+    </div>
+    <div class="cp-actions">
+      <button type="button" class="cp-cancel" data-army-cancel="1">Cancel</button>
+      <button type="button" class="cp-fire army-go" data-army-go="1">${verb} ${sheet.count}${sheet.kind === 'buy' ? ` (${sheet.count * sheet.cost})` : ''}</button>
+    </div>`;
+  combatPreviewCard.classList.add('cp-armed', 'army-sheet');
+  combatPreviewCard.classList.remove('hidden', 'cp-has-volley');
+  combatPreviewTargetId = null;
+  const lookup = WorldMap.getCellTerritoryLookup(state);
+  const cell = (lookup.cellsById.get(sheet.to) || [])[0];
+  positionCombatPreview(cell ? { row: cell.row, col: cell.col } : { row: 0, col: 0 });
+}
+
+function openArmySheet(sheet) {
+  hideCombatPreview();
+  armedAttackTargetId = null;
+  armySheet = { ...sheet, count: Math.max(1, Math.min(sheet.max, sheet.count ?? sheet.max)) };
+  renderArmySheet();
+}
+
+function executeArmySheet() {
+  const state = currentGameState;
+  const sheet = armySheet;
+  if (!state || !sheet) return;
+  closeArmySheet();
+  const count = sheet.count;
+  if (sheet.kind === 'reinforce') {
+    const cell = WorldMap.getTroopCell(state, sheet.to, state.activePlayer, areOwnersAllied);
+    placingReinforcements = (state.players[state.activePlayer].reinforcements || 0) - count > 0;
+    if (isLocalMode()) applyLocalPlaceReinforcement(cell.row, cell.col, count);
+    else ensureSocket().emit('place_reinforcement', { row: cell.row, col: cell.col, count });
+    return;
+  }
+  if (sheet.kind === 'buy') {
+    const cell = WorldMap.getTroopCell(state, sheet.to, state.activePlayer, areOwnersAllied);
+    pendingBuildPlacementUnitType = null;
+    for (let index = 0; index < count; index += 1) {
+      if (isLocalMode()) applyLocalBuildUnit('marine', cell.row, cell.col);
+      else ensureSocket().emit('build_unit', { unitType: 'marine', atRow: cell.row, atCol: cell.col });
+    }
+    selectedUnitId = null;
+    if (isLocalMode()) renderGame(currentGameState);
+    return;
+  }
+  const army = { territoryId: sheet.from, owner: state.activePlayer };
+  const group = getArmyMovers(state, army).slice(0, count);
+  if (!group.length) return;
+  if (sheet.kind === 'regroup') {
+    const cells = WorldMap.getFortifyCells(group, state, areOwnersAllied).filter((cell) => WorldMap.getTerritoryAt(state, cell.row, cell.col) === sheet.to);
+    if (!cells.length) return showToast('Those troops cannot regroup there.');
+    selectedUnitId = null;
+    fortifyTroopsTo(group, cells[0].row, cells[0].col);
+    return;
+  }
+  const moves = group.length === 1 ? getValidMovesForUnit(group[0], state) : getValidMovesForGroup(group, state);
+  const preferred = WorldMap.getTroopCell(state, sheet.to, state.activePlayer, areOwnersAllied);
+  const legal = moves.filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col) === sheet.to);
+  const [row, col] = legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || [];
+  if (typeof row !== 'number') return showToast('Those troops cannot reach it.');
+  selectedUnitId = null;
+  const payload = group.length === 1
+    ? { unitId: group[0].id, toRow: row, toCol: col }
+    : { unitIds: group.map((unit) => unit.id), toRow: row, toCol: col };
+  if (isLocalMode()) applyLocalMove(payload);
+  else ensureSocket().emit('move_unit', payload);
+}
+
+combatPreviewCard.addEventListener('click', (event) => {
+  if (!armySheet) return;
+  const button = event.target instanceof Element ? event.target.closest('button') : null;
+  if (!button) return;
+  event.stopImmediatePropagation();
+  if (button.dataset.armyStep) {
+    armySheet.count = Math.max(1, Math.min(armySheet.max, armySheet.count + Number(button.dataset.armyStep)));
+    renderArmySheet();
+  } else if (button.dataset.armyMax) {
+    armySheet.count = armySheet.max;
+    renderArmySheet();
+  } else if (button.dataset.armyCancel) {
+    closeArmySheet();
+  } else if (button.dataset.armyGo) {
+    executeArmySheet();
+  }
+}, true);
+
+/* ---------- Territory taps ---------- */
+function getPlaceableTerritories(state) {
+  return new Set(WorldMap.getReinforcementCells(state, state.activePlayer, areOwnersAllied)
+    .map((cell) => WorldMap.getTerritoryAt(state, cell.row, cell.col)));
+}
+
+/** Returns true when the tap was a world-map troop action (and nothing else should handle it). */
+function handleWorldTerritoryTap(state, row, col, fromToken) {
+  if (!isMyTurnForArmies(state)) return false;
+  const territoryId = WorldMap.getTerritoryAt(state, row, col);
+  const player = state.activePlayer;
+
+  // Deploying continent Marines: any square of a territory you hold.
+  if (isPlacingReinforcements(state)) {
+    if (territoryId && getPlaceableTerritories(state).has(territoryId)) {
+      const max = state.players[player].reinforcements || 0;
+      openArmySheet({ kind: 'reinforce', to: territoryId, max, count: max });
+      return true;
+    }
+    return false;
+  }
+
+  // Raising bought Marines on your land.
+  if (pendingBuildPlacementUnitType === 'marine' && state.phase === 'build') {
+    if (territoryId && getPlaceableTerritories(state).has(territoryId)) {
+      const cost = currentUnitRules?.marine?.cost ?? 1;
+      const bank = state.players[player].bank || 0;
+      const max = Math.max(1, Math.floor(bank / cost));
+      openArmySheet({ kind: 'buy', to: territoryId, max, count: 1, cost, bank });
+      return true;
+    }
+    return false;
+  }
+
+  if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
+
+  if (selectedArmy) {
+    const target = getSelectionModel(state).armyTargets?.get(getTileKey(row, col));
+    if (target?.kind === 'move' || target?.kind === 'regroup') {
+      const movers = getArmyMovers(state, selectedArmy);
+      const troops = getArmyTroops(state, selectedArmy.territoryId, selectedArmy.owner);
+      openArmySheet({
+        kind: target.kind, from: selectedArmy.territoryId, to: target.territoryId,
+        max: movers.length, count: movers.length, total: troops.length,
+      });
+      return true;
+    }
+    if (target?.kind === 'board') {
+      const [unit] = getArmyMovers(state, selectedArmy);
+      if (!unit) return true;
+      const payload = { unitId: unit.id, toRow: row, toCol: col };
+      selectedUnitId = null;
+      if (isLocalMode()) applyLocalMove(payload); else ensureSocket().emit('move_unit', payload);
+      return true;
+    }
+    if (target?.kind === 'attack') {
+      const defender = state.units.find((unit) => unit.id === target.defenderId);
+      if (defender) handleUnitClick(defender);
+      return true;
+    }
+    if (territoryId === selectedArmy.territoryId) {
+      closeArmySheet();
+      selectedUnitId = null;
+      renderGame(state);
+      return true;
+    }
+  }
+
+  if (armySheet) closeArmySheet();
+
+  // Picking up one of your armies.
+  if (territoryId && (state.phase === 'action' || state.phase === 'build') && getArmyTroops(state, territoryId, player).length) {
+    const ownOthersHere = getTileUnits(state, row, col).some((unit) => unit.owner === player && !WorldMap.isFootTroop(unit) && !getUnitRule(unit).isStructure);
+    if (fromToken || !ownOthersHere) {
+      selectArmy(state, territoryId, player);
+      return true;
+    }
+  }
+
+  // Tapping an enemy army: the battle card, if one of your armies can reach it.
+  if (territoryId && state.phase === 'action') {
+    const defender = state.units.find((unit) => WorldMap.isTroopOnLand(unit, state) &&
+      WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId && !areOwnersAllied(state, unit.owner, player));
+    if (defender && getRiskCardLead(state, defender)) {
+      selectedUnitId = null;
+      handleUnitClick(defender);
+      return true;
+    }
+  }
+  if (selectedArmy) {
+    selectedUnitId = null;
+    renderGame(state);
+    return true;
+  }
+  return false;
+}
+
+boardGrid?.addEventListener('click', (event) => {
+  const state = currentGameState;
+  if (!state || !WorldMap.isWorldState(state)) return;
+  const element = event.target instanceof Element ? event.target : null;
+  const tile = element?.closest('.tile[data-tile-row]');
+  if (!tile) return;
+  const fromToken = Boolean(element.closest('.army-token'));
+  if (handleWorldTerritoryTap(state, Number(tile.dataset.tileRow), Number(tile.dataset.tileCol), fromToken)) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+}, true);
+
+/* ---------- Army counters ---------- */
+/** One counter per army on its square, in the player's colour (instead of a pile of Marine icons). */
+function renderArmyTokens(state, tile, row, col, tileUnits, viewerPlayers, selectionModel) {
+  const armies = new Map();
+  tileUnits.forEach((unit) => {
+    if (!WorldMap.isTroopOnLand(unit, state) || !isUnitVisibleToPlayers(state, unit, viewerPlayers)) return;
+    if (!armies.has(unit.owner)) armies.set(unit.owner, []);
+    armies.get(unit.owner).push(unit);
+  });
+  let index = 0;
+  armies.forEach((troops, owner) => {
+    const token = document.createElement('button');
+    token.type = 'button';
+    token.className = `army-token ${getTeamClass(owner)}`;
+    if (index > 0) token.classList.add('army-token-second');
+    index += 1;
+    const territoryId = WorldMap.getTerritoryAt(state, row, col);
+    if (selectedArmy && selectedArmy.owner === owner && selectedArmy.territoryId === territoryId) token.classList.add('selected');
+    if (troops.some((unit) => selectionModel.attackableTargetIds.has(unit.id))) token.classList.add('attackable');
+    const myTurn = owner === state.activePlayer && isMyTurnForArmies(state) && state.phase === 'action';
+    if (myTurn && troops.some((unit) => !unit.movedThisTurn) && troops.length > 1) token.classList.add('ready');
+    if (troops.some((unit) => (unit.kills || 0) >= 3)) token.classList.add('veteran');
+    token.textContent = String(troops.length);
+    token.setAttribute('aria-label', `${getTeamName(owner)} army: ${troops.length} troop${troops.length === 1 ? '' : 's'} in ${territoryName(state, territoryId)}`);
+    tile.append(token);
+  });
+}

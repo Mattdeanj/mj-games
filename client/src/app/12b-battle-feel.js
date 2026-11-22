@@ -52,7 +52,15 @@ function getReadyUnits(state) {
     if (canShoot || canMove) ready.push({ unit, canShoot });
   });
   ready.sort((a, b) => (b.canShoot - a.canShoot) || a.unit.row - b.unit.row || a.unit.col - b.unit.col);
-  return ready.map((entry) => entry.unit);
+  // World map: an army is one stop, not one per troop.
+  const seenArmies = new Set();
+  return ready.map((entry) => entry.unit).filter((unit) => {
+    if (!WorldMap.isWorldState(state) || !WorldMap.isTroopOnLand(unit, state)) return true;
+    const key = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+    if (seenArmies.has(key)) return false;
+    seenArmies.add(key);
+    return true;
+  });
 }
 
 function scrollTileIntoView(row, col) {
@@ -99,7 +107,7 @@ function syncNextReadyButton(state) {
   if (!nextReadyButton) return;
   const count = getReadyUnits(state).length;
   nextReadyButton.classList.toggle('hidden', count === 0);
-  nextReadyButton.textContent = `${isPhoneLandscape() && window.innerWidth < 760 ? "Next" : "Next ready"} · ${count}`;
+  nextReadyButton.textContent = `${isPhoneLandscape() ? "Next" : "Next ready"} · ${count}`;
   nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
 }
 

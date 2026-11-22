@@ -293,6 +293,7 @@ function resolveMoveOnState(state, payload, options = {}) {
   resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
   WorldMap.applyTroopCaptures(postMoveState, units, areOwnersAllied);
+  WorldMap.consolidateTroops(postMoveState, areOwnersAllied);
   updateWinner(postMoveState);
   return postMoveState;
 }
@@ -1194,6 +1195,7 @@ function applyResourcePhase(state, player) {
     nextState = resolveSupplyChain(player, nextState);
     // World map: whole continents earn Marines to place, as in Risk.
     WorldMap.grantContinentBonus(nextState, player);
+    WorldMap.consolidateTroops(nextState, areOwnersAllied);
     if (localCpuPlayerNumbers.includes(player)) {
       autoPlaceLocalReinforcements(nextState, player);
     }
@@ -1207,6 +1209,7 @@ function autoPlaceLocalReinforcements(state, player) {
   if (!record || count <= 0) return state;
   const cells = WorldMap.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
   cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
+  WorldMap.consolidateTroops(state, areOwnersAllied);
   record.reinforcements = 0;
   if (cells.length) {
     state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
@@ -1231,7 +1234,7 @@ function applyLocalFortify(unitIds, row, col) {
 }
 
 /** World map: set down one continent-bonus Marine on a square of land you hold. */
-function applyLocalPlaceReinforcement(row, col) {
+function applyLocalPlaceReinforcement(row, col, count = 1) {
   const player = currentGameState.activePlayer;
   if (!WorldMap.canPlaceReinforcement(currentGameState, player, row, col, areOwnersAllied)) {
     showToast('Reinforcements go on a territory you hold.');
@@ -1239,9 +1242,13 @@ function applyLocalPlaceReinforcement(row, col) {
   }
   const nextState = cloneGameState(currentGameState);
   const record = nextState.players[player];
-  record.reinforcements = Math.max(0, (record.reinforcements || 0) - 1);
-  nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
-  nextState.log.push(`Player ${player} placed a reinforcement Marine (${record.reinforcements} left).`);
+  const placing = Math.max(1, Math.min(Math.floor(count) || 1, record.reinforcements || 0));
+  record.reinforcements = Math.max(0, (record.reinforcements || 0) - placing);
+  for (let index = 0; index < placing; index += 1) {
+    nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
+  }
+  WorldMap.consolidateTroops(nextState, areOwnersAllied);
+  nextState.log.push(`Player ${player} placed ${placing} reinforcement Marine${placing === 1 ? '' : 's'} (${record.reinforcements} left).`);
   clearLocalUndoMove();
   applyLocalResolvedState(nextState);
 }
@@ -1337,9 +1344,10 @@ function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
   );
   autoLoadLooseSealsForPlayer(nextState, currentGameState.activePlayer);
   autoLoadLooseMarinesForPlayer(nextState, currentGameState.activePlayer);
+  if (worldMarineDrop) WorldMap.consolidateTroops(nextState, areOwnersAllied);
 
   pendingBuildPlacementUnitType = null;
-  selectedUnitId = createdUnits[0]?.id || null;
+  selectedUnitId = worldMarineDrop ? null : (createdUnits[0]?.id || null);
   focusedTile = createdUnits[0] ? { row: createdUnits[0].row, col: createdUnits[0].col } : null;
   applyLocalResolvedState(nextState);
 }

@@ -439,6 +439,43 @@
 
   const teamOf = (state, player) => (state.teams && state.teams[player]) || player;
 
+  /* ---------- Armies: one stack of troops per territory, like Risk ---------- */
+  /** The square where a player's army in a territory stands: the territory's
+      anchor (where its name is), unless an enemy unit is there. */
+  function getTroopCell(state, territoryId, owner, isAllied) {
+    const lookup = getCellTerritoryLookup(state);
+    if (!lookup) return null;
+    const cells = lookup.cellsById.get(territoryId) || [];
+    const island = (state.islands || []).find((candidate) => candidate.territoryId === territoryId);
+    const enemyAt = new Set((state.units || [])
+      .filter((unit) => unit.type !== 'mine' && !unit.transportedByUnitId && !unit.dockedOnCarrierId &&
+        !(isAllied ? isAllied(state, unit.owner, owner) : unit.owner === owner))
+      .map((unit) => unit.row + ',' + unit.col));
+    const ordered = cells.slice().sort((a, b) =>
+      (island ? Math.abs(a.row - island.row) + Math.abs(a.col - island.col) - Math.abs(b.row - island.row) - Math.abs(b.col - island.col) : 0));
+    return ordered.find((cell) => !enemyAt.has(cell.row + ',' + cell.col)) || ordered[0] || null;
+  }
+
+  /** Gathers every player's troops in each territory onto that army's square. */
+  function consolidateTroops(state, isAllied) {
+    if (!isWorldState(state)) return state;
+    const lookup = getCellTerritoryLookup(state);
+    const groups = new Map();
+    (state.units || []).forEach((unit) => {
+      if (!isTroopOnLand(unit, state)) return;
+      const territoryId = lookup.byKey.get(unit.row + ',' + unit.col);
+      const key = territoryId + '|' + unit.owner;
+      if (!groups.has(key)) groups.set(key, { territoryId, owner: unit.owner, units: [] });
+      groups.get(key).units.push(unit);
+    });
+    groups.forEach((group) => {
+      const cell = getTroopCell(state, group.territoryId, group.owner, isAllied);
+      if (!cell) return;
+      group.units.forEach((unit) => { unit.row = cell.row; unit.col = cell.col; });
+    });
+    return state;
+  }
+
   /* World map: territories you (or your team) hold support aircraft like a
      carrier does, out to the same 4-square radius. */
   const AIR_SUPPORT_RANGE = 4;
@@ -610,6 +647,7 @@
       state.log.push(who(owner) + (won ? ' won the battle for ' : ' broke off the battle for ') + name(to) +
         ' (lost ' + attackLost + ', destroyed ' + defendLost + ')' + (advanced.length && from !== to ? '; ' + advanced.length + ' moved in.' : '.'));
     }
+    consolidateTroops(state, isAllied);
     state.lastRiskBattle = {
       seq: ((state.lastRiskBattle && state.lastRiskBattle.seq) || 0) + 1,
       from, to, attacker: owner, defender: defenderOwner, rounds, won, attackLost, defendLost,
@@ -727,6 +765,7 @@
     const from = getTerritoryAt(state, group[0].row, group[0].col);
     const to = getTerritoryAt(state, row, col);
     group.forEach((unit) => { unit.row = row; unit.col = col; });
+    consolidateTroops(state, isAllied);
     state.players[player].fortifiedTurn = state.turn;
     const name = (id) => ((state.islands || []).find((island) => island.territoryId === id) || {}).territoryName || id;
     if (state.log) {
@@ -770,6 +809,8 @@
     grantContinentBonus,
     getReinforcementCells,
     getConquestWinner,
+    getTroopCell,
+    consolidateTroops,
     isRiskBattle,
     getRiskArmies,
     canRiskAttack,

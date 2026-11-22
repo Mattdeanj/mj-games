@@ -247,7 +247,8 @@ function focusTile(row, col) {
 function openStackPicker(row, col, tileUnits, selectionModel) {
   // World map: a square of only your troops opens the territory's army instead.
   const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
-  if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && (maybeOpenRegroup(ownTroops[0]) || maybeOpenTerritoryMarch(ownTroops[0]))) {
+  if (ownTroops.length > 0 && ownTroops.length === tileUnits.length) {
+    selectArmy(currentGameState, WorldMap.getTerritoryAt(currentGameState, row, col), ownTroops[0].owner);
     return;
   }
   focusedTile = { row, col };
@@ -445,7 +446,9 @@ function handleUnitClick(unit, options = {}) {
     return;
   }
 
-  if (isOwnUnit(unit) && !options.fromPicker && (maybeOpenRegroup(unit) || maybeOpenTerritoryMarch(unit))) {
+  // World map troops act as one army per territory.
+  if (isOwnUnit(unit) && currentGameState && WorldMap.isWorldState(currentGameState) && WorldMap.isTroopOnLand(unit, currentGameState)) {
+    selectArmy(currentGameState, WorldMap.getTerritoryAt(currentGameState, unit.row, unit.col), unit.owner);
     return;
   }
 

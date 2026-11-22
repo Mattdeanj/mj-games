@@ -465,6 +465,8 @@ function renderBoard(state) {
         (unit) =>
           !getUnitRule(unit).isStructure &&
           unit.type !== 'mine' &&
+          // World map troops show as one army counter per territory instead.
+          !(isWorldMap && WorldMap.isTroopOnLand(unit, state)) &&
           isUnitVisibleToPlayers(state, unit, viewerPlayers),
       );
 
@@ -723,6 +725,7 @@ function renderBoard(state) {
       }
 
       tile.append(top, unitArea);
+      if (isWorldMap) renderArmyTokens(state, tile, rowIndex, colIndex, tileUnits, viewerPlayers, selectionModel);
       return tile;
     });
 

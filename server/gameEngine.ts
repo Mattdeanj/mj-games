@@ -58,9 +58,15 @@ export const worldMapRules = require('../shared/world-map.js') as {
   getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
   applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
   isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
+  consolidateTroops: (state: GameState, isAllied: AlliedFn) => GameState;
   canRiskAttack: (state: GameState, attacker: Unit, target: Unit, isAllied: AlliedFn) => boolean;
   resolveRiskBattle: (state: GameState, attackerId: string, targetId: string, mode: string, isAllied: AlliedFn) => { error?: string };
 };
+
+/** World map: gather each player's troops in a territory into one army. */
+export function consolidateWorldTroops(state: GameState): GameState {
+  return worldMapRules.consolidateTroops(state, areOwnersAllied);
+}
 
 /** World map: a bought Marine may go on any square of a territory you hold. */
 export function isWorldMarineDropTile(state: GameState, player: PlayerNumber, row: number, col: number): boolean {
@@ -2998,20 +3004,25 @@ export function applyMove(
   resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
   worldMapRules.applyTroopCaptures(postMoveState, units, areOwnersAllied);
+  worldMapRules.consolidateTroops(postMoveState, areOwnersAllied);
   updateWinner(postMoveState);
   return postMoveState;
 }
 
 /** World map: set down one continent-bonus Marine on a square of land you hold. */
-export function placeReinforcement(state: GameState, player: PlayerNumber, row: number, col: number): { state: GameState; error?: string } {
+export function placeReinforcement(state: GameState, player: PlayerNumber, row: number, col: number, count = 1): { state: GameState; error?: string } {
   if (!worldMapRules.canPlaceReinforcement(state, player, row, col, areOwnersAllied)) {
     return { state, error: 'Reinforcements go on a territory you hold.' };
   }
   const nextState = cloneGameState(state);
   const record = nextState.players[player]!;
-  record.reinforcements = Math.max(0, (record.reinforcements ?? 0) - 1);
-  nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
-  nextState.log.push(`Player ${player} placed a reinforcement Marine (${record.reinforcements} left).`);
+  const placing = Math.max(1, Math.min(Math.floor(count) || 1, record.reinforcements ?? 0));
+  record.reinforcements = Math.max(0, (record.reinforcements ?? 0) - placing);
+  for (let index = 0; index < placing; index += 1) {
+    nextState.units.push(createUnitFromRules(nextState, player, 'marine', row, col, false));
+  }
+  worldMapRules.consolidateTroops(nextState, areOwnersAllied);
+  nextState.log.push(`Player ${player} placed ${placing} reinforcement Marine${placing === 1 ? '' : 's'} (${record.reinforcements} left).`);
   return { state: nextState };
 }
 
@@ -3024,6 +3035,7 @@ export function autoPlaceReinforcements(state: GameState, player: PlayerNumber):
   }
   const cells = worldMapRules.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
   cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
+  worldMapRules.consolidateTroops(state, areOwnersAllied);
   record.reinforcements = 0;
   if (cells.length) {
     state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
@@ -4108,8 +4120,9 @@ export function applyResourcePhase(state: GameState, player: PlayerNumber): Game
   });
 
   nextState = resolveSupplyChain(player, nextState);
-  // World map: whole continents earn Marines to place, as in Risk.
+  // World map: whole continents earn Marines to place, as in Risk; armies gather up.
   worldMapRules.grantContinentBonus(nextState, player);
+  worldMapRules.consolidateTroops(nextState, areOwnersAllied);
 
   return nextState;
 }

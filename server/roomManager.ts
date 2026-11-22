@@ -3,6 +3,7 @@ import {
   applyMove,
   applyResourcePhase,
   autoPlaceReinforcements,
+  consolidateWorldTroops,
   fortifyTroops,
   isWorldMarineDropTile,
   placeReinforcement,
@@ -2792,7 +2793,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
-    socket.on('place_reinforcement', (payload: { row?: number; col?: number }) => {
+    socket.on('place_reinforcement', (payload: { row?: number; col?: number; count?: number }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
         return;
@@ -2808,7 +2809,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      const result = placeReinforcement(room.state, player, payload.row, payload.col);
+      const result = placeReinforcement(room.state, player, payload.row, payload.col, typeof payload.count === 'number' ? payload.count : 1);
       if (result.error) {
         emitGameError(socket, result.error);
         return;
@@ -2917,6 +2918,9 @@ export function attachRoomManager(io: SocketIOServer): void {
       );
       autoLoadLooseSealsForPlayer(nextState, player);
       autoLoadLooseMarinesForPlayer(nextState, player);
+      if (worldMarineDrop) {
+        consolidateWorldTroops(nextState);
+      }
       clearUndoMoveState(room);
 
       persistRoomState(roomId, nextState);
