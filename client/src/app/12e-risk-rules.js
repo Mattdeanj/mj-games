@@ -294,6 +294,10 @@ function getRiskCardLead(state, target) {
   const selected = getSelectedUnit(state);
   const able = (unit) => unit && isOwnUnit(unit) && unit.owner === state.activePlayer &&
     WorldMap.isRiskBattle(unit, target, state) && WorldMap.canRiskAttack(state, unit, target, areOwnersAllied);
+  if (selected && !WorldMap.isFootTroop(selected)) {
+    // A ship carrying troops: they storm the shore (its guns are the alternative on the card).
+    return state.units.find((unit) => unit.transportedByUnitId === selected.id && able(unit)) || null;
+  }
   if (selected) return able(selected) ? selected : null;
   if (getSelectedConvoyUnits(state)) {
     return getSelectedConvoyUnits(state).find(able) || null;
@@ -319,7 +323,7 @@ function countNormalAttackers(state, target) {
 function showRiskPreview(target, lead, options = {}) {
   const state = currentGameState;
   const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
-  const crossing = armies.from !== armies.to;
+  const crossing = armies.from !== armies.to && !armies.amphibious;
   const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), crossing);
   const makeup = WorldMap.getRiskArmyMakeup(armies);
   const raiderNote = makeup.attackRaiderDice || makeup.defendRaiderDice
@@ -331,8 +335,8 @@ function showRiskPreview(target, lead, options = {}) {
   const pct = (value) => `${Math.round(value * 100)}%`;
   combatPreviewCard.innerHTML = `
     <div class="cp-head">
-      <span class="cp-weapon">Battle for ${name(armies.to)}</span>
-      <strong>${armies.attackers.length} troop${armies.attackers.length === 1 ? '' : 's'} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
+      <span class="cp-weapon">${armies.amphibious ? 'Amphibious assault' : 'Battle'} for ${name(armies.to)}</span>
+      <strong>${armies.attackers.length} ${armies.amphibious ? 'aboard' : `troop${armies.attackers.length === 1 ? '' : 's'}`} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
     </div>
     <div class="cp-stats">
       <div><span>Your dice</span><b>${armies.attackDice}${makeup.attackRaiderDice ? `<small>★${makeup.attackRaiderDice}</small>` : ''}</b></div>
@@ -340,7 +344,7 @@ function showRiskPreview(target, lead, options = {}) {
       <div class="${odds.win >= 0.5 ? 'good' : 'bad'}"><span>Blitz wins</span><b>${pct(odds.win)}</b></div>
       <div><span>Losses</span><b>~${odds.aLoss.toFixed(1)} / ${odds.dLoss.toFixed(1)}</b></div>
     </div>
-    <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${raiderNote}${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
+    <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${raiderNote}${armies.amphibious ? '<span>Assault from the sea: everyone aboard rolls; winning storms them ashore.</span>' : crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
     ${interactive ? `<div class="cp-actions risk-actions">
       <button type="button" class="cp-cancel" aria-label="Retreat">Retreat</button>
       <button type="button" class="cp-risk" data-risk-mode="risk_round">Roll once</button>

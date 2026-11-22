@@ -538,23 +538,38 @@
    * pair costs that side one troop. Ships, aircraft and Marines aboard ships
    * still fight the normal way.
    */
+  /** Troops aboard a ship can storm a territory that touches the ship's square. */
+  function isAmphibiousReach(state, attacker, target) {
+    const lookup = getCellTerritoryLookup(state);
+    const to = getTerritoryAt(state, target.row, target.col);
+    return (lookup.cellsById.get(to) || []).some((cell) =>
+      Math.max(Math.abs(cell.row - attacker.row), Math.abs(cell.col - attacker.col)) <= 1);
+  }
+
   function isRiskBattle(attacker, target, state) {
-    if (!isWorldState(state) || !isTroopOnLand(attacker, state) || !isTroopOnLand(target, state)) return false;
+    if (!isWorldState(state) || !isFootTroop(attacker) || !isTroopOnLand(target, state)) return false;
+    // Amphibious assault: troops aboard ships attack an army on the shore next to them.
+    if (attacker.transportedByUnitId) return isAmphibiousReach(state, attacker, target);
+    if (!isTroopOnLand(attacker, state)) return false;
     const from = getTerritoryAt(state, attacker.row, attacker.col);
     const to = getTerritoryAt(state, target.row, target.col);
     return from === to || areTerritoriesAdjacent(from, to);
   }
 
   function getRiskArmies(state, attacker, target, isAllied) {
-    const from = getTerritoryAt(state, attacker.row, attacker.col);
+    const amphibious = Boolean(attacker.transportedByUnitId);
+    const from = amphibious ? 'sea' : getTerritoryAt(state, attacker.row, attacker.col);
     const to = getTerritoryAt(state, target.row, target.col);
     const inTerritory = (unit, id) => isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === id;
-    const attackers = (state.units || []).filter((unit) => unit.owner === attacker.owner && inTerritory(unit, from));
+    // From the sea: every troop aboard your ships on that square goes in together.
+    const attackers = (state.units || []).filter((unit) => unit.owner === attacker.owner && (amphibious
+      ? isFootTroop(unit) && unit.transportedByUnitId && unit.row === attacker.row && unit.col === attacker.col
+      : inTerritory(unit, from)));
     const defenders = (state.units || []).filter((unit) => inTerritory(unit, to) &&
       isAllied(state, unit.owner, target.owner) && !isAllied(state, unit.owner, attacker.owner));
-    // Across a border one troop stays home; fighting inside a territory, all can roll.
-    const fighting = from === to ? attackers.length : attackers.length - 1;
-    return { from, to, attackers, defenders, attackDice: Math.min(3, Math.max(0, fighting)), defendDice: Math.min(2, defenders.length) };
+    // Across a border one troop stays home; inside a territory or from a ship, all roll.
+    const fighting = from === to || amphibious ? attackers.length : attackers.length - 1;
+    return { from, to, amphibious, attackers, defenders, attackDice: Math.min(3, Math.max(0, fighting)), defendDice: Math.min(2, defenders.length) };
   }
 
   function canRiskAttack(state, attacker, target, isAllied) {
@@ -591,7 +606,7 @@
     const raiders = armies.attackers.filter(isRaider).length;
     const marines = armies.attackers.length - raiders;
     // The troop that stays home is a Marine if there is one (elites go and fight).
-    const fightingRaiders = armies.from === armies.to ? raiders : (marines > 0 ? raiders : Math.max(0, raiders - 1));
+    const fightingRaiders = armies.from === armies.to || armies.amphibious ? raiders : (marines > 0 ? raiders : Math.max(0, raiders - 1));
     const defendRaiders = armies.defenders.filter(isRaider).length;
     return {
       attackDice: armies.attackDice,
@@ -661,14 +676,28 @@
     }
 
     const leadAlive = state.units.includes(lead);
-    const remainingDefenders = leadAlive
+    const amphibious = Boolean(firstArmies.amphibious);
+    const remainingDefenders = leadAlive && !amphibious
       ? (state.units || []).filter((unit) => isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === to &&
         isAllied(state, unit.owner, defenderOwner) && !isAllied(state, unit.owner, owner))
       : armies.defenders.filter((unit) => state.units.includes(unit));
     const won = remainingDefenders.length === 0;
     let advanced = [];
     let taken = [];
-    if (won) {
+    if (won && amphibious) {
+      // Storm ashore: every survivor lands.
+      const landing = firstArmies.attackers.filter((unit) => state.units.includes(unit));
+      const cell = getTroopCell(state, to, owner, isAllied);
+      if (cell && landing.length) {
+        landing.forEach((unit) => {
+          unit.row = cell.row;
+          unit.col = cell.col;
+          unit.transportedByUnitId = undefined;
+        });
+        advanced = landing;
+        taken = applyTroopCaptures(state, advanced, isAllied, labelFor);
+      }
+    } else if (won) {
       const army = (state.units || []).filter((unit) => unit.owner === owner && isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === from);
       if (from !== to) {
         // Everyone but one moves in, onto a square with no enemy on it.
@@ -689,7 +718,7 @@
     }
     if (state.log) {
       state.log.push(who(owner) + (won ? ' won the battle for ' : ' broke off the battle for ') + name(to) +
-        ' (lost ' + attackLost + ', destroyed ' + defendLost + ')' + (advanced.length && from !== to ? '; ' + advanced.length + ' moved in.' : '.'));
+        ' (lost ' + attackLost + ', destroyed ' + defendLost + ')' + (advanced.length && from !== to ? '; ' + advanced.length + (amphibious ? ' stormed ashore.' : ' moved in.') : '.'));
     }
     consolidateTroops(state, isAllied);
     state.lastRiskBattle = {
@@ -911,7 +940,12 @@
 
   /** Troops on land fight anything on land in their own or a bordering territory. */
   function getTerritoryAttackRange(unit, target, state) {
-    if (!unit || !target || !state || !TROOP_TYPES.has(unit.type) || unit.transportedByUnitId) return null;
+    if (!unit || !target || !state || !TROOP_TYPES.has(unit.type)) return null;
+    // Troops aboard a ship reach an army anywhere in a territory touching the ship.
+    if (unit.transportedByUnitId) {
+      if (!isTroopOnLand(target, state) || !isAmphibiousReach(state, unit, target)) return null;
+      return Math.abs(unit.row - target.row) + Math.abs(unit.col - target.col);
+    }
     const from = getTerritoryAt(state, unit.row, unit.col);
     const to = getTerritoryAt(state, target.row, target.col);
     if (!from || !to) return null;

@@ -344,4 +344,38 @@ describe('World map Risk rules', () => {
     assert.ok((income.islands.find((i: any) => i.territoryId === 'north_africa')!.storedResources || 0) > 0 ||
       income.players[1].bank > next.players[1].bank, 'the new owner earns from it');
   });
+  it('troops aboard a ship storm the shore with Risk dice and land when they win', () => {
+    const allied = (_state: GameState, a: any, b: any) => a === b;
+    const dice = (faces: number[]) => { let i = 0; return () => (faces[i++ % faces.length] - 1) / 6 + 0.01; };
+    const ship = makeUnit({ id: 'sh', type: 'amphibious', owner: 1, row: 12, col: 7 });
+    const aboard = ['m1', 'm2', 'm3'].map((id) => makeUnit({ id, type: 'marine', owner: 1, row: 12, col: 7, transportedByUnitId: 'sh' } as any));
+    const build = () => {
+      const state = makeWorldState([ship, ...aboard, marine('d0', 2, 'north_africa'), marine('d1', 2, 'north_africa')].map((u) => ({ ...u })));
+      state.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 2;
+      return state;
+    };
+    const state = build();
+    const lead = state.units.find((u) => u.id === 'm1')!;
+    const defender = state.units.find((u) => u.id === 'd0')!;
+    assert.ok(worldMap.isRiskBattle(lead, defender, state), 'an assault from the sea is a Risk battle');
+    assert.ok(canAttackTarget(lead, defender, state));
+    const armies = worldMap.getRiskArmies(state, lead, defender, allied);
+    assert.equal(armies.attackDice, 3, 'everyone aboard rolls (nobody stays home)');
+    // 6-6-6 vs 1-1: both defenders fall in one round, all three storm ashore.
+    const result = worldMap.resolveRiskBattle(state, 'm1', 'd0', 'blitz', allied, null, dice([6, 6, 6, 1, 1]));
+    assert.equal(result.won, true);
+    const ashore = state.units.filter((u) => u.owner === 1 && worldMap.getTerritoryAt(state, u.row, u.col) === 'north_africa');
+    assert.equal(ashore.length, 3);
+    assert.ok(ashore.every((u) => !u.transportedByUnitId));
+    assert.equal(state.islands.find((i: any) => i.territoryId === 'north_africa')!.owner, 1);
+    // A failed assault: the troops die, the ship is untouched.
+    const lost = build();
+    const failed = worldMap.resolveRiskBattle(lost, 'm1', 'd0', 'blitz', allied, null, dice([1]));
+    assert.equal(failed.won, false);
+    assert.equal(lost.units.filter((u) => u.transportedByUnitId === 'sh').length, 0, 'all aboard fell');
+    assert.ok(lost.units.some((u) => u.id === 'sh'), 'the ship survives');
+    // Through the engine too.
+    const viaEngine = resolveAttack(['m1'], 'd0', build(), 'risk_blitz');
+    assert.ok(viaEngine.lastRiskBattle);
+  });
 });

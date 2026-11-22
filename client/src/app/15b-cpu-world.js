@@ -128,6 +128,17 @@ function getCpuWorldExtraActions(state, player) {
           .forEach(([row, col]) => actions.push({ type: 'move', unitId: unit.id, toRow: row, toCol: col }));
       });
 
+    // Amphibious assaults: troops aboard ships storming an enemy army on the shore.
+    state.units
+      .filter((unit) => unit.owner === player && WorldMap.isFootTroop(unit) && unit.transportedByUnitId && canUnitInitiateManualAttack(unit))
+      .forEach((unit) => {
+        getAttackableTargets(unit, state).forEach((target) => {
+          if (WorldMap.isRiskBattle(unit, target, state)) {
+            actions.push({ type: 'attack', attackerId: unit.id, attackerIds: [unit.id], targetId: target.id });
+          }
+        });
+      });
+
     // Armies: march everything but one out of a territory together.
     const byTerritory = new Map();
     state.units.forEach((unit) => {
@@ -248,7 +259,7 @@ function evaluateCpuWorldAction(state, action, difficulty) {
     const target = state.units.find((unit) => unit.id === action.targetId);
     if (attacker && target && WorldMap.isRiskBattle(attacker, target, state)) {
       const armies = WorldMap.getRiskArmies(state, attacker, target, areOwnersAllied);
-          const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), armies.from !== armies.to);
+          const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), armies.from !== armies.to && !armies.amphibious);
       const prize = plan.territoryValue(armies.to) + (plan.isMine(plan.islandById.get(armies.to)?.owner) ? 120 : 60);
       // Losing an army on the border also opens our own territory.
       const exposure = plan.isMine(plan.islandById.get(armies.from)?.owner) ? Math.max(0, plan.need(armies.from, -Math.round(odds.aLoss))) * 15 : 0;

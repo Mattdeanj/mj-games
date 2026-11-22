@@ -105,6 +105,21 @@ function getLandingPlan(state, ship) {
   return plan;
 }
 
+/** Enemy armies the troops aboard this ship could storm, by territory. */
+function getAssaultTargets(state, ship) {
+  const targets = new Map();
+  if (!ship || state.phase !== 'action' || !WorldMap.isWorldState(state)) return targets;
+  const aboard = state.units.find((unit) => unit.transportedByUnitId === ship.id && WorldMap.isFootTroop(unit));
+  if (!aboard) return targets;
+  state.units.forEach((enemy) => {
+    if (!WorldMap.isTroopOnLand(enemy, state) || areOwnersAllied(state, enemy.owner, ship.owner)) return;
+    if (!WorldMap.isRiskBattle(aboard, enemy, state) || !WorldMap.canRiskAttack(state, aboard, enemy, areOwnersAllied)) return;
+    const territoryId = WorldMap.getTerritoryAt(state, enemy.row, enemy.col);
+    if (!targets.has(territoryId)) targets.set(territoryId, enemy);
+  });
+  return targets;
+}
+
 /** Room left for troops on the transports at a square. */
 function getFreeTroopSpace(state, owner, row, col) {
   return getTileUnits(state, row, col)
@@ -141,9 +156,21 @@ function decorateArmySelection(state, model) {
     return model;
   }
   const selected = model.selectedUnit || getSelectedUnit(state);
-  // A ship carrying troops: the territories they can land on light up too.
+  // A ship carrying troops: the territories they can land on light up too,
+  // and enemy armies on the shore they can storm show red.
   if (selected && isOwnUnit(selected) && !WorldMap.isFootTroop(selected)) {
+    const assaults = getAssaultTargets(state, selected);
+    const lookupForAssault = WorldMap.getCellTerritoryLookup(state);
+    assaults.forEach((defender, territoryId) => {
+      (lookupForAssault.cellsById.get(territoryId) || []).forEach((cell) => {
+        const key = getTileKey(cell.row, cell.col);
+        model.attackableTileKeys.add(key);
+        model.validMoveKeys.delete(key);
+      });
+      model.attackableTargetIds.add(defender.id);
+    });
     const landing = getLandingPlan(state, selected);
+    assaults.forEach((_, territoryId) => landing.delete(territoryId));
     if (landing.size) {
       const lookup = WorldMap.getCellTerritoryLookup(state);
       model.landingTargets = new Map();
@@ -390,9 +417,14 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
 
   if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
 
-  // A ship carrying troops is selected: tap a lit territory to land them.
+  // A ship carrying troops is selected: tap a red shore to storm it, a lit one to land.
   const selectedShip = getSelectedUnit(state);
   if (selectedShip && isOwnUnit(selectedShip) && !WorldMap.isFootTroop(selectedShip) && territoryId) {
+    const assault = getAssaultTargets(state, selectedShip).get(territoryId);
+    if (assault) {
+      handleUnitClick(assault);
+      return true;
+    }
     const landing = getLandingPlan(state, selectedShip);
     if (landing.has(territoryId)) {
       const max = landing.get(territoryId).length;

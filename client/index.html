@@ -20197,6 +20197,10 @@
         const selected = getSelectedUnit(state);
         const able = (unit) => unit && isOwnUnit(unit) && unit.owner === state.activePlayer &&
           WorldMap.isRiskBattle(unit, target, state) && WorldMap.canRiskAttack(state, unit, target, areOwnersAllied);
+        if (selected && !WorldMap.isFootTroop(selected)) {
+          // A ship carrying troops: they storm the shore (its guns are the alternative on the card).
+          return state.units.find((unit) => unit.transportedByUnitId === selected.id && able(unit)) || null;
+        }
         if (selected) return able(selected) ? selected : null;
         if (getSelectedConvoyUnits(state)) {
           return getSelectedConvoyUnits(state).find(able) || null;
@@ -20222,7 +20226,7 @@
       function showRiskPreview(target, lead, options = {}) {
         const state = currentGameState;
         const armies = WorldMap.getRiskArmies(state, lead, target, areOwnersAllied);
-        const crossing = armies.from !== armies.to;
+        const crossing = armies.from !== armies.to && !armies.amphibious;
         const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), crossing);
         const makeup = WorldMap.getRiskArmyMakeup(armies);
         const raiderNote = makeup.attackRaiderDice || makeup.defendRaiderDice
@@ -20234,8 +20238,8 @@
         const pct = (value) => `${Math.round(value * 100)}%`;
         combatPreviewCard.innerHTML = `
           <div class="cp-head">
-            <span class="cp-weapon">Battle for ${name(armies.to)}</span>
-            <strong>${armies.attackers.length} troop${armies.attackers.length === 1 ? '' : 's'} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
+            <span class="cp-weapon">${armies.amphibious ? 'Amphibious assault' : 'Battle'} for ${name(armies.to)}</span>
+            <strong>${armies.attackers.length} ${armies.amphibious ? 'aboard' : `troop${armies.attackers.length === 1 ? '' : 's'}`} <span class="cp-arrow">→</span> ${armies.defenders.length} defending</strong>
           </div>
           <div class="cp-stats">
             <div><span>Your dice</span><b>${armies.attackDice}${makeup.attackRaiderDice ? `<small>★${makeup.attackRaiderDice}</small>` : ''}</b></div>
@@ -20243,7 +20247,7 @@
             <div class="${odds.win >= 0.5 ? 'good' : 'bad'}"><span>Blitz wins</span><b>${pct(odds.win)}</b></div>
             <div><span>Losses</span><b>~${odds.aLoss.toFixed(1)} / ${odds.dLoss.toFixed(1)}</b></div>
           </div>
-          <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${raiderNote}${crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
+          <div class="cp-notes"><span>6-sided dice, highest pairs compared, ties go to the defender.</span>${raiderNote}${armies.amphibious ? '<span>Assault from the sea: everyone aboard rolls; winning storms them ashore.</span>' : crossing ? '<span>One troop stays behind; winning moves the rest in.</span>' : ''}</div>
           ${interactive ? `<div class="cp-actions risk-actions">
             <button type="button" class="cp-cancel" aria-label="Retreat">Retreat</button>
             <button type="button" class="cp-risk" data-risk-mode="risk_round">Roll once</button>
@@ -20454,6 +20458,21 @@
         return plan;
       }
 
+      /** Enemy armies the troops aboard this ship could storm, by territory. */
+      function getAssaultTargets(state, ship) {
+        const targets = new Map();
+        if (!ship || state.phase !== 'action' || !WorldMap.isWorldState(state)) return targets;
+        const aboard = state.units.find((unit) => unit.transportedByUnitId === ship.id && WorldMap.isFootTroop(unit));
+        if (!aboard) return targets;
+        state.units.forEach((enemy) => {
+          if (!WorldMap.isTroopOnLand(enemy, state) || areOwnersAllied(state, enemy.owner, ship.owner)) return;
+          if (!WorldMap.isRiskBattle(aboard, enemy, state) || !WorldMap.canRiskAttack(state, aboard, enemy, areOwnersAllied)) return;
+          const territoryId = WorldMap.getTerritoryAt(state, enemy.row, enemy.col);
+          if (!targets.has(territoryId)) targets.set(territoryId, enemy);
+        });
+        return targets;
+      }
+
       /** Room left for troops on the transports at a square. */
       function getFreeTroopSpace(state, owner, row, col) {
         return getTileUnits(state, row, col)
@@ -20490,9 +20509,21 @@
           return model;
         }
         const selected = model.selectedUnit || getSelectedUnit(state);
-        // A ship carrying troops: the territories they can land on light up too.
+        // A ship carrying troops: the territories they can land on light up too,
+        // and enemy armies on the shore they can storm show red.
         if (selected && isOwnUnit(selected) && !WorldMap.isFootTroop(selected)) {
+          const assaults = getAssaultTargets(state, selected);
+          const lookupForAssault = WorldMap.getCellTerritoryLookup(state);
+          assaults.forEach((defender, territoryId) => {
+            (lookupForAssault.cellsById.get(territoryId) || []).forEach((cell) => {
+              const key = getTileKey(cell.row, cell.col);
+              model.attackableTileKeys.add(key);
+              model.validMoveKeys.delete(key);
+            });
+            model.attackableTargetIds.add(defender.id);
+          });
           const landing = getLandingPlan(state, selected);
+          assaults.forEach((_, territoryId) => landing.delete(territoryId));
           if (landing.size) {
             const lookup = WorldMap.getCellTerritoryLookup(state);
             model.landingTargets = new Map();
@@ -20739,9 +20770,14 @@
 
         if (armedAttackTargetId) return false; // the battle card is waiting for a confirm tap
 
-        // A ship carrying troops is selected: tap a lit territory to land them.
+        // A ship carrying troops is selected: tap a red shore to storm it, a lit one to land.
         const selectedShip = getSelectedUnit(state);
         if (selectedShip && isOwnUnit(selectedShip) && !WorldMap.isFootTroop(selectedShip) && territoryId) {
+          const assault = getAssaultTargets(state, selectedShip).get(territoryId);
+          if (assault) {
+            handleUnitClick(assault);
+            return true;
+          }
           const landing = getLandingPlan(state, selectedShip);
           if (landing.has(territoryId)) {
             const max = landing.get(territoryId).length;
@@ -26288,6 +26324,17 @@
                 .forEach(([row, col]) => actions.push({ type: 'move', unitId: unit.id, toRow: row, toCol: col }));
             });
 
+          // Amphibious assaults: troops aboard ships storming an enemy army on the shore.
+          state.units
+            .filter((unit) => unit.owner === player && WorldMap.isFootTroop(unit) && unit.transportedByUnitId && canUnitInitiateManualAttack(unit))
+            .forEach((unit) => {
+              getAttackableTargets(unit, state).forEach((target) => {
+                if (WorldMap.isRiskBattle(unit, target, state)) {
+                  actions.push({ type: 'attack', attackerId: unit.id, attackerIds: [unit.id], targetId: target.id });
+                }
+              });
+            });
+
           // Armies: march everything but one out of a territory together.
           const byTerritory = new Map();
           state.units.forEach((unit) => {
@@ -26408,7 +26455,7 @@
           const target = state.units.find((unit) => unit.id === action.targetId);
           if (attacker && target && WorldMap.isRiskBattle(attacker, target, state)) {
             const armies = WorldMap.getRiskArmies(state, attacker, target, areOwnersAllied);
-                const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), armies.from !== armies.to);
+                const odds = WorldMap.getRiskBattleOdds(WorldMap.countTroopTypes(armies.attackers), WorldMap.countTroopTypes(armies.defenders), armies.from !== armies.to && !armies.amphibious);
             const prize = plan.territoryValue(armies.to) + (plan.isMine(plan.islandById.get(armies.to)?.owner) ? 120 : 60);
             // Losing an army on the border also opens our own territory.
             const exposure = plan.isMine(plan.islandById.get(armies.from)?.owner) ? Math.max(0, plan.need(armies.from, -Math.round(odds.aLoss))) * 15 : 0;
