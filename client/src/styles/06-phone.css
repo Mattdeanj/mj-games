@@ -200,7 +200,7 @@
     left: 8px;
     right: 8px;
     width: auto;
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    bottom: calc(var(--action-bar-height, 64px) + 14px + env(safe-area-inset-bottom));
     max-height: 46vh;
     padding: 12px;
     border-radius: 16px;

@@ -2152,3 +2152,10 @@ img.vet-icon-ace {
 @keyframes nw-reinforce-glow {
   50% { background: rgba(246, 210, 110, 0.22); }
 }
+
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] .actions-grid #regroup-button {
+    order: -1;
+    flex: 1 1 100%;
+  }
+}

@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyMove, applyResourcePhase, autoPlaceReinforcements, getValidMoves, placeReinforcement, unitRules, worldMapRules,
+  applyMove, applyResourcePhase, autoPlaceReinforcements, fortifyTroops, getValidMoves, isWorldMarineDropTile,
+  placeReinforcement, unitRules, updateWinner, worldMapRules,
 } from '../gameEngine';
 import type { Unit, GameState, UnitType } from '../../shared/types';
 
@@ -82,5 +83,46 @@ describe('World map Risk rules', () => {
     assert.equal(placed.players[1].reinforcements, 0);
     assert.equal(placed.units.filter((u) => u.type === 'marine').length, 2);
     assert.ok(worldMapRules.isWorldState(placed));
+  });
+
+  it('regroups once per turn, through territory you hold, leaving one behind', () => {
+    const state = makeWorldState([marine('a', 1, 'argentina'), marine('b', 1, 'argentina'), marine('c', 1, 'argentina')]);
+    state.islands.filter((i: any) => i.continent === 'south-america').forEach((i) => { i.owner = 1; });
+    const ve = cellOf('venezuela');
+    assert.ok(fortifyTroops(state, 1, ['a', 'b'], ve.row, ve.col).error, 'only in the build phase');
+    state.phase = 'build';
+    assert.ok(fortifyTroops(state, 1, ['a', 'b', 'c'], ve.row, ve.col).error, 'one has to stay');
+    const done = fortifyTroops(state, 1, ['a', 'b'], ve.row, ve.col);
+    assert.equal(done.error, undefined);
+    assert.equal(done.state.units.filter((u) => u.row === ve.row && u.col === ve.col).length, 2);
+    const na = cellOf('north_africa');
+    assert.ok(fortifyTroops(done.state, 1, ['a'], ve.row, ve.col).error, 'once per turn');
+    state.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 2;
+    assert.ok(fortifyTroops(state, 1, ['a'], na.row, na.col).error, 'not into land you do not hold');
+  });
+
+  it('bought Marines can be raised on land you hold', () => {
+    const state = makeWorldState([]);
+    state.islands.find((i: any) => i.territoryId === 'peru')!.owner = 1;
+    const pe = cellOf('peru');
+    const br = cellOf('brazil');
+    assert.ok(isWorldMarineDropTile(state, 1, pe.row, pe.col));
+    assert.ok(!isWorldMarineDropTile(state, 1, br.row, br.col));
+  });
+
+  it('wins by holding every territory or by destroying the enemy', () => {
+    const base = () => makeWorldState([marine('a', 1, 'peru'), marine('e', 2, 'japan')]);
+    const held = base();
+    held.islands.forEach((i: any) => { i.owner = 1; });
+    updateWinner(held);
+    assert.equal(held.winner, 1);
+    const most = base();
+    most.islands.forEach((i: any, k: number) => { i.owner = k === 0 ? 2 : 1; });
+    updateWinner(most);
+    assert.equal(most.winner, null);
+    const wiped = base();
+    wiped.units = wiped.units.filter((u) => u.owner !== 2);
+    updateWinner(wiped);
+    assert.equal(wiped.winner, 1);
   });
 });

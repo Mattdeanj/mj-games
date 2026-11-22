@@ -3,6 +3,8 @@ import {
   applyMove,
   applyResourcePhase,
   autoPlaceReinforcements,
+  fortifyTroops,
+  isWorldMarineDropTile,
   placeReinforcement,
   autoLoadLooseMarinesForPlayer,
   autoLoadLooseSealsForPlayer,
@@ -1194,6 +1196,10 @@ function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
 ): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town' {
+  // The world map plays its own way: world conquest (see updateWinner).
+  if (boardLayoutMode === 'world_map') {
+    return 'carrier_elimination';
+  }
   if (
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||
@@ -2761,6 +2767,31 @@ export function attachRoomManager(io: SocketIOServer): void {
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 
+    socket.on('fortify', (payload: { unitIds?: string[]; row?: number; col?: number }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+      const { roomId, room, player } = loaded;
+      if (room.state.activePlayer !== player || room.state.winner || room.state.phase !== 'build') {
+        emitGameError(socket, 'Troops regroup at the end of your turn (build phase).');
+        return;
+      }
+      if (!Array.isArray(payload?.unitIds) || typeof payload.row !== 'number' || typeof payload.col !== 'number') {
+        emitGameError(socket, 'Regroup is invalid.');
+        return;
+      }
+      const result = fortifyTroops(room.state, player, payload.unitIds, payload.row, payload.col);
+      if (result.error) {
+        emitGameError(socket, result.error);
+        return;
+      }
+      clearUndoMoveState(room);
+      persistRoomState(roomId, result.state);
+      room.state = result.state;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
     socket.on('place_reinforcement', (payload: { row?: number; col?: number }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
@@ -2818,8 +2849,13 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      const worldMarineDrop =
+        unitType === 'marine' &&
+        (payload.atRow !== shipyard.row || payload.atCol !== shipyard.col) &&
+        isWorldMarineDropTile(room.state, player, payload.atRow, payload.atCol);
       if (
         unitType !== 'marine_raider' &&
+        !worldMarineDrop &&
         (payload.atRow !== shipyard.row || payload.atCol !== shipyard.col)
       ) {
         emitGameError(socket, 'Units can only be built at your shipyard.');
@@ -2856,8 +2892,8 @@ export function attachRoomManager(io: SocketIOServer): void {
           nextState,
           player,
           unitType,
-          unitType === 'marine_raider' ? payload.atRow : shipyard.row,
-          unitType === 'marine_raider' ? payload.atCol : shipyard.col,
+          unitType === 'marine_raider' || worldMarineDrop ? payload.atRow : shipyard.row,
+          unitType === 'marine_raider' || worldMarineDrop ? payload.atCol : shipyard.col,
           unitType === 'marine_raider' ? false : true,
         );
         if (unitType === 'battleship') {
@@ -2873,6 +2909,8 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.log.push(
         unitType === 'marine_raider'
           ? `${getPlayerLabel(player)} deployed Marine Raiders at (${payload.atRow}, ${payload.atCol}).`
+          : worldMarineDrop
+            ? `${getPlayerLabel(player)} raised a Marine Squad at (${payload.atRow}, ${payload.atCol}).`
           : unitType === 'swcc'
             ? `${getPlayerLabel(player)} launched 3 SWCC Crew boats from shipyard (${shipyard.row}, ${shipyard.col}).`
           : `${getPlayerLabel(player)} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,

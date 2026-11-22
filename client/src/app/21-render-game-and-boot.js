@@ -168,13 +168,14 @@ captureActionButton.addEventListener('click', () => {
 });
 
 cancelMarineRaiderButton.addEventListener('click', () => {
-  if (pendingBuildPlacementUnitType !== 'marine_raider') {
+  if (pendingBuildPlacementUnitType !== 'marine_raider' && pendingBuildPlacementUnitType !== 'marine') {
     return;
   }
 
+  const wasRaider = pendingBuildPlacementUnitType === 'marine_raider';
   clearSelectionState();
   renderGame(currentGameState);
-  showToast('Marine Raider purchase canceled. No resources were spent.');
+  showToast(`${wasRaider ? 'Marine Raider' : 'Marine'} purchase canceled. No resources were spent.`);
 });
 
 undoMoveButton.addEventListener('click', () => {

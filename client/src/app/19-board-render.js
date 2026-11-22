@@ -187,7 +187,7 @@ function renderBoard(state) {
       if (isAttackTarget || isSpecialTileTarget) {
         tile.classList.add('attack-target');
       }
-      if (isSpecialTileTarget && isPlacingReinforcements(state)) {
+      if (isSpecialTileTarget && (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine')) {
         tile.classList.add('reinforce-target');
       }
       if (isSealTarget) {
@@ -759,6 +759,7 @@ function renderBoard(state) {
   syncInviteButton(state);
   syncNextReadyButton(state);
   syncReinforcementButton(state);
+  syncRegroupButton(state);
   applyTeamPings(state);
   applyOilSlicks(state);
   decorateUnitNames(state);

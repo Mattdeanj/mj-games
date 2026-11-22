@@ -387,6 +387,88 @@
     return out;
   }
 
+  const teamOf = (state, player) => (state.teams && state.teams[player]) || player;
+
+  /**
+   * World map win: hold every territory (your team together), or be the last
+   * side with anything left on the board. Returns a player, or null.
+   */
+  function getConquestWinner(state, playerNumbers) {
+    if (!isWorldState(state)) return null;
+    const alive = playerNumbers.filter((player) => (state.units || []).some((unit) =>
+      unit.owner === player && unit.type !== 'mine' && unit.type !== 'flag_bridge' && unit.hp > 0));
+    if (alive.length === 0) return null;
+    const aliveTeams = new Set(alive.map((player) => teamOf(state, player)));
+    if (aliveTeams.size === 1) return alive[0];
+    const territories = (state.islands || []).filter((island) => island.territoryId);
+    const firstOwner = territories[0] && territories[0].owner;
+    if (!territories.length || firstOwner === null || firstOwner === undefined || playerNumbers.indexOf(firstOwner) < 0) return null;
+    const team = teamOf(state, firstOwner);
+    const allHeld = territories.every((island) =>
+      island.owner !== null && island.owner !== undefined && playerNumbers.indexOf(island.owner) >= 0 && teamOf(state, island.owner) === team);
+    return allHeld ? firstOwner : null;
+  }
+
+  /* ---------- End-of-turn regroup (Risk's fortify) ---------- */
+  function canFortifyThisTurn(state, player) {
+    const record = state.players && state.players[player];
+    return Boolean(record) && record.fortifiedTurn !== state.turn;
+  }
+
+  /**
+   * Once per turn, in the build phase: troops in a territory you hold may
+   * move to any territory you hold that is connected to it through your own
+   * territories. One troop stays behind, as always.
+   */
+  function getFortifyCells(group, state, isAllied) {
+    if (!state || state.phase !== 'build' || !isTerritoryGroup(group, state)) return [];
+    const player = group[0].owner;
+    if (!canFortifyThisTurn(state, player)) return [];
+    const lookup = getCellTerritoryLookup(state);
+    const ownerOf = new Map((state.islands || []).filter((island) => island.territoryId).map((island) => [island.territoryId, island.owner]));
+    const from = getTerritoryAt(state, group[0].row, group[0].col);
+    if (ownerOf.get(from) !== player) return [];
+    const moving = new Set(group.map((unit) => unit.id));
+    const staying = (state.units || []).some((unit) => !moving.has(unit.id) && unit.owner === player &&
+      isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === from);
+    if (!staying) return [];
+    const reached = new Set([from]);
+    const queue = [from];
+    while (queue.length) {
+      const here = queue.shift();
+      (RISK_LINKS[here] || []).forEach((next) => {
+        if (reached.has(next) || ownerOf.get(next) !== player) return;
+        reached.add(next);
+        queue.push(next);
+      });
+    }
+    reached.delete(from);
+    const out = [];
+    reached.forEach((territoryId) => {
+      if (territoryHasEnemy(state, territoryId, player, isAllied)) return;
+      (lookup.cellsById.get(territoryId) || []).forEach((cell) => out.push({ row: cell.row, col: cell.col }));
+    });
+    return out;
+  }
+
+  /** Moves the group if the regroup is legal. Returns an error message or null. */
+  function applyFortify(state, group, row, col, isAllied, labelFor) {
+    if (!getFortifyCells(group, state, isAllied).some((cell) => cell.row === row && cell.col === col)) {
+      return 'Troops can only regroup into territory you hold that connects to theirs, once per turn.';
+    }
+    const player = group[0].owner;
+    const from = getTerritoryAt(state, group[0].row, group[0].col);
+    const to = getTerritoryAt(state, row, col);
+    group.forEach((unit) => { unit.row = row; unit.col = col; });
+    state.players[player].fortifiedTurn = state.turn;
+    const name = (id) => ((state.islands || []).find((island) => island.territoryId === id) || {}).territoryName || id;
+    if (state.log) {
+      const who = labelFor ? labelFor(player) : 'Player ' + player;
+      state.log.push(who + ' regrouped ' + group.length + ' troop' + (group.length === 1 ? '' : 's') + ' from ' + name(from) + ' to ' + name(to) + '.');
+    }
+    return null;
+  }
+
   /** Troops on land fight anything on land in their own or a bordering territory. */
   function getTerritoryAttackRange(unit, target, state) {
     if (!unit || !target || !state || !TROOP_TYPES.has(unit.type) || unit.transportedByUnitId) return null;
@@ -420,6 +502,10 @@
     getContinentBonus,
     grantContinentBonus,
     getReinforcementCells,
+    getConquestWinner,
+    getFortifyCells,
+    canFortifyThisTurn,
+    applyFortify,
     canPlaceReinforcement,
     pickAutoReinforcementCells,
     getTerritories,

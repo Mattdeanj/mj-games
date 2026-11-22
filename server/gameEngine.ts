@@ -54,7 +54,27 @@ export const worldMapRules = require('../shared/world-map.js') as {
   grantContinentBonus: (state: GameState, player: PlayerNumber) => number;
   canPlaceReinforcement: (state: GameState, player: PlayerNumber, row: number, col: number, isAllied: AlliedFn) => boolean;
   pickAutoReinforcementCells: (state: GameState, player: PlayerNumber, count: number, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
+  getReinforcementCells: (state: GameState, player: PlayerNumber, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
+  getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
+  applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
 };
+
+/** World map: a bought Marine may go on any square of a territory you hold. */
+export function isWorldMarineDropTile(state: GameState, player: PlayerNumber, row: number, col: number): boolean {
+  return worldMapRules.isWorldState(state) &&
+    worldMapRules.getReinforcementCells(state, player, areOwnersAllied).some((cell) => cell.row === row && cell.col === col);
+}
+
+/** World map end-of-turn regroup: once per turn, through territory you hold. */
+export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: string[], row: number, col: number): { state: GameState; error?: string } {
+  const nextState = cloneGameState(state);
+  const group = unitIds.map((id) => nextState.units.find((unit) => unit.id === id)).filter((unit): unit is Unit => Boolean(unit));
+  if (!group.length || group.length !== unitIds.length || group.some((unit) => unit.owner !== player)) {
+    return { state, error: 'Those troops cannot regroup.' };
+  }
+  const error = worldMapRules.applyFortify(nextState, group, row, col, areOwnersAllied);
+  return error ? { state, error } : { state: nextState };
+}
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
   getVeteranDiceBonus: (unit: Unit) => number;
@@ -3157,6 +3177,12 @@ function updateWinner(state: GameState): void {
       playerNumber >= 1 && playerNumber <= 4,
     )
     .sort((a, b) => a - b);
+
+  // World map: hold every territory, or wipe the enemy out completely.
+  if (worldMapRules.isWorldState(state)) {
+    state.winner = worldMapRules.getConquestWinner(state, playerNumbers);
+    return;
+  }
 
   if (isGauntletMode(state)) {
     const friendlyPlayers = state.gauntletFriendlyPlayers ?? [1];

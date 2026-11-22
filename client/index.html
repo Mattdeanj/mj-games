@@ -5017,7 +5017,7 @@
           left: 8px;
           right: 8px;
           width: auto;
-          bottom: calc(76px + env(safe-area-inset-bottom));
+          bottom: calc(var(--action-bar-height, 64px) + 14px + env(safe-area-inset-bottom));
           max-height: 46vh;
           padding: 12px;
           border-radius: 16px;
@@ -7546,6 +7546,13 @@
       @keyframes nw-reinforce-glow {
         50% { background: rgba(246, 210, 110, 0.22); }
       }
+
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] .actions-grid #regroup-button {
+          order: -1;
+          flex: 1 1 100%;
+        }
+      }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -7956,7 +7963,7 @@
                       <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
                       <span class="layout-option-copy">
                         <strong>World Map</strong>
-                        <small>The classic world-conquest board: 42 territories on six continents for your troops, and the oceans around them for your fleet.</small>
+                        <small>The classic world-conquest board: 42 territories on six continents for your troops, and the oceans around them for your fleet. Plays by its own rules: win by holding every territory or destroying the enemy completely (the win condition above doesn't apply).</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-open-ocean">
@@ -8337,6 +8344,7 @@
             <button id="auto-attack-button" type="button" class="hidden">Attack</button>
             <button id="invite-button" type="button" class="secondary-button hidden">Invite link</button>
             <button id="place-reinforcements-button" type="button" class="hidden">Place Marines</button>
+            <button id="regroup-button" type="button" class="secondary-button hidden">Regroup troops</button>
             <button id="next-ready-button" type="button" class="secondary-button hidden">Next ready</button>
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="more-actions-button" type="button" class="secondary-button mobile-only" aria-expanded="false">More</button>
@@ -9730,6 +9738,10 @@
       }
 
       function gameSetupObjectiveMode(objectiveMode, boardLayoutMode) {
+        // The world map plays its own way: world conquest.
+        if (boardLayoutMode === 'world_map') {
+          return 'carrier_elimination';
+        }
         if (
           objectiveMode === 'capture_flag' ||
           objectiveMode === 'king_of_hill' ||
@@ -16132,6 +16144,11 @@
       function updateWinner(state) {
         updateHarborTownShipyardControl(state);
         const playerNumbers = getPlayerNumbersFromState(state);
+        // World map: hold every territory, or wipe the enemy out completely.
+        if (WorldMap.isWorldState(state)) {
+          state.winner = WorldMap.getConquestWinner(state, playerNumbers);
+          return;
+        }
         const getSinglePointWinner = (scoreRecord, pointsToWin) => {
           const contenders = playerNumbers
             .map((playerNumber) => ({ playerNumber, points: scoreRecord?.[playerNumber] ?? 0 }))
@@ -19804,6 +19821,132 @@
         stackPickerModal.setAttribute('aria-hidden', 'false');
         return true;
       }
+
+      /* ---------- Buying Marines onto your land ---------- */
+      function getWorldMarineDropCells(state) {
+        if (!state || state.phase !== 'build' || !WorldMap.isWorldState(state)) return [];
+        return WorldMap.getReinforcementCells(state, state.activePlayer, areOwnersAllied);
+      }
+
+      /* ---------- End-of-turn regroup ---------- */
+      let fortifyUnitIds = null;
+      let regroupMode = false;
+      const regroupButton = document.getElementById('regroup-button');
+
+      /** Territories where this player has troops to spare for a regroup. */
+      function canOfferRegroup(state) {
+        if (!state || state.phase !== 'build' || state.winner || !canInteract(state) || !WorldMap.isWorldState(state)) return false;
+        const player = state.activePlayer;
+        if (!WorldMap.canFortifyThisTurn(state, player)) return false;
+        const counts = new Map();
+        state.units.forEach((unit) => {
+          if (unit.owner !== player || !WorldMap.isTroopOnLand(unit, state)) return;
+          const here = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+          counts.set(here, (counts.get(here) || 0) + 1);
+        });
+        return [...counts.values()].some((count) => count >= 2);
+      }
+
+      function isRegrouping(state) {
+        if ((regroupMode || fortifyUnitIds) && !canOfferRegroup(state)) {
+          regroupMode = false;
+          fortifyUnitIds = null;
+        }
+        return regroupMode || Boolean(fortifyUnitIds);
+      }
+
+      function syncRegroupButton(state) {
+        if (!regroupButton) return;
+        const offer = canOfferRegroup(state);
+        if (!offer) {
+          regroupMode = false;
+          fortifyUnitIds = null;
+        }
+        regroupButton.classList.toggle('hidden', !offer);
+        regroupButton.textContent = regroupMode || fortifyUnitIds ? 'Cancel regroup' : 'Regroup troops';
+      }
+
+      regroupButton?.addEventListener('click', () => {
+        if (regroupMode || fortifyUnitIds) {
+          regroupMode = false;
+          fortifyUnitIds = null;
+        } else {
+          regroupMode = true;
+          pendingBuildPlacementUnitType = null;
+          selectedUnitId = null;
+          selectedConvoyUnitIds = null;
+          showToast('Tap a territory with 2+ of your troops. Once per turn, they can move through land you hold; one stays.');
+        }
+        if (currentGameState) renderGame(currentGameState);
+      });
+
+      function getSelectedFortifyGroup(state) {
+        if (!fortifyUnitIds || !state || state.phase !== 'build' || !canInteract(state)) return null;
+        const group = fortifyUnitIds.map((id) => state.units.find((unit) => unit.id === id)).filter(Boolean);
+        if (group.length !== fortifyUnitIds.length || !WorldMap.isTerritoryGroup(group, state)) {
+          fortifyUnitIds = null;
+          return null;
+        }
+        return group;
+      }
+
+      function fortifyTroopsTo(group, row, col) {
+        const unitIds = group.map((unit) => unit.id);
+        fortifyUnitIds = null;
+        regroupMode = false;
+        if (isLocalMode()) {
+          applyLocalFortify(unitIds, row, col);
+        } else {
+          ensureSocket().emit('fortify', { unitIds, row, col });
+        }
+      }
+
+      /** Build phase on the world map: tapping your troops offers the once-a-turn regroup. */
+      function maybeOpenRegroup(unit) {
+        const state = currentGameState;
+        if (!state || state.phase !== 'build' || !regroupMode || !WorldMap.isWorldState(state) || !WorldMap.isTroopOnLand(unit, state)) return false;
+        if (fortifyUnitIds) {
+          fortifyUnitIds = null;
+          renderGame(state);
+          return true;
+        }
+        const here = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+        const troops = state.units.filter((candidate) => candidate.owner === unit.owner &&
+          WorldMap.isTroopOnLand(candidate, state) && WorldMap.getTerritoryAt(state, candidate.row, candidate.col) === here);
+        const island = state.islands.find((candidate) => candidate.territoryId === here);
+        if (!WorldMap.canFortifyThisTurn(state, unit.owner)) {
+          showToast('You have already regrouped this turn.');
+          return true;
+        }
+        if (troops.length < 2) {
+          showToast(`${island?.territoryName || 'This territory'} has one troop; it has to stay and hold it.`);
+          return true;
+        }
+        stackPickerSubtitle.textContent = `Regroup from ${island?.territoryName || 'here'} (once per turn): move troops to any territory you hold that connects to it. One stays.`;
+        const options = [];
+        for (let count = troops.length - 1; count >= 1; count -= 1) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = count === troops.length - 1 ? 'secondary-button' : 'picker-unit-button';
+          button.textContent = `Regroup ${count} troop${count === 1 ? '' : 's'}`;
+          button.addEventListener('click', () => {
+            const ordered = [unit].concat(troops.filter((candidate) => candidate.id !== unit.id));
+            fortifyUnitIds = ordered.slice(0, count).map((candidate) => candidate.id);
+            selectedUnitId = null;
+            selectedConvoyUnitIds = null;
+            closeStackPicker();
+            renderGame(state);
+            if (!WorldMap.getFortifyCells(ordered.slice(0, count), state, areOwnersAllied).length) {
+              showToast('None of your other territories connect to this one.');
+            }
+          });
+          options.push(button);
+        }
+        stackPickerList.replaceChildren(...options);
+        stackPickerModal.classList.add('visible');
+        stackPickerModal.setAttribute('aria-hidden', 'false');
+        return true;
+      }
       /** Keyframes for a missile that climbs, cruises, and dives onto its target. */
       function buildMissileArcKeyframes(x0, y0, x1, y1, arcHeight) {
         const frames = [];
@@ -21502,6 +21645,22 @@
         return state;
       }
 
+      /** World map regroup: once per turn, in the build phase, through territory you hold. */
+      function applyLocalFortify(unitIds, row, col) {
+        const nextState = cloneGameState(currentGameState);
+        const group = unitIds.map((id) => nextState.units.find((unit) => unit.id === id)).filter(Boolean);
+        const error = group.length === unitIds.length
+          ? WorldMap.applyFortify(nextState, group, row, col, areOwnersAllied)
+          : 'Those troops cannot regroup.';
+        if (error) {
+          showToast(error);
+          return;
+        }
+        clearLocalUndoMove();
+        clearSelectionState();
+        applyLocalResolvedState(nextState);
+      }
+
       /** World map: set down one continent-bonus Marine on a square of land you hold. */
       function applyLocalPlaceReinforcement(row, col) {
         const player = currentGameState.activePlayer;
@@ -21552,6 +21711,16 @@
           }
         }
 
+        const worldMarineDrop =
+          unitType === 'marine' &&
+          typeof dropRow === 'number' && typeof dropCol === 'number' &&
+          (dropRow !== shipyard.row || dropCol !== shipyard.col) &&
+          getWorldMarineDropCells(currentGameState).some((cell) => cell.row === dropRow && cell.col === dropCol);
+        if (unitType === 'marine' && typeof dropRow === 'number' && !worldMarineDrop && (dropRow !== shipyard.row || dropCol !== shipyard.col)) {
+          showToast('Marines go on a territory you hold, or your shipyard.');
+          return;
+        }
+
         if (
           isShipyardShipCapacityUnitType(unitType) &&
           countFriendlyShipsAtShipyard(
@@ -21574,8 +21743,8 @@
             nextState,
             currentGameState.activePlayer,
             unitType,
-            unitType === 'marine_raider' ? dropRow : shipyard.row,
-            unitType === 'marine_raider' ? dropCol : shipyard.col,
+            unitType === 'marine_raider' || worldMarineDrop ? dropRow : shipyard.row,
+            unitType === 'marine_raider' || worldMarineDrop ? dropCol : shipyard.col,
             unitType === 'marine_raider' ? false : true,
           );
           if (unitType === 'battleship') {
@@ -21591,6 +21760,8 @@
         nextState.log.push(
           unitType === 'marine_raider'
             ? `Player ${currentGameState.activePlayer} deployed Marine Raiders at (${dropRow}, ${dropCol}).`
+            : worldMarineDrop
+              ? `Player ${currentGameState.activePlayer} raised a Marine Squad at (${dropRow}, ${dropCol}).`
             : unitType === 'swcc'
               ? `Player ${currentGameState.activePlayer} launched 3 SWCC Crew boats from shipyard (${shipyard.row}, ${shipyard.col}).`
             : `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
@@ -25458,6 +25629,18 @@
           getLocalReinforcementCells(state).forEach((cell) => specialActionTileKeys.add(getTileKey(cell.row, cell.col)));
         }
 
+        if (pendingBuildPlacementUnitType === 'marine' && canInteract(state) && state.phase === 'build') {
+          getWorldMarineDropCells(state).forEach((cell) => specialActionTileKeys.add(getTileKey(cell.row, cell.col)));
+          const yard = getBuildAnchorForPlayer(localPlayerNumber);
+          if (yard) specialActionTileKeys.add(getTileKey(yard.row, yard.col));
+        }
+
+        // World map regroup (build phase): territory you hold that connects to the troops'.
+        const fortifyGroup = getSelectedFortifyGroup(state);
+        if (fortifyGroup) {
+          WorldMap.getFortifyCells(fortifyGroup, state, areOwnersAllied).forEach((cell) => validMoveKeys.add(getTileKey(cell.row, cell.col)));
+        }
+
         if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
           getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
             specialActionTileKeys.add(getTileKey(target.row, target.col));
@@ -25644,7 +25827,7 @@
       function openStackPicker(row, col, tileUnits, selectionModel) {
         // World map: a square of only your troops opens the territory's army instead.
         const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
-        if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && maybeOpenTerritoryMarch(ownTroops[0])) {
+        if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && (maybeOpenRegroup(ownTroops[0]) || maybeOpenTerritoryMarch(ownTroops[0]))) {
           return;
         }
         focusedTile = { row, col };
@@ -25842,7 +26025,7 @@
           return;
         }
 
-        if (isOwnUnit(unit) && !options.fromPicker && maybeOpenTerritoryMarch(unit)) {
+        if (isOwnUnit(unit) && !options.fromPicker && (maybeOpenRegroup(unit) || maybeOpenTerritoryMarch(unit))) {
           return;
         }
 
@@ -25950,6 +26133,28 @@
           return;
         }
 
+        if (pendingBuildPlacementUnitType === 'marine' && currentGameState.phase === 'build') {
+          const yard = getBuildAnchorForPlayer(localPlayerNumber);
+          const onYard = yard && yard.row === row && yard.col === col;
+          if (onYard || getWorldMarineDropCells(currentGameState).some((cell) => cell.row === row && cell.col === col)) {
+            pendingBuildPlacementUnitType = null;
+            if (isLocalMode()) {
+              applyLocalBuildUnit('marine', row, col);
+            } else {
+              ensureSocket().emit('build_unit', { unitType: 'marine', atRow: row, atCol: col });
+            }
+            return;
+          }
+        }
+
+        const fortifyGroup = getSelectedFortifyGroup(currentGameState);
+        if (fortifyGroup) {
+          if (WorldMap.getFortifyCells(fortifyGroup, currentGameState, areOwnersAllied).some((cell) => cell.row === row && cell.col === col)) {
+            fortifyTroopsTo(fortifyGroup, row, col);
+          }
+          return;
+        }
+
         if (
           pendingBuildPlacementUnitType === 'marine_raider' &&
           currentGameState.phase === 'build' &&
@@ -26035,6 +26240,20 @@
             renderGame(currentGameState);
             showToast('Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.');
           }
+          return;
+        }
+
+        // World map: a Marine can be raised on any territory you hold, or at the shipyard.
+        if (unitType === 'marine' && getWorldMarineDropCells(currentGameState).length > 0) {
+          if (pendingBuildPlacementUnitType === 'marine') {
+            pendingBuildPlacementUnitType = null;
+            clearSelectionState();
+          } else {
+            clearSelectionState();
+            pendingBuildPlacementUnitType = 'marine';
+            showToast('Tap a gold square on land you hold, or your shipyard.');
+          }
+          renderGame(currentGameState);
           return;
         }
 
@@ -26206,7 +26425,7 @@
       function renderBuildButtons(state) {
         const interactionEnabled = canInteract(state);
         const inBuildPhase = state.phase === 'build';
-        const choosingMarineRaiderLanding = pendingBuildPlacementUnitType === 'marine_raider';
+        const choosingMarineRaiderLanding = pendingBuildPlacementUnitType === 'marine_raider' || pendingBuildPlacementUnitType === 'marine';
         const activeMarineRaider = getActiveMarineRaiderBuildUnit(state);
         const marineRaiderDeploymentActive = choosingMarineRaiderLanding || Boolean(activeMarineRaider);
         const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
@@ -26723,7 +26942,7 @@
         const hasAnyBuildOptions = unitButtons.length > 0 || structureButtons.length > 0;
         buildUnitsPanel.classList.toggle(
           'hidden',
-          !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive,
+          !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive || isRegrouping(state),
         );
 
         marineRaiderDeploymentPanel.classList.toggle(
@@ -26731,7 +26950,14 @@
           !interactionEnabled || !inBuildPhase || !marineRaiderDeploymentActive,
         );
 
-        if (choosingMarineRaiderLanding) {
+        const placingPlainMarine = pendingBuildPlacementUnitType === 'marine';
+        const deploymentTitle = marineRaiderDeploymentPanel.querySelector('.section-label');
+        if (deploymentTitle) deploymentTitle.textContent = placingPlainMarine ? 'Raise Marines' : 'Marine Raider Deployment';
+        cancelMarineRaiderButton.textContent = placingPlainMarine ? 'Cancel' : 'Cancel Marine Raiders';
+        if (placingPlainMarine) {
+          marineRaiderDeploymentStatus.textContent = 'Tap a gold square on a territory you hold, or your shipyard, to raise the Marines there.';
+          cancelMarineRaiderButton.classList.remove('hidden');
+        } else if (choosingMarineRaiderLanding) {
           marineRaiderDeploymentStatus.textContent =
             'Choose a highlighted land or coastal-water tile. You will not be charged until the Raiders land.';
           cancelMarineRaiderButton.classList.remove('hidden');
@@ -27411,7 +27637,7 @@
             if (isAttackTarget || isSpecialTileTarget) {
               tile.classList.add('attack-target');
             }
-            if (isSpecialTileTarget && isPlacingReinforcements(state)) {
+            if (isSpecialTileTarget && (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine')) {
               tile.classList.add('reinforce-target');
             }
             if (isSealTarget) {
@@ -27983,6 +28209,7 @@
         syncInviteButton(state);
         syncNextReadyButton(state);
         syncReinforcementButton(state);
+        syncRegroupButton(state);
         applyTeamPings(state);
         applyOilSlicks(state);
         decorateUnitNames(state);
@@ -28737,13 +28964,14 @@
       });
 
       cancelMarineRaiderButton.addEventListener('click', () => {
-        if (pendingBuildPlacementUnitType !== 'marine_raider') {
+        if (pendingBuildPlacementUnitType !== 'marine_raider' && pendingBuildPlacementUnitType !== 'marine') {
           return;
         }
 
+        const wasRaider = pendingBuildPlacementUnitType === 'marine_raider';
         clearSelectionState();
         renderGame(currentGameState);
-        showToast('Marine Raider purchase canceled. No resources were spent.');
+        showToast(`${wasRaider ? 'Marine Raider' : 'Marine'} purchase canceled. No resources were spent.`);
       });
 
       undoMoveButton.addEventListener('click', () => {

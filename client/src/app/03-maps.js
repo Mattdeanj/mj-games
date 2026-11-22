@@ -78,6 +78,10 @@ function normalizeGameSetupSettings(settings) {
 }
 
 function gameSetupObjectiveMode(objectiveMode, boardLayoutMode) {
+  // The world map plays its own way: world conquest.
+  if (boardLayoutMode === 'world_map') {
+    return 'carrier_elimination';
+  }
   if (
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||

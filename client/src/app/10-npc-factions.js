@@ -556,6 +556,11 @@ function updateHarborTownShipyardControl(state) {
 function updateWinner(state) {
   updateHarborTownShipyardControl(state);
   const playerNumbers = getPlayerNumbersFromState(state);
+  // World map: hold every territory, or wipe the enemy out completely.
+  if (WorldMap.isWorldState(state)) {
+    state.winner = WorldMap.getConquestWinner(state, playerNumbers);
+    return;
+  }
   const getSinglePointWinner = (scoreRecord, pointsToWin) => {
     const contenders = playerNumbers
       .map((playerNumber) => ({ playerNumber, points: scoreRecord?.[playerNumber] ?? 0 }))

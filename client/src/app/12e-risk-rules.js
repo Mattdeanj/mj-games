@@ -134,3 +134,129 @@ function maybeOpenTerritoryMarch(unit) {
   stackPickerModal.setAttribute('aria-hidden', 'false');
   return true;
 }
+
+/* ---------- Buying Marines onto your land ---------- */
+function getWorldMarineDropCells(state) {
+  if (!state || state.phase !== 'build' || !WorldMap.isWorldState(state)) return [];
+  return WorldMap.getReinforcementCells(state, state.activePlayer, areOwnersAllied);
+}
+
+/* ---------- End-of-turn regroup ---------- */
+let fortifyUnitIds = null;
+let regroupMode = false;
+const regroupButton = document.getElementById('regroup-button');
+
+/** Territories where this player has troops to spare for a regroup. */
+function canOfferRegroup(state) {
+  if (!state || state.phase !== 'build' || state.winner || !canInteract(state) || !WorldMap.isWorldState(state)) return false;
+  const player = state.activePlayer;
+  if (!WorldMap.canFortifyThisTurn(state, player)) return false;
+  const counts = new Map();
+  state.units.forEach((unit) => {
+    if (unit.owner !== player || !WorldMap.isTroopOnLand(unit, state)) return;
+    const here = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+    counts.set(here, (counts.get(here) || 0) + 1);
+  });
+  return [...counts.values()].some((count) => count >= 2);
+}
+
+function isRegrouping(state) {
+  if ((regroupMode || fortifyUnitIds) && !canOfferRegroup(state)) {
+    regroupMode = false;
+    fortifyUnitIds = null;
+  }
+  return regroupMode || Boolean(fortifyUnitIds);
+}
+
+function syncRegroupButton(state) {
+  if (!regroupButton) return;
+  const offer = canOfferRegroup(state);
+  if (!offer) {
+    regroupMode = false;
+    fortifyUnitIds = null;
+  }
+  regroupButton.classList.toggle('hidden', !offer);
+  regroupButton.textContent = regroupMode || fortifyUnitIds ? 'Cancel regroup' : 'Regroup troops';
+}
+
+regroupButton?.addEventListener('click', () => {
+  if (regroupMode || fortifyUnitIds) {
+    regroupMode = false;
+    fortifyUnitIds = null;
+  } else {
+    regroupMode = true;
+    pendingBuildPlacementUnitType = null;
+    selectedUnitId = null;
+    selectedConvoyUnitIds = null;
+    showToast('Tap a territory with 2+ of your troops. Once per turn, they can move through land you hold; one stays.');
+  }
+  if (currentGameState) renderGame(currentGameState);
+});
+
+function getSelectedFortifyGroup(state) {
+  if (!fortifyUnitIds || !state || state.phase !== 'build' || !canInteract(state)) return null;
+  const group = fortifyUnitIds.map((id) => state.units.find((unit) => unit.id === id)).filter(Boolean);
+  if (group.length !== fortifyUnitIds.length || !WorldMap.isTerritoryGroup(group, state)) {
+    fortifyUnitIds = null;
+    return null;
+  }
+  return group;
+}
+
+function fortifyTroopsTo(group, row, col) {
+  const unitIds = group.map((unit) => unit.id);
+  fortifyUnitIds = null;
+  regroupMode = false;
+  if (isLocalMode()) {
+    applyLocalFortify(unitIds, row, col);
+  } else {
+    ensureSocket().emit('fortify', { unitIds, row, col });
+  }
+}
+
+/** Build phase on the world map: tapping your troops offers the once-a-turn regroup. */
+function maybeOpenRegroup(unit) {
+  const state = currentGameState;
+  if (!state || state.phase !== 'build' || !regroupMode || !WorldMap.isWorldState(state) || !WorldMap.isTroopOnLand(unit, state)) return false;
+  if (fortifyUnitIds) {
+    fortifyUnitIds = null;
+    renderGame(state);
+    return true;
+  }
+  const here = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+  const troops = state.units.filter((candidate) => candidate.owner === unit.owner &&
+    WorldMap.isTroopOnLand(candidate, state) && WorldMap.getTerritoryAt(state, candidate.row, candidate.col) === here);
+  const island = state.islands.find((candidate) => candidate.territoryId === here);
+  if (!WorldMap.canFortifyThisTurn(state, unit.owner)) {
+    showToast('You have already regrouped this turn.');
+    return true;
+  }
+  if (troops.length < 2) {
+    showToast(`${island?.territoryName || 'This territory'} has one troop; it has to stay and hold it.`);
+    return true;
+  }
+  stackPickerSubtitle.textContent = `Regroup from ${island?.territoryName || 'here'} (once per turn): move troops to any territory you hold that connects to it. One stays.`;
+  const options = [];
+  for (let count = troops.length - 1; count >= 1; count -= 1) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = count === troops.length - 1 ? 'secondary-button' : 'picker-unit-button';
+    button.textContent = `Regroup ${count} troop${count === 1 ? '' : 's'}`;
+    button.addEventListener('click', () => {
+      const ordered = [unit].concat(troops.filter((candidate) => candidate.id !== unit.id));
+      fortifyUnitIds = ordered.slice(0, count).map((candidate) => candidate.id);
+      selectedUnitId = null;
+      selectedConvoyUnitIds = null;
+      closeStackPicker();
+      renderGame(state);
+      if (!WorldMap.getFortifyCells(ordered.slice(0, count), state, areOwnersAllied).length) {
+        showToast('None of your other territories connect to this one.');
+      }
+    });
+    options.push(button);
+  }
+  stackPickerList.replaceChildren(...options);
+  stackPickerModal.classList.add('visible');
+  stackPickerModal.setAttribute('aria-hidden', 'false');
+  return true;
+}

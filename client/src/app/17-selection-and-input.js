@@ -49,6 +49,18 @@ function getSelectionModel(state) {
     getLocalReinforcementCells(state).forEach((cell) => specialActionTileKeys.add(getTileKey(cell.row, cell.col)));
   }
 
+  if (pendingBuildPlacementUnitType === 'marine' && canInteract(state) && state.phase === 'build') {
+    getWorldMarineDropCells(state).forEach((cell) => specialActionTileKeys.add(getTileKey(cell.row, cell.col)));
+    const yard = getBuildAnchorForPlayer(localPlayerNumber);
+    if (yard) specialActionTileKeys.add(getTileKey(yard.row, yard.col));
+  }
+
+  // World map regroup (build phase): territory you hold that connects to the troops'.
+  const fortifyGroup = getSelectedFortifyGroup(state);
+  if (fortifyGroup) {
+    WorldMap.getFortifyCells(fortifyGroup, state, areOwnersAllied).forEach((cell) => validMoveKeys.add(getTileKey(cell.row, cell.col)));
+  }
+
   if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
     getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
       specialActionTileKeys.add(getTileKey(target.row, target.col));
@@ -235,7 +247,7 @@ function focusTile(row, col) {
 function openStackPicker(row, col, tileUnits, selectionModel) {
   // World map: a square of only your troops opens the territory's army instead.
   const ownTroops = tileUnits.filter((unit) => isOwnUnit(unit) && WorldMap.isTroopOnLand(unit, currentGameState));
-  if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && maybeOpenTerritoryMarch(ownTroops[0])) {
+  if (ownTroops.length > 0 && ownTroops.length === tileUnits.length && (maybeOpenRegroup(ownTroops[0]) || maybeOpenTerritoryMarch(ownTroops[0]))) {
     return;
   }
   focusedTile = { row, col };
@@ -433,7 +445,7 @@ function handleUnitClick(unit, options = {}) {
     return;
   }
 
-  if (isOwnUnit(unit) && !options.fromPicker && maybeOpenTerritoryMarch(unit)) {
+  if (isOwnUnit(unit) && !options.fromPicker && (maybeOpenRegroup(unit) || maybeOpenTerritoryMarch(unit))) {
     return;
   }
 
@@ -541,6 +553,28 @@ function handleTileClick(row, col) {
     return;
   }
 
+  if (pendingBuildPlacementUnitType === 'marine' && currentGameState.phase === 'build') {
+    const yard = getBuildAnchorForPlayer(localPlayerNumber);
+    const onYard = yard && yard.row === row && yard.col === col;
+    if (onYard || getWorldMarineDropCells(currentGameState).some((cell) => cell.row === row && cell.col === col)) {
+      pendingBuildPlacementUnitType = null;
+      if (isLocalMode()) {
+        applyLocalBuildUnit('marine', row, col);
+      } else {
+        ensureSocket().emit('build_unit', { unitType: 'marine', atRow: row, atCol: col });
+      }
+      return;
+    }
+  }
+
+  const fortifyGroup = getSelectedFortifyGroup(currentGameState);
+  if (fortifyGroup) {
+    if (WorldMap.getFortifyCells(fortifyGroup, currentGameState, areOwnersAllied).some((cell) => cell.row === row && cell.col === col)) {
+      fortifyTroopsTo(fortifyGroup, row, col);
+    }
+    return;
+  }
+
   if (
     pendingBuildPlacementUnitType === 'marine_raider' &&
     currentGameState.phase === 'build' &&
@@ -626,6 +660,20 @@ function buildUnit(unitType) {
       renderGame(currentGameState);
       showToast('Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.');
     }
+    return;
+  }
+
+  // World map: a Marine can be raised on any territory you hold, or at the shipyard.
+  if (unitType === 'marine' && getWorldMarineDropCells(currentGameState).length > 0) {
+    if (pendingBuildPlacementUnitType === 'marine') {
+      pendingBuildPlacementUnitType = null;
+      clearSelectionState();
+    } else {
+      clearSelectionState();
+      pendingBuildPlacementUnitType = 'marine';
+      showToast('Tap a gold square on land you hold, or your shipyard.');
+    }
+    renderGame(currentGameState);
     return;
   }
 
@@ -797,7 +845,7 @@ function syncPhaseBadges(state) {
 function renderBuildButtons(state) {
   const interactionEnabled = canInteract(state);
   const inBuildPhase = state.phase === 'build';
-  const choosingMarineRaiderLanding = pendingBuildPlacementUnitType === 'marine_raider';
+  const choosingMarineRaiderLanding = pendingBuildPlacementUnitType === 'marine_raider' || pendingBuildPlacementUnitType === 'marine';
   const activeMarineRaider = getActiveMarineRaiderBuildUnit(state);
   const marineRaiderDeploymentActive = choosingMarineRaiderLanding || Boolean(activeMarineRaider);
   const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
@@ -1314,7 +1362,7 @@ function renderBuildButtons(state) {
   const hasAnyBuildOptions = unitButtons.length > 0 || structureButtons.length > 0;
   buildUnitsPanel.classList.toggle(
     'hidden',
-    !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive,
+    !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive || isRegrouping(state),
   );
 
   marineRaiderDeploymentPanel.classList.toggle(
@@ -1322,7 +1370,14 @@ function renderBuildButtons(state) {
     !interactionEnabled || !inBuildPhase || !marineRaiderDeploymentActive,
   );
 
-  if (choosingMarineRaiderLanding) {
+  const placingPlainMarine = pendingBuildPlacementUnitType === 'marine';
+  const deploymentTitle = marineRaiderDeploymentPanel.querySelector('.section-label');
+  if (deploymentTitle) deploymentTitle.textContent = placingPlainMarine ? 'Raise Marines' : 'Marine Raider Deployment';
+  cancelMarineRaiderButton.textContent = placingPlainMarine ? 'Cancel' : 'Cancel Marine Raiders';
+  if (placingPlainMarine) {
+    marineRaiderDeploymentStatus.textContent = 'Tap a gold square on a territory you hold, or your shipyard, to raise the Marines there.';
+    cancelMarineRaiderButton.classList.remove('hidden');
+  } else if (choosingMarineRaiderLanding) {
     marineRaiderDeploymentStatus.textContent =
       'Choose a highlighted land or coastal-water tile. You will not be charged until the Raiders land.';
     cancelMarineRaiderButton.classList.remove('hidden');

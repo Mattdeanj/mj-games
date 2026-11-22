@@ -1199,6 +1199,22 @@ function autoPlaceLocalReinforcements(state, player) {
   return state;
 }
 
+/** World map regroup: once per turn, in the build phase, through territory you hold. */
+function applyLocalFortify(unitIds, row, col) {
+  const nextState = cloneGameState(currentGameState);
+  const group = unitIds.map((id) => nextState.units.find((unit) => unit.id === id)).filter(Boolean);
+  const error = group.length === unitIds.length
+    ? WorldMap.applyFortify(nextState, group, row, col, areOwnersAllied)
+    : 'Those troops cannot regroup.';
+  if (error) {
+    showToast(error);
+    return;
+  }
+  clearLocalUndoMove();
+  clearSelectionState();
+  applyLocalResolvedState(nextState);
+}
+
 /** World map: set down one continent-bonus Marine on a square of land you hold. */
 function applyLocalPlaceReinforcement(row, col) {
   const player = currentGameState.activePlayer;
@@ -1249,6 +1265,16 @@ function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
     }
   }
 
+  const worldMarineDrop =
+    unitType === 'marine' &&
+    typeof dropRow === 'number' && typeof dropCol === 'number' &&
+    (dropRow !== shipyard.row || dropCol !== shipyard.col) &&
+    getWorldMarineDropCells(currentGameState).some((cell) => cell.row === dropRow && cell.col === dropCol);
+  if (unitType === 'marine' && typeof dropRow === 'number' && !worldMarineDrop && (dropRow !== shipyard.row || dropCol !== shipyard.col)) {
+    showToast('Marines go on a territory you hold, or your shipyard.');
+    return;
+  }
+
   if (
     isShipyardShipCapacityUnitType(unitType) &&
     countFriendlyShipsAtShipyard(
@@ -1271,8 +1297,8 @@ function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
       nextState,
       currentGameState.activePlayer,
       unitType,
-      unitType === 'marine_raider' ? dropRow : shipyard.row,
-      unitType === 'marine_raider' ? dropCol : shipyard.col,
+      unitType === 'marine_raider' || worldMarineDrop ? dropRow : shipyard.row,
+      unitType === 'marine_raider' || worldMarineDrop ? dropCol : shipyard.col,
       unitType === 'marine_raider' ? false : true,
     );
     if (unitType === 'battleship') {
@@ -1288,6 +1314,8 @@ function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
   nextState.log.push(
     unitType === 'marine_raider'
       ? `Player ${currentGameState.activePlayer} deployed Marine Raiders at (${dropRow}, ${dropCol}).`
+      : worldMarineDrop
+        ? `Player ${currentGameState.activePlayer} raised a Marine Squad at (${dropRow}, ${dropCol}).`
       : unitType === 'swcc'
         ? `Player ${currentGameState.activePlayer} launched 3 SWCC Crew boats from shipyard (${shipyard.row}, ${shipyard.col}).`
       : `Player ${currentGameState.activePlayer} built ${unitType} at shipyard (${shipyard.row}, ${shipyard.col}).`,
