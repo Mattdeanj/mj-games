@@ -271,12 +271,19 @@
     return (state.islands || []).find((island) => island.territoryId === territoryId) || null;
   }
 
-  function territoryHasEnemy(state, territoryId, player, isAllied) {
+  /**
+   * Enemy units in a territory. Taking it needs every one gone, aircraft
+   * included; holding it is about boots on the ground, so pass groundOnly to
+   * ignore enemy aircraft overhead (they don't occupy anything).
+   */
+  function territoryHasEnemy(state, territoryId, player, isAllied, groundOnly) {
     const lookup = getCellTerritoryLookup(state);
     if (!lookup) return false;
     return (state.units || []).some((unit) =>
       unit.type !== 'mine' &&
       !unit.transportedByUnitId &&
+      !unit.dockedOnCarrierId &&
+      !(groundOnly && unit.isAircraft) &&
       !isAllied(state, unit.owner, player) &&
       lookup.byKey.get(unit.row + ',' + unit.col) === territoryId);
   }
@@ -348,15 +355,24 @@
     return bonus.total;
   }
 
-  /** Squares where a player may set down reinforcements: their own territories, free of enemies. */
+  /**
+   * Squares where a player may set down reinforcements: their own territories
+   * with no enemy troops in them (enemy aircraft overhead don't stop it), and
+   * not the very square an enemy unit is on.
+   */
   function getReinforcementCells(state, player, isAllied) {
     const lookup = getCellTerritoryLookup(state);
     if (!lookup) return [];
+    const enemyCells = new Set((state.units || [])
+      .filter((unit) => unit.type !== 'mine' && !unit.transportedByUnitId && !unit.dockedOnCarrierId && !isAllied(state, unit.owner, player))
+      .map((unit) => unit.row + ',' + unit.col));
     const out = [];
     (state.islands || []).forEach((island) => {
       if (!island.territoryId || island.owner !== player) return;
-      if (territoryHasEnemy(state, island.territoryId, player, isAllied)) return;
-      (lookup.cellsById.get(island.territoryId) || []).forEach((cell) => out.push({ row: cell.row, col: cell.col }));
+      if (territoryHasEnemy(state, island.territoryId, player, isAllied, true)) return;
+      (lookup.cellsById.get(island.territoryId) || []).forEach((cell) => {
+        if (!enemyCells.has(cell.row + ',' + cell.col)) out.push({ row: cell.row, col: cell.col });
+      });
     });
     return out;
   }
@@ -371,7 +387,7 @@
     const lookup = getCellTerritoryLookup(state);
     if (!lookup || count <= 0) return [];
     const held = (state.islands || []).filter((island) =>
-      island.territoryId && island.owner === player && !territoryHasEnemy(state, island.territoryId, player, isAllied));
+      island.territoryId && island.owner === player && !territoryHasEnemy(state, island.territoryId, player, isAllied, true));
     if (!held.length) return [];
     const ownerOf = new Map((state.islands || []).filter((island) => island.territoryId).map((island) => [island.territoryId, island.owner]));
     const isFrontier = (island) => (RISK_LINKS[island.territoryId] || []).some((other) => ownerOf.get(other) !== player);
@@ -406,6 +422,33 @@
   }
 
   const teamOf = (state, player) => (state.teams && state.teams[player]) || player;
+
+  /* World map: territories you (or your team) hold support aircraft like a
+     carrier does, out to the same 4-square radius. */
+  const AIR_SUPPORT_RANGE = 4;
+  const airSupportCache = new WeakMap();
+  function hasTerritoryAirSupport(state, owner, row, col) {
+    const lookup = getCellTerritoryLookup(state);
+    if (!lookup) return false;
+    let byOwner = airSupportCache.get(state.islands);
+    if (!byOwner) {
+      byOwner = new Map();
+      airSupportCache.set(state.islands, byOwner);
+    }
+    // Owners change on the same islands array, so key on who holds what.
+    const signature = owner + ':' + state.islands.map((island) => island.owner).join(',');
+    let cells = byOwner.get(signature);
+    if (!cells) {
+      cells = [];
+      state.islands.forEach((island) => {
+        if (!island.territoryId || island.owner === null || island.owner === undefined) return;
+        if (island.owner !== owner && teamOf(state, island.owner) !== teamOf(state, owner)) return;
+        (lookup.cellsById.get(island.territoryId) || []).forEach((cell) => cells.push(cell));
+      });
+      byOwner.set(signature, cells);
+    }
+    return cells.some((cell) => Math.abs(cell.row - row) + Math.abs(cell.col - col) <= AIR_SUPPORT_RANGE);
+  }
 
   /**
    * World map win: hold every territory (your team together), or be the last
@@ -463,7 +506,7 @@
     reached.delete(from);
     const out = [];
     reached.forEach((territoryId) => {
-      if (territoryHasEnemy(state, territoryId, player, isAllied)) return;
+      if (territoryHasEnemy(state, territoryId, player, isAllied, true)) return;
       (lookup.cellsById.get(territoryId) || []).forEach((cell) => out.push({ row: cell.row, col: cell.col }));
     });
     return out;
@@ -521,6 +564,8 @@
     grantContinentBonus,
     getReinforcementCells,
     getConquestWinner,
+    hasTerritoryAirSupport,
+    AIR_SUPPORT_RANGE,
     getFortifyCells,
     canFortifyThisTurn,
     applyFortify,

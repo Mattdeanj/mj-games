@@ -14988,7 +14988,9 @@
 
         return (
           hasFriendlyShipyardSupport(state, aircraft, row, col) ||
-          hasCompatibleSupportShip(state, aircraft, row, col)
+          hasCompatibleSupportShip(state, aircraft, row, col) ||
+          // World map: your territories support aircraft within the same radius.
+          WorldMap.hasTerritoryAirSupport(state, aircraft.owner, row, col)
         );
       }
 
@@ -18804,8 +18806,10 @@
         const tile = boardGrid?.querySelector(`.tile[data-tile-row="${row}"][data-tile-col="${col}"]`);
         if (!tile) return;
         const rect = tile.getBoundingClientRect();
-        const margin = 80;
-        const offscreen = rect.top < margin || rect.bottom > window.innerHeight - 180 || rect.left < 0 || rect.right > window.innerWidth;
+        // Landscape phones have the controls beside the board, not below it.
+        const margin = isPhoneLandscape() ? 8 : 80;
+        const bottomReserve = isPhoneLandscape() ? 8 : 180;
+        const offscreen = rect.top < margin || rect.bottom > window.innerHeight - bottomReserve || rect.left < 0 || rect.right > window.innerWidth;
         if (offscreen) tile.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       }
 
@@ -27633,8 +27637,8 @@
       function getLandscapeRailWidth() {
         const insets = getSafeAreaInsets();
         const width = document.documentElement.clientWidth || window.innerWidth;
-        const spare = width - window.innerHeight - insets.left - insets.right - 20;
-        return Math.round(Math.min(340, Math.max(232, spare)));
+        // A compact rail leaves the board as much of the width as possible.
+        return Math.round(Math.min(280, Math.max(250, (width - insets.left - insets.right) * 0.3)));
       }
 
       function updateLandscapeRail() {
@@ -27655,12 +27659,13 @@
         const sideMargin = phone ? 8 : 24;
         let available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
         if (isPhoneLandscape()) {
-          // Fit the square board to the screen height, beside the control rail.
+          // Use the width beside the control rail, letting the board run up to a
+          // fifth taller than the screen (scroll up/down to see the edges).
           const insets = getSafeAreaInsets();
           const width = (document.documentElement.clientWidth || window.innerWidth) - getLandscapeRailWidth() - insets.left - insets.right - 20;
           // The world map's wooden frame adds a border around the grid.
           const height = window.innerHeight - (isWorldMap ? 34 : 12);
-          available = Math.max(160, Math.min(width, height));
+          available = Math.max(160, Math.min(width, Math.round(height * 1.2)));
         }
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
@@ -28704,7 +28709,7 @@
         }
 
         if (unitType === 'plane') {
-          specialRules.push('Can split move around its attack and must stay within support range of a carrier or shipyard.');
+          specialRules.push('Can split move around its attack and must stay within support range (4 squares) of a carrier or shipyard — or, on the world map, of any territory you hold.');
         }
 
         if (unitType === 'drone') {
@@ -28714,11 +28719,11 @@
         }
 
         if (unitType === 'f35') {
-          specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard, attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
+          specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard (or, on the world map, a territory you hold), attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
         }
 
         if (unitType === 'helicopter') {
-          specialRules.push('Can split move around its attack, must stay within support range of a carrier, destroyer, or amphibious ship, can land on those ships, and can carry one Marine Squad.');
+          specialRules.push('Can split move around its attack, must stay within support range of a carrier, destroyer, or amphibious ship (or, on the world map, a territory you hold), can land on those ships, and can carry one Marine Squad.');
         }
 
         if (unitType === 'stealth_bomber') {

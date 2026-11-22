@@ -294,8 +294,8 @@ function getSafeAreaInsets() {
 function getLandscapeRailWidth() {
   const insets = getSafeAreaInsets();
   const width = document.documentElement.clientWidth || window.innerWidth;
-  const spare = width - window.innerHeight - insets.left - insets.right - 20;
-  return Math.round(Math.min(340, Math.max(232, spare)));
+  // A compact rail leaves the board as much of the width as possible.
+  return Math.round(Math.min(280, Math.max(250, (width - insets.left - insets.right) * 0.3)));
 }
 
 function updateLandscapeRail() {
@@ -316,12 +316,13 @@ function computeBoardMetrics(gridSize, isWorldMap) {
   const sideMargin = phone ? 8 : 24;
   let available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
   if (isPhoneLandscape()) {
-    // Fit the square board to the screen height, beside the control rail.
+    // Use the width beside the control rail, letting the board run up to a
+    // fifth taller than the screen (scroll up/down to see the edges).
     const insets = getSafeAreaInsets();
     const width = (document.documentElement.clientWidth || window.innerWidth) - getLandscapeRailWidth() - insets.left - insets.right - 20;
     // The world map's wooden frame adds a border around the grid.
     const height = window.innerHeight - (isWorldMap ? 34 : 12);
-    available = Math.max(160, Math.min(width, height));
+    available = Math.max(160, Math.min(width, Math.round(height * 1.2)));
   }
   const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
   // The world map fits the whole board on a phone (pinch to zoom in on a theatre).

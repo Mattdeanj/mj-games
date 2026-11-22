@@ -57,8 +57,10 @@ function scrollTileIntoView(row, col) {
   const tile = boardGrid?.querySelector(`.tile[data-tile-row="${row}"][data-tile-col="${col}"]`);
   if (!tile) return;
   const rect = tile.getBoundingClientRect();
-  const margin = 80;
-  const offscreen = rect.top < margin || rect.bottom > window.innerHeight - 180 || rect.left < 0 || rect.right > window.innerWidth;
+  // Landscape phones have the controls beside the board, not below it.
+  const margin = isPhoneLandscape() ? 8 : 80;
+  const bottomReserve = isPhoneLandscape() ? 8 : 180;
+  const offscreen = rect.top < margin || rect.bottom > window.innerHeight - bottomReserve || rect.left < 0 || rect.right > window.innerWidth;
   if (offscreen) tile.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
 }
 

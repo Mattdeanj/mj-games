@@ -176,7 +176,9 @@ function hasCompatibleSupportTransport(state, aircraft, row, col) {
 
   return (
     hasFriendlyShipyardSupport(state, aircraft, row, col) ||
-    hasCompatibleSupportShip(state, aircraft, row, col)
+    hasCompatibleSupportShip(state, aircraft, row, col) ||
+    // World map: your territories support aircraft within the same radius.
+    WorldMap.hasTerritoryAirSupport(state, aircraft.owner, row, col)
   );
 }
 

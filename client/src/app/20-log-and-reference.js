@@ -121,7 +121,7 @@ function getUnitSpecialRuleText(unitType, rule) {
   }
 
   if (unitType === 'plane') {
-    specialRules.push('Can split move around its attack and must stay within support range of a carrier or shipyard.');
+    specialRules.push('Can split move around its attack and must stay within support range (4 squares) of a carrier or shipyard — or, on the world map, of any territory you hold.');
   }
 
   if (unitType === 'drone') {
@@ -131,11 +131,11 @@ function getUnitSpecialRuleText(unitType, rule) {
   }
 
   if (unitType === 'f35') {
-    specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard, attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
+    specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard (or, on the world map, a territory you hold), attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
   }
 
   if (unitType === 'helicopter') {
-    specialRules.push('Can split move around its attack, must stay within support range of a carrier, destroyer, or amphibious ship, can land on those ships, and can carry one Marine Squad.');
+    specialRules.push('Can split move around its attack, must stay within support range of a carrier, destroyer, or amphibious ship (or, on the world map, a territory you hold), can land on those ships, and can carry one Marine Squad.');
   }
 
   if (unitType === 'stealth_bomber') {

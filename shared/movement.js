@@ -288,7 +288,8 @@
 
     return (
       hasFriendlyShipyardSupport(unit, row, col, state) ||
-      hasCompatibleSupportShip(unit, row, col, state, unitRules)
+      hasCompatibleSupportShip(unit, row, col, state, unitRules) ||
+      Boolean(worldMap && worldMap.hasTerritoryAirSupport(state, unit.owner, row, col))
     );
   }
 

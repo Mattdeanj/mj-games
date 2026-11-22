@@ -125,4 +125,39 @@ describe('World map Risk rules', () => {
     updateWinner(wiped);
     assert.equal(wiped.winner, 1);
   });
+
+  it('territories you hold support aircraft within 4 squares', () => {
+    const br = cellOf('brazil');
+    const plane = makeUnit({ id: 'p', type: 'plane', owner: 1, row: br.row, col: br.col });
+    const unheld = makeWorldState([plane]);
+    const stuck = getValidMoves(plane, unheld).filter(([r, c]) => r !== br.row || c !== br.col);
+    assert.equal(stuck.length, 0, 'no carrier, no territory: nowhere to fly');
+    const held = makeWorldState([{ ...plane }]);
+    held.islands.find((i: any) => i.territoryId === 'brazil')!.owner = 1;
+    const moves = getValidMoves(held.units[0], held);
+    assert.ok(moves.length > 5, 'can fly around its own territory');
+    const brazilCells = worldMap.getTerritories().find((t: any) => t.territoryId === 'brazil').cells;
+    assert.ok(moves.every(([r, c]) => brazilCells.some((cell: any) => Math.abs(cell.row - r) + Math.abs(cell.col - c) <= 4)));
+  });
+
+  it('enemy aircraft block a capture but do not occupy: boots on the ground are needed', () => {
+    const na = cellOf('north_africa', 0);
+    const na2 = cellOf('north_africa', 1);
+    const plane = makeUnit({ id: 'ep', type: 'plane', owner: 2, row: na2.row, col: na2.col });
+    const state = makeWorldState([marine('a', 1, 'brazil'), marine('b', 1, 'brazil', 1), plane]);
+    let next = applyMove(state.units[0], na.row, na.col, state);
+    assert.equal(next.islands.find((i: any) => i.territoryId === 'north_africa')!.owner, null, 'plane overhead blocks the capture');
+
+    // Our own aircraft never take ground.
+    const own = makeWorldState([makeUnit({ id: 'mp', type: 'plane', owner: 1, ...cellOf('brazil') })]);
+    own.islands.find((i: any) => i.territoryId === 'brazil')!.owner = 1;
+    next = applyMove(own.units[0], na.row, na.col, own);
+    assert.equal(next.islands.find((i: any) => i.territoryId === 'north_africa')!.owner, null, 'aircraft do not capture');
+
+    // An enemy plane over land we hold does not stop reinforcements (except on its own square).
+    const held = makeWorldState([{ ...plane }]);
+    held.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 1;
+    assert.ok(isWorldMarineDropTile(held, 1, na.row, na.col));
+    assert.ok(!isWorldMarineDropTile(held, 1, na2.row, na2.col));
+  });
 });
