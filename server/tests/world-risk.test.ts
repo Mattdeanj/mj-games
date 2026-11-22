@@ -160,4 +160,30 @@ describe('World map Risk rules', () => {
     assert.ok(isWorldMarineDropTile(held, 1, na.row, na.col));
     assert.ok(!isWorldMarineDropTile(held, 1, na2.row, na2.col));
   });
+
+  it('troops that take enemy territory keep attacking until they take unheld land', () => {
+    const state = makeWorldState([marine('a', 1, 'brazil'), marine('b', 1, 'brazil', 1), marine('c', 1, 'brazil'), marine('d', 1, 'brazil')]);
+    ['north_africa', 'egypt'].forEach((id) => { state.islands.find((i: any) => i.territoryId === id)!.owner = 2; });
+    state.islands.find((i: any) => i.territoryId === 'brazil')!.owner = 1;
+    const na = cellOf('north_africa');
+    let next = applyMove([state.units[0], state.units[1], state.units[2]], na.row, na.col, state);
+    const fresh = next.units.filter((u) => ['a', 'b', 'c'].includes(u.id));
+    assert.ok(fresh.every((u) => !u.movedThisTurn && !u.hasActed), 'took enemy North Africa: fresh again');
+    const eg = cellOf('egypt');
+    next = applyMove(fresh.slice(0, 2), eg.row, eg.col, next);
+    assert.equal(next.islands.find((i: any) => i.territoryId === 'egypt')!.owner, 1, 'chain continued into Egypt');
+    // Only one can go on (one stays in Egypt), into unheld East Africa: that ends the run.
+    const runner = next.units.find((u) => u.id === 'a')!;
+    const ea = cellOf('east_africa');
+    next = applyMove(runner, ea.row, ea.col, next);
+    const after = next.units.find((u) => u.id === 'a')!;
+    assert.equal(next.islands.find((i: any) => i.territoryId === 'east_africa')!.owner, 1);
+    assert.ok(after.movedThisTurn, 'unheld land ends the run');
+    // Ships and aircraft never get this.
+    const ship = makeWorldState([makeUnit({ id: 'p', type: 'plane', owner: 1, ...cellOf('brazil') })]);
+    ship.islands.find((i: any) => i.territoryId === 'brazil')!.owner = 1;
+    ship.islands.find((i: any) => i.territoryId === 'north_africa')!.owner = 2;
+    const flown = applyMove(ship.units[0], na.row, na.col, ship);
+    assert.equal(flown.islands.find((i: any) => i.territoryId === 'north_africa')!.owner, 2);
+  });
 });

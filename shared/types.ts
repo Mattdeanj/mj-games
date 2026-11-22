@@ -33,6 +33,7 @@ export type PlayerBankRecord = {
 };
 
 export interface Unit {
+  blitzTurn?: number;
   id: string; // unique: e.g. "p1-carrier-0"
   /** Real U.S. Navy name for ships ("Nimitz"), unique within a game. */
   name?: string;

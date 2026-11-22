@@ -311,10 +311,26 @@
       const raided = island.storedResources || 0;
       island.storedResources = 0;
       if (raided && state.players && state.players[unit.owner]) state.players[unit.owner].bank += raided;
-      taken.push({ territoryId, previousOwner, player: unit.owner, raided });
+      // Like Risk: troops that take an enemy's territory can keep attacking
+      // (attack and move on again). Walking into unheld land ends the run.
+      const tookFromEnemy = previousOwner !== null && previousOwner !== undefined;
+      const fresh = [];
+      if (tookFromEnemy) {
+        (movedUnits || []).forEach((mover) => {
+          if (!isTroopOnLand(mover, state) || getTerritoryAt(state, mover.row, mover.col) !== territoryId) return;
+          mover.movedThisTurn = false;
+          mover.attackedThisTurn = false;
+          mover.hasActed = false;
+          mover.remainingMove = undefined;
+          mover.blitzTurn = state.turn;
+          fresh.push(mover.id);
+        });
+      }
+      taken.push({ territoryId, previousOwner, player: unit.owner, raided, keepAttacking: fresh });
       if (state.log) {
         const who = labelFor ? labelFor(unit.owner) : 'Player ' + unit.owner;
-        state.log.push(who + "'s troops took " + (island.territoryName || territoryId) + (raided ? ' and seized ' + raided + ' stored resources.' : '.'));
+        state.log.push(who + "'s troops took " + (island.territoryName || territoryId) + (raided ? ' and seized ' + raided + ' stored resources' : '') +
+          (fresh.length ? ' and can keep attacking.' : '.'));
       }
     });
     return taken;

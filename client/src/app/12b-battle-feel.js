@@ -24,6 +24,8 @@ function syncTurnStartPositions(state) {
 /** True once a unit has done anything this turn: moved (alone or in a convoy), fired, or flown. */
 function hasUnitBeenUsedThisTurn(unit) {
   if (unit.hasActed || unit.movedThisTurn || unit.attackedThisTurn) return true;
+  // Troops that just took an enemy territory are fresh again (world map).
+  if (unit.blitzTurn === currentGameState?.turn) return false;
   if ((unit.aircraftActionsUsed || 0) > 0 || unit.aircraftActionStage) return true;
   if (typeof unit.remainingMove === 'number') return true; // part of its move already spent
   const start = turnStartPositions.positions.get(unit.id);

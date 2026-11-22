@@ -42,7 +42,22 @@ function placeReinforcementAt(row, col) {
   }
 }
 
+let lastBlitzNoticeKey = null;
+/** Tell the player when troops that just took enemy land can keep attacking. */
+function noteKeepAttacking(state) {
+  if (!state || !WorldMap.isWorldState(state) || !canInteract(state) || state.phase !== 'action') return;
+  const fresh = state.units.filter((unit) => unit.owner === state.activePlayer && unit.blitzTurn === state.turn &&
+    !unit.movedThisTurn && !unit.attackedThisTurn && (unit.owner === localPlayerNumber || localControlledPlayerNumbers.includes(unit.owner)));
+  if (!fresh.length) return;
+  const key = `${state.turn}:${fresh.map((unit) => unit.id).sort().join(',')}`;
+  if (key === lastBlitzNoticeKey) return;
+  lastBlitzNoticeKey = key;
+  const island = state.islands.find((candidate) => candidate.territoryId === WorldMap.getTerritoryAt(state, fresh[0].row, fresh[0].col));
+  window.setTimeout(() => showToast(`${island?.territoryName || 'Territory'} taken! Those troops can keep attacking.`), 0);
+}
+
 function syncReinforcementButton(state) {
+  noteKeepAttacking(state);
   if (!placeReinforcementsButton) return;
   const count = getLocalReinforcementCount(state);
   noteNewReinforcements(state, count);
