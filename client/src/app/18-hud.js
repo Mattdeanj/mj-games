@@ -324,6 +324,10 @@ function computeBoardMetrics(gridSize, isWorldMap) {
     const height = window.innerHeight - (isWorldMap ? 34 : 12);
     available = Math.max(160, Math.min(width, Math.round(height * 1.2)));
   }
+  if (isWorldMap && !phone) {
+    // Desktop: the whole world fits the window (player bar on top, room beside it for the buttons).
+    available = Math.min(available, Math.max(320, window.innerHeight - 108));
+  }
   const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
   // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
   let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));

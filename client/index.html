@@ -18736,6 +18736,21 @@
           combatPreviewCard.style.top = `${Math.round(Math.max(8, dock.barTop - height - 8))}px`;
           return;
         }
+        // Desktop world map: open cards (attack, battle, move/land/deploy sheets) sit in
+        // the margin beside the board, so they never cover the territories in play.
+        if (combatPreviewCard.classList.contains('cp-armed') && currentGameState && WorldMap.isWorldState(currentGameState) && !isPhoneLayout()) {
+          const board = boardGrid.getBoundingClientRect();
+          const space = board.left - 24;
+          if (space >= 250) {
+            const width = Math.min(360, space);
+            combatPreviewCard.style.width = `${width}px`;
+            combatPreviewCard.style.maxHeight = `${window.innerHeight - 24}px`;
+            combatPreviewCard.style.left = `${Math.round(board.left - width - 12)}px`;
+            const height = combatPreviewCard.getBoundingClientRect().height;
+            combatPreviewCard.style.top = `${Math.round(Math.max(12, Math.min(board.top + 110, window.innerHeight - height - 12)))}px`;
+            return;
+          }
+        }
         combatPreviewCard.style.width = '';
         combatPreviewCard.style.maxHeight = `${window.innerHeight - 16}px`;
         const tile = boardGrid?.querySelector(`[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
@@ -18777,9 +18792,12 @@
         return null;
       }
 
+      // A count sheet (move / land / deploy) on the card stays put until it's used or cancelled.
+      const isCardHeldOpen = () => Boolean(armedAttackTargetId || (typeof armySheet !== 'undefined' && armySheet));
+
       boardGrid?.addEventListener('pointerover', (event) => {
         if (event.pointerType && event.pointerType !== 'mouse') return;
-        if (!currentGameState || armedAttackTargetId) return;
+        if (!currentGameState || isCardHeldOpen()) return;
         const target = getPreviewTargetFromElement(event.target);
         if (target) {
           setHoverThreatUnit(null);
@@ -18796,11 +18814,11 @@
         setHoverThreatUnit(unit && isEnemyOfViewer(currentGameState, unit) && canUnitThreaten(unit, currentGameState) ? unit.id : null);
       });
       boardGrid?.addEventListener('pointerleave', () => {
-        if (!armedAttackTargetId) hideCombatPreview();
+        if (!isCardHeldOpen()) hideCombatPreview();
         setHoverThreatUnit(null);
       });
       window.addEventListener('scroll', (event) => {
-        if (!armedAttackTargetId && !combatPreviewCard.contains(event.target)) hideCombatPreview();
+        if (!isCardHeldOpen() && !combatPreviewCard.contains(event.target)) hideCombatPreview();
       }, { passive: true, capture: true });
 
       /**
@@ -29040,6 +29058,10 @@
           // The world map's wooden frame adds a border around the grid.
           const height = window.innerHeight - (isWorldMap ? 34 : 12);
           available = Math.max(160, Math.min(width, Math.round(height * 1.2)));
+        }
+        if (isWorldMap && !phone) {
+          // Desktop: the whole world fits the window (player bar on top, room beside it for the buttons).
+          available = Math.min(available, Math.max(320, window.innerHeight - 108));
         }
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
