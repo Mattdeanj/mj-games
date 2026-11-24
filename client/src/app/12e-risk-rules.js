@@ -19,7 +19,7 @@ function noteNewReinforcements(state, count) {
   if (count <= 0 || reinforcementToastTurnKey === key) return;
   reinforcementToastTurnKey = key;
   placingReinforcements = true;
-  const bonus = WorldMap.getContinentBonus(state, state.activePlayer);
+  const bonus = WorldMap.getContinentBonus(state, state.activePlayer, areOwnersAllied);
   const names = bonus.continents.map((continent) => WorldMap.CONTINENT_NAMES[continent]).join(' & ');
   window.setTimeout(() => showToast(`${names ? `You hold ${names}: ` : ''}${count} Marines to place. Tap gold squares on your land.`), 0);
 }

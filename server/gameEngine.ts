@@ -51,7 +51,8 @@ export const worldMapRules = require('../shared/world-map.js') as {
   getTerritoryAttackRange: TerritoryRangeFn;
   isWorldState: (state: GameState) => boolean;
   applyTroopCaptures: (state: GameState, units: Unit[], isAllied: AlliedFn) => Array<{ territoryId: string }>;
-  grantContinentBonus: (state: GameState, player: PlayerNumber) => number;
+  grantContinentBonus: (state: GameState, player: PlayerNumber, labelFor?: ((player: PlayerNumber) => string) | null, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => number;
+  getContinentBonus: (state: GameState, player: PlayerNumber, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => { total: number; continents: string[]; shared: string[] };
   canPlaceReinforcement: (state: GameState, player: PlayerNumber, row: number, col: number, isAllied: AlliedFn) => boolean;
   pickAutoReinforcementCells: (state: GameState, player: PlayerNumber, count: number, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
   getReinforcementCells: (state: GameState, player: PlayerNumber, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
@@ -4148,7 +4149,7 @@ export function applyResourcePhase(state: GameState, player: PlayerNumber): Game
 
   nextState = resolveSupplyChain(player, nextState);
   // World map: whole continents earn Marines to place, as in Risk; armies gather up.
-  worldMapRules.grantContinentBonus(nextState, player);
+  worldMapRules.grantContinentBonus(nextState, player, null, areOwnersAllied);
   worldMapRules.consolidateTroops(nextState, areOwnersAllied);
 
   return nextState;

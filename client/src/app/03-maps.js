@@ -574,10 +574,17 @@ function hashText(text) {
  * Drawn once per layout/ownership in grid units and reused across renders.
  * ================================================================ */
 const WORLD_MAP_TEAM_COLORS = Object.freeze({
-  'team-black': '#1c1c1f',
-  'team-grey': '#8c97a3',
-  'team-green': '#2f8a5a',
-  'team-red': '#a83232',
+  'team-black': '#16171b',
+  'team-grey': '#eef2f6',
+  'team-green': '#1f8a52',
+  'team-red': '#c0302e',
+});
+/* Each fleet also gets its own texture, so ownership reads without relying on colour alone. */
+const WORLD_MAP_TEAM_PATTERNS = Object.freeze({
+  'team-black': '<pattern id="wm-pat-team-black" width="0.32" height="0.32" patternUnits="userSpaceOnUse"><rect width="0.32" height="0.32" fill="#16171b" opacity="0.42"/></pattern>',
+  'team-grey': '<pattern id="wm-pat-team-grey" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.3" height="0.3" fill="#ffffff" opacity="0.34"/><rect width="0.11" height="0.3" fill="#ffffff" opacity="0.5"/></pattern>',
+  'team-green': '<pattern id="wm-pat-team-green" width="0.3" height="0.3" patternUnits="userSpaceOnUse"><rect width="0.3" height="0.3" fill="#1f8a52" opacity="0.36"/><circle cx="0.15" cy="0.15" r="0.055" fill="#0d4f2c" opacity="0.6"/></pattern>',
+  'team-red': '<pattern id="wm-pat-team-red" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="0.3" height="0.3" fill="#c0302e" opacity="0.36"/><rect width="0.05" height="0.3" fill="#7d1312" opacity="0.55"/><rect width="0.3" height="0.05" fill="#7d1312" opacity="0.4"/></pattern>',
 });
 let worldMapOverlayCache = { key: '', svg: null };
 
@@ -687,7 +694,8 @@ function buildWorldMapOverlay(state) {
       <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.16  0 0 0 0.09 0" result="tint"/>
       <feComposite in="tint" in2="SourceGraphic" operator="in" result="grain"/>
       <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="grain"/></feMerge>
-    </filter>`;
+    </filter>
+    ${Object.values(WORLD_MAP_TEAM_PATTERNS).join('')}`;
   svg.append(defs);
 
   // Ocean
@@ -737,9 +745,13 @@ function buildWorldMapOverlay(state) {
       const clip = createSvgElement('clipPath', { id: clipId });
       clip.append(createSvgElement('path', { d: art.path }));
       defs.append(clip);
+      const teamClass = getTeamClass(island.owner);
+      const light = teamClass === 'team-grey';
       ownership.append(
-        createSvgElement('path', { d: art.path, fill: teamColor, opacity: 0.2 }),
-        createSvgElement('path', { d: art.path, fill: 'none', stroke: teamColor, 'stroke-width': 0.2, 'clip-path': `url(#${clipId})`, opacity: 0.9 }),
+        createSvgElement('path', { d: art.path, fill: `url(#wm-pat-${teamClass})`, 'data-territory': island.territoryId }),
+        // Bold inner rim in the owner's colour, with a hairline so a pale rim still reads.
+        createSvgElement('path', { d: art.path, fill: 'none', stroke: light ? '#2a3442' : 'rgba(255,255,255,0.55)', 'stroke-width': 0.34, 'clip-path': `url(#${clipId})`, opacity: light ? 0.55 : 0.5 }),
+        createSvgElement('path', { d: art.path, fill: 'none', stroke: teamColor, 'stroke-width': 0.26, 'clip-path': `url(#${clipId})`, opacity: 0.95 }),
       );
     }
   });
@@ -816,16 +828,40 @@ function buildWorldMapOverlay(state) {
     labels.append(text);
     const teamColor = island.owner ? WORLD_MAP_TEAM_COLORS[getTeamClass(island.owner)] : null;
     if (teamColor) {
+      const light = getTeamClass(island.owner) === 'team-grey';
       labels.append(createSvgElement('circle', {
-        cx: x, cy: y + (lines.length * size * 0.55) + 0.1, r: 0.11,
-        fill: teamColor, stroke: '#fbf4e0', 'stroke-width': 0.035,
+        cx: x, cy: y + (lines.length * size * 0.55) + 0.12, r: 0.14,
+        fill: teamColor, stroke: light ? '#1c232c' : '#fbf4e0', 'stroke-width': 0.045,
       }));
     }
   });
-  Object.values(WorldMap.CONTINENTS).forEach((continent) => {
+  // Continent names with their bonus: "+5", filled in the holder's colour once someone holds it all.
+  const holders = WorldMap.getContinentHolders ? WorldMap.getContinentHolders(state, areOwnersAllied) : {};
+  Object.entries(WorldMap.CONTINENTS).forEach(([continentId, continent]) => {
     const text = createSvgElement('text', { x: continent.label.x, y: continent.label.y, class: 'wm-continent' });
     text.textContent = continent.name.toUpperCase();
     labels.append(text);
+    const bonus = WorldMap.CONTINENT_BONUS?.[continentId];
+    if (!bonus) return;
+    const holder = holders[continentId];
+    const holderColor = holder ? WORLD_MAP_TEAM_COLORS[getTeamClass(holder.owner)] : null;
+    const bx = continent.label.x + (continent.name.length * 0.452) + 0.16;
+    const by = continent.label.y - 0.2;
+    const badge = createSvgElement('g', { class: `wm-bonus${holder ? ' held' : ''}`, 'data-continent': continentId });
+    const light = holder && getTeamClass(holder.owner) === 'team-grey';
+    badge.append(
+      createSvgElement('rect', {
+        x: bx, y: by - 0.24, width: holder ? 0.98 : 0.66, height: 0.48, rx: 0.24,
+        fill: holderColor || 'rgba(251, 244, 224, 0.92)', stroke: holderColor ? (light ? '#1c232c' : '#f2c65b') : 'rgba(22, 46, 74, 0.7)', 'stroke-width': 0.04,
+      }),
+    );
+    const label = createSvgElement('text', {
+      x: bx + (holder ? 0.49 : 0.33), y: by + 0.02, class: 'wm-bonus-text',
+      fill: holderColor ? (light ? '#1c232c' : '#fff6d6') : '#162e4a',
+    });
+    label.textContent = holder ? `★+${bonus}` : `+${bonus}`;
+    badge.append(label);
+    labels.append(badge);
   });
   const compass = createSvgElement('g', { class: 'wm-compass' });
   drawCompassRose(compass, WorldMap.COMPASS.x, WorldMap.COMPASS.y, 0.9);
@@ -835,7 +871,7 @@ function buildWorldMapOverlay(state) {
 
 function createWorldMapTerrainOverlay(state, metrics) {
   const ownerKey = state.islands.map((island) => `${island.territoryId}:${island.owner || 0}`).join('|');
-  const key = `${state.grid.length}|${ownerKey}`;
+  const key = `${state.grid.length}|${ownerKey}|${JSON.stringify(state.teams || {})}`;
   if (worldMapOverlayCache.key !== key || !worldMapOverlayCache.svg) {
     worldMapOverlayCache = { key, svg: buildWorldMapOverlay(state) };
   }

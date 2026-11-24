@@ -135,16 +135,18 @@ function getLandCellFor(state, unit, territoryId) {
 
 /** Moves troops one at a time (each landing/boarding is its own legal move). */
 function sendTroopMoves(moves) {
+  // The whole batch undoes as one step: every move after the first keeps the first snapshot.
+  let sent = 0;
   if (isLocalMode()) {
     moves.forEach((build) => {
       const payload = build(currentGameState);
-      if (payload) applyLocalMove(payload);
+      if (payload) applyLocalMove(sent++ > 0 ? { ...payload, keepUndo: true } : payload);
     });
   } else {
     const snapshot = currentGameState;
     moves.forEach((build) => {
       const payload = build(snapshot);
-      if (payload) ensureSocket().emit('move_unit', payload);
+      if (payload) ensureSocket().emit('move_unit', sent++ > 0 ? { ...payload, keepUndo: true } : payload);
     });
   }
 }

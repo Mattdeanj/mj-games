@@ -2381,7 +2381,7 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
     });
 
-    socket.on('move_unit', (payload: { unitId?: string; unitIds?: string[]; toRow?: number; toCol?: number }) => {
+    socket.on('move_unit', (payload: { unitId?: string; unitIds?: string[]; toRow?: number; toCol?: number; keepUndo?: boolean }) => {
       const loaded = loadRoomForAction(socket);
       if (!loaded) {
         return;
@@ -2471,8 +2471,11 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      room.undoMoveState = cloneGameState(room.state);
-      room.undoMovePlayer = player;
+      // A batch of moves (landing a whole army) undoes as one: later moves keep the first snapshot.
+      if (!(payload.keepUndo && room.undoMoveState && room.undoMovePlayer === player)) {
+        room.undoMoveState = cloneGameState(room.state);
+        room.undoMovePlayer = player;
+      }
       const nextState = applyMove(
         movingUnits.length === 1 ? movingUnits[0] : movingUnits,
         payload.toRow,
@@ -2788,7 +2791,9 @@ export function attachRoomManager(io: SocketIOServer): void {
         emitGameError(socket, result.error);
         return;
       }
-      clearUndoMoveState(room);
+      // Regroups can be taken back like a move.
+      room.undoMoveState = cloneGameState(room.state);
+      room.undoMovePlayer = player;
       persistRoomState(roomId, result.state);
       room.state = result.state;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -2815,7 +2820,9 @@ export function attachRoomManager(io: SocketIOServer): void {
         emitGameError(socket, result.error);
         return;
       }
-      clearUndoMoveState(room);
+      // Placements can be taken back like a move.
+      room.undoMoveState = cloneGameState(room.state);
+      room.undoMovePlayer = player;
       persistRoomState(roomId, result.state);
       room.state = result.state;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});

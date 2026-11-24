@@ -1,0 +1,512 @@
+/* ================================================================
+ * Premium layer, part 3: the turn. A phase banner, a briefing at the
+ * start of your turn, auto-advance when nothing can act, first-time
+ * tips, and a friendlier guided first game.
+ * ================================================================ */
+
+/* ---------- Phase banner ---------- */
+const phaseBanner = document.createElement('div');
+phaseBanner.id = 'pm-phase-banner';
+phaseBanner.className = 'pm-phase-banner hidden';
+phaseBanner.setAttribute('role', 'status');
+phaseBanner.setAttribute('aria-live', 'polite');
+const bankRowElement = document.querySelector('.board-wrap .bank-row');
+bankRowElement?.after(phaseBanner);
+let phaseBannerKey = '';
+
+function getPhaseHint(state) {
+  const world = WorldMap.isWorldState(state);
+  if (state.phase === 'action') {
+    const ready = getReadyUnits(state).length;
+    const tail = ready ? ` · ${ready} ready` : ' · everyone has acted';
+    return world
+      ? `Move armies one territory at a time and attack. Drag from your land to move.${tail}`
+      : `Move and fire with your fleet, then End Phase.${tail}`;
+  }
+  const reinforcements = state.players?.[state.activePlayer]?.reinforcements || 0;
+  if (world && reinforcements) return `Place ${reinforcements} Marine${reinforcements === 1 ? '' : 's'} on your land, buy units, regroup once, then End Turn.`;
+  if (world) return 'Buy units or Marines for your land, regroup once, then End Turn.';
+  return 'Spend your bank at the shipyard, then End Turn.';
+}
+
+function renderPhaseBanner(state) {
+  const show = Boolean(state) && document.body.dataset.screen === 'game' && !state.winner;
+  phaseBanner.classList.toggle('hidden', !show);
+  if (!show) return;
+  const mine = canInteract(state);
+  const actor = getSeatName(state.activePlayer);
+  const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}`;
+  if (key === phaseBannerKey) return;
+  const phaseChanged = phaseBannerKey.split('|').slice(0, 3).join('|') !== key.split('|').slice(0, 3).join('|');
+  phaseBannerKey = key;
+  phaseBanner.style.setProperty('--pm-color', getSeatColor(state.activePlayer));
+  phaseBanner.classList.toggle('theirs', !mine);
+  phaseBanner.classList.toggle('light-team', getTeamClass(state.activePlayer) === 'team-grey');
+  phaseBanner.innerHTML = mine
+    ? `<div class="pm-pb-top">
+        <span class="pm-pb-who"><i></i>${escapeHtml(actor)}<span class="pm-pb-turn"> · Turn ${state.turn || 1}</span></span>
+        <span class="pm-pb-steps">
+          <b class="${state.phase === 'action' ? 'on' : 'done'}"><span class="n">1 </span>Action</b><em>›</em><b class="${state.phase === 'build' ? 'on' : ''}"><span class="n">2 </span>Build</b>
+        </span>
+      </div>
+      <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>`
+    : `<div class="pm-pb-top">
+        <span class="pm-pb-who"><i></i>${escapeHtml(actor)} is ${state.phase === 'build' ? 'building' : 'moving'}</span>
+        <span class="pm-pb-wait"><s></s><s></s><s></s></span>
+      </div>`;
+  if (phaseChanged) pulseElement(phaseBanner, 'pm-banner-in', 700);
+}
+
+function positionPhaseBannerInRail() {
+  if (!isPhoneLandscape() || !bankRowElement) {
+    phaseBanner.style.top = '';
+    return;
+  }
+  const bottom = bankRowElement.getBoundingClientRect().bottom;
+  phaseBanner.style.top = `${Math.round(bottom + 6)}px`;
+}
+
+onPremiumRender((state) => {
+  renderPhaseBanner(state);
+  positionPhaseBannerInRail();
+});
+window.addEventListener('resize', positionPhaseBannerInRail);
+
+/* ---------- Turn-start briefing ---------- */
+const briefingCard = document.createElement('div');
+briefingCard.className = 'pm-briefing hidden';
+briefingCard.setAttribute('role', 'dialog');
+briefingCard.setAttribute('aria-label', 'Turn briefing');
+document.body.append(briefingCard);
+/* What each seat could see when its last turn ended, to report what changed. */
+const seatSnapshots = new Map();
+let briefedTurnKey = null;
+
+function snapshotForSeat(state, seat) {
+  return {
+    turn: state.turn,
+    units: new Map(state.units.filter((unit) => unit.owner === seat).map((unit) => [unit.id, { type: unit.type, hp: unit.hp }])),
+    islands: (state.islands || []).map((island, index) => ({ key: getIslandKey(island, index), owner: island.owner || null, name: island.territoryName || null })),
+    bank: state.players?.[seat]?.bank ?? 0,
+  };
+}
+
+function countThreatenedUnits(state, seat) {
+  const viewers = getVisibilityPerspectivePlayers(state);
+  const threatened = new Set();
+  const enemies = state.units.filter((unit) => unit.owner !== 'neutral' && !areOwnersAllied(state, unit.owner, seat)
+    && !unit.transportedByUnitId && !unit.dockedOnCarrierId && isUnitVisibleToPlayers(state, unit, viewers));
+  enemies.slice(0, 80).forEach((enemy) => {
+    try {
+      getAttackableTargets(enemy, state).forEach((target) => {
+        if (target.owner === seat) threatened.add(target.id);
+      });
+    } catch (error) {
+      /* units with odd rules: ignore */
+    }
+  });
+  return threatened.size;
+}
+
+function buildBriefingLines(state, seat) {
+  const lines = [];
+  const previous = seatSnapshots.get(seat);
+  const world = WorldMap.isWorldState(state);
+  const bank = state.players?.[seat]?.bank ?? 0;
+  if (previous) {
+    const income = bank - previous.bank;
+    if (income > 0) lines.push({ icon: '💰', text: `+${income} materials came in · bank ${bank}`, tone: 'good' });
+    else lines.push({ icon: '💰', text: `Bank ${bank}`, tone: '' });
+    const lost = [];
+    const hurt = [];
+    const nowById = new Map(state.units.map((unit) => [unit.id, unit]));
+    previous.units.forEach((info, id) => {
+      const now = nowById.get(id);
+      if (!now) lost.push(UNIT_LABELS[info.type] || info.type);
+      else if (now.hp < info.hp) hurt.push(UNIT_LABELS[info.type] || info.type);
+    });
+    if (lost.length) {
+      const counts = lost.reduce((map, name) => map.set(name, (map.get(name) || 0) + 1), new Map());
+      lines.push({ icon: '💥', text: `Lost ${lost.length}: ${Array.from(counts).map(([name, count]) => (count > 1 ? `${count}× ${name}` : name)).join(', ')}`, tone: 'bad' });
+    }
+    if (hurt.length) lines.push({ icon: '🩹', text: `Damaged: ${hurt.slice(0, 3).join(', ')}${hurt.length > 3 ? ` +${hurt.length - 3}` : ''}`, tone: 'warn' });
+    const before = new Map(previous.islands.map((island) => [island.key, island]));
+    const taken = [];
+    const gained = [];
+    (state.islands || []).forEach((island, index) => {
+      const was = before.get(getIslandKey(island, index));
+      if (!was || was.owner === (island.owner || null)) return;
+      if (was.owner === seat) taken.push(island.territoryName || 'an island');
+      else if (island.owner === seat) gained.push(island.territoryName || 'an island');
+    });
+    if (taken.length) lines.push({ icon: '🏴', text: `Enemy took ${taken.slice(0, 3).join(', ')}${taken.length > 3 ? ` +${taken.length - 3}` : ''}`, tone: 'bad' });
+    if (gained.length) lines.push({ icon: '🚩', text: `You hold ${gained.slice(0, 3).join(', ')}`, tone: 'good' });
+    if (!lost.length && !hurt.length && !taken.length) lines.push({ icon: '🌊', text: 'Quiet night: no losses since your last turn.', tone: 'good' });
+  } else {
+    lines.push({ icon: '💰', text: `Bank ${bank}`, tone: '' });
+    lines.push({ icon: '🎯', text: getOpeningGoal(state), tone: '' });
+  }
+  if (world) {
+    const reinforcements = state.players?.[seat]?.reinforcements || 0;
+    if (reinforcements) {
+      const bonus = WorldMap.getContinentBonus(state, seat, areOwnersAllied);
+      const names = bonus.continents.map((continent) => `${WorldMap.CONTINENT_NAMES[continent]} +${bonus.amounts?.[continent] ?? WorldMap.CONTINENT_BONUS[continent]}`).join(', ');
+      lines.push({ icon: '🎖', text: `${reinforcements} Marines to place${names ? ` (${names})` : ''}`, tone: 'good' });
+    }
+    const held = (state.islands || []).filter((island) => island.territoryId && island.owner === seat).length;
+    const total = (state.islands || []).filter((island) => island.territoryId).length;
+    lines.push({ icon: '🗺', text: `You hold ${held} of ${total} territories`, tone: '' });
+  }
+  const threatened = countThreatenedUnits(state, seat);
+  if (threatened) lines.push({ icon: '⚠️', text: `${threatened} of your units ${threatened === 1 ? 'is' : 'are'} within enemy reach`, tone: 'warn' });
+  return lines;
+}
+
+function getOpeningGoal(state) {
+  if (WorldMap.isWorldState(state)) return 'Goal: hold every territory, or wipe out every enemy.';
+  const goals = {
+    carrier_elimination: 'Goal: sink every enemy aircraft carrier.',
+    capture_flag: 'Goal: steal the enemy flag and bring it home.',
+    king_of_hill: 'Goal: hold the Hill to score points.',
+    smear_engineer: 'Goal: carry the engineer flag on a lone ship.',
+    pirate_killer: 'Goal: sink the most pirates.',
+    zombie: 'Goal: survive the zombie fleet.',
+    gauntlet: 'Goal: survive every wave.',
+    harbor_town: 'Goal: take and hold Harbor Town.',
+  };
+  return goals[state.objectiveMode] || 'Goal: destroy the enemy fleet.';
+}
+
+function showTurnBriefing(state, seat) {
+  const lines = buildBriefingLines(state, seat);
+  const passAndPlay = getViewerPlayers(state).length > 1;
+  briefingCard.style.setProperty('--pm-color', getSeatColor(seat));
+  briefingCard.innerHTML = `
+    <div class="pm-brief-head">
+      <span class="pm-brief-kicker">${passAndPlay ? `Pass to ${escapeHtml(getSeatName(seat))}` : 'Your turn'} · Turn ${state.turn || 1}</span>
+      <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : 'Opening orders'}</strong>
+    </div>
+    <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
+    <div class="pm-brief-actions">
+      <button type="button" class="secondary-button" data-brief="off">Don't show</button>
+      <button type="button" data-brief="go">To battle</button>
+    </div>`;
+  briefingCard.classList.remove('hidden', 'out');
+  pulseElement(briefingCard, 'pm-brief-in', 500);
+  // A tip already showing steps aside until the briefing closes.
+  if (activeTipId && activeTipId !== 'waiting' && !tipBubble.classList.contains('hidden')) {
+    tipQueue.unshift(activeTipId);
+    tipBubble.classList.add('hidden');
+    activeTipId = null;
+  }
+}
+
+function hideTurnBriefing() {
+  if (briefingCard.classList.contains('hidden')) return;
+  briefingCard.classList.add('out');
+  window.setTimeout(() => {
+    briefingCard.classList.add('hidden');
+    if (!activeTipId && tipQueue.length) showNextTip();
+  }, 220);
+}
+
+briefingCard.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button[data-brief]') : null;
+  if (!button) return;
+  if (button.dataset.brief === 'off') {
+    setPremiumPref('briefing', false);
+    showToast('Turn briefings off. Turn them back on in Settings.');
+  }
+  hideTurnBriefing();
+});
+boardGrid?.addEventListener('pointerdown', hideTurnBriefing);
+
+onPremiumStateChange((before, after) => {
+  if (!after) return;
+  if (!canInteract(after) || after.winner) hideTurnBriefing();
+  // Remember what each of your seats could see as its turn ends.
+  if (before && before.activePlayer !== after.activePlayer && getViewerPlayers(after).includes(before.activePlayer)) {
+    seatSnapshots.set(before.activePlayer, snapshotForSeat(before, before.activePlayer));
+  }
+  if (before && before.turn > after.turn) seatSnapshots.clear();
+  const seat = after.activePlayer;
+  const key = `${currentRoomId}|${after.turn}|${seat}`;
+  const turnStarted = !before || before.activePlayer !== seat || before.turn !== after.turn;
+  if (!turnStarted || after.winner || after.phase !== 'action' || !canInteract(after) || briefedTurnKey === key) return;
+  briefedTurnKey = key;
+  if (!premiumPrefs.briefing || premiumQuiet || activeScenario?.tutorial || document.body.dataset.screen !== 'game') return;
+  window.setTimeout(() => {
+    if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
+    if (currentGameState === after || (currentGameState?.activePlayer === seat && currentGameState?.turn === after.turn)) showTurnBriefing(currentGameState, seat);
+  }, 450);
+});
+
+/* ---------- Auto-advance when nothing can act ---------- */
+const autoAdvanceChip = document.createElement('div');
+autoAdvanceChip.className = 'pm-auto-advance hidden';
+autoAdvanceChip.setAttribute('role', 'status');
+document.body.append(autoAdvanceChip);
+let autoAdvanceTimer = null;
+let autoAdvanceKey = null;
+const autoAdvanceDeclined = new Set();
+
+function cancelAutoAdvance() {
+  window.clearTimeout(autoAdvanceTimer);
+  autoAdvanceTimer = null;
+  autoAdvanceKey = null;
+  autoAdvanceChip.classList.add('hidden');
+}
+
+/* Stricter than "ready": a ship that moved but can still fire, or a plane still on its carrier, counts. */
+const stillActCache = new WeakMap();
+function canAnyUnitStillAct(state) {
+  if (stillActCache.has(state)) return stillActCache.get(state);
+  const answer = state.units.some((unit) => {
+    if (unit.owner !== state.activePlayer || !isOwnUnit(unit) || unit.hp <= 0) return false;
+    if (['mine', 'iceberg', 'flag_bridge', 'dock', 'tower'].includes(unit.type)) return false;
+    try {
+      if (!unit.attackedThisTurn && canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).length > 0) return true;
+      return findReachableTiles(unit, state).validMoves.some(([row, col]) => row !== unit.row || col !== unit.col);
+    } catch (error) {
+      return true; // unsure: let the player decide
+    }
+  });
+  stillActCache.set(state, answer);
+  return answer;
+}
+
+function getAutoAdvanceReason(state) {
+  if (!premiumPrefs.autoAdvance || premiumQuiet || !state || state.winner || !canInteract(state)) return null;
+  if (activeScenario?.tutorial || combatResolutionAnimationActive) return null;
+  if (typeof armySheet !== 'undefined' && armySheet) return null;
+  if (getSelectedUnit(state) || pendingBuildPlacementUnitType || pendingSpecialWeaponAction) return null;
+  if (state.players?.[state.activePlayer]?.reinforcements) return null;
+  if (typeof selectedArmy !== 'undefined' && selectedArmy) return null;
+  if (state.phase === 'action') {
+    if (skippedReadyIds.size > 0) return null;
+    return canAnyUnitStillAct(state) ? null : 'Nothing left to move';
+  }
+  if (state.phase === 'build') {
+    if ((state.players?.[state.activePlayer]?.bank ?? 0) > 0) return null;
+    if (typeof canOfferRegroup === 'function' && canOfferRegroup(state)) return null;
+    return 'No materials to spend';
+  }
+  return null;
+}
+
+function syncAutoAdvance(state) {
+  const reason = getAutoAdvanceReason(state);
+  const key = reason ? `${currentRoomId}|${state.turn}|${state.activePlayer}|${state.phase}` : null;
+  if (!reason || autoAdvanceDeclined.has(key)) {
+    cancelAutoAdvance();
+    return;
+  }
+  if (autoAdvanceKey === key) return;
+  cancelAutoAdvance();
+  autoAdvanceKey = key;
+  const next = state.phase === 'action' ? 'Build phase' : 'Ending turn';
+  autoAdvanceChip.innerHTML = `<span>${escapeHtml(reason)} · ${next}…</span><button type="button">Wait</button><i></i>`;
+  autoAdvanceChip.classList.remove('hidden');
+  pulseElement(autoAdvanceChip, 'pm-chip-in', 400);
+  autoAdvanceTimer = window.setTimeout(() => {
+    const live = currentGameState;
+    autoAdvanceChip.classList.add('hidden');
+    autoAdvanceTimer = null;
+    if (live && getAutoAdvanceReason(live) && `${currentRoomId}|${live.turn}|${live.activePlayer}|${live.phase}` === key) endTurn();
+  }, 1800);
+}
+
+autoAdvanceChip.addEventListener('click', (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+  if (autoAdvanceKey) autoAdvanceDeclined.add(autoAdvanceKey);
+  cancelAutoAdvance();
+});
+onPremiumRender((state) => window.setTimeout(() => syncAutoAdvance(currentGameState || state), 0));
+
+/* ---------- First-time tips ---------- */
+const tipBubble = document.createElement('div');
+tipBubble.className = 'pm-tip hidden';
+tipBubble.setAttribute('role', 'note');
+document.body.append(tipBubble);
+let activeTipId = null;
+const tipQueue = [];
+
+const FIRST_TIPS = {
+  select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
+  undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
+  build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
+  capture: { title: 'Territory taken', text: 'Held islands pay income every turn. Build a dock on one to bank more.' },
+  world: { title: 'World map', text: 'Troops move one territory at a time and cross water only on the dashed sea lanes. Drag from your land to another territory to move or attack.' },
+  risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
+  continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
+  zoom: { title: 'Zoom', text: 'Use + and − (or pinch) to zoom. While zoomed, the overview map in the corner shows where you are; tap it to jump.' },
+  enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
+};
+
+function queueTip(id) {
+  if (!premiumPrefs.tips || premiumQuiet || premiumProfile.tipsSeen[id] || tipQueue.includes(id) || activeTipId === id) return;
+  if (activeScenario?.tutorial) return;
+  tipQueue.push(id);
+  if (!activeTipId) showNextTip();
+}
+
+function isBriefingOpen() {
+  return !briefingCard.classList.contains('hidden');
+}
+
+function showNextTip() {
+  // One card at a time: tips wait for the briefing to close.
+  if (isBriefingOpen() || document.body.dataset.screen !== 'game') {
+    activeTipId = activeTipId || 'waiting';
+    window.setTimeout(() => {
+      if (activeTipId === 'waiting') activeTipId = null;
+      if (!activeTipId && tipQueue.length) showNextTip();
+    }, 900);
+    return;
+  }
+  const id = tipQueue.shift();
+  if (!id) {
+    activeTipId = null;
+    tipBubble.classList.add('hidden');
+    return;
+  }
+  activeTipId = id;
+  premiumProfile.tipsSeen[id] = Date.now();
+  saveProfile();
+  const tip = FIRST_TIPS[id];
+  tipBubble.innerHTML = `<span class="pm-tip-badge">Tip</span><strong>${escapeHtml(tip.title)}</strong><p>${escapeHtml(tip.text)}</p>
+    <div><button type="button" class="secondary-button" data-tip="off">No more tips</button><button type="button" data-tip="ok">Got it</button></div>`;
+  tipBubble.classList.remove('hidden');
+  pulseElement(tipBubble, 'pm-tip-in', 400);
+}
+
+tipBubble.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button[data-tip]') : null;
+  if (!button) return;
+  if (button.dataset.tip === 'off') {
+    setPremiumPref('tips', false);
+    tipQueue.length = 0;
+  }
+  tipBubble.classList.add('hidden');
+  window.setTimeout(showNextTip, 250);
+});
+
+onPremiumRender((state) => {
+  if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
+  const mine = canInteract(state);
+  if (WorldMap.isWorldState(state)) queueTip('world');
+  if (mine && getSelectedUnit(state)) queueTip('select');
+  if (mine && canShowUndoMoveButton(state)) queueTip('undo');
+  if (mine && state.phase === 'build') queueTip('build');
+  if (mine && (state.players?.[state.activePlayer]?.reinforcements || 0) > 0) queueTip('continent');
+  if (boardZoomLevel > 1) queueTip('zoom');
+  if (!mine && state.turn > 1) queueTip('enemy');
+});
+
+onPremiumStateChange((before, after) => {
+  if (!before || !after) return;
+  if (after.lastRiskBattle && after.lastRiskBattle.seq !== before.lastRiskBattle?.seq && getViewerPlayers(after).includes(after.lastRiskBattle.attacker)) queueTip('risk');
+  const viewers = getViewerPlayers(after);
+  const gained = (after.islands || []).some((island, index) => island.owner && viewers.includes(island.owner) && before.islands?.[index] && before.islands[index].owner !== island.owner);
+  if (gained) queueTip('capture');
+});
+
+/* ---------- Guided first game ---------- */
+const coachArrow = document.createElement('div');
+coachArrow.className = 'pm-coach-arrow hidden';
+coachArrow.innerHTML = '<span>▼</span>';
+document.body.append(coachArrow);
+
+function placeCoachArrow() {
+  const target = document.querySelector('.tutorial-pulse');
+  if (!target || document.body.dataset.screen !== 'game' || tutorialCoach.classList.contains('hidden')) {
+    coachArrow.classList.add('hidden');
+    return;
+  }
+  const rect = target.getBoundingClientRect();
+  if (!rect.width) {
+    coachArrow.classList.add('hidden');
+    return;
+  }
+  const below = rect.top < 70;
+  coachArrow.classList.toggle('below', below);
+  coachArrow.style.left = `${rect.left + rect.width / 2}px`;
+  coachArrow.style.top = `${below ? rect.bottom + 4 : rect.top - 4}px`;
+  coachArrow.classList.remove('hidden');
+}
+
+if (typeof updateScenarioOverlay === 'function') {
+  const premiumBaseUpdateScenarioOverlay = updateScenarioOverlay;
+  updateScenarioOverlay = function premiumUpdateScenarioOverlay(state) {
+    const result = premiumBaseUpdateScenarioOverlay(state);
+    window.requestAnimationFrame(placeCoachArrow);
+    return result;
+  };
+}
+window.addEventListener('scroll', () => window.requestAnimationFrame(placeCoachArrow), { passive: true });
+window.addEventListener('resize', placeCoachArrow);
+
+/* Welcome card: the first time someone reaches the lobby, offer the guided game. */
+const welcomeCard = document.createElement('div');
+welcomeCard.className = 'modal-shell pm-welcome';
+welcomeCard.setAttribute('aria-hidden', 'true');
+welcomeCard.innerHTML = `
+  <div class="modal-card pm-welcome-card" role="dialog" aria-modal="true" aria-labelledby="pm-welcome-title">
+    <div class="pm-welcome-art" aria-hidden="true">
+      <svg viewBox="0 0 320 120"><defs><linearGradient id="pmw-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f9e"/><stop offset="1" stop-color="#0f3554"/></linearGradient></defs>
+        <rect width="320" height="120" fill="url(#pmw-sea)"/>
+        <path d="M0 88 Q40 80 80 88 T160 88 T240 88 T320 88 V120 H0Z" fill="#0b2a44" opacity="0.7"/>
+        <path d="M70 78 L200 78 L188 92 L84 92 Z" fill="#23262d"/><rect x="118" y="62" width="34" height="16" fill="#2f343d"/><rect x="130" y="50" width="6" height="12" fill="#2f343d"/>
+        <path d="M160 70 L196 70" stroke="#2f343d" stroke-width="4"/><circle cx="255" cy="34" r="16" fill="#f2c65b" opacity="0.9"/>
+        <path d="M0 98 Q30 92 60 98 T120 98 T180 98 T240 98 T320 98" stroke="#7fc1e6" stroke-width="2" fill="none" opacity="0.6"/></svg>
+    </div>
+    <h2 id="pm-welcome-title">Welcome aboard, Admiral</h2>
+    <p>Command a fleet, take islands, and sink the enemy. The guided game teaches the basics in about two minutes.</p>
+    <div class="pm-welcome-actions">
+      <button type="button" data-welcome="play">Play the guided game</button>
+      <button type="button" class="secondary-button" data-welcome="rules">How to play</button>
+      <button type="button" class="secondary-button" data-welcome="skip">I know the ropes</button>
+    </div>
+  </div>`;
+document.body.append(welcomeCard);
+
+function closeWelcome() {
+  welcomeCard.classList.remove('visible');
+  welcomeCard.setAttribute('aria-hidden', 'true');
+  premiumProfile.welcomed = true;
+  saveProfile();
+}
+
+welcomeCard.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button[data-welcome]') : null;
+  if (!button) return;
+  const choice = button.dataset.welcome;
+  closeWelcome();
+  if (choice === 'play') startScenario('tutorial', 'solo');
+  else if (choice === 'rules' && typeof openPremiumRules === 'function') openPremiumRules('basics');
+});
+
+function maybeShowWelcome() {
+  if (premiumQuiet || premiumProfile.welcomed || document.body.dataset.screen !== 'lobby') return;
+  if (getScenarioProgress().has('tutorial')) {
+    premiumProfile.welcomed = true;
+    saveProfile();
+    return;
+  }
+  welcomeCard.classList.add('visible');
+  welcomeCard.setAttribute('aria-hidden', 'false');
+}
+
+new MutationObserver(() => {
+  if (document.body.dataset.screen === 'lobby') window.setTimeout(maybeShowWelcome, 400);
+  else {
+    welcomeCard.classList.remove('visible');
+    welcomeCard.setAttribute('aria-hidden', 'true');
+  }
+  if (document.body.dataset.screen !== 'game') {
+    briefingCard.classList.add('hidden');
+    tipBubble.classList.add('hidden');
+    cancelAutoAdvance();
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+if (document.body.dataset.screen === 'lobby') window.setTimeout(maybeShowWelcome, 400);

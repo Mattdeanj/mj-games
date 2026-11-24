@@ -85,6 +85,21 @@ describe('World map Risk rules', () => {
     assert.ok(worldMapRules.isWorldState(placed));
   });
 
+  it('teammates share a continent they hold together', () => {
+    const state = makeWorldState([]);
+    (state as any).players[3] = { bank: 0 };
+    (state as any).teams = { 1: 1, 2: 2, 3: 1 };
+    const europe = state.islands.filter((i: any) => i.continent === 'europe');
+    europe.forEach((i: any, index: number) => { i.owner = index < 4 ? 1 : 3; });
+    const p1 = applyResourcePhase(state, 1);
+    const p3 = applyResourcePhase(state, 3 as any);
+    // Europe is worth 5 over 7 territories: 4/7 and 3/7 of it, rounded up.
+    assert.equal(p1.players[1].reinforcements, 3);
+    assert.equal((p3.players as any)[3].reinforcements, 3);
+    (state as any).teams = { 1: 1, 2: 2, 3: 3 };
+    assert.equal(applyResourcePhase(state, 1).players[1].reinforcements || 0, 0, 'no share without a team');
+  });
+
   it('regroups once per turn, through territory you hold, leaving one behind', () => {
     const state = makeWorldState([marine('a', 1, 'argentina'), marine('b', 1, 'argentina'), marine('c', 1, 'argentina')]);
     state.islands.filter((i: any) => i.continent === 'south-america').forEach((i) => { i.owner = 1; });

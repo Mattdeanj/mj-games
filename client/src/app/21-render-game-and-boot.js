@@ -666,7 +666,16 @@ function setBoardZoomLevel(level, focus = null) {
   const dx = after.left + anchor.fx * after.width - anchor.x;
   const dy = after.top + anchor.fy * after.height - anchor.y;
   if (boardWrapElement) boardWrapElement.scrollLeft += dx;
-  window.scrollBy(0, dy);
+  scrollBoardVertically(dy);
+}
+
+/** Desktop zooms inside the board's own scroller; phones scroll the page. */
+function scrollBoardVertically(dy) {
+  if (boardWrapElement && boardWrapElement.scrollHeight > boardWrapElement.clientHeight + 1 && getComputedStyle(boardWrapElement).overflowY !== 'visible') {
+    boardWrapElement.scrollTop += dy;
+  } else {
+    window.scrollBy(0, dy);
+  }
 }
 
 boardWrapElement?.addEventListener('touchstart', (event) => {

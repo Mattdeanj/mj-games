@@ -299,7 +299,9 @@ function resolveMoveOnState(state, payload, options = {}) {
 }
 
 function applyLocalMove(payload) {
-  if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+  if (payload?.keepUndo && localUndoMoveState && localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+    // Part of a batch (landing a whole army): undo goes back to before the first move.
+  } else if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
     setLocalUndoMoveState(currentGameState);
   } else {
     clearLocalUndoMove();
@@ -1201,7 +1203,7 @@ function applyResourcePhase(state, player) {
 
     nextState = resolveSupplyChain(player, nextState);
     // World map: whole continents earn Marines to place, as in Risk.
-    WorldMap.grantContinentBonus(nextState, player);
+    WorldMap.grantContinentBonus(nextState, player, null, areOwnersAllied);
     WorldMap.consolidateTroops(nextState, areOwnersAllied);
     if (localCpuPlayerNumbers.includes(player)) {
       autoPlaceLocalReinforcements(nextState, player);
@@ -1235,9 +1237,10 @@ function applyLocalFortify(unitIds, row, col) {
     showToast(error);
     return;
   }
-  clearLocalUndoMove();
+  const undoSnapshot = localControlledPlayerNumbers.includes(currentGameState.activePlayer) ? cloneGameState(currentGameState) : null;
   clearSelectionState();
-  applyLocalResolvedState(nextState);
+  localUndoMoveState = undoSnapshot;
+  applyLocalResolvedState(nextState, { preserveUndoMove: Boolean(undoSnapshot) });
 }
 
 /** World map: set down one continent-bonus Marine on a square of land you hold. */
@@ -1256,8 +1259,9 @@ function applyLocalPlaceReinforcement(row, col, count = 1) {
   }
   WorldMap.consolidateTroops(nextState, areOwnersAllied);
   nextState.log.push(`Player ${player} placed ${placing} reinforcement Marine${placing === 1 ? '' : 's'} (${record.reinforcements} left).`);
-  clearLocalUndoMove();
-  applyLocalResolvedState(nextState);
+  const undoSnapshot = localControlledPlayerNumbers.includes(player) ? cloneGameState(currentGameState) : null;
+  localUndoMoveState = undoSnapshot;
+  applyLocalResolvedState(nextState, { preserveUndoMove: Boolean(undoSnapshot) });
 }
 
 function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {

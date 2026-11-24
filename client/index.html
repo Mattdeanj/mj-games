@@ -7964,6 +7964,943 @@
           font-size: 10px;
         }
       }
+      /* ================================================================
+       * Premium layer: board moments, turn flow, info sheets, progress,
+       * cosmetics and the landscape lobby.
+       * ================================================================ */
+
+      /* ---------- World map: continent bonus badges ---------- */
+      .world-map-terrain .wm-bonus-text {
+        font-family: var(--font-ui);
+        font-size: 0.3px;
+        font-weight: 800;
+        text-anchor: middle;
+        dominant-baseline: middle;
+      }
+
+      /* ---------- Capture moments ---------- */
+      .pm-capture-ripple {
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        margin: -9px 0 0 -9px;
+        border-radius: 50%;
+        border: 3px solid var(--pm-color, #f2c65b);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7), 0 0 18px var(--pm-color, #f2c65b);
+        pointer-events: none;
+        z-index: 8;
+        animation: pm-ripple 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      .pm-capture-ripple::after {
+        content: '';
+        position: absolute;
+        inset: -3px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.9);
+        animation: pm-ripple 1.4s 0.18s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+      }
+      @keyframes pm-ripple {
+        from { transform: scale(0.4); opacity: 1; }
+        to { transform: scale(6); opacity: 0; }
+      }
+
+      .pm-flag-plant {
+        position: absolute;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+        z-index: 9;
+      }
+      .pm-flag-pole {
+        position: absolute;
+        left: -1px;
+        bottom: 0;
+        width: 3px;
+        height: 30px;
+        background: linear-gradient(#fff, #c9c9c9);
+        border-radius: 2px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        transform-origin: bottom center;
+        animation: pm-flag-drop 1.9s cubic-bezier(0.3, 1.5, 0.5, 1) forwards;
+      }
+      .pm-flag-cloth {
+        position: absolute;
+        left: 2px;
+        bottom: 14px;
+        min-width: 24px;
+        height: 17px;
+        padding: 0 4px;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        line-height: 1;
+        color: #fff;
+        background: var(--pm-color, #23262d);
+        border: 1.5px solid rgba(255, 255, 255, 0.9);
+        border-radius: 1px 4px 4px 1px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        transform-origin: left center;
+        animation: pm-flag-drop 1.9s cubic-bezier(0.3, 1.5, 0.5, 1) forwards, pm-flag-wave 0.6s 0.4s ease-in-out 3 alternate;
+      }
+      .pm-flag-plant.team-grey .pm-flag-cloth { color: #1c232c; border-color: #1c232c; }
+      @keyframes pm-flag-drop {
+        0% { transform: translateY(-40px) scale(0.6); opacity: 0; }
+        25% { transform: translateY(0) scale(1); opacity: 1; }
+        85% { opacity: 1; }
+        100% { opacity: 0; transform: translateY(0) scale(1); }
+      }
+      @keyframes pm-flag-wave {
+        from { transform: skewY(0deg) scaleX(1); }
+        to { transform: skewY(-6deg) scaleX(0.92); }
+      }
+
+      .pm-capture-text {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        padding: 2px 8px;
+        border-radius: 999px;
+        font: 800 11px/1.3 var(--font-ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 10;
+        animation: pm-text-rise 1.7s ease-out forwards;
+      }
+      .pm-capture-text.gain { background: #f2c65b; color: #2a1d02; box-shadow: 0 2px 10px rgba(242, 198, 91, 0.6); }
+      .pm-capture-text.loss { background: #c0302e; color: #fff; box-shadow: 0 2px 10px rgba(192, 48, 46, 0.6); }
+      @keyframes pm-text-rise {
+        0% { transform: translate(-50%, -20%) scale(0.5); opacity: 0; }
+        15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+        30% { transform: translate(-50%, -50%) scale(1); }
+        80% { opacity: 1; }
+        100% { transform: translate(-50%, -160%) scale(1); opacity: 0; }
+      }
+
+      /* Continent fanfare */
+      .pm-fanfare {
+        position: fixed;
+        left: 50%;
+        top: 22%;
+        z-index: 55;
+        min-width: min(84vw, 360px);
+        padding: 14px 26px 16px;
+        text-align: center;
+        color: #fff;
+        background: linear-gradient(135deg, var(--pm-color, #23262d), color-mix(in srgb, var(--pm-color, #23262d) 55%, #000));
+        border: 2px solid #f2c65b;
+        border-radius: 16px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 0 6px rgba(242, 198, 91, 0.18);
+        pointer-events: none;
+        transform: translateX(-50%);
+        animation: pm-fanfare-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+      }
+      .pm-fanfare.theirs { border-color: #ff8a7a; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 0 6px rgba(192, 48, 46, 0.22); }
+      .pm-fanfare.out { animation: pm-fanfare-out 0.5s ease-in forwards; }
+      .pm-fanfare-kicker { font: 800 11px var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: #f2c65b; }
+      .pm-fanfare.theirs .pm-fanfare-kicker { color: #ffb3a8; }
+      .pm-fanfare-title { font: 700 30px/1.15 var(--font-display); margin: 4px 0 2px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+      .pm-fanfare-sub { font: 600 13px var(--font-ui); opacity: 0.92; }
+      @keyframes pm-fanfare-in {
+        from { transform: translateX(-50%) scale(0.6) rotate(-3deg); opacity: 0; }
+        to { transform: translateX(-50%) scale(1) rotate(0); opacity: 1; }
+      }
+      @keyframes pm-fanfare-out { to { transform: translateX(-50%) translateY(-20px) scale(0.95); opacity: 0; } }
+
+      .pm-confetti { position: fixed; left: 50%; top: 32%; z-index: 54; pointer-events: none; }
+      .pm-confetti i {
+        position: absolute;
+        width: 8px;
+        height: 12px;
+        border-radius: 2px;
+        animation: pm-confetti 2.2s var(--d) cubic-bezier(0.15, 0.6, 0.4, 1) forwards;
+      }
+      @keyframes pm-confetti {
+        0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+        60% { opacity: 1; }
+        100% { transform: translate(var(--x), calc(var(--y) * -1 + 40vh)) rotate(var(--r)); opacity: 0; }
+      }
+
+      /* ---------- Attack arrows ---------- */
+      .pm-attack-arrow {
+        position: absolute;
+        height: 0;
+        transform-origin: 0 0;
+        transform: rotate(var(--pm-angle));
+        pointer-events: none;
+        z-index: 9;
+        animation: pm-arrow-fade 1.5s ease-out forwards;
+      }
+      .pm-arrow-shaft {
+        position: absolute;
+        left: 0;
+        top: -2.5px;
+        height: 5px;
+        width: calc(100% - 10px);
+        border-radius: 3px;
+        background: linear-gradient(90deg, transparent, var(--pm-color) 30%);
+        box-shadow: 0 0 8px var(--pm-color);
+        transform-origin: left center;
+        animation: pm-arrow-grow 0.35s ease-out both;
+      }
+      .pm-arrow-head {
+        position: absolute;
+        right: -2px;
+        top: -8px;
+        width: 0;
+        height: 0;
+        border-left: 14px solid var(--pm-color);
+        border-top: 8px solid transparent;
+        border-bottom: 8px solid transparent;
+        filter: drop-shadow(0 0 4px var(--pm-color));
+        animation: pm-head-in 0.35s ease-out both;
+      }
+      @keyframes pm-arrow-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes pm-head-in { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
+      @keyframes pm-arrow-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+      /* ---------- Numbers that pop ---------- */
+      .board-floater.pm-pop,
+      .board-floater {
+        animation-name: pm-number-pop;
+        animation-duration: 1.6s;
+        animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+        animation-fill-mode: forwards;
+      }
+      @keyframes pm-number-pop {
+        0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+        14% { transform: translate(-50%, -70%) scale(1.45); opacity: 1; }
+        28% { transform: translate(-50%, -80%) scale(1); }
+        80% { opacity: 1; }
+        100% { transform: translate(-50%, -190%) scale(0.95); opacity: 0; }
+      }
+      .board-floater.pm-pop {
+        position: absolute;
+        font: 900 18px/1 var(--font-ui);
+        color: #fff;
+        -webkit-text-stroke: 1px rgba(80, 0, 0, 0.7);
+        text-shadow: 0 2px 0 #7d1312, 0 3px 8px rgba(0, 0, 0, 0.6);
+        pointer-events: none;
+        z-index: 10;
+      }
+      .bank-card { position: relative; }
+      .pm-bank-pop {
+        position: absolute;
+        right: 10px;
+        top: 6px;
+        font: 900 16px/1 var(--font-ui);
+        color: #f2c65b;
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+        pointer-events: none;
+        animation: pm-bank-pop 1.6s ease-out forwards;
+      }
+      @keyframes pm-bank-pop {
+        0% { transform: translateY(8px) scale(0.5); opacity: 0; }
+        20% { transform: translateY(0) scale(1.3); opacity: 1; }
+        35% { transform: scale(1); }
+        100% { transform: translateY(-18px); opacity: 0; }
+      }
+
+      /* ---------- Proper dice ---------- */
+      .risk-die.pm-die {
+        position: relative;
+        width: 30px;
+        height: 30px;
+        padding: 3px;
+        border-radius: 7px;
+        display: inline-grid;
+        font-size: 0;
+        box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 6px rgba(0, 0, 0, 0.4);
+        animation: pm-die-tumble 0.7s calc(var(--pm-i) * 70ms) cubic-bezier(0.2, 1.2, 0.4, 1) both;
+      }
+      .pm-face {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        width: 100%;
+        height: 100%;
+      }
+      .pm-face i {
+        display: block;
+        width: 5px;
+        height: 5px;
+        margin: auto;
+        border-radius: 50%;
+      }
+      .pm-face i.on { background: currentColor; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
+      .risk-die.pm-die.att { color: #fff; background: radial-gradient(circle at 30% 25%, #e8544b, #b32a24 70%); }
+      .risk-die.pm-die.def { color: #1b2430; background: radial-gradient(circle at 30% 25%, #ffffff, #e5ddc8 70%); }
+      .risk-die.pm-die.lost { opacity: 0.5; filter: grayscale(0.7); }
+      .risk-die.pm-die.lost::after {
+        content: '';
+        position: absolute;
+        inset: 45% -3px auto;
+        height: 3px;
+        background: rgba(20, 20, 20, 0.7);
+        transform: rotate(-35deg);
+        border-radius: 2px;
+      }
+      @keyframes pm-die-tumble {
+        0% { transform: translateY(-26px) rotate(var(--pm-spin)) scale(0.6); opacity: 0; }
+        60% { transform: translateY(3px) rotate(-8deg) scale(1.05); opacity: 1; }
+        80% { transform: translateY(-2px) rotate(3deg); }
+        100% { transform: translateY(0) rotate(0) scale(1); }
+      }
+
+      /* ---------- Zoom controls and the overview map ---------- */
+      .pm-zoom-controls {
+        position: fixed;
+        z-index: 14;
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .pm-zoom-controls.visible { display: flex; }
+      .pm-zoom-controls button {
+        width: 36px;
+        height: 36px;
+        min-height: 0;
+        padding: 0;
+        border-radius: 10px;
+        border: 1px solid rgba(242, 198, 91, 0.6);
+        background: rgba(13, 31, 51, 0.82);
+        color: #f6e7bd;
+        font: 700 20px/1 var(--font-ui);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        backdrop-filter: blur(6px);
+      }
+      .pm-zoom-controls button:disabled { opacity: 0.35; }
+      .pm-zoom-controls button.hidden { display: none; }
+
+      .pm-minimap {
+        position: fixed;
+        z-index: 14;
+        display: none;
+        width: 112px;
+        height: 112px;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 2px solid rgba(242, 198, 91, 0.85);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+        cursor: crosshair;
+        touch-action: none;
+      }
+      .pm-minimap.visible { display: block; }
+      .pm-minimap canvas { width: 100%; height: 100%; display: block; }
+      .pm-minimap-view {
+        position: absolute;
+        border: 2px solid #fff;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.16);
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+        pointer-events: none;
+      }
+
+      /* ---------- Drag to move ---------- */
+      .pm-drag-line {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 50;
+        display: none;
+      }
+      .pm-drag-line.visible { display: block; }
+      .pm-drag-line line { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); animation: pm-march 0.6s linear infinite; }
+      @keyframes pm-march { to { stroke-dashoffset: -24; } }
+      .tile.pm-drag-over { box-shadow: inset 0 0 0 3px #f2c65b, 0 0 14px rgba(242, 198, 91, 0.8) !important; z-index: 3; }
+      body.pm-dragging .board-grid { cursor: grabbing; }
+      .board-grid img { -webkit-user-drag: none; user-select: none; }
+
+      /* ---------- Phase banner ---------- */
+      .pm-phase-banner {
+        --pm-color: #23262d;
+        position: relative;
+        z-index: 6;
+        width: min(100%, 720px);
+        margin: 6px auto 8px;
+        padding: 7px 12px 8px;
+        border-radius: 12px;
+        color: #f8f3e4;
+        background: linear-gradient(90deg, color-mix(in srgb, var(--pm-color) 80%, #0d1f33), #10263d 85%);
+        border: 1px solid rgba(242, 198, 91, 0.45);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+        font-family: var(--font-ui);
+        box-sizing: border-box;
+      }
+      .pm-phase-banner.hidden { display: none; }
+      .pm-phase-banner.light-team { background: linear-gradient(90deg, #6d7a88, #10263d 85%); }
+      .pm-phase-banner.theirs { opacity: 0.92; border-color: rgba(255, 255, 255, 0.18); }
+      .pm-pb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .pm-pb-who { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+      .pm-pb-who i { width: 11px; height: 11px; border-radius: 50%; background: var(--pm-color); border: 2px solid #f8f3e4; }
+      .pm-pb-steps { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+      .pm-pb-steps b {
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        color: rgba(248, 243, 228, 0.6);
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .pm-pb-steps b.on { background: #f2c65b; color: #2a1d02; box-shadow: 0 0 12px rgba(242, 198, 91, 0.55); }
+      .pm-pb-steps b.done { color: rgba(248, 243, 228, 0.45); text-decoration: line-through; }
+      .pm-pb-steps em { font-style: normal; color: rgba(242, 198, 91, 0.7); }
+      .pm-pb-hint { margin-top: 3px; font-size: 12px; line-height: 1.35; color: rgba(248, 243, 228, 0.82); }
+      .pm-pb-wait { display: flex; gap: 4px; }
+      .pm-pb-wait s { width: 6px; height: 6px; border-radius: 50%; background: #f2c65b; animation: pm-dot 1s infinite ease-in-out; text-decoration: none; }
+      .pm-pb-wait s:nth-child(2) { animation-delay: 0.15s; }
+      .pm-pb-wait s:nth-child(3) { animation-delay: 0.3s; }
+      @keyframes pm-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+      .pm-phase-banner.pm-banner-in { animation: pm-banner-in 0.6s cubic-bezier(0.2, 1.3, 0.4, 1); }
+      @keyframes pm-banner-in { from { transform: translateY(-8px) scale(0.97); opacity: 0.2; } to { transform: none; opacity: 1; } }
+
+      /* ---------- Turn briefing ---------- */
+      .pm-briefing {
+        --pm-color: #23262d;
+        position: fixed;
+        left: 50%;
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        z-index: 40;
+        width: min(92vw, 380px);
+        padding: 14px 16px 12px;
+        border-radius: 18px;
+        color: #f8f3e4;
+        background: linear-gradient(160deg, #183653, #0d1f33);
+        border: 1px solid rgba(242, 198, 91, 0.55);
+        border-top: 5px solid var(--pm-color);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        transform: translateX(-50%);
+        font-family: var(--font-ui);
+      }
+      .pm-briefing.hidden { display: none; }
+      .pm-briefing.pm-brief-in { animation: pm-sheet-up 0.45s cubic-bezier(0.2, 1.2, 0.4, 1); }
+      .pm-briefing.out { opacity: 0; transform: translateX(-50%) translateY(20px); transition: 0.2s ease-in; }
+      @keyframes pm-sheet-up { from { transform: translateX(-50%) translateY(40px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+      .pm-brief-head { display: grid; gap: 2px; margin-bottom: 8px; }
+      .pm-brief-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #f2c65b; }
+      .pm-brief-head strong { font: 700 21px/1.2 var(--font-display); }
+      .pm-briefing ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+      .pm-briefing li {
+        display: grid;
+        grid-template-columns: 24px 1fr;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.06);
+        font-size: 13.5px;
+        line-height: 1.3;
+      }
+      .pm-briefing li span { font-size: 16px; text-align: center; }
+      .pm-briefing li.good { background: rgba(64, 170, 110, 0.18); }
+      .pm-briefing li.bad { background: rgba(192, 48, 46, 0.24); }
+      .pm-briefing li.warn { background: rgba(242, 198, 91, 0.16); }
+      .pm-brief-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+      .pm-brief-actions button { min-height: 38px; padding: 0 16px; }
+
+      /* ---------- Auto-advance ---------- */
+      .pm-auto-advance {
+        position: fixed;
+        left: 50%;
+        top: calc(12px + env(safe-area-inset-top));
+        z-index: 42;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 8px 7px 14px;
+        border-radius: 999px;
+        overflow: hidden;
+        color: #2a1d02;
+        background: #f2c65b;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+        font: 700 13px var(--font-ui);
+        transform: translateX(-50%);
+      }
+      .pm-auto-advance.hidden { display: none; }
+      .pm-auto-advance button { min-height: 0; padding: 5px 12px; border-radius: 999px; background: #2a1d02; color: #f2c65b; font-weight: 800; border: 0; }
+      .pm-auto-advance i { position: absolute; left: 0; bottom: 0; height: 3px; background: #2a1d02; animation: pm-countdown 1.8s linear forwards; }
+      @keyframes pm-countdown { from { width: 0; } to { width: 100%; } }
+      .pm-chip-in { animation: pm-chip-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+      @keyframes pm-chip-in { from { transform: translateX(-50%) translateY(-20px); opacity: 0; } }
+
+      /* ---------- First-time tips ---------- */
+      .pm-tip {
+        position: fixed;
+        right: 14px;
+        bottom: calc(110px + env(safe-area-inset-bottom));
+        z-index: 41;
+        width: min(86vw, 320px);
+        padding: 12px 14px 10px;
+        border-radius: 14px;
+        background: #fbf6e8;
+        color: #13263b;
+        border: 1px solid rgba(200, 160, 72, 0.6);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+        font-family: var(--font-ui);
+      }
+      .pm-tip.hidden { display: none; }
+      .pm-tip.pm-tip-in { animation: pm-pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+      @keyframes pm-pop-in { from { transform: scale(0.85); opacity: 0; } }
+      .pm-tip-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #1d4f7f; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; margin-right: 6px; }
+      .pm-tip strong { font-size: 15px; }
+      .pm-tip p { margin: 6px 0 8px; font-size: 13.5px; line-height: 1.4; color: rgba(19, 38, 59, 0.85); }
+      .pm-tip div { display: flex; justify-content: flex-end; gap: 8px; }
+      .pm-tip button { min-height: 34px; padding: 0 12px; font-size: 13px; }
+
+      /* ---------- Guided game ---------- */
+      .pm-coach-arrow {
+        position: fixed;
+        z-index: 46;
+        transform: translate(-50%, -100%);
+        pointer-events: none;
+        font-size: 26px;
+        color: #f2c65b;
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+        animation: pm-coach-bob 0.9s ease-in-out infinite alternate;
+      }
+      .pm-coach-arrow.below { transform: translate(-50%, 0) rotate(180deg); }
+      .pm-coach-arrow.hidden { display: none; }
+      @keyframes pm-coach-bob { from { margin-top: -6px; } to { margin-top: 4px; } }
+
+      .pm-welcome { z-index: 45; }
+      .pm-welcome-card { max-width: 420px; padding: 0 0 18px; overflow: hidden; text-align: center; }
+      .pm-welcome-art svg { display: block; width: 100%; height: auto; }
+      .pm-welcome-card h2 { margin: 14px 18px 6px; font: 700 24px var(--font-display); }
+      .pm-welcome-card p { margin: 0 22px 14px; color: var(--muted); line-height: 1.45; }
+      .pm-welcome-actions { display: grid; gap: 8px; padding: 0 22px; }
+
+      /* ---------- Game log ---------- */
+      .pm-log-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+      .pm-log-filters button,
+      .pm-unit-filters button,
+      .pm-rule-tabs button {
+        min-height: 32px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(19, 38, 59, 0.2);
+        background: rgba(255, 255, 255, 0.7);
+        color: #13263b;
+        font: 700 13px var(--font-ui);
+        box-shadow: none;
+      }
+      .pm-log-filters button span { margin-right: 4px; }
+      .pm-log-filters button.active,
+      .pm-unit-filters button.active,
+      .pm-rule-tabs button.active { background: #1d4f7f; color: #fff; border-color: #1d4f7f; }
+      .log-list .pm-log-entry {
+        display: grid;
+        grid-template-columns: 26px 1fr auto;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px 8px 8px;
+        margin: 0 0 6px;
+        list-style: none;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.72);
+        border-left: 5px solid var(--pm-color);
+        font-size: 13.5px;
+        line-height: 1.35;
+      }
+      .log-list .pm-log-battle { background: rgba(255, 236, 230, 0.85); }
+      .log-list .pm-log-capture { background: rgba(255, 246, 214, 0.9); }
+      .log-list .pm-log-build { background: rgba(232, 244, 236, 0.85); }
+      .pm-log-icon { text-align: center; font-size: 15px; }
+      .pm-log-jump { cursor: pointer; }
+      .pm-log-jump:hover, .pm-log-jump:focus-visible { outline: 2px solid #c8a048; outline-offset: 1px; }
+      .pm-log-go { font-size: 11px; font-weight: 800; color: #1d4f7f; text-transform: uppercase; letter-spacing: 0.06em; }
+      .log-list:has(.pm-log-entry) { padding-left: 0; }
+      .pm-jump-ping {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        margin: -15px 0 0 -15px;
+        border-radius: 50%;
+        border: 3px solid #f2c65b;
+        pointer-events: none;
+        z-index: 10;
+        animation: pm-ripple 0.8s ease-out 2;
+      }
+
+      /* ---------- Preferences ---------- */
+      .pm-prefs { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(19, 38, 59, 0.1); }
+      .pm-prefs h3 { margin: 0 0 2px; }
+      .pm-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(19, 38, 59, 0.08); cursor: pointer; }
+      .pm-pref-row span { display: grid; gap: 1px; }
+      .pm-pref-row small { color: var(--muted); font-size: 12px; }
+      .pm-pref-row input {
+        appearance: none;
+        flex: none;
+        width: 44px;
+        height: 26px;
+        border-radius: 999px;
+        background: rgba(19, 38, 59, 0.22);
+        position: relative;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .pm-pref-row input::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.2s; }
+      .pm-pref-row input:checked { background: #1d4f7f; }
+      .pm-pref-row input:checked::after { transform: translateX(18px); }
+      #settings-modal.log-only .pm-prefs { display: none; }
+
+      /* ---------- Rules and unit guide ---------- */
+      .stack-picker-list.pm-rules { display: block; overflow: auto; max-height: calc(min(80vh, 860px) - 90px); }
+      #rules-modal .modal-card { overflow: hidden; display: flex; flex-direction: column; }
+      .pm-rule-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; position: sticky; top: 0; z-index: 1; background: rgba(244, 241, 232, 0.98); }
+      .pm-rule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+      .pm-rule-card {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 14px;
+        background: #fff;
+        border: 1px solid rgba(19, 38, 59, 0.1);
+        box-shadow: 0 4px 12px rgba(9, 22, 37, 0.06);
+      }
+      .pm-rule-card .pm-rule-art svg,
+      .pm-rule-card > .pm-mode-art { display: block; width: 100%; height: auto; border-radius: 10px; }
+      .pm-rule-card > .pm-mode-art { max-height: 90px; }
+      .pm-rule-card strong { font-size: 15px; }
+      .pm-rule-card p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: rgba(19, 38, 59, 0.82); }
+      .pm-unit-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+      .pm-unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+      .pm-unit-card { padding: 10px 12px; border-radius: 14px; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); box-shadow: 0 4px 12px rgba(9, 22, 37, 0.06); }
+      .pm-unit-card header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+      .pm-unit-icon { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(160deg, #2a6f9e, #0f3554); }
+      .pm-unit-icon img, .pm-unit-icon .unit-icon-fallback { width: 38px; height: 38px; object-fit: contain; }
+      .pm-unit-card header div { display: grid; }
+      .pm-unit-card header strong { font-size: 14px; line-height: 1.2; }
+      .pm-unit-card header small { color: var(--muted); font-size: 12px; text-transform: capitalize; }
+      .pm-unit-card dl { margin: 0; display: grid; gap: 4px; }
+      .pm-unit-card dl div { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 8px; }
+      .pm-unit-card dt { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .pm-unit-card dd { margin: 0; display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 6px; }
+      .pm-unit-card dd b { font-size: 12px; text-align: right; }
+      .pm-unit-card p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: rgba(19, 38, 59, 0.8); }
+      .pm-bar { display: block; height: 7px; border-radius: 999px; background: rgba(19, 38, 59, 0.1); overflow: hidden; }
+      .pm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1d4f7f, #3c86c4); }
+      .pm-bar.big { height: 10px; }
+      .pm-bar.big i { background: linear-gradient(90deg, #c8a048, #f2c65b); }
+
+      /* ---------- Mode picker ---------- */
+      .layout-option-list.pm-mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+      .layout-option.pm-mode-card { display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto; position: relative; padding: 8px; gap: 6px; align-items: start; }
+      .layout-option.pm-mode-card > input { position: absolute; top: 14px; right: 14px; z-index: 1; accent-color: #f2c65b; width: 20px; height: 20px; }
+      .layout-option.pm-mode-card .pm-mode-art { width: 100%; height: auto; aspect-ratio: 96 / 60; border-radius: 10px; display: block; }
+      .layout-option.pm-mode-card:has(input:checked) { outline: 3px solid #c8a048; outline-offset: -1px; box-shadow: 0 8px 22px rgba(200, 160, 72, 0.3); }
+      .layout-option.pm-mode-card .layout-option-copy { padding: 0 4px 2px; }
+      .pm-mode-tag {
+        display: inline-block;
+        margin: 2px 0 2px 6px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: rgba(29, 79, 127, 0.12);
+        color: #1d4f7f;
+        font: 800 10px var(--font-ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        vertical-align: middle;
+      }
+
+      /* ---------- Medals ---------- */
+      .pm-medal-toast {
+        position: fixed;
+        left: 50%;
+        top: calc(64px + env(safe-area-inset-top));
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 18px 10px 12px;
+        border-radius: 16px;
+        color: #fff;
+        background: linear-gradient(135deg, #3a2a06, #7a5a12);
+        border: 2px solid #f2c65b;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 22px rgba(242, 198, 91, 0.4);
+        transform: translateX(-50%);
+        font-family: var(--font-ui);
+        pointer-events: none;
+      }
+      .pm-medal-toast.hidden { display: none; }
+      .pm-medal-toast.pm-medal-in { animation: pm-medal-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1); }
+      .pm-medal-toast.out { opacity: 0; transform: translateX(-50%) translateY(-14px); transition: 0.35s ease-in; }
+      @keyframes pm-medal-in { from { transform: translateX(-50%) scale(0.5) rotate(-6deg); opacity: 0; } }
+      .pm-medal-icon { font-size: 30px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+      .pm-medal-toast small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #f2c65b; }
+      .pm-medal-toast strong { display: block; font-size: 17px; }
+      .pm-medal-toast em { display: block; font-style: normal; font-size: 12px; opacity: 0.85; }
+
+      /* ---------- End of game ---------- */
+      .pm-end-report { z-index: 44; }
+      .pm-end-card { width: min(560px, 100%); max-height: min(92vh, 900px); overflow: auto; padding: 0 0 16px; }
+      .pm-end-hero { padding: 22px 20px 16px; text-align: center; color: #fff; background: linear-gradient(160deg, #1d4f7f, #0d1f33); }
+      .pm-end-card.won .pm-end-hero { background: radial-gradient(circle at 50% 0%, #f2c65b 0%, #b98a2e 30%, #3a2a06 100%); }
+      .pm-end-card.lost .pm-end-hero { background: linear-gradient(160deg, #5a1d1c, #1a0f12); }
+      .pm-end-hero small { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; }
+      .pm-end-hero h2 { margin: 4px 0 0; font: 700 40px/1.1 var(--font-display); text-shadow: 0 3px 12px rgba(0, 0, 0, 0.4); color: #fff; }
+      .pm-end-card section { padding: 12px 18px 0; }
+      .pm-end-card h3 { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+      .pm-chart { width: 100%; height: auto; display: block; background: #fff; border-radius: 12px; border: 1px solid rgba(19, 38, 59, 0.1); }
+      .pm-chart-grid line { stroke: rgba(19, 38, 59, 0.1); }
+      .pm-chart-grid text, .pm-chart-axis { font: 600 9px var(--font-ui); fill: rgba(19, 38, 59, 0.6); }
+      .pm-chart-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 12px; font-weight: 600; }
+      .pm-chart-legend i, .pm-end-table i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; border: 1px solid rgba(0, 0, 0, 0.4); vertical-align: -1px; }
+      .pm-chart-empty { padding: 16px; text-align: center; color: var(--muted); background: #fff; border-radius: 12px; }
+      .pm-end-highlights { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .pm-end-highlights div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); }
+      .pm-end-highlights small { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #b98a2e; }
+      .pm-end-highlights strong { font-size: 16px; }
+      .pm-end-highlights em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.35; }
+      .pm-end-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; font-size: 13.5px; }
+      .pm-end-table th, .pm-end-table td { padding: 7px 10px; text-align: right; border-bottom: 1px solid rgba(19, 38, 59, 0.08); }
+      .pm-end-table th:first-child, .pm-end-table td:first-child { text-align: left; }
+      .pm-end-table th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+      .pm-end-medals { display: flex; flex-wrap: wrap; gap: 8px; }
+      .pm-end-medals span { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border-radius: 999px; background: #fff6d6; border: 1px solid #e3c46c; font-weight: 700; font-size: 13px; }
+      .pm-end-medals b { font-size: 18px; }
+      .pm-end-xp { display: grid; gap: 6px; }
+      .pm-end-xp div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+      .pm-end-xp strong { font-size: 18px; color: #7a5a12; }
+      .pm-end-xp span { font-size: 13px; color: var(--muted); }
+      .pm-end-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 16px 18px 0; }
+      .pm-end-actions button { min-width: 110px; }
+
+      /* ---------- Profile ---------- */
+      .pm-profile { z-index: 44; }
+      .pm-profile-card { width: min(640px, 100%); max-height: min(90vh, 900px); overflow: auto; }
+      .pm-profile-id { display: flex; align-items: center; gap: 12px; }
+      .pm-profile-id h2 { margin: 0; }
+      .pm-profile-id .hint { margin: 2px 0 0; }
+      .pm-callsign { font: 700 22px var(--font-display); color: var(--text); border: 0; border-bottom: 2px dashed rgba(200, 160, 72, 0.6); background: transparent; padding: 0 2px; width: min(240px, 52vw); }
+      .pm-rank-badge {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        flex: none;
+        border-radius: 50%;
+        color: #2a1d02;
+        font: 900 18px var(--font-ui);
+        background: radial-gradient(circle at 35% 30%, #fff1c2, #f2c65b 45%, #a77a1d);
+        border: 3px solid #fff6d6;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+      }
+      .pm-rank-badge.small { width: 30px; height: 30px; font-size: 13px; border-width: 2px; }
+      .pm-xp { display: grid; gap: 4px; margin: 6px 0 12px; }
+      .pm-xp small { color: var(--muted); font-size: 12px; text-align: right; }
+      .pm-stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 14px; }
+      .pm-stat-grid div { padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); display: grid; gap: 2px; }
+      .pm-stat-grid small { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+      .pm-stat-grid strong { font-size: 18px; }
+      .pm-profile-body h3 { margin: 12px 0 8px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .pm-recent { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+      .pm-recent li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #fff; border-left: 5px solid #c0302e; font-size: 13px; }
+      .pm-recent li.won { border-left-color: #2f8a5a; }
+      .pm-recent b { font-size: 12px; text-transform: uppercase; }
+      .pm-recent em { font-style: normal; color: var(--muted); font-size: 12px; }
+      .pm-medal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+      .pm-medal { display: grid; justify-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; text-align: center; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); }
+      .pm-medal b { font-size: 30px; line-height: 1.1; }
+      .pm-medal strong { font-size: 13px; }
+      .pm-medal small { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+      .pm-medal em { font-style: normal; font-size: 10px; font-weight: 800; color: #b98a2e; }
+      .pm-medal.earned { background: linear-gradient(170deg, #fff8df, #fff); border-color: #e3c46c; box-shadow: 0 4px 12px rgba(200, 160, 72, 0.2); }
+      .pm-medal.locked b { filter: grayscale(1); opacity: 0.35; }
+      .pm-medal.locked strong { color: var(--muted); }
+      .pm-cosmetic-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+      .pm-cosmetic {
+        display: grid;
+        justify-items: start;
+        gap: 4px;
+        min-height: 0;
+        padding: 8px;
+        border-radius: 12px;
+        text-align: left;
+        background: #fff;
+        color: var(--text);
+        border: 2px solid rgba(19, 38, 59, 0.1);
+        box-shadow: none;
+      }
+      .pm-cosmetic strong { font-size: 13px; }
+      .pm-cosmetic small { font-size: 11px; color: var(--muted); }
+      .pm-cosmetic.chosen { border-color: #c8a048; background: #fff8df; }
+      .pm-cosmetic:disabled { opacity: 0.6; }
+      .pm-swatch { width: 100%; height: 34px; border-radius: 8px; display: block; border: 1px solid rgba(0, 0, 0, 0.12); }
+      .pm-swatch-theme-classic { background: linear-gradient(135deg, #1f6aa5, #0d1f33); }
+      .pm-swatch-theme-arctic { background: linear-gradient(135deg, #cfe8f4, #5d8fb3); }
+      .pm-swatch-theme-midnight { background: linear-gradient(135deg, #0f2240, #02060d); }
+      .pm-swatch-theme-parchment { background: linear-gradient(135deg, #efe2bf, #b8975a); }
+      .pm-swatch-theme-sunset { background: linear-gradient(135deg, #ff9a5c, #5a1d3c); }
+      .pm-swatch-theme-steel { background: linear-gradient(135deg, #a9b4bf, #3a434d); }
+      [class*="pm-swatch-flag-"] { background: #1d4f7f; }
+      .pm-swatch-skin-standard { background: linear-gradient(135deg, #2f343d, #16171b); }
+      .pm-swatch-skin-gold { background: linear-gradient(135deg, #2f343d, #16171b); box-shadow: inset 0 0 0 3px #f2c65b; }
+      .pm-swatch-skin-neon { background: linear-gradient(135deg, #16171b, #0b2a44); box-shadow: inset 0 0 10px #4ff0ff; }
+      .pm-swatch-skin-ghost { background: linear-gradient(135deg, #e6ecf2, #9aa6b4); }
+
+      .pm-profile-button {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+      }
+      .pm-profile-button span:last-child { display: grid; line-height: 1.15; }
+      .pm-profile-button small { font-size: 11px; font-weight: 600; opacity: 0.75; }
+
+      /* ---------- Themes (board look) ---------- */
+      body[data-theme="midnight"] { --page-bg: #050b14; }
+      body[data-theme="midnight"][data-screen="game"] .board-grid { filter: brightness(0.82) saturate(1.15) hue-rotate(-8deg); }
+      body[data-theme="arctic"][data-screen="game"] .board-grid { filter: brightness(1.08) saturate(0.75) hue-rotate(8deg); }
+      body[data-theme="parchment"][data-screen="game"] .board-grid { filter: sepia(0.42) saturate(1.1) brightness(1.02); }
+      body[data-theme="sunset"][data-screen="game"] .board-grid { filter: sepia(0.3) hue-rotate(-28deg) saturate(1.35); }
+      body[data-theme="steel"][data-screen="game"] .board-grid { filter: grayscale(0.55) contrast(1.08); }
+
+      /* Fleet finishes apply to your own units only, on your screen. */
+      body[data-skin="gold"][data-my-team="team-black"] .board-grid .team-black img,
+      body[data-skin="gold"][data-my-team="team-grey"] .board-grid .team-grey img,
+      body[data-skin="gold"][data-my-team="team-green"] .board-grid .team-green img,
+      body[data-skin="gold"][data-my-team="team-red"] .board-grid .team-red img { filter: drop-shadow(0 0 1.5px #f2c65b) drop-shadow(0 0 1px #f2c65b); }
+      body[data-skin="neon"][data-my-team="team-black"] .board-grid .team-black img,
+      body[data-skin="neon"][data-my-team="team-grey"] .board-grid .team-grey img,
+      body[data-skin="neon"][data-my-team="team-green"] .board-grid .team-green img,
+      body[data-skin="neon"][data-my-team="team-red"] .board-grid .team-red img { filter: drop-shadow(0 0 3px #4ff0ff) saturate(1.3); }
+      body[data-skin="ghost"][data-my-team="team-black"] .board-grid .team-black img,
+      body[data-skin="ghost"][data-my-team="team-grey"] .board-grid .team-grey img,
+      body[data-skin="ghost"][data-my-team="team-green"] .board-grid .team-green img,
+      body[data-skin="ghost"][data-my-team="team-red"] .board-grid .team-red img { filter: grayscale(0.6) brightness(1.25) drop-shadow(0 0 2px rgba(255, 255, 255, 0.8)); }
+
+      /* ---------- Phones ---------- */
+      @media (max-width: 720px) {
+        .pm-phase-banner { margin: 4px 8px 6px; width: auto; padding: 6px 10px 7px; }
+        .pm-pb-hint { font-size: 11.5px; }
+        .pm-end-highlights { grid-template-columns: 1fr; }
+        .pm-end-hero h2 { font-size: 34px; }
+        .layout-option-list.pm-mode-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .layout-option.pm-mode-card .layout-option-copy small { font-size: 11.5px; line-height: 1.3; }
+        .pm-tip { right: 10px; left: 10px; width: auto; bottom: calc(150px + env(safe-area-inset-bottom)); }
+        .pm-rule-grid, .pm-unit-grid { grid-template-columns: 1fr; }
+        .pm-minimap { width: 96px; height: 96px; }
+      }
+
+      /* ---------- Phones held sideways ---------- */
+      @media (orientation: landscape) and (max-height: 500px) {
+        /* The banner sits in the control rail under the player cards. */
+        body[data-screen="game"] .pm-phase-banner {
+          position: fixed;
+          right: var(--rail-right, 8px);
+          left: auto;
+          width: var(--rail-w, 260px);
+          margin: 0;
+          z-index: 12;
+          padding: 5px 9px 6px;
+        }
+        body[data-screen="game"] .pm-pb-hint { font-size: 11px; line-height: 1.3; }
+        body[data-screen="game"] .pm-pb-who { font-size: 12px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        body[data-screen="game"] .pm-pb-turn, body[data-screen="game"] .pm-pb-steps .n { display: none; }
+        body[data-screen="game"] .pm-pb-steps b { padding: 2px 7px; font-size: 10px; }
+        .pm-brief-actions button { min-height: 32px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+        .pm-rule-art svg, .pm-rule-card > .pm-mode-art { max-height: 84px; }
+        .pm-chart { max-height: 150px; }
+        .pm-briefing { left: auto; right: calc(var(--rail-right, 8px)); bottom: 8px; width: min(var(--rail-w, 260px), 300px); transform: none; max-height: calc(100vh - 20px); overflow: auto; padding: 10px 12px; }
+        .pm-briefing.pm-brief-in { animation: none; }
+        .pm-briefing.out { transform: translateY(20px); }
+        .pm-briefing li { font-size: 12.5px; padding: 4px 6px; }
+        .pm-brief-head strong { font-size: 17px; }
+        .pm-tip { left: 12px; right: auto; bottom: 12px; width: min(320px, 46vw); }
+        .pm-auto-advance { left: 40%; }
+        .pm-fanfare { top: 14%; }
+        .pm-fanfare-title { font-size: 24px; }
+
+        /* Lobby: two columns, compact cards, settings in a scrolling column. */
+        body[data-screen="lobby"] .lobby-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+          gap: 10px;
+          padding: 8px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+          max-width: none;
+          align-items: start;
+        }
+        body[data-screen="lobby"] .lobby-panel { padding: 12px 14px; margin: 0; max-height: calc(100vh - 16px); overflow: auto; }
+        body[data-screen="lobby"] .lobby-panel h2 { font-size: 20px; margin: 0; }
+        body[data-screen="lobby"] .lobby-panel p { font-size: 12.5px; margin: 2px 0 6px; }
+        body[data-screen="lobby"] .lobby-panel .stack { gap: 10px; }
+        body[data-screen="lobby"] .button-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        body[data-screen="lobby"] .button-row > button { min-height: 40px; padding: 4px 8px; font-size: 13px; }
+        body[data-screen="lobby"] .lobby-settings-card { padding: 10px 12px; }
+        body[data-screen="lobby"] .settings-choice-divider strong { font-size: 12px; }
+        body[data-screen="lobby"] .settings-choice-divider span { font-size: 11.5px; }
+        body[data-screen="lobby"] .layout-option { padding: 7px 9px; }
+        body[data-screen="lobby"] .layout-option-copy strong { font-size: 13.5px; }
+        body[data-screen="lobby"] .layout-option-copy small { font-size: 11.5px; line-height: 1.3; }
+        body[data-screen="lobby"] .layout-option-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+        body[data-screen="lobby"] .layout-option-list.pm-mode-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        body[data-screen="lobby"] .layout-option.pm-mode-card .layout-option-copy small { display: none; }
+        body[data-screen="lobby"] .layout-option.pm-mode-card { padding: 5px; gap: 4px; }
+        body[data-screen="lobby"] .layout-option.pm-mode-card > input { top: 9px; right: 9px; width: 16px; height: 16px; }
+        body[data-screen="lobby"] #start-game-button { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -6px 16px rgba(244, 241, 232, 0.9); }
+        body[data-screen="lobby"] .brand { display: none; }
+        .modal-card { max-height: calc(100vh - 20px); }
+        .modal-shell { padding: 10px; }
+        .pm-end-card, .pm-profile-card { max-height: calc(100vh - 16px); }
+        .pm-end-hero { padding: 12px 16px 10px; }
+        .pm-end-hero h2 { font-size: 28px; }
+        .pm-welcome-art svg { max-height: 90px; object-fit: cover; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .pm-capture-ripple, .pm-flag-plant, .pm-attack-arrow, .pm-confetti, .risk-die.pm-die, .pm-coach-arrow, .pm-drag-line line { animation: none !important; }
+      }
+
+      /* Floating board controls hide under any open sheet. */
+      body:has(.modal-shell.visible) .pm-zoom-controls,
+      body:has(.modal-shell.visible) .pm-minimap { display: none !important; }
+      #settings-modal.log-only .pm-settings-profile { display: none; }
+      .pm-rule-tabs button { white-space: nowrap; flex: none; }
+      [class*="pm-swatch-flag-"] { display: grid; place-items: center; font-size: 20px; color: #fff; }
+      /* Zoomed in: the phase banner stays put while the board scrolls sideways. */
+      @media (orientation: portrait), (min-height: 501px) {
+        body[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner { position: sticky; left: 8px; width: calc(100vw - 16px); max-width: none; margin-left: 0; margin-right: 0; }
+      }
+
+      /* ---------- Desktop ---------- */
+      @media (min-width: 721px) and (min-height: 501px) {
+        /* The banner sits between the player cards above the board. */
+        body[data-screen="game"] .pm-phase-banner {
+          position: absolute;
+          top: 4px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: min(560px, calc(100% - 440px));
+          min-width: 300px;
+          margin: 0;
+          z-index: 4;
+        }
+        body[data-screen="game"] .pm-phase-banner.pm-banner-in { animation: none; }
+        /* Zoomed in, the board scrolls inside its own frame. */
+        body[data-screen="game"] .board-wrap.board-zoomed {
+          width: 100%;
+          min-width: 0;
+          max-width: 100%;
+          max-height: calc(100vh - 12px);
+          overflow: auto;
+          justify-content: flex-start;
+          align-items: flex-start;
+        }
+        body[data-screen="game"] .board-wrap.board-zoomed .board-grid { flex: none; max-width: none; }
+      }
+      @media (min-width: 721px) and (min-height: 501px) {
+        .pm-tip { right: 16px; bottom: auto; top: 120px; }
+      }
+
+      .layout-option-list.pm-sub-options { margin: 8px 0 0 !important; }
+      @media (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="lobby"] .topbar { padding: 0; min-height: 0; margin: 0; }
+        body[data-screen="lobby"] .layout-option-list.pm-sub-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -8570,7 +9507,7 @@
           <div class="actions-grid">
             <div id="capture-action-list" class="capture-action-list hidden"></div>
             <button id="capture-action-button" type="button" class="hidden">Capture</button>
-            <button id="undo-move-button" type="button" class="secondary-button hidden">Undo Move</button>
+            <button id="undo-move-button" type="button" class="secondary-button hidden">Undo</button>
             <button id="deselect-unit-button" type="button" class="secondary-button hidden">Deselect</button>
             <button id="auto-attack-button" type="button" class="hidden">Attack</button>
             <button id="invite-button" type="button" class="secondary-button hidden">Invite link</button>
@@ -10486,10 +11423,17 @@
        * Drawn once per layout/ownership in grid units and reused across renders.
        * ================================================================ */
       const WORLD_MAP_TEAM_COLORS = Object.freeze({
-        'team-black': '#1c1c1f',
-        'team-grey': '#8c97a3',
-        'team-green': '#2f8a5a',
-        'team-red': '#a83232',
+        'team-black': '#16171b',
+        'team-grey': '#eef2f6',
+        'team-green': '#1f8a52',
+        'team-red': '#c0302e',
+      });
+      /* Each fleet also gets its own texture, so ownership reads without relying on colour alone. */
+      const WORLD_MAP_TEAM_PATTERNS = Object.freeze({
+        'team-black': '<pattern id="wm-pat-team-black" width="0.32" height="0.32" patternUnits="userSpaceOnUse"><rect width="0.32" height="0.32" fill="#16171b" opacity="0.42"/></pattern>',
+        'team-grey': '<pattern id="wm-pat-team-grey" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.3" height="0.3" fill="#ffffff" opacity="0.34"/><rect width="0.11" height="0.3" fill="#ffffff" opacity="0.5"/></pattern>',
+        'team-green': '<pattern id="wm-pat-team-green" width="0.3" height="0.3" patternUnits="userSpaceOnUse"><rect width="0.3" height="0.3" fill="#1f8a52" opacity="0.36"/><circle cx="0.15" cy="0.15" r="0.055" fill="#0d4f2c" opacity="0.6"/></pattern>',
+        'team-red': '<pattern id="wm-pat-team-red" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="0.3" height="0.3" fill="#c0302e" opacity="0.36"/><rect width="0.05" height="0.3" fill="#7d1312" opacity="0.55"/><rect width="0.3" height="0.05" fill="#7d1312" opacity="0.4"/></pattern>',
       });
       let worldMapOverlayCache = { key: '', svg: null };
 
@@ -10599,7 +11543,8 @@
             <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.16  0 0 0 0.09 0" result="tint"/>
             <feComposite in="tint" in2="SourceGraphic" operator="in" result="grain"/>
             <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="grain"/></feMerge>
-          </filter>`;
+          </filter>
+          ${Object.values(WORLD_MAP_TEAM_PATTERNS).join('')}`;
         svg.append(defs);
 
         // Ocean
@@ -10649,9 +11594,13 @@
             const clip = createSvgElement('clipPath', { id: clipId });
             clip.append(createSvgElement('path', { d: art.path }));
             defs.append(clip);
+            const teamClass = getTeamClass(island.owner);
+            const light = teamClass === 'team-grey';
             ownership.append(
-              createSvgElement('path', { d: art.path, fill: teamColor, opacity: 0.2 }),
-              createSvgElement('path', { d: art.path, fill: 'none', stroke: teamColor, 'stroke-width': 0.2, 'clip-path': `url(#${clipId})`, opacity: 0.9 }),
+              createSvgElement('path', { d: art.path, fill: `url(#wm-pat-${teamClass})`, 'data-territory': island.territoryId }),
+              // Bold inner rim in the owner's colour, with a hairline so a pale rim still reads.
+              createSvgElement('path', { d: art.path, fill: 'none', stroke: light ? '#2a3442' : 'rgba(255,255,255,0.55)', 'stroke-width': 0.34, 'clip-path': `url(#${clipId})`, opacity: light ? 0.55 : 0.5 }),
+              createSvgElement('path', { d: art.path, fill: 'none', stroke: teamColor, 'stroke-width': 0.26, 'clip-path': `url(#${clipId})`, opacity: 0.95 }),
             );
           }
         });
@@ -10728,16 +11677,40 @@
           labels.append(text);
           const teamColor = island.owner ? WORLD_MAP_TEAM_COLORS[getTeamClass(island.owner)] : null;
           if (teamColor) {
+            const light = getTeamClass(island.owner) === 'team-grey';
             labels.append(createSvgElement('circle', {
-              cx: x, cy: y + (lines.length * size * 0.55) + 0.1, r: 0.11,
-              fill: teamColor, stroke: '#fbf4e0', 'stroke-width': 0.035,
+              cx: x, cy: y + (lines.length * size * 0.55) + 0.12, r: 0.14,
+              fill: teamColor, stroke: light ? '#1c232c' : '#fbf4e0', 'stroke-width': 0.045,
             }));
           }
         });
-        Object.values(WorldMap.CONTINENTS).forEach((continent) => {
+        // Continent names with their bonus: "+5", filled in the holder's colour once someone holds it all.
+        const holders = WorldMap.getContinentHolders ? WorldMap.getContinentHolders(state, areOwnersAllied) : {};
+        Object.entries(WorldMap.CONTINENTS).forEach(([continentId, continent]) => {
           const text = createSvgElement('text', { x: continent.label.x, y: continent.label.y, class: 'wm-continent' });
           text.textContent = continent.name.toUpperCase();
           labels.append(text);
+          const bonus = WorldMap.CONTINENT_BONUS?.[continentId];
+          if (!bonus) return;
+          const holder = holders[continentId];
+          const holderColor = holder ? WORLD_MAP_TEAM_COLORS[getTeamClass(holder.owner)] : null;
+          const bx = continent.label.x + (continent.name.length * 0.452) + 0.16;
+          const by = continent.label.y - 0.2;
+          const badge = createSvgElement('g', { class: `wm-bonus${holder ? ' held' : ''}`, 'data-continent': continentId });
+          const light = holder && getTeamClass(holder.owner) === 'team-grey';
+          badge.append(
+            createSvgElement('rect', {
+              x: bx, y: by - 0.24, width: holder ? 0.98 : 0.66, height: 0.48, rx: 0.24,
+              fill: holderColor || 'rgba(251, 244, 224, 0.92)', stroke: holderColor ? (light ? '#1c232c' : '#f2c65b') : 'rgba(22, 46, 74, 0.7)', 'stroke-width': 0.04,
+            }),
+          );
+          const label = createSvgElement('text', {
+            x: bx + (holder ? 0.49 : 0.33), y: by + 0.02, class: 'wm-bonus-text',
+            fill: holderColor ? (light ? '#1c232c' : '#fff6d6') : '#162e4a',
+          });
+          label.textContent = holder ? `★+${bonus}` : `+${bonus}`;
+          badge.append(label);
+          labels.append(badge);
         });
         const compass = createSvgElement('g', { class: 'wm-compass' });
         drawCompassRose(compass, WorldMap.COMPASS.x, WorldMap.COMPASS.y, 0.9);
@@ -10747,7 +11720,7 @@
 
       function createWorldMapTerrainOverlay(state, metrics) {
         const ownerKey = state.islands.map((island) => `${island.territoryId}:${island.owner || 0}`).join('|');
-        const key = `${state.grid.length}|${ownerKey}`;
+        const key = `${state.grid.length}|${ownerKey}|${JSON.stringify(state.teams || {})}`;
         if (worldMapOverlayCache.key !== key || !worldMapOverlayCache.svg) {
           worldMapOverlayCache = { key, svg: buildWorldMapOverlay(state) };
         }
@@ -20023,7 +20996,7 @@
         if (count <= 0 || reinforcementToastTurnKey === key) return;
         reinforcementToastTurnKey = key;
         placingReinforcements = true;
-        const bonus = WorldMap.getContinentBonus(state, state.activePlayer);
+        const bonus = WorldMap.getContinentBonus(state, state.activePlayer, areOwnersAllied);
         const names = bonus.continents.map((continent) => WorldMap.CONTINENT_NAMES[continent]).join(' & ');
         window.setTimeout(() => showToast(`${names ? `You hold ${names}: ` : ''}${count} Marines to place. Tap gold squares on your land.`), 0);
       }
@@ -20693,16 +21666,18 @@
 
       /** Moves troops one at a time (each landing/boarding is its own legal move). */
       function sendTroopMoves(moves) {
+        // The whole batch undoes as one step: every move after the first keeps the first snapshot.
+        let sent = 0;
         if (isLocalMode()) {
           moves.forEach((build) => {
             const payload = build(currentGameState);
-            if (payload) applyLocalMove(payload);
+            if (payload) applyLocalMove(sent++ > 0 ? { ...payload, keepUndo: true } : payload);
           });
         } else {
           const snapshot = currentGameState;
           moves.forEach((build) => {
             const payload = build(snapshot);
-            if (payload) ensureSocket().emit('move_unit', payload);
+            if (payload) ensureSocket().emit('move_unit', sent++ > 0 ? { ...payload, keepUndo: true } : payload);
           });
         }
       }
@@ -22078,7 +23053,9 @@
       }
 
       function applyLocalMove(payload) {
-        if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+        if (payload?.keepUndo && localUndoMoveState && localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
+          // Part of a batch (landing a whole army): undo goes back to before the first move.
+        } else if (localControlledPlayerNumbers.includes(currentGameState.activePlayer)) {
           setLocalUndoMoveState(currentGameState);
         } else {
           clearLocalUndoMove();
@@ -22980,7 +23957,7 @@
 
           nextState = resolveSupplyChain(player, nextState);
           // World map: whole continents earn Marines to place, as in Risk.
-          WorldMap.grantContinentBonus(nextState, player);
+          WorldMap.grantContinentBonus(nextState, player, null, areOwnersAllied);
           WorldMap.consolidateTroops(nextState, areOwnersAllied);
           if (localCpuPlayerNumbers.includes(player)) {
             autoPlaceLocalReinforcements(nextState, player);
@@ -23014,9 +23991,10 @@
           showToast(error);
           return;
         }
-        clearLocalUndoMove();
+        const undoSnapshot = localControlledPlayerNumbers.includes(currentGameState.activePlayer) ? cloneGameState(currentGameState) : null;
         clearSelectionState();
-        applyLocalResolvedState(nextState);
+        localUndoMoveState = undoSnapshot;
+        applyLocalResolvedState(nextState, { preserveUndoMove: Boolean(undoSnapshot) });
       }
 
       /** World map: set down one continent-bonus Marine on a square of land you hold. */
@@ -23035,8 +24013,9 @@
         }
         WorldMap.consolidateTroops(nextState, areOwnersAllied);
         nextState.log.push(`Player ${player} placed ${placing} reinforcement Marine${placing === 1 ? '' : 's'} (${record.reinforcements} left).`);
-        clearLocalUndoMove();
-        applyLocalResolvedState(nextState);
+        const undoSnapshot = localControlledPlayerNumbers.includes(player) ? cloneGameState(currentGameState) : null;
+        localUndoMoveState = undoSnapshot;
+        applyLocalResolvedState(nextState, { preserveUndoMove: Boolean(undoSnapshot) });
       }
 
       function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
@@ -29066,7 +30045,7 @@
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
         let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));
-        if (phone && boardZoomLevel > 1) {
+        if (boardZoomLevel > 1) {
           tileSize = Math.min(BOARD_MAX_TILE_SIZE, Math.round(tileSize * boardZoomLevel));
         }
         return { tileSize, gap, padding };
@@ -31225,7 +32204,16 @@
         const dx = after.left + anchor.fx * after.width - anchor.x;
         const dy = after.top + anchor.fy * after.height - anchor.y;
         if (boardWrapElement) boardWrapElement.scrollLeft += dx;
-        window.scrollBy(0, dy);
+        scrollBoardVertically(dy);
+      }
+
+      /** Desktop zooms inside the board's own scroller; phones scroll the page. */
+      function scrollBoardVertically(dy) {
+        if (boardWrapElement && boardWrapElement.scrollHeight > boardWrapElement.clientHeight + 1 && getComputedStyle(boardWrapElement).overflowY !== 'visible') {
+          boardWrapElement.scrollTop += dy;
+        } else {
+          window.scrollBy(0, dy);
+        }
       }
 
       boardWrapElement?.addEventListener('touchstart', (event) => {
@@ -31447,6 +32435,2243 @@
         consumePendingInvite();
       }
       refreshTurnReminderButtons();
+      /* ================================================================
+       * Premium layer, part 1: preferences, the player's profile store, and a
+       * hook that sees every game state change (before → after). The other
+       * 22x files build on these.
+       * ================================================================ */
+
+      function readStoredJson(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback };
+        } catch (error) {
+          return { ...fallback };
+        }
+      }
+
+      function writeStoredJson(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (error) {
+          /* private mode or full storage: keep going in memory */
+        }
+      }
+
+      /* ---------- Preferences ---------- */
+      const PREMIUM_PREFS_KEY = 'nw-prefs';
+      const PREMIUM_DEFAULT_PREFS = Object.freeze({
+        autoAdvance: true,
+        briefing: true,
+        tips: true,
+        cameraFollow: true,
+        attackArrows: true,
+        theme: 'classic',
+        flag: 'anchor',
+        skin: 'standard',
+      });
+      let premiumPrefs = readStoredJson(PREMIUM_PREFS_KEY, PREMIUM_DEFAULT_PREFS);
+
+      function setPremiumPref(key, value) {
+        premiumPrefs = { ...premiumPrefs, [key]: value };
+        writeStoredJson(PREMIUM_PREFS_KEY, premiumPrefs);
+        applyPremiumCosmetics();
+      }
+
+      /* Automated browsers (tests) get none of the pop-ups or auto-advance unless they ask with ?premium=1. */
+      const premiumQuiet = Boolean(window.navigator?.webdriver) && !/[?&]premium=1/.test(window.location.search);
+
+      /* ---------- Profile (career stats, medals, unlocks) ---------- */
+      const PROFILE_KEY = 'nw-profile';
+      const PROFILE_DEFAULT = Object.freeze({
+        callsign: '',
+        games: 0,
+        wins: 0,
+        losses: 0,
+        kills: 0,
+        losses_units: 0,
+        captures: 0,
+        battlesWon: 0,
+        continents: 0,
+        turnsPlayed: 0,
+        longestGame: 0,
+        fastestWin: 0,
+        xp: 0,
+        unitKills: {},
+        unitBuilds: {},
+        medals: {},
+        tipsSeen: {},
+        welcomed: false,
+        recordedGames: [],
+      });
+      let premiumProfile = readStoredJson(PROFILE_KEY, PROFILE_DEFAULT);
+      ['unitKills', 'unitBuilds', 'medals', 'tipsSeen'].forEach((key) => {
+        if (!premiumProfile[key] || typeof premiumProfile[key] !== 'object') premiumProfile[key] = {};
+      });
+      if (!Array.isArray(premiumProfile.recordedGames)) premiumProfile.recordedGames = [];
+
+      function saveProfile() {
+        premiumProfile.recordedGames = premiumProfile.recordedGames.slice(-40);
+        writeStoredJson(PROFILE_KEY, premiumProfile);
+      }
+
+      const RANKS = [
+        'Ensign', 'Lieutenant (jg)', 'Lieutenant', 'Lieutenant Commander', 'Commander',
+        'Captain', 'Commodore', 'Rear Admiral', 'Vice Admiral', 'Admiral', 'Fleet Admiral',
+      ];
+
+      function getProfileLevel(xp = premiumProfile.xp) {
+        // 0, 100, 300, 600, 1000, ... XP for each level.
+        let level = 1;
+        let needed = 100;
+        let floor = 0;
+        while (xp >= floor + needed && level < 60) {
+          floor += needed;
+          level += 1;
+          needed = level * 100;
+        }
+        return { level, floor, next: floor + needed, rank: RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 2))] };
+      }
+
+      function getProfileCallsign() {
+        if (premiumProfile.callsign) return premiumProfile.callsign;
+        if (typeof authUsername === 'string' && authUsername) return authUsername;
+        return 'Commander';
+      }
+
+      /* ---------- Who is watching ---------- */
+      function getViewerPlayers(state = currentGameState) {
+        if (Array.isArray(localControlledPlayerNumbers) && localControlledPlayerNumbers.length) return localControlledPlayerNumbers;
+        return localPlayerNumber ? [localPlayerNumber] : [];
+      }
+
+      /** The seat this device plays: the active one in a pass-and-play game, otherwise the first it controls. */
+      function getViewerSeat(state = currentGameState) {
+        const viewers = getViewerPlayers(state);
+        if (state && viewers.includes(state.activePlayer)) return state.activePlayer;
+        return viewers[0] || null;
+      }
+
+      function isViewerSide(state, owner) {
+        if (!state || owner === null || owner === undefined) return false;
+        return getViewerPlayers(state).some((player) => player === owner || areOwnersAllied(state, player, owner));
+      }
+
+      function isCpuSeat(player) {
+        return isLocalMode() && Array.isArray(localCpuPlayerNumbers) && localCpuPlayerNumbers.includes(player);
+      }
+
+      function getSeatName(player) {
+        if (player === 'pirate') return 'Pirates';
+        return getPlayerDisplayName(player);
+      }
+
+      function escapeHtml(text) {
+        return String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      }
+
+      const PREMIUM_TEAM_COLORS = Object.freeze({ 1: '#23262d', 2: '#9aa6b4', 3: '#2f8a5a', 4: '#b23a3a', pirate: '#7a4b1f' });
+      function getSeatColor(player) {
+        return PREMIUM_TEAM_COLORS[player] || '#5b6b7d';
+      }
+
+      /* ---------- Board geometry ---------- */
+      /** Board-local pixel position of a grid point (x = column, y = row, fractional, in grid units). */
+      function getBoardPointForGrid(x, y) {
+        const row = Math.max(0, Math.floor(y));
+        const col = Math.max(0, Math.floor(x));
+        const center = getBoardTileCenter(row, col);
+        if (!center) return null;
+        const pitch = getBoardTilePitch();
+        return { left: center.left + ((x - col - 0.5) * pitch), top: center.top + ((y - row - 0.5) * pitch) };
+      }
+
+      function getBoardTilePitch() {
+        const a = getBoardTileCenter(0, 0);
+        const b = getBoardTileCenter(0, 1);
+        return a && b ? Math.max(1, b.left - a.left) : (currentBoardTileSize || 30);
+      }
+
+      /** Middle of a world-map territory (its name), or of an island, in board pixels. */
+      function getTerritoryBoardPoint(state, territoryId) {
+        const art = WorldMap.getTerritoryArt?.(territoryId);
+        if (art?.label) return getBoardPointForGrid(art.label.x, art.label.y);
+        const island = state?.islands?.find((entry) => entry.territoryId === territoryId);
+        const cell = island?.cells?.[0];
+        return cell ? getBoardTileCenter(cell.row, cell.col) : null;
+      }
+
+      function getIslandBoardPoint(state, island) {
+        if (island.territoryId && WorldMap.isWorldState(state)) return getTerritoryBoardPoint(state, island.territoryId);
+        const cells = getIslandCells(island);
+        if (!cells.length) return null;
+        const row = cells.reduce((sum, cell) => sum + cell.row, 0) / cells.length;
+        const col = cells.reduce((sum, cell) => sum + cell.col, 0) / cells.length;
+        return getBoardPointForGrid(col + 0.5, row + 0.5);
+      }
+
+      function getIslandKey(island, index) {
+        return island.territoryId || island.id || `${index}`;
+      }
+
+      /** Board pixel point → screen point (for fixed-position overlays). */
+      function boardPointToScreen(point) {
+        if (!point || !boardGrid) return null;
+        const rect = boardGrid.getBoundingClientRect();
+        const scale = boardGrid.offsetWidth ? rect.width / boardGrid.offsetWidth : 1;
+        return { x: rect.left + (point.left * scale), y: rect.top + (point.top * scale) };
+      }
+
+      function spawnBoardOverlay(className, point, html = '', lifetimeMs = 1600) {
+        if (!boardGrid || !point) return null;
+        const element = document.createElement('div');
+        element.className = `board-overlay ${className}`;
+        element.style.left = `${point.left}px`;
+        element.style.top = `${point.top}px`;
+        if (html) element.innerHTML = html;
+        boardGrid.append(element);
+        window.setTimeout(() => element.remove(), lifetimeMs);
+        return element;
+      }
+
+      /* ---------- State change hook ---------- */
+      const premiumStateListeners = [];
+      function onPremiumStateChange(listener) {
+        premiumStateListeners.push(listener);
+      }
+
+      const premiumBaseApplyGameState = applyGameState;
+      applyGameState = function premiumApplyGameState(state, playerNames, options = {}) {
+        const before = currentGameState;
+        const result = premiumBaseApplyGameState(state, playerNames, options);
+        const after = currentGameState;
+        if (after && after !== before) {
+          // Tiles hit or missed this update, for arrows and camera follow.
+          const targetKeys = new Set([
+            ...((state?.pendingHitTileKeys) || []),
+            ...((state?.pendingMissTileKeys) || []),
+            ...((options.forcedHitEffects || []).map((entry) => entry.tileKey)),
+          ].filter(Boolean));
+          const meta = { targetKeys };
+          premiumStateListeners.forEach((listener) => {
+            try {
+              listener(before, after, meta);
+            } catch (error) {
+              console.error('premium hook', error);
+            }
+          });
+        }
+        return result;
+      };
+
+      /* Things drawn after every render (badges, minimap, banner) hook in here. */
+      const premiumRenderListeners = [];
+      function onPremiumRender(listener) {
+        premiumRenderListeners.push(listener);
+      }
+      const premiumBaseRenderGame = renderGame;
+      renderGame = function premiumRenderGame(state) {
+        const result = premiumBaseRenderGame(state);
+        premiumRenderListeners.forEach((listener) => {
+          try {
+            listener(state);
+          } catch (error) {
+            console.error('premium render', error);
+          }
+        });
+        return result;
+      };
+
+      /* ---------- Haptics-free "pulse" helper for buttons and tiles ---------- */
+      function pulseElement(element, className = 'pm-pulse', ms = 1200) {
+        if (!element) return;
+        element.classList.remove(className);
+        void element.offsetWidth;
+        element.classList.add(className);
+        window.setTimeout(() => element.classList.remove(className), ms);
+      }
+
+      /* ---------- Cosmetics are applied from preferences ---------- */
+      function applyPremiumCosmetics() {
+        document.body.dataset.theme = premiumPrefs.theme || 'classic';
+        document.body.dataset.skin = premiumPrefs.skin || 'standard';
+        const seat = currentGameState ? getViewerSeat(currentGameState) : null;
+        document.body.dataset.myTeam = seat ? getTeamClass(seat) : '';
+      }
+      applyPremiumCosmetics();
+      /* ================================================================
+       * Premium layer, part 2: the board. Capture moments and continent
+       * fanfare, attack arrows, loss numbers that pop, pip dice, a smoother
+       * camera (zoom buttons, wheel zoom, following the action), an overview
+       * map while zoomed, and drag-to-move.
+       * ================================================================ */
+
+      /* ---------- Capture moments ---------- */
+      const PREMIUM_FLAGS = Object.freeze({
+        anchor: { label: 'Anchor', glyph: '⚓' },
+        star: { label: 'Star', glyph: '★' },
+        trident: { label: 'Trident', glyph: '🔱' },
+        eagle: { label: 'Eagle', glyph: '🦅' },
+        skull: { label: 'Jolly Roger', glyph: '☠' },
+        crown: { label: 'Crown', glyph: '♛' },
+        lightning: { label: 'Lightning', glyph: '⚡' },
+        dragon: { label: 'Dragon', glyph: '🐉' },
+      });
+
+      function getFlagGlyphFor(owner) {
+        if (isViewerSide(currentGameState, owner) && getViewerPlayers().includes(owner)) {
+          return PREMIUM_FLAGS[premiumPrefs.flag]?.glyph || '⚓';
+        }
+        return '⚑';
+      }
+
+      function showCaptureMoment(state, island, previousOwner, withText = true) {
+        const point = getIslandBoardPoint(state, island);
+        if (!point) return;
+        const owner = island.owner;
+        const mine = getViewerPlayers().includes(owner);
+        const lost = previousOwner && getViewerPlayers().includes(previousOwner);
+        const ripple = spawnBoardOverlay('pm-capture-ripple', point, '', 1500);
+        ripple?.style.setProperty('--pm-color', getSeatColor(owner));
+        const flag = spawnBoardOverlay(`pm-flag-plant ${getTeamClass(owner)}`, point, `<span class="pm-flag-pole"></span><span class="pm-flag-cloth">${escapeHtml(getFlagGlyphFor(owner))}</span>`, 1900);
+        flag?.style.setProperty('--pm-color', getSeatColor(owner));
+        if (withText && (mine || lost)) {
+          const text = mine ? 'Captured' : 'Lost';
+          spawnBoardOverlay(`pm-capture-text ${mine ? 'gain' : 'loss'}`, { left: point.left, top: point.top - 18 }, escapeHtml(text), 1700);
+        }
+      }
+
+      function showContinentFanfare(state, continentId, holder) {
+        const name = WorldMap.CONTINENT_NAMES?.[continentId] || WorldMap.CONTINENTS?.[continentId]?.name || continentId;
+        const bonus = WorldMap.CONTINENT_BONUS?.[continentId] || 0;
+        const banner = document.createElement('div');
+        const mine = isViewerSide(state, holder.owner);
+        banner.className = `pm-fanfare ${mine ? 'mine' : 'theirs'}`;
+        banner.style.setProperty('--pm-color', getSeatColor(holder.owner));
+        const who = holder.team ? `${getSeatName(holder.owner)}'s team` : getSeatName(holder.owner);
+        banner.innerHTML = `
+          <div class="pm-fanfare-kicker">${mine ? 'Continent secured' : 'Continent lost to the enemy'}</div>
+          <div class="pm-fanfare-title">${escapeHtml(name)}</div>
+          <div class="pm-fanfare-sub">${escapeHtml(who)} · +${bonus} Marines every turn${holder.team ? ' (shared)' : ''}</div>`;
+        document.body.append(banner);
+        if (mine && !prefersReducedMotion()) {
+          const burst = document.createElement('div');
+          burst.className = 'pm-confetti';
+          for (let index = 0; index < 28; index += 1) {
+            const bit = document.createElement('i');
+            bit.style.setProperty('--x', `${(Math.random() * 2 - 1) * 46}vw`);
+            bit.style.setProperty('--y', `${-20 - Math.random() * 40}vh`);
+            bit.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+            bit.style.setProperty('--d', `${Math.random() * 200}ms`);
+            bit.style.background = ['#f2c65b', '#ffffff', getSeatColor(holder.owner), '#6fc3ff'][index % 4];
+            burst.append(bit);
+          }
+          document.body.append(burst);
+          window.setTimeout(() => burst.remove(), 2400);
+        }
+        window.setTimeout(() => banner.classList.add('out'), 2600);
+        window.setTimeout(() => banner.remove(), 3200);
+      }
+
+      onPremiumStateChange((before, after) => {
+        if (!before || !after || document.body.dataset.screen !== 'game') return;
+        if (before.turn > after.turn) return; // new game or rematch
+        const previousOwners = new Map((before.islands || []).map((island, index) => [getIslandKey(island, index), island.owner || null]));
+        const changed = (after.islands || []).filter((island, index) => {
+          const was = previousOwners.get(getIslandKey(island, index));
+          return was !== undefined && island.owner && was !== island.owner;
+        });
+        // A burst of captures (a blitz) gets ripples and flags; the words only when it's one or two.
+        changed.slice(0, 6).forEach((island) => {
+          const index = after.islands.indexOf(island);
+          showCaptureMoment(after, island, previousOwners.get(getIslandKey(island, index)), changed.length <= 2);
+        });
+        if (WorldMap.isWorldState(after) && WorldMap.getContinentHolders) {
+          const held = WorldMap.getContinentHolders(before, areOwnersAllied);
+          const holds = WorldMap.getContinentHolders(after, areOwnersAllied);
+          Object.entries(holds).forEach(([continentId, holder]) => {
+            const previous = held[continentId];
+            if (holder && (!previous || previous.owner !== holder.owner) && !(previous && areOwnersAllied(after, previous.owner, holder.owner))) {
+              showContinentFanfare(after, continentId, holder);
+            }
+          });
+        }
+      });
+
+      /* ---------- Attack arrows ---------- */
+      function drawAttackArrow(from, to, owner) {
+        if (!from || !to || !boardGrid || !premiumPrefs.attackArrows) return;
+        const dx = to.left - from.left;
+        const dy = to.top - from.top;
+        const length = Math.hypot(dx, dy);
+        if (length < 6) return;
+        const arrow = document.createElement('div');
+        arrow.className = 'board-overlay pm-attack-arrow';
+        arrow.style.left = `${from.left}px`;
+        arrow.style.top = `${from.top}px`;
+        arrow.style.width = `${length}px`;
+        arrow.style.setProperty('--pm-angle', `${Math.atan2(dy, dx)}rad`);
+        arrow.style.setProperty('--pm-color', owner && getTeamClass(owner) === 'team-grey' ? '#d9e2ec' : '#ff5a3c');
+        arrow.innerHTML = '<span class="pm-arrow-shaft"></span><span class="pm-arrow-head"></span>';
+        boardGrid.append(arrow);
+        window.setTimeout(() => arrow.remove(), 1500);
+      }
+
+      function getUnitBoardPoint(unit) {
+        return unit ? getBoardTileCenter(unit.row, unit.col) : null;
+      }
+
+      onPremiumStateChange((before, after, meta) => {
+        if (!before || !after || before.turn > after.turn) return;
+        // Risk battles: one arrow, territory to territory.
+        const battle = after.lastRiskBattle;
+        if (battle && battle.seq !== before.lastRiskBattle?.seq) {
+          const to = getTerritoryBoardPoint(after, battle.to);
+          const from = battle.from && battle.from !== 'sea' && battle.from !== battle.to ? getTerritoryBoardPoint(after, battle.from) : null;
+          if (from && to) drawAttackArrow(from, to, battle.attacker);
+          premiumFollowPoint(to);
+          return;
+        }
+        const targets = Array.from(meta?.targetKeys || []);
+        if (!targets.length) return;
+        const beforeById = new Map(before.units.map((unit) => [unit.id, unit]));
+        const attackers = after.units.filter((unit) => {
+          const was = beforeById.get(unit.id);
+          if (!was || unit.transportedByUnitId || unit.dockedOnCarrierId) return false;
+          return (unit.attackedThisTurn && !was.attackedThisTurn) || ((unit.aircraftActionsUsed || 0) > (was.aircraftActionsUsed || 0) && unit.attackedThisTurn);
+        });
+        const targetPoints = targets.map((key) => {
+          const [row, col] = key.split(',').map(Number);
+          return { row, col, point: getBoardTileCenter(row, col) };
+        }).filter((entry) => entry.point);
+        attackers.slice(0, 6).forEach((attacker) => {
+          const nearest = targetPoints.reduce((best, entry) => {
+            const distance = Math.abs(entry.row - attacker.row) + Math.abs(entry.col - attacker.col);
+            return !best || distance < best.distance ? { ...entry, distance } : best;
+          }, null);
+          if (nearest) drawAttackArrow(getUnitBoardPoint(attacker), nearest.point, attacker.owner);
+        });
+        if (targetPoints[0]) premiumFollowPoint(targetPoints[0].point);
+      });
+
+      /* ---------- Numbers that pop: army losses on the world map, income on your bank ---------- */
+      function countFootTroopsByTerritory(state) {
+        const counts = new Map();
+        state.units.forEach((unit) => {
+          if (!WorldMap.isFootTroop(unit) || unit.transportedByUnitId || !WorldMap.isTroopOnLand(unit, state)) return;
+          const territory = WorldMap.getTerritoryAt(state, unit.row, unit.col);
+          if (!territory) return;
+          const key = `${territory}|${unit.owner}`;
+          counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        return counts;
+      }
+
+      onPremiumStateChange((before, after) => {
+        if (!before || !after || before.turn > after.turn || prefersReducedMotion()) return;
+        if (WorldMap.isWorldState(after) && before.lastRiskBattle?.seq !== after.lastRiskBattle?.seq) {
+          const was = countFootTroopsByTerritory(before);
+          const now = countFootTroopsByTerritory(after);
+          let index = 0;
+          was.forEach((count, key) => {
+            const remaining = now.get(key) || 0;
+            if (remaining >= count) return;
+            const [territory] = key.split('|');
+            // Troops that walked into the territory they just took aren't losses.
+            const battle = after.lastRiskBattle;
+            const advanced = battle && territory === battle.from ? (battle.advanced || 0) : 0;
+            const lost = count - remaining - advanced;
+            if (lost <= 0) return;
+            const point = getTerritoryBoardPoint(after, territory);
+            if (!point) return;
+            const floater = spawnBoardOverlay('board-floater floater-damage pm-pop', { left: point.left + (index * 6), top: point.top - 6 }, `−${lost}`, 1700);
+            if (floater) floater.style.animationDelay = `${index * 90}ms`;
+            index += 1;
+          });
+        }
+        // Income landing in your bank.
+        getViewerPlayers(after).forEach((player) => {
+          const gained = (after.players?.[player]?.bank ?? 0) - (before.players?.[player]?.bank ?? 0);
+          if (gained <= 0 || after.activePlayer !== player || before.activePlayer === player) return;
+          const card = playerBankViews?.[player]?.card;
+          if (!card) return;
+          const chip = document.createElement('span');
+          chip.className = 'pm-bank-pop';
+          chip.textContent = `+${gained}`;
+          card.append(chip);
+          window.setTimeout(() => chip.remove(), 1700);
+        });
+      });
+
+      /* ---------- Proper dice: pip faces that tumble and land ---------- */
+      const PIP_LAYOUTS = {
+        1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9],
+      };
+      function renderPipFace(value) {
+        return `<span class="pm-face">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => `<i class="${PIP_LAYOUTS[value]?.includes(slot) ? 'on' : ''}"></i>`).join('')}</span>`;
+      }
+
+      function upgradeRiskDice() {
+        if (typeof diceTray === 'undefined' || !diceTray) return;
+        diceTray.querySelectorAll('.risk-die:not(.pm-die)').forEach((die, index) => {
+          const value = Math.max(1, Math.min(6, Number(die.textContent) || 1));
+          die.classList.add('pm-die');
+          die.setAttribute('aria-label', `${value}`);
+          die.style.setProperty('--pm-i', index);
+          die.style.setProperty('--pm-spin', `${(index % 2 ? -1 : 1) * (360 + (value * 60))}deg`);
+          die.innerHTML = renderPipFace(value);
+        });
+      }
+
+      if (typeof showRiskDiceTray === 'function') {
+        const premiumBaseShowRiskDiceTray = showRiskDiceTray;
+        showRiskDiceTray = function premiumShowRiskDiceTray(state) {
+          const result = premiumBaseShowRiskDiceTray(state);
+          upgradeRiskDice();
+          return result;
+        };
+      }
+
+      /* ---------- Camera ---------- */
+      const boardWrapForCamera = boardGrid?.closest('.board-wrap');
+
+      /** Gently brings a board point into view while someone else is moving (and you're zoomed or it's offscreen). */
+      function premiumFollowPoint(point) {
+        if (!point || !premiumPrefs.cameraFollow || !currentGameState || canInteract(currentGameState)) return;
+        const screen = boardPointToScreen(point);
+        if (!screen) return;
+        const margin = 60;
+        const wrapRect = boardWrapForCamera?.getBoundingClientRect();
+        const offX = wrapRect && (screen.x < wrapRect.left + margin || screen.x > wrapRect.right - margin);
+        const offY = screen.y < margin || screen.y > window.innerHeight - (isPhoneLandscape() ? margin : 200);
+        if (!offX && !offY) return;
+        if (offX && boardWrapForCamera) {
+          boardWrapForCamera.scrollTo({ left: boardWrapForCamera.scrollLeft + (screen.x - (wrapRect.left + wrapRect.width / 2)), behavior: 'smooth' });
+        }
+        if (offY) {
+          const dy = screen.y - window.innerHeight / 2.4;
+          if (boardWrapForCamera && boardWrapForCamera.scrollHeight > boardWrapForCamera.clientHeight + 1 && getComputedStyle(boardWrapForCamera).overflowY !== 'visible') {
+            boardWrapForCamera.scrollTo({ top: boardWrapForCamera.scrollTop + dy, behavior: 'smooth' });
+          } else {
+            window.scrollTo({ top: window.scrollY + dy, behavior: 'smooth' });
+          }
+        }
+      }
+
+      /* Moves (not attacks) on someone else's turn: follow the unit that moved. */
+      onPremiumStateChange((before, after, meta) => {
+        if (!before || !after || canInteract(after) || meta?.targetKeys?.size) return;
+        const beforeById = new Map(before.units.map((unit) => [unit.id, unit]));
+        const mover = after.units.find((unit) => {
+          const was = beforeById.get(unit.id);
+          return was && (was.row !== unit.row || was.col !== unit.col) && !unit.transportedByUnitId;
+        });
+        if (mover) window.setTimeout(() => premiumFollowPoint(getBoardTileCenter(mover.row, mover.col)), 260);
+      });
+
+      const zoomControls = document.createElement('div');
+      zoomControls.className = 'pm-zoom-controls';
+      zoomControls.innerHTML = `
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" data-zoom="fit" aria-label="Fit the whole board">⤢</button>`;
+      document.body.append(zoomControls);
+
+      function syncZoomControls() {
+        const inGame = document.body.dataset.screen === 'game' && Boolean(currentGameState);
+        zoomControls.classList.toggle('visible', inGame);
+        if (!inGame || !boardWrapForCamera) return;
+        const area = getVisibleBoardArea();
+        zoomControls.style.top = `${Math.min(area.top + 8, window.innerHeight - 140)}px`;
+        zoomControls.style.left = `${area.right - 46}px`;
+        const max = getMaxBoardZoomLevel();
+        zoomControls.querySelector('[data-zoom="in"]').disabled = boardZoomLevel >= max - 0.01;
+        zoomControls.querySelector('[data-zoom="out"]').disabled = boardZoomLevel <= 1;
+        zoomControls.querySelector('[data-zoom="fit"]').classList.toggle('hidden', boardZoomLevel <= 1);
+      }
+
+      /** The part of the screen where the board shows (beside the landscape rail, inside the scroller). */
+      function getVisibleBoardArea() {
+        const grid = boardGrid.getBoundingClientRect();
+        const wrap = boardWrapForCamera?.getBoundingClientRect() || grid;
+        const railLeft = isPhoneLandscape() ? window.innerWidth - getLandscapeRailWidth() - 12 : window.innerWidth;
+        return {
+          left: Math.max(grid.left, wrap.left, 0),
+          right: Math.min(grid.right, wrap.right, railLeft, window.innerWidth),
+          top: Math.max(grid.top, 0),
+          bottom: Math.min(grid.bottom, window.innerHeight),
+        };
+      }
+
+      function zoomBoardAroundScreenCenter(level) {
+        const area = getVisibleBoardArea();
+        const focus = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+        setBoardZoomLevel(level, focus);
+        syncZoomControls();
+        syncMinimap();
+      }
+
+      zoomControls.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button[data-zoom]') : null;
+        if (!button || !currentGameState) return;
+        const kind = button.dataset.zoom;
+        if (kind === 'in') zoomBoardAroundScreenCenter(Math.min(getMaxBoardZoomLevel(), boardZoomLevel * 1.5));
+        else if (kind === 'out') zoomBoardAroundScreenCenter(Math.max(1, boardZoomLevel / 1.5));
+        else zoomBoardAroundScreenCenter(1);
+      });
+
+      // Desktop: ctrl/⌘ + wheel (or a trackpad pinch) zooms around the pointer.
+      boardWrapForCamera?.addEventListener('wheel', (event) => {
+        if (!(event.ctrlKey || event.metaKey) || !currentGameState) return;
+        event.preventDefault();
+        const factor = Math.exp(-event.deltaY * 0.004);
+        setBoardZoomLevel(Math.min(getMaxBoardZoomLevel(), Math.max(1, boardZoomLevel * factor)), { x: event.clientX, y: event.clientY });
+        syncZoomControls();
+        syncMinimap();
+      }, { passive: false });
+
+      /* ---------- Overview map while zoomed ---------- */
+      const minimap = document.createElement('div');
+      minimap.className = 'pm-minimap';
+      minimap.setAttribute('aria-label', 'Overview map: tap to jump there');
+      minimap.innerHTML = '<canvas width="240" height="240"></canvas><span class="pm-minimap-view"></span>';
+      document.body.append(minimap);
+      const minimapCanvas = minimap.querySelector('canvas');
+      const minimapView = minimap.querySelector('.pm-minimap-view');
+      let minimapKey = '';
+
+      function drawMinimap(state) {
+        const ctx = minimapCanvas.getContext('2d');
+        const size = state.grid.length;
+        const px = minimapCanvas.width / size;
+        const isWorld = WorldMap.isWorldState(state);
+        ctx.fillStyle = isWorld ? '#9cc8de' : '#1d4f78';
+        ctx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+        const ownerByCell = new Map();
+        (state.islands || []).forEach((island) => {
+          getIslandCells(island).forEach((cell) => ownerByCell.set(`${cell.row},${cell.col}`, island));
+        });
+        for (let row = 0; row < size; row += 1) {
+          for (let col = 0; col < size; col += 1) {
+            const island = ownerByCell.get(`${row},${col}`);
+            const land = state.grid[row]?.[col];
+            if (!island && !land) continue;
+            if (island?.owner) ctx.fillStyle = getSeatColor(island.owner);
+            else if (isWorld && island?.continent) ctx.fillStyle = WorldMap.CONTINENTS[island.continent]?.color || '#b9a36a';
+            else ctx.fillStyle = '#c9b27a';
+            ctx.fillRect(col * px, row * px, Math.ceil(px), Math.ceil(px));
+          }
+        }
+        const viewers = getVisibilityPerspectivePlayers(state);
+        state.units.forEach((unit) => {
+          if (unit.transportedByUnitId || unit.dockedOnCarrierId || ['iceberg', 'mine', 'flag_bridge'].includes(unit.type)) return;
+          if (!isUnitVisibleToPlayers(state, unit, viewers)) return;
+          ctx.fillStyle = getSeatColor(unit.owner);
+          ctx.strokeStyle = getTeamClass(unit.owner) === 'team-black' ? '#ffffff' : '#111111';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc((unit.col + 0.5) * px, (unit.row + 0.5) * px, Math.max(2.5, px * 0.32), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      function syncMinimap() {
+        const state = currentGameState;
+        const show = Boolean(state) && document.body.dataset.screen === 'game' && boardZoomLevel > 1.01;
+        minimap.classList.toggle('visible', show);
+        if (!show || !boardWrapForCamera) return;
+        const key = `${state.turn}|${state.activePlayer}|${state.phase}|${state.units.length}|${state.units.map((unit) => `${unit.row}.${unit.col}`).join(',')}|${state.islands.map((island) => island.owner || 0).join('')}`;
+        if (key !== minimapKey) {
+          minimapKey = key;
+          drawMinimap(state);
+        }
+        const grid = boardGrid.getBoundingClientRect();
+        const visible = getVisibleBoardArea();
+        minimap.style.left = `${visible.left + 8}px`;
+        minimap.style.top = `${Math.min(visible.top + 8, window.innerHeight - 130)}px`;
+        const box = minimap.getBoundingClientRect();
+        const fx = (value) => ((value - grid.left) / Math.max(1, grid.width)) * box.width;
+        const fy = (value) => ((value - grid.top) / Math.max(1, grid.height)) * box.height;
+        minimapView.style.left = `${fx(visible.left)}px`;
+        minimapView.style.top = `${fy(visible.top)}px`;
+        minimapView.style.width = `${Math.max(6, fx(visible.right) - fx(visible.left))}px`;
+        minimapView.style.height = `${Math.max(6, fy(visible.bottom) - fy(visible.top))}px`;
+      }
+
+      function panBoardToMinimapPoint(clientX, clientY) {
+        const box = minimap.getBoundingClientRect();
+        const fx = (clientX - box.left) / box.width;
+        const fy = (clientY - box.top) / box.height;
+        const grid = boardGrid.getBoundingClientRect();
+        const targetX = grid.left + (fx * grid.width);
+        const targetY = grid.top + (fy * grid.height);
+        const area = getVisibleBoardArea();
+        boardWrapForCamera.scrollLeft += targetX - ((area.left + area.right) / 2);
+        scrollBoardVertically(targetY - ((area.top + area.bottom) / 2));
+        syncMinimap();
+      }
+
+      let minimapDragging = false;
+      minimap.addEventListener('pointerdown', (event) => {
+        minimapDragging = true;
+        minimap.setPointerCapture?.(event.pointerId);
+        panBoardToMinimapPoint(event.clientX, event.clientY);
+        event.preventDefault();
+      });
+      minimap.addEventListener('pointermove', (event) => {
+        if (minimapDragging) panBoardToMinimapPoint(event.clientX, event.clientY);
+      });
+      ['pointerup', 'pointercancel'].forEach((type) => minimap.addEventListener(type, () => { minimapDragging = false; }));
+
+      let minimapScrollFrame = null;
+      function scheduleCameraSync() {
+        if (minimapScrollFrame) return;
+        minimapScrollFrame = window.requestAnimationFrame(() => {
+          minimapScrollFrame = null;
+          syncMinimap();
+          syncZoomControls();
+        });
+      }
+      window.addEventListener('scroll', scheduleCameraSync, { passive: true });
+      boardWrapForCamera?.addEventListener('scroll', scheduleCameraSync, { passive: true });
+      window.addEventListener('resize', scheduleCameraSync);
+      onPremiumRender(() => scheduleCameraSync());
+
+      /* ---------- Drag to move ---------- */
+      const dragLine = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      dragLine.setAttribute('class', 'pm-drag-line');
+      dragLine.innerHTML = `<defs><marker id="pm-drag-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f2c65b"/></marker></defs>
+        <line x1="0" y1="0" x2="0" y2="0" stroke="#f2c65b" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10" marker-end="url(#pm-drag-head)"/>`;
+      document.body.append(dragLine);
+      const dragLineEl = dragLine.querySelector('line');
+      let boardDrag = null;
+      let suppressBoardClickUntil = 0;
+
+      function getTileFromPoint(x, y) {
+        const element = document.elementFromPoint(x, y);
+        return element instanceof Element ? element.closest('.tile[data-tile-row]') : null;
+      }
+
+      function getDragOrigin(state, tile) {
+        if (!state || !tile || !canInteract(state) || state.phase !== 'action') return null;
+        const row = Number(tile.dataset.tileRow);
+        const col = Number(tile.dataset.tileCol);
+        const world = WorldMap.isWorldState(state);
+        const territory = world ? WorldMap.getTerritoryAt(state, row, col) : null;
+        const mine = state.units.filter((unit) => isOwnUnit(unit) && unit.owner === state.activePlayer && !unit.transportedByUnitId && !unit.dockedOnCarrierId
+          && !['mine', 'dock', 'tower', 'flag_bridge'].includes(unit.type)
+          && (territory
+            ? WorldMap.isTroopOnLand(unit, state) && WorldMap.getTerritoryAt(state, unit.row, unit.col) === territory
+            : unit.row === row && unit.col === col));
+        if (!mine.length) return null;
+        // A mixed stack on one square opens a chooser instead; drag only when the pick is obvious.
+        if (!territory && mine.length > 1) return null;
+        if (mine.every((unit) => hasUnitBeenUsedThisTurn(unit) && !unit.remainingMove)) return null;
+        return { row, col, territory };
+      }
+
+      function setDragHover(tile) {
+        if (boardDrag?.hover === tile) return;
+        boardDrag?.hover?.classList.remove('pm-drag-over');
+        if (boardDrag) boardDrag.hover = tile;
+        tile?.classList.add('pm-drag-over');
+      }
+
+      function endBoardDrag(commit, clientX, clientY) {
+        const drag = boardDrag;
+        boardDrag = null;
+        dragLine.classList.remove('visible');
+        drag?.hover?.classList.remove('pm-drag-over');
+        document.body.classList.remove('pm-dragging');
+        if (!drag?.active || !commit) return;
+        suppressBoardClickUntil = Date.now() + 450;
+        const target = getTileFromPoint(clientX, clientY);
+        if (!target || (target.dataset.tileRow === String(drag.row) && target.dataset.tileCol === String(drag.col))) return;
+        // Same as tapping the army, then tapping where it should go.
+        const originTile = boardGrid.querySelector(`.tile[data-tile-row="${drag.row}"][data-tile-col="${drag.col}"]`);
+        if (!originTile) return;
+        clearSelectionState();
+        if (typeof selectedArmy !== 'undefined') selectedArmy = null;
+        originTile.click();
+        const state = currentGameState;
+        const picked = getSelectedUnit(state) || getSelectedConvoyUnits?.(state) || (typeof selectedArmy !== 'undefined' && selectedArmy);
+        if (!picked) return;
+        window.setTimeout(() => {
+          const destination = boardGrid.querySelector(`.tile[data-tile-row="${target.dataset.tileRow}"][data-tile-col="${target.dataset.tileCol}"]`);
+          destination?.click();
+        }, 30);
+      }
+
+      boardGrid?.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || boardDrag || combatResolutionAnimationActive) return;
+        const tile = event.target instanceof Element ? event.target.closest('.tile[data-tile-row]') : null;
+        const origin = getDragOrigin(currentGameState, tile);
+        if (!origin) return;
+        boardDrag = { ...origin, originTile: tile, startX: event.clientX, startY: event.clientY, pointerId: event.pointerId, active: false, hover: null };
+      });
+
+      window.addEventListener('pointermove', (event) => {
+        if (!boardDrag || event.pointerId !== boardDrag.pointerId) return;
+        const distance = Math.hypot(event.clientX - boardDrag.startX, event.clientY - boardDrag.startY);
+        if (!boardDrag.active) {
+          if (distance < 14) return;
+          boardDrag.active = true;
+          document.body.classList.add('pm-dragging');
+          dragLine.classList.add('visible');
+          const rect = boardDrag.originTile.getBoundingClientRect();
+          boardDrag.startX = rect.left + rect.width / 2;
+          boardDrag.startY = rect.top + rect.height / 2;
+        }
+        dragLineEl.setAttribute('x1', boardDrag.startX);
+        dragLineEl.setAttribute('y1', boardDrag.startY);
+        dragLineEl.setAttribute('x2', event.clientX);
+        dragLineEl.setAttribute('y2', event.clientY);
+        setDragHover(getTileFromPoint(event.clientX, event.clientY));
+      });
+
+      window.addEventListener('pointerup', (event) => {
+        if (boardDrag && event.pointerId === boardDrag.pointerId) endBoardDrag(true, event.clientX, event.clientY);
+      });
+      window.addEventListener('pointercancel', (event) => {
+        // Touch scrolling cancels the pointer: no drag then.
+        if (boardDrag && event.pointerId === boardDrag.pointerId && !boardDrag.active) boardDrag = null;
+        else if (boardDrag && event.pointerId === boardDrag.pointerId) endBoardDrag(false);
+      });
+
+      // A finger that starts on your own army drags it rather than scrolling the page.
+      boardGrid?.addEventListener('touchmove', (event) => {
+        if (!boardDrag) return;
+        if (event.touches.length > 1) {
+          boardDrag.hover?.classList.remove('pm-drag-over');
+          boardDrag = null;
+          dragLine.classList.remove('visible');
+          document.body.classList.remove('pm-dragging');
+          return;
+        }
+        if (event.cancelable) event.preventDefault();
+      }, { passive: false });
+
+      // Touch: pointer events stop once the browser decides to scroll, so finish the drag from touch events too.
+      boardGrid?.addEventListener('touchend', (event) => {
+        if (!boardDrag?.active) return;
+        const touch = event.changedTouches[0];
+        if (touch) endBoardDrag(true, touch.clientX, touch.clientY);
+      });
+
+      window.addEventListener('click', (event) => {
+        if (Date.now() < suppressBoardClickUntil && event.isTrusted && event.target instanceof Element && event.target.closest('.board-grid')) {
+          event.stopPropagation();
+          event.preventDefault();
+        }
+      }, true);
+      boardGrid?.addEventListener('dragstart', (event) => event.preventDefault());
+      /* ================================================================
+       * Premium layer, part 3: the turn. A phase banner, a briefing at the
+       * start of your turn, auto-advance when nothing can act, first-time
+       * tips, and a friendlier guided first game.
+       * ================================================================ */
+
+      /* ---------- Phase banner ---------- */
+      const phaseBanner = document.createElement('div');
+      phaseBanner.id = 'pm-phase-banner';
+      phaseBanner.className = 'pm-phase-banner hidden';
+      phaseBanner.setAttribute('role', 'status');
+      phaseBanner.setAttribute('aria-live', 'polite');
+      const bankRowElement = document.querySelector('.board-wrap .bank-row');
+      bankRowElement?.after(phaseBanner);
+      let phaseBannerKey = '';
+
+      function getPhaseHint(state) {
+        const world = WorldMap.isWorldState(state);
+        if (state.phase === 'action') {
+          const ready = getReadyUnits(state).length;
+          const tail = ready ? ` · ${ready} ready` : ' · everyone has acted';
+          return world
+            ? `Move armies one territory at a time and attack. Drag from your land to move.${tail}`
+            : `Move and fire with your fleet, then End Phase.${tail}`;
+        }
+        const reinforcements = state.players?.[state.activePlayer]?.reinforcements || 0;
+        if (world && reinforcements) return `Place ${reinforcements} Marine${reinforcements === 1 ? '' : 's'} on your land, buy units, regroup once, then End Turn.`;
+        if (world) return 'Buy units or Marines for your land, regroup once, then End Turn.';
+        return 'Spend your bank at the shipyard, then End Turn.';
+      }
+
+      function renderPhaseBanner(state) {
+        const show = Boolean(state) && document.body.dataset.screen === 'game' && !state.winner;
+        phaseBanner.classList.toggle('hidden', !show);
+        if (!show) return;
+        const mine = canInteract(state);
+        const actor = getSeatName(state.activePlayer);
+        const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}`;
+        if (key === phaseBannerKey) return;
+        const phaseChanged = phaseBannerKey.split('|').slice(0, 3).join('|') !== key.split('|').slice(0, 3).join('|');
+        phaseBannerKey = key;
+        phaseBanner.style.setProperty('--pm-color', getSeatColor(state.activePlayer));
+        phaseBanner.classList.toggle('theirs', !mine);
+        phaseBanner.classList.toggle('light-team', getTeamClass(state.activePlayer) === 'team-grey');
+        phaseBanner.innerHTML = mine
+          ? `<div class="pm-pb-top">
+              <span class="pm-pb-who"><i></i>${escapeHtml(actor)}<span class="pm-pb-turn"> · Turn ${state.turn || 1}</span></span>
+              <span class="pm-pb-steps">
+                <b class="${state.phase === 'action' ? 'on' : 'done'}"><span class="n">1 </span>Action</b><em>›</em><b class="${state.phase === 'build' ? 'on' : ''}"><span class="n">2 </span>Build</b>
+              </span>
+            </div>
+            <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>`
+          : `<div class="pm-pb-top">
+              <span class="pm-pb-who"><i></i>${escapeHtml(actor)} is ${state.phase === 'build' ? 'building' : 'moving'}</span>
+              <span class="pm-pb-wait"><s></s><s></s><s></s></span>
+            </div>`;
+        if (phaseChanged) pulseElement(phaseBanner, 'pm-banner-in', 700);
+      }
+
+      function positionPhaseBannerInRail() {
+        if (!isPhoneLandscape() || !bankRowElement) {
+          phaseBanner.style.top = '';
+          return;
+        }
+        const bottom = bankRowElement.getBoundingClientRect().bottom;
+        phaseBanner.style.top = `${Math.round(bottom + 6)}px`;
+      }
+
+      onPremiumRender((state) => {
+        renderPhaseBanner(state);
+        positionPhaseBannerInRail();
+      });
+      window.addEventListener('resize', positionPhaseBannerInRail);
+
+      /* ---------- Turn-start briefing ---------- */
+      const briefingCard = document.createElement('div');
+      briefingCard.className = 'pm-briefing hidden';
+      briefingCard.setAttribute('role', 'dialog');
+      briefingCard.setAttribute('aria-label', 'Turn briefing');
+      document.body.append(briefingCard);
+      /* What each seat could see when its last turn ended, to report what changed. */
+      const seatSnapshots = new Map();
+      let briefedTurnKey = null;
+
+      function snapshotForSeat(state, seat) {
+        return {
+          turn: state.turn,
+          units: new Map(state.units.filter((unit) => unit.owner === seat).map((unit) => [unit.id, { type: unit.type, hp: unit.hp }])),
+          islands: (state.islands || []).map((island, index) => ({ key: getIslandKey(island, index), owner: island.owner || null, name: island.territoryName || null })),
+          bank: state.players?.[seat]?.bank ?? 0,
+        };
+      }
+
+      function countThreatenedUnits(state, seat) {
+        const viewers = getVisibilityPerspectivePlayers(state);
+        const threatened = new Set();
+        const enemies = state.units.filter((unit) => unit.owner !== 'neutral' && !areOwnersAllied(state, unit.owner, seat)
+          && !unit.transportedByUnitId && !unit.dockedOnCarrierId && isUnitVisibleToPlayers(state, unit, viewers));
+        enemies.slice(0, 80).forEach((enemy) => {
+          try {
+            getAttackableTargets(enemy, state).forEach((target) => {
+              if (target.owner === seat) threatened.add(target.id);
+            });
+          } catch (error) {
+            /* units with odd rules: ignore */
+          }
+        });
+        return threatened.size;
+      }
+
+      function buildBriefingLines(state, seat) {
+        const lines = [];
+        const previous = seatSnapshots.get(seat);
+        const world = WorldMap.isWorldState(state);
+        const bank = state.players?.[seat]?.bank ?? 0;
+        if (previous) {
+          const income = bank - previous.bank;
+          if (income > 0) lines.push({ icon: '💰', text: `+${income} materials came in · bank ${bank}`, tone: 'good' });
+          else lines.push({ icon: '💰', text: `Bank ${bank}`, tone: '' });
+          const lost = [];
+          const hurt = [];
+          const nowById = new Map(state.units.map((unit) => [unit.id, unit]));
+          previous.units.forEach((info, id) => {
+            const now = nowById.get(id);
+            if (!now) lost.push(UNIT_LABELS[info.type] || info.type);
+            else if (now.hp < info.hp) hurt.push(UNIT_LABELS[info.type] || info.type);
+          });
+          if (lost.length) {
+            const counts = lost.reduce((map, name) => map.set(name, (map.get(name) || 0) + 1), new Map());
+            lines.push({ icon: '💥', text: `Lost ${lost.length}: ${Array.from(counts).map(([name, count]) => (count > 1 ? `${count}× ${name}` : name)).join(', ')}`, tone: 'bad' });
+          }
+          if (hurt.length) lines.push({ icon: '🩹', text: `Damaged: ${hurt.slice(0, 3).join(', ')}${hurt.length > 3 ? ` +${hurt.length - 3}` : ''}`, tone: 'warn' });
+          const before = new Map(previous.islands.map((island) => [island.key, island]));
+          const taken = [];
+          const gained = [];
+          (state.islands || []).forEach((island, index) => {
+            const was = before.get(getIslandKey(island, index));
+            if (!was || was.owner === (island.owner || null)) return;
+            if (was.owner === seat) taken.push(island.territoryName || 'an island');
+            else if (island.owner === seat) gained.push(island.territoryName || 'an island');
+          });
+          if (taken.length) lines.push({ icon: '🏴', text: `Enemy took ${taken.slice(0, 3).join(', ')}${taken.length > 3 ? ` +${taken.length - 3}` : ''}`, tone: 'bad' });
+          if (gained.length) lines.push({ icon: '🚩', text: `You hold ${gained.slice(0, 3).join(', ')}`, tone: 'good' });
+          if (!lost.length && !hurt.length && !taken.length) lines.push({ icon: '🌊', text: 'Quiet night: no losses since your last turn.', tone: 'good' });
+        } else {
+          lines.push({ icon: '💰', text: `Bank ${bank}`, tone: '' });
+          lines.push({ icon: '🎯', text: getOpeningGoal(state), tone: '' });
+        }
+        if (world) {
+          const reinforcements = state.players?.[seat]?.reinforcements || 0;
+          if (reinforcements) {
+            const bonus = WorldMap.getContinentBonus(state, seat, areOwnersAllied);
+            const names = bonus.continents.map((continent) => `${WorldMap.CONTINENT_NAMES[continent]} +${bonus.amounts?.[continent] ?? WorldMap.CONTINENT_BONUS[continent]}`).join(', ');
+            lines.push({ icon: '🎖', text: `${reinforcements} Marines to place${names ? ` (${names})` : ''}`, tone: 'good' });
+          }
+          const held = (state.islands || []).filter((island) => island.territoryId && island.owner === seat).length;
+          const total = (state.islands || []).filter((island) => island.territoryId).length;
+          lines.push({ icon: '🗺', text: `You hold ${held} of ${total} territories`, tone: '' });
+        }
+        const threatened = countThreatenedUnits(state, seat);
+        if (threatened) lines.push({ icon: '⚠️', text: `${threatened} of your units ${threatened === 1 ? 'is' : 'are'} within enemy reach`, tone: 'warn' });
+        return lines;
+      }
+
+      function getOpeningGoal(state) {
+        if (WorldMap.isWorldState(state)) return 'Goal: hold every territory, or wipe out every enemy.';
+        const goals = {
+          carrier_elimination: 'Goal: sink every enemy aircraft carrier.',
+          capture_flag: 'Goal: steal the enemy flag and bring it home.',
+          king_of_hill: 'Goal: hold the Hill to score points.',
+          smear_engineer: 'Goal: carry the engineer flag on a lone ship.',
+          pirate_killer: 'Goal: sink the most pirates.',
+          zombie: 'Goal: survive the zombie fleet.',
+          gauntlet: 'Goal: survive every wave.',
+          harbor_town: 'Goal: take and hold Harbor Town.',
+        };
+        return goals[state.objectiveMode] || 'Goal: destroy the enemy fleet.';
+      }
+
+      function showTurnBriefing(state, seat) {
+        const lines = buildBriefingLines(state, seat);
+        const passAndPlay = getViewerPlayers(state).length > 1;
+        briefingCard.style.setProperty('--pm-color', getSeatColor(seat));
+        briefingCard.innerHTML = `
+          <div class="pm-brief-head">
+            <span class="pm-brief-kicker">${passAndPlay ? `Pass to ${escapeHtml(getSeatName(seat))}` : 'Your turn'} · Turn ${state.turn || 1}</span>
+            <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : 'Opening orders'}</strong>
+          </div>
+          <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
+          <div class="pm-brief-actions">
+            <button type="button" class="secondary-button" data-brief="off">Don't show</button>
+            <button type="button" data-brief="go">To battle</button>
+          </div>`;
+        briefingCard.classList.remove('hidden', 'out');
+        pulseElement(briefingCard, 'pm-brief-in', 500);
+        // A tip already showing steps aside until the briefing closes.
+        if (activeTipId && activeTipId !== 'waiting' && !tipBubble.classList.contains('hidden')) {
+          tipQueue.unshift(activeTipId);
+          tipBubble.classList.add('hidden');
+          activeTipId = null;
+        }
+      }
+
+      function hideTurnBriefing() {
+        if (briefingCard.classList.contains('hidden')) return;
+        briefingCard.classList.add('out');
+        window.setTimeout(() => {
+          briefingCard.classList.add('hidden');
+          if (!activeTipId && tipQueue.length) showNextTip();
+        }, 220);
+      }
+
+      briefingCard.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button[data-brief]') : null;
+        if (!button) return;
+        if (button.dataset.brief === 'off') {
+          setPremiumPref('briefing', false);
+          showToast('Turn briefings off. Turn them back on in Settings.');
+        }
+        hideTurnBriefing();
+      });
+      boardGrid?.addEventListener('pointerdown', hideTurnBriefing);
+
+      onPremiumStateChange((before, after) => {
+        if (!after) return;
+        if (!canInteract(after) || after.winner) hideTurnBriefing();
+        // Remember what each of your seats could see as its turn ends.
+        if (before && before.activePlayer !== after.activePlayer && getViewerPlayers(after).includes(before.activePlayer)) {
+          seatSnapshots.set(before.activePlayer, snapshotForSeat(before, before.activePlayer));
+        }
+        if (before && before.turn > after.turn) seatSnapshots.clear();
+        const seat = after.activePlayer;
+        const key = `${currentRoomId}|${after.turn}|${seat}`;
+        const turnStarted = !before || before.activePlayer !== seat || before.turn !== after.turn;
+        if (!turnStarted || after.winner || after.phase !== 'action' || !canInteract(after) || briefedTurnKey === key) return;
+        briefedTurnKey = key;
+        if (!premiumPrefs.briefing || premiumQuiet || activeScenario?.tutorial || document.body.dataset.screen !== 'game') return;
+        window.setTimeout(() => {
+          if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
+          if (currentGameState === after || (currentGameState?.activePlayer === seat && currentGameState?.turn === after.turn)) showTurnBriefing(currentGameState, seat);
+        }, 450);
+      });
+
+      /* ---------- Auto-advance when nothing can act ---------- */
+      const autoAdvanceChip = document.createElement('div');
+      autoAdvanceChip.className = 'pm-auto-advance hidden';
+      autoAdvanceChip.setAttribute('role', 'status');
+      document.body.append(autoAdvanceChip);
+      let autoAdvanceTimer = null;
+      let autoAdvanceKey = null;
+      const autoAdvanceDeclined = new Set();
+
+      function cancelAutoAdvance() {
+        window.clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+        autoAdvanceKey = null;
+        autoAdvanceChip.classList.add('hidden');
+      }
+
+      /* Stricter than "ready": a ship that moved but can still fire, or a plane still on its carrier, counts. */
+      const stillActCache = new WeakMap();
+      function canAnyUnitStillAct(state) {
+        if (stillActCache.has(state)) return stillActCache.get(state);
+        const answer = state.units.some((unit) => {
+          if (unit.owner !== state.activePlayer || !isOwnUnit(unit) || unit.hp <= 0) return false;
+          if (['mine', 'iceberg', 'flag_bridge', 'dock', 'tower'].includes(unit.type)) return false;
+          try {
+            if (!unit.attackedThisTurn && canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).length > 0) return true;
+            return findReachableTiles(unit, state).validMoves.some(([row, col]) => row !== unit.row || col !== unit.col);
+          } catch (error) {
+            return true; // unsure: let the player decide
+          }
+        });
+        stillActCache.set(state, answer);
+        return answer;
+      }
+
+      function getAutoAdvanceReason(state) {
+        if (!premiumPrefs.autoAdvance || premiumQuiet || !state || state.winner || !canInteract(state)) return null;
+        if (activeScenario?.tutorial || combatResolutionAnimationActive) return null;
+        if (typeof armySheet !== 'undefined' && armySheet) return null;
+        if (getSelectedUnit(state) || pendingBuildPlacementUnitType || pendingSpecialWeaponAction) return null;
+        if (state.players?.[state.activePlayer]?.reinforcements) return null;
+        if (typeof selectedArmy !== 'undefined' && selectedArmy) return null;
+        if (state.phase === 'action') {
+          if (skippedReadyIds.size > 0) return null;
+          return canAnyUnitStillAct(state) ? null : 'Nothing left to move';
+        }
+        if (state.phase === 'build') {
+          if ((state.players?.[state.activePlayer]?.bank ?? 0) > 0) return null;
+          if (typeof canOfferRegroup === 'function' && canOfferRegroup(state)) return null;
+          return 'No materials to spend';
+        }
+        return null;
+      }
+
+      function syncAutoAdvance(state) {
+        const reason = getAutoAdvanceReason(state);
+        const key = reason ? `${currentRoomId}|${state.turn}|${state.activePlayer}|${state.phase}` : null;
+        if (!reason || autoAdvanceDeclined.has(key)) {
+          cancelAutoAdvance();
+          return;
+        }
+        if (autoAdvanceKey === key) return;
+        cancelAutoAdvance();
+        autoAdvanceKey = key;
+        const next = state.phase === 'action' ? 'Build phase' : 'Ending turn';
+        autoAdvanceChip.innerHTML = `<span>${escapeHtml(reason)} · ${next}…</span><button type="button">Wait</button><i></i>`;
+        autoAdvanceChip.classList.remove('hidden');
+        pulseElement(autoAdvanceChip, 'pm-chip-in', 400);
+        autoAdvanceTimer = window.setTimeout(() => {
+          const live = currentGameState;
+          autoAdvanceChip.classList.add('hidden');
+          autoAdvanceTimer = null;
+          if (live && getAutoAdvanceReason(live) && `${currentRoomId}|${live.turn}|${live.activePlayer}|${live.phase}` === key) endTurn();
+        }, 1800);
+      }
+
+      autoAdvanceChip.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+        if (autoAdvanceKey) autoAdvanceDeclined.add(autoAdvanceKey);
+        cancelAutoAdvance();
+      });
+      onPremiumRender((state) => window.setTimeout(() => syncAutoAdvance(currentGameState || state), 0));
+
+      /* ---------- First-time tips ---------- */
+      const tipBubble = document.createElement('div');
+      tipBubble.className = 'pm-tip hidden';
+      tipBubble.setAttribute('role', 'note');
+      document.body.append(tipBubble);
+      let activeTipId = null;
+      const tipQueue = [];
+
+      const FIRST_TIPS = {
+        select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
+        undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
+        build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
+        capture: { title: 'Territory taken', text: 'Held islands pay income every turn. Build a dock on one to bank more.' },
+        world: { title: 'World map', text: 'Troops move one territory at a time and cross water only on the dashed sea lanes. Drag from your land to another territory to move or attack.' },
+        risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
+        continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
+        zoom: { title: 'Zoom', text: 'Use + and − (or pinch) to zoom. While zoomed, the overview map in the corner shows where you are; tap it to jump.' },
+        enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
+      };
+
+      function queueTip(id) {
+        if (!premiumPrefs.tips || premiumQuiet || premiumProfile.tipsSeen[id] || tipQueue.includes(id) || activeTipId === id) return;
+        if (activeScenario?.tutorial) return;
+        tipQueue.push(id);
+        if (!activeTipId) showNextTip();
+      }
+
+      function isBriefingOpen() {
+        return !briefingCard.classList.contains('hidden');
+      }
+
+      function showNextTip() {
+        // One card at a time: tips wait for the briefing to close.
+        if (isBriefingOpen() || document.body.dataset.screen !== 'game') {
+          activeTipId = activeTipId || 'waiting';
+          window.setTimeout(() => {
+            if (activeTipId === 'waiting') activeTipId = null;
+            if (!activeTipId && tipQueue.length) showNextTip();
+          }, 900);
+          return;
+        }
+        const id = tipQueue.shift();
+        if (!id) {
+          activeTipId = null;
+          tipBubble.classList.add('hidden');
+          return;
+        }
+        activeTipId = id;
+        premiumProfile.tipsSeen[id] = Date.now();
+        saveProfile();
+        const tip = FIRST_TIPS[id];
+        tipBubble.innerHTML = `<span class="pm-tip-badge">Tip</span><strong>${escapeHtml(tip.title)}</strong><p>${escapeHtml(tip.text)}</p>
+          <div><button type="button" class="secondary-button" data-tip="off">No more tips</button><button type="button" data-tip="ok">Got it</button></div>`;
+        tipBubble.classList.remove('hidden');
+        pulseElement(tipBubble, 'pm-tip-in', 400);
+      }
+
+      tipBubble.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button[data-tip]') : null;
+        if (!button) return;
+        if (button.dataset.tip === 'off') {
+          setPremiumPref('tips', false);
+          tipQueue.length = 0;
+        }
+        tipBubble.classList.add('hidden');
+        window.setTimeout(showNextTip, 250);
+      });
+
+      onPremiumRender((state) => {
+        if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
+        const mine = canInteract(state);
+        if (WorldMap.isWorldState(state)) queueTip('world');
+        if (mine && getSelectedUnit(state)) queueTip('select');
+        if (mine && canShowUndoMoveButton(state)) queueTip('undo');
+        if (mine && state.phase === 'build') queueTip('build');
+        if (mine && (state.players?.[state.activePlayer]?.reinforcements || 0) > 0) queueTip('continent');
+        if (boardZoomLevel > 1) queueTip('zoom');
+        if (!mine && state.turn > 1) queueTip('enemy');
+      });
+
+      onPremiumStateChange((before, after) => {
+        if (!before || !after) return;
+        if (after.lastRiskBattle && after.lastRiskBattle.seq !== before.lastRiskBattle?.seq && getViewerPlayers(after).includes(after.lastRiskBattle.attacker)) queueTip('risk');
+        const viewers = getViewerPlayers(after);
+        const gained = (after.islands || []).some((island, index) => island.owner && viewers.includes(island.owner) && before.islands?.[index] && before.islands[index].owner !== island.owner);
+        if (gained) queueTip('capture');
+      });
+
+      /* ---------- Guided first game ---------- */
+      const coachArrow = document.createElement('div');
+      coachArrow.className = 'pm-coach-arrow hidden';
+      coachArrow.innerHTML = '<span>▼</span>';
+      document.body.append(coachArrow);
+
+      function placeCoachArrow() {
+        const target = document.querySelector('.tutorial-pulse');
+        if (!target || document.body.dataset.screen !== 'game' || tutorialCoach.classList.contains('hidden')) {
+          coachArrow.classList.add('hidden');
+          return;
+        }
+        const rect = target.getBoundingClientRect();
+        if (!rect.width) {
+          coachArrow.classList.add('hidden');
+          return;
+        }
+        const below = rect.top < 70;
+        coachArrow.classList.toggle('below', below);
+        coachArrow.style.left = `${rect.left + rect.width / 2}px`;
+        coachArrow.style.top = `${below ? rect.bottom + 4 : rect.top - 4}px`;
+        coachArrow.classList.remove('hidden');
+      }
+
+      if (typeof updateScenarioOverlay === 'function') {
+        const premiumBaseUpdateScenarioOverlay = updateScenarioOverlay;
+        updateScenarioOverlay = function premiumUpdateScenarioOverlay(state) {
+          const result = premiumBaseUpdateScenarioOverlay(state);
+          window.requestAnimationFrame(placeCoachArrow);
+          return result;
+        };
+      }
+      window.addEventListener('scroll', () => window.requestAnimationFrame(placeCoachArrow), { passive: true });
+      window.addEventListener('resize', placeCoachArrow);
+
+      /* Welcome card: the first time someone reaches the lobby, offer the guided game. */
+      const welcomeCard = document.createElement('div');
+      welcomeCard.className = 'modal-shell pm-welcome';
+      welcomeCard.setAttribute('aria-hidden', 'true');
+      welcomeCard.innerHTML = `
+        <div class="modal-card pm-welcome-card" role="dialog" aria-modal="true" aria-labelledby="pm-welcome-title">
+          <div class="pm-welcome-art" aria-hidden="true">
+            <svg viewBox="0 0 320 120"><defs><linearGradient id="pmw-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f9e"/><stop offset="1" stop-color="#0f3554"/></linearGradient></defs>
+              <rect width="320" height="120" fill="url(#pmw-sea)"/>
+              <path d="M0 88 Q40 80 80 88 T160 88 T240 88 T320 88 V120 H0Z" fill="#0b2a44" opacity="0.7"/>
+              <path d="M70 78 L200 78 L188 92 L84 92 Z" fill="#23262d"/><rect x="118" y="62" width="34" height="16" fill="#2f343d"/><rect x="130" y="50" width="6" height="12" fill="#2f343d"/>
+              <path d="M160 70 L196 70" stroke="#2f343d" stroke-width="4"/><circle cx="255" cy="34" r="16" fill="#f2c65b" opacity="0.9"/>
+              <path d="M0 98 Q30 92 60 98 T120 98 T180 98 T240 98 T320 98" stroke="#7fc1e6" stroke-width="2" fill="none" opacity="0.6"/></svg>
+          </div>
+          <h2 id="pm-welcome-title">Welcome aboard, Admiral</h2>
+          <p>Command a fleet, take islands, and sink the enemy. The guided game teaches the basics in about two minutes.</p>
+          <div class="pm-welcome-actions">
+            <button type="button" data-welcome="play">Play the guided game</button>
+            <button type="button" class="secondary-button" data-welcome="rules">How to play</button>
+            <button type="button" class="secondary-button" data-welcome="skip">I know the ropes</button>
+          </div>
+        </div>`;
+      document.body.append(welcomeCard);
+
+      function closeWelcome() {
+        welcomeCard.classList.remove('visible');
+        welcomeCard.setAttribute('aria-hidden', 'true');
+        premiumProfile.welcomed = true;
+        saveProfile();
+      }
+
+      welcomeCard.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('button[data-welcome]') : null;
+        if (!button) return;
+        const choice = button.dataset.welcome;
+        closeWelcome();
+        if (choice === 'play') startScenario('tutorial', 'solo');
+        else if (choice === 'rules' && typeof openPremiumRules === 'function') openPremiumRules('basics');
+      });
+
+      function maybeShowWelcome() {
+        if (premiumQuiet || premiumProfile.welcomed || document.body.dataset.screen !== 'lobby') return;
+        if (getScenarioProgress().has('tutorial')) {
+          premiumProfile.welcomed = true;
+          saveProfile();
+          return;
+        }
+        welcomeCard.classList.add('visible');
+        welcomeCard.setAttribute('aria-hidden', 'false');
+      }
+
+      new MutationObserver(() => {
+        if (document.body.dataset.screen === 'lobby') window.setTimeout(maybeShowWelcome, 400);
+        else {
+          welcomeCard.classList.remove('visible');
+          welcomeCard.setAttribute('aria-hidden', 'true');
+        }
+        if (document.body.dataset.screen !== 'game') {
+          briefingCard.classList.add('hidden');
+          tipBubble.classList.add('hidden');
+          cancelAutoAdvance();
+        }
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+      if (document.body.dataset.screen === 'lobby') window.setTimeout(maybeShowWelcome, 400);
+      /* ================================================================
+       * Premium layer, part 4: information. A clearer game log (icons,
+       * colours, filters, tap to jump), illustrated rules with a unit guide,
+       * a mode picker with previews, and consistent fleet names.
+       * ================================================================ */
+
+      /* ---------- Clear naming: no raw unit ids or "Player 2" left in text ---------- */
+      const RAW_UNIT_ID_PATTERN = new RegExp(`\\b(${Object.keys(UNIT_LABELS).filter((key) => key.includes('_') || key.length > 3).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
+      function cleanDisplayText(text) {
+        return String(text)
+          .replace(/\b[Pp]layer ([1-4])\b/g, (_match, player) => getPlayerDisplayName(Number(player)))
+          .replace(/\bP([1-4])\b/g, (_match, player) => getPlayerDisplayName(Number(player)))
+          .replace(RAW_UNIT_ID_PATTERN, (match) => UNIT_LABELS[match] || match);
+      }
+
+      const premiumBaseFormatLogEntries = formatLogEntries;
+      formatLogEntries = function premiumFormatLogEntries(entries) {
+        return premiumBaseFormatLogEntries(entries).map(cleanDisplayText);
+      };
+
+      /* ---------- Game log ---------- */
+      const LOG_CATEGORIES = [
+        { id: 'all', label: 'All' },
+        { id: 'battle', label: 'Battles', icon: '⚔' },
+        { id: 'capture', label: 'Captures', icon: '🚩' },
+        { id: 'build', label: 'Builds', icon: '🛠' },
+        { id: 'move', label: 'Moves', icon: '➜' },
+      ];
+      let logFilter = 'all';
+
+      function categorizeLogEntry(raw) {
+        const text = raw.toLowerCase();
+        if (/(captur|claimed|took |takes |holds |conquer|secured)/.test(text)) return 'capture';
+        if (/(attack|hit |rolled|destroyed|sunk|counter|battle|blitz|damage|avenge|shot down|dice)/.test(text)) return 'battle';
+        if (/(built|bought|loaded|placed|repair|deployed|purchase)/.test(text)) return 'build';
+        if (/(moved|landed|boarded|embark|disembark|regroup|launched|sailed|fortif)/.test(text)) return 'move';
+        return 'other';
+      }
+
+      function getLogEntryJump(raw) {
+        const coords = Array.from(raw.matchAll(/\((\d+), ?(\d+)\)/g));
+        if (coords.length) {
+          const last = coords[coords.length - 1];
+          return { row: Number(last[1]), col: Number(last[2]) };
+        }
+        const state = currentGameState;
+        if (state && WorldMap.isWorldState(state)) {
+          const lower = raw.toLowerCase();
+          const island = (state.islands || [])
+            .filter((entry) => entry.territoryName)
+            .sort((a, b) => b.territoryName.length - a.territoryName.length)
+            .find((entry) => lower.includes(entry.territoryName.toLowerCase()));
+          if (island?.cells?.length) {
+            const art = WorldMap.getTerritoryArt?.(island.territoryId);
+            return art?.label ? { row: Math.floor(art.label.y), col: Math.floor(art.label.x) } : island.cells[0];
+          }
+        }
+        return null;
+      }
+
+      function ensureLogToolbar() {
+        let toolbar = document.getElementById('pm-log-filters');
+        if (toolbar) return toolbar;
+        toolbar = document.createElement('div');
+        toolbar.id = 'pm-log-filters';
+        toolbar.className = 'pm-log-filters';
+        toolbar.setAttribute('role', 'tablist');
+        toolbar.innerHTML = LOG_CATEGORIES.map((category) => `<button type="button" role="tab" data-log-filter="${category.id}">${category.icon ? `<span>${category.icon}</span>` : ''}${category.label}</button>`).join('');
+        logList.before(toolbar);
+        toolbar.addEventListener('click', (event) => {
+          const button = event.target instanceof Element ? event.target.closest('button[data-log-filter]') : null;
+          if (!button) return;
+          logFilter = button.dataset.logFilter;
+          if (currentGameState) renderLog(currentGameState);
+        });
+        return toolbar;
+      }
+
+      renderLog = function premiumRenderLog(state) {
+        const raw = state?.log || [];
+        const formatted = formattedLogEntries.length === raw.length ? formattedLogEntries : formatLogEntries(raw);
+        const toolbar = ensureLogToolbar();
+        toolbar.querySelectorAll('button').forEach((button) => {
+          const on = button.dataset.logFilter === logFilter;
+          button.classList.toggle('active', on);
+          button.setAttribute('aria-selected', String(on));
+        });
+        const items = [];
+        for (let index = raw.length - 1; index >= 0 && items.length < 300; index -= 1) {
+          const category = categorizeLogEntry(raw[index]);
+          if (logFilter !== 'all' && category !== logFilter) continue;
+          const player = Number(raw[index].match(/Player ([1-4])/)?.[1]) || null;
+          const jump = getLogEntryJump(raw[index]);
+          const item = document.createElement('li');
+          item.className = `pm-log-entry pm-log-${category}${jump ? ' pm-log-jump' : ''}`;
+          item.style.setProperty('--pm-color', player ? getSeatColor(player) : 'transparent');
+          if (jump) {
+            item.dataset.row = jump.row;
+            item.dataset.col = jump.col;
+            item.tabIndex = 0;
+            item.setAttribute('role', 'button');
+          }
+          const icon = LOG_CATEGORIES.find((entry) => entry.id === category)?.icon || '•';
+          item.innerHTML = `<span class="pm-log-icon">${icon}</span><span class="pm-log-text">${escapeHtml(formatted[index] || raw[index])}</span>${jump ? '<span class="pm-log-go">View</span>' : ''}`;
+          items.push(item);
+        }
+        if (!items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = raw.length ? 'Nothing of that kind yet.' : 'No events yet.';
+          logList.replaceChildren(empty);
+          return;
+        }
+        logList.replaceChildren(...items);
+      };
+
+      function jumpToBoardTile(row, col) {
+        closeSettingsModal();
+        window.setTimeout(() => {
+          scrollTileIntoView(row, col);
+          const center = getBoardTileCenter(row, col);
+          if (center) spawnBoardOverlay('pm-jump-ping', center, '', 1600);
+        }, 120);
+      }
+
+      logList?.addEventListener('click', (event) => {
+        const item = event.target instanceof Element ? event.target.closest('.pm-log-jump') : null;
+        if (item) jumpToBoardTile(Number(item.dataset.row), Number(item.dataset.col));
+      });
+      logList?.addEventListener('keydown', (event) => {
+        const item = event.target instanceof Element ? event.target.closest('.pm-log-jump') : null;
+        if (item && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          jumpToBoardTile(Number(item.dataset.row), Number(item.dataset.col));
+        }
+      });
+
+      /* ---------- Preferences in the Settings sheet ---------- */
+      const PREF_TOGGLES = [
+        ['briefing', 'Turn briefing', 'A summary of what changed when your turn starts.'],
+        ['autoAdvance', 'Auto-advance', 'Move on when nothing can act or there is nothing to spend.'],
+        ['tips', 'First-time tips', 'Short hints the first time something comes up.'],
+        ['cameraFollow', 'Follow the action', 'The board scrolls to show enemy moves and attacks.'],
+        ['attackArrows', 'Attack arrows', 'Draw an arrow from attacker to target.'],
+      ];
+      const prefsPanel = document.createElement('div');
+      prefsPanel.className = 'pm-prefs';
+      function renderPrefsPanel() {
+        prefsPanel.innerHTML = `<h3>Preferences</h3>${PREF_TOGGLES.map(([key, label, hint]) => `
+          <label class="pm-pref-row"><span><strong>${label}</strong><small>${hint}</small></span>
+            <input type="checkbox" role="switch" data-pref="${key}" ${premiumPrefs[key] ? 'checked' : ''}/></label>`).join('')}
+          <button type="button" class="secondary-button" data-reset-tips>Show first-time tips again</button>`;
+      }
+      renderPrefsPanel();
+      document.getElementById('settings-logout-button')?.after(prefsPanel);
+      prefsPanel.addEventListener('change', (event) => {
+        const input = event.target instanceof HTMLInputElement ? event.target : null;
+        if (input?.dataset.pref) setPremiumPref(input.dataset.pref, input.checked);
+      });
+      prefsPanel.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element) || !event.target.closest('[data-reset-tips]')) return;
+        premiumProfile.tipsSeen = {};
+        saveProfile();
+        setPremiumPref('tips', true);
+        renderPrefsPanel();
+        showToast('Tips will show again as things come up.');
+      });
+      const premiumBaseOpenSettingsModal = openSettingsModal;
+      openSettingsModal = function premiumOpenSettingsModal(mode = 'settings') {
+        renderPrefsPanel();
+        if (currentGameState) renderLog(currentGameState);
+        return premiumBaseOpenSettingsModal(mode);
+      };
+
+      /* ---------- Illustrated rules and the unit guide ---------- */
+      const RULE_ART = {
+        turn: `<svg viewBox="0 0 220 70"><rect x="4" y="14" width="96" height="42" rx="10" fill="#1d5e8c"/><text x="52" y="40" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">1 Action</text>
+          <path d="M106 35h12" stroke="#f2c65b" stroke-width="4" stroke-linecap="round"/><path d="M114 28l8 7-8 7" fill="none" stroke="#f2c65b" stroke-width="4" stroke-linecap="round"/>
+          <rect x="124" y="14" width="92" height="42" rx="10" fill="#b98a2e"/><text x="170" y="40" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">2 Build</text></svg>`,
+        move: `<svg viewBox="0 0 220 70"><rect width="220" height="70" rx="10" fill="#1d4f78"/>${Array.from({ length: 5 }, (_, i) => `<rect x="${20 + i * 38}" y="18" width="34" height="34" rx="5" fill="${i < 3 ? 'rgba(242,198,91,0.35)' : 'rgba(255,255,255,0.08)'}" stroke="${i < 3 ? '#f2c65b' : 'rgba(255,255,255,0.2)'}"/>`).join('')}
+          <path d="M30 42 l10 -14 l10 14 z" fill="#1c1c1f" stroke="#fff" stroke-width="1.5"/><path d="M60 35h60" stroke="#f2c65b" stroke-width="3" stroke-dasharray="4 5"/></svg>`,
+        attack: `<svg viewBox="0 0 220 70"><rect width="220" height="70" rx="10" fill="#1d4f78"/><path d="M30 46 l14 -18 l14 18 z" fill="#1c1c1f" stroke="#fff" stroke-width="1.5"/>
+          <path d="M60 36 L150 36" stroke="#ff5a3c" stroke-width="4"/><path d="M146 28l12 8-12 8z" fill="#ff5a3c"/><path d="M162 46 l14 -18 l14 18 z" fill="#9aa6b4" stroke="#222" stroke-width="1.5"/>
+          <circle cx="176" cy="22" r="9" fill="none" stroke="#ff5a3c" stroke-width="2"/></svg>`,
+        capture: `<svg viewBox="0 0 220 70"><rect width="220" height="70" rx="10" fill="#1d4f78"/><path d="M60 54 Q110 10 160 54 Z" fill="#c9b27a" stroke="#6a5328"/>
+          <path d="M110 18 V48" stroke="#fff" stroke-width="2.5"/><path d="M110 18 h22 l-6 6 6 6 h-22z" fill="#f2c65b"/><text x="176" y="30" fill="#f2c65b" font-size="14" font-weight="800">+2</text></svg>`,
+        dice: `<svg viewBox="0 0 220 70"><rect width="220" height="70" rx="10" fill="#14324d"/>${[6, 4, 2].map((v, i) => `<rect x="${14 + i * 34}" y="20" width="28" height="28" rx="6" fill="#c8352e"/><text x="${28 + i * 34}" y="40" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">${v}</text>`).join('')}
+          <text x="122" y="40" fill="#cfe0ef" font-size="12" font-weight="700">vs</text>${[5, 4].map((v, i) => `<rect x="${144 + i * 34}" y="20" width="28" height="28" rx="6" fill="#f4efe2"/><text x="${158 + i * 34}" y="40" text-anchor="middle" fill="#1b2430" font-size="15" font-weight="800">${v}</text>`).join('')}</svg>`,
+        lanes: `<svg viewBox="0 0 220 70"><rect width="220" height="70" rx="10" fill="#9cc8de"/><path d="M10 10 h70 v50 h-70z" fill="#e0bd45" stroke="#2f2518"/><path d="M140 10 h70 v50 h-70z" fill="#7ca85a" stroke="#2f2518"/>
+          <path d="M80 35 H140" stroke="#18222f" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="45" cy="35" r="10" fill="#1c1c1f"/><text x="45" y="39" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">5</text></svg>`,
+        continent: `<svg viewBox="0 0 220 70"><rect width="220" height="70" rx="10" fill="#9cc8de"/><path d="M30 12 h90 v46 h-90z" fill="#6c8fd3" stroke="#2f2518"/><path d="M30 12 h90 v46 h-90z" fill="#1c1c1f" opacity="0.35"/>
+          <rect x="132" y="22" width="62" height="26" rx="13" fill="#1c1c1f" stroke="#f2c65b" stroke-width="2"/><text x="163" y="40" text-anchor="middle" fill="#fff6d6" font-size="14" font-weight="800">★+5</text></svg>`,
+      };
+
+      const RULE_SECTIONS = {
+        basics: {
+          label: 'Basics',
+          cards: [
+            ['turn', 'Two phases a turn', 'In the Action phase your units move and attack. In the Build phase you spend materials at your shipyard. Press End Phase, then End Turn.'],
+            ['move', 'Moving', 'Tap a unit: highlighted squares show where it can go. On the world map, drag from your territory to another to move.'],
+            ['capture', 'Income', 'Islands you hold pay materials every turn. Docks store extra income on an island.'],
+          ],
+        },
+        combat: {
+          label: 'Combat',
+          cards: [
+            ['attack', 'Attacking', 'Tap an enemy in range. The card shows your dice, the chance to sink it and any return fire. Units in range can join the volley.'],
+            ['dice', 'Counterattacks', 'Most targets shoot back if they survive. Stealth units and some aircraft are immune. Hits land first on escorts sharing a square.'],
+          ],
+        },
+        world: {
+          label: 'World map',
+          cards: [
+            ['lanes', 'Armies and sea lanes', 'Troops move one territory at a time and must leave one behind. They cross water only on the dashed sea lanes, or aboard ships.'],
+            ['dice', 'Risk battles', 'Troop fights use Risk dice: up to 3 attack dice against 2 defence dice, highest pairs compared, ties to the defender. Raiders roll two dice and keep the best. Raiders die first, SEALs last.'],
+            ['continent', 'Continents', 'Hold a whole continent for its bonus Marines each turn. Teammates share a continent they hold together, split by how much each holds.'],
+            ['capture', 'Winning', 'Hold every territory, or destroy every enemy unit. Aircraft never hold ground: boots are needed to capture.'],
+          ],
+        },
+        modes: {
+          label: 'Modes',
+          cards: null,
+        },
+        units: {
+          label: 'Units',
+          cards: null,
+        },
+      };
+
+      const MODE_INFO = {
+        carrier_elimination: { name: 'Carrier Hunt', tag: 'Classic', text: 'Sink every enemy aircraft carrier to win.' },
+        capture_flag: { name: 'Capture the Flag', tag: 'Objective', text: 'Steal the enemy flag and carry it to your shipyard on a boat.' },
+        king_of_hill: { name: 'King of the Hill', tag: 'Score race', text: 'Hold the Hill island at the start of your turns to score.' },
+        smear_engineer: { name: 'Smear the Engineer', tag: 'Chaos', text: 'Carry the engineer flag on a lone ship to score each turn.' },
+        pirate_killer: { name: 'Pirate Killer', tag: 'Score race', text: 'A pirate spawns every turn. First to sink 10 wins.' },
+        zombie: { name: 'Zombie Fleet', tag: 'Survival', text: 'Infected fleets turn the ships they sink.' },
+        gauntlet: { name: 'The Gauntlet', tag: 'Co-op', text: 'Survive ten waves of enemies, alone or with a friend.' },
+        harbor_town: { name: 'Harbor Town', tag: 'Co-op', text: 'Take the harbor, then hold it through six rounds.' },
+      };
+
+      const MAP_INFO = {
+        random: { tag: 'Varied', art: 'random' },
+        arctic: { tag: 'Icebergs', art: 'arctic' },
+        strait: { tag: 'Choke point', art: 'strait' },
+        world_map: { tag: 'Risk rules', art: 'world' },
+        open_ocean: { tag: 'Pure naval', art: 'ocean' },
+        custom: { tag: 'Your design', art: 'custom' },
+      };
+
+      function getModePreviewSvg(kind) {
+        const sea = '<rect width="96" height="60" rx="8" fill="#1d4f78"/><path d="M0 48 Q12 44 24 48 T48 48 T72 48 T96 48" stroke="#5fa3cf" stroke-width="1.5" fill="none" opacity="0.6"/>';
+        const ship = (x, y, color = '#1c1c1f', w = 22) => `<path d="M${x} ${y} h${w} l-3 5 h${-w + 6} z" fill="${color}" stroke="#fff" stroke-width="0.8"/><rect x="${x + w / 2 - 3}" y="${y - 5}" width="6" height="5" fill="${color}"/>`;
+        const island = (x, y, r = 10, fill = '#c9b27a') => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.6}" fill="${fill}" stroke="#6a5328" stroke-width="0.8"/>`;
+        const arts = {
+          carrier_elimination: `${sea}${ship(18, 30, '#9aa6b4', 34)}<circle cx="35" cy="29" r="12" fill="none" stroke="#ff5a3c" stroke-width="2"/><path d="M35 13v8M35 37v8M19 29h8M43 29h8" stroke="#ff5a3c" stroke-width="2"/>${ship(62, 44)}`,
+          capture_flag: `${sea}${island(48, 34, 16)}<path d="M48 12v20" stroke="#fff" stroke-width="2"/><path d="M48 12h16l-4 5 4 5h-16z" fill="#c0302e"/>${ship(12, 50)}`,
+          king_of_hill: `${sea}${island(48, 36, 18, '#d9c27f')}<path d="M36 26l4-10 8 7 8-7 4 10z" fill="#f2c65b" stroke="#7a5a12"/>${ship(70, 50, '#9aa6b4')}`,
+          smear_engineer: `${sea}${ship(34, 34, '#1c1c1f', 26)}<path d="M47 12v16" stroke="#fff" stroke-width="2"/><path d="M47 12h14l-4 4 4 4h-14z" fill="#f2c65b"/>`,
+          pirate_killer: `${sea}${ship(30, 36, '#3b2414', 30)}<text x="45" y="24" text-anchor="middle" font-size="16">☠</text>`,
+          zombie: `${sea}${ship(14, 30, '#3c8f3a')}${ship(52, 40, '#3c8f3a')}<circle cx="70" cy="18" r="7" fill="#7cff6b" opacity="0.6"/>`,
+          gauntlet: `${sea}${[0, 1, 2].map((i) => `<path d="M${60 + i * 10} ${14 + i * 12}l-10 6 10 6" fill="none" stroke="#ff8a5c" stroke-width="2"/>`).join('')}${ship(10, 34)}`,
+          harbor_town: `${sea}<rect x="54" y="12" width="36" height="30" fill="#c9b27a"/>${[0, 1, 2].map((i) => `<path d="M${57 + i * 11} 26l5-7 5 7v10h-10z" fill="#b5523b"/>`).join('')}<rect x="44" y="36" width="12" height="4" fill="#6a5328"/>${ship(10, 40)}`,
+          random: `${sea}${island(20, 20, 8)}${island(60, 16, 10)}${island(40, 40, 9)}${island(78, 44, 7)}`,
+          arctic: `<rect width="96" height="60" rx="8" fill="#5d8fb3"/>${[[18, 18], [62, 14], [44, 40], [80, 42]].map(([x, y]) => `<path d="M${x - 8} ${y + 5}l5-10 6 3 5 7z" fill="#eef6fb" stroke="#9cc4dc"/>`).join('')}${island(30, 46, 7, '#e8eef2')}`,
+          strait: `${sea}<path d="M0 0h96v18 Q60 26 48 22 Q30 18 0 24z" fill="#c9b27a" stroke="#6a5328"/><path d="M0 60h96V40 Q60 34 48 38 Q30 42 0 36z" fill="#c9b27a" stroke="#6a5328"/>${ship(38, 30)}`,
+          world: `<rect width="96" height="60" rx="8" fill="#9cc8de"/><svg x="4" y="2" width="88" height="56" viewBox="0 0 ${WorldMap.GRID_SIZE} ${WorldMap.GRID_SIZE}" preserveAspectRatio="none"><path d="${WorldMap.COAST_PATH}" fill="#c9a85c" stroke="#2f2518" stroke-width="0.15"/></svg>`,
+          ocean: `${sea}<path d="M0 22 Q12 18 24 22 T48 22 T72 22 T96 22" stroke="#5fa3cf" stroke-width="1.5" fill="none" opacity="0.6"/>${ship(16, 30)}${ship(60, 20, '#9aa6b4')}`,
+          custom: `${sea}${Array.from({ length: 6 }, (_, c) => Array.from({ length: 4 }, (_, r) => `<rect x="${8 + c * 14}" y="${4 + r * 14}" width="12" height="12" fill="${(c + r * 3) % 5 === 0 ? '#c9b27a' : 'rgba(255,255,255,0.08)'}"/>`).join('')).join('')}<path d="M70 44l14-14 4 4-14 14h-4z" fill="#f2c65b" stroke="#7a5a12"/>`,
+        };
+        return `<svg class="pm-mode-art" viewBox="0 0 96 60" aria-hidden="true">${arts[kind] || sea}</svg>`;
+      }
+
+      function decorateModePicker() {
+        document.querySelectorAll('input[name="objective-mode"], input[name="board-layout-mode"]').forEach((input) => {
+          const label = input.closest('.layout-option');
+          if (!label || label.querySelector('.pm-mode-art')) return;
+          const isMap = input.name === 'board-layout-mode';
+          const info = isMap ? MAP_INFO[input.value] : MODE_INFO[input.value];
+          const kind = isMap ? info?.art : input.value;
+          label.classList.add('pm-mode-card');
+          label.insertAdjacentHTML('afterbegin', getModePreviewSvg(kind));
+          const strong = label.querySelector('.layout-option-copy strong');
+          if (strong && info?.tag) strong.insertAdjacentHTML('afterend', `<em class="pm-mode-tag">${info.tag}</em>`);
+          label.closest('.layout-option-list')?.classList.add('pm-mode-grid');
+        });
+        // Sub-choices (island density) sit under the cards rather than inside the grid.
+        document.querySelectorAll('.layout-option-list.pm-mode-grid').forEach((grid) => {
+          let anchor = grid;
+          Array.from(grid.children).filter((child) => child.classList.contains('layout-option-list')).forEach((sub) => {
+            sub.classList.add('pm-sub-options');
+            anchor.after(sub);
+            anchor = sub;
+          });
+        });
+      }
+      decorateModePicker();
+
+      function renderUnitGuide(filter = 'all') {
+        const rules = currentUnitRules || {};
+        const order = ['carrier', 'battleship', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
+        const kindOf = (type) => {
+          const rule = rules[type] || {};
+          if (rule.isStructure || ['dock', 'tower'].includes(type)) return 'structures';
+          if (rule.isAircraft) return 'aircraft';
+          if (['marine', 'marine_raider', 'seal'].includes(type)) return 'troops';
+          return 'ships';
+        };
+        const visible = order.filter((type) => rules[type] && (filter === 'all' || kindOf(type) === filter));
+        const maxOf = (key) => Math.max(1, ...order.map((type) => Number(rules[type]?.[key]) || 0));
+        const bar = (value, max) => `<span class="pm-bar"><i style="width:${Math.round((Math.min(value, max) / max) * 100)}%"></i></span>`;
+        const chips = ['all', 'ships', 'aircraft', 'troops', 'structures'].map((kind) => `<button type="button" data-unit-filter="${kind}" class="${kind === filter ? 'active' : ''}">${kind[0].toUpperCase()}${kind.slice(1)}</button>`).join('');
+        const cards = visible.map((type) => {
+          const rule = rules[type];
+          const attack = type === 'amphibious' ? (rule.landAttackDice || 0) : (rule.attackDice || 0);
+          const range = type === 'amphibious' ? (rule.landAttackRange || 0) : (rule.range || 0);
+          const special = (getUnitSpecialRuleTextSafe(type, rule).match(/^[^.]*\./) || [''])[0];
+          return `<article class="pm-unit-card">
+            <header><span class="pm-unit-icon" data-icon-type="${type}"></span><div><strong>${escapeHtml(UNIT_LABELS[type] || type)}</strong><small>${kindOf(type).replace(/s$/, '')} · ${rule.cost ?? 0} materials</small></div></header>
+            <dl>
+              <div><dt>Health</dt><dd>${bar(rule.hp || 0, 5)}<b>${rule.hp ?? 0}</b></dd></div>
+              <div><dt>Move</dt><dd>${bar(rule.move || 0, maxOf('move'))}<b>${rule.move ?? 0}</b></dd></div>
+              <div><dt>Range</dt><dd>${bar(range, maxOf('range'))}<b>${formatUnitRange(type, rule)}</b></dd></div>
+              <div><dt>Attack</dt><dd>${bar(attack, 4)}<b>${formatUnitAttack(type, rule)}</b></dd></div>
+            </dl>
+            ${special ? `<p>${escapeHtml(special)}</p>` : ''}
+          </article>`;
+        }).join('');
+        return `<div class="pm-unit-filters">${chips}</div><div class="pm-unit-grid">${cards || '<div class="empty-state">Unit stats load when you start a game.</div>'}</div>`;
+      }
+
+      function getUnitSpecialRuleTextSafe(type, rule) {
+        try {
+          return String(getUnitSpecialRuleText(type, rule) || '');
+        } catch (error) {
+          return '';
+        }
+      }
+
+      function renderRulesSection(sectionId) {
+        if (sectionId === 'units') return renderUnitGuide(rulesUnitFilter);
+        if (sectionId === 'modes') {
+          return `<div class="pm-rule-grid">${Object.entries(MODE_INFO).map(([id, info]) => `
+            <article class="pm-rule-card">${getModePreviewSvg(id)}<div><strong>${info.name} <em class="pm-mode-tag">${info.tag}</em></strong><p>${info.text}</p></div></article>`).join('')}</div>`;
+        }
+        const section = RULE_SECTIONS[sectionId] || RULE_SECTIONS.basics;
+        return `<div class="pm-rule-grid">${section.cards.map(([art, title, text]) => `
+          <article class="pm-rule-card"><div class="pm-rule-art">${RULE_ART[art] || ''}</div><div><strong>${title}</strong><p>${text}</p></div></article>`).join('')}</div>`;
+      }
+
+      let rulesSection = 'basics';
+      let rulesUnitFilter = 'all';
+      const rulesBody = rulesModal?.querySelector('.stack-picker-list');
+
+      function paintUnitIcons(root) {
+        root.querySelectorAll('[data-icon-type]').forEach((slot) => {
+          if (slot.firstChild) return;
+          slot.append(createUnitIcon({ type: slot.dataset.iconType, owner: 1, size: 'small', alt: '' }));
+        });
+      }
+
+      function renderPremiumRules() {
+        if (!rulesBody) return;
+        rulesBody.classList.add('pm-rules');
+        rulesBody.innerHTML = `<div class="pm-rule-tabs" role="tablist">${Object.entries(RULE_SECTIONS).map(([id, section]) => `<button type="button" role="tab" data-rule-tab="${id}" aria-selected="${id === rulesSection}" class="${id === rulesSection ? 'active' : ''}">${section.label}</button>`).join('')}</div>
+          <div class="pm-rule-body">${renderRulesSection(rulesSection)}</div>`;
+        paintUnitIcons(rulesBody);
+        const subtitle = rulesModal.querySelector('.modal-top .hint');
+        if (subtitle) subtitle.textContent = 'How to play, with pictures.';
+      }
+
+      async function openPremiumRules(section = rulesSection) {
+        rulesSection = section;
+        if (!currentUnitRules) {
+          try {
+            currentUnitRules = await fetchJson(withBasePath('/rules/units.json'));
+          } catch (error) {
+            /* the unit tab says stats load later */
+          }
+        }
+        renderPremiumRules();
+        rulesModal.classList.add('visible');
+        rulesModal.setAttribute('aria-hidden', 'false');
+      }
+
+      openRulesModal = function premiumOpenRulesModal() {
+        const world = currentGameState && WorldMap.isWorldState(currentGameState) && document.body.dataset.screen === 'game';
+        openPremiumRules(world && rulesSection === 'basics' ? 'world' : rulesSection);
+      };
+
+      rulesBody?.addEventListener('click', (event) => {
+        const tab = event.target instanceof Element ? event.target.closest('[data-rule-tab]') : null;
+        const filter = event.target instanceof Element ? event.target.closest('[data-unit-filter]') : null;
+        if (tab) {
+          rulesSection = tab.dataset.ruleTab;
+          renderPremiumRules();
+        } else if (filter) {
+          rulesUnitFilter = filter.dataset.unitFilter;
+          renderPremiumRules();
+        }
+      });
+      /* ================================================================
+       * Premium layer, part 5: progress. A per-game tracker, the end-of-game
+       * report, medals, the career profile and cosmetics you unlock by playing.
+       * ================================================================ */
+
+      /* ---------- Medals ---------- */
+      const MEDALS = [
+        { id: 'first_blood', icon: '🩸', name: 'First Blood', text: 'Destroy your first enemy unit.', xp: 25 },
+        { id: 'first_victory', icon: '🏆', name: 'First Victory', text: 'Win a battle.', xp: 50 },
+        { id: 'trainee', icon: '🎓', name: 'Graduate', text: 'Finish the guided first game.', xp: 25 },
+        { id: 'continental', icon: '🌍', name: 'Continental', text: 'Hold a whole continent on the world map.', xp: 40 },
+        { id: 'world_conqueror', icon: '👑', name: 'World Conqueror', text: 'Win on the world map.', xp: 120 },
+        { id: 'blitzkrieg', icon: '⚡', name: 'Blitzkrieg', text: 'Take 3 territories in one turn.', xp: 60 },
+        { id: 'hat_trick', icon: '🎯', name: 'Hat Trick', text: 'Destroy 3 enemy units in one turn.', xp: 60 },
+        { id: 'carrier_killer', icon: '⚓', name: 'Carrier Killer', text: 'Sink an enemy aircraft carrier.', xp: 50 },
+        { id: 'flawless', icon: '💎', name: 'Flawless', text: 'Win losing 2 units or fewer.', xp: 120 },
+        { id: 'lightning_war', icon: '⏱', name: 'Lightning War', text: 'Win in 12 turns or fewer.', xp: 80 },
+        { id: 'marathon', icon: '🏃', name: 'Marathon', text: 'Fight a battle 30 turns or longer.', xp: 50 },
+        { id: 'tactician', icon: '🧠', name: 'Tactician', text: 'Beat a Hard computer opponent.', xp: 150 },
+        { id: 'island_hopper', icon: '🏝', name: 'Island Hopper', text: 'Capture 5 islands or territories in one game.', xp: 60 },
+        { id: 'against_odds', icon: '🎲', name: 'Against the Odds', text: 'Win a Risk battle attacking a bigger army.', xp: 60 },
+        { id: 'team_player', icon: '🤝', name: 'Team Player', text: 'Win a team game.', xp: 60 },
+        { id: 'ace', icon: '✈', name: 'Ace', text: 'One unit destroys 6 enemies.', xp: 80 },
+        { id: 'veteran', icon: '🎖', name: 'Veteran', text: 'Play 10 games.', xp: 100 },
+        { id: 'centurion', icon: '💯', name: 'Centurion', text: '100 career kills.', xp: 200 },
+      ];
+
+      function hasMedal(id) {
+        return Boolean(premiumProfile.medals[id]);
+      }
+
+      const medalToast = document.createElement('div');
+      medalToast.className = 'pm-medal-toast hidden';
+      document.body.append(medalToast);
+      const medalToastQueue = [];
+      let medalToastBusy = false;
+
+      function showNextMedalToast() {
+        const medal = medalToastQueue.shift();
+        if (!medal) {
+          medalToastBusy = false;
+          return;
+        }
+        medalToastBusy = true;
+        medalToast.innerHTML = `<span class="pm-medal-icon">${medal.icon}</span><span><small>Medal earned</small><strong>${escapeHtml(medal.name)}</strong><em>${escapeHtml(medal.text)}</em></span>`;
+        medalToast.classList.remove('hidden', 'out');
+        pulseElement(medalToast, 'pm-medal-in', 600);
+        window.setTimeout(() => medalToast.classList.add('out'), 2800);
+        window.setTimeout(() => {
+          medalToast.classList.add('hidden');
+          showNextMedalToast();
+        }, 3200);
+      }
+
+      /** Awards a medal once; returns true if it was new. */
+      let medalsSilent = false;
+      function awardMedal(id, silent = medalsSilent) {
+        if (hasMedal(id)) return false;
+        const medal = MEDALS.find((entry) => entry.id === id);
+        if (!medal) return false;
+        premiumProfile.medals[id] = Date.now();
+        premiumProfile.xp += medal.xp;
+        saveProfile();
+        if (gameTrack) gameTrack.newMedals.push(id);
+        if (!premiumQuiet && !silent) {
+          medalToastQueue.push(medal);
+          if (!medalToastBusy) showNextMedalToast();
+        }
+        return true;
+      }
+
+      /* ---------- Cosmetics ---------- */
+      const COSMETICS = {
+        theme: [
+          { id: 'classic', name: 'Classic', unlock: null },
+          { id: 'arctic', name: 'Arctic Dawn', unlock: { level: 2 } },
+          { id: 'midnight', name: 'Midnight Watch', unlock: { level: 3 } },
+          { id: 'parchment', name: 'Old Chart', unlock: { level: 5 } },
+          { id: 'sunset', name: 'Red Sunset', unlock: { medal: 'tactician' } },
+          { id: 'steel', name: 'Gunmetal', unlock: { medal: 'veteran' } },
+        ],
+        flag: Object.entries(PREMIUM_FLAGS).map(([id, flag]) => ({
+          id,
+          name: `${flag.glyph} ${flag.label}`,
+          unlock: {
+            anchor: null, star: { medal: 'first_victory' }, trident: { level: 2 }, eagle: { medal: 'world_conqueror' },
+            skull: { medal: 'carrier_killer' }, crown: { medal: 'tactician' }, lightning: { medal: 'blitzkrieg' }, dragon: { level: 8 },
+          }[id],
+        })),
+        skin: [
+          { id: 'standard', name: 'Standard issue', unlock: null },
+          { id: 'gold', name: 'Gold trim', unlock: { level: 4 } },
+          { id: 'neon', name: 'Neon glow', unlock: { medal: 'hat_trick' } },
+          { id: 'ghost', name: 'Ghost grey', unlock: { medal: 'flawless' } },
+        ],
+      };
+
+      function isCosmeticUnlocked(item) {
+        if (!item.unlock) return true;
+        if (item.unlock.level) return getProfileLevel().level >= item.unlock.level;
+        if (item.unlock.medal) return hasMedal(item.unlock.medal);
+        return false;
+      }
+
+      function describeUnlock(item) {
+        if (!item.unlock) return '';
+        if (item.unlock.level) return `Reach level ${item.unlock.level}`;
+        const medal = MEDALS.find((entry) => entry.id === item.unlock.medal);
+        return medal ? `Earn ${medal.name}` : '';
+      }
+
+      /* ---------- Per-game tracker ---------- */
+      let gameTrack = null;
+
+      function getStrengthValue(state, player) {
+        if (WorldMap.isWorldState(state)) {
+          return (state.islands || []).filter((island) => island.territoryId && island.owner === player).length;
+        }
+        // Fleet strength: what the surviving fleet would cost to build.
+        return state.units
+          .filter((unit) => unit.owner === player && !['mine', 'iceberg', 'flag_bridge'].includes(unit.type))
+          .reduce((sum, unit) => sum + (currentUnitRules?.[unit.type]?.cost || 1), 0);
+      }
+
+      function startGameTrack(state) {
+        const players = getPlayerNumbersFromState(state);
+        gameTrack = {
+          key: currentRoomId,
+          startedAt: Date.now(),
+          world: WorldMap.isWorldState(state),
+          players,
+          history: [],
+          kills: Object.fromEntries(players.map((p) => [p, 0])),
+          losses: Object.fromEntries(players.map((p) => [p, 0])),
+          captures: Object.fromEntries(players.map((p) => [p, 0])),
+          turnKills: {},
+          turnCaptures: {},
+          units: {},
+          biggest: null,
+          newMedals: [],
+          finished: false,
+          cpuHard: localCpuDifficulty === 'hard' && isLocalMode() && localCpuPlayerNumbers.length > 0,
+        };
+        recordStrength(state);
+      }
+
+      function recordStrength(state) {
+        if (!gameTrack) return;
+        const turn = state.turn || 1;
+        const last = gameTrack.history[gameTrack.history.length - 1];
+        const values = Object.fromEntries(gameTrack.players.map((p) => [p, getStrengthValue(state, p)]));
+        if (last && last.turn === turn) last.values = values;
+        else gameTrack.history.push({ turn, values });
+      }
+
+      function noteUnitCredit(unit) {
+        if (!unit || !unit.kills) return;
+        const entry = gameTrack.units[unit.id];
+        if (!entry || unit.kills > entry.kills) {
+          gameTrack.units[unit.id] = { kills: unit.kills, type: unit.type, owner: unit.owner, name: unit.name || null };
+        }
+      }
+
+      onPremiumStateChange((before, after) => {
+        if (!after) return;
+        const fresh = !gameTrack || gameTrack.key !== currentRoomId || (before && before.turn > after.turn) || (gameTrack.finished && !after.winner);
+        if (fresh) startGameTrack(after);
+        if (!before || fresh) return;
+        // Medals won by the final blow are shown on the end-of-game report instead of as toasts.
+        medalsSilent = Boolean(after.winner);
+        try {
+          trackStateChange(before, after);
+        } finally {
+          medalsSilent = false;
+        }
+      });
+
+      function trackStateChange(before, after) {
+        const viewers = getViewerPlayers(after);
+        const actor = before.activePlayer;
+        const turnKey = `${after.turn}:${actor}`;
+        const afterIds = new Set(after.units.map((unit) => unit.id));
+        let viewerKillsNow = 0;
+        let destroyedNow = 0;
+        before.units.forEach((unit) => {
+          if (afterIds.has(unit.id) || ['mine', 'iceberg', 'flag_bridge'].includes(unit.type)) return;
+          if (unit.owner in gameTrack.losses) gameTrack.losses[unit.owner] += 1;
+          const killer = areOwnersAllied(before, actor, unit.owner) ? null : actor;
+          if (killer && killer in gameTrack.kills) gameTrack.kills[killer] += 1;
+          destroyedNow += 1;
+          if (killer && viewers.includes(killer)) {
+            viewerKillsNow += 1;
+            gameTrack.turnKills[turnKey] = (gameTrack.turnKills[turnKey] || 0) + 1;
+            if (unit.type === 'carrier') awardMedal('carrier_killer');
+          }
+        });
+        after.units.forEach(noteUnitCredit);
+        if (viewerKillsNow) {
+          awardMedal('first_blood');
+          if ((gameTrack.turnKills[turnKey] || 0) >= 3) awardMedal('hat_trick');
+        }
+        if (after.units.some((unit) => viewers.includes(unit.owner) && (unit.kills || 0) >= 6)) awardMedal('ace');
+        // Captures
+        (after.islands || []).forEach((island, index) => {
+          const was = before.islands?.[index];
+          if (!was || !island.owner || was.owner === island.owner) return;
+          if (island.owner in gameTrack.captures) gameTrack.captures[island.owner] += 1;
+          if (viewers.includes(island.owner)) gameTrack.turnCaptures[turnKey] = (gameTrack.turnCaptures[turnKey] || 0) + 1;
+        });
+        if ((gameTrack.turnCaptures[turnKey] || 0) >= 3 && gameTrack.world) awardMedal('blitzkrieg');
+        if (viewers.reduce((sum, p) => sum + (gameTrack.captures[p] || 0), 0) >= 5) awardMedal('island_hopper');
+        if (gameTrack.world && WorldMap.getContinentBonus) {
+          if (viewers.some((p) => WorldMap.getContinentBonus(after, p).continents.length > 0)) awardMedal('continental');
+        }
+        // Biggest battle
+        const battle = after.lastRiskBattle;
+        if (battle && battle.seq !== before.lastRiskBattle?.seq) {
+          const size = (battle.attackLost || 0) + (battle.defendLost || 0);
+          const name = after.islands.find((island) => island.territoryId === battle.to)?.territoryName || 'a territory';
+          if (!gameTrack.biggest || size > gameTrack.biggest.size) {
+            gameTrack.biggest = { size, text: `${getSeatName(battle.attacker)} ${battle.won ? 'took' : 'attacked'} ${name}: ${battle.attackLost} lost, ${battle.defendLost} destroyed in ${battle.rounds.length} round${battle.rounds.length === 1 ? '' : 's'}` };
+          }
+          if (battle.won && viewers.includes(battle.attacker)) {
+            const defenders = before.units.filter((unit) => WorldMap.isFootTroop(unit) && WorldMap.isTroopOnLand(unit, before) && WorldMap.getTerritoryAt(before, unit.row, unit.col) === battle.to).length;
+            const attackers = battle.from && battle.from !== 'sea'
+              ? before.units.filter((unit) => WorldMap.isFootTroop(unit) && unit.owner === battle.attacker && WorldMap.isTroopOnLand(unit, before) && WorldMap.getTerritoryAt(before, unit.row, unit.col) === battle.from).length
+              : 0;
+            if (attackers && defenders > attackers) awardMedal('against_odds');
+            gameTrack.battlesWon = (gameTrack.battlesWon || 0) + 1;
+          }
+        } else if (destroyedNow >= 2 && (!gameTrack.biggest || destroyedNow > gameTrack.biggest.size)) {
+          gameTrack.biggest = { size: destroyedNow, text: `${getSeatName(actor)} destroyed ${destroyedNow} units in one strike on turn ${after.turn}` };
+        }
+        if (before.turn !== after.turn || before.activePlayer !== after.activePlayer || after.winner) recordStrength(after);
+        if (after.winner && !gameTrack.finished) {
+          gameTrack.finished = true;
+          window.setTimeout(() => finishGameTrack(after), 1400);
+        }
+      }
+
+      /* ---------- End of game ---------- */
+      function didViewerSideWin(state) {
+        return getViewerPlayers(state).some((player) => state.winner === player || areOwnersAllied(state, state.winner, player));
+      }
+
+      function finishGameTrack(state) {
+        const track = gameTrack;
+        if (!track) return;
+        const viewers = getViewerPlayers(state);
+        const opponents = track.players.filter((p) => !viewers.includes(p));
+        const counts = viewers.length > 0 && opponents.length > 0;
+        const won = didViewerSideWin(state);
+        const turns = state.turn || 1;
+        const xpBefore = premiumProfile.xp;
+        const levelBefore = getProfileLevel().level;
+        if (counts) {
+          const kills = viewers.reduce((sum, p) => sum + (track.kills[p] || 0), 0);
+          const losses = viewers.reduce((sum, p) => sum + (track.losses[p] || 0), 0);
+          const captures = viewers.reduce((sum, p) => sum + (track.captures[p] || 0), 0);
+          premiumProfile.games += 1;
+          premiumProfile.wins += won ? 1 : 0;
+          premiumProfile.losses += won ? 0 : 1;
+          premiumProfile.kills += kills;
+          premiumProfile.losses_units += losses;
+          premiumProfile.captures += captures;
+          premiumProfile.battlesWon += track.battlesWon || 0;
+          premiumProfile.turnsPlayed += turns;
+          premiumProfile.longestGame = Math.max(premiumProfile.longestGame || 0, turns);
+          if (won) premiumProfile.fastestWin = premiumProfile.fastestWin ? Math.min(premiumProfile.fastestWin, turns) : turns;
+          Object.values(track.units).filter((unit) => viewers.includes(unit.owner)).forEach((unit) => {
+            premiumProfile.unitKills[unit.type] = (premiumProfile.unitKills[unit.type] || 0) + unit.kills;
+          });
+          premiumProfile.xp += 50 + (won ? 100 : 0) + (kills * 5) + (captures * 10);
+          premiumProfile.recordedGames.push({
+            at: Date.now(), won, turns, kills, losses,
+            mode: track.world ? 'World map' : (MODE_INFO[state.objectiveMode]?.name || 'Battle'),
+            opponent: opponents.map((p) => getSeatName(p)).join(', '),
+          });
+          saveProfile();
+          if (won) awardMedal('first_victory', true);
+          if (won && track.world) awardMedal('world_conqueror', true);
+          if (won && losses <= 2) awardMedal('flawless', true);
+          if (won && turns <= 12) awardMedal('lightning_war', true);
+          if (turns >= 30) awardMedal('marathon', true);
+          if (won && track.cpuHard) awardMedal('tactician', true);
+          if (won && viewers.some((p) => getTeamMembersForOwner(state, p).length > 1)) awardMedal('team_player', true);
+          if (premiumProfile.games >= 10) awardMedal('veteran', true);
+          if (premiumProfile.kills >= 100) awardMedal('centurion', true);
+        }
+        if (getScenarioProgress().has('tutorial')) awardMedal('trainee', true);
+        showEndOfGameReport(state, track, { counts, won, xpGained: premiumProfile.xp - xpBefore, levelBefore });
+      }
+
+      function renderStrengthChart(track) {
+        const points = track.history;
+        if (points.length < 2) return '<div class="pm-chart-empty">The battle was too short to chart.</div>';
+        const width = 320;
+        const height = 140;
+        const pad = { left: 28, right: 10, top: 10, bottom: 22 };
+        const maxValue = Math.max(1, ...points.flatMap((point) => Object.values(point.values)));
+        const minTurn = points[0].turn;
+        const maxTurn = Math.max(minTurn + 1, points[points.length - 1].turn);
+        const x = (turn) => pad.left + ((turn - minTurn) / (maxTurn - minTurn)) * (width - pad.left - pad.right);
+        const y = (value) => pad.top + (1 - value / maxValue) * (height - pad.top - pad.bottom);
+        const lines = track.players.map((player) => {
+          const d = points.map((point, index) => `${index ? 'L' : 'M'}${x(point.turn).toFixed(1)} ${y(point.values[player] || 0).toFixed(1)}`).join('');
+          const light = getTeamClass(player) === 'team-grey';
+          return `<path d="${d}" fill="none" stroke="${getSeatColor(player)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${light ? 'stroke-dasharray="7 4"' : ''}/>`;
+        }).join('');
+        const ticks = [0, Math.round(maxValue / 2), maxValue].map((value) => `<text x="${pad.left - 6}" y="${y(value) + 4}" text-anchor="end">${value}</text><line x1="${pad.left}" x2="${width - pad.right}" y1="${y(value)}" y2="${y(value)}"/>`).join('');
+        return `<svg class="pm-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${track.world ? 'Territories' : 'Fleet strength'} by turn">
+          <g class="pm-chart-grid">${ticks}</g>${lines}
+          <text class="pm-chart-axis" x="${pad.left}" y="${height - 4}">Turn ${minTurn}</text><text class="pm-chart-axis" x="${width - pad.right}" y="${height - 4}" text-anchor="end">Turn ${maxTurn}</text></svg>
+          <div class="pm-chart-legend">${track.players.map((player) => `<span><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}</span>`).join('')}</div>`;
+      }
+
+      const endReport = document.createElement('div');
+      endReport.className = 'modal-shell pm-end-report';
+      endReport.setAttribute('aria-hidden', 'true');
+      document.body.append(endReport);
+
+      function showEndOfGameReport(state, track, outcome) {
+        if (document.body.dataset.screen !== 'game' || premiumQuiet) return;
+        const mvp = Object.values(track.units).sort((a, b) => b.kills - a.kills)[0];
+        const level = getProfileLevel();
+        const headline = outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`;
+        const minutes = Math.max(1, Math.round((Date.now() - track.startedAt) / 60000));
+        const medals = track.newMedals.map((id) => MEDALS.find((medal) => medal.id === id)).filter(Boolean);
+        endReport.innerHTML = `
+          <div class="modal-card pm-end-card ${outcome.counts ? (outcome.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
+            <div class="pm-end-hero">
+              <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turns · ${minutes} min</small>
+              <h2 id="pm-end-title">${escapeHtml(headline)}</h2>
+            </div>
+            <section><h3>${track.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(track)}</section>
+            <section class="pm-end-highlights">
+              <div><small>MVP</small><strong>${mvp ? `${escapeHtml(mvp.name || UNIT_LABELS[mvp.type] || mvp.type)}` : '—'}</strong><em>${mvp ? `${escapeHtml(getSeatName(mvp.owner))} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}` : 'No unit scored a kill'}</em></div>
+              <div><small>Biggest battle</small><strong>${track.biggest ? `${track.biggest.size} units` : '—'}</strong><em>${track.biggest ? escapeHtml(track.biggest.text) : 'No large clashes'}</em></div>
+            </section>
+            <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
+              ${track.players.map((player) => `<tr><td><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}${state.winner && areOwnersAllied(state, state.winner, player) ? ' 🏆' : ''}</td><td>${track.kills[player] || 0}</td><td>${track.losses[player] || 0}</td><td>${track.captures[player] || 0}</td></tr>`).join('')}
+            </tbody></table></section>
+            ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
+            ${outcome.counts ? `<section class="pm-end-xp"><div><strong>+${outcome.xpGained} XP</strong><span>${escapeHtml(level.rank)} · Level ${level.level}${level.level > outcome.levelBefore ? ' · Promoted!' : ''}</span></div><span class="pm-bar big"><i style="width:${Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100)}%"></i></span></section>` : ''}
+            <div class="pm-end-actions">
+              <button type="button" data-end="again">Play again</button>
+              <button type="button" class="secondary-button" data-end="board">View board</button>
+              <button type="button" class="secondary-button" data-end="lobby">Lobby</button>
+            </div>
+          </div>`;
+        endReport.classList.add('visible');
+        endReport.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeEndReport() {
+        endReport.classList.remove('visible');
+        endReport.setAttribute('aria-hidden', 'true');
+      }
+
+      endReport.addEventListener('click', (event) => {
+        if (event.target === endReport) {
+          closeEndReport();
+          return;
+        }
+        const button = event.target instanceof Element ? event.target.closest('button[data-end]') : null;
+        if (!button) return;
+        closeEndReport();
+        if (button.dataset.end === 'again') winnerRematchButton?.click();
+        else if (button.dataset.end === 'lobby') document.getElementById('winner-return-button')?.click();
+      });
+
+      /* ---------- Profile ---------- */
+      const profileModal = document.createElement('div');
+      profileModal.className = 'modal-shell pm-profile';
+      profileModal.setAttribute('aria-hidden', 'true');
+      document.body.append(profileModal);
+      let profileTab = 'career';
+
+      function getFavoriteUnit() {
+        const entries = Object.entries(premiumProfile.unitKills).filter(([, kills]) => kills > 0).sort((a, b) => b[1] - a[1]);
+        return entries[0] ? `${UNIT_LABELS[entries[0][0]] || entries[0][0]} (${entries[0][1]} kills)` : '—';
+      }
+
+      function renderProfile() {
+        const level = getProfileLevel();
+        const progress = Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100);
+        const winRate = premiumProfile.games ? Math.round((premiumProfile.wins / premiumProfile.games) * 100) : 0;
+        const stats = [
+          ['Battles', premiumProfile.games], ['Wins', premiumProfile.wins], ['Win rate', `${winRate}%`],
+          ['Kills', premiumProfile.kills], ['Captures', premiumProfile.captures], ['Risk battles won', premiumProfile.battlesWon],
+          ['Longest battle', premiumProfile.longestGame ? `${premiumProfile.longestGame} turns` : '—'],
+          ['Fastest win', premiumProfile.fastestWin ? `${premiumProfile.fastestWin} turns` : '—'],
+          ['Favourite unit', getFavoriteUnit()],
+        ];
+        const earned = MEDALS.filter((medal) => hasMedal(medal.id)).length;
+        const tabBody = {
+          career: `<div class="pm-stat-grid">${stats.map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+            <h3>Recent battles</h3>${premiumProfile.recordedGames.length ? `<ul class="pm-recent">${premiumProfile.recordedGames.slice(-8).reverse().map((game) => `<li class="${game.won ? 'won' : 'lost'}"><b>${game.won ? 'Won' : 'Lost'}</b><span>${escapeHtml(game.mode)} vs ${escapeHtml(game.opponent || '—')}</span><em>${game.turns} turns · ${game.kills} kills</em></li>`).join('')}</ul>` : '<div class="empty-state">Finish a battle to see it here.</div>'}`,
+          medals: `<p class="hint">${earned} of ${MEDALS.length} earned</p><div class="pm-medal-grid">${MEDALS.map((medal) => `<div class="pm-medal ${hasMedal(medal.id) ? 'earned' : 'locked'}"><b>${medal.icon}</b><strong>${escapeHtml(medal.name)}</strong><small>${escapeHtml(medal.text)}</small><em>+${medal.xp} XP</em></div>`).join('')}</div>`,
+          style: Object.entries(COSMETICS).map(([slot, items]) => `<h3>${{ theme: 'Board theme', flag: 'Capture flag', skin: 'Fleet finish' }[slot]}</h3>
+            <div class="pm-cosmetic-row">${items.map((item) => {
+              const unlocked = isCosmeticUnlocked(item);
+              const chosen = premiumPrefs[slot] === item.id;
+              return `<button type="button" class="pm-cosmetic ${chosen ? 'chosen' : ''}" data-cosmetic-slot="${slot}" data-cosmetic-id="${item.id}" ${unlocked ? '' : 'disabled'}>
+                <span class="pm-swatch pm-swatch-${slot}-${item.id}">${slot === 'flag' ? escapeHtml(PREMIUM_FLAGS[item.id]?.glyph || '') : ''}</span><strong>${escapeHtml(item.name)}</strong><small>${unlocked ? (chosen ? 'Equipped' : 'Tap to use') : `🔒 ${escapeHtml(describeUnlock(item))}`}</small></button>`;
+            }).join('')}</div>`).join(''),
+        }[profileTab];
+        profileModal.innerHTML = `
+          <div class="modal-card pm-profile-card" role="dialog" aria-modal="true" aria-labelledby="pm-profile-title">
+            <div class="modal-top">
+              <div class="pm-profile-id">
+                <span class="pm-rank-badge">${level.level}</span>
+                <div><h2 id="pm-profile-title"><input class="pm-callsign" value="${escapeHtml(getProfileCallsign())}" maxlength="20" aria-label="Callsign"/></h2>
+                <p class="hint">${escapeHtml(level.rank)} · ${premiumProfile.xp} XP</p></div>
+              </div>
+              <button type="button" class="secondary-button" data-profile-close>Close</button>
+            </div>
+            <div class="pm-xp"><span class="pm-bar big"><i style="width:${progress}%"></i></span><small>${level.next - premiumProfile.xp} XP to level ${level.level + 1}</small></div>
+            <div class="pm-rule-tabs" role="tablist">${['career', 'medals', 'style'].map((tab) => `<button type="button" data-profile-tab="${tab}" class="${tab === profileTab ? 'active' : ''}">${{ career: 'Career', medals: 'Medals', style: 'Cosmetics' }[tab]}</button>`).join('')}</div>
+            <div class="pm-profile-body">${tabBody}</div>
+          </div>`;
+      }
+
+      function openProfile(tab = profileTab) {
+        profileTab = tab;
+        renderProfile();
+        profileModal.classList.add('visible');
+        profileModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeProfile() {
+        profileModal.classList.remove('visible');
+        profileModal.setAttribute('aria-hidden', 'true');
+        syncProfileButtons();
+      }
+
+      profileModal.addEventListener('click', (event) => {
+        if (event.target === profileModal) {
+          closeProfile();
+          return;
+        }
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        if (target.closest('[data-profile-close]')) closeProfile();
+        const tab = target.closest('[data-profile-tab]');
+        if (tab) {
+          profileTab = tab.dataset.profileTab;
+          renderProfile();
+        }
+        const cosmetic = target.closest('[data-cosmetic-slot]');
+        if (cosmetic && !cosmetic.disabled) {
+          setPremiumPref(cosmetic.dataset.cosmeticSlot, cosmetic.dataset.cosmeticId);
+          renderProfile();
+          if (currentGameState && document.body.dataset.screen === 'game') renderGame(currentGameState);
+        }
+      });
+      profileModal.addEventListener('change', (event) => {
+        const input = event.target instanceof HTMLInputElement && event.target.classList.contains('pm-callsign') ? event.target : null;
+        if (!input) return;
+        premiumProfile.callsign = input.value.trim().slice(0, 20);
+        saveProfile();
+        syncProfileButtons();
+      });
+
+      /* Profile buttons: in the lobby next to Training, and in the in-game Settings sheet. */
+      const lobbyButtonRow = document.querySelector('#lobby-screen .button-row');
+      const lobbyProfileButton = document.createElement('button');
+      lobbyProfileButton.type = 'button';
+      lobbyProfileButton.className = 'secondary-button pm-profile-button';
+      lobbyButtonRow?.prepend(lobbyProfileButton);
+      lobbyProfileButton.addEventListener('click', () => openProfile('career'));
+      const settingsProfileButton = document.createElement('button');
+      settingsProfileButton.type = 'button';
+      settingsProfileButton.className = 'secondary-button pm-settings-profile';
+      settingsProfileButton.textContent = 'Profile, medals & cosmetics';
+      document.getElementById('settings-logout-button')?.after(settingsProfileButton);
+      settingsProfileButton.addEventListener('click', () => {
+        closeSettingsModal();
+        openProfile('career');
+      });
+
+      function syncProfileButtons() {
+        const level = getProfileLevel();
+        lobbyProfileButton.innerHTML = `<span class="pm-rank-badge small">${level.level}</span><span><strong>${escapeHtml(getProfileCallsign())}</strong><small>${escapeHtml(level.rank)} · ${MEDALS.filter((medal) => hasMedal(medal.id)).length} medals</small></span>`;
+      }
+      syncProfileButtons();
+      new MutationObserver(() => {
+        if (document.body.dataset.screen === 'lobby') syncProfileButtons();
+        applyPremiumCosmetics();
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+      onPremiumRender(() => {
+        const team = currentGameState ? getTeamClass(getViewerSeat(currentGameState)) : '';
+        if (document.body.dataset.myTeam !== team) document.body.dataset.myTeam = team;
+      });
     </script>
     <script>
       /* v2: turn callout. Watches the bank cards and announces whose fleet is acting. */

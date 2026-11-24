@@ -1,0 +1,494 @@
+/* ================================================================
+ * Premium layer, part 5: progress. A per-game tracker, the end-of-game
+ * report, medals, the career profile and cosmetics you unlock by playing.
+ * ================================================================ */
+
+/* ---------- Medals ---------- */
+const MEDALS = [
+  { id: 'first_blood', icon: '🩸', name: 'First Blood', text: 'Destroy your first enemy unit.', xp: 25 },
+  { id: 'first_victory', icon: '🏆', name: 'First Victory', text: 'Win a battle.', xp: 50 },
+  { id: 'trainee', icon: '🎓', name: 'Graduate', text: 'Finish the guided first game.', xp: 25 },
+  { id: 'continental', icon: '🌍', name: 'Continental', text: 'Hold a whole continent on the world map.', xp: 40 },
+  { id: 'world_conqueror', icon: '👑', name: 'World Conqueror', text: 'Win on the world map.', xp: 120 },
+  { id: 'blitzkrieg', icon: '⚡', name: 'Blitzkrieg', text: 'Take 3 territories in one turn.', xp: 60 },
+  { id: 'hat_trick', icon: '🎯', name: 'Hat Trick', text: 'Destroy 3 enemy units in one turn.', xp: 60 },
+  { id: 'carrier_killer', icon: '⚓', name: 'Carrier Killer', text: 'Sink an enemy aircraft carrier.', xp: 50 },
+  { id: 'flawless', icon: '💎', name: 'Flawless', text: 'Win losing 2 units or fewer.', xp: 120 },
+  { id: 'lightning_war', icon: '⏱', name: 'Lightning War', text: 'Win in 12 turns or fewer.', xp: 80 },
+  { id: 'marathon', icon: '🏃', name: 'Marathon', text: 'Fight a battle 30 turns or longer.', xp: 50 },
+  { id: 'tactician', icon: '🧠', name: 'Tactician', text: 'Beat a Hard computer opponent.', xp: 150 },
+  { id: 'island_hopper', icon: '🏝', name: 'Island Hopper', text: 'Capture 5 islands or territories in one game.', xp: 60 },
+  { id: 'against_odds', icon: '🎲', name: 'Against the Odds', text: 'Win a Risk battle attacking a bigger army.', xp: 60 },
+  { id: 'team_player', icon: '🤝', name: 'Team Player', text: 'Win a team game.', xp: 60 },
+  { id: 'ace', icon: '✈', name: 'Ace', text: 'One unit destroys 6 enemies.', xp: 80 },
+  { id: 'veteran', icon: '🎖', name: 'Veteran', text: 'Play 10 games.', xp: 100 },
+  { id: 'centurion', icon: '💯', name: 'Centurion', text: '100 career kills.', xp: 200 },
+];
+
+function hasMedal(id) {
+  return Boolean(premiumProfile.medals[id]);
+}
+
+const medalToast = document.createElement('div');
+medalToast.className = 'pm-medal-toast hidden';
+document.body.append(medalToast);
+const medalToastQueue = [];
+let medalToastBusy = false;
+
+function showNextMedalToast() {
+  const medal = medalToastQueue.shift();
+  if (!medal) {
+    medalToastBusy = false;
+    return;
+  }
+  medalToastBusy = true;
+  medalToast.innerHTML = `<span class="pm-medal-icon">${medal.icon}</span><span><small>Medal earned</small><strong>${escapeHtml(medal.name)}</strong><em>${escapeHtml(medal.text)}</em></span>`;
+  medalToast.classList.remove('hidden', 'out');
+  pulseElement(medalToast, 'pm-medal-in', 600);
+  window.setTimeout(() => medalToast.classList.add('out'), 2800);
+  window.setTimeout(() => {
+    medalToast.classList.add('hidden');
+    showNextMedalToast();
+  }, 3200);
+}
+
+/** Awards a medal once; returns true if it was new. */
+let medalsSilent = false;
+function awardMedal(id, silent = medalsSilent) {
+  if (hasMedal(id)) return false;
+  const medal = MEDALS.find((entry) => entry.id === id);
+  if (!medal) return false;
+  premiumProfile.medals[id] = Date.now();
+  premiumProfile.xp += medal.xp;
+  saveProfile();
+  if (gameTrack) gameTrack.newMedals.push(id);
+  if (!premiumQuiet && !silent) {
+    medalToastQueue.push(medal);
+    if (!medalToastBusy) showNextMedalToast();
+  }
+  return true;
+}
+
+/* ---------- Cosmetics ---------- */
+const COSMETICS = {
+  theme: [
+    { id: 'classic', name: 'Classic', unlock: null },
+    { id: 'arctic', name: 'Arctic Dawn', unlock: { level: 2 } },
+    { id: 'midnight', name: 'Midnight Watch', unlock: { level: 3 } },
+    { id: 'parchment', name: 'Old Chart', unlock: { level: 5 } },
+    { id: 'sunset', name: 'Red Sunset', unlock: { medal: 'tactician' } },
+    { id: 'steel', name: 'Gunmetal', unlock: { medal: 'veteran' } },
+  ],
+  flag: Object.entries(PREMIUM_FLAGS).map(([id, flag]) => ({
+    id,
+    name: `${flag.glyph} ${flag.label}`,
+    unlock: {
+      anchor: null, star: { medal: 'first_victory' }, trident: { level: 2 }, eagle: { medal: 'world_conqueror' },
+      skull: { medal: 'carrier_killer' }, crown: { medal: 'tactician' }, lightning: { medal: 'blitzkrieg' }, dragon: { level: 8 },
+    }[id],
+  })),
+  skin: [
+    { id: 'standard', name: 'Standard issue', unlock: null },
+    { id: 'gold', name: 'Gold trim', unlock: { level: 4 } },
+    { id: 'neon', name: 'Neon glow', unlock: { medal: 'hat_trick' } },
+    { id: 'ghost', name: 'Ghost grey', unlock: { medal: 'flawless' } },
+  ],
+};
+
+function isCosmeticUnlocked(item) {
+  if (!item.unlock) return true;
+  if (item.unlock.level) return getProfileLevel().level >= item.unlock.level;
+  if (item.unlock.medal) return hasMedal(item.unlock.medal);
+  return false;
+}
+
+function describeUnlock(item) {
+  if (!item.unlock) return '';
+  if (item.unlock.level) return `Reach level ${item.unlock.level}`;
+  const medal = MEDALS.find((entry) => entry.id === item.unlock.medal);
+  return medal ? `Earn ${medal.name}` : '';
+}
+
+/* ---------- Per-game tracker ---------- */
+let gameTrack = null;
+
+function getStrengthValue(state, player) {
+  if (WorldMap.isWorldState(state)) {
+    return (state.islands || []).filter((island) => island.territoryId && island.owner === player).length;
+  }
+  // Fleet strength: what the surviving fleet would cost to build.
+  return state.units
+    .filter((unit) => unit.owner === player && !['mine', 'iceberg', 'flag_bridge'].includes(unit.type))
+    .reduce((sum, unit) => sum + (currentUnitRules?.[unit.type]?.cost || 1), 0);
+}
+
+function startGameTrack(state) {
+  const players = getPlayerNumbersFromState(state);
+  gameTrack = {
+    key: currentRoomId,
+    startedAt: Date.now(),
+    world: WorldMap.isWorldState(state),
+    players,
+    history: [],
+    kills: Object.fromEntries(players.map((p) => [p, 0])),
+    losses: Object.fromEntries(players.map((p) => [p, 0])),
+    captures: Object.fromEntries(players.map((p) => [p, 0])),
+    turnKills: {},
+    turnCaptures: {},
+    units: {},
+    biggest: null,
+    newMedals: [],
+    finished: false,
+    cpuHard: localCpuDifficulty === 'hard' && isLocalMode() && localCpuPlayerNumbers.length > 0,
+  };
+  recordStrength(state);
+}
+
+function recordStrength(state) {
+  if (!gameTrack) return;
+  const turn = state.turn || 1;
+  const last = gameTrack.history[gameTrack.history.length - 1];
+  const values = Object.fromEntries(gameTrack.players.map((p) => [p, getStrengthValue(state, p)]));
+  if (last && last.turn === turn) last.values = values;
+  else gameTrack.history.push({ turn, values });
+}
+
+function noteUnitCredit(unit) {
+  if (!unit || !unit.kills) return;
+  const entry = gameTrack.units[unit.id];
+  if (!entry || unit.kills > entry.kills) {
+    gameTrack.units[unit.id] = { kills: unit.kills, type: unit.type, owner: unit.owner, name: unit.name || null };
+  }
+}
+
+onPremiumStateChange((before, after) => {
+  if (!after) return;
+  const fresh = !gameTrack || gameTrack.key !== currentRoomId || (before && before.turn > after.turn) || (gameTrack.finished && !after.winner);
+  if (fresh) startGameTrack(after);
+  if (!before || fresh) return;
+  // Medals won by the final blow are shown on the end-of-game report instead of as toasts.
+  medalsSilent = Boolean(after.winner);
+  try {
+    trackStateChange(before, after);
+  } finally {
+    medalsSilent = false;
+  }
+});
+
+function trackStateChange(before, after) {
+  const viewers = getViewerPlayers(after);
+  const actor = before.activePlayer;
+  const turnKey = `${after.turn}:${actor}`;
+  const afterIds = new Set(after.units.map((unit) => unit.id));
+  let viewerKillsNow = 0;
+  let destroyedNow = 0;
+  before.units.forEach((unit) => {
+    if (afterIds.has(unit.id) || ['mine', 'iceberg', 'flag_bridge'].includes(unit.type)) return;
+    if (unit.owner in gameTrack.losses) gameTrack.losses[unit.owner] += 1;
+    const killer = areOwnersAllied(before, actor, unit.owner) ? null : actor;
+    if (killer && killer in gameTrack.kills) gameTrack.kills[killer] += 1;
+    destroyedNow += 1;
+    if (killer && viewers.includes(killer)) {
+      viewerKillsNow += 1;
+      gameTrack.turnKills[turnKey] = (gameTrack.turnKills[turnKey] || 0) + 1;
+      if (unit.type === 'carrier') awardMedal('carrier_killer');
+    }
+  });
+  after.units.forEach(noteUnitCredit);
+  if (viewerKillsNow) {
+    awardMedal('first_blood');
+    if ((gameTrack.turnKills[turnKey] || 0) >= 3) awardMedal('hat_trick');
+  }
+  if (after.units.some((unit) => viewers.includes(unit.owner) && (unit.kills || 0) >= 6)) awardMedal('ace');
+  // Captures
+  (after.islands || []).forEach((island, index) => {
+    const was = before.islands?.[index];
+    if (!was || !island.owner || was.owner === island.owner) return;
+    if (island.owner in gameTrack.captures) gameTrack.captures[island.owner] += 1;
+    if (viewers.includes(island.owner)) gameTrack.turnCaptures[turnKey] = (gameTrack.turnCaptures[turnKey] || 0) + 1;
+  });
+  if ((gameTrack.turnCaptures[turnKey] || 0) >= 3 && gameTrack.world) awardMedal('blitzkrieg');
+  if (viewers.reduce((sum, p) => sum + (gameTrack.captures[p] || 0), 0) >= 5) awardMedal('island_hopper');
+  if (gameTrack.world && WorldMap.getContinentBonus) {
+    if (viewers.some((p) => WorldMap.getContinentBonus(after, p).continents.length > 0)) awardMedal('continental');
+  }
+  // Biggest battle
+  const battle = after.lastRiskBattle;
+  if (battle && battle.seq !== before.lastRiskBattle?.seq) {
+    const size = (battle.attackLost || 0) + (battle.defendLost || 0);
+    const name = after.islands.find((island) => island.territoryId === battle.to)?.territoryName || 'a territory';
+    if (!gameTrack.biggest || size > gameTrack.biggest.size) {
+      gameTrack.biggest = { size, text: `${getSeatName(battle.attacker)} ${battle.won ? 'took' : 'attacked'} ${name}: ${battle.attackLost} lost, ${battle.defendLost} destroyed in ${battle.rounds.length} round${battle.rounds.length === 1 ? '' : 's'}` };
+    }
+    if (battle.won && viewers.includes(battle.attacker)) {
+      const defenders = before.units.filter((unit) => WorldMap.isFootTroop(unit) && WorldMap.isTroopOnLand(unit, before) && WorldMap.getTerritoryAt(before, unit.row, unit.col) === battle.to).length;
+      const attackers = battle.from && battle.from !== 'sea'
+        ? before.units.filter((unit) => WorldMap.isFootTroop(unit) && unit.owner === battle.attacker && WorldMap.isTroopOnLand(unit, before) && WorldMap.getTerritoryAt(before, unit.row, unit.col) === battle.from).length
+        : 0;
+      if (attackers && defenders > attackers) awardMedal('against_odds');
+      gameTrack.battlesWon = (gameTrack.battlesWon || 0) + 1;
+    }
+  } else if (destroyedNow >= 2 && (!gameTrack.biggest || destroyedNow > gameTrack.biggest.size)) {
+    gameTrack.biggest = { size: destroyedNow, text: `${getSeatName(actor)} destroyed ${destroyedNow} units in one strike on turn ${after.turn}` };
+  }
+  if (before.turn !== after.turn || before.activePlayer !== after.activePlayer || after.winner) recordStrength(after);
+  if (after.winner && !gameTrack.finished) {
+    gameTrack.finished = true;
+    window.setTimeout(() => finishGameTrack(after), 1400);
+  }
+}
+
+/* ---------- End of game ---------- */
+function didViewerSideWin(state) {
+  return getViewerPlayers(state).some((player) => state.winner === player || areOwnersAllied(state, state.winner, player));
+}
+
+function finishGameTrack(state) {
+  const track = gameTrack;
+  if (!track) return;
+  const viewers = getViewerPlayers(state);
+  const opponents = track.players.filter((p) => !viewers.includes(p));
+  const counts = viewers.length > 0 && opponents.length > 0;
+  const won = didViewerSideWin(state);
+  const turns = state.turn || 1;
+  const xpBefore = premiumProfile.xp;
+  const levelBefore = getProfileLevel().level;
+  if (counts) {
+    const kills = viewers.reduce((sum, p) => sum + (track.kills[p] || 0), 0);
+    const losses = viewers.reduce((sum, p) => sum + (track.losses[p] || 0), 0);
+    const captures = viewers.reduce((sum, p) => sum + (track.captures[p] || 0), 0);
+    premiumProfile.games += 1;
+    premiumProfile.wins += won ? 1 : 0;
+    premiumProfile.losses += won ? 0 : 1;
+    premiumProfile.kills += kills;
+    premiumProfile.losses_units += losses;
+    premiumProfile.captures += captures;
+    premiumProfile.battlesWon += track.battlesWon || 0;
+    premiumProfile.turnsPlayed += turns;
+    premiumProfile.longestGame = Math.max(premiumProfile.longestGame || 0, turns);
+    if (won) premiumProfile.fastestWin = premiumProfile.fastestWin ? Math.min(premiumProfile.fastestWin, turns) : turns;
+    Object.values(track.units).filter((unit) => viewers.includes(unit.owner)).forEach((unit) => {
+      premiumProfile.unitKills[unit.type] = (premiumProfile.unitKills[unit.type] || 0) + unit.kills;
+    });
+    premiumProfile.xp += 50 + (won ? 100 : 0) + (kills * 5) + (captures * 10);
+    premiumProfile.recordedGames.push({
+      at: Date.now(), won, turns, kills, losses,
+      mode: track.world ? 'World map' : (MODE_INFO[state.objectiveMode]?.name || 'Battle'),
+      opponent: opponents.map((p) => getSeatName(p)).join(', '),
+    });
+    saveProfile();
+    if (won) awardMedal('first_victory', true);
+    if (won && track.world) awardMedal('world_conqueror', true);
+    if (won && losses <= 2) awardMedal('flawless', true);
+    if (won && turns <= 12) awardMedal('lightning_war', true);
+    if (turns >= 30) awardMedal('marathon', true);
+    if (won && track.cpuHard) awardMedal('tactician', true);
+    if (won && viewers.some((p) => getTeamMembersForOwner(state, p).length > 1)) awardMedal('team_player', true);
+    if (premiumProfile.games >= 10) awardMedal('veteran', true);
+    if (premiumProfile.kills >= 100) awardMedal('centurion', true);
+  }
+  if (getScenarioProgress().has('tutorial')) awardMedal('trainee', true);
+  showEndOfGameReport(state, track, { counts, won, xpGained: premiumProfile.xp - xpBefore, levelBefore });
+}
+
+function renderStrengthChart(track) {
+  const points = track.history;
+  if (points.length < 2) return '<div class="pm-chart-empty">The battle was too short to chart.</div>';
+  const width = 320;
+  const height = 140;
+  const pad = { left: 28, right: 10, top: 10, bottom: 22 };
+  const maxValue = Math.max(1, ...points.flatMap((point) => Object.values(point.values)));
+  const minTurn = points[0].turn;
+  const maxTurn = Math.max(minTurn + 1, points[points.length - 1].turn);
+  const x = (turn) => pad.left + ((turn - minTurn) / (maxTurn - minTurn)) * (width - pad.left - pad.right);
+  const y = (value) => pad.top + (1 - value / maxValue) * (height - pad.top - pad.bottom);
+  const lines = track.players.map((player) => {
+    const d = points.map((point, index) => `${index ? 'L' : 'M'}${x(point.turn).toFixed(1)} ${y(point.values[player] || 0).toFixed(1)}`).join('');
+    const light = getTeamClass(player) === 'team-grey';
+    return `<path d="${d}" fill="none" stroke="${getSeatColor(player)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${light ? 'stroke-dasharray="7 4"' : ''}/>`;
+  }).join('');
+  const ticks = [0, Math.round(maxValue / 2), maxValue].map((value) => `<text x="${pad.left - 6}" y="${y(value) + 4}" text-anchor="end">${value}</text><line x1="${pad.left}" x2="${width - pad.right}" y1="${y(value)}" y2="${y(value)}"/>`).join('');
+  return `<svg class="pm-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${track.world ? 'Territories' : 'Fleet strength'} by turn">
+    <g class="pm-chart-grid">${ticks}</g>${lines}
+    <text class="pm-chart-axis" x="${pad.left}" y="${height - 4}">Turn ${minTurn}</text><text class="pm-chart-axis" x="${width - pad.right}" y="${height - 4}" text-anchor="end">Turn ${maxTurn}</text></svg>
+    <div class="pm-chart-legend">${track.players.map((player) => `<span><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}</span>`).join('')}</div>`;
+}
+
+const endReport = document.createElement('div');
+endReport.className = 'modal-shell pm-end-report';
+endReport.setAttribute('aria-hidden', 'true');
+document.body.append(endReport);
+
+function showEndOfGameReport(state, track, outcome) {
+  if (document.body.dataset.screen !== 'game' || premiumQuiet) return;
+  const mvp = Object.values(track.units).sort((a, b) => b.kills - a.kills)[0];
+  const level = getProfileLevel();
+  const headline = outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`;
+  const minutes = Math.max(1, Math.round((Date.now() - track.startedAt) / 60000));
+  const medals = track.newMedals.map((id) => MEDALS.find((medal) => medal.id === id)).filter(Boolean);
+  endReport.innerHTML = `
+    <div class="modal-card pm-end-card ${outcome.counts ? (outcome.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
+      <div class="pm-end-hero">
+        <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turns · ${minutes} min</small>
+        <h2 id="pm-end-title">${escapeHtml(headline)}</h2>
+      </div>
+      <section><h3>${track.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(track)}</section>
+      <section class="pm-end-highlights">
+        <div><small>MVP</small><strong>${mvp ? `${escapeHtml(mvp.name || UNIT_LABELS[mvp.type] || mvp.type)}` : '—'}</strong><em>${mvp ? `${escapeHtml(getSeatName(mvp.owner))} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}` : 'No unit scored a kill'}</em></div>
+        <div><small>Biggest battle</small><strong>${track.biggest ? `${track.biggest.size} units` : '—'}</strong><em>${track.biggest ? escapeHtml(track.biggest.text) : 'No large clashes'}</em></div>
+      </section>
+      <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
+        ${track.players.map((player) => `<tr><td><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}${state.winner && areOwnersAllied(state, state.winner, player) ? ' 🏆' : ''}</td><td>${track.kills[player] || 0}</td><td>${track.losses[player] || 0}</td><td>${track.captures[player] || 0}</td></tr>`).join('')}
+      </tbody></table></section>
+      ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
+      ${outcome.counts ? `<section class="pm-end-xp"><div><strong>+${outcome.xpGained} XP</strong><span>${escapeHtml(level.rank)} · Level ${level.level}${level.level > outcome.levelBefore ? ' · Promoted!' : ''}</span></div><span class="pm-bar big"><i style="width:${Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100)}%"></i></span></section>` : ''}
+      <div class="pm-end-actions">
+        <button type="button" data-end="again">Play again</button>
+        <button type="button" class="secondary-button" data-end="board">View board</button>
+        <button type="button" class="secondary-button" data-end="lobby">Lobby</button>
+      </div>
+    </div>`;
+  endReport.classList.add('visible');
+  endReport.setAttribute('aria-hidden', 'false');
+}
+
+function closeEndReport() {
+  endReport.classList.remove('visible');
+  endReport.setAttribute('aria-hidden', 'true');
+}
+
+endReport.addEventListener('click', (event) => {
+  if (event.target === endReport) {
+    closeEndReport();
+    return;
+  }
+  const button = event.target instanceof Element ? event.target.closest('button[data-end]') : null;
+  if (!button) return;
+  closeEndReport();
+  if (button.dataset.end === 'again') winnerRematchButton?.click();
+  else if (button.dataset.end === 'lobby') document.getElementById('winner-return-button')?.click();
+});
+
+/* ---------- Profile ---------- */
+const profileModal = document.createElement('div');
+profileModal.className = 'modal-shell pm-profile';
+profileModal.setAttribute('aria-hidden', 'true');
+document.body.append(profileModal);
+let profileTab = 'career';
+
+function getFavoriteUnit() {
+  const entries = Object.entries(premiumProfile.unitKills).filter(([, kills]) => kills > 0).sort((a, b) => b[1] - a[1]);
+  return entries[0] ? `${UNIT_LABELS[entries[0][0]] || entries[0][0]} (${entries[0][1]} kills)` : '—';
+}
+
+function renderProfile() {
+  const level = getProfileLevel();
+  const progress = Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100);
+  const winRate = premiumProfile.games ? Math.round((premiumProfile.wins / premiumProfile.games) * 100) : 0;
+  const stats = [
+    ['Battles', premiumProfile.games], ['Wins', premiumProfile.wins], ['Win rate', `${winRate}%`],
+    ['Kills', premiumProfile.kills], ['Captures', premiumProfile.captures], ['Risk battles won', premiumProfile.battlesWon],
+    ['Longest battle', premiumProfile.longestGame ? `${premiumProfile.longestGame} turns` : '—'],
+    ['Fastest win', premiumProfile.fastestWin ? `${premiumProfile.fastestWin} turns` : '—'],
+    ['Favourite unit', getFavoriteUnit()],
+  ];
+  const earned = MEDALS.filter((medal) => hasMedal(medal.id)).length;
+  const tabBody = {
+    career: `<div class="pm-stat-grid">${stats.map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+      <h3>Recent battles</h3>${premiumProfile.recordedGames.length ? `<ul class="pm-recent">${premiumProfile.recordedGames.slice(-8).reverse().map((game) => `<li class="${game.won ? 'won' : 'lost'}"><b>${game.won ? 'Won' : 'Lost'}</b><span>${escapeHtml(game.mode)} vs ${escapeHtml(game.opponent || '—')}</span><em>${game.turns} turns · ${game.kills} kills</em></li>`).join('')}</ul>` : '<div class="empty-state">Finish a battle to see it here.</div>'}`,
+    medals: `<p class="hint">${earned} of ${MEDALS.length} earned</p><div class="pm-medal-grid">${MEDALS.map((medal) => `<div class="pm-medal ${hasMedal(medal.id) ? 'earned' : 'locked'}"><b>${medal.icon}</b><strong>${escapeHtml(medal.name)}</strong><small>${escapeHtml(medal.text)}</small><em>+${medal.xp} XP</em></div>`).join('')}</div>`,
+    style: Object.entries(COSMETICS).map(([slot, items]) => `<h3>${{ theme: 'Board theme', flag: 'Capture flag', skin: 'Fleet finish' }[slot]}</h3>
+      <div class="pm-cosmetic-row">${items.map((item) => {
+        const unlocked = isCosmeticUnlocked(item);
+        const chosen = premiumPrefs[slot] === item.id;
+        return `<button type="button" class="pm-cosmetic ${chosen ? 'chosen' : ''}" data-cosmetic-slot="${slot}" data-cosmetic-id="${item.id}" ${unlocked ? '' : 'disabled'}>
+          <span class="pm-swatch pm-swatch-${slot}-${item.id}">${slot === 'flag' ? escapeHtml(PREMIUM_FLAGS[item.id]?.glyph || '') : ''}</span><strong>${escapeHtml(item.name)}</strong><small>${unlocked ? (chosen ? 'Equipped' : 'Tap to use') : `🔒 ${escapeHtml(describeUnlock(item))}`}</small></button>`;
+      }).join('')}</div>`).join(''),
+  }[profileTab];
+  profileModal.innerHTML = `
+    <div class="modal-card pm-profile-card" role="dialog" aria-modal="true" aria-labelledby="pm-profile-title">
+      <div class="modal-top">
+        <div class="pm-profile-id">
+          <span class="pm-rank-badge">${level.level}</span>
+          <div><h2 id="pm-profile-title"><input class="pm-callsign" value="${escapeHtml(getProfileCallsign())}" maxlength="20" aria-label="Callsign"/></h2>
+          <p class="hint">${escapeHtml(level.rank)} · ${premiumProfile.xp} XP</p></div>
+        </div>
+        <button type="button" class="secondary-button" data-profile-close>Close</button>
+      </div>
+      <div class="pm-xp"><span class="pm-bar big"><i style="width:${progress}%"></i></span><small>${level.next - premiumProfile.xp} XP to level ${level.level + 1}</small></div>
+      <div class="pm-rule-tabs" role="tablist">${['career', 'medals', 'style'].map((tab) => `<button type="button" data-profile-tab="${tab}" class="${tab === profileTab ? 'active' : ''}">${{ career: 'Career', medals: 'Medals', style: 'Cosmetics' }[tab]}</button>`).join('')}</div>
+      <div class="pm-profile-body">${tabBody}</div>
+    </div>`;
+}
+
+function openProfile(tab = profileTab) {
+  profileTab = tab;
+  renderProfile();
+  profileModal.classList.add('visible');
+  profileModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeProfile() {
+  profileModal.classList.remove('visible');
+  profileModal.setAttribute('aria-hidden', 'true');
+  syncProfileButtons();
+}
+
+profileModal.addEventListener('click', (event) => {
+  if (event.target === profileModal) {
+    closeProfile();
+    return;
+  }
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  if (target.closest('[data-profile-close]')) closeProfile();
+  const tab = target.closest('[data-profile-tab]');
+  if (tab) {
+    profileTab = tab.dataset.profileTab;
+    renderProfile();
+  }
+  const cosmetic = target.closest('[data-cosmetic-slot]');
+  if (cosmetic && !cosmetic.disabled) {
+    setPremiumPref(cosmetic.dataset.cosmeticSlot, cosmetic.dataset.cosmeticId);
+    renderProfile();
+    if (currentGameState && document.body.dataset.screen === 'game') renderGame(currentGameState);
+  }
+});
+profileModal.addEventListener('change', (event) => {
+  const input = event.target instanceof HTMLInputElement && event.target.classList.contains('pm-callsign') ? event.target : null;
+  if (!input) return;
+  premiumProfile.callsign = input.value.trim().slice(0, 20);
+  saveProfile();
+  syncProfileButtons();
+});
+
+/* Profile buttons: in the lobby next to Training, and in the in-game Settings sheet. */
+const lobbyButtonRow = document.querySelector('#lobby-screen .button-row');
+const lobbyProfileButton = document.createElement('button');
+lobbyProfileButton.type = 'button';
+lobbyProfileButton.className = 'secondary-button pm-profile-button';
+lobbyButtonRow?.prepend(lobbyProfileButton);
+lobbyProfileButton.addEventListener('click', () => openProfile('career'));
+const settingsProfileButton = document.createElement('button');
+settingsProfileButton.type = 'button';
+settingsProfileButton.className = 'secondary-button pm-settings-profile';
+settingsProfileButton.textContent = 'Profile, medals & cosmetics';
+document.getElementById('settings-logout-button')?.after(settingsProfileButton);
+settingsProfileButton.addEventListener('click', () => {
+  closeSettingsModal();
+  openProfile('career');
+});
+
+function syncProfileButtons() {
+  const level = getProfileLevel();
+  lobbyProfileButton.innerHTML = `<span class="pm-rank-badge small">${level.level}</span><span><strong>${escapeHtml(getProfileCallsign())}</strong><small>${escapeHtml(level.rank)} · ${MEDALS.filter((medal) => hasMedal(medal.id)).length} medals</small></span>`;
+}
+syncProfileButtons();
+new MutationObserver(() => {
+  if (document.body.dataset.screen === 'lobby') syncProfileButtons();
+  applyPremiumCosmetics();
+}).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+onPremiumRender(() => {
+  const team = currentGameState ? getTeamClass(getViewerSeat(currentGameState)) : '';
+  if (document.body.dataset.myTeam !== team) document.body.dataset.myTeam = team;
+});

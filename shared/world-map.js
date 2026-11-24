@@ -353,35 +353,73 @@
   }
 
   /** Continents a player holds every territory of, and the Marines that earns. */
-  function getContinentBonus(state, player) {
-    if (!isWorldState(state)) return { total: 0, continents: [] };
+  /**
+   * Continent bonus for a player. A continent held entirely by one player pays its
+   * full bonus. With isAllied, a continent held jointly by a team is shared: each
+   * teammate holding part of it gets a share in proportion to the territories
+   * they hold there, rounded up.
+   */
+  function getContinentBonus(state, player, isAllied) {
+    if (!isWorldState(state)) return { total: 0, continents: [], shared: [] };
     const byContinent = new Map();
     (state.islands || []).forEach((island) => {
       if (!island.territoryId || !island.continent) return;
-      const entry = byContinent.get(island.continent) || { all: 0, held: 0 };
+      const entry = byContinent.get(island.continent) || { all: 0, held: 0, team: 0 };
       entry.all += 1;
       if (island.owner === player) entry.held += 1;
+      if (island.owner && (island.owner === player || (isAllied && isAllied(state, island.owner, player)))) entry.team += 1;
       byContinent.set(island.continent, entry);
     });
     const continents = [];
+    const shared = [];
+    const amounts = {};
     let total = 0;
     byContinent.forEach((entry, continent) => {
-      if (entry.all > 0 && entry.held === entry.all && CONTINENT_BONUS[continent]) {
+      const bonus = CONTINENT_BONUS[continent];
+      if (!entry.all || !bonus) return;
+      if (entry.held === entry.all) {
         continents.push(continent);
-        total += CONTINENT_BONUS[continent];
+        amounts[continent] = bonus;
+        total += bonus;
+      } else if (isAllied && entry.team === entry.all && entry.held > 0) {
+        const share = Math.ceil((bonus * entry.held) / entry.all);
+        continents.push(continent);
+        shared.push(continent);
+        amounts[continent] = share;
+        total += share;
       }
     });
-    return { total, continents };
+    return { total, continents, shared, amounts };
+  }
+
+  /** Who holds each continent outright (a player number), or null. Teams count when isAllied is given. */
+  function getContinentHolders(state, isAllied) {
+    const holders = {};
+    const owners = new Map();
+    (state.islands || []).forEach((island) => {
+      if (!island.territoryId || !island.continent) return;
+      const list = owners.get(island.continent) || [];
+      list.push(island.owner || null);
+      owners.set(island.continent, list);
+    });
+    owners.forEach((list, continent) => {
+      const first = list[0];
+      if (!first || list.some((owner) => !owner)) { holders[continent] = null; return; }
+      if (list.every((owner) => owner === first)) { holders[continent] = { owner: first, team: false }; return; }
+      const teamHeld = isAllied && list.every((owner) => owner === first || isAllied(state, owner, first));
+      holders[continent] = teamHeld ? { owner: first, team: true } : null;
+    });
+    return holders;
   }
 
   /** Start of a turn: add this player's continent Marines to place. */
-  function grantContinentBonus(state, player, labelFor) {
-    const bonus = getContinentBonus(state, player);
+  function grantContinentBonus(state, player, labelFor, isAllied) {
+    const bonus = getContinentBonus(state, player, isAllied);
     if (!bonus.total || !state.players || !state.players[player]) return 0;
     state.players[player].reinforcements = (state.players[player].reinforcements || 0) + bonus.total;
     if (state.log) {
       const who = labelFor ? labelFor(player) : 'Player ' + player;
-      const names = bonus.continents.map((continent) => CONTINENT_NAMES[continent] + ' +' + CONTINENT_BONUS[continent]).join(', ');
+      const names = bonus.continents.map((continent) => CONTINENT_NAMES[continent] + ' +' + bonus.amounts[continent] + (bonus.shared.includes(continent) ? ' (team share)' : '')).join(', ');
       state.log.push(who + ' holds ' + names + ': ' + bonus.total + ' Marines to place on their land.');
     }
     return bonus.total;
@@ -1009,6 +1047,7 @@
     applyTroopCaptures,
     getContinentBonus,
     grantContinentBonus,
+    getContinentHolders,
     getReinforcementCells,
     getConquestWinner,
     findAvenger,
