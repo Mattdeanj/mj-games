@@ -1206,22 +1206,25 @@ function applyResourcePhase(state, player) {
     WorldMap.grantContinentBonus(nextState, player, null, areOwnersAllied);
     WorldMap.consolidateTroops(nextState, areOwnersAllied);
     if (localCpuPlayerNumbers.includes(player)) {
-      autoPlaceLocalReinforcements(nextState, player);
+      // Computer players mass their continent Marines where they mean to attack.
+      autoPlaceLocalReinforcements(nextState, player, !(typeof cpuBrainOff !== 'undefined' && cpuBrainOff.has(player)));
     }
     return nextState;
   }
 
 /** Puts down any continent Marines a player hasn't placed, on their border territories. */
-function autoPlaceLocalReinforcements(state, player) {
+function autoPlaceLocalReinforcements(state, player, focus = false) {
   const record = state.players?.[player];
   const count = record?.reinforcements || 0;
   if (!record || count <= 0) return state;
-  const cells = WorldMap.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
+  const cells = WorldMap.pickAutoReinforcementCells(state, player, count, areOwnersAllied, focus);
   cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
   WorldMap.consolidateTroops(state, areOwnersAllied);
   record.reinforcements = 0;
   if (cells.length) {
-    state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
+    state.log.push(focus
+      ? `Player ${player} massed ${cells.length} reinforcement Marines for an attack.`
+      : `Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
   }
   return state;
 }

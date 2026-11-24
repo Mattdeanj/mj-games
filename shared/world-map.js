@@ -453,9 +453,80 @@
   }
 
   /** Where unplaced Marines go automatically: spread over your border territories first. */
-  function pickAutoReinforcementCells(state, player, count, isAllied) {
+  /**
+   * Where to mass troops for the next attack: the border territory of ours facing
+   * the most valuable, least defended enemy (or empty) territory. Returns
+   * { from, target, score } or null. Used by the computer players so they stack
+   * one strong army instead of spreading thin along every border.
+   */
+  function pickStagingTerritory(state, player, isAllied) {
+    const lookup = getCellTerritoryLookup(state);
+    if (!lookup) return null;
+    const territories = (state.islands || []).filter((island) => island.territoryId);
+    const byId = new Map(territories.map((island) => [island.territoryId, island]));
+    const mine = new Map();
+    const enemy = new Map();
+    (state.units || []).forEach((unit) => {
+      if (!isFootTroop(unit) || unit.transportedByUnitId) return;
+      const id = lookup.byKey.get(unit.row + ',' + unit.col);
+      if (!id) return;
+      if (unit.owner === player) mine.set(id, (mine.get(id) || 0) + 1);
+      else if (!isAllied(state, unit.owner, player)) enemy.set(id, (enemy.get(id) || 0) + 1);
+    });
+    const continentCount = new Map();
+    const continentMine = new Map();
+    const continentOwners = new Map();
+    territories.forEach((island) => {
+      continentCount.set(island.continent, (continentCount.get(island.continent) || 0) + 1);
+      if (island.owner === player) continentMine.set(island.continent, (continentMine.get(island.continent) || 0) + 1);
+      const owners = continentOwners.get(island.continent) || new Set();
+      owners.add(island.owner || null);
+      continentOwners.set(island.continent, owners);
+    });
+    const targetValue = (island) => {
+      const all = continentCount.get(island.continent) || 1;
+      const held = continentMine.get(island.continent) || 0;
+      const bonus = CONTINENT_BONUS[island.continent] || 0;
+      let value = 10 + (held / all) * 30;
+      if (held === all - 1) value += 40 + bonus * 6; // completes a continent
+      const owners = continentOwners.get(island.continent);
+      if (island.owner && island.owner !== player && owners && owners.size === 1) value += 25 + bonus * 4; // breaks one
+      if (island.hasDock) value += 8;
+      return value;
+    };
+    let best = null;
+    territories.forEach((island) => {
+      if (island.owner !== player || territoryHasEnemy(state, island.territoryId, player, isAllied, true)) return;
+      const have = mine.get(island.territoryId) || 0;
+      (RISK_LINKS[island.territoryId] || []).forEach((next) => {
+        const target = byId.get(next);
+        if (!target || target.owner === player || (target.owner && isAllied(state, target.owner, player))) return;
+        const defenders = enemy.get(next) || 0;
+        // Value per defender to beat, a small nudge toward an army already in
+        // place, and a bonus once that army can actually win.
+        const score = targetValue(target) * 3 / (defenders + 2) + Math.min(have, 8) * 1.5 + (have >= defenders * 1.5 + 2 ? 20 : 0);
+        if (!best || score > best.score) best = { from: island.territoryId, target: next, score, defenders, have };
+      });
+    });
+    return best;
+  }
+
+  function pickAutoReinforcementCells(state, player, count, isAllied, focus) {
     const lookup = getCellTerritoryLookup(state);
     if (!lookup || count <= 0) return [];
+    if (focus) {
+      // Computer players: one strong stack where the next attack goes, after
+      // shoring up any border that is badly outnumbered.
+      const staging = pickStagingTerritory(state, player, isAllied);
+      if (staging) {
+        const reserve = Math.floor(count / 3);
+        const shored = reserve > 0 ? pickAutoReinforcementCells(state, player, reserve, isAllied, false) : [];
+        const cells = lookup.cellsById.get(staging.from) || [];
+        const anchor = (state.islands || []).find((island) => island.territoryId === staging.from);
+        const cell = cells.find((c) => anchor && c.row === anchor.row && c.col === anchor.col) || cells[0];
+        if (cell) return shored.concat(Array.from({ length: count - shored.length }, () => ({ row: cell.row, col: cell.col })));
+      }
+    }
     const held = (state.islands || []).filter((island) =>
       island.territoryId && island.owner === player && !territoryHasEnemy(state, island.territoryId, player, isAllied, true));
     if (!held.length) return [];
@@ -1068,6 +1139,7 @@
     applyFortify,
     canPlaceReinforcement,
     pickAutoReinforcementCells,
+    pickStagingTerritory,
     getTerritories,
     getTerritoryArt,
     getCellTerritoryLookup,

@@ -7,10 +7,12 @@ function clearCpuTurnTimer() {
 
 function getCpuPhaseActionLimit(state) {
   // The world map has armies to march and Marines to raise: allow more per phase.
+  // (Raised once the CPU's choices got fast enough: a big army used to run out
+  // of actions with troops still waiting to move.)
   if (state && WorldMap.isWorldState(state)) {
-    return state.phase === 'build' ? 10 : 28;
+    return state.phase === 'build' ? 30 : 60;
   }
-  return state?.phase === 'build' ? 4 : 14;
+  return state?.phase === 'build' ? 6 : 20;
 }
 
 function getCpuPhaseActionKey(state) {
@@ -238,6 +240,35 @@ function isCpuHarborTownFriendlyPlayer(state, player) {
 // state and player (it was redone for every candidate move, which dominated
 // CPU thinking time on crowded boards).
 const cpuThreatCountCache = new WeakMap();
+/* Per-state caches for the CPU: the same questions get asked for every candidate move. */
+const cpuReachCache = new WeakMap();
+function getCpuReach(unit, state) {
+  let byUnit = cpuReachCache.get(state);
+  if (!byUnit) {
+    byUnit = new Map();
+    cpuReachCache.set(state, byUnit);
+  }
+  const key = `${unit.id}|${unit.row},${unit.col}`;
+  if (!byUnit.has(key)) byUnit.set(key, findReachableTiles(unit, state));
+  return byUnit.get(key);
+}
+
+function getCpuShortestMoveDistance(unit, state, row, col) {
+  return getCpuReach(unit, state).minDistanceToTile.get(getTileKey(row, col));
+}
+
+const cpuSupportCache = new WeakMap();
+function hasCpuSupportAt(state, unit, row, col) {
+  let byKey = cpuSupportCache.get(state);
+  if (!byKey) {
+    byKey = new Map();
+    cpuSupportCache.set(state, byKey);
+  }
+  const key = `${unit.id}|${row},${col}`;
+  if (!byKey.has(key)) byKey.set(key, hasCompatibleSupportTransport(state, unit, row, col));
+  return byKey.get(key);
+}
+
 function getCpuEnemyThreatCountAtTile(state, player, row, col) {
   let byPlayer = cpuThreatCountCache.get(state);
   if (!byPlayer) {
@@ -248,11 +279,18 @@ function getCpuEnemyThreatCountAtTile(state, player, row, col) {
   if (!counts || counts.unitCount !== state.units.length) {
     counts = new Map();
     counts.unitCount = state.units.length;
+    // World map armies: every troop in a stack reaches the same squares, so ask once per stack.
+    const stackTiles = new Map();
     state.units.forEach((unit) => {
       if (areOwnersAllied(state, unit.owner, player) || unit.dockedOnCarrierId || unit.transportedByUnitId) {
         return;
       }
-      const tiles = new Set(getAttackableTargets(unit, state).map((target) => `${target.row},${target.col}`));
+      const stackKey = WorldMap.isFootTroop(unit) ? `${unit.owner}|${unit.type}|${unit.row},${unit.col}|${unit.hasActed ? 1 : 0}` : null;
+      let tiles = stackKey ? stackTiles.get(stackKey) : null;
+      if (!tiles) {
+        tiles = new Set(getAttackableTargets(unit, state).map((target) => `${target.row},${target.col}`));
+        if (stackKey) stackTiles.set(stackKey, tiles);
+      }
       tiles.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
     });
     byPlayer.set(player, counts);
@@ -654,23 +692,39 @@ function getCpuAircraftTargetsFromPosition(state, aircraft, row, col) {
     return [];
   }
 
-  const previewState = cloneGameState(state);
-  const previewUnit = previewState.units.find((candidate) => candidate.id === aircraft.id);
-  if (!previewUnit) {
+  // Asked hundreds of times per decision (every square every plane could reach),
+  // so cache it, and preview with a shallow copy instead of cloning the whole game.
+  let byState = cpuAircraftPreviewCache.get(state);
+  if (!byState) {
+    byState = new Map();
+    cpuAircraftPreviewCache.set(state, byState);
+  }
+  const cacheKey = `${aircraft.id}|${row},${col}`;
+  if (byState.has(cacheKey)) {
+    return byState.get(cacheKey);
+  }
+  if (!state.units.some((candidate) => candidate.id === aircraft.id)) {
     return [];
   }
 
-  previewUnit.row = row;
-  previewUnit.col = col;
-  previewUnit.dockedOnCarrierId = undefined;
-  if (previewUnit.type === 'seal') {
+  let result;
+  if (aircraft.type === 'seal') {
+    const previewState = cloneGameState(state);
+    const previewUnit = previewState.units.find((candidate) => candidate.id === aircraft.id);
+    previewUnit.row = row;
+    previewUnit.col = col;
+    previewUnit.dockedOnCarrierId = undefined;
     clearSealTransportLink(previewState, previewUnit);
+    result = getAttackableTargets(previewUnit, previewState);
   } else {
-    previewUnit.transportedByUnitId = undefined;
+    const previewUnit = { ...aircraft, row, col, dockedOnCarrierId: undefined, transportedByUnitId: undefined };
+    const previewState = { ...state, units: state.units.map((candidate) => (candidate.id === aircraft.id ? previewUnit : candidate)) };
+    result = getAttackableTargets(previewUnit, previewState);
   }
-
-  return getAttackableTargets(previewUnit, previewState);
+  byState.set(cacheKey, result);
+  return result;
 }
+const cpuAircraftPreviewCache = new WeakMap();
 
 function getCpuDroneSafeAnchors(state, player) {
   const anchors = [];
@@ -734,7 +788,7 @@ function evaluateCpuDroneMove(state, unit, action, player) {
   const nextEnemyDistance = getCpuNearestDistanceToPositions(action.toRow, action.toCol, enemies);
   const currentSafetyDistance = getCpuNearestDistanceToPositions(unit.row, unit.col, safeAnchors);
   const nextSafetyDistance = getCpuNearestDistanceToPositions(action.toRow, action.toCol, safeAnchors);
-  const distanceSpent = getShortestMoveDistanceForUnit(unit, state, action.toRow, action.toCol);
+  const distanceSpent = getCpuShortestMoveDistance(unit, state, action.toRow, action.toCol);
   const movementAvailable =
     typeof unit.remainingMove === 'number'
       ? unit.remainingMove
@@ -966,7 +1020,15 @@ function getLegalActionPhaseActions(state, player) {
       !unit.transportedByUnitId,
   );
 
+  // World map: troops standing together in the same condition have the same
+  // options. Work them out once per kind of troop, not once per Marine.
+  const worldTroopClasses = WorldMap.isWorldState(state) ? new Set() : null;
   ownUnits.forEach((unit) => {
+    if (worldTroopClasses && WorldMap.isFootTroop(unit)) {
+      const troopClass = `${unit.type}|${unit.row},${unit.col}|${unit.movedThisTurn ? 1 : 0}${unit.hasActed ? 1 : 0}${unit.attackedThisTurn ? 1 : 0}|${unit.hp}|${unit.blitzTurn || 0}|${unit.remainingMove ?? ''}`;
+      if (worldTroopClasses.has(troopClass)) return;
+      worldTroopClasses.add(troopClass);
+    }
     const moves = getValidMovesForUnit(unit, state)
       .filter(([row, col]) => row !== unit.row || col !== unit.col);
 
@@ -1882,7 +1944,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
     } else if (unit.isAircraft) {
       const currentLandingDistance = getCpuNearestAircraftLandingDistance(state, unit, unit.row, unit.col);
       const nextLandingDistance = getCpuNearestAircraftLandingDistance(state, unit, action.toRow, action.toCol);
-      const distanceSpent = getShortestMoveDistanceForUnit(unit, state, action.toRow, action.toCol);
+      const distanceSpent = getCpuShortestMoveDistance(unit, state, action.toRow, action.toCol);
       const remainingAfterMove = Math.max(getMovementAllowance(unit) - distanceSpent, 0);
       const attackTargetsFromDestination = getCpuAircraftTargetsFromPosition(state, unit, action.toRow, action.toCol);
       const canLandAtDestination = Boolean(
@@ -1896,7 +1958,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
           if (Number.isFinite(currentLandingDistance) && Number.isFinite(nextLandingDistance)) {
             score += (currentLandingDistance - nextLandingDistance) * 70;
           }
-          if (!hasCompatibleSupportTransport(state, unit, action.toRow, action.toCol)) {
+          if (!hasCpuSupportAt(state, unit, action.toRow, action.toCol)) {
             score -= 220;
           }
         }
@@ -1906,7 +1968,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
           score += 90 + Math.floor(bestTargetValue * 0.2);
           if (Number.isFinite(nextLandingDistance) && nextLandingDistance <= remainingAfterMove) {
             score += 95;
-          } else if (hasCompatibleSupportTransport(state, unit, action.toRow, action.toCol)) {
+          } else if (hasCpuSupportAt(state, unit, action.toRow, action.toCol)) {
             score += 12;
           } else {
             score -= 120;

@@ -85,6 +85,26 @@ describe('World map Risk rules', () => {
     assert.ok(worldMapRules.isWorldState(placed));
   });
 
+  it('computer players mass their continent Marines on one attack front', () => {
+    const state = makeWorldState([]);
+    // Black holds North America; Gray sits thinly in Venezuela and Kamchatka.
+    state.islands.filter((i: any) => i.continent === 'north-america').forEach((i) => { i.owner = 1; });
+    (state.islands.find((i: any) => i.territoryId === 'venezuela') as any).owner = 2;
+    (state.islands.find((i: any) => i.territoryId === 'kamchatka') as any).owner = 2;
+    const v = cellOf('venezuela');
+    state.units.push({ id: 'g1', type: 'marine', owner: 2, row: v.row, col: v.col, hp: 1, maxHp: 1 } as any);
+    const k = cellOf('kamchatka');
+    for (let i = 0; i < 6; i += 1) state.units.push({ id: `g-k${i}`, type: 'marine', owner: 2, row: k.row, col: k.col, hp: 1, maxHp: 1 } as any);
+    state.players[1].reinforcements = 6;
+    const rules: any = worldMapRules;
+    const staging = rules.pickStagingTerritory(state, 1, (_s: any, a: any, b: any) => a === b);
+    assert.ok(staging && staging.defenders <= 1, `stage against a weak or empty neighbour, not the Kamchatka stack: ${JSON.stringify(staging)}`);
+    autoPlaceReinforcements(state, 1, true);
+    const where = state.units.filter((u) => u.owner === 1).map((u) => rules.getTerritoryAt(state, u.row, u.col));
+    assert.equal(where.length, 6);
+    assert.ok(where.filter((id: string) => id === staging.from).length >= 4, `most go to the front: ${where.join(',')}`);
+  });
+
   it('teammates share a continent they hold together', () => {
     const state = makeWorldState([]);
     (state as any).players[3] = { bank: 0 };

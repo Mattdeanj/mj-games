@@ -3694,7 +3694,8 @@ export function attachRoomManager(io: SocketIOServer): void {
 
       const resolvedState = applyResourcePhase(nextState, nextPlayer);
       if (getSeatModeForPlayer(resolvedState, nextPlayer) === 'cpu') {
-        autoPlaceReinforcements(resolvedState, nextPlayer);
+        // Computer players mass their continent Marines where they mean to attack.
+        autoPlaceReinforcements(resolvedState, nextPlayer, true);
       }
 
       persistRoomState(roomId, resolvedState);

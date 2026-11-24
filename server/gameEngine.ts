@@ -54,7 +54,7 @@ export const worldMapRules = require('../shared/world-map.js') as {
   grantContinentBonus: (state: GameState, player: PlayerNumber, labelFor?: ((player: PlayerNumber) => string) | null, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => number;
   getContinentBonus: (state: GameState, player: PlayerNumber, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => { total: number; continents: string[]; shared: string[] };
   canPlaceReinforcement: (state: GameState, player: PlayerNumber, row: number, col: number, isAllied: AlliedFn) => boolean;
-  pickAutoReinforcementCells: (state: GameState, player: PlayerNumber, count: number, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
+  pickAutoReinforcementCells: (state: GameState, player: PlayerNumber, count: number, isAllied: AlliedFn, focus?: boolean) => Array<{ row: number; col: number }>;
   getReinforcementCells: (state: GameState, player: PlayerNumber, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
   getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
   applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
@@ -3042,18 +3042,20 @@ export function placeReinforcement(state: GameState, player: PlayerNumber, row: 
 }
 
 /** Puts down any reinforcements a player hasn't placed, on their border territories. */
-export function autoPlaceReinforcements(state: GameState, player: PlayerNumber): GameState {
+export function autoPlaceReinforcements(state: GameState, player: PlayerNumber, focus = false): GameState {
   const record = state.players[player];
   const count = record?.reinforcements ?? 0;
   if (!record || count <= 0) {
     return state;
   }
-  const cells = worldMapRules.pickAutoReinforcementCells(state, player, count, areOwnersAllied);
+  const cells = worldMapRules.pickAutoReinforcementCells(state, player, count, areOwnersAllied, focus);
   cells.forEach((cell) => state.units.push(createUnitFromRules(state, player, 'marine', cell.row, cell.col, false)));
   worldMapRules.consolidateTroops(state, areOwnersAllied);
   record.reinforcements = 0;
   if (cells.length) {
-    state.log.push(`Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
+    state.log.push(focus
+      ? `Player ${player} massed ${cells.length} reinforcement Marines for an attack.`
+      : `Player ${player}'s ${cells.length} reinforcement Marines took up positions on the border.`);
   }
   return state;
 }
