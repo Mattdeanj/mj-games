@@ -46,6 +46,21 @@ const scenarios = [
   ['ocean-2p', { boardLayoutMode: 'open_ocean' }, { allCpu: true }],
   ['world-4p-team', { boardLayoutMode: 'world_map', localPlayerCount: 4, localTeamMode: 'p12_vs_p34', seatModes: cpuSeats(4) }, { allCpu: true }],
   ['world-2p', { boardLayoutMode: 'world_map' }, { allCpu: true }],
+  // Every mode on the world map (holding every territory also wins there).
+  ['world-domination-2p', { boardLayoutMode: 'world_map', objectiveMode: 'domination' }, { allCpu: true }],
+  ['world-flag-2p', { boardLayoutMode: 'world_map', objectiveMode: 'capture_flag' }, { allCpu: true }],
+  ['world-hill-2p', { boardLayoutMode: 'world_map', objectiveMode: 'king_of_hill' }, { allCpu: true }],
+  ['world-smear-2p', { boardLayoutMode: 'world_map', objectiveMode: 'smear_engineer' }, { allCpu: true }],
+  ['world-pirate-2p', { boardLayoutMode: 'world_map', objectiveMode: 'pirate_killer' }, { allCpu: true }],
+  ['world-zombie-3p', { boardLayoutMode: 'world_map', objectiveMode: 'zombie', localPlayerCount: 3, seatModes: cpuSeats(3) }, { allCpu: true }],
+  ['world-gauntlet-solo', { boardLayoutMode: 'world_map', objectiveMode: 'gauntlet', gauntletStyle: 'solo' }, { allCpu: true }],
+  ['world-gauntlet-coop', { boardLayoutMode: 'world_map', objectiveMode: 'gauntlet', gauntletStyle: 'coop', seatModes: { 1: 'host', 2: 'host' } }, { allCpu: true }],
+  ['world-team-4p', { boardLayoutMode: 'world_map', objectiveMode: 'domination', localPlayerCount: 4, localTeamMode: 'p12_vs_p34', seatModes: cpuSeats(4) }, { allCpu: true }],
+  // Domination on the naval maps.
+  ['domination-2p', { objectiveMode: 'domination' }, { allCpu: true }],
+  ['domination-ocean-2p', { objectiveMode: 'domination', boardLayoutMode: 'open_ocean' }, { allCpu: true }],
+  ['domination-strait-2p', { objectiveMode: 'domination', boardLayoutMode: 'strait' }, { allCpu: true }],
+  ['domination-ffa-4p', { objectiveMode: 'domination', localPlayerCount: 4, seatModes: cpuSeats(4) }, { allCpu: true }],
   ['storm-2p', { weatherMode: 'stormy' }, { allCpu: true }],
   ['storm-4p-ffa', { localPlayerCount: 4, seatModes: cpuSeats(4), weatherMode: 'stormy' }, { allCpu: true }],
 ].filter(([name]) => !ONLY || ONLY.test(name));

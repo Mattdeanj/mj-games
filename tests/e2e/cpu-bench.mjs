@@ -59,6 +59,12 @@ async function play(job) {
     })()`));
     if (snap.winner || snap.turn > TURNS) break;
   }
+  if (process.env.SURVIVORS) {
+    const left = await page.evaluate(() => window.__nw.run(`(() => { const s = currentGameState; const counts = {}; s.units.filter((u) => u.owner === 1 || u.owner === 2).forEach((u) => { const key = u.owner + ':' + u.type + (u.transportedByUnitId ? '(aboard)' : u.dockedOnCarrierId ? '(docked)' : '') + '@' + u.row + ',' + u.col + (WorldMap.isWorldState(s) ? '/' + (WorldMap.getTerritoryAt(s, u.row, u.col) || 'sea') : ''); counts[key] = (counts[key] || 0) + 1; }); const weak = Object.fromEntries(Object.entries(counts).filter(([k]) => { const tally = {}; return true; })); return { open: s.islands.filter((i) => i.territoryId && i.owner !== 1).map((i) => i.territoryId + ':' + i.owner), enemy: s.units.filter((u) => u.owner === 2 || u.owner === 1 && false).map((u) => u.type + (u.transportedByUnitId ? '(aboard)' : '') + '@' + u.row + ',' + u.col + '/' + (WorldMap.getTerritoryAt(s, u.row, u.col) || 'sea')), units: counts, held: s.islands.filter((i) => i.territoryId).map((i) => i.owner).reduce((a, o) => { a[o] = (a[o] || 0) + 1; return a; }, {}), banks: [s.players[1].bank, s.players[2].bank], last: s.log.slice(-12) }; })()`));
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(`${process.env.SURVIVORS}/${layout}-${index + 1}.json`, JSON.stringify(left, null, 1));
+    if (!snap.winner) writeFileSync(`${process.env.SURVIVORS}/${layout}-${index + 1}-state.json`, await page.evaluate(() => JSON.stringify(window.__nw.state)));
+  }
   if (process.env.LOGDIR) {
     const log = await page.evaluate(() => window.__nw.run('currentGameState.log.join("\\n")'));
     const { writeFileSync } = await import('node:fs');

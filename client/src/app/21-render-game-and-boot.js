@@ -24,9 +24,15 @@ function renderGame(state) {
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
     hillStatusTitle.textContent = `King of the Hill (${scoreLine(state.hillPoints)})`;
+    // On the world map the Hill is a whole territory: name it (and holding it needs a dock there).
+    const hillTerritory = WorldMap.isWorldState(state)
+      ? state.islands.find((island) => island.territoryId && island.territoryId === WorldMap.getTerritoryAt(state, state.hill.row, state.hill.col))
+      : null;
+    const hillPlace = hillTerritory ? hillTerritory.territoryName : `${state.hill.row},${state.hill.col}`;
+    const hillHint = hillTerritory ? ' Hold it with a dock there to score.' : '';
     hillStatusLabel.textContent = controller
-      ? `${currentPlayerNames[controller] || getTeamName(controller)} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
-      : `The Hill at ${state.hill.row},${state.hill.col} is uncontrolled. First to ${state.hill.pointsToWin} wins.`;
+      ? `${currentPlayerNames[controller] || getTeamName(controller)} controls the Hill (${hillPlace}). First to ${state.hill.pointsToWin} wins.${hillHint}`
+      : `The Hill (${hillPlace}) is uncontrolled. First to ${state.hill.pointsToWin} wins.${hillHint}`;
   } else if (isPirateKillerMode(state)) {
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
@@ -79,11 +85,38 @@ function renderGame(state) {
     hillStatusPanel.setAttribute('aria-hidden', 'false');
     hillStatusTitle.textContent = 'Zombie Fleet';
     hillStatusLabel.textContent = `${zombiePlayers.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')} start${zombiePlayers.length > 1 ? '' : 's'} infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
+  } else if (state.objectiveMode === 'domination') {
+    const viewer = getViewerSeat?.(state) || state.activePlayer;
+    const enemyLeft = (state.units || []).filter((unit) =>
+      isHumanPlayerOwner(unit.owner) && !areOwnersAllied(state, unit.owner, viewer) &&
+      unit.hp > 0 && !['mine', 'flag_bridge', 'iceberg'].includes(unit.type)).length;
+    hillStatusPanel.classList.add('visible');
+    hillStatusPanel.setAttribute('aria-hidden', 'false');
+    hillStatusTitle.textContent = `Domination · ${enemyLeft} enemy unit${enemyLeft === 1 ? '' : 's'} left`;
+    hillStatusLabel.textContent = 'Wipe out every enemy unit to win: ships, aircraft, troops and docks.';
+  } else if (WorldMap.isWorldState(state) && !WorldMap.usesLegacyWorldRules(state)) {
+    // On the world map every mode shows its goal, with territories as the other way to win.
+    const info = MODE_INFO[state.objectiveMode] || MODE_INFO.carrier_elimination;
+    hillStatusPanel.classList.add('visible');
+    hillStatusPanel.setAttribute('aria-hidden', 'false');
+    hillStatusTitle.textContent = info.name;
+    hillStatusLabel.textContent = info.text;
   } else {
     hillStatusPanel.classList.remove('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'true');
     hillStatusTitle.textContent = 'King of the Hill';
     hillStatusLabel.textContent = 'No Hill in this match.';
+  }
+  // World map: holding every territory is always a second way to win.
+  if (WorldMap.isWorldState(state) && !WorldMap.usesLegacyWorldRules(state) && hillStatusPanel.classList.contains('visible')) {
+    const territories = (state.islands || []).filter((island) => island.territoryId);
+    const leader = playerNumbers
+      .map((player) => ({ player, held: territories.filter((island) => island.owner === player).length }))
+      .sort((a, b) => b.held - a.held)[0];
+    const leaderLine = leader && leader.held > 0
+      ? ` Most held: ${currentPlayerNames[leader.player] || getTeamName(leader.player)}, ${leader.held} of ${territories.length}.`
+      : '';
+    hillStatusLabel.textContent += ` Or hold all ${territories.length} territories.${leaderLine}`;
   }
   if (!isGauntletMode(state) && gauntletEnemyCounter) {
     gauntletEnemyCounter.classList.add('hidden');
@@ -348,6 +381,19 @@ objectiveModeStandardRadio.addEventListener('change', () => {
   if (objectiveModeStandardRadio.checked) {
     applyObjectiveMode('carrier_elimination');
   }
+});
+
+/* Domination is the world map's natural mode: picking it moves to the world
+   map. Any other map can still be chosen afterwards. */
+objectiveModeDominationRadio?.addEventListener('change', () => {
+  if (!objectiveModeDominationRadio.checked) return;
+  gameSetupSettings = normalizeGameSetupSettings({
+    ...gameSetupSettings,
+    objectiveMode: 'domination',
+    boardLayoutMode: 'world_map',
+  });
+  persistLobbySettings();
+  syncLobbySettingsForm();
 });
 
 objectiveModeCaptureFlagRadio.addEventListener('change', () => {
@@ -813,7 +859,7 @@ saveCustomBoardButton.addEventListener('click', () => {
       (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
     );
     if (hasRemoteSeat) {
-      joinRoom('', gameSetupSettings, true);
+      joinRoom('', withRotatedFirstPlayer(gameSetupSettings), true);
     } else {
       startFreshLocalGame(gameSetupSettings);
     }

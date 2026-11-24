@@ -752,8 +752,27 @@ function logout() {
   showScreen('login');
 }
 
+/* Who moves first rotates from one new game to the next: black, then grey,
+   then green and red when they're playing. */
+const FIRST_SEAT_KEY = 'nw-first-seat';
+function withRotatedFirstPlayer(settings = gameSetupSettings) {
+  const normalized = normalizeGameSetupSettings(settings);
+  if (normalized.scenarioSetup || normalized.objectiveMode === 'gauntlet' || normalized.objectiveMode === 'harbor_town') {
+    return { ...normalized, firstPlayer: 1 };
+  }
+  const players = getLocalPlayerNumbers(normalized);
+  let count = 0;
+  try {
+    count = Math.max(0, Number(localStorage.getItem(FIRST_SEAT_KEY)) || 0);
+    localStorage.setItem(FIRST_SEAT_KEY, String(count + 1));
+  } catch (error) {
+    count = Math.floor(Math.random() * players.length);
+  }
+  return { ...normalized, firstPlayer: players[count % players.length] || 1 };
+}
+
 function startFreshLocalGame(settings = gameSetupSettings) {
-  startLocalGame(undefined, settings);
+  startLocalGame(undefined, withRotatedFirstPlayer(settings));
 }
 
 function renderCustomBoardEditor() {
@@ -921,7 +940,7 @@ function startConfiguredGame() {
       showToast('Log in before starting a game with remote players.');
       return;
     }
-    joinRoom('', gameSetupSettings, true);
+    joinRoom('', withRotatedFirstPlayer(gameSetupSettings), true);
     return;
   }
 

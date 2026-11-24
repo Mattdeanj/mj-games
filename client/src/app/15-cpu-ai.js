@@ -1337,7 +1337,7 @@ function evaluateBuildOption(state, action, difficulty) {
       score += state.players[player].bank >= 14 ? 12 : -24;
       break;
     case 'plane':
-      score += state.objectiveMode === 'carrier_elimination' ? 2 : -4;
+      score += state.objectiveMode === 'carrier_elimination' || state.objectiveMode === 'domination' ? 2 : -4;
       if (totalCarrierCapacity <= 0) {
         score -= 200;
       }
@@ -1349,7 +1349,7 @@ function evaluateBuildOption(state, action, difficulty) {
       }
       break;
     case 'f35':
-      score += state.objectiveMode === 'carrier_elimination' ? 4 : -10;
+      score += state.objectiveMode === 'carrier_elimination' || state.objectiveMode === 'domination' ? 4 : -10;
       if (totalCarrierCapacity <= 0) {
         score -= 200;
       }
@@ -1765,7 +1765,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
     if (bestEnemyCarrier && !zombieCpu) {
       const oldDistance = getDistance(unit.row, unit.col, bestEnemyCarrier.row, bestEnemyCarrier.col);
       const newDistance = getDistance(action.toRow, action.toCol, bestEnemyCarrier.row, bestEnemyCarrier.col);
-      score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : 8);
+      score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : state.objectiveMode === 'domination' ? 11 : 8);
     }
 
     const enemyStructures = state.units.filter(
@@ -1803,6 +1803,22 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
         ...enemyCombatUnits.map((candidate) => getDistance(action.toRow, action.toCol, candidate.row, candidate.col)),
       );
       score += (currentEnemyDistance - nextEnemyDistance) * 12;
+    }
+
+    // Domination: every enemy unit has to go. As they dwindle, close in on the survivors.
+    if (state.objectiveMode === 'domination' && !zombieCpu) {
+      const survivors = state.units.filter((candidate) =>
+        isCpuEnemyOwner(state, candidate.owner, player) &&
+        isHumanPlayerOwner(candidate.owner) &&
+        candidate.hp > 0 &&
+        !candidate.dockedOnCarrierId &&
+        !candidate.transportedByUnitId &&
+        !['mine', 'flag_bridge', 'iceberg'].includes(candidate.type));
+      if (survivors.length > 0 && survivors.length <= 10) {
+        const nearest = (row, col) => Math.min(...survivors.map((candidate) => getDistance(row, col, candidate.row, candidate.col)));
+        const pull = (11 - survivors.length) * (unit.isAircraft ? 5 : 7);
+        score += (nearest(unit.row, unit.col) - nearest(action.toRow, action.toCol)) * pull;
+      }
     }
 
     const harborTownShipyard = getCpuHarborTownShipyard(state);

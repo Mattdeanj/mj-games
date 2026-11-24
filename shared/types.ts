@@ -131,8 +131,12 @@ export interface GameState {
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
   weatherMode?: 'clear' | 'foggy' | 'stormy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
+  objectiveMode?: 'carrier_elimination' | 'domination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
+  /** 2: the world map plays the chosen mode, and holding every territory also wins. Missing on older games. */
+  winRules?: 2;
+  /** Who moved first; the turn number goes up each time play comes back round to them. Older games: player 1. */
+  firstPlayer?: PlayerNumber;
   gauntletRound?: number;
   gauntletPendingRound?: number;
   gauntletDifficulty?: 'normal' | 'extreme';
@@ -240,10 +244,12 @@ export interface ScenarioSetup {
 
 export interface GameSetupSettings {
   scenarioSetup?: ScenarioSetup;
+  /** Who moves first. Lobby games rotate it; missions and wave modes always start with player 1. */
+  firstPlayer?: PlayerNumber;
   boardLayoutMode: BoardLayoutMode;
   randomizeTerrain: boolean;
   weatherMode?: 'clear' | 'foggy' | 'stormy';
-  objectiveMode?: 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
+  objectiveMode?: 'carrier_elimination' | 'domination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   gauntletDifficulty?: 'normal' | 'extreme';
   gauntletStyle?: 'solo' | 'coop';
   islandDensity?: 'scarce' | 'normal' | 'dense';

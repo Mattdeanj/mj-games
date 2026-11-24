@@ -214,7 +214,7 @@ const RULE_SECTIONS = {
       ['lanes', 'Armies and sea lanes', 'Troops move one territory at a time and must leave one behind. They cross water only on the dashed sea lanes, or aboard ships.'],
       ['dice', 'Risk battles', 'Troop fights use Risk dice: up to 3 attack dice against 2 defence dice, highest pairs compared, ties to the defender. Raiders roll two dice and keep the best. Raiders die first, SEALs last.'],
       ['continent', 'Continents', 'Hold a whole continent for its bonus Marines each turn. Teammates share a continent they hold together, split by how much each holds.'],
-      ['capture', 'Winning', 'Hold every territory, or destroy every enemy unit. Aircraft never hold ground: boots are needed to capture.'],
+      ['capture', 'Winning', 'Holding every territory wins in any mode. The mode you picked can win too: sink the carriers in Carrier Hunt, wipe everyone out in Domination, and so on. Aircraft never hold ground: boots are needed to capture.'],
     ],
   },
   modes: {
@@ -229,6 +229,7 @@ const RULE_SECTIONS = {
 
 const MODE_INFO = {
   carrier_elimination: { name: 'Carrier Hunt', tag: 'Classic', text: 'Sink every enemy aircraft carrier to win.' },
+  domination: { name: 'Domination', tag: 'Conquest', text: 'Wipe out every enemy unit, ships, troops and docks alike. Opens on the World Map, but plays on any map.' },
   capture_flag: { name: 'Capture the Flag', tag: 'Objective', text: 'Steal the enemy flag and carry it to your shipyard on a boat.' },
   king_of_hill: { name: 'King of the Hill', tag: 'Score race', text: 'Hold the Hill island at the start of your turns to score.' },
   smear_engineer: { name: 'Smear the Engineer', tag: 'Chaos', text: 'Carry the engineer flag on a lone ship to score each turn.' },

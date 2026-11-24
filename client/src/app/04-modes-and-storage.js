@@ -108,6 +108,7 @@ function syncLobbySettingsForm() {
       : 'Where the battle is fought.';
   }
   objectiveModeStandardRadio.checked =
+    gameSetupSettings.objectiveMode !== 'domination' &&
     gameSetupSettings.objectiveMode !== 'capture_flag' &&
     gameSetupSettings.objectiveMode !== 'king_of_hill' &&
     gameSetupSettings.objectiveMode !== 'smear_engineer' &&
@@ -115,6 +116,7 @@ function syncLobbySettingsForm() {
     gameSetupSettings.objectiveMode !== 'zombie' &&
     gameSetupSettings.objectiveMode !== 'gauntlet' &&
     gameSetupSettings.objectiveMode !== 'harbor_town';
+  if (objectiveModeDominationRadio) objectiveModeDominationRadio.checked = gameSetupSettings.objectiveMode === 'domination';
   objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
   objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
   objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';

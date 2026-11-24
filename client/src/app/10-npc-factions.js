@@ -566,9 +566,22 @@ function updateHarborTownShipyardControl(state) {
 function updateWinner(state) {
   updateHarborTownShipyardControl(state);
   const playerNumbers = getPlayerNumbersFromState(state);
-  // World map: hold every territory, or wipe the enemy out completely.
+  // World map: holding every territory always wins, whatever the mode.
   if (WorldMap.isWorldState(state)) {
-    state.winner = WorldMap.getConquestWinner(state, playerNumbers);
+    // Games started before modes worked here keep "territories or wipe-out".
+    if (WorldMap.usesLegacyWorldRules(state)) {
+      state.winner = WorldMap.getConquestWinner(state, playerNumbers);
+      return;
+    }
+    const territoryWinner = WorldMap.getTerritoryWinner(state, playerNumbers);
+    if (territoryWinner) {
+      state.winner = territoryWinner;
+      return;
+    }
+  }
+  // Domination: the last side with anything left on the board wins.
+  if (state.objectiveMode === 'domination') {
+    state.winner = WorldMap.getAnnihilationWinner(state, playerNumbers);
     return;
   }
   const getSinglePointWinner = (scoreRecord, pointsToWin) => {

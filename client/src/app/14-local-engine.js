@@ -2102,7 +2102,11 @@ function applyLocalEndTurn() {
     : unit,
   );
     nextState.activePlayer = nextPlayer;
-    nextState.turn = nextPlayer === playerNumbers[0] ? nextState.turn + 1 : nextState.turn;
+    // A new turn starts each time play comes back round to whoever moved first.
+    const firstPlayer = nextState.firstPlayer || playerNumbers[0];
+    const seatFromFirst = (seat) =>
+      (playerNumbers.indexOf(seat) - playerNumbers.indexOf(firstPlayer) + playerNumbers.length) % playerNumbers.length;
+    nextState.turn = seatFromFirst(nextPlayer) <= seatFromFirst(player) ? nextState.turn + 1 : nextState.turn;
     nextState.phase = 'action';
     nextState.log.push(`Player ${player} ended their turn.`);
     if (pendingGauntletRound && !nextState.winner) {

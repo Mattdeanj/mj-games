@@ -648,6 +648,49 @@
     return allHeld ? firstOwner : null;
   }
 
+  /** Units that keep a player in the game: anything of theirs except mines and flag markers. */
+  function isStandingUnit(unit, player) {
+    return Boolean(unit) && unit.owner === player && unit.hp > 0 &&
+      unit.type !== 'mine' && unit.type !== 'flag_bridge' && unit.type !== 'iceberg';
+  }
+
+  /** Players (by team) that still have something on the board. */
+  function getStandingPlayers(state, playerNumbers) {
+    return playerNumbers.filter((player) => (state.units || []).some((unit) => isStandingUnit(unit, player)));
+  }
+
+  /**
+   * Domination: the last team with anything left on the board wins.
+   * Works on any map. Returns a player of the winning team, or null.
+   */
+  function getAnnihilationWinner(state, playerNumbers) {
+    const alive = getStandingPlayers(state, playerNumbers);
+    if (alive.length === 0) return null;
+    const aliveTeams = new Set(alive.map((player) => teamOf(state, player)));
+    return aliveTeams.size === 1 ? alive[0] : null;
+  }
+
+  /** World map: the team holding every territory wins, whatever the mode. */
+  function getTerritoryWinner(state, playerNumbers) {
+    if (!isWorldState(state)) return null;
+    const territories = (state.islands || []).filter((island) => island.territoryId);
+    const firstOwner = territories[0] && territories[0].owner;
+    if (!territories.length || firstOwner === null || firstOwner === undefined || playerNumbers.indexOf(firstOwner) < 0) return null;
+    const team = teamOf(state, firstOwner);
+    const allHeld = territories.every((island) =>
+      island.owner !== null && island.owner !== undefined && playerNumbers.indexOf(island.owner) >= 0 && teamOf(state, island.owner) === team);
+    return allHeld ? firstOwner : null;
+  }
+
+  /**
+   * World games made before modes worked on the world map always played
+   * "hold every territory or wipe them out". Newer games carry winRules = 2
+   * and play their chosen mode with territories as a second way to win.
+   */
+  function usesLegacyWorldRules(state) {
+    return isWorldState(state) && state.winRules !== 2;
+  }
+
   /* ---------- Risk battles: troops against troops ----------
    * Attacker rolls up to 3 six-sided dice (one fewer than the troops in the
    * territory it attacks from: one always stays), defender up to 2. Highest
@@ -818,7 +861,8 @@
       const army = (state.units || []).filter((unit) => unit.owner === owner && isTroopOnLand(unit, state) && getTerritoryAt(state, unit.row, unit.col) === from);
       if (from !== to) {
         // Everyone but one moves in, onto a square with no enemy on it.
-        const blocked = new Set((state.units || []).filter((unit) => !isAllied(state, unit.owner, owner) && unit.type !== 'mine')
+        // An enemy dock doesn't block the way in: it changes hands with the land.
+        const blocked = new Set((state.units || []).filter((unit) => !isAllied(state, unit.owner, owner) && unit.type !== 'mine' && unit.type !== 'dock')
           .map((unit) => unit.row + ',' + unit.col));
         const lookup = getCellTerritoryLookup(state);
         const cells = (lookup.cellsById.get(to) || []).filter((cell) => !blocked.has(cell.row + ',' + cell.col));
@@ -1121,6 +1165,10 @@
     getContinentHolders,
     getReinforcementCells,
     getConquestWinner,
+    getAnnihilationWinner,
+    getTerritoryWinner,
+    getStandingPlayers,
+    usesLegacyWorldRules,
     findAvenger,
     getTroopCell,
     consolidateTroops,

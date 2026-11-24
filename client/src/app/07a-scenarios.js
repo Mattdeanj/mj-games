@@ -255,7 +255,8 @@ function startScenario(id, mode = 'solo') {
     showToast('Finish the previous chapter to unlock this mission.');
     return;
   }
-  const settings = getMissionSettings(mission, mode);
+  // Missions are written for you to move first.
+  const settings = { ...getMissionSettings(mission, mode), firstPlayer: 1 };
   closeScenarioModal();
   if (mode === 'coop-online') {
     if (!authToken) {

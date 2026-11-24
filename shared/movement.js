@@ -334,11 +334,16 @@
     const occupants = getTileUnits(state, row, col).filter((unit) => !movingIds.has(unit.id));
     const nonMineOccupants = occupants.filter((unit) => unit.type !== 'mine');
     const stackRelevantOccupants = nonMineOccupants.filter((unit) => unit.type !== 'flag_bridge');
+    // World map: a dock changes hands with the land, so troops can walk onto one
+    // (otherwise a one-square territory with an enemy dock could never be taken).
+    const troopsTakeDocks = Boolean(worldMap && worldMap.isWorldState(state) && group.length > 0 &&
+      group.every((unit) => worldMap.isFootTroop(unit)));
 
     return {
       occupants,
       nonMineOccupants,
-      enemyOccupants: stackRelevantOccupants.filter((unit) => !areOwnersAllied(state, unit.owner, group[0].owner)),
+      enemyOccupants: stackRelevantOccupants.filter((unit) =>
+        !areOwnersAllied(state, unit.owner, group[0].owner) && !(troopsTakeDocks && unit.type === 'dock')),
       friendlyOccupants: stackRelevantOccupants.filter((unit) => areOwnersAllied(state, unit.owner, group[0].owner)),
       mineOccupants: occupants.filter((unit) => unit.type === 'mine'),
     };

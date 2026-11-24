@@ -146,10 +146,12 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
 
   const state = {
     turn: 1,
-    activePlayer: 1,
+    activePlayer: normalizeGameSetupSettings(settings).firstPlayer || 1,
+    firstPlayer: normalizeGameSetupSettings(settings).firstPlayer || 1,
     phase: 'action',
     weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
     objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+    winRules: 2,
     cpuDifficulty: normalizeGameSetupSettings(settings).cpuDifficulty,
     gauntletRound: isWaveObjective ? (normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
     gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,

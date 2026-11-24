@@ -263,6 +263,7 @@ const reportBannerText = document.getElementById('report-banner-text');
 const logoutButton = document.getElementById('logout-button');
 const startGameButton = document.getElementById('start-game-button');
 const objectiveModeStandardRadio = document.getElementById('objective-mode-standard');
+const objectiveModeDominationRadio = document.getElementById('objective-mode-domination');
 const objectiveModeCaptureFlagRadio = document.getElementById('objective-mode-capture-flag');
 const objectiveModeKingOfHillRadio = document.getElementById('objective-mode-king-of-hill');
 const objectiveModeSmearEngineerRadio = document.getElementById('objective-mode-smear-engineer');

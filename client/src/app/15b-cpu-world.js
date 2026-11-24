@@ -43,13 +43,25 @@ function getCpuWorldPlan(state, player) {
     }
   });
 
-  // Enemy troops that could strike each territory next turn.
+  // Enemy troops that could strike each territory next turn. Each battle is fought
+  // from one territory, so the biggest neighbouring army counts in full and the
+  // rest at half: counting them all in full froze both sides behind ever-growing
+  // stacks that never dared attack.
   const threat = new Map();
   territories.forEach((island) => {
     const id = island.territoryId;
-    let total = (enemyIn.get(id) || 0);
-    (links[id] || []).forEach((next) => { total += enemyIn.get(next) || 0; });
-    threat.set(id, total);
+    let biggest = 0;
+    let rest = 0;
+    [id, ...(links[id] || [])].forEach((next) => {
+      const count = enemyIn.get(next) || 0;
+      if (count > biggest) {
+        rest += biggest;
+        biggest = count;
+      } else {
+        rest += count;
+      }
+    });
+    threat.set(id, biggest + Math.ceil(rest / 2));
   });
 
   // Continents: how close we are, and who holds a whole one.
@@ -157,6 +169,11 @@ function getCpuWorldExtraActions(state, player) {
         if (!id || id === WorldMap.getTerritoryAt(state, marching[0].row, marching[0].col) || seen.has(id)) return;
         seen.add(id);
         actions.push({ type: 'move_convoy', unitIds: marching.map((unit) => unit.id), toRow: row, toCol: col });
+        // A big army can also send a detachment sized to hold the new ground.
+        const detachment = Math.max(2, (plan.threat.get(id) || 0) + 2);
+        if (detachment < marching.length) {
+          actions.push({ type: 'move_convoy', unitIds: marching.slice(0, detachment).map((unit) => unit.id), toRow: row, toCol: col });
+        }
       });
     });
   }
@@ -243,12 +260,17 @@ function evaluateCpuWorldAction(state, action, difficulty) {
     if (target && !plan.isMine(target.owner) && !(plan.enemyIn.get(to) || 0) && !(plan.enemyStructuresIn.get(to) || 0)) {
       // Taking ground. Bring enough to hold it against what borders it.
       const holdBonus = Math.min(n, (plan.threat.get(to) || 0) + 1) * 14;
-      const overkill = Math.max(0, n - ((plan.threat.get(to) || 0) + 2)) * 8;
+      const overkill = Math.min(80, Math.max(0, n - ((plan.threat.get(to) || 0) + 2)) * 8);
       return (170 + plan.territoryValue(to) + holdBonus - overkill - exposure) * sharp;
     }
     if (target && plan.isMine(target.owner)) {
-      const help = plan.need(to) * 20 - (from ? plan.need(from, -n) * 12 : 0);
-      return (help - 15 - exposure * 0.5) * sharp;
+      // Credit only what these troops add where they go and take from where they
+      // leave. (Scoring the whole surplus made every single Marine stepping out of
+      // a big army worth thousands, so turns went on trickling troops about.)
+      const filled = Math.min(n, Math.max(0, plan.need(to))) * 20;
+      const fromSurplus = from ? Math.min(n, Math.max(0, -plan.need(from))) * 3 : 0;
+      const leftShort = from ? Math.max(0, plan.need(from, -n)) * 12 : 0;
+      return (filled + fromSurplus - leftShort - 15 - exposure * 0.5) * sharp;
     }
     return -30;
   }

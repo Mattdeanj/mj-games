@@ -379,6 +379,46 @@ describe('World map Risk rules', () => {
     assert.ok((income.islands.find((i: any) => i.territoryId === 'north_africa')!.storedResources || 0) > 0 ||
       income.players[1].bank > next.players[1].bank, 'the new owner earns from it');
   });
+  it('a one-square territory with only an enemy dock can be marched into and taken', () => {
+    const jp = cellOf('japan');
+    const dock = makeUnit({ id: 'dk', type: 'dock', owner: 2, row: jp.row, col: jp.col });
+    const state = makeWorldState([marine('a', 1, 'kamchatka'), marine('b', 1, 'kamchatka', 1), dock]);
+    const island = state.islands.find((i: any) => i.territoryId === 'japan')!;
+    island.owner = 2;
+    island.hasDock = true;
+    const moves = getValidMoves(state.units[0], state).map(([r, c]) => `${r},${c}`);
+    assert.ok(moves.includes(`${jp.row},${jp.col}`), 'Japan is reachable despite the dock');
+    const next = applyMove(state.units[0], jp.row, jp.col, state);
+    assert.equal(next.islands.find((i: any) => i.territoryId === 'japan')!.owner, 1);
+    assert.equal(next.units.find((u) => u.id === 'dk')!.owner, 1, 'the dock changed hands');
+  });
+
+  it('winning the battle for a one-square territory with an enemy dock moves the army in', () => {
+    const realRandom = Math.random;
+    // Attackers roll three sixes, the defender a one.
+    const faces = [6, 6, 6, 1];
+    let roll = 0;
+    Math.random = () => (faces[roll++ % faces.length] - 1) / 6 + 0.01;
+    try {
+      const jp = cellOf('japan');
+      const units = [
+        ...[0, 1, 2, 3, 4].map((k) => marine(`a${k}`, 1, 'kamchatka', k)),
+        makeUnit({ id: 'd0', type: 'marine', owner: 2, row: jp.row, col: jp.col }),
+        makeUnit({ id: 'dk', type: 'dock', owner: 2, row: jp.row, col: jp.col }),
+      ];
+      const state = makeWorldState(units);
+      const island = state.islands.find((i: any) => i.territoryId === 'japan')!;
+      island.owner = 2;
+      island.hasDock = true;
+      const next = resolveAttack(['a0'], 'd0', state, 'risk_blitz');
+      assert.equal(next.islands.find((i: any) => i.territoryId === 'japan')!.owner, 1, 'Japan taken');
+      assert.ok(next.units.some((u) => u.owner === 1 && u.row === jp.row && u.col === jp.col && u.type === 'marine'), 'the army moved in');
+      assert.equal(next.units.find((u) => u.id === 'dk')!.owner, 1, 'the dock changed hands');
+    } finally {
+      Math.random = realRandom;
+    }
+  });
+
   it('troops aboard a ship storm the shore with Risk dice and land when they win', () => {
     const allied = (_state: GameState, a: any, b: any) => a === b;
     const dice = (faces: number[]) => { let i = 0; return () => (faces[i++ % faces.length] - 1) / 6 + 0.01; };

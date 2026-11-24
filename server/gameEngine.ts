@@ -57,6 +57,9 @@ export const worldMapRules = require('../shared/world-map.js') as {
   pickAutoReinforcementCells: (state: GameState, player: PlayerNumber, count: number, isAllied: AlliedFn, focus?: boolean) => Array<{ row: number; col: number }>;
   getReinforcementCells: (state: GameState, player: PlayerNumber, isAllied: AlliedFn) => Array<{ row: number; col: number }>;
   getConquestWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
+  getAnnihilationWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
+  getTerritoryWinner: (state: GameState, players: PlayerNumber[]) => PlayerNumber | null;
+  usesLegacyWorldRules: (state: GameState) => boolean;
   applyFortify: (state: GameState, group: Unit[], row: number, col: number, isAllied: AlliedFn) => string | null;
   findAvenger: (state: GameState, attacker: Unit, fallen: Unit, isAllied: AlliedFn, canCounter: (unit: Unit, attacker: Unit) => boolean) => Unit | null;
   isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
@@ -3218,9 +3221,23 @@ function updateWinner(state: GameState): void {
     )
     .sort((a, b) => a - b);
 
-  // World map: hold every territory, or wipe the enemy out completely.
+  // World map: holding every territory always wins, whatever the mode.
   if (worldMapRules.isWorldState(state)) {
-    state.winner = worldMapRules.getConquestWinner(state, playerNumbers);
+    // Games started before modes worked here keep "territories or wipe-out".
+    if (worldMapRules.usesLegacyWorldRules(state)) {
+      state.winner = worldMapRules.getConquestWinner(state, playerNumbers);
+      return;
+    }
+    const territoryWinner = worldMapRules.getTerritoryWinner(state, playerNumbers);
+    if (territoryWinner) {
+      state.winner = territoryWinner;
+      return;
+    }
+  }
+
+  // Domination: the last side with anything left on the board wins.
+  if (state.objectiveMode === 'domination') {
+    state.winner = worldMapRules.getAnnihilationWinner(state, playerNumbers);
     return;
   }
 

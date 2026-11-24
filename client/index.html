@@ -9532,6 +9532,13 @@
                         <small>Destroy all enemy aircraft carriers to win.</small>
                       </span>
                     </label>
+                    <label class="layout-option" for="objective-mode-domination">
+                      <input id="objective-mode-domination" type="radio" name="objective-mode" value="domination" />
+                      <span class="layout-option-copy">
+                        <strong>Domination</strong>
+                        <small>Wipe out every enemy unit to win. Opens on the World Map.</small>
+                      </span>
+                    </label>
                     <label class="layout-option" for="objective-mode-capture-flag">
                       <input id="objective-mode-capture-flag" type="radio" name="objective-mode" value="capture_flag" />
                       <span class="layout-option-copy">
@@ -9678,7 +9685,7 @@
                       <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
                       <span class="layout-option-copy">
                         <strong>World Map</strong>
-                        <small>42 territories on six continents, played with Risk rules. Hold every territory or destroy the enemy to win (uses its own win condition).</small>
+                        <small>42 territories, Risk rules. Holding them all wins, in any mode.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-open-ocean">
@@ -10485,6 +10492,7 @@
       const logoutButton = document.getElementById('logout-button');
       const startGameButton = document.getElementById('start-game-button');
       const objectiveModeStandardRadio = document.getElementById('objective-mode-standard');
+      const objectiveModeDominationRadio = document.getElementById('objective-mode-domination');
       const objectiveModeCaptureFlagRadio = document.getElementById('objective-mode-capture-flag');
       const objectiveModeKingOfHillRadio = document.getElementById('objective-mode-king-of-hill');
       const objectiveModeSmearEngineerRadio = document.getElementById('objective-mode-smear-engineer');
@@ -11469,16 +11477,21 @@
           seatModes,
           playerStartingResources,
           zombiePlayers,
+          // Who moves first: any seat, except missions and wave modes, where player 1 leads.
+          firstPlayer: !isWaveObjective && !settings?.scenarioSetup &&
+            Number.isInteger(settings?.firstPlayer) && settings.firstPlayer >= 1 && settings.firstPlayer <= localPlayerCount
+            ? settings.firstPlayer
+            : 1,
           ...(settings?.scenarioSetup ? { scenarioSetup: settings.scenarioSetup } : {}),
         };
       }
 
       function gameSetupObjectiveMode(objectiveMode, boardLayoutMode) {
-        // The world map plays its own way: world conquest.
-        if (boardLayoutMode === 'world_map') {
-          return 'carrier_elimination';
-        }
+        // Every mode plays on every map (Harbor Town brings its own map). On the
+        // world map, holding every territory is a second way to win.
+        void boardLayoutMode;
         if (
+          objectiveMode === 'domination' ||
           objectiveMode === 'capture_flag' ||
           objectiveMode === 'king_of_hill' ||
           objectiveMode === 'smear_engineer' ||
@@ -12259,6 +12272,30 @@
           badge.append(label);
           labels.append(badge);
         });
+        // King of the Hill on the world map: a crown over the Hill territory, ringed in the holder's colour.
+        if (isKingOfTheHillMode(state) && state.hill) {
+          const hillId = WorldMap.getTerritoryAt(state, state.hill.row, state.hill.col);
+          const art = hillId && WorldMap.getTerritoryArt(hillId);
+          if (art) {
+            const controller = getHillController(state);
+            const ring = controller ? WORLD_MAP_TEAM_COLORS[getTeamClass(controller)] : '#8a6512';
+            const { x, y, w } = art.label;
+            const crown = createSvgElement('g', { class: 'wm-hill' });
+            // The Hill territory itself, outlined in gold.
+            if (art.path) {
+              crown.append(createSvgElement('path', { d: art.path, fill: 'rgba(255, 214, 107, 0.22)', stroke: '#f2c65b', 'stroke-width': 0.11, 'stroke-linejoin': 'round' }));
+            }
+            // A crown badge beside its name.
+            const cx = x + w / 2 + 0.12;
+            const cy = y;
+            crown.append(createSvgElement('circle', { cx, cy, r: 0.25, fill: '#f4c64f', stroke: ring, 'stroke-width': 0.07 }));
+            crown.append(createSvgElement('path', {
+              d: `M${cx - 0.14} ${cy + 0.09} V${cy - 0.05} L${cx - 0.07} ${cy + 0.02} L${cx} ${cy - 0.11} L${cx + 0.07} ${cy + 0.02} L${cx + 0.14} ${cy - 0.05} V${cy + 0.09} Z`,
+              fill: '#6b4a05',
+            }));
+            labels.prepend(crown);
+          }
+        }
         const compass = createSvgElement('g', { class: 'wm-compass' });
         drawCompassRose(compass, WorldMap.COMPASS.x, WorldMap.COMPASS.y, 0.9);
         svg.append(labels, compass);
@@ -12267,7 +12304,8 @@
 
       function createWorldMapTerrainOverlay(state, metrics) {
         const ownerKey = state.islands.map((island) => `${island.territoryId}:${island.owner || 0}`).join('|');
-        const key = `${state.grid.length}|${ownerKey}|${JSON.stringify(state.teams || {})}`;
+        const hillKey = isKingOfTheHillMode(state) && state.hill ? `${state.hill.row},${state.hill.col}:${getHillController(state) || 0}` : '';
+        const key = `${state.grid.length}|${ownerKey}|${JSON.stringify(state.teams || {})}|${hillKey}`;
         if (worldMapOverlayCache.key !== key || !worldMapOverlayCache.svg) {
           worldMapOverlayCache = { key, svg: buildWorldMapOverlay(state) };
         }
@@ -12393,6 +12431,7 @@
             : 'Where the battle is fought.';
         }
         objectiveModeStandardRadio.checked =
+          gameSetupSettings.objectiveMode !== 'domination' &&
           gameSetupSettings.objectiveMode !== 'capture_flag' &&
           gameSetupSettings.objectiveMode !== 'king_of_hill' &&
           gameSetupSettings.objectiveMode !== 'smear_engineer' &&
@@ -12400,6 +12439,7 @@
           gameSetupSettings.objectiveMode !== 'zombie' &&
           gameSetupSettings.objectiveMode !== 'gauntlet' &&
           gameSetupSettings.objectiveMode !== 'harbor_town';
+        if (objectiveModeDominationRadio) objectiveModeDominationRadio.checked = gameSetupSettings.objectiveMode === 'domination';
         objectiveModeCaptureFlagRadio.checked = gameSetupSettings.objectiveMode === 'capture_flag';
         objectiveModeKingOfHillRadio.checked = gameSetupSettings.objectiveMode === 'king_of_hill';
         objectiveModeSmearEngineerRadio.checked = gameSetupSettings.objectiveMode === 'smear_engineer';
@@ -13589,10 +13629,12 @@
 
         const state = {
           turn: 1,
-          activePlayer: 1,
+          activePlayer: normalizeGameSetupSettings(settings).firstPlayer || 1,
+          firstPlayer: normalizeGameSetupSettings(settings).firstPlayer || 1,
           phase: 'action',
           weatherMode: normalizeGameSetupSettings(settings).weatherMode || 'clear',
           objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
+          winRules: 2,
           cpuDifficulty: normalizeGameSetupSettings(settings).cpuDifficulty,
           gauntletRound: isWaveObjective ? (normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
           gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,
@@ -14680,8 +14722,27 @@
         showScreen('login');
       }
 
+      /* Who moves first rotates from one new game to the next: black, then grey,
+         then green and red when they're playing. */
+      const FIRST_SEAT_KEY = 'nw-first-seat';
+      function withRotatedFirstPlayer(settings = gameSetupSettings) {
+        const normalized = normalizeGameSetupSettings(settings);
+        if (normalized.scenarioSetup || normalized.objectiveMode === 'gauntlet' || normalized.objectiveMode === 'harbor_town') {
+          return { ...normalized, firstPlayer: 1 };
+        }
+        const players = getLocalPlayerNumbers(normalized);
+        let count = 0;
+        try {
+          count = Math.max(0, Number(localStorage.getItem(FIRST_SEAT_KEY)) || 0);
+          localStorage.setItem(FIRST_SEAT_KEY, String(count + 1));
+        } catch (error) {
+          count = Math.floor(Math.random() * players.length);
+        }
+        return { ...normalized, firstPlayer: players[count % players.length] || 1 };
+      }
+
       function startFreshLocalGame(settings = gameSetupSettings) {
-        startLocalGame(undefined, settings);
+        startLocalGame(undefined, withRotatedFirstPlayer(settings));
       }
 
       function renderCustomBoardEditor() {
@@ -14849,7 +14910,7 @@
             showToast('Log in before starting a game with remote players.');
             return;
           }
-          joinRoom('', gameSetupSettings, true);
+          joinRoom('', withRotatedFirstPlayer(gameSetupSettings), true);
           return;
         }
 
@@ -15293,7 +15354,8 @@
           showToast('Finish the previous chapter to unlock this mission.');
           return;
         }
-        const settings = getMissionSettings(mission, mode);
+        // Missions are written for you to move first.
+        const settings = { ...getMissionSettings(mission, mode), firstPlayer: 1 };
         closeScenarioModal();
         if (mode === 'coop-online') {
           if (!authToken) {
@@ -17985,9 +18047,22 @@
       function updateWinner(state) {
         updateHarborTownShipyardControl(state);
         const playerNumbers = getPlayerNumbersFromState(state);
-        // World map: hold every territory, or wipe the enemy out completely.
+        // World map: holding every territory always wins, whatever the mode.
         if (WorldMap.isWorldState(state)) {
-          state.winner = WorldMap.getConquestWinner(state, playerNumbers);
+          // Games started before modes worked here keep "territories or wipe-out".
+          if (WorldMap.usesLegacyWorldRules(state)) {
+            state.winner = WorldMap.getConquestWinner(state, playerNumbers);
+            return;
+          }
+          const territoryWinner = WorldMap.getTerritoryWinner(state, playerNumbers);
+          if (territoryWinner) {
+            state.winner = territoryWinner;
+            return;
+          }
+        }
+        // Domination: the last side with anything left on the board wins.
+        if (state.objectiveMode === 'domination') {
+          state.winner = WorldMap.getAnnihilationWinner(state, playerNumbers);
           return;
         }
         const getSinglePointWinner = (scoreRecord, pointsToWin) => {
@@ -25454,7 +25529,11 @@
           : unit,
         );
           nextState.activePlayer = nextPlayer;
-          nextState.turn = nextPlayer === playerNumbers[0] ? nextState.turn + 1 : nextState.turn;
+          // A new turn starts each time play comes back round to whoever moved first.
+          const firstPlayer = nextState.firstPlayer || playerNumbers[0];
+          const seatFromFirst = (seat) =>
+            (playerNumbers.indexOf(seat) - playerNumbers.indexOf(firstPlayer) + playerNumbers.length) % playerNumbers.length;
+          nextState.turn = seatFromFirst(nextPlayer) <= seatFromFirst(player) ? nextState.turn + 1 : nextState.turn;
           nextState.phase = 'action';
           nextState.log.push(`Player ${player} ended their turn.`);
           if (pendingGauntletRound && !nextState.winner) {
@@ -26843,7 +26922,7 @@
             score += state.players[player].bank >= 14 ? 12 : -24;
             break;
           case 'plane':
-            score += state.objectiveMode === 'carrier_elimination' ? 2 : -4;
+            score += state.objectiveMode === 'carrier_elimination' || state.objectiveMode === 'domination' ? 2 : -4;
             if (totalCarrierCapacity <= 0) {
               score -= 200;
             }
@@ -26855,7 +26934,7 @@
             }
             break;
           case 'f35':
-            score += state.objectiveMode === 'carrier_elimination' ? 4 : -10;
+            score += state.objectiveMode === 'carrier_elimination' || state.objectiveMode === 'domination' ? 4 : -10;
             if (totalCarrierCapacity <= 0) {
               score -= 200;
             }
@@ -27271,7 +27350,7 @@
           if (bestEnemyCarrier && !zombieCpu) {
             const oldDistance = getDistance(unit.row, unit.col, bestEnemyCarrier.row, bestEnemyCarrier.col);
             const newDistance = getDistance(action.toRow, action.toCol, bestEnemyCarrier.row, bestEnemyCarrier.col);
-            score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : 8);
+            score += (oldDistance - newDistance) * (state.objectiveMode === 'carrier_elimination' ? 16 : state.objectiveMode === 'domination' ? 11 : 8);
           }
 
           const enemyStructures = state.units.filter(
@@ -27309,6 +27388,22 @@
               ...enemyCombatUnits.map((candidate) => getDistance(action.toRow, action.toCol, candidate.row, candidate.col)),
             );
             score += (currentEnemyDistance - nextEnemyDistance) * 12;
+          }
+
+          // Domination: every enemy unit has to go. As they dwindle, close in on the survivors.
+          if (state.objectiveMode === 'domination' && !zombieCpu) {
+            const survivors = state.units.filter((candidate) =>
+              isCpuEnemyOwner(state, candidate.owner, player) &&
+              isHumanPlayerOwner(candidate.owner) &&
+              candidate.hp > 0 &&
+              !candidate.dockedOnCarrierId &&
+              !candidate.transportedByUnitId &&
+              !['mine', 'flag_bridge', 'iceberg'].includes(candidate.type));
+            if (survivors.length > 0 && survivors.length <= 10) {
+              const nearest = (row, col) => Math.min(...survivors.map((candidate) => getDistance(row, col, candidate.row, candidate.col)));
+              const pull = (11 - survivors.length) * (unit.isAircraft ? 5 : 7);
+              score += (nearest(unit.row, unit.col) - nearest(action.toRow, action.toCol)) * pull;
+            }
           }
 
           const harborTownShipyard = getCpuHarborTownShipyard(state);
@@ -28259,13 +28354,25 @@
           }
         });
 
-        // Enemy troops that could strike each territory next turn.
+        // Enemy troops that could strike each territory next turn. Each battle is fought
+        // from one territory, so the biggest neighbouring army counts in full and the
+        // rest at half: counting them all in full froze both sides behind ever-growing
+        // stacks that never dared attack.
         const threat = new Map();
         territories.forEach((island) => {
           const id = island.territoryId;
-          let total = (enemyIn.get(id) || 0);
-          (links[id] || []).forEach((next) => { total += enemyIn.get(next) || 0; });
-          threat.set(id, total);
+          let biggest = 0;
+          let rest = 0;
+          [id, ...(links[id] || [])].forEach((next) => {
+            const count = enemyIn.get(next) || 0;
+            if (count > biggest) {
+              rest += biggest;
+              biggest = count;
+            } else {
+              rest += count;
+            }
+          });
+          threat.set(id, biggest + Math.ceil(rest / 2));
         });
 
         // Continents: how close we are, and who holds a whole one.
@@ -28373,6 +28480,11 @@
               if (!id || id === WorldMap.getTerritoryAt(state, marching[0].row, marching[0].col) || seen.has(id)) return;
               seen.add(id);
               actions.push({ type: 'move_convoy', unitIds: marching.map((unit) => unit.id), toRow: row, toCol: col });
+              // A big army can also send a detachment sized to hold the new ground.
+              const detachment = Math.max(2, (plan.threat.get(id) || 0) + 2);
+              if (detachment < marching.length) {
+                actions.push({ type: 'move_convoy', unitIds: marching.slice(0, detachment).map((unit) => unit.id), toRow: row, toCol: col });
+              }
             });
           });
         }
@@ -28459,12 +28571,17 @@
           if (target && !plan.isMine(target.owner) && !(plan.enemyIn.get(to) || 0) && !(plan.enemyStructuresIn.get(to) || 0)) {
             // Taking ground. Bring enough to hold it against what borders it.
             const holdBonus = Math.min(n, (plan.threat.get(to) || 0) + 1) * 14;
-            const overkill = Math.max(0, n - ((plan.threat.get(to) || 0) + 2)) * 8;
+            const overkill = Math.min(80, Math.max(0, n - ((plan.threat.get(to) || 0) + 2)) * 8);
             return (170 + plan.territoryValue(to) + holdBonus - overkill - exposure) * sharp;
           }
           if (target && plan.isMine(target.owner)) {
-            const help = plan.need(to) * 20 - (from ? plan.need(from, -n) * 12 : 0);
-            return (help - 15 - exposure * 0.5) * sharp;
+            // Credit only what these troops add where they go and take from where they
+            // leave. (Scoring the whole surplus made every single Marine stepping out of
+            // a big army worth thousands, so turns went on trickling troops about.)
+            const filled = Math.min(n, Math.max(0, plan.need(to))) * 20;
+            const fromSurplus = from ? Math.min(n, Math.max(0, -plan.need(from))) * 3 : 0;
+            const leftShort = from ? Math.max(0, plan.need(from, -n)) * 12 : 0;
+            return (filled + fromSurplus - leftShort - 15 - exposure * 0.5) * sharp;
           }
           return -30;
         }
@@ -32567,9 +32684,15 @@
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = `King of the Hill (${scoreLine(state.hillPoints)})`;
+          // On the world map the Hill is a whole territory: name it (and holding it needs a dock there).
+          const hillTerritory = WorldMap.isWorldState(state)
+            ? state.islands.find((island) => island.territoryId && island.territoryId === WorldMap.getTerritoryAt(state, state.hill.row, state.hill.col))
+            : null;
+          const hillPlace = hillTerritory ? hillTerritory.territoryName : `${state.hill.row},${state.hill.col}`;
+          const hillHint = hillTerritory ? ' Hold it with a dock there to score.' : '';
           hillStatusLabel.textContent = controller
-            ? `${currentPlayerNames[controller] || getTeamName(controller)} controls the Hill at ${state.hill.row},${state.hill.col}. First to ${state.hill.pointsToWin} wins.`
-            : `The Hill at ${state.hill.row},${state.hill.col} is uncontrolled. First to ${state.hill.pointsToWin} wins.`;
+            ? `${currentPlayerNames[controller] || getTeamName(controller)} controls the Hill (${hillPlace}). First to ${state.hill.pointsToWin} wins.${hillHint}`
+            : `The Hill (${hillPlace}) is uncontrolled. First to ${state.hill.pointsToWin} wins.${hillHint}`;
         } else if (isPirateKillerMode(state)) {
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
@@ -32622,11 +32745,38 @@
           hillStatusPanel.setAttribute('aria-hidden', 'false');
           hillStatusTitle.textContent = 'Zombie Fleet';
           hillStatusLabel.textContent = `${zombiePlayers.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')} start${zombiePlayers.length > 1 ? '' : 's'} infected. Zombies must attack from adjacent range and win when the last enemy ship is infected.`;
+        } else if (state.objectiveMode === 'domination') {
+          const viewer = getViewerSeat?.(state) || state.activePlayer;
+          const enemyLeft = (state.units || []).filter((unit) =>
+            isHumanPlayerOwner(unit.owner) && !areOwnersAllied(state, unit.owner, viewer) &&
+            unit.hp > 0 && !['mine', 'flag_bridge', 'iceberg'].includes(unit.type)).length;
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = `Domination · ${enemyLeft} enemy unit${enemyLeft === 1 ? '' : 's'} left`;
+          hillStatusLabel.textContent = 'Wipe out every enemy unit to win: ships, aircraft, troops and docks.';
+        } else if (WorldMap.isWorldState(state) && !WorldMap.usesLegacyWorldRules(state)) {
+          // On the world map every mode shows its goal, with territories as the other way to win.
+          const info = MODE_INFO[state.objectiveMode] || MODE_INFO.carrier_elimination;
+          hillStatusPanel.classList.add('visible');
+          hillStatusPanel.setAttribute('aria-hidden', 'false');
+          hillStatusTitle.textContent = info.name;
+          hillStatusLabel.textContent = info.text;
         } else {
           hillStatusPanel.classList.remove('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'true');
           hillStatusTitle.textContent = 'King of the Hill';
           hillStatusLabel.textContent = 'No Hill in this match.';
+        }
+        // World map: holding every territory is always a second way to win.
+        if (WorldMap.isWorldState(state) && !WorldMap.usesLegacyWorldRules(state) && hillStatusPanel.classList.contains('visible')) {
+          const territories = (state.islands || []).filter((island) => island.territoryId);
+          const leader = playerNumbers
+            .map((player) => ({ player, held: territories.filter((island) => island.owner === player).length }))
+            .sort((a, b) => b.held - a.held)[0];
+          const leaderLine = leader && leader.held > 0
+            ? ` Most held: ${currentPlayerNames[leader.player] || getTeamName(leader.player)}, ${leader.held} of ${territories.length}.`
+            : '';
+          hillStatusLabel.textContent += ` Or hold all ${territories.length} territories.${leaderLine}`;
         }
         if (!isGauntletMode(state) && gauntletEnemyCounter) {
           gauntletEnemyCounter.classList.add('hidden');
@@ -32891,6 +33041,19 @@
         if (objectiveModeStandardRadio.checked) {
           applyObjectiveMode('carrier_elimination');
         }
+      });
+
+      /* Domination is the world map's natural mode: picking it moves to the world
+         map. Any other map can still be chosen afterwards. */
+      objectiveModeDominationRadio?.addEventListener('change', () => {
+        if (!objectiveModeDominationRadio.checked) return;
+        gameSetupSettings = normalizeGameSetupSettings({
+          ...gameSetupSettings,
+          objectiveMode: 'domination',
+          boardLayoutMode: 'world_map',
+        });
+        persistLobbySettings();
+        syncLobbySettingsForm();
       });
 
       objectiveModeCaptureFlagRadio.addEventListener('change', () => {
@@ -33356,7 +33519,7 @@
             (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
           );
           if (hasRemoteSeat) {
-            joinRoom('', gameSetupSettings, true);
+            joinRoom('', withRotatedFirstPlayer(gameSetupSettings), true);
           } else {
             startFreshLocalGame(gameSetupSettings);
           }
@@ -34497,9 +34660,10 @@
       }
 
       function getOpeningGoal(state) {
-        if (WorldMap.isWorldState(state)) return 'Goal: hold every territory, or wipe out every enemy.';
+        if (WorldMap.isWorldState(state) && WorldMap.usesLegacyWorldRules(state)) return 'Goal: hold every territory, or wipe out every enemy.';
         const goals = {
           carrier_elimination: 'Goal: sink every enemy aircraft carrier.',
+          domination: 'Goal: wipe out every enemy unit.',
           capture_flag: 'Goal: steal the enemy flag and bring it home.',
           king_of_hill: 'Goal: hold the Hill to score points.',
           smear_engineer: 'Goal: carry the engineer flag on a lone ship.',
@@ -34508,7 +34672,8 @@
           gauntlet: 'Goal: survive every wave.',
           harbor_town: 'Goal: take and hold Harbor Town.',
         };
-        return goals[state.objectiveMode] || 'Goal: destroy the enemy fleet.';
+        const goal = goals[state.objectiveMode] || 'Goal: destroy the enemy fleet.';
+        return WorldMap.isWorldState(state) ? `${goal.replace(/\.$/, '')}, or hold every territory.` : goal;
       }
 
       function showTurnBriefing(state, seat) {
@@ -35063,7 +35228,7 @@
             ['lanes', 'Armies and sea lanes', 'Troops move one territory at a time and must leave one behind. They cross water only on the dashed sea lanes, or aboard ships.'],
             ['dice', 'Risk battles', 'Troop fights use Risk dice: up to 3 attack dice against 2 defence dice, highest pairs compared, ties to the defender. Raiders roll two dice and keep the best. Raiders die first, SEALs last.'],
             ['continent', 'Continents', 'Hold a whole continent for its bonus Marines each turn. Teammates share a continent they hold together, split by how much each holds.'],
-            ['capture', 'Winning', 'Hold every territory, or destroy every enemy unit. Aircraft never hold ground: boots are needed to capture.'],
+            ['capture', 'Winning', 'Holding every territory wins in any mode. The mode you picked can win too: sink the carriers in Carrier Hunt, wipe everyone out in Domination, and so on. Aircraft never hold ground: boots are needed to capture.'],
           ],
         },
         modes: {
@@ -35078,6 +35243,7 @@
 
       const MODE_INFO = {
         carrier_elimination: { name: 'Carrier Hunt', tag: 'Classic', text: 'Sink every enemy aircraft carrier to win.' },
+        domination: { name: 'Domination', tag: 'Conquest', text: 'Wipe out every enemy unit, ships, troops and docks alike. Opens on the World Map, but plays on any map.' },
         capture_flag: { name: 'Capture the Flag', tag: 'Objective', text: 'Steal the enemy flag and carry it to your shipyard on a boat.' },
         king_of_hill: { name: 'King of the Hill', tag: 'Score race', text: 'Hold the Hill island at the start of your turns to score.' },
         smear_engineer: { name: 'Smear the Engineer', tag: 'Chaos', text: 'Carry the engineer flag on a lone ship to score each turn.' },
@@ -36138,6 +36304,36 @@
             ${shipArt('destroyer', 44, 101, 0.62)}
             <circle cx="55.5" cy="92.4" r="2.2" fill="#e9e4dc" opacity="0.32"/>`,
         }),
+
+        /* Total victory: the enemy's last ships go down, our flag flies over the coast. */
+        domination: () => {
+          const sinking = (x, y, scale, angle, clip, fill, accent) => `
+            <g clip-path="url(#${clip})"><g transform="translate(${x} ${y}) rotate(${angle}) scale(${-scale} ${scale})">${SHIP_KINDS.destroyer.draw(fill, accent)}</g></g>
+            <ellipse cx="${x}" cy="${y + 0.6}" rx="${14 * scale / 0.5}" ry="${1.6 * scale / 0.5}" fill="#f4fbff" opacity="0.7"/>
+            <ellipse cx="${x}" cy="${y + 0.4}" rx="${22 * scale / 0.5}" ry="${2.4 * scale / 0.5}" fill="none" stroke="#f4fbff" stroke-opacity="0.35" stroke-width="0.8"/>`;
+          return sceneArt({
+            seed: 99,
+            horizon: 70,
+            sky: ['#151a36', '#5a3a5c', '#ec8f55'],
+            sea: ['#344a6a', '#0b182b'],
+            sun: { x: 148, y: 68, r: 12, color: '#ffd7a0', glow: '#ff9150', path: '#ffbd85' },
+            clouds: `${streakArt(120, 28, 70, '#f7b08a', 0.28)}${streakArt(140, 36, 40, '#f7b08a', 0.2, 2)}${cloudArt(48, 44, 40, '#8a5a78', 0.35)}`,
+            defs: `<clipPath id="$idsink"><rect width="200" height="88.2"/></clipPath><clipPath id="$idsink2"><rect width="200" height="73.6"/></clipPath>`,
+            far: `
+              <path d="M160 70.6 Q166 66.4 173 65.6 Q179 61.6 186 62.4 Q193 60.2 200 61 V70.6 Z" fill="#2b2f45"/>
+              <path d="M160 70.6 Q180 69.4 200 70" stroke="#ffbd85" stroke-opacity="0.35" stroke-width="0.6" fill="none"/>
+              ${flagArt(178, 63.2, '#f2c65b', 12, { dir: -1 })}
+              ${sinking(168, 73.6, 0.16, -32, '$idsink2', '#3b3450', '#4a4262')}
+              ${blastArt(166, 70.6, 0.35, '#2a2533')}`,
+            body: `
+              <path d="M84 30 h-22 M75 35 h-18 M95 35 h-18" stroke="#ffffff" stroke-opacity="0.28" stroke-width="0.6" stroke-linecap="round"/>
+              ${jetArt(92, 30, 0.72)}${jetArt(83, 35, 0.72)}${jetArt(103, 35, 0.72)}
+              ${sinking(122, 88.2, 0.5, -24, '$idsink', '#77818e', '#9aa4b0')}
+              ${blastArt(117, 82, 0.7)}
+              ${shipArt('destroyer', 30, 108, 0.42, { wake: 1.1 })}
+              ${shipArt('carrier', 66, 102, 0.55, { wake: 1 })}`,
+          });
+        },
 
         /* Our boat slips home with the enemy's flag; their pole stands empty. */
         capture_flag: () => {

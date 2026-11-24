@@ -73,16 +73,21 @@ function normalizeGameSetupSettings(settings) {
     seatModes,
     playerStartingResources,
     zombiePlayers,
+    // Who moves first: any seat, except missions and wave modes, where player 1 leads.
+    firstPlayer: !isWaveObjective && !settings?.scenarioSetup &&
+      Number.isInteger(settings?.firstPlayer) && settings.firstPlayer >= 1 && settings.firstPlayer <= localPlayerCount
+      ? settings.firstPlayer
+      : 1,
     ...(settings?.scenarioSetup ? { scenarioSetup: settings.scenarioSetup } : {}),
   };
 }
 
 function gameSetupObjectiveMode(objectiveMode, boardLayoutMode) {
-  // The world map plays its own way: world conquest.
-  if (boardLayoutMode === 'world_map') {
-    return 'carrier_elimination';
-  }
+  // Every mode plays on every map (Harbor Town brings its own map). On the
+  // world map, holding every territory is a second way to win.
+  void boardLayoutMode;
   if (
+    objectiveMode === 'domination' ||
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||
     objectiveMode === 'smear_engineer' ||
@@ -863,6 +868,30 @@ function buildWorldMapOverlay(state) {
     badge.append(label);
     labels.append(badge);
   });
+  // King of the Hill on the world map: a crown over the Hill territory, ringed in the holder's colour.
+  if (isKingOfTheHillMode(state) && state.hill) {
+    const hillId = WorldMap.getTerritoryAt(state, state.hill.row, state.hill.col);
+    const art = hillId && WorldMap.getTerritoryArt(hillId);
+    if (art) {
+      const controller = getHillController(state);
+      const ring = controller ? WORLD_MAP_TEAM_COLORS[getTeamClass(controller)] : '#8a6512';
+      const { x, y, w } = art.label;
+      const crown = createSvgElement('g', { class: 'wm-hill' });
+      // The Hill territory itself, outlined in gold.
+      if (art.path) {
+        crown.append(createSvgElement('path', { d: art.path, fill: 'rgba(255, 214, 107, 0.22)', stroke: '#f2c65b', 'stroke-width': 0.11, 'stroke-linejoin': 'round' }));
+      }
+      // A crown badge beside its name.
+      const cx = x + w / 2 + 0.12;
+      const cy = y;
+      crown.append(createSvgElement('circle', { cx, cy, r: 0.25, fill: '#f4c64f', stroke: ring, 'stroke-width': 0.07 }));
+      crown.append(createSvgElement('path', {
+        d: `M${cx - 0.14} ${cy + 0.09} V${cy - 0.05} L${cx - 0.07} ${cy + 0.02} L${cx} ${cy - 0.11} L${cx + 0.07} ${cy + 0.02} L${cx + 0.14} ${cy - 0.05} V${cy + 0.09} Z`,
+        fill: '#6b4a05',
+      }));
+      labels.prepend(crown);
+    }
+  }
   const compass = createSvgElement('g', { class: 'wm-compass' });
   drawCompassRose(compass, WorldMap.COMPASS.x, WorldMap.COMPASS.y, 0.9);
   svg.append(labels, compass);
@@ -871,7 +900,8 @@ function buildWorldMapOverlay(state) {
 
 function createWorldMapTerrainOverlay(state, metrics) {
   const ownerKey = state.islands.map((island) => `${island.territoryId}:${island.owner || 0}`).join('|');
-  const key = `${state.grid.length}|${ownerKey}|${JSON.stringify(state.teams || {})}`;
+  const hillKey = isKingOfTheHillMode(state) && state.hill ? `${state.hill.row},${state.hill.col}:${getHillController(state) || 0}` : '';
+  const key = `${state.grid.length}|${ownerKey}|${JSON.stringify(state.teams || {})}|${hillKey}`;
   if (worldMapOverlayCache.key !== key || !worldMapOverlayCache.svg) {
     worldMapOverlayCache = { key, svg: buildWorldMapOverlay(state) };
   }

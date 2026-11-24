@@ -180,9 +180,10 @@ function buildBriefingLines(state, seat) {
 }
 
 function getOpeningGoal(state) {
-  if (WorldMap.isWorldState(state)) return 'Goal: hold every territory, or wipe out every enemy.';
+  if (WorldMap.isWorldState(state) && WorldMap.usesLegacyWorldRules(state)) return 'Goal: hold every territory, or wipe out every enemy.';
   const goals = {
     carrier_elimination: 'Goal: sink every enemy aircraft carrier.',
+    domination: 'Goal: wipe out every enemy unit.',
     capture_flag: 'Goal: steal the enemy flag and bring it home.',
     king_of_hill: 'Goal: hold the Hill to score points.',
     smear_engineer: 'Goal: carry the engineer flag on a lone ship.',
@@ -191,7 +192,8 @@ function getOpeningGoal(state) {
     gauntlet: 'Goal: survive every wave.',
     harbor_town: 'Goal: take and hold Harbor Town.',
   };
-  return goals[state.objectiveMode] || 'Goal: destroy the enemy fleet.';
+  const goal = goals[state.objectiveMode] || 'Goal: destroy the enemy fleet.';
+  return WorldMap.isWorldState(state) ? `${goal.replace(/\.$/, '')}, or hold every territory.` : goal;
 }
 
 function showTurnBriefing(state, seat) {

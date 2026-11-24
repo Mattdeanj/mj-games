@@ -396,6 +396,36 @@ const MODE_SCENES = {
       <circle cx="55.5" cy="92.4" r="2.2" fill="#e9e4dc" opacity="0.32"/>`,
   }),
 
+  /* Total victory: the enemy's last ships go down, our flag flies over the coast. */
+  domination: () => {
+    const sinking = (x, y, scale, angle, clip, fill, accent) => `
+      <g clip-path="url(#${clip})"><g transform="translate(${x} ${y}) rotate(${angle}) scale(${-scale} ${scale})">${SHIP_KINDS.destroyer.draw(fill, accent)}</g></g>
+      <ellipse cx="${x}" cy="${y + 0.6}" rx="${14 * scale / 0.5}" ry="${1.6 * scale / 0.5}" fill="#f4fbff" opacity="0.7"/>
+      <ellipse cx="${x}" cy="${y + 0.4}" rx="${22 * scale / 0.5}" ry="${2.4 * scale / 0.5}" fill="none" stroke="#f4fbff" stroke-opacity="0.35" stroke-width="0.8"/>`;
+    return sceneArt({
+      seed: 99,
+      horizon: 70,
+      sky: ['#151a36', '#5a3a5c', '#ec8f55'],
+      sea: ['#344a6a', '#0b182b'],
+      sun: { x: 148, y: 68, r: 12, color: '#ffd7a0', glow: '#ff9150', path: '#ffbd85' },
+      clouds: `${streakArt(120, 28, 70, '#f7b08a', 0.28)}${streakArt(140, 36, 40, '#f7b08a', 0.2, 2)}${cloudArt(48, 44, 40, '#8a5a78', 0.35)}`,
+      defs: `<clipPath id="$idsink"><rect width="200" height="88.2"/></clipPath><clipPath id="$idsink2"><rect width="200" height="73.6"/></clipPath>`,
+      far: `
+        <path d="M160 70.6 Q166 66.4 173 65.6 Q179 61.6 186 62.4 Q193 60.2 200 61 V70.6 Z" fill="#2b2f45"/>
+        <path d="M160 70.6 Q180 69.4 200 70" stroke="#ffbd85" stroke-opacity="0.35" stroke-width="0.6" fill="none"/>
+        ${flagArt(178, 63.2, '#f2c65b', 12, { dir: -1 })}
+        ${sinking(168, 73.6, 0.16, -32, '$idsink2', '#3b3450', '#4a4262')}
+        ${blastArt(166, 70.6, 0.35, '#2a2533')}`,
+      body: `
+        <path d="M84 30 h-22 M75 35 h-18 M95 35 h-18" stroke="#ffffff" stroke-opacity="0.28" stroke-width="0.6" stroke-linecap="round"/>
+        ${jetArt(92, 30, 0.72)}${jetArt(83, 35, 0.72)}${jetArt(103, 35, 0.72)}
+        ${sinking(122, 88.2, 0.5, -24, '$idsink', '#77818e', '#9aa4b0')}
+        ${blastArt(117, 82, 0.7)}
+        ${shipArt('destroyer', 30, 108, 0.42, { wake: 1.1 })}
+        ${shipArt('carrier', 66, 102, 0.55, { wake: 1 })}`,
+    });
+  },
+
   /* Our boat slips home with the enemy's flag; their pole stands empty. */
   capture_flag: () => {
     const island = makeIsland(148, 79, 44, 15);

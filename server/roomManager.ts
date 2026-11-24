@@ -780,9 +780,13 @@ function getPlayerLabel(player: PlayerNumber): string {
 }
 
 /** Settings for a rematch: the stored setup, or a best-effort rebuild for older rooms. */
-function getRematchSettings(state: GameState): GameSetupSettings {
+export function getRematchSettings(state: GameState): GameSetupSettings {
+  // The first move passes to the next seat each rematch.
+  const order = getConfiguredPlayersFromState(state);
+  const previousFirst = state.firstPlayer ?? order[0] ?? 1;
+  const firstPlayer = order[(order.indexOf(previousFirst) + 1) % Math.max(order.length, 1)] ?? 1;
   if (state.setupSettings) {
-    return normalizeGameSetupSettings(state.setupSettings);
+    return normalizeGameSetupSettings({ ...state.setupSettings, firstPlayer });
   }
 
   const players = getConfiguredPlayersFromState(state);
@@ -796,6 +800,7 @@ function getRematchSettings(state: GameState): GameSetupSettings {
     localTeamMode: state.teamMode,
     seatModes: state.seatModes,
     zombiePlayers: state.zombiePlayers,
+    firstPlayer,
   } as Partial<GameSetupSettings>);
 }
 
@@ -1083,7 +1088,21 @@ export function normalizeGameSetupSettings(
     playerStartingResources,
     zombiePlayers,
     scenarioSetup: sanitizeScenarioSetup((settings as Partial<GameSetupSettings> | undefined)?.scenarioSetup),
+    firstPlayer: getNormalizedFirstPlayer(settings, localPlayerCount, isWaveObjective),
   };
+}
+
+/** Who moves first: any seat in the game, except missions and wave modes, where player 1 always leads. */
+function getNormalizedFirstPlayer(
+  settings: Partial<GameSetupSettings> | null | undefined,
+  playerCount: number,
+  isWaveObjective: boolean,
+): PlayerNumber {
+  const requested = settings?.firstPlayer;
+  if (isWaveObjective || settings?.scenarioSetup) return 1;
+  return Number.isInteger(requested) && (requested as number) >= 1 && (requested as number) <= playerCount
+    ? (requested as PlayerNumber)
+    : 1;
 }
 
 const SCENARIO_UNIT_TYPES = new Set<UnitType>([
@@ -1197,12 +1216,12 @@ function applyScenarioSetup(state: GameState, setup: ScenarioSetup | undefined):
 function normalizedObjectiveMode(
   objectiveMode: GameSetupSettings['objectiveMode'],
   boardLayoutMode: BoardLayoutMode,
-): 'carrier_elimination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town' {
-  // The world map plays its own way: world conquest (see updateWinner).
-  if (boardLayoutMode === 'world_map') {
-    return 'carrier_elimination';
-  }
+): 'carrier_elimination' | 'domination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town' {
+  // Every mode plays on every map (Harbor Town brings its own map). On the
+  // world map, holding every territory is a second way to win (see updateWinner).
+  void boardLayoutMode;
   if (
+    objectiveMode === 'domination' ||
     objectiveMode === 'capture_flag' ||
     objectiveMode === 'king_of_hill' ||
     objectiveMode === 'smear_engineer' ||
@@ -1671,7 +1690,8 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
 
   const state: GameState = {
     turn: 1,
-    activePlayer: 1,
+    activePlayer: normalizedSettings.firstPlayer ?? 1,
+    firstPlayer: normalizedSettings.firstPlayer ?? 1,
     phase: 'action',
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
@@ -1712,6 +1732,7 @@ function createInitialGameState(settings?: Partial<GameSetupSettings>): GameStat
     teams: getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
     setupSettings: JSON.parse(JSON.stringify(normalizedSettings)) as GameSetupSettings,
+    winRules: 2,
     droppedResources: [],
     grid,
     log: [],
@@ -3683,7 +3704,11 @@ export function attachRoomManager(io: SocketIOServer): void {
           : unit,
       );
       nextState.activePlayer = nextPlayer;
-      nextState.turn = nextPlayer === playerOrder[0] ? nextState.turn + 1 : nextState.turn;
+      // A new turn starts each time play comes back round to whoever moved first.
+      const firstPlayer = nextState.firstPlayer ?? playerOrder[0];
+      const seatFromFirst = (seat: PlayerNumber) =>
+        (playerOrder.indexOf(seat) - playerOrder.indexOf(firstPlayer) + playerOrder.length) % playerOrder.length;
+      nextState.turn = seatFromFirst(nextPlayer) <= seatFromFirst(player) ? nextState.turn + 1 : nextState.turn;
       nextState.phase = 'action';
       nextState.log.push(`${getPlayerLabel(player)} ended their turn.`);
       if (pendingGauntletRound && !nextState.winner) {
