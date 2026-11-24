@@ -104,8 +104,8 @@ function syncLobbySettingsForm() {
   }
   if (mapChoiceHelper) {
     mapChoiceHelper.textContent = harborTownMapLocked
-      ? 'Harbor Town uses its own dedicated map, so this step is locked.'
-      : 'This decides the battlefield layout and what the board looks like.';
+      ? 'Harbor Town brings its own map.'
+      : 'Where the battle is fought.';
   }
   objectiveModeStandardRadio.checked =
     gameSetupSettings.objectiveMode !== 'capture_flag' &&
@@ -234,7 +234,7 @@ function syncLobbySettingsForm() {
     const hasRemoteSeat = getLocalPlayerNumbers(gameSetupSettings).some(
       (playerNumber) => playerNumber > 1 && getSeatModeForPlayer(gameSetupSettings, playerNumber) === 'online',
     );
-    startGameButton.textContent = hasRemoteSeat ? 'Start Online Game' : 'Start Game';
+    startGameButton.textContent = hasRemoteSeat ? 'Open room ▸' : 'Start ▸';
   }
 }
 

@@ -293,7 +293,7 @@ function decorateModePicker() {
     });
   });
 }
-decorateModePicker();
+/* Decorated once the lobby art (22e) is loaded: see 22f. */
 
 function renderUnitGuide(filter = 'all') {
   const rules = currentUnitRules || {};
@@ -340,7 +340,7 @@ function renderRulesSection(sectionId) {
   if (sectionId === 'units') return renderUnitGuide(rulesUnitFilter);
   if (sectionId === 'modes') {
     return `<div class="pm-rule-grid">${Object.entries(MODE_INFO).map(([id, info]) => `
-      <article class="pm-rule-card">${getModePreviewSvg(id)}<div><strong>${info.name} <em class="pm-mode-tag">${info.tag}</em></strong><p>${info.text}</p></div></article>`).join('')}</div>`;
+      <article class="pm-rule-card">${getModeArt(id)}<div><strong>${info.name} <em class="pm-mode-tag">${info.tag}</em></strong><p>${info.text}</p></div></article>`).join('')}</div>`;
   }
   const section = RULE_SECTIONS[sectionId] || RULE_SECTIONS.basics;
   return `<div class="pm-rule-grid">${section.cards.map(([art, title, text]) => `

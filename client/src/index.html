@@ -63,8 +63,8 @@
           <div class="panel lobby-panel">
             <div class="stack">
               <div>
-                <h2>Lobby</h2>
-                <p>Create a room, join by code, or jump into an open room.</p>
+                <h2>New battle</h2>
+                <p>Pick a mode and a map, choose your opponents, and set sail.</p>
               </div>
 
               <div class="button-row">
@@ -75,13 +75,12 @@
 
               <div class="lobby-settings-card">
                 <div>
-                  <div class="section-label">Game Settings</div>
-                  <p>These options apply only to newly created local or multiplayer matches. Choose both a win condition and a map before starting.</p>
+                  <div class="section-label">Battle setup</div>
                 </div>
                 <div class="settings-choice-block">
                   <div class="settings-choice-divider">
-                    <strong>Step 1: Choose a Win Condition</strong>
-                    <span>This decides how players actually win the match.</span>
+                    <strong>Mode</strong>
+                    <span>How the battle is won.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="objective-mode-standard">
@@ -95,35 +94,35 @@
                       <input id="objective-mode-capture-flag" type="radio" name="objective-mode" value="capture_flag" />
                       <span class="layout-option-copy">
                         <strong>Capture the Flag</strong>
-                        <small>Steal the enemy flag and carry it back to your shipyard with a boat.</small>
+                        <small>Steal the enemy flag and bring it home by boat.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="objective-mode-king-of-hill">
                       <input id="objective-mode-king-of-hill" type="radio" name="objective-mode" value="king_of_hill" />
                       <span class="layout-option-copy">
                         <strong>King of the Hill</strong>
-                        <small>Control the marked central island with a harbor and earn 1 Hill Point at the start of your turn. First to 5 wins.</small>
+                        <small>Hold the central island at the start of your turn to score. First to 5 wins.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="objective-mode-smear-engineer">
                       <input id="objective-mode-smear-engineer" type="radio" name="objective-mode" value="smear_engineer" />
                       <span class="layout-option-copy">
                         <strong>Smear the Engineer</strong>
-                        <small>Grab the neutral center flag with a ship and earn 1 point at the start of each turn while carrying it. First to 5 wins.</small>
+                        <small>Grab the center flag and score each turn you keep it. First to 5 wins.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="objective-mode-pirate-killer">
                       <input id="objective-mode-pirate-killer" type="radio" name="objective-mode" value="pirate_killer" />
                       <span class="layout-option-copy">
                         <strong>Pirate Killer</strong>
-                        <small>A roaming pirate ship appears each turn on open water. Destroy pirate ships to earn points. First to 10 wins.</small>
+                        <small>A pirate ship appears every turn. First to sink 10 wins.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="objective-mode-zombie">
                       <input id="objective-mode-zombie" type="radio" name="objective-mode" value="zombie" />
                       <span class="layout-option-copy">
                         <strong>Zombie Fleet</strong>
-                        <small>Choose which players start infected. Zombies convert destroyed enemy units and win by infecting the last enemy ship.</small>
+                        <small>Zombie fleets turn every ship they sink. Survive, or infect them all.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="objective-mode-gauntlet">
@@ -162,37 +161,37 @@
                   </div>
                   <div id="map-choice-section">
                     <div class="settings-choice-divider">
-                      <strong>Step 2: Choose a Map</strong>
-                      <span id="map-choice-helper">This decides the battlefield layout and what the board looks like.</span>
+                      <strong>Map</strong>
+                      <span id="map-choice-helper">Where the battle is fought.</span>
                     </div>
                     <div class="layout-option-list">
                     <label class="layout-option" for="board-layout-random">
                       <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
                       <span class="layout-option-copy">
                         <strong>Island Chain</strong>
-                        <small>Shuffle island locations while keeping the same island values. This is the default mode.</small>
+                        <small>Islands shuffled every game, with the same values on each side.</small>
                       </span>
                     </label>
                     <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
                       <label class="layout-option" for="island-density-scarce">
                         <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
                         <span class="layout-option-copy">
-                          <strong>Scarce islands</strong>
-                          <small>Fewer islands overall, with one I3 on each half.</small>
+                          <strong>Scarce</strong>
+                          <small>Fewer islands, with one big island on each half.</small>
                         </span>
                       </label>
                       <label class="layout-option" for="island-density-normal">
                         <input id="island-density-normal" type="radio" name="island-density" value="normal" />
                         <span class="layout-option-copy">
-                          <strong>Normal islands</strong>
-                          <small>The default random setup, balanced side-to-side.</small>
+                          <strong>Normal</strong>
+                          <small>A balanced spread of islands on each side.</small>
                         </span>
                       </label>
                       <label class="layout-option" for="island-density-dense">
                         <input id="island-density-dense" type="radio" name="island-density" value="dense" />
                         <span class="layout-option-copy">
-                          <strong>Dense islands</strong>
-                          <small>Very crowded waters, with enough islands to make navigation tight while keeping both halves fair.</small>
+                          <strong>Dense</strong>
+                          <small>Crowded waters with tight channels, still fair to both sides.</small>
                         </span>
                       </label>
                     </div>
@@ -200,29 +199,29 @@
                       <input id="board-layout-arctic" type="radio" name="board-layout-mode" value="arctic" />
                       <span class="layout-option-copy">
                         <strong>Arctic Passage</strong>
-                        <small>Frozen white floes and drifting icebergs. Use density to decide how packed the ice field is.</small>
+                        <small>Ice floes and drifting icebergs that block your path.</small>
                       </span>
                     </label>
                     <div id="arctic-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
                       <label class="layout-option" for="arctic-density-scarce">
                         <input id="arctic-density-scarce" type="radio" name="arctic-island-density" value="scarce" />
                         <span class="layout-option-copy">
-                          <strong>Scarce ice fields</strong>
-                          <small>Fewer frozen tiles overall, with more open sea lanes.</small>
+                          <strong>Scarce</strong>
+                          <small>Fewer floes and more open sea lanes.</small>
                         </span>
                       </label>
                       <label class="layout-option" for="arctic-density-normal">
                         <input id="arctic-density-normal" type="radio" name="arctic-island-density" value="normal" />
                         <span class="layout-option-copy">
-                          <strong>Normal ice fields</strong>
-                          <small>The default Arctic setup, balanced side-to-side.</small>
+                          <strong>Normal</strong>
+                          <small>A balanced ice field on each side.</small>
                         </span>
                       </label>
                       <label class="layout-option" for="arctic-density-dense">
                         <input id="arctic-density-dense" type="radio" name="arctic-island-density" value="dense" />
                         <span class="layout-option-copy">
-                          <strong>Dense ice fields</strong>
-                          <small>Tighter routes with more frozen obstacles and crowded waters.</small>
+                          <strong>Dense</strong>
+                          <small>Packed ice and tight routes.</small>
                         </span>
                       </label>
                     </div>
@@ -230,21 +229,21 @@
                       <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
                       <span class="layout-option-copy">
                         <strong>The Strait</strong>
-                        <small>Two small harbors sit on opposite sides, with most of the map turned into land and a single narrow sea lane connecting them.</small>
+                        <small>Two harbors joined by one narrow sea lane through the land.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-world-map">
                       <input id="board-layout-world-map" type="radio" name="board-layout-mode" value="world_map" />
                       <span class="layout-option-copy">
                         <strong>World Map</strong>
-                        <small>The classic world-conquest board: 42 territories on six continents for your troops, and the oceans around them for your fleet. Plays by its own rules: win by holding every territory or destroying the enemy completely (the win condition above doesn't apply).</small>
+                        <small>42 territories on six continents, played with Risk rules. Hold every territory or destroy the enemy to win (uses its own win condition).</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-open-ocean">
                       <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
                       <span class="layout-option-copy">
                         <strong>Open Ocean Combat</strong>
-                        <small>No normal islands, shipyards still present, and pure sea combat.</small>
+                        <small>No islands, just fleets: pure sea combat.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-custom">
@@ -258,7 +257,7 @@
                   </div>
                   <div class="settings-choice-divider">
                     <strong>Weather</strong>
-                    <span>Clear keeps normal visibility. Fog and storms hide enemy units and harbors unless an allied piece is close.</span>
+                    <span>Fog and storms hide enemies until one of your units is close.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="weather-mode-clear">
@@ -284,35 +283,35 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 3: Player Count</strong>
-                    <span>Phase 1 adds local hot-seat support for up to four players.</span>
+                    <strong>Fleets</strong>
+                    <span>How many fleets take part.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="local-player-count-2">
                       <input id="local-player-count-2" type="radio" name="local-player-count" value="2" />
                       <span class="layout-option-copy">
-                        <strong>2 Players</strong>
-                        <small>Standard two-fleet match.</small>
+                        <strong>2 fleets</strong>
+                        <small>One on one.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-player-count-3">
                       <input id="local-player-count-3" type="radio" name="local-player-count" value="3" />
                       <span class="layout-option-copy">
-                        <strong>3 Players</strong>
-                        <small>Add a green fleet at the top-center shipyard.</small>
+                        <strong>3 fleets</strong>
+                        <small>Green joins from the top.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="local-player-count-4">
                       <input id="local-player-count-4" type="radio" name="local-player-count" value="4" />
                       <span class="layout-option-copy">
-                        <strong>4 Players</strong>
-                        <small>Add green and red fleets at the top and bottom shipyards.</small>
+                        <strong>4 fleets</strong>
+                        <small>Green and Red join from the top and bottom.</small>
                       </span>
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 4: Seat Setup</strong>
-                    <span>Choose which seats stay on this device, wait for remote players, or run as CPUs.</span>
+                    <strong>Seats &amp; starting materials</strong>
+                    <span>Who controls each fleet, and how much it starts with.</span>
                   </div>
                   <div id="online-seat-mode-controls" class="layout-option-list">
                     <label class="layout-option" for="player-1-starting-resources">
@@ -381,8 +380,8 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 5: Team Setup</strong>
-                    <span>For 3- and 4-player local games, choose whether fleets stand alone or share a side.</span>
+                    <strong>Teams</strong>
+                    <span>Every fleet for itself, or shared sides.</span>
                   </div>
                   <div id="local-team-mode-controls" class="layout-option-list">
                     <label class="layout-option" for="local-team-mode-ffa">
@@ -464,29 +463,29 @@
                     </label>
                   </div>
                   <div class="settings-choice-divider">
-                    <strong>Step 6: CPU Difficulty</strong>
-                    <span>Used for any seat that is set to CPU.</span>
+                    <strong>Computer skill</strong>
+                    <span>For every fleet the computer plays.</span>
                   </div>
                   <div class="layout-option-list">
                     <label class="layout-option" for="cpu-difficulty-easy">
                       <input id="cpu-difficulty-easy" type="radio" name="cpu-difficulty" value="easy" />
                       <span class="layout-option-copy">
                         <strong>Easy</strong>
-                        <small>Mostly random legal choices with occasional obvious attacks and captures.</small>
+                        <small>Learning the ropes: makes plenty of mistakes.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="cpu-difficulty-medium">
                       <input id="cpu-difficulty-medium" type="radio" name="cpu-difficulty" value="medium" />
                       <span class="layout-option-copy">
                         <strong>Medium</strong>
-                        <small>Heuristic-driven choices with some controlled randomness.</small>
+                        <small>A fair fight: plays sensibly, sometimes slips.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="cpu-difficulty-hard">
                       <input id="cpu-difficulty-hard" type="radio" name="cpu-difficulty" value="hard" />
                       <span class="layout-option-copy">
                         <strong>Hard</strong>
-                        <small>Stronger heuristic play with tighter win-condition and economy priorities.</small>
+                        <small>A real admiral: focuses fire, protects its carriers, masses its armies.</small>
                       </span>
                     </label>
                   </div>
@@ -497,7 +496,7 @@
                     Customize Board
                   </button>
                 </div>
-                <button id="start-game-button" type="button">Start Game</button>
+                <button id="start-game-button" type="button">Start ▸</button>
               </div>
 
               <div id="share-room-box" class="room-code" style="display: none">

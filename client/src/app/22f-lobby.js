@@ -1,0 +1,300 @@
+/* ================================================================
+ * Lobby layout: mode and map carousels with real art, compact
+ * segmented choices, a one-tap opponent picker, and a start bar that
+ * always shows what you're about to play. The original inputs stay in
+ * place (and keep their listeners); this only rearranges and dresses them.
+ * ================================================================ */
+
+const lobbyCard = document.querySelector('#lobby-screen .lobby-settings-card');
+const lobbyChoiceBlock = lobbyCard?.querySelector('.settings-choice-block');
+
+/* ---------- Art on the mode and map cards ---------- */
+function decorateLobbyCards() {
+  document.querySelectorAll('input[name="objective-mode"], input[name="board-layout-mode"]').forEach((input) => {
+    const label = input.closest('.layout-option');
+    if (!label) return;
+    const isMap = input.name === 'board-layout-mode';
+    label.querySelector('.pm-mode-art')?.remove();
+    label.classList.add('pm-mode-card');
+    const art = isMap ? createMapPreview(input.value) : document.createRange().createContextualFragment(getModeArt(input.value));
+    label.prepend(art);
+    const info = isMap ? MAP_INFO[input.value] : MODE_INFO[input.value];
+    const strong = label.querySelector('.layout-option-copy strong');
+    if (strong && info?.tag && !label.querySelector('.pm-mode-tag')) strong.insertAdjacentHTML('afterend', `<em class="pm-mode-tag">${info.tag}</em>`);
+    if (!label.querySelector('.pm-check')) label.insertAdjacentHTML('beforeend', '<span class="pm-check" aria-hidden="true">✓</span>');
+    label.closest('.layout-option-list')?.classList.add('pm-mode-grid', 'pm-carousel');
+  });
+  // Sub-choices (island density) sit under the cards rather than inside the grid.
+  document.querySelectorAll('.layout-option-list.pm-mode-grid').forEach((grid) => {
+    let anchor = grid;
+    Array.from(grid.children).filter((child) => child.classList.contains('layout-option-list')).forEach((sub) => {
+      sub.classList.add('pm-sub-options');
+      anchor.after(sub);
+      anchor = sub;
+    });
+  });
+}
+
+/* ---------- Segmented choices ----------
+ * Short option lists (weather, density, fleets, skill, teams) become a row of
+ * pills; the chosen option's description shows underneath. */
+function makeSegmented(list) {
+  if (!list || list.classList.contains('pm-seg')) return;
+  list.classList.add('pm-seg');
+  const hint = document.createElement('p');
+  hint.className = 'pm-seg-hint';
+  list.after(hint);
+  list.addEventListener('change', () => syncSegmentedHint(list));
+  syncSegmentedHint(list);
+}
+
+function syncSegmentedHint(list) {
+  const hint = list.nextElementSibling;
+  if (!hint?.classList.contains('pm-seg-hint')) return;
+  const chosen = list.querySelector('input[type="radio"]:checked');
+  hint.textContent = chosen?.closest('.layout-option')?.querySelector('small')?.textContent || '';
+}
+
+function getListAfterDivider(title) {
+  const divider = Array.from(lobbyCard?.querySelectorAll('.settings-choice-divider') || [])
+    .find((element) => element.querySelector('strong')?.textContent.trim() === title);
+  let next = divider?.nextElementSibling;
+  while (next && !next.classList.contains('layout-option-list')) next = next.nextElementSibling;
+  return { divider, list: next };
+}
+
+/* ---------- Opponent picker ---------- */
+const OPPONENT_CHOICES = [
+  { id: 'cpu', label: 'Computer', icon: '🤖', hint: 'Every other fleet is played by the computer.' },
+  { id: 'host', label: 'Pass & play', icon: '📱', hint: 'Take turns on this device with friends.' },
+  { id: 'online', label: 'Online', icon: '🌐', hint: 'Friends join from their own devices with the room name.' },
+];
+const opponentPicker = document.createElement('div');
+opponentPicker.className = 'pm-opponents';
+opponentPicker.innerHTML = `
+  <div class="settings-choice-divider"><strong>Opponents</strong><span>Who you're playing against.</span></div>
+  <div class="pm-opponent-row" role="radiogroup" aria-label="Opponents">
+    ${OPPONENT_CHOICES.map((choice) => `<button type="button" role="radio" data-opponent="${choice.id}"><span>${choice.icon}</span>${choice.label}</button>`).join('')}
+  </div>
+  <p class="pm-seg-hint pm-opponent-hint"></p>`;
+
+function getOtherSeatSelects() {
+  return onlineSeatModeSelects.filter((select) => Number(select.dataset.seatModeSelect) > 1 && !select.disabled);
+}
+
+function getOpponentChoice() {
+  const modes = getOtherSeatSelects().map((select) => select.value);
+  if (!modes.length) return null;
+  return modes.every((mode) => mode === modes[0]) ? modes[0] : 'mixed';
+}
+
+function getAllOtherSeatSelects() {
+  return onlineSeatModeSelects.filter((select) => Number(select.dataset.seatModeSelect) > 1);
+}
+
+/* Every seat beyond the first, hidden ones too, so adding a fleet later keeps the choice. */
+function setOpponentChoice(mode) {
+  getAllOtherSeatSelects().forEach((select) => {
+    if (select.value === mode) return;
+    select.value = mode;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+opponentPicker.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('[data-opponent]') : null;
+  if (!button || button.disabled) return;
+  setOpponentChoice(button.dataset.opponent);
+});
+
+function syncOpponentPicker() {
+  const current = getOpponentChoice();
+  const signedIn = Boolean(authToken);
+  opponentPicker.querySelectorAll('[data-opponent]').forEach((button) => {
+    const on = button.dataset.opponent === current;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-checked', String(on));
+    if (button.dataset.opponent === 'online') {
+      button.disabled = !signedIn;
+      button.title = signedIn ? '' : 'Sign in to play online';
+    }
+  });
+  const hint = opponentPicker.querySelector('.pm-opponent-hint');
+  const choice = OPPONENT_CHOICES.find((entry) => entry.id === current);
+  hint.textContent = current === 'mixed'
+    ? 'A mix of players: see Seats below.'
+    : (choice?.hint || '') + (!signedIn && current !== 'online' ? ' Sign in to play online.' : '');
+}
+
+/* ---------- Seats tuck away ---------- */
+function wrapSeatsInDetails() {
+  const { divider, list } = getListAfterDivider('Seats & starting materials');
+  if (!divider || !list || divider.closest('details')) return;
+  const details = document.createElement('details');
+  details.className = 'pm-seats';
+  const summary = document.createElement('summary');
+  summary.innerHTML = '<span>Seats &amp; starting materials</span><small>Who plays each fleet, handicaps</small>';
+  divider.before(details);
+  details.append(summary, list);
+  divider.remove();
+}
+
+/* ---------- Start bar ---------- */
+const startBar = document.createElement('div');
+startBar.className = 'pm-start-bar';
+startBar.innerHTML = '<div class="pm-start-summary"><strong></strong><span></span></div>';
+
+function getChosenLabel(name) {
+  const input = document.querySelector(`input[name="${name}"]:checked`);
+  return input?.closest('.layout-option')?.querySelector('.layout-option-copy strong')?.textContent.trim() || '';
+}
+
+function syncStartBar() {
+  const mode = getChosenLabel('objective-mode');
+  const map = gameSetupSettings.objectiveMode === 'harbor_town' ? 'Harbor Town map' : getChosenLabel('board-layout-mode');
+  const fleets = getNormalizedLocalPlayerCount(gameSetupSettings);
+  const opponents = getOpponentChoice();
+  const who = opponents === 'cpu'
+    ? `vs Computer (${getChosenLabel('cpu-difficulty') || 'Medium'})`
+    : opponents === 'host' ? 'Pass & play' : opponents === 'online' ? 'Online' : 'Mixed seats';
+  const weather = getChosenLabel('weather-mode');
+  startBar.querySelector('strong').textContent = mode;
+  startBar.querySelector('span').textContent = `${map} · ${fleets} fleets · ${who}${weather && weather !== 'Clear' ? ` · ${weather}` : ''}`;
+}
+
+/* ---------- Layout ---------- */
+function arrangeLobby() {
+  if (!lobbyCard || !lobbyChoiceBlock || lobbyCard.dataset.arranged) return;
+  lobbyCard.dataset.arranged = '1';
+  decorateLobbyCards();
+
+  // Fleets, opponents, then skill and teams; weather last.
+  const fleets = getListAfterDivider('Fleets');
+  const weather = getListAfterDivider('Weather');
+  const skill = getListAfterDivider('Computer skill');
+  const teams = getListAfterDivider('Teams');
+  wrapSeatsInDetails();
+  const seats = lobbyChoiceBlock.querySelector('details.pm-seats');
+
+  const players = document.createElement('section');
+  players.className = 'pm-lobby-section';
+  if (fleets.divider) players.append(opponentPicker, fleets.divider, fleets.list);
+  if (skill.divider) players.append(skill.divider, skill.list);
+  if (teams.divider) players.append(teams.divider, teams.list);
+  if (seats) players.append(seats);
+  const conditions = document.createElement('section');
+  conditions.className = 'pm-lobby-section';
+  if (weather.divider) conditions.append(weather.divider, weather.list);
+  lobbyChoiceBlock.append(players, conditions);
+
+  [fleets.list, weather.list, skill.list, teams.list, randomDensityControls, arcticDensityControls].forEach(makeSegmented);
+  teams.divider?.classList.add('pm-teams-divider');
+  skill.divider?.classList.add('pm-skill-divider');
+
+  // The start button lives in a bar that sticks to the bottom of the screen.
+  const startButton = document.getElementById('start-game-button');
+  if (startButton) {
+    startButton.before(startBar);
+    startBar.append(startButton);
+  }
+}
+
+/* ---------- Header: profile, quick links, sign-in ---------- */
+function arrangeLobbyHeader() {
+  const row = document.querySelector('#lobby-screen .lobby-panel .button-row');
+  if (!row || row.dataset.arranged) return;
+  row.dataset.arranged = '1';
+  row.classList.add('pm-lobby-actions');
+  const training = row.querySelector('[data-open-scenarios]');
+  if (training) training.innerHTML = '<span aria-hidden="true">🎯</span> Training';
+  const rules = document.createElement('button');
+  rules.type = 'button';
+  rules.className = 'secondary-button';
+  rules.innerHTML = '<span aria-hidden="true">📖</span> How to play';
+  rules.addEventListener('click', () => openRulesModal());
+  training?.after(rules);
+  // Sign-out moves to a quiet link at the bottom of the panel.
+  const logoutButton = document.getElementById('logout-button');
+  if (logoutButton) {
+    logoutButton.classList.add('pm-signout');
+    lobbyCard?.parentElement?.append(logoutButton);
+  }
+}
+
+function syncLobbyHeader() {
+  const signedIn = Boolean(authToken);
+  const logoutButton = document.getElementById('logout-button');
+  if (logoutButton) logoutButton.textContent = signedIn ? `Sign out${authUsername ? ` (${authUsername})` : ''}` : 'Sign in to play online';
+  document.querySelectorAll('[data-turn-reminders]').forEach((button) => {
+    button.hidden = !signedIn;
+  });
+  document.body.classList.toggle('pm-signed-out', !signedIn);
+}
+
+/* ---------- Keep it all in step with the form ---------- */
+function syncLobbyExtras() {
+  syncOpponentPicker();
+  document.querySelectorAll('.pm-seg').forEach(syncSegmentedHint);
+  // Teams only matter with 3+ fleets; skill only with a computer seat.
+  const teamsShown = getNormalizedLocalPlayerCount(gameSetupSettings) > 2;
+  document.querySelector('.pm-teams-divider')?.classList.toggle('hidden', !teamsShown);
+  const teamsHint = localTeamModeControls?.nextElementSibling;
+  if (teamsHint?.classList.contains('pm-seg-hint')) teamsHint.classList.toggle('hidden', !teamsShown);
+  const hasCpu = getLocalPlayerNumbers(gameSetupSettings).some((player) => getEffectiveLocalSeatModes(gameSetupSettings)[player] === 'cpu');
+  const skillDivider = document.querySelector('.pm-skill-divider');
+  skillDivider?.classList.toggle('hidden', !hasCpu);
+  const skillList = skillDivider?.nextElementSibling;
+  skillList?.classList.toggle('hidden', !hasCpu);
+  skillList?.nextElementSibling?.classList.toggle('hidden', !hasCpu);
+  [randomDensityControls, arcticDensityControls].forEach((list) => {
+    const hint = list?.nextElementSibling;
+    if (hint?.classList.contains('pm-seg-hint')) hint.style.display = list.style.display === 'none' ? 'none' : '';
+  });
+  refreshMapPreviews();
+  syncStartBar();
+  syncLobbyHeader();
+}
+
+const syncLobbySettingsFormBeforeLobby = syncLobbySettingsForm;
+syncLobbySettingsForm = function syncLobbySettingsFormWithLayout() {
+  const result = syncLobbySettingsFormBeforeLobby();
+  try {
+    syncLobbyExtras();
+  } catch (error) {
+    console.error('lobby extras', error);
+  }
+  return result;
+};
+
+/* Signed out, an "online" seat can't start: default those seats to the computer. */
+function settleSignedOutSeats() {
+  if (authToken) return;
+  if (getAllOtherSeatSelects().some((select) => select.value === 'online')) {
+    getAllOtherSeatSelects().forEach((select) => {
+      if (select.value !== 'online') return;
+      select.value = 'cpu';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+}
+
+/* Scroll the chosen card into view in each carousel. */
+function revealChosenCards() {
+  document.querySelectorAll('.pm-carousel').forEach((list) => {
+    const chosen = list.querySelector('input:checked')?.closest('.layout-option');
+    if (chosen && list.scrollWidth > list.clientWidth + 4) {
+      list.scrollLeft = chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2;
+    }
+  });
+}
+
+arrangeLobbyHeader();
+arrangeLobby();
+syncLobbySettingsForm();
+new MutationObserver(() => {
+  if (document.body.dataset.screen === 'lobby') {
+    settleSignedOutSeats();
+    syncLobbySettingsForm();
+    window.requestAnimationFrame(revealChosenCards);
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
