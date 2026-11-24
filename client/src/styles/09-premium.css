@@ -858,7 +858,7 @@ body[data-skin="ghost"][data-my-team="team-red"] .board-grid .team-red img { fil
     max-width: none;
     align-items: start;
   }
-  body[data-screen="lobby"] .lobby-panel { padding: 12px 14px; margin: 0; max-height: calc(100vh - 16px); overflow: auto; }
+  body[data-screen="lobby"] .lobby-panel { padding: 12px 14px; margin: 0; max-height: calc(100vh - 16px); overflow: auto; scroll-padding-bottom: 64px; }
   body[data-screen="lobby"] .lobby-panel h2 { font-size: 20px; margin: 0; }
   body[data-screen="lobby"] .lobby-panel p { font-size: 12.5px; margin: 2px 0 6px; }
   body[data-screen="lobby"] .lobby-panel .stack { gap: 10px; }

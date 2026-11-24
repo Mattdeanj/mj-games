@@ -15,7 +15,9 @@ function getNewRam(previousState, nextState) {
 }
 
 function shakeBoard(strength = 1) {
-  const shell = boardGrid?.parentElement;
+  // Shake the board itself, not its frame: the frame holds fixed-position controls
+  // (player cards, phase banner) that a transform there would knock out of place.
+  const shell = boardGrid;
   if (!shell || prefersReducedMotion()) return;
   const amp = 6 * strength;
   shell.animate([
@@ -25,7 +27,7 @@ function shakeBoard(strength = 1) {
     { transform: `translate(${amp * 0.5}px, ${amp * 0.4}px)` },
     { transform: `translate(${-amp * 0.3}px, ${-amp * 0.2}px)` },
     { transform: 'translate(0, 0)' },
-  ], { duration: 420, easing: 'ease-out' });
+  ], { duration: 420, easing: 'ease-out', composite: 'add' });
 }
 
 function spawnRamImpact(point, headingDeg, size) {

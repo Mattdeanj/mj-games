@@ -203,8 +203,42 @@ function onPremiumStateChange(listener) {
   premiumStateListeners.push(listener);
 }
 
+/* ---------- Which game is this? ----------
+ * Room names get reused (local names come from a fixed list, online rooms can be
+ * restarted), so "room" alone can't tell one game from the next. Each room keeps
+ * an epoch that moves on whenever a new game starts there: the turn goes back
+ * down, or a finished game is followed by a live one. */
+const GAME_EPOCHS_KEY = 'nw-game-epochs';
+let gameEpochs = readStoredJson(GAME_EPOCHS_KEY, {});
+
+function noteGameEpoch(state) {
+  if (!state || !currentRoomId) return;
+  const room = currentRoomId;
+  const record = gameEpochs[room] ? { ...gameEpochs[room] } : { epoch: 0, turn: 0, done: false };
+  const turn = state.turn || 1;
+  const done = Boolean(state.winner);
+  if (record.turn > turn || (record.done && !done)) record.epoch += 1;
+  if (record.turn === turn && record.done === done && gameEpochs[room]) return;
+  record.turn = turn;
+  record.done = done;
+  record.at = Date.now();
+  gameEpochs[room] = record;
+  const rooms = Object.keys(gameEpochs);
+  if (rooms.length > 80) {
+    rooms.sort((a, b) => (gameEpochs[a].at || 0) - (gameEpochs[b].at || 0)).slice(0, rooms.length - 80).forEach((key) => delete gameEpochs[key]);
+  }
+  writeStoredJson(GAME_EPOCHS_KEY, gameEpochs);
+}
+
+/** A key for the game in front of you, distinct from earlier games in the same room. */
+function getGameEpochKey() {
+  const room = currentRoomId || 'local';
+  return `${room}#${gameEpochs[room]?.epoch || 0}`;
+}
+
 const premiumBaseApplyGameState = applyGameState;
 applyGameState = function premiumApplyGameState(state, playerNames, options = {}) {
+  noteGameEpoch(state);
   const before = currentGameState;
   const result = premiumBaseApplyGameState(state, playerNames, options);
   const after = currentGameState;

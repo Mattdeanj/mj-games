@@ -80,7 +80,24 @@ briefingCard.setAttribute('aria-label', 'Turn briefing');
 document.body.append(briefingCard);
 /* What each seat could see when its last turn ended, to report what changed. */
 const seatSnapshots = new Map();
-let briefedTurnKey = null;
+/* Turns already briefed, remembered across visits so reopening a game mid-turn doesn't brief again. */
+const BRIEFED_TURNS_KEY = 'nw-briefed-turns';
+function hasBriefedTurn(key) {
+  try {
+    return JSON.parse(window.localStorage.getItem(BRIEFED_TURNS_KEY) || '[]').includes(key);
+  } catch (error) {
+    return false;
+  }
+}
+function rememberBriefedTurn(key) {
+  try {
+    const keys = JSON.parse(window.localStorage.getItem(BRIEFED_TURNS_KEY) || '[]').filter((entry) => entry !== key);
+    keys.push(key);
+    window.localStorage.setItem(BRIEFED_TURNS_KEY, JSON.stringify(keys.slice(-60)));
+  } catch (error) {
+    /* storage unavailable: fine */
+  }
+}
 
 function snapshotForSeat(state, seat) {
   return {
@@ -144,7 +161,7 @@ function buildBriefingLines(state, seat) {
     if (!lost.length && !hurt.length && !taken.length) lines.push({ icon: '🌊', text: 'Quiet night: no losses since your last turn.', tone: 'good' });
   } else {
     lines.push({ icon: '💰', text: `Bank ${bank}`, tone: '' });
-    lines.push({ icon: '🎯', text: getOpeningGoal(state), tone: '' });
+    if ((state.turn || 1) <= 1) lines.push({ icon: '🎯', text: getOpeningGoal(state), tone: '' });
   }
   if (world) {
     const reinforcements = state.players?.[seat]?.reinforcements || 0;
@@ -184,7 +201,7 @@ function showTurnBriefing(state, seat) {
   briefingCard.innerHTML = `
     <div class="pm-brief-head">
       <span class="pm-brief-kicker">${passAndPlay ? `Pass to ${escapeHtml(getSeatName(seat))}` : 'Your turn'} · Turn ${state.turn || 1}</span>
-      <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : 'Opening orders'}</strong>
+      <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : ((state.turn || 1) > 1 ? 'Situation report' : 'Opening orders')}</strong>
     </div>
     <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
     <div class="pm-brief-actions">
@@ -230,10 +247,12 @@ onPremiumStateChange((before, after) => {
   }
   if (before && before.turn > after.turn) seatSnapshots.clear();
   const seat = after.activePlayer;
-  const key = `${currentRoomId}|${after.turn}|${seat}`;
+  const key = `${getGameEpochKey()}|${after.turn}|${seat}`;
   const turnStarted = !before || before.activePlayer !== seat || before.turn !== after.turn;
-  if (!turnStarted || after.winner || after.phase !== 'action' || !canInteract(after) || briefedTurnKey === key) return;
-  briefedTurnKey = key;
+  if (!turnStarted || after.winner || after.phase !== 'action' || !canInteract(after) || hasBriefedTurn(key)) return;
+  // Turn 1 has nothing to report yet, and the "Now acting" banner (or a mission card) already opens the game.
+  if ((after.turn || 1) <= 1) return;
+  rememberBriefedTurn(key);
   if (!premiumPrefs.briefing || premiumQuiet || activeScenario?.tutorial || document.body.dataset.screen !== 'game') return;
   window.setTimeout(() => {
     if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
@@ -296,7 +315,7 @@ function getAutoAdvanceReason(state) {
 
 function syncAutoAdvance(state) {
   const reason = getAutoAdvanceReason(state);
-  const key = reason ? `${currentRoomId}|${state.turn}|${state.activePlayer}|${state.phase}` : null;
+  const key = reason ? `${getGameEpochKey()}|${state.turn}|${state.activePlayer}|${state.phase}` : null;
   if (!reason || autoAdvanceDeclined.has(key)) {
     cancelAutoAdvance();
     return;
@@ -312,7 +331,7 @@ function syncAutoAdvance(state) {
     const live = currentGameState;
     autoAdvanceChip.classList.add('hidden');
     autoAdvanceTimer = null;
-    if (live && getAutoAdvanceReason(live) && `${currentRoomId}|${live.turn}|${live.activePlayer}|${live.phase}` === key) endTurn();
+    if (live && getAutoAdvanceReason(live) && `${getGameEpochKey()}|${live.turn}|${live.activePlayer}|${live.phase}` === key) endTurn();
   }, 1800);
 }
 
@@ -504,6 +523,7 @@ new MutationObserver(() => {
     welcomeCard.setAttribute('aria-hidden', 'true');
   }
   if (document.body.dataset.screen !== 'game') {
+    coachArrow.classList.add('hidden');
     briefingCard.classList.add('hidden');
     tipBubble.classList.add('hidden');
     cancelAutoAdvance();

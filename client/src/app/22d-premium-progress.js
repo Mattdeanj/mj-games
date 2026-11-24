@@ -125,7 +125,7 @@ function getStrengthValue(state, player) {
 function startGameTrack(state) {
   const players = getPlayerNumbersFromState(state);
   gameTrack = {
-    key: currentRoomId,
+    key: getGameEpochKey(),
     startedAt: Date.now(),
     world: WorldMap.isWorldState(state),
     players,
@@ -163,7 +163,7 @@ function noteUnitCredit(unit) {
 
 onPremiumStateChange((before, after) => {
   if (!after) return;
-  const fresh = !gameTrack || gameTrack.key !== currentRoomId || (before && before.turn > after.turn) || (gameTrack.finished && !after.winner);
+  const fresh = !gameTrack || gameTrack.key !== getGameEpochKey() || (before && before.turn > after.turn) || (gameTrack.finished && !after.winner);
   if (fresh) startGameTrack(after);
   if (!before || fresh) return;
   // Medals won by the final blow are shown on the end-of-game report instead of as toasts.

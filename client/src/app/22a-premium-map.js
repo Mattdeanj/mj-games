@@ -565,3 +565,13 @@ window.addEventListener('click', (event) => {
   }
 }, true);
 boardGrid?.addEventListener('dragstart', (event) => event.preventDefault());
+
+/* Leaving the game takes the floating board controls with it. */
+new MutationObserver(() => {
+  scheduleCameraSync();
+  if (document.body.dataset.screen !== 'game') {
+    zoomControls.classList.remove('visible');
+    minimap.classList.remove('visible');
+    if (boardDrag) endBoardDrag(false);
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });

@@ -2237,6 +2237,11 @@ function emitRoomReady(io: SocketIOServer, roomId: string, room: RoomRecord): vo
   });
 }
 
+/** Tests only: the live record for a room, to set up a position. */
+export function getRoomRecordForTests(roomId: string): RoomRecord | undefined {
+  return roomMap.get(roomId);
+}
+
 export function attachRoomManager(io: SocketIOServer): void {
   io.on('connection', (socket) => {
     socket.on('join_room', (payload: { roomId?: string; settings?: Partial<GameSetupSettings> }) => {

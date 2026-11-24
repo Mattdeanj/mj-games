@@ -5,7 +5,7 @@
  * ================================================================ */
 
 /* ---------- Clear naming: no raw unit ids or "Player 2" left in text ---------- */
-const RAW_UNIT_ID_PATTERN = new RegExp(`\\b(${Object.keys(UNIT_LABELS).filter((key) => key.includes('_') || key.length > 3).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
+const RAW_UNIT_ID_PATTERN = new RegExp(`\\b(${Object.keys(UNIT_LABELS).filter((key) => key.includes('_')).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
 function cleanDisplayText(text) {
   return String(text)
     .replace(/\b[Pp]layer ([1-4])\b/g, (_match, player) => getPlayerDisplayName(Number(player)))

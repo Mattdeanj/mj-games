@@ -8824,7 +8824,7 @@
           max-width: none;
           align-items: start;
         }
-        body[data-screen="lobby"] .lobby-panel { padding: 12px 14px; margin: 0; max-height: calc(100vh - 16px); overflow: auto; }
+        body[data-screen="lobby"] .lobby-panel { padding: 12px 14px; margin: 0; max-height: calc(100vh - 16px); overflow: auto; scroll-padding-bottom: 64px; }
         body[data-screen="lobby"] .lobby-panel h2 { font-size: 20px; margin: 0; }
         body[data-screen="lobby"] .lobby-panel p { font-size: 12.5px; margin: 2px 0 6px; }
         body[data-screen="lobby"] .lobby-panel .stack { gap: 10px; }
@@ -14855,11 +14855,42 @@
       tutorialCoach.setAttribute('role', 'status');
       document.body.append(tutorialCoach);
 
-      const briefedMissionGames = new Set();
+      /* Mission briefings already dismissed, remembered across visits so a game you return to doesn't brief again. */
+      const BRIEFED_MISSIONS_KEY = 'nw-briefed-missions';
+      const briefedMissionGames = (() => {
+        let saved = [];
+        try {
+          saved = JSON.parse(window.localStorage.getItem(BRIEFED_MISSIONS_KEY) || '[]');
+        } catch (error) {
+          saved = [];
+        }
+        const set = new Set(Array.isArray(saved) ? saved : []);
+        const add = set.add.bind(set);
+        set.add = (key) => {
+          add(key);
+          try {
+            window.localStorage.setItem(BRIEFED_MISSIONS_KEY, JSON.stringify(Array.from(set).slice(-60)));
+          } catch (error) {
+            /* storage full or private mode: keep it in memory */
+          }
+          return set;
+        };
+        return set;
+      })();
       const finishedMissionGames = new Set();
 
+      // Leaving the game hides the coach card right away (it only redraws while a game renders).
+      new MutationObserver(() => {
+        if (document.body.dataset.screen !== 'game') {
+          tutorialCoach.classList.add('hidden');
+          document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
+        }
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+
       function getMissionGameKey(state) {
-        return `${currentRoomId || 'local'}:${state.campaignMission}`;
+        // The epoch tells this game apart from an earlier one that used the same room name.
+        const game = typeof getGameEpochKey === 'function' ? getGameEpochKey() : (currentRoomId || 'local');
+        return `${game}:${state.campaignMission}`;
       }
 
       function didViewerWin(state) {
@@ -14903,6 +14934,8 @@
         }
 
         // Briefing card at the start of a campaign mission.
+        // Only at the very start: once the first turn is over, the mission is underway and the briefing is done.
+        if (mission && !mission.tutorial && (state.turn || 1) > 1) briefedMissionGames.add(getMissionGameKey(state));
         if (mission && !mission.tutorial && !state.winner && !briefedMissionGames.has(getMissionGameKey(state))) {
           const coopNote = !isLocalMode() && getOpenOnlineSeats(state).length
             ? '<p class="coach-note">Waiting for your wingman: use <b>Invite a friend</b> to send them the link.</p>'
@@ -20498,7 +20531,9 @@
       }
 
       function shakeBoard(strength = 1) {
-        const shell = boardGrid?.parentElement;
+        // Shake the board itself, not its frame: the frame holds fixed-position controls
+        // (player cards, phase banner) that a transform there would knock out of place.
+        const shell = boardGrid;
         if (!shell || prefersReducedMotion()) return;
         const amp = 6 * strength;
         shell.animate([
@@ -20508,7 +20543,7 @@
           { transform: `translate(${amp * 0.5}px, ${amp * 0.4}px)` },
           { transform: `translate(${-amp * 0.3}px, ${-amp * 0.2}px)` },
           { transform: 'translate(0, 0)' },
-        ], { duration: 420, easing: 'ease-out' });
+        ], { duration: 420, easing: 'ease-out', composite: 'add' });
       }
 
       function spawnRamImpact(point, headingDeg, size) {
@@ -32640,8 +32675,42 @@
         premiumStateListeners.push(listener);
       }
 
+      /* ---------- Which game is this? ----------
+       * Room names get reused (local names come from a fixed list, online rooms can be
+       * restarted), so "room" alone can't tell one game from the next. Each room keeps
+       * an epoch that moves on whenever a new game starts there: the turn goes back
+       * down, or a finished game is followed by a live one. */
+      const GAME_EPOCHS_KEY = 'nw-game-epochs';
+      let gameEpochs = readStoredJson(GAME_EPOCHS_KEY, {});
+
+      function noteGameEpoch(state) {
+        if (!state || !currentRoomId) return;
+        const room = currentRoomId;
+        const record = gameEpochs[room] ? { ...gameEpochs[room] } : { epoch: 0, turn: 0, done: false };
+        const turn = state.turn || 1;
+        const done = Boolean(state.winner);
+        if (record.turn > turn || (record.done && !done)) record.epoch += 1;
+        if (record.turn === turn && record.done === done && gameEpochs[room]) return;
+        record.turn = turn;
+        record.done = done;
+        record.at = Date.now();
+        gameEpochs[room] = record;
+        const rooms = Object.keys(gameEpochs);
+        if (rooms.length > 80) {
+          rooms.sort((a, b) => (gameEpochs[a].at || 0) - (gameEpochs[b].at || 0)).slice(0, rooms.length - 80).forEach((key) => delete gameEpochs[key]);
+        }
+        writeStoredJson(GAME_EPOCHS_KEY, gameEpochs);
+      }
+
+      /** A key for the game in front of you, distinct from earlier games in the same room. */
+      function getGameEpochKey() {
+        const room = currentRoomId || 'local';
+        return `${room}#${gameEpochs[room]?.epoch || 0}`;
+      }
+
       const premiumBaseApplyGameState = applyGameState;
       applyGameState = function premiumApplyGameState(state, playerNames, options = {}) {
+        noteGameEpoch(state);
         const before = currentGameState;
         const result = premiumBaseApplyGameState(state, playerNames, options);
         const after = currentGameState;
@@ -33266,6 +33335,16 @@
         }
       }, true);
       boardGrid?.addEventListener('dragstart', (event) => event.preventDefault());
+
+      /* Leaving the game takes the floating board controls with it. */
+      new MutationObserver(() => {
+        scheduleCameraSync();
+        if (document.body.dataset.screen !== 'game') {
+          zoomControls.classList.remove('visible');
+          minimap.classList.remove('visible');
+          if (boardDrag) endBoardDrag(false);
+        }
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
       /* ================================================================
        * Premium layer, part 3: the turn. A phase banner, a briefing at the
        * start of your turn, auto-advance when nothing can act, first-time
@@ -33348,7 +33427,24 @@
       document.body.append(briefingCard);
       /* What each seat could see when its last turn ended, to report what changed. */
       const seatSnapshots = new Map();
-      let briefedTurnKey = null;
+      /* Turns already briefed, remembered across visits so reopening a game mid-turn doesn't brief again. */
+      const BRIEFED_TURNS_KEY = 'nw-briefed-turns';
+      function hasBriefedTurn(key) {
+        try {
+          return JSON.parse(window.localStorage.getItem(BRIEFED_TURNS_KEY) || '[]').includes(key);
+        } catch (error) {
+          return false;
+        }
+      }
+      function rememberBriefedTurn(key) {
+        try {
+          const keys = JSON.parse(window.localStorage.getItem(BRIEFED_TURNS_KEY) || '[]').filter((entry) => entry !== key);
+          keys.push(key);
+          window.localStorage.setItem(BRIEFED_TURNS_KEY, JSON.stringify(keys.slice(-60)));
+        } catch (error) {
+          /* storage unavailable: fine */
+        }
+      }
 
       function snapshotForSeat(state, seat) {
         return {
@@ -33412,7 +33508,7 @@
           if (!lost.length && !hurt.length && !taken.length) lines.push({ icon: '🌊', text: 'Quiet night: no losses since your last turn.', tone: 'good' });
         } else {
           lines.push({ icon: '💰', text: `Bank ${bank}`, tone: '' });
-          lines.push({ icon: '🎯', text: getOpeningGoal(state), tone: '' });
+          if ((state.turn || 1) <= 1) lines.push({ icon: '🎯', text: getOpeningGoal(state), tone: '' });
         }
         if (world) {
           const reinforcements = state.players?.[seat]?.reinforcements || 0;
@@ -33452,7 +33548,7 @@
         briefingCard.innerHTML = `
           <div class="pm-brief-head">
             <span class="pm-brief-kicker">${passAndPlay ? `Pass to ${escapeHtml(getSeatName(seat))}` : 'Your turn'} · Turn ${state.turn || 1}</span>
-            <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : 'Opening orders'}</strong>
+            <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : ((state.turn || 1) > 1 ? 'Situation report' : 'Opening orders')}</strong>
           </div>
           <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
           <div class="pm-brief-actions">
@@ -33498,10 +33594,12 @@
         }
         if (before && before.turn > after.turn) seatSnapshots.clear();
         const seat = after.activePlayer;
-        const key = `${currentRoomId}|${after.turn}|${seat}`;
+        const key = `${getGameEpochKey()}|${after.turn}|${seat}`;
         const turnStarted = !before || before.activePlayer !== seat || before.turn !== after.turn;
-        if (!turnStarted || after.winner || after.phase !== 'action' || !canInteract(after) || briefedTurnKey === key) return;
-        briefedTurnKey = key;
+        if (!turnStarted || after.winner || after.phase !== 'action' || !canInteract(after) || hasBriefedTurn(key)) return;
+        // Turn 1 has nothing to report yet, and the "Now acting" banner (or a mission card) already opens the game.
+        if ((after.turn || 1) <= 1) return;
+        rememberBriefedTurn(key);
         if (!premiumPrefs.briefing || premiumQuiet || activeScenario?.tutorial || document.body.dataset.screen !== 'game') return;
         window.setTimeout(() => {
           if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
@@ -33564,7 +33662,7 @@
 
       function syncAutoAdvance(state) {
         const reason = getAutoAdvanceReason(state);
-        const key = reason ? `${currentRoomId}|${state.turn}|${state.activePlayer}|${state.phase}` : null;
+        const key = reason ? `${getGameEpochKey()}|${state.turn}|${state.activePlayer}|${state.phase}` : null;
         if (!reason || autoAdvanceDeclined.has(key)) {
           cancelAutoAdvance();
           return;
@@ -33580,7 +33678,7 @@
           const live = currentGameState;
           autoAdvanceChip.classList.add('hidden');
           autoAdvanceTimer = null;
-          if (live && getAutoAdvanceReason(live) && `${currentRoomId}|${live.turn}|${live.activePlayer}|${live.phase}` === key) endTurn();
+          if (live && getAutoAdvanceReason(live) && `${getGameEpochKey()}|${live.turn}|${live.activePlayer}|${live.phase}` === key) endTurn();
         }, 1800);
       }
 
@@ -33772,6 +33870,7 @@
           welcomeCard.setAttribute('aria-hidden', 'true');
         }
         if (document.body.dataset.screen !== 'game') {
+          coachArrow.classList.add('hidden');
           briefingCard.classList.add('hidden');
           tipBubble.classList.add('hidden');
           cancelAutoAdvance();
@@ -33785,7 +33884,7 @@
        * ================================================================ */
 
       /* ---------- Clear naming: no raw unit ids or "Player 2" left in text ---------- */
-      const RAW_UNIT_ID_PATTERN = new RegExp(`\\b(${Object.keys(UNIT_LABELS).filter((key) => key.includes('_') || key.length > 3).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
+      const RAW_UNIT_ID_PATTERN = new RegExp(`\\b(${Object.keys(UNIT_LABELS).filter((key) => key.includes('_')).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
       function cleanDisplayText(text) {
         return String(text)
           .replace(/\b[Pp]layer ([1-4])\b/g, (_match, player) => getPlayerDisplayName(Number(player)))
@@ -34305,7 +34404,7 @@
       function startGameTrack(state) {
         const players = getPlayerNumbersFromState(state);
         gameTrack = {
-          key: currentRoomId,
+          key: getGameEpochKey(),
           startedAt: Date.now(),
           world: WorldMap.isWorldState(state),
           players,
@@ -34343,7 +34442,7 @@
 
       onPremiumStateChange((before, after) => {
         if (!after) return;
-        const fresh = !gameTrack || gameTrack.key !== currentRoomId || (before && before.turn > after.turn) || (gameTrack.finished && !after.winner);
+        const fresh = !gameTrack || gameTrack.key !== getGameEpochKey() || (before && before.turn > after.turn) || (gameTrack.finished && !after.winner);
         if (fresh) startGameTrack(after);
         if (!before || fresh) return;
         // Medals won by the final blow are shown on the end-of-game report instead of as toasts.

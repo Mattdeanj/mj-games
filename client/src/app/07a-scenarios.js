@@ -380,11 +380,42 @@ tutorialCoach.className = 'tutorial-coach hidden';
 tutorialCoach.setAttribute('role', 'status');
 document.body.append(tutorialCoach);
 
-const briefedMissionGames = new Set();
+/* Mission briefings already dismissed, remembered across visits so a game you return to doesn't brief again. */
+const BRIEFED_MISSIONS_KEY = 'nw-briefed-missions';
+const briefedMissionGames = (() => {
+  let saved = [];
+  try {
+    saved = JSON.parse(window.localStorage.getItem(BRIEFED_MISSIONS_KEY) || '[]');
+  } catch (error) {
+    saved = [];
+  }
+  const set = new Set(Array.isArray(saved) ? saved : []);
+  const add = set.add.bind(set);
+  set.add = (key) => {
+    add(key);
+    try {
+      window.localStorage.setItem(BRIEFED_MISSIONS_KEY, JSON.stringify(Array.from(set).slice(-60)));
+    } catch (error) {
+      /* storage full or private mode: keep it in memory */
+    }
+    return set;
+  };
+  return set;
+})();
 const finishedMissionGames = new Set();
 
+// Leaving the game hides the coach card right away (it only redraws while a game renders).
+new MutationObserver(() => {
+  if (document.body.dataset.screen !== 'game') {
+    tutorialCoach.classList.add('hidden');
+    document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+
 function getMissionGameKey(state) {
-  return `${currentRoomId || 'local'}:${state.campaignMission}`;
+  // The epoch tells this game apart from an earlier one that used the same room name.
+  const game = typeof getGameEpochKey === 'function' ? getGameEpochKey() : (currentRoomId || 'local');
+  return `${game}:${state.campaignMission}`;
 }
 
 function didViewerWin(state) {
@@ -428,6 +459,8 @@ function updateScenarioOverlay(state) {
   }
 
   // Briefing card at the start of a campaign mission.
+  // Only at the very start: once the first turn is over, the mission is underway and the briefing is done.
+  if (mission && !mission.tutorial && (state.turn || 1) > 1) briefedMissionGames.add(getMissionGameKey(state));
   if (mission && !mission.tutorial && !state.winner && !briefedMissionGames.has(getMissionGameKey(state))) {
     const coopNote = !isLocalMode() && getOpenOnlineSeats(state).length
       ? '<p class="coach-note">Waiting for your wingman: use <b>Invite a friend</b> to send them the link.</p>'
