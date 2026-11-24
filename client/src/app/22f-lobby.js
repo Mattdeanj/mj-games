@@ -167,6 +167,8 @@ function arrangeLobby() {
   if (!lobbyCard || !lobbyChoiceBlock || lobbyCard.dataset.arranged) return;
   lobbyCard.dataset.arranged = '1';
   decorateLobbyCards();
+  // The panel heading already says "New battle".
+  lobbyCard.querySelector(':scope > div > .section-label')?.parentElement.classList.add('pm-setup-label');
 
   // Fleets, opponents, then skill and teams; weather last.
   const fleets = getListAfterDivider('Fleets');
@@ -200,17 +202,23 @@ function arrangeLobby() {
 }
 
 /* ---------- Header: profile, quick links, sign-in ---------- */
+/* Header buttons are small tiles: an icon, a one-word label, and a state when there is one. */
+function makeTile(button, icon, label, state = '') {
+  button.classList.add('pm-tile');
+  button.innerHTML = `<span class="pm-tile-icon" aria-hidden="true">${icon}</span><span class="pm-tile-label">${label}</span>${state ? `<small class="pm-tile-state">${state}</small>` : ''}`;
+}
+
 function arrangeLobbyHeader() {
   const row = document.querySelector('#lobby-screen .lobby-panel .button-row');
   if (!row || row.dataset.arranged) return;
   row.dataset.arranged = '1';
   row.classList.add('pm-lobby-actions');
   const training = row.querySelector('[data-open-scenarios]');
-  if (training) training.innerHTML = '<span aria-hidden="true">🎯</span> Training';
+  if (training) makeTile(training, '🎯', 'Training');
   const rules = document.createElement('button');
   rules.type = 'button';
   rules.className = 'secondary-button';
-  rules.innerHTML = '<span aria-hidden="true">📖</span> How to play';
+  makeTile(rules, '📖', 'How to play');
   rules.addEventListener('click', () => openRulesModal());
   training?.after(rules);
   // Sign-out moves to a quiet link at the bottom of the panel.
@@ -282,14 +290,136 @@ function settleSignedOutSeats() {
 function revealChosenCards() {
   document.querySelectorAll('.pm-carousel').forEach((list) => {
     const chosen = list.querySelector('input:checked')?.closest('.layout-option');
-    if (chosen && list.scrollWidth > list.clientWidth + 4) {
-      list.scrollLeft = chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2;
-    }
+    if (!chosen || list.scrollWidth <= list.clientWidth + 4) return;
+    const inset = parseFloat(getComputedStyle(list).scrollPaddingLeft) || 0;
+    list.scrollLeft += chosen.getBoundingClientRect().left - list.getBoundingClientRect().left - inset;
+    syncCarouselDots(list);
   });
 }
 
+/* ---------- Carousel dots: how many cards there are, and where you are ---------- */
+function addCarouselDots(list) {
+  if (!list || list.nextElementSibling?.classList.contains('pm-dots')) return;
+  const dots = document.createElement('div');
+  dots.className = 'pm-dots';
+  dots.setAttribute('aria-hidden', 'true');
+  const cards = [...list.querySelectorAll(':scope > .pm-mode-card')];
+  dots.innerHTML = cards.map(() => '<button type="button" tabindex="-1"></button>').join('');
+  dots.addEventListener('click', (event) => {
+    const index = [...dots.children].indexOf(event.target);
+    const card = cards[index];
+    if (!card) return;
+    const inset = parseFloat(getComputedStyle(list).scrollPaddingLeft) || 0;
+    list.scrollBy({ left: card.getBoundingClientRect().left - list.getBoundingClientRect().left - inset, behavior: 'smooth' });
+  });
+  list.after(dots);
+  let frame = 0;
+  list.addEventListener('scroll', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => syncCarouselDots(list));
+  }, { passive: true });
+  list.addEventListener('change', () => syncCarouselDots(list));
+  syncCarouselDots(list);
+}
+
+function syncCarouselDots(list) {
+  const dots = list.nextElementSibling?.classList.contains('pm-dots') ? list.nextElementSibling : null;
+  if (!dots) return;
+  const cards = [...list.querySelectorAll(':scope > .pm-mode-card')];
+  const listLeft = list.getBoundingClientRect().left + (parseFloat(getComputedStyle(list).scrollPaddingLeft) || 0);
+  let current = 0;
+  let best = Infinity;
+  cards.forEach((card, index) => {
+    const distance = Math.abs(card.getBoundingClientRect().left - listLeft);
+    if (distance < best) {
+      best = distance;
+      current = index;
+    }
+  });
+  // At the far end the last card can't reach the start edge: count it as current.
+  if (list.scrollLeft > 4 && list.scrollLeft + list.clientWidth >= list.scrollWidth - 4) current = cards.length - 1;
+  [...dots.children].forEach((dot, index) => {
+    dot.classList.toggle('active', index === current);
+    dot.classList.toggle('chosen', Boolean(cards[index]?.querySelector('input:checked')));
+  });
+  dots.hidden = list.scrollWidth <= list.clientWidth + 4;
+}
+
+/* ---------- Your games, joining and open rooms ---------- */
+function arrangeLobbyPanels() {
+  const layout = document.querySelector('#lobby-screen .lobby-layout');
+  const sidePanel = layout?.lastElementChild;
+  if (!layout || !sidePanel || layout.dataset.arranged) return;
+  layout.dataset.arranged = '1';
+  sidePanel.classList.add('pm-rooms-panel');
+
+  // "Your games" gets a panel of its own, so phones can show it first when a game is going.
+  const gamesPanel = document.createElement('div');
+  gamesPanel.className = 'panel lobby-panel pm-games-panel';
+  const gamesIntro = activeGameList.previousElementSibling;
+  const gamesLabel = gamesIntro?.previousElementSibling;
+  gamesPanel.append(...[gamesLabel, gamesIntro, activeGameList].filter(Boolean));
+  sidePanel.before(gamesPanel);
+
+  // Refresh sits beside the "Open rooms" heading it refreshes.
+  const roomsLabel = sidePanel.querySelector('.section-label');
+  roomsLabel?.removeAttribute('style');
+  if (roomsLabel && refreshRoomsButton) {
+    const head = document.createElement('div');
+    head.className = 'pm-rooms-head';
+    roomsLabel.before(head);
+    head.append(roomsLabel, refreshRoomsButton);
+    refreshRoomsButton.textContent = '↻ Refresh';
+  }
+
+  // Joining by name is one row: the name and a Join button.
+  const joinGrid = joinRoomInput?.closest('.form-grid');
+  const joinBlock = joinGrid?.parentElement;
+  if (joinBlock && joinRoomButton) {
+    joinBlock.classList.add('pm-join');
+    const label = joinBlock.querySelector('.section-label');
+    if (label) label.textContent = "Join a friend's room";
+    const row = document.createElement('div');
+    row.className = 'pm-join-row';
+    joinGrid.replaceWith(row);
+    row.append(joinRoomInput, joinRoomButton);
+    joinRoomButton.textContent = 'Join';
+    joinRoomInput.placeholder = 'Room name';
+  }
+
+  new MutationObserver(syncGamesPanel).observe(activeGameList, { childList: true });
+  syncGamesPanel();
+}
+
+function syncGamesPanel() {
+  const count = activeGameList.querySelectorAll('.open-room').length;
+  document.querySelector('.pm-games-panel')?.classList.toggle('pm-has-games', count > 0);
+}
+
+/* Turn reminders show as a tile with a bell and a one-word state. */
+const refreshTurnReminderButtonsBeforeTiles = refreshTurnReminderButtons;
+refreshTurnReminderButtons = async function refreshTurnReminderTiles() {
+  await refreshTurnReminderButtonsBeforeTiles();
+  turnReminderButtons.forEach((button) => {
+    if (!button.closest('.pm-lobby-actions')) return;
+    const text = button.textContent.trim();
+    const on = button.getAttribute('aria-pressed') === 'true';
+    let state = on ? 'On' : 'Off';
+    if (/Home Screen/i.test(text)) state = 'Set up';
+    else if (/blocked/i.test(text)) state = 'Blocked';
+    else if (/unavailable/i.test(text)) state = 'Not here';
+    else if (/log in/i.test(text)) state = 'Sign in';
+    button.setAttribute('aria-label', text);
+    makeTile(button, on ? '🔔' : '🔕', 'Reminders', state);
+    button.classList.toggle('pm-tile-on', on);
+  });
+};
+
 arrangeLobbyHeader();
 arrangeLobby();
+arrangeLobbyPanels();
+document.querySelectorAll('.pm-carousel').forEach(addCarouselDots);
+refreshTurnReminderButtons()?.catch?.(() => {});
 syncLobbySettingsForm();
 new MutationObserver(() => {
   if (document.body.dataset.screen === 'lobby') {

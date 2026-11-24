@@ -540,6 +540,19 @@ function renderLocalActiveGames() {
   }));
 }
 
+function formatLobbyAgo(value) {
+  const time = new Date(value || 0).getTime();
+  if (!time) return '';
+  const minutes = Math.round((Date.now() - time) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return days === 1 ? 'yesterday' : `${days} days ago`;
+  return new Date(time).toLocaleDateString();
+}
+
 async function loadOpenRooms() {
   const localGames = renderLocalActiveGames();
 
@@ -560,7 +573,7 @@ async function loadOpenRooms() {
       emptyState.className = 'empty-state';
       emptyState.textContent = authToken
         ? 'No open rooms right now. Start a game with a remote seat to open one.'
-        : 'Log in to view public rooms.';
+        : 'Sign in to see public rooms.';
       openRoomList.replaceChildren(emptyState);
     } else {
       const roomCards = rooms.map((room) => {
@@ -574,8 +587,8 @@ async function loadOpenRooms() {
         const waitingPlayers =
           [room.player1_username, room.player2_username, room.player3_username, room.player4_username]
             .filter(Boolean);
-        const seatSummary = waitingPlayers.length ? waitingPlayers.join(' | ') : 'Waiting for players';
-        subtitle.textContent = `Status: ${room.status} | ${seatSummary} | Created ${new Date(room.created_at).toLocaleString()}`;
+        const seatSummary = waitingPlayers.length ? `${waitingPlayers.join(', ')} waiting` : 'Waiting for players';
+        subtitle.textContent = [seatSummary, `opened ${formatLobbyAgo(room.created_at)}`].join(' · ');
         meta.append(title, subtitle);
 
         const button = document.createElement('button');
@@ -619,21 +632,24 @@ async function loadOpenRooms() {
               const name = game.currentPlayerNames?.[playerNumber] || LOCAL_PLAYER_NAMES[playerNumber];
               return name;
             })
-            .join(' | ');
-          subtitle.textContent = `Local game | ${seatSummary} | Saved ${new Date(game.updated_at || game.updatedAt).toLocaleString()}`;
+            .join(' vs ');
+          subtitle.textContent = ['On this device', seatSummary, formatLobbyAgo(game.updated_at || game.updatedAt)].filter(Boolean).join(' · ');
         } else {
           const opponent =
             [game.player1_username, game.player2_username, game.player3_username, game.player4_username]
               .filter((name) => name && name !== authUsername)
-              .join(' vs ') || 'Waiting for opponent';
-          subtitle.textContent =
-            `${game.status} | ${opponent} | Updated ${new Date(game.updated_at).toLocaleString()}`;
+              .join(', ');
+          subtitle.textContent = [
+            game.status === 'waiting' ? 'Waiting for players' : 'In progress',
+            opponent ? `vs ${opponent}` : '',
+            formatLobbyAgo(game.updated_at),
+          ].filter(Boolean).join(' · ');
         }
+        item.classList.add(game.source === 'local' ? 'pm-game-local' : 'pm-game-online');
+        title.dataset.kind = game.source === 'local' ? '📱' : '🌐';
         meta.append(title, subtitle);
         const actions = document.createElement('div');
-        actions.style.display = 'flex';
-        actions.style.alignItems = 'center';
-        actions.style.gap = '8px';
+        actions.className = 'pm-game-actions';
 
         const resumeButton = document.createElement('button');
         resumeButton.type = 'button';
@@ -648,9 +664,9 @@ async function loadOpenRooms() {
 
         const endButton = document.createElement('button');
         endButton.type = 'button';
-        endButton.textContent = 'End Game';
-        endButton.style.background = '#7f1d1d';
-        endButton.style.borderColor = '#7f1d1d';
+        endButton.className = 'secondary-button pm-end-game';
+        endButton.textContent = 'End';
+        endButton.title = `End ${game.id}`;
         endButton.addEventListener('click', () => {
           if (game.source === 'local') {
             if (!window.confirm(`End game ${game.id} and remove it from Your Games?`)) {
