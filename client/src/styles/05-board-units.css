@@ -47,13 +47,13 @@
 }
 
 .board-grid .unit-icon.unit-type-destroyer {
-  max-width: 72%;
-  max-height: 72%;
+  max-width: 70%;
+  max-height: 70%;
 }
 
 .board-grid .unit-icon.unit-type-frigate {
-  max-width: 64%;
-  max-height: 64%;
+  max-width: 61%;
+  max-height: 61%;
 }
 
 .board-grid .unit-icon.unit-type-swcc {
@@ -167,7 +167,9 @@
 }
 
 
+/* Escort lengths follow the real ships: frigate (151 m) < destroyer (155 m)
+   < cruiser (173 m), with the gaps widened enough to read on a phone. */
 .board-grid .unit-icon.unit-type-cruiser {
-  max-width: 70%;
-  max-height: 70%;
+  max-width: 80%;
+  max-height: 80%;
 }

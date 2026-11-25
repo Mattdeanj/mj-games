@@ -2167,6 +2167,14 @@
   height: 26px;
 }
 
+/* Off the board too: frigate shorter than destroyer, cruiser longer. */
+.unit-icon-naval-large.unit-type-frigate.unit-icon-normal { width: 98px; height: 98px; }
+.unit-icon-naval-large.unit-type-frigate.unit-icon-small { width: 31px; height: 31px; }
+.unit-icon-naval-large.unit-type-frigate.unit-icon-tiny { width: 23px; height: 23px; }
+.unit-icon-naval-large.unit-type-cruiser.unit-icon-normal { width: 126px; height: 126px; }
+.unit-icon-naval-large.unit-type-cruiser.unit-icon-small { width: 40px; height: 40px; }
+.unit-icon-naval-large.unit-type-cruiser.unit-icon-tiny { width: 29px; height: 29px; }
+
 .unit-icon-battleship.unit-icon-normal {
   width: 128px;
   height: 128px;
