@@ -392,7 +392,7 @@ function renderBattleshipPatternToggle(target, state) {
     return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
   }).filter(Boolean);
   if (buttons.length < 2) return '';
-  return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern</small>${buttons.join('')}</div>`;
+  return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern · Rng ${getUnitAttackRange(selectedUnit, target, state)}</small>${buttons.join('')}</div>`;
 }
 
 function renderWeaponToggle(plan, target, state) {
@@ -402,24 +402,29 @@ function renderWeaponToggle(plan, target, state) {
     return renderBattleshipPatternToggle(target, state);
   }
   const options = [
-    { key: 'fire_torpedo', label: 'Torpedo' },
-    { key: 'fire_tomahawk', label: 'Tomahawk' },
+    { key: 'fire_torpedo', label: 'Torpedo', range: 2 },
+    { key: 'fire_tomahawk', label: 'Tomahawk', range: 5 },
   ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
     .filter((option) => option.count > 0);
   const rammerCount = getRammersFor(state, target).length;
-  if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount });
+  if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount, range: 1 });
   if (!options.length) return renderBattleshipPatternToggle(target, state);
   const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
+  // Gun reach of the selected ship against this target (radar included).
+  const gunner = selectedUnit && !selectedUnit.isAircraft && canUnitJoinVolley(selectedUnit, target, state) ? selectedUnit : null;
   const buttons = [
-    gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
+    gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount, range: gunner ? getUnitAttackRange(gunner, target, state) : null } : null,
     ...options,
   ].filter(Boolean).map((option) => {
     const active = volleyWeaponMode === 'ram'
       ? option.key === 'ram'
       : option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
-    return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
+    const range = option.range ? `<span class="cp-weapon-range">Rng ${option.range}</span>` : '';
+    return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small>${range}</button>`;
   }).join('');
-  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
+  const distance = selectedUnit ? Math.abs(selectedUnit.row - target.row) + Math.abs(selectedUnit.col - target.col) : null;
+  const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} away</span>` : '';
+  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
 }
 
 function showCombatPreview(target, options = {}) {

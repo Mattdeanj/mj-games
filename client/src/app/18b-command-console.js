@@ -52,23 +52,23 @@ const ARMABLE_ACTIONS = new Set(['fire_torpedo', 'fire_tomahawk', 'place_mine'])
 /** Which group, glyph and look each order gets. */
 function describeCommand(action, unit) {
   switch (action.type) {
-    case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', sub: '2 dmg · straight run' };
-    case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', sub: '2 dmg · long range' };
-    case 'place_mine': return { group: 'weapons', glyph: 'mine', label: 'Lay mine', sub: 'adjacent water' };
+    case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', range: '2', sub: 'straight line · 2 dmg' };
+    case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: 'over land · 2 dmg' };
+    case 'place_mine': return { group: 'weapons', glyph: 'mine', label: 'Lay mine', range: '1', sub: 'next square · 3 dmg' };
     case 'submerge_submarine': return { group: 'maneuver', glyph: 'dive', label: 'Dive', sub: 'hidden from guns', status: 'Surfaced' };
     case 'resurface_submarine': return { group: 'maneuver', glyph: 'surface', label: 'Surface', sub: 'guns back online', status: 'Submerged' };
     case 'take_off_helicopter': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'hover here' };
     case 'land_helicopter': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel || 'on this ship' };
-    case 'plane_takeoff': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'pick a square' };
-    case 'land_plane': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel };
-    case 'launch_aircraft': return { group: 'flight', glyph: 'launch', label: 'Launch', sub: action.aircraftLabel, count: action.count };
+    case 'plane_takeoff': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'pick a square', rangeText: `Fly ${getMovementAllowance(unit)}` };
+    case 'land_plane': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel, rangeText: `${Math.abs(unit.row - action.row) + Math.abs(unit.col - action.col)} away` };
+    case 'launch_aircraft': return { group: 'flight', glyph: 'launch', label: 'Launch', sub: action.aircraftLabel, count: action.count, rangeText: action.flyRange ? `Fly ${action.flyRange}` : '' };
     case 'launch_all': return { group: 'flight', glyph: 'launchAll', label: 'Scramble', sub: `all ${action.unitIds.length} aircraft` };
-    case 'board_seal': return { group: 'ops', glyph: 'seal', label: 'Embark', sub: action.label.replace(/^Board on /, '') };
-    case 'load_seal': return { group: 'ops', glyph: 'load', label: 'Load SEALs', sub: 'same square' };
-    case 'deploy_seal': return { group: 'ops', glyph: 'seal', label: 'SEAL raid', sub: action.label.replace(/^Deploy SEAL on /, '') };
-    case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Capture', sub: action.label.replace(/^Capture /, '') };
-    case 'board_ship': return { group: 'ops', glyph: 'board', label: 'Board', sub: action.label.replace(/^Board & capture /, '') };
-    case 'ram_ship': return { group: 'ops', glyph: 'ram', label: 'Ram', sub: action.label.replace(/^Ram /, ''), danger: true };
+    case 'board_seal': return { group: 'ops', glyph: 'seal', label: 'Embark', range: '0', sub: action.label.replace(/^Board on /, '') };
+    case 'load_seal': return { group: 'ops', glyph: 'load', label: 'Load SEALs', range: '0', sub: 'same square' };
+    case 'deploy_seal': return { group: 'ops', glyph: 'seal', label: 'SEAL raid', range: '1', sub: action.label.replace(/^Deploy SEAL on /, '') };
+    case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Capture', range: '1', sub: action.label.replace(/^Capture /, '') };
+    case 'board_ship': return { group: 'ops', glyph: 'board', label: 'Board', range: '1', sub: action.label.replace(/^Board & capture /, '') };
+    case 'ram_ship': return { group: 'ops', glyph: 'ram', label: 'Ram', range: '1', sub: action.label.replace(/^Ram /, ''), danger: true };
     default: return { group: 'ops', glyph: 'capture', label: action.label, sub: '' };
   }
 }
@@ -98,6 +98,7 @@ function addFlightOpsOptions(unit, state, actionOptions) {
         type: 'launch_aircraft',
         actorId: group[0].id,
         aircraftLabel: getShortUnitLabel(type),
+        flyRange: currentUnitRules?.[type]?.move || 0,
         count: group.length,
         label: `Launch ${UNIT_LABELS[type] || type}`,
       });
@@ -254,7 +255,9 @@ function renderCommandConsole(unit, actionOptions, state) {
         ${patternDiagram(pattern)}<b>${pattern.label}</b><small>${enabled ? pattern.sub : 'no target'}</small>
       </button>`;
     }).join('');
-    sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern</h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
+    const spread = getRadarRangeSpread(unit, state);
+    const batteryRange = spread.silent === spread.lit ? `${spread.other}` : `${spread.silent}–${spread.lit}`;
+    sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern <span class="cmd-h-range">Rng ${batteryRange}</span></h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
   }
 
   CMD_GROUPS.forEach((group) => {
@@ -263,9 +266,12 @@ function renderCommandConsole(unit, actionOptions, state) {
     const tiles = entries.map(({ action, look }) => {
       const index = commands.push(action) - 1;
       const on = armedNow(action);
-      return `<button type="button" class="cmd-tile${on ? ' on' : ''}${look.danger ? ' danger' : ''}" data-cmd="${index}" aria-pressed="${on}" title="${(action.description || action.label || '').replace(/"/g, '&quot;')}">
+      const rangeText = look.rangeText || (look.range === '0' ? 'Same sq' : look.range ? `Rng ${look.range}` : '');
+      const sub = action.disabled ? 'no target in reach' : look.sub;
+      return `<button type="button" class="cmd-tile${on ? ' on' : ''}${look.danger ? ' danger' : ''}" data-cmd="${index}" ${action.disabled ? 'disabled' : ''} aria-pressed="${on}" title="${(action.description || action.label || '').replace(/"/g, '&quot;')}">
         ${cmdGlyph(look.glyph)}
-        <span class="cmd-text"><b>${look.label}${look.count > 1 ? ` <em>×${look.count}</em>` : ''}</b>${look.sub ? `<small>${look.sub}</small>` : ''}</span>
+        <span class="cmd-text"><b>${look.label}${look.count > 1 ? ` <em>×${look.count}</em>` : ''}</b>${sub ? `<small>${sub}</small>` : ''}</span>
+        ${rangeText && !on ? `<span class="cmd-range">${rangeText}</span>` : ''}
         ${look.status ? `<span class="cmd-status">${look.status}</span>` : ''}
         ${on ? '<span class="cmd-armed-chip">Armed</span>' : ''}
       </button>`;

@@ -359,3 +359,22 @@ body .actions-grid .cmd-console button.cmd-radar-seg.dark.on {
   color: var(--cmd-amber);
   margin-left: 4px;
 }
+
+/* Range read-out on every order. */
+.cmd-console .cmd-range {
+  position: absolute;
+  top: 3px;
+  right: 9px;
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cmd-amber);
+}
+.cmd-console .cmd-tile:has(.cmd-status) .cmd-range { top: auto; bottom: 3px; }
+.cmd-console .cmd-h-range {
+  color: var(--cmd-amber);
+  letter-spacing: 0.1em;
+}
+body .actions-grid .cmd-console button.cmd-tile:disabled { opacity: 0.45; }
+body .actions-grid .cmd-console button.cmd-tile:disabled .cmd-range { color: rgba(243, 181, 74, 0.8); }

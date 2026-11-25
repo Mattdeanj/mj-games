@@ -7887,6 +7887,25 @@
         color: #1b1405;
         border-color: #f2c65b;
       }
+
+      /* Range on every weapon in the attack card. */
+      .cp-weapon-toggle { flex-wrap: wrap; }
+      .cp-weapon-toggle .cp-target-distance {
+        flex: 1 1 100%;
+        font: 700 0.62rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: rgba(201, 214, 227, 0.7);
+      }
+      .cp-weapon-opt { flex-wrap: wrap; row-gap: 1px; padding: 4px 6px; }
+      .cp-weapon-opt .cp-weapon-range {
+        flex: 1 1 100%;
+        text-align: center;
+        font: 700 0.6rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        opacity: 0.75;
+      }
       /* ================================================================
        * Command console: the selected unit's special orders, styled as a
        * tactical fire-control panel (gunmetal, amber readouts, corner brackets).
@@ -8248,6 +8267,25 @@
         color: var(--cmd-amber);
         margin-left: 4px;
       }
+
+      /* Range read-out on every order. */
+      .cmd-console .cmd-range {
+        position: absolute;
+        top: 3px;
+        right: 9px;
+        font-size: 0.52rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--cmd-amber);
+      }
+      .cmd-console .cmd-tile:has(.cmd-status) .cmd-range { top: auto; bottom: 3px; }
+      .cmd-console .cmd-h-range {
+        color: var(--cmd-amber);
+        letter-spacing: 0.1em;
+      }
+      body .actions-grid .cmd-console button.cmd-tile:disabled { opacity: 0.45; }
+      body .actions-grid .cmd-console button.cmd-tile:disabled .cmd-range { color: rgba(243, 181, 74, 0.8); }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -20802,7 +20840,7 @@
           return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
         }).filter(Boolean);
         if (buttons.length < 2) return '';
-        return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern</small>${buttons.join('')}</div>`;
+        return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern · Rng ${getUnitAttackRange(selectedUnit, target, state)}</small>${buttons.join('')}</div>`;
       }
 
       function renderWeaponToggle(plan, target, state) {
@@ -20812,24 +20850,29 @@
           return renderBattleshipPatternToggle(target, state);
         }
         const options = [
-          { key: 'fire_torpedo', label: 'Torpedo' },
-          { key: 'fire_tomahawk', label: 'Tomahawk' },
+          { key: 'fire_torpedo', label: 'Torpedo', range: 2 },
+          { key: 'fire_tomahawk', label: 'Tomahawk', range: 5 },
         ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
           .filter((option) => option.count > 0);
         const rammerCount = getRammersFor(state, target).length;
-        if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount });
+        if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount, range: 1 });
         if (!options.length) return renderBattleshipPatternToggle(target, state);
         const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
+        // Gun reach of the selected ship against this target (radar included).
+        const gunner = selectedUnit && !selectedUnit.isAircraft && canUnitJoinVolley(selectedUnit, target, state) ? selectedUnit : null;
         const buttons = [
-          gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
+          gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount, range: gunner ? getUnitAttackRange(gunner, target, state) : null } : null,
           ...options,
         ].filter(Boolean).map((option) => {
           const active = volleyWeaponMode === 'ram'
             ? option.key === 'ram'
             : option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
-          return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
+          const range = option.range ? `<span class="cp-weapon-range">Rng ${option.range}</span>` : '';
+          return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small>${range}</button>`;
         }).join('');
-        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
+        const distance = selectedUnit ? Math.abs(selectedUnit.row - target.row) + Math.abs(selectedUnit.col - target.col) : null;
+        const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} away</span>` : '';
+        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
       }
 
       function showCombatPreview(target, options = {}) {
@@ -31715,6 +31758,18 @@
           });
         }
 
+        // Loaded weapons with nothing in reach still show, greyed, so their range is always visible.
+        const canOrder = selectedUnit && selectedUnit.owner === state.activePlayer && state.phase === 'action' && !selectedUnit.dockedOnCarrierId;
+        if (canOrder && torpedoTargets.length === 0 && canUnitUseTorpedo(selectedUnit)) {
+          actionOptions.push({ type: 'fire_torpedo', actorId: selectedUnit.id, label: 'Use Torpedo', disabled: true });
+        }
+        if (canOrder && tomahawkTargets.length === 0 && canUnitUseTomahawk(selectedUnit)) {
+          actionOptions.push({ type: 'fire_tomahawk', actorId: selectedUnit.id, label: 'Use Tomahawk', disabled: true });
+        }
+        if (canOrder && mineTargets.length === 0 && canUnitUseMine(selectedUnit)) {
+          actionOptions.push({ type: 'place_mine', actorId: selectedUnit.id, label: 'Place Mine', disabled: true });
+        }
+
         if (torpedoTargets.length > 0) {
           actionOptions.push({
             type: 'fire_torpedo',
@@ -32074,23 +32129,23 @@
       /** Which group, glyph and look each order gets. */
       function describeCommand(action, unit) {
         switch (action.type) {
-          case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', sub: '2 dmg · straight run' };
-          case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', sub: '2 dmg · long range' };
-          case 'place_mine': return { group: 'weapons', glyph: 'mine', label: 'Lay mine', sub: 'adjacent water' };
+          case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', range: '2', sub: 'straight line · 2 dmg' };
+          case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: 'over land · 2 dmg' };
+          case 'place_mine': return { group: 'weapons', glyph: 'mine', label: 'Lay mine', range: '1', sub: 'next square · 3 dmg' };
           case 'submerge_submarine': return { group: 'maneuver', glyph: 'dive', label: 'Dive', sub: 'hidden from guns', status: 'Surfaced' };
           case 'resurface_submarine': return { group: 'maneuver', glyph: 'surface', label: 'Surface', sub: 'guns back online', status: 'Submerged' };
           case 'take_off_helicopter': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'hover here' };
           case 'land_helicopter': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel || 'on this ship' };
-          case 'plane_takeoff': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'pick a square' };
-          case 'land_plane': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel };
-          case 'launch_aircraft': return { group: 'flight', glyph: 'launch', label: 'Launch', sub: action.aircraftLabel, count: action.count };
+          case 'plane_takeoff': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'pick a square', rangeText: `Fly ${getMovementAllowance(unit)}` };
+          case 'land_plane': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel, rangeText: `${Math.abs(unit.row - action.row) + Math.abs(unit.col - action.col)} away` };
+          case 'launch_aircraft': return { group: 'flight', glyph: 'launch', label: 'Launch', sub: action.aircraftLabel, count: action.count, rangeText: action.flyRange ? `Fly ${action.flyRange}` : '' };
           case 'launch_all': return { group: 'flight', glyph: 'launchAll', label: 'Scramble', sub: `all ${action.unitIds.length} aircraft` };
-          case 'board_seal': return { group: 'ops', glyph: 'seal', label: 'Embark', sub: action.label.replace(/^Board on /, '') };
-          case 'load_seal': return { group: 'ops', glyph: 'load', label: 'Load SEALs', sub: 'same square' };
-          case 'deploy_seal': return { group: 'ops', glyph: 'seal', label: 'SEAL raid', sub: action.label.replace(/^Deploy SEAL on /, '') };
-          case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Capture', sub: action.label.replace(/^Capture /, '') };
-          case 'board_ship': return { group: 'ops', glyph: 'board', label: 'Board', sub: action.label.replace(/^Board & capture /, '') };
-          case 'ram_ship': return { group: 'ops', glyph: 'ram', label: 'Ram', sub: action.label.replace(/^Ram /, ''), danger: true };
+          case 'board_seal': return { group: 'ops', glyph: 'seal', label: 'Embark', range: '0', sub: action.label.replace(/^Board on /, '') };
+          case 'load_seal': return { group: 'ops', glyph: 'load', label: 'Load SEALs', range: '0', sub: 'same square' };
+          case 'deploy_seal': return { group: 'ops', glyph: 'seal', label: 'SEAL raid', range: '1', sub: action.label.replace(/^Deploy SEAL on /, '') };
+          case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Capture', range: '1', sub: action.label.replace(/^Capture /, '') };
+          case 'board_ship': return { group: 'ops', glyph: 'board', label: 'Board', range: '1', sub: action.label.replace(/^Board & capture /, '') };
+          case 'ram_ship': return { group: 'ops', glyph: 'ram', label: 'Ram', range: '1', sub: action.label.replace(/^Ram /, ''), danger: true };
           default: return { group: 'ops', glyph: 'capture', label: action.label, sub: '' };
         }
       }
@@ -32120,6 +32175,7 @@
               type: 'launch_aircraft',
               actorId: group[0].id,
               aircraftLabel: getShortUnitLabel(type),
+              flyRange: currentUnitRules?.[type]?.move || 0,
               count: group.length,
               label: `Launch ${UNIT_LABELS[type] || type}`,
             });
@@ -32276,7 +32332,9 @@
               ${patternDiagram(pattern)}<b>${pattern.label}</b><small>${enabled ? pattern.sub : 'no target'}</small>
             </button>`;
           }).join('');
-          sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern</h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
+          const spread = getRadarRangeSpread(unit, state);
+          const batteryRange = spread.silent === spread.lit ? `${spread.other}` : `${spread.silent}–${spread.lit}`;
+          sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern <span class="cmd-h-range">Rng ${batteryRange}</span></h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
         }
 
         CMD_GROUPS.forEach((group) => {
@@ -32285,9 +32343,12 @@
           const tiles = entries.map(({ action, look }) => {
             const index = commands.push(action) - 1;
             const on = armedNow(action);
-            return `<button type="button" class="cmd-tile${on ? ' on' : ''}${look.danger ? ' danger' : ''}" data-cmd="${index}" aria-pressed="${on}" title="${(action.description || action.label || '').replace(/"/g, '&quot;')}">
+            const rangeText = look.rangeText || (look.range === '0' ? 'Same sq' : look.range ? `Rng ${look.range}` : '');
+            const sub = action.disabled ? 'no target in reach' : look.sub;
+            return `<button type="button" class="cmd-tile${on ? ' on' : ''}${look.danger ? ' danger' : ''}" data-cmd="${index}" ${action.disabled ? 'disabled' : ''} aria-pressed="${on}" title="${(action.description || action.label || '').replace(/"/g, '&quot;')}">
               ${cmdGlyph(look.glyph)}
-              <span class="cmd-text"><b>${look.label}${look.count > 1 ? ` <em>×${look.count}</em>` : ''}</b>${look.sub ? `<small>${look.sub}</small>` : ''}</span>
+              <span class="cmd-text"><b>${look.label}${look.count > 1 ? ` <em>×${look.count}</em>` : ''}</b>${sub ? `<small>${sub}</small>` : ''}</span>
+              ${rangeText && !on ? `<span class="cmd-range">${rangeText}</span>` : ''}
               ${look.status ? `<span class="cmd-status">${look.status}</span>` : ''}
               ${on ? '<span class="cmd-armed-chip">Armed</span>' : ''}
             </button>`;

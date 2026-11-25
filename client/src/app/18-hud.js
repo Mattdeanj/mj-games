@@ -147,6 +147,18 @@ function renderCaptureActions(state) {
     });
   }
 
+  // Loaded weapons with nothing in reach still show, greyed, so their range is always visible.
+  const canOrder = selectedUnit && selectedUnit.owner === state.activePlayer && state.phase === 'action' && !selectedUnit.dockedOnCarrierId;
+  if (canOrder && torpedoTargets.length === 0 && canUnitUseTorpedo(selectedUnit)) {
+    actionOptions.push({ type: 'fire_torpedo', actorId: selectedUnit.id, label: 'Use Torpedo', disabled: true });
+  }
+  if (canOrder && tomahawkTargets.length === 0 && canUnitUseTomahawk(selectedUnit)) {
+    actionOptions.push({ type: 'fire_tomahawk', actorId: selectedUnit.id, label: 'Use Tomahawk', disabled: true });
+  }
+  if (canOrder && mineTargets.length === 0 && canUnitUseMine(selectedUnit)) {
+    actionOptions.push({ type: 'place_mine', actorId: selectedUnit.id, label: 'Place Mine', disabled: true });
+  }
+
   if (torpedoTargets.length > 0) {
     actionOptions.push({
       type: 'fire_torpedo',

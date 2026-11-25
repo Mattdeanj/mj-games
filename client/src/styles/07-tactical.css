@@ -2390,3 +2390,22 @@ img.vet-icon-ace {
   color: #1b1405;
   border-color: #f2c65b;
 }
+
+/* Range on every weapon in the attack card. */
+.cp-weapon-toggle { flex-wrap: wrap; }
+.cp-weapon-toggle .cp-target-distance {
+  flex: 1 1 100%;
+  font: 700 0.62rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(201, 214, 227, 0.7);
+}
+.cp-weapon-opt { flex-wrap: wrap; row-gap: 1px; padding: 4px 6px; }
+.cp-weapon-opt .cp-weapon-range {
+  flex: 1 1 100%;
+  text-align: center;
+  font: 700 0.6rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
