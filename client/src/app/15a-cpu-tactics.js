@@ -39,6 +39,8 @@ function canCpuUnitHitTargetNow(unit, target, state) {
     getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
 }
 
+const CPU_LIT_SHIP = { type: 'destroyer', radarOn: true };
+
 /** Per-state context: enemy threat map for next turn and our ready shooters. */
 function getCpuTacticalContext(state, player) {
   const cached = cpuTacticsCache.get(state);
@@ -49,7 +51,8 @@ function getCpuTacticalContext(state, player) {
     if (!isCpuEnemyOwner(state, enemyUnit.owner, player)) return;
     if (!canUnitThreaten(enemyUnit, state)) return;
     const dice = getUnitAttackDice(enemyUnit, null, state);
-    const { threat: zone } = getUnitThreatZone(enemyUnit, state);
+    // Measured against a lit ship: the computer keeps its radar on.
+    const { threat: zone } = getUnitThreatZone(enemyUnit, state, CPU_LIT_SHIP);
     zone.forEach((key) => {
       threat.set(key, (threat.get(key) || 0) + dice * 0.6);
       threatSources.set(key, (threatSources.get(key) || 0) + 1);

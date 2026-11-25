@@ -19952,7 +19952,11 @@
       }
 
       /** Where an enemy could move next turn, and everything it could hit from there. */
-      function getUnitThreatZone(unit, state) {
+      /**
+       * `against` is the ship being threatened (its radar shifts their reach).
+       * Enemy ships are assumed to turn radar on for their turn: they can always switch once.
+       */
+      function getUnitThreatZone(unit, state, against = null) {
         const reach = new Set();
         const threat = new Set();
         if (!canUnitThreaten(unit, state)) {
@@ -19974,10 +19978,8 @@
         } catch (error) {
           // Fall back to the unit's current tile.
         }
-        // Against the ship you have selected, their reach includes your radar.
-        const selected = typeof getSelectedUnit === 'function' ? getSelectedUnit(state) : null;
-        const against = selected && selected.owner !== unit.owner ? selected : null;
-        const range = getMaxAttackRange(unit, state, against);
+        const shooter = NavalExtras.hasShipRadar(unit) ? { ...unit, radarOn: true } : unit;
+        const range = getMaxAttackRange(shooter, state, against);
         tiles.forEach(([row, col]) => {
           reach.add(getTileKey(row, col));
           addRangeDiamond(threat, state, row, col, range);
@@ -20028,7 +20030,9 @@
           threatPreviewUnitId = null;
         }
         if (threatUnit && isUnitVisibleToPlayers(state, threatUnit, viewers) && isEnemyOfViewer(state, threatUnit)) {
-          const { reach, threat } = getUnitThreatZone(threatUnit, state);
+          const selected = getSelectedUnit(state);
+          const against = selected && !isEnemyOfViewer(state, selected) ? selected : null;
+          const { reach, threat } = getUnitThreatZone(threatUnit, state, against);
           if (threat.size > 0) {
             paintZone(tileLookup, threat, 'zone-threat', reach);
             boardGrid.classList.add('showing-threat');
@@ -22137,13 +22141,14 @@
        */
       let dangerCache = { state: null, viewerKey: '', zones: [] };
 
-      function getEnemyThreatZones(state) {
+      function getEnemyThreatZones(state, mover = null) {
         const viewers = getVisibilityPerspectivePlayers(state);
-        const viewerKey = viewers.join(',');
+        // Your own radar changes how far enemy guns reach you, so the mover is part of the key.
+        const viewerKey = `${viewers.join(',')}|${mover?.id || ''}|${NavalExtras.hasShipRadar(mover) ? NavalExtras.isRadarOn(mover) : '-'}`;
         if (dangerCache.state === state && dangerCache.viewerKey === viewerKey) return dangerCache.zones;
         const zones = state.units
           .filter((unit) => isEnemyOfViewer(state, unit) && isUnitVisibleToPlayers(state, unit, viewers) && canUnitThreaten(unit, state))
-          .map((unit) => ({ unit, threat: getUnitThreatZone(unit, state).threat }));
+          .map((unit) => ({ unit, threat: getUnitThreatZone(unit, state, mover).threat }));
         dangerCache = { state, viewerKey, zones };
         return zones;
       }
@@ -22151,7 +22156,7 @@
       function getThreatsAgainst(state, mover, row, col) {
         const key = getTileKey(row, col);
         const moved = { ...mover, row, col };
-        return getEnemyThreatZones(state)
+        return getEnemyThreatZones(state, mover)
           .filter(({ unit, threat }) => {
             if (!threat.has(key)) return false;
             try {
@@ -28805,6 +28810,8 @@
           getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
       }
 
+      const CPU_LIT_SHIP = { type: 'destroyer', radarOn: true };
+
       /** Per-state context: enemy threat map for next turn and our ready shooters. */
       function getCpuTacticalContext(state, player) {
         const cached = cpuTacticsCache.get(state);
@@ -28815,7 +28822,8 @@
           if (!isCpuEnemyOwner(state, enemyUnit.owner, player)) return;
           if (!canUnitThreaten(enemyUnit, state)) return;
           const dice = getUnitAttackDice(enemyUnit, null, state);
-          const { threat: zone } = getUnitThreatZone(enemyUnit, state);
+          // Measured against a lit ship: the computer keeps its radar on.
+          const { threat: zone } = getUnitThreatZone(enemyUnit, state, CPU_LIT_SHIP);
           zone.forEach((key) => {
             threat.set(key, (threat.get(key) || 0) + dice * 0.6);
             threatSources.set(key, (threatSources.get(key) || 0) + 1);

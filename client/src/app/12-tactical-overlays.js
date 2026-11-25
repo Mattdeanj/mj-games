@@ -55,7 +55,11 @@ function getUnitRangeKeys(unit, state) {
 }
 
 /** Where an enemy could move next turn, and everything it could hit from there. */
-function getUnitThreatZone(unit, state) {
+/**
+ * `against` is the ship being threatened (its radar shifts their reach).
+ * Enemy ships are assumed to turn radar on for their turn: they can always switch once.
+ */
+function getUnitThreatZone(unit, state, against = null) {
   const reach = new Set();
   const threat = new Set();
   if (!canUnitThreaten(unit, state)) {
@@ -77,10 +81,8 @@ function getUnitThreatZone(unit, state) {
   } catch (error) {
     // Fall back to the unit's current tile.
   }
-  // Against the ship you have selected, their reach includes your radar.
-  const selected = typeof getSelectedUnit === 'function' ? getSelectedUnit(state) : null;
-  const against = selected && selected.owner !== unit.owner ? selected : null;
-  const range = getMaxAttackRange(unit, state, against);
+  const shooter = NavalExtras.hasShipRadar(unit) ? { ...unit, radarOn: true } : unit;
+  const range = getMaxAttackRange(shooter, state, against);
   tiles.forEach(([row, col]) => {
     reach.add(getTileKey(row, col));
     addRangeDiamond(threat, state, row, col, range);
@@ -131,7 +133,9 @@ function applyTacticalOverlays(state) {
     threatPreviewUnitId = null;
   }
   if (threatUnit && isUnitVisibleToPlayers(state, threatUnit, viewers) && isEnemyOfViewer(state, threatUnit)) {
-    const { reach, threat } = getUnitThreatZone(threatUnit, state);
+    const selected = getSelectedUnit(state);
+    const against = selected && !isEnemyOfViewer(state, selected) ? selected : null;
+    const { reach, threat } = getUnitThreatZone(threatUnit, state, against);
     if (threat.size > 0) {
       paintZone(tileLookup, threat, 'zone-threat', reach);
       boardGrid.classList.add('showing-threat');

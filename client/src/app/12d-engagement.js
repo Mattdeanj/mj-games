@@ -196,13 +196,14 @@ function positionDiceTray() {
  */
 let dangerCache = { state: null, viewerKey: '', zones: [] };
 
-function getEnemyThreatZones(state) {
+function getEnemyThreatZones(state, mover = null) {
   const viewers = getVisibilityPerspectivePlayers(state);
-  const viewerKey = viewers.join(',');
+  // Your own radar changes how far enemy guns reach you, so the mover is part of the key.
+  const viewerKey = `${viewers.join(',')}|${mover?.id || ''}|${NavalExtras.hasShipRadar(mover) ? NavalExtras.isRadarOn(mover) : '-'}`;
   if (dangerCache.state === state && dangerCache.viewerKey === viewerKey) return dangerCache.zones;
   const zones = state.units
     .filter((unit) => isEnemyOfViewer(state, unit) && isUnitVisibleToPlayers(state, unit, viewers) && canUnitThreaten(unit, state))
-    .map((unit) => ({ unit, threat: getUnitThreatZone(unit, state).threat }));
+    .map((unit) => ({ unit, threat: getUnitThreatZone(unit, state, mover).threat }));
   dangerCache = { state, viewerKey, zones };
   return zones;
 }
@@ -210,7 +211,7 @@ function getEnemyThreatZones(state) {
 function getThreatsAgainst(state, mover, row, col) {
   const key = getTileKey(row, col);
   const moved = { ...mover, row, col };
-  return getEnemyThreatZones(state)
+  return getEnemyThreatZones(state, mover)
     .filter(({ unit, threat }) => {
       if (!threat.has(key)) return false;
       try {
