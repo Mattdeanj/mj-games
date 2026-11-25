@@ -932,6 +932,8 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+registerOfflineWorker();
+syncOfflineNotice();
 await loadRules();
 hydrateLobbySettings();
 hydratePersistedAuth();

@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadEnvFile } from 'node:process';
 import bcrypt from 'bcrypt';
@@ -155,6 +156,61 @@ app.use(express.json());
 app.get(withBasePath('/'), (_req, res) => {
   res.type('html').send(renderClientHtml());
 });
+/* ---------- Offline play: the files a local game needs, and the worker that keeps them ---------- */
+const OFFLINE_SKIP = new Set(['.DS_Store']);
+
+function listFiles(dir: string, urlPrefix: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (OFFLINE_SKIP.has(entry.name) || entry.name.startsWith('.')) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...listFiles(full, `${urlPrefix}${entry.name}/`));
+    else files.push(`${urlPrefix}${entry.name}`);
+  }
+  return files;
+}
+
+let offlineBundle: { version: string; files: string[] } | null = null;
+
+/** Built once per server start: the files never change while it runs. */
+function getOfflineBundle(): { version: string; files: string[] } {
+  if (offlineBundle) return offlineBundle;
+  const base = basePath || '';
+  const sources: Array<[string, string]> = [
+    [path.join(clientDir, 'assets'), '/client/assets/'],
+    [rulesDir, '/rules/'],
+    [resolveProjectPath('shared'), '/shared/'],
+  ];
+  const hash = createHash('sha1');
+  hash.update(readFileSync(path.join(clientDir, 'index.html')));
+  hash.update(readFileSync(path.join(clientDir, 'offline-sw.js')));
+  const files: string[] = [`${base}/`, `${base}/socket.io/socket.io.js`];
+  sources.forEach(([dir, prefix]) => {
+    listFiles(dir, prefix)
+      .filter((file) => prefix !== '/shared/' || file.endsWith('.js'))
+      .forEach((file) => {
+        const diskPath = path.join(dir, file.slice(prefix.length));
+        const stats = statSync(diskPath);
+        hash.update(`${file}:${stats.size}:${stats.mtimeMs}`);
+        files.push(`${base}${file}`);
+      });
+  });
+  offlineBundle = { version: hash.digest('hex').slice(0, 12), files };
+  return offlineBundle;
+}
+
+app.get(withBasePath('/offline-manifest.json'), (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(getOfflineBundle());
+});
+
+app.get(withBasePath('/offline-sw.js'), (_req, res) => {
+  const script = readFileSync(path.join(clientDir, 'offline-sw.js'), 'utf8')
+    .replace('__OFFLINE_VERSION__', getOfflineBundle().version);
+  res.set('Cache-Control', 'no-cache');
+  res.type('application/javascript').send(script);
+});
+
 app.use(withBasePath('/client'), express.static(clientDir));
 app.use(withBasePath('/rules'), express.static(rulesDir));
 app.use(withBasePath('/shared'), express.static(resolveProjectPath('shared')));

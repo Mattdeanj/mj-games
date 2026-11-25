@@ -287,6 +287,30 @@ function hydratePersistedAuth() {
   }
 }
 
+/* ---------- Offline play ---------- */
+/** A request that never reached the server (no connection), as opposed to one it refused. */
+function isNetworkFailure(error) {
+  return !navigator.onLine || error instanceof TypeError;
+}
+
+function syncOfflineNotice() {
+  document.getElementById('offline-notice')?.classList.toggle('hidden', navigator.onLine);
+  document.body.classList.toggle('is-offline', !navigator.onLine);
+}
+
+/** Keep a copy of the game on the device so local games open with no connection. */
+function registerOfflineWorker() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register(withBasePath('/offline-sw.js'), { scope: withBasePath('/') }).catch(() => {});
+}
+
+window.addEventListener('offline', syncOfflineNotice);
+window.addEventListener('online', () => {
+  syncOfflineNotice();
+  // Signed in before going offline: pick the session back up.
+  if (authToken && document.body.dataset.screen === 'login') restoreSession();
+});
+
 async function restoreSession() {
   if (!authToken || !authUsername) {
     if (!hydratePersistedAuth()) {
@@ -303,7 +327,12 @@ async function restoreSession() {
     showScreen('lobby');
     await loadOpenRooms();
     return true;
-  } catch {
+  } catch (error) {
+    // Offline: keep the sign-in for when the connection returns; local play still works.
+    if (isNetworkFailure(error)) {
+      syncOfflineNotice();
+      return false;
+    }
     authToken = null;
     authUsername = null;
     clearPersistedAuth();
@@ -346,7 +375,9 @@ async function authenticate(endpoint) {
     await loadOpenRooms();
     consumePendingInvite();
   } catch (error) {
-    setAuthError(error.message);
+    setAuthError(isNetworkFailure(error)
+      ? 'No connection. You can still play locally.'
+      : error.message);
   }
 }
 
@@ -972,6 +1003,10 @@ function startConfiguredGame() {
   );
 
   if (hasRemoteSeat) {
+    if (!navigator.onLine) {
+      showToast("You're offline. Online opponents need a connection; pick Computer or Pass & play.");
+      return;
+    }
     if (!authToken) {
       showToast('Log in before starting a game with remote players.');
       return;
