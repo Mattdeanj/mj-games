@@ -620,9 +620,13 @@ function getPreviewSettings(layout) {
   return normalizeGameSetupSettings({ ...base, boardLayoutMode: layout, objectiveMode: objective });
 }
 
+function getPreviewKey(layout, settings = getPreviewSettings(layout)) {
+  return `${layout}|${settings.islandDensity}|${getNormalizedLocalPlayerCount(settings)}|${(settings.customIslandCells || []).length}`;
+}
+
 function buildPreviewState(layout) {
   const settings = getPreviewSettings(layout);
-  const key = `${layout}|${settings.islandDensity}|${getNormalizedLocalPlayerCount(settings)}|${(settings.customIslandCells || []).length}`;
+  const key = getPreviewKey(layout, settings);
   if (mapPreviewCache.has(key)) return mapPreviewCache.get(key);
   let state = null;
   try {
@@ -908,9 +912,23 @@ function createMapPreview(layout) {
   canvas.dataset.previewLayout = layout;
   canvas.setAttribute('aria-hidden', 'true');
   drawMapPreview(canvas, layout);
+  canvas.dataset.previewKey = getPreviewKey(layout);
   return canvas;
 }
 
+/* Redraw only the previews whose map actually changed (density, fleets, custom
+   islands), and only after the tap has painted: picking a mode used to redraw all
+   six boards straight away, which held up the next tap on a phone. */
+let mapPreviewRefreshTimer = 0;
 function refreshMapPreviews() {
-  document.querySelectorAll('canvas[data-preview-layout]').forEach((canvas) => drawMapPreview(canvas, canvas.dataset.previewLayout));
+  clearTimeout(mapPreviewRefreshTimer);
+  mapPreviewRefreshTimer = setTimeout(() => {
+    document.querySelectorAll('canvas[data-preview-layout]').forEach((canvas) => {
+      const layout = canvas.dataset.previewLayout;
+      const key = getPreviewKey(layout);
+      if (canvas.dataset.previewKey === key) return;
+      canvas.dataset.previewKey = key;
+      drawMapPreview(canvas, layout);
+    });
+  }, 80);
 }

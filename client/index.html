@@ -7838,6 +7838,335 @@
         color: #1b1405;
         border-color: #f2c65b;
       }
+      /* ================================================================
+       * Command console: the selected unit's special orders, styled as a
+       * tactical fire-control panel (gunmetal, amber readouts, corner brackets).
+       * ================================================================ */
+      :root {
+        --cmd-amber: #f3b54a;
+        --cmd-amber-dim: rgba(243, 181, 74, 0.55);
+        --cmd-green: #7fe0a0;
+        --cmd-red: #ff6b5b;
+        --cmd-ink: #0b1513;
+        --cmd-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      }
+
+      .actions-grid .capture-action-list.cmd-console {
+        order: -1;
+        flex: 1 1 100%;
+        width: 100%;
+        display: grid;
+        gap: 6px;
+        padding: 8px 9px 9px;
+        position: relative;
+        border-radius: 12px;
+        background:
+          repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+          radial-gradient(120% 90% at 0% 0%, rgba(127, 224, 160, 0.08), transparent 60%),
+          linear-gradient(180deg, #16231f, #0c1513);
+        border: 1px solid rgba(243, 181, 74, 0.28);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 10px 24px rgba(0, 0, 0, 0.35);
+        color: #d9e4dc;
+        font-family: var(--cmd-mono);
+      }
+
+      /* Corner brackets. */
+      .actions-grid .cmd-console::before,
+      .actions-grid .cmd-console::after {
+        content: "";
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--cmd-amber);
+        pointer-events: none;
+        opacity: 0.85;
+      }
+      .actions-grid .cmd-console::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+      .actions-grid .cmd-console::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+
+      .cmd-console .cmd-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 22px;
+        font-size: 0.66rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--cmd-amber-dim);
+      }
+      .cmd-console .cmd-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cmd-console .cmd-title b { color: var(--cmd-amber); font-weight: 700; }
+      .cmd-console .cmd-led {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--cmd-green);
+        box-shadow: 0 0 6px var(--cmd-green);
+        flex: none;
+      }
+      .cmd-console.cmd-is-armed .cmd-led {
+        background: var(--cmd-red);
+        box-shadow: 0 0 8px var(--cmd-red);
+        animation: cmd-blink 0.9s steps(2, start) infinite;
+      }
+      @keyframes cmd-blink { to { visibility: hidden; } }
+
+      .cmd-console .cmd-body {
+        display: grid;
+        gap: 7px;
+      }
+
+      .cmd-console .cmd-group h4 {
+        margin: 0 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font: 600 0.58rem/1 var(--cmd-mono);
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: rgba(217, 228, 220, 0.5);
+      }
+      .cmd-console .cmd-group h4::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, rgba(243, 181, 74, 0.3), transparent);
+      }
+
+      .cmd-console .cmd-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+        gap: 5px;
+      }
+
+      /* Buttons: reset the game's chunky button look. */
+      body .actions-grid .cmd-console button.cmd-tile,
+      body .actions-grid .cmd-console button.cmd-seg,
+      body .actions-grid .cmd-console button.cmd-standdown {
+        flex: none;
+        min-width: 0;
+        margin: 0;
+        font-family: var(--cmd-mono);
+        text-transform: none;
+        letter-spacing: 0;
+        box-shadow: none;
+        transform: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+
+      body .actions-grid .cmd-console button.cmd-tile {
+        position: relative;
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 8px;
+        min-height: 46px;
+        border-radius: 7px;
+        text-align: left;
+        color: #e8efe9;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+        border: 1px solid rgba(243, 181, 74, 0.26);
+        clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+      }
+      body .actions-grid .cmd-console button.cmd-tile:active {
+        background: rgba(243, 181, 74, 0.18);
+      }
+      .cmd-console .cmd-glyph {
+        width: 26px;
+        height: 26px;
+        color: var(--cmd-amber);
+      }
+      .cmd-console .cmd-text {
+        display: grid;
+        gap: 1px;
+        min-width: 0;
+      }
+      .cmd-console .cmd-text b {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .cmd-console .cmd-text b em {
+        font-style: normal;
+        color: var(--cmd-amber);
+      }
+      .cmd-console .cmd-text small {
+        font-size: 0.6rem;
+        color: rgba(217, 228, 220, 0.55);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cmd-console .cmd-status,
+      .cmd-console .cmd-armed-chip {
+        position: absolute;
+        top: 3px;
+        right: 9px;
+        font-size: 0.5rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--cmd-green);
+      }
+      .cmd-console .cmd-armed-chip { color: var(--cmd-ink); }
+
+      body .actions-grid .cmd-console button.cmd-tile.on {
+        background: linear-gradient(180deg, #ffc964, #e39a2a);
+        border-color: #ffd98a;
+        color: var(--cmd-ink);
+      }
+      .cmd-console .cmd-tile.on .cmd-glyph,
+      .cmd-console .cmd-tile.on .cmd-text small { color: rgba(11, 21, 19, 0.75); }
+      .cmd-console .cmd-tile.on .cmd-status { display: none; }
+
+      body .actions-grid .cmd-console button.cmd-tile.danger { border-color: rgba(255, 107, 91, 0.45); }
+      .cmd-console .cmd-tile.danger .cmd-glyph { color: var(--cmd-red); }
+
+      /* Battleship fire-pattern selector. */
+      .cmd-console .cmd-segs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0;
+        border: 1px solid rgba(243, 181, 74, 0.3);
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      body .actions-grid .cmd-console button.cmd-seg {
+        display: grid;
+        justify-items: center;
+        gap: 3px;
+        padding: 6px 2px 5px;
+        min-height: 0;
+        border-radius: 0;
+        border: 0;
+        border-left: 1px solid rgba(243, 181, 74, 0.18);
+        background: rgba(255, 255, 255, 0.03);
+        color: #e8efe9;
+      }
+      body .actions-grid .cmd-console button.cmd-seg:first-child { border-left: 0; }
+      .cmd-console .cmd-seg b {
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .cmd-console .cmd-seg small {
+        font-size: 0.52rem;
+        color: rgba(217, 228, 220, 0.5);
+        white-space: nowrap;
+      }
+      body .actions-grid .cmd-console button.cmd-seg.on {
+        background: linear-gradient(180deg, #ffc964, #e39a2a);
+        color: var(--cmd-ink);
+      }
+      .cmd-console .cmd-seg.on small { color: rgba(11, 21, 19, 0.7); }
+      body .actions-grid .cmd-console button.cmd-seg:disabled { opacity: 0.35; }
+
+      /* 3 x 3 pattern diagram (also used on the combat card). */
+      .cmd-pattern {
+        display: grid;
+        grid-template-columns: repeat(3, 6px);
+        grid-auto-rows: 6px;
+        gap: 2px;
+      }
+      .cmd-pattern i {
+        border-radius: 1px;
+        background: rgba(217, 228, 220, 0.16);
+      }
+      .cmd-pattern i.lit { background: var(--cmd-amber); }
+      .cmd-pattern i.aim { box-shadow: 0 0 0 1px #fff inset; }
+      .cmd-seg.on .cmd-pattern i { background: rgba(11, 21, 19, 0.22); }
+      .cmd-seg.on .cmd-pattern i.lit { background: var(--cmd-ink); }
+      .cmd-seg.on .cmd-pattern i.aim { box-shadow: 0 0 0 1px #fff7e0 inset; }
+      .cmd-pattern.stack i.lit { border-radius: 50%; }
+
+      /* Armed weapon read-out. */
+      .cmd-console .cmd-armed-bar {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 5px 8px;
+        border-radius: 5px;
+        background: rgba(255, 107, 91, 0.12);
+        border: 1px dashed rgba(255, 107, 91, 0.55);
+        font-size: 0.66rem;
+      }
+      .cmd-console .cmd-armed-bar b {
+        color: var(--cmd-red);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .cmd-console .cmd-armed-bar span { color: rgba(232, 239, 233, 0.8); }
+
+      body .actions-grid .cmd-console button.cmd-standdown {
+        padding: 3px 8px;
+        min-height: 0;
+        border-radius: 4px;
+        font-size: 0.6rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cmd-red);
+        background: transparent;
+        border: 1px solid rgba(255, 107, 91, 0.6);
+      }
+
+      /* Fire-pattern switch on the combat card. */
+      .cp-pattern-toggle {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 2px 0 6px;
+        flex-wrap: wrap;
+      }
+      .cp-pattern-toggle > small {
+        flex: 1 1 100%;
+        font: 600 0.6rem/1 var(--cmd-mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.5);
+        margin-right: 2px;
+      }
+      .cp-pattern-opt {
+        flex: 1 1 0;
+        justify-content: center;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 4px;
+        border-radius: 7px;
+        font: 700 0.66rem/1 var(--cmd-mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #e8efe9;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(243, 181, 74, 0.3);
+        box-shadow: none;
+      }
+      .cp-pattern-opt.on {
+        background: linear-gradient(180deg, #ffc964, #e39a2a);
+        color: var(--cmd-ink);
+        border-color: #ffd98a;
+      }
+      .cp-pattern-opt.on .cmd-pattern i { background: rgba(11, 21, 19, 0.22); }
+      .cp-pattern-opt.on .cmd-pattern i.lit { background: var(--cmd-ink); }
+
+      /* Desktop: the console sits above the button row at a comfortable width. */
+      @media (min-width: 721px) and (min-height: 501px) {
+        .actions-grid .capture-action-list.cmd-console {
+          max-width: 560px;
+        }
+      }
+
+      /* Phone held sideways: the rail is narrow, so the pattern buttons drop their captions. */
+      @media (orientation: landscape) and (max-height: 500px), (max-width: 340px) {
+        .cmd-console .cmd-seg small { display: none; }
+        .cmd-console .cmd-seg b { font-size: 0.62rem; letter-spacing: 0.04em; }
+        .cmd-console .cmd-tiles { grid-template-columns: 1fr 1fr; }
+        .cmd-console .cmd-text b { font-size: 0.7rem; }
+      }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -20247,10 +20576,28 @@
       }
 
       /** Guns / Torpedo / Tomahawk switch, shown when a special weapon can reach the target. */
+      /** Battleship fire patterns that can be aimed at this target, as a switch on the card. */
+      function renderBattleshipPatternToggle(target, state) {
+        const selectedUnit = getSelectedUnit(state);
+        if (!selectedUnit || selectedUnit.type !== 'battleship' || volleyWeaponMode === 'ram') return '';
+        if (getPendingSalvoWeapon(state)) return '';
+        const pending = isSpecialAttackPendingFor(selectedUnit) ? pendingSpecialWeaponAction.type : BATTLESHIP_ATTACK_MODES.unit;
+        const buttons = BATTLESHIP_PATTERNS.map((pattern) => {
+          const valid = getBattleshipUnitTargetsForMode(selectedUnit, state, pattern.mode).some((candidate) => candidate.id === target.id);
+          if (!valid) return '';
+          const on = pending === pattern.mode;
+          return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
+        }).filter(Boolean);
+        if (buttons.length < 2) return '';
+        return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern</small>${buttons.join('')}</div>`;
+      }
+
       function renderWeaponToggle(plan, target, state) {
         const selectedUnit = getSelectedUnit(state);
-        // A battleship firing mode is its own thing; don't offer a switch on top of it.
-        if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) return '';
+        // A battleship firing mode is its own thing; the pattern switch covers it.
+        if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) {
+          return renderBattleshipPatternToggle(target, state);
+        }
         const options = [
           { key: 'fire_torpedo', label: 'Torpedo' },
           { key: 'fire_tomahawk', label: 'Tomahawk' },
@@ -20258,7 +20605,7 @@
           .filter((option) => option.count > 0);
         const rammerCount = getRammersFor(state, target).length;
         if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount });
-        if (!options.length) return '';
+        if (!options.length) return renderBattleshipPatternToggle(target, state);
         const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
         const buttons = [
           gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
@@ -20269,7 +20616,7 @@
             : option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
           return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
         }).join('');
-        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>`;
+        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
       }
 
       function showCombatPreview(target, options = {}) {
@@ -20679,6 +21026,18 @@
           hideCombatPreview();
           renderGame(currentGameState);
           showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
+          return;
+        }
+        if (button.dataset.bbPattern) {
+          const mode = button.dataset.bbPattern;
+          const selectedUnit = getSelectedUnit(currentGameState);
+          pendingSpecialWeaponAction = mode === BATTLESHIP_ATTACK_MODES.unit || !selectedUnit
+            ? null
+            : { type: mode, actorId: selectedUnit.id };
+          volleyWeaponMode = null;
+          volleyExcludedIds = new Set();
+          renderGame(currentGameState);
+          showCombatPreview(target, { confirm: true });
           return;
         }
         if (button.dataset.weaponMode) {
@@ -31180,58 +31539,19 @@
           });
         }
 
+        addFlightOpsOptions(selectedUnit, state, actionOptions);
+
+        currentContextAction = null;
+        captureActionButton.disabled = true;
+        captureActionButton.classList.add('hidden');
+        captureInlinePanel.classList.remove('visible');
+        captureInlineTarget.textContent = pendingSpecialWeaponAction ? getSpecialWeaponPrompt(pendingSpecialWeaponAction) : '';
         if (actionOptions.length === 0) {
           currentCaptureTarget = null;
-          currentContextAction = null;
-          captureActionButton.disabled = true;
-          captureActionButton.textContent = 'Action';
-          captureActionButton.classList.add('hidden');
-          captureInlineTarget.textContent = pendingSpecialWeaponAction
-            ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
-            : 'Select an amphibious ship, SEAL transport, special-weapon ship, or battleship to use a special action.';
-          captureInlinePanel.classList.remove('visible');
+          renderCommandConsole(null, [], state);
           return;
         }
-
-        if (actionOptions.length === 1) {
-          currentContextAction = actionOptions[0];
-          captureActionButton.disabled = false;
-          captureActionButton.textContent = actionOptions[0].label;
-          captureActionButton.classList.remove('hidden');
-          captureInlineTarget.textContent = actionOptions[0].description;
-          captureInlinePanel.classList.add('visible');
-          return;
-        }
-
-        actionOptions.forEach((action) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = action.label;
-          button.addEventListener('click', () => {
-            if (
-              action.type === 'fire_torpedo' ||
-              action.type === 'fire_tomahawk' ||
-              action.type === 'place_mine' ||
-              action.type === BATTLESHIP_ATTACK_MODES.unit ||
-              action.type === BATTLESHIP_ATTACK_MODES.vertical ||
-              action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
-              action.type === BATTLESHIP_ATTACK_MODES.convoy
-            ) {
-              setPendingSpecialWeaponAction(action);
-              return;
-            }
-            executeContextAction(action);
-          });
-          captureActionList.append(button);
-        });
-
-        captureActionList.classList.remove('hidden');
-        captureActionButton.classList.add('hidden');
-        captureActionButton.disabled = true;
-        captureInlineTarget.textContent = pendingSpecialWeaponAction
-          ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
-          : 'Choose which special action to use.';
-        captureInlinePanel.classList.add('visible');
+        renderCommandConsole(selectedUnit, actionOptions, state);
       }
 
       let currentBoardTileSize = 72;
@@ -31441,6 +31761,297 @@
           document.body.style.setProperty('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
         }).observe(unitSheetActionBar);
       }
+      /* ================================================================
+       * Command console: every special order for the selected unit in one
+       * tactical panel above the action bar. Battleship fire patterns, torpedoes,
+       * Tomahawks, mines, diving, flight ops (launch / take off / land), SEALs,
+       * capture, boarding and ramming all live here.
+       * ================================================================ */
+
+      /** Docked plane whose take-off was ordered: its flight squares are being shown. */
+      let flightOpsArmedId = null;
+
+      const BATTLESHIP_PATTERNS = [
+        { mode: 'battleship_unit', label: 'Single', sub: 'all 3 dice', cells: [4] },
+        { mode: 'battleship_vertical', label: 'Column', sub: '+ above / below', cells: [1, 4, 7] },
+        { mode: 'battleship_horizontal', label: 'Row', sub: '+ left / right', cells: [3, 4, 5] },
+        { mode: 'battleship_convoy', label: 'Convoy', sub: 'whole stack', cells: [0, 2, 4, 6, 8], stack: true },
+      ];
+
+      const CMD_GLYPHS = {
+        torpedo: '<path d="M3 12h13l3-2v4l-3-2"/><path d="M16 9.5v5M5 10.5v3"/><path d="M2 16h3M7 16h2" opacity=".55"/>',
+        tomahawk: '<path d="M5 19 17 7"/><path d="m15 5 4 0 0 4z" fill="currentColor"/><path d="m8 14-3-1M10 16l1 3"/><path d="M3 21l2-2" opacity=".6"/>',
+        mine: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+        dive: '<path d="M3 9h14a3 3 0 0 1 0 6H3z"/><path d="M8 9V6h3v3"/><path d="M20 17v4m-2-2 2 2 2-2"/>',
+        surface: '<path d="M3 11h14a3 3 0 0 1 0 6H3z"/><path d="M8 11V8h3v3"/><path d="M20 8V3m-2 2 2-2 2 2"/><path d="M2 20h20" opacity=".5"/>',
+        takeoff: '<path d="M3 17h18" opacity=".5"/><path d="m4 13 6-1 6-6c1-1 3-1 3 0s-.3 1.6-1 2.3L12 14l-1 4-2 1 .2-4.2L5 15z"/>',
+        land: '<path d="M3 20h18" opacity=".5"/><path d="m5 9 6 2 6 0c1.5 0 3 .7 3 1.5S18.5 14 17 14H9l-3 3H4l1.5-3.5L3 12z"/><path d="M12 3v4m-2-2 2 2 2-2"/>',
+        launch: '<path d="M2 17h14l4-4" opacity=".55"/><path d="m6 12 5-.5 5-4.5c1-1 2.5-1 2.5 0 0 .6-.3 1.2-.9 1.8L13 13l-.8 3-1.6.8.2-3.4L7 14z"/>',
+        launchAll: '<path d="m4 10 4-.4 4-3.6c.8-.8 2-.8 2 0 0 .5-.3 1-.8 1.5L10 11l-.6 2.4-1.3.6.2-2.7L5 12z"/><path d="m9 17 4-.4 4-3.6c.8-.8 2-.8 2 0 0 .5-.3 1-.8 1.5L15 18l-.6 2.4-1.3.6.2-2.7L10 19z"/>',
+        seal: '<path d="M12 3v18M7 6v4a5 5 0 0 0 10 0V6"/><path d="m5 6 2-2 2 2M15 6l2-2 2 2M10 3l2-2 2 2"/>',
+        load: '<path d="M12 3v10m-4-4 4 4 4-4"/><path d="M3 15h18l-2 5H5z"/>',
+        capture: '<path d="M6 21V3"/><path d="M6 4h11l-3 4 3 4H6"/>',
+        board: '<path d="M14 4a6 6 0 0 1 0 12"/><path d="M14 16l-4 4M14 4 4 14"/><path d="m4 14 0 4h4"/>',
+        ram: '<path d="M3 12h9"/><path d="m9 7 5 5-5 5"/><path d="m16 5 2 3 3-1-1 3 3 2-3 2 1 3-3-1-2 3"/>',
+      };
+
+      function cmdGlyph(name) {
+        return `<svg class="cmd-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CMD_GLYPHS[name] || ''}</svg>`;
+      }
+
+      function patternDiagram(pattern) {
+        const cells = Array.from({ length: 9 }, (_, index) => {
+          const lit = pattern.cells.includes(index);
+          const centre = index === 4;
+          return `<i class="${lit ? 'lit' : ''}${centre ? ' aim' : ''}"></i>`;
+        }).join('');
+        return `<span class="cmd-pattern${pattern.stack ? ' stack' : ''}" aria-hidden="true">${cells}</span>`;
+      }
+
+      const ARMABLE_ACTIONS = new Set(['fire_torpedo', 'fire_tomahawk', 'place_mine']);
+
+      /** Which group, glyph and look each order gets. */
+      function describeCommand(action, unit) {
+        switch (action.type) {
+          case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', sub: '2 dmg · straight run' };
+          case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', sub: '2 dmg · long range' };
+          case 'place_mine': return { group: 'weapons', glyph: 'mine', label: 'Lay mine', sub: 'adjacent water' };
+          case 'submerge_submarine': return { group: 'maneuver', glyph: 'dive', label: 'Dive', sub: 'hidden from guns', status: 'Surfaced' };
+          case 'resurface_submarine': return { group: 'maneuver', glyph: 'surface', label: 'Surface', sub: 'guns back online', status: 'Submerged' };
+          case 'take_off_helicopter': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'hover here' };
+          case 'land_helicopter': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel || 'on this ship' };
+          case 'plane_takeoff': return { group: 'flight', glyph: 'takeoff', label: 'Take off', sub: 'pick a square' };
+          case 'land_plane': return { group: 'flight', glyph: 'land', label: 'Land', sub: action.hostLabel };
+          case 'launch_aircraft': return { group: 'flight', glyph: 'launch', label: 'Launch', sub: action.aircraftLabel, count: action.count };
+          case 'launch_all': return { group: 'flight', glyph: 'launchAll', label: 'Scramble', sub: `all ${action.unitIds.length} aircraft` };
+          case 'board_seal': return { group: 'ops', glyph: 'seal', label: 'Embark', sub: action.label.replace(/^Board on /, '') };
+          case 'load_seal': return { group: 'ops', glyph: 'load', label: 'Load SEALs', sub: 'same square' };
+          case 'deploy_seal': return { group: 'ops', glyph: 'seal', label: 'SEAL raid', sub: action.label.replace(/^Deploy SEAL on /, '') };
+          case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Capture', sub: action.label.replace(/^Capture /, '') };
+          case 'board_ship': return { group: 'ops', glyph: 'board', label: 'Board', sub: action.label.replace(/^Board & capture /, '') };
+          case 'ram_ship': return { group: 'ops', glyph: 'ram', label: 'Ram', sub: action.label.replace(/^Ram /, ''), danger: true };
+          default: return { group: 'ops', glyph: 'capture', label: action.label, sub: '' };
+        }
+      }
+
+      const CMD_GROUPS = [
+        { key: 'weapons', title: 'Weapons' },
+        { key: 'flight', title: 'Flight ops' },
+        { key: 'maneuver', title: 'Maneuver' },
+        { key: 'ops', title: 'Special ops' },
+      ];
+
+      /** Carrier launches and plane take-off / landing orders. */
+      function addFlightOpsOptions(unit, state, actionOptions) {
+        if (!unit || !isOwnUnit(unit) || unit.owner !== state.activePlayer) return;
+        if (flightOpsArmedId && flightOpsArmedId !== unit.id) flightOpsArmedId = null;
+
+        // Carrier / amphibious deck: launch what is parked on it.
+        if (getCarrierAircraftCapacity(unit) > 0) {
+          const docked = getDockedAircraftForCarrier(state, unit.id).filter((aircraft) => !aircraft.hasActed);
+          const byType = new Map();
+          docked.forEach((aircraft) => {
+            if (!byType.has(aircraft.type)) byType.set(aircraft.type, []);
+            byType.get(aircraft.type).push(aircraft);
+          });
+          byType.forEach((group, type) => {
+            actionOptions.push({
+              type: 'launch_aircraft',
+              actorId: group[0].id,
+              aircraftLabel: getShortUnitLabel(type),
+              count: group.length,
+              label: `Launch ${UNIT_LABELS[type] || type}`,
+            });
+          });
+          if (docked.length > 1 && docked.every((aircraft) => aircraft.type !== 'helicopter')) {
+            actionOptions.push({ type: 'launch_all', unitIds: docked.map((aircraft) => aircraft.id), label: 'Launch all aircraft' });
+          }
+        }
+
+        if (!unit.isAircraft || unit.type === 'helicopter' || unit.hasActed) return;
+        if (unit.dockedOnCarrierId) {
+          actionOptions.push({ type: 'plane_takeoff', actorId: unit.id, label: 'Take off' });
+          return;
+        }
+        // Airborne: offer every friendly deck it can reach and land on this move.
+        const model = getSelectionModel(state);
+        const seen = new Set();
+        state.units.forEach((host) => {
+          if (host.owner !== unit.owner || getCarrierAircraftCapacity(host) <= 0 || host.hp <= 0) return;
+          const key = getTileKey(host.row, host.col);
+          if (seen.has(key) || !model.validMoveKeys.has(key)) return;
+          const landing = getAvailableFriendlyCarrierForAircraft(state, unit, host.row, host.col);
+          if (!landing) return;
+          seen.add(key);
+          actionOptions.push({
+            type: 'land_plane',
+            actorId: unit.id,
+            row: landing.row,
+            col: landing.col,
+            hostLabel: landing.name ? NavalExtras.formatShipName(landing) : getShortUnitLabel(landing.type),
+            label: `Land on ${UNIT_LABELS[landing.type] || landing.type}`,
+          });
+        });
+      }
+
+      function getShortUnitLabel(type) {
+        const label = UNIT_LABELS[type] || type;
+        return label.replace(/^.*?class /, '').replace(/^F\/A-18 Super Hornet$/, 'Super Hornet');
+      }
+
+      function selectUnitFromConsole(unitIds) {
+        clearPendingSpecialWeaponAction();
+        flightOpsArmedId = null;
+        if (unitIds.length === 1) {
+          selectedUnitId = unitIds[0];
+          selectedConvoyUnitIds = null;
+        } else {
+          selectedUnitId = null;
+          selectedConvoyUnitIds = unitIds;
+        }
+        hideCombatPreview?.();
+        renderGame(currentGameState);
+      }
+
+      function runConsoleCommand(action) {
+        switch (action.type) {
+          case 'launch_aircraft':
+            selectUnitFromConsole([action.actorId]);
+            // A parked plane is ready to fly as soon as it is selected.
+            flightOpsArmedId = action.actorId;
+            renderGame(currentGameState);
+            return;
+          case 'launch_all':
+            selectUnitFromConsole(action.unitIds);
+            return;
+          case 'plane_takeoff':
+            flightOpsArmedId = flightOpsArmedId === action.actorId ? null : action.actorId;
+            renderGame(currentGameState);
+            return;
+          case 'land_plane':
+            flightOpsArmedId = null;
+            handleTileClick(action.row, action.col);
+            return;
+          default:
+            break;
+        }
+        if (ARMABLE_ACTIONS.has(action.type) || Object.values(BATTLESHIP_ATTACK_MODES).includes(action.type)) {
+          const armed = pendingSpecialWeaponAction?.actorId === action.actorId && pendingSpecialWeaponAction.type === action.type;
+          setPendingSpecialWeaponAction(armed ? null : action);
+          return;
+        }
+        executeContextAction(action);
+      }
+
+      function getConsoleArmedText(unit) {
+        if (pendingSpecialWeaponAction && unit && pendingSpecialWeaponAction.actorId === unit.id) {
+          const type = pendingSpecialWeaponAction.type;
+          if (type === 'fire_torpedo') return { label: 'Torpedo armed', hint: 'Tap an enemy ship in a straight line' };
+          if (type === 'fire_tomahawk') return { label: 'Tomahawk armed', hint: 'Tap an enemy ship or land target' };
+          if (type === 'place_mine') return { label: 'Mine ready', hint: 'Tap a marked square next to you' };
+          const pattern = BATTLESHIP_PATTERNS.find((entry) => entry.mode === type);
+          if (pattern && pattern.mode !== BATTLESHIP_ATTACK_MODES.unit) {
+            return { label: `${pattern.label} salvo`, hint: 'Tap a red target to aim the salvo' };
+          }
+        }
+        if (unit && flightOpsArmedId === unit.id) {
+          return { label: 'Cleared for take-off', hint: 'Tap a highlighted square to fly there' };
+        }
+        return null;
+      }
+
+      function renderCommandConsole(unit, actionOptions, state) {
+        const host = captureActionList;
+        if (!host) return;
+        if (!unit || !actionOptions.length) {
+          host.replaceChildren();
+          host.classList.add('hidden');
+          host.classList.remove('cmd-console');
+          return;
+        }
+
+        const battleshipModes = new Set(Object.values(BATTLESHIP_ATTACK_MODES));
+        const patternOptions = actionOptions.filter((action) => battleshipModes.has(action.type));
+        const others = actionOptions.filter((action) => !battleshipModes.has(action.type));
+        const groups = new Map(CMD_GROUPS.map((group) => [group.key, []]));
+        others.forEach((action) => {
+          const look = describeCommand(action, unit);
+          groups.get(look.group)?.push({ action, look });
+        });
+
+        const armedNow = (action) => {
+          if (action.type === 'plane_takeoff') return flightOpsArmedId === action.actorId;
+          return pendingSpecialWeaponAction?.actorId === action.actorId && pendingSpecialWeaponAction?.type === action.type;
+        };
+
+        const commands = [];
+        const sections = [];
+        if (patternOptions.length) {
+          const available = new Set(patternOptions.map((action) => action.type));
+          const pendingMode = pendingSpecialWeaponAction?.actorId === unit.id && battleshipModes.has(pendingSpecialWeaponAction.type)
+            ? pendingSpecialWeaponAction.type
+            : BATTLESHIP_ATTACK_MODES.unit;
+          const segs = BATTLESHIP_PATTERNS.map((pattern) => {
+            const enabled = available.has(pattern.mode);
+            const on = pendingMode === pattern.mode;
+            const index = commands.push({ type: pattern.mode === BATTLESHIP_ATTACK_MODES.unit ? 'pattern_single' : pattern.mode, actorId: unit.id }) - 1;
+            return `<button type="button" class="cmd-seg${on ? ' on' : ''}" data-cmd="${index}" ${enabled ? '' : 'disabled'} aria-pressed="${on}">
+              ${patternDiagram(pattern)}<b>${pattern.label}</b><small>${enabled ? pattern.sub : 'no target'}</small>
+            </button>`;
+          }).join('');
+          sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern</h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
+        }
+
+        CMD_GROUPS.forEach((group) => {
+          const entries = groups.get(group.key);
+          if (!entries?.length) return;
+          const tiles = entries.map(({ action, look }) => {
+            const index = commands.push(action) - 1;
+            const on = armedNow(action);
+            return `<button type="button" class="cmd-tile${on ? ' on' : ''}${look.danger ? ' danger' : ''}" data-cmd="${index}" aria-pressed="${on}" title="${(action.description || action.label || '').replace(/"/g, '&quot;')}">
+              ${cmdGlyph(look.glyph)}
+              <span class="cmd-text"><b>${look.label}${look.count > 1 ? ` <em>×${look.count}</em>` : ''}</b>${look.sub ? `<small>${look.sub}</small>` : ''}</span>
+              ${look.status ? `<span class="cmd-status">${look.status}</span>` : ''}
+              ${on ? '<span class="cmd-armed-chip">Armed</span>' : ''}
+            </button>`;
+          }).join('');
+          sections.push(`<section class="cmd-group"><h4>${group.title}</h4><div class="cmd-tiles">${tiles}</div></section>`);
+        });
+
+        const name = unit.name ? NavalExtras.formatShipName(unit) : (UNIT_LABELS[unit.type] || unit.type);
+        const armed = getConsoleArmedText(unit);
+        host.classList.remove('hidden');
+        host.classList.add('cmd-console');
+        host.classList.toggle('cmd-is-armed', Boolean(armed));
+        host.innerHTML = `
+          <header class="cmd-head">
+            <span class="cmd-led" aria-hidden="true"></span>
+            <span class="cmd-title">Command · <b>${name}</b></span>
+            ${armed ? '<button type="button" class="cmd-standdown" data-standdown="1">Stand down</button>' : ''}
+          </header>
+          ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
+          <div class="cmd-body">${sections.join('')}</div>`;
+        host._cmdCommands = commands;
+      }
+
+      captureActionList?.addEventListener('click', (event) => {
+        const standDown = event.target.closest('[data-standdown]');
+        if (standDown) {
+          flightOpsArmedId = null;
+          setPendingSpecialWeaponAction(null);
+          return;
+        }
+        const button = event.target.closest('[data-cmd]');
+        if (!button || button.disabled) return;
+        const action = captureActionList._cmdCommands?.[Number(button.dataset.cmd)];
+        if (!action) return;
+        if (action.type === 'pattern_single') {
+          // Single = the battleship's normal 3-dice attack: no special pattern armed.
+          if (pendingSpecialWeaponAction?.actorId === action.actorId) setPendingSpecialWeaponAction(null);
+          return;
+        }
+        runConsoleCommand(action);
+      });
       function renderBoard(state) {
         if (!currentMapData || !currentConfig) {
           boardGrid.replaceChildren();
@@ -36671,9 +37282,13 @@
         return normalizeGameSetupSettings({ ...base, boardLayoutMode: layout, objectiveMode: objective });
       }
 
+      function getPreviewKey(layout, settings = getPreviewSettings(layout)) {
+        return `${layout}|${settings.islandDensity}|${getNormalizedLocalPlayerCount(settings)}|${(settings.customIslandCells || []).length}`;
+      }
+
       function buildPreviewState(layout) {
         const settings = getPreviewSettings(layout);
-        const key = `${layout}|${settings.islandDensity}|${getNormalizedLocalPlayerCount(settings)}|${(settings.customIslandCells || []).length}`;
+        const key = getPreviewKey(layout, settings);
         if (mapPreviewCache.has(key)) return mapPreviewCache.get(key);
         let state = null;
         try {
@@ -36959,11 +37574,25 @@
         canvas.dataset.previewLayout = layout;
         canvas.setAttribute('aria-hidden', 'true');
         drawMapPreview(canvas, layout);
+        canvas.dataset.previewKey = getPreviewKey(layout);
         return canvas;
       }
 
+      /* Redraw only the previews whose map actually changed (density, fleets, custom
+         islands), and only after the tap has painted: picking a mode used to redraw all
+         six boards straight away, which held up the next tap on a phone. */
+      let mapPreviewRefreshTimer = 0;
       function refreshMapPreviews() {
-        document.querySelectorAll('canvas[data-preview-layout]').forEach((canvas) => drawMapPreview(canvas, canvas.dataset.previewLayout));
+        clearTimeout(mapPreviewRefreshTimer);
+        mapPreviewRefreshTimer = setTimeout(() => {
+          document.querySelectorAll('canvas[data-preview-layout]').forEach((canvas) => {
+            const layout = canvas.dataset.previewLayout;
+            const key = getPreviewKey(layout);
+            if (canvas.dataset.previewKey === key) return;
+            canvas.dataset.previewKey = key;
+            drawMapPreview(canvas, layout);
+          });
+        }, 80);
       }
       /* ================================================================
        * Lobby layout: mode and map carousels with real art, compact
@@ -37264,6 +37893,39 @@
         });
       }
 
+      /* ---------- Taps that land while a row is still gliding ----------
+       * On a phone, a tap during the swipe's glide or snap only stops the scroll, so
+       * the card wasn't picked. Treat any short, still touch on a card as a pick. */
+      function enableInstantCardTaps(list) {
+        if (!list || list.dataset.instantTaps) return;
+        list.dataset.instantTaps = '1';
+        let start = null;
+        list.addEventListener('touchstart', (event) => {
+          if (event.touches.length !== 1) {
+            start = null;
+            return;
+          }
+          const touch = event.touches[0];
+          start = { x: touch.clientX, y: touch.clientY, time: performance.now() };
+        }, { passive: true });
+        list.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+        list.addEventListener('touchend', (event) => {
+          const begun = start;
+          start = null;
+          if (!begun || event.changedTouches.length !== 1) return;
+          const touch = event.changedTouches[0];
+          if (Math.hypot(touch.clientX - begun.x, touch.clientY - begun.y) > 10 || performance.now() - begun.time > 600) return;
+          const card = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.pm-mode-card');
+          const input = card?.querySelector('input');
+          if (!card || !list.contains(card) || !input || input.disabled) return;
+          event.preventDefault();
+          if (!input.checked) {
+            input.checked = true;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }, { passive: false });
+      }
+
       /* ---------- Carousel dots: how many cards there are, and where you are ---------- */
       function addCarouselDots(list) {
         if (!list || list.nextElementSibling?.classList.contains('pm-dots')) return;
@@ -37385,7 +38047,10 @@
       arrangeLobbyHeader();
       arrangeLobby();
       arrangeLobbyPanels();
-      document.querySelectorAll('.pm-carousel').forEach(addCarouselDots);
+      document.querySelectorAll('.pm-carousel').forEach((list) => {
+        addCarouselDots(list);
+        enableInstantCardTaps(list);
+      });
       refreshTurnReminderButtons()?.catch?.(() => {});
       syncLobbySettingsForm();
       new MutationObserver(() => {

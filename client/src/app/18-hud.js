@@ -212,58 +212,19 @@ function renderCaptureActions(state) {
     });
   }
 
+  addFlightOpsOptions(selectedUnit, state, actionOptions);
+
+  currentContextAction = null;
+  captureActionButton.disabled = true;
+  captureActionButton.classList.add('hidden');
+  captureInlinePanel.classList.remove('visible');
+  captureInlineTarget.textContent = pendingSpecialWeaponAction ? getSpecialWeaponPrompt(pendingSpecialWeaponAction) : '';
   if (actionOptions.length === 0) {
     currentCaptureTarget = null;
-    currentContextAction = null;
-    captureActionButton.disabled = true;
-    captureActionButton.textContent = 'Action';
-    captureActionButton.classList.add('hidden');
-    captureInlineTarget.textContent = pendingSpecialWeaponAction
-      ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
-      : 'Select an amphibious ship, SEAL transport, special-weapon ship, or battleship to use a special action.';
-    captureInlinePanel.classList.remove('visible');
+    renderCommandConsole(null, [], state);
     return;
   }
-
-  if (actionOptions.length === 1) {
-    currentContextAction = actionOptions[0];
-    captureActionButton.disabled = false;
-    captureActionButton.textContent = actionOptions[0].label;
-    captureActionButton.classList.remove('hidden');
-    captureInlineTarget.textContent = actionOptions[0].description;
-    captureInlinePanel.classList.add('visible');
-    return;
-  }
-
-  actionOptions.forEach((action) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = action.label;
-    button.addEventListener('click', () => {
-      if (
-        action.type === 'fire_torpedo' ||
-        action.type === 'fire_tomahawk' ||
-        action.type === 'place_mine' ||
-        action.type === BATTLESHIP_ATTACK_MODES.unit ||
-        action.type === BATTLESHIP_ATTACK_MODES.vertical ||
-        action.type === BATTLESHIP_ATTACK_MODES.horizontal ||
-        action.type === BATTLESHIP_ATTACK_MODES.convoy
-      ) {
-        setPendingSpecialWeaponAction(action);
-        return;
-      }
-      executeContextAction(action);
-    });
-    captureActionList.append(button);
-  });
-
-  captureActionList.classList.remove('hidden');
-  captureActionButton.classList.add('hidden');
-  captureActionButton.disabled = true;
-  captureInlineTarget.textContent = pendingSpecialWeaponAction
-    ? getSpecialWeaponPrompt(pendingSpecialWeaponAction)
-    : 'Choose which special action to use.';
-  captureInlinePanel.classList.add('visible');
+  renderCommandConsole(selectedUnit, actionOptions, state);
 }
 
 let currentBoardTileSize = 72;

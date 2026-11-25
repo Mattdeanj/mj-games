@@ -1,0 +1,329 @@
+/* ================================================================
+ * Command console: the selected unit's special orders, styled as a
+ * tactical fire-control panel (gunmetal, amber readouts, corner brackets).
+ * ================================================================ */
+:root {
+  --cmd-amber: #f3b54a;
+  --cmd-amber-dim: rgba(243, 181, 74, 0.55);
+  --cmd-green: #7fe0a0;
+  --cmd-red: #ff6b5b;
+  --cmd-ink: #0b1513;
+  --cmd-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+.actions-grid .capture-action-list.cmd-console {
+  order: -1;
+  flex: 1 1 100%;
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 8px 9px 9px;
+  position: relative;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 0% 0%, rgba(127, 224, 160, 0.08), transparent 60%),
+    linear-gradient(180deg, #16231f, #0c1513);
+  border: 1px solid rgba(243, 181, 74, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 10px 24px rgba(0, 0, 0, 0.35);
+  color: #d9e4dc;
+  font-family: var(--cmd-mono);
+}
+
+/* Corner brackets. */
+.actions-grid .cmd-console::before,
+.actions-grid .cmd-console::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--cmd-amber);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.actions-grid .cmd-console::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+.actions-grid .cmd-console::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+
+.cmd-console .cmd-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cmd-amber-dim);
+}
+.cmd-console .cmd-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-console .cmd-title b { color: var(--cmd-amber); font-weight: 700; }
+.cmd-console .cmd-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cmd-green);
+  box-shadow: 0 0 6px var(--cmd-green);
+  flex: none;
+}
+.cmd-console.cmd-is-armed .cmd-led {
+  background: var(--cmd-red);
+  box-shadow: 0 0 8px var(--cmd-red);
+  animation: cmd-blink 0.9s steps(2, start) infinite;
+}
+@keyframes cmd-blink { to { visibility: hidden; } }
+
+.cmd-console .cmd-body {
+  display: grid;
+  gap: 7px;
+}
+
+.cmd-console .cmd-group h4 {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 0.58rem/1 var(--cmd-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(217, 228, 220, 0.5);
+}
+.cmd-console .cmd-group h4::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(243, 181, 74, 0.3), transparent);
+}
+
+.cmd-console .cmd-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 5px;
+}
+
+/* Buttons: reset the game's chunky button look. */
+body .actions-grid .cmd-console button.cmd-tile,
+body .actions-grid .cmd-console button.cmd-seg,
+body .actions-grid .cmd-console button.cmd-standdown {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--cmd-mono);
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: none;
+  transform: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+body .actions-grid .cmd-console button.cmd-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  min-height: 46px;
+  border-radius: 7px;
+  text-align: left;
+  color: #e8efe9;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(243, 181, 74, 0.26);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+body .actions-grid .cmd-console button.cmd-tile:active {
+  background: rgba(243, 181, 74, 0.18);
+}
+.cmd-console .cmd-glyph {
+  width: 26px;
+  height: 26px;
+  color: var(--cmd-amber);
+}
+.cmd-console .cmd-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.cmd-console .cmd-text b {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cmd-console .cmd-text b em {
+  font-style: normal;
+  color: var(--cmd-amber);
+}
+.cmd-console .cmd-text small {
+  font-size: 0.6rem;
+  color: rgba(217, 228, 220, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmd-console .cmd-status,
+.cmd-console .cmd-armed-chip {
+  position: absolute;
+  top: 3px;
+  right: 9px;
+  font-size: 0.5rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cmd-green);
+}
+.cmd-console .cmd-armed-chip { color: var(--cmd-ink); }
+
+body .actions-grid .cmd-console button.cmd-tile.on {
+  background: linear-gradient(180deg, #ffc964, #e39a2a);
+  border-color: #ffd98a;
+  color: var(--cmd-ink);
+}
+.cmd-console .cmd-tile.on .cmd-glyph,
+.cmd-console .cmd-tile.on .cmd-text small { color: rgba(11, 21, 19, 0.75); }
+.cmd-console .cmd-tile.on .cmd-status { display: none; }
+
+body .actions-grid .cmd-console button.cmd-tile.danger { border-color: rgba(255, 107, 91, 0.45); }
+.cmd-console .cmd-tile.danger .cmd-glyph { color: var(--cmd-red); }
+
+/* Battleship fire-pattern selector. */
+.cmd-console .cmd-segs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  border: 1px solid rgba(243, 181, 74, 0.3);
+  border-radius: 7px;
+  overflow: hidden;
+}
+body .actions-grid .cmd-console button.cmd-seg {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 2px 5px;
+  min-height: 0;
+  border-radius: 0;
+  border: 0;
+  border-left: 1px solid rgba(243, 181, 74, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e8efe9;
+}
+body .actions-grid .cmd-console button.cmd-seg:first-child { border-left: 0; }
+.cmd-console .cmd-seg b {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cmd-console .cmd-seg small {
+  font-size: 0.52rem;
+  color: rgba(217, 228, 220, 0.5);
+  white-space: nowrap;
+}
+body .actions-grid .cmd-console button.cmd-seg.on {
+  background: linear-gradient(180deg, #ffc964, #e39a2a);
+  color: var(--cmd-ink);
+}
+.cmd-console .cmd-seg.on small { color: rgba(11, 21, 19, 0.7); }
+body .actions-grid .cmd-console button.cmd-seg:disabled { opacity: 0.35; }
+
+/* 3 x 3 pattern diagram (also used on the combat card). */
+.cmd-pattern {
+  display: grid;
+  grid-template-columns: repeat(3, 6px);
+  grid-auto-rows: 6px;
+  gap: 2px;
+}
+.cmd-pattern i {
+  border-radius: 1px;
+  background: rgba(217, 228, 220, 0.16);
+}
+.cmd-pattern i.lit { background: var(--cmd-amber); }
+.cmd-pattern i.aim { box-shadow: 0 0 0 1px #fff inset; }
+.cmd-seg.on .cmd-pattern i { background: rgba(11, 21, 19, 0.22); }
+.cmd-seg.on .cmd-pattern i.lit { background: var(--cmd-ink); }
+.cmd-seg.on .cmd-pattern i.aim { box-shadow: 0 0 0 1px #fff7e0 inset; }
+.cmd-pattern.stack i.lit { border-radius: 50%; }
+
+/* Armed weapon read-out. */
+.cmd-console .cmd-armed-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(255, 107, 91, 0.12);
+  border: 1px dashed rgba(255, 107, 91, 0.55);
+  font-size: 0.66rem;
+}
+.cmd-console .cmd-armed-bar b {
+  color: var(--cmd-red);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cmd-console .cmd-armed-bar span { color: rgba(232, 239, 233, 0.8); }
+
+body .actions-grid .cmd-console button.cmd-standdown {
+  padding: 3px 8px;
+  min-height: 0;
+  border-radius: 4px;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cmd-red);
+  background: transparent;
+  border: 1px solid rgba(255, 107, 91, 0.6);
+}
+
+/* Fire-pattern switch on the combat card. */
+.cp-pattern-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 6px;
+  flex-wrap: wrap;
+}
+.cp-pattern-toggle > small {
+  flex: 1 1 100%;
+  font: 600 0.6rem/1 var(--cmd-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  margin-right: 2px;
+}
+.cp-pattern-opt {
+  flex: 1 1 0;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border-radius: 7px;
+  font: 700 0.66rem/1 var(--cmd-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e8efe9;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(243, 181, 74, 0.3);
+  box-shadow: none;
+}
+.cp-pattern-opt.on {
+  background: linear-gradient(180deg, #ffc964, #e39a2a);
+  color: var(--cmd-ink);
+  border-color: #ffd98a;
+}
+.cp-pattern-opt.on .cmd-pattern i { background: rgba(11, 21, 19, 0.22); }
+.cp-pattern-opt.on .cmd-pattern i.lit { background: var(--cmd-ink); }
+
+/* Desktop: the console sits above the button row at a comfortable width. */
+@media (min-width: 721px) and (min-height: 501px) {
+  .actions-grid .capture-action-list.cmd-console {
+    max-width: 560px;
+  }
+}
+
+/* Phone held sideways: the rail is narrow, so the pattern buttons drop their captions. */
+@media (orientation: landscape) and (max-height: 500px), (max-width: 340px) {
+  .cmd-console .cmd-seg small { display: none; }
+  .cmd-console .cmd-seg b { font-size: 0.62rem; letter-spacing: 0.04em; }
+  .cmd-console .cmd-tiles { grid-template-columns: 1fr 1fr; }
+  .cmd-console .cmd-text b { font-size: 0.7rem; }
+}

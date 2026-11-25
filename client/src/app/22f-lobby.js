@@ -297,6 +297,39 @@ function revealChosenCards() {
   });
 }
 
+/* ---------- Taps that land while a row is still gliding ----------
+ * On a phone, a tap during the swipe's glide or snap only stops the scroll, so
+ * the card wasn't picked. Treat any short, still touch on a card as a pick. */
+function enableInstantCardTaps(list) {
+  if (!list || list.dataset.instantTaps) return;
+  list.dataset.instantTaps = '1';
+  let start = null;
+  list.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) {
+      start = null;
+      return;
+    }
+    const touch = event.touches[0];
+    start = { x: touch.clientX, y: touch.clientY, time: performance.now() };
+  }, { passive: true });
+  list.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+  list.addEventListener('touchend', (event) => {
+    const begun = start;
+    start = null;
+    if (!begun || event.changedTouches.length !== 1) return;
+    const touch = event.changedTouches[0];
+    if (Math.hypot(touch.clientX - begun.x, touch.clientY - begun.y) > 10 || performance.now() - begun.time > 600) return;
+    const card = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.pm-mode-card');
+    const input = card?.querySelector('input');
+    if (!card || !list.contains(card) || !input || input.disabled) return;
+    event.preventDefault();
+    if (!input.checked) {
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }, { passive: false });
+}
+
 /* ---------- Carousel dots: how many cards there are, and where you are ---------- */
 function addCarouselDots(list) {
   if (!list || list.nextElementSibling?.classList.contains('pm-dots')) return;
@@ -418,7 +451,10 @@ refreshTurnReminderButtons = async function refreshTurnReminderTiles() {
 arrangeLobbyHeader();
 arrangeLobby();
 arrangeLobbyPanels();
-document.querySelectorAll('.pm-carousel').forEach(addCarouselDots);
+document.querySelectorAll('.pm-carousel').forEach((list) => {
+  addCarouselDots(list);
+  enableInstantCardTaps(list);
+});
 refreshTurnReminderButtons()?.catch?.(() => {});
 syncLobbySettingsForm();
 new MutationObserver(() => {

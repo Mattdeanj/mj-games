@@ -379,10 +379,28 @@ function renderVolleyRows(plan, target, state, interactive) {
 }
 
 /** Guns / Torpedo / Tomahawk switch, shown when a special weapon can reach the target. */
+/** Battleship fire patterns that can be aimed at this target, as a switch on the card. */
+function renderBattleshipPatternToggle(target, state) {
+  const selectedUnit = getSelectedUnit(state);
+  if (!selectedUnit || selectedUnit.type !== 'battleship' || volleyWeaponMode === 'ram') return '';
+  if (getPendingSalvoWeapon(state)) return '';
+  const pending = isSpecialAttackPendingFor(selectedUnit) ? pendingSpecialWeaponAction.type : BATTLESHIP_ATTACK_MODES.unit;
+  const buttons = BATTLESHIP_PATTERNS.map((pattern) => {
+    const valid = getBattleshipUnitTargetsForMode(selectedUnit, state, pattern.mode).some((candidate) => candidate.id === target.id);
+    if (!valid) return '';
+    const on = pending === pattern.mode;
+    return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
+  }).filter(Boolean);
+  if (buttons.length < 2) return '';
+  return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern</small>${buttons.join('')}</div>`;
+}
+
 function renderWeaponToggle(plan, target, state) {
   const selectedUnit = getSelectedUnit(state);
-  // A battleship firing mode is its own thing; don't offer a switch on top of it.
-  if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) return '';
+  // A battleship firing mode is its own thing; the pattern switch covers it.
+  if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) {
+    return renderBattleshipPatternToggle(target, state);
+  }
   const options = [
     { key: 'fire_torpedo', label: 'Torpedo' },
     { key: 'fire_tomahawk', label: 'Tomahawk' },
@@ -390,7 +408,7 @@ function renderWeaponToggle(plan, target, state) {
     .filter((option) => option.count > 0);
   const rammerCount = getRammersFor(state, target).length;
   if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount });
-  if (!options.length) return '';
+  if (!options.length) return renderBattleshipPatternToggle(target, state);
   const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
   const buttons = [
     gunCount > 0 ? { key: 'guns', label: 'Guns', count: gunCount } : null,
@@ -401,7 +419,7 @@ function renderWeaponToggle(plan, target, state) {
       : option.key === 'guns' ? !plan.weapon : plan.weapon === option.key;
     return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small></button>`;
   }).join('');
-  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>`;
+  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
 }
 
 function showCombatPreview(target, options = {}) {
@@ -811,6 +829,18 @@ combatPreviewCard.addEventListener('click', (event) => {
     hideCombatPreview();
     renderGame(currentGameState);
     showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
+    return;
+  }
+  if (button.dataset.bbPattern) {
+    const mode = button.dataset.bbPattern;
+    const selectedUnit = getSelectedUnit(currentGameState);
+    pendingSpecialWeaponAction = mode === BATTLESHIP_ATTACK_MODES.unit || !selectedUnit
+      ? null
+      : { type: mode, actorId: selectedUnit.id };
+    volleyWeaponMode = null;
+    volleyExcludedIds = new Set();
+    renderGame(currentGameState);
+    showCombatPreview(target, { confirm: true });
     return;
   }
   if (button.dataset.weaponMode) {
