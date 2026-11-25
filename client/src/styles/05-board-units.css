@@ -210,3 +210,25 @@
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 .board-grid .unit-chip-mini.radar-silent::before { width: 10px; height: 10px; background-size: 8px 8px; top: 0; left: 0; }
+
+/* Emissions control: enemy ships whose radar changes your reach. */
+.board-grid .radar-reach-tag {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font: 800 0.5rem/1.1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.board-grid .radar-reach-tag.silent { background: #1d2724; color: #d9e4dc; border: 1px dashed rgba(217, 228, 220, 0.7); }
+.board-grid .radar-reach-tag.lit { background: #3fae6a; color: #0b1513; }
+.board-grid .unit-chip-mini .radar-reach-tag { font-size: 0.42rem; padding: 0 3px; top: -2px; }
+.board-grid .radar-reach-silent .unit-icon,
+.board-grid .radar-reach-silent img { opacity: 0.55; }

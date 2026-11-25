@@ -1,3 +1,20 @@
+/** "Silent · out of range" / "Lit · in range" tag on enemy ships whose radar changes your reach. */
+function appendRadarReachTag(button, unit, state) {
+  if (!state || isOwnUnit(unit)) return;
+  const shooter = getSelectedUnit(state);
+  if (!shooter || !isOwnUnit(shooter) || shooter.isAircraft) return;
+  const note = getRadarReachNote(shooter, unit, state);
+  if (!note) return;
+  const tag = document.createElement('span');
+  tag.className = `radar-reach-tag ${note.kind}`;
+  tag.textContent = note.kind === 'silent' ? 'Silent' : 'Lit +1';
+  tag.title = note.kind === 'silent'
+    ? `Radar silent: your guns reach ${note.reach} against it, it is ${note.distance} away`
+    : `Radar on: your guns reach ${note.reach} against it`;
+  button.classList.add(`radar-reach-${note.kind}`);
+  button.append(tag);
+}
+
 /**
  * Where each unit of a crowded small tile sits. Ships are long and thin, so
  * they line up side by side across the tile (or one above another when they
@@ -511,6 +528,7 @@ function renderBoard(state) {
         unitButton.type = 'button';
         unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
         if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
+        appendRadarReachTag(unitButton, unit, state);
         unitButton.dataset.unitId = unit.id;
         if (unitsInTransit.has(unit.id)) {
           unitButton.classList.add('in-transit');
@@ -622,6 +640,7 @@ function renderBoard(state) {
           unitButton.type = 'button';
           unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
           if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
+          appendRadarReachTag(unitButton, unit, state);
           unitButton.dataset.unitId = unit.id;
           if (unitsInTransit.has(unit.id)) {
             unitButton.classList.add('in-transit');

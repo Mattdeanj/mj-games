@@ -4674,6 +4674,7 @@
         box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.13);
       }
 
+
       /* ---------- Health badges ---------- */
       /* A lone unit's badge sits on the tile's bottom border, clear of the artwork. */
       .board-grid .unit-chip > .unit-chip-meta {
@@ -4886,6 +4887,28 @@
         box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
       }
       .board-grid .unit-chip-mini.radar-silent::before { width: 10px; height: 10px; background-size: 8px 8px; top: 0; left: 0; }
+
+      /* Emissions control: enemy ships whose radar changes your reach. */
+      .board-grid .radar-reach-tag {
+        position: absolute;
+        top: -3px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 6;
+        padding: 1px 4px;
+        border-radius: 4px;
+        font: 800 0.5rem/1.1 ui-monospace, "SF Mono", Menlo, monospace;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      }
+      .board-grid .radar-reach-tag.silent { background: #1d2724; color: #d9e4dc; border: 1px dashed rgba(217, 228, 220, 0.7); }
+      .board-grid .radar-reach-tag.lit { background: #3fae6a; color: #0b1513; }
+      .board-grid .unit-chip-mini .radar-reach-tag { font-size: 0.42rem; padding: 0 3px; top: -2px; }
+      .board-grid .radar-reach-silent .unit-icon,
+      .board-grid .radar-reach-silent img { opacity: 0.55; }
       /* ---------- Phone layout ---------- */
       @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         .brand p {
@@ -5463,6 +5486,15 @@
           flex: 1 1 40%;
         }
       }
+
+      /* Radar range breakdown under the unit's stats. */
+      .unit-sheet-summary .sheet-range-note {
+        margin-top: 5px;
+        font-size: 0.68rem;
+        color: rgba(226, 236, 246, 0.72);
+        text-align: center;
+      }
+      .unit-sheet-summary .sheet-range-note b { color: #fff; }
       /* ================= Tactical overlays (range / threat zones) ================= */
       .board-grid .zone-mark {
         position: absolute;
@@ -19919,6 +19951,34 @@
         return NavalExtras.applyRadarToGunRange(base, unit, against);
       }
 
+      const RADAR_LIT_SHIP = { type: 'destroyer', radarOn: true };
+      const RADAR_SILENT_SHIP = { type: 'destroyer', radarOn: false };
+
+      /** Gun reach against each kind of target: silent ships, everything else, lit ships. */
+      function getRadarRangeSpread(unit, state) {
+        return {
+          silent: getMaxAttackRange(unit, state, RADAR_SILENT_SHIP),
+          other: getMaxAttackRange(unit, state),
+          lit: getMaxAttackRange(unit, state, RADAR_LIT_SHIP),
+        };
+      }
+
+      /**
+       * When your selected ship's guns are aimed: does this enemy ship's radar put it
+       * out of reach inside your ring ('silent'), or in reach beyond it ('lit')?
+       */
+      function getRadarReachNote(shooter, target, state) {
+        if (!shooter || !target || !NavalExtras.hasShipRadar(target) || !NavalExtras.hasShipRadar(shooter)) return null;
+        if (!isUnitVisibleToOwner(state, shooter.owner, target)) return null;
+        if (getUnitAttackDice(shooter, target, state) <= 0) return null;
+        const distance = Math.abs(shooter.row - target.row) + Math.abs(shooter.col - target.col);
+        const ring = getMaxAttackRange(shooter, state);
+        const reach = getUnitAttackRange(shooter, target, state);
+        if (distance <= ring && distance > reach) return { kind: 'silent', distance, reach };
+        if (distance > ring && distance <= reach) return { kind: 'lit', distance, reach };
+        return null;
+      }
+
       function addRangeDiamond(keys, state, row, col, radius) {
         for (let dr = -radius; dr <= radius; dr += 1) {
           const span = radius - Math.abs(dr);
@@ -30604,6 +30664,12 @@
           if (selectedUnit && getRammersFor(currentGameState, unit).some((rammer) => rammer.id === selectedUnit.id)) {
             if (armedAttackTargetId === unit.id && volleyWeaponMode === 'ram') executeRamFromCard(unit);
             else openRamCard(selectedUnit.id, unit);
+            return;
+          }
+          // Inside your range ring but its radar is silent: say why you can't fire.
+          const note = selectedUnit && getRadarReachNote(selectedUnit, unit, currentGameState);
+          if (note?.kind === 'silent') {
+            showToast(`Silent ship: your guns reach ${note.reach} against it, and it is ${note.distance} away.`);
           }
           return;
         }
@@ -31885,6 +31951,12 @@
         const moveLeft = typeof unit.remainingMove === 'number' ? unit.remainingMove : (unit.movedThisTurn ? 0 : allowance);
         const range = getMaxAttackRange(unit, state);
         const dice = getUnitAttackDice(unit, null, state);
+        // Ship guns: the target's radar shifts reach, so show the spread.
+        const spread = NavalExtras.hasShipRadar(unit) && range > 0 ? getRadarRangeSpread(unit, state) : null;
+        const rangeText = spread && spread.silent !== spread.lit ? `${spread.silent}–${spread.lit}` : (range || '—');
+        const rangeNote = spread && spread.silent !== spread.lit
+          ? `<div class="sheet-range-note">Guns reach <b>${spread.lit}</b> vs lit ships · <b>${spread.other}</b> vs others · <b>${spread.silent}</b> vs silent ships</div>`
+          : '';
         const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
         const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
         const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit)) + radarText;
@@ -31898,10 +31970,10 @@
         </div>
         <div class="sheet-stats">
           ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
-          ${renderUnitSheetStat('Range', range || '—')}
+          ${renderUnitSheetStat('Range', rangeText)}
           ${renderUnitSheetStat('Attack', dice ? `${dice}d${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
           ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d` : '—')}
-        </div>`;
+        </div>${rangeNote}`;
       }
 
       // Swipe (or tap) the peek bar to open and close the sheet.
@@ -32263,6 +32335,23 @@
         }
         runConsoleCommand(action);
       });
+      /** "Silent · out of range" / "Lit · in range" tag on enemy ships whose radar changes your reach. */
+      function appendRadarReachTag(button, unit, state) {
+        if (!state || isOwnUnit(unit)) return;
+        const shooter = getSelectedUnit(state);
+        if (!shooter || !isOwnUnit(shooter) || shooter.isAircraft) return;
+        const note = getRadarReachNote(shooter, unit, state);
+        if (!note) return;
+        const tag = document.createElement('span');
+        tag.className = `radar-reach-tag ${note.kind}`;
+        tag.textContent = note.kind === 'silent' ? 'Silent' : 'Lit +1';
+        tag.title = note.kind === 'silent'
+          ? `Radar silent: your guns reach ${note.reach} against it, it is ${note.distance} away`
+          : `Radar on: your guns reach ${note.reach} against it`;
+        button.classList.add(`radar-reach-${note.kind}`);
+        button.append(tag);
+      }
+
       /**
        * Where each unit of a crowded small tile sits. Ships are long and thin, so
        * they line up side by side across the tile (or one above another when they
@@ -32776,6 +32865,7 @@
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
               if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
+              appendRadarReachTag(unitButton, unit, state);
               unitButton.dataset.unitId = unit.id;
               if (unitsInTransit.has(unit.id)) {
                 unitButton.classList.add('in-transit');
@@ -32887,6 +32977,7 @@
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
                 if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
+                appendRadarReachTag(unitButton, unit, state);
                 unitButton.dataset.unitId = unit.id;
                 if (unitsInTransit.has(unit.id)) {
                   unitButton.classList.add('in-transit');

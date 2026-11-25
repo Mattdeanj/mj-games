@@ -61,6 +61,12 @@ function renderUnitSheet(state) {
   const moveLeft = typeof unit.remainingMove === 'number' ? unit.remainingMove : (unit.movedThisTurn ? 0 : allowance);
   const range = getMaxAttackRange(unit, state);
   const dice = getUnitAttackDice(unit, null, state);
+  // Ship guns: the target's radar shifts reach, so show the spread.
+  const spread = NavalExtras.hasShipRadar(unit) && range > 0 ? getRadarRangeSpread(unit, state) : null;
+  const rangeText = spread && spread.silent !== spread.lit ? `${spread.silent}–${spread.lit}` : (range || '—');
+  const rangeNote = spread && spread.silent !== spread.lit
+    ? `<div class="sheet-range-note">Guns reach <b>${spread.lit}</b> vs lit ships · <b>${spread.other}</b> vs others · <b>${spread.silent}</b> vs silent ships</div>`
+    : '';
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
   const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
   const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit)) + radarText;
@@ -74,10 +80,10 @@ function renderUnitSheet(state) {
   </div>
   <div class="sheet-stats">
     ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
-    ${renderUnitSheetStat('Range', range || '—')}
+    ${renderUnitSheetStat('Range', rangeText)}
     ${renderUnitSheetStat('Attack', dice ? `${dice}d${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
     ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d` : '—')}
-  </div>`;
+  </div>${rangeNote}`;
 }
 
 // Swipe (or tap) the peek bar to open and close the sheet.

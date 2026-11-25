@@ -518,6 +518,12 @@ function handleUnitClick(unit, options = {}) {
     if (selectedUnit && getRammersFor(currentGameState, unit).some((rammer) => rammer.id === selectedUnit.id)) {
       if (armedAttackTargetId === unit.id && volleyWeaponMode === 'ram') executeRamFromCard(unit);
       else openRamCard(selectedUnit.id, unit);
+      return;
+    }
+    // Inside your range ring but its radar is silent: say why you can't fire.
+    const note = selectedUnit && getRadarReachNote(selectedUnit, unit, currentGameState);
+    if (note?.kind === 'silent') {
+      showToast(`Silent ship: your guns reach ${note.reach} against it, and it is ${note.distance} away.`);
     }
     return;
   }

@@ -22,6 +22,34 @@ function getMaxAttackRange(unit, state, against = null) {
   return NavalExtras.applyRadarToGunRange(base, unit, against);
 }
 
+const RADAR_LIT_SHIP = { type: 'destroyer', radarOn: true };
+const RADAR_SILENT_SHIP = { type: 'destroyer', radarOn: false };
+
+/** Gun reach against each kind of target: silent ships, everything else, lit ships. */
+function getRadarRangeSpread(unit, state) {
+  return {
+    silent: getMaxAttackRange(unit, state, RADAR_SILENT_SHIP),
+    other: getMaxAttackRange(unit, state),
+    lit: getMaxAttackRange(unit, state, RADAR_LIT_SHIP),
+  };
+}
+
+/**
+ * When your selected ship's guns are aimed: does this enemy ship's radar put it
+ * out of reach inside your ring ('silent'), or in reach beyond it ('lit')?
+ */
+function getRadarReachNote(shooter, target, state) {
+  if (!shooter || !target || !NavalExtras.hasShipRadar(target) || !NavalExtras.hasShipRadar(shooter)) return null;
+  if (!isUnitVisibleToOwner(state, shooter.owner, target)) return null;
+  if (getUnitAttackDice(shooter, target, state) <= 0) return null;
+  const distance = Math.abs(shooter.row - target.row) + Math.abs(shooter.col - target.col);
+  const ring = getMaxAttackRange(shooter, state);
+  const reach = getUnitAttackRange(shooter, target, state);
+  if (distance <= ring && distance > reach) return { kind: 'silent', distance, reach };
+  if (distance > ring && distance <= reach) return { kind: 'lit', distance, reach };
+  return null;
+}
+
 function addRangeDiamond(keys, state, row, col, radius) {
   for (let dr = -radius; dr <= radius; dr += 1) {
     const span = radius - Math.abs(dr);

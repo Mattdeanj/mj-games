@@ -575,3 +575,12 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
     flex: 1 1 40%;
   }
 }
+
+/* Radar range breakdown under the unit's stats. */
+.unit-sheet-summary .sheet-range-note {
+  margin-top: 5px;
+  font-size: 0.68rem;
+  color: rgba(226, 236, 246, 0.72);
+  text-align: center;
+}
+.unit-sheet-summary .sheet-range-note b { color: #fff; }
