@@ -251,8 +251,24 @@ function isUnitVisibleToPlayers(state, unit, viewerPlayers) {
     return true;
   }
 
+  // Air-defense cruiser radar sees aircraft within 2 squares, stealth included.
+  if (isAircraftUnderCruiserRadar(state, viewerPlayers, unit)) {
+    return true;
+  }
+
   const revealed = getFogRevealTileKeysForPlayers(state, viewerPlayers);
   return revealed.has(getTileKey(unit.row, unit.col));
+}
+
+function isAircraftUnderCruiserRadar(state, ownerOrPlayers, unit) {
+  if (!state || !unit?.isAircraft) return false;
+  const viewerPlayers = Array.isArray(ownerOrPlayers) ? ownerOrPlayers : getTeamMembersForOwner(state, ownerOrPlayers);
+  return NavalExtras.hasCruiserRadarCoverage(
+    state,
+    (cruiser) => viewerPlayers.some((player) => areOwnersAllied(state, player, cruiser.owner)),
+    unit.row,
+    unit.col,
+  );
 }
 
 function isUnitVisibleToOwner(state, owner, unit) {

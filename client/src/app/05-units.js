@@ -391,6 +391,7 @@ function isNavalShipType(unitOrType) {
   return type === 'carrier' ||
     type === 'battleship' ||
     type === 'destroyer' ||
+    type === 'cruiser' ||
     type === 'frigate' ||
     type === 'submarine' ||
     type === 'amphibious' ||

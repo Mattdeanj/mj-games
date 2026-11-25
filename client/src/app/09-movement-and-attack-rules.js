@@ -553,7 +553,8 @@ function getBaseUnitAttackDice(unit, target, state = currentGameState) {
     return Math.max(rule?.landAttackDice || 0, rule?.waterAttackDice || 0);
   }
 
-  let attackDice = rule?.attackDice || 0;
+  // Air-defense cruiser: more dice against aircraft.
+  let attackDice = target?.isAircraft && rule?.antiAirDice ? rule.antiAirDice : rule?.attackDice || 0;
   if ((unit.convoyAttackBonus || hasAdmiralAttackAura(state, unit)) && isNavalShipType(unit)) {
     attackDice += 1;
   }
@@ -636,8 +637,9 @@ function canTargetUnit(attacker, target, state = currentGameState) {
   }
 
   const ignoreStealthRestriction =
-    droneCoverage &&
-    ((target.type !== 'submarine') || !target.submerged);
+    (droneCoverage &&
+    ((target.type !== 'submarine') || !target.submerged)) ||
+    isAircraftUnderCruiserRadar(state, attacker.owner, target);
 
   if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction) {
     if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {

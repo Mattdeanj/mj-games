@@ -101,6 +101,14 @@ export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: s
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
   getVeteranDiceBonus: (unit: Unit) => number;
+  hasCruiserRadarCoverage: (state: GameState, isFriend: (cruiser: Unit) => boolean, row: number, col: number) => boolean;
+  interceptAircraft: (
+    state: GameState,
+    attackers: Unit[],
+    isEnemy: (a: UnitOwner, b: UnitOwner) => boolean,
+    consumeFlare: (state: GameState, unit: Unit, damage: number) => boolean,
+    onShot?: (cruiser: Unit, aircraft: Unit) => void,
+  ) => Set<string>;
   assignShipNames: (state: GameState) => GameState;
   creditCombat: (previous: GameState, next: GameState, options: { actorIds: string[]; defenderId?: string | null; selfLossIds?: string[] }) => void;
   getRamTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
@@ -338,6 +346,7 @@ function isNavalShipType(unit: Unit): boolean {
     unit.type === 'carrier' ||
     unit.type === 'battleship' ||
     unit.type === 'destroyer' ||
+    unit.type === 'cruiser' ||
     unit.type === 'frigate' ||
     unit.type === 'submarine' ||
     unit.type === 'amphibious' ||
@@ -437,6 +446,7 @@ function isGauntletShipType(type: UnitType): boolean {
     type === 'battleship' ||
     type === 'swcc' ||
     type === 'destroyer' ||
+    type === 'cruiser' ||
     type === 'frigate' ||
     type === 'submarine' ||
     type === 'amphibious';
@@ -1913,7 +1923,17 @@ function isUnitVisibleToOwner(state: GameState, owner: UnitOwner, unit: Unit): b
     return true;
   }
 
+  if (isAircraftUnderCruiserRadar(state, owner, unit)) {
+    return true;
+  }
+
   return getFogRevealTileKeysForOwner(state, owner).has(`${unit.row},${unit.col}`);
+}
+
+/** An air-defense cruiser on owner's side has this aircraft on radar (stealth included). */
+function isAircraftUnderCruiserRadar(state: GameState, owner: UnitOwner, unit: Unit): boolean {
+  return Boolean(unit?.isAircraft) &&
+    navalExtras.hasCruiserRadarCoverage(state, (cruiser) => areOwnersAllied(state, cruiser.owner, owner), unit.row, unit.col);
 }
 
 export function getDockedAircraftForCarrier(state: GameState, carrierId: string): Unit[] {
@@ -2107,8 +2127,9 @@ export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): 
   }
 
   const ignoreStealthRestriction =
-    droneCoverage &&
-    ((target.type !== 'submarine') || !target.submerged);
+    (droneCoverage &&
+    ((target.type !== 'submarine') || !target.submerged)) ||
+    Boolean(state && isAircraftUnderCruiserRadar(state, attacker.owner, target));
 
   if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction) {
     if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
@@ -2182,7 +2203,8 @@ function getBaseAttackDice(unit: Unit, target?: Unit, state?: GameState): number
     return Math.max(rule?.landAttackDice ?? 0, rule?.waterAttackDice ?? 0);
   }
 
-  let attackDice = rule?.attackDice ?? 0;
+  // Air-defense cruiser: more dice against aircraft.
+  let attackDice = target?.isAircraft && rule?.antiAirDice ? rule.antiAirDice : rule?.attackDice ?? 0;
   if ((unit.convoyAttackBonus || hasAdmiralAttackAura(state, unit)) && isNavalShipType(unit)) {
     attackDice += 1;
   }
@@ -2499,8 +2521,10 @@ function canUnitCounterattackAgainst(defender: Unit, attacker: Unit, state?: Gam
     !!state &&
     !!attackerRule?.stealthAdjacentOnly &&
     hasAlliedSeaGuardianCoverageAtTile(state, defender.owner, attacker.row, attacker.col);
+  // Aircraft on a cruiser's radar lose their immunity to return fire.
+  const attackerOnCruiserRadar = !!state && isAircraftUnderCruiserRadar(state, defender.owner, attacker);
 
-  if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone) {
+  if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone && !attackerOnCruiserRadar) {
     return false;
   }
 
@@ -3342,7 +3366,7 @@ export function resolveAttack(
 ): GameState {
   const nextState = cloneGameState(state);
   const previousState = cloneGameState(state);
-  const attackers = attackerIds
+  let attackers = attackerIds
     .map((id) => nextState.units.find((u) => u.id === id))
     .filter((u): u is Unit => u !== undefined);
   const target = nextState.units.find((u) => u.id === targetId);
@@ -3372,6 +3396,33 @@ export function resolveAttack(
       `Player ${target.owner} dock at (${target.row}, ${target.col}) is protected by a tower.`,
     );
     return nextState;
+  }
+
+  // Air-defense cruisers fire at incoming aircraft before the strike lands.
+  const downedByIntercept = navalExtras.interceptAircraft(
+    nextState,
+    attackers,
+    (a, b) => !areOwnersAllied(nextState, a, b),
+    consumeAircraftFlareIfNeeded,
+    (cruiser, aircraft) => queueProjectileAnimation(nextState, {
+      type: 'sm6',
+      attackerRow: cruiser.row,
+      attackerCol: cruiser.col,
+      targetRow: aircraft.row,
+      targetCol: aircraft.col,
+      attackerOwner: cruiser.owner,
+      targetOwner: aircraft.owner,
+      sequenceIndex: 0,
+      sequenceCount: 1,
+    }),
+  );
+  if (downedByIntercept.size > 0) {
+    removeDestroyedUnits(nextState);
+    attackers = attackers.filter((unit) => !downedByIntercept.has(unit.id));
+    if (attackers.length === 0) {
+      updateWinner(nextState);
+      return nextState;
+    }
   }
 
   const primaryAttacker = attackers[0];

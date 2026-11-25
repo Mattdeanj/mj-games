@@ -117,6 +117,16 @@ function getCpuBuildAdjustment(state, action) {
   if (action.type !== 'build_unit' || action.worldDrop) return 0;
   const player = state.activePlayer;
   let adjustment = 0;
+  // Enemy stealth aircraft and no cruiser yet: save up for one rather than
+  // spending the money on something else each turn.
+  const cruiserCost = currentUnitRules?.cruiser?.cost;
+  if (cruiserCost && action.unitType !== 'cruiser' && action.unitType !== 'marine') {
+    const enemyStealthAir = state.units.filter((unit) =>
+      isCpuEnemyOwner(state, unit.owner, player) && (unit.type === 'stealth_bomber' || unit.type === 'f35')).length;
+    const hasCruiser = state.units.some((unit) => unit.owner === player && unit.type === 'cruiser');
+    const bank = state.players?.[player]?.bank || 0;
+    if (enemyStealthAir >= 1 && !hasCruiser && bank < cruiserCost) adjustment -= 250;
+  }
   const waitingForDock = state.islands.some((island) => island.owner === player && !island.hasDock && island.value >= 2);
   if (waitingForDock && !canCpuBuildDockNow(state, player)) adjustment += 240;
   // Firepower per cost: helicopters (2 dice for 4) and submarines (2 dice at range 5 for 6)

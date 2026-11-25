@@ -47,6 +47,12 @@
       'Helena', 'Ohio', 'Michigan', 'Georgia', 'Nautilus', 'Triton', 'Scorpion', 'Thresher', 'Wahoo', 'Tang', 'Barb',
       'Gato', 'Parche', 'Archerfish', 'Harder',
     ],
+    cruiser: [
+      'Ticonderoga', 'Yorktown', 'Vincennes', 'Valley Forge', 'Thomas S. Gates', 'Bunker Hill', 'Mobile Bay',
+      'Antietam', 'Leyte Gulf', 'San Jacinto', 'Lake Champlain', 'Princeton', 'Normandy', 'Monterey', 'Chancellorsville',
+      'Cowpens', 'Gettysburg', 'Chosin', 'Hue City', 'Anzio', 'Vicksburg', 'Lake Erie', 'Cape St. George', 'Vella Gulf',
+      'Port Royal', 'Shiloh', 'Philippine Sea',
+    ],
     frigate: [
       'Constellation', 'Congress', 'Chesapeake', 'Lafayette', 'Hull', 'Oliver Hazard Perry', 'McInerney', 'Wadsworth',
       'Duncan', 'Clark', 'George Philip', 'Samuel Eliot Morison', 'John H. Sides', 'Estocin', 'Clifton Sprague',
@@ -151,7 +157,7 @@
 
   /* ---------- Ramming ---------- */
   const RAM_TYPES = new Set(['destroyer', 'amphibious', 'battleship']);
-  const SHIP_TYPES = new Set(['carrier', 'battleship', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc']);
+  const SHIP_TYPES = new Set(['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc']);
 
   const isAdjacent = (a, b) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1;
   const turnKey = (state) => `${state.turn}:${state.activePlayer}`;
@@ -302,7 +308,86 @@
     return 0;
   }
 
+  /* ---------- Air-defense cruiser ----------
+   * Its radar sees enemy aircraft within 2 squares, stealth included: its side
+   * can target them from range and they lose their immunity to return fire.
+   * Before an enemy aircraft's strike lands, each cruiser within 2 squares of
+   * the attacker takes a free shot at it (50%), up to 2 shots per enemy turn.
+   * A plane shot down never delivers its strike. */
+  const CRUISER_RADAR = 2;
+  const CRUISER_INTERCEPTS_PER_TURN = 2;
+  const CRUISER_INTERCEPT_HIT = 0.5;
+
+  function isActiveCruiser(unit) {
+    return Boolean(unit) && unit.type === 'cruiser' && unit.hp > 0 && !unit.transportedByUnitId && !unit.dockedOnCarrierId;
+  }
+
+  function distanceBetween(a, row, col) {
+    return Math.abs(a.row - row) + Math.abs(a.col - col);
+  }
+
+  /** Is (row, col) inside the radar of a cruiser that isFriend(cruiser) accepts? */
+  function hasCruiserRadarCoverage(state, isFriend, row, col) {
+    return (state.units || []).some((unit) => isActiveCruiser(unit) && isFriend(unit) && distanceBetween(unit, row, col) <= CRUISER_RADAR);
+  }
+
+  /** Cruisers that would fire at an aircraft attacking from (row, col), with shots left this turn. */
+  function getInterceptingCruisers(state, aircraft, isEnemy) {
+    if (!aircraft || !aircraft.isAircraft) return [];
+    const turnKey = `${state.turn}:${state.activePlayer}`;
+    return (state.units || []).filter((unit) =>
+      isActiveCruiser(unit) &&
+      isEnemy(unit.owner, aircraft.owner) &&
+      distanceBetween(unit, aircraft.row, aircraft.col) <= CRUISER_RADAR &&
+      (unit.interceptTurnKey !== turnKey || (unit.interceptsUsed || 0) < CRUISER_INTERCEPTS_PER_TURN));
+  }
+
+  /**
+   * Fire every cruiser in range at the attacking aircraft. Changes state in place.
+   * consumeFlare(state, unit, damage) returns true when flares soak the hit.
+   * Returns the ids of attackers that were shot down before they could strike.
+   */
+  function interceptAircraft(state, attackers, isEnemy, consumeFlare, onShot, random = Math.random) {
+    const downed = new Set();
+    const turnKey = `${state.turn}:${state.activePlayer}`;
+    (attackers || []).forEach((aircraft) => {
+      getInterceptingCruisers(state, aircraft, isEnemy).forEach((cruiser) => {
+        if (aircraft.hp <= 0) return;
+        if (cruiser.interceptTurnKey !== turnKey) {
+          cruiser.interceptTurnKey = turnKey;
+          cruiser.interceptsUsed = 0;
+        }
+        cruiser.interceptsUsed += 1;
+        if (onShot) onShot(cruiser, aircraft);
+        const who = `Player ${cruiser.owner} cruiser${cruiser.name ? ` ${formatShipName(cruiser)}` : ''}`;
+        const target = `Player ${aircraft.owner} ${aircraft.type}`;
+        if (random() >= CRUISER_INTERCEPT_HIT) {
+          state.log.push(`Intercept: ${who} fired at the incoming ${target} and missed.`);
+          return;
+        }
+        if (consumeFlare && consumeFlare(state, aircraft, 1)) {
+          state.log.push(`Intercept: ${who} locked on, but ${target} burned flares.`);
+          return;
+        }
+        aircraft.hp -= 1;
+        if (aircraft.hp <= 0) {
+          downed.add(aircraft.id);
+          cruiser.kills = (cruiser.kills || 0) + 1;
+          state.log.push(`Intercept: ${who} shot down ${target} before it could strike.`);
+        } else {
+          state.log.push(`Intercept: ${who} hit ${target} for 1 damage.`);
+        }
+      });
+    });
+    return downed;
+  }
+
   return {
+    hasCruiserRadarCoverage,
+    getInterceptingCruisers,
+    interceptAircraft,
+    CRUISER_RADAR,
+    CRUISER_INTERCEPTS_PER_TURN,
     getVeteranDiceBonus,
     SHIP_NAMES,
     formatShipName,

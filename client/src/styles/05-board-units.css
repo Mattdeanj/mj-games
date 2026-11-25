@@ -166,3 +166,8 @@
   }
 }
 
+
+.board-grid .unit-icon.unit-type-cruiser {
+  max-width: 70%;
+  max-height: 70%;
+}

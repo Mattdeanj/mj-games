@@ -325,7 +325,7 @@ function resolveAttackOnState(state, payload, options = {}) {
   const previousState = cloneGameState(state);
   const activePlayer = options.activePlayer ?? state.activePlayer;
   const showToastOnError = options.showToastOnError !== false;
-  const attackers = attackerIds
+  let attackers = attackerIds
     .map((attackerId) => nextState.units.find((candidate) => candidate.id === attackerId))
     .filter((unit) => Boolean(unit));
   const target = nextState.units.find((candidate) => candidate.id === payload.targetId);
@@ -385,6 +385,33 @@ function resolveAttackOnState(state, payload, options = {}) {
       );
       return nextState;
     }
+
+  // Air-defense cruisers fire at incoming aircraft before the strike lands.
+  const downedByIntercept = NavalExtras.interceptAircraft(
+    nextState,
+    attackers,
+    (a, b) => !areOwnersAllied(nextState, a, b),
+    consumeAircraftFlareIfNeeded,
+    (cruiser, aircraft) => queueProjectileAnimation(nextState, {
+      type: 'sm6',
+      attackerRow: cruiser.row,
+      attackerCol: cruiser.col,
+      targetRow: aircraft.row,
+      targetCol: aircraft.col,
+      attackerOwner: cruiser.owner,
+      targetOwner: aircraft.owner,
+      sequenceIndex: 0,
+      sequenceCount: 1,
+    }),
+  );
+  if (downedByIntercept.size > 0) {
+    removeDestroyedUnits(nextState);
+    attackers = attackers.filter((unit) => !downedByIntercept.has(unit.id));
+    if (attackers.length === 0) {
+      updateWinner(nextState);
+      return nextState;
+    }
+  }
 
   const primaryAttacker = attackers[0];
   let damageForTarget = 0;
@@ -1384,6 +1411,7 @@ function isShipyardShipCapacityUnitType(unitType) {
     unitType === 'battleship' ||
     unitType === 'swcc' ||
     unitType === 'destroyer' ||
+    unitType === 'cruiser' ||
     unitType === 'frigate' ||
     unitType === 'submarine' ||
     unitType === 'amphibious';

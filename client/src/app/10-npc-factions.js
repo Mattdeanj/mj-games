@@ -172,7 +172,10 @@ function canUnitCounterattackAgainst(defender, attacker, state = currentGameStat
     !!attackerRule?.stealthAdjacentOnly &&
     hasAlliedSeaGuardianCoverageAtTile(state, defender.owner, attacker.row, attacker.col);
 
-  if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone) {
+  // Aircraft on a cruiser's radar lose their immunity to return fire.
+  const attackerOnCruiserRadar = !!state && isAircraftUnderCruiserRadar(state, defender.owner, attacker);
+
+  if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone && !attackerOnCruiserRadar) {
     return false;
   }
 

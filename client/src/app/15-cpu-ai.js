@@ -141,6 +141,9 @@ function getCpuUnitValue(unit) {
     case 'frigate':
       value += 22;
       break;
+    case 'cruiser':
+      value += 30;
+      break;
     case 'amphibious':
       value += 30;
       break;
@@ -1314,6 +1317,16 @@ function evaluateBuildOption(state, action, difficulty) {
         }
       }
       break;
+    case 'cruiser': {
+      // Air defense: worth it against an enemy that flies, especially stealth aircraft.
+      // Count every enemy aircraft, docked ones too: they launch next turn.
+      const enemyAir = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.isAircraft).length;
+      const enemyStealthAir = (enemyCounts.stealth_bomber || 0) + (enemyCounts.f35 || 0);
+      score += 10 + Math.min(95, enemyAir * 6 + enemyStealthAir * 16) + (unitCounts.cruiser ? -25 * unitCounts.cruiser : 18);
+      // The first cruiser is the answer to enemy stealth aircraft: buy it before another destroyer.
+      if (enemyStealthAir >= 1 && !unitCounts.cruiser) score += 45;
+      break;
+    }
     case 'submarine':
       // Long-range hunters; best when the enemy is light on destroyers to find them.
       score += 30 + getCarrierCountForPlayer(state, enemy) * 12 + ((enemyCounts.destroyer || 0) <= 1 ? 14 : 0);

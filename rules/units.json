@@ -40,6 +40,16 @@
     "isEscort": true, "counterattackDice": 1,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
+  "cruiser": {
+    "hp": 3, "move": 3, "range": 3, "attackDice": 1, "antiAirDice": 2, "cost": 9,
+    "sealCapacity": 1,
+    "marineCapacity": 1,
+    "canAttackAir": true, "canAttackSub": false,
+    "counterattackDice": 1,
+    "radarRadius": 2,
+    "interceptsPerTurn": 2,
+    "isAircraft": false, "terrainAllowed": ["water"]
+  },
   "frigate": {
     "hp": 1, "move": 4, "range": 1, "attackDice": 1, "cost": 3,
     "sealCapacity": 1,

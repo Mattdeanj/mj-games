@@ -485,6 +485,7 @@ function isShipyardShipCapacityUnitType(unitType: string): boolean {
     unitType === 'battleship' ||
     unitType === 'swcc' ||
     unitType === 'destroyer' ||
+    unitType === 'cruiser' ||
     unitType === 'frigate' ||
     unitType === 'submarine' ||
     unitType === 'amphibious';
@@ -1106,7 +1107,7 @@ function getNormalizedFirstPlayer(
 }
 
 const SCENARIO_UNIT_TYPES = new Set<UnitType>([
-  'carrier', 'battleship', 'swcc', 'destroyer', 'frigate', 'submarine', 'amphibious',
+  'carrier', 'battleship', 'swcc', 'destroyer', 'cruiser', 'frigate', 'submarine', 'amphibious',
 ]);
 
 function sanitizeScenarioSetup(raw: unknown): ScenarioSetup | undefined {
@@ -2028,7 +2029,7 @@ function getBaseUnitAttackDice(unit: Unit, target?: Unit, state?: GameState): nu
     return Math.max(rule?.landAttackDice ?? 0, rule?.waterAttackDice ?? 0);
   }
 
-  let attackDice = rule?.attackDice ?? 0;
+  let attackDice = target?.isAircraft && rule?.antiAirDice ? rule.antiAirDice : rule?.attackDice ?? 0;
   if (grantsConvoyAttackBonus) {
     attackDice += 1;
   }

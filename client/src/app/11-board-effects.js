@@ -155,6 +155,7 @@ function getMoveEffectKindForUnit(unit) {
     unit.type === 'carrier' ||
     unit.type === 'battleship' ||
     unit.type === 'destroyer' ||
+    unit.type === 'cruiser' ||
     unit.type === 'frigate' ||
     unit.type === 'amphibious' ||
     unit.type === 'swcc' ||

@@ -203,6 +203,8 @@ function getShipBadgePrefix(unit) {
       return 'S';
     case 'frigate':
       return 'F';
+    case 'cruiser':
+      return 'CG';
     case 'battleship':
       return 'B';
     case 'swcc':

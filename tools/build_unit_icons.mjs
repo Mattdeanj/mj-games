@@ -280,6 +280,59 @@ function destroyer(base) {
     `<rect x="21" y="384" width="22" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
 }
 
+/** Ticonderoga-class Aegis cruiser: guns fore and aft, two missile blocks,
+ * twin deckhouses carrying the SPY-1 arrays, and a raised air-search radar. */
+function cruiser(base) {
+  const p = shipPalette(base);
+  const hull = 'M33,3 C42,22 47,62 48.5,116 L49,336 C49,364 47,384 43.5,396 L22.5,396 C19,384 17,364 17,336 L17.5,116 C19,62 24,22 33,3 Z';
+  const deck = 'M33,9 C40,26 45,64 46.5,116 L47,334 C47,362 45,380 42,391 L24,391 C21,380 19,362 19,334 L19.5,116 C21,64 26,26 33,9 Z';
+  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
+    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super) +
+    radial('dome', '#f4f7fa', '#9aa7b3', '.38', '.32');
+  const gun = (y, flip) => flip
+    ? `<rect x="32" y="${y + 6}" width="2" height="22" rx=".8" fill="${p.superDark}"/>` +
+      `<polygon points="29,${y - 9} 37,${y - 9} 39,${y - 3} 38,${y + 6} 28,${y + 6} 27,${y - 3}" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>`
+    : `<rect x="32" y="${y - 26}" width="2" height="22" rx=".8" fill="${p.superDark}"/>` +
+      `<polygon points="28,${y - 6} 38,${y - 6} 39,${y + 3} 37,${y + 9} 29,${y + 9} 27,${y + 3}" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>`;
+  return svg(66, 400, defs,
+    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.1"/>` +
+    `<path d="${deck}" fill="url(#deck)"/>` +
+    `<path d="M25,52 L33,43 L41,52" fill="none" stroke="${p.superLight}" stroke-width="1"/>` +
+    gun(72, false) +
+    // forward 61-cell VLS
+    vlsCells(24.6, 90, 5, 6, 2.8, 0.8, p.superDark, p.hullDark) +
+    // forward deckhouse with bridge and two SPY-1 faces
+    `<polygon points="21,126 45,126 47,136 47,186 19,186 19,136" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
+    `<rect x="22" y="130" width="22" height="3.6" rx="1" fill="#16222e"/>` +
+    octagon(20.8, 146, 5, '#2e3b48') + octagon(45.2, 146, 5, '#2e3b48') +
+    // raised air-search radar on the mast: the cruiser's tell
+    `<path d="M24,170 H42" stroke="${p.superDark}" stroke-width="1.4"/>` +
+    `<circle cx="33" cy="164" r="10.5" fill="url(#dome)" stroke="${p.superDark}" stroke-width="1"/>` +
+    `<path d="M24.5,164 H41.5 M33,155.5 V172.5" stroke="${p.superDark}" stroke-width=".7" opacity=".7"/>` +
+    // two funnels
+    `<rect x="25.5" y="194" width="15" height="18" rx="3.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<circle cx="29.5" cy="200" r="2" fill="#0b0d10"/><circle cx="36.5" cy="200" r="2" fill="#0b0d10"/><circle cx="33" cy="206" r="1.8" fill="#0b0d10"/>` +
+    `<rect x="25.5" y="220" width="15" height="18" rx="3.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<circle cx="29.5" cy="226" r="2" fill="#0b0d10"/><circle cx="36.5" cy="226" r="2" fill="#0b0d10"/><circle cx="33" cy="232" r="1.8" fill="#0b0d10"/>` +
+    // boats and Harpoon canisters
+    `<rect x="18" y="198" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
+    `<rect x="44" y="198" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
+    `<g fill="${p.superDark}" stroke="${p.hullDark}" stroke-width=".4"><rect x="19" y="244" width="10" height="2.2" transform="rotate(-22 24 245)"/><rect x="19" y="248.5" width="10" height="2.2" transform="rotate(-22 24 249.5)"/>` +
+    `<rect x="37" y="244" width="10" height="2.2" transform="rotate(22 42 245)"/><rect x="37" y="248.5" width="10" height="2.2" transform="rotate(22 42 249.5)"/></g>` +
+    // aft deckhouse with the other two SPY-1 faces
+    `<rect x="21" y="258" width="24" height="24" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    octagon(21.6, 270, 4.6, '#2e3b48') + octagon(44.4, 270, 4.6, '#2e3b48') +
+    `<circle cx="33" cy="266" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
+    // aft 61-cell VLS
+    vlsCells(24.6, 288, 5, 6, 2.8, 0.8, p.superDark, p.hullDark) +
+    // hangar and flight deck, aft gun on the fantail
+    `<rect x="22" y="314" width="22" height="20" rx="1.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
+    `<rect x="21" y="336" width="24" height="30" rx="1.5" fill="${p.deckLight}" opacity=".6"/>` +
+    helipad(33, 351, 13, p) +
+    gun(376, true) +
+    `<rect x="22" y="388" width="22" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
+}
+
 /** Constellation-class guided-missile frigate. */
 function frigate(base) {
   const p = shipPalette(base);
@@ -809,6 +862,7 @@ function tomahawk() {
 const PER_TEAM = {
   carrier: ship(1.18, carrier),
   destroyer: ship(1.45, destroyer),
+  cruiser: ship(1.5, cruiser),
   frigate: ship(1.45, frigate),
   battleship: ship(1.42, battleship),
   submarine: ship(1.2, submarine),

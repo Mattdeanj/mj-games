@@ -5,6 +5,7 @@ export type UnitType =
   | 'swcc'
   | 'destroyer'
   | 'frigate'
+  | 'cruiser'
   | 'submarine'
   | 'amphibious'
   | 'marine'
@@ -64,6 +65,9 @@ export interface Unit {
   carryingFlagOwner?: 1 | 2 | 'engineer';
   carryingSealTeamId?: string;
   torpedoLoaded?: boolean;
+  /** Air-defense cruiser: which turn its interception count belongs to, and shots used. */
+  interceptTurnKey?: string;
+  interceptsUsed?: number;
   tomahawkLoaded?: boolean;
   tomahawkCharges?: number;
   mineLoaded?: boolean;
@@ -212,6 +216,10 @@ export interface UnitRule {
   immuneToCounterattack?: boolean;
   grantsRangeAura?: number;
   grantsCounterattackHitChance?: number;
+  /** Dice rolled against aircraft instead of attackDice. */
+  antiAirDice?: number;
+  radarRadius?: number;
+  interceptsPerTurn?: number;
   revealRadius?: number;
 }
 

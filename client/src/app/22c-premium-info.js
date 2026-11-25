@@ -298,7 +298,7 @@ function decorateModePicker() {
 
 function renderUnitGuide(filter = 'all') {
   const rules = currentUnitRules || {};
-  const order = ['carrier', 'battleship', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
+  const order = ['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
   const kindOf = (type) => {
     const rule = rules[type] || {};
     if (rule.isStructure || ['dock', 'tower'].includes(type)) return 'structures';
@@ -312,7 +312,7 @@ function renderUnitGuide(filter = 'all') {
   const chips = ['all', 'ships', 'aircraft', 'troops', 'structures'].map((kind) => `<button type="button" data-unit-filter="${kind}" class="${kind === filter ? 'active' : ''}">${kind[0].toUpperCase()}${kind.slice(1)}</button>`).join('');
   const cards = visible.map((type) => {
     const rule = rules[type];
-    const attack = type === 'amphibious' ? (rule.landAttackDice || 0) : (rule.attackDice || 0);
+    const attack = type === 'amphibious' ? (rule.landAttackDice || 0) : Math.max(rule.attackDice || 0, rule.antiAirDice || 0);
     const range = type === 'amphibious' ? (rule.landAttackRange || 0) : (rule.range || 0);
     const special = (getUnitSpecialRuleTextSafe(type, rule).match(/^[^.]*\./) || [''])[0];
     return `<article class="pm-unit-card">

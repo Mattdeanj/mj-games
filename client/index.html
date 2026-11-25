@@ -4815,6 +4815,11 @@
         }
       }
 
+
+      .board-grid .unit-icon.unit-type-cruiser {
+        max-width: 70%;
+        max-height: 70%;
+      }
       /* ---------- Phone layout ---------- */
       @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         .brand p {
@@ -10253,6 +10258,7 @@
         battleship: 'Trump-class Battleship',
         swcc: 'SWCC Crew',
         destroyer: 'Destroyer',
+        cruiser: 'Air-Defense Cruiser',
         frigate: 'Frigate',
         submarine: 'Submarine',
         amphibious: 'Amphibious Assault Ship',
@@ -10278,6 +10284,7 @@
         battleship: 'BB',
         swcc: 'SW',
         destroyer: 'DD',
+        cruiser: 'CG',
         frigate: 'FF',
         submarine: 'SS',
         amphibious: 'AP',
@@ -10320,7 +10327,7 @@
       // one folder per fleet colour so players 3 and 4 get their own artwork.
       const ICON_TEAM_FOLDERS = { 1: 'black', 2: 'grey', 3: 'green', 4: 'red' };
       const TEAM_ICON_TYPES = [
-        'carrier', 'destroyer', 'frigate', 'battleship', 'submarine', 'amphibious', 'swcc',
+        'carrier', 'destroyer', 'cruiser', 'frigate', 'battleship', 'submarine', 'amphibious', 'swcc',
         'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber',
         'marine', 'marine_raider', 'seal', 'dock', 'tower', 'mine',
       ];
@@ -10420,7 +10427,7 @@
       function createUnitIcon(options) {
         const { type, owner, size = 'normal', alt = '' } = options;
         const iconPath = getUnitIconPath(type, owner);
-        const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'frigate', 'amphibious', 'battleship']);
+        const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'cruiser', 'frigate', 'amphibious', 'battleship']);
         const aircraftSizingTypes = new Set(['plane', 'drone', 'f35', 'helicopter', 'stealth_bomber']);
 
         if (!iconPath) {
@@ -11226,8 +11233,24 @@
           return true;
         }
 
+        // Air-defense cruiser radar sees aircraft within 2 squares, stealth included.
+        if (isAircraftUnderCruiserRadar(state, viewerPlayers, unit)) {
+          return true;
+        }
+
         const revealed = getFogRevealTileKeysForPlayers(state, viewerPlayers);
         return revealed.has(getTileKey(unit.row, unit.col));
+      }
+
+      function isAircraftUnderCruiserRadar(state, ownerOrPlayers, unit) {
+        if (!state || !unit?.isAircraft) return false;
+        const viewerPlayers = Array.isArray(ownerOrPlayers) ? ownerOrPlayers : getTeamMembersForOwner(state, ownerOrPlayers);
+        return NavalExtras.hasCruiserRadarCoverage(
+          state,
+          (cruiser) => viewerPlayers.some((player) => areOwnersAllied(state, player, cruiser.owner)),
+          unit.row,
+          unit.col,
+        );
       }
 
       function isUnitVisibleToOwner(state, owner, unit) {
@@ -13029,6 +13052,7 @@
         return type === 'carrier' ||
           type === 'battleship' ||
           type === 'destroyer' ||
+          type === 'cruiser' ||
           type === 'frigate' ||
           type === 'submarine' ||
           type === 'amphibious' ||
@@ -17228,7 +17252,8 @@
           return Math.max(rule?.landAttackDice || 0, rule?.waterAttackDice || 0);
         }
 
-        let attackDice = rule?.attackDice || 0;
+        // Air-defense cruiser: more dice against aircraft.
+        let attackDice = target?.isAircraft && rule?.antiAirDice ? rule.antiAirDice : rule?.attackDice || 0;
         if ((unit.convoyAttackBonus || hasAdmiralAttackAura(state, unit)) && isNavalShipType(unit)) {
           attackDice += 1;
         }
@@ -17311,8 +17336,9 @@
         }
 
         const ignoreStealthRestriction =
-          droneCoverage &&
-          ((target.type !== 'submarine') || !target.submerged);
+          (droneCoverage &&
+          ((target.type !== 'submarine') || !target.submerged)) ||
+          isAircraftUnderCruiserRadar(state, attacker.owner, target);
 
         if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction) {
           if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
@@ -17653,7 +17679,10 @@
           !!attackerRule?.stealthAdjacentOnly &&
           hasAlliedSeaGuardianCoverageAtTile(state, defender.owner, attacker.row, attacker.col);
 
-        if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone) {
+        // Aircraft on a cruiser's radar lose their immunity to return fire.
+        const attackerOnCruiserRadar = !!state && isAircraftUnderCruiserRadar(state, defender.owner, attacker);
+
+        if ((attackerRule?.immuneToCounterattack || attackerRule?.stealthAdjacentOnly) && !attackerStealthStrippedByDrone && !attackerOnCruiserRadar) {
           return false;
         }
 
@@ -18815,6 +18844,7 @@
           unit.type === 'carrier' ||
           unit.type === 'battleship' ||
           unit.type === 'destroyer' ||
+          unit.type === 'cruiser' ||
           unit.type === 'frigate' ||
           unit.type === 'amphibious' ||
           unit.type === 'swcc' ||
@@ -23752,7 +23782,7 @@
         const previousState = cloneGameState(state);
         const activePlayer = options.activePlayer ?? state.activePlayer;
         const showToastOnError = options.showToastOnError !== false;
-        const attackers = attackerIds
+        let attackers = attackerIds
           .map((attackerId) => nextState.units.find((candidate) => candidate.id === attackerId))
           .filter((unit) => Boolean(unit));
         const target = nextState.units.find((candidate) => candidate.id === payload.targetId);
@@ -23812,6 +23842,33 @@
             );
             return nextState;
           }
+
+        // Air-defense cruisers fire at incoming aircraft before the strike lands.
+        const downedByIntercept = NavalExtras.interceptAircraft(
+          nextState,
+          attackers,
+          (a, b) => !areOwnersAllied(nextState, a, b),
+          consumeAircraftFlareIfNeeded,
+          (cruiser, aircraft) => queueProjectileAnimation(nextState, {
+            type: 'sm6',
+            attackerRow: cruiser.row,
+            attackerCol: cruiser.col,
+            targetRow: aircraft.row,
+            targetCol: aircraft.col,
+            attackerOwner: cruiser.owner,
+            targetOwner: aircraft.owner,
+            sequenceIndex: 0,
+            sequenceCount: 1,
+          }),
+        );
+        if (downedByIntercept.size > 0) {
+          removeDestroyedUnits(nextState);
+          attackers = attackers.filter((unit) => !downedByIntercept.has(unit.id));
+          if (attackers.length === 0) {
+            updateWinner(nextState);
+            return nextState;
+          }
+        }
 
         const primaryAttacker = attackers[0];
         let damageForTarget = 0;
@@ -24811,6 +24868,7 @@
           unitType === 'battleship' ||
           unitType === 'swcc' ||
           unitType === 'destroyer' ||
+          unitType === 'cruiser' ||
           unitType === 'frigate' ||
           unitType === 'submarine' ||
           unitType === 'amphibious';
@@ -25725,6 +25783,9 @@
             break;
           case 'frigate':
             value += 22;
+            break;
+          case 'cruiser':
+            value += 30;
             break;
           case 'amphibious':
             value += 30;
@@ -26899,6 +26960,16 @@
               }
             }
             break;
+          case 'cruiser': {
+            // Air defense: worth it against an enemy that flies, especially stealth aircraft.
+            // Count every enemy aircraft, docked ones too: they launch next turn.
+            const enemyAir = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.isAircraft).length;
+            const enemyStealthAir = (enemyCounts.stealth_bomber || 0) + (enemyCounts.f35 || 0);
+            score += 10 + Math.min(95, enemyAir * 6 + enemyStealthAir * 16) + (unitCounts.cruiser ? -25 * unitCounts.cruiser : 18);
+            // The first cruiser is the answer to enemy stealth aircraft: buy it before another destroyer.
+            if (enemyStealthAir >= 1 && !unitCounts.cruiser) score += 45;
+            break;
+          }
           case 'submarine':
             // Long-range hunters; best when the enemy is light on destroyers to find them.
             score += 30 + getCarrierCountForPlayer(state, enemy) * 12 + ((enemyCounts.destroyer || 0) <= 1 ? 14 : 0);
@@ -28786,6 +28857,16 @@
         if (action.type !== 'build_unit' || action.worldDrop) return 0;
         const player = state.activePlayer;
         let adjustment = 0;
+        // Enemy stealth aircraft and no cruiser yet: save up for one rather than
+        // spending the money on something else each turn.
+        const cruiserCost = currentUnitRules?.cruiser?.cost;
+        if (cruiserCost && action.unitType !== 'cruiser' && action.unitType !== 'marine') {
+          const enemyStealthAir = state.units.filter((unit) =>
+            isCpuEnemyOwner(state, unit.owner, player) && (unit.type === 'stealth_bomber' || unit.type === 'f35')).length;
+          const hasCruiser = state.units.some((unit) => unit.owner === player && unit.type === 'cruiser');
+          const bank = state.players?.[player]?.bank || 0;
+          if (enemyStealthAir >= 1 && !hasCruiser && bank < cruiserCost) adjustment -= 250;
+        }
         const waitingForDock = state.islands.some((island) => island.owner === player && !island.hasDock && island.value >= 2);
         if (waitingForDock && !canCpuBuildDockNow(state, player)) adjustment += 240;
         // Firepower per cost: helicopters (2 dice for 4) and submarines (2 dice at range 5 for 6)
@@ -29625,6 +29706,8 @@
             return 'S';
           case 'frigate':
             return 'F';
+          case 'cruiser':
+            return 'CG';
           case 'battleship':
             return 'B';
           case 'swcc':
@@ -32140,6 +32223,10 @@
           return `${rule.attackDice ?? 0}*`;
         }
 
+        if (rule.antiAirDice) {
+          return `${rule.attackDice ?? 0} / Air ${rule.antiAirDice}`;
+        }
+
         return `${rule.attackDice ?? 0}`;
       }
 
@@ -32181,6 +32268,12 @@
         if (unitType === 'destroyer') {
           specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming damage first for friendly units on its tile.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
+        }
+
+        if (unitType === 'cruiser') {
+          specialRules.push('Radar sees enemy aircraft within 2 squares, stealth aircraft included: your side can target them from range, and they take return fire like any other unit.');
+          specialRules.push('Before an enemy aircraft strikes from within 2 squares, the cruiser fires at it first (50% to hit), up to 2 times per enemy turn. A plane shot down never delivers its strike.');
+          specialRules.push('Rolls 2 dice against aircraft and 1 against ships, cannot attack submarines, and carries 1 Marine Squad and 1 SEAL Team.');
         }
 
         if (unitType === 'frigate') {
@@ -32620,7 +32713,7 @@
         const unitGroups = [
           {
             title: 'Ships',
-            units: ['destroyer', 'frigate', 'swcc', 'amphibious', 'carrier', 'submarine', 'battleship'],
+            units: ['destroyer', 'cruiser', 'frigate', 'swcc', 'amphibious', 'carrier', 'submarine', 'battleship'],
           },
           {
             title: 'Aircraft',
@@ -35312,7 +35405,7 @@
 
       function renderUnitGuide(filter = 'all') {
         const rules = currentUnitRules || {};
-        const order = ['carrier', 'battleship', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
+        const order = ['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
         const kindOf = (type) => {
           const rule = rules[type] || {};
           if (rule.isStructure || ['dock', 'tower'].includes(type)) return 'structures';
@@ -35326,7 +35419,7 @@
         const chips = ['all', 'ships', 'aircraft', 'troops', 'structures'].map((kind) => `<button type="button" data-unit-filter="${kind}" class="${kind === filter ? 'active' : ''}">${kind[0].toUpperCase()}${kind.slice(1)}</button>`).join('');
         const cards = visible.map((type) => {
           const rule = rules[type];
-          const attack = type === 'amphibious' ? (rule.landAttackDice || 0) : (rule.attackDice || 0);
+          const attack = type === 'amphibious' ? (rule.landAttackDice || 0) : Math.max(rule.attackDice || 0, rule.antiAirDice || 0);
           const range = type === 'amphibious' ? (rule.landAttackRange || 0) : (rule.range || 0);
           const special = (getUnitSpecialRuleTextSafe(type, rule).match(/^[^.]*\./) || [''])[0];
           return `<article class="pm-unit-card">

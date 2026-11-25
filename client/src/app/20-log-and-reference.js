@@ -52,6 +52,10 @@ function formatUnitAttack(unitType, rule) {
     return `${rule.attackDice ?? 0}*`;
   }
 
+  if (rule.antiAirDice) {
+    return `${rule.attackDice ?? 0} / Air ${rule.antiAirDice}`;
+  }
+
   return `${rule.attackDice ?? 0}`;
 }
 
@@ -93,6 +97,12 @@ function getUnitSpecialRuleText(unitType, rule) {
   if (unitType === 'destroyer') {
     specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming damage first for friendly units on its tile.');
     specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
+  }
+
+  if (unitType === 'cruiser') {
+    specialRules.push('Radar sees enemy aircraft within 2 squares, stealth aircraft included: your side can target them from range, and they take return fire like any other unit.');
+    specialRules.push('Before an enemy aircraft strikes from within 2 squares, the cruiser fires at it first (50% to hit), up to 2 times per enemy turn. A plane shot down never delivers its strike.');
+    specialRules.push('Rolls 2 dice against aircraft and 1 against ships, cannot attack submarines, and carries 1 Marine Squad and 1 SEAL Team.');
   }
 
   if (unitType === 'frigate') {
@@ -532,7 +542,7 @@ function renderUnitReference() {
   const unitGroups = [
     {
       title: 'Ships',
-      units: ['destroyer', 'frigate', 'swcc', 'amphibious', 'carrier', 'submarine', 'battleship'],
+      units: ['destroyer', 'cruiser', 'frigate', 'swcc', 'amphibious', 'carrier', 'submarine', 'battleship'],
     },
     {
       title: 'Aircraft',

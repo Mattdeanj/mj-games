@@ -24,6 +24,7 @@ const UNIT_LABELS = {
   battleship: 'Trump-class Battleship',
   swcc: 'SWCC Crew',
   destroyer: 'Destroyer',
+  cruiser: 'Air-Defense Cruiser',
   frigate: 'Frigate',
   submarine: 'Submarine',
   amphibious: 'Amphibious Assault Ship',
@@ -49,6 +50,7 @@ const UNIT_ABBREVIATIONS = {
   battleship: 'BB',
   swcc: 'SW',
   destroyer: 'DD',
+  cruiser: 'CG',
   frigate: 'FF',
   submarine: 'SS',
   amphibious: 'AP',
@@ -91,7 +93,7 @@ const TEAM_CLASSES = {
 // one folder per fleet colour so players 3 and 4 get their own artwork.
 const ICON_TEAM_FOLDERS = { 1: 'black', 2: 'grey', 3: 'green', 4: 'red' };
 const TEAM_ICON_TYPES = [
-  'carrier', 'destroyer', 'frigate', 'battleship', 'submarine', 'amphibious', 'swcc',
+  'carrier', 'destroyer', 'cruiser', 'frigate', 'battleship', 'submarine', 'amphibious', 'swcc',
   'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber',
   'marine', 'marine_raider', 'seal', 'dock', 'tower', 'mine',
 ];
@@ -191,7 +193,7 @@ function getUnitIconPath(type, owner) {
 function createUnitIcon(options) {
   const { type, owner, size = 'normal', alt = '' } = options;
   const iconPath = getUnitIconPath(type, owner);
-  const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'frigate', 'amphibious', 'battleship']);
+  const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'cruiser', 'frigate', 'amphibious', 'battleship']);
   const aircraftSizingTypes = new Set(['plane', 'drone', 'f35', 'helicopter', 'stealth_bomber']);
 
   if (!iconPath) {
