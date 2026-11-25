@@ -194,11 +194,15 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     const normalY = deltaX / pathLength;
     const startLeft = startCenter.left + (normalX * lateralOffset);
     const startTop = startCenter.top + (normalY * lateralOffset);
-    const missOffset = projectile.missed
+    const missOffset = projectile.missed && !projectile.intercepted
       ? (sequenceIndex % 2 === 0 ? 30 : -30)
       : 0;
-    const endLeft = endCenter.left + (normalX * (lateralOffset + missOffset));
-    const endTop = endCenter.top + (normalY * (lateralOffset + missOffset));
+    // Intercepted missiles die short of the target, where the defender's shot meets them.
+    const interceptFraction = projectile.intercepted ? 0.68 - (sequenceIndex % 3) * 0.06 : 1;
+    const aimLeft = endCenter.left + (normalX * (lateralOffset + missOffset));
+    const aimTop = endCenter.top + (normalY * (lateralOffset + missOffset));
+    const endLeft = startLeft + (aimLeft - startLeft) * interceptFraction;
+    const endTop = startTop + (aimTop - startTop) * interceptFraction;
     const travelDistance = Math.abs(projectile.attackerRow - projectile.targetRow) + Math.abs(projectile.attackerCol - projectile.targetCol);
     const duration = projectile.type === 'torpedo'
       ? Math.max(900, travelDistance * 380)
@@ -214,7 +218,8 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
       : projectile.type === 'sm6' && cinematic
         ? sequenceIndex * 130
         : Math.min(180, sequenceIndex * 70));
-    longestDuration = Math.max(longestDuration, duration + delay);
+    const flightDuration = Math.round(duration * (projectile.intercepted ? Math.max(0.55, interceptFraction) : 1));
+    longestDuration = Math.max(longestDuration, flightDuration + delay + (projectile.intercepted ? 500 : 0));
 
     const sprite = createProjectileSprite(projectile.type, angleDegrees);
     layer.append(sprite);
@@ -232,7 +237,7 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
       ];
     sprite.style.opacity = '0';
     const animation = sprite.animate(keyframes, {
-      duration,
+      duration: flightDuration,
       delay,
       easing: isMissile ? 'cubic-bezier(0.45, 0, 0.7, 1)' : projectile.type === 'torpedo' ? 'cubic-bezier(0.3, 0, 0.6, 1)' : 'linear',
       fill: 'both',
@@ -257,7 +262,7 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
             { transform: 'translate(-2px, 0)', offset: 0.6 },
             { transform: 'translate(0, 0)', filter: 'none' },
           ],
-          { duration: 420, delay: delay + duration - 20, easing: 'ease-out' },
+          { duration: 420, delay: delay + flightDuration - 20, easing: 'ease-out' },
         );
       }
     }
@@ -269,14 +274,39 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     }
     if (SPECIAL_PROJECTILES.has(projectile.type)) {
       spawnSpecialWeaponLaunch(projectile, startCenter, angleDegrees, delay);
-      spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + duration - 20);
-      if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, duration);
+      if (!projectile.intercepted) spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + flightDuration - 20);
+      if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, flightDuration);
     }
-    if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
+    if (projectile.intercepted) {
+      // The defending ship fires an interceptor that meets the missile mid-air.
+      const interceptor = createProjectileSprite('sm6', angleDegrees + 180);
+      interceptor.classList.add('projectile-interceptor');
+      layer.append(interceptor);
+      activeAnimations += 1;
+      const interceptorFlight = Math.min(flightDuration - 60, Math.max(320, flightDuration * 0.45));
+      const interceptorDelay = delay + flightDuration - interceptorFlight;
+      const interceptorStart = { left: endCenter.left, top: endCenter.top };
+      const interceptorRun = interceptor.animate(
+        buildMissileArcKeyframes(interceptorStart.left, interceptorStart.top, endLeft, endTop, Math.min(26, 8 + pathLength * 0.06)),
+        { duration: interceptorFlight, delay: interceptorDelay, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)', fill: 'both' },
+      );
+      interceptor.style.opacity = '0';
+      interceptor.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: interceptorDelay, fill: 'forwards' });
+      spawnBoardFx('fx-muzzle fx-interceptor-launch', interceptorStart.left, interceptorStart.top, interceptorDelay, angleDegrees + 180, 700);
+      startProjectileTrail(interceptor, 'agm', interceptorDelay, interceptorFlight);
+      spawnInterceptBlast({ left: endLeft, top: endTop }, delay + flightDuration - 10);
+      const finishInterceptor = () => {
+        interceptor.remove();
+        activeAnimations -= 1;
+        if (activeAnimations <= 0) cleanup();
+      };
+      interceptorRun.addEventListener('finish', finishInterceptor, { once: true });
+      interceptorRun.addEventListener('cancel', finishInterceptor, { once: true });
+    } else if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
       const impactClass = projectile.missed
         ? 'fx-splash'
         : projectile.type === 'bullets' ? 'fx-impact-small' : 'fx-impact';
-      spawnBoardFx(impactClass, endLeft, endTop, delay + duration - 20, angleDegrees, 1200);
+      spawnBoardFx(impactClass, endLeft, endTop, delay + flightDuration - 20, angleDegrees, 1200);
     }
 
     const finish = () => {
@@ -320,3 +350,23 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
   projectileImpactTimers.add(impactTimer);
 }
 
+
+/** A grand mid-air explosion where an interceptor kills an incoming missile. */
+function spawnInterceptBlast(point, delay) {
+  if (prefersReducedMotion()) {
+    spawnBoardFx('fx-impact', point.left, point.top, delay, 0, 900);
+    return;
+  }
+  const size = currentBoardTileSize || 64;
+  window.setTimeout(() => {
+    if (!boardGrid) return;
+    spawnFx('fx-intercept-flash', point.left, point.top, { life: 700 });
+    spawnFx('fx-big-blast', point.left, point.top, { life: 1300 });
+    spawnFx('fx-ram-shock', point.left, point.top, { life: 900 });
+    spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { delay: 120, life: 1000 });
+    spawnSparkBurst(point, 18, size * 1.1, 900);
+    spawnSmokePlume(point, 4, { spread: 0.3, delay: 200, life: 2400 });
+    shakeBoard(0.6);
+    if (navigator.vibrate) navigator.vibrate([20, 20, 40]);
+  }, Math.max(0, delay));
+}

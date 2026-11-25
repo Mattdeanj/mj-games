@@ -274,6 +274,19 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
   return state;
 }
 
+/** Missiles (not gun rounds or torpedoes) can be shot down by a ship's defences. */
+function isInterceptableProjectile(projectile) {
+  return projectile.type === 'sm6' || projectile.type === 'agm' || projectile.type === 'tomahawk';
+}
+
+/** Submarines carry no air defence, so only surface ships intercept. */
+function tileHasDefendingSurfaceShip(state, row, col, owner) {
+  return Boolean(state?.units?.some((unit) =>
+    unit.row === row && unit.col === col && unit.hp > 0 &&
+    (owner === undefined || unit.owner === owner) &&
+    NavalExtras.hasShipRadar(unit) && !unit.dockedOnCarrierId && !unit.transportedByUnitId));
+}
+
 function applyGameState(state, playerNames, options = {}) {
   // Ships spawned outside the normal action path (waves, turn start) get named here too.
   if (state && isLocalMode()) NavalExtras.assignShipNames(state);
@@ -349,6 +362,21 @@ function applyGameState(state, playerNames, options = {}) {
       .forEach((projectile) => {
         projectile.missed = true;
       });
+  });
+  // A missile that misses a surface ship was shot down by its defences:
+  // show an interceptor and a mid-air blast instead of a splash.
+  const defenceState = previousState || normalizedState;
+  projectileAnimations.forEach((projectile) => {
+    if (projectile.missed && isInterceptableProjectile(projectile) &&
+      tileHasDefendingSurfaceShip(defenceState, projectile.targetRow, projectile.targetCol, projectile.targetOwner)) {
+      projectile.intercepted = true;
+    }
+  });
+  missedDiceByTile.forEach((missedDice, tileKey) => {
+    const intercepted = projectileAnimations.filter((projectile) => projectile.intercepted && `${projectile.targetRow},${projectile.targetCol}` === tileKey).length;
+    if (intercepted >= missedDice && hitEffectsByTile.get(tileKey) === 'miss') {
+      hitEffectsByTile.delete(tileKey);
+    }
   });
   const hitEffectTileKeys = options.forcedHitEffects || Array.from(hitEffectsByTile.entries()).map(
     ([tileKey, effectType]) => ({

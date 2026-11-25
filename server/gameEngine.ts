@@ -3564,6 +3564,12 @@ export function resolveAttack(
         }
         nextState.log.push(`Attack roll ${rollNumber}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
       }
+      // Missiles that miss a surface ship were shot down by its defences.
+      const misses = dice - hits;
+      if (misses > 0 && navalExtras.hasShipRadar(target) && !target.dockedOnCarrierId &&
+        (attacker.isAircraft || (isNavalShipType(attacker) && getAttackRange(attacker, target, nextState) > 1))) {
+        nextState.log.push(`Defensive fire: the ${target.type} intercepted ${misses} incoming missile${misses === 1 ? '' : 's'}.`);
+      }
       if (hits === 0) continue;
 
       const tileBefore = new Map(

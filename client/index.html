@@ -7906,6 +7906,27 @@
         text-transform: uppercase;
         opacity: 0.75;
       }
+
+      /* ================= Missile intercepts ================= */
+      .projectile-interceptor .projectile-icon {
+        filter: drop-shadow(0 0 4px rgba(140, 220, 255, 0.95)) hue-rotate(160deg) saturate(1.6);
+        transform: scale(0.8);
+      }
+
+      .fx-intercept-flash::before {
+        width: calc(var(--tile-size, 64px) * 2.2);
+        height: calc(var(--tile-size, 64px) * 2.2);
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 246, 214, 0.7) 18%, rgba(255, 190, 90, 0.25) 40%, rgba(255, 160, 60, 0) 62%);
+        mix-blend-mode: screen;
+        animation: nw-intercept-flash 0.55s ease-out both;
+      }
+
+      @keyframes nw-intercept-flash {
+        0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+        35% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
+      }
+
       /* ================================================================
        * Command console: the selected unit's special orders, styled as a
        * tactical fire-control panel (gunmetal, amber readouts, corner brackets).
@@ -14326,6 +14347,19 @@
         return state;
       }
 
+      /** Missiles (not gun rounds or torpedoes) can be shot down by a ship's defences. */
+      function isInterceptableProjectile(projectile) {
+        return projectile.type === 'sm6' || projectile.type === 'agm' || projectile.type === 'tomahawk';
+      }
+
+      /** Submarines carry no air defence, so only surface ships intercept. */
+      function tileHasDefendingSurfaceShip(state, row, col, owner) {
+        return Boolean(state?.units?.some((unit) =>
+          unit.row === row && unit.col === col && unit.hp > 0 &&
+          (owner === undefined || unit.owner === owner) &&
+          NavalExtras.hasShipRadar(unit) && !unit.dockedOnCarrierId && !unit.transportedByUnitId));
+      }
+
       function applyGameState(state, playerNames, options = {}) {
         // Ships spawned outside the normal action path (waves, turn start) get named here too.
         if (state && isLocalMode()) NavalExtras.assignShipNames(state);
@@ -14401,6 +14435,21 @@
             .forEach((projectile) => {
               projectile.missed = true;
             });
+        });
+        // A missile that misses a surface ship was shot down by its defences:
+        // show an interceptor and a mid-air blast instead of a splash.
+        const defenceState = previousState || normalizedState;
+        projectileAnimations.forEach((projectile) => {
+          if (projectile.missed && isInterceptableProjectile(projectile) &&
+            tileHasDefendingSurfaceShip(defenceState, projectile.targetRow, projectile.targetCol, projectile.targetOwner)) {
+            projectile.intercepted = true;
+          }
+        });
+        missedDiceByTile.forEach((missedDice, tileKey) => {
+          const intercepted = projectileAnimations.filter((projectile) => projectile.intercepted && `${projectile.targetRow},${projectile.targetCol}` === tileKey).length;
+          if (intercepted >= missedDice && hitEffectsByTile.get(tileKey) === 'miss') {
+            hitEffectsByTile.delete(tileKey);
+          }
         });
         const hitEffectTileKeys = options.forcedHitEffects || Array.from(hitEffectsByTile.entries()).map(
           ([tileKey, effectType]) => ({
@@ -23870,11 +23919,15 @@
           const normalY = deltaX / pathLength;
           const startLeft = startCenter.left + (normalX * lateralOffset);
           const startTop = startCenter.top + (normalY * lateralOffset);
-          const missOffset = projectile.missed
+          const missOffset = projectile.missed && !projectile.intercepted
             ? (sequenceIndex % 2 === 0 ? 30 : -30)
             : 0;
-          const endLeft = endCenter.left + (normalX * (lateralOffset + missOffset));
-          const endTop = endCenter.top + (normalY * (lateralOffset + missOffset));
+          // Intercepted missiles die short of the target, where the defender's shot meets them.
+          const interceptFraction = projectile.intercepted ? 0.68 - (sequenceIndex % 3) * 0.06 : 1;
+          const aimLeft = endCenter.left + (normalX * (lateralOffset + missOffset));
+          const aimTop = endCenter.top + (normalY * (lateralOffset + missOffset));
+          const endLeft = startLeft + (aimLeft - startLeft) * interceptFraction;
+          const endTop = startTop + (aimTop - startTop) * interceptFraction;
           const travelDistance = Math.abs(projectile.attackerRow - projectile.targetRow) + Math.abs(projectile.attackerCol - projectile.targetCol);
           const duration = projectile.type === 'torpedo'
             ? Math.max(900, travelDistance * 380)
@@ -23890,7 +23943,8 @@
             : projectile.type === 'sm6' && cinematic
               ? sequenceIndex * 130
               : Math.min(180, sequenceIndex * 70));
-          longestDuration = Math.max(longestDuration, duration + delay);
+          const flightDuration = Math.round(duration * (projectile.intercepted ? Math.max(0.55, interceptFraction) : 1));
+          longestDuration = Math.max(longestDuration, flightDuration + delay + (projectile.intercepted ? 500 : 0));
 
           const sprite = createProjectileSprite(projectile.type, angleDegrees);
           layer.append(sprite);
@@ -23908,7 +23962,7 @@
             ];
           sprite.style.opacity = '0';
           const animation = sprite.animate(keyframes, {
-            duration,
+            duration: flightDuration,
             delay,
             easing: isMissile ? 'cubic-bezier(0.45, 0, 0.7, 1)' : projectile.type === 'torpedo' ? 'cubic-bezier(0.3, 0, 0.6, 1)' : 'linear',
             fill: 'both',
@@ -23933,7 +23987,7 @@
                   { transform: 'translate(-2px, 0)', offset: 0.6 },
                   { transform: 'translate(0, 0)', filter: 'none' },
                 ],
-                { duration: 420, delay: delay + duration - 20, easing: 'ease-out' },
+                { duration: 420, delay: delay + flightDuration - 20, easing: 'ease-out' },
               );
             }
           }
@@ -23945,14 +23999,39 @@
           }
           if (SPECIAL_PROJECTILES.has(projectile.type)) {
             spawnSpecialWeaponLaunch(projectile, startCenter, angleDegrees, delay);
-            spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + duration - 20);
-            if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, duration);
+            if (!projectile.intercepted) spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + flightDuration - 20);
+            if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, flightDuration);
           }
-          if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
+          if (projectile.intercepted) {
+            // The defending ship fires an interceptor that meets the missile mid-air.
+            const interceptor = createProjectileSprite('sm6', angleDegrees + 180);
+            interceptor.classList.add('projectile-interceptor');
+            layer.append(interceptor);
+            activeAnimations += 1;
+            const interceptorFlight = Math.min(flightDuration - 60, Math.max(320, flightDuration * 0.45));
+            const interceptorDelay = delay + flightDuration - interceptorFlight;
+            const interceptorStart = { left: endCenter.left, top: endCenter.top };
+            const interceptorRun = interceptor.animate(
+              buildMissileArcKeyframes(interceptorStart.left, interceptorStart.top, endLeft, endTop, Math.min(26, 8 + pathLength * 0.06)),
+              { duration: interceptorFlight, delay: interceptorDelay, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)', fill: 'both' },
+            );
+            interceptor.style.opacity = '0';
+            interceptor.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: interceptorDelay, fill: 'forwards' });
+            spawnBoardFx('fx-muzzle fx-interceptor-launch', interceptorStart.left, interceptorStart.top, interceptorDelay, angleDegrees + 180, 700);
+            startProjectileTrail(interceptor, 'agm', interceptorDelay, interceptorFlight);
+            spawnInterceptBlast({ left: endLeft, top: endTop }, delay + flightDuration - 10);
+            const finishInterceptor = () => {
+              interceptor.remove();
+              activeAnimations -= 1;
+              if (activeAnimations <= 0) cleanup();
+            };
+            interceptorRun.addEventListener('finish', finishInterceptor, { once: true });
+            interceptorRun.addEventListener('cancel', finishInterceptor, { once: true });
+          } else if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
             const impactClass = projectile.missed
               ? 'fx-splash'
               : projectile.type === 'bullets' ? 'fx-impact-small' : 'fx-impact';
-            spawnBoardFx(impactClass, endLeft, endTop, delay + duration - 20, angleDegrees, 1200);
+            spawnBoardFx(impactClass, endLeft, endTop, delay + flightDuration - 20, angleDegrees, 1200);
           }
 
           const finish = () => {
@@ -23996,6 +24075,26 @@
         projectileImpactTimers.add(impactTimer);
       }
 
+
+      /** A grand mid-air explosion where an interceptor kills an incoming missile. */
+      function spawnInterceptBlast(point, delay) {
+        if (prefersReducedMotion()) {
+          spawnBoardFx('fx-impact', point.left, point.top, delay, 0, 900);
+          return;
+        }
+        const size = currentBoardTileSize || 64;
+        window.setTimeout(() => {
+          if (!boardGrid) return;
+          spawnFx('fx-intercept-flash', point.left, point.top, { life: 700 });
+          spawnFx('fx-big-blast', point.left, point.top, { life: 1300 });
+          spawnFx('fx-ram-shock', point.left, point.top, { life: 900 });
+          spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { delay: 120, life: 1000 });
+          spawnSparkBurst(point, 18, size * 1.1, 900);
+          spawnSmokePlume(point, 4, { spread: 0.3, delay: 200, life: 2400 });
+          shakeBoard(0.6);
+          if (navigator.vibrate) navigator.vibrate([20, 20, 40]);
+        }, Math.max(0, delay));
+      }
       /* ---------- Special-weapon camera and effects ----------
        * Torpedoes, Tomahawks, battleship barrages and stealth-bomber strikes get the
        * cinematic treatment: the camera pushes in on the shooter, follows the shot
@@ -24680,6 +24779,12 @@
                 queueMissTileEffect(nextState, target.row, target.col);
               }
               nextState.log.push(`Attack roll ${rollNumber}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
+            }
+            // Missiles that miss a surface ship were shot down by its defences.
+            const misses = dice - hits;
+            if (misses > 0 && NavalExtras.hasShipRadar(target) && !target.dockedOnCarrierId &&
+              (attacker.isAircraft || (isNavalShipType(attacker) && getUnitAttackRange(attacker, target, nextState) > 1))) {
+              nextState.log.push(`Defensive fire: the ${target.type} intercepted ${misses} incoming missile${misses === 1 ? '' : 's'}.`);
             }
             if (hits === 0) continue;
 
