@@ -2167,13 +2167,32 @@
   height: 26px;
 }
 
-/* Off the board too: frigate shorter than destroyer, cruiser longer. */
-.unit-icon-naval-large.unit-type-frigate.unit-icon-normal { width: 98px; height: 98px; }
-.unit-icon-naval-large.unit-type-frigate.unit-icon-small { width: 31px; height: 31px; }
-.unit-icon-naval-large.unit-type-frigate.unit-icon-tiny { width: 23px; height: 23px; }
-.unit-icon-naval-large.unit-type-cruiser.unit-icon-normal { width: 126px; height: 126px; }
-.unit-icon-naval-large.unit-type-cruiser.unit-icon-small { width: 40px; height: 40px; }
-.unit-icon-naval-large.unit-type-cruiser.unit-icon-tiny { width: 29px; height: 29px; }
+/* Off the board (shipyard, unit sheet, guide): ships to the same scale, carrier largest.
+   The board itself sizes ships in 05-board-units.css. */
+.unit-icon.unit-type-carrier.unit-icon-normal:not(.board-grid *) { width: 128px; height: 128px; }
+.unit-icon.unit-type-carrier.unit-icon-small:not(.board-grid *) { width: 42px; height: 42px; }
+.unit-icon.unit-type-carrier.unit-icon-tiny:not(.board-grid *) { width: 30px; height: 30px; }
+.unit-icon.unit-type-battleship.unit-icon-normal:not(.board-grid *) { width: 103px; height: 103px; }
+.unit-icon.unit-type-battleship.unit-icon-small:not(.board-grid *) { width: 34px; height: 34px; }
+.unit-icon.unit-type-battleship.unit-icon-tiny:not(.board-grid *) { width: 24px; height: 24px; }
+.unit-icon.unit-type-amphibious.unit-icon-normal:not(.board-grid *) { width: 99px; height: 99px; }
+.unit-icon.unit-type-amphibious.unit-icon-small:not(.board-grid *) { width: 32px; height: 32px; }
+.unit-icon.unit-type-amphibious.unit-icon-tiny:not(.board-grid *) { width: 23px; height: 23px; }
+.unit-icon.unit-type-cruiser.unit-icon-normal:not(.board-grid *) { width: 65px; height: 65px; }
+.unit-icon.unit-type-cruiser.unit-icon-small:not(.board-grid *) { width: 22px; height: 22px; }
+.unit-icon.unit-type-cruiser.unit-icon-tiny:not(.board-grid *) { width: 16px; height: 16px; }
+.unit-icon.unit-type-destroyer.unit-icon-normal:not(.board-grid *) { width: 60px; height: 60px; }
+.unit-icon.unit-type-destroyer.unit-icon-small:not(.board-grid *) { width: 20px; height: 20px; }
+.unit-icon.unit-type-destroyer.unit-icon-tiny:not(.board-grid *) { width: 14px; height: 14px; }
+.unit-icon.unit-type-frigate.unit-icon-normal:not(.board-grid *) { width: 58px; height: 58px; }
+.unit-icon.unit-type-frigate.unit-icon-small:not(.board-grid *) { width: 19px; height: 19px; }
+.unit-icon.unit-type-frigate.unit-icon-tiny:not(.board-grid *) { width: 14px; height: 14px; }
+.unit-icon.unit-type-submarine.unit-icon-normal:not(.board-grid *) { width: 45px; height: 45px; }
+.unit-icon.unit-type-submarine.unit-icon-small:not(.board-grid *) { width: 15px; height: 15px; }
+.unit-icon.unit-type-submarine.unit-icon-tiny:not(.board-grid *) { width: 11px; height: 11px; }
+.unit-icon.unit-type-swcc.unit-icon-normal:not(.board-grid *) { width: 36px; height: 36px; }
+.unit-icon.unit-type-swcc.unit-icon-small:not(.board-grid *) { width: 14px; height: 14px; }
+.unit-icon.unit-type-swcc.unit-icon-tiny:not(.board-grid *) { width: 10px; height: 10px; }
 
 .unit-icon-battleship.unit-icon-normal {
   width: 128px;

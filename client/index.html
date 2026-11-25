@@ -2684,13 +2684,32 @@
         height: 26px;
       }
 
-      /* Off the board too: frigate shorter than destroyer, cruiser longer. */
-      .unit-icon-naval-large.unit-type-frigate.unit-icon-normal { width: 98px; height: 98px; }
-      .unit-icon-naval-large.unit-type-frigate.unit-icon-small { width: 31px; height: 31px; }
-      .unit-icon-naval-large.unit-type-frigate.unit-icon-tiny { width: 23px; height: 23px; }
-      .unit-icon-naval-large.unit-type-cruiser.unit-icon-normal { width: 126px; height: 126px; }
-      .unit-icon-naval-large.unit-type-cruiser.unit-icon-small { width: 40px; height: 40px; }
-      .unit-icon-naval-large.unit-type-cruiser.unit-icon-tiny { width: 29px; height: 29px; }
+      /* Off the board (shipyard, unit sheet, guide): ships to the same scale, carrier largest.
+         The board itself sizes ships in 05-board-units.css. */
+      .unit-icon.unit-type-carrier.unit-icon-normal:not(.board-grid *) { width: 128px; height: 128px; }
+      .unit-icon.unit-type-carrier.unit-icon-small:not(.board-grid *) { width: 42px; height: 42px; }
+      .unit-icon.unit-type-carrier.unit-icon-tiny:not(.board-grid *) { width: 30px; height: 30px; }
+      .unit-icon.unit-type-battleship.unit-icon-normal:not(.board-grid *) { width: 103px; height: 103px; }
+      .unit-icon.unit-type-battleship.unit-icon-small:not(.board-grid *) { width: 34px; height: 34px; }
+      .unit-icon.unit-type-battleship.unit-icon-tiny:not(.board-grid *) { width: 24px; height: 24px; }
+      .unit-icon.unit-type-amphibious.unit-icon-normal:not(.board-grid *) { width: 99px; height: 99px; }
+      .unit-icon.unit-type-amphibious.unit-icon-small:not(.board-grid *) { width: 32px; height: 32px; }
+      .unit-icon.unit-type-amphibious.unit-icon-tiny:not(.board-grid *) { width: 23px; height: 23px; }
+      .unit-icon.unit-type-cruiser.unit-icon-normal:not(.board-grid *) { width: 65px; height: 65px; }
+      .unit-icon.unit-type-cruiser.unit-icon-small:not(.board-grid *) { width: 22px; height: 22px; }
+      .unit-icon.unit-type-cruiser.unit-icon-tiny:not(.board-grid *) { width: 16px; height: 16px; }
+      .unit-icon.unit-type-destroyer.unit-icon-normal:not(.board-grid *) { width: 60px; height: 60px; }
+      .unit-icon.unit-type-destroyer.unit-icon-small:not(.board-grid *) { width: 20px; height: 20px; }
+      .unit-icon.unit-type-destroyer.unit-icon-tiny:not(.board-grid *) { width: 14px; height: 14px; }
+      .unit-icon.unit-type-frigate.unit-icon-normal:not(.board-grid *) { width: 58px; height: 58px; }
+      .unit-icon.unit-type-frigate.unit-icon-small:not(.board-grid *) { width: 19px; height: 19px; }
+      .unit-icon.unit-type-frigate.unit-icon-tiny:not(.board-grid *) { width: 14px; height: 14px; }
+      .unit-icon.unit-type-submarine.unit-icon-normal:not(.board-grid *) { width: 45px; height: 45px; }
+      .unit-icon.unit-type-submarine.unit-icon-small:not(.board-grid *) { width: 15px; height: 15px; }
+      .unit-icon.unit-type-submarine.unit-icon-tiny:not(.board-grid *) { width: 11px; height: 11px; }
+      .unit-icon.unit-type-swcc.unit-icon-normal:not(.board-grid *) { width: 36px; height: 36px; }
+      .unit-icon.unit-type-swcc.unit-icon-small:not(.board-grid *) { width: 14px; height: 14px; }
+      .unit-icon.unit-type-swcc.unit-icon-tiny:not(.board-grid *) { width: 10px; height: 10px; }
 
       .unit-icon-battleship.unit-icon-normal {
         width: 128px;
@@ -4686,36 +4705,62 @@
         border: 1px solid rgba(236, 217, 164, 0.4);
       }
 
-      /* ---------- Ship sizes relative to each other ---------- */
-      .board-grid .unit-icon.unit-type-carrier,
-      .board-grid .unit-icon.unit-type-battleship {
+      /* ---------- Ship sizes: true to scale against each other ----------
+       * Lengths are a share of a square, with the carrier (333 m) filling it.
+       * Each icon's hull fills almost its whole height, so these are the drawn lengths.
+       * Exceptions, like aircraft and troops: the SWCC boat (about 25 m) would be a
+       * speck at true scale, so it gets a readable minimum and stays the smallest boat. */
+      .board-grid .unit-icon.unit-icon-normal:is(.unit-type-carrier, .unit-type-battleship, .unit-type-amphibious, .unit-type-cruiser, .unit-type-destroyer, .unit-type-frigate, .unit-type-submarine) {
+        width: 140px;
+        height: 140px;
+      }
+
+      /* Ford-class carrier, 333 m */
+      .board-grid .unit-icon.unit-type-carrier {
         max-width: 100%;
         max-height: 100%;
       }
 
+      /* Trump-class battleship, 268 m */
+      .board-grid .unit-icon.unit-type-battleship {
+        max-width: 80%;
+        max-height: 80%;
+      }
+
+      /* America-class assault ship, 257 m */
       .board-grid .unit-icon.unit-type-amphibious {
-        max-width: 90%;
-        max-height: 90%;
+        max-width: 77%;
+        max-height: 77%;
       }
 
-      .board-grid .unit-icon.unit-type-submarine {
-        max-width: 78%;
-        max-height: 78%;
+      /* Ticonderoga-class cruiser, 173 m */
+      .board-grid .unit-icon.unit-type-cruiser {
+        max-width: 51%;
+        max-height: 51%;
       }
 
+      /* Arleigh Burke-class destroyer, 155 m */
       .board-grid .unit-icon.unit-type-destroyer {
-        max-width: 70%;
-        max-height: 70%;
+        max-width: 46%;
+        max-height: 46%;
       }
 
+      /* Constellation-class frigate, 151 m */
       .board-grid .unit-icon.unit-type-frigate {
-        max-width: 61%;
-        max-height: 61%;
+        max-width: 45%;
+        max-height: 45%;
       }
 
+      /* Virginia-class submarine, 115 m */
+      .board-grid .unit-icon.unit-type-submarine {
+        max-width: 35%;
+        max-height: 35%;
+      }
+
+      /* SWCC: readable minimum (not to scale) */
       .board-grid .unit-icon.unit-type-swcc {
-        max-width: 50%;
-        max-height: 50%;
+        max-width: 28%;
+        max-height: 28%;
       }
 
       /* ---------- Docks hang over the island edge into the water ---------- */
@@ -4824,12 +4869,6 @@
       }
 
 
-      /* Escort lengths follow the real ships: frigate (151 m) < destroyer (155 m)
-         < cruiser (173 m), with the gaps widened enough to read on a phone. */
-      .board-grid .unit-icon.unit-type-cruiser {
-        max-width: 80%;
-        max-height: 80%;
-      }
       /* ---------- Phone layout ---------- */
       @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         .brand p {
