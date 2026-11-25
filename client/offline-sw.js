@@ -9,7 +9,9 @@
 const OFFLINE_VERSION = '__OFFLINE_VERSION__';
 const CACHE_PREFIX = 'nw-offline-';
 const CACHE_NAME = `${CACHE_PREFIX}${OFFLINE_VERSION}`;
-const BASE = new URL('./', self.location).pathname; // e.g. "/" or "/naval/"
+const BASE = new URL('./', self.location).pathname; // e.g. "/" or "/navalwarfare/"
+// The game also opens at the base without its trailing slash ("/navalwarfare").
+const BASE_ROOT = BASE.length > 1 ? BASE.slice(0, -1) : BASE;
 const NETWORK_TIMEOUT_MS = 3500;
 
 // Paths (under BASE) that are safe to keep offline.
@@ -17,6 +19,7 @@ const STATIC_PREFIXES = ['client/', 'rules/', 'shared/'];
 const STATIC_FILES = ['socket.io/socket.io.js'];
 
 function relativePath(url) {
+  if (url.pathname === BASE_ROOT) return '';
   return url.pathname.startsWith(BASE) ? url.pathname.slice(BASE.length) : null;
 }
 
@@ -95,7 +98,7 @@ self.addEventListener('fetch', (event) => {
   const path = relativePath(url);
   if (path === null) return;
 
-  if (request.mode === 'navigate' && (isPagePath(path) || url.searchParams.has('room') || url.searchParams.has('invite'))) {
+  if (request.mode === 'navigate' && isPagePath(path)) {
     event.respondWith(networkFirst(request, BASE));
     return;
   }

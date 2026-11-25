@@ -208,6 +208,9 @@ app.get(withBasePath('/offline-sw.js'), (_req, res) => {
   const script = readFileSync(path.join(clientDir, 'offline-sw.js'), 'utf8')
     .replace('__OFFLINE_VERSION__', getOfflineBundle().version);
   res.set('Cache-Control', 'no-cache');
+  // Lets the worker cover the game page itself, which sits at the base path
+  // without a trailing slash (e.g. /navalwarfare), just outside its folder.
+  res.set('Service-Worker-Allowed', basePath || '/');
   res.type('application/javascript').send(script);
 });
 

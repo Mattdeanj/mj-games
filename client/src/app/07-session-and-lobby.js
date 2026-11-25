@@ -301,7 +301,8 @@ function syncOfflineNotice() {
 /** Keep a copy of the game on the device so local games open with no connection. */
 function registerOfflineWorker() {
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-  navigator.serviceWorker.register(withBasePath('/offline-sw.js'), { scope: withBasePath('/') }).catch(() => {});
+  navigator.serviceWorker.register(withBasePath('/offline-sw.js'), { scope: withBasePath('/') })
+    .catch((error) => console.warn('Offline copy unavailable:', error));
 }
 
 window.addEventListener('offline', syncOfflineNotice);
