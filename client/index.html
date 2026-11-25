@@ -4869,6 +4869,23 @@
       }
 
 
+
+      /* Emissions control: a silent ship carries a small "radar off" mark. */
+      .board-grid .radar-silent { position: relative; }
+      .board-grid .radar-silent::before {
+        content: "";
+        position: absolute;
+        top: 1px;
+        left: 1px;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        z-index: 3;
+        pointer-events: none;
+        background: rgba(12, 20, 18, 0.82) center / 10px 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9e4dc' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 19a10 10 0 0 1 14-14'/%3E%3Cpath d='M9 15a5 5 0 0 1 6-6'/%3E%3Cpath d='M3 3l18 18' stroke='%23ff6b5b'/%3E%3C/svg%3E");
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+      }
+      .board-grid .unit-chip-mini.radar-silent::before { width: 10px; height: 10px; background-size: 8px 8px; top: 0; left: 0; }
       /* ---------- Phone layout ---------- */
       @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         .brand p {
@@ -8166,6 +8183,38 @@
         .cmd-console .cmd-seg b { font-size: 0.62rem; letter-spacing: 0.04em; }
         .cmd-console .cmd-tiles { grid-template-columns: 1fr 1fr; }
         .cmd-console .cmd-text b { font-size: 0.7rem; }
+      }
+
+      /* Radar (emissions control) switch. */
+      .cmd-console .cmd-segs-2 { grid-template-columns: 1fr 1fr; }
+      body .actions-grid .cmd-console button.cmd-radar-seg {
+        grid-template-columns: 22px auto;
+        grid-template-rows: auto auto;
+        justify-items: start;
+        justify-content: center;
+        column-gap: 7px;
+        row-gap: 0;
+        padding: 6px 8px;
+      }
+      .cmd-console .cmd-radar-seg .cmd-glyph { grid-row: 1 / span 2; width: 22px; height: 22px; align-self: center; }
+      .cmd-console .cmd-radar-seg.lit .cmd-glyph { color: var(--cmd-green); }
+      .cmd-console .cmd-radar-seg.dark .cmd-glyph { color: rgba(217, 228, 220, 0.6); }
+      body .actions-grid .cmd-console button.cmd-radar-seg.lit.on {
+        background: linear-gradient(180deg, #7fe0a0, #3fae6a);
+        color: var(--cmd-ink);
+      }
+      body .actions-grid .cmd-console button.cmd-radar-seg.dark.on {
+        background: linear-gradient(180deg, #34413d, #1d2724);
+        color: #e8efe9;
+        box-shadow: inset 0 0 0 1px rgba(217, 228, 220, 0.35);
+      }
+      .cmd-console .cmd-radar-seg.on .cmd-glyph { color: currentColor; }
+      .cmd-console .cmd-radar-seg.dark.on small { color: rgba(217, 228, 220, 0.6); }
+      .cmd-console .cmd-lock {
+        font-size: 0.52rem;
+        letter-spacing: 0.12em;
+        color: var(--cmd-amber);
+        margin-left: 4px;
       }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
@@ -11559,7 +11608,20 @@
       }
 
       function getUnitRevealRadius(unit) {
-        return Math.max(1, getUnitRule(unit).revealRadius || 1);
+        // Emissions control: a ship with radar on sees 1 further in fog.
+        return Math.max(1, getUnitRule(unit).revealRadius || 1) + NavalExtras.getRadarSightBonus(unit);
+      }
+
+      /** A ship with radar is spotted from 1 further when lit, 1 closer when silent (always when adjacent). */
+      function isRadarShipSpotted(state, viewerPlayers, target) {
+        return state.units.some((viewer) =>
+          viewer.hp > 0 &&
+          !viewer.dockedOnCarrierId &&
+          !viewer.transportedByUnitId &&
+          viewer.type !== 'mine' &&
+          viewer.type !== 'flag_bridge' &&
+          viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, viewer.owner)) &&
+          (Math.abs(viewer.row - target.row) + Math.abs(viewer.col - target.col)) <= NavalExtras.getSpotDistance(getUnitRevealRadius(viewer), target));
       }
 
       function isTileWithinDroneReveal(unit, row, col) {
@@ -11645,6 +11707,10 @@
         // Air-defense cruiser radar sees aircraft within 2 squares, stealth included.
         if (isAircraftUnderCruiserRadar(state, viewerPlayers, unit)) {
           return true;
+        }
+
+        if (NavalExtras.hasShipRadar(unit)) {
+          return isRadarShipSpotted(state, viewerPlayers, unit);
         }
 
         const revealed = getFogRevealTileKeysForPlayers(state, viewerPlayers);
@@ -17112,6 +17178,16 @@
           return;
         }
 
+        if (action.type === 'radar_on' || action.type === 'radar_off') {
+          const on = action.type === 'radar_on';
+          if (isLocalMode()) {
+            applyLocalSetShipRadar(action.actorId, on);
+          } else {
+            ensureSocket().emit('set_ship_radar', { unitId: action.actorId, on });
+          }
+          return;
+        }
+
         if (action.type === 'submerge_submarine' || action.type === 'resurface_submarine') {
           const submerged = action.type === 'submerge_submarine';
           if (isLocalMode()) {
@@ -17659,7 +17735,9 @@
 
       function getUnitAttackRange(unit, target, state = currentGameState) {
         const territoryRange = WorldMap.getTerritoryAttackRange(unit, target, state);
-        return Math.max(territoryRange ?? 0, getBaseUnitAttackRange(unit, target, state));
+        // Emissions control: radar on/off shifts ship gun range (see NavalExtras).
+        const gunRange = NavalExtras.applyRadarToGunRange(getBaseUnitAttackRange(unit, target, state), unit, target);
+        return Math.max(territoryRange ?? 0, gunRange);
       }
 
       function getBaseUnitAttackRange(unit, target, state = currentGameState) {
@@ -19830,14 +19908,15 @@
         return lastPointerType === 'touch' || lastPointerType === 'pen';
       }
 
-      function getMaxAttackRange(unit, state) {
+      /** Gun reach, with radar applied. `against` (a ship) adds its radar's +1 / -1 too. */
+      function getMaxAttackRange(unit, state, against = null) {
         if (!unit) return 0;
         const rule = currentUnitRules?.[unit.type];
         const aura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
-        if (unit.type === 'amphibious') {
-          return Math.max(rule?.landAttackRange || 0, rule?.waterAttackRange || 0) + aura;
-        }
-        return (rule?.range || 0) + aura;
+        const base = unit.type === 'amphibious'
+          ? Math.max(rule?.landAttackRange || 0, rule?.waterAttackRange || 0) + aura
+          : (rule?.range || 0) + aura;
+        return NavalExtras.applyRadarToGunRange(base, unit, against);
       }
 
       function addRangeDiamond(keys, state, row, col, radius) {
@@ -19895,7 +19974,10 @@
         } catch (error) {
           // Fall back to the unit's current tile.
         }
-        const range = getMaxAttackRange(unit, state);
+        // Against the ship you have selected, their reach includes your radar.
+        const selected = typeof getSelectedUnit === 'function' ? getSelectedUnit(state) : null;
+        const against = selected && selected.owner !== unit.owner ? selected : null;
+        const range = getMaxAttackRange(unit, state, against);
         tiles.forEach(([row, col]) => {
           reach.add(getTileKey(row, col));
           addRangeDiamond(threat, state, row, col, range);
@@ -24829,6 +24911,24 @@
         );
 
         clearSelectionState();
+        applyLocalResolvedState(nextState);
+      }
+
+      /** Emissions control: switch a ship's radar (free, once per turn, not logged). */
+      function applyLocalSetShipRadar(unitId, on) {
+        const nextState = cloneGameState(currentGameState);
+        const ship = nextState.units.find((unit) => unit.id === unitId);
+        if (!ship || !NavalExtras.hasShipRadar(ship)) {
+          showToast('That ship has no radar.');
+          return;
+        }
+        if (!NavalExtras.canSwitchRadar(nextState, ship)) {
+          showToast('Radar can only be switched once per turn.');
+          return;
+        }
+        if (!NavalExtras.setRadar(nextState, ship, on)) {
+          return;
+        }
         applyLocalResolvedState(nextState);
       }
 
@@ -31471,6 +31571,17 @@
           });
         }
 
+        // Emissions control: every surface ship gets the radar switch.
+        if (selectedUnit && NavalExtras.hasShipRadar(selectedUnit) && selectedUnit.owner === state.activePlayer && state.phase === 'action') {
+          actionOptions.push({
+            type: 'radar_switch',
+            actorId: selectedUnit.id,
+            radarOn: NavalExtras.isRadarOn(selectedUnit),
+            locked: !NavalExtras.canSwitchRadar(state, selectedUnit),
+            label: 'Radar',
+          });
+        }
+
         if (selectedUnit?.type === 'helicopter' && getAircraftActionsUsed(selectedUnit) < 2) {
           if (selectedUnit.dockedOnCarrierId) {
             actionOptions.push({
@@ -31767,7 +31878,8 @@
         const range = getMaxAttackRange(unit, state);
         const dice = getUnitAttackDice(unit, null, state);
         const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
-        const status = kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit);
+        const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
+        const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit)) + radarText;
         unitSheetSummary.innerHTML = `<div class="sheet-row">
           ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
           <div class="sheet-name">
@@ -31846,6 +31958,8 @@
       ];
 
       const CMD_GLYPHS = {
+        radarOn: '<path d="M12 20V12"/><path d="M12 12 18 6"/><path d="M5 19a10 10 0 0 1 14-14" opacity=".9"/><path d="M8.5 16.5a5 5 0 0 1 7-7" opacity=".9"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+        radarOff: '<path d="M12 20V12"/><path d="M5 19a10 10 0 0 1 14-14" opacity=".35"/><path d="M8.5 16.5a5 5 0 0 1 7-7" opacity=".35"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M4 4l16 16"/>',
         torpedo: '<path d="M3 12h13l3-2v4l-3-2"/><path d="M16 9.5v5M5 10.5v3"/><path d="M2 16h3M7 16h2" opacity=".55"/>',
         tomahawk: '<path d="M5 19 17 7"/><path d="m15 5 4 0 0 4z" fill="currentColor"/><path d="m8 14-3-1M10 16l1 3"/><path d="M3 21l2-2" opacity=".6"/>',
         mine: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
@@ -32038,8 +32152,9 @@
         }
 
         const battleshipModes = new Set(Object.values(BATTLESHIP_ATTACK_MODES));
+        const radarOption = actionOptions.find((action) => action.type === 'radar_switch');
         const patternOptions = actionOptions.filter((action) => battleshipModes.has(action.type));
-        const others = actionOptions.filter((action) => !battleshipModes.has(action.type));
+        const others = actionOptions.filter((action) => !battleshipModes.has(action.type) && action.type !== 'radar_switch');
         const groups = new Map(CMD_GROUPS.map((group) => [group.key, []]));
         others.forEach((action) => {
           const look = describeCommand(action, unit);
@@ -32053,6 +32168,21 @@
 
         const commands = [];
         const sections = [];
+        if (radarOption) {
+          const segs = [
+            { on: true, label: 'Active', sub: 'guns +1 · seen +1', glyph: 'radarOn' },
+            { on: false, label: 'Silent', sub: 'guns -1 · seen -1', glyph: 'radarOff' },
+          ].map((choice) => {
+            const current = radarOption.radarOn === choice.on;
+            const index = commands.push({ type: choice.on ? 'radar_on' : 'radar_off', actorId: radarOption.actorId }) - 1;
+            const disabled = !current && radarOption.locked;
+            return `<button type="button" class="cmd-seg cmd-radar-seg${current ? ' on' : ''}${choice.on ? ' lit' : ' dark'}" data-cmd="${index}" ${disabled ? 'disabled' : ''} aria-pressed="${current}">
+              ${cmdGlyph(choice.glyph)}<b>${choice.label}</b><small>${choice.sub}</small>
+            </button>`;
+          }).join('');
+          const note = radarOption.locked ? '<span class="cmd-lock">Switched this turn</span>' : '';
+          sections.push(`<section class="cmd-group cmd-group-radar"><h4>Sensors · radar ${note}</h4><div class="cmd-segs cmd-segs-2" role="group" aria-label="Radar">${segs}</div></section>`);
+        }
         if (patternOptions.length) {
           const available = new Set(patternOptions.map((action) => action.type));
           const pendingMode = pendingSpecialWeaponAction?.actorId === unit.id && battleshipModes.has(pendingSpecialWeaponAction.type)
@@ -32112,6 +32242,12 @@
         if (!button || button.disabled) return;
         const action = captureActionList._cmdCommands?.[Number(button.dataset.cmd)];
         if (!action) return;
+        if (action.type === 'radar_on' || action.type === 'radar_off') {
+          const unit = currentGameState?.units.find((candidate) => candidate.id === action.actorId);
+          if (unit && NavalExtras.isRadarOn(unit) === (action.type === 'radar_on')) return;
+          executeContextAction(action);
+          return;
+        }
         if (action.type === 'pattern_single') {
           // Single = the battleship's normal 3-dice attack: no special pattern armed.
           if (pendingSpecialWeaponAction?.actorId === action.actorId) setPendingSpecialWeaponAction(null);
@@ -32631,6 +32767,7 @@
               const unitButton = document.createElement('button');
               unitButton.type = 'button';
               unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
+              if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
               unitButton.dataset.unitId = unit.id;
               if (unitsInTransit.has(unit.id)) {
                 unitButton.classList.add('in-transit');
@@ -32741,6 +32878,7 @@
                 const unitButton = document.createElement('button');
                 unitButton.type = 'button';
                 unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
+                if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
                 unitButton.dataset.unitId = unit.id;
                 if (unitsInTransit.has(unit.id)) {
                   unitButton.classList.add('in-transit');
@@ -33284,6 +33422,26 @@
               'It deals damage equal to the HP it has left, then sinks.',
               'If the target is not a destroyer and an enemy destroyer shares its tile, that destroyer takes the blow and sinks instead.',
               'Submerged submarines cannot be rammed. Each player can ram once per turn.',
+            ],
+          },
+          {
+            key: 'radar',
+            label: 'Radar (emissions control)',
+            subtitle: 'See further, or stay hidden',
+            iconPath: null,
+            fallbackText: '◉',
+            stats: [
+              ['Active', 'Guns +1 · enemy guns +1'],
+              ['Silent', 'Guns -1 · enemy guns -1'],
+              ['Switch', 'Once per ship per turn'],
+            ],
+            rules: [
+              'Every surface ship has radar. Submarines, aircraft and troops do not. Ships start with radar active.',
+              'Active radar adds 1 to the ship\'s gun range. Silent radar takes 1 away, but never below 1.',
+              'The target counts too: enemy ship guns reach 1 further against an active ship and 1 less against a silent one. Both effects add up.',
+              'In fog, an active ship sees 1 square further and is spotted from 1 further away. A silent ship is only spotted from 1 closer, and always when right next to an enemy.',
+              'A silent Air-Defense Cruiser has no air radar: it cannot see aircraft from range or intercept them.',
+              'Each ship can switch once per turn, and the setting holds through the enemy turn. Missiles, torpedoes, aircraft and shore guns are not affected.',
             ],
           },
           {

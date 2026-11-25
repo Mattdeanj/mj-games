@@ -11,14 +11,15 @@ function isTouchInteraction() {
   return lastPointerType === 'touch' || lastPointerType === 'pen';
 }
 
-function getMaxAttackRange(unit, state) {
+/** Gun reach, with radar applied. `against` (a ship) adds its radar's +1 / -1 too. */
+function getMaxAttackRange(unit, state, against = null) {
   if (!unit) return 0;
   const rule = currentUnitRules?.[unit.type];
   const aura = state && getFriendlyFrigateAuraUnit(state, unit) ? 1 : 0;
-  if (unit.type === 'amphibious') {
-    return Math.max(rule?.landAttackRange || 0, rule?.waterAttackRange || 0) + aura;
-  }
-  return (rule?.range || 0) + aura;
+  const base = unit.type === 'amphibious'
+    ? Math.max(rule?.landAttackRange || 0, rule?.waterAttackRange || 0) + aura
+    : (rule?.range || 0) + aura;
+  return NavalExtras.applyRadarToGunRange(base, unit, against);
 }
 
 function addRangeDiamond(keys, state, row, col, radius) {
@@ -76,7 +77,10 @@ function getUnitThreatZone(unit, state) {
   } catch (error) {
     // Fall back to the unit's current tile.
   }
-  const range = getMaxAttackRange(unit, state);
+  // Against the ship you have selected, their reach includes your radar.
+  const selected = typeof getSelectedUnit === 'function' ? getSelectedUnit(state) : null;
+  const against = selected && selected.owner !== unit.owner ? selected : null;
+  const range = getMaxAttackRange(unit, state, against);
   tiles.forEach(([row, col]) => {
     reach.add(getTileKey(row, col));
     addRangeDiamond(threat, state, row, col, range);

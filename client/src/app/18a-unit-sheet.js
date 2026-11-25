@@ -62,7 +62,8 @@ function renderUnitSheet(state) {
   const range = getMaxAttackRange(unit, state);
   const dice = getUnitAttackDice(unit, null, state);
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
-  const status = kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit);
+  const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
+  const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit)) + radarText;
   unitSheetSummary.innerHTML = `<div class="sheet-row">
     ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
     <div class="sheet-name">

@@ -101,6 +101,13 @@ export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: s
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
   getVeteranDiceBonus: (unit: Unit) => number;
+  hasShipRadar: (unit: Unit | undefined) => boolean;
+  isRadarOn: (unit: Unit | undefined) => boolean;
+  canSwitchRadar: (state: GameState, unit: Unit) => boolean;
+  setRadar: (state: GameState, unit: Unit, on: boolean) => boolean;
+  applyRadarToGunRange: (baseRange: number, attacker: Unit, target?: Unit) => number;
+  getRadarSightBonus: (unit: Unit) => number;
+  getSpotDistance: (viewerRadius: number, target: Unit) => number;
   hasCruiserRadarCoverage: (state: GameState, isFriend: (cruiser: Unit) => boolean, row: number, col: number) => boolean;
   interceptAircraft: (
     state: GameState,
@@ -1841,7 +1848,21 @@ function isFogWeather(state: GameState): boolean {
 }
 
 function getUnitRevealRadius(unit: Unit): number {
-  return Math.max(1, unitRules[unit.type]?.revealRadius ?? 1);
+  // Emissions control: a ship with radar on sees 1 further in fog.
+  return Math.max(1, unitRules[unit.type]?.revealRadius ?? 1) + navalExtras.getRadarSightBonus(unit);
+}
+
+function canUnitSpotInFog(state: GameState, viewer: Unit): boolean {
+  return viewer.hp > 0 && !viewer.dockedOnCarrierId && !viewer.transportedByUnitId && viewer.type !== 'mine' && viewer.type !== 'flag_bridge';
+}
+
+/** A ship with radar is spotted from 1 further when lit, 1 closer when silent (always when adjacent). */
+function isRadarShipSpotted(state: GameState, viewers: PlayerNumber[], target: Unit): boolean {
+  return state.units.some((viewer) =>
+    canUnitSpotInFog(state, viewer) &&
+    viewers.some((playerNumber) => areOwnersAllied(state, playerNumber, viewer.owner)) &&
+    manhattanDistance(viewer.row, viewer.col, target.row, target.col) <= navalExtras.getSpotDistance(getUnitRevealRadius(viewer), target),
+  );
 }
 
 function isTileWithinDroneReveal(unit: Unit, row: number, col: number): boolean {
@@ -1925,6 +1946,10 @@ function isUnitVisibleToOwner(state: GameState, owner: UnitOwner, unit: Unit): b
 
   if (isAircraftUnderCruiserRadar(state, owner, unit)) {
     return true;
+  }
+
+  if (navalExtras.hasShipRadar(unit)) {
+    return isRadarShipSpotted(state, getTeamMembersForOwner(state, owner), unit);
   }
 
   return getFogRevealTileKeysForOwner(state, owner).has(`${unit.row},${unit.col}`);
@@ -2068,9 +2093,10 @@ function getFriendlyFrigateAuraUnit(state: GameState, unit: Unit): Unit | undefi
   );
 }
 
-function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
+export function getAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
   const territoryRange = worldMapRules.getTerritoryAttackRange(unit, target, state);
-  return Math.max(territoryRange ?? 0, getBaseAttackRange(unit, target, state));
+  // Emissions control: radar on/off shifts ship gun range.
+  return Math.max(territoryRange ?? 0, navalExtras.applyRadarToGunRange(getBaseAttackRange(unit, target, state), unit, target));
 }
 
 function getBaseAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
@@ -2288,6 +2314,26 @@ export function setSubmarineSubmerged(state: GameState, unitId: string, submerge
   );
 
   return nextState;
+}
+
+/**
+ * Emissions control: switch a ship's radar. Free (no move or attack used) but
+ * only once per ship per turn. Not logged, so a silent ship gives nothing away.
+ */
+export function setShipRadar(state: GameState, unitId: string, on: boolean): { state: GameState; error?: string } {
+  const nextState = cloneGameState(state);
+  const ship = nextState.units.find((unit) => unit.id === unitId);
+  if (!ship || !navalExtras.hasShipRadar(ship) || ship.hp <= 0) {
+    return { state, error: 'That ship has no radar.' };
+  }
+  if (navalExtras.isRadarOn(ship) === on) {
+    return { state, error: on ? 'Radar is already on.' : 'Radar is already off.' };
+  }
+  if (!navalExtras.canSwitchRadar(nextState, ship)) {
+    return { state, error: 'Radar can only be switched once per turn.' };
+  }
+  navalExtras.setRadar(nextState, ship, on);
+  return { state: nextState };
 }
 
 export function setHelicopterLanded(state: GameState, unitId: string, landed: boolean): GameState {

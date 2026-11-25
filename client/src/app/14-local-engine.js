@@ -900,6 +900,24 @@ function applyLocalToggleSubmarineSubmerged(unitId, submerged) {
   applyLocalResolvedState(nextState);
 }
 
+/** Emissions control: switch a ship's radar (free, once per turn, not logged). */
+function applyLocalSetShipRadar(unitId, on) {
+  const nextState = cloneGameState(currentGameState);
+  const ship = nextState.units.find((unit) => unit.id === unitId);
+  if (!ship || !NavalExtras.hasShipRadar(ship)) {
+    showToast('That ship has no radar.');
+    return;
+  }
+  if (!NavalExtras.canSwitchRadar(nextState, ship)) {
+    showToast('Radar can only be switched once per turn.');
+    return;
+  }
+  if (!NavalExtras.setRadar(nextState, ship, on)) {
+    return;
+  }
+  applyLocalResolvedState(nextState);
+}
+
 function applyLocalSetHelicopterLanded(unitId, landed) {
   const nextState = cloneGameState(currentGameState);
   const helicopter = nextState.units.find((unit) => unit.id === unitId);

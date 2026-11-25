@@ -352,6 +352,26 @@ function renderWeaponReference() {
       ],
     },
     {
+      key: 'radar',
+      label: 'Radar (emissions control)',
+      subtitle: 'See further, or stay hidden',
+      iconPath: null,
+      fallbackText: '◉',
+      stats: [
+        ['Active', 'Guns +1 · enemy guns +1'],
+        ['Silent', 'Guns -1 · enemy guns -1'],
+        ['Switch', 'Once per ship per turn'],
+      ],
+      rules: [
+        'Every surface ship has radar. Submarines, aircraft and troops do not. Ships start with radar active.',
+        'Active radar adds 1 to the ship\'s gun range. Silent radar takes 1 away, but never below 1.',
+        'The target counts too: enemy ship guns reach 1 further against an active ship and 1 less against a silent one. Both effects add up.',
+        'In fog, an active ship sees 1 square further and is spotted from 1 further away. A silent ship is only spotted from 1 closer, and always when right next to an enemy.',
+        'A silent Air-Defense Cruiser has no air radar: it cannot see aircraft from range or intercept them.',
+        'Each ship can switch once per turn, and the setting holds through the enemy turn. Missiles, torpedoes, aircraft and shore guns are not affected.',
+      ],
+    },
+    {
       key: 'veteran',
       label: 'Veterans',
       subtitle: 'Experience pays off',

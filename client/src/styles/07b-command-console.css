@@ -327,3 +327,35 @@ body .actions-grid .cmd-console button.cmd-standdown {
   .cmd-console .cmd-tiles { grid-template-columns: 1fr 1fr; }
   .cmd-console .cmd-text b { font-size: 0.7rem; }
 }
+
+/* Radar (emissions control) switch. */
+.cmd-console .cmd-segs-2 { grid-template-columns: 1fr 1fr; }
+body .actions-grid .cmd-console button.cmd-radar-seg {
+  grid-template-columns: 22px auto;
+  grid-template-rows: auto auto;
+  justify-items: start;
+  justify-content: center;
+  column-gap: 7px;
+  row-gap: 0;
+  padding: 6px 8px;
+}
+.cmd-console .cmd-radar-seg .cmd-glyph { grid-row: 1 / span 2; width: 22px; height: 22px; align-self: center; }
+.cmd-console .cmd-radar-seg.lit .cmd-glyph { color: var(--cmd-green); }
+.cmd-console .cmd-radar-seg.dark .cmd-glyph { color: rgba(217, 228, 220, 0.6); }
+body .actions-grid .cmd-console button.cmd-radar-seg.lit.on {
+  background: linear-gradient(180deg, #7fe0a0, #3fae6a);
+  color: var(--cmd-ink);
+}
+body .actions-grid .cmd-console button.cmd-radar-seg.dark.on {
+  background: linear-gradient(180deg, #34413d, #1d2724);
+  color: #e8efe9;
+  box-shadow: inset 0 0 0 1px rgba(217, 228, 220, 0.35);
+}
+.cmd-console .cmd-radar-seg.on .cmd-glyph { color: currentColor; }
+.cmd-console .cmd-radar-seg.dark.on small { color: rgba(217, 228, 220, 0.6); }
+.cmd-console .cmd-lock {
+  font-size: 0.52rem;
+  letter-spacing: 0.12em;
+  color: var(--cmd-amber);
+  margin-left: 4px;
+}

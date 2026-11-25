@@ -77,6 +77,17 @@ function renderCaptureActions(state) {
     });
   }
 
+  // Emissions control: every surface ship gets the radar switch.
+  if (selectedUnit && NavalExtras.hasShipRadar(selectedUnit) && selectedUnit.owner === state.activePlayer && state.phase === 'action') {
+    actionOptions.push({
+      type: 'radar_switch',
+      actorId: selectedUnit.id,
+      radarOn: NavalExtras.isRadarOn(selectedUnit),
+      locked: !NavalExtras.canSwitchRadar(state, selectedUnit),
+      label: 'Radar',
+    });
+  }
+
   if (selectedUnit?.type === 'helicopter' && getAircraftActionsUsed(selectedUnit) < 2) {
     if (selectedUnit.dockedOnCarrierId) {
       actionOptions.push({

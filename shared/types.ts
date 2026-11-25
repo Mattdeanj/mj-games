@@ -77,6 +77,10 @@ export interface Unit {
   bridgeForUnitId?: string;
   raiderBuildReady?: boolean;
   submerged?: boolean;
+  /** Emissions control: surface ship radar. Undefined means on. */
+  radarOn?: boolean;
+  /** Turn (turn:activePlayer) the radar was last switched; one switch per turn. */
+  radarSwitchTurnKey?: string;
 }
 
 export interface FlagState {

@@ -793,6 +793,16 @@ function executeContextAction(action) {
     return;
   }
 
+  if (action.type === 'radar_on' || action.type === 'radar_off') {
+    const on = action.type === 'radar_on';
+    if (isLocalMode()) {
+      applyLocalSetShipRadar(action.actorId, on);
+    } else {
+      ensureSocket().emit('set_ship_radar', { unitId: action.actorId, on });
+    }
+    return;
+  }
+
   if (action.type === 'submerge_submarine' || action.type === 'resurface_submarine') {
     const submerged = action.type === 'submerge_submarine';
     if (isLocalMode()) {

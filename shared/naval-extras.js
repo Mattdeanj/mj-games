@@ -318,8 +318,9 @@
   const CRUISER_INTERCEPTS_PER_TURN = 2;
   const CRUISER_INTERCEPT_HIT = 0.5;
 
+  // A silent cruiser has no air-search radar: no radar coverage and no intercepts.
   function isActiveCruiser(unit) {
-    return Boolean(unit) && unit.type === 'cruiser' && unit.hp > 0 && !unit.transportedByUnitId && !unit.dockedOnCarrierId;
+    return Boolean(unit) && unit.type === 'cruiser' && unit.hp > 0 && !unit.transportedByUnitId && !unit.dockedOnCarrierId && unit.radarOn !== false;
   }
 
   function distanceBetween(a, row, col) {
@@ -382,7 +383,66 @@
     return downed;
   }
 
+  /* ---------- Emissions control: ship radar on / off ---------- */
+  // Surface ships carry search radar. Subs, aircraft, troops and NPCs do not.
+  const RADAR_SHIP_TYPES = new Set(['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'swcc', 'amphibious']);
+
+  function hasShipRadar(unit) {
+    return Boolean(unit) && RADAR_SHIP_TYPES.has(unit.type);
+  }
+
+  /** Radar is on unless the ship has been set silent. */
+  function isRadarOn(unit) {
+    return hasShipRadar(unit) && unit.radarOn !== false;
+  }
+
+  const radarTurnKey = (state) => `${state.turn}:${state.activePlayer}`;
+
+  /** One switch per ship per turn: you can't light up, shoot, and go dark again. */
+  function canSwitchRadar(state, unit) {
+    return hasShipRadar(unit) && unit.hp > 0 && unit.radarSwitchTurnKey !== radarTurnKey(state);
+  }
+
+  /** Flip a ship's radar. Changes state in place. Returns false if not allowed. */
+  function setRadar(state, unit, on) {
+    if (!canSwitchRadar(state, unit) || isRadarOn(unit) === Boolean(on)) return false;
+    unit.radarOn = Boolean(on);
+    unit.radarSwitchTurnKey = radarTurnKey(state);
+    return true;
+  }
+
+  /**
+   * Gun range with radar: +1 if the firing ship's radar is on, -1 if off; and
+   * +1 / -1 again when the target is a ship whose radar is on / off. Never below 1.
+   * Only applies to ship guns (the firing unit must carry radar).
+   */
+  function applyRadarToGunRange(baseRange, attacker, target) {
+    if (!hasShipRadar(attacker) || !(baseRange > 0)) return baseRange;
+    let range = baseRange + (isRadarOn(attacker) ? 1 : -1);
+    if (hasShipRadar(target)) range += isRadarOn(target) ? 1 : -1;
+    return Math.max(1, range);
+  }
+
+  /** How far a unit sees in fog: radar on adds 1. */
+  function getRadarSightBonus(unit) {
+    return isRadarOn(unit) ? 1 : 0;
+  }
+
+  /** A lit ship is spotted from 1 further; a silent one only from 1 closer (always when adjacent). */
+  function getSpotDistance(viewerRadius, target) {
+    if (!hasShipRadar(target)) return viewerRadius;
+    return Math.max(1, viewerRadius + (isRadarOn(target) ? 1 : -1));
+  }
+
   return {
+    RADAR_SHIP_TYPES,
+    hasShipRadar,
+    isRadarOn,
+    canSwitchRadar,
+    setRadar,
+    applyRadarToGunRange,
+    getRadarSightBonus,
+    getSpotDistance,
     hasCruiserRadarCoverage,
     getInterceptingCruisers,
     interceptAircraft,

@@ -515,7 +515,9 @@ function getCapturableIslandsForUnit(unit, state) {
 
 function getUnitAttackRange(unit, target, state = currentGameState) {
   const territoryRange = WorldMap.getTerritoryAttackRange(unit, target, state);
-  return Math.max(territoryRange ?? 0, getBaseUnitAttackRange(unit, target, state));
+  // Emissions control: radar on/off shifts ship gun range (see NavalExtras).
+  const gunRange = NavalExtras.applyRadarToGunRange(getBaseUnitAttackRange(unit, target, state), unit, target);
+  return Math.max(territoryRange ?? 0, gunRange);
 }
 
 function getBaseUnitAttackRange(unit, target, state = currentGameState) {

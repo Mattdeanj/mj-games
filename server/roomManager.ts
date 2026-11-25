@@ -34,6 +34,7 @@ import {
   spawnGauntletWave,
   setHelicopterLanded,
   setSubmarineSubmerged,
+  setShipRadar,
   unitRules,
 } from './gameEngine';
 import { db } from './db';
@@ -1970,7 +1971,8 @@ function getBuildAnchorForPlayer(
 
 function getUnitAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
   const territoryRange = worldMapRules.getTerritoryAttackRange(unit, target, state);
-  return Math.max(territoryRange ?? 0, getBaseUnitAttackRange(unit, target, state));
+  // Emissions control: radar on/off shifts ship gun range.
+  return Math.max(territoryRange ?? 0, navalExtras.applyRadarToGunRange(getBaseUnitAttackRange(unit, target, state), unit, target));
 }
 
 function getBaseUnitAttackRange(unit: Unit, target?: Unit, state?: GameState): number {
@@ -3137,6 +3139,40 @@ export function attachRoomManager(io: SocketIOServer): void {
       const nextState = loadSealTeam(room.state, payload.transportId);
       persistRoomState(roomId, nextState);
       room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('set_ship_radar', (payload: { unitId?: string; on?: boolean }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+      const { roomId, room, player } = loaded;
+      if (room.state.activePlayer !== player) {
+        emitGameError(socket, `${getPlayerLabel(player)} cannot act right now.`);
+        return;
+      }
+      if (room.state.phase !== 'action') {
+        emitGameError(socket, 'Radar can only be switched during the action phase.');
+        return;
+      }
+      const ship = room.state.units.find((unit) => unit.id === payload.unitId);
+      if (!ship || ship.owner !== player) {
+        emitGameError(socket, 'That ship is not available.');
+        return;
+      }
+      if (typeof payload.on !== 'boolean') {
+        emitGameError(socket, 'Choose radar on or off.');
+        return;
+      }
+      const result = setShipRadar(room.state, ship.id, payload.on);
+      if (result.error) {
+        emitGameError(socket, result.error);
+        return;
+      }
+      clearUndoMoveState(room);
+      persistRoomState(roomId, result.state);
+      room.state = result.state;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
     });
 

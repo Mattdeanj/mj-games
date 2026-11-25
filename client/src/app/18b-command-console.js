@@ -16,6 +16,8 @@ const BATTLESHIP_PATTERNS = [
 ];
 
 const CMD_GLYPHS = {
+  radarOn: '<path d="M12 20V12"/><path d="M12 12 18 6"/><path d="M5 19a10 10 0 0 1 14-14" opacity=".9"/><path d="M8.5 16.5a5 5 0 0 1 7-7" opacity=".9"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+  radarOff: '<path d="M12 20V12"/><path d="M5 19a10 10 0 0 1 14-14" opacity=".35"/><path d="M8.5 16.5a5 5 0 0 1 7-7" opacity=".35"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M4 4l16 16"/>',
   torpedo: '<path d="M3 12h13l3-2v4l-3-2"/><path d="M16 9.5v5M5 10.5v3"/><path d="M2 16h3M7 16h2" opacity=".55"/>',
   tomahawk: '<path d="M5 19 17 7"/><path d="m15 5 4 0 0 4z" fill="currentColor"/><path d="m8 14-3-1M10 16l1 3"/><path d="M3 21l2-2" opacity=".6"/>',
   mine: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
@@ -208,8 +210,9 @@ function renderCommandConsole(unit, actionOptions, state) {
   }
 
   const battleshipModes = new Set(Object.values(BATTLESHIP_ATTACK_MODES));
+  const radarOption = actionOptions.find((action) => action.type === 'radar_switch');
   const patternOptions = actionOptions.filter((action) => battleshipModes.has(action.type));
-  const others = actionOptions.filter((action) => !battleshipModes.has(action.type));
+  const others = actionOptions.filter((action) => !battleshipModes.has(action.type) && action.type !== 'radar_switch');
   const groups = new Map(CMD_GROUPS.map((group) => [group.key, []]));
   others.forEach((action) => {
     const look = describeCommand(action, unit);
@@ -223,6 +226,21 @@ function renderCommandConsole(unit, actionOptions, state) {
 
   const commands = [];
   const sections = [];
+  if (radarOption) {
+    const segs = [
+      { on: true, label: 'Active', sub: 'guns +1 · seen +1', glyph: 'radarOn' },
+      { on: false, label: 'Silent', sub: 'guns -1 · seen -1', glyph: 'radarOff' },
+    ].map((choice) => {
+      const current = radarOption.radarOn === choice.on;
+      const index = commands.push({ type: choice.on ? 'radar_on' : 'radar_off', actorId: radarOption.actorId }) - 1;
+      const disabled = !current && radarOption.locked;
+      return `<button type="button" class="cmd-seg cmd-radar-seg${current ? ' on' : ''}${choice.on ? ' lit' : ' dark'}" data-cmd="${index}" ${disabled ? 'disabled' : ''} aria-pressed="${current}">
+        ${cmdGlyph(choice.glyph)}<b>${choice.label}</b><small>${choice.sub}</small>
+      </button>`;
+    }).join('');
+    const note = radarOption.locked ? '<span class="cmd-lock">Switched this turn</span>' : '';
+    sections.push(`<section class="cmd-group cmd-group-radar"><h4>Sensors · radar ${note}</h4><div class="cmd-segs cmd-segs-2" role="group" aria-label="Radar">${segs}</div></section>`);
+  }
   if (patternOptions.length) {
     const available = new Set(patternOptions.map((action) => action.type));
     const pendingMode = pendingSpecialWeaponAction?.actorId === unit.id && battleshipModes.has(pendingSpecialWeaponAction.type)
@@ -282,6 +300,12 @@ captureActionList?.addEventListener('click', (event) => {
   if (!button || button.disabled) return;
   const action = captureActionList._cmdCommands?.[Number(button.dataset.cmd)];
   if (!action) return;
+  if (action.type === 'radar_on' || action.type === 'radar_off') {
+    const unit = currentGameState?.units.find((candidate) => candidate.id === action.actorId);
+    if (unit && NavalExtras.isRadarOn(unit) === (action.type === 'radar_on')) return;
+    executeContextAction(action);
+    return;
+  }
   if (action.type === 'pattern_single') {
     // Single = the battleship's normal 3-dice attack: no special pattern armed.
     if (pendingSpecialWeaponAction?.actorId === action.actorId) setPendingSpecialWeaponAction(null);

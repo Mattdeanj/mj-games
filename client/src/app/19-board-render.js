@@ -510,6 +510,7 @@ function renderBoard(state) {
         const unitButton = document.createElement('button');
         unitButton.type = 'button';
         unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
+        if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
         unitButton.dataset.unitId = unit.id;
         if (unitsInTransit.has(unit.id)) {
           unitButton.classList.add('in-transit');
@@ -620,6 +621,7 @@ function renderBoard(state) {
           const unitButton = document.createElement('button');
           unitButton.type = 'button';
           unitButton.className = `unit-chip-mini ${getTeamClass(unit.owner)}`;
+          if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
           unitButton.dataset.unitId = unit.id;
           if (unitsInTransit.has(unit.id)) {
             unitButton.classList.add('in-transit');

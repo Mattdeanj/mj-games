@@ -168,7 +168,20 @@ function getVisibilityPerspectivePlayers(state) {
 }
 
 function getUnitRevealRadius(unit) {
-  return Math.max(1, getUnitRule(unit).revealRadius || 1);
+  // Emissions control: a ship with radar on sees 1 further in fog.
+  return Math.max(1, getUnitRule(unit).revealRadius || 1) + NavalExtras.getRadarSightBonus(unit);
+}
+
+/** A ship with radar is spotted from 1 further when lit, 1 closer when silent (always when adjacent). */
+function isRadarShipSpotted(state, viewerPlayers, target) {
+  return state.units.some((viewer) =>
+    viewer.hp > 0 &&
+    !viewer.dockedOnCarrierId &&
+    !viewer.transportedByUnitId &&
+    viewer.type !== 'mine' &&
+    viewer.type !== 'flag_bridge' &&
+    viewerPlayers.some((playerNumber) => areOwnersAllied(state, playerNumber, viewer.owner)) &&
+    (Math.abs(viewer.row - target.row) + Math.abs(viewer.col - target.col)) <= NavalExtras.getSpotDistance(getUnitRevealRadius(viewer), target));
 }
 
 function isTileWithinDroneReveal(unit, row, col) {
@@ -254,6 +267,10 @@ function isUnitVisibleToPlayers(state, unit, viewerPlayers) {
   // Air-defense cruiser radar sees aircraft within 2 squares, stealth included.
   if (isAircraftUnderCruiserRadar(state, viewerPlayers, unit)) {
     return true;
+  }
+
+  if (NavalExtras.hasShipRadar(unit)) {
+    return isRadarShipSpotted(state, viewerPlayers, unit);
   }
 
   const revealed = getFogRevealTileKeysForPlayers(state, viewerPlayers);
