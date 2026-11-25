@@ -206,8 +206,8 @@ function describeFiringGroup(group, target, state, special) {
 /**
  * How much of a volley actually lands on the target, following the game's
  * escort rules:
- *  - normal attacks: a non-destroyer behind escort destroyers takes nothing
- *    (the escorts soak it); a destroyer target shares the damage with every
+ *  - normal attacks: a non-destroyer behind escort destroyers takes only the
+ *    hits left once the escorts have sunk; a destroyer target shares the damage with every
  *    friendly destroyer on its tile, dealt out in tile order
  *  - torpedo / Tomahawk: fixed 2 damage, soaked by escorts unless the target
  *    is itself a destroyer (no sharing)
@@ -264,10 +264,12 @@ function estimateVolleyOutcome(groups, target, state, weapon = null) {
         let nextEscort = escortHp;
         let nextHp = hp;
         let nextFlare = flare;
-        if (escortHp > 0) {
-          nextEscort = Math.max(0, escortHp - hits);
-        } else {
-          const damage = getTargetShareOfDamage(hits, target, state, entry);
+        // Escorts soak hits until they sink; any hits left over reach the target.
+        const soaked = Math.min(escortHp, hits);
+        nextEscort = escortHp - soaked;
+        const overflow = hits - soaked;
+        if (overflow > 0) {
+          const damage = getTargetShareOfDamage(overflow, target, state, entry);
           if (nextFlare && damage >= hp) {
             nextFlare = 0;
             // A full attack is spoiled outright; single-die rolls lose just the lethal hit.
@@ -380,26 +382,66 @@ function renderVolleyRows(plan, target, state, interactive) {
 
 /** Guns / Torpedo / Tomahawk switch, shown when a special weapon can reach the target. */
 /** Battleship fire patterns that can be aimed at this target, as a switch on the card. */
-function renderBattleshipPatternToggle(target, state) {
+/**
+ * The battleship whose fire patterns the card offers: the selected one, or (when you
+ * tapped the enemy directly) the first of your battleships that can pattern it.
+ */
+function getPatternBattleship(target, state) {
   const selectedUnit = getSelectedUnit(state);
-  if (!selectedUnit || selectedUnit.type !== 'battleship' || volleyWeaponMode === 'ram') return '';
-  if (getPendingSalvoWeapon(state)) return '';
-  const pending = isSpecialAttackPendingFor(selectedUnit) ? pendingSpecialWeaponAction.type : BATTLESHIP_ATTACK_MODES.unit;
+  const canPattern = (unit) => unit && unit.type === 'battleship' &&
+    BATTLESHIP_PATTERNS.some((pattern) => pattern.mode !== BATTLESHIP_ATTACK_MODES.unit &&
+      getBattleshipUnitTargetsForMode(unit, state, pattern.mode).some((candidate) => candidate.id === target.id));
+  if (selectedUnit) return canPattern(selectedUnit) ? selectedUnit : null;
+  if (getSelectedConvoyUnits(state)) return null;
+  return state.units.find((unit) => isOwnUnit(unit) && canPattern(unit)) || null;
+}
+
+function renderBattleshipPatternToggle(target, state) {
+  if (volleyWeaponMode === 'ram' || getPendingSalvoWeapon(state)) return '';
+  const battleship = getPatternBattleship(target, state);
+  if (!battleship) return '';
+  const pending = isSpecialAttackPendingFor(battleship) ? pendingSpecialWeaponAction.type : BATTLESHIP_ATTACK_MODES.unit;
   const buttons = BATTLESHIP_PATTERNS.map((pattern) => {
-    const valid = getBattleshipUnitTargetsForMode(selectedUnit, state, pattern.mode).some((candidate) => candidate.id === target.id);
+    const valid = getBattleshipUnitTargetsForMode(battleship, state, pattern.mode).some((candidate) => candidate.id === target.id);
     if (!valid) return '';
     const on = pending === pattern.mode;
-    return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
+    return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" data-bb-actor="${battleship.id}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
   }).filter(Boolean);
   if (buttons.length < 2) return '';
-  return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern · Rng ${getUnitAttackRange(selectedUnit, target, state)}</small>${buttons.join('')}</div>`;
+  const who = battleship.name ? NavalExtras.formatShipName(battleship) : 'Battleship';
+  return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>${who} · fire pattern · Rng ${getUnitAttackRange(battleship, target, state)}</small>${buttons.join('')}</div>`;
+}
+
+/** Boarding and SEAL raids your units can make on this target, offered on the card too. */
+let cardOps = [];
+function renderCardOps(target, state) {
+  cardOps = [];
+  if (!target || isOwnUnit(target) || state.phase !== 'action') return '';
+  const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
+  state.units.forEach((unit) => {
+    if (!isOwnUnit(unit) || unit.owner !== state.activePlayer) return;
+    if (['marine', 'marine_raider'].includes(unit.type) &&
+      NavalExtras.getBoardTargets(unit, state, isEnemy).some((candidate) => candidate.id === target.id)) {
+      cardOps.push({ label: 'Board & capture', range: 1, action: { type: 'board_ship', actorId: unit.id, targetId: target.id } });
+    }
+    if (getSealDeploymentTargetsForUnit(unit, state).some((cell) => cell.row === target.row && cell.col === target.col)) {
+      cardOps.push({ label: 'SEAL raid', range: 1, action: { type: 'deploy_seal', actorId: unit.id, row: target.row, col: target.col } });
+    }
+  });
+  // One button per kind of op.
+  const seen = new Set();
+  cardOps = cardOps.filter((op) => !seen.has(op.action.type) && seen.add(op.action.type));
+  if (!cardOps.length) return '';
+  const buttons = cardOps.map((op, index) =>
+    `<button type="button" class="cp-weapon-opt cp-op-opt" data-card-op="${index}">${op.label}<span class="cp-weapon-range">Rng ${op.range}</span></button>`).join('');
+  return `<div class="cp-weapon-toggle cp-ops" role="group" aria-label="Special ops"><span class="cp-target-distance">Special ops</span>${buttons}</div>`;
 }
 
 function renderWeaponToggle(plan, target, state) {
   const selectedUnit = getSelectedUnit(state);
   // A battleship firing mode is its own thing; the pattern switch covers it.
   if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) {
-    return renderBattleshipPatternToggle(target, state);
+    return renderBattleshipPatternToggle(target, state) + renderCardOps(target, state);
   }
   const options = [
     { key: 'fire_torpedo', label: 'Torpedo', range: 2 },
@@ -408,7 +450,7 @@ function renderWeaponToggle(plan, target, state) {
     .filter((option) => option.count > 0);
   const rammerCount = getRammersFor(state, target).length;
   if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount, range: 1 });
-  if (!options.length) return renderBattleshipPatternToggle(target, state);
+  if (!options.length) return renderBattleshipPatternToggle(target, state) + renderCardOps(target, state);
   const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
   // Gun reach of the selected ship against this target (radar included).
   const gunner = selectedUnit && !selectedUnit.isAircraft && canUnitJoinVolley(selectedUnit, target, state) ? selectedUnit : null;
@@ -424,7 +466,7 @@ function renderWeaponToggle(plan, target, state) {
   }).join('');
   const distance = selectedUnit ? Math.abs(selectedUnit.row - target.row) + Math.abs(selectedUnit.col - target.col) : null;
   const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} away</span>` : '';
-  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
+  return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}${renderCardOps(target, state)}`;
 }
 
 function showCombatPreview(target, options = {}) {
@@ -836,12 +878,23 @@ combatPreviewCard.addEventListener('click', (event) => {
     showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
     return;
   }
+  if (button.dataset.cardOp) {
+    const op = cardOps[Number(button.dataset.cardOp)];
+    cancelArmedAttack();
+    if (op) executeContextAction(op.action);
+    return;
+  }
   if (button.dataset.bbPattern) {
     const mode = button.dataset.bbPattern;
-    const selectedUnit = getSelectedUnit(currentGameState);
-    pendingSpecialWeaponAction = mode === BATTLESHIP_ATTACK_MODES.unit || !selectedUnit
+    // Picking a pattern from an enemy's card puts that battleship in command.
+    const actorId = button.dataset.bbActor;
+    if (actorId && mode !== BATTLESHIP_ATTACK_MODES.unit && getSelectedUnit(currentGameState)?.id !== actorId) {
+      selectedUnitId = actorId;
+      selectedConvoyUnitIds = null;
+    }
+    pendingSpecialWeaponAction = mode === BATTLESHIP_ATTACK_MODES.unit || !actorId
       ? null
-      : { type: mode, actorId: selectedUnit.id };
+      : { type: mode, actorId };
     volleyWeaponMode = null;
     volleyExcludedIds = new Set();
     renderGame(currentGameState);

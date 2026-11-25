@@ -95,7 +95,7 @@ function getUnitSpecialRuleText(unitType, rule) {
   }
 
   if (unitType === 'destroyer') {
-    specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming damage first for friendly units on its tile.');
+    specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming hits first for friendly units on its tile, one at a time, until it sinks; hits it can no longer take go through to the ship it was guarding.');
     specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
   }
 

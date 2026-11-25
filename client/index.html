@@ -18080,14 +18080,12 @@
           return;
         }
 
-        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-          (unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id,
-        );
-
-        if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-          const escort = escortDestroyers[0];
-          escort.hp -= 1;
-          nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`);
+        // An escort still afloat takes the hit; a sunk one no longer shields anything.
+        const unsoaked = NavalExtras.soakHitsWithEscorts(nextState, target, 1, {
+          includeTarget: false,
+          onAbsorb: (escort) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`),
+        });
+        if (unsoaked === 0) {
           return;
         }
 
@@ -20654,8 +20652,8 @@
       /**
        * How much of a volley actually lands on the target, following the game's
        * escort rules:
-       *  - normal attacks: a non-destroyer behind escort destroyers takes nothing
-       *    (the escorts soak it); a destroyer target shares the damage with every
+       *  - normal attacks: a non-destroyer behind escort destroyers takes only the
+       *    hits left once the escorts have sunk; a destroyer target shares the damage with every
        *    friendly destroyer on its tile, dealt out in tile order
        *  - torpedo / Tomahawk: fixed 2 damage, soaked by escorts unless the target
        *    is itself a destroyer (no sharing)
@@ -20712,10 +20710,12 @@
               let nextEscort = escortHp;
               let nextHp = hp;
               let nextFlare = flare;
-              if (escortHp > 0) {
-                nextEscort = Math.max(0, escortHp - hits);
-              } else {
-                const damage = getTargetShareOfDamage(hits, target, state, entry);
+              // Escorts soak hits until they sink; any hits left over reach the target.
+              const soaked = Math.min(escortHp, hits);
+              nextEscort = escortHp - soaked;
+              const overflow = hits - soaked;
+              if (overflow > 0) {
+                const damage = getTargetShareOfDamage(overflow, target, state, entry);
                 if (nextFlare && damage >= hp) {
                   nextFlare = 0;
                   // A full attack is spoiled outright; single-die rolls lose just the lethal hit.
@@ -20828,26 +20828,66 @@
 
       /** Guns / Torpedo / Tomahawk switch, shown when a special weapon can reach the target. */
       /** Battleship fire patterns that can be aimed at this target, as a switch on the card. */
-      function renderBattleshipPatternToggle(target, state) {
+      /**
+       * The battleship whose fire patterns the card offers: the selected one, or (when you
+       * tapped the enemy directly) the first of your battleships that can pattern it.
+       */
+      function getPatternBattleship(target, state) {
         const selectedUnit = getSelectedUnit(state);
-        if (!selectedUnit || selectedUnit.type !== 'battleship' || volleyWeaponMode === 'ram') return '';
-        if (getPendingSalvoWeapon(state)) return '';
-        const pending = isSpecialAttackPendingFor(selectedUnit) ? pendingSpecialWeaponAction.type : BATTLESHIP_ATTACK_MODES.unit;
+        const canPattern = (unit) => unit && unit.type === 'battleship' &&
+          BATTLESHIP_PATTERNS.some((pattern) => pattern.mode !== BATTLESHIP_ATTACK_MODES.unit &&
+            getBattleshipUnitTargetsForMode(unit, state, pattern.mode).some((candidate) => candidate.id === target.id));
+        if (selectedUnit) return canPattern(selectedUnit) ? selectedUnit : null;
+        if (getSelectedConvoyUnits(state)) return null;
+        return state.units.find((unit) => isOwnUnit(unit) && canPattern(unit)) || null;
+      }
+
+      function renderBattleshipPatternToggle(target, state) {
+        if (volleyWeaponMode === 'ram' || getPendingSalvoWeapon(state)) return '';
+        const battleship = getPatternBattleship(target, state);
+        if (!battleship) return '';
+        const pending = isSpecialAttackPendingFor(battleship) ? pendingSpecialWeaponAction.type : BATTLESHIP_ATTACK_MODES.unit;
         const buttons = BATTLESHIP_PATTERNS.map((pattern) => {
-          const valid = getBattleshipUnitTargetsForMode(selectedUnit, state, pattern.mode).some((candidate) => candidate.id === target.id);
+          const valid = getBattleshipUnitTargetsForMode(battleship, state, pattern.mode).some((candidate) => candidate.id === target.id);
           if (!valid) return '';
           const on = pending === pattern.mode;
-          return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
+          return `<button type="button" class="cp-pattern-opt${on ? ' on' : ''}" data-bb-pattern="${pattern.mode}" data-bb-actor="${battleship.id}" aria-pressed="${on}">${patternDiagram(pattern)}<span>${pattern.label}</span></button>`;
         }).filter(Boolean);
         if (buttons.length < 2) return '';
-        return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>Fire pattern · Rng ${getUnitAttackRange(selectedUnit, target, state)}</small>${buttons.join('')}</div>`;
+        const who = battleship.name ? NavalExtras.formatShipName(battleship) : 'Battleship';
+        return `<div class="cp-pattern-toggle" role="group" aria-label="Battleship fire pattern"><small>${who} · fire pattern · Rng ${getUnitAttackRange(battleship, target, state)}</small>${buttons.join('')}</div>`;
+      }
+
+      /** Boarding and SEAL raids your units can make on this target, offered on the card too. */
+      let cardOps = [];
+      function renderCardOps(target, state) {
+        cardOps = [];
+        if (!target || isOwnUnit(target) || state.phase !== 'action') return '';
+        const isEnemy = (a, b) => !areOwnersAllied(state, a, b);
+        state.units.forEach((unit) => {
+          if (!isOwnUnit(unit) || unit.owner !== state.activePlayer) return;
+          if (['marine', 'marine_raider'].includes(unit.type) &&
+            NavalExtras.getBoardTargets(unit, state, isEnemy).some((candidate) => candidate.id === target.id)) {
+            cardOps.push({ label: 'Board & capture', range: 1, action: { type: 'board_ship', actorId: unit.id, targetId: target.id } });
+          }
+          if (getSealDeploymentTargetsForUnit(unit, state).some((cell) => cell.row === target.row && cell.col === target.col)) {
+            cardOps.push({ label: 'SEAL raid', range: 1, action: { type: 'deploy_seal', actorId: unit.id, row: target.row, col: target.col } });
+          }
+        });
+        // One button per kind of op.
+        const seen = new Set();
+        cardOps = cardOps.filter((op) => !seen.has(op.action.type) && seen.add(op.action.type));
+        if (!cardOps.length) return '';
+        const buttons = cardOps.map((op, index) =>
+          `<button type="button" class="cp-weapon-opt cp-op-opt" data-card-op="${index}">${op.label}<span class="cp-weapon-range">Rng ${op.range}</span></button>`).join('');
+        return `<div class="cp-weapon-toggle cp-ops" role="group" aria-label="Special ops"><span class="cp-target-distance">Special ops</span>${buttons}</div>`;
       }
 
       function renderWeaponToggle(plan, target, state) {
         const selectedUnit = getSelectedUnit(state);
         // A battleship firing mode is its own thing; the pattern switch covers it.
         if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) {
-          return renderBattleshipPatternToggle(target, state);
+          return renderBattleshipPatternToggle(target, state) + renderCardOps(target, state);
         }
         const options = [
           { key: 'fire_torpedo', label: 'Torpedo', range: 2 },
@@ -20856,7 +20896,7 @@
           .filter((option) => option.count > 0);
         const rammerCount = getRammersFor(state, target).length;
         if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount, range: 1 });
-        if (!options.length) return renderBattleshipPatternToggle(target, state);
+        if (!options.length) return renderBattleshipPatternToggle(target, state) + renderCardOps(target, state);
         const gunCount = state.units.filter((unit) => canUnitJoinVolley(unit, target, state)).length;
         // Gun reach of the selected ship against this target (radar included).
         const gunner = selectedUnit && !selectedUnit.isAircraft && canUnitJoinVolley(selectedUnit, target, state) ? selectedUnit : null;
@@ -20872,7 +20912,7 @@
         }).join('');
         const distance = selectedUnit ? Math.abs(selectedUnit.row - target.row) + Math.abs(selectedUnit.col - target.col) : null;
         const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} away</span>` : '';
-        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}`;
+        return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}${renderCardOps(target, state)}`;
       }
 
       function showCombatPreview(target, options = {}) {
@@ -21284,12 +21324,23 @@
           showToast(isTargetMarked(target) ? 'Target marked.' : 'Target marker removed.');
           return;
         }
+        if (button.dataset.cardOp) {
+          const op = cardOps[Number(button.dataset.cardOp)];
+          cancelArmedAttack();
+          if (op) executeContextAction(op.action);
+          return;
+        }
         if (button.dataset.bbPattern) {
           const mode = button.dataset.bbPattern;
-          const selectedUnit = getSelectedUnit(currentGameState);
-          pendingSpecialWeaponAction = mode === BATTLESHIP_ATTACK_MODES.unit || !selectedUnit
+          // Picking a pattern from an enemy's card puts that battleship in command.
+          const actorId = button.dataset.bbActor;
+          if (actorId && mode !== BATTLESHIP_ATTACK_MODES.unit && getSelectedUnit(currentGameState)?.id !== actorId) {
+            selectedUnitId = actorId;
+            selectedConvoyUnitIds = null;
+          }
+          pendingSpecialWeaponAction = mode === BATTLESHIP_ATTACK_MODES.unit || !actorId
             ? null
-            : { type: mode, actorId: selectedUnit.id };
+            : { type: mode, actorId };
           volleyWeaponMode = null;
           volleyExcludedIds = new Set();
           renderGame(currentGameState);
@@ -24535,6 +24586,9 @@
           }
         }
 
+        delete nextState.attackCredits;
+        // Attackers that actually fired (a gun volley stops once the target is gone).
+        let firedAttackerIds = null;
         const primaryAttacker = attackers[0];
         let damageForTarget = 0;
         let primaryTargetInfected = false;
@@ -24595,62 +24649,66 @@
             }
           });
         } else {
+          // Each attacker fires in turn and its hits land before the next one rolls:
+          // an escort that sinks stops soaking, and each ship gets credit for its own hits.
           const totalAttackDice = attackers.reduce(
             (sum, attacker) => sum + getUnitAttackDice(attacker, target, nextState),
             0,
           );
-          let totalDamage = 0;
+          const targetHpBeforeAttack = target.hp;
+          firedAttackerIds = [];
+          let rollNumber = 0;
 
           nextState.log.push(
             `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} ${totalAttackDice === 1 ? 'die' : 'dice'}.`,
           );
 
-          const attackHitChance = getAttackHitChance(primaryAttacker, target);
-          for (let index = 0; index < totalAttackDice; index += 1) {
-            const roll = Math.random();
-            const isHit = roll >= attackHitChance;
-            if (isHit) {
-              totalDamage += 1;
-            } else {
-              queueMissTileEffect(nextState, target.row, target.col);
+          for (const attacker of attackers) {
+            if (target.hp <= 0 || primaryTargetInfected) break;
+            const dice = getUnitAttackDice(attacker, target, nextState);
+            if (dice <= 0) continue;
+            firedAttackerIds.push(attacker.id);
+            const hitChance = getAttackHitChance(attacker, target);
+            let hits = 0;
+            for (let index = 0; index < dice; index += 1) {
+              rollNumber += 1;
+              const roll = Math.random();
+              const isHit = roll >= hitChance;
+              if (isHit) {
+                hits += 1;
+              } else {
+                queueMissTileEffect(nextState, target.row, target.col);
+              }
+              nextState.log.push(`Attack roll ${rollNumber}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
             }
-            nextState.log.push(`Attack roll ${index + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
-          }
+            if (hits === 0) continue;
 
-          const targetHpBeforeAttack = target.hp;
-
-          damageForTarget = totalDamage;
-          const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-            (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-          );
-
-          if (escortDestroyers.length > 0 && totalDamage > 0) {
-            let remainingDamage = totalDamage;
-            escortDestroyers.forEach((destroyer, index) => {
-              const remainingDestroyers = escortDestroyers.length - index;
-              const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-              const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-              destroyer.hp -= appliedDamage;
-              remainingDamage -= assignedDamage;
-              nextState.log.push(
-                `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
-              );
+            const tileBefore = new Map(
+              getTileUnits(nextState, target.row, target.col)
+                .filter((unit) => unit.owner === target.owner && unit.hp > 0)
+                .map((unit) => [unit.id, unit.hp]),
+            );
+            damageForTarget = NavalExtras.soakHitsWithEscorts(nextState, target, hits, {
+              includeTarget: true,
+              onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} damage.`),
             });
+            if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
+              target.hp -= damageForTarget;
+            }
+            NavalExtras.recordAttackCredit(nextState, attacker.id, tileBefore, new Map(nextState.units.map((unit) => [unit.id, unit])));
 
-            damageForTarget = 0;
+            const originalOwner = target.owner;
+            if (infectTargetIfZombieKill(nextState, attacker, target)) {
+              primaryTargetInfected = true;
+              nextState.log.push(`Player ${attacker.owner} ${attacker.type} infected Player ${originalOwner} ${target.type}.`);
+            }
           }
 
-          if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
-            target.hp -= damageForTarget;
+          if (!primaryTargetInfected) {
+            nextState.log.push(
+              `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
+            );
           }
-
-          const originalOwner = target.owner;
-          primaryTargetInfected = infectTargetIfZombieKill(nextState, primaryAttacker, target);
-          nextState.log.push(
-            primaryTargetInfected
-              ? `Player ${primaryAttacker.owner} ${primaryAttacker.type} infected Player ${originalOwner} ${target.type}.`
-              : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
-          );
         }
 
         if (target.hp <= 0 && !primaryTargetInfected) {
@@ -24737,7 +24795,9 @@
           }
         }
 
-        attackerIds.forEach((attackerId) => {
+        // Attackers that never got to fire (target already sunk) keep their attack.
+        const spentAttackerIds = firedAttackerIds && firedAttackerIds.length ? firedAttackerIds : attackerIds;
+        spentAttackerIds.forEach((attackerId) => {
           const attacker = nextState.units.find((unit) => unit.id === attackerId);
           if (!attacker) {
             return;
@@ -24815,23 +24875,11 @@
           },
         ];
 
-        let damageForTarget = 2;
-        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-        );
-
-        if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-          let remainingDamage = 2;
-          escortDestroyers.forEach((destroyer, index) => {
-            const remainingDestroyers = escortDestroyers.length - index;
-            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-            destroyer.hp -= appliedDamage;
-            remainingDamage -= assignedDamage;
-            nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} torpedo damage.`);
-          });
-          damageForTarget = 0;
-        }
+        // Escorts soak the hits while afloat; whatever they can't take goes on to the target.
+        const damageForTarget = NavalExtras.soakHitsWithEscorts(nextState, target, 2, {
+          includeTarget: false,
+          onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} torpedo damage.`),
+        });
 
         if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
           target.hp -= damageForTarget;
@@ -25138,23 +25186,11 @@
           },
         ];
 
-        let damageForTarget = 2;
-        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-        );
-
-        if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-          let remainingDamage = 2;
-          escortDestroyers.forEach((destroyer, index) => {
-            const remainingDestroyers = escortDestroyers.length - index;
-            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-            destroyer.hp -= appliedDamage;
-            remainingDamage -= assignedDamage;
-            nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} missile damage.`);
-          });
-          damageForTarget = 0;
-        }
+        // Escorts soak the hits while afloat; whatever they can't take goes on to the target.
+        const damageForTarget = NavalExtras.soakHitsWithEscorts(nextState, target, 2, {
+          includeTarget: false,
+          onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} missile damage.`),
+        });
 
         if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
           target.hp -= damageForTarget;
@@ -33328,7 +33364,7 @@
         }
 
         if (unitType === 'destroyer') {
-          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming damage first for friendly units on its tile.');
+          specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming hits first for friendly units on its tile, one at a time, until it sinks; hits it can no longer take go through to the ship it was guarding.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 

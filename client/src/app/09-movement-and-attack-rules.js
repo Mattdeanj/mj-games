@@ -790,14 +790,12 @@ function applySingleDieAttackToTarget(nextState, attacker, target, labelPrefix =
     return;
   }
 
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id,
-  );
-
-  if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-    const escort = escortDestroyers[0];
-    escort.hp -= 1;
-    nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`);
+  // An escort still afloat takes the hit; a sunk one no longer shields anything.
+  const unsoaked = NavalExtras.soakHitsWithEscorts(nextState, target, 1, {
+    includeTarget: false,
+    onAbsorb: (escort) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`),
+  });
+  if (unsoaked === 0) {
     return;
   }
 

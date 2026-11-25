@@ -149,7 +149,7 @@ describe('Phase 1 — Game Logic', () => {
   // -----------------------------------------------------------------------
   // TEST 1 — Escort damage absorption
   // -----------------------------------------------------------------------
-  it('escorts absorb all damage, carrier untouched', () => {
+  it('escorts absorb hits until they sink, then the rest reach the carrier', () => {
     mock.method(Math, 'random', () => 0.9);
 
     const state = makeEmptyState({
@@ -178,7 +178,7 @@ describe('Phase 1 — Game Logic', () => {
 
     assert.strictEqual(survivingDDs.length, 0, 'both destroyers should be destroyed');
     assert.ok(carrier, 'carrier should survive');
-    assert.strictEqual(carrier.hp, 5, 'carrier hp should be unchanged at 5');
+    assert.strictEqual(carrier.hp, 4, '4 hits sink the two escorts; the 5th reaches the carrier');
   });
 
   // -----------------------------------------------------------------------

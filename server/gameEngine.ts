@@ -101,6 +101,8 @@ export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: s
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
   getVeteranDiceBonus: (unit: Unit) => number;
+  soakHitsWithEscorts: (state: GameState, target: Unit, hits: number, options?: { includeTarget?: boolean; onAbsorb?: (escort: Unit, hits: number) => void }) => number;
+  recordAttackCredit: (state: GameState, attackerId: string, before: Map<string, number>, after: Map<string, Unit>) => void;
   hasShipRadar: (unit: Unit | undefined) => boolean;
   isRadarOn: (unit: Unit | undefined) => boolean;
   canSwitchRadar: (state: GameState, unit: Unit) => boolean;
@@ -2645,14 +2647,12 @@ function applySingleDieAttackToTarget(nextState: GameState, attacker: Unit, targ
     return;
   }
 
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id,
-  );
-
-  if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-    const escort = escortDestroyers[0];
-    escort.hp -= 1;
-    nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`);
+  // An escort still afloat takes the hit; a sunk one no longer shields anything.
+  const unsoaked = navalExtras.soakHitsWithEscorts(nextState, target, 1, {
+    includeTarget: false,
+    onAbsorb: (escort) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed 1 damage.`),
+  });
+  if (unsoaked === 0) {
     return;
   }
 
@@ -3471,6 +3471,9 @@ export function resolveAttack(
     }
   }
 
+  delete nextState.attackCredits;
+  // Attackers that actually fired (a gun volley stops once the target is gone).
+  let firedAttackerIds: string[] | null = null;
   const primaryAttacker = attackers[0];
   const requestedAttackMode = primaryAttacker.type === 'battleship'
     ? getResolvedBattleshipAttackMode(attackMode)
@@ -3532,61 +3535,63 @@ export function resolveAttack(
       }
     });
   } else {
+    // Each attacker fires in turn and its hits land before the next one rolls:
+    // an escort that sinks stops soaking, and each ship gets credit for its own hits.
     const totalAttackDice = attackers.reduce((sum, a) => sum + getAttackDice(a, target, nextState), 0);
-    let totalDamage = 0;
+    const targetHpBeforeAttack = target.hp;
+    firedAttackerIds = [];
+    let rollNumber = 0;
 
     nextState.log.push(
       `Player ${primaryAttacker.owner} attacks Player ${target.owner} ${target.type} with ${totalAttackDice} ${totalAttackDice === 1 ? 'die' : 'dice'}.`,
     );
 
-    const attackHitChance = getAttackHitChance(primaryAttacker, target);
-    for (let i = 0; i < totalAttackDice; i++) {
-      const roll = Math.random();
-      const isHit = roll >= attackHitChance;
-      if (isHit) {
-        totalDamage += 1;
-      } else {
-        queueMissTileEffect(nextState, target.row, target.col);
+    for (const attacker of attackers) {
+      if (target.hp <= 0 || primaryTargetInfected) break;
+      const dice = getAttackDice(attacker, target, nextState);
+      if (dice <= 0) continue;
+      firedAttackerIds.push(attacker.id);
+      const hitChance = getAttackHitChance(attacker, target);
+      let hits = 0;
+      for (let i = 0; i < dice; i++) {
+        rollNumber += 1;
+        const roll = Math.random();
+        const isHit = roll >= hitChance;
+        if (isHit) {
+          hits += 1;
+        } else {
+          queueMissTileEffect(nextState, target.row, target.col);
+        }
+        nextState.log.push(`Attack roll ${rollNumber}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
       }
-      nextState.log.push(`Attack roll ${i + 1}: ${isHit ? 'hit' : 'miss'} (${roll.toFixed(2)}).`);
-    }
+      if (hits === 0) continue;
 
-    const targetHpBeforeAttack = target.hp;
-
-    let damageForTarget = totalDamage;
-    const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-      (u) => u.owner === target.owner && u.type === 'destroyer',
-    );
-
-    if (escortDestroyers.length > 0 && totalDamage > 0) {
-      let remainingDamage = totalDamage;
-      escortDestroyers.forEach((destroyer, index) => {
-        const remainingDestroyers = escortDestroyers.length - index;
-        const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-        const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-        destroyer.hp -= appliedDamage;
-        remainingDamage -= assignedDamage;
-
-        nextState.log.push(
-          `Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`,
-        );
+      const tileBefore = new Map(
+        getTileUnits(nextState, target.row, target.col)
+          .filter((unit) => unit.owner === target.owner && unit.hp > 0)
+          .map((unit) => [unit.id, unit.hp] as [string, number]),
+      );
+      const damageForTarget = navalExtras.soakHitsWithEscorts(nextState, target, hits, {
+        includeTarget: true,
+        onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} damage.`),
       });
+      if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
+        target.hp -= damageForTarget;
+      }
+      navalExtras.recordAttackCredit(nextState, attacker.id, tileBefore, new Map(nextState.units.map((unit) => [unit.id, unit])));
 
-      damageForTarget = 0;
+      const originalOwner = target.owner;
+      if (infectTargetIfZombieKill(nextState, attacker, target)) {
+        primaryTargetInfected = true;
+        nextState.log.push(`Player ${attacker.owner} ${attacker.type} infected Player ${originalOwner} ${target.type}.`);
+      }
     }
 
-    if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
-      target.hp -= damageForTarget;
+    if (!primaryTargetInfected) {
+      nextState.log.push(
+        `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
+      );
     }
-
-    const originalOwner = target.owner;
-    primaryTargetInfected = infectTargetIfZombieKill(nextState, primaryAttacker, target);
-
-    nextState.log.push(
-      primaryTargetInfected
-        ? `Player ${primaryAttacker.owner} ${primaryAttacker.type} infected Player ${originalOwner} ${target.type}.`
-        : `Player ${primaryAttacker.owner} ${primaryAttacker.type} attacked Player ${target.owner} ${target.type} for ${Math.max(0, targetHpBeforeAttack - Math.max(0, target.hp))} damage.`,
-    );
 
     if (target.hp <= 0 && !primaryTargetInfected) {
       nextState.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
@@ -3680,7 +3685,9 @@ export function resolveAttack(
     }
   }
 
-  attackerIds.forEach((id) => {
+  // Attackers that never got to fire (target already sunk) keep their attack.
+  const spentAttackerIds = firedAttackerIds && firedAttackerIds.length ? firedAttackerIds : attackerIds;
+  spentAttackerIds.forEach((id) => {
     const attacker = nextState.units.find((u) => u.id === id);
     if (attacker) {
       if (attacker.isAircraft) {
@@ -3863,23 +3870,11 @@ export function fireTorpedo(attackerId: string, targetId: string, state: GameSta
     },
   ];
 
-  let damageForTarget = 2;
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-  );
-
-  if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-    let remainingDamage = 2;
-    escortDestroyers.forEach((destroyer, index) => {
-      const remainingDestroyers = escortDestroyers.length - index;
-      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-      destroyer.hp -= appliedDamage;
-      remainingDamage -= assignedDamage;
-      nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} torpedo damage.`);
-    });
-    damageForTarget = 0;
-  }
+  // Escorts soak the hits while afloat; whatever they can't take goes on to the target.
+  const damageForTarget = navalExtras.soakHitsWithEscorts(nextState, target, 2, {
+    includeTarget: false,
+    onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} torpedo damage.`),
+  });
 
   if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;
@@ -3958,23 +3953,11 @@ export function fireTomahawk(attackerId: string, targetId: string, state: GameSt
     },
   ];
 
-  let damageForTarget = 2;
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-  );
-
-  if (escortDestroyers.length > 0 && target.type !== 'destroyer') {
-    let remainingDamage = 2;
-    escortDestroyers.forEach((destroyer, index) => {
-      const remainingDestroyers = escortDestroyers.length - index;
-      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-      destroyer.hp -= appliedDamage;
-      remainingDamage -= assignedDamage;
-      nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} missile damage.`);
-    });
-    damageForTarget = 0;
-  }
+  // Escorts soak the hits while afloat; whatever they can't take goes on to the target.
+  const damageForTarget = navalExtras.soakHitsWithEscorts(nextState, target, 2, {
+    includeTarget: false,
+    onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} missile damage.`),
+  });
 
   if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;

@@ -151,8 +151,68 @@
         toDefender = { damage: toDefender.damage + lost, kills: toDefender.kills + (killed ? 1 : 0) };
       }
     });
-    credit(actorIds[0], toLead.damage, toLead.kills);
+    // Gun volleys record who caused what; otherwise the lead attacker gets it all.
+    const perAttacker = nextState.attackCredits;
+    if (perAttacker && Object.keys(perAttacker).length) {
+      Object.entries(perAttacker).forEach(([unitId, entry]) => credit(unitId, entry.damage, entry.kills));
+    } else {
+      credit(actorIds[0], toLead.damage, toLead.kills);
+    }
+    delete nextState.attackCredits;
     if (defenderId) credit(defenderId, toDefender.damage, toDefender.kills);
+  }
+
+  /* ---------- Escorts soak hits, one at a time ---------- */
+  /**
+   * Destroyers on the target's tile take hits first, spread one at a time,
+   * and only while afloat: once every escort has sunk, the remaining hits go on
+   * to the target. Changes state in place. Returns the hits left for the target.
+   * includeTarget: a destroyer target shares the hits with its fellow escorts
+   * (guns); otherwise escorts only shield non-destroyers (torpedo, missile, splash).
+   * onAbsorb(escort, hits) is called per escort that took hits.
+   */
+  function soakHitsWithEscorts(state, target, hits, { includeTarget = true, onAbsorb } = {}) {
+    if (!(hits > 0) || !target) return 0;
+    if (!includeTarget && target.type === 'destroyer') return hits;
+    const escorts = (state.units || []).filter((unit) =>
+      unit.hp > 0 &&
+      unit.type === 'destroyer' &&
+      unit.owner === target.owner &&
+      unit.row === target.row &&
+      unit.col === target.col &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId &&
+      (includeTarget || unit.id !== target.id));
+    if (!escorts.length) return hits;
+    const absorbed = new Map();
+    let remaining = hits;
+    let turn = 0;
+    while (remaining > 0) {
+      const afloat = escorts.filter((unit) => unit.hp > 0);
+      if (!afloat.length) break;
+      const escort = afloat[turn % afloat.length];
+      escort.hp -= 1;
+      remaining -= 1;
+      turn += 1;
+      absorbed.set(escort.id, (absorbed.get(escort.id) || 0) + 1);
+    }
+    if (onAbsorb) absorbed.forEach((count, id) => onAbsorb(escorts.find((unit) => unit.id === id), count));
+    // A destroyer target took its share as an escort; nothing is left over for it.
+    if (escorts.some((unit) => unit.id === target.id)) return 0;
+    return remaining;
+  }
+
+  /** Damage and kills each attacker caused, recorded by resolveAttack for creditCombat. */
+  function recordAttackCredit(state, attackerId, before, after) {
+    const credits = state.attackCredits || (state.attackCredits = {});
+    const entry = credits[attackerId] || (credits[attackerId] = { damage: 0, kills: 0 });
+    before.forEach((hpBefore, unitId) => {
+      const unit = after.get(unitId);
+      const hpAfter = unit ? Math.max(0, unit.hp) : 0;
+      const lost = Math.max(0, hpBefore - hpAfter);
+      entry.damage += lost;
+      if (lost > 0 && hpAfter <= 0) entry.kills += 1;
+    });
   }
 
   /* ---------- Ramming ---------- */
@@ -435,6 +495,8 @@
   }
 
   return {
+    soakHitsWithEscorts,
+    recordAttackCredit,
     RADAR_SHIP_TYPES,
     hasShipRadar,
     isRadarOn,
