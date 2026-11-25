@@ -9832,6 +9832,37 @@
         .pm-tile-icon { font-size: 18px; margin: 0; }
         .pm-tile-state { margin: 0; }
       }
+
+      /* Saved game cards: mode art, then mode · map on its own line. */
+      #lobby-screen .open-room:has(> .pm-game-thumb) {
+        grid-template-columns: 76px minmax(0, 1fr) auto;
+        column-gap: 12px;
+        align-items: center;
+      }
+      #lobby-screen .pm-games-panel .open-room:has(> .pm-game-thumb) { grid-template-columns: 76px minmax(0, 1fr); }
+      #lobby-screen .pm-games-panel .open-room:has(> .pm-game-thumb) > .pm-game-actions { grid-column: 1 / -1; }
+      .pm-game-thumb {
+        width: 76px;
+        height: 50px;
+        border-radius: 9px;
+        overflow: hidden;
+        background: #1d4f78;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+      }
+      .pm-game-thumb svg { display: block; width: 100%; height: 100%; }
+      #lobby-screen .open-room .pm-game-kind {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        min-width: 0;
+        margin: 1px 0 2px;
+        font-size: 0.86rem;
+        color: var(--lobby-navy, #183a5c);
+        white-space: nowrap;
+      }
+      .pm-game-kind b { font-weight: 700; }
+      .pm-game-kind i { font-style: normal; opacity: 0.45; }
+      .pm-game-kind span { overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -14925,6 +14956,29 @@
         return new Date(time).toLocaleDateString();
       }
 
+      /** "Capture the Flag · Strait" for a saved game card. */
+      function describeSavedGameKind(game) {
+        const state = game.state || {};
+        const missionId = state.campaignMission;
+        if (missionId && typeof getMission === 'function') {
+          const mission = getMission(missionId);
+          if (mission?.title) return { mode: 'Mission', map: mission.title, modeKey: state.objectiveMode || 'carrier_elimination' };
+        }
+        const modeKey = game.objectiveMode || state.objectiveMode || game.settings?.objectiveMode || 'carrier_elimination';
+        const mapKey = game.boardLayoutMode || state.setupSettings?.boardLayoutMode || game.settings?.boardLayoutMode || 'default';
+        const modeName = (typeof MODE_INFO !== 'undefined' && MODE_INFO[modeKey]?.name) || modeKey.replace(/_/g, ' ');
+        let mapName;
+        if (modeKey === 'harbor_town') {
+          mapName = 'Harbor Town';
+        } else {
+          const label = document.querySelector(`input[name="board-layout-mode"][value="${mapKey}"]`)?.closest('label');
+          mapName = label?.querySelector('.layout-option-copy strong')?.firstChild?.textContent?.trim()
+            || { default: 'Classic', world_map: 'World Map', open_ocean: 'Open Ocean' }[mapKey]
+            || mapKey.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        }
+        return { mode: modeName, map: mapName, modeKey };
+      }
+
       async function loadOpenRooms() {
         const localGames = renderLocalActiveGames();
 
@@ -15019,7 +15073,20 @@
               }
               item.classList.add(game.source === 'local' ? 'pm-game-local' : 'pm-game-online');
               title.dataset.kind = game.source === 'local' ? '📱' : '🌐';
-              meta.append(title, subtitle);
+              const kind = describeSavedGameKind(game);
+              const kindLine = document.createElement('span');
+              kindLine.className = 'pm-game-kind';
+              kindLine.innerHTML = `<b></b><i aria-hidden="true">·</i><span></span>`;
+              kindLine.querySelector('b').textContent = kind.mode;
+              kindLine.querySelector('span').textContent = kind.map;
+              if (typeof getModeArt === 'function') {
+                const thumb = document.createElement('span');
+                thumb.className = 'pm-game-thumb';
+                thumb.setAttribute('aria-hidden', 'true');
+                thumb.innerHTML = getModeArt(kind.modeKey);
+                item.append(thumb);
+              }
+              meta.append(title, kindLine, subtitle);
               const actions = document.createElement('div');
               actions.className = 'pm-game-actions';
 
@@ -32052,6 +32119,40 @@
         }
         runConsoleCommand(action);
       });
+      /**
+       * Where each unit of a crowded small tile sits. Ships are long and thin, so
+       * they line up side by side across the tile (or one above another when they
+       * point east-west) with clear water between them; aircraft and troops sit
+       * over them, offset diagonally.
+       */
+      function getStackSlots(units, tileSize, buttonSize) {
+        const slots = new Map();
+        const ships = units.filter((unit) => !unit.isAircraft && getShipBadgePrefix(unit));
+        const others = units.filter((unit) => !ships.includes(unit));
+        const free = Math.max(0, tileSize - 2 - buttonSize);
+        const centre = Math.round(free / 2);
+        if (ships.length) {
+          const angles = ships.map((unit) => (canUnitReorient(unit) ? getUnitFacingDegrees(unit) : 0));
+          const sideways = angles.filter((angle) => Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.7).length > ships.length / 2;
+          // Spread the ship centres evenly over most of the tile.
+          const span = tileSize * (ships.length === 2 ? 0.5 : 0.66);
+          ships.forEach((unit, index) => {
+            const offset = ships.length === 1 ? 0 : Math.round(-span / 2 + (span * index) / (ships.length - 1));
+            slots.set(unit.id, sideways
+              ? { left: centre, top: centre + offset, z: 1 + index }
+              : { left: centre + offset, top: centre, z: 1 + index });
+          });
+        }
+        const step = others.length > 1 ? Math.max(2, Math.round(free / (others.length - 1))) : 0;
+        others.forEach((unit, index) => {
+          const diagonal = ships.length ? centre : index * step;
+          slots.set(unit.id, ships.length
+            ? { left: diagonal + Math.round(tileSize * 0.2) + index * 4, top: diagonal - Math.round(tileSize * 0.12) + index * 4, z: 10 + index, small: true }
+            : { left: index * step, top: index * step, z: 1 + index });
+        });
+        return slots;
+      }
+
       function renderBoard(state) {
         if (!currentMapData || !currentConfig) {
           boardGrid.replaceChildren();
@@ -32633,6 +32734,8 @@
               unitsContainer.style.justifyItems = 'center';
               unitsContainer.style.alignItems = 'center';
 
+              const stackSlots = overlapStack ? getStackSlots(displayUnits, currentBoardTileSize, buttonSize) : null;
+
               displayUnits.forEach((unit) => {
                 const hideSubmarineIcon = unit.type === 'submarine' && unit.submerged;
                 const unitButton = document.createElement('button');
@@ -32755,11 +32858,12 @@
                 });
 
                 if (overlapStack) {
-                  const stackIndex = unitsContainer.childElementCount;
-                  const step = Math.max(2, Math.round((currentBoardTileSize - 2 - buttonSize) / Math.max(1, displayUnits.length - 1)));
+                  const slot = stackSlots.get(unit.id) || { left: 0, top: 0, z: 1 };
                   unitButton.style.position = 'absolute';
-                  unitButton.style.left = `${stackIndex * step}px`;
-                  unitButton.style.top = `${stackIndex * step}px`;
+                  unitButton.style.left = `${slot.left}px`;
+                  unitButton.style.top = `${slot.top}px`;
+                  unitButton.style.zIndex = String(slot.z);
+                  if (slot.small) unitButton.style.transform = 'scale(0.78)';
                   unitButton.classList.add('stack-overlap');
                 }
                 unitsContainer.append(unitButton);
@@ -37899,31 +38003,49 @@
       function enableInstantCardTaps(list) {
         if (!list || list.dataset.instantTaps) return;
         list.dataset.instantTaps = '1';
-        let start = null;
+        // A tap while the row is still gliding or snapping only stops the scroll in
+        // the browser; it never becomes a click. Pick the card under the finger
+        // ourselves. The card is remembered at touch-down, because the row may
+        // still be sliding underneath when the finger lifts.
+        let touch = null;
+        const cardAt = (x, y) => {
+          const card = document.elementFromPoint(x, y)?.closest('.pm-mode-card');
+          return card && list.contains(card) ? card : null;
+        };
+        const choose = (card) => {
+          const input = card?.querySelector('input');
+          if (!input || input.disabled || input.checked) return;
+          input.checked = true;
+          // Paint the tick first, then let the lobby catch up.
+          requestAnimationFrame(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+        };
+        const finish = (event, cancelled) => {
+          const begun = touch;
+          touch = null;
+          if (!begun || begun.moved || performance.now() - begun.time > 900) return;
+          const point = event.changedTouches?.[0];
+          // The card the finger landed on wins, even if the row slid on underneath.
+          const card = begun.card || (!cancelled && point && cardAt(point.clientX, point.clientY));
+          if (!card) return;
+          if (!cancelled && event.cancelable) event.preventDefault();
+          choose(card);
+        };
         list.addEventListener('touchstart', (event) => {
           if (event.touches.length !== 1) {
-            start = null;
+            touch = null;
             return;
           }
-          const touch = event.touches[0];
-          start = { x: touch.clientX, y: touch.clientY, time: performance.now() };
+          const point = event.touches[0];
+          touch = { x: point.clientX, y: point.clientY, time: performance.now(), moved: false, card: cardAt(point.clientX, point.clientY) };
         }, { passive: true });
-        list.addEventListener('touchcancel', () => { start = null; }, { passive: true });
-        list.addEventListener('touchend', (event) => {
-          const begun = start;
-          start = null;
-          if (!begun || event.changedTouches.length !== 1) return;
-          const touch = event.changedTouches[0];
-          if (Math.hypot(touch.clientX - begun.x, touch.clientY - begun.y) > 10 || performance.now() - begun.time > 600) return;
-          const card = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.pm-mode-card');
-          const input = card?.querySelector('input');
-          if (!card || !list.contains(card) || !input || input.disabled) return;
-          event.preventDefault();
-          if (!input.checked) {
-            input.checked = true;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-        }, { passive: false });
+        list.addEventListener('touchmove', (event) => {
+          if (!touch) return;
+          const point = event.touches[0];
+          if (point && Math.hypot(point.clientX - touch.x, point.clientY - touch.y) > 12) touch.moved = true;
+        }, { passive: true });
+        list.addEventListener('touchend', (event) => finish(event, false), { passive: false });
+        // Some phones report a tap that stops a fling as cancelled.
+        list.addEventListener('touchcancel', (event) => finish(event, true), { passive: true });
       }
 
       /* ---------- Carousel dots: how many cards there are, and where you are ---------- */
@@ -37947,7 +38069,10 @@
           cancelAnimationFrame(frame);
           frame = requestAnimationFrame(() => syncCarouselDots(list));
         }, { passive: true });
-        list.addEventListener('change', () => syncCarouselDots(list));
+        list.addEventListener('change', () => {
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => syncCarouselDots(list));
+        });
         syncCarouselDots(list);
       }
 
@@ -37955,11 +38080,14 @@
         const dots = list.nextElementSibling?.classList.contains('pm-dots') ? list.nextElementSibling : null;
         if (!dots) return;
         const cards = [...list.querySelectorAll(':scope > .pm-mode-card')];
-        const listLeft = list.getBoundingClientRect().left + (parseFloat(getComputedStyle(list).scrollPaddingLeft) || 0);
+        // Card offsets are fixed while scrolling: compare them with scrollLeft
+        // instead of measuring every card on every frame.
+        // The first card sits at scrollLeft 0; each card snaps at its distance from it.
+        const firstLeft = cards[0]?.offsetLeft || 0;
         let current = 0;
         let best = Infinity;
         cards.forEach((card, index) => {
-          const distance = Math.abs(card.getBoundingClientRect().left - listLeft);
+          const distance = Math.abs(card.offsetLeft - firstLeft - list.scrollLeft);
           if (distance < best) {
             best = distance;
             current = index;

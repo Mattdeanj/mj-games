@@ -246,6 +246,23 @@ app.get(withBasePath('/session'), (req, res) => {
   res.json({ username: auth.username });
 });
 
+const selectRoomStateStmt = db.prepare(
+  'SELECT id, player1_id, player2_id, player3_id, player4_id, game_state FROM rooms WHERE id = ?',
+) as { get: (roomId: string) => { game_state?: string | null } | undefined };
+
+/** Mode and map of a saved game, for the "Your games" cards. */
+function getRoomKind(roomId: string): { objectiveMode: string; boardLayoutMode: string | null } {
+  try {
+    const row = selectRoomStateStmt.get(roomId);
+    const state = row?.game_state ? JSON.parse(row.game_state) : null;
+    const layout = state?.setupSettings?.boardLayoutMode
+      ?? (state?.islands?.some?.((island: { territoryName?: string }) => island?.territoryName) ? 'world_map' : null);
+    return { objectiveMode: state?.objectiveMode || 'carrier_elimination', boardLayoutMode: layout };
+  } catch {
+    return { objectiveMode: 'carrier_elimination', boardLayoutMode: null };
+  }
+}
+
 app.get(withBasePath('/my-games'), (req, res) => {
   const auth = getAuthenticatedRequestUser(req);
 
@@ -263,6 +280,7 @@ app.get(withBasePath('/my-games'), (req, res) => {
       player2_username: row.player2_username,
       player3_username: row.player3_username,
       player4_username: row.player4_username,
+      ...getRoomKind(row.id),
     })),
   );
 });

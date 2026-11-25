@@ -303,31 +303,49 @@ function revealChosenCards() {
 function enableInstantCardTaps(list) {
   if (!list || list.dataset.instantTaps) return;
   list.dataset.instantTaps = '1';
-  let start = null;
+  // A tap while the row is still gliding or snapping only stops the scroll in
+  // the browser; it never becomes a click. Pick the card under the finger
+  // ourselves. The card is remembered at touch-down, because the row may
+  // still be sliding underneath when the finger lifts.
+  let touch = null;
+  const cardAt = (x, y) => {
+    const card = document.elementFromPoint(x, y)?.closest('.pm-mode-card');
+    return card && list.contains(card) ? card : null;
+  };
+  const choose = (card) => {
+    const input = card?.querySelector('input');
+    if (!input || input.disabled || input.checked) return;
+    input.checked = true;
+    // Paint the tick first, then let the lobby catch up.
+    requestAnimationFrame(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+  };
+  const finish = (event, cancelled) => {
+    const begun = touch;
+    touch = null;
+    if (!begun || begun.moved || performance.now() - begun.time > 900) return;
+    const point = event.changedTouches?.[0];
+    // The card the finger landed on wins, even if the row slid on underneath.
+    const card = begun.card || (!cancelled && point && cardAt(point.clientX, point.clientY));
+    if (!card) return;
+    if (!cancelled && event.cancelable) event.preventDefault();
+    choose(card);
+  };
   list.addEventListener('touchstart', (event) => {
     if (event.touches.length !== 1) {
-      start = null;
+      touch = null;
       return;
     }
-    const touch = event.touches[0];
-    start = { x: touch.clientX, y: touch.clientY, time: performance.now() };
+    const point = event.touches[0];
+    touch = { x: point.clientX, y: point.clientY, time: performance.now(), moved: false, card: cardAt(point.clientX, point.clientY) };
   }, { passive: true });
-  list.addEventListener('touchcancel', () => { start = null; }, { passive: true });
-  list.addEventListener('touchend', (event) => {
-    const begun = start;
-    start = null;
-    if (!begun || event.changedTouches.length !== 1) return;
-    const touch = event.changedTouches[0];
-    if (Math.hypot(touch.clientX - begun.x, touch.clientY - begun.y) > 10 || performance.now() - begun.time > 600) return;
-    const card = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.pm-mode-card');
-    const input = card?.querySelector('input');
-    if (!card || !list.contains(card) || !input || input.disabled) return;
-    event.preventDefault();
-    if (!input.checked) {
-      input.checked = true;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  }, { passive: false });
+  list.addEventListener('touchmove', (event) => {
+    if (!touch) return;
+    const point = event.touches[0];
+    if (point && Math.hypot(point.clientX - touch.x, point.clientY - touch.y) > 12) touch.moved = true;
+  }, { passive: true });
+  list.addEventListener('touchend', (event) => finish(event, false), { passive: false });
+  // Some phones report a tap that stops a fling as cancelled.
+  list.addEventListener('touchcancel', (event) => finish(event, true), { passive: true });
 }
 
 /* ---------- Carousel dots: how many cards there are, and where you are ---------- */
@@ -351,7 +369,10 @@ function addCarouselDots(list) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => syncCarouselDots(list));
   }, { passive: true });
-  list.addEventListener('change', () => syncCarouselDots(list));
+  list.addEventListener('change', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => syncCarouselDots(list));
+  });
   syncCarouselDots(list);
 }
 
@@ -359,11 +380,14 @@ function syncCarouselDots(list) {
   const dots = list.nextElementSibling?.classList.contains('pm-dots') ? list.nextElementSibling : null;
   if (!dots) return;
   const cards = [...list.querySelectorAll(':scope > .pm-mode-card')];
-  const listLeft = list.getBoundingClientRect().left + (parseFloat(getComputedStyle(list).scrollPaddingLeft) || 0);
+  // Card offsets are fixed while scrolling: compare them with scrollLeft
+  // instead of measuring every card on every frame.
+  // The first card sits at scrollLeft 0; each card snaps at its distance from it.
+  const firstLeft = cards[0]?.offsetLeft || 0;
   let current = 0;
   let best = Infinity;
   cards.forEach((card, index) => {
-    const distance = Math.abs(card.getBoundingClientRect().left - listLeft);
+    const distance = Math.abs(card.offsetLeft - firstLeft - list.scrollLeft);
     if (distance < best) {
       best = distance;
       current = index;

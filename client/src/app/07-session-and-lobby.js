@@ -553,6 +553,29 @@ function formatLobbyAgo(value) {
   return new Date(time).toLocaleDateString();
 }
 
+/** "Capture the Flag · Strait" for a saved game card. */
+function describeSavedGameKind(game) {
+  const state = game.state || {};
+  const missionId = state.campaignMission;
+  if (missionId && typeof getMission === 'function') {
+    const mission = getMission(missionId);
+    if (mission?.title) return { mode: 'Mission', map: mission.title, modeKey: state.objectiveMode || 'carrier_elimination' };
+  }
+  const modeKey = game.objectiveMode || state.objectiveMode || game.settings?.objectiveMode || 'carrier_elimination';
+  const mapKey = game.boardLayoutMode || state.setupSettings?.boardLayoutMode || game.settings?.boardLayoutMode || 'default';
+  const modeName = (typeof MODE_INFO !== 'undefined' && MODE_INFO[modeKey]?.name) || modeKey.replace(/_/g, ' ');
+  let mapName;
+  if (modeKey === 'harbor_town') {
+    mapName = 'Harbor Town';
+  } else {
+    const label = document.querySelector(`input[name="board-layout-mode"][value="${mapKey}"]`)?.closest('label');
+    mapName = label?.querySelector('.layout-option-copy strong')?.firstChild?.textContent?.trim()
+      || { default: 'Classic', world_map: 'World Map', open_ocean: 'Open Ocean' }[mapKey]
+      || mapKey.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return { mode: modeName, map: mapName, modeKey };
+}
+
 async function loadOpenRooms() {
   const localGames = renderLocalActiveGames();
 
@@ -647,7 +670,20 @@ async function loadOpenRooms() {
         }
         item.classList.add(game.source === 'local' ? 'pm-game-local' : 'pm-game-online');
         title.dataset.kind = game.source === 'local' ? '📱' : '🌐';
-        meta.append(title, subtitle);
+        const kind = describeSavedGameKind(game);
+        const kindLine = document.createElement('span');
+        kindLine.className = 'pm-game-kind';
+        kindLine.innerHTML = `<b></b><i aria-hidden="true">·</i><span></span>`;
+        kindLine.querySelector('b').textContent = kind.mode;
+        kindLine.querySelector('span').textContent = kind.map;
+        if (typeof getModeArt === 'function') {
+          const thumb = document.createElement('span');
+          thumb.className = 'pm-game-thumb';
+          thumb.setAttribute('aria-hidden', 'true');
+          thumb.innerHTML = getModeArt(kind.modeKey);
+          item.append(thumb);
+        }
+        meta.append(title, kindLine, subtitle);
         const actions = document.createElement('div');
         actions.className = 'pm-game-actions';
 

@@ -567,3 +567,34 @@ body:not([data-screen="game"]) .banner.warning { background: #fff3dc; color: #7c
   .pm-tile-icon { font-size: 18px; margin: 0; }
   .pm-tile-state { margin: 0; }
 }
+
+/* Saved game cards: mode art, then mode · map on its own line. */
+#lobby-screen .open-room:has(> .pm-game-thumb) {
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+}
+#lobby-screen .pm-games-panel .open-room:has(> .pm-game-thumb) { grid-template-columns: 76px minmax(0, 1fr); }
+#lobby-screen .pm-games-panel .open-room:has(> .pm-game-thumb) > .pm-game-actions { grid-column: 1 / -1; }
+.pm-game-thumb {
+  width: 76px;
+  height: 50px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #1d4f78;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.pm-game-thumb svg { display: block; width: 100%; height: 100%; }
+#lobby-screen .open-room .pm-game-kind {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  margin: 1px 0 2px;
+  font-size: 0.86rem;
+  color: var(--lobby-navy, #183a5c);
+  white-space: nowrap;
+}
+.pm-game-kind b { font-weight: 700; }
+.pm-game-kind i { font-style: normal; opacity: 0.45; }
+.pm-game-kind span { overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }

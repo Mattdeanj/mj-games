@@ -1,3 +1,37 @@
+/**
+ * Where each unit of a crowded small tile sits. Ships are long and thin, so
+ * they line up side by side across the tile (or one above another when they
+ * point east-west) with clear water between them; aircraft and troops sit
+ * over them, offset diagonally.
+ */
+function getStackSlots(units, tileSize, buttonSize) {
+  const slots = new Map();
+  const ships = units.filter((unit) => !unit.isAircraft && getShipBadgePrefix(unit));
+  const others = units.filter((unit) => !ships.includes(unit));
+  const free = Math.max(0, tileSize - 2 - buttonSize);
+  const centre = Math.round(free / 2);
+  if (ships.length) {
+    const angles = ships.map((unit) => (canUnitReorient(unit) ? getUnitFacingDegrees(unit) : 0));
+    const sideways = angles.filter((angle) => Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.7).length > ships.length / 2;
+    // Spread the ship centres evenly over most of the tile.
+    const span = tileSize * (ships.length === 2 ? 0.5 : 0.66);
+    ships.forEach((unit, index) => {
+      const offset = ships.length === 1 ? 0 : Math.round(-span / 2 + (span * index) / (ships.length - 1));
+      slots.set(unit.id, sideways
+        ? { left: centre, top: centre + offset, z: 1 + index }
+        : { left: centre + offset, top: centre, z: 1 + index });
+    });
+  }
+  const step = others.length > 1 ? Math.max(2, Math.round(free / (others.length - 1))) : 0;
+  others.forEach((unit, index) => {
+    const diagonal = ships.length ? centre : index * step;
+    slots.set(unit.id, ships.length
+      ? { left: diagonal + Math.round(tileSize * 0.2) + index * 4, top: diagonal - Math.round(tileSize * 0.12) + index * 4, z: 10 + index, small: true }
+      : { left: index * step, top: index * step, z: 1 + index });
+  });
+  return slots;
+}
+
 function renderBoard(state) {
   if (!currentMapData || !currentConfig) {
     boardGrid.replaceChildren();
@@ -579,6 +613,8 @@ function renderBoard(state) {
         unitsContainer.style.justifyItems = 'center';
         unitsContainer.style.alignItems = 'center';
 
+        const stackSlots = overlapStack ? getStackSlots(displayUnits, currentBoardTileSize, buttonSize) : null;
+
         displayUnits.forEach((unit) => {
           const hideSubmarineIcon = unit.type === 'submarine' && unit.submerged;
           const unitButton = document.createElement('button');
@@ -701,11 +737,12 @@ function renderBoard(state) {
           });
 
           if (overlapStack) {
-            const stackIndex = unitsContainer.childElementCount;
-            const step = Math.max(2, Math.round((currentBoardTileSize - 2 - buttonSize) / Math.max(1, displayUnits.length - 1)));
+            const slot = stackSlots.get(unit.id) || { left: 0, top: 0, z: 1 };
             unitButton.style.position = 'absolute';
-            unitButton.style.left = `${stackIndex * step}px`;
-            unitButton.style.top = `${stackIndex * step}px`;
+            unitButton.style.left = `${slot.left}px`;
+            unitButton.style.top = `${slot.top}px`;
+            unitButton.style.zIndex = String(slot.z);
+            if (slot.small) unitButton.style.transform = 'scale(0.78)';
             unitButton.classList.add('stack-overlap');
           }
           unitsContainer.append(unitButton);
