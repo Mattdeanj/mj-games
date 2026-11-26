@@ -24,12 +24,12 @@ function renderGame(state) {
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
     hillStatusTitle.textContent = `King of the Hill (${scoreLine(state.hillPoints)})`;
-    // On the world map the Hill is a whole territory: name it (and holding it needs a dock there).
+    // On the world map the Hill is a whole territory: name it. Holding it scores; no dock needed.
     const hillTerritory = WorldMap.isWorldState(state)
       ? state.islands.find((island) => island.territoryId && island.territoryId === WorldMap.getTerritoryAt(state, state.hill.row, state.hill.col))
       : null;
     const hillPlace = hillTerritory ? hillTerritory.territoryName : `${state.hill.row},${state.hill.col}`;
-    const hillHint = hillTerritory ? ' Hold it with a dock there to score.' : '';
+    const hillHint = hillTerritory ? ' Hold the territory to score.' : '';
     hillStatusLabel.textContent = controller
       ? `${currentPlayerNames[controller] || getTeamName(controller)} controls the Hill (${hillPlace}). First to ${state.hill.pointsToWin} wins.${hillHint}`
       : `The Hill (${hillPlace}) is uncontrolled. First to ${state.hill.pointsToWin} wins.${hillHint}`;

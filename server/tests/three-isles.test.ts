@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { updateWinner } from '../gameEngine';
+import { updateWinner, applyResourcePhase } from '../gameEngine';
 import { createInitialGameState, normalizeGameSetupSettings } from '../roomManager';
 import type { GameState } from '../../shared/types';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -49,6 +49,16 @@ describe('Three Isles map', () => {
   it('King of the Hill uses the Citadel', () => {
     const state = start('king_of_hill');
     assert.equal(WorldMap.getTerritoryAt(state, state.hill!.row, state.hill!.col), 'isles_citadel');
+  });
+
+  it('King of the Hill: holding the Citadel scores, no dock needed', () => {
+    const state = start('king_of_hill');
+    const citadel = state.islands.find((island) => island.territoryId === 'isles_citadel')!;
+    citadel.owner = 1;
+    citadel.hasDock = false;
+    state.activePlayer = 1;
+    const next = applyResourcePhase(state, 1);
+    assert.equal(next.hillPoints?.[1], 1);
   });
 
   it('holding every territory wins, in any mode', () => {

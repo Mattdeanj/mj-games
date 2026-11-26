@@ -12,7 +12,14 @@ function getHillIsland(state) {
 
 function getHillController(state) {
   const hillIsland = getHillIsland(state);
-  if (!hillIsland || !hillIsland.owner || !hillIsland.hasDock) {
+  if (!hillIsland || !hillIsland.owner) {
+    return null;
+  }
+  // World Map and Three Isles: the Hill is a territory, and holding it is enough.
+  if (WorldMap.isWorldState(state)) {
+    return hillIsland.owner;
+  }
+  if (!hillIsland.hasDock) {
     return null;
   }
 
