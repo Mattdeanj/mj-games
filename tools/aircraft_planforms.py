@@ -69,6 +69,7 @@ class Model:
         self.height = round(length * self.scale + PAD * 2, 1)
         self.cx = self.width / 2
         self.layers = []
+        self.keyline = 2.6
 
     def pt(self, x, y):
         return (round(self.cx + x * self.scale, 1), round(PAD + y * self.scale, 1))
@@ -109,7 +110,7 @@ class Model:
             self.layers.append({'kind': 'roundel', 'x': px, 'y': py, 'r': round(r * self.scale, 1)})
 
     def done(self):
-        return {'width': self.width, 'height': self.height, 'layers': self.layers}
+        return {'width': self.width, 'height': self.height, 'keyline': self.keyline, 'layers': self.layers}
 
 
 def missile(m, x, y0, y1, r=0.2):
@@ -180,89 +181,135 @@ def super_hornet():
 
 
 def lightning_c():
-    """F-35C Lightning II: 15.67 m long, 13.1 m span (the carrier variant's big wing)."""
+    """F-35C Lightning II: 15.67 m long, 13.1 m span (the carrier variant's big wing).
+
+    The outline follows the reference 3-view: a slim chined nose flaring into
+    the caret intakes, whose lips jut forward beside the cockpit and cut back in
+    before the body widens into the wing; stabilators that reach behind the
+    nozzle on short booms.
+    """
     m = Model(15.67, 13.1)
-    m.pair('wing', [(1.6, 12.2), (3.62, 13.95), (3.62, 14.75), (1.5, 15.15)])
-    m.pair('wing', [(0.6, 6.5), (1.95, 6.7), (6.55, 9.78), (6.55, 11.2), (4.1, 11.78), (2.05, 12.4), (0.6, 12.45)])
-    # Wide, flat-sided fuselage with chines and caret intakes
-    body = (ogive(0.0, 3.1, 0.0, 0.78, power=0.62) + [(0.86, 3.9), (0.9, 4.3), (1.72, 4.98), (1.82, 6.0), (1.98, 7.0),
-                                                     (2.1, 12.2), (1.95, 13.3), (1.15, 14.7), (0.0, 14.75)])
-    m.centre('body', body)
-    # Faceted upper surfaces: nose, intake shoulders, dorsal hump and its flanks
-    m.pair('facet', [(0.0, 0.0), (0.78, 3.1), (0.86, 3.9), (0.42, 4.0), (0.0, 2.4)], tone=0.22, right_tone=-0.2)
-    m.pair('facet', [(0.86, 3.9), (0.9, 4.3), (1.72, 4.98), (1.82, 6.0), (1.0, 6.35), (0.42, 4.0)], tone=0.1, right_tone=-0.28)
-    m.pair('facet', [(1.0, 6.35), (1.82, 6.0), (1.98, 7.0), (2.1, 12.2), (1.95, 13.3), (0.82, 13.75), (1.12, 11.4), (1.12, 7.2)],
-           tone=0.14, right_tone=-0.22)
-    m.pair('facet', [(0.0, 5.0), (0.42, 4.0), (1.0, 6.35), (1.12, 7.2), (1.12, 11.4), (0.82, 13.75), (0.0, 14.1)],
-           tone=0.2, right_tone=0.02)
-    # Diverterless intake bumps and the dark intake mouths
-    m.pair('hilite', ellipse(1.18, 5.25, 0.32, 0.55, 14), tone=0.28)
-    m.pair('dark', [(0.9, 4.3), (1.72, 4.98), (1.62, 5.2), (0.98, 4.7)])
-    # Sawtooth door edges and panel lines
-    m.add('zig', [(-0.7, 6.3), (-0.45, 6.05), (-0.2, 6.3), (0.05, 6.05), (0.3, 6.3), (0.55, 6.05), (0.75, 6.3)], closed=False)
-    m.pair('line', [(4.55, 8.82), (4.55, 11.66)], closed=False)
-    m.pair('line', [(2.2, 11.65), (6.35, 11.05)], closed=False)
-    m.pair('line', [(1.65, 14.0), (3.45, 14.55)], closed=False)
-    m.pair('edgeHi', [(1.95, 6.7), (6.55, 9.78)], closed=False)
-    m.pair('edgeHi', [(1.6, 12.2), (3.62, 13.95)], closed=False)
-    # Single engine nozzle with a serrated lip
-    m.add('nozzle', [(-0.78, 14.5), (0.78, 14.5), (0.7, 15.45)]
-          + [(0.7 - 0.14 * i, 15.67 if i % 2 else 15.45) for i in range(1, 11)] + [(-0.78, 14.5)])
-    m.add('dark', ellipse(0, 15.3, 0.45, 0.16, 12))
-    # Canted tails
-    tail = [(1.4, 10.3), (1.62, 10.2), (2.55, 12.45), (2.65, 13.8), (1.55, 13.55)]
-    m.shadowed_tails(tail, 0.45, 0.4, stripe=[(1.72, 11.0), (2.4, 12.8)],
-                     edge=[(1.62, 10.2), (1.8, 10.25), (2.75, 12.5), (2.85, 13.85), (2.65, 13.8), (2.55, 12.45)])
-    m.add('glass', teardrop(2.15, 5.15, 0.5, peak=0.4))
-    m.add('frame', [(-0.36, 4.75), (0.36, 4.75)], closed=False)
-    m.add('glint', [(-0.25, 2.8), (-0.38, 3.5), (-0.4, 4.1)], closed=False)
-    m.roundels(5.25, 10.55, 0.42)
+    m.keyline = 1.7
+    # Stabilators on their booms, reaching past the nozzle
+    m.pair('wing', [(1.66, 13.25), (2.8, 12.99), (4.44, 13.94), (4.5, 14.82), (1.5, 15.62)])
+    m.pair('ram', [(2.8, 12.99), (4.44, 13.94), (4.44, 14.14), (2.74, 13.22)])
+    nose = [(0.0, 0.0), (0.12, 0.3), (0.25, 0.62), (0.41, 1.06), (0.55, 1.6), (0.65, 2.12), (0.75, 2.65), (0.82, 3.19),
+            (0.9, 3.6), (0.98, 3.98), (1.05, 4.28), (1.1, 4.41)]
+    intake = [(1.45, 4.04), (1.79, 4.36)]
+    side = [(1.82, 4.7), (1.86, 5.2), (1.92, 5.7), (1.98, 6.19), (2.04, 6.6), (2.11, 6.99), (2.2, 7.35), (2.31, 7.62),
+            (2.52, 7.72), (2.82, 7.9)]
+    wing = [(6.38, 10.49), (6.54, 11.69), (2.86, 12.75), (2.72, 12.95)]
+    aft = [(1.72, 13.62), (1.62, 15.6), (1.38, 15.62), (1.28, 14.38), (1.04, 14.22), (0.98, 13.3), (0.88, 13.45),
+           (0.72, 13.8), (0.0, 13.8)]
+    m.centre('skin', nose + intake + side + wing + aft)
+    # Radar-absorbent edges along the wing leading edges and control surfaces
+    m.pair('ram', [(2.82, 7.9), (6.38, 10.49), (6.4, 10.74), (2.78, 8.15)])
+    m.pair('ram', [(2.86, 12.75), (6.54, 11.69), (6.5, 11.5), (2.95, 12.52)])
+    # Soft volumes: nose, the hump behind the canopy, the intake bumps, the aft engine bay
+    m.add('glow', ellipse(-0.2, 2.1, 0.24, 1.4), tone=0.34, blur=2.2)
+    m.add('dim', ellipse(0.55, 2.8, 0.2, 1.1), tone=0.22, blur=2)
+    m.pair('dim', [(0.42, 3.9), (0.78, 4.0), (1.3, 5.4), (1.45, 7.3), (1.08, 7.4), (0.72, 5.3)], tone=0.16, right_tone=0.3, blur=2.2)
+    m.add('glow', ellipse(-0.45, 8.8, 0.55, 3.9), tone=0.3, blur=4.5)
+    m.add('glow', ellipse(-0.14, 7.6, 0.1, 2.9), tone=0.3, blur=1.6)
+    m.add('dim', ellipse(1.05, 9.0, 0.42, 3.7), tone=0.24, blur=4.5)
+    m.pair('glow', ellipse(1.42, 5.05, 0.26, 0.55), tone=0.42, right_tone=0.22, blur=1.6)
+    m.pair('dim', ellipse(1.62, 5.45, 0.12, 0.45), tone=0.12, right_tone=0.28, blur=1.4)
+    m.add('glow', ellipse(-0.32, 12.6, 0.42, 1.0), tone=0.22, blur=2.5)
+    # Sharp chines: the nose edge, the hump edge, and the body blending into the wing
+    m.pair('crease', [(0.36, 0.98), (0.6, 2.12), (0.77, 3.19), (0.93, 4.0)], closed=False)
+    m.pair('crease', [(0.45, 4.5), (0.9, 5.8), (1.15, 7.6), (1.15, 10.5), (0.95, 12.6), (0.82, 13.35)], closed=False)
+    m.pair('crease', [(1.72, 4.48), (1.8, 5.2), (1.92, 6.19), (2.05, 6.99), (2.26, 7.7), (2.42, 8.3), (2.48, 10.0), (2.4, 11.6), (2.32, 12.7)],
+           closed=False)
+    # Intake mouths and auxiliary doors
+    m.pair('dark', [(1.12, 4.42), (1.45, 4.1), (1.52, 4.24), (1.22, 4.52)])
+    m.pair('dark', [(1.84, 6.35), (1.92, 6.3), (1.97, 6.95), (1.89, 6.98)])
+    # Panel lines: flaperon, aileron, wing fold, sawtooth access panels
+    m.pair('panel', [(2.9, 12.28), (4.5, 11.84)], closed=False)
+    m.pair('panel', [(4.62, 11.8), (6.46, 11.28)], closed=False)
+    m.pair('panel', [(4.55, 9.22), (4.55, 12.2)], closed=False)
+    m.add('zig', [(-0.5, 4.78), (-0.33, 4.58), (-0.17, 4.78), (0.0, 4.58), (0.17, 4.78), (0.33, 4.58), (0.5, 4.78)], closed=False)
+    m.pair('zig', [(0.3, 11.6), (0.45, 11.42), (0.6, 11.6), (0.75, 11.42), (0.9, 11.6)], closed=False)
+    # Single nozzle with a serrated lip
+    teeth = [(0.62 - 0.124 * i, 14.62 if i % 2 else 14.4) for i in range(11)]
+    m.add('nozzle', [(-0.68, 13.7), (0.68, 13.7)] + teeth + [(-0.68, 13.7)])
+    m.add('dark', ellipse(0, 14.3, 0.42, 0.12, 12))
+    # Canted tails, nearly edge-on from above
+    tail = [(1.88, 10.85), (2.5, 12.2), (2.62, 12.98), (2.12, 13.7)]
+    m.shadowed_tails(tail, 0.32, 0.28, stripe=[(2.0, 11.4), (2.42, 12.3)])
+    # Slim gold canopy with its one frame bow
+    m.add('glass', teardrop(1.85, 4.42, 0.37, peak=0.45, front=0.6))
+    m.add('frame', [(-0.36, 2.95), (0.0, 2.85), (0.36, 2.95)], closed=False)
+    m.add('glint', [(-0.16, 2.2), (-0.26, 2.65)], closed=False)
+    m.add('glint', [(-0.25, 3.2), (-0.27, 3.9)], closed=False)
+    m.roundels(5.15, 10.95, 0.36)
     return m.done()
 
 
 def raptor():
     """F-22 Raptor: 18.92 m long, 13.56 m span; 42-degree diamond wing, chined nose."""
     m = Model(18.92, 13.56)
+    m.keyline = 1.7
     lead = math.tan(math.radians(42))
-    tip_le = 7.7 + (6.78 - 2.05) * lead
-    tip_te = tip_le + 0.9
-    root_te = tip_te + (6.78 - 2.55) * math.tan(math.radians(17))
-    m.pair('wing', [(2.15, 14.5), (4.6, 16.7), (4.6, 17.55), (2.15, 18.1)])
-    m.pair('wing', [(0.6, 7.5), (2.05, 7.7), (6.78, tip_le), (6.78, tip_te), (2.55, root_te), (0.6, root_te)])
-    body = (ogive(0.0, 3.7, 0.0, 0.84, power=0.7) + [(0.92, 4.5), (0.96, 4.75), (2.02, 5.55), (2.08, 6.8), (2.12, 7.8),
-                                                    (2.25, 14.3), (2.2, 17.9), (1.62, 18.15), (1.5, 18.92), (0.3, 18.92),
-                                                    (0.22, 18.55), (0.0, 18.5)])
-    m.centre('body', body)
-    # Chined nose: a ridge down the middle with a lit and a shaded flank
-    m.pair('facet', [(0.0, 0.0), (0.84, 3.7), (0.92, 4.5), (0.5, 4.6), (0.0, 3.0)], tone=0.26, right_tone=-0.24)
-    # Caret intake shoulders sloping out
-    m.pair('facet', [(0.92, 4.5), (0.96, 4.75), (2.02, 5.55), (2.08, 6.8), (1.3, 7.15), (0.5, 4.6)], tone=0.08, right_tone=-0.32)
-    # Upper deck and the flanks of the intake trunks
-    m.pair('facet', [(1.3, 7.15), (2.08, 6.8), (2.12, 7.8), (2.25, 14.3), (2.2, 17.9), (1.62, 18.15), (1.25, 15.6), (1.25, 8.6)],
-           tone=0.12, right_tone=-0.2)
-    m.pair('facet', [(0.0, 6.4), (0.5, 4.6), (1.3, 7.15), (1.25, 8.6), (1.25, 15.6), (0.9, 18.15), (0.0, 18.15)],
-           tone=0.18, right_tone=0.0)
-    m.pair('dark', [(0.96, 4.75), (2.02, 5.55), (1.9, 5.82), (1.05, 5.15)])
-    # Raised spine behind the canopy
-    m.pair('facet', [(0.0, 6.3), (0.34, 6.7), (0.3, 11.4), (0.0, 12.2)], tone=0.32, right_tone=-0.08)
-    # Edge-aligned sawtooth panels and control-surface hinge lines
-    m.add('zig', [(-0.95, 7.6), (-0.65, 7.25), (-0.35, 7.6), (-0.05, 7.25), (0.25, 7.6), (0.55, 7.25), (0.85, 7.6)], closed=False)
-    m.pair('line', [(2.6, root_te - 0.75), (6.6, tip_te - 0.6)], closed=False)
-    m.pair('line', [(2.3, 8.7), (5.0, 11.15)], closed=False)
-    m.pair('line', [(2.3, 15.6), (4.45, 17.35)], closed=False)
-    m.pair('edgeHi', [(2.05, 7.7), (6.78, tip_le)], closed=False)
-    m.pair('edgeHi', [(2.15, 14.5), (4.6, 16.7)], closed=False)
-    # Flat thrust-vectoring nozzles
-    m.pair('nozzleBox', [(0.28, 18.2), (1.5, 18.2), (1.5, 18.92), (0.3, 18.92)])
-    m.pair('dark', [(0.42, 18.62), (1.36, 18.62), (1.36, 18.84), (0.42, 18.84)])
+    root_le = (2.05, 7.45)
+    tip_le = (6.78, root_le[1] + (6.78 - root_le[0]) * lead)
+    tip_te = (6.78, tip_le[1] + 0.9)
+    root_te = (2.85, tip_te[1] + (6.78 - 2.85) * math.tan(math.radians(17)))
+    # Stabilators with the notched trailing edge
+    stab_tip = (4.6, 14.35 + 2.3 * lead)
+    m.pair('wing', [(2.15, 14.5), (2.3, 14.35), stab_tip, (4.6, stab_tip[1] + 0.93), (2.72, 17.92), (2.62, 17.7), (2.12, 17.86)])
+    m.pair('ram', [(2.3, 14.35), stab_tip, (4.58, stab_tip[1] + 0.2), (2.25, 14.58)])
+    nose = [(0.0, 0.0), (0.1, 0.3), (0.22, 0.7), (0.36, 1.25), (0.5, 1.85), (0.62, 2.5), (0.72, 3.15), (0.8, 3.75),
+            (0.87, 4.3), (0.93, 4.8), (0.97, 5.05)]
+    intake = [(2.02, 5.95), (1.95, 6.75), (1.97, 7.2)]
+    wing = [root_le, tip_le, tip_te, root_te, (2.38, 14.0)]
+    aft = [(2.28, 14.3), (2.25, 17.9), (2.1, 18.35), (1.55, 18.3), (1.5, 18.75), (1.32, 18.92), (0.42, 18.92),
+           (0.3, 18.7), (0.12, 18.62), (0.0, 18.72)]
+    m.centre('skin', nose + intake + wing + aft)
+    # Two-tone grey camouflage in angular patches
+    for patch in ([(-2.9, 9.4), (-4.4, 10.3), (-5.5, 11.7), (-4.3, 12.4), (-3.2, 11.4)],
+                  [(3.3, 9.9), (5.5, 11.3), (5.95, 12.25), (4.7, 12.5), (3.6, 11.7)],
+                  [(-1.25, 7.9), (-0.45, 9.1), (-0.65, 11.2), (-1.6, 10.5)],
+                  [(0.6, 12.8), (1.65, 12.1), (1.85, 14.6), (0.95, 15.3)],
+                  [(-3.0, 15.15), (-4.4, 16.3), (-4.5, 17.15), (-3.35, 17.45)],
+                  [(3.1, 15.7), (4.5, 16.5), (4.25, 17.25), (3.0, 17.3)],
+                  [(0.18, 2.6), (0.58, 2.05), (0.74, 3.3), (0.42, 3.85)],
+                  [(-1.9, 13.2), (-1.0, 14.1), (-1.3, 16.4), (-2.1, 15.6)]):
+        m.add('camo', patch)
+    m.pair('ram', [root_le, tip_le, (tip_le[0] - 0.02, tip_le[1] + 0.26), (root_le[0] - 0.05, root_le[1] + 0.26)])
+    m.pair('ram', [root_te, tip_te, (6.74, tip_te[1] - 0.2), (2.9, root_te[1] - 0.22)])
+    # Soft volumes: nose, intake trunks, spine, twin engine humps
+    m.add('glow', ellipse(-0.24, 2.6, 0.22, 1.6), tone=0.34, blur=2.2)
+    m.add('dim', ellipse(0.55, 3.2, 0.2, 1.3), tone=0.22, blur=2)
+    m.pair('glow', [(1.0, 5.4), (1.7, 5.95), (1.65, 8.5), (1.3, 11.5), (1.05, 9.0)], tone=0.28, right_tone=0.1, blur=2.6)
+    m.pair('dim', [(1.7, 6.0), (1.95, 6.8), (2.1, 9.5), (1.8, 12.0), (1.45, 11.2), (1.7, 8.5)], tone=0.1, right_tone=0.3, blur=2.6)
+    m.pair('dim', [(0.55, 6.4), (0.85, 6.6), (1.0, 9.5), (0.8, 11.0), (0.5, 9.0)], tone=0.2, right_tone=0.28, blur=2.2)
+    m.add('glow', ellipse(-0.12, 8.8, 0.14, 2.6), tone=0.34, blur=1.8)
+    m.pair('glow', ellipse(0.62, 15.2, 0.3, 2.8), tone=0.34, right_tone=0.18, blur=3)
+    m.pair('dim', ellipse(1.15, 15.4, 0.25, 2.6), tone=0.12, right_tone=0.26, blur=3)
+    m.add('dim', ellipse(0.0, 15.6, 0.12, 2.6), tone=0.3, blur=1.6)
+    # Sharp chines: nose edges, intake trunk ridges, body blending into the wing
+    m.pair('crease', [(0.3, 1.05), (0.6, 2.5), (0.79, 3.75), (0.95, 4.95)], closed=False)
+    m.pair('crease', [(1.62, 5.7), (1.6, 8.5), (1.35, 11.6), (1.15, 13.2)], closed=False)
+    m.pair('crease', [(1.9, 6.0), (1.88, 6.75), (1.95, 7.6), (2.25, 9.6), (2.3, 12.5), (2.2, 14.2), (2.15, 17.8)], closed=False)
+    m.pair('dark', [(0.99, 5.1), (2.0, 5.96), (1.92, 6.16), (1.05, 5.4)])
+    # Edge-aligned panel lines: leading-edge flap, flaperon, aileron, sawtooth access panels
+    m.pair('panel', [(2.25, 8.0), (5.6, 11.0)], closed=False)
+    m.pair('panel', [(3.0, root_te[1] - 0.72), (4.9, tip_te[1] - 0.2)], closed=False)
+    m.pair('panel', [(5.0, tip_te[1] - 0.12), (6.65, tip_te[1] - 0.62)], closed=False)
+    m.add('zig', [(-0.55, 6.85), (-0.37, 6.62), (-0.18, 6.85), (0.0, 6.62), (0.18, 6.85), (0.37, 6.62), (0.55, 6.85)], closed=False)
+    m.pair('zig', [(0.3, 12.6), (0.48, 12.4), (0.66, 12.6), (0.84, 12.4), (1.02, 12.6)], closed=False)
+    m.pair('panel', [(2.4, 15.6), (4.45, 17.25)], closed=False)
+    # Flat thrust-vectoring nozzles with sawtooth flaps
+    m.pair('nozzleBox', [(0.28, 18.2), (1.48, 18.2), (1.45, 18.72), (1.22, 18.92), (0.52, 18.92), (0.3, 18.72)])
+    m.pair('dark', [(0.42, 18.6), (1.34, 18.6), (1.3, 18.72), (0.46, 18.72)])
     # Big canted tails out on the booms
-    tail = [(1.85, 11.8), (2.1, 11.6), (3.4, 14.0), (3.52, 15.75), (2.05, 16.45)]
-    m.shadowed_tails(tail, 0.5, 0.45, stripe=[(2.15, 12.5), (3.15, 14.6)],
-                     edge=[(2.1, 11.6), (2.3, 11.65), (3.62, 14.05), (3.72, 15.8), (3.52, 15.75), (3.4, 14.0)])
+    tail = [(2.0, 12.15), (3.32, 14.65), (3.42, 16.35), (2.12, 16.95)]
+    m.shadowed_tails(tail, 0.42, 0.36, stripe=[(2.2, 12.8), (3.15, 14.7)])
     # Long frameless canopy
-    m.add('glass', teardrop(2.85, 6.6, 0.54, peak=0.38))
-    m.add('glint', [(-0.28, 3.5), (-0.42, 4.3), (-0.45, 5.0)], closed=False)
-    m.roundels(5.25, 12.4, 0.42)
+    m.add('glass', teardrop(2.75, 6.55, 0.5, peak=0.4, front=0.6))
+    m.add('glint', [(-0.2, 3.4), (-0.34, 4.1)], closed=False)
+    m.add('glint', [(-0.36, 4.6), (-0.38, 5.4)], closed=False)
+    m.roundels(5.35, 12.0, 0.36)
     return m.done()
 
 

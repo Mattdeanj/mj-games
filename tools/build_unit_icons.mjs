@@ -608,7 +608,7 @@ function layeredAircraft(type, p, glassTop, glassBottom) {
   const mark = a.light === '#cdd4da' ? '#55606b' : a.stripe;
   const tone = (t) => (t >= 0 ? mixHex(a.base, '#ffffff', t) : mixHex(a.base, '#000000', -t));
   const ink = mixHex(a.dark, '#000000', 0.45);
-  const solid = new Set(['wing', 'body', 'tail', 'tailEdge', 'nozzle', 'nozzleBox', 'missile', 'store']);
+  const solid = new Set(['skin', 'wing', 'body', 'tail', 'tailEdge', 'nozzle', 'nozzleBox', 'missile', 'store']);
   const defs = airDefs(a, glassTop, glassBottom) +
     `<linearGradient id="skinL" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${tone(0.2)}"/><stop offset="1" stop-color="${tone(0.02)}"/></linearGradient>` +
     `<linearGradient id="skinR" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${tone(0.04)}"/><stop offset="1" stop-color="${tone(-0.16)}"/></linearGradient>` +
@@ -621,8 +621,21 @@ function layeredAircraft(type, p, glassTop, glassBottom) {
     `<linearGradient id="finR" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${mixHex(a.tail, '#ffffff', 0.42)}"/><stop offset="1" stop-color="${a.tail}"/></linearGradient>` +
     `<linearGradient id="metal" x1="0" x2="1"><stop offset="0" stop-color="#3a4047"/><stop offset=".35" stop-color="#8a939c"/><stop offset=".6" stop-color="#4c535b"/><stop offset="1" stop-color="#22272c"/></linearGradient>` +
     `<linearGradient id="litV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>` +
+    `<linearGradient id="skin" x1="0" x2="1" y1="0" y2=".25"><stop offset="0" stop-color="${tone(0.22)}"/><stop offset=".42" stop-color="${tone(0.1)}"/>` +
+    `<stop offset=".58" stop-color="${tone(-0.02)}"/><stop offset="1" stop-color="${tone(-0.2)}"/></linearGradient>` +
+    [...new Set(model.layers.filter((l) => l.blur).map((l) => l.blur))]
+      .map((b) => `<filter id="blur${String(b).replace('.', '_')}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('') +
     `<clipPath id="body">${model.layers.filter((l) => solid.has(l.kind)).map((l) => `<path d="${l.d}"/>`).join('')}</clipPath>`;
+  const clipped = (inner) => `<g clip-path="url(#body)">${inner}</g>`;
+  const blurred = (l, fill) => clipped(`<path d="${l.d}" fill="${fill}" opacity="${l.tone}" filter="url(#blur${String(l.blur).replace('.', '_')})"/>`);
   const paint = {
+    skin: (l) => `<path d="${l.d}" fill="url(#skin)"/>`,
+    glow: (l) => blurred(l, '#ffffff'),
+    dim: (l) => blurred(l, '#000000'),
+    camo: (l) => clipped(`<path d="${l.d}" fill="${tone(-0.13)}"/>`),
+    ram: (l) => clipped(`<path d="${l.d}" fill="${tone(-0.24)}"/>`),
+    crease: (l) => `<path d="${l.d}" stroke="${l.side === 'R' ? tone(-0.42) : tone(0.62)}" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round" opacity="${l.side === 'R' ? 0.75 : 0.9}" fill="none"/>`,
+    panel: (l) => `<path d="${l.d}" stroke="${tone(-0.3)}" stroke-width=".6" fill="none"/>`,
     wing: (l) => `<path d="${l.d}" fill="url(#skin${l.side || 'C'})"/>`,
     body: (l) => `<path d="${l.d}" fill="url(#hull)"/>`,
     tube: (l) => `<path d="${l.d}" fill="url(#tube)"/>`,
@@ -657,7 +670,7 @@ function layeredAircraft(type, p, glassTop, glassBottom) {
   };
   // A dark keyline round the whole airframe keeps the silhouette crisp on the board.
   const keyline = model.layers.filter((l) => solid.has(l.kind))
-    .map((l) => `<path d="${l.d}" fill="${ink}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>`).join('');
+    .map((l) => `<path d="${l.d}" fill="${ink}" stroke="${ink}" stroke-width="${model.keyline || 2.6}" stroke-linejoin="round"/>`).join('');
   const layers = model.layers.map((l) => paint[l.kind](l)).join('');
   return svg(w, h, defs, keyline + layers +
     `<g clip-path="url(#body)"><rect width="${w}" height="${h}" fill="url(#litV)"/></g>`);
