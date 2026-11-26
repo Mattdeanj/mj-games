@@ -376,7 +376,7 @@ function createUnitFromRules(state, owner, type, row, col, hasActed) {
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,
-    flareLoaded: false,
+    flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
     admiralLoaded: false,
     convoyAttackBonus: false,
     bridgeForUnitId: undefined,

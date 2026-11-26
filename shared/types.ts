@@ -13,6 +13,7 @@ export type UnitType =
   | 'drone'
   | 'plane'
   | 'f35'
+  | 'f22'
   | 'helicopter'
   | 'stealth_bomber'
   | 'pirate'
@@ -218,6 +219,10 @@ export interface UnitRule {
   sealCapacity?: number;
   marineCapacity?: number;
   stealthAdjacentOnly?: boolean;
+  /** Starts with one set of flares loaded (F-22). */
+  startsWithFlare?: boolean;
+  /** Only fires back at aircraft (F-22). */
+  counterattackAircraftOnly?: boolean;
   supportRangeExempt?: boolean;
   immuneToCounterattack?: boolean;
   grantsRangeAura?: number;

@@ -122,7 +122,7 @@ function getCpuBuildAdjustment(state, action) {
   const cruiserCost = currentUnitRules?.cruiser?.cost;
   if (cruiserCost && action.unitType !== 'cruiser' && action.unitType !== 'marine') {
     const enemyStealthAir = state.units.filter((unit) =>
-      isCpuEnemyOwner(state, unit.owner, player) && (unit.type === 'stealth_bomber' || unit.type === 'f35')).length;
+      isCpuEnemyOwner(state, unit.owner, player) && (unit.type === 'stealth_bomber' || unit.type === 'f35' || unit.type === 'f22')).length;
     const hasCruiser = state.units.some((unit) => unit.owner === player && unit.type === 'cruiser');
     const bank = state.players?.[player]?.bank || 0;
     if (enemyStealthAir >= 1 && !hasCruiser && bank < cruiserCost) adjustment -= 250;

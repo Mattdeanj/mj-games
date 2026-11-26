@@ -2215,7 +2215,8 @@
   height: 72px;
 }
 
-.unit-icon-aircraft-f35.unit-icon-normal {
+.unit-icon-aircraft-f35.unit-icon-normal,
+.unit-icon-aircraft-f22.unit-icon-normal {
   width: 80px;
   height: 80px;
 }
@@ -2231,7 +2232,8 @@
   height: 24px;
 }
 
-.unit-icon-aircraft-f35.unit-icon-small {
+.unit-icon-aircraft-f35.unit-icon-small,
+.unit-icon-aircraft-f22.unit-icon-small {
   width: 26px;
   height: 26px;
 }
@@ -2247,7 +2249,8 @@
   height: 18px;
 }
 
-.unit-icon-aircraft-f35.unit-icon-tiny {
+.unit-icon-aircraft-f35.unit-icon-tiny,
+.unit-icon-aircraft-f22.unit-icon-tiny {
   width: 19px;
   height: 19px;
 }

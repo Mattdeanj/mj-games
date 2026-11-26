@@ -341,7 +341,7 @@ export function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,
-    flareLoaded: false,
+    flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
     admiralLoaded: false,
     convoyAttackBonus: false,
     bridgeForUnitId: undefined,
@@ -2587,6 +2587,11 @@ function canUnitCounterattackAgainst(defender: Unit, attacker: Unit, state?: Gam
     return false;
   }
 
+  // F-22: fires back only at aircraft.
+  if (!attacker.isAircraft && rule.counterattackAircraftOnly) {
+    return false;
+  }
+
   return true;
 }
 
@@ -3409,7 +3414,7 @@ function updateWinner(state: GameState): void {
   state.winner = survivingPlayers.length === 1 ? survivingPlayers[0] : null;
 }
 
-export { updateWinner };
+export { updateWinner, getAttackDice, canUnitCounterattackAgainst };
 
 export function resolveAttack(
   attackerIds: string[],

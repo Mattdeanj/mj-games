@@ -61,6 +61,9 @@ function renderUnitSheet(state) {
   const moveLeft = typeof unit.remainingMove === 'number' ? unit.remainingMove : (unit.movedThisTurn ? 0 : allowance);
   const range = getMaxAttackRange(unit, state);
   const dice = getUnitAttackDice(unit, null, state);
+  // Units with extra dice against aircraft (cruiser, F-22) show both.
+  const airRule = getUnitRule(unit).antiAirDice;
+  const airDice = airRule && airRule !== dice ? airRule + NavalExtras.getVeteranDiceBonus(unit) : 0;
   // Ship guns: the target's radar shifts reach, so show the spread.
   const spread = NavalExtras.hasShipRadar(unit) && range > 0 ? getRadarRangeSpread(unit, state) : null;
   const rangeText = spread && spread.silent !== spread.lit ? `${spread.silent}–${spread.lit}` : (range || '—');
@@ -81,8 +84,8 @@ function renderUnitSheet(state) {
   <div class="sheet-stats">
     ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
     ${renderUnitSheetStat('Range', rangeText)}
-    ${renderUnitSheetStat('Attack', dice ? `${dice}d${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
-    ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d` : '—')}
+    ${renderUnitSheetStat('Attack', dice ? `${dice}d${airDice ? ` · air ${airDice}d` : ''}${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
+    ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}
   </div>${rangeNote}`;
 }
 

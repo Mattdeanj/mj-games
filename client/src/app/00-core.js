@@ -33,6 +33,7 @@ const UNIT_LABELS = {
   drone: 'MQ-9B SeaGuardian Drone',
   plane: 'F/A-18 Super Hornet',
   f35: 'F-35C Lightning II',
+  f22: 'F-22 Raptor',
   helicopter: 'MH-60R Seahawk',
   stealth_bomber: 'Northrop B-2 Spirit',
   iceberg: 'Iceberg',
@@ -59,6 +60,7 @@ const UNIT_ABBREVIATIONS = {
   drone: 'DR',
   plane: 'PL',
   f35: 'F35',
+  f22: 'F22',
   helicopter: 'HE',
   stealth_bomber: 'SB',
   iceberg: 'ICE',
@@ -94,7 +96,7 @@ const TEAM_CLASSES = {
 const ICON_TEAM_FOLDERS = { 1: 'black', 2: 'grey', 3: 'green', 4: 'red' };
 const TEAM_ICON_TYPES = [
   'carrier', 'destroyer', 'cruiser', 'frigate', 'battleship', 'submarine', 'amphibious', 'swcc',
-  'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber',
+  'plane', 'f35', 'f22', 'helicopter', 'drone', 'stealth_bomber',
   'marine', 'marine_raider', 'seal', 'dock', 'tower', 'mine',
 ];
 const getIconAssetPath = (relativePath) => withBasePath(`/client/assets/icons/${relativePath}.svg`);
@@ -194,7 +196,7 @@ function createUnitIcon(options) {
   const { type, owner, size = 'normal', alt = '' } = options;
   const iconPath = getUnitIconPath(type, owner);
   const emphasizedShipTypes = new Set(['carrier', 'destroyer', 'cruiser', 'frigate', 'amphibious', 'battleship']);
-  const aircraftSizingTypes = new Set(['plane', 'drone', 'f35', 'helicopter', 'stealth_bomber']);
+  const aircraftSizingTypes = new Set(['plane', 'drone', 'f35', 'f22', 'helicopter', 'stealth_bomber']);
 
   if (!iconPath) {
     // Fallback for submarines or missing icons

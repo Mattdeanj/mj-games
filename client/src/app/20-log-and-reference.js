@@ -144,6 +144,11 @@ function getUnitSpecialRuleText(unitType, rule) {
     specialRules.push('Can split move around its attack, must stay within support range of a carrier or shipyard (or, on the world map, a territory you hold), attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
   }
 
+  if (unitType === 'f22') {
+    specialRules.push('Air superiority fighter: 1 attack die against ships and land, 2 against aircraft. Attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
+    specialRules.push('Comes with one set of flares loaded. Fires back (1 die) only at aircraft. Like the stealth bomber, it ignores the aircraft support-range limit and does not fly from carriers.');
+  }
+
   if (unitType === 'helicopter') {
     specialRules.push('Can split move around its attack, must stay within support range of a carrier, destroyer, or amphibious ship (or, on the world map, a territory you hold), can land on those ships, and can carry one Marine Squad.');
   }
@@ -566,7 +571,7 @@ function renderUnitReference() {
     },
     {
       title: 'Aircraft',
-      units: ['drone', 'plane', 'helicopter', 'f35', 'stealth_bomber'],
+      units: ['drone', 'plane', 'helicopter', 'f35', 'f22', 'stealth_bomber'],
     },
     {
       title: 'Infantry',

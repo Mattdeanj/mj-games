@@ -363,7 +363,7 @@ function unwrapHeadings(angles) {
 }
 
 function getTravelKind(unitType) {
-  if (['plane', 'f35', 'helicopter', 'drone', 'stealth_bomber'].includes(unitType)) {
+  if (['plane', 'f35', 'f22', 'helicopter', 'drone', 'stealth_bomber'].includes(unitType)) {
     return 'air';
   }
   if (['marine', 'marine_raider', 'seal'].includes(unitType)) {

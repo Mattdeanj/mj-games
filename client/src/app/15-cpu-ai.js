@@ -162,6 +162,9 @@ function getCpuUnitValue(unit) {
     case 'f35':
       value += 26;
       break;
+    case 'f22':
+      value += 30;
+      break;
     case 'helicopter':
       value += 18;
       break;
@@ -644,7 +647,8 @@ function getCpuCarrierAircraftCount(state, player) {
     (unit) =>
       unit.owner === player &&
       unit.isAircraft &&
-      unit.type !== 'stealth_bomber',
+      unit.type !== 'stealth_bomber' &&
+      unit.type !== 'f22',
   ).length;
 }
 
@@ -1277,7 +1281,7 @@ function evaluateBuildOption(state, action, difficulty) {
   let score = 10 - cost;
 
   // Diminishing returns: a mixed fleet beats a pile of one hull type.
-  if (!['marine', 'drone', 'plane', 'f35', 'helicopter'].includes(unitType)) {
+  if (!['marine', 'drone', 'plane', 'f35', 'f22', 'helicopter'].includes(unitType)) {
     score -= Math.max(0, (unitCounts[unitType] || 0) - 2) * 9;
   }
 
@@ -1321,7 +1325,7 @@ function evaluateBuildOption(state, action, difficulty) {
       // Air defense: worth it against an enemy that flies, especially stealth aircraft.
       // Count every enemy aircraft, docked ones too: they launch next turn.
       const enemyAir = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.isAircraft).length;
-      const enemyStealthAir = (enemyCounts.stealth_bomber || 0) + (enemyCounts.f35 || 0);
+      const enemyStealthAir = (enemyCounts.stealth_bomber || 0) + (enemyCounts.f35 || 0) + (enemyCounts.f22 || 0);
       score += 10 + Math.min(95, enemyAir * 6 + enemyStealthAir * 16) + (unitCounts.cruiser ? -25 * unitCounts.cruiser : 18);
       // The first cruiser is the answer to enemy stealth aircraft: buy it before another destroyer.
       if (enemyStealthAir >= 1 && !unitCounts.cruiser) score += 45;
@@ -1361,6 +1365,13 @@ function evaluateBuildOption(state, action, difficulty) {
         score -= 150;
       }
       break;
+    case 'f22': {
+      // Air superiority: worth it once the enemy flies.
+      const enemyJets = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.isAircraft && unit.type !== 'drone').length;
+      // Flies from the shipyard like the bomber: no carrier space needed.
+      score += enemyJets >= 2 ? 8 + Math.min(20, enemyJets * 3) : -12;
+      break;
+    }
     case 'f35':
       score += state.objectiveMode === 'carrier_elimination' || state.objectiveMode === 'domination' ? 4 : -10;
       if (totalCarrierCapacity <= 0) {

@@ -105,6 +105,12 @@
     "stealthAdjacentOnly": true, "immuneToCounterattack": true,
     "terrainAllowed": ["water", "island"]
   },
+  "f22": {
+    "hp": 1, "move": 7, "range": 2, "attackDice": 1, "antiAirDice": 2, "cost": 6,
+    "isAircraft": true, "canSplitMove": true, "counterattackDice": 1, "counterattackAircraftOnly": true,
+    "stealthAdjacentOnly": true, "immuneToCounterattack": true, "startsWithFlare": true, "supportRangeExempt": true,
+    "terrainAllowed": ["water", "island"]
+  },
   "helicopter": {
     "hp": 1, "move": 5, "range": 1, "attackDice": 2, "cost": 4,
     "sealCapacity": 1,

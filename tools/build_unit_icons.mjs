@@ -634,6 +634,26 @@ function f35(p) {
   });
 }
 
+/** F-22 Raptor: diamond wing, big stabilators, canted twin tails, gold canopy, 2-D nozzles. */
+function f22(p) {
+  return tracedAircraft('f22', p, {
+    glassBelow: 90,
+    glassTop: '#ffe7a3',
+    glassBottom: '#6a4c10',
+    underlay: (a) =>
+      // intake edges, wing and stabilator hinge lines
+      `<path d="M129,62 L141,84 M111,62 L99,84 M146,110 L178,150 M94,110 L62,150 M152,190 L170,208 M88,190 L70,208" stroke="${a.line}" stroke-width=".9" fill="none" opacity=".9"/>` +
+      `<path d="M120,90 V200" stroke="${a.dark}" stroke-width="1.2" opacity=".5"/>`,
+    accentFill: () => 'url(#tail)',
+    extras: (a) =>
+      // square thrust-vectoring nozzles
+      `<rect x="124" y="226" width="11" height="9" rx="1.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
+      `<rect x="105" y="226" width="11" height="9" rx="1.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
+      `<path d="M138,172 L146,204 M102,172 L94,204" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"/>` +
+      roundel(178, 165, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(62, 165, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe),
+  });
+}
+
 /** MH-60R Seahawk: traced airframe and blades, plus rotor disc, hub and tail markings. */
 function helicopter(p) {
   return tracedAircraft('helicopter', p, {
@@ -868,7 +888,7 @@ const PER_TEAM = {
   submarine: ship(1.2, submarine),
   amphibious: ship(1.1, amphibious),
   swcc,
-  plane: hornet, f35, helicopter, drone, stealth_bomber: stealthBomber,
+  plane: hornet, f35, f22, helicopter, drone, stealth_bomber: stealthBomber,
   marine, marine_raider: marineRaider, seal,
   dock, tower, mine,
 };

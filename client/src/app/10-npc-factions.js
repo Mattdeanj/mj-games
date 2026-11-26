@@ -183,6 +183,11 @@ function canUnitCounterattackAgainst(defender, attacker, state = currentGameStat
     return false;
   }
 
+  // F-22: fires back only at aircraft.
+  if (!attacker.isAircraft && rule.counterattackAircraftOnly) {
+    return false;
+  }
+
   return true;
 }
 

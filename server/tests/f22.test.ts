@@ -1,0 +1,40 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { unitRules, createUnitFromRules, getAttackDice, getAttackRange, canUnitCounterattackAgainst } from '../gameEngine';
+import type { GameState, Unit, UnitType } from '../../shared/types';
+
+const state = { turn: 1, activePlayer: 1, units: [], islands: [], shipyards: [], log: [], players: { 1: { bank: 0 }, 2: { bank: 0 } } } as unknown as GameState;
+const make = (type: UnitType, owner: 1 | 2, row: number, col: number): Unit => createUnitFromRules(state, owner, type, row, col, false);
+
+describe('F-22 Raptor', () => {
+  it('costs the same as the stealth bomber and has a range of 2', () => {
+    assert.equal(unitRules.f22.cost, unitRules.stealth_bomber.cost);
+    const raptor = make('f22', 1, 5, 5);
+    assert.equal(getAttackRange(raptor, make('destroyer', 2, 5, 7), state), 2);
+  });
+
+  it('comes with one set of flares loaded', () => {
+    assert.equal(make('f22', 1, 5, 5).flareLoaded, true);
+    assert.equal(make('f35', 1, 5, 5).flareLoaded, false);
+  });
+
+  it('rolls 1 die against ships and land, 2 against aircraft', () => {
+    const raptor = make('f22', 1, 5, 5);
+    assert.equal(getAttackDice(raptor, make('destroyer', 2, 5, 6), state), 1);
+    assert.equal(getAttackDice(raptor, make('marine', 2, 5, 6), state), 1);
+    assert.equal(getAttackDice(raptor, make('plane', 2, 5, 6), state), 2);
+  });
+
+  it('is stealthy: cannot be fired back at, and fires back only at aircraft', () => {
+    const raptor = make('f22', 1, 5, 5);
+    assert.ok(unitRules.f22.stealthAdjacentOnly);
+    assert.equal(canUnitCounterattackAgainst(make('plane', 2, 5, 6), raptor, state), false, 'immune to return fire');
+    assert.equal(canUnitCounterattackAgainst(raptor, make('plane', 2, 5, 6), state), true, 'hits back at a jet');
+    assert.equal(canUnitCounterattackAgainst(raptor, make('destroyer', 2, 5, 6), state), false, 'not at a ship');
+  });
+
+  it('flies free like the bomber: no carrier, no support-range limit', () => {
+    assert.ok(!unitRules.carrier.carriedAircraftTypes?.includes('f22'));
+    assert.ok(unitRules.f22.supportRangeExempt);
+  });
+});

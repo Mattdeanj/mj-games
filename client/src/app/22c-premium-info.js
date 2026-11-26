@@ -300,7 +300,7 @@ function decorateModePicker() {
 
 function renderUnitGuide(filter = 'all') {
   const rules = currentUnitRules || {};
-  const order = ['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
+  const order = ['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'f22', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
   const kindOf = (type) => {
     const rule = rules[type] || {};
     if (rule.isStructure || ['dock', 'tower'].includes(type)) return 'structures';

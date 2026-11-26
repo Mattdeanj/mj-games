@@ -1018,6 +1018,7 @@ function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,
+    flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
   };
 }
 
