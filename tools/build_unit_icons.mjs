@@ -57,25 +57,10 @@ const TEAMS = {
 // ---------------------------------------------------------------- helpers
 const r1 = (n) => Math.round(n * 10) / 10;
 
-// Ships are drawn on a narrow grid and then widened by BEAM so they read at board
-// size. Round fittings divide their x-radius by BEAM so they stay circular.
-let BEAM = 1;
-
 function svg(viewW, viewH, defs, body, beam = 1) {
   const content = beam === 1 ? body : `<g transform="scale(${beam} 1)">${body}</g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(viewW * beam)} ${viewH}">` +
     `<defs>${defs}</defs>${content}</svg>\n`;
-}
-
-function ship(beam, draw) {
-  return (p) => {
-    BEAM = beam;
-    try {
-      return draw(p);
-    } finally {
-      BEAM = 1;
-    }
-  };
 }
 
 /** Horizontal gradient that makes a hull read as rounded. */
@@ -97,101 +82,7 @@ function radial(id, inner, outer, cx = '.4', cy = '.35') {
     `<stop offset="0" stop-color="${inner}"/><stop offset="1" stop-color="${outer}"/></radialGradient>`;
 }
 
-/** Grid of vertical-launch cells. */
-function vlsCells(x, y, cols, rows, cell, gap, fill, stroke) {
-  let out = `<rect x="${x - 1}" y="${y - 1}" width="${r1(cols * (cell + gap) - gap + 2)}" height="${r1(rows * (cell + gap) - gap + 2)}" rx="1" fill="${stroke}"/>`;
-  for (let c = 0; c < cols; c += 1) {
-    for (let r = 0; r < rows; r += 1) {
-      out += `<rect x="${r1(x + c * (cell + gap))}" y="${r1(y + r * (cell + gap))}" width="${cell}" height="${cell}" fill="${fill}"/>`;
-    }
-  }
-  return out;
-}
-
-/** Single gun turret seen from above, barrel pointing up (or down when flipped). */
-function gunMount(cx, cy, radius, barrelLength, p, flip = false) {
-  const dir = flip ? 1 : -1;
-  const barrelY = flip ? cy : cy - barrelLength;
-  return `<rect x="${r1(cx - radius * 0.18)}" y="${r1(barrelY)}" width="${r1(radius * 0.36)}" height="${r1(barrelLength)}" rx="${r1(radius * 0.15)}" fill="${p.superDark}"/>` +
-    `<ellipse cx="${cx}" cy="${cy}" rx="${r1(radius / BEAM)}" ry="${radius}" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<ellipse cx="${r1(cx - (radius * 0.3) / BEAM)}" cy="${r1(cy + dir * radius * 0.25)}" rx="${r1((radius * 0.25) / BEAM)}" ry="${r1(radius * 0.25)}" fill="${p.superLight}" opacity=".45"/>`;
-}
-
-/** Big triple turret for the battleship. */
-function tripleTurret(cx, cy, w, h, barrelLength, p, flip = false) {
-  const barrels = [-0.28, 0, 0.28].map((offset) => {
-    const bx = cx + offset * w;
-    const by = flip ? cy + h / 2 - 2 : cy - h / 2 - barrelLength + 2;
-    return `<rect x="${r1(bx - 2.2)}" y="${r1(by)}" width="4.4" height="${barrelLength}" rx="1.8" fill="${p.superDark}" stroke="${p.hullDark}" stroke-width=".5"/>` +
-      `<rect x="${r1(bx - 0.7)}" y="${r1(by)}" width="1.4" height="${barrelLength}" fill="${p.superLight}" opacity=".4"/>`;
-  }).join('');
-  const top = flip ? cy + h / 2 : cy - h / 2;
-  const face = flip
-    ? `M${r1(cx - w / 2)},${r1(cy - h / 2)} L${r1(cx + w / 2)},${r1(cy - h / 2)} L${r1(cx + w / 2 - 3)},${r1(top)} L${r1(cx - w / 2 + 3)},${r1(top)} Z`
-    : `M${r1(cx - w / 2 + 3)},${r1(top)} L${r1(cx + w / 2 - 3)},${r1(top)} L${r1(cx + w / 2)},${r1(cy + h / 2)} L${r1(cx - w / 2)},${r1(cy + h / 2)} Z`;
-  return barrels +
-    `<path d="${face}" fill="url(#turret)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<rect x="${r1(cx - w * 0.3)}" y="${r1(cy - 2)}" width="${r1(w * 0.6)}" height="4" rx="1.5" fill="${p.superDark}" opacity=".55"/>`;
-}
-
-function helipad(cx, cy, size, p) {
-  const s = size / 2;
-  const sx = s / BEAM;
-  return `<ellipse cx="${cx}" cy="${cy}" rx="${r1(sx)}" ry="${r1(s)}" fill="none" stroke="${p.mark}" stroke-width="1.1" opacity=".85"/>` +
-    `<path d="M${r1(cx - sx * 0.38)},${r1(cy - s * 0.45)} V${r1(cy + s * 0.45)} M${r1(cx + sx * 0.38)},${r1(cy - s * 0.45)} V${r1(cy + s * 0.45)} M${r1(cx - sx * 0.38)},${r1(cy)} H${r1(cx + sx * 0.38)}" stroke="${p.mark}" stroke-width="1.3" opacity=".85"/>`;
-}
-
 // ---------------------------------------------------------------- ships
-function battleship(base) {
-  const p = shipPalette(base);
-  const hull = 'M50,4 C66,38 82,90 84,150 L84,298 C84,328 74,348 60,356 L40,356 C26,348 16,328 16,298 L16,150 C18,90 34,38 50,4 Z';
-  const deck = 'M50,14 C63,44 77,92 79,150 L79,296 C79,324 70,342 58,349 L42,349 C30,342 21,324 21,296 L21,150 C23,92 37,44 50,14 Z';
-  let planks = '';
-  for (let x = 26; x <= 74; x += 4) planks += `M${x},40 V340 `;
-  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
-    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
-  return svg(100, 360, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.4"/>` +
-    `<path d="${deck}" fill="url(#deck)"/>` +
-    `<clipPath id="dc"><path d="${deck}"/></clipPath>` +
-    `<path d="${planks}" stroke="${p.deckLine}" stroke-width=".5" opacity=".45" clip-path="url(#dc)"/>` +
-    `<circle cx="44" cy="40" r="1.6" fill="${p.hullDark}"/><circle cx="56" cy="40" r="1.6" fill="${p.hullDark}"/>` +
-    tripleTurret(50, 104, 36, 26, 34, p) +
-    tripleTurret(50, 146, 36, 26, 26, p) +
-    // citadel superstructure
-    `<path d="M34,162 L66,162 L70,250 L30,250 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width="1"/>` +
-    `<rect x="40" y="168" width="20" height="16" rx="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".8"/>` +
-    `<circle cx="50" cy="176" r="4" fill="${p.superDark}"/>` +
-    `<rect x="42" y="196" width="16" height="24" rx="7" fill="${p.superDark}"/>` +
-    `<ellipse cx="50" cy="208" rx="5" ry="9" fill="#0b0d10"/>` +
-    `<rect x="44" y="228" width="12" height="14" rx="2" fill="${p.superLight}" opacity=".8"/>` +
-    gunMount(24.5, 186, 4, 10, p) + gunMount(75.5, 186, 4, 10, p) +
-    gunMount(24.5, 226, 4, 10, p, true) + gunMount(75.5, 226, 4, 10, p, true) +
-    `<rect x="40" y="254" width="20" height="10" rx="2" fill="${p.superDark}" opacity=".7"/>` +
-    tripleTurret(50, 286, 36, 26, 30, p, true) +
-    `<rect x="40" y="336" width="20" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-function swcc(base) {
-  const p = shipPalette(base);
-  const hull = 'M25,4 C35,10 41,28 42,50 L42,112 L8,112 L8,50 C9,28 15,10 25,4 Z';
-  const defs = hullGrad('hull', p) + radial('helmet', p.camo[1], p.camo[2]) +
-    `<linearGradient id="wake" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>`;
-  const crew = [[25, 46], [17, 70], [33, 70], [25, 92]].map(([x, y]) =>
-    `<circle cx="${x}" cy="${y}" r="4.2" fill="url(#helmet)" stroke="#0b0d10" stroke-width=".7"/>`).join('');
-  return svg(50, 136, defs,
-    `<path d="M10,110 C8,120 4,128 0,136 L18,136 C16,128 16,120 20,112 Z M40,110 C42,120 46,128 50,136 L32,136 C34,128 34,120 30,112 Z" fill="url(#wake)" opacity=".8"/>` +
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
-    `<path d="M25,10 C33,16 37,30 38,50 L38,108 L12,108 L12,50 C13,30 17,16 25,10 Z" fill="${p.deck}"/>` +
-    `<path d="M25,14 L25,34" stroke="${p.superDark}" stroke-width="2"/>` +
-    `<rect x="17" y="54" width="16" height="10" rx="2" fill="${p.super}" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="18.5" y="55.5" width="13" height="3.5" rx="1" fill="#1b2a38"/>` +
-    `<path d="M12,74 L4,66 M38,74 L46,66" stroke="${p.superDark}" stroke-width="2"/>` +
-    crew +
-    `<rect x="13" y="108" width="8" height="6" rx="1.5" fill="${p.superDark}"/><rect x="29" y="108" width="8" height="6" rx="1.5" fill="${p.superDark}"/>` +
-    `<rect x="19" y="100" width="12" height="2.5" fill="${p.accent}" opacity=".9"/>`);
-}
-
 // Ships use fleet-tinted greys (real warships are haze grey); fleet colour also
 // shows in deck markings and flags.
 const SHIP_TINTS = {
@@ -212,278 +103,116 @@ function darken(hex, amount) {
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
-/** Tiny parked jet (F/A-18 planform) for carrier and amphibious decks. */
-function parkedJet(x, y, rotation, fill, scale = 1) {
-  return `<g transform="translate(${x} ${y}) rotate(${rotation}) scale(${scale})" fill="${fill}" stroke="#0b0d10" stroke-width=".3">` +
-    `<path d="M0,-7 L1.2,-3 L1.6,-1 L6.5,1.4 L6.5,2.6 L1.6,2.2 L1.4,4.4 L3.4,5.8 L3.4,6.6 L-3.4,6.6 L-3.4,5.8 L-1.4,4.4 L-1.6,2.2 L-6.5,2.6 L-6.5,1.4 L-1.6,-1 L-1.2,-3 Z"/></g>`;
+// Ships are drawn from layered models (tools/ship_models.py -> tools/ship_models.json):
+// hull and deck, raised superstructure blocks with cast shadows, weapons, sensors and
+// markings, each painted here in the fleet's colours.
+const SHIP_MODELS = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'ship_models.json'), 'utf8'));
+
+/** Submarines are near-black whatever the fleet; the fleet shows as a tint. */
+function submarinePalette(base) {
+  const t = shipPalette(base);
+  return { ...t, hullDark: darken(t.hull, 0.78), hull: darken(t.hull, 0.6), hullLight: darken(t.hullLight, 0.38) };
 }
 
-/** Tiny parked MV-22 Osprey (tiltrotor) for amphibious decks. */
-function parkedOsprey(x, y, rotation, fill) {
-  return `<g transform="translate(${x} ${y}) rotate(${rotation})" stroke="#0b0d10" stroke-width=".3">` +
-    `<rect x="-1.6" y="-8" width="3.2" height="16" rx="1.4" fill="${fill}"/><rect x="-8" y="-2" width="16" height="2.4" fill="${fill}"/>` +
-    `<circle cx="-8" cy="-0.8" r="4.6" fill="#ffffff" opacity=".18" stroke="none"/><circle cx="8" cy="-0.8" r="4.6" fill="#ffffff" opacity=".18" stroke="none"/>` +
-    `<rect x="-4" y="6" width="8" height="1.6" fill="${fill}"/></g>`;
-}
-
-function octagon(cx, cy, r, fill) {
-  const pts = Array.from({ length: 8 }, (_, i) => {
-    const a = Math.PI / 8 + (i * Math.PI) / 4;
-    return `${r1(cx + (Math.cos(a) * r) / BEAM)},${r1(cy + Math.sin(a) * r)}`;
-  }).join(' ');
-  return `<polygon points="${pts}" fill="${fill}" stroke="#0b0d10" stroke-width=".5"/>`;
-}
-
-/** Arleigh Burke-class destroyer (Flight IIA). */
-function destroyer(base) {
-  const p = shipPalette(base);
-  const hull = 'M32,4 C40,22 45,60 46.5,112 L47,332 C47,360 45,382 42,394 L22,394 C19,382 17,360 17,332 L17.5,112 C19,60 24,22 32,4 Z';
-  const deck = 'M32,10 C38,26 43,62 44.5,112 L45,330 C45,358 43,378 40.5,389 L23.5,389 C21,378 19,358 19,330 L19.5,112 C21,62 26,26 32,10 Z';
-  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
-    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
-  return svg(64, 400, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.1"/>` +
-    `<path d="${deck}" fill="url(#deck)"/>` +
-    `<path d="M24,56 L32,47 L40,56" fill="none" stroke="${p.superLight}" stroke-width="1"/>` +
-    `<circle cx="28.5" cy="34" r="1.1" fill="${p.hullDark}"/><circle cx="35.5" cy="34" r="1.1" fill="${p.hullDark}"/>` +
-    // Mk45 5-inch gun: faceted turret and long barrel
-    `<rect x="31" y="40" width="2" height="26" rx=".8" fill="${p.superDark}"/>` +
-    `<polygon points="28,64 36,64 38,70 37,79 27,79 26,70" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    // forward 32-cell VLS
-    vlsCells(25.2, 86, 4, 8, 2.6, 0.8, p.superDark, p.hullDark) +
-    // deckhouse with bridge and the forward SPY-1D faces
-    `<polygon points="22,122 42,122 44,131 44,180 20,180 20,131" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="22.5" y="126" width="19" height="3.6" rx="1" fill="#16222e"/>` +
-    octagon(22.6, 140, 4.6, '#2e3b48') + octagon(41.4, 140, 4.6, '#2e3b48') +
-    `<path d="M26,154 L32,166 L38,154 M21,160 H43" stroke="${p.superDark}" stroke-width="1.3" fill="none"/>` +
-    `<circle cx="32" cy="160" r="2.6" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".7"/>` +
-    // two boxy funnels with exhaust pipes
-    `<rect x="25" y="188" width="14" height="17" rx="3" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<circle cx="29" cy="194" r="2" fill="#0b0d10"/><circle cx="35" cy="194" r="2" fill="#0b0d10"/><circle cx="32" cy="200" r="1.8" fill="#0b0d10"/>` +
-    `<rect x="25" y="218" width="14" height="17" rx="3" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<circle cx="29" cy="224" r="2" fill="#0b0d10"/><circle cx="35" cy="224" r="2" fill="#0b0d10"/><circle cx="32" cy="230" r="1.8" fill="#0b0d10"/>` +
-    // RHIBs on davits
-    `<rect x="17.5" y="196" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
-    `<rect x="42.5" y="196" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
-    // aft deckhouse with aft-facing SPY-1D faces and CIWS
-    `<rect x="21" y="240" width="22" height="18" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    octagon(22.6, 252, 4.2, '#2e3b48') + octagon(41.4, 252, 4.2, '#2e3b48') +
-    `<circle cx="32" cy="246" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
-    // aft 64-cell VLS
-    vlsCells(25.2, 264, 4, 16, 2.6, 0.8, p.superDark, p.hullDark) +
-    // twin hangars and flight deck
-    `<rect x="21" y="324" width="22" height="22" rx="1.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<path d="M32,324 V346" stroke="${p.superDark}" stroke-width=".9"/>` +
-    `<rect x="20.5" y="348" width="23" height="40" rx="1.5" fill="${p.deckLight}" opacity=".6"/>` +
-    `<path d="M32,348 V388" stroke="${p.mark}" stroke-width=".8" stroke-dasharray="3 2" opacity=".85"/>` +
-    helipad(32, 366, 15, p) +
-    `<rect x="21" y="384" width="22" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-/** Ticonderoga-class Aegis cruiser: guns fore and aft, two missile blocks,
- * twin deckhouses carrying the SPY-1 arrays, and a raised air-search radar. */
-function cruiser(base) {
-  const p = shipPalette(base);
-  const hull = 'M33,3 C42,22 47,62 48.5,116 L49,336 C49,364 47,384 43.5,396 L22.5,396 C19,384 17,364 17,336 L17.5,116 C19,62 24,22 33,3 Z';
-  const deck = 'M33,9 C40,26 45,64 46.5,116 L47,334 C47,362 45,380 42,391 L24,391 C21,380 19,362 19,334 L19.5,116 C21,64 26,26 33,9 Z';
-  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
-    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super) +
-    radial('dome', '#f4f7fa', '#9aa7b3', '.38', '.32');
-  const gun = (y, flip) => flip
-    ? `<rect x="32" y="${y + 6}" width="2" height="22" rx=".8" fill="${p.superDark}"/>` +
-      `<polygon points="29,${y - 9} 37,${y - 9} 39,${y - 3} 38,${y + 6} 28,${y + 6} 27,${y - 3}" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>`
-    : `<rect x="32" y="${y - 26}" width="2" height="22" rx=".8" fill="${p.superDark}"/>` +
-      `<polygon points="28,${y - 6} 38,${y - 6} 39,${y + 3} 37,${y + 9} 29,${y + 9} 27,${y + 3}" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>`;
-  return svg(66, 400, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.1"/>` +
-    `<path d="${deck}" fill="url(#deck)"/>` +
-    `<path d="M25,52 L33,43 L41,52" fill="none" stroke="${p.superLight}" stroke-width="1"/>` +
-    gun(72, false) +
-    // forward 61-cell VLS
-    vlsCells(24.6, 90, 5, 6, 2.8, 0.8, p.superDark, p.hullDark) +
-    // forward deckhouse with bridge and two SPY-1 faces
-    `<polygon points="21,126 45,126 47,136 47,186 19,186 19,136" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="22" y="130" width="22" height="3.6" rx="1" fill="#16222e"/>` +
-    octagon(20.8, 146, 5, '#2e3b48') + octagon(45.2, 146, 5, '#2e3b48') +
-    // raised air-search radar on the mast: the cruiser's tell
-    `<path d="M24,170 H42" stroke="${p.superDark}" stroke-width="1.4"/>` +
-    `<circle cx="33" cy="164" r="10.5" fill="url(#dome)" stroke="${p.superDark}" stroke-width="1"/>` +
-    `<path d="M24.5,164 H41.5 M33,155.5 V172.5" stroke="${p.superDark}" stroke-width=".7" opacity=".7"/>` +
-    // two funnels
-    `<rect x="25.5" y="194" width="15" height="18" rx="3.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<circle cx="29.5" cy="200" r="2" fill="#0b0d10"/><circle cx="36.5" cy="200" r="2" fill="#0b0d10"/><circle cx="33" cy="206" r="1.8" fill="#0b0d10"/>` +
-    `<rect x="25.5" y="220" width="15" height="18" rx="3.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<circle cx="29.5" cy="226" r="2" fill="#0b0d10"/><circle cx="36.5" cy="226" r="2" fill="#0b0d10"/><circle cx="33" cy="232" r="1.8" fill="#0b0d10"/>` +
-    // boats and Harpoon canisters
-    `<rect x="18" y="198" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
-    `<rect x="44" y="198" width="4" height="15" rx="2" fill="#e9e3d6" stroke="#5a5f64" stroke-width=".4"/>` +
-    `<g fill="${p.superDark}" stroke="${p.hullDark}" stroke-width=".4"><rect x="19" y="244" width="10" height="2.2" transform="rotate(-22 24 245)"/><rect x="19" y="248.5" width="10" height="2.2" transform="rotate(-22 24 249.5)"/>` +
-    `<rect x="37" y="244" width="10" height="2.2" transform="rotate(22 42 245)"/><rect x="37" y="248.5" width="10" height="2.2" transform="rotate(22 42 249.5)"/></g>` +
-    // aft deckhouse with the other two SPY-1 faces
-    `<rect x="21" y="258" width="24" height="24" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    octagon(21.6, 270, 4.6, '#2e3b48') + octagon(44.4, 270, 4.6, '#2e3b48') +
-    `<circle cx="33" cy="266" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
-    // aft 61-cell VLS
-    vlsCells(24.6, 288, 5, 6, 2.8, 0.8, p.superDark, p.hullDark) +
-    // hangar and flight deck, aft gun on the fantail
-    `<rect x="22" y="314" width="22" height="20" rx="1.5" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<rect x="21" y="336" width="24" height="30" rx="1.5" fill="${p.deckLight}" opacity=".6"/>` +
-    helipad(33, 351, 13, p) +
-    gun(376, true) +
-    `<rect x="22" y="388" width="22" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-/** Constellation-class guided-missile frigate. */
-function frigate(base) {
-  const p = shipPalette(base);
-  const hull = 'M28,4 C35,24 40,66 40.5,118 L40.5,334 C40.5,362 38.5,382 36,394 L20,394 C17.5,382 15.5,362 15.5,334 L15.5,118 C16,66 21,24 28,4 Z';
-  const deck = 'M28,10 C33,28 37.5,68 38.5,118 L38.5,332 C38.5,360 36.5,378 34.5,389 L21.5,389 C19.5,378 17.5,360 17.5,332 L17.5,118 C18.5,68 23,28 28,10 Z';
-  const defs = hullGrad('hull', p) + hullGrad('deck', p, p.deck, p.deck, p.deckLight) +
-    blockGrad('super', p.superLight, p.super) + radial('turret', p.superLight, p.super);
-  return svg(56, 400, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.1"/>` +
-    `<path d="${deck}" fill="url(#deck)"/>` +
-    `<path d="M21,50 L28,42 L35,50" fill="none" stroke="${p.superLight}" stroke-width="1"/>` +
-    // Mk110 57 mm gun in a stealth shield
-    `<rect x="27.2" y="44" width="1.6" height="16" fill="${p.superDark}"/>` +
-    `<polygon points="25,58 31,58 33,64 31,70 25,70 23,64" fill="url(#turret)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    // 32-cell VLS
-    vlsCells(21.4, 80, 4, 8, 2.4, 0.8, p.superDark, p.hullDark) +
-    // superstructure with integrated mast and SPY-6 arrays
-    `<polygon points="19,114 37,114 38.5,124 38.5,190 17.5,190 17.5,124" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".8"/>` +
-    `<rect x="20" y="117" width="16" height="3.4" rx="1" fill="#16222e"/>` +
-    `<rect x="17.8" y="130" width="4" height="9" fill="#2e3b48"/><rect x="34.2" y="130" width="4" height="9" fill="#2e3b48"/>` +
-    `<polygon points="22,146 34,146 35.5,168 20.5,168" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".7"/>` +
-    `<circle cx="28" cy="157" r="3.2" fill="${p.superDark}"/>` +
-    `<rect x="24" y="180" width="8" height="5" fill="#2e3b48"/>` +
-    // single funnel
-    `<rect x="22" y="196" width="12" height="20" rx="4" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<ellipse cx="25.5" cy="206" rx="2" ry="5" fill="#0b0d10"/><ellipse cx="30.5" cy="206" rx="2" ry="5" fill="#0b0d10"/>` +
-    // NSM launchers set across the deck
-    `<g fill="${p.superDark}" stroke="${p.hullDark}" stroke-width=".4"><rect x="18" y="224" width="9" height="2" transform="rotate(-25 22 225)"/><rect x="18" y="228" width="9" height="2" transform="rotate(-25 22 229)"/>` +
-    `<rect x="29" y="224" width="9" height="2" transform="rotate(25 34 225)"/><rect x="29" y="228" width="9" height="2" transform="rotate(25 34 229)"/></g>` +
-    // hangar with RAM launcher, flight deck
-    `<rect x="18.5" y="244" width="19" height="52" rx="2" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".7"/>` +
-    `<circle cx="28" cy="252" r="3.2" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
-    `<rect x="18" y="298" width="20" height="88" rx="1.5" fill="${p.deckLight}" opacity=".55"/>` +
-    `<path d="M28,298 V386" stroke="${p.mark}" stroke-width=".8" stroke-dasharray="3 2" opacity=".85"/>` +
-    helipad(28, 330, 14, p) +
-    `<rect x="18.5" y="382" width="19" height="2.5" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-/** Virginia-class attack submarine. */
-function submarine(base) {
-  // Submarines are near-black whatever the fleet; the fleet shows as a tint.
-  const tinted = shipPalette(base);
-  const p = { ...tinted, hullDark: darken(tinted.hull, 0.72), hull: darken(tinted.hull, 0.55), hullLight: darken(tinted.hullLight, 0.35) };
-  const hull = 'M25,6 C34,6 40,22 40,48 L40,214 C40,244 34,266 28,282 L22,282 C16,266 10,244 10,214 L10,48 C10,22 16,6 25,6 Z';
-  let tiles = '';
-  for (let y = 20; y < 270; y += 6) tiles += `M10,${y} H40 `;
-  const defs = hullGrad('hull', p, p.hullDark, shade(p.hullDark, 0.18), shade(p.hull, 0.1)) + blockGrad('sail', shade(p.hull, 0.05), p.hullDark) +
-    `<clipPath id="hc"><path d="${hull}"/></clipPath>`;
-  return svg(50, 300, defs,
-    // stern planes with end plates and the upper rudder
-    `<path d="M10,256 L3,262 L3,268 L10,266 Z M40,256 L47,262 L47,268 L40,266 Z" fill="${p.hullDark}" stroke="#05070a" stroke-width=".5"/>` +
-    `<rect x="1.5" y="258" width="2.6" height="12" rx="1" fill="${p.hullDark}"/><rect x="45.9" y="258" width="2.6" height="12" rx="1" fill="${p.hullDark}"/>` +
-    `<path d="${hull}" fill="url(#hull)" stroke="#05070a" stroke-width="1.1"/>` +
-    // anechoic tile courses
-    `<path d="${tiles}" stroke="#000" stroke-width=".35" opacity=".35" clip-path="url(#hc)"/>` +
-    `<path d="M25,12 V270" stroke="${p.hullLight}" stroke-width=".8" opacity=".25"/>` +
-    // Virginia Payload Tubes ahead of the sail
-    `<circle cx="25" cy="36" r="5" fill="${p.hullDark}" stroke="${p.hullLight}" stroke-width=".6" opacity=".9"/>` +
-    `<circle cx="25" cy="52" r="5" fill="${p.hullDark}" stroke="${p.hullLight}" stroke-width=".6" opacity=".9"/>` +
-    // sail: clean teardrop, no sail planes, with masts
-    `<path d="M25,70 C30,70 31.6,79 31.6,90 L31.2,108 C31,111.5 28.5,114 25,114 C21.5,114 19,111.5 18.8,108 L18.4,90 C18.4,79 20,70 25,70 Z" fill="url(#sail)" stroke="#05070a" stroke-width=".9"/>` +
-    `<circle cx="25" cy="80" r="1.3" fill="${p.hullLight}"/><rect x="24" y="86" width="2" height="4" rx="1" fill="${p.hullLight}"/><circle cx="25" cy="95" r="1" fill="${p.hullLight}"/>` +
-    `<rect x="21" y="136" width="8" height="16" rx="2" fill="#000" opacity=".35"/>` +
-    // pumpjet propulsor
-    `<rect x="20" y="280" width="10" height="12" rx="3.5" fill="${p.hullDark}" stroke="#05070a" stroke-width=".6"/>` +
-    `<path d="M21,286 H29" stroke="${p.hullLight}" stroke-width=".5" opacity=".5"/>` +
-    `<rect x="20" y="226" width="10" height="2.6" fill="${p.accent}" opacity=".85"/>`, BEAM);
-}
-
-/** America-class amphibious assault ship. */
-function amphibious(base) {
-  const p = shipPalette(base);
-  const deck = 'M50,8 C64,10 77,24 83,50 L86,64 L86,392 L14,392 L14,64 L17,50 C23,24 36,10 50,8 Z';
-  const hull = 'M50,4 C66,6 80,22 86,50 L88,66 L88,396 L12,396 L12,66 L14,50 C20,22 34,6 50,4 Z';
-  let spots = '';
-  [78, 112, 146, 180, 214, 248, 282, 316, 350].forEach((y) => {
-    spots += `<circle cx="34" cy="${y}" r="10" fill="none" stroke="${p.mark}" stroke-width=".9" stroke-dasharray="2 1.6" opacity=".7"/>` +
-      `<circle cx="34" cy="${y}" r="1.4" fill="${p.mark}" opacity=".7"/>`;
-  });
-  const defs = hullGrad('hull', p) + hullGrad('fd', p, p.flightDeck, p.flightDeck, p.flightDeckLight) + blockGrad('super', p.superLight, p.super);
-  return svg(100, 400, defs,
-    `<path d="${hull}" fill="url(#hull)" stroke="${p.hullDark}" stroke-width="1.2"/>` +
-    `<path d="${deck}" fill="url(#fd)"/>` +
-    `<path d="M50,30 V390" stroke="${p.mark}" stroke-width=".8" opacity=".35"/>` +
-    `<path d="M52,40 V390" stroke="${p.accent}" stroke-width="1" stroke-dasharray="6 5" opacity=".7"/>` +
-    spots +
-    // deck-edge elevators (port mid, starboard aft of the island)
-    `<rect x="6" y="236" width="12" height="28" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
-    `<rect x="82" y="252" width="12" height="30" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
-    // island with bridge, two stacks, mast and radars
-    `<path d="M70,128 L84,124 L86,130 L86,212 L70,212 Z" fill="url(#super)" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<rect x="71.5" y="132" width="12" height="4" rx="1" fill="#16222e"/>` +
-    `<rect x="72" y="146" width="10" height="12" rx="3" fill="${p.superDark}"/><ellipse cx="77" cy="152" rx="3" ry="4" fill="#0b0d10"/>` +
-    `<path d="M77,164 V194 M71,178 H85" stroke="${p.superDark}" stroke-width="1.4"/>` +
-    `<rect x="70.5" y="176" width="13" height="2.6" rx="1" fill="${p.superLight}"/>` +
-    `<circle cx="77" cy="188" r="3" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".7"/>` +
-    `<rect x="72" y="196" width="10" height="12" rx="3" fill="${p.superDark}"/><ellipse cx="77" cy="202" rx="3" ry="4" fill="#0b0d10"/>` +
-    // parked MV-22s and F-35Bs
-    parkedOsprey(74, 300, 0, p.superDark) + parkedOsprey(74, 330, 0, p.superDark) + parkedOsprey(74, 360, 0, p.superDark) +
-    parkedJet(72, 86, 0, p.superDark, 1.1) + parkedJet(72, 104, 0, p.superDark, 1.1) +
-    `<text x="50" y="52" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="${p.mark}" opacity=".75">6</text>` +
-    `<rect x="40" y="386" width="20" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
-}
-
-/** Gerald R. Ford-class carrier: island aft on starboard, 9-degree angled deck. */
-function carrier(base) {
-  const p = shipPalette(base);
-  const deck = 'M62,6 C74,8 84,22 88,44 L92,90 L94,92 L94,250 L96,252 L96,350 L94,352 L94,410 L90,428 L50,432 L34,430 L26,420 L14,378 L8,330 L6,300 L10,280 L20,232 L30,190 L34,150 L36,90 C38,46 46,18 62,6 Z';
-  // Angled-deck centreline runs about 9 degrees off the ship's axis.
-  const cl = { x0: 32, y0: 424, x1: 66, y1: 198 };
-  const len = Math.hypot(cl.x1 - cl.x0, cl.y1 - cl.y0);
-  const ux = (cl.x1 - cl.x0) / len;
-  const uy = (cl.y1 - cl.y0) / len;
-  const nx = -uy;
-  const ny = ux;
-  const along = (t, off) => [r1(cl.x0 + ux * len * t + nx * off), r1(cl.y0 + uy * len * t + ny * off)];
-  const line = (t0, t1, off) => { const [a, b] = along(t0, off); const [c, d] = along(t1, off); return `M${a},${b} L${c},${d}`; };
-  let wires = '';
-  [0.1, 0.14, 0.18].forEach((t) => { wires += line(t, t, 0) + ' '; const [a, b] = along(t, -12); const [c, d] = along(t, 12); wires += `M${a},${b} L${c},${d} `; });
-  const defs = hullGrad('fd', p, p.flightDeck, p.flightDeck, p.flightDeckLight) + blockGrad('super', p.superLight, p.super);
-  const jets = [
-    [84, 40, -20], [86, 58, -20], [87, 76, -20], [88, 120, 0], [88, 138, 0],
-    [86, 318, 180], [86, 336, 180], [86, 354, 180], [84, 380, 160], [80, 400, 160],
-    [44, 60, 20], [42, 78, 20],
-  ].map(([x, y, r]) => parkedJet(x, y, r, p.superDark, 1.15)).join('');
-  return svg(104, 440, defs,
-    `<path d="${deck}" fill="#000" opacity=".35" transform="translate(2 3)"/>` +
-    `<path d="${deck}" fill="url(#fd)" stroke="${p.hullDark}" stroke-width="1.4" stroke-linejoin="round"/>` +
-    // bow catapults with blast deflectors
-    `<path d="M54,26 V112 M72,30 V112" stroke="${p.mark}" stroke-width="1" opacity=".55"/>` +
-    `<rect x="50" y="114" width="8" height="3" fill="${p.line}"/><rect x="68" y="114" width="8" height="3" fill="${p.line}"/>` +
-    // angled landing area: edge lines, dashed centreline, foul line, arresting wires
-    `<path d="${line(0.02, 1, -13)} ${line(0.02, 1, 13)}" stroke="${p.mark}" stroke-width="1.1" opacity=".75"/>` +
-    `<path d="${line(0.02, 1, 0)}" stroke="${p.accent}" stroke-width="1.3" stroke-dasharray="7 5" opacity=".9"/>` +
-    `<path d="${wires}" stroke="${p.mark}" stroke-width=".9" opacity=".8"/>` +
-    // waist catapults on the angled deck
-    `<path d="${line(0.62, 0.95, -6)} ${line(0.55, 0.9, 6)}" stroke="${p.mark}" stroke-width=".9" opacity=".5"/>` +
-    `<path d="M66,198 L94,206" stroke="#d94a3a" stroke-width="1.2" stroke-dasharray="3 2" opacity=".85"/>` +
-    // deck-edge elevators: two starboard forward of the island, one port aft
-    `<rect x="93" y="150" width="10" height="24" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
-    `<rect x="93" y="200" width="10" height="24" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
-    `<rect x="1" y="338" width="11" height="24" fill="${p.flightDeckLight}" stroke="${p.line}" stroke-width=".8"/>` +
-    // island set well aft (Ford), with bridge, mast and dual-band radar faces
-    `<path d="M84,272 L96,268 L100,274 L100,308 L96,312 L84,310 Z" fill="${p.super}" stroke="${p.hullDark}" stroke-width=".9"/>` +
-    `<rect x="86" y="274" width="11" height="4" rx="1" fill="#16222e"/>` +
-    octagon(86, 286, 3.6, '#2e3b48') + octagon(98, 286, 3.6, '#2e3b48') +
-    `<path d="M92,290 V306 M86,298 H99" stroke="${p.superDark}" stroke-width="1.3"/>` +
-    `<circle cx="92" cy="298" r="2.6" fill="${p.superLight}" stroke="${p.superDark}" stroke-width=".6"/>` +
-    jets +
-    `<text x="62" y="52" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="17" fill="${p.mark}" opacity=".8">78</text>` +
-    `<rect x="48" y="424" width="30" height="3" fill="${p.accent}" opacity=".9"/>`, BEAM);
+function layeredShip(type, p) {
+  const model = SHIP_MODELS[type];
+  const w = model.width;
+  const h = model.height;
+  const ink = darken(p.hullDark, 0.55);
+  const mix = (a, b, t) => mixHex(a, b, t);
+  const blurs = [...new Set(model.layers.filter((l) => l.blur).map((l) => l.blur))];
+  const blurId = (b) => `b${String(b).replace('.', '_')}`;
+  const defs =
+    `<linearGradient id="hullG" x1="0" x2="1"><stop offset="0" stop-color="${p.hullLight}"/><stop offset=".45" stop-color="${p.hull}"/><stop offset="1" stop-color="${p.hullDark}"/></linearGradient>` +
+    `<linearGradient id="deckG" x1="0" x2="1" y1="0" y2=".3"><stop offset="0" stop-color="${p.deckLight}"/><stop offset=".55" stop-color="${p.deck}"/><stop offset="1" stop-color="${mix(p.deck, '#000000', 0.12)}"/></linearGradient>` +
+    `<pattern id="nonskid" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="none"/><circle cx="1" cy="1" r=".35" fill="#000" opacity=".18"/><circle cx="2.5" cy="2.2" r=".3" fill="#fff" opacity=".08"/></pattern>` +
+    `<linearGradient id="fdG" x1="0" x2="1" y1="0" y2=".2"><stop offset="0" stop-color="${p.flightDeckLight}"/><stop offset="1" stop-color="${p.flightDeck}"/></linearGradient>` +
+ `<linearGradient id="sideG" x1="0" x2="1" y1="0" y2=".4"><stop offset="0" stop-color="${mix(p.superLight, '#ffffff', 0.25)}"/><stop offset=".5" stop-color="${p.super}"/><stop offset="1" stop-color="${mix(p.superDark, '#000000', 0.2)}"/></linearGradient>` +
+    `<linearGradient id="roofG" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${mix(p.superLight, p.super, 0.35)}"/><stop offset="1" stop-color="${mix(p.super, p.superDark, 0.25)}"/></linearGradient>` +
+    `<linearGradient id="roof2G" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${p.superLight}"/><stop offset="1" stop-color="${p.super}"/></linearGradient>` +
+    `<linearGradient id="arrayG" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#4a5b6c"/><stop offset="1" stop-color="#1b2530"/></linearGradient>` +
+    `<radialGradient id="turretG" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${mix(p.superLight, '#ffffff', 0.2)}"/><stop offset="1" stop-color="${p.super}"/></radialGradient>` +
+    `<radialGradient id="domeG" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d9dfe4"/><stop offset="1" stop-color="#8b97a2"/></radialGradient>` +
+    `<radialGradient id="tubeG" cx=".3" cy=".5" r=".9"><stop offset="0" stop-color="${p.hullLight}"/><stop offset="1" stop-color="${p.hullDark}"/></radialGradient>` +
+    `<linearGradient id="subG" x1="0" x2="1"><stop offset="0" stop-color="${p.hullDark}"/><stop offset=".3" stop-color="${p.hullLight}"/><stop offset=".55" stop-color="${p.hull}"/><stop offset="1" stop-color="${p.hullDark}"/></linearGradient>` +
+    blurs.map((b) => `<filter id="${blurId(b)}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('') +
+    `<clipPath id="hc">${model.layers.filter((l) => l.kind === 'hull').map((l) => `<path d="${l.d}"/>`).join('')}</clipPath>`;
+  const blurred = (l, fill) => `<path d="${l.d}" fill="${fill}" opacity="${l.tone}" filter="url(#${blurId(l.blur)})"/>`;
+  const stroke = (l, color, width, extra = '') => `<path d="${l.d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+  const paint = {
+    hullShadow: (l) => blurred(l, '#000000'),
+    castShadow: (l) => blurred(l, '#000000'),
+    glow: (l) => `<g clip-path="url(#hc)">${blurred(l, '#ffffff')}</g>`,
+    dim: (l) => (l.clip === 'roof' ? blurred(l, '#000000') : `<g clip-path="url(#hc)">${blurred(l, '#000000')}</g>`),
+    subPlane: (l) => `<path d="${l.d}" fill="${p.hull}" stroke="${ink}" stroke-width=".7"/>`,
+    foam: (l) => blurred(l, '#ffffff'),
+    hull: (l) => `<path d="${l.d}" fill="url(#hullG)" stroke="${ink}" stroke-width="1" stroke-linejoin="round"/>`,
+    subHull: (l) => `<path d="${l.d}" fill="url(#subG)" stroke="${ink}" stroke-width="1" stroke-linejoin="round"/>`,
+    deck: (l) => `<path d="${l.d}" fill="url(#deckG)"/><path d="${l.d}" fill="url(#nonskid)" opacity=".5"/>`,
+    flightDeck: (l) => `<path d="${l.d}" fill="url(#fdG)" stroke="${mix(p.flightDeck, '#000000', 0.3)}" stroke-width=".5"/>`,
+    deckPlate: (l) => `<path d="${l.d}" fill="${mix(p.deck, '#000000', 0.1)}" stroke="${mix(p.deck, '#000000', 0.35)}" stroke-width=".4"/>`,
+    side: (l) => `<path d="${l.d}" fill="url(#sideG)" stroke="${ink}" stroke-width=".7" stroke-linejoin="round"/>`,
+    cps: (l) => `<path d="${l.d}" fill="${mix(p.deck, p.superLight, 0.3)}" stroke="${ink}" stroke-width=".5"/>`,
+    lens: (l) => `<path d="${l.d}" fill="#7a5a1c" stroke="#2a1d06" stroke-width=".4"/>`,
+    antenna: (l) => `<path d="${l.d}" fill="${mix(p.superDark, '#000000', 0.2)}" stroke="${ink}" stroke-width=".3"/>`,
+    catwalk: (l) => `<path d="${l.d}" fill="${mix(p.hullDark, '#000000', 0.25)}" stroke="${ink}" stroke-width="1" stroke-linejoin="round"/>`,
+    elevator: (l) => `<path d="${l.d}" fill="${p.flightDeckLight}" stroke="${mix(p.flightDeck, '#000000', 0.45)}" stroke-width=".7"/>`,
+    cat: (l) => stroke(l, mix(p.flightDeckLight, '#ffffff', 0.35), l.w * 2.2, ' opacity=".7"'),
+    jbd: (l) => `<path d="${l.d}" fill="${mix(p.flightDeckLight, p.super, 0.4)}" stroke="${ink}" stroke-width=".4"/>`,
+    hatch: (l) => `<path d="${l.d}" fill="${mix(p.hull, '#000000', 0.25)}" stroke="#000000" stroke-width=".5" stroke-opacity=".6"/>`,
+    tileSeam: (l) => stroke(l, p.hullLight, 0.6, ' opacity=".25"'),
+    subSail: (l) => `<path d="${l.d}" fill="url(#subG)" stroke="${ink}" stroke-width=".8"/>`,
+    subFillet: (l) => `<path d="${l.d}" fill="${p.hull}" stroke="${ink}" stroke-width=".4" stroke-opacity=".5"/>`,
+    mast: (l) => `<path d="${l.d}" fill="${p.hullLight}" stroke="${ink}" stroke-width=".3"/>`,
+    rubberRail: (l) => `<path d="${l.d}" fill="none" stroke="#1a1d21" stroke-width="2.2" stroke-linejoin="round"/>`,
+    crewBody: (l) => `<path d="${l.d}" fill="${p.camo[0]}" stroke="#0b0d10" stroke-width=".4"/>`,
+    raft: (l) => `<path d="${l.d}" fill="#e8e4da" stroke="#5b6066" stroke-width=".3"/>`,
+    lifeline: (l) => stroke(l, mix(p.deckLight, '#ffffff', 0.35), 0.45, ' opacity=".7"'),
+    grille: (l) => `<path d="${l.d}" fill="${mix(p.superDark, '#000000', 0.35)}" stroke="${ink}" stroke-width=".4"/>`,
+    roof: (l) => `<path d="${l.d}" fill="url(#roofG)" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"/>`,
+    roof2: (l) => `<path d="${l.d}" fill="url(#roof2G)" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"/>`,
+    pilothouse: (l) => `<path d="${l.d}" fill="${mix(p.super, p.superDark, 0.4)}" stroke="${ink}" stroke-width=".4"/>`,
+    panel: (l) => stroke(l, mix(p.super, '#000000', 0.3), 0.5),
+    window: (l) => `<path d="${l.d}" fill="#142230" stroke="${ink}" stroke-width=".4"/>`,
+    glint: (l) => stroke(l, '#ffffff', 0.6, ' opacity=".6"'),
+    array: (l) => `<path d="${l.d}" fill="url(#arrayG)" stroke="${ink}" stroke-width=".4"/>`,
+    vlsPlate: (l) => `<path d="${l.d}" fill="${mix(p.deck, '#000000', 0.32)}" stroke="${ink}" stroke-width=".5"/>`,
+    vlsCell: (l) => `<path d="${l.d}" fill="${mix(p.deck, p.superLight, 0.25)}" stroke="${mix(p.deck, '#000000', 0.5)}" stroke-width=".25"/>`,
+    turret: (l) => `<path d="${l.d}" fill="url(#turretG)" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"/>`,
+    turretHi: (l) => stroke(l, '#ffffff', 0.6, ' opacity=".55"'),
+    barrel: (l) => `<path d="${l.d}" fill="${mix(p.superDark, '#000000', 0.2)}" stroke="${ink}" stroke-width=".3"/>`,
+    dome: (l) => `<path d="${l.d}" fill="url(#domeG)" stroke="${mix(ink, '#888888', 0.3)}" stroke-width=".4"/>`,
+    launcher: (l) => `<path d="${l.d}" fill="${mix(p.super, p.superDark, 0.5)}" stroke="${ink}" stroke-width=".4"/>`,
+    dark: (l) => `<path d="${l.d}" fill="#0d1014"/>`,
+    boat: (l) => `<path d="${l.d}" fill="#ece6d9" stroke="#4f555b" stroke-width=".4"/>`,
+    boatInner: (l) => `<path d="${l.d}" fill="#9aa1a8"/>`,
+    breakwater: (l) => `<path d="${l.d}" fill="${p.superLight}" stroke="${ink}" stroke-width=".4"/>`,
+    chain: (l) => stroke(l, mix(p.deck, '#000000', 0.55), 0.7, ' stroke-dasharray=".8 .5"'),
+    fitting: (l) => `<path d="${l.d}" fill="${mix(p.deck, '#000000', 0.45)}"/>`,
+    spar: (l) => stroke(l, mix(p.superDark, '#000000', 0.25), l.w * 2.2),
+    sparShadow: (l) => `<path d="${l.d}" stroke="#000000" stroke-width="${l.w * 2.2}" opacity=".28" fill="none" stroke-linecap="round" filter="url(#${blurId(l.blur)})"/>`,
+    flag: (l) => `<path d="${l.d}" fill="${p.accent}" stroke="${ink}" stroke-width=".3"/>`,
+    accent: (l) => `<path d="${l.d}" fill="${p.accent}" opacity=".95"/>`,
+    mark: (l) => stroke(l, p.mark, l.w * 2.2, `${l.dash ? ` stroke-dasharray="${l.dash}"` : ''} opacity=".85"`),
+    markFill: (l) => `<path d="${l.d}" fill="${p.mark}" opacity=".85"/>`,
+    accentLine: (l) => stroke(l, p.accent, l.w * 2.2, `${l.dash ? ` stroke-dasharray="${l.dash}"` : ''} opacity=".95"`),
+    warn: (l) => stroke(l, '#d94a3a', l.w * 2.2, `${l.dash ? ` stroke-dasharray="${l.dash}"` : ''} opacity=".9"`),
+    craft: (l) => `<path d="${l.d}" fill="${mix(p.superLight, p.super, 0.35)}" stroke="${ink}" stroke-width=".35" stroke-linejoin="round"/>`,
+    craftTail: (l) => `<path d="${l.d}" fill="${p.accent === '#ffffff' ? '#1f4e7a' : p.accent}"/>`,
+    craftGlass: (l) => `<path d="${l.d}" fill="#1b3550"/>`,
+    disc: (l) => `<path d="${l.d}" fill="#ffffff" opacity=".12" stroke="#ffffff" stroke-opacity=".2" stroke-width=".4"/>`,
+    rotor: (l) => stroke(l, '#262b31', l.w * 2.2),
+    rubber: (l) => `<path d="${l.d}" fill="${mix(p.hullDark, '#000000', 0.3)}"/>`,
+    tile: (l) => stroke(l, '#000000', 0.3, ' opacity=".35"'),
+    crew: (l) => `<path d="${l.d}" fill="${p.camo[1]}" stroke="#0b0d10" stroke-width=".5"/>`,
+    text: (l) => `<text x="${l.x}" y="${l.y}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${l.size}" fill="${p.mark}" opacity=".82">${l.text}</text>`,
+  };
+  const body = model.layers.map((l) => {
+    const draw = paint[l.kind];
+    if (!draw) throw new Error(`ship layer kind ${l.kind} has no paint`);
+    return draw(l);
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>\n`;
 }
 
 // ---------------------------------------------------------------- aircraft
@@ -517,76 +246,14 @@ function shade(hex, amount) {
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
-/** Mirror a right-side path (x > 100) onto the left side of a 200-wide drawing. */
-function mirrorX(d, axis = 100) {
-  return d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${r1(axis * 2 - Number(x))},${y}`);
-}
-
-function sym(d, attrs, axis = 100) {
-  const right = d.replace(/^M/, 'M');
-  return `<path d="${right}" ${attrs.replace('url(#wingL)', 'url(#wingR)')}/><path d="${mirrorX(right, axis)}" ${attrs.replace('url(#wingR)', 'url(#wingL)')}/>`;
-}
-
-function aim9(x, y, length = 34) {
-  return `<rect x="${x - 1.6}" y="${y}" width="3.2" height="${length}" rx="1.6" fill="#d9dde0" stroke="#5a6168" stroke-width=".5"/>` +
-    `<path d="M${x - 4},${y + length - 4} L${x + 4},${y + length - 4} L${x},${y + length - 9} Z M${x - 3.5},${y + 6} L${x + 3.5},${y + 6} L${x},${y + 2} Z" fill="#9aa1a8"/>` +
-    `<circle cx="${x}" cy="${y + 1}" r="1.4" fill="#7a8a96"/>`;
-}
-
 function roundel(x, y, r, color) {
   return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${color}" stroke-width="1.2" opacity=".75"/>` +
     `<path d="M${x},${y - r * 0.7} L${r1(x + r * 0.2)},${r1(y - r * 0.15)} L${r1(x + r * 0.68)},${r1(y - r * 0.15)} L${r1(x + r * 0.3)},${r1(y + r * 0.2)} L${r1(x + r * 0.45)},${r1(y + r * 0.7)} L${x},${r1(y + r * 0.4)} L${r1(x - r * 0.45)},${r1(y + r * 0.7)} L${r1(x - r * 0.3)},${r1(y + r * 0.2)} L${r1(x - r * 0.68)},${r1(y - r * 0.15)} L${r1(x - r * 0.2)},${r1(y - r * 0.15)} Z" fill="${color}" opacity=".7"/>`;
 }
 
-// Aircraft are drawn on outlines traced from reference silhouettes
-// (tools/trace_aircraft.py -> tools/aircraft_outlines.json), so their planforms
-// match the real aircraft. Shading, glass, tails and fleet colours go on top.
+// Aircraft are layered models from tools/aircraft_planforms.py
+// (-> tools/aircraft_outlines.json), built from each aircraft's real dimensions.
 const OUTLINES = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'aircraft_outlines.json'), 'utf8'));
-
-function pathBounds(d) {
-  const nums = [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-  const xs = nums.map((n) => n[0]);
-  const ys = nums.map((n) => n[1]);
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys), cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2 };
-}
-
-/**
- * Shared renderer for a traced airframe.
- * options.glassBelow: holes whose centre is above this y are canopy glass; the rest are dark.
- * options.accentFill: (bounds) => fill colour for lighter painted details, or null to skip.
- * options.extras: (a, outline) => extra SVG drawn on top.
- */
-function tracedAircraft(type, p, options = {}) {
-  const outline = OUTLINES[type];
-  const a = airframe(p);
-  const w = outline.width;
-  const h = outline.height;
-  const body = outline.outline.join(' ');
-  const glassTop = options.glassTop || '#cfe9ff';
-  const glassBottom = options.glassBottom || '#1b3550';
-  const defs = airDefs(a, glassTop, glassBottom) +
-    `<clipPath id="body"><path d="${body}"/></clipPath>` +
-    `<linearGradient id="lit" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset=".36" stop-color="#000" stop-opacity="0"/>` +
-    `<stop offset=".5" stop-color="#fff" stop-opacity=".24"/><stop offset=".64" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>` +
-    `<linearGradient id="litV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>`;
-  const holes = outline.holes.map((d) => {
-    const b = pathBounds(d);
-    const isGlass = b.cy < (options.glassBelow ?? h * 0.45);
-    return `<path d="${d}" fill="${isGlass ? 'url(#glass)' : '#14181c'}" stroke="#0b0e12" stroke-width=".7"/>`;
-  }).join('');
-  const accents = options.accentFill
-    ? outline.accents.map((d) => {
-      const fill = options.accentFill(pathBounds(d), a);
-      return fill ? `<path d="${d}" fill="${fill}" stroke="#0b0d10" stroke-width=".6"/>` : '';
-    }).join('')
-    : '';
-  return svg(w, h, defs,
-    `<path d="${body}" fill="${a.base}"/>` +
-    `<g clip-path="url(#body)"><rect width="${w}" height="${h}" fill="url(#lit)"/><rect width="${w}" height="${h}" fill="url(#litV)"/>` +
-    `<path d="M${r1(w / 2)},0 V${h}" stroke="${a.line}" stroke-width=".7" opacity=".7"/>${options.underlay ? options.underlay(a, outline) : ''}</g>` +
-    `<path d="${body}" fill="none" stroke="${a.dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
-    holes + accents + (options.extras ? options.extras(a, outline) : ''));
-}
 
 function mixHex(from, to, amount) {
   const a = parseInt(from.slice(1), 16);
@@ -896,14 +563,14 @@ function tomahawk() {
 
 // ---------------------------------------------------------------- build
 const PER_TEAM = {
-  carrier: ship(1.18, carrier),
-  destroyer: ship(1.45, destroyer),
-  cruiser: ship(1.5, cruiser),
-  frigate: ship(1.45, frigate),
-  battleship: ship(1.42, battleship),
-  submarine: ship(1.2, submarine),
-  amphibious: ship(1.1, amphibious),
-  swcc,
+  carrier: (p) => layeredShip('carrier', shipPalette(p)),
+  destroyer: (p) => layeredShip('destroyer', shipPalette(p)),
+  cruiser: (p) => layeredShip('cruiser', shipPalette(p)),
+  frigate: (p) => layeredShip('frigate', shipPalette(p)),
+  battleship: (p) => layeredShip('battleship', shipPalette(p)),
+  submarine: (p) => layeredShip('submarine', submarinePalette(p)),
+  amphibious: (p) => layeredShip('amphibious', shipPalette(p)),
+  swcc: (p) => layeredShip('swcc', shipPalette(p)),
   plane: hornet, f35, f22, helicopter, drone, stealth_bomber: stealthBomber,
   marine, marine_raider: marineRaider, seal,
   dock, tower, mine,
