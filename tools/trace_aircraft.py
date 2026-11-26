@@ -11,6 +11,9 @@ tools/aircraft_outlines.json with, for each aircraft:
   - holes: cut-outs inside the silhouette (canopy panes and similar)
   - accents: lighter painted details (for example the F-35's canted tails)
 
+Afterwards run tools/aircraft_planforms.py: the jets and the B-2 are drawn from
+dimensioned planforms rather than traced.
+
 tools/build_unit_icons.mjs draws the shading, canopies, tails and fleet colours
 on top of these outlines.
 """

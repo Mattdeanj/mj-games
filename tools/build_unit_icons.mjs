@@ -588,70 +588,57 @@ function tracedAircraft(type, p, options = {}) {
     holes + accents + (options.extras ? options.extras(a, outline) : ''));
 }
 
-/** F/A-18E/F Super Hornet: traced planform plus canted twin tails and twin nozzles. */
+/**
+ * Jets drawn from dimensioned planforms (tools/aircraft_planforms.py): the outline
+ * plus canopy, canted tails, intakes, nozzles, stores and panel lines.
+ */
+function planformJet(type, p, glassTop, glassBottom) {
+  const a = airframe(p);
+  const plan = OUTLINES[type];
+  const mark = a.light === '#cdd4da' ? '#55606b' : a.stripe;
+  const paint = {
+    glass: (d) => `<path d="${d}" fill="url(#glass)" stroke="#0b0e12" stroke-width=".8"/>`,
+    frame: (d) => `<path d="${d}" stroke="#10151a" stroke-width="1.1" fill="none"/>`,
+    dark: (d) => `<path d="${d}" fill="#1a1e23" stroke="#0b0d10" stroke-width=".5"/>`,
+    tail: (d) => `<path d="${d}" fill="url(#tail)" stroke="#0b0d10" stroke-width=".7" stroke-linejoin="round"/>`,
+    stripe: (d) => `<path d="${d}" stroke="${a.stripe}" stroke-width="1.5" opacity=".9" fill="none"/>`,
+    nozzle: (d) => `<path d="${d}" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>`,
+    nozzleBox: (d) => `<path d="${d}" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>`,
+    missile: (d) => `<path d="${d}" fill="#dfe3e6" stroke="#5a6168" stroke-width=".5"/>`,
+    tank: (d) => `<path d="${d}" fill="#c9ced3" stroke="#5a6168" stroke-width=".5" stroke-linejoin="round"/>`,
+    trench: (d) => `<path d="${d}" fill="${a.dark}" stroke="#0b0d10" stroke-width=".6"/>`,
+    line: (d) => `<path d="${d}" stroke="${a.line}" stroke-width=".85" fill="none" opacity=".95"/>`,
+  };
+  const layer = (kinds) => plan.details.filter((item) => kinds.includes(item.kind)).map((item) => {
+    if (item.kind === 'roundel') return roundel(item.x, item.y, Math.max(4.5, item.r * 1.6), mark);
+    if (item.kind === 'nozzle' && !item.d.includes('L')) {
+      // A single point marks a round nozzle centre.
+      const [x, y] = item.d.slice(1).split(',').map(Number);
+      return `<ellipse cx="${x}" cy="${y}" rx="5.2" ry="5.8" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>`;
+    }
+    return paint[item.kind](item.d);
+  }).join('');
+  return tracedAircraft(type, p, {
+    glassTop,
+    glassBottom,
+    underlay: () => layer(['line']),
+    extras: () => layer(['trench', 'tank', 'missile', 'dark', 'tail', 'stripe', 'nozzle', 'nozzleBox', 'glass', 'frame', 'roundel']),
+  });
+}
+
+/** F/A-18E/F Super Hornet: long LEX, dogtooth wing, outward-canted twin tails, wingtip AIM-9s. */
 function hornet(p) {
-  return tracedAircraft('plane', p, {
-    glassBelow: 120,
-    underlay: (a) =>
-      // wing flap and leading-edge lines
-      `<path d="M30,174 L80,168 M121,168 L171,174 M38,152 L84,128 M163,152 L117,128" stroke="${a.line}" stroke-width=".8" fill="none"/>`,
-    extras: (a) =>
-      // one framed bubble canopy over the traced panes (two-seat F model)
-      `<path d="M100.5,57 C109,61 110.5,80 109.5,96 C108.5,106 105.5,113 100.5,114 C95.5,113 92.5,106 91.5,96 C90.5,80 92,61 100.5,57 Z" fill="url(#glass)" stroke="#0b0e12" stroke-width=".8"/>` +
-      `<path d="M92,76 H109 M91.6,95 H109.4" stroke="#10151a" stroke-width="1.2"/>` +
-      `<path d="M97,63 C95.5,72 95.5,82 96,92" stroke="#ffffff" stroke-width="1" opacity=".5" fill="none"/>` +
-      // drop-tank noses ahead of the wing
-      `<rect x="46" y="103" width="10" height="28" rx="5" fill="#c9ced3" stroke="#5a6168" stroke-width=".5"/>` +
-      `<rect x="145" y="103" width="10" height="28" rx="5" fill="#c9ced3" stroke="#5a6168" stroke-width=".5"/>` +
-      // canted vertical tails in squadron colour
-      `<path d="M81,166 L86,165 L90,206 L72,214 L69,210 Z" fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"/>` +
-      `<path d="M120,166 L115,165 L111,206 L129,214 L132,210 Z" fill="url(#tail)" stroke="#0b0d10" stroke-width=".7"/>` +
-      `<path d="M80,180 L76,204 M121,180 L125,204" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"/>` +
-      // twin engine nozzles
-      `<ellipse cx="91" cy="219" rx="5.5" ry="6.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
-      `<ellipse cx="110" cy="219" rx="5.5" ry="6.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
-      // wingtip AIM-9s
-      `<rect x="7.5" y="140" width="4" height="36" rx="2" fill="#dfe3e6" stroke="#5a6168" stroke-width=".5"/>` +
-      `<rect x="189.5" y="140" width="4" height="36" rx="2" fill="#dfe3e6" stroke="#5a6168" stroke-width=".5"/>` +
-      roundel(52, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(149, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe),
-  });
+  return planformJet('plane', p, '#cfe9ff', '#1b3550');
 }
 
-/** F-35C Lightning II: traced planform; the canted tails come from the reference. */
+/** F-35C Lightning II: big carrier wing, caret intakes, single nozzle, gold canopy. */
 function f35(p) {
-  return tracedAircraft('f35', p, {
-    glassBelow: 75,
-    glassTop: '#ffe7a3',
-    glassBottom: '#5e4613',
-    underlay: (a) =>
-      `<path d="M104,90 L108,86 L112,90 L116,86 L120,90 L124,86 L128,90 L132,86 L136,90 M104,90 V150 M136,90 V150 M104,150 H136" stroke="${a.line}" stroke-width=".8" fill="none" opacity=".9"/>` +
-      `<path d="M24,152 L82,124 M216,152 L158,124 M22,166 L88,176 M218,166 L152,176" stroke="${a.line}" stroke-width=".8" fill="none"/>`,
-    // Lighter details in the reference: the two canted tails, and the nozzle chevrons.
-    accentFill: (b, a) => (Math.abs(b.cx - 120) < 18 ? '#2a3036' : 'url(#tail)'),
-    extras: (a) =>
-      `<path d="M83,170 L74,182 M157,170 L166,182" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"/>` +
-      roundel(50, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(190, 160, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe),
-  });
+  return planformJet('f35', p, '#ffe7a3', '#5e4613');
 }
 
-/** F-22 Raptor: diamond wing, big stabilators, canted twin tails, gold canopy, 2-D nozzles. */
+/** F-22 Raptor: chined nose, 42-degree diamond wing, caret intakes, 2-D nozzles. */
 function f22(p) {
-  return tracedAircraft('f22', p, {
-    glassBelow: 90,
-    glassTop: '#ffe7a3',
-    glassBottom: '#6a4c10',
-    underlay: (a) =>
-      // intake edges, wing and stabilator hinge lines
-      `<path d="M129,62 L141,84 M111,62 L99,84 M146,110 L178,150 M94,110 L62,150 M152,190 L170,208 M88,190 L70,208" stroke="${a.line}" stroke-width=".9" fill="none" opacity=".9"/>` +
-      `<path d="M120,90 V200" stroke="${a.dark}" stroke-width="1.2" opacity=".5"/>`,
-    accentFill: () => 'url(#tail)',
-    extras: (a) =>
-      // square thrust-vectoring nozzles
-      `<rect x="124" y="226" width="11" height="9" rx="1.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
-      `<rect x="105" y="226" width="11" height="9" rx="1.5" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>` +
-      `<path d="M138,172 L146,204 M102,172 L94,204" stroke="${a.stripe}" stroke-width="1.6" opacity=".9"/>` +
-      roundel(178, 165, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe) + roundel(62, 165, 6, a.light === '#cdd4da' ? '#55606b' : a.stripe),
-  });
+  return planformJet('f22', p, '#ffe7a3', '#6a4c10');
 }
 
 /** MH-60R Seahawk: traced airframe and blades, plus rotor disc, hub and tail markings. */
@@ -677,17 +664,9 @@ function drone(p) {
   });
 }
 
-/** B-2 Spirit: traced flying wing, cockpit and exhaust cut-outs. */
+/** B-2 Spirit: 33-degree flying wing, double-W trailing edge, sawtooth intakes, exhaust trenches. */
 function stealthBomber(p) {
-  return tracedAircraft('stealth_bomber', p, {
-    glassBelow: 30,
-    glassTop: '#8fa3b5',
-    glassBottom: '#121a22',
-    underlay: (a) =>
-      `<ellipse cx="118" cy="44" rx="26" ry="20" fill="#ffffff" opacity=".07"/>` +
-      `<path d="M100,32 L103,28 L106,32 L109,28 L112,32 M124,32 L127,28 L130,32 L133,28 L136,32" stroke="#0b0d10" stroke-width="1.8" fill="none"/>`,
-    extras: (a) => roundel(70, 66, 5, a.stripe) + roundel(168, 66, 5, a.stripe),
-  });
+  return planformJet('stealth_bomber', p, '#8fa3b5', '#121a22');
 }
 
 // ---------------------------------------------------------------- infantry
