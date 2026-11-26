@@ -23567,6 +23567,42 @@
       }
 
       /** Returns true when the tap was a world-map troop action (and nothing else should handle it). */
+      /**
+       * With a non-troop unit (or a convoy) selected, tapping the board moves it there or
+       * attacks what is there. A territory tap counts for its nearest square the unit can reach.
+       */
+      function moveOrStrikeWithSelection(state, row, col, territoryId) {
+        if (state.phase !== 'action') return false;
+        const selected = getSelectedUnit(state);
+        const convoy = typeof getSelectedConvoyUnits === 'function' ? getSelectedConvoyUnits(state) : null;
+        if (convoy?.length) {
+          if (convoy.some((unit) => !isOwnUnit(unit))) return false;
+        } else if (!selected || !isOwnUnit(selected) || WorldMap.isFootTroop(selected)) {
+          return false;
+        }
+        const model = getSelectionModel(state);
+        // Something to hit right on this square (an enemy ship or aircraft) comes first.
+        const target = getTileUnits(state, row, col).find((unit) => model.attackableTargetIds.has(unit.id));
+        if (target) {
+          handleUnitClick(target);
+          return true;
+        }
+        if (model.validMoveKeys.has(getTileKey(row, col))) {
+          handleTileClick(row, col);
+          return true;
+        }
+        if (!territoryId) return false;
+        const cells = WorldMap.getCellTerritoryLookup(state)?.cellsById.get(territoryId) || [];
+        const reachable = cells
+          .filter((cell) => model.validMoveKeys.has(getTileKey(cell.row, cell.col)))
+          .sort((a, b) => (Math.abs(a.row - row) + Math.abs(a.col - col)) - (Math.abs(b.row - row) + Math.abs(b.col - col)));
+        if (reachable.length) {
+          handleTileClick(reachable[0].row, reachable[0].col);
+          return true;
+        }
+        return false;
+      }
+
       function handleWorldTerritoryTap(state, row, col, fromToken) {
         if (!isMyTurnForArmies(state)) return false;
         const territoryId = WorldMap.getTerritoryAt(state, row, col);
@@ -23630,6 +23666,10 @@
             return true;
           }
         }
+
+        // A plane, ship or convoy is selected: a tap means "go there" or "hit that",
+        // even on a territory where your own troops stand.
+        if (moveOrStrikeWithSelection(state, row, col, territoryId)) return true;
 
         if (selectedArmy) {
           // Something the army can shoot on this very square (an enemy plane overhead) comes first.
