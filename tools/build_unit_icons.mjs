@@ -588,85 +588,109 @@ function tracedAircraft(type, p, options = {}) {
     holes + accents + (options.extras ? options.extras(a, outline) : ''));
 }
 
+function mixHex(from, to, amount) {
+  const a = parseInt(from.slice(1), 16);
+  const b = parseInt(to.slice(1), 16);
+  const ch = (shiftBy) => Math.round(((a >> shiftBy) & 255) + ((((b >> shiftBy) & 255) - ((a >> shiftBy) & 255)) * amount));
+  return `#${((1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0)).toString(16).slice(1)}`;
+}
+
 /**
- * Jets drawn from dimensioned planforms (tools/aircraft_planforms.py): the outline
- * plus canopy, canted tails, intakes, nozzles, stores and panel lines.
+ * Jets built as layered models (tools/aircraft_planforms.py): wings, fuselage,
+ * bulges and stealth facets, cast shadows, canted tails and canopy, lit from
+ * the upper left. Each layer kind is painted here in the fleet's colours.
  */
-function planformJet(type, p, glassTop, glassBottom) {
+function layeredAircraft(type, p, glassTop, glassBottom) {
   const a = airframe(p);
-  const plan = OUTLINES[type];
+  const model = OUTLINES[type];
+  const w = model.width;
+  const h = model.height;
   const mark = a.light === '#cdd4da' ? '#55606b' : a.stripe;
+  const tone = (t) => (t >= 0 ? mixHex(a.base, '#ffffff', t) : mixHex(a.base, '#000000', -t));
+  const ink = mixHex(a.dark, '#000000', 0.45);
+  const solid = new Set(['wing', 'body', 'tail', 'tailEdge', 'nozzle', 'nozzleBox', 'missile', 'store']);
+  const defs = airDefs(a, glassTop, glassBottom) +
+    `<linearGradient id="skinL" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${tone(0.2)}"/><stop offset="1" stop-color="${tone(0.02)}"/></linearGradient>` +
+    `<linearGradient id="skinR" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${tone(0.04)}"/><stop offset="1" stop-color="${tone(-0.16)}"/></linearGradient>` +
+    `<linearGradient id="skinC" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${tone(0.16)}"/><stop offset="1" stop-color="${tone(-0.14)}"/></linearGradient>` +
+    `<linearGradient id="hull" x1="0" x2="1"><stop offset="0" stop-color="${tone(-0.05)}"/><stop offset=".3" stop-color="${tone(0.28)}"/>` +
+    `<stop offset=".55" stop-color="${tone(0.05)}"/><stop offset="1" stop-color="${tone(-0.3)}"/></linearGradient>` +
+    `<linearGradient id="tube" x1="0" x2="1"><stop offset="0" stop-color="${tone(-0.12)}"/><stop offset=".3" stop-color="${tone(0.4)}"/>` +
+    `<stop offset=".5" stop-color="${tone(0.12)}"/><stop offset="1" stop-color="${tone(-0.32)}"/></linearGradient>` +
+    `<linearGradient id="finL" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${mixHex(a.tail, '#000000', 0.15)}"/><stop offset="1" stop-color="${mixHex(a.tail, '#000000', 0.45)}"/></linearGradient>` +
+    `<linearGradient id="finR" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${mixHex(a.tail, '#ffffff', 0.42)}"/><stop offset="1" stop-color="${a.tail}"/></linearGradient>` +
+    `<linearGradient id="metal" x1="0" x2="1"><stop offset="0" stop-color="#3a4047"/><stop offset=".35" stop-color="#8a939c"/><stop offset=".6" stop-color="#4c535b"/><stop offset="1" stop-color="#22272c"/></linearGradient>` +
+    `<linearGradient id="litV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>` +
+    `<clipPath id="body">${model.layers.filter((l) => solid.has(l.kind)).map((l) => `<path d="${l.d}"/>`).join('')}</clipPath>`;
   const paint = {
-    glass: (d) => `<path d="${d}" fill="url(#glass)" stroke="#0b0e12" stroke-width=".8"/>`,
-    frame: (d) => `<path d="${d}" stroke="#10151a" stroke-width="1.1" fill="none"/>`,
-    dark: (d) => `<path d="${d}" fill="#1a1e23" stroke="#0b0d10" stroke-width=".5"/>`,
-    tail: (d) => `<path d="${d}" fill="url(#tail)" stroke="#0b0d10" stroke-width=".7" stroke-linejoin="round"/>`,
-    stripe: (d) => `<path d="${d}" stroke="${a.stripe}" stroke-width="1.5" opacity=".9" fill="none"/>`,
-    nozzle: (d) => `<path d="${d}" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>`,
-    nozzleBox: (d) => `<path d="${d}" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>`,
-    missile: (d) => `<path d="${d}" fill="#dfe3e6" stroke="#5a6168" stroke-width=".5"/>`,
-    tank: (d) => `<path d="${d}" fill="#c9ced3" stroke="#5a6168" stroke-width=".5" stroke-linejoin="round"/>`,
-    trench: (d) => `<path d="${d}" fill="${a.dark}" stroke="#0b0d10" stroke-width=".6"/>`,
-    line: (d) => `<path d="${d}" stroke="${a.line}" stroke-width=".85" fill="none" opacity=".95"/>`,
+    wing: (l) => `<path d="${l.d}" fill="url(#skin${l.side || 'C'})"/>`,
+    body: (l) => `<path d="${l.d}" fill="url(#hull)"/>`,
+    tube: (l) => `<path d="${l.d}" fill="url(#tube)"/>`,
+    facet: (l) => `<path d="${l.d}" fill="${tone(l.tone)}" stroke="${tone(l.tone - 0.12)}" stroke-width=".35" stroke-linejoin="round"/>`,
+    hilite: (l) => `<path d="${l.d}" fill="#ffffff" opacity="${l.tone}"/>`,
+    shade: (l) => `<path d="${l.d}" fill="#000000" opacity="${l.tone}"/>`,
+    shadow: (l) => `<path d="${l.d}" fill="#000000" opacity=".3"/>`,
+    tailEdge: (l) => `<path d="${l.d}" fill="${mixHex(a.tail, '#000000', 0.6)}" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"/>`,
+    tail: (l) => `<path d="${l.d}" fill="url(#fin${l.side})" stroke="${ink}" stroke-width=".8" stroke-linejoin="round"/>`,
+    stripe: (l) => `<path d="${l.d}" stroke="${a.stripe}" stroke-width="2" stroke-linecap="round" opacity=".95" fill="none"/>`,
+    glass: (l) => `<path d="${l.d}" fill="url(#glass)" stroke="${ink}" stroke-width="1"/>`,
+    glint: (l) => `<path d="${l.d}" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity=".75" fill="none"/>`,
+    frame: (l) => `<path d="${l.d}" stroke="#10151a" stroke-width="1.4" fill="none"/>`,
+    dark: (l) => `<path d="${l.d}" fill="#121519"/>`,
+    trench: (l) => `<path d="${l.d}" fill="${tone(-0.5)}" stroke="${ink}" stroke-width=".6"/>`,
+    nozzle: (l) => `<path d="${l.d}" fill="url(#metal)"/>`,
+    nozzleBox: (l) => `<path d="${l.d}" fill="url(#metal)"/>`,
+    missile: (l) => `<path d="${l.d}" fill="#e6e9ec" stroke="#5a6168" stroke-width=".5"/>`,
+    missileFin: (l) => `<path d="${l.d}" fill="#9aa1a8" stroke="#5a6168" stroke-width=".4"/>`,
+    seeker: (l) => `<path d="${l.d}" fill="#6d7f8c"/>`,
+    store: (l) => `<path d="${l.d}" fill="${tone(0.3)}" stroke="${ink}" stroke-width=".5"/>`,
+    line: (l) => `<path d="${l.d}" stroke="${tone(-0.32)}" stroke-width=".8" fill="none" opacity=".9"/>`,
+    zig: (l) => `<path d="${l.d}" stroke="${tone(-0.36)}" stroke-width=".9" fill="none" stroke-linejoin="miter"/>`,
+    edgeHi: (l) => `<path d="${l.d}" stroke="${tone(0.6)}" stroke-width="1.2" stroke-linecap="round" opacity="${l.side === 'R' ? 0.45 : 0.9}" fill="none"/>`,
+    roundel: (l) => roundel(l.x, l.y, Math.max(5, l.r * 1.6), mark),
+    disc: (l) => `<path d="${l.d}" fill="#ffffff" opacity=".08" stroke="#ffffff" stroke-opacity=".12" stroke-width=".8"/>`,
+    blade: (l) => `<path d="${l.d}" fill="#30363d" stroke="${ink}" stroke-width=".7" stroke-linejoin="round"/>`,
+    bladeHi: (l) => `<path d="${l.d}" stroke="#7d8790" stroke-width="1" opacity=".8" fill="none"/>`,
+    tip: (l) => `<path d="${l.d}" fill="${a.stripe === '#ffffff' ? '#f2c94c' : a.stripe}"/>`,
+    hub: (l) => `<path d="${l.d}" fill="url(#metal)" stroke="${ink}" stroke-width=".8"/>`,
+    hubCap: (l) => `<path d="${l.d}" fill="${tone(0.4)}"/>`,
   };
-  const layer = (kinds) => plan.details.filter((item) => kinds.includes(item.kind)).map((item) => {
-    if (item.kind === 'roundel') return roundel(item.x, item.y, Math.max(4.5, item.r * 1.6), mark);
-    if (item.kind === 'nozzle' && !item.d.includes('L')) {
-      // A single point marks a round nozzle centre.
-      const [x, y] = item.d.slice(1).split(',').map(Number);
-      return `<ellipse cx="${x}" cy="${y}" rx="5.2" ry="5.8" fill="url(#nozzle)" stroke="#2b3036" stroke-width=".6"/>`;
-    }
-    return paint[item.kind](item.d);
-  }).join('');
-  return tracedAircraft(type, p, {
-    glassTop,
-    glassBottom,
-    underlay: () => layer(['line']),
-    extras: () => layer(['trench', 'tank', 'missile', 'dark', 'tail', 'stripe', 'nozzle', 'nozzleBox', 'glass', 'frame', 'roundel']),
-  });
+  // A dark keyline round the whole airframe keeps the silhouette crisp on the board.
+  const keyline = model.layers.filter((l) => solid.has(l.kind))
+    .map((l) => `<path d="${l.d}" fill="${ink}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>`).join('');
+  const layers = model.layers.map((l) => paint[l.kind](l)).join('');
+  return svg(w, h, defs, keyline + layers +
+    `<g clip-path="url(#body)"><rect width="${w}" height="${h}" fill="url(#litV)"/></g>`);
 }
 
 /** F/A-18E/F Super Hornet: long LEX, dogtooth wing, outward-canted twin tails, wingtip AIM-9s. */
 function hornet(p) {
-  return planformJet('plane', p, '#cfe9ff', '#1b3550');
+  return layeredAircraft('plane', p, '#cfe9ff', '#1b3550');
 }
 
 /** F-35C Lightning II: big carrier wing, caret intakes, single nozzle, gold canopy. */
 function f35(p) {
-  return planformJet('f35', p, '#ffe7a3', '#5e4613');
+  return layeredAircraft('f35', p, '#ffe7a3', '#5e4613');
 }
 
 /** F-22 Raptor: chined nose, 42-degree diamond wing, caret intakes, 2-D nozzles. */
 function f22(p) {
-  return planformJet('f22', p, '#ffe7a3', '#6a4c10');
+  return layeredAircraft('f22', p, '#ffe7a3', '#6a4c10');
 }
 
-/** MH-60R Seahawk: traced airframe and blades, plus rotor disc, hub and tail markings. */
+/** MH-60R Seahawk: four-blade rotor, engine cowlings, torpedo and Hellfires on the pylons. */
 function helicopter(p) {
-  return tracedAircraft('helicopter', p, {
-    glassBelow: 80,
-    extras: (a) =>
-      `<circle cx="91" cy="96" r="88" fill="#ffffff" opacity=".07"/>` +
-      `<rect x="86" y="182" width="10" height="5" fill="${a.stripe}" opacity=".9"/>` +
-      `<rect x="84" y="225" width="16" height="12" rx="3" fill="url(#tail)" opacity=".95"/>` +
-      `<circle cx="91" cy="96" r="7" fill="#22272c" stroke="${a.light}" stroke-width="1"/><circle cx="91" cy="96" r="2.6" fill="${a.light}"/>`,
-  });
+  return layeredAircraft('helicopter', p, '#cfe9ff', '#1b3550');
 }
 
-/** MQ-9B SeaGuardian: traced airframe with satcom bulge, prop disc and markings. */
+/** MQ-9 Reaper / SeaGuardian: long straight wing, satcom nose, V-tail, pusher prop. */
 function drone(p) {
-  return tracedAircraft('drone', p, {
-    extras: (a) =>
-      `<ellipse cx="120" cy="20" rx="7" ry="10" fill="${a.light}" opacity=".55"/>` +
-      `<ellipse cx="120" cy="176" rx="22" ry="3" fill="#1b1f24" opacity=".45"/>` +
-      `<rect x="115" y="70" width="10" height="4" fill="${a.stripe}" opacity=".9"/>` +
-      `<path d="M30,96 L60,95 M210,96 L180,95" stroke="${a.stripe}" stroke-width="2" opacity=".85"/>`,
-  });
+  return layeredAircraft('drone', p, '#cfe9ff', '#1b3550');
 }
 
 /** B-2 Spirit: 33-degree flying wing, double-W trailing edge, sawtooth intakes, exhaust trenches. */
 function stealthBomber(p) {
-  return planformJet('stealth_bomber', p, '#8fa3b5', '#121a22');
+  return layeredAircraft('stealth_bomber', p, '#8fa3b5', '#121a22');
 }
 
 // ---------------------------------------------------------------- infantry
