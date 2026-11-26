@@ -10260,6 +10260,13 @@
                         <small>42 territories, Risk rules. Holding them all wins, in any mode.</small>
                       </span>
                     </label>
+                    <label class="layout-option" for="board-layout-three-isles">
+                      <input id="board-layout-three-isles" type="radio" name="board-layout-mode" value="three_isles" />
+                      <span class="layout-option-copy">
+                        <strong>Three Isles</strong>
+                        <small>9 territories on the normal-size sea, Risk rules. Hold them all to win, in any mode.</small>
+                      </span>
+                    </label>
                     <label class="layout-option" for="board-layout-open-ocean">
                       <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
                       <span class="layout-option-copy">
@@ -11093,6 +11100,7 @@
       const arcticDensityNormalRadio = document.getElementById('arctic-density-normal');
       const arcticDensityDenseRadio = document.getElementById('arctic-density-dense');
       const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
+      const boardLayoutThreeIslesRadio = document.getElementById('board-layout-three-isles');
       const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
       const weatherModeClearRadio = document.getElementById('weather-mode-clear');
       const weatherModeFoggyRadio = document.getElementById('weather-mode-foggy');
@@ -11361,6 +11369,7 @@
 
       // Territory layout comes from shared/world-map.js (also used by the server).
       const WORLD_MAP_TERRITORIES = Object.freeze(WorldMap.getTerritories());
+      const THREE_ISLES_TERRITORIES = Object.freeze(WorldMap.getTerritories('isles'));
       let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
       let customBoardDraft = [];
       let pendingCustomBoardAction = null;
@@ -12012,7 +12021,7 @@
       function normalizeGameSetupSettings(settings) {
         const explicitMode = settings?.boardLayoutMode;
         const boardLayoutMode =
-          explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'strait' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
+          explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'strait' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'three_isles'
             ? explicitMode
             : settings?.randomizeTerrain
               ? 'random'
@@ -12206,6 +12215,23 @@
                 row: rightShipyard.row,
                 col: rightShipyard.col,
               })),
+            },
+          };
+        }
+
+        if (normalizedSettings.boardLayoutMode === 'three_isles') {
+          const atlas = WorldMap.ATLASES.isles;
+          return {
+            ...currentMapData,
+            gridSize: atlas.gridSize,
+            islands: THREE_ISLES_TERRITORIES.map((island) => ({ ...island, cells: island.cells.map((cell) => ({ ...cell })) })),
+            shipyards: [
+              { player: 1, row: atlas.shipyards[1].row, col: atlas.shipyards[1].col },
+              { player: 2, row: atlas.shipyards[2].row, col: atlas.shipyards[2].col },
+            ],
+            startingUnits: {
+              player1: currentMapData.startingUnits.player1.map((entry) => ({ ...entry, row: atlas.shipyards[1].row, col: atlas.shipyards[1].col })),
+              player2: currentMapData.startingUnits.player2.map((entry) => ({ ...entry, row: atlas.shipyards[2].row, col: atlas.shipyards[2].col })),
             },
           };
         }
@@ -12683,6 +12709,9 @@
 
       function buildWorldMapOverlay(state) {
         const gridSize = state.grid.length;
+        // World Map or Three Isles: coasts, continents and decorations for this board.
+        const atlas = WorldMap.getAtlasForState(state);
+        const labelScale = atlas.labelScale || 1;
         const svg = createSvgElement('svg', {
           class: 'board-grid-terrain world-map-terrain',
           viewBox: `0 0 ${gridSize} ${gridSize}`,
@@ -12718,7 +12747,7 @@
         svg.append(createSvgElement('rect', { x: 0, y: 0, width: gridSize, height: gridSize, fill: 'url(#wm-ocean)' }));
 
         // Classic shoreline: rings of fine lines running out from every coast.
-        const coastPath = WorldMap.COAST_PATH;
+        const coastPath = atlas.coastPath;
         const shore = createSvgElement('g', { class: 'wm-shore', 'stroke-linejoin': 'round', fill: 'none' });
         [[0.95, 0.03, 0.3], [0.68, 0.03, 0.42], [0.42, 0.035, 0.55], [0.2, 0.05, 0.75]].forEach(([offset, width, opacity]) => {
           shore.append(
@@ -12732,7 +12761,7 @@
 
         // Sea lanes, as on the classic board: the only places troops cross water on foot.
         const routes = createSvgElement('g', { class: 'wm-routes' });
-        getWorldSeaLaneSegments().forEach(([x1, y1, x2, y2]) => {
+        (atlas.seaLanes ? getWorldSeaLaneSegments() : []).forEach(([x1, y1, x2, y2]) => {
           routes.append(createSvgElement('line', {
             x1, y1, x2, y2,
             stroke: 'rgba(24, 34, 48, 0.85)', 'stroke-width': 0.05, 'stroke-dasharray': '0.14 0.09', 'stroke-linecap': 'round',
@@ -12784,7 +12813,7 @@
         const channels = createSvgElement('g', { 'clip-path': 'url(#wm-land-clip)' });
         passages.append(channels);
         const toPath = (points) => `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`;
-        (WorldMap.PASSAGES || []).forEach((passage) => {
+        (atlas.passages || []).forEach((passage) => {
           const paths = [passage.path, passage.branch].filter(Boolean).map(toPath);
           paths.forEach((d) => {
             if (passage.kind === 'canal') {
@@ -12853,16 +12882,17 @@
         });
         // Continent names with their bonus: "+5", filled in the holder's colour once someone holds it all.
         const holders = WorldMap.getContinentHolders ? WorldMap.getContinentHolders(state, areOwnersAllied) : {};
-        Object.entries(WorldMap.CONTINENTS).forEach(([continentId, continent]) => {
+        Object.entries(atlas.continents).forEach(([continentId, continent]) => {
           const text = createSvgElement('text', { x: continent.label.x, y: continent.label.y, class: 'wm-continent' });
+          if (labelScale !== 1) text.style.fontSize = `${0.5 * labelScale}px`;
           text.textContent = continent.name.toUpperCase();
           labels.append(text);
           const bonus = WorldMap.CONTINENT_BONUS?.[continentId];
           if (!bonus) return;
           const holder = holders[continentId];
           const holderColor = holder ? WORLD_MAP_TEAM_COLORS[getTeamClass(holder.owner)] : null;
-          const bx = continent.label.x + (continent.name.length * 0.452) + 0.16;
-          const by = continent.label.y - 0.2;
+          const bx = continent.label.x + (continent.name.length * 0.452 * labelScale) + 0.16;
+          const by = continent.label.y - 0.2 * labelScale;
           const badge = createSvgElement('g', { class: `wm-bonus${holder ? ' held' : ''}`, 'data-continent': continentId });
           const light = holder && getTeamClass(holder.owner) === 'team-grey';
           badge.append(
@@ -12904,7 +12934,7 @@
           }
         }
         const compass = createSvgElement('g', { class: 'wm-compass' });
-        drawCompassRose(compass, WorldMap.COMPASS.x, WorldMap.COMPASS.y, 0.9);
+        drawCompassRose(compass, atlas.compass.x, atlas.compass.y, atlas.compass.r);
         svg.append(labels, compass);
         return svg;
       }
@@ -13007,6 +13037,7 @@
         arcticDensityNormalRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
         arcticDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
         boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
+        if (boardLayoutThreeIslesRadio) boardLayoutThreeIslesRadio.checked = gameSetupSettings.boardLayoutMode === 'three_isles';
         boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
         weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy' && gameSetupSettings.weatherMode !== 'stormy';
         if (weatherModeStormyRadio) weatherModeStormyRadio.checked = gameSetupSettings.weatherMode === 'stormy';
@@ -13018,6 +13049,7 @@
           boardLayoutArcticRadio,
           boardLayoutStraitRadio,
           boardLayoutWorldMapRadio,
+          boardLayoutThreeIslesRadio,
           boardLayoutOpenOceanRadio,
           boardLayoutCustomRadio,
         ].filter(Boolean).forEach((radio) => {
@@ -14148,6 +14180,10 @@
           return [];
         }
 
+        if (normalizedSettings.boardLayoutMode === 'three_isles') {
+          return THREE_ISLES_TERRITORIES.map((island) => ({ ...island, cells: island.cells.map((cell) => ({ ...cell })) }));
+        }
+
         if (normalizedSettings.boardLayoutMode === 'world_map') {
           return WORLD_MAP_TERRITORIES.map((island) => ({
             ...island,
@@ -15208,7 +15244,7 @@
         } else {
           const label = document.querySelector(`input[name="board-layout-mode"][value="${mapKey}"]`)?.closest('label');
           mapName = label?.querySelector('.layout-option-copy strong')?.firstChild?.textContent?.trim()
-            || { default: 'Classic', world_map: 'World Map', open_ocean: 'Open Ocean' }[mapKey]
+            || { default: 'Classic', world_map: 'World Map', three_isles: 'Three Isles', open_ocean: 'Open Ocean' }[mapKey]
             || mapKey.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
         }
         return { mode: modeName, map: mapName, modeKey };
@@ -23717,7 +23753,7 @@
       function createWorldHighlightLayer(state, metrics, model) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('class', 'wm-highlight-layer');
-        svg.setAttribute('viewBox', `0 0 ${WorldMap.GRID_SIZE} ${WorldMap.GRID_SIZE}`);
+        svg.setAttribute('viewBox', `0 0 ${state.grid.length} ${state.grid.length}`);
         const padding = metrics?.padding ?? 6;
         const tile = metrics?.tileSize ?? currentBoardTileSize ?? 40;
         const gap = metrics?.gap ?? 0;
@@ -34377,6 +34413,12 @@
         }
       });
 
+      boardLayoutThreeIslesRadio?.addEventListener('change', () => {
+        if (boardLayoutThreeIslesRadio.checked) {
+          applyBoardLayoutMode('three_isles');
+        }
+      });
+
       boardLayoutOpenOceanRadio.addEventListener('change', () => {
         if (boardLayoutOpenOceanRadio.checked) {
           applyBoardLayoutMode('open_ocean');
@@ -36630,6 +36672,7 @@
         arctic: { tag: 'Icebergs', art: 'arctic' },
         strait: { tag: 'Choke point', art: 'strait' },
         world_map: { tag: 'Risk rules', art: 'world' },
+        three_isles: { tag: 'Risk rules', art: 'isles' },
         open_ocean: { tag: 'Pure naval', art: 'ocean' },
         custom: { tag: 'Your design', art: 'custom' },
       };
@@ -36651,6 +36694,7 @@
           arctic: `<rect width="96" height="60" rx="8" fill="#5d8fb3"/>${[[18, 18], [62, 14], [44, 40], [80, 42]].map(([x, y]) => `<path d="M${x - 8} ${y + 5}l5-10 6 3 5 7z" fill="#eef6fb" stroke="#9cc4dc"/>`).join('')}${island(30, 46, 7, '#e8eef2')}`,
           strait: `${sea}<path d="M0 0h96v18 Q60 26 48 22 Q30 18 0 24z" fill="#c9b27a" stroke="#6a5328"/><path d="M0 60h96V40 Q60 34 48 38 Q30 42 0 36z" fill="#c9b27a" stroke="#6a5328"/>${ship(38, 30)}`,
           world: `<rect width="96" height="60" rx="8" fill="#9cc8de"/><svg x="4" y="2" width="88" height="56" viewBox="0 0 ${WorldMap.GRID_SIZE} ${WorldMap.GRID_SIZE}" preserveAspectRatio="none"><path d="${WorldMap.COAST_PATH}" fill="#c9a85c" stroke="#2f2518" stroke-width="0.15"/></svg>`,
+          isles: `<rect width="96" height="60" rx="8" fill="#9cc8de"/><svg x="18" y="2" width="60" height="56" viewBox="0 0 11 11" preserveAspectRatio="none"><path d="${WorldMap.ATLASES.isles.coastPath}" fill="#c9a85c" stroke="#2f2518" stroke-width="0.12"/></svg>`,
           ocean: `${sea}<path d="M0 22 Q12 18 24 22 T48 22 T72 22 T96 22" stroke="#5fa3cf" stroke-width="1.5" fill="none" opacity="0.6"/>${ship(16, 30)}${ship(60, 20, '#9aa6b4')}`,
           custom: `${sea}${Array.from({ length: 6 }, (_, c) => Array.from({ length: 4 }, (_, r) => `<rect x="${8 + c * 14}" y="${4 + r * 14}" width="12" height="12" fill="${(c + r * 3) % 5 === 0 ? '#c9b27a' : 'rgba(255,255,255,0.08)'}"/>`).join('')).join('')}<path d="M70 44l14-14 4 4-14 14h-4z" fill="#f2c65b" stroke="#7a5a12"/>`,
         };
@@ -37935,7 +37979,8 @@
         const ox = 0;
         const oy = 0;
         const cell = board / size;
-        const isWorld = layout === 'world_map';
+        const isWorld = layout === 'world_map' || layout === 'three_isles';
+        const atlas = layout === 'three_isles' ? WorldMap.ATLASES.isles : WorldMap.ATLASES.world;
         const isArctic = layout === 'arctic';
 
         // Board with a soft shadow, rounded corners, and depth in the water.
@@ -37989,12 +38034,12 @@
           }
         }
 
-        if (isWorld && WorldMap.COAST_PATH) {
-          const scale = board / WorldMap.GRID_SIZE;
+        if (isWorld && atlas.coastPath) {
+          const scale = board / atlas.gridSize;
           ctx.save();
           ctx.translate(ox, oy);
           ctx.scale(scale, scale);
-          const coast = new Path2D(WorldMap.COAST_PATH);
+          const coast = new Path2D(atlas.coastPath);
           ctx.fillStyle = '#d4b56a';
           ctx.fill(coast);
           // Each territory in its continent's colour, as on the real board.
@@ -38119,7 +38164,7 @@
         const height = canvas.height;
         ctx.clearRect(0, 0, width, height);
         const backdrop = ctx.createRadialGradient(width * 0.5, height * 0.35, 10, width * 0.5, height * 0.5, width * 0.7);
-        backdrop.addColorStop(0, layout === 'world_map' ? '#2c4f6c' : layout === 'arctic' ? '#3a5a78' : '#1f4466');
+        backdrop.addColorStop(0, (layout === 'world_map' || layout === 'three_isles') ? '#2c4f6c' : layout === 'arctic' ? '#3a5a78' : '#1f4466');
         backdrop.addColorStop(1, '#07121f');
         ctx.fillStyle = backdrop;
         ctx.fillRect(0, 0, width, height);
@@ -38146,7 +38191,7 @@
         ctx.restore();
         ctx.save();
         place(7);
-        ctx.fillStyle = layout === 'world_map' ? '#4f7d97' : '#0b2c49';
+        ctx.fillStyle = (layout === 'world_map' || layout === 'three_isles') ? '#4f7d97' : '#0b2c49';
         ctx.beginPath();
         ctx.roundRect(0, 0, side, side, 14);
         ctx.fill();

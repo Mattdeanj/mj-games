@@ -315,7 +315,9 @@ function getRoomKind(roomId: string): { objectiveMode: string; boardLayoutMode: 
     const row = selectRoomStateStmt.get(roomId);
     const state = row?.game_state ? JSON.parse(row.game_state) : null;
     const layout = state?.setupSettings?.boardLayoutMode
-      ?? (state?.islands?.some?.((island: { territoryName?: string }) => island?.territoryName) ? 'world_map' : null);
+      ?? (state?.islands?.some?.((island: { territoryId?: string }) => island?.territoryId?.startsWith('isles_'))
+        ? 'three_isles'
+        : state?.islands?.some?.((island: { continent?: string }) => island?.continent) ? 'world_map' : null);
     return { objectiveMode: state?.objectiveMode || 'carrier_elimination', boardLayoutMode: layout };
   } catch {
     return { objectiveMode: 'carrier_elimination', boardLayoutMode: null };

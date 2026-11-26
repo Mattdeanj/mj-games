@@ -160,11 +160,13 @@ function territoryCells(...pairs: Array<[number, number]>): Array<{ row: number;
 const worldMap = require('../shared/world-map.js') as {
   GRID_SIZE: number;
   SHIPYARDS: Record<number, { row: number; col: number }>;
-  getTerritories: () => MapIslandLayout[];
+  getTerritories: (atlasId?: string) => MapIslandLayout[];
+  ATLASES: Record<string, { gridSize: number; shipyards: Record<number, { row: number; col: number }> }>;
   getTerritoryAttackRange: (unit: Unit, target: Unit | undefined, state: GameState | undefined) => number | null;
 };
 const worldMapRules = worldMap;
 const WORLD_MAP_TERRITORIES: MapIslandLayout[] = worldMap.getTerritories();
+const THREE_ISLES_TERRITORIES: MapIslandLayout[] = worldMap.getTerritories('isles');
 
 function buildStraitMapData(
   baseMapData: MapData,
@@ -412,6 +414,24 @@ function resolveMapDataForSettings(
   if (normalizedSettings.boardLayoutMode !== 'open_ocean') {
     if (normalizedSettings.boardLayoutMode === 'strait') {
       return buildStraitMapData(baseMapData, settings);
+    }
+    if (normalizedSettings.boardLayoutMode === 'three_isles') {
+      const atlas = worldMap.ATLASES.isles;
+      const yard1 = atlas.shipyards[1];
+      const yard2 = atlas.shipyards[2];
+      return {
+        ...baseMapData,
+        gridSize: atlas.gridSize,
+        islands: THREE_ISLES_TERRITORIES.map((island) => ({ ...island, cells: island.cells?.map((cell) => ({ ...cell })) ?? [] })),
+        shipyards: [
+          { player: 1, row: yard1.row, col: yard1.col },
+          { player: 2, row: yard2.row, col: yard2.col },
+        ],
+        startingUnits: {
+          player1: baseMapData.startingUnits.player1.map((entry) => ({ ...entry, row: yard1.row, col: yard1.col })),
+          player2: baseMapData.startingUnits.player2.map((entry) => ({ ...entry, row: yard2.row, col: yard2.col })),
+        },
+      };
     }
     if (normalizedSettings.boardLayoutMode !== 'world_map') {
       if (normalizedSettings.boardLayoutMode === 'arctic') {
@@ -1006,7 +1026,7 @@ export function normalizeGameSetupSettings(
 ): GameSetupSettings {
   const explicitMode = settings?.boardLayoutMode;
   const boardLayoutMode: BoardLayoutMode =
-    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'arctic' || explicitMode === 'strait'
+    explicitMode === 'random' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'three_isles' || explicitMode === 'arctic' || explicitMode === 'strait'
       ? explicitMode
       : settings?.randomizeTerrain
         ? 'random'
@@ -1524,6 +1544,10 @@ export function createIslandLayout(
     return [];
   }
 
+  if (normalizedSettings.boardLayoutMode === 'three_isles') {
+    return THREE_ISLES_TERRITORIES.map((island) => ({ ...island, cells: island.cells?.map((cell) => ({ ...cell })) ?? [] }));
+  }
+
   if (normalizedSettings.boardLayoutMode === 'world_map') {
     return WORLD_MAP_TERRITORIES.map((island) => ({
       ...island,
@@ -1632,7 +1656,7 @@ function isArcticHillIslandState(state: GameState, island: Island | null | undef
   return false;
 }
 
-function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
+export function createInitialGameState(settings?: Partial<GameSetupSettings>): GameState {
   const normalizedSettings = normalizeGameSetupSettings(settings);
   const baseResolvedMapData = resolveMapDataForSettings(mapData, settings);
   const resolvedMapData = normalizedSettings.objectiveMode === 'harbor_town'

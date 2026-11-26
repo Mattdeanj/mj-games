@@ -77,6 +77,7 @@ function syncLobbySettingsForm() {
   arcticDensityNormalRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
   arcticDensityDenseRadio.disabled = harborTownMapLocked || gameSetupSettings.boardLayoutMode !== 'arctic';
   boardLayoutWorldMapRadio.checked = gameSetupSettings.boardLayoutMode === 'world_map';
+  if (boardLayoutThreeIslesRadio) boardLayoutThreeIslesRadio.checked = gameSetupSettings.boardLayoutMode === 'three_isles';
   boardLayoutOpenOceanRadio.checked = gameSetupSettings.boardLayoutMode === 'open_ocean';
   weatherModeClearRadio.checked = gameSetupSettings.weatherMode !== 'foggy' && gameSetupSettings.weatherMode !== 'stormy';
   if (weatherModeStormyRadio) weatherModeStormyRadio.checked = gameSetupSettings.weatherMode === 'stormy';
@@ -88,6 +89,7 @@ function syncLobbySettingsForm() {
     boardLayoutArcticRadio,
     boardLayoutStraitRadio,
     boardLayoutWorldMapRadio,
+    boardLayoutThreeIslesRadio,
     boardLayoutOpenOceanRadio,
     boardLayoutCustomRadio,
   ].filter(Boolean).forEach((radio) => {

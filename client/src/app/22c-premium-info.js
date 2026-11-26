@@ -244,6 +244,7 @@ const MAP_INFO = {
   arctic: { tag: 'Icebergs', art: 'arctic' },
   strait: { tag: 'Choke point', art: 'strait' },
   world_map: { tag: 'Risk rules', art: 'world' },
+  three_isles: { tag: 'Risk rules', art: 'isles' },
   open_ocean: { tag: 'Pure naval', art: 'ocean' },
   custom: { tag: 'Your design', art: 'custom' },
 };
@@ -265,6 +266,7 @@ function getModePreviewSvg(kind) {
     arctic: `<rect width="96" height="60" rx="8" fill="#5d8fb3"/>${[[18, 18], [62, 14], [44, 40], [80, 42]].map(([x, y]) => `<path d="M${x - 8} ${y + 5}l5-10 6 3 5 7z" fill="#eef6fb" stroke="#9cc4dc"/>`).join('')}${island(30, 46, 7, '#e8eef2')}`,
     strait: `${sea}<path d="M0 0h96v18 Q60 26 48 22 Q30 18 0 24z" fill="#c9b27a" stroke="#6a5328"/><path d="M0 60h96V40 Q60 34 48 38 Q30 42 0 36z" fill="#c9b27a" stroke="#6a5328"/>${ship(38, 30)}`,
     world: `<rect width="96" height="60" rx="8" fill="#9cc8de"/><svg x="4" y="2" width="88" height="56" viewBox="0 0 ${WorldMap.GRID_SIZE} ${WorldMap.GRID_SIZE}" preserveAspectRatio="none"><path d="${WorldMap.COAST_PATH}" fill="#c9a85c" stroke="#2f2518" stroke-width="0.15"/></svg>`,
+    isles: `<rect width="96" height="60" rx="8" fill="#9cc8de"/><svg x="18" y="2" width="60" height="56" viewBox="0 0 11 11" preserveAspectRatio="none"><path d="${WorldMap.ATLASES.isles.coastPath}" fill="#c9a85c" stroke="#2f2518" stroke-width="0.12"/></svg>`,
     ocean: `${sea}<path d="M0 22 Q12 18 24 22 T48 22 T72 22 T96 22" stroke="#5fa3cf" stroke-width="1.5" fill="none" opacity="0.6"/>${ship(16, 30)}${ship(60, 20, '#9aa6b4')}`,
     custom: `${sea}${Array.from({ length: 6 }, (_, c) => Array.from({ length: 4 }, (_, r) => `<rect x="${8 + c * 14}" y="${4 + r * 14}" width="12" height="12" fill="${(c + r * 3) % 5 === 0 ? '#c9b27a' : 'rgba(255,255,255,0.08)'}"/>`).join('')).join('')}<path d="M70 44l14-14 4 4-14 14h-4z" fill="#f2c65b" stroke="#7a5a12"/>`,
   };

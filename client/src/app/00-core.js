@@ -292,6 +292,7 @@ const arcticDensityScarceRadio = document.getElementById('arctic-density-scarce'
 const arcticDensityNormalRadio = document.getElementById('arctic-density-normal');
 const arcticDensityDenseRadio = document.getElementById('arctic-density-dense');
 const boardLayoutWorldMapRadio = document.getElementById('board-layout-world-map');
+const boardLayoutThreeIslesRadio = document.getElementById('board-layout-three-isles');
 const boardLayoutOpenOceanRadio = document.getElementById('board-layout-open-ocean');
 const weatherModeClearRadio = document.getElementById('weather-mode-clear');
 const weatherModeFoggyRadio = document.getElementById('weather-mode-foggy');

@@ -664,7 +664,7 @@ landTroopsButton?.addEventListener('click', () => {
 function createWorldHighlightLayer(state, metrics, model) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'wm-highlight-layer');
-  svg.setAttribute('viewBox', `0 0 ${WorldMap.GRID_SIZE} ${WorldMap.GRID_SIZE}`);
+  svg.setAttribute('viewBox', `0 0 ${state.grid.length} ${state.grid.length}`);
   const padding = metrics?.padding ?? 6;
   const tile = metrics?.tileSize ?? currentBoardTileSize ?? 40;
   const gap = metrics?.gap ?? 0;

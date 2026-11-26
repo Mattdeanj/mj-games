@@ -46,6 +46,10 @@ const scenarios = [
   ['ocean-2p', { boardLayoutMode: 'open_ocean' }, { allCpu: true }],
   ['world-4p-team', { boardLayoutMode: 'world_map', localPlayerCount: 4, localTeamMode: 'p12_vs_p34', seatModes: cpuSeats(4) }, { allCpu: true }],
   ['world-2p', { boardLayoutMode: 'world_map' }, { allCpu: true }],
+  ['isles-2p', { boardLayoutMode: 'three_isles' }, { allCpu: true }],
+  ['isles-hill-2p', { boardLayoutMode: 'three_isles', objectiveMode: 'king_of_hill' }, { allCpu: true }],
+  ['isles-domination-2p', { boardLayoutMode: 'three_isles', objectiveMode: 'domination' }, { allCpu: true }],
+  ['isles-4p-team', { boardLayoutMode: 'three_isles', localPlayerCount: 4, localTeamMode: 'p12_vs_p34', seatModes: cpuSeats(4) }, { allCpu: true }],
   // Every mode on the world map (holding every territory also wins there).
   ['world-domination-2p', { boardLayoutMode: 'world_map', objectiveMode: 'domination' }, { allCpu: true }],
   ['world-flag-2p', { boardLayoutMode: 'world_map', objectiveMode: 'capture_flag' }, { allCpu: true }],

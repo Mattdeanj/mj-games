@@ -57,6 +57,10 @@ function createIslandLayout(settings = gameSetupSettings, mapOverride = null) {
     return [];
   }
 
+  if (normalizedSettings.boardLayoutMode === 'three_isles') {
+    return THREE_ISLES_TERRITORIES.map((island) => ({ ...island, cells: island.cells.map((cell) => ({ ...cell })) }));
+  }
+
   if (normalizedSettings.boardLayoutMode === 'world_map') {
     return WORLD_MAP_TERRITORIES.map((island) => ({
       ...island,

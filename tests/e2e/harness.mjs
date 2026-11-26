@@ -72,6 +72,12 @@ export function startTestServer(port = Number(process.env.PORT || 3200)) {
       res.end(html);
       return;
     }
+    if (pathname === '/offline-sw.js') {
+      // The real offline worker needs the app server's file list; tests run without it.
+      res.writeHead(200, { 'content-type': 'application/javascript' });
+      res.end('// offline copy disabled in tests\n');
+      return;
+    }
     if (pathname === '/socket.io/socket.io.js') {
       const client = path.join(ROOT, 'node_modules/socket.io/client-dist/socket.io.js');
       res.writeHead(existsSync(client) ? 200 : 404, { 'content-type': 'application/javascript' });

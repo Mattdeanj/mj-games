@@ -602,7 +602,7 @@ function describeSavedGameKind(game) {
   } else {
     const label = document.querySelector(`input[name="board-layout-mode"][value="${mapKey}"]`)?.closest('label');
     mapName = label?.querySelector('.layout-option-copy strong')?.firstChild?.textContent?.trim()
-      || { default: 'Classic', world_map: 'World Map', open_ocean: 'Open Ocean' }[mapKey]
+      || { default: 'Classic', world_map: 'World Map', three_isles: 'Three Isles', open_ocean: 'Open Ocean' }[mapKey]
       || mapKey.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
   return { mode: modeName, map: mapName, modeKey };

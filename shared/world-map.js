@@ -51,7 +51,38 @@
   const PASSAGE_KEYS = new Set();
   PASSAGES.forEach((passage) => passage.cells.forEach(([row, col]) => PASSAGE_KEYS.add(row + ',' + col)));
 
-  function getTerritories() {
+
+  /* ================================================================
+   * Three Isles: the same Risk rules on the normal 11 x 11 sea.
+   * Two small cays (2 territories) by each shipyard and the Crown Isle
+   * in the middle (5 territories, the Citadel landlocked at its heart).
+   * Troops cross water only by ship; there are no sea lanes.
+   * ================================================================ */
+  const ISLES_TERRITORIES = [{"territoryId": "isles_gull", "territoryName": "Gull Cay", "territoryAbbr": "GC", "continent": "isles-west", "value": 1, "row": 1, "col": 1, "cells": [{"row": 1, "col": 1}, {"row": 1, "col": 2}], "path": "M3.000 2.000L2.000 2.000L1.984 2.000L1.953 2.000L1.906 2.000L1.844 2.000L1.766 2.000L1.672 2.000L1.562 2.000L1.438 2.000L1.328 1.984L1.234 1.953L1.156 1.906L1.094 1.844L1.047 1.766L1.016 1.672L1.000 1.562L1.000 1.438L1.016 1.328L1.047 1.234L1.094 1.156L1.156 1.094L1.234 1.047L1.328 1.016L1.438 1.000L1.562 1.000L1.688 1.000L1.812 1.000L1.938 1.000L2.062 1.000L2.188 1.000L2.312 1.000L2.438 1.000L2.562 1.000L2.672 1.016L2.766 1.047L2.844 1.094L2.906 1.156L2.953 1.234L2.984 1.328L3.000 1.438L3.000 1.562L3.000 1.672L3.000 1.766L3.000 1.844L3.000 1.906L3.000 1.953L3.000 1.984Z", "label": {"x": 2.0, "y": 1.5, "w": 2, "h": 1}}, {"territoryId": "isles_drift", "territoryName": "Driftwood Cay", "territoryAbbr": "DC", "continent": "isles-west", "value": 1, "row": 2, "col": 2, "cells": [{"row": 2, "col": 2}, {"row": 2, "col": 3}], "path": "M2.000 2.000L3.000 2.000L3.016 2.000L3.047 2.000L3.094 2.000L3.156 2.000L3.234 2.000L3.328 2.000L3.438 2.000L3.562 2.000L3.672 2.016L3.766 2.047L3.844 2.094L3.906 2.156L3.953 2.234L3.984 2.328L4.000 2.438L4.000 2.562L3.984 2.672L3.953 2.766L3.906 2.844L3.844 2.906L3.766 2.953L3.672 2.984L3.562 3.000L3.438 3.000L3.312 3.000L3.188 3.000L3.062 3.000L2.938 3.000L2.812 3.000L2.688 3.000L2.562 3.000L2.438 3.000L2.328 2.984L2.234 2.953L2.156 2.906L2.094 2.844L2.047 2.766L2.016 2.672L2.000 2.562L2.000 2.438L2.000 2.328L2.000 2.234L2.000 2.156L2.000 2.094L2.000 2.047L2.000 2.016Z", "label": {"x": 3.0, "y": 2.5, "w": 2, "h": 1}}, {"territoryId": "isles_coral", "territoryName": "Coral Cay", "territoryAbbr": "CC", "continent": "isles-east", "value": 1, "row": 9, "col": 9, "cells": [{"row": 9, "col": 9}, {"row": 9, "col": 8}], "path": "M8.000 9.000L9.000 9.000L9.016 9.000L9.047 9.000L9.094 9.000L9.156 9.000L9.234 9.000L9.328 9.000L9.438 9.000L9.562 9.000L9.672 9.016L9.766 9.047L9.844 9.094L9.906 9.156L9.953 9.234L9.984 9.328L10.000 9.438L10.000 9.562L9.984 9.672L9.953 9.766L9.906 9.844L9.844 9.906L9.766 9.953L9.672 9.984L9.562 10.000L9.438 10.000L9.312 10.000L9.188 10.000L9.062 10.000L8.938 10.000L8.812 10.000L8.688 10.000L8.562 10.000L8.438 10.000L8.328 9.984L8.234 9.953L8.156 9.906L8.094 9.844L8.047 9.766L8.016 9.672L8.000 9.562L8.000 9.438L8.000 9.328L8.000 9.234L8.000 9.156L8.000 9.094L8.000 9.047L8.000 9.016Z", "label": {"x": 9.0, "y": 9.5, "w": 2, "h": 1}}, {"territoryId": "isles_lantern", "territoryName": "Lantern Cay", "territoryAbbr": "LC", "continent": "isles-east", "value": 1, "row": 8, "col": 8, "cells": [{"row": 8, "col": 8}, {"row": 8, "col": 7}], "path": "M9.000 9.000L8.000 9.000L7.984 9.000L7.953 9.000L7.906 9.000L7.844 9.000L7.766 9.000L7.672 9.000L7.562 9.000L7.438 9.000L7.328 8.984L7.234 8.953L7.156 8.906L7.094 8.844L7.047 8.766L7.016 8.672L7.000 8.562L7.000 8.438L7.016 8.328L7.047 8.234L7.094 8.156L7.156 8.094L7.234 8.047L7.328 8.016L7.438 8.000L7.562 8.000L7.688 8.000L7.812 8.000L7.938 8.000L8.062 8.000L8.188 8.000L8.312 8.000L8.438 8.000L8.562 8.000L8.672 8.016L8.766 8.047L8.844 8.094L8.906 8.156L8.953 8.234L8.984 8.328L9.000 8.438L9.000 8.562L9.000 8.672L9.000 8.766L9.000 8.844L9.000 8.906L9.000 8.953L9.000 8.984Z", "label": {"x": 8.0, "y": 8.5, "w": 2, "h": 1}}, {"territoryId": "isles_north", "territoryName": "North Bluff", "territoryAbbr": "NB", "continent": "isles-crown", "value": 1, "row": 4, "col": 5, "cells": [{"row": 3, "col": 5}, {"row": 4, "col": 5}, {"row": 4, "col": 4}], "path": "M6.000 4.000L6.000 5.000L5.000 5.000L4.000 5.000L4.000 4.984L4.000 4.953L4.000 4.906L4.000 4.844L4.000 4.766L4.000 4.672L4.000 4.562L4.000 4.438L4.016 4.328L4.047 4.234L4.094 4.156L4.156 4.094L4.234 4.047L4.328 4.016L4.438 4.000L4.562 4.000L4.672 3.984L4.766 3.953L4.844 3.906L4.906 3.844L4.953 3.766L4.984 3.672L5.000 3.562L5.000 3.438L5.016 3.328L5.047 3.234L5.094 3.156L5.156 3.094L5.234 3.047L5.328 3.016L5.438 3.000L5.562 3.000L5.672 3.016L5.766 3.047L5.844 3.094L5.906 3.156L5.953 3.234L5.984 3.328L6.000 3.438L6.000 3.562L6.000 3.672L6.000 3.766L6.000 3.844L6.000 3.906L6.000 3.953L6.000 3.984Z", "label": {"x": 5.167, "y": 4.167, "w": 2, "h": 2}}, {"territoryId": "isles_east", "territoryName": "East Reach", "territoryAbbr": "ER", "continent": "isles-crown", "value": 1, "row": 5, "col": 6, "cells": [{"row": 5, "col": 6}, {"row": 5, "col": 7}, {"row": 4, "col": 6}], "path": "M6.000 4.000L6.016 4.000L6.047 4.000L6.094 4.000L6.156 4.000L6.234 4.000L6.328 4.000L6.438 4.000L6.562 4.000L6.672 4.016L6.766 4.047L6.844 4.094L6.906 4.156L6.953 4.234L6.984 4.328L7.000 4.438L7.000 4.562L7.016 4.672L7.047 4.766L7.094 4.844L7.156 4.906L7.234 4.953L7.328 4.984L7.438 5.000L7.562 5.000L7.672 5.016L7.766 5.047L7.844 5.094L7.906 5.156L7.953 5.234L7.984 5.328L8.000 5.438L8.000 5.562L7.984 5.672L7.953 5.766L7.906 5.844L7.844 5.906L7.766 5.953L7.672 5.984L7.562 6.000L7.438 6.000L7.328 6.000L7.234 6.000L7.156 6.000L7.094 6.000L7.047 6.000L7.016 6.000L7.000 6.000L6.000 6.000L6.000 5.000Z", "label": {"x": 6.833, "y": 5.167, "w": 2, "h": 2}}, {"territoryId": "isles_south", "territoryName": "South Bluff", "territoryAbbr": "SB", "continent": "isles-crown", "value": 1, "row": 6, "col": 5, "cells": [{"row": 7, "col": 5}, {"row": 6, "col": 5}, {"row": 6, "col": 6}], "path": "M7.000 6.000L7.000 6.016L7.000 6.047L7.000 6.094L7.000 6.156L7.000 6.234L7.000 6.328L7.000 6.438L7.000 6.562L6.984 6.672L6.953 6.766L6.906 6.844L6.844 6.906L6.766 6.953L6.672 6.984L6.562 7.000L6.438 7.000L6.328 7.016L6.234 7.047L6.156 7.094L6.094 7.156L6.047 7.234L6.016 7.328L6.000 7.438L6.000 7.562L5.984 7.672L5.953 7.766L5.906 7.844L5.844 7.906L5.766 7.953L5.672 7.984L5.562 8.000L5.438 8.000L5.328 7.984L5.234 7.953L5.156 7.906L5.094 7.844L5.047 7.766L5.016 7.672L5.000 7.562L5.000 7.438L5.000 7.328L5.000 7.234L5.000 7.156L5.000 7.094L5.000 7.047L5.000 7.016L5.000 7.000L5.000 6.000L6.000 6.000Z", "label": {"x": 5.833, "y": 6.833, "w": 2, "h": 2}}, {"territoryId": "isles_west", "territoryName": "West Reach", "territoryAbbr": "WR", "continent": "isles-crown", "value": 1, "row": 5, "col": 4, "cells": [{"row": 5, "col": 4}, {"row": 5, "col": 3}, {"row": 6, "col": 4}], "path": "M4.000 5.000L5.000 5.000L5.000 6.000L5.000 7.000L4.984 7.000L4.953 7.000L4.906 7.000L4.844 7.000L4.766 7.000L4.672 7.000L4.562 7.000L4.438 7.000L4.328 6.984L4.234 6.953L4.156 6.906L4.094 6.844L4.047 6.766L4.016 6.672L4.000 6.562L4.000 6.438L3.984 6.328L3.953 6.234L3.906 6.156L3.844 6.094L3.766 6.047L3.672 6.016L3.562 6.000L3.438 6.000L3.328 5.984L3.234 5.953L3.156 5.906L3.094 5.844L3.047 5.766L3.016 5.672L3.000 5.562L3.000 5.438L3.016 5.328L3.047 5.234L3.094 5.156L3.156 5.094L3.234 5.047L3.328 5.016L3.438 5.000L3.562 5.000L3.672 5.000L3.766 5.000L3.844 5.000L3.906 5.000L3.953 5.000L3.984 5.000Z", "label": {"x": 4.167, "y": 5.833, "w": 2, "h": 2}}, {"territoryId": "isles_citadel", "territoryName": "The Citadel", "territoryAbbr": "CIT", "continent": "isles-crown", "value": 2, "row": 5, "col": 5, "cells": [{"row": 5, "col": 5}], "path": "M5.000 5.000L6.000 5.000L6.000 6.000L5.000 6.000Z", "label": {"x": 5.5, "y": 5.5, "w": 1, "h": 1}}];
+  const ISLES_COAST_PATH = "M3.000 2.000L3.016 2.000L3.047 2.000L3.094 2.000L3.156 2.000L3.234 2.000L3.328 2.000L3.438 2.000L3.562 2.000L3.672 2.016L3.766 2.047L3.844 2.094L3.906 2.156L3.953 2.234L3.984 2.328L4.000 2.438L4.000 2.562L3.984 2.672L3.953 2.766L3.906 2.844L3.844 2.906L3.766 2.953L3.672 2.984L3.562 3.000L3.438 3.000L3.312 3.000L3.188 3.000L3.062 3.000L2.938 3.000L2.812 3.000L2.688 3.000L2.562 3.000L2.438 3.000L2.328 2.984L2.234 2.953L2.156 2.906L2.094 2.844L2.047 2.766L2.016 2.672L2.000 2.562L2.000 2.438L2.000 2.328L2.000 2.234L2.000 2.156L2.000 2.094L2.000 2.047L2.000 2.016L2.000 2.000L1.984 2.000L1.953 2.000L1.906 2.000L1.844 2.000L1.766 2.000L1.672 2.000L1.562 2.000L1.438 2.000L1.328 1.984L1.234 1.953L1.156 1.906L1.094 1.844L1.047 1.766L1.016 1.672L1.000 1.562L1.000 1.438L1.016 1.328L1.047 1.234L1.094 1.156L1.156 1.094L1.234 1.047L1.328 1.016L1.438 1.000L1.562 1.000L1.688 1.000L1.812 1.000L1.938 1.000L2.062 1.000L2.188 1.000L2.312 1.000L2.438 1.000L2.562 1.000L2.672 1.016L2.766 1.047L2.844 1.094L2.906 1.156L2.953 1.234L2.984 1.328L3.000 1.438L3.000 1.562L3.000 1.672L3.000 1.766L3.000 1.844L3.000 1.906L3.000 1.953L3.000 1.984ZM9.000 9.000L9.016 9.000L9.047 9.000L9.094 9.000L9.156 9.000L9.234 9.000L9.328 9.000L9.438 9.000L9.562 9.000L9.672 9.016L9.766 9.047L9.844 9.094L9.906 9.156L9.953 9.234L9.984 9.328L10.000 9.438L10.000 9.562L9.984 9.672L9.953 9.766L9.906 9.844L9.844 9.906L9.766 9.953L9.672 9.984L9.562 10.000L9.438 10.000L9.312 10.000L9.188 10.000L9.062 10.000L8.938 10.000L8.812 10.000L8.688 10.000L8.562 10.000L8.438 10.000L8.328 9.984L8.234 9.953L8.156 9.906L8.094 9.844L8.047 9.766L8.016 9.672L8.000 9.562L8.000 9.438L8.000 9.328L8.000 9.234L8.000 9.156L8.000 9.094L8.000 9.047L8.000 9.016L8.000 9.000L7.984 9.000L7.953 9.000L7.906 9.000L7.844 9.000L7.766 9.000L7.672 9.000L7.562 9.000L7.438 9.000L7.328 8.984L7.234 8.953L7.156 8.906L7.094 8.844L7.047 8.766L7.016 8.672L7.000 8.562L7.000 8.438L7.016 8.328L7.047 8.234L7.094 8.156L7.156 8.094L7.234 8.047L7.328 8.016L7.438 8.000L7.562 8.000L7.688 8.000L7.812 8.000L7.938 8.000L8.062 8.000L8.188 8.000L8.312 8.000L8.438 8.000L8.562 8.000L8.672 8.016L8.766 8.047L8.844 8.094L8.906 8.156L8.953 8.234L8.984 8.328L9.000 8.438L9.000 8.562L9.000 8.672L9.000 8.766L9.000 8.844L9.000 8.906L9.000 8.953L9.000 8.984ZM6.000 4.000L6.016 4.000L6.047 4.000L6.094 4.000L6.156 4.000L6.234 4.000L6.328 4.000L6.438 4.000L6.562 4.000L6.672 4.016L6.766 4.047L6.844 4.094L6.906 4.156L6.953 4.234L6.984 4.328L7.000 4.438L7.000 4.562L7.016 4.672L7.047 4.766L7.094 4.844L7.156 4.906L7.234 4.953L7.328 4.984L7.438 5.000L7.562 5.000L7.672 5.016L7.766 5.047L7.844 5.094L7.906 5.156L7.953 5.234L7.984 5.328L8.000 5.438L8.000 5.562L7.984 5.672L7.953 5.766L7.906 5.844L7.844 5.906L7.766 5.953L7.672 5.984L7.562 6.000L7.438 6.000L7.328 6.000L7.234 6.000L7.156 6.000L7.094 6.000L7.047 6.000L7.016 6.000L7.000 6.000L7.000 6.016L7.000 6.047L7.000 6.094L7.000 6.156L7.000 6.234L7.000 6.328L7.000 6.438L7.000 6.562L6.984 6.672L6.953 6.766L6.906 6.844L6.844 6.906L6.766 6.953L6.672 6.984L6.562 7.000L6.438 7.000L6.328 7.016L6.234 7.047L6.156 7.094L6.094 7.156L6.047 7.234L6.016 7.328L6.000 7.438L6.000 7.562L5.984 7.672L5.953 7.766L5.906 7.844L5.844 7.906L5.766 7.953L5.672 7.984L5.562 8.000L5.438 8.000L5.328 7.984L5.234 7.953L5.156 7.906L5.094 7.844L5.047 7.766L5.016 7.672L5.000 7.562L5.000 7.438L5.000 7.328L5.000 7.234L5.000 7.156L5.000 7.094L5.000 7.047L5.000 7.016L5.000 7.000L4.984 7.000L4.953 7.000L4.906 7.000L4.844 7.000L4.766 7.000L4.672 7.000L4.562 7.000L4.438 7.000L4.328 6.984L4.234 6.953L4.156 6.906L4.094 6.844L4.047 6.766L4.016 6.672L4.000 6.562L4.000 6.438L3.984 6.328L3.953 6.234L3.906 6.156L3.844 6.094L3.766 6.047L3.672 6.016L3.562 6.000L3.438 6.000L3.328 5.984L3.234 5.953L3.156 5.906L3.094 5.844L3.047 5.766L3.016 5.672L3.000 5.562L3.000 5.438L3.016 5.328L3.047 5.234L3.094 5.156L3.156 5.094L3.234 5.047L3.328 5.016L3.438 5.000L3.562 5.000L3.672 5.000L3.766 5.000L3.844 5.000L3.906 5.000L3.953 5.000L3.984 5.000L4.000 5.000L4.000 4.984L4.000 4.953L4.000 4.906L4.000 4.844L4.000 4.766L4.000 4.672L4.000 4.562L4.000 4.438L4.016 4.328L4.047 4.234L4.094 4.156L4.156 4.094L4.234 4.047L4.328 4.016L4.438 4.000L4.562 4.000L4.672 3.984L4.766 3.953L4.844 3.906L4.906 3.844L4.953 3.766L4.984 3.672L5.000 3.562L5.000 3.438L5.016 3.328L5.047 3.234L5.094 3.156L5.156 3.094L5.234 3.047L5.328 3.016L5.438 3.000L5.562 3.000L5.672 3.016L5.766 3.047L5.844 3.094L5.906 3.156L5.953 3.234L5.984 3.328L6.000 3.438L6.000 3.562L6.000 3.672L6.000 3.766L6.000 3.844L6.000 3.906L6.000 3.953L6.000 3.984Z";
+  const ISLES_ADJACENCY = {"isles_gull": ["isles_drift"], "isles_drift": ["isles_gull"], "isles_coral": ["isles_lantern"], "isles_lantern": ["isles_coral"], "isles_north": ["isles_citadel", "isles_east", "isles_west"], "isles_east": ["isles_citadel", "isles_north", "isles_south"], "isles_south": ["isles_citadel", "isles_east", "isles_west"], "isles_west": ["isles_citadel", "isles_north", "isles_south"], "isles_citadel": ["isles_east", "isles_north", "isles_south", "isles_west"]};
+  const ISLES_CONTINENTS = {
+    'isles-west': { name: 'West Cays', color: '#c4894a', label: { x: 0.35, y: 3.62 } },
+    'isles-crown': { name: 'Crown Isle', color: '#7ca85a', label: { x: 6.3, y: 2.62 } },
+    'isles-east': { name: 'East Cays', color: '#9b68b9', label: { x: 6.45, y: 7.62 } },
+  };
+  const ISLES_CONTINENT_BONUS = { 'isles-west': 1, 'isles-crown': 3, 'isles-east': 1 };
+  const ISLES_SHIPYARDS = { 1: { row: 5, col: 0 }, 2: { row: 5, col: 10 } };
+
+  /** The territories of a board: 'world' (default) or 'isles' (Three Isles). */
+  function getTerritories(atlasId) {
+    if (atlasId === 'isles') {
+      return ISLES_TERRITORIES.map((territory) => ({
+        territoryId: territory.territoryId,
+        territoryName: territory.territoryName,
+        territoryAbbr: territory.territoryAbbr,
+        continent: territory.continent,
+        value: territory.value,
+        row: territory.row,
+        col: territory.col,
+        cells: territory.cells.map((cell) => ({ row: cell.row, col: cell.col })),
+      }));
+    }
     return TERRITORIES.map((territory) => {
       let cells = territory.cells.filter((cell) => !PASSAGE_KEYS.has(cell.row + ',' + cell.col));
       if (!cells.length) cells = territory.cells.slice(0, 1);
@@ -72,7 +103,7 @@
     }));
   }
 
-  const ART = new Map(TERRITORIES.map((territory) => [territory.territoryId, territory]));
+  const ART = new Map(TERRITORIES.concat(ISLES_TERRITORIES).map((territory) => [territory.territoryId, territory]));
   function getTerritoryArt(territoryId) {
     return ART.get(territoryId) || null;
   }
@@ -186,6 +217,31 @@
     asia: 'Asia',
     australia: 'Australia',
   };
+
+  // The Three Isles share every lookup that goes by territory or continent id.
+  Object.assign(ADJACENCY, ISLES_ADJACENCY);
+  Object.entries(ISLES_CONTINENTS).forEach(([id, continent]) => {
+    CONTINENT_BONUS[id] = ISLES_CONTINENT_BONUS[id];
+    CONTINENT_NAMES[id] = continent.name;
+  });
+  const WORLD_CONTINENTS = Object.assign({}, CONTINENTS);
+  Object.assign(CONTINENTS, ISLES_CONTINENTS);
+
+  /** Everything the board drawing needs for the board a game is played on. */
+  const ATLASES = {
+    world: {
+      id: 'world', gridSize: GRID_SIZE, coastPath: COAST_PATH, continents: WORLD_CONTINENTS,
+      passages: PASSAGES, seaLanes: true, compass: { x: COMPASS.x, y: COMPASS.y, r: 0.9 }, labelScale: 1, shipyards: SHIPYARDS,
+    },
+    isles: {
+      id: 'isles', gridSize: 11, coastPath: ISLES_COAST_PATH, continents: ISLES_CONTINENTS,
+      passages: [], seaLanes: false, compass: { x: 9.45, y: 1.45, r: 0.55 }, labelScale: 0.62, shipyards: ISLES_SHIPYARDS,
+    },
+  };
+  function getAtlasForState(state) {
+    const islands = (state && state.islands) || [];
+    return islands.some((island) => island.territoryId && island.territoryId.indexOf('isles_') === 0) ? ATLASES.isles : ATLASES.world;
+  }
 
   const TROOP_TYPES = new Set(['marine', 'marine_raider', 'seal']);
   const BLOCKED = 99;
@@ -1141,6 +1197,8 @@
   }
 
   return {
+    ATLASES,
+    getAtlasForState,
     GRID_SIZE,
     COAST_PATH,
     ADJACENCY,

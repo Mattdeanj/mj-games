@@ -22,6 +22,7 @@ function territoryCells(...pairs) {
 
 // Territory layout comes from shared/world-map.js (also used by the server).
 const WORLD_MAP_TERRITORIES = Object.freeze(WorldMap.getTerritories());
+const THREE_ISLES_TERRITORIES = Object.freeze(WorldMap.getTerritories('isles'));
 let gameSetupSettings = { ...DEFAULT_GAME_SETUP_SETTINGS };
 let customBoardDraft = [];
 let pendingCustomBoardAction = null;

@@ -654,7 +654,8 @@ function renderFlatBoard(layout, side) {
   const ox = 0;
   const oy = 0;
   const cell = board / size;
-  const isWorld = layout === 'world_map';
+  const isWorld = layout === 'world_map' || layout === 'three_isles';
+  const atlas = layout === 'three_isles' ? WorldMap.ATLASES.isles : WorldMap.ATLASES.world;
   const isArctic = layout === 'arctic';
 
   // Board with a soft shadow, rounded corners, and depth in the water.
@@ -708,12 +709,12 @@ function renderFlatBoard(layout, side) {
     }
   }
 
-  if (isWorld && WorldMap.COAST_PATH) {
-    const scale = board / WorldMap.GRID_SIZE;
+  if (isWorld && atlas.coastPath) {
+    const scale = board / atlas.gridSize;
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
-    const coast = new Path2D(WorldMap.COAST_PATH);
+    const coast = new Path2D(atlas.coastPath);
     ctx.fillStyle = '#d4b56a';
     ctx.fill(coast);
     // Each territory in its continent's colour, as on the real board.
@@ -838,7 +839,7 @@ function drawMapPreview(canvas, layout) {
   const height = canvas.height;
   ctx.clearRect(0, 0, width, height);
   const backdrop = ctx.createRadialGradient(width * 0.5, height * 0.35, 10, width * 0.5, height * 0.5, width * 0.7);
-  backdrop.addColorStop(0, layout === 'world_map' ? '#2c4f6c' : layout === 'arctic' ? '#3a5a78' : '#1f4466');
+  backdrop.addColorStop(0, (layout === 'world_map' || layout === 'three_isles') ? '#2c4f6c' : layout === 'arctic' ? '#3a5a78' : '#1f4466');
   backdrop.addColorStop(1, '#07121f');
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
@@ -865,7 +866,7 @@ function drawMapPreview(canvas, layout) {
   ctx.restore();
   ctx.save();
   place(7);
-  ctx.fillStyle = layout === 'world_map' ? '#4f7d97' : '#0b2c49';
+  ctx.fillStyle = (layout === 'world_map' || layout === 'three_isles') ? '#4f7d97' : '#0b2c49';
   ctx.beginPath();
   ctx.roundRect(0, 0, side, side, 14);
   ctx.fill();

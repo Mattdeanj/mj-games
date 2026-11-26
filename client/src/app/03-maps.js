@@ -1,7 +1,7 @@
 function normalizeGameSetupSettings(settings) {
   const explicitMode = settings?.boardLayoutMode;
   const boardLayoutMode =
-    explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'strait' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map'
+    explicitMode === 'random' || explicitMode === 'arctic' || explicitMode === 'strait' || explicitMode === 'custom' || explicitMode === 'open_ocean' || explicitMode === 'world_map' || explicitMode === 'three_isles'
       ? explicitMode
       : settings?.randomizeTerrain
         ? 'random'
@@ -195,6 +195,23 @@ function resolveMapDataForSettings(settings = gameSetupSettings) {
           row: rightShipyard.row,
           col: rightShipyard.col,
         })),
+      },
+    };
+  }
+
+  if (normalizedSettings.boardLayoutMode === 'three_isles') {
+    const atlas = WorldMap.ATLASES.isles;
+    return {
+      ...currentMapData,
+      gridSize: atlas.gridSize,
+      islands: THREE_ISLES_TERRITORIES.map((island) => ({ ...island, cells: island.cells.map((cell) => ({ ...cell })) })),
+      shipyards: [
+        { player: 1, row: atlas.shipyards[1].row, col: atlas.shipyards[1].col },
+        { player: 2, row: atlas.shipyards[2].row, col: atlas.shipyards[2].col },
+      ],
+      startingUnits: {
+        player1: currentMapData.startingUnits.player1.map((entry) => ({ ...entry, row: atlas.shipyards[1].row, col: atlas.shipyards[1].col })),
+        player2: currentMapData.startingUnits.player2.map((entry) => ({ ...entry, row: atlas.shipyards[2].row, col: atlas.shipyards[2].col })),
       },
     };
   }
@@ -672,6 +689,9 @@ function getWorldSeaLaneSegments() {
 
 function buildWorldMapOverlay(state) {
   const gridSize = state.grid.length;
+  // World Map or Three Isles: coasts, continents and decorations for this board.
+  const atlas = WorldMap.getAtlasForState(state);
+  const labelScale = atlas.labelScale || 1;
   const svg = createSvgElement('svg', {
     class: 'board-grid-terrain world-map-terrain',
     viewBox: `0 0 ${gridSize} ${gridSize}`,
@@ -707,7 +727,7 @@ function buildWorldMapOverlay(state) {
   svg.append(createSvgElement('rect', { x: 0, y: 0, width: gridSize, height: gridSize, fill: 'url(#wm-ocean)' }));
 
   // Classic shoreline: rings of fine lines running out from every coast.
-  const coastPath = WorldMap.COAST_PATH;
+  const coastPath = atlas.coastPath;
   const shore = createSvgElement('g', { class: 'wm-shore', 'stroke-linejoin': 'round', fill: 'none' });
   [[0.95, 0.03, 0.3], [0.68, 0.03, 0.42], [0.42, 0.035, 0.55], [0.2, 0.05, 0.75]].forEach(([offset, width, opacity]) => {
     shore.append(
@@ -721,7 +741,7 @@ function buildWorldMapOverlay(state) {
 
   // Sea lanes, as on the classic board: the only places troops cross water on foot.
   const routes = createSvgElement('g', { class: 'wm-routes' });
-  getWorldSeaLaneSegments().forEach(([x1, y1, x2, y2]) => {
+  (atlas.seaLanes ? getWorldSeaLaneSegments() : []).forEach(([x1, y1, x2, y2]) => {
     routes.append(createSvgElement('line', {
       x1, y1, x2, y2,
       stroke: 'rgba(24, 34, 48, 0.85)', 'stroke-width': 0.05, 'stroke-dasharray': '0.14 0.09', 'stroke-linecap': 'round',
@@ -773,7 +793,7 @@ function buildWorldMapOverlay(state) {
   const channels = createSvgElement('g', { 'clip-path': 'url(#wm-land-clip)' });
   passages.append(channels);
   const toPath = (points) => `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`;
-  (WorldMap.PASSAGES || []).forEach((passage) => {
+  (atlas.passages || []).forEach((passage) => {
     const paths = [passage.path, passage.branch].filter(Boolean).map(toPath);
     paths.forEach((d) => {
       if (passage.kind === 'canal') {
@@ -842,16 +862,17 @@ function buildWorldMapOverlay(state) {
   });
   // Continent names with their bonus: "+5", filled in the holder's colour once someone holds it all.
   const holders = WorldMap.getContinentHolders ? WorldMap.getContinentHolders(state, areOwnersAllied) : {};
-  Object.entries(WorldMap.CONTINENTS).forEach(([continentId, continent]) => {
+  Object.entries(atlas.continents).forEach(([continentId, continent]) => {
     const text = createSvgElement('text', { x: continent.label.x, y: continent.label.y, class: 'wm-continent' });
+    if (labelScale !== 1) text.style.fontSize = `${0.5 * labelScale}px`;
     text.textContent = continent.name.toUpperCase();
     labels.append(text);
     const bonus = WorldMap.CONTINENT_BONUS?.[continentId];
     if (!bonus) return;
     const holder = holders[continentId];
     const holderColor = holder ? WORLD_MAP_TEAM_COLORS[getTeamClass(holder.owner)] : null;
-    const bx = continent.label.x + (continent.name.length * 0.452) + 0.16;
-    const by = continent.label.y - 0.2;
+    const bx = continent.label.x + (continent.name.length * 0.452 * labelScale) + 0.16;
+    const by = continent.label.y - 0.2 * labelScale;
     const badge = createSvgElement('g', { class: `wm-bonus${holder ? ' held' : ''}`, 'data-continent': continentId });
     const light = holder && getTeamClass(holder.owner) === 'team-grey';
     badge.append(
@@ -893,7 +914,7 @@ function buildWorldMapOverlay(state) {
     }
   }
   const compass = createSvgElement('g', { class: 'wm-compass' });
-  drawCompassRose(compass, WorldMap.COMPASS.x, WorldMap.COMPASS.y, 0.9);
+  drawCompassRose(compass, atlas.compass.x, atlas.compass.y, atlas.compass.r);
   svg.append(labels, compass);
   return svg;
 }

@@ -347,6 +347,12 @@ boardLayoutWorldMapRadio.addEventListener('change', () => {
   }
 });
 
+boardLayoutThreeIslesRadio?.addEventListener('change', () => {
+  if (boardLayoutThreeIslesRadio.checked) {
+    applyBoardLayoutMode('three_isles');
+  }
+});
+
 boardLayoutOpenOceanRadio.addEventListener('change', () => {
   if (boardLayoutOpenOceanRadio.checked) {
     applyBoardLayoutMode('open_ocean');

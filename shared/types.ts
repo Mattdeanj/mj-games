@@ -241,7 +241,7 @@ export interface GameConfig {
   convoyMovesAtSlowestSpeed: boolean;
 }
 
-export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map' | 'arctic' | 'strait';
+export type BoardLayoutMode = 'default' | 'random' | 'custom' | 'open_ocean' | 'world_map' | 'three_isles' | 'arctic' | 'strait';
 
 /** Hand-made mission tweaks applied after the normal game setup (campaign/scenarios). */
 export interface ScenarioSetup {
