@@ -295,6 +295,7 @@ function renderArmySheet() {
       <button type="button" data-army-step="1" ${sheet.count >= sheet.max ? 'disabled' : ''} aria-label="More">+</button>
       <button type="button" class="army-max" data-army-max="1" ${sheet.count >= sheet.max ? 'disabled' : ''}>All ${sheet.max}</button>
     </div>
+    ${sheet.harbor ? `<button type="button" class="army-harbor" data-army-harbor="1">Build harbor here instead · 2</button>` : ''}
     <div class="cp-actions">
       <button type="button" class="cp-cancel" data-army-cancel="1">Cancel</button>
       <button type="button" class="cp-fire army-go" data-army-go="1">${verb} ${sheet.count}${sheet.kind === 'buy' ? ` (${sheet.count * sheet.cost})` : ''}</button>
@@ -457,6 +458,10 @@ combatPreviewCard.addEventListener('click', (event) => {
   } else if (button.dataset.armyMax) {
     armySheet.count = armySheet.max;
     renderArmySheet();
+  } else if (button.dataset.armyHarbor) {
+    const harbor = armySheet.harbor;
+    closeArmySheet();
+    if (harbor) captureSelectedIsland(harbor.row, harbor.col);
   } else if (button.dataset.armyCancel) {
     closeArmySheet();
   } else if (button.dataset.armyGo) {
@@ -563,10 +568,22 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
       handleUnitClick(struck);
       return true;
     }
+    // An assault ship beside a territory it can claim can build a harbor there (the
+    // same as "Build harbor" in its console), as a tap on the island does elsewhere.
+    const harborSite = selectedShip.type === 'amphibious' && state.phase === 'action'
+      ? getCapturableIslandsForUnit(selectedShip, state)
+        .find((island) => island.territoryId === territoryId || islandContainsCell(island, row, col))
+      : null;
     const landing = getLandingPlan(state, selectedShip);
     if (landing.has(territoryId)) {
+      // Troops aboard: the landing sheet, with the harbor offered beside it.
       const max = landing.get(territoryId).length;
-      openArmySheet({ kind: 'land', shipId: selectedShip.id, to: territoryId, max, count: max });
+      openArmySheet({ kind: 'land', shipId: selectedShip.id, to: territoryId, max, count: max,
+        harbor: harborSite ? { row: harborSite.row, col: harborSite.col } : null });
+      return true;
+    }
+    if (harborSite) {
+      captureSelectedIsland(harborSite.row, harborSite.col);
       return true;
     }
   }

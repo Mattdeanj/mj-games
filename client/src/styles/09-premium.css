@@ -952,3 +952,7 @@ body #end-turn-button.confirming, body[data-screen="game"] .actions-grid #end-tu
 
 /* Zoomed in, the opened goal rules sit above the board rather than under it. */
 body[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner { z-index: 20; }
+
+/* Landing sheet: the assault ship's other choice, a harbor on this shore. */
+.army-sheet .army-harbor { display: block; width: 100%; margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px;
+  border: 1px dashed rgba(242, 198, 91, 0.6); background: rgba(242, 198, 91, 0.12); color: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
