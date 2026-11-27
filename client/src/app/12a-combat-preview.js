@@ -341,6 +341,41 @@ function getKillWord(target) {
   return 'Sink';
 }
 
+/**
+ * Enemy cruisers with their air-search radar on fire at aircraft that strike from
+ * within their radar, before the strike lands (NavalExtras.interceptAircraft). One
+ * line per exposed aircraft: who fires and the chance it is shot down first.
+ */
+function getAirDefenseWarnings(attackers, state) {
+  const lines = [];
+  lines.lossChance = 0;
+  (attackers || []).filter((unit) => unit?.isAircraft).forEach((aircraft) => {
+    const cruisers = NavalExtras.getInterceptingCruisers(state, aircraft, (a, b) => !areOwnersAllied(state, a, b));
+    if (!cruisers.length) return;
+    const shots = cruisers.length;
+    const flares = aircraft.flareLoaded ? 1 : 0;
+    // Each shot hits half the time; flares soak the first hit; a 1-HP plane is lost to one hit.
+    const needed = Math.max(1, aircraft.hp || 1) + flares;
+    let lost = 0;
+    for (let hits = needed; hits <= shots; hits += 1) {
+      lost += binomialChoose(shots, hits) * 0.5 ** shots;
+    }
+    lines.lossChance = Math.max(lines.lossChance, lost);
+    const who = shots > 1 ? `${shots} enemy cruisers` : 'Enemy cruiser';
+    const name = UNIT_LABELS[aircraft.type] || aircraft.type;
+    lines.push(lost > 0
+      ? `${who} will fire on your ${name} before it strikes: ${formatPercent(lost)} it is shot down${flares ? ' (flares help)' : ''}`
+      : `${who} will fire on your ${name} before it strikes; its flares should save it`);
+  });
+  return lines;
+}
+
+function binomialChoose(n, k) {
+  let result = 1;
+  for (let index = 1; index <= k; index += 1) result = (result * (n - k + index)) / index;
+  return result;
+}
+
 function isTargetMarked(target) {
   return Boolean(target && currentGameState && pruneAutoAttackTargets(currentGameState, localPlayerNumber).has(target.id));
 }
@@ -515,6 +550,11 @@ function showCombatPreview(target, options = {}) {
   const counterNote = outcome.counterChance > 0
     ? 'Adjacent units draw return fire if it survives'
     : 'No return fire';
+  const airDefense = getAirDefenseWarnings(plan.weapon ? [] : plan.included, state);
+  // A lone aircraft that may be shot down first only strikes if it survives.
+  const strikeOdds = plan.included.length === 1 ? 1 - airDefense.lossChance : 1;
+  const shownKill = outcome.killChance * strikeOdds;
+  const shownExpected = outcome.expected * strikeOdds;
   const interactive = Boolean(options.confirm);
   const title = plan.included.length > 1 ? `${plan.included.length} units` : label(lead);
   const weapon = plan.weapon
@@ -529,12 +569,13 @@ function showCombatPreview(target, options = {}) {
     <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
     <div class="cp-stats">
       <div><span>Dice</span><b>${diceText}</b></div>
-      <div><span>Avg dmg</span><b>${outcome.expected.toFixed(1)}</b></div>
-      <div class="${outcome.killChance >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(outcome.killChance)}</b></div>
+      <div><span>Avg dmg</span><b>${shownExpected.toFixed(1)}</b></div>
+      <div class="${shownKill >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(shownKill)}</b></div>
       <div class="${outcome.counterChance > 0 ? 'bad' : 'muted'}"><span>Return fire</span><b>${outcome.counterChance > 0 ? formatPercent(outcome.counterChance) : '—'}</b></div>
     </div>
     ${interactive ? renderWeaponToggle(plan, target, state) : ''}
     ${renderVolleyRows(plan, target, state, interactive)}
+    ${airDefense.length ? `<div class="cp-airdef">${airDefense.map((line) => `<span>⚠ ${line}</span>`).join('')}</div>` : ''}
     ${bars}
     <div class="cp-notes">${[counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
     ${interactive ? `<div class="cp-actions">

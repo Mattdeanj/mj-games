@@ -118,7 +118,11 @@ function queueNormalAttackProjectiles(state, attackers, primaryAttacker, primary
         sequenceCount: projectileTargets.length,
       });
     });
-    return;
+    // Ships firing alongside the battleship still show their own shots.
+    attackers = (attackers || []).filter((attacker) => attacker.id !== primaryAttacker.id);
+    if (attackers.length === 0) {
+      return;
+    }
   }
 
   if (primaryAttacker.type === 'stealth_bomber') {
