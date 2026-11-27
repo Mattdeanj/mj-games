@@ -28,6 +28,7 @@ const PREMIUM_DEFAULT_PREFS = Object.freeze({
   briefing: true,
   tips: true,
   cameraFollow: true,
+  quickCpu: true,
   attackArrows: true,
   theme: 'classic',
   flag: 'anchor',

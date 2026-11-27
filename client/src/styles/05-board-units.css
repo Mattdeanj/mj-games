@@ -20,6 +20,40 @@
   padding: 0 3px;
 }
 
+/* Health badges wear their fleet's colour, so friend and foe read at a glance. */
+.board-grid .unit-chip.team-grey > .unit-chip-meta,
+.board-grid .unit-chip-mini.team-grey .unit-chip-meta-mini {
+  background: rgba(222, 228, 234, 0.95) !important;
+  color: #13202d !important;
+  border-color: rgba(19, 32, 45, 0.4);
+}
+.board-grid .unit-chip.team-grey .weapon-markers img:not([data-keep]),
+.board-grid .unit-chip-mini.team-grey .weapon-markers img:not([data-keep]) {
+  filter: brightness(0) !important;
+}
+.board-grid .unit-chip.team-green > .unit-chip-meta,
+.board-grid .unit-chip-mini.team-green .unit-chip-meta-mini {
+  background: rgba(28, 92, 56, 0.95) !important;
+  color: #eafbef !important;
+  border-color: rgba(200, 247, 212, 0.45);
+}
+.board-grid .unit-chip.team-red > .unit-chip-meta,
+.board-grid .unit-chip-mini.team-red .unit-chip-meta-mini {
+  background: rgba(146, 36, 30, 0.95) !important;
+  color: #fff1ec !important;
+  border-color: rgba(255, 217, 207, 0.45);
+}
+
+/* Small tiles (phones): keep badges to the letter and health so neighbours don't
+   collide; loaded weapons still show on the unit card when tapped. */
+.board-grid.board-compact .unit-chip > .unit-chip-meta .weapon-markers img:not([data-keep]) {
+  display: none !important;
+}
+.board-grid.board-compact .unit-chip > .unit-chip-meta {
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
 /* Stacked units: a small plain number beside each unit. */
 .board-grid .unit-chip-mini .unit-chip-meta-mini {
   right: -4px !important;
@@ -172,7 +206,7 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  z-index: 3;
+  z-index: 40;
   padding: 0 3px;
   border-radius: 4px;
   background: rgba(7, 20, 34, 0.88);

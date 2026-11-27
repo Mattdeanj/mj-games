@@ -650,6 +650,7 @@ function createWeaponMarkerIcons(unit, size = 'normal', options = {}) {
 
   const iconSize = size === 'mini' ? 8 : 10;
   const wrap = document.createElement('span');
+  wrap.className = 'weapon-markers';
   wrap.style.display = 'inline-flex';
   wrap.style.alignItems = 'center';
   wrap.style.gap = size === 'mini' ? '1px' : '2px';
@@ -664,6 +665,7 @@ function createWeaponMarkerIcons(unit, size = 'normal', options = {}) {
       img.style.height = `${iconSize}px`;
       img.style.objectFit = 'contain';
       img.style.display = 'block';
+      if (weapon.preserveColor) img.dataset.keep = 'true';
       if (forDarkBackground && !weapon.preserveColor) {
         img.style.filter = 'brightness(0) invert(1)';
       }

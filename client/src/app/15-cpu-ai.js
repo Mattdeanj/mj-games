@@ -2439,10 +2439,18 @@ function scheduleCpuTurnIfNeeded() {
 
   cpuThinking = true;
   setReportMessage(`${getCpuThinkingLabel()} is thinking...`);
+  // "Quick computer turns" (on by default) trims the pause between its actions;
+  // its moves and shots still animate in full.
+  let quick = true;
+  try {
+    quick = premiumPrefs.quickCpu !== false; // read late: the preferences load after this file
+  } catch (error) {
+    quick = true;
+  }
   cpuTurnTimer = window.setTimeout(() => {
     cpuTurnTimer = null;
     runCpuTurn();
-  }, 500);
+  }, quick ? (currentGameState.phase === 'build' ? 120 : 200) : 500);
 }
 
 // Safety net: if a CPU seat is active but nothing is scheduled, waiting on the

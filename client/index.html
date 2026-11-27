@@ -4700,6 +4700,40 @@
         padding: 0 3px;
       }
 
+      /* Health badges wear their fleet's colour, so friend and foe read at a glance. */
+      .board-grid .unit-chip.team-grey > .unit-chip-meta,
+      .board-grid .unit-chip-mini.team-grey .unit-chip-meta-mini {
+        background: rgba(222, 228, 234, 0.95) !important;
+        color: #13202d !important;
+        border-color: rgba(19, 32, 45, 0.4);
+      }
+      .board-grid .unit-chip.team-grey .weapon-markers img:not([data-keep]),
+      .board-grid .unit-chip-mini.team-grey .weapon-markers img:not([data-keep]) {
+        filter: brightness(0) !important;
+      }
+      .board-grid .unit-chip.team-green > .unit-chip-meta,
+      .board-grid .unit-chip-mini.team-green .unit-chip-meta-mini {
+        background: rgba(28, 92, 56, 0.95) !important;
+        color: #eafbef !important;
+        border-color: rgba(200, 247, 212, 0.45);
+      }
+      .board-grid .unit-chip.team-red > .unit-chip-meta,
+      .board-grid .unit-chip-mini.team-red .unit-chip-meta-mini {
+        background: rgba(146, 36, 30, 0.95) !important;
+        color: #fff1ec !important;
+        border-color: rgba(255, 217, 207, 0.45);
+      }
+
+      /* Small tiles (phones): keep badges to the letter and health so neighbours don't
+         collide; loaded weapons still show on the unit card when tapped. */
+      .board-grid.board-compact .unit-chip > .unit-chip-meta .weapon-markers img:not([data-keep]) {
+        display: none !important;
+      }
+      .board-grid.board-compact .unit-chip > .unit-chip-meta {
+        white-space: nowrap;
+        letter-spacing: -0.01em;
+      }
+
       /* Stacked units: a small plain number beside each unit. */
       .board-grid .unit-chip-mini .unit-chip-meta-mini {
         right: -4px !important;
@@ -4852,7 +4886,7 @@
         position: absolute;
         right: 0;
         bottom: 0;
-        z-index: 3;
+        z-index: 40;
         padding: 0 3px;
         border-radius: 4px;
         background: rgba(7, 20, 34, 0.88);
@@ -5250,7 +5284,7 @@
 
       @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
         body[data-screen="game"] .app-shell {
-          padding-bottom: calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom));
+          padding-bottom: var(--dock-clearance, calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom)));
         }
 
         body[data-screen="game"] .unit-reference-panel {
@@ -8796,6 +8830,8 @@
         backdrop-filter: blur(6px);
       }
       .pm-zoom-controls button:disabled { opacity: 0.35; }
+      .pm-zoom-controls.compact { gap: 4px; }
+      .pm-zoom-controls.compact button { width: 28px; height: 28px; border-radius: 8px; font-size: 17px; opacity: 0.85; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
       .pm-zoom-controls button.hidden { display: none; }
 
       .pm-minimap {
@@ -8876,6 +8912,20 @@
       .pm-pb-steps em { font-style: normal; color: rgba(242, 198, 91, 0.7); }
       .pm-pb-hint { margin-top: 3px; font-size: 12px; line-height: 1.35; color: rgba(248, 243, 228, 0.82); }
       .pm-pb-wait { display: flex; gap: 4px; }
+      /* The match objective: one tappable line, the rules open under it. */
+      .pm-pb-goal {
+        display: flex; align-items: center; gap: 6px; width: 100%; margin: 5px 0 0; padding: 4px 8px;
+        border: 1px solid rgba(242, 198, 91, 0.35); border-radius: 8px; background: rgba(4, 12, 22, 0.35);
+        color: #f6e7bd; font-family: inherit; font-weight: 700; font-size: 11.5px; line-height: 1.25; text-align: left; cursor: pointer;
+        min-height: 0;
+      }
+      .pm-goal-mark { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #f2c65b; box-shadow: inset 0 0 0 2px rgba(4, 12, 22, 0.6), inset 0 0 0 4px #f2c65b; }
+      .pm-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .pm-goal-more { flex: none; color: rgba(242, 198, 91, 0.8); font-size: 10px; }
+      .pm-pb-goal-detail { margin-top: 4px; font-size: 11.5px; line-height: 1.35; color: rgba(248, 243, 228, 0.82); }
+      /* The goal lives in the banner, which always sits beside the board; the old panel
+         would otherwise cover the board on phones held sideways and on tablets. */
+      body[data-screen="game"] .hill-status-panel.visible { display: none; }
       .pm-pb-wait s { width: 6px; height: 6px; border-radius: 50%; background: #f2c65b; animation: pm-dot 1s infinite ease-in-out; text-decoration: none; }
       .pm-pb-wait s:nth-child(2) { animation-delay: 0.15s; }
       .pm-pb-wait s:nth-child(3) { animation-delay: 0.3s; }
@@ -9387,6 +9437,12 @@
           z-index: 4;
         }
         body[data-screen="game"] .pm-phase-banner.pm-banner-in { animation: none; }
+        /* The goal sits beside the hint, so the banner stays clear of the board. */
+        body[data-screen="game"] .pm-phase-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: end; }
+        body[data-screen="game"] .pm-phase-banner.hidden { display: none; }
+        body[data-screen="game"] .pm-pb-top, body[data-screen="game"] .pm-pb-goal-detail { grid-column: 1 / -1; }
+        body[data-screen="game"] .pm-pb-goal { width: auto; max-width: 270px; margin: 3px 0 0; padding: 3px 8px; }
+        body[data-screen="game"] .pm-phase-banner.theirs .pm-pb-goal { grid-column: 1 / -1; justify-self: start; }
         /* Zoomed in, the board scrolls inside its own frame. */
         body[data-screen="game"] .board-wrap.board-zoomed {
           width: 100%;
@@ -9406,6 +9462,22 @@
       @media (orientation: landscape) and (max-height: 500px) {
         body[data-screen="lobby"] .topbar { padding: 0; min-height: 0; margin: 0; }
       }
+
+      /* End Phase waiting for its second tap. */
+      body #end-turn-button.confirming, body[data-screen="game"] .actions-grid #end-turn-button.confirming { background: linear-gradient(180deg, #f08a4b, #c8551f) !important; color: #fff8ec !important; border-color: #f3b38a !important; animation: pm-confirm-pulse 0.9s ease-in-out infinite; white-space: nowrap; }
+      @keyframes pm-confirm-pulse { 50% { filter: brightness(1.15); } }
+      @media (prefers-reduced-motion: reduce) { body #end-turn-button.confirming { animation: none; } }
+
+      /* Tablets and desktops: leaving and ending the game sit behind More, as on phones,
+         instead of beside End Phase where a slip would cost the match. */
+      @media (min-width: 721px) and (min-height: 501px) {
+        body[data-screen="game"] .actions-grid #more-actions-button { display: block; }
+        body[data-screen="game"] .actions-grid:not(.show-more) #return-lobby-button,
+        body[data-screen="game"] .actions-grid:not(.show-more) #end-game-button { display: none; }
+      }
+
+      /* Zoomed in, the opened goal rules sit above the board rather than under it. */
+      body[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner { z-index: 20; }
       /* ================================================================
        * Lobby: illustrated mode and map cards in swipeable rows, pill
        * choices, a one-tap opponent picker, a seats drawer, a sticky start
@@ -17256,6 +17328,7 @@
 
         const iconSize = size === 'mini' ? 8 : 10;
         const wrap = document.createElement('span');
+        wrap.className = 'weapon-markers';
         wrap.style.display = 'inline-flex';
         wrap.style.alignItems = 'center';
         wrap.style.gap = size === 'mini' ? '1px' : '2px';
@@ -17270,6 +17343,7 @@
             img.style.height = `${iconSize}px`;
             img.style.objectFit = 'contain';
             img.style.display = 'block';
+            if (weapon.preserveColor) img.dataset.keep = 'true';
             if (forDarkBackground && !weapon.preserveColor) {
               img.style.filter = 'brightness(0) invert(1)';
             }
@@ -29053,10 +29127,18 @@
 
         cpuThinking = true;
         setReportMessage(`${getCpuThinkingLabel()} is thinking...`);
+        // "Quick computer turns" (on by default) trims the pause between its actions;
+        // its moves and shots still animate in full.
+        let quick = true;
+        try {
+          quick = premiumPrefs.quickCpu !== false; // read late: the preferences load after this file
+        } catch (error) {
+          quick = true;
+        }
         cpuTurnTimer = window.setTimeout(() => {
           cpuTurnTimer = null;
           runCpuTurn();
-        }, 500);
+        }, quick ? (currentGameState.phase === 'build' ? 120 : 200) : 500);
       }
 
       // Safety net: if a CPU seat is active but nothing is scheduled, waiting on the
@@ -30753,7 +30835,7 @@
           return;
         }
         focusedTile = { row, col };
-        stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
+        stackPickerSubtitle.textContent = `${formatBoardCoordinateLabel(row, col)}: pick a unit, or move them together.`;
         const stackActions = [];
         const pickerUnits = tileUnits.filter(
           (unit) => unit.type !== 'flag_bridge' || unit.owner !== localPlayerNumber || selectionModel.attackableTargetIds.has(unit.id),
@@ -32218,9 +32300,10 @@
           const height = window.innerHeight - (isWorldMap ? 34 : 12);
           available = Math.max(160, Math.min(width, Math.round(height * 1.2)));
         }
-        if (isWorldMap && !phone) {
-          // Desktop: the whole world fits the window (player bar on top, room beside it for the buttons).
-          available = Math.min(available, Math.max(320, window.innerHeight - 108));
+        if (!phone) {
+          // Tablets and desktops: the whole board fits the window under the player cards
+          // and turn banner, so no row hides below the fold (zoom in for bigger tiles).
+          available = Math.min(available, Math.max(320, window.innerHeight - (isWorldMap ? 108 : 112)));
         }
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
@@ -32375,7 +32458,56 @@
       if (unitSheetActionBar && 'ResizeObserver' in window) {
         new ResizeObserver(() => {
           document.body.style.setProperty('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
+          syncBoardDockClearance();
         }).observe(unitSheetActionBar);
+        const sheetElement = document.getElementById('unit-sheet');
+        if (sheetElement) new ResizeObserver(() => syncBoardDockClearance()).observe(sheetElement);
+      }
+
+      /**
+       * Phones held upright: the unit card, command console and buttons are docked over
+       * the bottom of the screen. Reserve exactly that much room under the board, so the
+       * page can always scroll the board's bottom rows clear of the dock.
+       */
+      function getBoardDockTop() {
+        const tops = [unitSheetActionBar, document.getElementById('unit-sheet')]
+          .filter((element) => element && element.getClientRects().length > 0 && getComputedStyle(element).position === 'fixed')
+          // An expanded sheet is a temporary overlay; count only its folded height.
+          .map((element) => (element.id === 'unit-sheet' && unitSheetExpanded
+            ? unitSheetActionBar.getBoundingClientRect().top - 72
+            : element.getBoundingClientRect().top));
+        return tops.length ? Math.min(...tops) : window.innerHeight;
+      }
+
+      function syncBoardDockClearance() {
+        if (document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) {
+          document.body.style.removeProperty('--dock-clearance');
+          return;
+        }
+        // Room for the dock plus a little more, so a bottom-row unit's squares also clear it.
+        const clearance = Math.max(0, Math.round(window.innerHeight - getBoardDockTop() + Math.max(40, currentBoardTileSize * 1.7)));
+        document.body.style.setProperty('--dock-clearance', `${clearance}px`);
+      }
+
+      /** Scroll the page so a tile (and a row of room around it) sits clear of the dock. */
+      let lastRevealedSelection = null;
+      function revealSelectedUnitAboveDock(state) {
+        if (!state || document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) return;
+        const unitId = selectedUnitId;
+        if (!unitId || unitId === lastRevealedSelection) {
+          if (!unitId) lastRevealedSelection = null;
+          return;
+        }
+        lastRevealedSelection = unitId;
+        const unit = state.units?.find((entry) => entry.id === unitId);
+        if (!unit) return;
+        const tile = boardGrid.querySelector(`.tile[data-tile-row="${unit.row}"][data-tile-col="${unit.col}"]`);
+        if (!tile) return;
+        const rect = tile.getBoundingClientRect();
+        const dockTop = getBoardDockTop();
+        const room = rect.height * 1.6;
+        const overflow = rect.bottom + room - dockTop;
+        if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: 'smooth' });
       }
       /* ================================================================
        * Command console: every special order for the selected unit in one
@@ -32739,13 +32871,47 @@
               : { left: centre + offset, top: centre, z: 1 + index });
           });
         }
-        const step = others.length > 1 ? Math.max(2, Math.round(free / (others.length - 1))) : 0;
-        others.forEach((unit, index) => {
-          const diagonal = ships.length ? centre : index * step;
-          slots.set(unit.id, ships.length
-            ? { left: diagonal + Math.round(tileSize * 0.2) + index * 4, top: diagonal - Math.round(tileSize * 0.12) + index * 4, z: 10 + index, small: true }
-            : { left: index * step, top: index * step, z: 1 + index });
-        });
+        // Everything else (aircraft above all) flies in formation so each one shows:
+        // a pair in echelon, three in a V, four in a diamond, more in a grid. Over
+        // ships they fly as a smaller formation across the top of the tile.
+        const area = Math.max(1, tileSize - 2);
+        const place = (unit, cx, cy, scale, z) => {
+          slots.set(unit.id, {
+            left: Math.round(cx * area - buttonSize / 2),
+            top: Math.round(cy * area - buttonSize / 2),
+            z,
+            scale,
+          });
+        };
+        if (ships.length) {
+          const n = others.length;
+          const scale = n <= 2 ? 0.52 : 0.42;
+          others.forEach((unit, index) => {
+            const cx = n === 1 ? 0.7 : 0.22 + (0.56 * index) / (n - 1);
+            const cy = n === 1 ? 0.26 : (index % 2 ? 0.32 : 0.2);
+            place(unit, cx, cy, scale, 20 + index);
+          });
+        } else {
+          const formations = {
+            1: { scale: 1, at: [[0.5, 0.5]] },
+            2: { scale: 0.62, at: [[0.28, 0.44], [0.72, 0.32]] },
+            3: { scale: 0.54, at: [[0.5, 0.24], [0.22, 0.6], [0.78, 0.54]] },
+            4: { scale: 0.46, at: [[0.5, 0.2], [0.2, 0.46], [0.8, 0.42], [0.42, 0.72]] },
+          };
+          const formation = formations[others.length];
+          others.forEach((unit, index) => {
+            if (formation) {
+              const [cx, cy] = formation.at[index];
+              place(unit, cx, cy, formation.scale, 1 + index);
+              return;
+            }
+            const cols = 3;
+            const rows = Math.ceil(others.length / cols);
+            const col = index % cols;
+            const row = Math.floor(index / cols);
+            place(unit, 0.2 + col * 0.3, rows === 1 ? 0.5 : 0.22 + (row * 0.56) / (rows - 1), 0.4, 1 + index);
+          });
+        }
         return slots;
       }
 
@@ -33463,7 +33629,7 @@
                   unitButton.style.left = `${slot.left}px`;
                   unitButton.style.top = `${slot.top}px`;
                   unitButton.style.zIndex = String(slot.z);
-                  if (slot.small) unitButton.style.transform = 'scale(0.78)';
+                  if (slot.scale && slot.scale !== 1) unitButton.style.transform = `scale(${slot.scale})`;
                   unitButton.classList.add('stack-overlap');
                 }
                 unitsContainer.append(unitButton);
@@ -34191,12 +34357,8 @@
           const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
-          hillStatusTitle.textContent = `The Gauntlet - Round ${state.gauntletRound || 1} of 10`;
+          hillStatusTitle.textContent = `The Gauntlet · Round ${state.gauntletRound || 1} of 10 · ${remainingEnemies} enem${remainingEnemies === 1 ? 'y' : 'ies'} left`;
           hillStatusLabel.textContent = `${format} ${difficulty}: ${remainingEnemies} enemy unit${remainingEnemies === 1 ? '' : 's'} remaining. Destroy every wave while keeping at least one allied combat unit alive.`;
-          if (gauntletEnemyCounter) {
-            gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
-            gauntletEnemyCounter.classList.remove('hidden');
-          }
         } else if (state.objectiveMode === 'harbor_town') {
           const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
           const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
@@ -34213,14 +34375,10 @@
             : 0;
           hillStatusPanel.classList.add('visible');
           hillStatusPanel.setAttribute('aria-hidden', 'false');
-          hillStatusTitle.textContent = `Harbor Town - ${harborRoundLabel}`;
+          hillStatusTitle.textContent = `Harbor Town · ${harborRoundLabel}${state.harborTownCaptured ? ` · ${remainingEnemies} enem${remainingEnemies === 1 ? 'y' : 'ies'} left` : ''}`;
           hillStatusLabel.textContent = state.harborTownCaptured
             ? `${format}: ${remainingEnemies} mobile enemy unit${remainingEnemies === 1 ? '' : 's'} on the map. Next wave after everyone completes 5 turns (${lowestCompletedTurns}/5).`
             : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive 6 Harbor Town rounds. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;
-          if (gauntletEnemyCounter) {
-            gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
-            gauntletEnemyCounter.classList.remove('hidden');
-          }
         } else if (isZombieMode(state) && getZombiePlayersFromState(state).length > 0) {
           const zombiePlayers = getZombiePlayersFromState(state);
           hillStatusPanel.classList.add('visible');
@@ -34260,13 +34418,17 @@
             : '';
           hillStatusLabel.textContent += ` Or hold all ${territories.length} territories.${leaderLine}`;
         }
-        if (!isGauntletMode(state) && gauntletEnemyCounter) {
+        // The enemy count now lives in the banner's goal line.
+        if (gauntletEnemyCounter) {
           gauntletEnemyCounter.classList.add('hidden');
           gauntletEnemyCounter.textContent = '';
         }
 
         endTurnButton.disabled = !interactionEnabled;
-        endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+        if (!isEndPhaseConfirming() || state.phase !== 'action') {
+          endTurnButton.classList.remove('confirming');
+          endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+        }
         const canUseAutoAttack =
           interactionEnabled &&
           state.phase === 'action' &&
@@ -34743,7 +34905,31 @@
         loadOpenRooms();
       });
 
+      // Ending the action phase with units still ready takes a second tap, so a stray
+      // tap on the big button never throws away a turn.
+      var endPhaseConfirmUntil = 0;
+      var endPhaseConfirmTimer = null;
+      function isEndPhaseConfirming() {
+        return Date.now() < endPhaseConfirmUntil;
+      }
+      function resetEndPhaseConfirm() {
+        endPhaseConfirmUntil = 0;
+        window.clearTimeout(endPhaseConfirmTimer);
+        endTurnButton.classList.remove('confirming');
+        if (currentGameState) endTurnButton.textContent = currentGameState.phase === 'build' ? 'End Turn' : 'End Phase';
+      }
       endTurnButton.addEventListener('click', () => {
+        const state = currentGameState;
+        const ready = state && state.phase === 'action' && canInteract(state) ? getReadyUnits(state).length : 0;
+        if (ready > 0 && !isEndPhaseConfirming()) {
+          endPhaseConfirmUntil = Date.now() + 3500;
+          endTurnButton.classList.add('confirming');
+          endTurnButton.textContent = `Tap again · ${ready} still ready`;
+          window.clearTimeout(endPhaseConfirmTimer);
+          endPhaseConfirmTimer = window.setTimeout(resetEndPhaseConfirm, 3500);
+          return;
+        }
+        resetEndPhaseConfirm();
         endTurn();
       });
 
@@ -35123,6 +35309,7 @@
         briefing: true,
         tips: true,
         cameraFollow: true,
+        quickCpu: true,
         attackArrows: true,
         theme: 'classic',
         flag: 'anchor',
@@ -35674,11 +35861,17 @@
         zoomControls.classList.toggle('visible', inGame);
         if (!inGame || !boardWrapForCamera) return;
         const area = getVisibleBoardArea();
-        zoomControls.style.top = `${Math.min(area.top + 8, window.innerHeight - 140)}px`;
-        zoomControls.style.left = `${area.right - 46}px`;
+        // Phones: small buttons tucked into the board's corner, covering as little as possible.
+        const compact = isPhoneLayout();
+        const inset = compact ? 3 : 8;
+        const size = compact ? 28 : 36;
+        zoomControls.classList.toggle('compact', compact);
+        zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
+        zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
         const max = getMaxBoardZoomLevel();
         zoomControls.querySelector('[data-zoom="in"]').disabled = boardZoomLevel >= max - 0.01;
-        zoomControls.querySelector('[data-zoom="out"]').disabled = boardZoomLevel <= 1;
+        // Zoomed all the way out there is nothing to zoom out of: show just "+".
+        zoomControls.querySelector('[data-zoom="out"]').classList.toggle('hidden', boardZoomLevel <= 1);
         zoomControls.querySelector('[data-zoom="fit"]').classList.toggle('hidden', boardZoomLevel <= 1);
       }
 
@@ -35999,13 +36192,59 @@
         return 'Spend your bank at the shipyard, then End Turn.';
       }
 
+      /**
+       * The match objective as one short line for the banner, plus the full rules for
+       * when it is tapped. Reads the objective panel's text (renderGame fills it in for
+       * every scored mode) and covers the modes that have no panel.
+       */
+      let phaseGoalOpen = false;
+      function getObjectiveGoal(state) {
+        if (hillStatusPanel.classList.contains('visible')) {
+          return { title: hillStatusTitle.textContent.trim(), detail: hillStatusLabel.textContent.trim() };
+        }
+        const viewer = getViewerSeat?.(state) || state.activePlayer;
+        if (state.objectiveMode === 'capture_flag') {
+          return { title: 'Capture the Flag', detail: 'Steal the enemy flag and bring it back to your own shipyard to win.' };
+        }
+        if (!state.objectiveMode || state.objectiveMode === 'carrier_elimination') {
+          const carriers = (state.units || []).filter((unit) => unit.type === 'carrier' && unit.hp > 0 &&
+            isHumanPlayerOwner(unit.owner) && !areOwnersAllied(state, unit.owner, viewer)).length;
+          return {
+            title: `Sink the carriers · ${carriers} enemy carrier${carriers === 1 ? '' : 's'} left`,
+            detail: 'Sink every enemy aircraft carrier to win. Their other ships can keep fighting, but a fleet without a carrier is beaten.',
+          };
+        }
+        return null;
+      }
+
+      phaseBanner.addEventListener('click', (event) => {
+        const goal = event.target instanceof Element ? event.target.closest('.pm-pb-goal') : null;
+        if (!goal) return;
+        phaseGoalOpen = !phaseGoalOpen;
+        phaseBannerKey = '';
+        if (currentGameState) {
+          renderPhaseBanner(currentGameState);
+          positionPhaseBannerInRail();
+        }
+      });
+
+      function renderPhaseGoal(state) {
+        const goal = getObjectiveGoal(state);
+        if (!goal || !goal.title) return '';
+        return `<button type="button" class="pm-pb-goal" aria-expanded="${phaseGoalOpen}" title="${escapeHtml(goal.detail || '')}">` +
+          `<span class="pm-goal-mark" aria-hidden="true"></span><span class="pm-goal-text">${escapeHtml(goal.title)}</span>` +
+          `<span class="pm-goal-more" aria-hidden="true">${phaseGoalOpen ? '▴' : '▾'}</span></button>` +
+          (phaseGoalOpen && goal.detail ? `<div class="pm-pb-goal-detail">${escapeHtml(goal.detail)}</div>` : '');
+      }
+
       function renderPhaseBanner(state) {
         const show = Boolean(state) && document.body.dataset.screen === 'game' && !state.winner;
         phaseBanner.classList.toggle('hidden', !show);
         if (!show) return;
         const mine = canInteract(state);
         const actor = getSeatName(state.activePlayer);
-        const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}`;
+        const goalHtml = renderPhaseGoal(state);
+        const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}|${goalHtml}`;
         if (key === phaseBannerKey) return;
         const phaseChanged = phaseBannerKey.split('|').slice(0, 3).join('|') !== key.split('|').slice(0, 3).join('|');
         phaseBannerKey = key;
@@ -36019,15 +36258,26 @@
                 <b class="${state.phase === 'action' ? 'on' : 'done'}"><span class="n">1 </span>Action</b><em>›</em><b class="${state.phase === 'build' ? 'on' : ''}"><span class="n">2 </span>Build</b>
               </span>
             </div>
-            <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>`
+            <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>${goalHtml}`
           : `<div class="pm-pb-top">
               <span class="pm-pb-who"><i></i>${escapeHtml(actor)} is ${state.phase === 'build' ? 'building' : 'moving'}</span>
               <span class="pm-pb-wait"><s></s><s></s><s></s></span>
-            </div>`;
+            </div>${goalHtml}`;
         if (phaseChanged) pulseElement(phaseBanner, 'pm-banner-in', 700);
       }
 
       function positionPhaseBannerInRail() {
+        // Tablets and desktops: the banner floats over the top of the board area; push
+        // the board down by however much the banner reaches past the player cards.
+        if (!isPhoneLayout() && document.body.dataset.screen === 'game') {
+          const current = parseFloat(boardGrid.style.marginTop) || 0;
+          const visible = !phaseBanner.classList.contains('hidden');
+          const overlap = visible ? phaseBanner.getBoundingClientRect().bottom + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
+          const push = Math.max(0, Math.round(overlap));
+          if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
+        } else if (boardGrid.style.marginTop) {
+          boardGrid.style.marginTop = '';
+        }
         if (!isPhoneLandscape() || !bankRowElement) {
           phaseBanner.style.top = '';
           return;
@@ -36039,6 +36289,14 @@
       onPremiumRender((state) => {
         renderPhaseBanner(state);
         positionPhaseBannerInRail();
+        window.requestAnimationFrame(() => {
+          syncBoardDockClearance();
+          // Wait for the unit card to settle at its new height before scrolling.
+          window.setTimeout(() => {
+            syncBoardDockClearance();
+            revealSelectedUnitAboveDock(currentGameState);
+          }, 220);
+        });
       });
       window.addEventListener('resize', positionPhaseBannerInRail);
 
@@ -36645,6 +36903,7 @@
         ['autoAdvance', 'Auto-advance', 'Move on when nothing can act or there is nothing to spend.'],
         ['tips', 'First-time tips', 'Short hints the first time something comes up.'],
         ['cameraFollow', 'Follow the action', 'The board scrolls to show enemy moves and attacks.'],
+        ['quickCpu', 'Quick computer turns', 'Shorter pauses between the computer\'s moves. Its moves and attacks still play out.'],
         ['attackArrows', 'Attack arrows', 'Draw an arrow from attacker to target.'],
       ];
       const prefsPanel = document.createElement('div');

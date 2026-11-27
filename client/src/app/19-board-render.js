@@ -39,13 +39,47 @@ function getStackSlots(units, tileSize, buttonSize) {
         : { left: centre + offset, top: centre, z: 1 + index });
     });
   }
-  const step = others.length > 1 ? Math.max(2, Math.round(free / (others.length - 1))) : 0;
-  others.forEach((unit, index) => {
-    const diagonal = ships.length ? centre : index * step;
-    slots.set(unit.id, ships.length
-      ? { left: diagonal + Math.round(tileSize * 0.2) + index * 4, top: diagonal - Math.round(tileSize * 0.12) + index * 4, z: 10 + index, small: true }
-      : { left: index * step, top: index * step, z: 1 + index });
-  });
+  // Everything else (aircraft above all) flies in formation so each one shows:
+  // a pair in echelon, three in a V, four in a diamond, more in a grid. Over
+  // ships they fly as a smaller formation across the top of the tile.
+  const area = Math.max(1, tileSize - 2);
+  const place = (unit, cx, cy, scale, z) => {
+    slots.set(unit.id, {
+      left: Math.round(cx * area - buttonSize / 2),
+      top: Math.round(cy * area - buttonSize / 2),
+      z,
+      scale,
+    });
+  };
+  if (ships.length) {
+    const n = others.length;
+    const scale = n <= 2 ? 0.52 : 0.42;
+    others.forEach((unit, index) => {
+      const cx = n === 1 ? 0.7 : 0.22 + (0.56 * index) / (n - 1);
+      const cy = n === 1 ? 0.26 : (index % 2 ? 0.32 : 0.2);
+      place(unit, cx, cy, scale, 20 + index);
+    });
+  } else {
+    const formations = {
+      1: { scale: 1, at: [[0.5, 0.5]] },
+      2: { scale: 0.62, at: [[0.28, 0.44], [0.72, 0.32]] },
+      3: { scale: 0.54, at: [[0.5, 0.24], [0.22, 0.6], [0.78, 0.54]] },
+      4: { scale: 0.46, at: [[0.5, 0.2], [0.2, 0.46], [0.8, 0.42], [0.42, 0.72]] },
+    };
+    const formation = formations[others.length];
+    others.forEach((unit, index) => {
+      if (formation) {
+        const [cx, cy] = formation.at[index];
+        place(unit, cx, cy, formation.scale, 1 + index);
+        return;
+      }
+      const cols = 3;
+      const rows = Math.ceil(others.length / cols);
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      place(unit, 0.2 + col * 0.3, rows === 1 ? 0.5 : 0.22 + (row * 0.56) / (rows - 1), 0.4, 1 + index);
+    });
+  }
   return slots;
 }
 
@@ -763,7 +797,7 @@ function renderBoard(state) {
             unitButton.style.left = `${slot.left}px`;
             unitButton.style.top = `${slot.top}px`;
             unitButton.style.zIndex = String(slot.z);
-            if (slot.small) unitButton.style.transform = 'scale(0.78)';
+            if (slot.scale && slot.scale !== 1) unitButton.style.transform = `scale(${slot.scale})`;
             unitButton.classList.add('stack-overlap');
           }
           unitsContainer.append(unitButton);

@@ -29,13 +29,59 @@ function getPhaseHint(state) {
   return 'Spend your bank at the shipyard, then End Turn.';
 }
 
+/**
+ * The match objective as one short line for the banner, plus the full rules for
+ * when it is tapped. Reads the objective panel's text (renderGame fills it in for
+ * every scored mode) and covers the modes that have no panel.
+ */
+let phaseGoalOpen = false;
+function getObjectiveGoal(state) {
+  if (hillStatusPanel.classList.contains('visible')) {
+    return { title: hillStatusTitle.textContent.trim(), detail: hillStatusLabel.textContent.trim() };
+  }
+  const viewer = getViewerSeat?.(state) || state.activePlayer;
+  if (state.objectiveMode === 'capture_flag') {
+    return { title: 'Capture the Flag', detail: 'Steal the enemy flag and bring it back to your own shipyard to win.' };
+  }
+  if (!state.objectiveMode || state.objectiveMode === 'carrier_elimination') {
+    const carriers = (state.units || []).filter((unit) => unit.type === 'carrier' && unit.hp > 0 &&
+      isHumanPlayerOwner(unit.owner) && !areOwnersAllied(state, unit.owner, viewer)).length;
+    return {
+      title: `Sink the carriers · ${carriers} enemy carrier${carriers === 1 ? '' : 's'} left`,
+      detail: 'Sink every enemy aircraft carrier to win. Their other ships can keep fighting, but a fleet without a carrier is beaten.',
+    };
+  }
+  return null;
+}
+
+phaseBanner.addEventListener('click', (event) => {
+  const goal = event.target instanceof Element ? event.target.closest('.pm-pb-goal') : null;
+  if (!goal) return;
+  phaseGoalOpen = !phaseGoalOpen;
+  phaseBannerKey = '';
+  if (currentGameState) {
+    renderPhaseBanner(currentGameState);
+    positionPhaseBannerInRail();
+  }
+});
+
+function renderPhaseGoal(state) {
+  const goal = getObjectiveGoal(state);
+  if (!goal || !goal.title) return '';
+  return `<button type="button" class="pm-pb-goal" aria-expanded="${phaseGoalOpen}" title="${escapeHtml(goal.detail || '')}">` +
+    `<span class="pm-goal-mark" aria-hidden="true"></span><span class="pm-goal-text">${escapeHtml(goal.title)}</span>` +
+    `<span class="pm-goal-more" aria-hidden="true">${phaseGoalOpen ? '▴' : '▾'}</span></button>` +
+    (phaseGoalOpen && goal.detail ? `<div class="pm-pb-goal-detail">${escapeHtml(goal.detail)}</div>` : '');
+}
+
 function renderPhaseBanner(state) {
   const show = Boolean(state) && document.body.dataset.screen === 'game' && !state.winner;
   phaseBanner.classList.toggle('hidden', !show);
   if (!show) return;
   const mine = canInteract(state);
   const actor = getSeatName(state.activePlayer);
-  const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}`;
+  const goalHtml = renderPhaseGoal(state);
+  const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}|${goalHtml}`;
   if (key === phaseBannerKey) return;
   const phaseChanged = phaseBannerKey.split('|').slice(0, 3).join('|') !== key.split('|').slice(0, 3).join('|');
   phaseBannerKey = key;
@@ -49,15 +95,26 @@ function renderPhaseBanner(state) {
           <b class="${state.phase === 'action' ? 'on' : 'done'}"><span class="n">1 </span>Action</b><em>›</em><b class="${state.phase === 'build' ? 'on' : ''}"><span class="n">2 </span>Build</b>
         </span>
       </div>
-      <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>`
+      <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>${goalHtml}`
     : `<div class="pm-pb-top">
         <span class="pm-pb-who"><i></i>${escapeHtml(actor)} is ${state.phase === 'build' ? 'building' : 'moving'}</span>
         <span class="pm-pb-wait"><s></s><s></s><s></s></span>
-      </div>`;
+      </div>${goalHtml}`;
   if (phaseChanged) pulseElement(phaseBanner, 'pm-banner-in', 700);
 }
 
 function positionPhaseBannerInRail() {
+  // Tablets and desktops: the banner floats over the top of the board area; push
+  // the board down by however much the banner reaches past the player cards.
+  if (!isPhoneLayout() && document.body.dataset.screen === 'game') {
+    const current = parseFloat(boardGrid.style.marginTop) || 0;
+    const visible = !phaseBanner.classList.contains('hidden');
+    const overlap = visible ? phaseBanner.getBoundingClientRect().bottom + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
+    const push = Math.max(0, Math.round(overlap));
+    if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
+  } else if (boardGrid.style.marginTop) {
+    boardGrid.style.marginTop = '';
+  }
   if (!isPhoneLandscape() || !bankRowElement) {
     phaseBanner.style.top = '';
     return;
@@ -69,6 +126,14 @@ function positionPhaseBannerInRail() {
 onPremiumRender((state) => {
   renderPhaseBanner(state);
   positionPhaseBannerInRail();
+  window.requestAnimationFrame(() => {
+    syncBoardDockClearance();
+    // Wait for the unit card to settle at its new height before scrolling.
+    window.setTimeout(() => {
+      syncBoardDockClearance();
+      revealSelectedUnitAboveDock(currentGameState);
+    }, 220);
+  });
 });
 window.addEventListener('resize', positionPhaseBannerInRail);
 

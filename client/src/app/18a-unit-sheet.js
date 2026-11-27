@@ -131,5 +131,54 @@ const unitSheetActionBar = document.querySelector('.actions-grid');
 if (unitSheetActionBar && 'ResizeObserver' in window) {
   new ResizeObserver(() => {
     document.body.style.setProperty('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
+    syncBoardDockClearance();
   }).observe(unitSheetActionBar);
+  const sheetElement = document.getElementById('unit-sheet');
+  if (sheetElement) new ResizeObserver(() => syncBoardDockClearance()).observe(sheetElement);
+}
+
+/**
+ * Phones held upright: the unit card, command console and buttons are docked over
+ * the bottom of the screen. Reserve exactly that much room under the board, so the
+ * page can always scroll the board's bottom rows clear of the dock.
+ */
+function getBoardDockTop() {
+  const tops = [unitSheetActionBar, document.getElementById('unit-sheet')]
+    .filter((element) => element && element.getClientRects().length > 0 && getComputedStyle(element).position === 'fixed')
+    // An expanded sheet is a temporary overlay; count only its folded height.
+    .map((element) => (element.id === 'unit-sheet' && unitSheetExpanded
+      ? unitSheetActionBar.getBoundingClientRect().top - 72
+      : element.getBoundingClientRect().top));
+  return tops.length ? Math.min(...tops) : window.innerHeight;
+}
+
+function syncBoardDockClearance() {
+  if (document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) {
+    document.body.style.removeProperty('--dock-clearance');
+    return;
+  }
+  // Room for the dock plus a little more, so a bottom-row unit's squares also clear it.
+  const clearance = Math.max(0, Math.round(window.innerHeight - getBoardDockTop() + Math.max(40, currentBoardTileSize * 1.7)));
+  document.body.style.setProperty('--dock-clearance', `${clearance}px`);
+}
+
+/** Scroll the page so a tile (and a row of room around it) sits clear of the dock. */
+let lastRevealedSelection = null;
+function revealSelectedUnitAboveDock(state) {
+  if (!state || document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) return;
+  const unitId = selectedUnitId;
+  if (!unitId || unitId === lastRevealedSelection) {
+    if (!unitId) lastRevealedSelection = null;
+    return;
+  }
+  lastRevealedSelection = unitId;
+  const unit = state.units?.find((entry) => entry.id === unitId);
+  if (!unit) return;
+  const tile = boardGrid.querySelector(`.tile[data-tile-row="${unit.row}"][data-tile-col="${unit.col}"]`);
+  if (!tile) return;
+  const rect = tile.getBoundingClientRect();
+  const dockTop = getBoardDockTop();
+  const room = rect.height * 1.6;
+  const overflow = rect.bottom + room - dockTop;
+  if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: 'smooth' });
 }

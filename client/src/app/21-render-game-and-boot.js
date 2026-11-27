@@ -49,12 +49,8 @@ function renderGame(state) {
     const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
-    hillStatusTitle.textContent = `The Gauntlet - Round ${state.gauntletRound || 1} of 10`;
+    hillStatusTitle.textContent = `The Gauntlet · Round ${state.gauntletRound || 1} of 10 · ${remainingEnemies} enem${remainingEnemies === 1 ? 'y' : 'ies'} left`;
     hillStatusLabel.textContent = `${format} ${difficulty}: ${remainingEnemies} enemy unit${remainingEnemies === 1 ? '' : 's'} remaining. Destroy every wave while keeping at least one allied combat unit alive.`;
-    if (gauntletEnemyCounter) {
-      gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
-      gauntletEnemyCounter.classList.remove('hidden');
-    }
   } else if (state.objectiveMode === 'harbor_town') {
     const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
     const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
@@ -71,14 +67,10 @@ function renderGame(state) {
       : 0;
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
-    hillStatusTitle.textContent = `Harbor Town - ${harborRoundLabel}`;
+    hillStatusTitle.textContent = `Harbor Town · ${harborRoundLabel}${state.harborTownCaptured ? ` · ${remainingEnemies} enem${remainingEnemies === 1 ? 'y' : 'ies'} left` : ''}`;
     hillStatusLabel.textContent = state.harborTownCaptured
       ? `${format}: ${remainingEnemies} mobile enemy unit${remainingEnemies === 1 ? '' : 's'} on the map. Next wave after everyone completes 5 turns (${lowestCompletedTurns}/5).`
       : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive 6 Harbor Town rounds. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;
-    if (gauntletEnemyCounter) {
-      gauntletEnemyCounter.textContent = `Enemies: ${remainingEnemies}`;
-      gauntletEnemyCounter.classList.remove('hidden');
-    }
   } else if (isZombieMode(state) && getZombiePlayersFromState(state).length > 0) {
     const zombiePlayers = getZombiePlayersFromState(state);
     hillStatusPanel.classList.add('visible');
@@ -118,13 +110,17 @@ function renderGame(state) {
       : '';
     hillStatusLabel.textContent += ` Or hold all ${territories.length} territories.${leaderLine}`;
   }
-  if (!isGauntletMode(state) && gauntletEnemyCounter) {
+  // The enemy count now lives in the banner's goal line.
+  if (gauntletEnemyCounter) {
     gauntletEnemyCounter.classList.add('hidden');
     gauntletEnemyCounter.textContent = '';
   }
 
   endTurnButton.disabled = !interactionEnabled;
-  endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+  if (!isEndPhaseConfirming() || state.phase !== 'action') {
+    endTurnButton.classList.remove('confirming');
+    endTurnButton.textContent = state.phase === 'build' ? 'End Turn' : 'End Phase';
+  }
   const canUseAutoAttack =
     interactionEnabled &&
     state.phase === 'action' &&
@@ -601,7 +597,31 @@ refreshRoomsButton.addEventListener('click', () => {
   loadOpenRooms();
 });
 
+// Ending the action phase with units still ready takes a second tap, so a stray
+// tap on the big button never throws away a turn.
+var endPhaseConfirmUntil = 0;
+var endPhaseConfirmTimer = null;
+function isEndPhaseConfirming() {
+  return Date.now() < endPhaseConfirmUntil;
+}
+function resetEndPhaseConfirm() {
+  endPhaseConfirmUntil = 0;
+  window.clearTimeout(endPhaseConfirmTimer);
+  endTurnButton.classList.remove('confirming');
+  if (currentGameState) endTurnButton.textContent = currentGameState.phase === 'build' ? 'End Turn' : 'End Phase';
+}
 endTurnButton.addEventListener('click', () => {
+  const state = currentGameState;
+  const ready = state && state.phase === 'action' && canInteract(state) ? getReadyUnits(state).length : 0;
+  if (ready > 0 && !isEndPhaseConfirming()) {
+    endPhaseConfirmUntil = Date.now() + 3500;
+    endTurnButton.classList.add('confirming');
+    endTurnButton.textContent = `Tap again · ${ready} still ready`;
+    window.clearTimeout(endPhaseConfirmTimer);
+    endPhaseConfirmTimer = window.setTimeout(resetEndPhaseConfirm, 3500);
+    return;
+  }
+  resetEndPhaseConfirm();
   endTurn();
 });
 

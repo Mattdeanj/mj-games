@@ -304,6 +304,8 @@
   backdrop-filter: blur(6px);
 }
 .pm-zoom-controls button:disabled { opacity: 0.35; }
+.pm-zoom-controls.compact { gap: 4px; }
+.pm-zoom-controls.compact button { width: 28px; height: 28px; border-radius: 8px; font-size: 17px; opacity: 0.85; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
 .pm-zoom-controls button.hidden { display: none; }
 
 .pm-minimap {
@@ -384,6 +386,20 @@ body.pm-dragging .board-grid { cursor: grabbing; }
 .pm-pb-steps em { font-style: normal; color: rgba(242, 198, 91, 0.7); }
 .pm-pb-hint { margin-top: 3px; font-size: 12px; line-height: 1.35; color: rgba(248, 243, 228, 0.82); }
 .pm-pb-wait { display: flex; gap: 4px; }
+/* The match objective: one tappable line, the rules open under it. */
+.pm-pb-goal {
+  display: flex; align-items: center; gap: 6px; width: 100%; margin: 5px 0 0; padding: 4px 8px;
+  border: 1px solid rgba(242, 198, 91, 0.35); border-radius: 8px; background: rgba(4, 12, 22, 0.35);
+  color: #f6e7bd; font-family: inherit; font-weight: 700; font-size: 11.5px; line-height: 1.25; text-align: left; cursor: pointer;
+  min-height: 0;
+}
+.pm-goal-mark { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #f2c65b; box-shadow: inset 0 0 0 2px rgba(4, 12, 22, 0.6), inset 0 0 0 4px #f2c65b; }
+.pm-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-goal-more { flex: none; color: rgba(242, 198, 91, 0.8); font-size: 10px; }
+.pm-pb-goal-detail { margin-top: 4px; font-size: 11.5px; line-height: 1.35; color: rgba(248, 243, 228, 0.82); }
+/* The goal lives in the banner, which always sits beside the board; the old panel
+   would otherwise cover the board on phones held sideways and on tablets. */
+body[data-screen="game"] .hill-status-panel.visible { display: none; }
 .pm-pb-wait s { width: 6px; height: 6px; border-radius: 50%; background: #f2c65b; animation: pm-dot 1s infinite ease-in-out; text-decoration: none; }
 .pm-pb-wait s:nth-child(2) { animation-delay: 0.15s; }
 .pm-pb-wait s:nth-child(3) { animation-delay: 0.3s; }
@@ -895,6 +911,12 @@ body:has(.modal-shell.visible) .pm-minimap { display: none !important; }
     z-index: 4;
   }
   body[data-screen="game"] .pm-phase-banner.pm-banner-in { animation: none; }
+  /* The goal sits beside the hint, so the banner stays clear of the board. */
+  body[data-screen="game"] .pm-phase-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: end; }
+  body[data-screen="game"] .pm-phase-banner.hidden { display: none; }
+  body[data-screen="game"] .pm-pb-top, body[data-screen="game"] .pm-pb-goal-detail { grid-column: 1 / -1; }
+  body[data-screen="game"] .pm-pb-goal { width: auto; max-width: 270px; margin: 3px 0 0; padding: 3px 8px; }
+  body[data-screen="game"] .pm-phase-banner.theirs .pm-pb-goal { grid-column: 1 / -1; justify-self: start; }
   /* Zoomed in, the board scrolls inside its own frame. */
   body[data-screen="game"] .board-wrap.board-zoomed {
     width: 100%;
@@ -914,3 +936,19 @@ body:has(.modal-shell.visible) .pm-minimap { display: none !important; }
 @media (orientation: landscape) and (max-height: 500px) {
   body[data-screen="lobby"] .topbar { padding: 0; min-height: 0; margin: 0; }
 }
+
+/* End Phase waiting for its second tap. */
+body #end-turn-button.confirming, body[data-screen="game"] .actions-grid #end-turn-button.confirming { background: linear-gradient(180deg, #f08a4b, #c8551f) !important; color: #fff8ec !important; border-color: #f3b38a !important; animation: pm-confirm-pulse 0.9s ease-in-out infinite; white-space: nowrap; }
+@keyframes pm-confirm-pulse { 50% { filter: brightness(1.15); } }
+@media (prefers-reduced-motion: reduce) { body #end-turn-button.confirming { animation: none; } }
+
+/* Tablets and desktops: leaving and ending the game sit behind More, as on phones,
+   instead of beside End Phase where a slip would cost the match. */
+@media (min-width: 721px) and (min-height: 501px) {
+  body[data-screen="game"] .actions-grid #more-actions-button { display: block; }
+  body[data-screen="game"] .actions-grid:not(.show-more) #return-lobby-button,
+  body[data-screen="game"] .actions-grid:not(.show-more) #end-game-button { display: none; }
+}
+
+/* Zoomed in, the opened goal rules sit above the board rather than under it. */
+body[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner { z-index: 20; }

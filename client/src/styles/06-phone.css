@@ -336,7 +336,7 @@
 
 @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   body[data-screen="game"] .app-shell {
-    padding-bottom: calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom));
+    padding-bottom: var(--dock-clearance, calc(var(--action-bar-height, 64px) + 96px + env(safe-area-inset-bottom)));
   }
 
   body[data-screen="game"] .unit-reference-panel {

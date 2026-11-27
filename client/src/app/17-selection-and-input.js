@@ -265,7 +265,7 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
     return;
   }
   focusedTile = { row, col };
-  stackPickerSubtitle.textContent = `Tile ${row},${col}: choose one unit from this group.`;
+  stackPickerSubtitle.textContent = `${formatBoardCoordinateLabel(row, col)}: pick a unit, or move them together.`;
   const stackActions = [];
   const pickerUnits = tileUnits.filter(
     (unit) => unit.type !== 'flag_bridge' || unit.owner !== localPlayerNumber || selectionModel.attackableTargetIds.has(unit.id),

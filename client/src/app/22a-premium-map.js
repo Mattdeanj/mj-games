@@ -281,11 +281,17 @@ function syncZoomControls() {
   zoomControls.classList.toggle('visible', inGame);
   if (!inGame || !boardWrapForCamera) return;
   const area = getVisibleBoardArea();
-  zoomControls.style.top = `${Math.min(area.top + 8, window.innerHeight - 140)}px`;
-  zoomControls.style.left = `${area.right - 46}px`;
+  // Phones: small buttons tucked into the board's corner, covering as little as possible.
+  const compact = isPhoneLayout();
+  const inset = compact ? 3 : 8;
+  const size = compact ? 28 : 36;
+  zoomControls.classList.toggle('compact', compact);
+  zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
+  zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
   const max = getMaxBoardZoomLevel();
   zoomControls.querySelector('[data-zoom="in"]').disabled = boardZoomLevel >= max - 0.01;
-  zoomControls.querySelector('[data-zoom="out"]').disabled = boardZoomLevel <= 1;
+  // Zoomed all the way out there is nothing to zoom out of: show just "+".
+  zoomControls.querySelector('[data-zoom="out"]').classList.toggle('hidden', boardZoomLevel <= 1);
   zoomControls.querySelector('[data-zoom="fit"]').classList.toggle('hidden', boardZoomLevel <= 1);
 }
 
