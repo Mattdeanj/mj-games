@@ -314,6 +314,8 @@ function serializeAutoAttackTargets() {
 
 function restoreAutoAttackTargets(savedTargets) {
   autoAttackTargetIdsByPlayer.clear();
+  return; // markers are no longer used; drop any saved ones
+  autoAttackTargetIdsByPlayer.clear();
   if (!savedTargets || typeof savedTargets !== 'object') {
     return;
   }
@@ -375,14 +377,8 @@ function toggleAutoAttackTarget(unit) {
     return false;
   }
 
-  const targetIds = pruneAutoAttackTargets(currentGameState, localPlayerNumber);
-  if (targetIds.has(unit.id)) {
-    targetIds.delete(unit.id);
-  } else {
-    targetIds.add(unit.id);
-  }
-  persistLocalGame();
-  return true;
+  // Target marking (the red crosshair) was removed; tapping an enemy no longer tags it.
+  return false;
 }
 
 function createTargetCrosshairIcon() {

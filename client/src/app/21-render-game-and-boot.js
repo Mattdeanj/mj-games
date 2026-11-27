@@ -128,12 +128,7 @@ function renderGame(state) {
     getAutoAttackers(state).length > 0;
   autoAttackButton.classList.toggle('hidden', !canUseAutoAttack);
   autoAttackButton.disabled = !canUseAutoAttack;
-  const hasSelectedMover = Boolean(
-    getSelectedUnit(state) ||
-    getSelectedConvoyUnits(state),
-  );
-  deselectUnitButton.classList.toggle('hidden', !hasSelectedMover);
-  deselectUnitButton.disabled = !interactionEnabled || !hasSelectedMover;
+  syncDeselectButton(state, interactionEnabled);
   if (canShowUndoMoveButton(state)) {
     undoMoveButton.classList.remove('hidden');
     undoMoveButton.disabled = !interactionEnabled;
@@ -226,13 +221,24 @@ undoMoveButton.addEventListener('click', () => {
   ensureSocket().emit('undo_last_move');
 });
 
+/** Deselect shows for your own selection, and for an enemy you tapped to look at
+ * (its card, its threat range or its attack card). */
+function syncDeselectButton(state = currentGameState, interactionEnabled = state ? canInteract(state) : false) {
+  if (!state) return;
+  const hasSelectedMover = Boolean(getSelectedUnit(state) || getSelectedConvoyUnits(state));
+  const hasViewedUnit = Boolean(threatPreviewUnitId || armedAttackTargetId || focusedTile || combatPreviewTargetId);
+  deselectUnitButton.classList.toggle('hidden', !hasSelectedMover && !hasViewedUnit);
+  deselectUnitButton.disabled = hasSelectedMover ? !interactionEnabled : !hasViewedUnit;
+}
+
 deselectUnitButton.addEventListener('click', () => {
-  if (!currentGameState || (!selectedUnitId && !selectedConvoyUnitIds?.length)) {
+  if (!currentGameState) {
     return;
   }
 
   clearSelectionState();
   closeStackPicker();
+  hideCombatPreview();
   renderGame(currentGameState);
 });
 

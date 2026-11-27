@@ -12028,6 +12028,8 @@
 
       function restoreAutoAttackTargets(savedTargets) {
         autoAttackTargetIdsByPlayer.clear();
+        return; // markers are no longer used; drop any saved ones
+        autoAttackTargetIdsByPlayer.clear();
         if (!savedTargets || typeof savedTargets !== 'object') {
           return;
         }
@@ -12089,14 +12091,8 @@
           return false;
         }
 
-        const targetIds = pruneAutoAttackTargets(currentGameState, localPlayerNumber);
-        if (targetIds.has(unit.id)) {
-          targetIds.delete(unit.id);
-        } else {
-          targetIds.add(unit.id);
-        }
-        persistLocalGame();
-        return true;
+        // Target marking (the red crosshair) was removed; tapping an enemy no longer tags it.
+        return false;
       }
 
       function createTargetCrosshairIcon() {
@@ -21105,6 +21101,7 @@
 
       function hideCombatPreview() {
         combatPreviewTargetId = null;
+        if (typeof syncDeselectButton === 'function') syncDeselectButton();
         combatPreviewCard.classList.add('hidden');
       }
 
@@ -21298,13 +21295,14 @@
             <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
             <button type="button" class="cp-fire">Fire${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
           </div>
-          <button type="button" class="cp-mark${isTargetMarked(target) ? ' marked' : ''}">${isTargetMarked(target) ? '⌖ Remove target marker' : '⌖ Mark as target for the Attack button'}</button>
+
           <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>` : ''}
         `;
         combatPreviewCard.classList.toggle('cp-armed', interactive);
         combatPreviewCard.classList.toggle('cp-has-volley', plan.candidates.length > 1);
         combatPreviewCard.classList.remove('hidden');
         combatPreviewTargetId = target.id;
+        syncDeselectButton();
         positionCombatPreview(target);
       }
 
@@ -21368,6 +21366,7 @@
         combatPreviewCard.classList.toggle('cp-has-volley', rammers.length > 1);
         combatPreviewCard.classList.remove('hidden');
         combatPreviewTargetId = target.id;
+        syncDeselectButton();
         positionCombatPreview(target);
       }
 
@@ -34617,12 +34616,7 @@
           getAutoAttackers(state).length > 0;
         autoAttackButton.classList.toggle('hidden', !canUseAutoAttack);
         autoAttackButton.disabled = !canUseAutoAttack;
-        const hasSelectedMover = Boolean(
-          getSelectedUnit(state) ||
-          getSelectedConvoyUnits(state),
-        );
-        deselectUnitButton.classList.toggle('hidden', !hasSelectedMover);
-        deselectUnitButton.disabled = !interactionEnabled || !hasSelectedMover;
+        syncDeselectButton(state, interactionEnabled);
         if (canShowUndoMoveButton(state)) {
           undoMoveButton.classList.remove('hidden');
           undoMoveButton.disabled = !interactionEnabled;
@@ -34715,13 +34709,24 @@
         ensureSocket().emit('undo_last_move');
       });
 
+      /** Deselect shows for your own selection, and for an enemy you tapped to look at
+       * (its card, its threat range or its attack card). */
+      function syncDeselectButton(state = currentGameState, interactionEnabled = state ? canInteract(state) : false) {
+        if (!state) return;
+        const hasSelectedMover = Boolean(getSelectedUnit(state) || getSelectedConvoyUnits(state));
+        const hasViewedUnit = Boolean(threatPreviewUnitId || armedAttackTargetId || focusedTile || combatPreviewTargetId);
+        deselectUnitButton.classList.toggle('hidden', !hasSelectedMover && !hasViewedUnit);
+        deselectUnitButton.disabled = hasSelectedMover ? !interactionEnabled : !hasViewedUnit;
+      }
+
       deselectUnitButton.addEventListener('click', () => {
-        if (!currentGameState || (!selectedUnitId && !selectedConvoyUnitIds?.length)) {
+        if (!currentGameState) {
           return;
         }
 
         clearSelectionState();
         closeStackPicker();
+        hideCombatPreview();
         renderGame(currentGameState);
       });
 

@@ -347,6 +347,7 @@ function isTargetMarked(target) {
 
 function hideCombatPreview() {
   combatPreviewTargetId = null;
+  if (typeof syncDeselectButton === 'function') syncDeselectButton();
   combatPreviewCard.classList.add('hidden');
 }
 
@@ -540,13 +541,14 @@ function showCombatPreview(target, options = {}) {
       <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
       <button type="button" class="cp-fire">Fire${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
     </div>
-    <button type="button" class="cp-mark${isTargetMarked(target) ? ' marked' : ''}">${isTargetMarked(target) ? '⌖ Remove target marker' : '⌖ Mark as target for the Attack button'}</button>
+
     <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>` : ''}
   `;
   combatPreviewCard.classList.toggle('cp-armed', interactive);
   combatPreviewCard.classList.toggle('cp-has-volley', plan.candidates.length > 1);
   combatPreviewCard.classList.remove('hidden');
   combatPreviewTargetId = target.id;
+  syncDeselectButton();
   positionCombatPreview(target);
 }
 
@@ -610,6 +612,7 @@ function showRamPreview(target, rammers, state) {
   combatPreviewCard.classList.toggle('cp-has-volley', rammers.length > 1);
   combatPreviewCard.classList.remove('hidden');
   combatPreviewTargetId = target.id;
+  syncDeselectButton();
   positionCombatPreview(target);
 }
 
