@@ -372,7 +372,7 @@ function createUnitFromRules(state, owner, type, row, col, hasActed) {
     attackedThisTurn: false,
     carryingFlagOwner: undefined,
     carryingSealTeamId: undefined,
-    torpedoLoaded: false,
+    torpedoLoaded: Boolean(rule.startsWithTorpedo), // submarines come with one torpedo
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,

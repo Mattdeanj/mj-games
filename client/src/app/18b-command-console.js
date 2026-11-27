@@ -257,7 +257,7 @@ function renderCommandConsole(unit, actionOptions, state) {
     }).join('');
     const spread = getRadarRangeSpread(unit, state);
     const batteryRange = spread.silent === spread.lit ? `${spread.other}` : `${spread.silent}–${spread.lit}`;
-    sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern <span class="cmd-h-range">Rng ${batteryRange}</span></h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
+    sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Railgun · fire pattern <span class="cmd-h-range">Rng ${batteryRange}</span></h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
   }
 
   CMD_GROUPS.forEach((group) => {

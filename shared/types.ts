@@ -181,7 +181,7 @@ export interface GameState {
   pendingBattleCryTileKeys?: string[];
   pendingFlareTileKeys?: string[];
   pendingProjectileAnimations?: Array<{
-    type: 'torpedo' | 'tomahawk' | 'bullets' | 'sm6' | 'agm';
+    type: 'torpedo' | 'tomahawk' | 'bullets' | 'sm6' | 'agm' | 'railgun';
     attackerRow: number;
     attackerCol: number;
     targetRow: number;
@@ -221,6 +221,7 @@ export interface UnitRule {
   stealthAdjacentOnly?: boolean;
   /** Starts with one set of flares loaded (F-22). */
   startsWithFlare?: boolean;
+  startsWithTorpedo?: boolean;
   /** Only fires back at aircraft (F-22). */
   counterattackAircraftOnly?: boolean;
   supportRangeExempt?: boolean;

@@ -343,7 +343,8 @@ function applyGameState(state, playerNames, options = {}) {
         entry.type === 'tomahawk' ||
         entry.type === 'bullets' ||
         entry.type === 'sm6' ||
-        entry.type === 'agm'
+        entry.type === 'agm' ||
+        entry.type === 'railgun'
       ))
       .map((entry) => ({ ...entry }))
     : [];

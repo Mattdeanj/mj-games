@@ -96,6 +96,24 @@ function getProjectileSvgDataUri(type) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(markup.trim())}`;
 }
 
+const RAILGUN_CHARGE_MS = 280;
+
+/** The railgun's ionised streak: a line from muzzle to impact that flares and fades. */
+function spawnRailgunStreak(fromLeft, fromTop, toLeft, toTop, delayMs, flightMs) {
+  if (!boardGrid) return;
+  const length = Math.hypot(toLeft - fromLeft, toTop - fromTop);
+  const streak = document.createElement('div');
+  streak.className = 'board-fx board-overlay fx-railgun-streak';
+  streak.style.left = `${fromLeft}px`;
+  streak.style.top = `${fromTop}px`;
+  streak.style.width = `${length}px`;
+  streak.style.transform = `rotate(${(Math.atan2(toTop - fromTop, toLeft - fromLeft) * 180) / Math.PI}deg)`;
+  streak.style.setProperty('--rail-flight', `${Math.max(80, flightMs)}ms`);
+  streak.style.animationDelay = `${Math.max(0, delayMs)}ms`;
+  boardGrid.append(streak);
+  window.setTimeout(() => streak.remove(), Math.max(0, delayMs) + flightMs + 900);
+}
+
 function createProjectileSprite(type, angleDegrees) {
   const sprite = document.createElement('div');
   sprite.className = `projectile-sprite projectile-sprite-${type}`;
@@ -118,6 +136,11 @@ function createProjectileSprite(type, angleDegrees) {
       icon.alt = 'AGM-65 missile';
     }
     sprite.append(icon);
+  } else if (type === 'railgun') {
+    // A white-hot slug with a short glowing tail; the long streak is drawn separately.
+    const slug = document.createElement('div');
+    slug.className = 'projectile-railgun-slug';
+    sprite.append(slug);
   } else if (type === 'bullets') {
     const burst = document.createElement('div');
     burst.className = 'projectile-bullet-burst';
@@ -212,8 +235,13 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
           ? Math.max(820, travelDistance * 300)
           : projectile.type === 'agm'
             ? Math.max(740, travelDistance * 270)
-            : Math.max(420, travelDistance * 180);
-    const delay = camLead + (projectile.type === 'bullets'
+            : projectile.type === 'railgun'
+              ? Math.max(130, travelDistance * 45)
+              : Math.max(420, travelDistance * 180);
+    // Railgun: a beat to charge the capacitors, then shots one after another.
+    const delay = camLead + (projectile.type === 'railgun'
+      ? RAILGUN_CHARGE_MS + sequenceIndex * 150
+      : projectile.type === 'bullets'
       ? sequenceIndex * 75
       : projectile.type === 'sm6' && cinematic
         ? sequenceIndex * 130
@@ -268,7 +296,12 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     }
 
     // Launch flash at the shooter, impact flash or splash where the shot lands.
-    const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : 'fx-muzzle';
+    const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : projectile.type === 'railgun' ? 'fx-railgun-muzzle' : 'fx-muzzle';
+    if (projectile.type === 'railgun') {
+      if (sequenceIndex === 0) spawnBoardFx('fx-railgun-charge', startCenter.left, startCenter.top, Math.max(0, delay - RAILGUN_CHARGE_MS), angleDegrees, RAILGUN_CHARGE_MS + 200);
+      spawnRailgunStreak(startLeft, startTop, endLeft, endTop, delay, flightDuration);
+      if (!projectile.missed) spawnBoardFx('fx-railgun-impact', endLeft, endTop, delay + flightDuration - 10, angleDegrees, 900);
+    }
     if (sequenceIndex === 0 || projectile.type !== 'bullets') {
       spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
     }

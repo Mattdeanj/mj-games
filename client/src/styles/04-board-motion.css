@@ -615,3 +615,67 @@ body[data-screen="game"] .unit-reference-group-title {
   box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.13);
 }
 
+
+/* ---------- Railgun: charge, white-hot slug, ionised streak, sparks ---------- */
+.projectile-railgun-slug {
+  width: 22px; height: 4px; border-radius: 3px;
+  background: linear-gradient(90deg, rgba(120, 200, 255, 0), #bfe6ff 55%, #ffffff);
+  box-shadow: 0 0 6px 2px rgba(150, 215, 255, 0.95), 0 0 14px 4px rgba(90, 170, 255, 0.55);
+}
+.fx-railgun-streak {
+  position: absolute; height: 3px; margin-top: -1.5px; transform-origin: 0 50%;
+  pointer-events: none; z-index: 30; opacity: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(170, 225, 255, 0.9) 60%, rgba(120, 190, 255, 0.6));
+  box-shadow: 0 0 6px 1px rgba(140, 210, 255, 0.9), 0 0 16px 4px rgba(80, 160, 255, 0.45);
+  clip-path: inset(0 100% 0 0);
+  animation: rail-streak calc(var(--rail-flight) + 650ms) ease-out forwards;
+}
+@keyframes rail-streak {
+  0% { opacity: 1; clip-path: inset(0 100% 0 0); }
+  18% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.6); }
+  45% { opacity: 0.7; clip-path: inset(0 0 0 0); height: 2px; }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); height: 1px; }
+}
+.fx-railgun-charge, .fx-railgun-muzzle, .fx-railgun-impact {
+  position: absolute; width: 0; height: 0; pointer-events: none; z-index: 31;
+}
+.fx-railgun-charge::before {
+  content: ''; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(140, 205, 255, 0.7) 35%, rgba(60, 130, 255, 0) 70%);
+  animation: rail-charge 300ms ease-in both; animation-delay: inherit;
+}
+.fx-railgun-charge::after {
+  content: ''; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%;
+  border: 1.5px dashed rgba(170, 225, 255, 0.9);
+  animation: rail-arcs 300ms linear both; animation-delay: inherit;
+}
+@keyframes rail-charge { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rail-arcs { from { transform: rotate(0deg) scale(1.3); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(160deg) scale(0.6); opacity: 0.9; } }
+.fx-railgun-muzzle::before {
+  content: ''; position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%;
+  background: radial-gradient(circle, #ffffff, rgba(160, 220, 255, 0.85) 40%, rgba(80, 150, 255, 0) 72%);
+  animation: rail-flash 320ms ease-out both; animation-delay: inherit;
+}
+.fx-railgun-muzzle::after {
+  content: ''; position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid rgba(190, 230, 255, 0.9);
+  animation: rail-ring 520ms ease-out both; animation-delay: inherit;
+}
+@keyframes rail-flash { 0% { transform: scale(0.3); opacity: 1; } 35% { transform: scale(1.4); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+@keyframes rail-ring { 0% { transform: scale(0.4); opacity: 0.95; } 100% { transform: scale(3.4); opacity: 0; } }
+.fx-railgun-impact::before {
+  content: ''; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%;
+  background: radial-gradient(circle, #ffffff, #fff3c2 25%, rgba(255, 170, 70, 0.75) 45%, rgba(255, 110, 40, 0) 72%);
+  animation: rail-flash 420ms ease-out both; animation-delay: inherit;
+}
+.fx-railgun-impact::after {
+  content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%;
+  background: #fff6d6;
+  box-shadow: 14px -6px 0 0 #ffe9a8, -12px -10px 0 0 #fff, 9px 12px 0 0 #ffd27a, -14px 8px 0 0 #ffe9a8, 2px -16px 0 0 #fff, 16px 6px 0 0 #ffd27a, -6px 15px 0 0 #fff;
+  animation: rail-sparks 620ms ease-out both; animation-delay: inherit;
+}
+@keyframes rail-sparks { 0% { transform: scale(0.2); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-railgun-streak, .fx-railgun-charge::before, .fx-railgun-charge::after, .fx-railgun-muzzle::before,
+  .fx-railgun-muzzle::after, .fx-railgun-impact::before, .fx-railgun-impact::after { animation-duration: 1ms; }
+}

@@ -55,6 +55,8 @@ function getBattleshipModeTargets(nextState, attacker, primaryTarget, attackMode
 }
 
 function getNormalAttackProjectileType(attacker, target, state = currentGameState) {
+  // The battleship's main battery is a railgun.
+  if (attacker.type === 'battleship') return 'railgun';
   if (!attacker || !target) {
     return 'bullets';
   }
@@ -105,7 +107,7 @@ function queueNormalAttackProjectiles(state, attackers, primaryAttacker, primary
 
     projectileTargets.forEach((modeTarget, index) => {
       queueProjectileAnimation(state, {
-        type: 'sm6',
+        type: 'railgun',
         attackerRow: primaryAttacker.row,
         attackerCol: primaryAttacker.col,
         targetRow: modeTarget.row,

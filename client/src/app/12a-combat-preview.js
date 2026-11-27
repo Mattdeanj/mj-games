@@ -157,7 +157,7 @@ function describeFiringGroup(group, target, state, special) {
   let pHit = 0;
   let fixedDamage = 0;
   let perDie = false;
-  let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : 'Guns');
+  let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : primary.type === 'battleship' ? 'Railgun' : 'Guns');
   const notes = [];
 
   if (special === 'fire_torpedo' || special === 'fire_tomahawk') {
@@ -168,7 +168,7 @@ function describeFiringGroup(group, target, state, special) {
     dice = 1 + Math.max(0, extra);
     pHit = 1 - getAttackHitChance(primary, target);
     perDie = true;
-    weapon = 'Salvo';
+    weapon = 'Railgun salvo';
     notes.push('Splash dice also hit neighbouring units');
   } else if (primary.type === 'stealth_bomber' && group.length === 1) {
     const others = getTileUnits(state, target.row, target.col).filter((candidate) =>

@@ -1014,7 +1014,7 @@ function createUnitFromRules(
     transportedByUnitId: undefined,
     carryingFlagOwner: undefined,
     carryingSealTeamId: undefined,
-    torpedoLoaded: false,
+    torpedoLoaded: Boolean(rule.startsWithTorpedo), // submarines come with one torpedo
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,

@@ -84,7 +84,8 @@ function getUnitSpecialRuleText(unitType, rule) {
     specialRules.push('Heavy ship that carries up to 2 helicopters, 1 Marine Squad, 1 SEAL Team, and all special weapons.');
     specialRules.push('Built already loaded with 2 Tomahawk missiles, and it is the only ship that can hold 2 at once.');
     specialRules.push('Can also take an Admiral at the shipyard for stronger flagship support, convoy attack bonuses, and longer-range helicopter support.');
-    specialRules.push('Before attacking, choose Unit Target, Vertical Target, Horizontal Target, or Convoy Target to decide how its 3 dice spread across enemy targets.');
+    specialRules.push('Its main battery is a railgun: magnetically fired slugs, too fast to intercept, cheap enough to be its everyday weapon.');
+    specialRules.push('Before attacking, choose Unit Target, Vertical Target, Horizontal Target, or Convoy Target to decide how its 3 railgun dice spread across enemy targets.');
   }
 
   if (unitType === 'swcc') {
@@ -112,6 +113,7 @@ function getUnitSpecialRuleText(unitType, rule) {
 
   if (unitType === 'submarine') {
     specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, and can carry 1 Marine Squad or 1 SEAL Team.');
+    specialRules.push('Comes off the ways with one torpedo already loaded; reload more at the shipyard.');
     specialRules.push('Can submerge or resurface instead of using its normal attack for the turn. While submerged, the hull disappears from the tile, it cannot be targeted by normal attacks, and it cannot make normal attacks of its own.');
     specialRules.push('Torpedoes are the exception: submerged submarines can still fire torpedoes on later turns, and other ships can still hit them with torpedoes.');
     specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');

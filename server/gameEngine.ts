@@ -337,7 +337,7 @@ export function createUnitFromRules(
     attackedThisTurn: false,
     carryingFlagOwner: undefined,
     carryingSealTeamId: undefined,
-    torpedoLoaded: false,
+    torpedoLoaded: Boolean(rule.startsWithTorpedo), // submarines come with one torpedo
     tomahawkLoaded: false,
     tomahawkCharges: 0,
     mineLoaded: false,
@@ -2741,7 +2741,12 @@ function getStealthBomberModeTargets(
   return ordered;
 }
 
-function getNormalAttackProjectileType(attacker: Unit, target: Unit, state: GameState): 'bullets' | 'sm6' | 'agm' {
+function getNormalAttackProjectileType(attacker: Unit, target: Unit, state: GameState): 'bullets' | 'sm6' | 'agm' | 'railgun' {
+  // The battleship's main battery is a railgun.
+  if (attacker.type === 'battleship') {
+    return 'railgun';
+  }
+
   if (attacker.type === 'stealth_bomber') {
     return 'agm';
   }
@@ -2789,7 +2794,7 @@ function queueNormalAttackProjectiles(
 
     projectileTargets.forEach((modeTarget, index) => {
       queueProjectileAnimation(state, {
-        type: 'sm6',
+        type: 'railgun',
         attackerRow: primaryAttacker.row,
         attackerCol: primaryAttacker.col,
         targetRow: modeTarget.row,

@@ -65,6 +65,7 @@
     "marineCapacity": 1,
     "canAttackAir": false, "counterattackVsAircraft": false, "counterattackDice": 1,
     "stealthAdjacentOnly": true, "immuneToCounterattack": true,
+    "startsWithTorpedo": true,
     "isAircraft": false, "terrainAllowed": ["water"]
   },
   "amphibious": {

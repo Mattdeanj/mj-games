@@ -4678,6 +4678,70 @@
       }
 
 
+      /* ---------- Railgun: charge, white-hot slug, ionised streak, sparks ---------- */
+      .projectile-railgun-slug {
+        width: 22px; height: 4px; border-radius: 3px;
+        background: linear-gradient(90deg, rgba(120, 200, 255, 0), #bfe6ff 55%, #ffffff);
+        box-shadow: 0 0 6px 2px rgba(150, 215, 255, 0.95), 0 0 14px 4px rgba(90, 170, 255, 0.55);
+      }
+      .fx-railgun-streak {
+        position: absolute; height: 3px; margin-top: -1.5px; transform-origin: 0 50%;
+        pointer-events: none; z-index: 30; opacity: 0;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(170, 225, 255, 0.9) 60%, rgba(120, 190, 255, 0.6));
+        box-shadow: 0 0 6px 1px rgba(140, 210, 255, 0.9), 0 0 16px 4px rgba(80, 160, 255, 0.45);
+        clip-path: inset(0 100% 0 0);
+        animation: rail-streak calc(var(--rail-flight) + 650ms) ease-out forwards;
+      }
+      @keyframes rail-streak {
+        0% { opacity: 1; clip-path: inset(0 100% 0 0); }
+        18% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.6); }
+        45% { opacity: 0.7; clip-path: inset(0 0 0 0); height: 2px; }
+        100% { opacity: 0; clip-path: inset(0 0 0 0); height: 1px; }
+      }
+      .fx-railgun-charge, .fx-railgun-muzzle, .fx-railgun-impact {
+        position: absolute; width: 0; height: 0; pointer-events: none; z-index: 31;
+      }
+      .fx-railgun-charge::before {
+        content: ''; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(140, 205, 255, 0.7) 35%, rgba(60, 130, 255, 0) 70%);
+        animation: rail-charge 300ms ease-in both; animation-delay: inherit;
+      }
+      .fx-railgun-charge::after {
+        content: ''; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%;
+        border: 1.5px dashed rgba(170, 225, 255, 0.9);
+        animation: rail-arcs 300ms linear both; animation-delay: inherit;
+      }
+      @keyframes rail-charge { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+      @keyframes rail-arcs { from { transform: rotate(0deg) scale(1.3); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(160deg) scale(0.6); opacity: 0.9; } }
+      .fx-railgun-muzzle::before {
+        content: ''; position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%;
+        background: radial-gradient(circle, #ffffff, rgba(160, 220, 255, 0.85) 40%, rgba(80, 150, 255, 0) 72%);
+        animation: rail-flash 320ms ease-out both; animation-delay: inherit;
+      }
+      .fx-railgun-muzzle::after {
+        content: ''; position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%;
+        border: 2px solid rgba(190, 230, 255, 0.9);
+        animation: rail-ring 520ms ease-out both; animation-delay: inherit;
+      }
+      @keyframes rail-flash { 0% { transform: scale(0.3); opacity: 1; } 35% { transform: scale(1.4); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+      @keyframes rail-ring { 0% { transform: scale(0.4); opacity: 0.95; } 100% { transform: scale(3.4); opacity: 0; } }
+      .fx-railgun-impact::before {
+        content: ''; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%;
+        background: radial-gradient(circle, #ffffff, #fff3c2 25%, rgba(255, 170, 70, 0.75) 45%, rgba(255, 110, 40, 0) 72%);
+        animation: rail-flash 420ms ease-out both; animation-delay: inherit;
+      }
+      .fx-railgun-impact::after {
+        content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%;
+        background: #fff6d6;
+        box-shadow: 14px -6px 0 0 #ffe9a8, -12px -10px 0 0 #fff, 9px 12px 0 0 #ffd27a, -14px 8px 0 0 #ffe9a8, 2px -16px 0 0 #fff, 16px 6px 0 0 #ffd27a, -6px 15px 0 0 #fff;
+        animation: rail-sparks 620ms ease-out both; animation-delay: inherit;
+      }
+      @keyframes rail-sparks { 0% { transform: scale(0.2); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .fx-railgun-streak, .fx-railgun-charge::before, .fx-railgun-charge::after, .fx-railgun-muzzle::before,
+        .fx-railgun-muzzle::after, .fx-railgun-impact::before, .fx-railgun-impact::after { animation-duration: 1ms; }
+      }
+
       /* ---------- Health badges ---------- */
       /* A lone unit's badge sits on the tile's bottom border, clear of the artwork. */
       .board-grid .unit-chip > .unit-chip-meta {
@@ -13748,7 +13812,7 @@
           attackedThisTurn: false,
           carryingFlagOwner: undefined,
           carryingSealTeamId: undefined,
-          torpedoLoaded: false,
+          torpedoLoaded: Boolean(rule.startsWithTorpedo), // submarines come with one torpedo
           tomahawkLoaded: false,
           tomahawkCharges: 0,
           mineLoaded: false,
@@ -14565,7 +14629,8 @@
               entry.type === 'tomahawk' ||
               entry.type === 'bullets' ||
               entry.type === 'sm6' ||
-              entry.type === 'agm'
+              entry.type === 'agm' ||
+              entry.type === 'railgun'
             ))
             .map((entry) => ({ ...entry }))
           : [];
@@ -18393,6 +18458,8 @@
       }
 
       function getNormalAttackProjectileType(attacker, target, state = currentGameState) {
+        // The battleship's main battery is a railgun.
+        if (attacker.type === 'battleship') return 'railgun';
         if (!attacker || !target) {
           return 'bullets';
         }
@@ -18443,7 +18510,7 @@
 
           projectileTargets.forEach((modeTarget, index) => {
             queueProjectileAnimation(state, {
-              type: 'sm6',
+              type: 'railgun',
               attackerRow: primaryAttacker.row,
               attackerCol: primaryAttacker.col,
               targetRow: modeTarget.row,
@@ -20848,7 +20915,7 @@
         let pHit = 0;
         let fixedDamage = 0;
         let perDie = false;
-        let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : 'Guns');
+        let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : primary.type === 'battleship' ? 'Railgun' : 'Guns');
         const notes = [];
 
         if (special === 'fire_torpedo' || special === 'fire_tomahawk') {
@@ -20859,7 +20926,7 @@
           dice = 1 + Math.max(0, extra);
           pHit = 1 - getAttackHitChance(primary, target);
           perDie = true;
-          weapon = 'Salvo';
+          weapon = 'Railgun salvo';
           notes.push('Splash dice also hit neighbouring units');
         } else if (primary.type === 'stealth_bomber' && group.length === 1) {
           const others = getTileUnits(state, target.row, target.col).filter((candidate) =>
@@ -24074,6 +24141,24 @@
         return `data:image/svg+xml;utf8,${encodeURIComponent(markup.trim())}`;
       }
 
+      const RAILGUN_CHARGE_MS = 280;
+
+      /** The railgun's ionised streak: a line from muzzle to impact that flares and fades. */
+      function spawnRailgunStreak(fromLeft, fromTop, toLeft, toTop, delayMs, flightMs) {
+        if (!boardGrid) return;
+        const length = Math.hypot(toLeft - fromLeft, toTop - fromTop);
+        const streak = document.createElement('div');
+        streak.className = 'board-fx board-overlay fx-railgun-streak';
+        streak.style.left = `${fromLeft}px`;
+        streak.style.top = `${fromTop}px`;
+        streak.style.width = `${length}px`;
+        streak.style.transform = `rotate(${(Math.atan2(toTop - fromTop, toLeft - fromLeft) * 180) / Math.PI}deg)`;
+        streak.style.setProperty('--rail-flight', `${Math.max(80, flightMs)}ms`);
+        streak.style.animationDelay = `${Math.max(0, delayMs)}ms`;
+        boardGrid.append(streak);
+        window.setTimeout(() => streak.remove(), Math.max(0, delayMs) + flightMs + 900);
+      }
+
       function createProjectileSprite(type, angleDegrees) {
         const sprite = document.createElement('div');
         sprite.className = `projectile-sprite projectile-sprite-${type}`;
@@ -24096,6 +24181,11 @@
             icon.alt = 'AGM-65 missile';
           }
           sprite.append(icon);
+        } else if (type === 'railgun') {
+          // A white-hot slug with a short glowing tail; the long streak is drawn separately.
+          const slug = document.createElement('div');
+          slug.className = 'projectile-railgun-slug';
+          sprite.append(slug);
         } else if (type === 'bullets') {
           const burst = document.createElement('div');
           burst.className = 'projectile-bullet-burst';
@@ -24190,8 +24280,13 @@
                 ? Math.max(820, travelDistance * 300)
                 : projectile.type === 'agm'
                   ? Math.max(740, travelDistance * 270)
-                  : Math.max(420, travelDistance * 180);
-          const delay = camLead + (projectile.type === 'bullets'
+                  : projectile.type === 'railgun'
+                    ? Math.max(130, travelDistance * 45)
+                    : Math.max(420, travelDistance * 180);
+          // Railgun: a beat to charge the capacitors, then shots one after another.
+          const delay = camLead + (projectile.type === 'railgun'
+            ? RAILGUN_CHARGE_MS + sequenceIndex * 150
+            : projectile.type === 'bullets'
             ? sequenceIndex * 75
             : projectile.type === 'sm6' && cinematic
               ? sequenceIndex * 130
@@ -24246,7 +24341,12 @@
           }
 
           // Launch flash at the shooter, impact flash or splash where the shot lands.
-          const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : 'fx-muzzle';
+          const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : projectile.type === 'railgun' ? 'fx-railgun-muzzle' : 'fx-muzzle';
+          if (projectile.type === 'railgun') {
+            if (sequenceIndex === 0) spawnBoardFx('fx-railgun-charge', startCenter.left, startCenter.top, Math.max(0, delay - RAILGUN_CHARGE_MS), angleDegrees, RAILGUN_CHARGE_MS + 200);
+            spawnRailgunStreak(startLeft, startTop, endLeft, endTop, delay, flightDuration);
+            if (!projectile.missed) spawnBoardFx('fx-railgun-impact', endLeft, endTop, delay + flightDuration - 10, angleDegrees, 900);
+          }
           if (sequenceIndex === 0 || projectile.type !== 'bullets') {
             spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
           }
@@ -32847,7 +32947,7 @@
           }).join('');
           const spread = getRadarRangeSpread(unit, state);
           const batteryRange = spread.silent === spread.lit ? `${spread.other}` : `${spread.silent}–${spread.lit}`;
-          sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Main battery · fire pattern <span class="cmd-h-range">Rng ${batteryRange}</span></h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
+          sections.push(`<section class="cmd-group cmd-group-pattern"><h4>Railgun · fire pattern <span class="cmd-h-range">Rng ${batteryRange}</span></h4><div class="cmd-segs" role="group" aria-label="Fire pattern">${segs}</div></section>`);
         }
 
         CMD_GROUPS.forEach((group) => {
@@ -33864,7 +33964,8 @@
           specialRules.push('Heavy ship that carries up to 2 helicopters, 1 Marine Squad, 1 SEAL Team, and all special weapons.');
           specialRules.push('Built already loaded with 2 Tomahawk missiles, and it is the only ship that can hold 2 at once.');
           specialRules.push('Can also take an Admiral at the shipyard for stronger flagship support, convoy attack bonuses, and longer-range helicopter support.');
-          specialRules.push('Before attacking, choose Unit Target, Vertical Target, Horizontal Target, or Convoy Target to decide how its 3 dice spread across enemy targets.');
+          specialRules.push('Its main battery is a railgun: magnetically fired slugs, too fast to intercept, cheap enough to be its everyday weapon.');
+          specialRules.push('Before attacking, choose Unit Target, Vertical Target, Horizontal Target, or Convoy Target to decide how its 3 railgun dice spread across enemy targets.');
         }
 
         if (unitType === 'swcc') {
@@ -33892,6 +33993,7 @@
 
         if (unitType === 'submarine') {
           specialRules.push('Only adjacent enemies can target it, cannot attack aircraft, and can carry 1 Marine Squad or 1 SEAL Team.');
+          specialRules.push('Comes off the ways with one torpedo already loaded; reload more at the shipyard.');
           specialRules.push('Can submerge or resurface instead of using its normal attack for the turn. While submerged, the hull disappears from the tile, it cannot be targeted by normal attacks, and it cannot make normal attacks of its own.');
           specialRules.push('Torpedoes are the exception: submerged submarines can still fire torpedoes on later turns, and other ships can still hit them with torpedoes.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
