@@ -29,7 +29,7 @@ const PREMIUM_DEFAULT_PREFS = Object.freeze({
   tips: true,
   cameraFollow: true,
   quickCpu: true,
-  attackArrows: true,
+  attackArrows: false,
   theme: 'classic',
   flag: 'anchor',
   skin: 'standard',

@@ -99,7 +99,8 @@ onPremiumStateChange((before, after) => {
 
 /* ---------- Attack arrows ---------- */
 function drawAttackArrow(from, to, owner) {
-  if (!from || !to || !boardGrid || !premiumPrefs.attackArrows) return;
+  // The red attacker-to-target arrow was removed by request; the shots show the line of fire.
+  return;
   const dx = to.left - from.left;
   const dy = to.top - from.top;
   const length = Math.hypot(dx, dy);

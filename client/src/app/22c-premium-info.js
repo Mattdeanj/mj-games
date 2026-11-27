@@ -142,7 +142,6 @@ const PREF_TOGGLES = [
   ['tips', 'First-time tips', 'Short hints the first time something comes up.'],
   ['cameraFollow', 'Follow the action', 'The board scrolls to show enemy moves and attacks.'],
   ['quickCpu', 'Quick computer turns', 'Shorter pauses between the computer\'s moves. Its moves and attacks still play out.'],
-  ['attackArrows', 'Attack arrows', 'Draw an arrow from attacker to target.'],
 ];
 const prefsPanel = document.createElement('div');
 prefsPanel.className = 'pm-prefs';
