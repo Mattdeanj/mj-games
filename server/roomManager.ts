@@ -3632,8 +3632,8 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
-        if (room.state.phase !== 'action') {
-          emitGameError(socket, 'Island capture is only available during the action phase.');
+        if (room.state.phase !== 'action' && room.state.phase !== 'build') {
+          emitGameError(socket, 'Assault ships build harbors during your turn.');
           return;
         }
 

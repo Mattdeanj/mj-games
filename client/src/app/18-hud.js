@@ -155,6 +155,15 @@ function renderCaptureActions(state) {
   if (canOrder && tomahawkTargets.length === 0 && canUnitUseTomahawk(selectedUnit)) {
     actionOptions.push({ type: 'fire_tomahawk', actorId: selectedUnit.id, label: 'Use Tomahawk', disabled: true });
   }
+  if (canOrder && selectedUnit.type === 'amphibious' && capturableIslands.length === 0) {
+    const bank = state.players?.[selectedUnit.owner]?.bank ?? 0;
+    actionOptions.push({
+      type: 'capture_island',
+      actorId: selectedUnit.id,
+      label: bank < 2 ? 'Build harbor need 2' : 'Build harbor next to an island',
+      disabled: true,
+    });
+  }
   if (canOrder && mineTargets.length === 0 && canUnitUseMine(selectedUnit)) {
     actionOptions.push({ type: 'place_mine', actorId: selectedUnit.id, label: 'Place Mine', disabled: true });
   }
@@ -228,10 +237,10 @@ function renderCaptureActions(state) {
       type: 'capture_island',
       row: currentCaptureTarget.row,
       col: currentCaptureTarget.col,
-      label: `Capture ${islandLabel}`,
+      label: `Build harbor ${islandLabel}`,
       description: capturableIslands.length > 1
         ? 'Multiple islands are in range. The focused island is used first, otherwise the first available target is captured.'
-        : 'Capture builds a harbor immediately and costs 2 materials.',
+        : 'Your assault ship builds a harbor here now, claiming the island. Costs 2.',
     });
   }
 

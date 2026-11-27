@@ -66,7 +66,7 @@ function describeCommand(action, unit) {
     case 'board_seal': return { group: 'ops', glyph: 'seal', label: 'Embark', range: '0', sub: action.label.replace(/^Board on /, '') };
     case 'load_seal': return { group: 'ops', glyph: 'load', label: 'Load SEALs', range: '0', sub: 'same square' };
     case 'deploy_seal': return { group: 'ops', glyph: 'seal', label: 'SEAL raid', range: '1', sub: action.label.replace(/^Deploy SEAL on /, '') };
-    case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Capture', range: '1', sub: action.label.replace(/^Capture /, '') };
+    case 'capture_island': return { group: 'ops', glyph: 'capture', label: 'Build harbor', range: '1', sub: action.disabled ? action.label.replace(/^Build harbor /, '') : `${action.label.replace(/^Build harbor /, '')} · 2` };
     case 'board_ship': return { group: 'ops', glyph: 'board', label: 'Board', range: '1', sub: action.label.replace(/^Board & capture /, '') };
     case 'ram_ship': return { group: 'ops', glyph: 'ram', label: 'Ram', range: '1', sub: action.label.replace(/^Ram /, ''), danger: true };
     default: return { group: 'ops', glyph: 'capture', label: action.label, sub: '' };
@@ -267,7 +267,7 @@ function renderCommandConsole(unit, actionOptions, state) {
       const index = commands.push(action) - 1;
       const on = armedNow(action);
       const rangeText = look.rangeText || (look.range === '0' ? 'Same sq' : look.range ? `Rng ${look.range}` : '');
-      const sub = action.disabled ? 'no target in reach' : look.sub;
+      const sub = action.disabled ? (action.type === 'capture_island' ? look.sub : 'no target in reach') : look.sub;
       return `<button type="button" class="cmd-tile${on ? ' on' : ''}${look.danger ? ' danger' : ''}" data-cmd="${index}" ${action.disabled ? 'disabled' : ''} aria-pressed="${on}" title="${(action.description || action.label || '').replace(/"/g, '&quot;')}">
         ${cmdGlyph(look.glyph)}
         <span class="cmd-text"><b>${look.label}${look.count > 1 ? ` <em>×${look.count}</em>` : ''}</b>${sub ? `<small>${sub}</small>` : ''}</span>

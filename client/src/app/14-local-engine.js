@@ -1966,8 +1966,8 @@ function applyLocalRepairCarrier() {
 
 function applyLocalCaptureIsland(islandRow, islandCol) {
   try {
-    if (currentGameState.phase !== 'action') {
-      showToast('Island capture is only available during the action phase.');
+    if (currentGameState.phase !== 'action' && currentGameState.phase !== 'build') {
+      showToast('Assault ships build harbors during your turn.');
       return;
     }
 

@@ -823,8 +823,8 @@ function tryKeyboardCapture() {
     return false;
   }
 
-  if (!canInteract(currentGameState) || currentGameState.phase !== 'action') {
-    showToast('Capture is only available during your action phase.');
+  if (!canInteract(currentGameState) || !['action', 'build'].includes(currentGameState.phase)) {
+    showToast('Your assault ship builds harbors during your turn.');
     return true;
   }
 
@@ -1363,6 +1363,44 @@ function renderBuildButtons(state) {
       });
       structureButtons.push(towerButton);
     }
+  });
+
+  // Harbors your assault ships can build: any island beside one of them that you
+  // don't hold yet (the same action as "Build harbor" on the ship in the action phase).
+  const harborSites = new Map();
+  state.units
+    .filter((unit) => unit.type === 'amphibious' && unit.owner === localPlayerNumber && unit.hp > 0)
+    .forEach((unit) => {
+      getCapturableIslandsForUnit(unit, state).forEach((island) => harborSites.set(`${island.row},${island.col}`, island));
+    });
+  harborSites.forEach((island) => {
+    const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
+    const harborButton = document.createElement('button');
+    harborButton.type = 'button';
+    harborButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
+    harborButton.dataset.sortCost = '2';
+    harborButton.dataset.sortLabel = `Harbor ${islandLabel}`;
+    harborButton.style.display = 'flex';
+    harborButton.style.alignItems = 'center';
+    harborButton.style.gap = '10px';
+    harborButton.style.textAlign = 'left';
+    const harborIcon = createUnitIcon({ type: 'amphibious', owner: localPlayerNumber || 1, size: 'small', alt: 'Assault ship' });
+    const textWrap = document.createElement('div');
+    textWrap.style.display = 'flex';
+    textWrap.style.flexDirection = 'column';
+    textWrap.style.gap = '2px';
+    const primaryText = document.createElement('span');
+    primaryText.style.fontWeight = '700';
+    primaryText.style.fontSize = '0.8rem';
+    primaryText.textContent = `Harbor ${islandLabel}`;
+    const secondaryText = document.createElement('span');
+    secondaryText.style.fontSize = '0.7rem';
+    secondaryText.style.opacity = '0.9';
+    secondaryText.textContent = 'Cost: 2 • built by your assault ship • claims the island';
+    textWrap.append(primaryText, secondaryText);
+    harborButton.append(harborIcon, textWrap);
+    harborButton.addEventListener('click', () => captureSelectedIsland(island.row, island.col));
+    structureButtons.push(harborButton);
   });
 
   if (structureButtons.length === 0) {
