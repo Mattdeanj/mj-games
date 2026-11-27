@@ -597,8 +597,7 @@ refreshRoomsButton.addEventListener('click', () => {
   loadOpenRooms();
 });
 
-// Ending the action phase with units still ready takes a second tap, so a stray
-// tap on the big button never throws away a turn.
+// End Phase is a single tap (the two-tap confirm was removed by request).
 var endPhaseConfirmUntil = 0;
 var endPhaseConfirmTimer = null;
 function isEndPhaseConfirming() {
@@ -611,16 +610,6 @@ function resetEndPhaseConfirm() {
   if (currentGameState) endTurnButton.textContent = currentGameState.phase === 'build' ? 'End Turn' : 'End Phase';
 }
 endTurnButton.addEventListener('click', () => {
-  const state = currentGameState;
-  const ready = state && state.phase === 'action' && canInteract(state) ? getReadyUnits(state).length : 0;
-  if (ready > 0 && !isEndPhaseConfirming()) {
-    endPhaseConfirmUntil = Date.now() + 3500;
-    endTurnButton.classList.add('confirming');
-    endTurnButton.textContent = `Tap again · ${ready} still ready`;
-    window.clearTimeout(endPhaseConfirmTimer);
-    endPhaseConfirmTimer = window.setTimeout(resetEndPhaseConfirm, 3500);
-    return;
-  }
   resetEndPhaseConfirm();
   endTurn();
 });
