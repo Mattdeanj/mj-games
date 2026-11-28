@@ -291,6 +291,7 @@ function renderCommandConsole(unit, actionOptions, state) {
       ${armed ? '<button type="button" class="cmd-standdown" data-standdown="1">Stand down</button>' : ''}
     </header>
     ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
+    ${renderWeaponStatus(unit)}
     <div class="cmd-body">${sections.join('')}</div>`;
   host._cmdCommands = commands;
 }

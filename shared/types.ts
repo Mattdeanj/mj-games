@@ -41,6 +41,8 @@ export interface Unit {
   name?: string;
   /** Enemy units this unit has sunk or killed. */
   kills?: number;
+  /** Unit types this unit has sunk or shot down, newest last (kill markers). */
+  killMarks?: string[];
   /** Damage this unit has dealt. */
   damageDealt?: number;
   /** Owner the ship was captured from by a prize crew. */
@@ -120,7 +122,7 @@ export interface Island {
 
 export interface GameState {
   /** Transient: damage/kills per attacker from the last gun volley (read by creditCombat). */
-  attackCredits?: Record<string, { damage: number; kills: number }>;
+  attackCredits?: Record<string, { damage: number; kills: number; killedIds?: string[] }>;
   lastRiskBattle?: { seq: number; from: string; to: string; attacker: number; defender: number; rounds: Array<{ attack: number[]; defend: number[]; attackLost: number; defendLost: number }>; won: boolean; attackLost: number; defendLost: number; advanced: number; taken: boolean };
   /** Ship names already given out this game (never reused). */
   usedShipNames?: string[];

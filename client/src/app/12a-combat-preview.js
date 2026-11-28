@@ -501,7 +501,7 @@ function renderWeaponToggle(plan, target, state) {
     return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small>${range}</button>`;
   }).join('');
   const distance = selectedUnit ? Math.abs(selectedUnit.row - target.row) + Math.abs(selectedUnit.col - target.col) : null;
-  const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} away</span>` : '';
+  const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} sq · ${distance * NM_PER_SQUARE} NM</span>` : '';
   return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}${renderCardOps(target, state)}`;
 }
 
@@ -565,6 +565,7 @@ function showCombatPreview(target, options = {}) {
     <div class="cp-head">
       <span class="cp-weapon">${weapon}</span>
       <strong>${title} <span class="cp-arrow">→</span> ${label(target)}</strong>
+      ${lead ? `<span class="cp-track">TRK ${getTrackNumber(target)} · ${formatBearingRange(lead, target)}</span>` : ''}
     </div>
     <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
     <div class="cp-stats">
@@ -800,8 +801,13 @@ function armAttackPreviewIfNeeded(unit, options = {}) {
     executeRamFromCard(unit);
     return true;
   }
-  if (options.confirmed || armedAttackTargetId === unit.id) {
+  if (options.confirmed) {
     return fireNow();
+  }
+  if (armedAttackTargetId === unit.id) {
+    // Tapping the target again fires too, through the same lock-on.
+    runFireControl(unit, () => handleUnitClick(unit, { confirmed: true }));
+    return true;
   }
   if (!isTouchInteraction() && !options.fromPicker && !options.forceArm) {
     const candidates = currentGameState ? getVolleyCandidates(currentGameState, unit) : [];
@@ -984,7 +990,7 @@ combatPreviewCard.addEventListener('click', (event) => {
     return;
   }
   if (button.classList.contains('cp-fire')) {
-    handleUnitClick(target, { confirmed: true });
+    runFireControl(target, () => handleUnitClick(target, { confirmed: true }));
   }
 });
 

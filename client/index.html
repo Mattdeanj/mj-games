@@ -8419,6 +8419,99 @@
       }
       body .actions-grid .cmd-console button.cmd-tile:disabled { opacity: 0.45; }
       body .actions-grid .cmd-console button.cmd-tile:disabled .cmd-range { color: rgba(243, 181, 74, 0.8); }
+      /* ---------- CIC: radar scope, kill markers, weapon status, fire control ---------- */
+
+      /* Radar scope on the selected ship's card */
+      .unit-sheet-summary .cic-scope {
+        flex: none; display: grid; justify-items: center; gap: 1px; width: 52px;
+        font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; color: #7df0a8;
+      }
+      .cic-scope svg { width: 48px; height: 48px; display: block; filter: drop-shadow(0 0 4px rgba(60, 255, 140, 0.25)); }
+      .cic-scope .scope-face { fill: #03140c; stroke: #2f7d55; stroke-width: 1; }
+      .cic-scope .scope-ring { fill: none; stroke: rgba(90, 220, 150, 0.28); stroke-width: 0.6; }
+      .cic-scope .scope-beam { fill: rgba(90, 255, 160, 0.28); }
+      .cic-scope .scope-beam-edge { stroke: rgba(150, 255, 200, 0.9); stroke-width: 0.9; }
+      .cic-scope .scope-sweep { animation: scope-sweep 3.2s linear infinite; }
+      .cic-scope .scope-own { fill: #c9ffe0; }
+      .cic-scope .scope-blip { opacity: 0.25; animation: scope-blip 3.2s linear infinite; }
+      .cic-scope .scope-blip.hostile { fill: #ff6b57; }
+      .cic-scope .scope-blip.friend { fill: #7cc4ff; }
+      .cic-scope.silent { color: #e9a64a; }
+      .cic-scope.silent .scope-face { fill: #0b0b0b; stroke: #5a4a2e; }
+      .cic-scope.silent .scope-ring { stroke: rgba(233, 166, 74, 0.18); }
+      .cic-scope .scope-strobe { stroke: rgba(255, 150, 80, 0.85); stroke-width: 0.9; stroke-dasharray: 2 1.4; animation: scope-strobe 1.6s ease-in-out infinite; }
+      @keyframes scope-sweep { to { transform: rotate(360deg); } }
+      @keyframes scope-blip { 0% { opacity: 1; r: 2.6; } 12% { opacity: 0.9; } 60% { opacity: 0.35; } 100% { opacity: 0.25; } }
+      @keyframes scope-strobe { 50% { opacity: 0.35; } }
+
+      /* Kill markers painted on the card */
+      .kill-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 3px; }
+      .kill-marks .kill-mark { width: 12px; height: 12px; fill: #f2c65b; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
+      .kill-marks .kill-aircraft { fill: #e8eef4; }
+      .kill-marks .kill-submarine { fill: #9fd2ff; }
+      .kill-marks b { font-size: 10px; color: #f2c65b; margin-left: 2px; }
+
+      /* Weapon status lights on the command console */
+      .cmd-console .wpn-status {
+        display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 6px; padding: 6px 8px;
+        border: 1px solid rgba(255, 196, 92, 0.18); border-radius: 6px; background: rgba(0, 0, 0, 0.28);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .cmd-console .wpn-row { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; letter-spacing: 0.04em; color: #d9cfae; }
+      .cmd-console .wpn-row b { font-weight: 700; text-transform: uppercase; }
+      .cmd-console .wpn-row small { font-size: 9.5px; opacity: 0.85; text-transform: uppercase; }
+      .cmd-console .wpn-light { width: 7px; height: 7px; border-radius: 50%; background: #3a3f44; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5); }
+      .cmd-console .wpn-row.green .wpn-light { background: #45e07f; box-shadow: 0 0 6px #45e07f; }
+      .cmd-console .wpn-row.amber .wpn-light { background: #ffb347; box-shadow: 0 0 6px #ffb347; animation: wpn-blink 1.4s ease-in-out infinite; }
+      .cmd-console .wpn-row.red .wpn-light { background: #ff5a4a; box-shadow: 0 0 5px rgba(255, 90, 74, 0.8); }
+      .cmd-console .wpn-row.red small { color: #ff9b8f; }
+      .cmd-console .wpn-row.dark .wpn-light { background: #22262a; }
+      .cmd-console .wpn-meter { width: 34px; height: 5px; border-radius: 2px; background: rgba(120, 190, 255, 0.15); border: 1px solid rgba(140, 205, 255, 0.4); overflow: hidden; }
+      .cmd-console .wpn-meter span { display: block; height: 100%; background: linear-gradient(90deg, #6fc3ff, #e8f7ff); box-shadow: 0 0 6px #8fd3ff; }
+      @keyframes wpn-blink { 50% { opacity: 0.45; } }
+
+      /* Attack card: track readout and the lock-on sequence */
+      .combat-preview .cp-track {
+        display: block; margin-top: 3px; font: 700 10.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: 0.06em; color: #8fe3b0;
+      }
+      .combat-preview.cp-locking .cp-fire { pointer-events: none; letter-spacing: 0.14em; }
+      .combat-preview.cp-locking .cp-fire[data-stage="track"] { background: linear-gradient(180deg, #3d4f3f, #26332a); color: #9dffc4; }
+      .combat-preview.cp-locking .cp-fire[data-stage="solve"] { background: linear-gradient(180deg, #b9932f, #8a6a17); color: #fff6d8; }
+      .combat-preview.cp-locking .cp-fire[data-stage="fire"] { background: linear-gradient(180deg, #ff6b4a, #c9301c); color: #fff; }
+      .combat-preview.cp-locking-rail .cp-fire { position: relative; overflow: hidden; }
+      .combat-preview.cp-locking-rail .cp-fire::after {
+        content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: 100%;
+        background: linear-gradient(90deg, #6fc3ff, #ffffff); box-shadow: 0 0 8px #8fd3ff;
+        transform-origin: left; animation: rail-capacitor 600ms ease-in forwards;
+      }
+      @keyframes rail-capacitor { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+      .fc-bracket { position: absolute; pointer-events: none; z-index: 32; }
+      .fc-bracket i { position: absolute; width: 34%; height: 34%; border: 2px solid #8dffb8; filter: drop-shadow(0 0 3px rgba(80, 255, 150, 0.8)); transition: all 190ms ease-out; }
+      .fc-bracket i:nth-child(1) { left: -45%; top: -45%; border-right: 0; border-bottom: 0; }
+      .fc-bracket i:nth-child(2) { right: -45%; top: -45%; border-left: 0; border-bottom: 0; }
+      .fc-bracket i:nth-child(3) { left: -45%; bottom: -45%; border-right: 0; border-top: 0; }
+      .fc-bracket i:nth-child(4) { right: -45%; bottom: -45%; border-left: 0; border-top: 0; }
+      .fc-bracket[data-stage="track"] i:nth-child(1) { left: -20%; top: -20%; }
+      .fc-bracket[data-stage="track"] i:nth-child(2) { right: -20%; top: -20%; }
+      .fc-bracket[data-stage="track"] i:nth-child(3) { left: -20%; bottom: -20%; }
+      .fc-bracket[data-stage="track"] i:nth-child(4) { right: -20%; bottom: -20%; }
+      .fc-bracket[data-stage="solve"] i { border-color: #ffd166; filter: drop-shadow(0 0 3px rgba(255, 209, 102, 0.9)); }
+      .fc-bracket[data-stage="solve"] i:nth-child(1) { left: 2%; top: 2%; }
+      .fc-bracket[data-stage="solve"] i:nth-child(2) { right: 2%; top: 2%; }
+      .fc-bracket[data-stage="solve"] i:nth-child(3) { left: 2%; bottom: 2%; }
+      .fc-bracket[data-stage="solve"] i:nth-child(4) { right: 2%; bottom: 2%; }
+      .fc-bracket[data-stage="fire"] i { border-color: #ff5a3c; filter: drop-shadow(0 0 4px rgba(255, 90, 60, 1)); }
+      .fc-bracket[data-stage="fire"] i:nth-child(1) { left: 8%; top: 8%; }
+      .fc-bracket[data-stage="fire"] i:nth-child(2) { right: 8%; top: 8%; }
+      .fc-bracket[data-stage="fire"] i:nth-child(3) { left: 8%; bottom: 8%; }
+      .fc-bracket[data-stage="fire"] i:nth-child(4) { right: 8%; bottom: 8%; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .cic-scope .scope-sweep, .cic-scope .scope-blip, .cic-scope .scope-strobe, .cmd-console .wpn-row.amber .wpn-light { animation: none; }
+        .cic-scope .scope-blip { opacity: 0.9; }
+      }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -21263,7 +21356,7 @@
           return `<button type="button" class="cp-weapon-opt${active ? ' on' : ''}" data-weapon-mode="${option.key}" aria-pressed="${active}">${option.label}<small>${option.count}</small>${range}</button>`;
         }).join('');
         const distance = selectedUnit ? Math.abs(selectedUnit.row - target.row) + Math.abs(selectedUnit.col - target.col) : null;
-        const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} away</span>` : '';
+        const distanceNote = distance ? `<span class="cp-target-distance">Target ${distance} sq · ${distance * NM_PER_SQUARE} NM</span>` : '';
         return `<div class="cp-weapon-toggle" role="group" aria-label="Weapon">${distanceNote}${buttons}</div>${renderBattleshipPatternToggle(target, state)}${renderCardOps(target, state)}`;
       }
 
@@ -21327,6 +21420,7 @@
           <div class="cp-head">
             <span class="cp-weapon">${weapon}</span>
             <strong>${title} <span class="cp-arrow">→</span> ${label(target)}</strong>
+            ${lead ? `<span class="cp-track">TRK ${getTrackNumber(target)} · ${formatBearingRange(lead, target)}</span>` : ''}
           </div>
           <div class="cp-hp"><span>HP ${target.hp}/${maxHp}</span><div class="cp-pips">${pips.join('')}</div></div>
           <div class="cp-stats">
@@ -21562,8 +21656,13 @@
           executeRamFromCard(unit);
           return true;
         }
-        if (options.confirmed || armedAttackTargetId === unit.id) {
+        if (options.confirmed) {
           return fireNow();
+        }
+        if (armedAttackTargetId === unit.id) {
+          // Tapping the target again fires too, through the same lock-on.
+          runFireControl(unit, () => handleUnitClick(unit, { confirmed: true }));
+          return true;
         }
         if (!isTouchInteraction() && !options.fromPicker && !options.forceArm) {
           const candidates = currentGameState ? getVolleyCandidates(currentGameState, unit) : [];
@@ -21746,7 +21845,7 @@
           return;
         }
         if (button.classList.contains('cp-fire')) {
-          handleUnitClick(target, { confirmed: true });
+          runFireControl(target, () => handleUnitClick(target, { confirmed: true }));
         }
       });
 
@@ -30750,7 +30849,7 @@
 
       function getConvoyAttackersForTarget(convoyUnits, target, state) {
         return (convoyUnits || []).filter(
-          (unit) => unit.type !== 'battleship' && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id),
+          (unit) => getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id),
         );
       }
 
@@ -30776,7 +30875,9 @@
             }
           });
 
-          if (!Array.isArray(selectedMover) && selectedMover.type !== 'battleship') {
+          // Battleships attack like any ship (Single: the railgun's 3 dice at one target);
+          // Column, Row and Convoy patterns arm from the console.
+          if (!Array.isArray(selectedMover)) {
             getAttackableTargets(selectedMover, state).forEach((target) => {
               attackableTargetIds.add(target.id);
               attackableTileKeys.add(getTileKey(target.row, target.col));
@@ -30785,7 +30886,6 @@
             // A selected convoy can make a combined attack: any enemy that at least
             // one convoy member can hit is a target.
             selectedMover
-              .filter((unit) => unit.type !== 'battleship')
               .forEach((unit) => {
                 getAttackableTargets(unit, state).forEach((target) => {
                   attackableTargetIds.add(target.id);
@@ -32626,13 +32726,19 @@
           : '';
         const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
         const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
-        const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit)) + radarText;
+        // Enemies read as a CIC track: number, bearing and range from your ship.
+        const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
+        const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
+        const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : getUnitStatusLabel(unit)) + radarText;
+        const scope = kind === 'selected' ? renderRadarScope(unit, state) : '';
         unitSheetSummary.innerHTML = `<div class="sheet-row">
           ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
           <div class="sheet-name">
             <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
             <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
+            ${renderKillMarks(unit)}
           </div>
+          ${scope}
           <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
         </div>
         <div class="sheet-stats">
@@ -33029,6 +33135,7 @@
             ${armed ? '<button type="button" class="cmd-standdown" data-standdown="1">Stand down</button>' : ''}
           </header>
           ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
+          ${renderWeaponStatus(unit)}
           <div class="cmd-body">${sections.join('')}</div>`;
         host._cmdCommands = commands;
       }
@@ -33057,6 +33164,239 @@
         }
         runConsoleCommand(action);
       });
+      /*
+       * Combat information centre (CIC) touches for the battle controls:
+       * - bearing and range readouts in navy notation (BRG 045 · 18 NM),
+       * - a radar scope on the selected ship's card, sweeping and painting contacts,
+       * - weapon status lights on the command console,
+       * - kill markers painted on a unit's card for what it has sunk,
+       * - the fire-control lock sequence (tracking, solution, fire) before a shot.
+       */
+
+      /** One board square reads as 6 nautical miles on the readouts. */
+      const NM_PER_SQUARE = 6;
+
+      /** True bearing from one unit to another, 000 to 359, with north up the board. */
+      function getBearing(from, to) {
+        const degrees = (Math.atan2(to.col - from.col, from.row - to.row) * 180) / Math.PI;
+        return Math.round((degrees + 360) % 360) % 360;
+      }
+
+      function getRangeSquares(from, to) {
+        return Math.abs(from.row - to.row) + Math.abs(from.col - to.col);
+      }
+
+      function formatBearingRange(from, to) {
+        if (!from || !to) return '';
+        const squares = getRangeSquares(from, to);
+        return `BRG ${String(getBearing(from, to)).padStart(3, '0')} · ${squares * NM_PER_SQUARE} NM`;
+      }
+
+      /** A stable four-digit track number for an enemy contact, as a CIC would assign. */
+      function getTrackNumber(unit) {
+        let hash = 0;
+        String(unit?.id || '').split('').forEach((char) => { hash = (hash * 31 + char.charCodeAt(0)) >>> 0; });
+        return 4000 + (hash % 6000);
+      }
+
+      /** The ship to measure an enemy against: the selected unit, else your nearest unit. */
+      function getReferenceUnit(state, enemy) {
+        const selected = getSelectedUnit(state);
+        if (selected && selected.id !== enemy.id) return selected;
+        const viewer = getViewerSeat?.(state) || state.activePlayer;
+        let best = null;
+        state.units.forEach((unit) => {
+          if (unit.owner !== viewer || unit.hp <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return;
+          if (!best || getRangeSquares(unit, enemy) < getRangeSquares(best, enemy)) best = unit;
+        });
+        return best;
+      }
+
+      /* ---------- Radar scope ---------- */
+      const SCOPE_SWEEP_SECONDS = 3.2;
+
+      /**
+       * A small PPI scope for a ship's card. Radar on: a sweeping beam over range rings,
+       * hostile contacts in red and friends in blue, each blip flaring as the beam passes.
+       * Radar silent (EMCON): the scope goes dark; only enemy ships radiating their own
+       * radar show, as bearing strobes from passive receivers.
+       */
+      function renderRadarScope(unit, state) {
+        if (!unit || !NavalExtras.hasShipRadar(unit) || !state) return '';
+        const radarOn = NavalExtras.isRadarOn(unit);
+        const sight = getUnitRevealRadius(unit);
+        const scopeRange = Math.max(4, sight + 2);
+        const size = 48;
+        const center = size / 2;
+        const radius = center - 3;
+        const plot = (other) => {
+          const dx = other.col - unit.col;
+          const dy = other.row - unit.row;
+          const distance = Math.abs(dx) + Math.abs(dy);
+          if (!distance || distance > scopeRange) return null;
+          const angle = Math.atan2(dx, -dy);
+          const r = (distance / scopeRange) * radius;
+          return { x: center + Math.sin(angle) * r, y: center - Math.cos(angle) * r, bearing: (angle * 180 / Math.PI + 360) % 360 };
+        };
+        const viewer = unit.owner;
+        const blips = [];
+        const strobes = [];
+        state.units.forEach((other) => {
+          if (other.id === unit.id || other.hp <= 0 || other.dockedOnCarrierId || other.transportedByUnitId) return;
+          if (other.type === 'mine' || other.type === 'flag_bridge') return;
+          const friendly = areOwnersAllied(state, other.owner, viewer);
+          if (!radarOn) {
+            // Passive: enemy ships with radar on give away their bearing.
+            if (friendly || !NavalExtras.isRadarOn(other)) return;
+            const dx = other.col - unit.col;
+            const dy = other.row - unit.row;
+            const angle = Math.atan2(dx, -dy);
+            strobes.push(`<line x1="${center}" y1="${center}" x2="${(center + Math.sin(angle) * radius).toFixed(1)}" y2="${(center - Math.cos(angle) * radius).toFixed(1)}" class="scope-strobe"/>`);
+            return;
+          }
+          if (!friendly && !isUnitVisibleToOwner(state, viewer, other)) return;
+          const at = plot(other);
+          if (!at) return;
+          const delay = ((at.bearing / 360) * SCOPE_SWEEP_SECONDS).toFixed(2);
+          blips.push(`<circle cx="${at.x.toFixed(1)}" cy="${at.y.toFixed(1)}" r="${friendly ? 1.4 : 2}" class="scope-blip ${friendly ? 'friend' : 'hostile'}" style="animation-delay:${delay}s"/>`);
+        });
+        const rings = [1, 2 / 3, 1 / 3].map((k) => `<circle cx="${center}" cy="${center}" r="${(radius * k).toFixed(1)}" class="scope-ring"/>`).join('');
+        const label = radarOn ? `${scopeRange * NM_PER_SQUARE} NM` : 'EMCON';
+        return `<div class="cic-scope${radarOn ? '' : ' silent'}" title="${radarOn ? 'Radar picture' : 'Radar silent: passive bearings only'}" aria-hidden="true">
+          <svg viewBox="0 0 ${size} ${size}">
+            <circle cx="${center}" cy="${center}" r="${radius}" class="scope-face"/>
+            ${rings}
+            <line x1="${center}" y1="3" x2="${center}" y2="${size - 3}" class="scope-ring"/><line x1="3" y1="${center}" x2="${size - 3}" y2="${center}" class="scope-ring"/>
+            ${radarOn ? `<g class="scope-sweep" style="transform-origin:${center}px ${center}px"><path d="M${center},${center} L${center},${center - radius} A${radius},${radius} 0 0,1 ${(center + Math.sin(0.55) * radius).toFixed(1)},${(center - Math.cos(0.55) * radius).toFixed(1)} Z" class="scope-beam"/><line x1="${center}" y1="${center}" x2="${center}" y2="${center - radius}" class="scope-beam-edge"/></g>` : ''}
+            ${strobes.join('')}${blips.join('')}
+            <circle cx="${center}" cy="${center}" r="1.6" class="scope-own"/>
+          </svg>
+          <span>${label}</span>
+        </div>`;
+      }
+
+      /* ---------- Kill markers ---------- */
+      const KILL_MARK_GLYPHS = {
+        aircraft: '<path d="M6 0 L7 4 L12 6 L12 7 L7 6.5 L6.6 9.5 L8 11 L8 12 L6 11.4 L4 12 L4 11 L5.4 9.5 L5 6.5 L0 7 L0 6 L5 4 Z"/>',
+        submarine: '<path d="M0 7 Q0 5 2 5 L10 5 Q12 5 12 6.5 Q12 8 10 8 L2 8 Q0 8 0 7 Z M5 3 L7.5 3 L7.5 5 L5 5 Z"/>',
+        troops: '<circle cx="6" cy="3" r="2.2"/><path d="M2.5 12 L3.5 6.5 L8.5 6.5 L9.5 12 Z"/>',
+        ship: '<path d="M0 6 L12 6 L10.5 9 L1.5 9 Z M4 3.5 L8 3.5 L8 6 L4 6 Z M6 1.5 L6.8 1.5 L6.8 3.5 L6 3.5 Z"/>',
+      };
+
+      function getKillMarkKind(type) {
+        const rule = currentUnitRules?.[type] || {};
+        if (rule.isAircraft) return 'aircraft';
+        if (type === 'submarine') return 'submarine';
+        if (['marine', 'marine_raider', 'seal', 'army'].includes(type) || rule.isTroop) return 'troops';
+        return 'ship';
+      }
+
+      /** Silhouettes painted on a unit's card, one per kill, as crews paint on the bridge wing. */
+      function renderKillMarks(unit) {
+        const marks = unit?.killMarks || [];
+        const extra = Math.max(0, (unit?.kills || 0) - marks.length);
+        if (!marks.length && !extra) return '';
+        const icons = marks.map((type) => `<svg viewBox="0 0 12 12" class="kill-mark kill-${getKillMarkKind(type)}" role="img" aria-label="${UNIT_LABELS[type] || type}"><title>${UNIT_LABELS[type] || type}</title>${KILL_MARK_GLYPHS[getKillMarkKind(type)]}</svg>`).join('');
+        return `<div class="kill-marks" title="${unit.kills || marks.length} kill${(unit.kills || marks.length) === 1 ? '' : 's'}">${icons}${extra ? `<b>+${extra}</b>` : ''}</div>`;
+      }
+
+      /* ---------- Weapon status lights ---------- */
+      /**
+       * One status light per weapon system on the console: green ready or loaded, amber
+       * fired or recharging this turn, red expended (reload at the shipyard). The railgun
+       * also shows its capacitor bank, full when ready and draining once it has fired.
+       */
+      function renderWeaponStatus(unit) {
+        if (!unit) return '';
+        const rule = getUnitRule(unit);
+        const ship = !unit.isAircraft;
+        const tubes = ['destroyer', 'submarine', 'frigate', 'battleship'].includes(unit.type);
+        const fired = Boolean(unit.attackedThisTurn);
+        const rows = [];
+        const dice = rule.attackDice || 0;
+        if (dice > 0) {
+          if (unit.type === 'battleship') {
+            rows.push({ name: 'Railgun', state: fired ? 'amber' : 'green', text: fired ? 'Recharging' : 'Charged', meter: fired ? 0.15 : 1 });
+          } else {
+            rows.push({ name: unit.isAircraft ? 'Strike' : rule.isTroop ? 'Weapons' : 'Main battery', state: fired ? 'amber' : 'green', text: fired ? 'Fired' : 'Ready' });
+          }
+        }
+        if (tubes) {
+          rows.push({ name: 'Torpedo', state: unit.torpedoLoaded ? (fired ? 'amber' : 'green') : 'red', text: unit.torpedoLoaded ? 'Loaded' : 'Expended' });
+          const tomahawks = unit.tomahawkCharges || 0;
+          rows.push({ name: 'Tomahawk', state: tomahawks > 0 ? (fired ? 'amber' : 'green') : 'red', text: tomahawks > 0 ? `${tomahawks} ready` : 'Expended' });
+          if (unit.type !== 'submarine' || unit.mineLoaded) {
+            rows.push({ name: 'Mine', state: unit.mineLoaded ? 'green' : 'red', text: unit.mineLoaded ? 'Loaded' : 'Empty' });
+          }
+        }
+        if (unit.isAircraft) {
+          rows.push({ name: 'Flares', state: unit.flareLoaded ? 'green' : 'red', text: unit.flareLoaded ? 'Loaded' : 'Expended' });
+        }
+        if (ship && NavalExtras.hasShipRadar(unit)) {
+          rows.push({ name: 'Radar', state: NavalExtras.isRadarOn(unit) ? 'green' : 'dark', text: NavalExtras.isRadarOn(unit) ? 'Active' : 'Silent' });
+        }
+        if (!rows.length) return '';
+        return `<div class="wpn-status" role="list" aria-label="Weapon status">${rows.map((row) => `<span class="wpn-row ${row.state}" role="listitem">
+            <i class="wpn-light" aria-hidden="true"></i><b>${row.name}</b><small>${row.text}</small>
+            ${typeof row.meter === 'number' ? `<span class="wpn-meter" aria-hidden="true"><span style="width:${Math.round(row.meter * 100)}%"></span></span>` : ''}
+          </span>`).join('')}</div>`;
+      }
+
+      /* ---------- Fire-control lock sequence ---------- */
+      let fireControlRunning = false;
+
+      /**
+       * Plays a short lock-on before a shot: brackets close on the target while the card
+       * reads Tracking, then Solution, then Fire (the railgun charges its capacitors on
+       * the way). Then calls fire(). Quick by design, and near-instant with reduced motion.
+       */
+      function runFireControl(target, fire) {
+        if (fireControlRunning) return;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const stepMs = reduced ? 40 : 200;
+        const card = combatPreviewCard;
+        const fireButton = card?.querySelector('.cp-fire');
+        const railgun = getSelectedUnit(currentGameState)?.type === 'battleship';
+        if (!card || !fireButton) {
+          fire();
+          return;
+        }
+        fireControlRunning = true;
+        card.classList.add('cp-locking');
+        if (railgun) card.classList.add('cp-locking-rail');
+        const bracket = spawnTargetBracket(target, stepMs * 3);
+        const steps = [['Tracking', 'track'], ['Solution', 'solve'], [railgun ? 'Fire · rail' : 'Fire', 'fire']];
+        steps.forEach(([label, stage], index) => {
+          window.setTimeout(() => {
+            fireButton.textContent = label;
+            fireButton.dataset.stage = stage;
+            bracket?.setAttribute('data-stage', stage);
+          }, index * stepMs);
+        });
+        window.setTimeout(() => {
+          fireControlRunning = false;
+          card.classList.remove('cp-locking', 'cp-locking-rail');
+          fire();
+        }, steps.length * stepMs);
+      }
+
+      /** Corner brackets over the target's square that close in as the solution firms up. */
+      function spawnTargetBracket(target, lifeMs) {
+        if (!boardGrid || !target) return null;
+        const tile = boardGrid.querySelector(`.tile[data-tile-row="${target.row}"][data-tile-col="${target.col}"]`);
+        if (!tile) return null;
+        const bracket = document.createElement('div');
+        bracket.className = 'board-fx board-overlay fc-bracket';
+        bracket.style.left = `${tile.offsetLeft}px`;
+        bracket.style.top = `${tile.offsetTop}px`;
+        bracket.style.width = `${tile.offsetWidth}px`;
+        bracket.style.height = `${tile.offsetHeight}px`;
+        bracket.dataset.stage = 'track';
+        bracket.innerHTML = '<i></i><i></i><i></i><i></i>';
+        boardGrid.append(bracket);
+        window.setTimeout(() => bracket.remove(), lifeMs + 450);
+        return bracket;
+      }
       /** "Silent · out of range" / "Lit · in range" tag on enemy ships whose radar changes your reach. */
       function appendRadarReachTag(button, unit, state) {
         if (!state || isOwnUnit(unit)) return;

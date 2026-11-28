@@ -72,13 +72,19 @@ function renderUnitSheet(state) {
     : '';
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
   const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
-  const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · enemy` : getUnitStatusLabel(unit)) + radarText;
+  // Enemies read as a CIC track: number, bearing and range from your ship.
+  const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
+  const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
+  const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : getUnitStatusLabel(unit)) + radarText;
+  const scope = kind === 'selected' ? renderRadarScope(unit, state) : '';
   unitSheetSummary.innerHTML = `<div class="sheet-row">
     ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
     <div class="sheet-name">
       <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
       <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
+      ${renderKillMarks(unit)}
     </div>
+    ${scope}
     <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
   </div>
   <div class="sheet-stats">

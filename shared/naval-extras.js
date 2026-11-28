@@ -131,14 +131,17 @@
     const actorOwner = leadBefore.owner;
     const actorSet = new Set(actorIds);
     const selfLoss = new Set(selfLossIds);
-    const credit = (unitId, damage, kills) => {
+    const credit = (unitId, damage, kills, killedTypes = []) => {
       const unit = nextById.get(unitId);
       if (!unit || (!damage && !kills)) return;
       unit.damageDealt = (unit.damageDealt || 0) + damage;
       unit.kills = (unit.kills || 0) + kills;
+      // Kill markers: what this unit has sunk or shot down, newest last (kept short).
+      if (killedTypes.length) unit.killMarks = [...(unit.killMarks || []), ...killedTypes].slice(-12);
     };
-    let toLead = { damage: 0, kills: 0 };
-    let toDefender = { damage: 0, kills: 0 };
+    const typeOf = (id) => previousById.get(id)?.type;
+    let toLead = { damage: 0, kills: 0, types: [] };
+    let toDefender = { damage: 0, kills: 0, types: [] };
     previousState.units.forEach((before) => {
       if (selfLoss.has(before.id) || before.hp <= 0) return;
       const after = nextById.get(before.id);
@@ -146,20 +149,20 @@
       const killed = !after;
       if (!lost && !killed) return;
       if (before.owner !== actorOwner) {
-        toLead = { damage: toLead.damage + lost, kills: toLead.kills + (killed ? 1 : 0) };
+        toLead = { damage: toLead.damage + lost, kills: toLead.kills + (killed ? 1 : 0), types: killed ? [...toLead.types, before.type] : toLead.types };
       } else if (defenderId && (actorSet.has(before.id) || before.owner === actorOwner)) {
-        toDefender = { damage: toDefender.damage + lost, kills: toDefender.kills + (killed ? 1 : 0) };
+        toDefender = { damage: toDefender.damage + lost, kills: toDefender.kills + (killed ? 1 : 0), types: killed ? [...toDefender.types, before.type] : toDefender.types };
       }
     });
     // Gun volleys record who caused what; otherwise the lead attacker gets it all.
     const perAttacker = nextState.attackCredits;
     if (perAttacker && Object.keys(perAttacker).length) {
-      Object.entries(perAttacker).forEach(([unitId, entry]) => credit(unitId, entry.damage, entry.kills));
+      Object.entries(perAttacker).forEach(([unitId, entry]) => credit(unitId, entry.damage, entry.kills, (entry.killedIds || []).map(typeOf).filter(Boolean)));
     } else {
-      credit(actorIds[0], toLead.damage, toLead.kills);
+      credit(actorIds[0], toLead.damage, toLead.kills, toLead.types);
     }
     delete nextState.attackCredits;
-    if (defenderId) credit(defenderId, toDefender.damage, toDefender.kills);
+    if (defenderId) credit(defenderId, toDefender.damage, toDefender.kills, toDefender.types);
   }
 
   /* ---------- Escorts soak hits, one at a time ---------- */
@@ -205,13 +208,16 @@
   /** Damage and kills each attacker caused, recorded by resolveAttack for creditCombat. */
   function recordAttackCredit(state, attackerId, before, after) {
     const credits = state.attackCredits || (state.attackCredits = {});
-    const entry = credits[attackerId] || (credits[attackerId] = { damage: 0, kills: 0 });
+    const entry = credits[attackerId] || (credits[attackerId] = { damage: 0, kills: 0, killedIds: [] });
     before.forEach((hpBefore, unitId) => {
       const unit = after.get(unitId);
       const hpAfter = unit ? Math.max(0, unit.hp) : 0;
       const lost = Math.max(0, hpBefore - hpAfter);
       entry.damage += lost;
-      if (lost > 0 && hpAfter <= 0) entry.kills += 1;
+      if (lost > 0 && hpAfter <= 0) {
+        entry.kills += 1;
+        (entry.killedIds || (entry.killedIds = [])).push(unitId);
+      }
     });
   }
 

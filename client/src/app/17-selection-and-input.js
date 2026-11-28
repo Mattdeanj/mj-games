@@ -1,6 +1,6 @@
 function getConvoyAttackersForTarget(convoyUnits, target, state) {
   return (convoyUnits || []).filter(
-    (unit) => unit.type !== 'battleship' && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id),
+    (unit) => getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id),
   );
 }
 
@@ -26,7 +26,9 @@ function getSelectionModel(state) {
       }
     });
 
-    if (!Array.isArray(selectedMover) && selectedMover.type !== 'battleship') {
+    // Battleships attack like any ship (Single: the railgun's 3 dice at one target);
+    // Column, Row and Convoy patterns arm from the console.
+    if (!Array.isArray(selectedMover)) {
       getAttackableTargets(selectedMover, state).forEach((target) => {
         attackableTargetIds.add(target.id);
         attackableTileKeys.add(getTileKey(target.row, target.col));
@@ -35,7 +37,6 @@ function getSelectionModel(state) {
       // A selected convoy can make a combined attack: any enemy that at least
       // one convoy member can hit is a target.
       selectedMover
-        .filter((unit) => unit.type !== 'battleship')
         .forEach((unit) => {
           getAttackableTargets(unit, state).forEach((target) => {
             attackableTargetIds.add(target.id);
