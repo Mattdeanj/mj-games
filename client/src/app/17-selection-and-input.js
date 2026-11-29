@@ -33,6 +33,21 @@ function getSelectionModel(state) {
         attackableTargetIds.add(target.id);
         attackableTileKeys.add(getTileKey(target.row, target.col));
       });
+      // One-shot weapons (torpedo, Tomahawk, SM-6, Harpoon, JASSM, sensor link) reach
+      // their own targets: tapping one opens the battle card on that weapon.
+      if (state.phase === 'action' && isOwnUnit(selectedMover) && selectedMover.owner === state.activePlayer && !selectedMover.dockedOnCarrierId) {
+        [
+          ...(canUnitUseTorpedo(selectedMover) ? getTorpedoTargetsForUnit(selectedMover, state) : []),
+          ...(canUnitUseTomahawk(selectedMover) ? getTomahawkTargetsForUnit(selectedMover, state) : []),
+          ...(NavalExtras.getSpecialWeapon(selectedMover)
+            ? NavalExtras.getSpecialTargets(state, selectedMover, getSpecialWeaponContext(state))
+            : []),
+        ].forEach((target) => {
+          if (isOwnUnit(target)) return; // the sensor link only marks enemies here
+          attackableTargetIds.add(target.id);
+          attackableTileKeys.add(getTileKey(target.row, target.col));
+        });
+      }
     } else if (Array.isArray(selectedMover)) {
       // A selected convoy can make a combined attack: any enemy that at least
       // one convoy member can hit is a target.

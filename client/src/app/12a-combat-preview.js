@@ -63,19 +63,67 @@ function canUnitJoinVolley(unit, target, state) {
 /** Every unit of yours that could fire on the target, the one you picked first. */
 const SALVO_WEAPONS = new Set(['fire_torpedo', 'fire_tomahawk']);
 
-/** Torpedo/Tomahawk currently armed on the selected unit, if any. */
+/*
+ * Special weapons (SM-6, Harpoon, JASSM, sensor link) sit on the card beside the
+ * torpedo and Tomahawk, as weapon modes named "special:<key>".
+ */
+const SPECIAL_MODE_PREFIX = 'special:';
+function isSpecialMode(mode) {
+  return typeof mode === 'string' && mode.startsWith(SPECIAL_MODE_PREFIX);
+}
+function getSpecialModeWeapon(mode, unit) {
+  const weapon = NavalExtras.getSpecialWeapon(unit);
+  return weapon && isSpecialMode(mode) && weapon.key === mode.slice(SPECIAL_MODE_PREFIX.length) ? weapon : null;
+}
+
+/** Torpedo, Tomahawk or special weapon currently armed on the selected unit, if any. */
 function getPendingSalvoWeapon(state) {
   const selectedUnit = getSelectedUnit(state);
-  return selectedUnit && isSpecialAttackPendingFor(selectedUnit) && SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)
-    ? pendingSpecialWeaponAction.type
-    : null;
+  if (!selectedUnit || !isSpecialAttackPendingFor(selectedUnit)) return null;
+  if (SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) return pendingSpecialWeaponAction.type;
+  if (pendingSpecialWeaponAction.type === 'fire_special') {
+    const weapon = NavalExtras.getSpecialWeapon(selectedUnit);
+    return weapon ? `${SPECIAL_MODE_PREFIX}${weapon.key}` : null;
+  }
+  return null;
 }
 
 function canUnitFireSalvoWeapon(unit, target, state, weapon) {
-  if (!unit || !isOwnUnit(unit) || unit.dockedOnCarrierId) return false;
+  if (!unit || !target || !isOwnUnit(unit) || unit.dockedOnCarrierId || unit.owner !== state.activePlayer) return false;
+  if (isSpecialMode(weapon)) {
+    return Boolean(getSpecialModeWeapon(weapon, unit)) &&
+      NavalExtras.getSpecialTargets(state, unit, getSpecialWeaponContext(state)).some((candidate) => candidate.id === target.id);
+  }
   return weapon === 'fire_torpedo'
     ? canUnitUseTorpedo(unit) && isValidTorpedoTarget(unit, target, state)
     : canUnitUseTomahawk(unit) && isValidTomahawkTarget(unit, target, state);
+}
+
+/** Every one-shot weapon your fleet could put on this target now, with how many can fire it. */
+function getCardWeaponOptions(state, target) {
+  const options = [
+    { key: 'fire_torpedo', label: 'Torpedo', range: 2 },
+    { key: 'fire_tomahawk', label: 'Tomahawk', range: 5 },
+  ];
+  const seen = new Set();
+  state.units.forEach((unit) => {
+    const weapon = NavalExtras.getSpecialWeapon(unit);
+    if (!weapon || !isOwnUnit(unit) || seen.has(weapon.key)) return;
+    seen.add(weapon.key);
+    options.push({ key: `${SPECIAL_MODE_PREFIX}${weapon.key}`, label: weapon.label, range: weapon.range });
+  });
+  return options
+    .map((option) => ({ ...option, count: target ? getSalvoShooters(state, target, option.key).length : 0 }))
+    .filter((option) => option.count > 0);
+}
+
+/** Short damage note for one shooter on the card. */
+function getCardWeaponShort(unit, weapon) {
+  const special = getSpecialModeWeapon(weapon, unit);
+  if (special?.link) return '+1 die';
+  if (special?.autoDamage) return `${special.autoDamage} dmg`;
+  if (special) return `${special.dice}d`;
+  return '2 dmg';
 }
 
 /** Your units that could put a torpedo / Tomahawk on this target right now. */
@@ -89,7 +137,18 @@ function getActiveSalvoWeapon(state, target) {
   if (volleyWeaponMode && target && getSalvoShooters(state, target, volleyWeaponMode).length > 0) {
     return volleyWeaponMode;
   }
-  return getPendingSalvoWeapon(state);
+  const pending = getPendingSalvoWeapon(state);
+  if (pending) return pending;
+  if (!target || state.phase !== 'action') return null;
+  // Guns can't reach it: open the card on a weapon that can.
+  const selectedUnit = getSelectedUnit(state);
+  if (selectedUnit) {
+    if (canUnitJoinVolley(selectedUnit, target, state)) return null;
+    return getCardWeaponOptions(state, target).find((option) => canUnitFireSalvoWeapon(selectedUnit, target, state, option.key))?.key || null;
+  }
+  if (getSelectedConvoyUnits(state)) return null;
+  if (state.units.some((unit) => canUnitJoinVolley(unit, target, state))) return null;
+  return getCardWeaponOptions(state, target)[0]?.key || null;
 }
 
 function getVolleyCandidates(state, target) {
@@ -104,8 +163,11 @@ function getVolleyCandidates(state, target) {
   const weapon = getActiveSalvoWeapon(state, target);
   if (weapon) {
     // Only units carrying that weapon (selected one first); everyone else stands down.
-    const shooters = getSalvoShooters(state, target, weapon);
-    return shooters.sort((a, b) => (b.id === selectedUnit?.id) - (a.id === selectedUnit?.id));
+    const shooters = getSalvoShooters(state, target, weapon)
+      .sort((a, b) => (b.id === selectedUnit?.id) - (a.id === selectedUnit?.id));
+    // One sensor link per target is all it takes.
+    if (isSpecialMode(weapon) && getSpecialModeWeapon(weapon, shooters[0])?.link) return shooters.slice(0, 1);
+    return shooters;
   }
   if (selectedUnit && isSpecialAttackPendingFor(selectedUnit)) {
     return [selectedUnit];
@@ -160,7 +222,31 @@ function describeFiringGroup(group, target, state, special) {
   let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : primary.type === 'battleship' ? 'Railgun' : 'Guns');
   const notes = [];
 
-  if (special === 'fire_torpedo' || special === 'fire_tomahawk') {
+  let noCounter = false;
+  let bypassEscorts = false;
+  let distributionOverride = null;
+  const specialWeapon = getSpecialModeWeapon(special, primary);
+  if (specialWeapon) {
+    // Stand-off shot: no return fire, straight onto the target.
+    weapon = specialWeapon.label;
+    noCounter = true;
+    bypassEscorts = true;
+    if (specialWeapon.link) {
+      distributionOverride = [1];
+      notes.push('Your other shots at it roll +1 die this turn');
+    } else if (specialWeapon.autoDamage) {
+      fixedDamage = specialWeapon.autoDamage;
+      notes.push(`${specialWeapon.label} always hits`);
+    } else {
+      dice = specialWeapon.dice;
+      pHit = 1 - getAttackHitChance(primary, target);
+      const cap = specialWeapon.maxDamage || dice;
+      const raw = binomialDistribution(dice, pHit);
+      distributionOverride = raw.slice(0, cap + 1);
+      distributionOverride[cap] = raw.slice(cap).reduce((sum, value) => sum + value, 0);
+      if (specialWeapon.maxDamage) notes.push(`${specialWeapon.label} does at most ${specialWeapon.maxDamage} damage`);
+    }
+  } else if (special === 'fire_torpedo' || special === 'fire_tomahawk') {
     fixedDamage = 2;
     weapon = special === 'fire_torpedo' ? 'Torpedo' : 'Tomahawk';
   } else if (primary.type === 'battleship' && special && getBattleshipResolvedAttackMode(special) !== BATTLESHIP_ATTACK_MODES.unit) {
@@ -183,9 +269,10 @@ function describeFiringGroup(group, target, state, special) {
     dice = group.reduce((sum, unit) => sum + getUnitAttackDice(unit, target, state), 0);
     pHit = 1 - getAttackHitChance(primary, target);
   }
-  const counterHit = !fixedDamage && canGroupDrawReturnFire(group, target, state)
+  const counterHit = !fixedDamage && !noCounter && canGroupDrawReturnFire(group, target, state)
     ? 1 - getCounterattackHitChance(target, state)
     : 0;
+  const fixedDistribution = fixedDamage ? Array.from({ length: fixedDamage + 1 }, (_, hits) => (hits === fixedDamage ? 1 : 0)) : null;
   return {
     group,
     dice,
@@ -195,7 +282,9 @@ function describeFiringGroup(group, target, state, special) {
     weapon,
     notes,
     counterHit,
-    distribution: fixedDamage ? [0, 0, 1] : binomialDistribution(dice, pHit),
+    bypassEscorts,
+    linkOnly: Boolean(specialWeapon?.link),
+    distribution: distributionOverride || fixedDistribution || binomialDistribution(dice, pHit),
   };
 }
 
@@ -215,7 +304,7 @@ function describeFiringGroup(group, target, state, special) {
  *    escort unless the target is a destroyer
  */
 function getTargetShareOfDamage(hits, target, state, entry) {
-  if (entry.fixedDamage || entry.perDie || target.type !== 'destroyer') return hits;
+  if (entry.bypassEscorts || entry.fixedDamage || entry.perDie || target.type !== 'destroyer') return hits;
   const destroyers = getTileUnits(state, target.row, target.col)
     .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer');
   if (destroyers.length <= 1) return hits;
@@ -265,7 +354,7 @@ function estimateVolleyOutcome(groups, target, state, weapon = null) {
         let nextHp = hp;
         let nextFlare = flare;
         // Escorts soak hits until they sink; any hits left over reach the target.
-        const soaked = Math.min(escortHp, hits);
+        const soaked = entry.bypassEscorts ? 0 : Math.min(escortHp, hits);
         nextEscort = escortHp - soaked;
         const overflow = hits - soaked;
         if (overflow > 0) {
@@ -411,7 +500,7 @@ function renderVolleyRows(plan, target, state, interactive) {
       <span class="cp-check" aria-hidden="true"></span>
       ${icon ? `<img class="${getVeteranIconClass(unit).trim()}" src="${icon}" alt="" />` : ''}
       <span class="cp-att-name">${UNIT_LABELS[unit.type] || unit.type}<small>${meta}</small></span>
-      <span class="cp-att-dice">${plan.weapon ? '2 dmg' : `${dice}d`}${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
+      <span class="cp-att-dice">${plan.weapon ? getCardWeaponShort(unit, plan.weapon) : `${dice}d`}${exposed ? '<em title="Adjacent: draws return fire">⚠</em>' : ''}</span>
     </button>`;
   }).join('');
   return `<div class="cp-volley">
@@ -480,14 +569,11 @@ function renderCardOps(target, state) {
 function renderWeaponToggle(plan, target, state) {
   const selectedUnit = getSelectedUnit(state);
   // A battleship firing mode is its own thing; the pattern switch covers it.
-  if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type)) {
+  if (selectedUnit && isSpecialAttackPendingFor(selectedUnit) && !SALVO_WEAPONS.has(pendingSpecialWeaponAction.type) &&
+    pendingSpecialWeaponAction.type !== 'fire_special') {
     return renderBattleshipPatternToggle(target, state) + renderCardOps(target, state);
   }
-  const options = [
-    { key: 'fire_torpedo', label: 'Torpedo', range: 2 },
-    { key: 'fire_tomahawk', label: 'Tomahawk', range: 5 },
-  ].map((option) => ({ ...option, count: getSalvoShooters(state, target, option.key).length }))
-    .filter((option) => option.count > 0);
+  const options = getCardWeaponOptions(state, target);
   const rammerCount = getRammersFor(state, target).length;
   if (rammerCount > 0) options.push({ key: 'ram', label: 'Ram', count: rammerCount, range: 1 });
   if (!options.length) return renderBattleshipPatternToggle(target, state) + renderCardOps(target, state);
@@ -546,7 +632,12 @@ function showCombatPreview(target, options = {}) {
     `<span class="${hp === 0 ? 'lethal' : ''}" title="${hp === 0 ? getKillWord(target) : `${hp} HP left`}: ${formatPercent(probability)}"><b style="height:${Math.max(4, (probability / maxBar) * 100)}%"></b><em>${hp === 0 ? '✕' : hp}</em></span>`
   )).join('')}</div><div class="cp-dist-caption">HP left after the attack</div>`;
   const totalDice = outcome.perGroup.reduce((sum, entry) => sum + entry.dice, 0);
-  const diceText = plan.weapon
+  const firstSpecial = plan.weapon ? getSpecialModeWeapon(plan.weapon, lead) : null;
+  const diceText = firstSpecial?.link
+    ? '+1 die'
+    : firstSpecial
+      ? `${plan.included.length > 1 ? `${plan.included.length} × ` : ''}${firstSpecial.autoDamage ? `${firstSpecial.autoDamage} dmg` : `${firstSpecial.dice} × ${formatPercent(outcome.perGroup[0].pHit)}`}`
+    : plan.weapon
     ? `${plan.included.length} × 2 dmg`
     : single?.fixedDamage
       ? `${single.fixedDamage} dmg`
@@ -585,7 +676,7 @@ function showCombatPreview(target, options = {}) {
     <div class="cp-notes">${[counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
     ${interactive ? `<div class="cp-actions">
       <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
-      <button type="button" class="cp-fire">Fire${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
+      <button type="button" class="cp-fire">${firstSpecial?.link ? 'Link' : 'Fire'}${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
     </div>
 
     <div class="cp-hint">or ${isTouchInteraction() ? 'tap' : 'click'} the target again</div>` : ''}
@@ -914,7 +1005,9 @@ async function fireVolley(target) {
       if (!ready.length) continue;
       const attackerIds = ready.map((unit) => unit.id);
       const before = currentGameState;
-      if (weapon === 'fire_torpedo') {
+      if (isSpecialMode(weapon)) {
+        applyLocalFireSpecial(attackerIds[0], target.id); // sends it to the server when online
+      } else if (weapon === 'fire_torpedo') {
         if (isLocalMode()) applyLocalFireTorpedo(attackerIds[0], target.id);
         else ensureSocket().emit('fire_torpedo', { attackerId: attackerIds[0], targetId: target.id });
       } else if (weapon === 'fire_tomahawk') {
