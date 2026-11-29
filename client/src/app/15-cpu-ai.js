@@ -939,6 +939,16 @@ function getLegalBuildActions(state, player) {
       });
 
     state.units
+      .filter((unit) => unit.owner === player && unit.row === shipyard.row && unit.col === shipyard.col &&
+        !unit.dockedOnCarrierId && !unit.transportedByUnitId)
+      .forEach((unit) => {
+        const weapon = NavalExtras.getSpecialWeapon(unit);
+        if (weapon && (unit.specialCharges || 0) < weapon.charges && bank >= weapon.reloadCost) {
+          actions.push({ type: 'buy_special', unitId: unit.id });
+        }
+      });
+
+    state.units
       .filter(
         (unit) =>
           unit.owner === player &&
@@ -1099,6 +1109,13 @@ function getLegalActionPhaseActions(state, player) {
       });
     });
 
+    // Special weapons: SM-6 salvo, AMRAAM, JASSM, sensor link.
+    if (NavalExtras.getSpecialWeapon(unit)) {
+      NavalExtras.getSpecialTargets(state, unit, getSpecialWeaponContext(state)).forEach((target) => {
+        actions.push({ type: 'fire_special', actorId: unit.id, targetId: target.id });
+      });
+    }
+
     getMinePlacementTilesForUnit(unit, state).forEach((target) => {
       actions.push({
         type: 'place_mine',
@@ -1238,6 +1255,15 @@ function evaluateBuildOption(state, action, difficulty) {
       return -38;
     }
     return -2 + Math.floor(placementValue * 0.45);
+  }
+
+  if (action.type === 'buy_special') {
+    const unit = state.units.find((candidate) => candidate.id === action.unitId);
+    const weapon = NavalExtras.getSpecialWeapon(unit);
+    if (!unit || !weapon) return -100;
+    const enemyNearby = state.units.some((candidate) => isCpuEnemyOwner(state, candidate.owner, player) &&
+      !getUnitRule(candidate).isStructure && getDistance(candidate.row, candidate.col, unit.row, unit.col) <= 8);
+    return (enemyNearby ? 20 : 12) + (weapon.charges - (unit.specialCharges || 0)) * 4;
   }
 
   if (action.type === 'buy_flare') {
@@ -1452,6 +1478,28 @@ function evaluateBuildOption(state, action, difficulty) {
   return score;
 }
 
+/** Scores a special-weapon shot like a heavy attack that draws no return fire. */
+function evaluateCpuSpecialWeapon(state, action, player) {
+  const actor = state.units.find((unit) => unit.id === action.actorId);
+  const target = state.units.find((unit) => unit.id === action.targetId);
+  const weapon = NavalExtras.getSpecialWeapon(actor);
+  if (!actor || !target || !weapon) return -100;
+  const value = getCpuUnitValue(target);
+  if (weapon.link) {
+    // Only worth it when friendly units can still hit the marked ship this turn.
+    const shooters = state.units.filter((unit) => unit.owner === player && unit.id !== actor.id &&
+      canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id)).length;
+    if (shooters === 0) return -40;
+    return 40 + Math.min(3, shooters) * 18 + value * 0.5;
+  }
+  const maxDamage = weapon.maxDamage || weapon.dice;
+  let score = 70 + value + (target.hp <= maxDamage ? 120 : 0);
+  if (target.type === 'carrier') score += state.objectiveMode === 'carrier_elimination' ? 160 : 80;
+  // Single-target salvo: the CPU should still spend both missiles when it can.
+  if (weapon.salvo && actor.specialTurnKey === `${state.turn}:${state.activePlayer}`) score += 30;
+  return score;
+}
+
 function evaluateAction(state, action, difficulty = localCpuDifficulty) {
   if (action.type === 'ram' || action.type === 'board') {
     return evaluateCpuRamOrBoard(state, action);
@@ -1480,6 +1528,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
     action.type === 'buy_tomahawk' ||
     action.type === 'buy_mine' ||
     action.type === 'buy_flare' ||
+    action.type === 'buy_special' ||
     action.type === 'buy_admiral'
   ) {
     return evaluateBuildOption(state, action, difficulty);
@@ -1591,6 +1640,10 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       }
     }
     return score;
+  }
+
+  if (action.type === 'fire_special') {
+    return evaluateCpuSpecialWeapon(state, action, player);
   }
 
   if (action.type === 'place_mine') {
@@ -2193,6 +2246,12 @@ function executeCpuAction(action) {
       case 'place_mine':
         liveSocket.emit('place_mine', { attackerId: action.actorId, row: action.row, col: action.col });
         return;
+      case 'fire_special':
+        liveSocket.emit('fire_special', { actorId: action.actorId, targetId: action.targetId });
+        return;
+      case 'buy_special':
+        liveSocket.emit('buy_special', { unitId: action.unitId });
+        return;
       case 'end_phase':
       case 'end_turn':
       default:
@@ -2262,6 +2321,12 @@ function executeCpuAction(action) {
       return;
     case 'place_mine':
       applyLocalPlaceMine(action.actorId, action.row, action.col);
+      return;
+    case 'fire_special':
+      applyLocalFireSpecial(action.actorId, action.targetId);
+      return;
+    case 'buy_special':
+      applyLocalBuySpecial(action.unitId);
       return;
     case 'fortify':
       applyLocalFortify(action.unitIds, action.toRow, action.toCol);
