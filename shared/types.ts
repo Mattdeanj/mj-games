@@ -43,7 +43,7 @@ export interface Unit {
   kills?: number;
   /** Unit types this unit has sunk or shot down, newest last (kill markers). */
   killMarks?: string[];
-  /** Special-weapon stores left (cruiser SM-6, F-22 AMRAAM, B-2 JASSM, F-35 sensor link). */
+  /** Special-weapon stores left (cruiser SM-6, F/A-18 Harpoon, B-2 JASSM, F-35 sensor link). */
   specialCharges?: number;
   specialTurnKey?: string;
   specialTargetIds?: string[];
@@ -229,6 +229,7 @@ export interface UnitRule {
   stealthAdjacentOnly?: boolean;
   /** Starts with one set of flares loaded (F-22). */
   startsWithFlare?: boolean;
+  noFlares?: boolean;
   startsWithTorpedo?: boolean;
   startsWithTomahawk?: boolean;
   startsWithMine?: boolean;

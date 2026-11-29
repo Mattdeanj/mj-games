@@ -251,6 +251,16 @@
   gap: 10px;
 }
 
+.build-group-heading {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
 .actions-grid button,
 .build-grid button,
 .open-room button,

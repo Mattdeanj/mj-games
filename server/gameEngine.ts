@@ -358,7 +358,7 @@ export function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
     mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
-    specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link
+    specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F/A-18 Harpoon, B-2 JASSM, F-35 sensor link
     flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
     admiralLoaded: false,
     convoyAttackBonus: false,
@@ -2419,12 +2419,8 @@ function isWaterTile(state: GameState, row: number, col: number): boolean {
 }
 
 function isStraightLineTorpedoShot(attacker: Unit, target: Unit, state: GameState): boolean {
-  const sameRow = attacker.row === target.row;
-  const sameCol = attacker.col === target.col;
-  if (!sameRow && !sameCol) {
-    return false;
-  }
-
+  // Torpedoes run up to 2 squares in any direction, diagonals included. Only land or an
+  // iceberg between the shooter and the target blocks the shot; ships in between don't.
   const distance = manhattanDistance(attacker.row, attacker.col, target.row, target.col);
   if (distance < 1 || distance > 2) {
     return false;
@@ -2434,27 +2430,19 @@ function isStraightLineTorpedoShot(attacker: Unit, target: Unit, state: GameStat
     return false;
   }
 
-  const rowStep = sameCol ? Math.sign(target.row - attacker.row) : 0;
-  const colStep = sameRow ? Math.sign(target.col - attacker.col) : 0;
-
-  for (let index = 1; index <= distance; index += 1) {
-    const row = attacker.row + rowStep * index;
-    const col = attacker.col + colStep * index;
-    if (!isWaterTile(state, row, col)) {
-      return false;
-    }
-
-    if (index < distance) {
-      const blockingSurfaceUnit = getTileUnits(state, row, col).some(
-        (unit) => !unit.isAircraft && !unit.dockedOnCarrierId,
-      );
-      if (blockingSurfaceUnit) {
-        return false;
-      }
-    }
+  if (distance === 1) {
+    return true;
   }
 
-  return true;
+  const isClear = (row: number, col: number) =>
+    isWaterTile(state, row, col) &&
+    !state.units.some((unit) => unit.type === 'iceberg' && unit.row === row && unit.col === col);
+  const rowStep = Math.sign(target.row - attacker.row);
+  const colStep = Math.sign(target.col - attacker.col);
+  const waypoints: Array<[number, number]> = [];
+  if (rowStep) waypoints.push([attacker.row + rowStep, attacker.col]);
+  if (colStep) waypoints.push([attacker.row, attacker.col + colStep]);
+  return waypoints.some(([row, col]) => isClear(row, col));
 }
 
 function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): boolean {
@@ -3792,7 +3780,7 @@ function markUnitAttacked(attacker: Unit): void {
 }
 
 /**
- * Fires a unit's special weapon (cruiser SM-6, F-22 AMRAAM, B-2 JASSM, F-35 sensor
+ * Fires a unit's special weapon (cruiser SM-6, F/A-18 Harpoon, B-2 JASSM, F-35 sensor
  * link). One store, fired once, reloaded at the shipyard; no return fire.
  */
 export function fireSpecialWeapon(state: GameState, player: UnitOwner, actorId: string, targetId: string): { state: GameState; error?: string } {

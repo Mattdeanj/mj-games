@@ -366,13 +366,9 @@ function isWaterTile(state, row, col) {
 }
 
 function isStraightLineTorpedoShot(attacker, target, state) {
+  // Torpedoes run up to 2 squares in any direction, diagonals included. Only land or an
+  // iceberg between the shooter and the target blocks the shot; ships in between don't.
   if (!attacker || !target) {
-    return false;
-  }
-
-  const sameRow = attacker.row === target.row;
-  const sameCol = attacker.col === target.col;
-  if (!sameRow && !sameCol) {
     return false;
   }
 
@@ -385,27 +381,19 @@ function isStraightLineTorpedoShot(attacker, target, state) {
     return false;
   }
 
-  const rowStep = sameCol ? Math.sign(target.row - attacker.row) : 0;
-  const colStep = sameRow ? Math.sign(target.col - attacker.col) : 0;
-
-  for (let index = 1; index <= distance; index += 1) {
-    const row = attacker.row + rowStep * index;
-    const col = attacker.col + colStep * index;
-    if (!isWaterTile(state, row, col)) {
-      return false;
-    }
-
-    if (index < distance) {
-      const blockingSurfaceUnit = getTileUnits(state, row, col).some(
-        (unit) => !unit.isAircraft && !unit.dockedOnCarrierId,
-      );
-      if (blockingSurfaceUnit) {
-        return false;
-      }
-    }
+  if (distance === 1) {
+    return true;
   }
 
-  return true;
+  const isClear = (row, col) =>
+    isWaterTile(state, row, col) &&
+    !state.units.some((unit) => unit.type === 'iceberg' && unit.row === row && unit.col === col);
+  const rowStep = Math.sign(target.row - attacker.row);
+  const colStep = Math.sign(target.col - attacker.col);
+  const waypoints = [];
+  if (rowStep) waypoints.push([attacker.row + rowStep, attacker.col]);
+  if (colStep) waypoints.push([attacker.row, attacker.col + colStep]);
+  return waypoints.some(([row, col]) => isClear(row, col));
 }
 
 function isValidTorpedoTarget(attacker, target, state) {

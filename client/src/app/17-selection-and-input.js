@@ -904,6 +904,11 @@ function renderBuildButtons(state) {
     ? Object.keys(currentUnitRules)
       .filter((unitType) => unitType !== 'tower' && unitType !== 'dock' && unitType !== 'pirate' && unitType !== 'iceberg' && unitType !== 'mine' && unitType !== 'flag_bridge')
       .sort((a, b) => {
+        // Infantry first, then aircraft, then ships; cheapest first inside each group.
+        const groupDelta = getBuildMenuGroup(a).order - getBuildMenuGroup(b).order;
+        if (groupDelta !== 0) {
+          return groupDelta;
+        }
         const costDelta = (currentUnitRules[a]?.cost ?? 0) - (currentUnitRules[b]?.cost ?? 0);
         if (costDelta !== 0) {
           return costDelta;
@@ -962,7 +967,21 @@ function renderBuildButtons(state) {
     return button;
   });
 
-  buildUnitList.replaceChildren(...unitButtons);
+  // A small heading before each group: Infantry, Aircraft, Ships.
+  const groupedButtons = [];
+  let lastGroup = null;
+  buildableUnitTypes.forEach((unitType, index) => {
+    const group = getBuildMenuGroup(unitType);
+    if (group.label !== lastGroup) {
+      const heading = document.createElement('div');
+      heading.className = 'build-group-heading';
+      heading.textContent = group.label;
+      groupedButtons.push(heading);
+      lastGroup = group.label;
+    }
+    groupedButtons.push(unitButtons[index]);
+  });
+  buildUnitList.replaceChildren(...groupedButtons);
 
   const ownedIslands = state.islands.filter(
     (island) =>
@@ -1063,7 +1082,7 @@ function renderBuildButtons(state) {
     const secondaryText = document.createElement('span');
     secondaryText.style.fontSize = '0.7rem';
     secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = 'Cost: 2 • One-use 2-damage straight-line shot';
+    secondaryText.textContent = 'Cost: 2 • One-use 2-damage shot, any direction';
 
     secondaryText.style.display = 'inline-flex';
     secondaryText.style.alignItems = 'center';
@@ -1227,6 +1246,7 @@ function renderBuildButtons(state) {
         (unit) =>
           unit.owner === localPlayerNumber &&
           unit.isAircraft &&
+          !getUnitRule(unit)?.noFlares &&
           unit.row === shipyard.row &&
           unit.col === shipyard.col &&
           !unit.flareLoaded,
@@ -1509,3 +1529,10 @@ function renderBuildButtons(state) {
   }
 }
 
+
+/** Which buy-menu group a unit belongs to: infantry, then aircraft, then ships. */
+function getBuildMenuGroup(unitType) {
+  if (['marine', 'marine_raider', 'seal'].includes(unitType)) return { order: 0, label: 'Infantry' };
+  if (currentUnitRules?.[unitType]?.isAircraft) return { order: 1, label: 'Aircraft' };
+  return { order: 2, label: 'Ships' };
+}

@@ -30,7 +30,8 @@ function withRolls<T>(value: number, fn: () => T): T {
 describe('Special weapons', () => {
   it('start loaded', () => {
     assert.equal(makeUnit({ id: 'c', type: 'cruiser', owner: 1 }).specialCharges, 2);
-    assert.equal(makeUnit({ id: 'r', type: 'f22', owner: 1 }).specialCharges, 1);
+    assert.equal(makeUnit({ id: 'r', type: 'f22', owner: 1 }).specialCharges, 0, 'the F-22 has no special weapon');
+    assert.equal(makeUnit({ id: 'h', type: 'plane', owner: 1 }).specialCharges, 1);
     assert.equal(makeUnit({ id: 'l', type: 'f35', owner: 1 }).specialCharges, 1);
     assert.equal(makeUnit({ id: 'b', type: 'stealth_bomber', owner: 1 }).specialCharges, 1);
   });
@@ -52,17 +53,21 @@ describe('Special weapons', () => {
     assert.ok(fireSpecialWeapon(result.state, 1, 'cg', 'b').error, 'out of missiles');
   });
 
-  it('AMRAAM hits aircraft only, from 4 away, with no return fire', () => {
+  it('Harpoon: 1 automatic damage at a ship up to 2 away, no return fire', () => {
     const state = makeState([
-      makeUnit({ id: 'r', type: 'f22', owner: 1, row: 7, col: 3 }),
-      makeUnit({ id: 'p', type: 'plane', owner: 2, row: 7, col: 7 }),
-      makeUnit({ id: 's', type: 'destroyer', owner: 2, row: 7, col: 6 }),
+      makeUnit({ id: 'h', type: 'plane', owner: 1, row: 7, col: 3 }),
+      makeUnit({ id: 'd', type: 'destroyer', owner: 2, row: 7, col: 5 }),
+      makeUnit({ id: 'far', type: 'destroyer', owner: 2, row: 7, col: 7 }),
+      makeUnit({ id: 'p', type: 'plane', owner: 2, row: 6, col: 3 }),
     ]);
-    assert.ok(fireSpecialWeapon(state, 1, 'r', 's').error, 'not at ships');
-    const result = withRolls(0.99, () => fireSpecialWeapon(state, 1, 'r', 'p'));
+    assert.ok(fireSpecialWeapon(state, 1, 'h', 'far').error, 'out of range at 4');
+    assert.ok(fireSpecialWeapon(state, 1, 'h', 'p').error, 'not at aircraft');
+    // A roll of 0 would miss any die; the Harpoon does not roll.
+    const result = withRolls(0, () => fireSpecialWeapon(state, 1, 'h', 'd'));
     assert.equal(result.error, undefined);
-    assert.equal(result.state.units.find((u) => u.id === 'p'), undefined, 'the Hornet is shot down');
-    assert.ok(result.state.units.find((u) => u.id === 'r'), 'the Raptor is untouched');
+    assert.equal(result.state.units.find((u) => u.id === 'd')?.hp, unitRules.destroyer.hp - 1, 'always 1 damage');
+    assert.equal(result.state.units.find((u) => u.id === 'h')?.hp, 1, 'the Hornet takes no return fire');
+    assert.equal(result.state.units.find((u) => u.id === 'h')?.specialCharges, 0);
   });
 
   it('JASSM rolls 3 dice at a ship 5 away', () => {

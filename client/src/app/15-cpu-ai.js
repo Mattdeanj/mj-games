@@ -958,6 +958,7 @@ function getLegalBuildActions(state, player) {
           !unit.transportedByUnitId &&
           unit.isAircraft &&
           !unit.flareLoaded &&
+          !getUnitRule(unit)?.noFlares &&
           bank >= 2,
       )
       .forEach((unit) => {
@@ -1109,7 +1110,7 @@ function getLegalActionPhaseActions(state, player) {
       });
     });
 
-    // Special weapons: SM-6 salvo, AMRAAM, JASSM, sensor link.
+    // Special weapons: SM-6 salvo, Harpoon, JASSM, sensor link.
     if (NavalExtras.getSpecialWeapon(unit)) {
       NavalExtras.getSpecialTargets(state, unit, getSpecialWeaponContext(state)).forEach((target) => {
         actions.push({ type: 'fire_special', actorId: unit.id, targetId: target.id });
@@ -1478,7 +1479,11 @@ function evaluateBuildOption(state, action, difficulty) {
   return score;
 }
 
-/** Scores a special-weapon shot like a heavy attack that draws no return fire. */
+/**
+ * Scores a special-weapon shot by its real kill odds and expected damage. Big
+ * missiles are saved for targets worth them; a sensor link goes out before the
+ * fleet fires, so it scores above ordinary attacks when ships can follow it up.
+ */
 function evaluateCpuSpecialWeapon(state, action, player) {
   const actor = state.units.find((unit) => unit.id === action.actorId);
   const target = state.units.find((unit) => unit.id === action.targetId);
@@ -1486,16 +1491,33 @@ function evaluateCpuSpecialWeapon(state, action, player) {
   if (!actor || !target || !weapon) return -100;
   const value = getCpuUnitValue(target);
   if (weapon.link) {
-    // Only worth it when friendly units can still hit the marked ship this turn.
     const shooters = state.units.filter((unit) => unit.owner === player && unit.id !== actor.id &&
       canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id)).length;
     if (shooters === 0) return -40;
-    return 40 + Math.min(3, shooters) * 18 + value * 0.5;
+    return (shooters >= 2 ? 230 : 130) + Math.min(4, shooters) * 20 + value * 0.5;
   }
-  const maxDamage = weapon.maxDamage || weapon.dice;
-  let score = 70 + value + (target.hp <= maxDamage ? 120 : 0);
-  if (target.type === 'carrier') score += state.objectiveMode === 'carrier_elimination' ? 160 : 80;
-  // Single-target salvo: the CPU should still spend both missiles when it can.
+  const maxHp = target.maxHp || target.hp || 1;
+  const cap = weapon.autoDamage || weapon.maxDamage || weapon.dice;
+  let killChance = 0;
+  let expected = 0;
+  if (weapon.autoDamage) {
+    expected = Math.min(weapon.autoDamage, target.hp);
+    killChance = target.hp <= weapon.autoDamage ? 1 : 0;
+  } else {
+    const pHit = Math.max(0, Math.min(1, 1 - getAttackHitChance(actor, target)));
+    binomialDistribution(weapon.dice, pHit).forEach((probability, hits) => {
+      const damage = Math.min(hits, cap);
+      expected += probability * Math.min(damage, target.hp);
+      if (damage >= target.hp) killChance += probability;
+    });
+    if (target.isAircraft && target.flareLoaded) killChance = 0;
+  }
+  let score = 40 + killChance * (140 + value * 0.8) + (expected / maxHp) * value * 0.6;
+  // Don't burn a one-shot missile on a cheap target it won't sink.
+  if (killChance < 0.3 && value < 60 && !weapon.salvo) score -= 60;
+  if (target.type === 'carrier') score += state.objectiveMode === 'carrier_elimination' ? 160 : 60;
+  // A normal attack here would draw return fire; the stand-off weapon doesn't.
+  if (isInCounterReach(actor, target, state) && canUnitCounterattackAgainst(target, actor, state)) score += 30;
   if (weapon.salvo && actor.specialTurnKey === `${state.turn}:${state.activePlayer}`) score += 30;
   return score;
 }

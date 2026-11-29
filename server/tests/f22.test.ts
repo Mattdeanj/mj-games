@@ -13,9 +13,10 @@ describe('F-22 Raptor', () => {
     assert.equal(getAttackRange(raptor, make('destroyer', 2, 5, 7), state), 2);
   });
 
-  it('comes with one set of flares loaded', () => {
-    assert.equal(make('f22', 1, 5, 5).flareLoaded, true);
-    assert.equal(make('f35', 1, 5, 5).flareLoaded, false);
+  it('carries no flares and no special weapon', () => {
+    assert.equal(make('f22', 1, 5, 5).flareLoaded, false);
+    assert.equal(unitRules.f22.noFlares, true);
+    assert.equal(make('f22', 1, 5, 5).specialCharges, 0);
   });
 
   it('rolls 1 die against ships and land, 2 against aircraft', () => {

@@ -1019,7 +1019,7 @@ function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
     mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
-    specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link
+    specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F/A-18 Harpoon, B-2 JASSM, F-35 sensor link
     flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
   };
 }
@@ -3571,6 +3571,7 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         !unit.isAircraft ||
+        Boolean(unitRules[unit.type]?.noFlares) ||
         unit.flareLoaded ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col

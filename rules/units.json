@@ -111,7 +111,7 @@
   "f22": {
     "hp": 1, "move": 7, "range": 2, "attackDice": 1, "antiAirDice": 2, "cost": 6,
     "isAircraft": true, "canSplitMove": true, "counterattackDice": 1, "counterattackAircraftOnly": true,
-    "stealthAdjacentOnly": true, "immuneToCounterattack": true, "startsWithFlare": true, "supportRangeExempt": true,
+    "stealthAdjacentOnly": true, "immuneToCounterattack": true, "noFlares": true, "supportRangeExempt": true,
     "terrainAllowed": ["water", "island"]
   },
   "helicopter": {

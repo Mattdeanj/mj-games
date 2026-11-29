@@ -164,7 +164,7 @@ function renderCaptureActions(state) {
       disabled: true,
     });
   }
-  // Special weapon: cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link.
+  // Special weapon: cruiser SM-6s, F/A-18 Harpoon, B-2 JASSM, F-35 sensor link.
   const specialWeapon = selectedUnit && NavalExtras.getSpecialWeapon(selectedUnit);
   if (specialWeapon && selectedUnit.owner === state.activePlayer && state.phase === 'action' && (selectedUnit.specialCharges || 0) > 0) {
     const specialTargets = NavalExtras.getSpecialTargets(state, selectedUnit, getSpecialWeaponContext(state));
@@ -187,7 +187,7 @@ function renderCaptureActions(state) {
       type: 'fire_torpedo',
       actorId: selectedUnit.id,
       label: 'Use Torpedo',
-      description: 'Select torpedo targeting, then click an enemy ship to fire a straight-line 2-damage shot.',
+      description: 'Select torpedo targeting, then click an enemy ship within 2 squares (diagonals too) for a 2-damage shot. Only land or an iceberg in between blocks it.',
     });
   }
 

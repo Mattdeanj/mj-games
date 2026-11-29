@@ -528,10 +528,10 @@
       targets: 'surface', projectile: 'sm6', reloadCost: 3, salvo: true,
       summary: 'Two SM-6 missiles at two different ships up to 5 away: 1 die and 1 damage each, no return fire.',
     },
-    f22: {
-      key: 'amraam', name: 'AIM-120D', label: 'AMRAAM', charges: 1, range: 4, dice: 2,
-      targets: 'air', projectile: 'sm6', reloadCost: 3,
-      summary: 'A long-range air-to-air missile: 2 dice at an aircraft up to 4 away, too far for return fire.',
+    plane: {
+      key: 'harpoon', name: 'Harpoon', label: 'Harpoon', charges: 1, range: 2, dice: 0, autoDamage: 1,
+      targets: 'surface', projectile: 'tomahawk', reloadCost: 2,
+      summary: 'An anti-ship missile at a ship up to 2 away: 1 damage that always lands, no return fire.',
     },
     stealth_bomber: {
       key: 'jassm', name: 'JASSM', label: 'JASSM salvo', charges: 1, range: 5, dice: 3,
@@ -621,6 +621,7 @@
     let hits = 0;
     const chance = ctx.hitChance(actor, target);
     const rolls = [];
+    if (weapon.autoDamage) hits = weapon.autoDamage; // Harpoon: no roll, it always lands.
     for (let die = 0; die < weapon.dice; die += 1) {
       const roll = ctx.random();
       rolls.push(roll);
@@ -629,10 +630,11 @@
     const damage = Math.min(hits, weapon.maxDamage || hits);
     state.log.push(`Player ${actor.owner} fired ${weapon.label === 'SM-6 salvo' ? 'an SM-6' : `a ${weapon.label}`} from ${actor.type} at Player ${target.owner} ${target.type}.`);
     rolls.forEach((roll, index) => state.log.push(`${weapon.name} roll ${index + 1}: ${roll >= chance ? 'hit' : 'miss'} (${roll.toFixed(2)}).`));
+    if (weapon.autoDamage) state.log.push(`${weapon.name}: automatic hit.`);
     for (let shot = 0; shot < Math.max(1, weapon.dice); shot += 1) {
       state.pendingProjectileAnimations = [...(state.pendingProjectileAnimations || []), {
         type: weapon.projectile, attackerRow: actor.row, attackerCol: actor.col, targetRow: target.row, targetCol: target.col,
-        attackerOwner: actor.owner, targetOwner: target.owner, missed: shot >= hits, sequenceIndex: shot, sequenceCount: weapon.dice,
+        attackerOwner: actor.owner, targetOwner: target.owner, missed: shot >= hits, sequenceIndex: shot, sequenceCount: Math.max(1, weapon.dice),
       }];
     }
     if (damage > 0 && !ctx.consumeFlare(state, target, damage)) {

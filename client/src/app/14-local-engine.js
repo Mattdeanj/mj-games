@@ -1035,7 +1035,7 @@ function getSpecialWeaponContext(state) {
   };
 }
 
-/** Cruiser SM-6, F-22 AMRAAM, B-2 JASSM or F-35 sensor link. */
+/** Cruiser SM-6, F/A-18 Harpoon, B-2 JASSM or F-35 sensor link. */
 function applyLocalFireSpecial(actorId, targetId) {
   if (!currentGameState) return;
   if (!isLocalMode()) {
@@ -1882,6 +1882,7 @@ function applyLocalBuyFlare(unitId) {
     !unit ||
     unit.owner !== currentGameState.activePlayer ||
     !unit.isAircraft ||
+    getUnitRule(unit)?.noFlares ||
     unit.flareLoaded ||
     unit.row !== shipyard.row ||
     unit.col !== shipyard.col
