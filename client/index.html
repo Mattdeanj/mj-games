@@ -21971,9 +21971,26 @@
         const groups = attackers.map((unit) => [unit]);
         const leadId = attackers[0]?.id;
         return groups
-          .map((group, index) => ({ group, index, exposed: canGroupDrawReturnFire(group, target, state), lead: group.some((unit) => unit.id === leadId) }))
-          .sort((a, b) => (a.exposed - b.exposed) || (b.lead - a.lead) || (a.index - b.index))
+          .map((group, index) => ({ group, index, tier: getVolleyFiringTier(group[0], target, state), lead: group[0]?.id === leadId }))
+          .sort((a, b) => (a.tier - b.tier) || (b.lead - a.lead) || (a.index - b.index))
           .map(({ group }) => group);
+      }
+
+      /**
+       * Firing order. Units safe from return fire go first: stealth units (usually
+       * closest, so the best odds), then everything else out of reach. Units that
+       * would draw return fire go last, cheapest to lose first: aircraft, then
+       * infantry, then ships, and stealth units stripped of their stealth at the very end.
+       */
+      function getVolleyFiringTier(unit, target, state) {
+        const exposed = canGroupDrawReturnFire([unit], target, state);
+        const stealth = Boolean(getUnitRule(unit)?.stealthAdjacentOnly);
+        if (!exposed) return stealth ? 0 : 1;
+        // Stealth stripped and in reach of return fire: the most valuable to keep, so absolutely last.
+        if (stealth) return 5;
+        if (unit.isAircraft) return 2;
+        if (getUnitRule(unit)?.isTroop || isInfantryAttackType(unit)) return 3;
+        return 4;
       }
 
       /** "5-inch gun + Sea Sparrow" for a mixed group; repeats collapse to "2× 5-inch gun". */
