@@ -91,3 +91,62 @@
   .cic-scope .scope-sweep, .cic-scope .scope-blip, .cic-scope .scope-strobe, .cmd-console .wpn-row.amber .wpn-light { animation: none; }
   .cic-scope .scope-blip { opacity: 0.9; }
 }
+
+/* ---------- Unit card in the command-console style ---------- */
+body[data-screen="game"] .unit-reference-panel {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 0% 0%, rgba(127, 224, 160, 0.08), transparent 60%),
+    linear-gradient(180deg, #16231f, #0c1513) !important;
+  border: 1px solid rgba(243, 181, 74, 0.32) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 -6px 22px rgba(0, 0, 0, 0.4) !important;
+}
+body[data-screen="game"] .unit-sheet-peek { background: transparent !important; }
+body[data-screen="game"] .unit-reference-panel::before {
+  content: ""; position: absolute; top: -1px; left: -1px; width: 12px; height: 12px; z-index: 3;
+  border: 2px solid var(--cmd-amber, #f3b54a); border-right: 0; border-bottom: 0; border-top-left-radius: 18px; pointer-events: none;
+}
+.unit-sheet-handle { background: rgba(243, 181, 74, 0.45) !important; }
+.unit-sheet-summary { color: #d9e4dc; }
+.unit-sheet-summary .sheet-name strong {
+  font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); font-size: 13px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--cmd-amber, #f3b54a);
+}
+.unit-sheet-summary .sheet-name strong small, .unit-sheet-summary .sheet-name strong em { color: rgba(243, 181, 74, 0.6); }
+.unit-sheet-summary .sheet-name > span {
+  font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); font-size: 10.5px; letter-spacing: 0.04em; color: #8fe3b0;
+}
+.unit-sheet-summary .sheet-hp small { font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); color: #8fe3b0; letter-spacing: 0.06em; }
+.unit-sheet-summary .sheet-pips i { border-radius: 1px; background: rgba(127, 224, 160, 0.12); }
+.unit-sheet-summary .sheet-pips i.on { background: #45e07f; box-shadow: 0 0 4px rgba(69, 224, 127, 0.7); }
+.unit-sheet-summary .sheet-stats { gap: 3px; margin-top: 5px; }
+.unit-sheet-summary .sheet-stat {
+  flex-direction: row; justify-content: center; gap: 5px; padding: 3px 0; border-radius: 4px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(243, 181, 74, 0.16);
+  font-family: var(--cmd-mono, ui-monospace, Menlo, monospace);
+}
+.unit-sheet-summary .sheet-stat small { color: rgba(243, 181, 74, 0.7); font-size: 8.5px; letter-spacing: 0.1em; }
+.unit-sheet-summary .sheet-stat b { color: #e6efe8; font-size: 12px; }
+.unit-sheet-summary .sheet-stat b small { color: #8fe3b0; }
+.unit-sheet-summary .sheet-empty strong { font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); color: var(--cmd-amber, #f3b54a); }
+.unit-sheet-summary .sheet-empty span { color: #8fb09a; }
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] .unit-reference-panel.sheet-has-subject:not(.sheet-expanded) { max-height: 102px; }
+}
+
+/* ---------- Attack card in the same style ---------- */
+.combat-preview {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 107, 91, 0.08), transparent 60%),
+    linear-gradient(180deg, #17221f, #0b1412) !important;
+  border-color: rgba(243, 181, 74, 0.4) !important;
+}
+.combat-preview .cp-stats div { background: rgba(0, 0, 0, 0.3) !important; border: 1px solid rgba(243, 181, 74, 0.15); border-radius: 4px !important; }
+.combat-preview .cp-stats span { font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); letter-spacing: 0.08em; color: rgba(243, 181, 74, 0.75) !important; }
+.combat-preview .cp-stats b { font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); }
+/* Fire stays under the thumb even when the card scrolls. */
+.combat-preview.cp-armed .cp-actions {
+  position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding: 8px 0 10px;
+  background: linear-gradient(180deg, rgba(11, 20, 18, 0), #0b1412 30%);
+}

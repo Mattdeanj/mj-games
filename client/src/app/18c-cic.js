@@ -221,10 +221,14 @@ function spawnTargetBracket(target, lifeMs) {
   if (!tile) return null;
   const bracket = document.createElement('div');
   bracket.className = 'board-fx board-overlay fc-bracket';
-  bracket.style.left = `${tile.offsetLeft}px`;
-  bracket.style.top = `${tile.offsetTop}px`;
-  bracket.style.width = `${tile.offsetWidth}px`;
-  bracket.style.height = `${tile.offsetHeight}px`;
+  // Measure on screen: the tile's offset parent is a row, not the board.
+  const tileRect = tile.getBoundingClientRect();
+  const gridRect = boardGrid.getBoundingClientRect();
+  const zoom = gridRect.width / (boardGrid.offsetWidth || gridRect.width) || 1;
+  bracket.style.left = `${(tileRect.left - gridRect.left) / zoom - boardGrid.clientLeft}px`;
+  bracket.style.top = `${(tileRect.top - gridRect.top) / zoom - boardGrid.clientTop}px`;
+  bracket.style.width = `${tileRect.width / zoom}px`;
+  bracket.style.height = `${tileRect.height / zoom}px`;
   bracket.dataset.stage = 'track';
   bracket.innerHTML = '<i></i><i></i><i></i><i></i>';
   boardGrid.append(bracket);

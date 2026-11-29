@@ -64,12 +64,8 @@ function renderUnitSheet(state) {
   // Units with extra dice against aircraft (cruiser, F-22) show both.
   const airRule = getUnitRule(unit).antiAirDice;
   const airDice = airRule && airRule !== dice ? airRule + NavalExtras.getVeteranDiceBonus(unit) : 0;
-  // Ship guns: the target's radar shifts reach, so show the spread.
-  const spread = NavalExtras.hasShipRadar(unit) && range > 0 ? getRadarRangeSpread(unit, state) : null;
-  const rangeText = spread && spread.silent !== spread.lit ? `${spread.silent}–${spread.lit}` : (range || '—');
-  const rangeNote = spread && spread.silent !== spread.lit
-    ? `<div class="sheet-range-note">Guns reach <b>${spread.lit}</b> vs lit ships · <b>${spread.other}</b> vs others · <b>${spread.silent}</b> vs silent ships</div>`
-    : '';
+  // The reach right now, with this ship's own radar as it is set (on: +1, silent: -1).
+  const rangeText = range || '—';
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
   const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
   // Enemies read as a CIC track: number, bearing and range from your ship.
@@ -91,8 +87,8 @@ function renderUnitSheet(state) {
     ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
     ${renderUnitSheetStat('Range', rangeText)}
     ${renderUnitSheetStat('Attack', dice ? `${dice}d${airDice ? ` · air ${airDice}d` : ''}${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
-    ${renderUnitSheetStat('Return fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}
-  </div>${rangeNote}`;
+    ${renderUnitSheetStat('Ret fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}
+  </div>`;
 }
 
 // Swipe (or tap) the peek bar to open and close the sheet.

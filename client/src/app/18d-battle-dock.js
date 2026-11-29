@@ -1,0 +1,95 @@
+/*
+ * Battle dock (phones held upright). While you are working a unit or a target, the
+ * whole board and the battle menu share the screen: the player cards and turn banner
+ * above the board fold away, the board sits at the top, and the unit card, command
+ * console, attack card and buttons fill the space under it, scrolling inside
+ * themselves rather than pushing the board off screen.
+ */
+
+function isBattleDockLayout() {
+  return document.body.dataset.screen === 'game' && isPhoneLayout() && !isPhoneLandscape();
+}
+
+function isBattleMenuOpen(state = currentGameState) {
+  if (!state || state.winner) return false;
+  return Boolean(
+    selectedUnitId ||
+    selectedConvoyUnitIds?.length ||
+    armedAttackTargetId ||
+    combatPreviewTargetId ||
+    threatPreviewUnitId ||
+    pendingSpecialWeaponAction,
+  );
+}
+
+let battleDockWasOpen = false;
+
+function syncBattleDock() {
+  const open = isBattleDockLayout() && isBattleMenuOpen();
+  const changed = document.body.classList.contains('battle-dock') !== open;
+  document.body.classList.toggle('battle-dock', open);
+  if (changed) {
+    // The HUD above the board just appeared or folded away: re-place what hangs off the board.
+    window.requestAnimationFrame(() => {
+      if (typeof syncZoomControls === 'function') syncZoomControls();
+      if (currentGameState && typeof syncNextReadyButton === 'function') syncNextReadyButton(currentGameState);
+    });
+  }
+  if (!open) {
+    document.body.style.removeProperty('--battle-console-max');
+    battleDockWasOpen = false;
+    return;
+  }
+  if (!battleDockWasOpen) {
+    // Entering battle mode: the board goes to the top of the screen.
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  battleDockWasOpen = true;
+  const board = boardGrid.getBoundingClientRect();
+  const frame = boardGrid.closest('.board-wrap')?.getBoundingClientRect() || board;
+  const boardBottom = Math.min(window.innerHeight * 0.62, Math.max(board.bottom, frame.bottom));
+  const actions = document.querySelector('.actions-grid');
+  const consoleList = document.getElementById('capture-action-list');
+  const sheet = document.getElementById('unit-sheet');
+  const sheetHeight = sheet && sheet.getClientRects().length ? sheet.getBoundingClientRect().height : 0;
+  const consoleHeight = consoleList ? consoleList.getBoundingClientRect().height : 0;
+  const buttonsHeight = actions ? actions.getBoundingClientRect().height - consoleHeight : 60;
+  const safeBottom = window.innerHeight - (actions ? actions.getBoundingClientRect().bottom : window.innerHeight);
+  const room = window.innerHeight - boardBottom - safeBottom - sheetHeight - buttonsHeight - 18;
+  document.body.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
+  document.body.style.setProperty('--battle-dock-top', `${Math.round(boardBottom + 6)}px`);
+}
+
+/**
+ * When the attack card is up, keep both the attacker and the target in view: on a
+ * zoomed board, scroll the board's frame to the midpoint between them.
+ */
+function centerBattlePair(attacker, target) {
+  if (!attacker || !target || !boardGrid) return;
+  const wrap = boardGrid.closest('.board-wrap');
+  if (!wrap) return;
+  const tileAt = (unit) => boardGrid.querySelector(`.tile[data-tile-row="${unit.row}"][data-tile-col="${unit.col}"]`);
+  const a = tileAt(attacker);
+  const b = tileAt(target);
+  if (!a || !b) return;
+  const ra = a.getBoundingClientRect();
+  const rb = b.getBoundingClientRect();
+  const view = wrap.getBoundingClientRect();
+  const visibleBottom = isBattleDockLayout() ? Math.min(view.bottom, parseFloat(getComputedStyle(document.body).getPropertyValue('--battle-dock-top')) || view.bottom) : view.bottom;
+  const inView = (r) => r.left >= view.left - 1 && r.right <= view.right + 1 && r.top >= view.top - 1 && r.bottom <= visibleBottom + 1;
+  if (inView(ra) && inView(rb)) return;
+  const midX = (ra.left + ra.right + rb.left + rb.right) / 4;
+  const midY = (ra.top + ra.bottom + rb.top + rb.bottom) / 4;
+  const scrollable = wrap.scrollHeight > wrap.clientHeight + 1 || wrap.scrollWidth > wrap.clientWidth + 1;
+  if (scrollable) {
+    wrap.scrollTo({
+      left: wrap.scrollLeft + (midX - (view.left + view.width / 2)),
+      top: wrap.scrollTop + (midY - (view.top + (visibleBottom - view.top) / 2)),
+      behavior: 'smooth',
+    });
+  } else {
+    window.scrollBy({ top: midY - (visibleBottom / 2), behavior: 'smooth' });
+  }
+}
+
+window.addEventListener('resize', () => window.requestAnimationFrame(syncBattleDock));

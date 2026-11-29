@@ -321,6 +321,26 @@ function applyLocalMove(payload) {
 
 function resolveAttackOnState(state, payload, options = {}) {
   const attackerIds = Array.isArray(payload.attackerIds) ? payload.attackerIds : [];
+  // Several attackers resolve one after another: each fires, then the target returns
+  // fire on that attacker, then the next one goes. Once the target is gone, the rest
+  // hold their fire (and keep their attack).
+  if (attackerIds.length > 1 && !options.chainStep) {
+    let chained = null;
+    for (const attackerId of attackerIds) {
+      const from = chained || state;
+      const live = from.units.find((unit) => unit.id === payload.targetId);
+      if (!live || live.hp <= 0 || from.winner) break;
+      if (!from.units.some((unit) => unit.id === attackerId)) continue;
+      const next = resolveAttackOnState(from, { ...payload, attackerIds: [attackerId] }, {
+        ...options,
+        chainStep: true,
+        keepCredits: Boolean(chained),
+        showToastOnError: options.showToastOnError !== false && !chained,
+      });
+      if (next) chained = next;
+    }
+    return chained;
+  }
   const nextState = cloneGameState(state);
   const previousState = cloneGameState(state);
   const activePlayer = options.activePlayer ?? state.activePlayer;
@@ -413,7 +433,7 @@ function resolveAttackOnState(state, payload, options = {}) {
     }
   }
 
-  delete nextState.attackCredits;
+  if (!options.keepCredits) delete nextState.attackCredits;
   // Attackers that actually fired (a gun volley stops once the target is gone).
   let firedAttackerIds = null;
   const primaryAttacker = attackers[0];

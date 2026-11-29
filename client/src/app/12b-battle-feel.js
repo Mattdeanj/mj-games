@@ -107,7 +107,7 @@ function syncNextReadyButton(state) {
   if (!nextReadyButton) return;
   const count = getReadyUnits(state).length;
   nextReadyButton.classList.toggle('hidden', count === 0);
-  nextReadyButton.textContent = `${isPhoneLandscape() ? "Next" : "Next ready"} · ${count}`;
+  nextReadyButton.textContent = `${isPhoneLandscape() || document.body.classList.contains("battle-dock") ? "Next" : "Next ready"} · ${count}`;
   nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
 }
 

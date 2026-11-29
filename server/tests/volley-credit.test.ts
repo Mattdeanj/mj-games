@@ -80,4 +80,33 @@ describe('Gun volleys resolve shooter by shooter', () => {
     assert.equal(left, 1);
     assert.equal(state.units.find((u) => u.id === 'dd')?.hp, 0);
   });
+
+  it('each attacker draws its own return fire before the next one fires', () => {
+    // Two jets on one square attack a tough destroyer next to them. Every roll hits:
+    // jet 1 hits, the destroyer fires back and downs it; then jet 2 hits and is downed.
+    const state = makeState([
+      makeUnit({ id: 'j1', type: 'plane', owner: 1, row: 7, col: 5 }),
+      makeUnit({ id: 'j2', type: 'plane', owner: 1, row: 7, col: 5 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 6, hp: 4, maxHp: 4 }),
+    ]);
+    const next = withRolls([], () => resolveAttack(['j1', 'j2'], 'dd', state));
+    const counterRolls = next.log.filter((line) => line.startsWith('Counterattack roll')).length;
+    assert.equal(counterRolls, 2, 'one return-fire roll per attacker');
+    assert.equal(next.units.find((u) => u.id === 'dd')?.hp, 2, 'both jets hit');
+    assert.equal(next.units.find((u) => u.id === 'j1'), undefined, 'jet 1 downed by return fire');
+    assert.equal(next.units.find((u) => u.id === 'j2'), undefined, 'jet 2 downed by return fire');
+  });
+
+  it('once the target sinks, the rest hold their fire', () => {
+    const state = makeState([
+      makeUnit({ id: 'j1', type: 'plane', owner: 1, row: 7, col: 5 }),
+      makeUnit({ id: 'j2', type: 'plane', owner: 1, row: 7, col: 5 }),
+      makeUnit({ id: 'sv', type: 'swcc', owner: 2, row: 7, col: 6, hp: 1 }),
+    ]);
+    const next = withRolls([], () => resolveAttack(['j1', 'j2'], 'sv', state));
+    assert.equal(next.units.find((u) => u.id === 'sv'), undefined, 'target sank');
+    const j2 = next.units.find((u) => u.id === 'j2');
+    assert.ok(j2 && !j2.aircraftActionStage, 'jet 2 never fired and keeps its attack');
+  });
 });
+

@@ -158,6 +158,8 @@ describe('Phase 1 — Game Logic', () => {
         makeUnit({ id: 'p1-submarine-0', type: 'submarine', owner: 1, row: 4, col: 7 }),
         makeUnit({ id: 'p1-submarine-1', type: 'submarine', owner: 1, row: 4, col: 7 }),
         makeUnit({ id: 'p1-destroyer-0', type: 'destroyer', owner: 1, row: 4, col: 7 }),
+        // Player 1's own carrier, far away, so no one has won mid-volley
+        makeUnit({ id: 'p1-carrier-0', type: 'carrier', owner: 1, row: 0, col: 0 }),
         // Player 2 targets at (4,8) — 2 DDs escorting a carrier
         makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 8 }),
         makeUnit({ id: 'p2-destroyer-1', type: 'destroyer', owner: 2, row: 4, col: 8 }),

@@ -384,6 +384,7 @@ function hideCombatPreview() {
   combatPreviewTargetId = null;
   if (typeof syncDeselectButton === 'function') syncDeselectButton();
   combatPreviewCard.classList.add('hidden');
+  if (typeof syncBattleDock === 'function') syncBattleDock();
 }
 
 function renderVolleyRows(plan, target, state, interactive) {
@@ -691,6 +692,24 @@ function getPhoneCardDock() {
 }
 
 function positionCombatPreview(target) {
+  if (combatPreviewCard.classList.contains('cp-armed') && typeof isBattleDockLayout === 'function' && isBattleDockLayout()) {
+    // Phones held upright: the card takes the dock under the board (over the unit card
+    // and console), down to the buttons, so the whole board stays in view.
+    syncBattleDock();
+    const dock = getPhoneCardDock();
+    const dockTop = parseFloat(getComputedStyle(document.body).getPropertyValue('--battle-dock-top')) || 0;
+    const buttons = [...document.querySelectorAll('.actions-grid > button')].filter((button) => button.getClientRects().length);
+    const buttonsTop = buttons.length ? Math.min(...buttons.map((button) => button.getBoundingClientRect().top)) : window.innerHeight;
+    const room = Math.max(160, buttonsTop - dockTop - 8);
+    combatPreviewCard.style.width = `${dock.width}px`;
+    combatPreviewCard.style.maxHeight = `${room}px`;
+    combatPreviewCard.style.left = `${Math.round(dock.left)}px`;
+    const height = combatPreviewCard.getBoundingClientRect().height;
+    combatPreviewCard.style.top = `${Math.round(Math.max(dockTop, buttonsTop - 8 - height))}px`;
+    const lead = getSelectedUnit(currentGameState) || getVolleyCandidates(currentGameState, target)?.[0];
+    if (lead && target?.id) centerBattlePair(lead, target);
+    return;
+  }
   if (combatPreviewCard.classList.contains('cp-armed') && (window.innerWidth < 700 || isPhoneLandscape())) {
     // Phones: dock the card right above the action bar so Fire sits under the thumb.
     const dock = getPhoneCardDock();
@@ -877,12 +896,14 @@ async function fireVolley(target) {
   const weapon = plan.weapon;
   if (weapon) clearPendingSpecialWeaponAction();
   volleyInFlight = true;
+  // Every unit fires on its own: its shot, then the target's return fire, then the next.
+  const groups = weapon ? plan.groups : plan.groups.flatMap((group) => group.map((unit) => [unit]));
   try {
     if (!isBoardSettled()) await waitForVolleyStep(null, 4000);
-    for (let index = 0; index < plan.groups.length; index += 1) {
+    for (let index = 0; index < groups.length; index += 1) {
       const live = currentGameState?.units.find((unit) => unit.id === target.id);
       if (!live || live.hp <= 0 || !canInteract(currentGameState)) break;
-      const ready = plan.groups[index]
+      const ready = groups[index]
         .map((unit) => currentGameState.units.find((candidate) => candidate.id === unit.id))
         .filter((unit) => unit && (weapon
           ? canUnitFireSalvoWeapon(unit, live, currentGameState, weapon)
@@ -901,7 +922,7 @@ async function fireVolley(target) {
       } else {
         ensureSocket().emit('attack', { attackerIds, targetId: target.id });
       }
-      if (index < plan.groups.length - 1) {
+      if (index < groups.length - 1) {
         await waitForVolleyStep(before, 6000);
         await new Promise((resolve) => window.setTimeout(resolve, 350));
       }

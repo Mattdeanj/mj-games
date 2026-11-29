@@ -3430,7 +3430,22 @@ export function resolveAttack(
   targetId: string,
   state: GameState,
   attackMode?: string,
+  keepCredits = false,
 ): GameState {
+  // Several attackers resolve one after another: each fires, then the target returns
+  // fire on that attacker, then the next one goes. Once the target is gone, the rest
+  // hold their fire (and keep their attack).
+  if (attackerIds.length > 1) {
+    let chained: GameState | null = null;
+    for (const attackerId of attackerIds) {
+      const from: GameState = chained ?? state;
+      const live = from.units.find((unit) => unit.id === targetId);
+      if (!live || live.hp <= 0 || from.winner) break;
+      if (!from.units.some((unit) => unit.id === attackerId)) continue;
+      chained = resolveAttack([attackerId], targetId, from, attackMode, Boolean(chained));
+    }
+    return chained ?? cloneGameState(state);
+  }
   const nextState = cloneGameState(state);
   const previousState = cloneGameState(state);
   let attackers = attackerIds
@@ -3492,7 +3507,7 @@ export function resolveAttack(
     }
   }
 
-  delete nextState.attackCredits;
+  if (!keepCredits) delete nextState.attackCredits;
   // Attackers that actually fired (a gun volley stops once the target is gone).
   let firedAttackerIds: string[] | null = null;
   const primaryAttacker = attackers[0];

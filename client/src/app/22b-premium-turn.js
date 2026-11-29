@@ -128,10 +128,12 @@ onPremiumRender((state) => {
   positionPhaseBannerInRail();
   window.requestAnimationFrame(() => {
     syncBoardDockClearance();
+    syncBattleDock();
     // Wait for the unit card to settle at its new height before scrolling.
     window.setTimeout(() => {
       syncBoardDockClearance();
-      revealSelectedUnitAboveDock(currentGameState);
+      syncBattleDock();
+      if (!document.body.classList.contains('battle-dock')) revealSelectedUnitAboveDock(currentGameState);
     }, 220);
   });
 });
