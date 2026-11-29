@@ -88,3 +88,28 @@ describe('Special weapons', () => {
     assert.equal(rolls, (unitRules.destroyer.attackDice || 1) + 1, 'one extra die from the link');
   });
 });
+
+describe('F-22 combat air patrol', () => {
+  it('fires first on an aircraft attacking its square or the next one, stealth included', () => {
+    const state = makeState([
+      makeUnit({ id: 'cap', type: 'f22', owner: 2, row: 7, col: 7 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 8 }),
+      makeUnit({ id: 'b2', type: 'stealth_bomber', owner: 1, row: 7, col: 10 }),
+    ]);
+    // Every roll is low: the Raptor's shot hits (it needs < 0.5) and downs the B-2.
+    const next = withRolls(0.1, () => resolveAttack(['b2'], 'dd', state));
+    assert.ok(next.log.some((line) => /^Intercept: Player 2 F-22 on patrol/.test(line)), 'the Raptor engaged');
+    assert.equal(next.units.find((u) => u.id === 'b2'), undefined, 'the bomber was shot down');
+    assert.equal(next.units.find((u) => u.id === 'dd')?.hp, unitRules.destroyer.hp, 'its strike never landed');
+  });
+
+  it('leaves strikes two or more squares away alone', () => {
+    const state = makeState([
+      makeUnit({ id: 'cap', type: 'f22', owner: 2, row: 7, col: 5 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 8 }),
+      makeUnit({ id: 'jet', type: 'plane', owner: 1, row: 7, col: 9 }),
+    ]);
+    const next = withRolls(0.1, () => resolveAttack(['jet'], 'dd', state));
+    assert.ok(!next.log.some((line) => /F-22 on patrol/.test(line)));
+  });
+});

@@ -399,15 +399,29 @@
     return (state.units || []).some((unit) => isActiveCruiser(unit) && isFriend(unit) && distanceBetween(unit, row, col) <= CRUISER_RADAR);
   }
 
-  /** Cruisers that would fire at an aircraft attacking from (row, col), with shots left this turn. */
-  function getInterceptingCruisers(state, aircraft, isEnemy) {
+  // F-22 combat air patrol: a Raptor engages enemy aircraft that strike its own square
+  // or a square next to it, before the strike lands. Stealth does not hide them from it.
+  const F22_PATROL_RADIUS = 1;
+
+  function isPatrollingRaptor(unit) {
+    return Boolean(unit) && unit.type === 'f22' && unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId;
+  }
+
+  /**
+   * Who fires at an aircraft before its strike lands: enemy cruisers whose radar covers
+   * the attacker, and enemy F-22s on or next to the square being attacked (target).
+   */
+  function getInterceptingCruisers(state, aircraft, isEnemy, target = null) {
     if (!aircraft || !aircraft.isAircraft) return [];
     const turnKey = `${state.turn}:${state.activePlayer}`;
-    return (state.units || []).filter((unit) =>
-      isActiveCruiser(unit) &&
-      isEnemy(unit.owner, aircraft.owner) &&
-      distanceBetween(unit, aircraft.row, aircraft.col) <= CRUISER_RADAR &&
-      (unit.interceptTurnKey !== turnKey || (unit.interceptsUsed || 0) < CRUISER_INTERCEPTS_PER_TURN));
+    return (state.units || []).filter((unit) => {
+      if (unit.id === aircraft.id || !isEnemy(unit.owner, aircraft.owner)) return false;
+      if (isActiveCruiser(unit)) {
+        return distanceBetween(unit, aircraft.row, aircraft.col) <= CRUISER_RADAR &&
+          (unit.interceptTurnKey !== turnKey || (unit.interceptsUsed || 0) < CRUISER_INTERCEPTS_PER_TURN);
+      }
+      return Boolean(target) && isPatrollingRaptor(unit) && distanceBetween(unit, target.row, target.col) <= F22_PATROL_RADIUS;
+    });
   }
 
   /**
@@ -415,11 +429,11 @@
    * consumeFlare(state, unit, damage) returns true when flares soak the hit.
    * Returns the ids of attackers that were shot down before they could strike.
    */
-  function interceptAircraft(state, attackers, isEnemy, consumeFlare, onShot, random = Math.random) {
+  function interceptAircraft(state, attackers, isEnemy, consumeFlare, onShot, random = Math.random, target = null) {
     const downed = new Set();
     const turnKey = `${state.turn}:${state.activePlayer}`;
     (attackers || []).forEach((aircraft) => {
-      getInterceptingCruisers(state, aircraft, isEnemy).forEach((cruiser) => {
+      getInterceptingCruisers(state, aircraft, isEnemy, target).forEach((cruiser) => {
         if (aircraft.hp <= 0) return;
         if (cruiser.interceptTurnKey !== turnKey) {
           cruiser.interceptTurnKey = turnKey;
@@ -427,7 +441,9 @@
         }
         cruiser.interceptsUsed += 1;
         if (onShot) onShot(cruiser, aircraft);
-        const who = `Player ${cruiser.owner} cruiser${cruiser.name ? ` ${formatShipName(cruiser)}` : ''}`;
+        const who = cruiser.type === 'f22'
+          ? `Player ${cruiser.owner} F-22 on patrol`
+          : `Player ${cruiser.owner} cruiser${cruiser.name ? ` ${formatShipName(cruiser)}` : ''}`;
         const target = `Player ${aircraft.owner} ${aircraft.type}`;
         if (random() >= CRUISER_INTERCEPT_HIT) {
           state.log.push(`Intercept: ${who} fired at the incoming ${target} and missed.`);
@@ -441,6 +457,7 @@
         if (aircraft.hp <= 0) {
           downed.add(aircraft.id);
           cruiser.kills = (cruiser.kills || 0) + 1;
+          cruiser.killMarks = [...(cruiser.killMarks || []), aircraft.type].slice(-12);
           state.log.push(`Intercept: ${who} shot down ${target} before it could strike.`);
         } else {
           state.log.push(`Intercept: ${who} hit ${target} for 1 damage.`);
@@ -672,6 +689,7 @@
     getInterceptingCruisers,
     interceptAircraft,
     CRUISER_RADAR,
+    F22_PATROL_RADIUS,
     CRUISER_INTERCEPTS_PER_TURN,
     getVeteranDiceBonus,
     SHIP_NAMES,

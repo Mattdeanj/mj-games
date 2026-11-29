@@ -117,6 +117,8 @@ export const navalExtras = require('../shared/naval-extras.js') as {
     isEnemy: (a: UnitOwner, b: UnitOwner) => boolean,
     consumeFlare: (state: GameState, unit: Unit, damage: number) => boolean,
     onShot?: (cruiser: Unit, aircraft: Unit) => void,
+    random?: () => number,
+    target?: Unit | null,
   ) => Set<string>;
   assignShipNames: (state: GameState) => GameState;
   creditCombat: (previous: GameState, next: GameState, options: { actorIds: string[]; defenderId?: string | null; selfLossIds?: string[] }) => void;
@@ -3498,7 +3500,8 @@ export function resolveAttack(
     return nextState;
   }
 
-  // Air-defense cruisers fire at incoming aircraft before the strike lands.
+  // Air-defense cruisers (radar range 2) and F-22s on patrol (the attacked square or one
+  // next to it) fire at incoming aircraft before the strike lands.
   const downedByIntercept = navalExtras.interceptAircraft(
     nextState,
     attackers,
@@ -3515,6 +3518,8 @@ export function resolveAttack(
       sequenceIndex: 0,
       sequenceCount: 1,
     }),
+    undefined,
+    target,
   );
   if (downedByIntercept.size > 0) {
     removeDestroyedUnits(nextState);

@@ -346,11 +346,11 @@ function getKillWord(target) {
  * within their radar, before the strike lands (NavalExtras.interceptAircraft). One
  * line per exposed aircraft: who fires and the chance it is shot down first.
  */
-function getAirDefenseWarnings(attackers, state) {
+function getAirDefenseWarnings(attackers, state, target = null) {
   const lines = [];
   lines.lossChance = 0;
   (attackers || []).filter((unit) => unit?.isAircraft).forEach((aircraft) => {
-    const cruisers = NavalExtras.getInterceptingCruisers(state, aircraft, (a, b) => !areOwnersAllied(state, a, b));
+    const cruisers = NavalExtras.getInterceptingCruisers(state, aircraft, (a, b) => !areOwnersAllied(state, a, b), target);
     if (!cruisers.length) return;
     const shots = cruisers.length;
     const flares = aircraft.flareLoaded ? 1 : 0;
@@ -361,7 +361,10 @@ function getAirDefenseWarnings(attackers, state) {
       lost += binomialChoose(shots, hits) * 0.5 ** shots;
     }
     lines.lossChance = Math.max(lines.lossChance, lost);
-    const who = shots > 1 ? `${shots} enemy cruisers` : 'Enemy cruiser';
+    const raptors = cruisers.filter((unit) => unit.type === 'f22').length;
+    const ships = shots - raptors;
+    const parts = [ships ? `${ships} cruiser${ships === 1 ? '' : 's'}` : '', raptors ? `${raptors} F-22${raptors === 1 ? '' : 's'}` : ''].filter(Boolean);
+    const who = shots === 1 ? (raptors ? 'An enemy F-22' : 'Enemy cruiser') : `Enemy ${parts.join(' and ')}`;
     const name = UNIT_LABELS[aircraft.type] || aircraft.type;
     lines.push(lost > 0
       ? `${who} will fire on your ${name} before it strikes: ${formatPercent(lost)} it is shot down${flares ? ' (flares help)' : ''}`
@@ -551,7 +554,7 @@ function showCombatPreview(target, options = {}) {
   const counterNote = outcome.counterChance > 0
     ? 'Adjacent units draw return fire if it survives'
     : 'No return fire';
-  const airDefense = getAirDefenseWarnings(plan.weapon ? [] : plan.included, state);
+  const airDefense = getAirDefenseWarnings(plan.weapon ? [] : plan.included, state, target);
   // A lone aircraft that may be shot down first only strikes if it survives.
   const strikeOdds = plan.included.length === 1 ? 1 - airDefense.lossChance : 1;
   const shownKill = outcome.killChance * strikeOdds;

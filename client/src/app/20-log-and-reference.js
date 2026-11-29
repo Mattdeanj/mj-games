@@ -157,6 +157,7 @@ function getUnitSpecialRuleText(unitType, rule) {
   if (unitType === 'f22') {
     specialRules.push('Air superiority fighter: 1 attack die against ships and land, 2 against aircraft. Attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
     specialRules.push('Comes with one set of flares loaded. Fires back (1 die) only at aircraft. Like the stealth bomber, it ignores the aircraft support-range limit and does not fly from carriers.');
+    specialRules.push('Combat air patrol: before an enemy aircraft strikes the F-22\'s square or a square next to it, the F-22 fires on it first (50% to hit), every time, stealth or not. Stand-off weapons (AMRAAM, JASSM) fly past.');
   }
 
   if (unitType === 'helicopter') {

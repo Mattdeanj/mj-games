@@ -406,7 +406,8 @@ function resolveAttackOnState(state, payload, options = {}) {
       return nextState;
     }
 
-  // Air-defense cruisers fire at incoming aircraft before the strike lands.
+  // Air-defense cruisers (radar range 2) and F-22s on patrol (the attacked square or one
+  // next to it) fire at incoming aircraft before the strike lands.
   const downedByIntercept = NavalExtras.interceptAircraft(
     nextState,
     attackers,
@@ -423,6 +424,8 @@ function resolveAttackOnState(state, payload, options = {}) {
       sequenceIndex: 0,
       sequenceCount: 1,
     }),
+    undefined,
+    target,
   );
   if (downedByIntercept.size > 0) {
     removeDestroyedUnits(nextState);
