@@ -1,0 +1,431 @@
+/* ================================================================
+ * Mechanical console theme: every menu, panel and button gets the
+ * battle menu's look — gunmetal panels, amber hairlines and corner
+ * brackets, monospace stencil labels, hardware-key buttons.
+ * Loaded last, so it overrides the older "nautical chart" theme.
+ * Colours and fonts only: no layout changes.
+ * ================================================================ */
+:root {
+  --panel: #111c19;
+  --panel-border: rgba(243, 181, 74, 0.28);
+  --text: #dde7df;
+  --muted: rgba(221, 231, 223, 0.68);
+  --accent: #f3b54a;
+  --accent-strong: #ffd27a;
+  --brass: #f3b54a;
+  --brass-soft: rgba(243, 181, 74, 0.35);
+  --shadow: 0 18px 38px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  --radius-lg: 10px;
+  --radius-md: 6px;
+  --font-display: var(--cmd-mono);
+
+  --mech-face: linear-gradient(180deg, #24312d 0%, #18221f 55%, #121a18 100%);
+  --mech-face-hi: linear-gradient(180deg, #2c3b36 0%, #1d2925 55%, #151e1b 100%);
+  --mech-panel:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 80% at 0% 0%, rgba(127, 224, 160, 0.07), transparent 60%),
+    linear-gradient(180deg, #16231f, #0c1513);
+  --mech-edge: rgba(243, 181, 74, 0.3);
+  --mech-key-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -2px 0 rgba(0, 0, 0, 0.45), 0 2px 0 rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.35);
+  --mech-key-pressed: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(0, 0, 0, 0.4);
+  --mech-amber-face: linear-gradient(180deg, #ffd27a 0%, #f3b54a 50%, #c98d2a 100%);
+  --mech-red-face: linear-gradient(180deg, #ff8a6e 0%, #ef5a3c 55%, #b9361f 100%);
+}
+
+body {
+  color: var(--text);
+}
+
+/* ---------- Type ---------- */
+h1, h2, h3, h4,
+.login-panel h2, .lobby-panel h2, .sidebar-panel h2, .board-panel h2 {
+  font-family: var(--cmd-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cmd-amber);
+}
+
+/* ---------- Buttons: hardware keys ---------- */
+button {
+  border-radius: 5px;
+  border: 1px solid var(--mech-edge);
+  background: var(--mech-face);
+  color: var(--cmd-amber);
+  font-family: var(--cmd-mono);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  box-shadow: var(--mech-key-shadow);
+  text-shadow: 0 0 6px rgba(243, 181, 74, 0.25);
+}
+button:hover:not(:disabled) {
+  background: var(--mech-face-hi);
+  border-color: rgba(243, 181, 74, 0.55);
+  box-shadow: var(--mech-key-shadow);
+  transform: none;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--mech-key-pressed);
+}
+button:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+  filter: saturate(0.4);
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--cmd-green);
+  outline-offset: 2px;
+}
+
+/* Secondary keys: dark face, quieter label. */
+.secondary-button,
+.secondary-button:hover:not(:disabled) {
+  background: var(--mech-face);
+  color: #cfd9d1;
+  border: 1px solid rgba(221, 231, 223, 0.18);
+  text-shadow: none;
+}
+.secondary-button:hover:not(:disabled) {
+  border-color: rgba(243, 181, 74, 0.45);
+  color: var(--cmd-amber);
+  background: var(--mech-face-hi);
+}
+
+/* Main call to action: an amber-lit key. */
+#end-turn-button,
+#login-button,
+#start-game-button,
+#winner-rematch-button,
+#place-reinforcements-button {
+  background: var(--mech-amber-face);
+  color: #1b1307;
+  border-color: #ffdd95;
+  text-shadow: none;
+}
+#end-turn-button:hover:not(:disabled),
+#login-button:hover:not(:disabled),
+#start-game-button:hover:not(:disabled),
+#winner-rematch-button:hover:not(:disabled),
+#place-reinforcements-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
+  color: #1b1307;
+}
+
+/* Dangerous keys: red-lit. */
+#end-game-button,
+#settings-end-game-button,
+#settings-logout-button,
+#logout-button {
+  color: #ff9b8f;
+  border-color: rgba(255, 107, 91, 0.45);
+  text-shadow: 0 0 6px rgba(255, 107, 91, 0.25);
+}
+
+/* ---------- Inputs: inset readouts ---------- */
+input,
+select,
+textarea {
+  background: #070d0c;
+  color: #c9ffe0;
+  border: 1px solid rgba(127, 224, 160, 0.25);
+  border-radius: 4px;
+  font-family: var(--cmd-mono);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+  caret-color: var(--cmd-green);
+}
+input::placeholder,
+textarea::placeholder {
+  color: rgba(127, 224, 160, 0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--cmd-green);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(127, 224, 160, 0.2);
+}
+
+/* ---------- Panels: gunmetal with corner brackets ---------- */
+.panel,
+body[data-screen="login"] .login-panel,
+body[data-screen="lobby"] .lobby-panel {
+  background: var(--mech-panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
+}
+.login-panel,
+.lobby-panel,
+.modal-card,
+.settings-card,
+.rules-card {
+  position: relative;
+}
+.login-panel::before,
+.login-panel::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--cmd-amber);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.login-panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.login-panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+
+.section-label {
+  color: var(--cmd-amber-dim);
+  font-family: var(--cmd-mono);
+}
+
+p, small, .muted, .hint {
+  color: var(--muted);
+}
+
+/* ---------- Game HUD: bank plates, phase lights, log key ---------- */
+html body .bank-card {
+  background: var(--mech-face);
+  border: 1px solid rgba(221, 231, 223, 0.16);
+  color: #cfd9d1;
+  font-family: var(--cmd-mono);
+  border-radius: 6px;
+}
+html body .bank-card strong { letter-spacing: 0.12em; opacity: 0.8; }
+html body .bank-card span { color: var(--cmd-amber); text-shadow: 0 0 8px rgba(243, 181, 74, 0.35); }
+html body .bank-slot .bank-card.active {
+  background: linear-gradient(180deg, #2a3a2f, #17231d);
+  color: #e8f7ec;
+  border-color: var(--cmd-amber);
+  box-shadow: 0 0 0 1px rgba(243, 181, 74, 0.5), 0 0 14px rgba(243, 181, 74, 0.25), inset 0 0 18px rgba(127, 224, 160, 0.12);
+}
+html body .bank-slot.player-1 .bank-card { box-shadow: inset 4px 0 0 #1c1c1f, var(--mech-key-shadow); }
+html body .bank-slot.player-2 .bank-card { box-shadow: inset 4px 0 0 #8c97a3, var(--mech-key-shadow); }
+html body .bank-slot.player-3 .bank-card { box-shadow: inset 4px 0 0 #2f8a5a, var(--mech-key-shadow); }
+html body .bank-slot.player-4 .bank-card { box-shadow: inset 4px 0 0 #a83232, var(--mech-key-shadow); }
+html body .bank-room-label { background: #0b1210; color: var(--muted); border-color: rgba(221, 231, 223, 0.14); font-family: var(--cmd-mono); }
+
+html body .phase-chip,
+html body .bank-card.active + .bank-phase-row .phase-chip {
+  background: #0b1210;
+  border: 1px solid rgba(221, 231, 223, 0.14);
+  color: rgba(221, 231, 223, 0.45);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+  font-family: var(--cmd-mono);
+  letter-spacing: 0.12em;
+}
+html body .phase-chip.current,
+html body .bank-card.active + .bank-phase-row .phase-chip.current {
+  background: #0b1210;
+  border-color: var(--cmd-green);
+  color: var(--cmd-green);
+  box-shadow: inset 0 0 8px rgba(127, 224, 160, 0.25), 0 0 8px rgba(127, 224, 160, 0.3);
+  text-shadow: 0 0 6px rgba(127, 224, 160, 0.6);
+}
+
+html body .report-banner,
+html body .report-banner:hover:not(:disabled) {
+  background: var(--mech-face);
+  border: 1px solid var(--mech-edge);
+  color: var(--cmd-amber);
+  border-radius: 4px;
+  box-shadow: var(--mech-key-shadow);
+  font-family: var(--cmd-mono);
+}
+
+/* Bottom action rail keys */
+html body[data-screen="game"] .actions-grid .secondary-button,
+html body[data-screen="game"] .actions-grid .secondary-button:hover:not(:disabled) {
+  background: var(--mech-face);
+  color: #cfd9d1;
+  border: 1px solid rgba(221, 231, 223, 0.18);
+}
+html body[data-screen="game"] .actions-grid .secondary-button:hover:not(:disabled) {
+  color: var(--cmd-amber);
+  border-color: rgba(243, 181, 74, 0.45);
+}
+
+/* ---------- Floating sheets, modals and cards ---------- */
+html body .modal-card,
+html body .modal-shell .modal-card,
+html body[data-screen="game"] .floating-build-panel,
+html body .winner-box,
+html body[data-screen="game"] #winner-box,
+html body .pm-tip {
+  background: var(--mech-panel);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+html body .pm-tip { border-color: rgba(127, 224, 160, 0.4); }
+html body .pm-tip b,
+html body .pm-tip strong,
+html body .pm-tip h3,
+html body .pm-tip h4 { color: var(--cmd-green); }
+html body .modal-card p,
+html body .pm-tip p,
+html body .winner-box p { color: var(--muted); }
+
+html body .pm-welcome-card h2 { color: var(--cmd-amber); }
+html body .pm-welcome-card p { color: var(--muted); }
+
+html body .empty-state {
+  background: #070d0c;
+  color: rgba(127, 224, 160, 0.55);
+  border: 1px dashed rgba(127, 224, 160, 0.25);
+  font-family: var(--cmd-mono);
+}
+
+html body .pm-rule-tabs,
+html body .pm-prefs,
+html body details.pm-seats,
+html body .unit-reference-card,
+html body .pm-rule-card {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(221, 231, 223, 0.12);
+  color: var(--text);
+}
+html body .pm-rule-card h3,
+html body .pm-prefs h3,
+html body details.pm-seats summary { color: var(--cmd-amber); }
+
+/* Choice cards and segmented switches in setup */
+html body .layout-option,
+html body[data-screen="lobby"] .layout-option {
+  background: var(--mech-face);
+  border: 1px solid rgba(221, 231, 223, 0.16);
+  color: var(--text);
+}
+html body .layout-option:has(input:checked),
+html body .layout-option.selected,
+html body .layout-option.active {
+  border-color: var(--cmd-amber);
+  box-shadow: 0 0 0 1px rgba(243, 181, 74, 0.5), 0 0 12px rgba(243, 181, 74, 0.2);
+}
+html body .pm-rank-badge,
+html body .pm-check {
+  background: var(--cmd-amber);
+  color: #1b1307;
+}
+
+/* ---------- Lobby: segmented switches and the opponent picker ---------- */
+#lobby-screen {
+  --lobby-navy: var(--cmd-amber);
+  --lobby-gold: var(--cmd-amber);
+  --lobby-gold-soft: rgba(243, 181, 74, 0.35);
+  --lobby-line: rgba(221, 231, 223, 0.12);
+}
+html body .layout-option-list.pm-seg {
+  background: #070d0c;
+  border: 1px solid rgba(221, 231, 223, 0.12);
+  border-radius: 6px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+html body .pm-seg > .layout-option {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+html body .pm-seg > .layout-option .layout-option-copy strong {
+  color: rgba(221, 231, 223, 0.55);
+  font-family: var(--cmd-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+html body .pm-seg > .layout-option:has(input:checked) {
+  background: var(--mech-face-hi);
+  box-shadow: var(--mech-key-shadow), inset 0 0 0 1px rgba(243, 181, 74, 0.55);
+}
+html body .pm-seg > .layout-option:has(input:checked) .layout-option-copy strong { color: var(--cmd-amber); }
+@media (hover: hover) {
+  html body .pm-seg > .layout-option:not(:has(input:checked)):hover { background: rgba(255, 255, 255, 0.05); }
+}
+
+html body .pm-opponent-row button,
+html body .pm-opponent-row button:hover:not(:disabled):not(.active) {
+  background: var(--mech-face);
+  color: #cfd9d1;
+  border: 1px solid rgba(221, 231, 223, 0.16);
+  border-radius: 6px;
+  box-shadow: var(--mech-key-shadow);
+}
+html body .pm-opponent-row button.active,
+html body .pm-opponent-row button.active:hover {
+  background: var(--mech-face-hi);
+  color: var(--cmd-amber);
+  border-color: var(--cmd-amber);
+  box-shadow: var(--mech-key-shadow), 0 0 12px rgba(243, 181, 74, 0.25);
+}
+
+/* ---------- Tabs, filters and switches ---------- */
+html body .pm-log-filters button,
+html body .pm-unit-filters button,
+html body .pm-rule-tabs button {
+  border-radius: 4px;
+  background: var(--mech-face);
+  border: 1px solid rgba(221, 231, 223, 0.16);
+  color: rgba(221, 231, 223, 0.7);
+  font: 700 12px var(--cmd-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: var(--mech-key-shadow);
+  text-shadow: none;
+}
+html body .pm-log-filters button.active,
+html body .pm-unit-filters button.active,
+html body .pm-rule-tabs button.active {
+  background: var(--mech-face-hi);
+  color: var(--cmd-amber);
+  border-color: var(--cmd-amber);
+  box-shadow: var(--mech-key-shadow), inset 0 -2px 0 var(--cmd-amber);
+}
+
+html body .pm-tip-badge {
+  border-radius: 3px;
+  background: transparent;
+  border: 1px solid var(--cmd-green);
+  color: var(--cmd-green);
+  font-family: var(--cmd-mono);
+}
+
+html body .pm-pref-row { border-bottom-color: rgba(221, 231, 223, 0.08); }
+html body .pm-pref-row input {
+  background: #070d0c;
+  border: 1px solid rgba(221, 231, 223, 0.2);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+html body .pm-pref-row input:checked {
+  background: rgba(127, 224, 160, 0.25);
+  border-color: var(--cmd-green);
+}
+html body .pm-pref-row input::after {
+  background: linear-gradient(180deg, #9aa6a0, #5f6b66);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+html body .pm-pref-row input:checked::after {
+  background: radial-gradient(circle at 50% 40%, #c9ffe0, var(--cmd-green));
+  box-shadow: 0 0 8px var(--cmd-green);
+}
+
+/* Action rail: stencil labels need to fit five keys on a phone. */
+html body[data-screen="game"] .actions-grid button {
+  border-radius: 5px;
+  letter-spacing: 0.02em;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+html body[data-screen="game"] .actions-grid #next-ready-button,
+html body[data-screen="game"] .actions-grid #deselect-unit-button {
+  letter-spacing: 0;
+  font-size: 0.76rem;
+  padding-left: 6px;
+  padding-right: 6px;
+}
