@@ -147,7 +147,7 @@ function renderDiceRow(results, offset = 0) {
 
 function showDiceTray(previousState, nextState) {
   if (!previousState || !nextState) return;
-  const newLines = (nextState.log || []).slice((previousState.log || []).length);
+  const newLines = NavalExtras.getNewLogLines(previousState, nextState);
   if (!newLines.length) return;
   const batches = parseAttackRolls(newLines);
   if (!batches.length) return;

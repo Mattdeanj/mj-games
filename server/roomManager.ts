@@ -2075,6 +2075,7 @@ function broadcastState(
   const room = roomMap.get(roomId);
   ensureGameStateTeamAssignments(state);
   navalExtras.assignShipNames(state);
+  navalExtras.trimLog(state);
   const payloadState = JSON.parse(JSON.stringify(state)) as GameState;
   io.to(roomId).emit('game_state', {
     state: payloadState,

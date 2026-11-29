@@ -100,6 +100,8 @@ export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: s
 }
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
+  trimLog: (state: GameState) => boolean;
+  getNewLogLines: (previousState: GameState | null, nextState: GameState) => string[];
   getVeteranDiceBonus: (unit: Unit) => number;
   soakHitsWithEscorts: (state: GameState, target: Unit, hits: number, options?: { includeTarget?: boolean; onAbsorb?: (escort: Unit, hits: number) => void }) => number;
   recordAttackCredit: (state: GameState, attackerId: string, before: Map<string, number>, after: Map<string, Unit>) => void;

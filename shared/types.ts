@@ -184,6 +184,7 @@ export interface GameState {
   droppedResources: Array<{ row: number; col: number; amount: number }>;
   grid: number[][]; // 9x9 array, value = 0 (water) or 1 (island)
   log: string[]; // human-readable event log for debugging
+  logTrimmed?: number; // lines cut from the front of the log so far
   pendingHitTileKeys?: string[];
   pendingMissTileKeys?: string[];
   pendingBattleCryTileKeys?: string[];

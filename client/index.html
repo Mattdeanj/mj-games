@@ -4600,9 +4600,17 @@
         50% { transform: translateY(-1.4px) rotate(1.4deg); }
       }
 
+      /* Transform only: animating the drop-shadow filter repainted every aircraft every frame. */
       @keyframes nw-hover {
-        0%, 100% { transform: scale(1); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
-        50% { transform: scale(1.05); filter: drop-shadow(3px 6px 3px rgba(0, 0, 0, 0.3)); }
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+      }
+
+      /* Busy board: idle bobbing and hovering stop, so dozens of units don't each
+         hold their own animated layer in memory. Combat effects still play. */
+      body.nw-busy-board .unit-chip .unit-icon,
+      body.nw-busy-board .unit-chip-mini .unit-icon {
+        animation: none !important;
       }
 
       .unit-chip.selected::after {
@@ -10845,6 +10853,39 @@
         border-color: var(--cmd-amber);
         box-shadow: var(--mech-key-shadow), inset 0 -2px 0 var(--cmd-amber);
       }
+
+      /* ---------- Unit picker (tapping a square with several units) ---------- */
+      html body .stack-picker-list .picker-unit-button,
+      html body .stack-picker-list .picker-unit-button:hover:not(:disabled) {
+        background: linear-gradient(180deg, #1f2b27, #121a18);
+        color: #ffffff;
+        border: 1px solid rgba(221, 231, 223, 0.16);
+        border-left: 6px solid #8c97a3;
+        border-radius: 6px;
+        box-shadow: var(--mech-key-shadow);
+        text-shadow: none;
+      }
+      html body .stack-picker-list .picker-unit-button * { color: #ffffff; }
+      html body .stack-picker-list .picker-unit-button small,
+      html body .stack-picker-list .picker-unit-button .picker-unit-meta { color: var(--cmd-green); }
+      html body .stack-picker-list .picker-unit-button.team-black { border-left-color: #6b6f76; }
+      html body .stack-picker-list .picker-unit-button.team-grey { border-left-color: #a9b3bd; }
+      html body .stack-picker-list .picker-unit-button.team-green { border-left-color: #2f8a5a; }
+      html body .stack-picker-list .picker-unit-button.team-red { border-left-color: #c43c3c; }
+      html body .stack-picker-list .picker-unit-button.team-pirate { border-left-color: #8a5ac4; }
+      html body .stack-picker-list .picker-unit-button:hover:not(:disabled) { border-color: rgba(243, 181, 74, 0.55); }
+      html body .stack-picker-list .picker-unit-button.selected {
+        background: linear-gradient(180deg, #3a3220, #201b10);
+        border-color: var(--cmd-amber);
+        box-shadow: var(--mech-key-shadow), 0 0 0 1px rgba(243, 181, 74, 0.6), 0 0 12px rgba(243, 181, 74, 0.25);
+      }
+      html body .stack-picker-list .picker-unit-button.attackable { border-color: rgba(255, 107, 91, 0.7); }
+      html body .stack-picker-list .picker-unit-button .unit-icon { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35)); }
+      html body .stack-picker-list .picker-unit-button .unit-icon {
+        background: radial-gradient(circle, rgba(221, 231, 223, 0.3), rgba(221, 231, 223, 0.08) 70%);
+        border-radius: 6px;
+      }
+      html body[data-screen="game"] .actions-grid #next-ready-button { font-size: 0.72rem; }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -12294,15 +12335,20 @@
         });
       }
 
+      // Kept up to date from scroll events: reading scrollX/scrollY at the start of a
+      // render forced a layout of the whole page first.
+      const lastPageScroll = { x: window.scrollX, y: window.scrollY };
+      window.addEventListener('scroll', () => {
+        lastPageScroll.x = window.scrollX;
+        lastPageScroll.y = window.scrollY;
+      }, { passive: true });
+
       function captureGameScrollPosition() {
         if (document.body.dataset.screen !== 'game') {
           return null;
         }
 
-        return {
-          x: window.scrollX,
-          y: window.scrollY,
-        };
+        return { x: lastPageScroll.x, y: lastPageScroll.y };
       }
 
       function restoreGameScrollPosition(scrollPosition) {
@@ -14094,6 +14140,7 @@
       }
 
       function removeSavedLocalGame(roomId = currentRoomId) {
+        cancelPendingLocalGameSave(); // a queued save must not bring the game back
         const normalizedRoomId = normalizeRoomName(roomId);
         if (!normalizedRoomId) {
           return;
@@ -14126,7 +14173,47 @@
         return null;
       }
 
+      /*
+       * Saving rewrote every saved game to localStorage after every single action: a
+       * big synchronous JSON round trip that grows with the board and the log, and a
+       * full storage quota threw mid-update and froze the game. Saves now happen at
+       * most every couple of seconds (and when the app is backgrounded), and a failed
+       * save is skipped instead of breaking the turn.
+       */
+      let persistLocalGameTimer = null;
       function persistLocalGame() {
+        if (persistLocalGameTimer) return;
+        persistLocalGameTimer = window.setTimeout(() => {
+          persistLocalGameTimer = null;
+          persistLocalGameNow();
+        }, 2000);
+      }
+      function cancelPendingLocalGameSave() {
+        if (persistLocalGameTimer) window.clearTimeout(persistLocalGameTimer);
+        persistLocalGameTimer = null;
+      }
+      function flushLocalGameSave() {
+        if (!persistLocalGameTimer) return;
+        window.clearTimeout(persistLocalGameTimer);
+        persistLocalGameTimer = null;
+        persistLocalGameNow();
+      }
+      window.addEventListener('pagehide', flushLocalGameSave);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushLocalGameSave();
+      });
+
+      function persistLocalGameNow() {
+        // Left the game since the save was queued: the exit path already handled it.
+        if (!isLocalMode() || !currentGameState) return;
+        try {
+          persistLocalGameUnsafe();
+        } catch (error) {
+          console.warn('Could not save the local game:', error);
+        }
+      }
+
+      function persistLocalGameUnsafe() {
         if (!isLocalMode() || !currentGameState) {
           removeSavedLocalGame();
           return;
@@ -14181,6 +14268,7 @@
           NavalExtras.creditCombat(options.previousState || currentGameState, nextState, options.credit);
         }
         NavalExtras.assignShipNames(nextState);
+        NavalExtras.trimLog(nextState);
         applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
       }
 
@@ -14201,6 +14289,7 @@
       }
 
       function resetGameSessionState() {
+        flushLocalGameSave(); // save the game you're leaving before its state is cleared
         activeScenario = null;
         stopVictoryCelebration();
         clearSelectionState();
@@ -15355,7 +15444,15 @@
           rememberProjectileAnimationBatch(projectileAnimationKey);
           combatResolutionAnimationActive = true;
           boardGrid.style.pointerEvents = 'none';
-          triggerProjectileAnimations(projectileAnimations, [], () => {
+          // The shots resolve exactly once: when they land, or from the watchdog / an
+          // animation error, so a glitch in the effects can never leave the board frozen.
+          let shotsResolved = false;
+          let shotsWatchdog = null;
+          const resolveShots = () => {
+            if (shotsResolved) return;
+            shotsResolved = true;
+            window.clearTimeout(shotsWatchdog);
+            projectileImpactTimers.delete(shotsWatchdog);
             combatResolutionAnimationActive = false;
             boardGrid.style.pointerEvents = '';
             applyGameState(normalizedState, playerNames, {
@@ -15368,7 +15465,18 @@
             if (queuedApplication) {
               applyGameState(queuedApplication.state, queuedApplication.playerNames);
             }
-          });
+          };
+          shotsWatchdog = window.setTimeout(() => {
+            console.warn('Combat animation took too long; resolving the shots.');
+            resolveShots();
+          }, 9000);
+          projectileImpactTimers.add(shotsWatchdog); // cleared with the game if you leave it
+          try {
+            triggerProjectileAnimations(projectileAnimations, [], resolveShots);
+          } catch (error) {
+            console.error('Combat animation failed', error);
+            resolveShots();
+          }
           return;
         }
 
@@ -15384,7 +15492,7 @@
         currentPlayerNames = isLocalMode()
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
           : (playerNames || currentPlayerNames);
-        formattedLogEntries = formatLogEntries(currentGameState.log);
+        formattedLogEntries = []; // formatted when the log is opened
         if (
           isGauntletMode(currentGameState) &&
           currentGameState.gauntletRound &&
@@ -20263,6 +20371,20 @@
         return Array.from(tileEffects.entries()).map(([tileKey, effectType]) => ({ tileKey, effectType }));
       }
 
+      /*
+       * Hit flashes, move trails and jet flares each used to redraw the whole board,
+       * once when they started and again when they ended: three or four full renders
+       * per move in a big battle. They now share one redraw on the next frame.
+       */
+      let effectRenderFrame = 0;
+      function requestEffectRender() {
+        if (effectRenderFrame) return;
+        effectRenderFrame = window.requestAnimationFrame(() => {
+          effectRenderFrame = 0;
+          if (currentGameState) renderGame(currentGameState);
+        });
+      }
+
       function triggerHitEffects(tileEffects) {
         if (!tileEffects?.length) {
           return;
@@ -20297,14 +20419,14 @@
           const timer = window.setTimeout(() => {
             hitEffectTimers.delete(tileKey);
             if (activeHitEffects.delete(tileKey) && currentGameState) {
-              renderGame(currentGameState);
+              requestEffectRender();
             }
           }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : nextEffectType === 'flare' ? 1420 : 560);
           hitEffectTimers.set(tileKey, timer);
         });
 
         if (shouldRerenderImmediately && currentGameState) {
-          renderGame(currentGameState);
+          requestEffectRender();
         }
       }
 
@@ -20543,7 +20665,7 @@
               const timer = window.setTimeout(() => {
                 moveTrailTimers.delete(tileKey);
                 if (activeMoveTrailEffects.delete(tileKey) && currentGameState) {
-                  renderGame(currentGameState);
+                  requestEffectRender();
                 }
               }, 660);
               moveTrailTimers.set(tileKey, timer);
@@ -20559,7 +20681,7 @@
             const flareTimer = window.setTimeout(() => {
               jetFlareTimers.delete(moveEffect.unitId);
               if (activeJetFlareUnitIds.delete(moveEffect.unitId) && currentGameState) {
-                renderGame(currentGameState);
+                requestEffectRender();
               }
             }, 660);
             jetFlareTimers.set(moveEffect.unitId, flareTimer);
@@ -20568,7 +20690,7 @@
         });
 
         if (shouldRerenderImmediately && currentGameState) {
-          renderGame(currentGameState);
+          requestEffectRender();
         }
       }
 
@@ -20642,10 +20764,18 @@
       }
 
       /** Short-lived effect element on the board (muzzle flash, impact, splash). */
+      let liveBoardFxCount = 0;
+      const MAX_LIVE_BOARD_FX = 48;
       function spawnBoardFx(className, left, top, delayMs = 0, angleDegrees = 0, lifetimeMs = 1100) {
         if (!boardGrid) {
           return;
         }
+        // A big salvo can ask for hundreds of flashes at once; past this many the
+        // extra ones add nothing you can see, only memory and frame time.
+        if (liveBoardFxCount >= MAX_LIVE_BOARD_FX) {
+          return;
+        }
+        liveBoardFxCount += 1;
         const fx = document.createElement('div');
         fx.className = `board-fx board-overlay ${className}`;
         fx.style.left = `${left}px`;
@@ -20653,7 +20783,10 @@
         fx.style.setProperty('--fx-angle', `${angleDegrees}deg`);
         fx.style.animationDelay = `${Math.max(0, delayMs)}ms`;
         boardGrid.append(fx);
-        window.setTimeout(() => fx.remove(), Math.max(0, delayMs) + lifetimeMs);
+        window.setTimeout(() => {
+          fx.remove();
+          liveBoardFxCount = Math.max(0, liveBoardFxCount - 1);
+        }, Math.max(0, delayMs) + lifetimeMs);
       }
 
       function triggerUnitTravelAnimations(moveEffects) {
@@ -21244,8 +21377,13 @@
       }
 
       /* ---------- Combat aftermath: smoke, wrecks, crashing aircraft ---------- */
+      // Smoke, wakes, sparks and trails are decorative: past this many alive at once,
+      // new ones are skipped so a big battle can't pile up hundreds of animated layers.
+      let liveFxCount = 0;
+      const MAX_LIVE_FX = 90;
       function spawnFx(className, left, top, { delay = 0, life = 1600, vars = {} } = {}) {
-        if (!boardGrid) return null;
+        if (!boardGrid || liveFxCount >= MAX_LIVE_FX) return null;
+        liveFxCount += 1;
         const fx = document.createElement('div');
         fx.className = `board-fx2 board-overlay ${className}`;
         fx.style.left = `${left}px`;
@@ -21253,7 +21391,10 @@
         fx.style.animationDelay = `${delay}ms`;
         Object.entries(vars).forEach(([name, value]) => fx.style.setProperty(name, value));
         boardGrid.append(fx);
-        window.setTimeout(() => fx.remove(), delay + life);
+        window.setTimeout(() => {
+          fx.remove();
+          liveFxCount = Math.max(0, liveFxCount - 1);
+        }, delay + life);
         return fx;
       }
 
@@ -21364,7 +21505,7 @@
         if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
         const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
         const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
-        const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+        const newLogText = NavalExtras.getNewLogLines(previousState, nextState).join('\n').toLowerCase();
         const ram = getNewRam(previousState, nextState);
         const ramHandled = ram ? playRamCinematic(previousState, nextState, ram) : new Set();
         previousState.units.forEach((before) => {
@@ -23398,7 +23539,7 @@
 
       function showDiceTray(previousState, nextState) {
         if (!previousState || !nextState) return;
-        const newLines = (nextState.log || []).slice((previousState.log || []).length);
+        const newLines = NavalExtras.getNewLogLines(previousState, nextState);
         if (!newLines.length) return;
         const batches = parseAttackRolls(newLines);
         if (!batches.length) return;
@@ -29261,6 +29402,26 @@
         return score;
       }
 
+      /** How many of a player's ready units can hit each target, worked out once per state. */
+      const cpuShootersCache = new WeakMap();
+      function getCpuShootersByTarget(state, player) {
+        let byPlayer = cpuShootersCache.get(state);
+        if (!byPlayer) {
+          byPlayer = new Map();
+          cpuShootersCache.set(state, byPlayer);
+        }
+        let counts = byPlayer.get(player);
+        if (!counts) {
+          counts = new Map();
+          state.units.forEach((unit) => {
+            if (unit.owner !== player || unit.type === 'f35' || !canUnitInitiateManualAttack(unit)) return;
+            getAttackableTargets(unit, state).forEach((target) => counts.set(target.id, (counts.get(target.id) || 0) + 1));
+          });
+          byPlayer.set(player, counts);
+        }
+        return counts;
+      }
+
       /**
        * Scores a special-weapon shot by its real kill odds and expected damage. Big
        * missiles are saved for targets worth them; a sensor link goes out before the
@@ -29273,8 +29434,7 @@
         if (!actor || !target || !weapon) return -100;
         const value = getCpuUnitValue(target);
         if (weapon.link) {
-          const shooters = state.units.filter((unit) => unit.owner === player && unit.id !== actor.id &&
-            canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id)).length;
+          const shooters = Math.max(0, getCpuShootersByTarget(state, player).get(target.id) || 0);
           if (shooters === 0) return -40;
           return (shooters >= 2 ? 230 : 130) + Math.min(4, shooters) * 20 + value * 0.5;
         }
@@ -31428,10 +31588,26 @@
         return Boolean(getUnitRule(unit)?.stealthAdjacentOnly);
       }
 
+      /** A player's enemies on the board, worked out once per state (the CPU asks hundreds of times). */
+      const cpuEnemyCache = new WeakMap();
+      function getCpuBoardEnemies(state, player) {
+        let byPlayer = cpuEnemyCache.get(state);
+        if (!byPlayer) {
+          byPlayer = new Map();
+          cpuEnemyCache.set(state, byPlayer);
+        }
+        let enemies = byPlayer.get(player);
+        if (!enemies) {
+          enemies = state.units.filter((candidate) => isCpuEnemyOwner(state, candidate.owner, player) && candidate.hp > 0 &&
+            !candidate.dockedOnCarrierId && !candidate.transportedByUnitId);
+          byPlayer.set(player, enemies);
+        }
+        return enemies;
+      }
+
       /** Would an enemy see through this unit's stealth on (row, col)? */
       function isCpuStealthStrippedAt(state, unit, row, col) {
-        const enemies = state.units.filter((candidate) => isCpuEnemyOwner(state, candidate.owner, unit.owner) && candidate.hp > 0 &&
-          !candidate.dockedOnCarrierId && !candidate.transportedByUnitId);
+        const enemies = getCpuBoardEnemies(state, unit.owner);
         if (enemies.some((enemy) => enemy.type === 'drone' && getDistance(enemy.row, enemy.col, row, col) <= getUnitRevealRadius(enemy) + 2)) return true;
         if (unit.isAircraft && enemies.some((enemy) => enemy.type === 'cruiser' && enemy.radarOn !== false &&
           getDistance(enemy.row, enemy.col, row, col) <= NavalExtras.CRUISER_RADAR + 1)) return true;
@@ -31450,8 +31626,7 @@
         const hp = Math.max(1, unit.hp);
         const risk = Math.min(1.5, getCpuThreatAt(context, toRow, toCol) / hp);
         const riskWeight = getCpuUnitValue(unit) * 0.4 * getCpuTacticsWeight(difficulty);
-        const adjacentEnemy = state.units.some((enemy) => isCpuEnemyOwner(state, enemy.owner, unit.owner) && enemy.hp > 0 &&
-          !enemy.dockedOnCarrierId && !enemy.transportedByUnitId && getDistance(enemy.row, enemy.col, toRow, toCol) <= 1);
+        const adjacentEnemy = getCpuBoardEnemies(state, unit.owner).some((enemy) => getDistance(enemy.row, enemy.col, toRow, toCol) <= 1);
         if (isCpuStealthStrippedAt(state, unit, toRow, toCol)) {
           return -25; // spotted: the full threat applies, and a bit more for walking into it
         }
@@ -33777,9 +33952,15 @@
         return Boolean(window.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches);
       }
 
+      // Cached: reading innerWidth right after a DOM change forces a full layout, and
+      // this is asked hundreds of times per render (the biggest single cost in busy games).
+      let phoneLayoutCache = null;
       function isPhoneLayout() {
-        return window.innerWidth <= 720 || isPhoneLandscape();
+        if (phoneLayoutCache === null) phoneLayoutCache = window.innerWidth <= 720 || isPhoneLandscape();
+        return phoneLayoutCache;
       }
+      window.addEventListener('resize', () => { phoneLayoutCache = null; });
+      window.addEventListener('orientationchange', () => { phoneLayoutCache = null; });
 
       /** Notch/rounded-corner insets (env() is not readable from JS, so measure a probe). */
       const safeAreaProbe = document.createElement('div');
@@ -36062,10 +36243,19 @@
         weaponReferenceList.replaceChildren(...cards);
       }
 
+      let unitReferenceRenderedFor = null;
       function renderUnitReference() {
         if (!unitReferenceList) {
           return;
         }
+        // The guide depends only on the unit rules: rebuilding ~2,000 nodes on every
+        // board render was a big share of the DOM churn in busy games.
+        const referenceKey = currentUnitRules ? `${Object.keys(currentUnitRules).length}|${document.body.dataset.skin || ''}` : '';
+        if (currentUnitRules && unitReferenceRenderedFor?.rules === currentUnitRules && unitReferenceRenderedFor.key === referenceKey &&
+          unitReferenceList.childElementCount > 0) {
+          return;
+        }
+        unitReferenceRenderedFor = currentUnitRules ? { rules: currentUnitRules, key: referenceKey } : null;
 
         if (!currentUnitRules) {
           unitReferenceList.replaceChildren();
@@ -38721,14 +38911,22 @@
           const button = event.target instanceof Element ? event.target.closest('button[data-log-filter]') : null;
           if (!button) return;
           logFilter = button.dataset.logFilter;
-          if (currentGameState) renderLog(currentGameState);
+          if (currentGameState) renderLog(currentGameState, { force: true });
         });
         return toolbar;
       }
 
-      renderLog = function premiumRenderLog(state) {
+      let logRenderedKey = '';
+      renderLog = function premiumRenderLog(state, options = {}) {
         const raw = state?.log || [];
-        const formatted = formattedLogEntries.length === raw.length ? formattedLogEntries : formatLogEntries(raw);
+        // Up to 300 entries are rebuilt each time: only do it while the log is on
+        // screen, and only when there is something new.
+        // A class check, not offsetParent: reading layout here forced a full reflow every render.
+        const visible = Boolean(document.getElementById('settings-modal')?.classList.contains('visible')) || options.force;
+        const key = `${state?.logTrimmed || 0}|${raw.length}|${raw[raw.length - 1] || ''}|${logFilter}`;
+        if (!visible || key === logRenderedKey) return;
+        logRenderedKey = key;
+        const formatted = formattedLogEntries.length === raw.length ? formattedLogEntries : (formattedLogEntries = formatLogEntries(raw));
         const toolbar = ensureLogToolbar();
         toolbar.querySelectorAll('button').forEach((button) => {
           const on = button.dataset.logFilter === logFilter;
@@ -38818,8 +39016,10 @@
       const premiumBaseOpenSettingsModal = openSettingsModal;
       openSettingsModal = function premiumOpenSettingsModal(mode = 'settings') {
         renderPrefsPanel();
-        if (currentGameState) renderLog(currentGameState);
-        return premiumBaseOpenSettingsModal(mode);
+        const result = premiumBaseOpenSettingsModal(mode);
+        logRenderedKey = '';
+        if (currentGameState) renderLog(currentGameState, { force: true });
+        return result;
       };
 
       /* ---------- Illustrated rules and the unit guide ---------- */
@@ -40970,6 +41170,24 @@
           window.requestAnimationFrame(revealChosenCards);
         }
       }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+      /* ================================================================
+       * Busy-board mode: with lots of units on screen, idle animations
+       * (ships bobbing, aircraft hovering) are switched off. Each one keeps
+       * its own animated layer in memory, and on a phone dozens of them,
+       * plus combat effects, is what pushed the page over its memory limit.
+       * ================================================================ */
+      const BUSY_BOARD_UNIT_COUNT = 28;
+
+      function syncBusyBoard(state) {
+        if (!state?.units) return;
+        let visible = 0;
+        for (const unit of state.units) {
+          if (unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId && unit.type !== 'iceberg') visible += 1;
+        }
+        document.body.classList.toggle('nw-busy-board', visible > BUSY_BOARD_UNIT_COUNT);
+      }
+
+      onPremiumRender(syncBusyBoard);
     </script>
     <script>
       /* v2: turn callout. Watches the bank cards and announces whose fleet is acting. */

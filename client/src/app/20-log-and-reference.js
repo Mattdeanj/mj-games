@@ -484,10 +484,19 @@ function renderWeaponReference() {
   weaponReferenceList.replaceChildren(...cards);
 }
 
+let unitReferenceRenderedFor = null;
 function renderUnitReference() {
   if (!unitReferenceList) {
     return;
   }
+  // The guide depends only on the unit rules: rebuilding ~2,000 nodes on every
+  // board render was a big share of the DOM churn in busy games.
+  const referenceKey = currentUnitRules ? `${Object.keys(currentUnitRules).length}|${document.body.dataset.skin || ''}` : '';
+  if (currentUnitRules && unitReferenceRenderedFor?.rules === currentUnitRules && unitReferenceRenderedFor.key === referenceKey &&
+    unitReferenceList.childElementCount > 0) {
+    return;
+  }
+  unitReferenceRenderedFor = currentUnitRules ? { rules: currentUnitRules, key: referenceKey } : null;
 
   if (!currentUnitRules) {
     unitReferenceList.replaceChildren();

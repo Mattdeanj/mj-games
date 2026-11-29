@@ -1,3 +1,17 @@
+/*
+ * Hit flashes, move trails and jet flares each used to redraw the whole board,
+ * once when they started and again when they ended: three or four full renders
+ * per move in a big battle. They now share one redraw on the next frame.
+ */
+let effectRenderFrame = 0;
+function requestEffectRender() {
+  if (effectRenderFrame) return;
+  effectRenderFrame = window.requestAnimationFrame(() => {
+    effectRenderFrame = 0;
+    if (currentGameState) renderGame(currentGameState);
+  });
+}
+
 function triggerHitEffects(tileEffects) {
   if (!tileEffects?.length) {
     return;
@@ -32,14 +46,14 @@ function triggerHitEffects(tileEffects) {
     const timer = window.setTimeout(() => {
       hitEffectTimers.delete(tileKey);
       if (activeHitEffects.delete(tileKey) && currentGameState) {
-        renderGame(currentGameState);
+        requestEffectRender();
       }
     }, nextEffectType === 'destroy' ? 1320 : nextEffectType === 'hooyah' ? 1860 : nextEffectType === 'flare' ? 1420 : 560);
     hitEffectTimers.set(tileKey, timer);
   });
 
   if (shouldRerenderImmediately && currentGameState) {
-    renderGame(currentGameState);
+    requestEffectRender();
   }
 }
 
@@ -278,7 +292,7 @@ function triggerMoveEffects(moveEffects) {
         const timer = window.setTimeout(() => {
           moveTrailTimers.delete(tileKey);
           if (activeMoveTrailEffects.delete(tileKey) && currentGameState) {
-            renderGame(currentGameState);
+            requestEffectRender();
           }
         }, 660);
         moveTrailTimers.set(tileKey, timer);
@@ -294,7 +308,7 @@ function triggerMoveEffects(moveEffects) {
       const flareTimer = window.setTimeout(() => {
         jetFlareTimers.delete(moveEffect.unitId);
         if (activeJetFlareUnitIds.delete(moveEffect.unitId) && currentGameState) {
-          renderGame(currentGameState);
+          requestEffectRender();
         }
       }, 660);
       jetFlareTimers.set(moveEffect.unitId, flareTimer);
@@ -303,7 +317,7 @@ function triggerMoveEffects(moveEffects) {
   });
 
   if (shouldRerenderImmediately && currentGameState) {
-    renderGame(currentGameState);
+    requestEffectRender();
   }
 }
 
@@ -377,10 +391,18 @@ function prefersReducedMotion() {
 }
 
 /** Short-lived effect element on the board (muzzle flash, impact, splash). */
+let liveBoardFxCount = 0;
+const MAX_LIVE_BOARD_FX = 48;
 function spawnBoardFx(className, left, top, delayMs = 0, angleDegrees = 0, lifetimeMs = 1100) {
   if (!boardGrid) {
     return;
   }
+  // A big salvo can ask for hundreds of flashes at once; past this many the
+  // extra ones add nothing you can see, only memory and frame time.
+  if (liveBoardFxCount >= MAX_LIVE_BOARD_FX) {
+    return;
+  }
+  liveBoardFxCount += 1;
   const fx = document.createElement('div');
   fx.className = `board-fx board-overlay ${className}`;
   fx.style.left = `${left}px`;
@@ -388,7 +410,10 @@ function spawnBoardFx(className, left, top, delayMs = 0, angleDegrees = 0, lifet
   fx.style.setProperty('--fx-angle', `${angleDegrees}deg`);
   fx.style.animationDelay = `${Math.max(0, delayMs)}ms`;
   boardGrid.append(fx);
-  window.setTimeout(() => fx.remove(), Math.max(0, delayMs) + lifetimeMs);
+  window.setTimeout(() => {
+    fx.remove();
+    liveBoardFxCount = Math.max(0, liveBoardFxCount - 1);
+  }, Math.max(0, delayMs) + lifetimeMs);
 }
 
 function triggerUnitTravelAnimations(moveEffects) {

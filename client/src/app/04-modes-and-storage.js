@@ -309,6 +309,7 @@ function setSavedLocalGames(localGames) {
 }
 
 function removeSavedLocalGame(roomId = currentRoomId) {
+  cancelPendingLocalGameSave(); // a queued save must not bring the game back
   const normalizedRoomId = normalizeRoomName(roomId);
   if (!normalizedRoomId) {
     return;

@@ -71,14 +71,22 @@ function ensureLogToolbar() {
     const button = event.target instanceof Element ? event.target.closest('button[data-log-filter]') : null;
     if (!button) return;
     logFilter = button.dataset.logFilter;
-    if (currentGameState) renderLog(currentGameState);
+    if (currentGameState) renderLog(currentGameState, { force: true });
   });
   return toolbar;
 }
 
-renderLog = function premiumRenderLog(state) {
+let logRenderedKey = '';
+renderLog = function premiumRenderLog(state, options = {}) {
   const raw = state?.log || [];
-  const formatted = formattedLogEntries.length === raw.length ? formattedLogEntries : formatLogEntries(raw);
+  // Up to 300 entries are rebuilt each time: only do it while the log is on
+  // screen, and only when there is something new.
+  // A class check, not offsetParent: reading layout here forced a full reflow every render.
+  const visible = Boolean(document.getElementById('settings-modal')?.classList.contains('visible')) || options.force;
+  const key = `${state?.logTrimmed || 0}|${raw.length}|${raw[raw.length - 1] || ''}|${logFilter}`;
+  if (!visible || key === logRenderedKey) return;
+  logRenderedKey = key;
+  const formatted = formattedLogEntries.length === raw.length ? formattedLogEntries : (formattedLogEntries = formatLogEntries(raw));
   const toolbar = ensureLogToolbar();
   toolbar.querySelectorAll('button').forEach((button) => {
     const on = button.dataset.logFilter === logFilter;
@@ -168,8 +176,10 @@ prefsPanel.addEventListener('click', (event) => {
 const premiumBaseOpenSettingsModal = openSettingsModal;
 openSettingsModal = function premiumOpenSettingsModal(mode = 'settings') {
   renderPrefsPanel();
-  if (currentGameState) renderLog(currentGameState);
-  return premiumBaseOpenSettingsModal(mode);
+  const result = premiumBaseOpenSettingsModal(mode);
+  logRenderedKey = '';
+  if (currentGameState) renderLog(currentGameState, { force: true });
+  return result;
 };
 
 /* ---------- Illustrated rules and the unit guide ---------- */

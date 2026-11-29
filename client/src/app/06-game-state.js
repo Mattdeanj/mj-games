@@ -399,7 +399,15 @@ function applyGameState(state, playerNames, options = {}) {
     rememberProjectileAnimationBatch(projectileAnimationKey);
     combatResolutionAnimationActive = true;
     boardGrid.style.pointerEvents = 'none';
-    triggerProjectileAnimations(projectileAnimations, [], () => {
+    // The shots resolve exactly once: when they land, or from the watchdog / an
+    // animation error, so a glitch in the effects can never leave the board frozen.
+    let shotsResolved = false;
+    let shotsWatchdog = null;
+    const resolveShots = () => {
+      if (shotsResolved) return;
+      shotsResolved = true;
+      window.clearTimeout(shotsWatchdog);
+      projectileImpactTimers.delete(shotsWatchdog);
       combatResolutionAnimationActive = false;
       boardGrid.style.pointerEvents = '';
       applyGameState(normalizedState, playerNames, {
@@ -412,7 +420,18 @@ function applyGameState(state, playerNames, options = {}) {
       if (queuedApplication) {
         applyGameState(queuedApplication.state, queuedApplication.playerNames);
       }
-    });
+    };
+    shotsWatchdog = window.setTimeout(() => {
+      console.warn('Combat animation took too long; resolving the shots.');
+      resolveShots();
+    }, 9000);
+    projectileImpactTimers.add(shotsWatchdog); // cleared with the game if you leave it
+    try {
+      triggerProjectileAnimations(projectileAnimations, [], resolveShots);
+    } catch (error) {
+      console.error('Combat animation failed', error);
+      resolveShots();
+    }
     return;
   }
 
@@ -428,7 +447,7 @@ function applyGameState(state, playerNames, options = {}) {
   currentPlayerNames = isLocalMode()
     ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
     : (playerNames || currentPlayerNames);
-  formattedLogEntries = formatLogEntries(currentGameState.log);
+  formattedLogEntries = []; // formatted when the log is opened
   if (
     isGauntletMode(currentGameState) &&
     currentGameState.gauntletRound &&

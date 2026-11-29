@@ -668,7 +668,33 @@
     return state.sensorLinks.some((link) => link.turnKey === key && link.targetId === target.id);
   }
 
+  /*
+   * The battle log grows by a few lines every action and used to be kept forever:
+   * long games sent, stored and re-rendered thousands of lines. Keep the newest
+   * LOG_KEEP lines once it passes LOG_MAX; logTrimmed counts what was cut, so
+   * "what's new since the last state" still works across a trim.
+   */
+  const LOG_MAX = 600;
+  const LOG_KEEP = 400;
+  function trimLog(state) {
+    if (!state || !Array.isArray(state.log) || state.log.length <= LOG_MAX) return false;
+    const cut = state.log.length - LOG_KEEP;
+    state.log = state.log.slice(cut);
+    state.logTrimmed = (state.logTrimmed || 0) + cut;
+    return true;
+  }
+  /** Log lines added between two states, even if the log was trimmed in between. */
+  function getNewLogLines(previousState, nextState) {
+    const next = nextState?.log || [];
+    if (!previousState) return next;
+    const seenTotal = (previousState.logTrimmed || 0) + (previousState.log || []).length;
+    const start = seenTotal - (nextState.logTrimmed || 0);
+    return start <= 0 ? next : next.slice(start);
+  }
+
   return {
+    trimLog,
+    getNewLogLines,
     SPECIAL_WEAPONS,
     getSpecialWeapon,
     getSpecialWeaponCharges,

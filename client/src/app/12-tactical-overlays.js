@@ -294,8 +294,13 @@ function applyWeatherLayer(state) {
 }
 
 /* ---------- Combat aftermath: smoke, wrecks, crashing aircraft ---------- */
+// Smoke, wakes, sparks and trails are decorative: past this many alive at once,
+// new ones are skipped so a big battle can't pile up hundreds of animated layers.
+let liveFxCount = 0;
+const MAX_LIVE_FX = 90;
 function spawnFx(className, left, top, { delay = 0, life = 1600, vars = {} } = {}) {
-  if (!boardGrid) return null;
+  if (!boardGrid || liveFxCount >= MAX_LIVE_FX) return null;
+  liveFxCount += 1;
   const fx = document.createElement('div');
   fx.className = `board-fx2 board-overlay ${className}`;
   fx.style.left = `${left}px`;
@@ -303,7 +308,10 @@ function spawnFx(className, left, top, { delay = 0, life = 1600, vars = {} } = {
   fx.style.animationDelay = `${delay}ms`;
   Object.entries(vars).forEach(([name, value]) => fx.style.setProperty(name, value));
   boardGrid.append(fx);
-  window.setTimeout(() => fx.remove(), delay + life);
+  window.setTimeout(() => {
+    fx.remove();
+    liveFxCount = Math.max(0, liveFxCount - 1);
+  }, delay + life);
   return fx;
 }
 
@@ -414,7 +422,7 @@ function spawnCombatAftermathFx(previousState, nextState) {
   if (!previousState || !nextState || !boardGrid || prefersReducedMotion()) return;
   const viewerPlayers = getVisibilityPerspectivePlayers(nextState);
   const nextById = new Map(nextState.units.map((unit) => [unit.id, unit]));
-  const newLogText = (nextState.log || []).slice((previousState.log || []).length).join('\n').toLowerCase();
+  const newLogText = NavalExtras.getNewLogLines(previousState, nextState).join('\n').toLowerCase();
   const ram = getNewRam(previousState, nextState);
   const ramHandled = ram ? playRamCinematic(previousState, nextState, ram) : new Set();
   previousState.units.forEach((before) => {

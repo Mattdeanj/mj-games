@@ -292,9 +292,15 @@ function isPhoneLandscape() {
   return Boolean(window.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches);
 }
 
+// Cached: reading innerWidth right after a DOM change forces a full layout, and
+// this is asked hundreds of times per render (the biggest single cost in busy games).
+let phoneLayoutCache = null;
 function isPhoneLayout() {
-  return window.innerWidth <= 720 || isPhoneLandscape();
+  if (phoneLayoutCache === null) phoneLayoutCache = window.innerWidth <= 720 || isPhoneLandscape();
+  return phoneLayoutCache;
 }
+window.addEventListener('resize', () => { phoneLayoutCache = null; });
+window.addEventListener('orientationchange', () => { phoneLayoutCache = null; });
 
 /** Notch/rounded-corner insets (env() is not readable from JS, so measure a probe). */
 const safeAreaProbe = document.createElement('div');

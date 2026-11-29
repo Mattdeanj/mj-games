@@ -118,15 +118,20 @@ function scrollGameViewToBoard() {
   });
 }
 
+// Kept up to date from scroll events: reading scrollX/scrollY at the start of a
+// render forced a layout of the whole page first.
+const lastPageScroll = { x: window.scrollX, y: window.scrollY };
+window.addEventListener('scroll', () => {
+  lastPageScroll.x = window.scrollX;
+  lastPageScroll.y = window.scrollY;
+}, { passive: true });
+
 function captureGameScrollPosition() {
   if (document.body.dataset.screen !== 'game') {
     return null;
   }
 
-  return {
-    x: window.scrollX,
-    y: window.scrollY,
-  };
+  return { x: lastPageScroll.x, y: lastPageScroll.y };
 }
 
 function restoreGameScrollPosition(scrollPosition) {

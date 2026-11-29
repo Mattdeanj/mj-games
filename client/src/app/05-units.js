@@ -17,7 +17,47 @@ function generateLocalRoomId() {
   return null;
 }
 
+/*
+ * Saving rewrote every saved game to localStorage after every single action: a
+ * big synchronous JSON round trip that grows with the board and the log, and a
+ * full storage quota threw mid-update and froze the game. Saves now happen at
+ * most every couple of seconds (and when the app is backgrounded), and a failed
+ * save is skipped instead of breaking the turn.
+ */
+let persistLocalGameTimer = null;
 function persistLocalGame() {
+  if (persistLocalGameTimer) return;
+  persistLocalGameTimer = window.setTimeout(() => {
+    persistLocalGameTimer = null;
+    persistLocalGameNow();
+  }, 2000);
+}
+function cancelPendingLocalGameSave() {
+  if (persistLocalGameTimer) window.clearTimeout(persistLocalGameTimer);
+  persistLocalGameTimer = null;
+}
+function flushLocalGameSave() {
+  if (!persistLocalGameTimer) return;
+  window.clearTimeout(persistLocalGameTimer);
+  persistLocalGameTimer = null;
+  persistLocalGameNow();
+}
+window.addEventListener('pagehide', flushLocalGameSave);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushLocalGameSave();
+});
+
+function persistLocalGameNow() {
+  // Left the game since the save was queued: the exit path already handled it.
+  if (!isLocalMode() || !currentGameState) return;
+  try {
+    persistLocalGameUnsafe();
+  } catch (error) {
+    console.warn('Could not save the local game:', error);
+  }
+}
+
+function persistLocalGameUnsafe() {
   if (!isLocalMode() || !currentGameState) {
     removeSavedLocalGame();
     return;
@@ -72,6 +112,7 @@ function applyLocalResolvedState(nextState, options = {}) {
     NavalExtras.creditCombat(options.previousState || currentGameState, nextState, options.credit);
   }
   NavalExtras.assignShipNames(nextState);
+  NavalExtras.trimLog(nextState);
   applyGameState(nextState, { ...LOCAL_PLAYER_NAMES });
 }
 
@@ -92,6 +133,7 @@ function canShowUndoMoveButton(state = currentGameState) {
 }
 
 function resetGameSessionState() {
+  flushLocalGameSave(); // save the game you're leaving before its state is cleared
   activeScenario = null;
   stopVictoryCelebration();
   clearSelectionState();

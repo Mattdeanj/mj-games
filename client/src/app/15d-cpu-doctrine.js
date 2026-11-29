@@ -88,10 +88,26 @@ function isCpuStealthUnit(unit) {
   return Boolean(getUnitRule(unit)?.stealthAdjacentOnly);
 }
 
+/** A player's enemies on the board, worked out once per state (the CPU asks hundreds of times). */
+const cpuEnemyCache = new WeakMap();
+function getCpuBoardEnemies(state, player) {
+  let byPlayer = cpuEnemyCache.get(state);
+  if (!byPlayer) {
+    byPlayer = new Map();
+    cpuEnemyCache.set(state, byPlayer);
+  }
+  let enemies = byPlayer.get(player);
+  if (!enemies) {
+    enemies = state.units.filter((candidate) => isCpuEnemyOwner(state, candidate.owner, player) && candidate.hp > 0 &&
+      !candidate.dockedOnCarrierId && !candidate.transportedByUnitId);
+    byPlayer.set(player, enemies);
+  }
+  return enemies;
+}
+
 /** Would an enemy see through this unit's stealth on (row, col)? */
 function isCpuStealthStrippedAt(state, unit, row, col) {
-  const enemies = state.units.filter((candidate) => isCpuEnemyOwner(state, candidate.owner, unit.owner) && candidate.hp > 0 &&
-    !candidate.dockedOnCarrierId && !candidate.transportedByUnitId);
+  const enemies = getCpuBoardEnemies(state, unit.owner);
   if (enemies.some((enemy) => enemy.type === 'drone' && getDistance(enemy.row, enemy.col, row, col) <= getUnitRevealRadius(enemy) + 2)) return true;
   if (unit.isAircraft && enemies.some((enemy) => enemy.type === 'cruiser' && enemy.radarOn !== false &&
     getDistance(enemy.row, enemy.col, row, col) <= NavalExtras.CRUISER_RADAR + 1)) return true;
@@ -110,8 +126,7 @@ function getCpuStealthMoveAdjustment(state, unit, toRow, toCol, difficulty) {
   const hp = Math.max(1, unit.hp);
   const risk = Math.min(1.5, getCpuThreatAt(context, toRow, toCol) / hp);
   const riskWeight = getCpuUnitValue(unit) * 0.4 * getCpuTacticsWeight(difficulty);
-  const adjacentEnemy = state.units.some((enemy) => isCpuEnemyOwner(state, enemy.owner, unit.owner) && enemy.hp > 0 &&
-    !enemy.dockedOnCarrierId && !enemy.transportedByUnitId && getDistance(enemy.row, enemy.col, toRow, toCol) <= 1);
+  const adjacentEnemy = getCpuBoardEnemies(state, unit.owner).some((enemy) => getDistance(enemy.row, enemy.col, toRow, toCol) <= 1);
   if (isCpuStealthStrippedAt(state, unit, toRow, toCol)) {
     return -25; // spotted: the full threat applies, and a bit more for walking into it
   }

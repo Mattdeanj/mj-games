@@ -1478,6 +1478,26 @@ function evaluateBuildOption(state, action, difficulty) {
   return score;
 }
 
+/** How many of a player's ready units can hit each target, worked out once per state. */
+const cpuShootersCache = new WeakMap();
+function getCpuShootersByTarget(state, player) {
+  let byPlayer = cpuShootersCache.get(state);
+  if (!byPlayer) {
+    byPlayer = new Map();
+    cpuShootersCache.set(state, byPlayer);
+  }
+  let counts = byPlayer.get(player);
+  if (!counts) {
+    counts = new Map();
+    state.units.forEach((unit) => {
+      if (unit.owner !== player || unit.type === 'f35' || !canUnitInitiateManualAttack(unit)) return;
+      getAttackableTargets(unit, state).forEach((target) => counts.set(target.id, (counts.get(target.id) || 0) + 1));
+    });
+    byPlayer.set(player, counts);
+  }
+  return counts;
+}
+
 /**
  * Scores a special-weapon shot by its real kill odds and expected damage. Big
  * missiles are saved for targets worth them; a sensor link goes out before the
@@ -1490,8 +1510,7 @@ function evaluateCpuSpecialWeapon(state, action, player) {
   if (!actor || !target || !weapon) return -100;
   const value = getCpuUnitValue(target);
   if (weapon.link) {
-    const shooters = state.units.filter((unit) => unit.owner === player && unit.id !== actor.id &&
-      canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).some((candidate) => candidate.id === target.id)).length;
+    const shooters = Math.max(0, getCpuShootersByTarget(state, player).get(target.id) || 0);
     if (shooters === 0) return -40;
     return (shooters >= 2 ? 230 : 130) + Math.min(4, shooters) * 20 + value * 0.5;
   }

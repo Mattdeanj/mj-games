@@ -528,9 +528,17 @@ body[data-screen="game"] .unit-reference-group-title {
   50% { transform: translateY(-1.4px) rotate(1.4deg); }
 }
 
+/* Transform only: animating the drop-shadow filter repainted every aircraft every frame. */
 @keyframes nw-hover {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
-  50% { transform: scale(1.05); filter: drop-shadow(3px 6px 3px rgba(0, 0, 0, 0.3)); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* Busy board: idle bobbing and hovering stop, so dozens of units don't each
+   hold their own animated layer in memory. Combat effects still play. */
+body.nw-busy-board .unit-chip .unit-icon,
+body.nw-busy-board .unit-chip-mini .unit-icon {
+  animation: none !important;
 }
 
 .unit-chip.selected::after {
