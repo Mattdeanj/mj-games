@@ -583,3 +583,31 @@ html body .actions-grid .cmd-console button.cmd-tile:disabled { opacity: 0.66; f
 /* Seat colour dots: a light ring so the Black fleet's dot shows on a dark card. */
 html body .pm-chart-legend i,
 html body .pm-end-table i { border-color: rgba(255, 255, 255, 0.7); }
+
+/* Saturation strike: a full-width red key above Cancel / Fire. */
+html body .combat-preview .cp-actions .cp-saturate {
+  grid-column: 1 / -1;
+  min-height: 40px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 138, 110, 0.55);
+  background: linear-gradient(180deg, #3a1d18 0%, #2a1411 100%);
+  color: #ffd2c4;
+  box-shadow: var(--mech-key-shadow);
+  font-family: var(--cmd-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+html body .combat-preview .cp-saturate b { font-size: 0.86rem; color: #ffb4a0; }
+html body .combat-preview .cp-saturate small { font-size: 0.68rem; color: #f0c2b4; letter-spacing: 0.04em; }
+html body .combat-preview .cp-saturate:active { box-shadow: var(--mech-key-pressed); transform: translateY(1px); }
+html body .combat-preview .cp-actions .cp-saturate b,
+html body .combat-preview .cp-actions .cp-saturate small { white-space: nowrap; }
+html body .combat-preview .cp-actions .cp-saturate b { font-size: 0.8rem; }
+html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }

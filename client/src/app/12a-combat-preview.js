@@ -456,6 +456,17 @@ combatPreviewCard.setAttribute('role', 'dialog');
 combatPreviewCard.setAttribute('aria-label', 'Attack preview');
 document.body.append(combatPreviewCard);
 
+/** "Saturation strike" key: shown when the tile holds more than one unit you can hit. */
+function renderSaturationButton(plan, target, state) {
+  if (plan.weapon || volleyWeaponMode === 'ram' || state.phase !== 'action') return '';
+  const targets = getSaturationTargets(state, target.row, target.col);
+  if (targets.length < 2) return '';
+  const shooters = state.units.filter((unit) => isOwnUnit(unit) && unit.hp > 0 &&
+    targets.some((candidate) => canUnitJoinVolley(unit, candidate, state))).length;
+  return `<button type="button" class="cp-saturate" title="Every unit in range fires on every unit on this tile, stealth and ships first">
+    <b>Saturation strike</b><small>${targets.length} targets · ${shooters} shooter${shooters === 1 ? '' : 's'}</small></button>`;
+}
+
 /** Return fire box: HP you expect to lose, and underneath, the chance of losing a unit. */
 function renderReturnFireStat(outcome) {
   if (!(outcome.counterChance > 0)) {
@@ -736,6 +747,7 @@ function showCombatPreview(target, options = {}) {
     ${bars}
     <div class="cp-notes">${[counterNote, ...outcome.notes].map((note) => `<span>${note}</span>`).join('')}</div>
     ${interactive ? `<div class="cp-actions">
+      ${renderSaturationButton(plan, target, state)}
       <button type="button" class="cp-cancel" aria-label="Cancel attack">Cancel</button>
       <button type="button" class="cp-fire">${firstSpecial?.link ? 'Link' : 'Fire'}${plan.included.length > 1 ? ` (${plan.included.length})` : ''}</button>
     </div>
@@ -1031,14 +1043,14 @@ function waitForVolleyStep(previousState, timeoutMs) {
 }
 
 /** Fires the planned volley group by group, stopping once the target is gone. */
-async function fireVolley(target) {
+async function fireVolley(target, { awaitLast = false } = {}) {
   const state = currentGameState;
-  if (!state || volleyInFlight) return;
+  if (!state || volleyInFlight) return 0;
   const riskLead = getRiskCardLead(state, target);
   if (riskLead) {
     // Tapping the target again on a battle card blitzes.
     executeRiskAttack(target, riskLead, 'risk_blitz');
-    return;
+    return 0;
   }
   const plan = getVolleyPlan(state, target);
   armedAttackTargetId = null;
@@ -1047,7 +1059,8 @@ async function fireVolley(target) {
   volleyExcludedIds = new Set();
   volleyWeaponMode = null;
   focusedTile = null;
-  if (!plan.groups.length) return;
+  if (!plan.groups.length) return 0;
+  let shots = 0;
   const weapon = plan.weapon;
   if (weapon) clearPendingSpecialWeaponAction();
   volleyInFlight = true;
@@ -1066,6 +1079,7 @@ async function fireVolley(target) {
       if (!ready.length) continue;
       const attackerIds = ready.map((unit) => unit.id);
       const before = currentGameState;
+      shots += 1;
       if (isSpecialMode(weapon)) {
         applyLocalFireSpecial(attackerIds[0], target.id); // sends it to the server when online
       } else if (weapon === 'fire_torpedo') {
@@ -1079,7 +1093,7 @@ async function fireVolley(target) {
       } else {
         ensureSocket().emit('attack', { attackerIds, targetId: target.id });
       }
-      if (index < groups.length - 1) {
+      if (index < groups.length - 1 || awaitLast) {
         await waitForVolleyStep(before, 6000);
         await new Promise((resolve) => window.setTimeout(resolve, 350));
       }
@@ -1087,6 +1101,67 @@ async function fireVolley(target) {
   } finally {
     volleyInFlight = false;
   }
+  return shots;
+}
+
+/*
+ * Saturation strike: everything in range fires on everything on the tile, one
+ * target at a time. Targets go in the reverse of the firing order: stealth
+ * units first (while they can be hit), then ships (carriers, then the most
+ * valuable), then infantry, then aircraft, then structures.
+ */
+function getSaturationPriority(unit) {
+  const rule = getUnitRule(unit) || {};
+  if (rule.stealthAdjacentOnly) return 0;
+  if (rule.isStructure) return 5;
+  if (unit.isAircraft) return 4;
+  if (rule.isTroop || isInfantryAttackType(unit)) return 3;
+  return unit.type === 'carrier' ? 1 : 2;
+}
+
+/** Enemy units on the tile that at least one of your units can hit right now. */
+function getSaturationTargets(state, row, col) {
+  if (!state || state.phase !== 'action') return [];
+  const shooters = state.units.filter((unit) => isOwnUnit(unit) && unit.hp > 0);
+  return state.units
+    .filter((unit) => unit.row === row && unit.col === col && unit.hp > 0 && !isOwnUnit(unit))
+    .filter((target) => !getRiskCardLead(state, target) && shooters.some((unit) => canUnitJoinVolley(unit, target, state)))
+    .sort((a, b) => (getSaturationPriority(a) - getSaturationPriority(b)) ||
+      ((getUnitRule(b)?.cost || 0) - (getUnitRule(a)?.cost || 0)) || (a.hp - b.hp));
+}
+
+let saturationInFlight = false;
+async function fireSaturationStrike(row, col) {
+  if (saturationInFlight || volleyInFlight || !currentGameState) return;
+  saturationInFlight = true;
+  // Guns only: an armed torpedo or special weapon on the selected unit would hijack the volley.
+  clearSelectionState();
+  hideCombatPreview();
+  volleyTargetId = null;
+  volleyExcludedIds = new Set();
+  volleyWeaponMode = null;
+  const startingIds = getSaturationTargets(currentGameState, row, col).map((unit) => unit.id);
+  const tried = new Set();
+  try {
+    if (!isBoardSettled()) await waitForVolleyStep(null, 4000);
+    for (let pass = 0; pass < 24; pass += 1) {
+      if (!canInteract(currentGameState)) break;
+      const target = getSaturationTargets(currentGameState, row, col).find((unit) => !tried.has(unit.id));
+      if (!target) break;
+      const shots = await fireVolley(target, { awaitLast: true });
+      const alive = currentGameState?.units.some((unit) => unit.id === target.id && unit.hp > 0);
+      // Out of shooters for this one (or it survived everything): move on to the next.
+      if (alive || shots === 0) tried.add(target.id);
+    }
+  } finally {
+    saturationInFlight = false;
+  }
+  // Escorts sunk while soaking hits count too, so tally by who is left.
+  const destroyed = startingIds.filter((id) => !currentGameState?.units.some((unit) => unit.id === id && unit.hp > 0)).length;
+  if (startingIds.length > 0 && typeof showToast === 'function') {
+    showToast(`Saturation strike: ${destroyed} of ${startingIds.length} destroyed.`);
+  }
+  renderGame(currentGameState);
 }
 
 combatPreviewCard.addEventListener('click', (event) => {
@@ -1146,6 +1221,10 @@ combatPreviewCard.addEventListener('click', (event) => {
   if (button.dataset.ramUnit) {
     ramRammerId = button.dataset.ramUnit;
     showCombatPreview(target, { confirm: true });
+    return;
+  }
+  if (button.classList.contains('cp-saturate')) {
+    fireSaturationStrike(target.row, target.col);
     return;
   }
   if (button.classList.contains('cp-fire') && volleyWeaponMode === 'ram') {
