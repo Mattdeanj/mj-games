@@ -101,7 +101,7 @@ export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: s
 }
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
-  getBasicAttackWeapon: (attacker: Unit | undefined, target: Unit | undefined) => { name: string; projectile: ProjectileType };
+  getBasicAttackWeapon: (attacker: Unit | undefined, target: Unit | undefined, options?: { targetOnLand?: boolean }) => { name: string; projectile: ProjectileType };
   getInterceptProjectile: (shooter: Unit) => ProjectileType;
   getProjectilesPerDie: (type: ProjectileType) => number;
   trimLog: (state: GameState) => boolean;
@@ -2783,9 +2783,9 @@ function getStealthBomberModeTargets(
   return ordered;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function getNormalAttackProjectileType(attacker: Unit, target: Unit, _state?: GameState): ProjectileType {
-  return navalExtras.getBasicAttackWeapon(attacker, target).projectile;
+function getNormalAttackProjectileType(attacker: Unit, target: Unit, state?: GameState): ProjectileType {
+  const targetOnLand = Boolean(state && target && state.grid[target.row]?.[target.col] === 1);
+  return navalExtras.getBasicAttackWeapon(attacker, target, { targetOnLand }).projectile;
 }
 
 function queueProjectileAnimation(

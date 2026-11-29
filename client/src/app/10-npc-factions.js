@@ -54,8 +54,14 @@ function getBattleshipModeTargets(nextState, attacker, primaryTarget, attackMode
   return targets;
 }
 
-function getNormalAttackProjectileType(attacker, target) {
-  return NavalExtras.getBasicAttackWeapon(attacker, target).projectile;
+/** The weapon a unit fires at this target (its name and the projectile drawn). */
+function getUnitBasicWeapon(attacker, target, state = currentGameState) {
+  const targetOnLand = Boolean(state?.grid && target && state.grid[target.row]?.[target.col] === 1);
+  return NavalExtras.getBasicAttackWeapon(attacker, target, { targetOnLand });
+}
+
+function getNormalAttackProjectileType(attacker, target, state = currentGameState) {
+  return getUnitBasicWeapon(attacker, target, state).projectile;
 }
 
 function queueProjectileAnimation(state, projectile) {

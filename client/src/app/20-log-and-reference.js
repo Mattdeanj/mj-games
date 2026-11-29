@@ -487,15 +487,21 @@ function renderWeaponReference() {
 let unitReferenceRenderedFor = null;
 /** "5-inch gun (ships) · ASROC torpedo (subs)": what the unit's basic attack actually is. */
 function getUnitArmamentText(unitType, rule) {
-  if (!rule || !(rule.attackDice > 0)) return '';
+  if (!rule || !((rule.attackDice || rule.waterAttackDice || rule.landAttackDice) > 0)) return '';
+  const near = { row: 0, col: 1 };
   const probes = [
-    ['ships', { type: 'destroyer' }],
-    ['aircraft', { type: 'plane', isAircraft: true }],
-    ['subs', { type: 'submarine' }],
+    ['ships', { type: 'destroyer', ...near }, {}],
+    ...(rule.canAttackAir === false ? [] : [['aircraft', { type: 'plane', isAircraft: true, ...near }, {}]]),
+    ['subs', { type: 'submarine', ...near }, {}],
   ];
+  if (rule.landAttackDice > 0) probes.push(['ashore', { type: 'marine', ...near }, { targetOnLand: true }]);
+  if (unitType === 'submarine') {
+    probes[0][0] = 'within 2';
+    probes.push(['beyond 2', { type: 'destroyer', row: 0, col: 5 }, {}]);
+  }
   const byName = new Map();
-  probes.forEach(([label, target]) => {
-    const { name } = NavalExtras.getBasicAttackWeapon({ type: unitType }, target);
+  probes.forEach(([label, target, options]) => {
+    const { name } = NavalExtras.getBasicAttackWeapon({ type: unitType, row: 0, col: 0 }, target, options);
     byName.set(name, [...(byName.get(name) || []), label]);
   });
   const named = Array.from(byName.entries());

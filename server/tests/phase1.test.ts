@@ -314,6 +314,17 @@ describe('Phase 1 — Game Logic', () => {
     assert.ok(result.pendingProjectileAnimations?.every((animation) => animation.type === 'bullets'));
   });
 
+  it('a submarine fires a torpedo close in and a Sub-Harpoon further out', () => {
+    const state = makeEmptyState({
+      units: [
+        makeUnit({ id: 's', type: 'submarine', owner: 1, row: 4, col: 2 }),
+        makeUnit({ id: 't', type: 'destroyer', owner: 2, row: 4, col: 6 }),
+      ],
+    });
+    const far = resolveAttack(['s'], 't', state).pendingProjectileAnimations?.[0]?.type;
+    assert.strictEqual(far, 'subharpoon');
+  });
+
   it('each unit fires its own weapon', () => {
     const fire = (attackerType: string, targetType: string, targetAir = false) => {
       const state = makeEmptyState({
@@ -328,6 +339,7 @@ describe('Phase 1 — Game Logic', () => {
     assert.strictEqual(fire('frigate', 'destroyer'), 'autocannon');
     assert.strictEqual(fire('marine_raider', 'destroyer'), 'rocket');
     assert.strictEqual(fire('submarine', 'destroyer'), 'heavytorpedo');
+    assert.strictEqual(fire('amphibious', 'destroyer'), 'ciws');
     assert.strictEqual(fire('destroyer', 'submarine'), 'mk54');
   });
 

@@ -212,10 +212,10 @@ function buildVolleyGroups(attackers, target, state, weapon = null) {
 }
 
 /** "5-inch gun + Sea Sparrow" for a mixed group; repeats collapse to "2× 5-inch gun". */
-function getCombinedFireLabel(group, target) {
+function getCombinedFireLabel(group, target, state = currentGameState) {
   const counts = new Map();
   group.forEach((unit) => {
-    const name = NavalExtras.getBasicAttackWeapon(unit, target).name;
+    const name = getUnitBasicWeapon(unit, target, state).name;
     counts.set(name, (counts.get(name) || 0) + 1);
   });
   const parts = Array.from(counts, ([name, count]) => (count > 1 ? `${count}× ${name}` : name));
@@ -230,7 +230,7 @@ function describeFiringGroup(group, target, state, special) {
   let pHit = 0;
   let fixedDamage = 0;
   let perDie = false;
-  let weapon = group.length > 1 ? getCombinedFireLabel(group, target) : NavalExtras.getBasicAttackWeapon(primary, target).name;
+  let weapon = group.length > 1 ? getCombinedFireLabel(group, target, state) : getUnitBasicWeapon(primary, target, state).name;
   const notes = [];
 
   let noCounter = false;
@@ -500,7 +500,7 @@ function renderVolleyRows(plan, target, state, interactive) {
     const entry = groupIndex !== undefined ? plan.outcome?.perGroup[groupIndex] : null;
     const dice = getUnitAttackDice(unit, target, state);
     const exposed = !plan.weapon && canGroupDrawReturnFire([unit], target, state);
-    const weaponName = plan.weapon ? '' : `${NavalExtras.getBasicAttackWeapon(unit, target).name} · `;
+    const weaponName = plan.weapon ? '' : `${getUnitBasicWeapon(unit, target, state).name} · `;
     let meta = `${weaponName}Held back`;
     if (included && entry) {
       const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;

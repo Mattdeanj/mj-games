@@ -137,6 +137,11 @@ function createProjectileSprite(type, angleDegrees) {
     tracer.className = 'projectile-bullet-tracer';
     burst.append(tracer);
     sprite.append(burst);
+  } else if (art === 'ciws') {
+    // 20 mm tungsten: a thin white-hot needle.
+    const needle = document.createElement('div');
+    needle.className = 'projectile-ciws-round';
+    sprite.append(needle);
   } else if (art === 'shell' || art === 'autocannon') {
     // A glowing gun round with a short heat tail.
     const round = document.createElement('div');
@@ -303,10 +308,10 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
       startProjectileTrail(sprite, projectile.type, delay, flightDuration);
     } else if (projectile.type !== 'link') {
       spawnProfileLaunch(projectile.type, projectile, startCenter, angleDegrees, delay);
-      const midFlight = spawnProfileMidFlight(projectile.type, projectile, keyframes, delay, flightDuration);
+      const midFlight = spawnProfileMidFlight(projectile.type, projectile, keyframes, delay, flightDuration, sprite);
       if (midFlight) {
         startProjectileTrail(sprite, getTrailPuffType(midFlight.trail), midFlight.start, midFlight.length);
-      } else if (profile.trail !== 'none' && !isBurst) {
+      } else if (profile.trail !== 'none' && (!isBurst || projectile.type === 'hydra')) {
         startProjectileTrail(sprite, getTrailPuffType(profile.trail), delay, flightDuration);
       }
       if (!projectile.intercepted) {

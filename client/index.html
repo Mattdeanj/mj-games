@@ -4859,6 +4859,72 @@
         .fx-backblast, .fx-release, .fx-flak-burst { display: none; }
       }
 
+      /* ---------- Amphibious assault ship: Viper gunship rocket run and Phalanx ---------- */
+      .fx-gunship::before {
+        width: calc(var(--tile-size, 64px) * 0.72);
+        height: calc(var(--tile-size, 64px) * 0.72);
+        z-index: 2;
+        border-radius: 0;
+        background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cg%20transform%3D%22translate%2864%200%29%20scale%28-1%201%29%22%3E%3Cg%20fill%3D%22%235b6a4c%22%20stroke%3D%22%231d2419%22%20stroke-width%3D%221%22%3E%3Crect%20x%3D%2240%22%20y%3D%2229.5%22%20width%3D%2218%22%20height%3D%223%22%20rx%3D%221.5%22/%3E%3Crect%20x%3D%2255%22%20y%3D%2225%22%20width%3D%223%22%20height%3D%2212%22%20rx%3D%221%22/%3E%3Cpath%20d%3D%22M12%2032%20Q12%2025.5%2023%2025.5%20L40%2027.5%20L40%2034.5%20L23%2036.5%20Q12%2036.5%2012%2032%20Z%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2219%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%221%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2241%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%221%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2223%22%20width%3D%222%22%20height%3D%223%22%20/%3E%3Crect%20x%3D%2225%22%20y%3D%2237%22%20width%3D%222%22%20height%3D%224%22%20/%3E%3C/g%3E%3Cpath%20d%3D%22M13%2032%20Q14%2027.5%2020%2027.5%20L20%2036.5%20Q14%2036.5%2013%2032%20Z%22%20fill%3D%22%23a9c3d6%22/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+        filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.45));
+        animation: nw-gunship 1.8s ease-out both;
+      }
+      .fx-gunship::after {
+        width: calc(var(--tile-size, 64px) * 0.72);
+        height: calc(var(--tile-size, 64px) * 0.72);
+        background: radial-gradient(circle, rgba(220, 230, 240, 0) 38%, rgba(220, 230, 240, 0.28) 44%, rgba(220, 230, 240, 0.12) 66%, rgba(220, 230, 240, 0) 70%);
+        animation: nw-gunship-rotor 1.8s linear both;
+      }
+      @keyframes nw-gunship {
+        0% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.38)) rotate(var(--fx-angle, 0deg)) scale(0.6); opacity: 0; }
+        22% { transform: translate(-50%, -50%) rotate(var(--fx-angle, 0deg)) scale(1); opacity: 1; }
+        30% { transform: translate(-50%, -50%) rotate(calc(var(--fx-angle, 0deg) + 4deg)) scale(1); }
+        45% { transform: translate(-50%, -48%) rotate(var(--fx-angle, 0deg)) scale(1); }
+        80% { transform: translate(-50%, -50%) rotate(calc(var(--fx-angle, 0deg) - 3deg)) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.3)) rotate(var(--fx-angle, 0deg)) scale(0.7); opacity: 0; }
+      }
+      @keyframes nw-gunship-rotor {
+        0% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.38)) rotate(0deg) scale(0.6); opacity: 0; }
+        22% { transform: translate(-50%, -50%) rotate(600deg) scale(1); opacity: 1; }
+        80% { transform: translate(-50%, -50%) rotate(2200deg) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.3)) rotate(2800deg) scale(0.7); opacity: 0; }
+      }
+
+      /* Phalanx: a steady white-hot barrel glow while the burst runs. */
+      .fx-ciws-glow::before {
+        width: 22px;
+        height: 22px;
+        background: radial-gradient(circle, #ffffff 0%, #fff1c2 30%, rgba(255, 190, 90, 0.6) 55%, rgba(255, 140, 40, 0) 75%);
+        mix-blend-mode: screen;
+        animation: nw-ciws-glow 0.7s linear both;
+      }
+      .fx-ciws-glow::after {
+        width: 30px;
+        height: 30px;
+        background: radial-gradient(circle, rgba(225, 228, 232, 0.5) 0%, rgba(160, 168, 176, 0) 70%);
+        animation: nw-smoke 0.9s ease-out both;
+      }
+      @keyframes nw-ciws-glow {
+        0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+        15%, 35%, 55%, 75% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+        25%, 45%, 65%, 85% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.85; }
+        100% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+      }
+      .projectile-ciws-round {
+        position: relative;
+        z-index: 2;
+        width: 20px;
+        height: 2px;
+        border-radius: 1px;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 236, 190, 0.8) 50%, #ffffff 100%);
+        box-shadow: 0 0 4px 1px rgba(255, 220, 150, 0.7);
+      }
+      .fx-ciws-hit::before { width: 10px; height: 10px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .fx-gunship, .fx-ciws-glow { display: none; }
+      }
+
       /* ---------- Health badges ---------- */
       /* A lone unit's badge sits on the tile's bottom border, clear of the artwork. */
       .board-grid .unit-chip > .unit-chip-meta {
@@ -15504,7 +15570,9 @@
           const tileProjectiles = projectileAnimations.filter(
             (projectile) => `${projectile.targetRow},${projectile.targetCol}` === tileKey,
           );
-          const projectilesPerDie = tileProjectiles.length && tileProjectiles.every((projectile) => getProjectilesPerDie(projectile.type) > 1) ? 3 : 1;
+          // Rapid-fire weapons draw several rounds per die: count misses in whole dice.
+          const perDie = tileProjectiles.map((projectile) => getProjectilesPerDie(projectile.type));
+          const projectilesPerDie = perDie.length && perDie.every((count) => count === perDie[0]) ? perDie[0] : 1;
           tileProjectiles
             .slice(-Math.min(tileProjectiles.length, missedDice * projectilesPerDie))
             .forEach((projectile) => {
@@ -19360,8 +19428,14 @@
         return targets;
       }
 
-      function getNormalAttackProjectileType(attacker, target) {
-        return NavalExtras.getBasicAttackWeapon(attacker, target).projectile;
+      /** The weapon a unit fires at this target (its name and the projectile drawn). */
+      function getUnitBasicWeapon(attacker, target, state = currentGameState) {
+        const targetOnLand = Boolean(state?.grid && target && state.grid[target.row]?.[target.col] === 1);
+        return NavalExtras.getBasicAttackWeapon(attacker, target, { targetOnLand });
+      }
+
+      function getNormalAttackProjectileType(attacker, target, state = currentGameState) {
+        return getUnitBasicWeapon(attacker, target, state).projectile;
       }
 
       function queueProjectileAnimation(state, projectile) {
@@ -21892,10 +21966,10 @@
       }
 
       /** "5-inch gun + Sea Sparrow" for a mixed group; repeats collapse to "2× 5-inch gun". */
-      function getCombinedFireLabel(group, target) {
+      function getCombinedFireLabel(group, target, state = currentGameState) {
         const counts = new Map();
         group.forEach((unit) => {
-          const name = NavalExtras.getBasicAttackWeapon(unit, target).name;
+          const name = getUnitBasicWeapon(unit, target, state).name;
           counts.set(name, (counts.get(name) || 0) + 1);
         });
         const parts = Array.from(counts, ([name, count]) => (count > 1 ? `${count}× ${name}` : name));
@@ -21910,7 +21984,7 @@
         let pHit = 0;
         let fixedDamage = 0;
         let perDie = false;
-        let weapon = group.length > 1 ? getCombinedFireLabel(group, target) : NavalExtras.getBasicAttackWeapon(primary, target).name;
+        let weapon = group.length > 1 ? getCombinedFireLabel(group, target, state) : getUnitBasicWeapon(primary, target, state).name;
         const notes = [];
 
         let noCounter = false;
@@ -22180,7 +22254,7 @@
           const entry = groupIndex !== undefined ? plan.outcome?.perGroup[groupIndex] : null;
           const dice = getUnitAttackDice(unit, target, state);
           const exposed = !plan.weapon && canGroupDrawReturnFire([unit], target, state);
-          const weaponName = plan.weapon ? '' : `${NavalExtras.getBasicAttackWeapon(unit, target).name} · `;
+          const weaponName = plan.weapon ? '' : `${getUnitBasicWeapon(unit, target, state).name} · `;
           let meta = `${weaponName}Held back`;
           if (included && entry) {
             const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;
@@ -25377,6 +25451,11 @@
           tracer.className = 'projectile-bullet-tracer';
           burst.append(tracer);
           sprite.append(burst);
+        } else if (art === 'ciws') {
+          // 20 mm tungsten: a thin white-hot needle.
+          const needle = document.createElement('div');
+          needle.className = 'projectile-ciws-round';
+          sprite.append(needle);
         } else if (art === 'shell' || art === 'autocannon') {
           // A glowing gun round with a short heat tail.
           const round = document.createElement('div');
@@ -25543,10 +25622,10 @@
             startProjectileTrail(sprite, projectile.type, delay, flightDuration);
           } else if (projectile.type !== 'link') {
             spawnProfileLaunch(projectile.type, projectile, startCenter, angleDegrees, delay);
-            const midFlight = spawnProfileMidFlight(projectile.type, projectile, keyframes, delay, flightDuration);
+            const midFlight = spawnProfileMidFlight(projectile.type, projectile, keyframes, delay, flightDuration, sprite);
             if (midFlight) {
               startProjectileTrail(sprite, getTrailPuffType(midFlight.trail), midFlight.start, midFlight.length);
-            } else if (profile.trail !== 'none' && !isBurst) {
+            } else if (profile.trail !== 'none' && (!isBurst || projectile.type === 'hydra')) {
               startProjectileTrail(sprite, getTrailPuffType(profile.trail), delay, flightDuration);
             }
             if (!projectile.intercepted) {
@@ -25843,6 +25922,9 @@
         heavytorpedo: { name: 'Mk 48 torpedo', path: 'straight', speed: [820, 330], cadence: 260, trail: 'torpedo', art: 'icon:torpedo', easing: 'cubic-bezier(0.35, 0, 0.55, 1)', cinematic: true },
         mk54:         { name: 'Mk 54 torpedo', path: 'airdrop', speed: [1000, 300], cadence: 200, trail: 'none', art: 'mk54', easing: 'linear', cinematic: true },
         tomahawk:     { name: 'Tomahawk', path: 'arc', speed: [980, 340], cadence: 70, trail: 'exhaust', art: 'icon:tomahawk', interceptable: true, cinematic: true },
+        subharpoon:   { name: 'Sub-Harpoon', path: 'breach', speed: [1500, 330], cadence: 380, trail: 'none', art: 'harpoon', easing: 'linear', interceptable: true, cinematic: true },
+        ciws:         { name: 'Phalanx CIWS', path: 'straight', speed: [200, 70], cadence: 26, trail: 'none', art: 'ciws', easing: 'linear', burst: 5 },
+        hydra:        { name: 'Hydra rockets', path: 'ripple', speed: [420, 150], cadence: 75, trail: 'thin', art: 'hydra', easing: 'cubic-bezier(0.25, 0.3, 0.6, 1)', burst: 2, cinematic: true },
         harpoon:      { name: 'Harpoon', path: 'skim', speed: [1150, 360], cadence: 120, trail: 'thin', art: 'harpoon', easing: 'linear', interceptable: true, cinematic: true },
         jassm:        { name: 'JASSM', path: 'stealth', speed: [1200, 330], cadence: 240, trail: 'none', art: 'jassm', easing: 'linear', interceptable: true, cinematic: true },
         sm6:          { name: 'SM-6', path: 'vls', speed: [900, 250], cadence: 130, trail: 'thin', art: 'sm6', easing: 'cubic-bezier(0.4, 0, 0.75, 1)', interceptable: true },
@@ -25872,7 +25954,7 @@
 
       /** Rapid-fire weapons show three rounds per die; everything else one. */
       function getProjectilesPerDie(type) {
-        return getProjectileProfile(type).burst || 1;
+        return NavalExtras.getProjectilesPerDie(type);
       }
 
       /* ---------------- Artwork ---------------- */
@@ -25940,6 +26022,12 @@
           <path d="M74 8 Q86 13 74 18 Z" fill="#c4851a"/>
           <rect x="12" y="8" width="12" height="10" fill="#4b5560"/>
           <polygon points="12,8 4,3 4,8" fill="#4b5560"/><polygon points="12,18 4,23 4,18" fill="#4b5560"/>
+        </svg>`,
+        hydra: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 16">
+          <rect x="10" y="5" width="44" height="6" rx="3" fill="#e9ecef"/>
+          <path d="M54 5 Q64 8 54 11 Z" fill="#5d6a48"/>
+          <rect x="40" y="5" width="6" height="6" fill="#5d6a48"/>
+          <polygon points="14,5 6,1 6,5" fill="#8a949d"/><polygon points="14,11 6,15 6,11" fill="#8a949d"/>
         </svg>`,
         rocket: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 22">
           <rect x="12" y="7" width="40" height="8" rx="3" fill="#6e7752"/>
@@ -26057,6 +26145,38 @@
               return { x: p.x, y: p.y - lift, scale: 0.82 + (lift / high) * 0.38 };
             }, 22);
           }
+          case 'breach': {
+            // Sub-Harpoon: the capsule rises from the boat, breaks the surface, the
+            // booster lights and it settles into a sea-skim, popping up at the end.
+            const high = Math.min(44, 14 + length * 0.12);
+            const breachAt = 0.24;
+            const knots = [[breachAt, 0], [0.34, high * 0.75], [0.44, high * 0.06], [0.8, high * 0.06], [0.91, high], [1, 0]];
+            const bx = x0 + dx * 0.06;
+            const by = y0 + dy * 0.06;
+            return buildPathKeyframes((t) => {
+              if (t <= breachAt) {
+                const u = t / breachAt;
+                return { x: x0 + (bx - x0) * u, y: y0 + (by - y0) * u, scale: 0.45 + u * 0.25, opacity: 0.25 + u * 0.35 };
+              }
+              const u = (t - breachAt) / (1 - breachAt);
+              const lift = liftThroughKnots(knots, t);
+              return { x: bx + (x1 - bx) * u, y: by + (y1 - by) * u - lift, scale: 0.82 + (lift / high) * 0.38, opacity: 1 };
+            }, 26);
+          }
+          case 'ripple': {
+            // Rockets rippled off a gunship hovering just off the deck, each a touch off-line.
+            const hover = tileSize * 0.38;
+            const spread = ((sequenceIndex % 4) - 1.5) * Math.min(5, tileSize * 0.06);
+            const sx = x0 + nx * spread * 0.6;
+            const sy = y0 - hover;
+            const ex = x1 + nx * spread;
+            const ey = y1 + ny * spread;
+            return buildPathKeyframes((t) => ({
+              x: sx + (ex - sx) * t,
+              y: sy + (ey - sy) * t - Math.sin(Math.PI * t) * 4,
+              scale: 1.05 - t * 0.2,
+            }), 8);
+          }
           case 'stealth': {
             // JASSM: falls clear of the bomber, the engine lights, then a low weaving run.
             const weave = Math.min(10, 3 + length * 0.03);
@@ -26151,6 +26271,20 @@
           case 'agm':
           case 'harpoon':
             spawnBoardFx('fx-muzzle fx-rail-launch', point.left, point.top, delay, angle, 700);
+            return;
+          case 'ciws':
+            // One long buzz: a steady barrel glow for the burst, not a flash per round.
+            if (first) spawnBoardFx('fx-ciws-glow', point.left, point.top, delay, angle, 900);
+            return;
+          case 'hydra':
+            if (first) {
+              // The Viper lifts off the deck and noses toward the target before it fires.
+              spawnBoardFx('fx-gunship', point.left, point.top - (currentBoardTileSize || 64) * 0.38, Math.max(0, delay - 420), angle, 420 + 1400);
+            }
+            spawnBoardFx('fx-muzzle-small', point.left, point.top - (currentBoardTileSize || 64) * 0.38, delay, angle, 400);
+            return;
+          case 'subharpoon':
+            spawnBoardFx('fx-torpedo-launch', point.left, point.top, delay, angle, 700);
             return;
           case 'heavytorpedo':
             spawnBoardFx('fx-torpedo-launch', point.left, point.top, delay, angle, 700);
@@ -26271,6 +26405,34 @@
               if (navigator.vibrate) navigator.vibrate(30);
             });
             return true;
+          case 'ciws':
+            if (index % 5 !== 4) {
+              spawnBoardFx(missed ? 'fx-splash fx-splash-tiny' : 'fx-impact-small fx-ciws-hit', point.left + (Math.random() - 0.5) * 8, point.top + (Math.random() - 0.5) * 8, delay, 0, 500);
+              return true;
+            }
+            at(() => {
+              if (missed) {
+                spawnFx('fx-water-column fx-water-column-tiny', point.left, point.top, { life: 900 });
+              } else {
+                spawnSparkBurst(point, 7, size * 0.6, 500);
+                spawnFx('fx-flak-burst', point.left, point.top, { life: 900 });
+              }
+            });
+            return true;
+          case 'hydra':
+            at(() => {
+              const jitter = { left: point.left + (Math.random() - 0.5) * size * 0.3, top: point.top + (Math.random() - 0.5) * size * 0.3 };
+              if (missed) {
+                spawnFx('fx-smoke fx-smoke-dark', jitter.left, jitter.top, { life: 1500, vars: { '--dx': '0px', '--dy': '-12px', '--s': '0.9' } });
+              } else {
+                spawnFx('fx-big-blast fx-big-blast-small', jitter.left, jitter.top, { life: 1000 });
+                spawnSparkBurst(jitter, 4, size * 0.5, 500);
+                if (index % 2 === 0) spawnSmokePlume(jitter, 1, { spread: 0.2, delay: 120, dark: true, life: 2000 });
+              }
+              if (index % 3 === 0) shakeBoard(0.35);
+            });
+            return true;
+          case 'subharpoon':
           case 'harpoon':
             at(() => {
               if (missed) {
@@ -26353,7 +26515,7 @@
       }
 
       /** Extra mid-flight beats: the helicopter torpedo splashing in, the JASSM engine lighting. */
-      function spawnProfileMidFlight(type, projectile, frames, delay, flightMs) {
+      function spawnProfileMidFlight(type, projectile, frames, delay, flightMs, sprite) {
         if (!boardGrid || prefersReducedMotion()) return;
         if (type === 'mk54') {
           const entry = frames[Math.round((frames.length - 1) * 0.3)];
@@ -26363,6 +26525,20 @@
           return { trail: 'torpedo', start: delay + flightMs * 0.3, length: flightMs * 0.7 };
         }
         if (type === 'jassm') return { trail: 'thin', start: delay + flightMs * 0.16, length: flightMs * 0.84 };
+        if (type === 'subharpoon') {
+          // Bubbles while the capsule rises, then a burst of spray as it breaks the surface.
+          const breach = frames[Math.round((frames.length - 1) * 0.24)];
+          const x = parseFloat(breach.left);
+          const y = parseFloat(breach.top);
+          const at = delay + flightMs * 0.24;
+          startProjectileTrail(sprite, 'torpedo', delay, flightMs * 0.24);
+          window.setTimeout(() => {
+            spawnFx('fx-water-column fx-water-column-small', x, y, { life: 1500 });
+            spawnFx('fx-launch-flare', x, y, { delay: 90, life: 700, vars: { '--heading': '-90deg' } });
+            spawnSmokePlume({ left: x, top: y }, 3, { spread: 0.3, delay: 120, life: 2200 });
+          }, Math.max(0, at));
+          return { trail: 'exhaust', start: at + 80, length: flightMs * 0.76 - 80 };
+        }
         if (type === 'glidebomb' || type === 'bomb') return null;
         return null;
       }
@@ -37037,15 +37213,21 @@
       let unitReferenceRenderedFor = null;
       /** "5-inch gun (ships) · ASROC torpedo (subs)": what the unit's basic attack actually is. */
       function getUnitArmamentText(unitType, rule) {
-        if (!rule || !(rule.attackDice > 0)) return '';
+        if (!rule || !((rule.attackDice || rule.waterAttackDice || rule.landAttackDice) > 0)) return '';
+        const near = { row: 0, col: 1 };
         const probes = [
-          ['ships', { type: 'destroyer' }],
-          ['aircraft', { type: 'plane', isAircraft: true }],
-          ['subs', { type: 'submarine' }],
+          ['ships', { type: 'destroyer', ...near }, {}],
+          ...(rule.canAttackAir === false ? [] : [['aircraft', { type: 'plane', isAircraft: true, ...near }, {}]]),
+          ['subs', { type: 'submarine', ...near }, {}],
         ];
+        if (rule.landAttackDice > 0) probes.push(['ashore', { type: 'marine', ...near }, { targetOnLand: true }]);
+        if (unitType === 'submarine') {
+          probes[0][0] = 'within 2';
+          probes.push(['beyond 2', { type: 'destroyer', row: 0, col: 5 }, {}]);
+        }
         const byName = new Map();
-        probes.forEach(([label, target]) => {
-          const { name } = NavalExtras.getBasicAttackWeapon({ type: unitType }, target);
+        probes.forEach(([label, target, options]) => {
+          const { name } = NavalExtras.getBasicAttackWeapon({ type: unitType, row: 0, col: 0 }, target, options);
           byName.set(name, [...(byName.get(name) || []), label]);
         });
         const named = Array.from(byName.entries());

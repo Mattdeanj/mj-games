@@ -128,7 +128,7 @@ export interface Island {
 export type ProjectileType =
   | 'torpedo' | 'heavytorpedo' | 'mk54' | 'tomahawk' | 'harpoon' | 'jassm' | 'sm6' | 'sm2' | 'essm'
   | 'aam' | 'agm' | 'hellfire' | 'glidebomb' | 'bomb' | 'rocket' | 'railgun' | 'shell' | 'autocannon'
-  | 'bullets' | 'rifles' | 'link';
+  | 'bullets' | 'rifles' | 'link' | 'subharpoon' | 'ciws' | 'hydra';
 
 export interface GameState {
   /** Transient: damage/kills per attacker from the last gun volley (read by creditCombat). */

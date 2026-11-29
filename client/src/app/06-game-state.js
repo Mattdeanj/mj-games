@@ -354,7 +354,9 @@ function applyGameState(state, playerNames, options = {}) {
     const tileProjectiles = projectileAnimations.filter(
       (projectile) => `${projectile.targetRow},${projectile.targetCol}` === tileKey,
     );
-    const projectilesPerDie = tileProjectiles.length && tileProjectiles.every((projectile) => getProjectilesPerDie(projectile.type) > 1) ? 3 : 1;
+    // Rapid-fire weapons draw several rounds per die: count misses in whole dice.
+    const perDie = tileProjectiles.map((projectile) => getProjectilesPerDie(projectile.type));
+    const projectilesPerDie = perDie.length && perDie.every((count) => count === perDie[0]) ? perDie[0] : 1;
     tileProjectiles
       .slice(-Math.min(tileProjectiles.length, missedDice * projectilesPerDie))
       .forEach((projectile) => {

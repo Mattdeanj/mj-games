@@ -17,6 +17,9 @@ const PROJECTILE_PROFILES = {
   heavytorpedo: { name: 'Mk 48 torpedo', path: 'straight', speed: [820, 330], cadence: 260, trail: 'torpedo', art: 'icon:torpedo', easing: 'cubic-bezier(0.35, 0, 0.55, 1)', cinematic: true },
   mk54:         { name: 'Mk 54 torpedo', path: 'airdrop', speed: [1000, 300], cadence: 200, trail: 'none', art: 'mk54', easing: 'linear', cinematic: true },
   tomahawk:     { name: 'Tomahawk', path: 'arc', speed: [980, 340], cadence: 70, trail: 'exhaust', art: 'icon:tomahawk', interceptable: true, cinematic: true },
+  subharpoon:   { name: 'Sub-Harpoon', path: 'breach', speed: [1500, 330], cadence: 380, trail: 'none', art: 'harpoon', easing: 'linear', interceptable: true, cinematic: true },
+  ciws:         { name: 'Phalanx CIWS', path: 'straight', speed: [200, 70], cadence: 26, trail: 'none', art: 'ciws', easing: 'linear', burst: 5 },
+  hydra:        { name: 'Hydra rockets', path: 'ripple', speed: [420, 150], cadence: 75, trail: 'thin', art: 'hydra', easing: 'cubic-bezier(0.25, 0.3, 0.6, 1)', burst: 2, cinematic: true },
   harpoon:      { name: 'Harpoon', path: 'skim', speed: [1150, 360], cadence: 120, trail: 'thin', art: 'harpoon', easing: 'linear', interceptable: true, cinematic: true },
   jassm:        { name: 'JASSM', path: 'stealth', speed: [1200, 330], cadence: 240, trail: 'none', art: 'jassm', easing: 'linear', interceptable: true, cinematic: true },
   sm6:          { name: 'SM-6', path: 'vls', speed: [900, 250], cadence: 130, trail: 'thin', art: 'sm6', easing: 'cubic-bezier(0.4, 0, 0.75, 1)', interceptable: true },
@@ -46,7 +49,7 @@ function isKnownProjectileType(type) {
 
 /** Rapid-fire weapons show three rounds per die; everything else one. */
 function getProjectilesPerDie(type) {
-  return getProjectileProfile(type).burst || 1;
+  return NavalExtras.getProjectilesPerDie(type);
 }
 
 /* ---------------- Artwork ---------------- */
@@ -114,6 +117,12 @@ const PROJECTILE_ART = {
     <path d="M74 8 Q86 13 74 18 Z" fill="#c4851a"/>
     <rect x="12" y="8" width="12" height="10" fill="#4b5560"/>
     <polygon points="12,8 4,3 4,8" fill="#4b5560"/><polygon points="12,18 4,23 4,18" fill="#4b5560"/>
+  </svg>`,
+  hydra: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 16">
+    <rect x="10" y="5" width="44" height="6" rx="3" fill="#e9ecef"/>
+    <path d="M54 5 Q64 8 54 11 Z" fill="#5d6a48"/>
+    <rect x="40" y="5" width="6" height="6" fill="#5d6a48"/>
+    <polygon points="14,5 6,1 6,5" fill="#8a949d"/><polygon points="14,11 6,15 6,11" fill="#8a949d"/>
   </svg>`,
   rocket: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 22">
     <rect x="12" y="7" width="40" height="8" rx="3" fill="#6e7752"/>
@@ -231,6 +240,38 @@ function buildProfileKeyframes(profile, x0, y0, x1, y1, angleDegrees, { tileSize
         return { x: p.x, y: p.y - lift, scale: 0.82 + (lift / high) * 0.38 };
       }, 22);
     }
+    case 'breach': {
+      // Sub-Harpoon: the capsule rises from the boat, breaks the surface, the
+      // booster lights and it settles into a sea-skim, popping up at the end.
+      const high = Math.min(44, 14 + length * 0.12);
+      const breachAt = 0.24;
+      const knots = [[breachAt, 0], [0.34, high * 0.75], [0.44, high * 0.06], [0.8, high * 0.06], [0.91, high], [1, 0]];
+      const bx = x0 + dx * 0.06;
+      const by = y0 + dy * 0.06;
+      return buildPathKeyframes((t) => {
+        if (t <= breachAt) {
+          const u = t / breachAt;
+          return { x: x0 + (bx - x0) * u, y: y0 + (by - y0) * u, scale: 0.45 + u * 0.25, opacity: 0.25 + u * 0.35 };
+        }
+        const u = (t - breachAt) / (1 - breachAt);
+        const lift = liftThroughKnots(knots, t);
+        return { x: bx + (x1 - bx) * u, y: by + (y1 - by) * u - lift, scale: 0.82 + (lift / high) * 0.38, opacity: 1 };
+      }, 26);
+    }
+    case 'ripple': {
+      // Rockets rippled off a gunship hovering just off the deck, each a touch off-line.
+      const hover = tileSize * 0.38;
+      const spread = ((sequenceIndex % 4) - 1.5) * Math.min(5, tileSize * 0.06);
+      const sx = x0 + nx * spread * 0.6;
+      const sy = y0 - hover;
+      const ex = x1 + nx * spread;
+      const ey = y1 + ny * spread;
+      return buildPathKeyframes((t) => ({
+        x: sx + (ex - sx) * t,
+        y: sy + (ey - sy) * t - Math.sin(Math.PI * t) * 4,
+        scale: 1.05 - t * 0.2,
+      }), 8);
+    }
     case 'stealth': {
       // JASSM: falls clear of the bomber, the engine lights, then a low weaving run.
       const weave = Math.min(10, 3 + length * 0.03);
@@ -325,6 +366,20 @@ function spawnProfileLaunch(type, projectile, point, angle, delay) {
     case 'agm':
     case 'harpoon':
       spawnBoardFx('fx-muzzle fx-rail-launch', point.left, point.top, delay, angle, 700);
+      return;
+    case 'ciws':
+      // One long buzz: a steady barrel glow for the burst, not a flash per round.
+      if (first) spawnBoardFx('fx-ciws-glow', point.left, point.top, delay, angle, 900);
+      return;
+    case 'hydra':
+      if (first) {
+        // The Viper lifts off the deck and noses toward the target before it fires.
+        spawnBoardFx('fx-gunship', point.left, point.top - (currentBoardTileSize || 64) * 0.38, Math.max(0, delay - 420), angle, 420 + 1400);
+      }
+      spawnBoardFx('fx-muzzle-small', point.left, point.top - (currentBoardTileSize || 64) * 0.38, delay, angle, 400);
+      return;
+    case 'subharpoon':
+      spawnBoardFx('fx-torpedo-launch', point.left, point.top, delay, angle, 700);
       return;
     case 'heavytorpedo':
       spawnBoardFx('fx-torpedo-launch', point.left, point.top, delay, angle, 700);
@@ -445,6 +500,34 @@ function spawnProfileImpact(type, projectile, point, delay) {
         if (navigator.vibrate) navigator.vibrate(30);
       });
       return true;
+    case 'ciws':
+      if (index % 5 !== 4) {
+        spawnBoardFx(missed ? 'fx-splash fx-splash-tiny' : 'fx-impact-small fx-ciws-hit', point.left + (Math.random() - 0.5) * 8, point.top + (Math.random() - 0.5) * 8, delay, 0, 500);
+        return true;
+      }
+      at(() => {
+        if (missed) {
+          spawnFx('fx-water-column fx-water-column-tiny', point.left, point.top, { life: 900 });
+        } else {
+          spawnSparkBurst(point, 7, size * 0.6, 500);
+          spawnFx('fx-flak-burst', point.left, point.top, { life: 900 });
+        }
+      });
+      return true;
+    case 'hydra':
+      at(() => {
+        const jitter = { left: point.left + (Math.random() - 0.5) * size * 0.3, top: point.top + (Math.random() - 0.5) * size * 0.3 };
+        if (missed) {
+          spawnFx('fx-smoke fx-smoke-dark', jitter.left, jitter.top, { life: 1500, vars: { '--dx': '0px', '--dy': '-12px', '--s': '0.9' } });
+        } else {
+          spawnFx('fx-big-blast fx-big-blast-small', jitter.left, jitter.top, { life: 1000 });
+          spawnSparkBurst(jitter, 4, size * 0.5, 500);
+          if (index % 2 === 0) spawnSmokePlume(jitter, 1, { spread: 0.2, delay: 120, dark: true, life: 2000 });
+        }
+        if (index % 3 === 0) shakeBoard(0.35);
+      });
+      return true;
+    case 'subharpoon':
     case 'harpoon':
       at(() => {
         if (missed) {
@@ -527,7 +610,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
 }
 
 /** Extra mid-flight beats: the helicopter torpedo splashing in, the JASSM engine lighting. */
-function spawnProfileMidFlight(type, projectile, frames, delay, flightMs) {
+function spawnProfileMidFlight(type, projectile, frames, delay, flightMs, sprite) {
   if (!boardGrid || prefersReducedMotion()) return;
   if (type === 'mk54') {
     const entry = frames[Math.round((frames.length - 1) * 0.3)];
@@ -537,6 +620,20 @@ function spawnProfileMidFlight(type, projectile, frames, delay, flightMs) {
     return { trail: 'torpedo', start: delay + flightMs * 0.3, length: flightMs * 0.7 };
   }
   if (type === 'jassm') return { trail: 'thin', start: delay + flightMs * 0.16, length: flightMs * 0.84 };
+  if (type === 'subharpoon') {
+    // Bubbles while the capsule rises, then a burst of spray as it breaks the surface.
+    const breach = frames[Math.round((frames.length - 1) * 0.24)];
+    const x = parseFloat(breach.left);
+    const y = parseFloat(breach.top);
+    const at = delay + flightMs * 0.24;
+    startProjectileTrail(sprite, 'torpedo', delay, flightMs * 0.24);
+    window.setTimeout(() => {
+      spawnFx('fx-water-column fx-water-column-small', x, y, { life: 1500 });
+      spawnFx('fx-launch-flare', x, y, { delay: 90, life: 700, vars: { '--heading': '-90deg' } });
+      spawnSmokePlume({ left: x, top: y }, 3, { spread: 0.3, delay: 120, life: 2200 });
+    }, Math.max(0, at));
+    return { trail: 'exhaust', start: at + 80, length: flightMs * 0.76 - 80 };
+  }
   if (type === 'glidebomb' || type === 'bomb') return null;
   return null;
 }

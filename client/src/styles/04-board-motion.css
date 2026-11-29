@@ -786,3 +786,69 @@ body.nw-busy-board .unit-chip-mini .unit-icon {
 @media (prefers-reduced-motion: reduce) {
   .fx-backblast, .fx-release, .fx-flak-burst { display: none; }
 }
+
+/* ---------- Amphibious assault ship: Viper gunship rocket run and Phalanx ---------- */
+.fx-gunship::before {
+  width: calc(var(--tile-size, 64px) * 0.72);
+  height: calc(var(--tile-size, 64px) * 0.72);
+  z-index: 2;
+  border-radius: 0;
+  background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cg%20transform%3D%22translate%2864%200%29%20scale%28-1%201%29%22%3E%3Cg%20fill%3D%22%235b6a4c%22%20stroke%3D%22%231d2419%22%20stroke-width%3D%221%22%3E%3Crect%20x%3D%2240%22%20y%3D%2229.5%22%20width%3D%2218%22%20height%3D%223%22%20rx%3D%221.5%22/%3E%3Crect%20x%3D%2255%22%20y%3D%2225%22%20width%3D%223%22%20height%3D%2212%22%20rx%3D%221%22/%3E%3Cpath%20d%3D%22M12%2032%20Q12%2025.5%2023%2025.5%20L40%2027.5%20L40%2034.5%20L23%2036.5%20Q12%2036.5%2012%2032%20Z%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2219%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%221%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2241%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%221%22/%3E%3Crect%20x%3D%2225%22%20y%3D%2223%22%20width%3D%222%22%20height%3D%223%22%20/%3E%3Crect%20x%3D%2225%22%20y%3D%2237%22%20width%3D%222%22%20height%3D%224%22%20/%3E%3C/g%3E%3Cpath%20d%3D%22M13%2032%20Q14%2027.5%2020%2027.5%20L20%2036.5%20Q14%2036.5%2013%2032%20Z%22%20fill%3D%22%23a9c3d6%22/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.45));
+  animation: nw-gunship 1.8s ease-out both;
+}
+.fx-gunship::after {
+  width: calc(var(--tile-size, 64px) * 0.72);
+  height: calc(var(--tile-size, 64px) * 0.72);
+  background: radial-gradient(circle, rgba(220, 230, 240, 0) 38%, rgba(220, 230, 240, 0.28) 44%, rgba(220, 230, 240, 0.12) 66%, rgba(220, 230, 240, 0) 70%);
+  animation: nw-gunship-rotor 1.8s linear both;
+}
+@keyframes nw-gunship {
+  0% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.38)) rotate(var(--fx-angle, 0deg)) scale(0.6); opacity: 0; }
+  22% { transform: translate(-50%, -50%) rotate(var(--fx-angle, 0deg)) scale(1); opacity: 1; }
+  30% { transform: translate(-50%, -50%) rotate(calc(var(--fx-angle, 0deg) + 4deg)) scale(1); }
+  45% { transform: translate(-50%, -48%) rotate(var(--fx-angle, 0deg)) scale(1); }
+  80% { transform: translate(-50%, -50%) rotate(calc(var(--fx-angle, 0deg) - 3deg)) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.3)) rotate(var(--fx-angle, 0deg)) scale(0.7); opacity: 0; }
+}
+@keyframes nw-gunship-rotor {
+  0% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.38)) rotate(0deg) scale(0.6); opacity: 0; }
+  22% { transform: translate(-50%, -50%) rotate(600deg) scale(1); opacity: 1; }
+  80% { transform: translate(-50%, -50%) rotate(2200deg) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% + var(--tile-size, 64px) * 0.3)) rotate(2800deg) scale(0.7); opacity: 0; }
+}
+
+/* Phalanx: a steady white-hot barrel glow while the burst runs. */
+.fx-ciws-glow::before {
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle, #ffffff 0%, #fff1c2 30%, rgba(255, 190, 90, 0.6) 55%, rgba(255, 140, 40, 0) 75%);
+  mix-blend-mode: screen;
+  animation: nw-ciws-glow 0.7s linear both;
+}
+.fx-ciws-glow::after {
+  width: 30px;
+  height: 30px;
+  background: radial-gradient(circle, rgba(225, 228, 232, 0.5) 0%, rgba(160, 168, 176, 0) 70%);
+  animation: nw-smoke 0.9s ease-out both;
+}
+@keyframes nw-ciws-glow {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+  15%, 35%, 55%, 75% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+  25%, 45%, 65%, 85% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+}
+.projectile-ciws-round {
+  position: relative;
+  z-index: 2;
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 236, 190, 0.8) 50%, #ffffff 100%);
+  box-shadow: 0 0 4px 1px rgba(255, 220, 150, 0.7);
+}
+.fx-ciws-hit::before { width: 10px; height: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-gunship, .fx-ciws-glow { display: none; }
+}

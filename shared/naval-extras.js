@@ -681,17 +681,28 @@
    * the projectile the board animates. Both engines use this, so online and
    * local games look the same.
    */
-  function getBasicAttackWeapon(attacker, target) {
+  function getBasicAttackWeapon(attacker, target, options = {}) {
     const air = Boolean(target?.isAircraft);
     const sub = target?.type === 'submarine';
+    const onLand = Boolean(options.targetOnLand);
+    const distance = attacker && target && Number.isFinite(attacker.row) && Number.isFinite(target.row)
+      ? Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col)
+      : null;
     switch (attacker?.type) {
       case 'battleship': return { name: 'Railgun', projectile: 'railgun' };
       case 'destroyer': return sub ? { name: 'ASROC torpedo', projectile: 'mk54' } : { name: '5-inch gun', projectile: 'shell' };
       case 'cruiser': return air ? { name: 'SM-2 missile', projectile: 'sm2' } : { name: '5-inch gun', projectile: 'shell' };
       case 'frigate': return sub ? { name: 'Mk 54 torpedo', projectile: 'mk54' } : { name: '57 mm gun', projectile: 'autocannon' };
-      case 'amphibious': return air ? { name: 'RAM missile', projectile: 'essm' } : { name: '25 mm gun', projectile: 'autocannon' };
+      // The big-deck amphib fights with its embarked Viper gunships ashore and Phalanx at sea.
+      case 'amphibious':
+        if (air) return { name: 'RAM missile', projectile: 'essm' };
+        return onLand ? { name: 'Viper rocket run', projectile: 'hydra' } : { name: 'Phalanx CIWS', projectile: 'ciws' };
       case 'carrier': return sub ? { name: 'Helo torpedo', projectile: 'mk54' } : { name: 'Sea Sparrow', projectile: 'essm' };
-      case 'submarine': return { name: 'Mk 48 torpedo', projectile: 'heavytorpedo' };
+      // Close in it fires a Mk 48; further out a Sub-Harpoon breaks the surface and skims in.
+      case 'submarine':
+        return distance !== null && distance > 2
+          ? { name: 'Sub-Harpoon', projectile: 'subharpoon' }
+          : { name: 'Mk 48 torpedo', projectile: 'heavytorpedo' };
       case 'swcc': return { name: 'Twin .50 cal', projectile: 'bullets' };
       case 'plane': return air ? { name: 'AIM-9X Sidewinder', projectile: 'aam' } : { name: 'Maverick missile', projectile: 'agm' };
       case 'f35': return air ? { name: 'AIM-120 AMRAAM', projectile: 'aam' } : { name: 'StormBreaker bomb', projectile: 'glidebomb' };
@@ -708,6 +719,8 @@
   }
   /** Rapid-fire weapons animate three rounds per die. */
   function getProjectilesPerDie(type) {
+    if (type === 'ciws') return 5;
+    if (type === 'hydra') return 2;
     return type === 'bullets' || type === 'rifles' || type === 'autocannon' ? 3 : 1;
   }
   /** The missile an interceptor fires at an incoming aircraft. */
