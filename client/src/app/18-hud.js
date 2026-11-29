@@ -350,6 +350,11 @@ function computeBoardMetrics(gridSize, isWorldMap) {
     // and turn banner, so no row hides below the fold (zoom in for bigger tiles).
     available = Math.min(available, Math.max(320, window.innerHeight - (isWorldMap ? 108 : 112)));
   }
+  if (phone && !isPhoneLandscape()) {
+    // Portrait phone: also fit the height between the top of the game and the bottom dock.
+    const budget = typeof getPhoneBoardHeightBudget === 'function' ? getPhoneBoardHeightBudget() : null;
+    if (budget) available = Math.min(available, budget);
+  }
   const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
   // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
   let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));

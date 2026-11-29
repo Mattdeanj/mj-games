@@ -1,0 +1,109 @@
+/* ================================================================
+ * Phone portrait: the board sits centred in the open space between the
+ * top of the game (player cards / turn banner, or the screen top when they
+ * are tucked away) and the bottom dock (unit guide strip + action bar), and
+ * shrinks just enough that the dock never covers a row.
+ *
+ * The unit guide counts at its collapsed height (with a unit's summary showing)
+ * even while it is pulled up: dragging it open is a deliberate peek, not a
+ * reason to resize the board.
+ * The build panel and tips are temporary and do not count either.
+ * ================================================================ */
+const BOARD_FIT_MARGIN = 8;
+let boardFitRerenderPending = false;
+
+function isPortraitPhoneGame() {
+  return document.body.dataset.screen === 'game' && isPhoneLayout() && !isPhoneLandscape();
+}
+
+/** Viewport y where the bottom dock begins. */
+function getPhoneDockTop({ worstCase = true } = {}) {
+  let top = window.innerHeight;
+  const bar = document.querySelector('body[data-screen="game"] .actions-grid');
+  if (bar) {
+    const rect = bar.getBoundingClientRect();
+    if (rect.height > 0) top = Math.min(top, rect.top);
+  }
+  const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+  if (guide && getComputedStyle(guide).display !== 'none') {
+    const rect = guide.getBoundingClientRect();
+    // Always budget for the taller strip it shows once a unit is tapped, so the
+    // board doesn't change size every time you look at something.
+    if (rect.height > 0) {
+      const shown = guide.classList.contains('sheet-expanded') ? (guide.classList.contains('sheet-has-subject') ? 112 : 68) : rect.height;
+      top = Math.min(top, rect.bottom - (worstCase ? Math.max(112, shown) : Math.min(shown, rect.height)));
+    }
+  }
+  return top;
+}
+
+/** Page y where the board would start with no centring offset. */
+function getBoardBaseTop() {
+  if (!boardGrid) return 0;
+  const wrap = boardGrid.closest('.board-wrap');
+  const offset = Number.parseFloat(wrap?.style.getPropertyValue('--board-fit-offset')) || 0;
+  return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
+}
+
+/** Height the board may use, or null when it should just fit the width. Measured live. */
+function getPhoneBoardHeightBudget() {
+  if (!isPortraitPhoneGame() || boardZoomLevel > 1 || !boardGrid?.isConnected) return null;
+  return Math.max(160, Math.floor(getPhoneDockTop() - getBoardBaseTop() - BOARD_FIT_MARGIN * 2));
+}
+
+/** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */
+function syncBoardFit() {
+  const wrap = boardGrid?.closest('.board-wrap');
+  if (!wrap) return;
+  if (!isPortraitPhoneGame()) {
+    wrap.style.removeProperty('--board-fit-offset');
+    return;
+  }
+  // Did the space change after the board was drawn (player cards tucked away, a console row appeared)?
+  const gridSize = currentGameState?.grid?.length || 0;
+  const wanted = gridSize ? computeBoardMetrics(gridSize, isWorldMapState(currentGameState)).tileSize : currentBoardTileSize;
+  if (boardZoomLevel <= 1 && wanted !== currentBoardTileSize) {
+    // Never resize under an open list, dialog or a shot in flight; the next render picks it up.
+    const busy = document.querySelector('.modal-shell.visible, #stack-picker-modal.visible, .combat-preview:not(.hidden)') ||
+      (typeof isBoardSettled === 'function' && !isBoardSettled()) || boardFitRerenderPending;
+    if (!busy && currentGameState) {
+      boardFitRerenderPending = true;
+      window.requestAnimationFrame(() => {
+        boardFitRerenderPending = false;
+        if (currentGameState && document.body.dataset.screen === 'game') renderGame(currentGameState);
+      });
+      return;
+    }
+  }
+  // Centre against the dock as it looks now (the size already allows for the taller strip).
+  const space = Math.floor(getPhoneDockTop({ worstCase: false }) - getBoardBaseTop() - BOARD_FIT_MARGIN * 2);
+  const boardHeight = boardGrid.getBoundingClientRect().height;
+  const offset = boardZoomLevel > 1 ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+  if (wrap.style.getPropertyValue('--board-fit-offset') !== `${offset}px`) {
+    wrap.style.setProperty('--board-fit-offset', `${offset}px`);
+    // The zoom keys sit in the board's corner: follow it.
+    if (typeof syncZoomControls === 'function') syncZoomControls();
+  }
+}
+
+// The size is worked out while the board renders; if the dock changes size
+// afterwards (a console row appears), re-fit once things are quiet.
+onPremiumRender(() => syncBoardFit());
+let boardFitTimer = null;
+function scheduleBoardFit() {
+  window.clearTimeout(boardFitTimer);
+  boardFitTimer = window.setTimeout(() => syncBoardFit(), 200);
+}
+window.addEventListener('resize', scheduleBoardFit);
+if (typeof ResizeObserver === 'function') {
+  const boardFitObserver = new ResizeObserver(scheduleBoardFit);
+  const observed = new WeakSet();
+  onPremiumRender(() => {
+    document.querySelectorAll('body[data-screen="game"] .actions-grid, body[data-screen="game"] .unit-reference-panel')
+      .forEach((element) => {
+        if (observed.has(element)) return;
+        observed.add(element);
+        boardFitObserver.observe(element);
+      });
+  });
+}
