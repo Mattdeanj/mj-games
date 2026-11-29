@@ -1020,7 +1020,7 @@ function createUnitFromRules(
     tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
     mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
     specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F/A-18 Harpoon, B-2 JASSM, F-35 sensor link
-    flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
+    flareLoaded: Boolean(rule.startsWithFlare), // B-2: comes with one set of flares
   };
 }
 

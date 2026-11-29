@@ -19,6 +19,10 @@ describe('F-22 Raptor', () => {
     assert.equal(make('f22', 1, 5, 5).specialCharges, 0);
   });
 
+  it('the B-2 comes with one set of flares loaded', () => {
+    assert.equal(make('stealth_bomber', 1, 5, 5).flareLoaded, true);
+  });
+
   it('rolls 1 die against ships and land, 2 against aircraft', () => {
     const raptor = make('f22', 1, 5, 5);
     assert.equal(getAttackDice(raptor, make('destroyer', 2, 5, 6), state), 1);

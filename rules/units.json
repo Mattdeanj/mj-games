@@ -124,7 +124,7 @@
   "stealth_bomber": {
     "hp": 1, "move": 6, "range": 1, "attackDice": 3, "cost": 6,
     "isAircraft": true, "canSplitMove": true, "canAttackAir": false, "counterattackDice": 0,
-    "stealthAdjacentOnly": true, "supportRangeExempt": true, "immuneToCounterattack": true,
+    "stealthAdjacentOnly": true, "supportRangeExempt": true, "immuneToCounterattack": true, "startsWithFlare": true,
     "terrainAllowed": ["water", "island"]
   },
   "pirate": {
@@ -143,7 +143,7 @@
     "isStructure": true, "terrainAllowed": ["water"]
   },
   "seal": {
-    "hp": 1, "move": 2, "range": 1, "attackDice": 2, "cost": 7,
+    "hp": 1, "move": 2, "range": 1, "attackDice": 2, "cost": 5,
     "counterattackDice": 0,
     "stealthAdjacentOnly": true, "immuneToCounterattack": true,
     "terrainAllowed": ["water", "island"]

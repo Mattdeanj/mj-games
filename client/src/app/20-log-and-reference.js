@@ -167,6 +167,7 @@ function getUnitSpecialRuleText(unitType, rule) {
   if (unitType === 'stealth_bomber') {
     specialRules.push('Ignores the normal aircraft support-range limit, is only targetable from adjacent tiles, cannot attack aircraft, and cannot be counterattacked.');
     specialRules.push('Attacks only once per turn, but rolls 3 dice split across the whole target convoy tile: 3 on one ship, 2 and 1 across two ships, or 1 each across three ships.');
+    specialRules.push('Comes with one set of flares loaded; reload more at the shipyard.');
   }
 
   if (unitType === 'pirate') {

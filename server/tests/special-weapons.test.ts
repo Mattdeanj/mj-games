@@ -99,7 +99,7 @@ describe('F-22 combat air patrol', () => {
     const state = makeState([
       makeUnit({ id: 'cap', type: 'f22', owner: 2, row: 7, col: 7 }),
       makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 8 }),
-      makeUnit({ id: 'b2', type: 'stealth_bomber', owner: 1, row: 7, col: 10 }),
+      makeUnit({ id: 'b2', type: 'stealth_bomber', owner: 1, row: 7, col: 10, flareLoaded: false }),
     ]);
     // Every roll is low: the Raptor's shot hits (it needs < 0.5) and downs the B-2.
     const next = withRolls(0.1, () => resolveAttack(['b2'], 'dd', state));
