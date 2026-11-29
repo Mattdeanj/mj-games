@@ -9,7 +9,6 @@
  *     enemy drones and cruisers.
  *   - Drones: fly in to strip an enemy's stealth when a friendly shooter can
  *     then hit it, before the shooters fire.
- *   - No flares for drones: they're unarmed scouts.
  * ================================================================ */
 
 function usesCpuDoctrine(difficulty = localCpuDifficulty) {
@@ -156,10 +155,6 @@ evaluateAction = function evaluateActionWithDoctrine(state, action, difficulty =
   }
   const score = evaluateActionBeforeDoctrine(state, action, difficulty);
   if (!usesCpuDoctrine(difficulty) || !Number.isFinite(score) || WorldMap.isWorldState(state)) return score;
-  if (action.type === 'buy_flare') {
-    const unit = state.units.find((candidate) => candidate.id === action.unitId);
-    if (unit?.type === 'drone') return -50;
-  }
   if (action.type === 'move') {
     const unit = state.units.find((candidate) => candidate.id === action.unitId);
     if (!unit) return score;

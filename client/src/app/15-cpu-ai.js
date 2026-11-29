@@ -1269,8 +1269,8 @@ function evaluateBuildOption(state, action, difficulty) {
 
   if (action.type === 'buy_flare') {
     const unit = state.units.find((candidate) => candidate.id === action.unitId);
-    if (!unit) {
-      return -100;
+    if (!unit || unit.type === 'drone') {
+      return -100; // drones are unarmed scouts: flares are wasted on them
     }
     const enemyThreatNearby = state.units.some(
       (candidate) =>
