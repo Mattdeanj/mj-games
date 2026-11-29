@@ -396,6 +396,23 @@ function isStraightLineTorpedoShot(attacker, target, state) {
   return waypoints.some(([row, col]) => isClear(row, col));
 }
 
+/**
+ * Stealthy units (F-22, F-35, B-2, SWCC, SEAL Team, submarine) can only be shot
+ * from next door unless the shooter's side has a drone over them, or (aircraft
+ * only) an air-defense cruiser has them on radar. One-shot weapons follow the
+ * same rule as guns; before this, Tomahawks, SM-6s, Harpoons and JASSMs could hit
+ * a SWCC or SEAL Team from range. Torpedoes still reach submarines at 2: that is
+ * what they're for.
+ */
+function isStealthShotBlocked(attacker, target, state, { torpedo = false } = {}) {
+  if (!attacker || !target || target.type === 'flag_bridge' || !getUnitRule(target)?.stealthAdjacentOnly) return false;
+  if (torpedo && target.type === 'submarine') return false;
+  if (getDistance(attacker.row, attacker.col, target.row, target.col) <= 1) return false;
+  const droneStrip = hasAlliedSeaGuardianCoverageAtTile(state, attacker.owner, target.row, target.col) &&
+    !(target.type === 'submarine' && target.submerged);
+  return !droneStrip && !isAircraftUnderCruiserRadar(state, attacker.owner, target);
+}
+
 function isValidTorpedoTarget(attacker, target, state) {
   if (isZombieOwner(state, attacker.owner)) {
     if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
@@ -416,6 +433,10 @@ function isValidTorpedoTarget(attacker, target, state) {
   }
 
   if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+    return false;
+  }
+
+  if (isStealthShotBlocked(attacker, target, state, { torpedo: true })) {
     return false;
   }
 
@@ -451,6 +472,10 @@ function isValidTomahawkTarget(attacker, target, state) {
   }
 
   if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+    return false;
+  }
+
+  if (isStealthShotBlocked(attacker, target, state)) {
     return false;
   }
 

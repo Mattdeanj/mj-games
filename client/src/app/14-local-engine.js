@@ -1026,6 +1026,7 @@ function getSpecialWeaponContext(state) {
   return {
     isEnemy: (a, b) => !areOwnersAllied(state, a, b),
     isVisible: (owner, unit) => isUnitVisibleToOwner(state, owner, unit),
+    isStealthBlocked: (attacker, target) => isStealthShotBlocked(attacker, target, state),
     canAttackNow: (unit) => canUnitInitiateManualAttack(unit),
     hitChance: (attacker, target) => getAttackHitChance(attacker, target),
     consumeFlare: (s, unit, damage) => consumeAircraftFlareIfNeeded(s, unit, damage),

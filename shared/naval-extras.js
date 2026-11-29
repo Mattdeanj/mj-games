@@ -584,6 +584,8 @@
       if (!ctx.isEnemy(unit.owner, target.owner) || !isSpecialTargetType(weapon, target)) return false;
       if (already.includes(target.id)) return false;
       if (ctx.isVisible && !ctx.isVisible(unit.owner, target)) return false;
+      // Stealthy targets: next door only, unless a drone or (aircraft) cruiser radar strips them.
+      if (ctx.isStealthBlocked && ctx.isStealthBlocked(unit, target)) return false;
       return Math.abs(target.row - unit.row) + Math.abs(target.col - unit.col) <= weapon.range;
     });
   }

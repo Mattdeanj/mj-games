@@ -137,6 +137,7 @@ export const navalExtras = require('../shared/naval-extras.js') as {
 interface SpecialWeaponContext {
   isEnemy: (a: UnitOwner, b: UnitOwner) => boolean;
   isVisible: (owner: UnitOwner, unit: Unit) => boolean;
+  isStealthBlocked?: (attacker: Unit, target: Unit) => boolean;
   canAttackNow: (unit: Unit) => boolean;
   hitChance: (attacker: Unit, target: Unit) => number;
   consumeFlare: (state: GameState, unit: Unit, damage: number) => boolean;
@@ -2447,6 +2448,16 @@ function isStraightLineTorpedoShot(attacker: Unit, target: Unit, state: GameStat
   return waypoints.some(([row, col]) => isClear(row, col));
 }
 
+/** Stealthy targets: next door only, unless a drone or (aircraft) cruiser radar strips them. Torpedoes still reach subs at 2. */
+function isStealthShotBlocked(attacker: Unit, target: Unit, state: GameState, torpedo = false): boolean {
+  if (!attacker || !target || target.type === 'flag_bridge' || !unitRules[target.type]?.stealthAdjacentOnly) return false;
+  if (torpedo && target.type === 'submarine') return false;
+  if (manhattanDistance(attacker.row, attacker.col, target.row, target.col) <= 1) return false;
+  const droneStrip = hasAlliedSeaGuardianCoverageAtTile(state, attacker.owner, target.row, target.col) &&
+    !(target.type === 'submarine' && target.submerged);
+  return !droneStrip && !isAircraftUnderCruiserRadar(state, attacker.owner, target);
+}
+
 function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): boolean {
   if (isZombieOwner(state, attacker.owner) && manhattanDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
     return false;
@@ -2465,6 +2476,10 @@ function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): b
   }
 
   if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+    return false;
+  }
+
+  if (isStealthShotBlocked(attacker, target, state, true)) {
     return false;
   }
 
@@ -2500,6 +2515,10 @@ function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): 
   }
 
   if (!isUnitVisibleToOwner(state, attacker.owner, target)) {
+    return false;
+  }
+
+  if (isStealthShotBlocked(attacker, target, state)) {
     return false;
   }
 
@@ -3801,6 +3820,7 @@ export function fireSpecialWeapon(state: GameState, player: UnitOwner, actorId: 
   const error = navalExtras.fireSpecial(nextState, actorId, targetId, {
     isEnemy: (a, b) => !areOwnersAllied(nextState, a, b),
     isVisible: (owner, unit) => isUnitVisibleToOwner(nextState, owner, unit),
+    isStealthBlocked: (attacker: Unit, target: Unit) => isStealthShotBlocked(attacker, target, nextState),
     canAttackNow: (unit) => canUnitInitiateManualAttack(unit),
     hitChance: (attacker, target) => getAttackHitChance(attacker, target),
     consumeFlare: (s, unit, damage) => consumeAircraftFlareIfNeeded(s, unit, damage),
