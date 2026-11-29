@@ -36961,6 +36961,7 @@
         if (unitType === 'swcc') {
           specialRules.push('Built as 3 separate fast stealth boats from a single purchase, and each boat moves and fights on its own or in convoys.');
           specialRules.push('Can split move around its attack, is only targetable from adjacent tiles, cannot be counterattacked, and can carry exactly 1 infantry unit total.');
+          specialRules.push('Carries no radar, so it has no active/silent switch and always fights at its own range.');
           specialRules.push('Embarked infantry auto-loads whenever it shares a tile with the boat, and the same stealth protection effectively applies while embarked because transported infantry cannot be targeted separately.');
           specialRules.push('It is the one exception to the usual SEAL convoy rule, so an SWCC boat carrying a SEAL Team can still move in a convoy.');
         }
@@ -37246,7 +37247,7 @@
               ['Switch', 'Once per ship per turn'],
             ],
             rules: [
-              'Every surface ship has radar. Submarines, aircraft and troops do not. Ships start with radar active.',
+              'Every surface ship has radar except SWCC stealth boats. Submarines, aircraft and troops have none. Ships start with radar active.',
               'Active radar adds 1 to the ship\'s gun range. Silent radar takes 1 away, but never below 1.',
               'The target counts too: enemy ship guns reach 1 further against an active ship and 1 less against a silent one. Both effects add up.',
               'In fog, an active ship sees 1 square further and is spotted from 1 further away. A silent ship is only spotted from 1 closer, and always when right next to an enemy.',

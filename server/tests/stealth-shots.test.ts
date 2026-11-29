@@ -49,3 +49,13 @@ describe('Stealth units can only be shot from next door', () => {
     assert.equal(hp(fireTorpedo('s', 't', sub), 't'), undefined, 'the 2-HP sub is sunk');
   });
 });
+
+describe('SWCC has no radar', () => {
+  it('is not a radar ship, so it cannot switch radar and gets no range change', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const extras = require('../../shared/naval-extras.js');
+    assert.strictEqual(extras.hasShipRadar({ type: 'swcc' }), false);
+    assert.strictEqual(extras.isRadarOn({ type: 'swcc' }), false);
+    assert.strictEqual(extras.applyRadarToGunRange(1, { type: 'swcc' }, { type: 'destroyer' }), 1);
+  });
+});

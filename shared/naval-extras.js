@@ -469,7 +469,8 @@
 
   /* ---------- Emissions control: ship radar on / off ---------- */
   // Surface ships carry search radar. Subs, aircraft, troops and NPCs do not.
-  const RADAR_SHIP_TYPES = new Set(['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'swcc', 'amphibious']);
+  // SWCC boats are stealth craft: no search radar to light up or silence.
+  const RADAR_SHIP_TYPES = new Set(['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'amphibious']);
 
   function hasShipRadar(unit) {
     return Boolean(unit) && RADAR_SHIP_TYPES.has(unit.type);
