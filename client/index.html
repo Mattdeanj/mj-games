@@ -11057,6 +11057,21 @@
         border-color: #ff6b5b !important;
         box-shadow: inset 0 0 0 2px rgba(255, 107, 91, 0.85), 0 0 8px rgba(255, 90, 74, 0.45);
       }
+
+      /* Return fire: expected HP lost, with the chance of losing a unit underneath. */
+      .combat-preview .cp-stats .cp-return small {
+        display: block;
+        margin-top: 2px;
+        font: 600 0.62rem/1.15 ui-monospace, "SF Mono", Menlo, monospace;
+        letter-spacing: 0.02em;
+        color: #9fb3c4;
+        text-transform: none;
+      }
+      .combat-preview .cp-stats .cp-return b { color: #ffc48a; }
+      .combat-preview .cp-stats .cp-return.warn small { color: #ffc48a; }
+      .combat-preview .cp-stats .cp-return.bad b,
+      .combat-preview .cp-stats .cp-return.bad small { color: #ff8a7e; }
+      .combat-preview .cp-risk-sunk { color: #ff8a7e; font-weight: 700; }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -21951,13 +21966,9 @@
         if (weapon) {
           return attackers.map((unit) => [unit]);
         }
-        const byTile = new Map();
-        attackers.forEach((unit) => {
-          // Aircraft roll on their own: their attacks spend an aircraft action.
-          const key = `${getTileKey(unit.row, unit.col)}${unit.isAircraft ? ':air' : ''}`;
-          byTile.set(key, [...(byTile.get(key) || []), unit]);
-        });
-        const groups = [...byTile.values()];
+        // Each unit fires on its own (fireVolley sends them one at a time), and the
+        // target fires back after each one, so the forecast models them the same way.
+        const groups = attackers.map((unit) => [unit]);
         const leadId = attackers[0]?.id;
         return groups
           .map((group, index) => ({ group, index, exposed: canGroupDrawReturnFire(group, target, state), lead: group.some((unit) => unit.id === leadId) }))
@@ -22138,7 +22149,18 @@
               if (nextHp > 0) aliveAfter += weight;
             });
           });
-          perGroup.push({ ...entry, firesChance, counterChance: aliveAfter * entry.counterHit });
+          // Return fire is one shot for 1 damage at this unit, only if the target is still afloat.
+          const shooter = entry.group[0];
+          const counterChance = aliveAfter * entry.counterHit;
+          const lethal = (shooter?.hp ?? 1) <= 1;
+          const flareSaves = lethal && Boolean(shooter?.isAircraft && shooter?.flareLoaded);
+          perGroup.push({
+            ...entry,
+            firesChance,
+            counterChance,
+            counterDamage: flareSaves ? 0 : counterChance,
+            lossChance: lethal && !flareSaves ? counterChance : 0,
+          });
           states = next;
         });
 
@@ -22157,6 +22179,10 @@
           expected: target.hp - expectedHp,
           hpDistribution,
           counterChance: 1 - perGroup.reduce((stay, entry) => stay * (1 - entry.counterChance), 1),
+          // What the return fire costs you: HP you expect to lose, and the chance it sinks one of yours.
+          counterDamage: perGroup.reduce((sum, entry) => sum + entry.counterDamage, 0),
+          lossChance: 1 - perGroup.reduce((stay, entry) => stay * (1 - entry.lossChance), 1),
+          atRisk: perGroup.filter((entry) => entry.lossChance > 0).map((entry) => entry.group[0]),
           notes,
           special,
         };
@@ -22181,6 +22207,22 @@
       combatPreviewCard.setAttribute('role', 'dialog');
       combatPreviewCard.setAttribute('aria-label', 'Attack preview');
       document.body.append(combatPreviewCard);
+
+      /** Return fire box: HP you expect to lose, and underneath, the chance of losing a unit. */
+      function renderReturnFireStat(outcome) {
+        if (!(outcome.counterChance > 0)) {
+          return '<div class="muted"><span>Return fire</span><b>—</b></div>';
+        }
+        const hp = outcome.counterDamage;
+        const main = hp > 0 && hp < 0.05 ? '<0.1 HP' : `−${hp.toFixed(1)} HP`;
+        let sub = 'no losses';
+        if (outcome.lossChance > 0) {
+          const who = outcome.atRisk.length === 1 ? (UNIT_LABELS[outcome.atRisk[0].type] || outcome.atRisk[0].type) : 'a unit';
+          sub = `${formatPercent(outcome.lossChance)} lose ${who}`;
+        }
+        const level = outcome.lossChance >= 0.25 ? 'bad' : outcome.lossChance > 0 ? 'warn' : '';
+        return `<div class="cp-return ${level}"><span>Return fire</span><b>${main}</b><small>${sub}</small></div>`;
+      }
 
       function formatPercent(value) {
         if (value > 0 && value < 0.01) return '<1%';
@@ -22259,7 +22301,12 @@
           if (included && entry) {
             const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;
             const fires = entry.firesChance > 0.995 ? 'fires' : `fires ${formatPercent(entry.firesChance)}`;
-            meta = `${weaponName}${order} · ${fires}${exposed && entry.counterChance > 0 ? ` · return fire ${formatPercent(entry.counterChance)}` : ''}`;
+            const counterText = !exposed || entry.counterChance <= 0
+              ? ''
+              : entry.lossChance > 0
+                ? ` · <b class="cp-risk-sunk">sunk ${formatPercent(entry.lossChance)}</b>`
+                : ` · hit ${formatPercent(entry.counterChance)}`;
+            meta = `${weaponName}${order} · ${fires}${counterText}`;
           }
           const icon = getUnitIconPath(unit.type, unit.owner);
           return `<button type="button" class="cp-att${included ? ' on' : ''}" data-volley-unit="${unit.id}" ${interactive ? '' : 'tabindex="-1"'} aria-pressed="${included}">
@@ -22409,7 +22456,7 @@
             ? `${single.fixedDamage} dmg`
             : `${totalDice} × ${formatPercent(outcome.perGroup[0].pHit)}`;
         const counterNote = outcome.counterChance > 0
-          ? 'Adjacent units draw return fire if it survives'
+          ? 'If it survives, it fires back once after each adjacent unit (1 damage)'
           : 'No return fire';
         const airDefense = getAirDefenseWarnings(plan.weapon ? [] : plan.included, state, target);
         // A lone aircraft that may be shot down first only strikes if it survives.
@@ -22433,7 +22480,7 @@
             <div><span>Dice</span><b>${diceText}</b></div>
             <div><span>Avg dmg</span><b>${shownExpected.toFixed(1)}</b></div>
             <div class="${shownKill >= 0.5 ? 'good' : ''}"><span>${getKillWord(target)}</span><b>${formatPercent(shownKill)}</b></div>
-            <div class="${outcome.counterChance > 0 ? 'bad' : 'muted'}"><span>Return fire</span><b>${outcome.counterChance > 0 ? formatPercent(outcome.counterChance) : '—'}</b></div>
+            ${renderReturnFireStat(outcome)}
           </div>
           ${interactive ? renderWeaponToggle(plan, target, state) : ''}
           ${renderVolleyRows(plan, target, state, interactive)}

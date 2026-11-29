@@ -493,3 +493,18 @@ html body .tile.enemy-in-range:not(.attack-target) {
   border-color: #ff6b5b !important;
   box-shadow: inset 0 0 0 2px rgba(255, 107, 91, 0.85), 0 0 8px rgba(255, 90, 74, 0.45);
 }
+
+/* Return fire: expected HP lost, with the chance of losing a unit underneath. */
+.combat-preview .cp-stats .cp-return small {
+  display: block;
+  margin-top: 2px;
+  font: 600 0.62rem/1.15 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  color: #9fb3c4;
+  text-transform: none;
+}
+.combat-preview .cp-stats .cp-return b { color: #ffc48a; }
+.combat-preview .cp-stats .cp-return.warn small { color: #ffc48a; }
+.combat-preview .cp-stats .cp-return.bad b,
+.combat-preview .cp-stats .cp-return.bad small { color: #ff8a7e; }
+.combat-preview .cp-risk-sunk { color: #ff8a7e; font-weight: 700; }
