@@ -168,7 +168,7 @@ function renderWeaponStatus(unit) {
     const left = unit.specialCharges || 0;
     rows.push({ name: special.label, state: left > 0 ? 'green' : 'red', text: left > 0 ? (special.charges > 1 ? `${left}/${special.charges} ready` : 'Loaded') : 'Expended' });
   }
-  if (unit.isAircraft && !getUnitRule(unit)?.noFlares) {
+  if (unit.isAircraft) {
     rows.push({ name: 'Flares', state: unit.flareLoaded ? 'green' : 'red', text: unit.flareLoaded ? 'Loaded' : 'Expended' });
   }
   if (ship && NavalExtras.hasShipRadar(unit)) {

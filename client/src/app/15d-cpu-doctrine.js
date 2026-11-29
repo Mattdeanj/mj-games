@@ -42,12 +42,15 @@ function getCpuRadarExposure(state, ship, radarOn) {
 }
 
 function getCpuRadarTargets(state, ship, radarOn) {
-  if (!canUnitInitiateManualAttack(ship)) return [];
   const probe = { ...ship, radarOn };
+  const canGun = canUnitInitiateManualAttack(ship);
+  const canTomahawk = canUnitUseTomahawk(ship);
+  if (!canGun && !canTomahawk) return [];
   return state.units.filter((enemy) =>
     isCpuEnemyOwner(state, enemy.owner, ship.owner) && enemy.hp > 0 &&
     !enemy.dockedOnCarrierId && !enemy.transportedByUnitId &&
-    canCpuUnitHitTargetNow(probe, enemy, state));
+    ((canGun && canCpuUnitHitTargetNow(probe, enemy, state)) ||
+      (canTomahawk && isValidTomahawkTarget(probe, enemy, state))));
 }
 
 function evaluateCpuRadarAction(state, action) {

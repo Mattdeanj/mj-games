@@ -3571,7 +3571,6 @@ export function attachRoomManager(io: SocketIOServer): void {
         !unit ||
         unit.owner !== player ||
         !unit.isAircraft ||
-        Boolean(unitRules[unit.type]?.noFlares) ||
         unit.flareLoaded ||
         unit.row !== shipyard.row ||
         unit.col !== shipyard.col

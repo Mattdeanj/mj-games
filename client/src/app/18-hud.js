@@ -153,7 +153,15 @@ function renderCaptureActions(state) {
     actionOptions.push({ type: 'fire_torpedo', actorId: selectedUnit.id, label: 'Use Torpedo', disabled: true });
   }
   if (canOrder && tomahawkTargets.length === 0 && canUnitUseTomahawk(selectedUnit)) {
-    actionOptions.push({ type: 'fire_tomahawk', actorId: selectedUnit.id, label: 'Use Tomahawk', disabled: true });
+    const radarOff = !isTomahawkRadarReady(selectedUnit);
+    actionOptions.push({
+      type: 'fire_tomahawk',
+      actorId: selectedUnit.id,
+      label: radarOff ? 'Tomahawk: radar off' : 'Use Tomahawk',
+      disabled: true,
+      radarOff,
+      description: radarOff ? 'Turn radar on to guide a Tomahawk.' : undefined,
+    });
   }
   if (canOrder && selectedUnit.type === 'amphibious' && capturableIslands.length === 0) {
     const bank = state.players?.[selectedUnit.owner]?.bank ?? 0;

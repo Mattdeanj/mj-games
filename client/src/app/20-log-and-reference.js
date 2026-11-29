@@ -156,7 +156,7 @@ function getUnitSpecialRuleText(unitType, rule) {
 
   if (unitType === 'f22') {
     specialRules.push('Air superiority fighter: 1 attack die against ships and land, 2 against aircraft. Attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
-    specialRules.push('Carries no flares and no special weapon. Fires back (1 die) only at aircraft. Like the stealth bomber, it ignores the aircraft support-range limit and does not fly from carriers.');
+    specialRules.push('Starts without flares (load them at the shipyard) and has no special weapon. Fires back (1 die) only at aircraft. Like the stealth bomber, it ignores the aircraft support-range limit and does not fly from carriers.');
     specialRules.push('Combat air patrol: before an enemy aircraft strikes the F-22\'s square or a square next to it, the F-22 fires on it first (50% to hit), every time, stealth or not. Stand-off weapons (Harpoon, JASSM) fly past.');
   }
 
@@ -287,6 +287,7 @@ function renderWeaponReference() {
       rules: [
         'Buy it at the shipyard onto a destroyer, frigate, or submarine already sitting there.',
         'Can fly over land and water, and deals automatic damage without using attack dice.',
+        'A surface ship needs its radar on to guide one; submarines fire without radar.',
         'Can hit ships, harbors, and towers, but cannot hit aircraft, submarines, or infantry.',
         'Still follows normal protection on the target tile, like destroyers absorbing damage first.',
         'Does not trigger a counterattack and is consumed after one shot.',

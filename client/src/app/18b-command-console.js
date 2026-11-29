@@ -53,7 +53,7 @@ const ARMABLE_ACTIONS = new Set(['fire_torpedo', 'fire_tomahawk', 'place_mine', 
 function describeCommand(action, unit) {
   switch (action.type) {
     case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', range: '2', sub: 'any direction · 2 dmg' };
-    case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: 'over land · 2 dmg' };
+    case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: action.radarOff ? 'needs radar on' : 'over land · 2 dmg' };
     case 'fire_special': {
       const w = action.weapon;
       const ammo = w.charges > 1 ? ` · ${action.charges}/${w.charges}` : '';

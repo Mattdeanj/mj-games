@@ -1246,7 +1246,6 @@ function renderBuildButtons(state) {
         (unit) =>
           unit.owner === localPlayerNumber &&
           unit.isAircraft &&
-          !getUnitRule(unit)?.noFlares &&
           unit.row === shipyard.row &&
           unit.col === shipyard.col &&
           !unit.flareLoaded,

@@ -1882,7 +1882,6 @@ function applyLocalBuyFlare(unitId) {
     !unit ||
     unit.owner !== currentGameState.activePlayer ||
     !unit.isAircraft ||
-    getUnitRule(unit)?.noFlares ||
     unit.flareLoaded ||
     unit.row !== shipyard.row ||
     unit.col !== shipyard.col

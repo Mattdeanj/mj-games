@@ -422,7 +422,15 @@ function isValidTorpedoTarget(attacker, target, state) {
   return isStraightLineTorpedoShot(attacker, target, state);
 }
 
+/** A surface ship needs its radar on to guide a Tomahawk; submarines fire without one. */
+function isTomahawkRadarReady(unit) {
+  return !NavalExtras.hasShipRadar(unit) || NavalExtras.isRadarOn(unit);
+}
+
 function isValidTomahawkTarget(attacker, target, state) {
+  if (!isTomahawkRadarReady(attacker)) {
+    return false;
+  }
   if (isZombieOwner(state, attacker.owner)) {
     if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
       return false;

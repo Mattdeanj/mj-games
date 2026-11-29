@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { unitRules, createUnitFromRules, fireTorpedo } from '../gameEngine';
+import { unitRules, createUnitFromRules, fireTorpedo, fireTomahawk } from '../gameEngine';
 import type { GameState, Unit, UnitType } from '../../shared/types';
 
 function makeState(units: Unit[], land: Array<[number, number]> = []): GameState {
@@ -45,5 +45,16 @@ describe('Torpedoes', () => {
   it('still reach only 2 squares', () => {
     const state = makeState([make('s', 'submarine', 1, 5, 5), make('d', 'battleship', 2, 5, 8)]);
     assert.equal(hpOf(fireTorpedo('s', 'd', state), 'd'), unitRules.battleship.hp);
+  });
+});
+
+describe('Tomahawks', () => {
+  it('need the firing ship\'s radar on; submarines fire without one', () => {
+    const silent = makeState([{ ...make('d', 'destroyer', 1, 5, 2), radarOn: false }, make('b', 'battleship', 2, 5, 6)]);
+    assert.equal(hpOf(fireTomahawk('d', 'b', silent), 'b'), unitRules.battleship.hp, 'silent destroyer cannot fire');
+    const lit = makeState([make('d', 'destroyer', 1, 5, 2), make('b', 'battleship', 2, 5, 6)]);
+    assert.ok((hpOf(fireTomahawk('d', 'b', lit), 'b') ?? 0) < unitRules.battleship.hp, 'radar on: it fires');
+    const sub = makeState([{ ...make('s', 'submarine', 1, 5, 2), tomahawkCharges: 1, tomahawkLoaded: true }, make('b', 'battleship', 2, 5, 6)]);
+    assert.ok((hpOf(fireTomahawk('s', 'b', sub), 'b') ?? 0) < unitRules.battleship.hp, 'the sub fires with no radar');
   });
 });

@@ -958,7 +958,6 @@ function getLegalBuildActions(state, player) {
           !unit.transportedByUnitId &&
           unit.isAircraft &&
           !unit.flareLoaded &&
-          !getUnitRule(unit)?.noFlares &&
           bank >= 2,
       )
       .forEach((unit) => {

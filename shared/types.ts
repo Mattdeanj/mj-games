@@ -229,7 +229,6 @@ export interface UnitRule {
   stealthAdjacentOnly?: boolean;
   /** Starts with one set of flares loaded (F-22). */
   startsWithFlare?: boolean;
-  noFlares?: boolean;
   startsWithTorpedo?: boolean;
   startsWithTomahawk?: boolean;
   startsWithMine?: boolean;

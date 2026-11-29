@@ -17395,7 +17395,15 @@
         return isStraightLineTorpedoShot(attacker, target, state);
       }
 
+      /** A surface ship needs its radar on to guide a Tomahawk; submarines fire without one. */
+      function isTomahawkRadarReady(unit) {
+        return !NavalExtras.hasShipRadar(unit) || NavalExtras.isRadarOn(unit);
+      }
+
       function isValidTomahawkTarget(attacker, target, state) {
+        if (!isTomahawkRadarReady(attacker)) {
+          return false;
+        }
         if (isZombieOwner(state, attacker.owner)) {
           if (getDistance(attacker.row, attacker.col, target.row, target.col) > 1) {
             return false;
@@ -26797,7 +26805,6 @@
           !unit ||
           unit.owner !== currentGameState.activePlayer ||
           !unit.isAircraft ||
-          getUnitRule(unit)?.noFlares ||
           unit.flareLoaded ||
           unit.row !== shipyard.row ||
           unit.col !== shipyard.col
@@ -28185,7 +28192,6 @@
                 !unit.transportedByUnitId &&
                 unit.isAircraft &&
                 !unit.flareLoaded &&
-                !getUnitRule(unit)?.noFlares &&
                 bank >= 2,
             )
             .forEach((unit) => {
@@ -30827,12 +30833,15 @@
       }
 
       function getCpuRadarTargets(state, ship, radarOn) {
-        if (!canUnitInitiateManualAttack(ship)) return [];
         const probe = { ...ship, radarOn };
+        const canGun = canUnitInitiateManualAttack(ship);
+        const canTomahawk = canUnitUseTomahawk(ship);
+        if (!canGun && !canTomahawk) return [];
         return state.units.filter((enemy) =>
           isCpuEnemyOwner(state, enemy.owner, ship.owner) && enemy.hp > 0 &&
           !enemy.dockedOnCarrierId && !enemy.transportedByUnitId &&
-          canCpuUnitHitTargetNow(probe, enemy, state));
+          ((canGun && canCpuUnitHitTargetNow(probe, enemy, state)) ||
+            (canTomahawk && isValidTomahawkTarget(probe, enemy, state))));
       }
 
       function evaluateCpuRadarAction(state, action) {
@@ -32621,7 +32630,6 @@
               (unit) =>
                 unit.owner === localPlayerNumber &&
                 unit.isAircraft &&
-                !getUnitRule(unit)?.noFlares &&
                 unit.row === shipyard.row &&
                 unit.col === shipyard.col &&
                 !unit.flareLoaded,
@@ -33066,7 +33074,15 @@
           actionOptions.push({ type: 'fire_torpedo', actorId: selectedUnit.id, label: 'Use Torpedo', disabled: true });
         }
         if (canOrder && tomahawkTargets.length === 0 && canUnitUseTomahawk(selectedUnit)) {
-          actionOptions.push({ type: 'fire_tomahawk', actorId: selectedUnit.id, label: 'Use Tomahawk', disabled: true });
+          const radarOff = !isTomahawkRadarReady(selectedUnit);
+          actionOptions.push({
+            type: 'fire_tomahawk',
+            actorId: selectedUnit.id,
+            label: radarOff ? 'Tomahawk: radar off' : 'Use Tomahawk',
+            disabled: true,
+            radarOff,
+            description: radarOff ? 'Turn radar on to guide a Tomahawk.' : undefined,
+          });
         }
         if (canOrder && selectedUnit.type === 'amphibious' && capturableIslands.length === 0) {
           const bank = state.players?.[selectedUnit.owner]?.bank ?? 0;
@@ -33510,7 +33526,7 @@
       function describeCommand(action, unit) {
         switch (action.type) {
           case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', range: '2', sub: 'any direction · 2 dmg' };
-          case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: 'over land · 2 dmg' };
+          case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: action.radarOff ? 'needs radar on' : 'over land · 2 dmg' };
           case 'fire_special': {
             const w = action.weapon;
             const ammo = w.charges > 1 ? ` · ${action.charges}/${w.charges}` : '';
@@ -33959,7 +33975,7 @@
           const left = unit.specialCharges || 0;
           rows.push({ name: special.label, state: left > 0 ? 'green' : 'red', text: left > 0 ? (special.charges > 1 ? `${left}/${special.charges} ready` : 'Loaded') : 'Expended' });
         }
-        if (unit.isAircraft && !getUnitRule(unit)?.noFlares) {
+        if (unit.isAircraft) {
           rows.push({ name: 'Flares', state: unit.flareLoaded ? 'green' : 'red', text: unit.flareLoaded ? 'Loaded' : 'Expended' });
         }
         if (ship && NavalExtras.hasShipRadar(unit)) {
@@ -35154,7 +35170,7 @@
 
         if (unitType === 'f22') {
           specialRules.push('Air superiority fighter: 1 attack die against ships and land, 2 against aircraft. Attacks from 2 tiles away, is only targetable from adjacent tiles, and cannot be counterattacked.');
-          specialRules.push('Carries no flares and no special weapon. Fires back (1 die) only at aircraft. Like the stealth bomber, it ignores the aircraft support-range limit and does not fly from carriers.');
+          specialRules.push('Starts without flares (load them at the shipyard) and has no special weapon. Fires back (1 die) only at aircraft. Like the stealth bomber, it ignores the aircraft support-range limit and does not fly from carriers.');
           specialRules.push('Combat air patrol: before an enemy aircraft strikes the F-22\'s square or a square next to it, the F-22 fires on it first (50% to hit), every time, stealth or not. Stand-off weapons (Harpoon, JASSM) fly past.');
         }
 
@@ -35285,6 +35301,7 @@
             rules: [
               'Buy it at the shipyard onto a destroyer, frigate, or submarine already sitting there.',
               'Can fly over land and water, and deals automatic damage without using attack dice.',
+              'A surface ship needs its radar on to guide one; submarines fire without radar.',
               'Can hit ships, harbors, and towers, but cannot hit aircraft, submarines, or infantry.',
               'Still follows normal protection on the target tile, like destroyers absorbing damage first.',
               'Does not trigger a counterattack and is consumed after one shot.',
