@@ -10,6 +10,7 @@ import type {
   PlayerNumber,
   UnitOwner,
   Island,
+  ProjectileType,
 } from '../shared/types';
 import { resolveProjectPath } from './paths';
 
@@ -100,6 +101,9 @@ export function fortifyTroops(state: GameState, player: PlayerNumber, unitIds: s
 }
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const navalExtras = require('../shared/naval-extras.js') as {
+  getBasicAttackWeapon: (attacker: Unit | undefined, target: Unit | undefined) => { name: string; projectile: ProjectileType };
+  getInterceptProjectile: (shooter: Unit) => ProjectileType;
+  getProjectilesPerDie: (type: ProjectileType) => number;
   trimLog: (state: GameState) => boolean;
   getNewLogLines: (previousState: GameState | null, nextState: GameState) => string[];
   getVeteranDiceBonus: (unit: Unit) => number;
@@ -2779,25 +2783,9 @@ function getStealthBomberModeTargets(
   return ordered;
 }
 
-function getNormalAttackProjectileType(attacker: Unit, target: Unit, state: GameState): 'bullets' | 'sm6' | 'agm' | 'railgun' {
-  // The battleship's main battery is a railgun.
-  if (attacker.type === 'battleship') {
-    return 'railgun';
-  }
-
-  if (attacker.type === 'stealth_bomber') {
-    return 'agm';
-  }
-
-  if (attacker.isAircraft) {
-    return 'agm';
-  }
-
-  if (isNavalShipType(attacker) && getAttackRange(attacker, target, state) > 1) {
-    return 'sm6';
-  }
-
-  return 'bullets';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function getNormalAttackProjectileType(attacker: Unit, target: Unit, _state?: GameState): ProjectileType {
+  return navalExtras.getBasicAttackWeapon(attacker, target).projectile;
 }
 
 function queueProjectileAnimation(
@@ -2854,7 +2842,7 @@ function queueNormalAttackProjectiles(
     const bomberTargets = getStealthBomberModeTargets(state, primaryAttacker, primaryTarget);
     bomberTargets.forEach((modeTarget, index) => {
       queueProjectileAnimation(state, {
-        type: 'agm',
+        type: 'bomb',
         attackerRow: primaryAttacker.row,
         attackerCol: primaryAttacker.col,
         targetRow: modeTarget.row,
@@ -2870,7 +2858,7 @@ function queueNormalAttackProjectiles(
 
   const attackProjectiles = attackers.flatMap((attacker) => {
     const type = getNormalAttackProjectileType(attacker, primaryTarget, state);
-    const projectilesPerDie = type === 'bullets' ? 3 : 1;
+    const projectilesPerDie = navalExtras.getProjectilesPerDie(type);
     return Array.from(
       { length: Math.max(0, getAttackDice(attacker, primaryTarget, state)) * projectilesPerDie },
       () => ({ attacker, type }),
@@ -3526,7 +3514,7 @@ export function resolveAttack(
     (a, b) => !areOwnersAllied(nextState, a, b),
     consumeAircraftFlareIfNeeded,
     (cruiser, aircraft) => queueProjectileAnimation(nextState, {
-      type: 'sm6',
+      type: navalExtras.getInterceptProjectile(cruiser),
       attackerRow: cruiser.row,
       attackerCol: cruiser.col,
       targetRow: aircraft.row,

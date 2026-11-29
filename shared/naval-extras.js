@@ -530,12 +530,12 @@
     },
     plane: {
       key: 'harpoon', name: 'Harpoon', label: 'Harpoon', charges: 1, range: 2, dice: 0, autoDamage: 1,
-      targets: 'surface', projectile: 'tomahawk', reloadCost: 2,
+      targets: 'surface', projectile: 'harpoon', reloadCost: 2,
       summary: 'An anti-ship missile at a ship up to 2 away: 1 damage that always lands, no return fire.',
     },
     stealth_bomber: {
       key: 'jassm', name: 'JASSM', label: 'JASSM salvo', charges: 1, range: 5, dice: 3,
-      targets: 'surface', projectile: 'tomahawk', reloadCost: 4,
+      targets: 'surface', projectile: 'jassm', reloadCost: 4,
       summary: 'Stealthy cruise missiles: 3 dice at a ship up to 5 away, no return fire.',
     },
     f35: {
@@ -676,6 +676,45 @@
    * LOG_KEEP lines once it passes LOG_MAX; logTrimmed counts what was cut, so
    * "what's new since the last state" still works across a trim.
    */
+  /*
+   * What each unit actually shoots with: the name shown on the battle card and
+   * the projectile the board animates. Both engines use this, so online and
+   * local games look the same.
+   */
+  function getBasicAttackWeapon(attacker, target) {
+    const air = Boolean(target?.isAircraft);
+    const sub = target?.type === 'submarine';
+    switch (attacker?.type) {
+      case 'battleship': return { name: 'Railgun', projectile: 'railgun' };
+      case 'destroyer': return sub ? { name: 'ASROC torpedo', projectile: 'mk54' } : { name: '5-inch gun', projectile: 'shell' };
+      case 'cruiser': return air ? { name: 'SM-2 missile', projectile: 'sm2' } : { name: '5-inch gun', projectile: 'shell' };
+      case 'frigate': return sub ? { name: 'Mk 54 torpedo', projectile: 'mk54' } : { name: '57 mm gun', projectile: 'autocannon' };
+      case 'amphibious': return air ? { name: 'RAM missile', projectile: 'essm' } : { name: '25 mm gun', projectile: 'autocannon' };
+      case 'carrier': return sub ? { name: 'Helo torpedo', projectile: 'mk54' } : { name: 'Sea Sparrow', projectile: 'essm' };
+      case 'submarine': return { name: 'Mk 48 torpedo', projectile: 'heavytorpedo' };
+      case 'swcc': return { name: 'Twin .50 cal', projectile: 'bullets' };
+      case 'plane': return air ? { name: 'AIM-9X Sidewinder', projectile: 'aam' } : { name: 'Maverick missile', projectile: 'agm' };
+      case 'f35': return air ? { name: 'AIM-120 AMRAAM', projectile: 'aam' } : { name: 'StormBreaker bomb', projectile: 'glidebomb' };
+      case 'f22': return air ? { name: 'AIM-120 AMRAAM', projectile: 'aam' } : { name: 'Small Diameter Bomb', projectile: 'glidebomb' };
+      case 'stealth_bomber': return { name: 'JDAM bombs', projectile: 'bomb' };
+      case 'helicopter': return sub ? { name: 'Mk 54 torpedo', projectile: 'mk54' } : { name: 'Hellfire missile', projectile: 'hellfire' };
+      case 'marine': return { name: 'Rifle fire', projectile: 'rifles' };
+      case 'marine_raider': return { name: 'Carl Gustaf rocket', projectile: 'rocket' };
+      case 'seal': return { name: 'Suppressed carbines', projectile: 'rifles' };
+      case 'tower': return { name: 'Coastal gun', projectile: 'shell' };
+      case 'pirate': return { name: 'Deck guns', projectile: 'autocannon' };
+      default: return { name: 'Guns', projectile: 'bullets' };
+    }
+  }
+  /** Rapid-fire weapons animate three rounds per die. */
+  function getProjectilesPerDie(type) {
+    return type === 'bullets' || type === 'rifles' || type === 'autocannon' ? 3 : 1;
+  }
+  /** The missile an interceptor fires at an incoming aircraft. */
+  function getInterceptProjectile(shooter) {
+    return shooter?.type === 'f22' ? 'aam' : 'sm2';
+  }
+
   const LOG_MAX = 600;
   const LOG_KEEP = 400;
   function trimLog(state) {
@@ -695,6 +734,9 @@
   }
 
   return {
+    getBasicAttackWeapon,
+    getInterceptProjectile,
+    getProjectilesPerDie,
     trimLog,
     getNewLogLines,
     SPECIAL_WEAPONS,

@@ -4,13 +4,13 @@
  * to the target and holds through the impact, with weapon-specific effects.
  * Ordinary gunfire is left alone so regular turns stay quick.
  */
-const SPECIAL_PROJECTILES = new Set(['torpedo', 'tomahawk', 'sm6', 'agm']);
+const SPECIAL_PROJECTILES = new Set(['torpedo', 'tomahawk', 'agm']);
 
 /** Which projectile batches deserve the camera. */
 function isCinematicProjectileBatch(projectiles) {
   if (!projectiles.length) return false;
-  if (projectiles.some((projectile) => ['torpedo', 'tomahawk', 'agm'].includes(projectile.type))) return true;
-  // Battleship: only the area barrages (vertical / horizontal / convoy), not a plain shot at one unit.
+  if (projectiles.some((projectile) => getProjectileProfile(projectile.type).cinematic)) return true;
+  // SM-6: a salvo at two different ships gets the camera; one missile does not.
   const sm6Tiles = new Set(projectiles.filter((projectile) => projectile.type === 'sm6')
     .map((projectile) => `${projectile.targetRow},${projectile.targetCol}`));
   return sm6Tiles.size > 1;

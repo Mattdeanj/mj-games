@@ -687,3 +687,102 @@ body.nw-busy-board .unit-chip-mini .unit-icon {
   .fx-railgun-streak, .fx-railgun-charge::before, .fx-railgun-charge::after, .fx-railgun-muzzle::before,
   .fx-railgun-muzzle::after, .fx-railgun-impact::before, .fx-railgun-impact::after { animation-duration: 1ms; }
 }
+
+/* ---------- Per-weapon projectiles (see 13b-projectile-profiles.js) ---------- */
+.projectile-sprite-heavytorpedo .projectile-icon { width: 80%; height: 80%; filter: brightness(0.7) saturate(0.6); }
+.projectile-sprite-mk54 .projectile-icon { width: 46%; height: 46%; }
+.projectile-sprite-harpoon .projectile-icon { width: 60%; height: 60%; }
+.projectile-sprite-jassm .projectile-icon { width: 66%; height: 66%; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
+.projectile-sprite-sm2 .projectile-icon { width: 52%; height: 52%; }
+.projectile-sprite-essm .projectile-icon { width: 42%; height: 42%; }
+.projectile-sprite-aam .projectile-icon { width: 50%; height: 50%; }
+.projectile-sprite-hellfire .projectile-icon { width: 36%; height: 36%; }
+.projectile-sprite-glidebomb .projectile-icon { width: 46%; height: 46%; }
+.projectile-sprite-bomb .projectile-icon { width: 44%; height: 44%; }
+.projectile-sprite-rocket .projectile-icon { width: 30%; height: 30%; }
+
+/* JASSM is low-observable: no flame, barely any smoke. */
+.projectile-sprite-jassm .projectile-flame-trail,
+.projectile-sprite-jassm .projectile-smoke-trail { display: none; }
+.projectile-sprite-sm2 .projectile-flame-trail,
+.projectile-sprite-essm .projectile-flame-trail,
+.projectile-sprite-aam .projectile-flame-trail,
+.projectile-sprite-hellfire .projectile-flame-trail,
+.projectile-sprite-rocket .projectile-flame-trail { transform: translate(-50%, -50%) scale(0.6); }
+
+/* Gun rounds: a hot slug with a short glowing tail. */
+.projectile-shell-round {
+  position: relative;
+  z-index: 2;
+  width: 14px;
+  height: 6px;
+  border-radius: 3px 6px 6px 3px;
+  background: linear-gradient(90deg, rgba(255, 150, 40, 0) 0%, rgba(255, 176, 64, 0.85) 45%, #fff4c8 85%, #ffffff 100%);
+  box-shadow: 0 0 6px 2px rgba(255, 170, 60, 0.75);
+}
+.projectile-sprite-shell .projectile-shell-round { width: 18px; height: 7px; }
+.projectile-sprite-autocannon .projectile-shell-round {
+  width: 11px;
+  height: 4px;
+  box-shadow: 0 0 4px 1px rgba(255, 190, 90, 0.75);
+}
+
+/* Small arms: thin red tracers. */
+.projectile-sprite-rifles .projectile-bullet-tracer {
+  width: 18px;
+  height: 2px;
+  top: 10px;
+  background: linear-gradient(90deg, rgba(255, 80, 60, 0) 0%, rgba(255, 110, 80, 0.85) 55%, #ffe2d8 100%);
+  box-shadow: 0 0 4px rgba(255, 90, 60, 0.6);
+}
+
+/* A naval gun's flash is a broad orange fan with a puff of cordite smoke. */
+.fx-gun-flash::before {
+  width: 34px;
+  height: 34px;
+  background: radial-gradient(ellipse at 40% 50%, #ffffff 0%, #ffe39a 22%, #ff9a2e 50%, rgba(255, 80, 20, 0) 74%);
+}
+.fx-muzzle-tiny::before { width: 9px; height: 9px; }
+
+/* Recoilless rifle back-blast: a cone of flame and dust behind the gunner. */
+.fx-backblast::before {
+  width: 38px;
+  height: 20px;
+  border-radius: 50% 20% 20% 50%;
+  background: radial-gradient(ellipse at 20% 50%, rgba(255, 230, 170, 0.95), rgba(255, 160, 70, 0.6) 35%, rgba(190, 170, 150, 0.35) 60%, rgba(160, 150, 140, 0) 78%);
+  animation: nw-backblast 0.75s ease-out both;
+}
+@keyframes nw-backblast {
+  0% { transform: rotate(var(--fx-angle, 0deg)) translate(4px, -50%) scale(0.3, 0.5); opacity: 1; }
+  100% { transform: rotate(var(--fx-angle, 0deg)) translate(18px, -50%) scale(1.5, 1.3); opacity: 0; }
+}
+
+/* Off the rail: a short white flash and a puff. */
+.fx-rail-launch::before { width: 18px; height: 18px; }
+.fx-rail-launch::after { width: 22px; height: 22px; }
+
+/* Bomb / glide weapon release: a faint pressure ring as it kicks clear. */
+.fx-release::before {
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid rgba(230, 240, 250, 0.7);
+  animation: nw-ring 0.5s ease-out both;
+}
+
+/* Proximity-fuzed burst: a dark flak puff with a hot core. */
+.board-fx2.fx-flak-burst::before {
+  width: calc(var(--tile-size, 64px) * 0.55);
+  height: calc(var(--tile-size, 64px) * 0.55);
+  background: radial-gradient(circle, #fff6d8 0, #ffc45a 18%, rgba(90, 80, 75, 0.85) 40%, rgba(60, 55, 55, 0.55) 60%, rgba(50, 50, 50, 0) 74%);
+  animation: nw-big-blast 0.9s cubic-bezier(0.1, 0.75, 0.3, 1) both;
+}
+.fx-splash-tiny::before { width: 12px; height: 12px; }
+.fx-splash-tiny::after { width: 8px; height: 8px; }
+.board-fx2.fx-water-column-tiny::before {
+  height: calc(var(--tile-size, 64px) * 0.38);
+  width: calc(var(--tile-size, 64px) * 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-backblast, .fx-release, .fx-flak-burst { display: none; }
+}

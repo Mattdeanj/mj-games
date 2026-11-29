@@ -303,15 +303,32 @@ describe('Phase 1 — Game Logic', () => {
 
     const state = makeEmptyState({
       units: [
-        makeUnit({ id: 'p1-marine-raider-0', type: 'marine_raider', owner: 1, row: 4, col: 7 }),
+        makeUnit({ id: 'p1-swcc-0', type: 'swcc', owner: 1, row: 4, col: 7 }),
         makeUnit({ id: 'p2-destroyer-0', type: 'destroyer', owner: 2, row: 4, col: 8 }),
       ],
     });
 
-    const result = resolveAttack(['p1-marine-raider-0'], 'p2-destroyer-0', state);
+    const result = resolveAttack(['p1-swcc-0'], 'p2-destroyer-0', state);
 
-    assert.strictEqual(result.pendingProjectileAnimations?.length, 6);
+    assert.strictEqual(result.pendingProjectileAnimations?.length, 3);
     assert.ok(result.pendingProjectileAnimations?.every((animation) => animation.type === 'bullets'));
+  });
+
+  it('each unit fires its own weapon', () => {
+    const fire = (attackerType: string, targetType: string, targetAir = false) => {
+      const state = makeEmptyState({
+        units: [
+          makeUnit({ id: 'a', type: attackerType as never, owner: 1, row: 4, col: 6 }),
+          makeUnit({ id: 't', type: targetType as never, owner: 2, row: 4, col: 7, ...(targetAir ? { isAircraft: true } : {}) }),
+        ],
+      });
+      return resolveAttack(['a'], 't', state).pendingProjectileAnimations?.[0]?.type;
+    };
+    assert.strictEqual(fire('destroyer', 'frigate'), 'shell');
+    assert.strictEqual(fire('frigate', 'destroyer'), 'autocannon');
+    assert.strictEqual(fire('marine_raider', 'destroyer'), 'rocket');
+    assert.strictEqual(fire('submarine', 'destroyer'), 'heavytorpedo');
+    assert.strictEqual(fire('destroyer', 'submarine'), 'mk54');
   });
 
   it('zombies win when no survivor ships remain', () => {

@@ -211,6 +211,17 @@ function buildVolleyGroups(attackers, target, state, weapon = null) {
     .map(({ group }) => group);
 }
 
+/** "5-inch gun + Sea Sparrow" for a mixed group; repeats collapse to "2× 5-inch gun". */
+function getCombinedFireLabel(group, target) {
+  const counts = new Map();
+  group.forEach((unit) => {
+    const name = NavalExtras.getBasicAttackWeapon(unit, target).name;
+    counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  const parts = Array.from(counts, ([name, count]) => (count > 1 ? `${count}× ${name}` : name));
+  return parts.length > 2 ? 'Combined fire' : parts.join(' + ');
+}
+
 /** Damage model for one firing group: hit distribution plus how the hits land. */
 function describeFiringGroup(group, target, state, special) {
   // special: pending weapon for this group (torpedo/Tomahawk/battleship mode) or null.
@@ -219,7 +230,7 @@ function describeFiringGroup(group, target, state, special) {
   let pHit = 0;
   let fixedDamage = 0;
   let perDie = false;
-  let weapon = group.length > 1 ? 'Combined fire' : (primary.isAircraft ? 'Strike' : primary.type === 'battleship' ? 'Railgun' : 'Guns');
+  let weapon = group.length > 1 ? getCombinedFireLabel(group, target) : NavalExtras.getBasicAttackWeapon(primary, target).name;
   const notes = [];
 
   let noCounter = false;
@@ -263,8 +274,8 @@ function describeFiringGroup(group, target, state, special) {
     dice = others.length === 0 ? 3 : others.length === 1 ? 2 : 1;
     pHit = 1 - getAttackHitChance(primary, target);
     perDie = true;
-    weapon = 'Bombs';
-    if (others.length) notes.push('Bombs spread across the convoy');
+    weapon = 'JDAM bombs';
+    if (others.length) notes.push('The bomb stick spreads across the convoy');
   } else {
     dice = group.reduce((sum, unit) => sum + getUnitAttackDice(unit, target, state), 0);
     pHit = 1 - getAttackHitChance(primary, target);
@@ -489,11 +500,12 @@ function renderVolleyRows(plan, target, state, interactive) {
     const entry = groupIndex !== undefined ? plan.outcome?.perGroup[groupIndex] : null;
     const dice = getUnitAttackDice(unit, target, state);
     const exposed = !plan.weapon && canGroupDrawReturnFire([unit], target, state);
-    let meta = 'Held back';
+    const weaponName = plan.weapon ? '' : `${NavalExtras.getBasicAttackWeapon(unit, target).name} · `;
+    let meta = `${weaponName}Held back`;
     if (included && entry) {
       const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;
       const fires = entry.firesChance > 0.995 ? 'fires' : `fires ${formatPercent(entry.firesChance)}`;
-      meta = `${order} · ${fires}${exposed && entry.counterChance > 0 ? ` · return fire ${formatPercent(entry.counterChance)}` : ''}`;
+      meta = `${weaponName}${order} · ${fires}${exposed && entry.counterChance > 0 ? ` · return fire ${formatPercent(entry.counterChance)}` : ''}`;
     }
     const icon = getUnitIconPath(unit.type, unit.owner);
     return `<button type="button" class="cp-att${included ? ' on' : ''}" data-volley-unit="${unit.id}" ${interactive ? '' : 'tabindex="-1"'} aria-pressed="${included}">

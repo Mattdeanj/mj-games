@@ -124,6 +124,12 @@ export interface Island {
   isHarborTown?: boolean;
 }
 
+/** What the board animates for a shot (see getBasicAttackWeapon in shared/naval-extras.js). */
+export type ProjectileType =
+  | 'torpedo' | 'heavytorpedo' | 'mk54' | 'tomahawk' | 'harpoon' | 'jassm' | 'sm6' | 'sm2' | 'essm'
+  | 'aam' | 'agm' | 'hellfire' | 'glidebomb' | 'bomb' | 'rocket' | 'railgun' | 'shell' | 'autocannon'
+  | 'bullets' | 'rifles' | 'link';
+
 export interface GameState {
   /** Transient: damage/kills per attacker from the last gun volley (read by creditCombat). */
   /** F-35 sensor links this turn: friendly attacks on the target roll +1 die. */
@@ -190,7 +196,7 @@ export interface GameState {
   pendingBattleCryTileKeys?: string[];
   pendingFlareTileKeys?: string[];
   pendingProjectileAnimations?: Array<{
-    type: 'torpedo' | 'tomahawk' | 'bullets' | 'sm6' | 'agm' | 'railgun';
+    type: ProjectileType;
     attackerRow: number;
     attackerCol: number;
     targetRow: number;

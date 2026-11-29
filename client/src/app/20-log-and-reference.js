@@ -485,6 +485,24 @@ function renderWeaponReference() {
 }
 
 let unitReferenceRenderedFor = null;
+/** "5-inch gun (ships) · ASROC torpedo (subs)": what the unit's basic attack actually is. */
+function getUnitArmamentText(unitType, rule) {
+  if (!rule || !(rule.attackDice > 0)) return '';
+  const probes = [
+    ['ships', { type: 'destroyer' }],
+    ['aircraft', { type: 'plane', isAircraft: true }],
+    ['subs', { type: 'submarine' }],
+  ];
+  const byName = new Map();
+  probes.forEach(([label, target]) => {
+    const { name } = NavalExtras.getBasicAttackWeapon({ type: unitType }, target);
+    byName.set(name, [...(byName.get(name) || []), label]);
+  });
+  const named = Array.from(byName.entries());
+  if (named.length === 1) return named[0][0];
+  return named.map(([name, labels]) => `${name} (${labels.join(', ')})`).join(' · ');
+}
+
 function renderUnitReference() {
   if (!unitReferenceList) {
     return;
@@ -571,7 +589,19 @@ function renderUnitReference() {
 
       special.append(specialTitle, specialText);
 
-      card.append(top, stats, special);
+      const armamentText = getUnitArmamentText(unitType, rule);
+      if (armamentText) {
+        const armament = document.createElement('div');
+        armament.className = 'unit-reference-special unit-reference-armament';
+        const armamentTitle = document.createElement('strong');
+        armamentTitle.textContent = 'Armament';
+        const armamentValue = document.createElement('span');
+        armamentValue.textContent = armamentText;
+        armament.append(armamentTitle, armamentValue);
+        card.append(top, stats, armament, special);
+      } else {
+        card.append(top, stats, special);
+      }
       return card;
     };
 

@@ -152,7 +152,7 @@ function renderWeaponStatus(unit) {
     if (unit.type === 'battleship') {
       rows.push({ name: 'Railgun', state: fired ? 'amber' : 'green', text: fired ? 'Recharging' : 'Charged', meter: fired ? 0.15 : 1 });
     } else {
-      rows.push({ name: unit.isAircraft ? 'Strike' : rule.isTroop ? 'Weapons' : 'Main battery', state: fired ? 'amber' : 'green', text: fired ? 'Fired' : 'Ready' });
+      rows.push({ name: NavalExtras.getBasicAttackWeapon(unit, null).name, state: fired ? 'amber' : 'green', text: fired ? 'Fired' : 'Ready' });
     }
   }
   if (tubes) {

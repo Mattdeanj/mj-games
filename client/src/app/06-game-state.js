@@ -280,7 +280,7 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
 
 /** Missiles (not gun rounds or torpedoes) can be shot down by a ship's defences. */
 function isInterceptableProjectile(projectile) {
-  return projectile.type === 'sm6' || projectile.type === 'agm' || projectile.type === 'tomahawk';
+  return Boolean(getProjectileProfile(projectile.type).interceptable);
 }
 
 /** Submarines carry no air defence, so only surface ships intercept. */
@@ -338,15 +338,7 @@ function applyGameState(state, playerNames, options = {}) {
   });
   const projectileAnimations = Array.isArray(normalizedState.pendingProjectileAnimations)
     ? normalizedState.pendingProjectileAnimations
-      .filter((entry) => entry && (
-        entry.type === 'torpedo' ||
-        entry.type === 'tomahawk' ||
-        entry.type === 'bullets' ||
-        entry.type === 'sm6' ||
-        entry.type === 'agm' ||
-        entry.type === 'railgun' ||
-        entry.type === 'link'
-      ))
+      .filter((entry) => entry && isKnownProjectileType(entry.type))
       .map((entry) => ({ ...entry }))
     : [];
   const projectileAnimationKey = getProjectileAnimationBatchKey(normalizedState, projectileAnimations);
@@ -362,7 +354,7 @@ function applyGameState(state, playerNames, options = {}) {
     const tileProjectiles = projectileAnimations.filter(
       (projectile) => `${projectile.targetRow},${projectile.targetCol}` === tileKey,
     );
-    const projectilesPerDie = tileProjectiles.every((projectile) => projectile.type === 'bullets') ? 3 : 1;
+    const projectilesPerDie = tileProjectiles.length && tileProjectiles.every((projectile) => getProjectilesPerDie(projectile.type) > 1) ? 3 : 1;
     tileProjectiles
       .slice(-Math.min(tileProjectiles.length, missedDice * projectilesPerDie))
       .forEach((projectile) => {
@@ -373,6 +365,10 @@ function applyGameState(state, playerNames, options = {}) {
   // show an interceptor and a mid-air blast instead of a splash.
   const defenceState = previousState || normalizedState;
   projectileAnimations.forEach((projectile) => {
+    // Air-defence missiles burst beside aircraft but strike ships like any other missile.
+    projectile.targetIsAircraft = Boolean(defenceState?.units?.some((unit) =>
+      unit.row === projectile.targetRow && unit.col === projectile.targetCol && unit.isAircraft &&
+      (projectile.targetOwner === undefined || unit.owner === projectile.targetOwner)));
     if (projectile.missed && isInterceptableProjectile(projectile) &&
       tileHasDefendingSurfaceShip(defenceState, projectile.targetRow, projectile.targetCol, projectile.targetOwner)) {
       projectile.intercepted = true;

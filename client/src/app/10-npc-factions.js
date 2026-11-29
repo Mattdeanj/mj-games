@@ -54,26 +54,8 @@ function getBattleshipModeTargets(nextState, attacker, primaryTarget, attackMode
   return targets;
 }
 
-function getNormalAttackProjectileType(attacker, target, state = currentGameState) {
-  // The battleship's main battery is a railgun.
-  if (attacker.type === 'battleship') return 'railgun';
-  if (!attacker || !target) {
-    return 'bullets';
-  }
-
-  if (attacker.type === 'stealth_bomber') {
-    return 'agm';
-  }
-
-  if (attacker.isAircraft) {
-    return 'agm';
-  }
-
-  if (isNavalShipType(attacker) && getUnitAttackRange(attacker, target, state) > 1) {
-    return 'sm6';
-  }
-
-  return 'bullets';
+function getNormalAttackProjectileType(attacker, target) {
+  return NavalExtras.getBasicAttackWeapon(attacker, target).projectile;
 }
 
 function queueProjectileAnimation(state, projectile) {
@@ -129,7 +111,7 @@ function queueNormalAttackProjectiles(state, attackers, primaryAttacker, primary
     const bomberTargets = getStealthBomberModeTargets(state, primaryAttacker, primaryTarget);
     bomberTargets.forEach((modeTarget, index) => {
       queueProjectileAnimation(state, {
-        type: 'agm',
+        type: 'bomb',
         attackerRow: primaryAttacker.row,
         attackerCol: primaryAttacker.col,
         targetRow: modeTarget.row,
@@ -145,7 +127,7 @@ function queueNormalAttackProjectiles(state, attackers, primaryAttacker, primary
 
   const attackProjectiles = (attackers || []).flatMap((attacker) => {
     const type = getNormalAttackProjectileType(attacker, primaryTarget, state);
-    const projectilesPerDie = type === 'bullets' ? 3 : 1;
+    const projectilesPerDie = NavalExtras.getProjectilesPerDie(type);
     return Array.from(
       { length: Math.max(0, getUnitAttackDice(attacker, primaryTarget, state)) * projectilesPerDie },
       () => ({ attacker, type }),

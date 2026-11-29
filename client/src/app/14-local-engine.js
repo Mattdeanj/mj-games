@@ -414,7 +414,7 @@ function resolveAttackOnState(state, payload, options = {}) {
     (a, b) => !areOwnersAllied(nextState, a, b),
     consumeAircraftFlareIfNeeded,
     (cruiser, aircraft) => queueProjectileAnimation(nextState, {
-      type: 'sm6',
+      type: NavalExtras.getInterceptProjectile(cruiser),
       attackerRow: cruiser.row,
       attackerCol: cruiser.col,
       targetRow: aircraft.row,

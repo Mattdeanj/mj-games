@@ -115,50 +115,47 @@ function spawnRailgunStreak(fromLeft, fromTop, toLeft, toTop, delayMs, flightMs)
 }
 
 function createProjectileSprite(type, angleDegrees) {
+  const profile = getProjectileProfile(type);
   const sprite = document.createElement('div');
-  sprite.className = `projectile-sprite projectile-sprite-${type}`;
+  sprite.className = `projectile-sprite projectile-sprite-${isKnownProjectileType(type) ? type : 'bullets'}`;
   sprite.style.setProperty('--projectile-angle', `${angleDegrees}deg`);
+  const art = profile.art;
 
-  if (type === 'torpedo' || type === 'tomahawk' || type === 'sm6' || type === 'agm') {
-    const icon = document.createElement('img');
-    icon.className = 'projectile-icon';
-    if (type === 'torpedo') {
-      icon.src = SPECIAL_WEAPON_ICON_PATHS.torpedo;
-      icon.alt = 'Torpedo';
-    } else if (type === 'tomahawk') {
-      icon.src = SPECIAL_WEAPON_ICON_PATHS.tomahawk;
-      icon.alt = 'Tomahawk missile';
-    } else if (type === 'sm6') {
-      icon.src = getProjectileSvgDataUri('sm6');
-      icon.alt = 'SM-6 missile';
-    } else {
-      icon.src = getProjectileSvgDataUri('agm');
-      icon.alt = 'AGM-65 missile';
-    }
-    sprite.append(icon);
-  } else if (type === 'link') {
+  if (art === 'link') {
     const pulse = document.createElement('div');
     pulse.className = 'projectile-link-pulse';
     sprite.append(pulse);
-  } else if (type === 'railgun') {
+  } else if (art === 'railgun') {
     // A white-hot slug with a short glowing tail; the long streak is drawn separately.
     const slug = document.createElement('div');
     slug.className = 'projectile-railgun-slug';
     sprite.append(slug);
-  } else if (type === 'bullets') {
+  } else if (art === 'bullets' || art === 'rifles') {
     const burst = document.createElement('div');
     burst.className = 'projectile-bullet-burst';
     const tracer = document.createElement('span');
     tracer.className = 'projectile-bullet-tracer';
     burst.append(tracer);
     sprite.append(burst);
+  } else if (art === 'shell' || art === 'autocannon') {
+    // A glowing gun round with a short heat tail.
+    const round = document.createElement('div');
+    round.className = 'projectile-shell-round';
+    sprite.append(round);
+  } else {
+    const icon = document.createElement('img');
+    icon.className = 'projectile-icon';
+    icon.src = getProfileArtUri(art);
+    icon.alt = profile.name;
+    icon.decoding = 'async';
+    sprite.append(icon);
   }
 
-  if (type === 'torpedo') {
+  if (type === 'torpedo' || type === 'heavytorpedo') {
     const bubbles = document.createElement('div');
     bubbles.className = 'projectile-bubble-trail';
     sprite.append(bubbles);
-  } else if (type === 'tomahawk' || type === 'sm6' || type === 'agm') {
+  } else if (profile.trail === 'exhaust' || profile.trail === 'thin' || profile.trail === 'smoke') {
     const smoke = document.createElement('div');
     smoke.className = 'projectile-smoke-trail';
     const flame = document.createElement('div');
@@ -167,6 +164,14 @@ function createProjectileSprite(type, angleDegrees) {
   }
 
   return sprite;
+}
+
+/** Map a profile's trail to the puff type startProjectileTrail draws. */
+function getTrailPuffType(trail) {
+  if (trail === 'exhaust') return 'tomahawk';
+  if (trail === 'torpedo') return 'torpedo';
+  if (trail === 'smoke') return 'smoke';
+  return 'agm';
 }
 
 function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpact = null) {
@@ -211,7 +216,7 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     const sequenceIndex = Number.isFinite(projectile.sequenceIndex) ? projectile.sequenceIndex : 0;
     const sequenceCount = Number.isFinite(projectile.sequenceCount) ? projectile.sequenceCount : 1;
     const spreadScale = 11;
-    const lateralOffset = projectile.type === 'bullets'
+    const lateralOffset = getProjectilesPerDie(projectile.type) > 1
       ? 0
       : sequenceCount > 1
         ? (sequenceIndex - ((sequenceCount - 1) / 2)) * spreadScale
@@ -231,25 +236,16 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     const endLeft = startLeft + (aimLeft - startLeft) * interceptFraction;
     const endTop = startTop + (aimTop - startTop) * interceptFraction;
     const travelDistance = Math.abs(projectile.attackerRow - projectile.targetRow) + Math.abs(projectile.attackerCol - projectile.targetCol);
-    const duration = projectile.type === 'torpedo'
-      ? Math.max(900, travelDistance * 380)
-      : projectile.type === 'tomahawk'
-        ? Math.max(980, travelDistance * 340)
-        : projectile.type === 'sm6'
-          ? Math.max(820, travelDistance * 300)
-          : projectile.type === 'agm'
-            ? Math.max(740, travelDistance * 270)
-            : projectile.type === 'railgun'
-              ? Math.max(130, travelDistance * 45)
-              : Math.max(420, travelDistance * 180);
+    const profile = getProjectileProfile(projectile.type);
+    const isBurst = Boolean(profile.burst);
+    const duration = Math.max(profile.speed[0], travelDistance * profile.speed[1]);
     // Railgun: a beat to charge the capacitors, then shots one after another.
+    // Guns and missiles keep their own firing rhythm (a 5-inch gun is slower than a 57 mm).
     const delay = camLead + (projectile.type === 'railgun'
       ? RAILGUN_CHARGE_MS + sequenceIndex * 150
-      : projectile.type === 'bullets'
-      ? sequenceIndex * 75
-      : projectile.type === 'sm6' && cinematic
-        ? sequenceIndex * 130
-        : Math.min(180, sequenceIndex * 70));
+      : SPECIAL_PROJECTILES.has(projectile.type)
+        ? Math.min(180, sequenceIndex * 70)
+        : Math.min(isBurst ? 1600 : 1300, sequenceIndex * profile.cadence));
     const flightDuration = Math.round(duration * (projectile.intercepted ? Math.max(0.55, interceptFraction) : 1));
     longestDuration = Math.max(longestDuration, flightDuration + delay + (projectile.intercepted ? 500 : 0));
 
@@ -257,27 +253,20 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     layer.append(sprite);
     activeAnimations += 1;
 
-    const isMissile = projectile.type === 'tomahawk' || projectile.type === 'sm6' || projectile.type === 'agm';
-    const arcHeight = projectile.type === 'agm'
-      ? Math.min(34, 10 + pathLength * 0.12)
-      : Math.min(76, 18 + pathLength * 0.22);
-    const keyframes = isMissile && !prefersReducedMotion()
-      ? buildMissileArcKeyframes(startLeft, startTop, endLeft, endTop, arcHeight)
-      : [
-        { left: `${startLeft}px`, top: `${startTop}px`, transform: `translate(-50%, -50%) rotate(${angleDegrees}deg)`, offset: 0 },
-        { left: `${endLeft}px`, top: `${endTop}px`, transform: `translate(-50%, -50%) rotate(${angleDegrees}deg)`, offset: 1 },
-      ];
+    const keyframes = prefersReducedMotion()
+      ? buildProfileKeyframes({ path: 'straight' }, startLeft, startTop, endLeft, endTop, angleDegrees)
+      : buildProfileKeyframes(profile, startLeft, startTop, endLeft, endTop, angleDegrees, { tileSize: currentBoardTileSize || 64, sequenceIndex });
     sprite.style.opacity = '0';
     const animation = sprite.animate(keyframes, {
       duration: flightDuration,
       delay,
-      easing: isMissile ? 'cubic-bezier(0.45, 0, 0.7, 1)' : projectile.type === 'torpedo' ? 'cubic-bezier(0.3, 0, 0.6, 1)' : 'linear',
+      easing: profile.easing || 'cubic-bezier(0.45, 0, 0.7, 1)',
       fill: 'both',
     });
     sprite.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay, fill: 'forwards' });
 
     // Recoil on the shooter and a jolt on the target when the shot connects.
-    if (!prefersReducedMotion() && (sequenceIndex === 0 || projectile.type !== 'bullets')) {
+    if (!prefersReducedMotion() && (sequenceIndex === 0 || !isBurst)) {
       const unitDistance = Math.hypot(deltaX, deltaY) || 1;
       const recoilX = (-deltaX / unitDistance) * 4;
       const recoilY = (-deltaY / unitDistance) * 4;
@@ -300,23 +289,33 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     }
 
     // Launch flash at the shooter, impact flash or splash where the shot lands.
-    const launchClass = projectile.type === 'torpedo' ? 'fx-torpedo-launch' : projectile.type === 'bullets' ? 'fx-muzzle-small' : projectile.type === 'railgun' ? 'fx-railgun-muzzle' : 'fx-muzzle';
+    let impactDrawn = false;
     if (projectile.type === 'railgun') {
       if (sequenceIndex === 0) spawnBoardFx('fx-railgun-charge', startCenter.left, startCenter.top, Math.max(0, delay - RAILGUN_CHARGE_MS), angleDegrees, RAILGUN_CHARGE_MS + 200);
       spawnRailgunStreak(startLeft, startTop, endLeft, endTop, delay, flightDuration);
+      spawnBoardFx('fx-railgun-muzzle', startCenter.left, startCenter.top, delay, angleDegrees, 700);
       if (!projectile.missed) spawnBoardFx('fx-railgun-impact', endLeft, endTop, delay + flightDuration - 10, angleDegrees, 900);
-    }
-    if ((sequenceIndex === 0 || projectile.type !== 'bullets') && projectile.type !== 'link') {
-      spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
-    }
-    if (SPECIAL_PROJECTILES.has(projectile.type)) {
+    } else if (SPECIAL_PROJECTILES.has(projectile.type)) {
+      // Torpedo, Tomahawk and Maverick keep their own launch and impact set pieces.
+      spawnBoardFx(projectile.type === 'torpedo' ? 'fx-torpedo-launch' : 'fx-muzzle', startCenter.left, startCenter.top, delay, angleDegrees, 700);
       spawnSpecialWeaponLaunch(projectile, startCenter, angleDegrees, delay);
       if (!projectile.intercepted) spawnSpecialWeaponImpact(projectile, { left: endLeft, top: endTop }, delay + flightDuration - 20);
-      if (projectile.type !== 'sm6') startProjectileTrail(sprite, projectile.type, delay, flightDuration);
+      startProjectileTrail(sprite, projectile.type, delay, flightDuration);
+    } else if (projectile.type !== 'link') {
+      spawnProfileLaunch(projectile.type, projectile, startCenter, angleDegrees, delay);
+      const midFlight = spawnProfileMidFlight(projectile.type, projectile, keyframes, delay, flightDuration);
+      if (midFlight) {
+        startProjectileTrail(sprite, getTrailPuffType(midFlight.trail), midFlight.start, midFlight.length);
+      } else if (profile.trail !== 'none' && !isBurst) {
+        startProjectileTrail(sprite, getTrailPuffType(profile.trail), delay, flightDuration);
+      }
+      if (!projectile.intercepted) {
+        impactDrawn = spawnProfileImpact(projectile.type, projectile, { left: endLeft, top: endTop }, delay + flightDuration - 20);
+      }
     }
     if (projectile.intercepted) {
       // The defending ship fires an interceptor that meets the missile mid-air.
-      const interceptor = createProjectileSprite('sm6', angleDegrees + 180);
+      const interceptor = createProjectileSprite('essm', angleDegrees + 180);
       interceptor.classList.add('projectile-interceptor');
       layer.append(interceptor);
       activeAnimations += 1;
@@ -342,10 +341,10 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     } else if (projectile.type === 'link') {
       // Sensor link: a lock ring on the target instead of an explosion.
       spawnBoardFx('fx-link-lock', endLeft, endTop, delay + flightDuration - 20, angleDegrees, 1400);
-    } else if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
+    } else if (!impactDrawn && (!isBurst || sequenceIndex % 3 === 2 || sequenceCount === 1)) {
       const impactClass = projectile.missed
         ? 'fx-splash'
-        : projectile.type === 'bullets' ? 'fx-impact-small' : 'fx-impact';
+        : isBurst ? 'fx-impact-small' : 'fx-impact';
       spawnBoardFx(impactClass, endLeft, endTop, delay + flightDuration - 20, angleDegrees, 1200);
     }
 
