@@ -374,8 +374,8 @@ function createUnitFromRules(state, owner, type, row, col, hasActed) {
     carryingSealTeamId: undefined,
     torpedoLoaded: Boolean(rule.startsWithTorpedo), // submarines come with one torpedo
     tomahawkLoaded: false,
-    tomahawkCharges: 0,
-    mineLoaded: false,
+    tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
+    mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
     flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
     admiralLoaded: false,
     convoyAttackBonus: false,

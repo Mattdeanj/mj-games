@@ -38,3 +38,12 @@ describe('F-22 Raptor', () => {
     assert.ok(unitRules.f22.supportRangeExempt);
   });
 });
+
+describe('Ships that start loaded', () => {
+  it('destroyers start with a Tomahawk, frigates with a mine, subs with a torpedo', () => {
+    const make = (type: 'destroyer' | 'frigate' | 'submarine') => createUnitFromRules(state, 1, type, 5, 5, false) as Unit;
+    assert.equal(make('destroyer').tomahawkCharges, 1);
+    assert.equal(make('frigate').mineLoaded, true);
+    assert.equal(make('submarine').torpedoLoaded, true);
+  });
+});

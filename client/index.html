@@ -13992,8 +13992,8 @@
           carryingSealTeamId: undefined,
           torpedoLoaded: Boolean(rule.startsWithTorpedo), // submarines come with one torpedo
           tomahawkLoaded: false,
-          tomahawkCharges: 0,
-          mineLoaded: false,
+          tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
+          mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
           flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
           admiralLoaded: false,
           convoyAttackBonus: false,
@@ -34584,17 +34584,19 @@
         }
 
         if (unitType === 'destroyer') {
+          specialRules.push('Comes off the ways with one Tomahawk loaded; reload more at the shipyard.');
           specialRules.push('Can convoy with friendly ships, transport one SEAL Team or one Marine Squad, land one helicopter, support helicopters within range, and absorbs incoming hits first for friendly units on its tile, one at a time, until it sinks; hits it can no longer take go through to the ship it was guarding.');
           specialRules.push('Can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard. See the Special Weapons tab for their full rules.');
         }
 
         if (unitType === 'cruiser') {
           specialRules.push('Radar sees enemy aircraft within 2 squares, stealth aircraft included: your side can target them from range, and they take return fire like any other unit.');
-          specialRules.push('Before an enemy aircraft strikes from within 2 squares, the cruiser fires at it first (50% to hit), up to 2 times per enemy turn. A plane shot down never delivers its strike.');
+          specialRules.push('Before an enemy aircraft strikes from within 2 squares, the cruiser fires at it first (50% to hit), every time, all turn long. A plane shot down never delivers its strike.');
           specialRules.push('Rolls 2 dice against aircraft and 1 against ships, cannot attack submarines, and carries 1 Marine Squad and 1 SEAL Team.');
         }
 
         if (unitType === 'frigate') {
+          specialRules.push('Comes off the ways with one mine loaded; reload more at the shipyard.');
           specialRules.push('Carries 1 Marine Squad and 1 SEAL Team, and can buy one-use torpedoes, Tomahawk missiles, and mines at the shipyard.');
           specialRules.push('Any friendly unit on its tile, including the frigate itself, gets +1 attack range and much more accurate counterattacks while the frigate survives there.');
         }

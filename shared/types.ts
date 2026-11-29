@@ -224,6 +224,8 @@ export interface UnitRule {
   /** Starts with one set of flares loaded (F-22). */
   startsWithFlare?: boolean;
   startsWithTorpedo?: boolean;
+  startsWithTomahawk?: boolean;
+  startsWithMine?: boolean;
   /** Only fires back at aircraft (F-22). */
   counterattackAircraftOnly?: boolean;
   supportRangeExempt?: boolean;

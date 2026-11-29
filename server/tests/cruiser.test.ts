@@ -81,7 +81,7 @@ describe('Air-defense cruiser', () => {
     assert.ok(next.log.some((line) => /^Counterattack: Player 1/.test(line)), 'the bomber took return fire on radar');
   });
 
-  it('fires at most twice per enemy turn', () => {
+  it('fires on every aircraft that strikes, all turn long', () => {
     const units = [
       makeUnit({ id: 'cg', type: 'cruiser', owner: 1, row: 5, col: 5 }),
       makeUnit({ id: 'cv', type: 'carrier', owner: 1, row: 5, col: 6 }),
@@ -96,13 +96,13 @@ describe('Air-defense cruiser', () => {
     state = withRolls([0.9], () => resolveAttack(['p3'], 'cv', state));
     const after = state.log.filter((line) => /^Intercept:/.test(line)).length;
     assert.equal(before, 2);
-    assert.equal(after, 2, 'third plane gets through unchallenged');
-    // A new enemy turn reloads the cruiser.
+    assert.equal(after, 3, 'the third plane is fired on too: no per-turn limit');
+    // And the next turn as well.
     state.turn += 1;
     const p4 = makeUnit({ id: 'p4', type: 'plane', owner: 2, row: 4, col: 5 });
     state.units.push(p4);
     state = withRolls([0.9], () => resolveAttack(['p4'], 'cv', state));
-    assert.equal(state.log.filter((line) => /^Intercept:/.test(line)).length, 3);
+    assert.equal(state.log.filter((line) => /^Intercept:/.test(line)).length, 4);
   });
 
   it('ignores aircraft outside its radar and its own side\'s planes', () => {

@@ -381,7 +381,8 @@
    * the attacker takes a free shot at it (50%), up to 2 shots per enemy turn.
    * A plane shot down never delivers its strike. */
   const CRUISER_RADAR = 2;
-  const CRUISER_INTERCEPTS_PER_TURN = 2;
+  // No limit: an air-defence cruiser fires on every aircraft that strikes in its radar, all turn.
+  const CRUISER_INTERCEPTS_PER_TURN = Infinity;
   const CRUISER_INTERCEPT_HIT = 0.5;
 
   // A silent cruiser has no air-search radar: no radar coverage and no intercepts.
