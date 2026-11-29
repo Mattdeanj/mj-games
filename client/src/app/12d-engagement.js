@@ -193,66 +193,160 @@ function positionDiceTray() {
 /* ---------- Danger preview on move tiles ----------
  * Each tile you could move to shows how many visible enemies could hit you
  * there next turn. Pressing (or hovering) a tile lights up those enemies.
+ *
+ * Stealthy units (F-22, F-35, B-2, SWCC) and submerged submarines follow the
+ * real targeting rules: only enemies that can get next to them count, unless an
+ * enemy drone could fly in range at the start of their turn and strip the
+ * stealth (or, for stealth aircraft, an enemy cruiser could bring its radar in
+ * range). A convoy shows the number for its most exposed member.
  */
-let dangerCache = { state: null, viewerKey: '', zones: [] };
+let dangerCache = { state: null, byKey: new Map() };
+
+/** Tiles an enemy unit could move to on its next turn (its current one if it can't move). */
+const nextTurnReachCache = new WeakMap();
+function getNextTurnReach(unit, state) {
+  let byUnit = nextTurnReachCache.get(state);
+  if (!byUnit) {
+    byUnit = new Map();
+    nextTurnReachCache.set(state, byUnit);
+  }
+  if (!byUnit.has(unit.id)) byUnit.set(unit.id, computeNextTurnReach(unit, state));
+  return byUnit.get(unit.id);
+}
+function computeNextTurnReach(unit, state) {
+  const fresh = { ...unit, hasActed: false, movedThisTurn: false, attackedThisTurn: false, aircraftActionsUsed: 0, aircraftActionStage: null };
+  delete fresh.remainingMove;
+  try {
+    const moves = findReachableTiles(fresh, state).validMoves;
+    if (moves.length > 0) return moves;
+  } catch (error) {
+    // Fall back to where it is.
+  }
+  return [[unit.row, unit.col]];
+}
 
 function getEnemyThreatZones(state, mover = null) {
   const viewers = getVisibilityPerspectivePlayers(state);
   // Your own radar changes how far enemy guns reach you, so the mover is part of the key.
   const viewerKey = `${viewers.join(',')}|${mover?.id || ''}|${NavalExtras.hasShipRadar(mover) ? NavalExtras.isRadarOn(mover) : '-'}`;
-  if (dangerCache.state === state && dangerCache.viewerKey === viewerKey) return dangerCache.zones;
-  const zones = state.units
-    .filter((unit) => isEnemyOfViewer(state, unit) && isUnitVisibleToPlayers(state, unit, viewers) && canUnitThreaten(unit, state))
-    .map((unit) => ({ unit, threat: getUnitThreatZone(unit, state, mover).threat }));
-  dangerCache = { state, viewerKey, zones };
-  return zones;
+  if (dangerCache.state !== state) dangerCache = { state, byKey: new Map() };
+  const cached = dangerCache.byKey.get(viewerKey);
+  if (cached) return cached;
+  const visibleEnemies = state.units.filter((unit) => isEnemyOfViewer(state, unit) && isUnitVisibleToPlayers(state, unit, viewers));
+  const zones = visibleEnemies
+    .filter((unit) => canUnitThreaten(unit, state))
+    .map((unit) => {
+      // Same as the threat zone you see when tapping an enemy: where it can move,
+      // plus its gun range from there (radar assumed on: it can always switch once).
+      const reach = new Set();
+      const threat = new Set();
+      const shooter = NavalExtras.hasShipRadar(unit) ? { ...unit, radarOn: true } : unit;
+      const range = getMaxAttackRange(shooter, state, mover);
+      getNextTurnReach(unit, state).forEach(([row, col]) => {
+        reach.add(getTileKey(row, col));
+        addRangeDiamond(threat, state, row, col, range);
+      });
+      return { unit, reach, threat };
+    });
+  // Drones (and cruiser radar, against aircraft) that could strip stealth next turn.
+  const strippers = visibleEnemies
+    .filter((unit) => !unit.dockedOnCarrierId && !unit.transportedByUnitId && unit.hp > 0 &&
+      (unit.type === 'drone' || unit.type === 'cruiser'))
+    .map((unit) => {
+      const isDrone = unit.type === 'drone';
+      const radius = isDrone ? getUnitRevealRadius(unit) : NavalExtras.CRUISER_RADAR;
+      const cover = new Set();
+      getNextTurnReach(unit, state).forEach(([row, col]) => addRangeDiamond(cover, state, row, col, radius));
+      return { unit, isDrone, cover };
+    });
+  const entry = { zones, strippers };
+  dangerCache.byKey.set(viewerKey, entry);
+  return entry;
+}
+
+function isHiddenFromRange(unit) {
+  return Boolean(getUnitRule(unit)?.stealthAdjacentOnly) || (unit.type === 'submarine' && unit.submerged);
 }
 
 function getThreatsAgainst(state, mover, row, col) {
   const key = getTileKey(row, col);
   const moved = { ...mover, row, col };
-  return getEnemyThreatZones(state, mover)
-    .filter(({ unit, threat }) => {
-      if (!threat.has(key)) return false;
-      try {
-        return getUnitAttackDice(unit, moved, state) > 0;
-      } catch (error) {
-        return true;
-      }
-    })
-    .map(({ unit }) => unit);
+  const { zones, strippers } = getEnemyThreatZones(state, mover);
+  const canHurt = (unit) => {
+    try {
+      return getUnitAttackDice(unit, moved, state) > 0;
+    } catch (error) {
+      return true;
+    }
+  };
+  if (!isHiddenFromRange(mover)) {
+    return zones.filter(({ unit, threat }) => threat.has(key) && canHurt(unit)).map(({ unit }) => unit);
+  }
+  // Stealth or submerged: does an enemy drone (or cruiser radar, for aircraft) reach this square next turn?
+  const submerged = mover.type === 'submarine' && mover.submerged;
+  const droneStrip = strippers.some(({ isDrone, cover }) => isDrone && cover.has(key));
+  const radarStrip = !submerged && mover.isAircraft && strippers.some(({ isDrone, cover }) => !isDrone && cover.has(key));
+  const stripped = droneStrip || radarStrip;
+  return zones.filter(({ unit, reach, threat }) => {
+    if (!threat.has(key) || !canHurt(unit)) return false;
+    const rule = getUnitRule(unit);
+    if (submerged) {
+      // Submerged: needs a drone over it, and an enemy that hunts subs right next to it.
+      if (!droneStrip || rule?.canAttackSub === false) return false;
+    } else if (stripped) {
+      return true;
+    } else if (rule?.canAttackSub === false) {
+      return false; // can't engage stealth at all without help
+    }
+    // It must be able to end its move next to you.
+    for (const tileKey of reach) {
+      const [r, c] = tileKey.split(',').map(Number);
+      if (Math.abs(r - row) + Math.abs(c - col) <= 1) return true;
+    }
+    return false;
+  }).map(({ unit }) => unit);
+}
+
+/** For a convoy, the member that would be hit by the most enemies on that square. */
+function getMostExposedThreats(state, movers, row, col) {
+  let worst = [];
+  movers.forEach((member) => {
+    const threats = getThreatsAgainst(state, member, row, col);
+    if (threats.length > worst.length) worst = threats;
+  });
+  return worst;
+}
+
+function getDangerMovers(state) {
+  const convoy = getSelectedConvoyUnits(state);
+  if (convoy?.length) return convoy;
+  const mover = getSelectedUnit(state);
+  return mover ? [mover] : [];
 }
 
 function applyDangerPreview(state) {
   if (!boardGrid) return;
   boardGrid.querySelectorAll('.danger-badge').forEach((badge) => badge.remove());
   boardGrid.querySelectorAll('.move-danger').forEach((tile) => tile.classList.remove('move-danger', 'danger-1', 'danger-2', 'danger-3'));
-  const mover = getSelectedUnit(state);
-  if (!mover || !canInteract(state)) return;
+  const movers = getDangerMovers(state);
+  if (!movers.length || !canInteract(state)) return;
   // World map: aircraft range over dozens of squares; badges there are noise.
-  if (mover.isAircraft && WorldMap.isWorldState(state)) return;
+  if (movers.some((mover) => mover.isAircraft) && WorldMap.isWorldState(state)) return;
   const moveTiles = boardGrid.querySelectorAll('.tile.move-target[data-tile-row]');
   if (!moveTiles.length) return;
-  // World map: one badge per territory (on its anchor square), not one per square.
-  const territoryBadged = new Set();
   moveTiles.forEach((tile) => {
     const row = Number(tile.dataset.tileRow);
     const col = Number(tile.dataset.tileCol);
     if (WorldMap.getTerritoryAt(state, row, col)) return; // world-map land: no per-square danger badges
-    const count = getThreatsAgainst(state, mover, row, col).length;
+    const count = getMostExposedThreats(state, movers, row, col).length;
     if (!count) return;
     tile.classList.add('move-danger', `danger-${Math.min(3, count)}`);
-    const territoryId = WorldMap.getTerritoryAt(state, row, col);
-    if (territoryId) {
-      const island = state.islands.find((candidate) => candidate.territoryId === territoryId);
-      const isAnchor = island && island.row === row && island.col === col;
-      if (!isAnchor || territoryBadged.has(territoryId)) return;
-      territoryBadged.add(territoryId);
-    }
     const badge = document.createElement('span');
     badge.className = 'danger-badge';
     badge.textContent = count;
-    badge.title = `${count} enemy unit${count === 1 ? '' : 's'} could hit you here next turn`;
+    badge.title = movers.length > 1
+      ? `${count} enemy unit${count === 1 ? '' : 's'} could hit your most exposed ship here next turn`
+      : `${count} enemy unit${count === 1 ? '' : 's'} could hit you here next turn`;
     tile.append(badge);
   });
 }
@@ -260,9 +354,9 @@ function applyDangerPreview(state) {
 function highlightThreatSources(row, col) {
   clearThreatSources();
   const state = currentGameState;
-  const mover = state && getSelectedUnit(state);
-  if (!mover) return;
-  getThreatsAgainst(state, mover, row, col).forEach((unit) => {
+  const movers = state ? getDangerMovers(state) : [];
+  if (!movers.length) return;
+  getMostExposedThreats(state, movers, row, col).forEach((unit) => {
     boardGrid?.querySelectorAll(`[data-unit-id="${CSS.escape(unit.id)}"]`).forEach((element) => element.classList.add('threat-source'));
   });
 }

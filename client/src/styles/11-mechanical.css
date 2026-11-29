@@ -487,3 +487,9 @@ html body .stack-picker-list .picker-unit-button .unit-icon {
   border-radius: 6px;
 }
 html body[data-screen="game"] .actions-grid #next-ready-button { font-size: 0.72rem; }
+
+/* Enemies one of your units can still attack this turn: a red outline, no fill. */
+html body .tile.enemy-in-range:not(.attack-target) {
+  border-color: #ff6b5b !important;
+  box-shadow: inset 0 0 0 2px rgba(255, 107, 91, 0.85), 0 0 8px rgba(255, 90, 74, 0.45);
+}

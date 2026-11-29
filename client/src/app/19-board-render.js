@@ -1,3 +1,34 @@
+/*
+ * Enemies in range: during your action phase, every enemy that at least one of
+ * your units could still attack (guns, torpedo, Tomahawk or a special weapon)
+ * gets a red outline, without selecting anything. When those units have used
+ * their attacks, the outline goes away, so you can see at a glance whether any
+ * attacks are left this turn.
+ */
+const enemiesInRangeCache = new WeakMap();
+function getEnemiesInRangeTileKeys(state) {
+  const keys = new Set();
+  if (!state || state.phase !== 'action' || state.winner || !canInteract(state) || WorldMap.isWorldState(state)) return keys;
+  if (enemiesInRangeCache.has(state)) return enemiesInRangeCache.get(state);
+  const add = (target) => {
+    if (target && !isOwnUnit(target) && !areOwnersAllied(state, target.owner, state.activePlayer)) keys.add(getTileKey(target.row, target.col));
+  };
+  state.units.forEach((unit) => {
+    if (unit.owner !== state.activePlayer || !isOwnUnit(unit) || unit.hp <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return;
+    try {
+      if (canUnitInitiateManualAttack(unit)) getAttackableTargets(unit, state).forEach(add);
+      if (canUnitUseTorpedo(unit)) getTorpedoTargetsForUnit(unit, state).forEach(add);
+      if (canUnitUseTomahawk(unit)) getTomahawkTargetsForUnit(unit, state).forEach(add);
+      const weapon = NavalExtras.getSpecialWeapon(unit);
+      if (weapon && !weapon.link) NavalExtras.getSpecialTargets(state, unit, getSpecialWeaponContext(state)).forEach(add);
+    } catch (error) {
+      // A rule edge case shouldn't stop the board drawing.
+    }
+  });
+  enemiesInRangeCache.set(state, keys);
+  return keys;
+}
+
 /** "Silent · out of range" / "Lit · in range" tag on enemy ships whose radar changes your reach. */
 function appendRadarReachTag(button, unit, state) {
   if (!state || isOwnUnit(unit)) return;
@@ -93,6 +124,7 @@ function renderBoard(state) {
   const gridSize = state.grid.length;
   const isWorldMap = isWorldMapState(state);
   const selectionModel = getSelectionModel(state);
+  const enemiesInRangeKeys = getEnemiesInRangeTileKeys(state);
   const viewerPlayers = getVisibilityPerspectivePlayers(state);
   const fogRevealedTileKeys = getFogRevealTileKeysForPlayers(state, viewerPlayers);
   const capturableIslandKeys = new Set(
@@ -271,6 +303,9 @@ function renderBoard(state) {
       }
       if (isAttackTarget || isSpecialTileTarget) {
         tile.classList.add('attack-target');
+      }
+      if (enemiesInRangeKeys.has(tileKey)) {
+        tile.classList.add('enemy-in-range');
       }
       if (isSpecialTileTarget && (isPlacingReinforcements(state) || pendingBuildPlacementUnitType === 'marine')) {
         tile.classList.add('reinforce-target');
