@@ -43,7 +43,6 @@ function formatUnitRange(unitType, rule) {
 
 function formatUnitAttack(unitType, rule) {
   if (unitType === 'amphibious') {
-    specialRules.push('Comes from the shipyard with an MH-60R Seahawk and three Marine squads aboard.');
     const waterAttack = rule.waterAttackDice ?? 0;
     const landAttack = rule.landAttackDice ?? 0;
     return `W${waterAttack} / L${landAttack}`;
@@ -124,6 +123,7 @@ function getUnitSpecialRuleText(unitType, rule) {
   }
 
   if (unitType === 'amphibious') {
+    specialRules.push('Comes from the shipyard with an MH-60R Seahawk and three Marine squads aboard.');
     specialRules.push('Captures islands, hits land harder than water, and carries up to 2 helicopters, 1 SEAL Team, and 3 Marine Squads.');
   }
 
