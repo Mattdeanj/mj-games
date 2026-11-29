@@ -11072,6 +11072,81 @@
       .combat-preview .cp-stats .cp-return.bad b,
       .combat-preview .cp-stats .cp-return.bad small { color: #ff8a7e; }
       .combat-preview .cp-risk-sunk { color: #ff8a7e; font-weight: 700; }
+
+      /* ================= Readability sweep: premium panels on the dark theme =================
+         These cards were built for the old cream theme (white cards, navy text). The
+         mechanical theme turned the text light, so every white surface goes dark. */
+      :root { --brass-soft: #d9b46a; }
+      html body .pm-unit-card,
+      html body .pm-rule-card,
+      html body .pm-chart-empty,
+      html body .pm-end-highlights div,
+      html body .pm-stat-grid div,
+      html body .pm-recent li,
+      html body .pm-medal,
+      html body .pm-prefs,
+      html body .pm-cosmetic {
+        background: linear-gradient(180deg, #1f2b27 0%, #18221f 100%);
+        border-color: rgba(243, 181, 74, 0.22);
+        color: #e8efe9;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35);
+      }
+      html body .pm-medal.earned {
+        background: linear-gradient(170deg, #3b2f14 0%, #1f2b27 100%);
+        border-color: rgba(243, 181, 74, 0.6);
+      }
+      html body .pm-unit-card p,
+      html body .pm-rule-card p { color: rgba(232, 239, 233, 0.86); }
+      html body .pm-unit-card header small,
+      html body .pm-unit-card dt,
+      html body .pm-stat-grid small,
+      html body .pm-recent em,
+      html body .pm-medal small,
+      html body .pm-end-highlights em,
+      html body .pm-chart-empty,
+      html body .pm-end-table th,
+      html body .pm-end-xp span,
+      html body .pm-xp small,
+      html body .pm-profile-body h3,
+      html body .pm-end-card h3 { color: #b7c4bb; }
+      html body .pm-medal em,
+      html body .pm-end-highlights small { color: #f3b54a; }
+      html body .pm-bar { background: rgba(255, 255, 255, 0.1); }
+
+      /* End-of-game report */
+      html body .pm-end-table { background: #18221f; color: #e8efe9; border: 1px solid rgba(243, 181, 74, 0.22); }
+      html body .pm-end-table th,
+      html body .pm-end-table td { border-bottom-color: rgba(255, 255, 255, 0.08); }
+      html body .pm-end-table td { color: #e8efe9; }
+      html body .pm-end-medals span { background: #3b2f14; border-color: rgba(243, 181, 74, 0.6); color: #ffe6b0; }
+      html body .pm-end-xp strong { color: #f3b54a; }
+      html body .pm-end-highlights strong { color: #ffffff; }
+
+      /* Battle log entries */
+      html body .log-list .pm-log-entry { background: rgba(24, 34, 31, 0.92); color: #e8efe9; }
+      html body .log-list .pm-log-battle { background: rgba(70, 30, 26, 0.85); }
+      html body .log-list .pm-log-capture { background: rgba(66, 52, 18, 0.88); }
+      html body .log-list .pm-log-build { background: rgba(26, 58, 40, 0.85); }
+      html body .pm-log-go { color: #f3b54a; }
+
+      /* Mode tags ("Classic") */
+      html body .pm-mode-tag { background: rgba(243, 181, 74, 0.16); color: #f3c36a; }
+
+      /* Disabled keys stay legible: dimmed, not faded out. */
+      html body button:disabled { opacity: 0.62; }
+      /* "small" is muted cream by default; on the orange selected weapon key it needs dark ink. */
+      html body .cp-weapon-opt.on small { color: #1b1208; background: rgba(0, 0, 0, 0.16); }
+      html body .section-label { color: #e0b467; }
+      html body .pm-cosmetic.chosen { background: linear-gradient(170deg, #3b2f14 0%, #1f2b27 100%); border-color: rgba(243, 181, 74, 0.75); }
+      html body .pm-cosmetic.chosen small { color: #f3b54a; }
+      /* Command console sub-labels ("no target in reach", "guns +1 · seen +1"). */
+      html body .cmd-console .cmd-tile:not(.on) .cmd-text small { color: rgba(217, 228, 220, 0.8); }
+      html body .cmd-console .cmd-seg:not(.on) small { color: rgba(217, 228, 220, 0.78); }
+      html body .actions-grid .cmd-console button.cmd-seg:disabled { opacity: 0.6; }
+      html body .actions-grid .cmd-console button.cmd-tile:disabled { opacity: 0.66; filter: saturate(0.35); }
+      /* Seat colour dots: a light ring so the Black fleet's dot shows on a dark card. */
+      html body .pm-chart-legend i,
+      html body .pm-end-table i { border-color: rgba(255, 255, 255, 0.7); }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
