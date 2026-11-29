@@ -26281,6 +26281,20 @@
           nextState.units.push(createdUnit);
           createdUnits.push(createdUnit);
         }
+        // New flat-tops come with their air wing and troops aboard: a carrier with three
+        // Super Hornets, an assault ship with a Seahawk and three Marine squads.
+        const loadout = unitType === 'carrier' ? [['plane', 'dock'], ['plane', 'dock'], ['plane', 'dock']]
+          : unitType === 'amphibious' ? [['helicopter', 'dock'], ['marine', 'carry'], ['marine', 'carry'], ['marine', 'carry']]
+            : [];
+        const loadoutHost = createdUnits[0];
+        if (loadoutHost) {
+          loadout.forEach(([type, how]) => {
+            const passenger = createUnitFromRules(nextState, currentGameState.activePlayer, type, loadoutHost.row, loadoutHost.col, true);
+            if (how === 'dock') passenger.dockedOnCarrierId = loadoutHost.id;
+            else passenger.transportedByUnitId = loadoutHost.id;
+            nextState.units.push(passenger);
+          });
+        }
         nextState.log.push(
           unitType === 'marine_raider'
             ? `Player ${currentGameState.activePlayer} deployed Marine Raiders at (${dropRow}, ${dropCol}).`
@@ -34531,6 +34545,7 @@
 
       function formatUnitAttack(unitType, rule) {
         if (unitType === 'amphibious') {
+          specialRules.push('Comes from the shipyard with an MH-60R Seahawk and three Marine squads aboard.');
           const waterAttack = rule.waterAttackDice ?? 0;
           const landAttack = rule.landAttackDice ?? 0;
           return `W${waterAttack} / L${landAttack}`;
@@ -34564,6 +34579,7 @@
         const specialRules = [];
 
         if (unitType === 'carrier') {
+          specialRules.push('Comes from the shipyard with three F/A-18 Super Hornets aboard.');
           specialRules.push(`Carries up to ${rule.aircraftCapacity ?? 0} F-18s, F-35s, or helicopters, plus 1 Marine Squad or 1 SEAL Team.`);
           specialRules.push('Can take an Admiral at the shipyard for stronger flagship support. See the Special Weapons tab for the full flagship rules.');
         }

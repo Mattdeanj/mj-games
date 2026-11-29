@@ -2969,6 +2969,21 @@ export function attachRoomManager(io: SocketIOServer): void {
         nextState.units.push(createdUnit);
         createdUnits.push(createdUnit);
       }
+      // New flat-tops come with their air wing and troops aboard: a carrier with three
+      // Super Hornets, an assault ship with a Seahawk and three Marine squads.
+      const loadout: Array<[UnitType, 'dock' | 'carry']> =
+        unitType === 'carrier' ? [['plane', 'dock'], ['plane', 'dock'], ['plane', 'dock']]
+          : unitType === 'amphibious' ? [['helicopter', 'dock'], ['marine', 'carry'], ['marine', 'carry'], ['marine', 'carry']]
+            : [];
+      const host = createdUnits[0];
+      if (host) {
+        loadout.forEach(([type, how]) => {
+          const passenger = createUnitFromRules(nextState, player, type, host.row, host.col, true);
+          if (how === 'dock') passenger.dockedOnCarrierId = host.id;
+          else passenger.transportedByUnitId = host.id;
+          nextState.units.push(passenger);
+        });
+      }
       nextState.log.push(
         unitType === 'marine_raider'
           ? `${getPlayerLabel(player)} deployed Marine Raiders at (${payload.atRow}, ${payload.atCol}).`

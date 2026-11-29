@@ -43,6 +43,7 @@ function formatUnitRange(unitType, rule) {
 
 function formatUnitAttack(unitType, rule) {
   if (unitType === 'amphibious') {
+    specialRules.push('Comes from the shipyard with an MH-60R Seahawk and three Marine squads aboard.');
     const waterAttack = rule.waterAttackDice ?? 0;
     const landAttack = rule.landAttackDice ?? 0;
     return `W${waterAttack} / L${landAttack}`;
@@ -76,6 +77,7 @@ function getUnitSpecialRuleText(unitType, rule) {
   const specialRules = [];
 
   if (unitType === 'carrier') {
+    specialRules.push('Comes from the shipyard with three F/A-18 Super Hornets aboard.');
     specialRules.push(`Carries up to ${rule.aircraftCapacity ?? 0} F-18s, F-35s, or helicopters, plus 1 Marine Squad or 1 SEAL Team.`);
     specialRules.push('Can take an Admiral at the shipyard for stronger flagship support. See the Special Weapons tab for the full flagship rules.');
   }

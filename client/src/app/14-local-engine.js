@@ -1403,6 +1403,20 @@ function applyLocalBuildUnit(unitType, dropRow = null, dropCol = null) {
     nextState.units.push(createdUnit);
     createdUnits.push(createdUnit);
   }
+  // New flat-tops come with their air wing and troops aboard: a carrier with three
+  // Super Hornets, an assault ship with a Seahawk and three Marine squads.
+  const loadout = unitType === 'carrier' ? [['plane', 'dock'], ['plane', 'dock'], ['plane', 'dock']]
+    : unitType === 'amphibious' ? [['helicopter', 'dock'], ['marine', 'carry'], ['marine', 'carry'], ['marine', 'carry']]
+      : [];
+  const loadoutHost = createdUnits[0];
+  if (loadoutHost) {
+    loadout.forEach(([type, how]) => {
+      const passenger = createUnitFromRules(nextState, currentGameState.activePlayer, type, loadoutHost.row, loadoutHost.col, true);
+      if (how === 'dock') passenger.dockedOnCarrierId = loadoutHost.id;
+      else passenger.transportedByUnitId = loadoutHost.id;
+      nextState.units.push(passenger);
+    });
+  }
   nextState.log.push(
     unitType === 'marine_raider'
       ? `Player ${currentGameState.activePlayer} deployed Marine Raiders at (${dropRow}, ${dropCol}).`
