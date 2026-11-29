@@ -248,6 +248,20 @@ function getEnemyThreatZones(state, mover = null) {
       });
       return { unit, reach, threat };
     });
+  // Aircraft parked on a visible carrier / assault ship, and troops riding a ship,
+  // can launch (or fire from the deck) next turn: count them too.
+  visibleEnemies
+    .filter((host) => !host.dockedOnCarrierId && !host.transportedByUnitId && host.hp > 0)
+    .forEach((host) => {
+      const aboard = state.units.filter((unit) => unit.hp > 0 && unit.id !== host.id &&
+        (unit.dockedOnCarrierId === host.id || unit.transportedByUnitId === host.id));
+      if (!aboard.length) return;
+      const hostReach = getNextTurnReach(host, state);
+      aboard.forEach((unit) => {
+        const zone = getEmbarkedThreat(unit, host, state, mover, hostReach);
+        if (zone.threat.size > 0) zones.push(zone);
+      });
+    });
   // Drones (and cruiser radar, against aircraft) that could strip stealth next turn.
   const strippers = visibleEnemies
     .filter((unit) => !unit.dockedOnCarrierId && !unit.transportedByUnitId && unit.hp > 0 &&

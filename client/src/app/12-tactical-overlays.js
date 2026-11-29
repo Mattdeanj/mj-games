@@ -91,6 +91,8 @@ function getUnitThreatZone(unit, state, against = null) {
   const reach = new Set();
   const threat = new Set();
   if (!canUnitThreaten(unit, state)) {
+    // A carrier or assault ship with nothing of its own still brings its air wing / troops.
+    getEmbarkedThreatZones(unit, state, against).forEach((zone) => mergeZone(reach, threat, zone));
     return { reach, threat };
   }
   const fresh = {
@@ -115,7 +117,66 @@ function getUnitThreatZone(unit, state, against = null) {
     reach.add(getTileKey(row, col));
     addRangeDiamond(threat, state, row, col, range);
   });
+  // Tapping a carrier shows what its aircraft (and any troops aboard) could hit too.
+  getEmbarkedThreatZones(unit, state, against).forEach((zone) => mergeZone(reach, threat, zone));
   return { reach, threat };
+}
+
+function mergeZone(reach, threat, zone) {
+  zone.reach.forEach((key) => reach.add(key));
+  zone.threat.forEach((key) => threat.add(key));
+}
+
+/** Tiles a unit could move to on its next turn (its own tile if it can't move). */
+function getFreshReachTiles(unit, state) {
+  const fresh = { ...unit, hasActed: false, movedThisTurn: false, attackedThisTurn: false, aircraftActionsUsed: 0, aircraftActionStage: null };
+  delete fresh.remainingMove;
+  try {
+    const moves = findReachableTiles(fresh, state).validMoves;
+    if (moves.length > 0) return moves;
+  } catch (error) {
+    // Fall back to where it is.
+  }
+  return [[unit.row, unit.col]];
+}
+
+/** F/A-18s must stay within 4 of a carrier or shipyard, so a launch can't take one further. */
+const CARRIER_SUPPORT_RADIUS = 4;
+
+/**
+ * Aircraft parked on a carrier / assault ship, and troops riding a ship, threaten
+ * too: next turn the host can move, the aircraft launch (that spends one of their
+ * two actions) and fly their full move, then strike; troops fire from the ship.
+ * `hostReach` lets callers reuse the host's reach.
+ */
+function getEmbarkedThreat(unit, host, state, against = null, hostReach = null) {
+  const reach = new Set();
+  const threat = new Set();
+  const launched = { ...unit, row: host.row, col: host.col, dockedOnCarrierId: undefined, transportedByUnitId: undefined };
+  if (!canUnitThreaten(launched, state)) return { unit: launched, reach, threat };
+  const hostTiles = hostReach || getFreshReachTiles(host, state);
+  const range = getMaxAttackRange(launched, state, against);
+  if (unit.isAircraft) {
+    const move = getUnitRule(unit)?.move || 0;
+    const radius = unit.type === 'plane' ? Math.min(move, CARRIER_SUPPORT_RADIUS) : move;
+    hostTiles.forEach(([row, col]) => addRangeDiamond(reach, state, row, col, radius));
+  } else {
+    hostTiles.forEach(([row, col]) => reach.add(getTileKey(row, col)));
+  }
+  reach.forEach((key) => {
+    const [row, col] = key.split(',').map(Number);
+    addRangeDiamond(threat, state, row, col, range);
+  });
+  return { unit: launched, reach, threat };
+}
+
+function getEmbarkedThreatZones(host, state, against = null) {
+  if (!host || !state?.units) return [];
+  const aboard = state.units.filter((unit) => unit.hp > 0 && unit.id !== host.id &&
+    (unit.dockedOnCarrierId === host.id || unit.transportedByUnitId === host.id));
+  if (!aboard.length) return [];
+  const hostReach = getFreshReachTiles(host, state);
+  return aboard.map((unit) => getEmbarkedThreat(unit, host, state, against, hostReach)).filter((zone) => zone.threat.size > 0);
 }
 
 function getBoardTileLookup() {
