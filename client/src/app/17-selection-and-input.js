@@ -83,6 +83,11 @@ function getSelectionModel(state) {
         attackableTargetIds.add(target.id);
         attackableTileKeys.add(getTileKey(target.row, target.col));
       });
+    } else if (pendingSpecialWeaponAction.type === 'fire_special') {
+      NavalExtras.getSpecialTargets(state, selectedUnit, getSpecialWeaponContext(state)).forEach((target) => {
+        attackableTargetIds.add(target.id);
+        attackableTileKeys.add(getTileKey(target.row, target.col));
+      });
     } else if (pendingSpecialWeaponAction.type === 'place_mine') {
       getMinePlacementTilesForUnit(selectedUnit, state).forEach((target) => {
         specialActionTileKeys.add(getTileKey(target.row, target.col));
@@ -512,6 +517,16 @@ function handleUnitClick(unit, options = {}) {
       return;
     }
     fireVolley(unit);
+    return;
+  }
+
+  // An armed special weapon fires straight at the tapped target, after the lock-on.
+  if (selectedUnit && pendingSpecialWeaponAction?.type === 'fire_special' && pendingSpecialWeaponAction.actorId === selectedUnit.id) {
+    if (selectionModel.attackableTargetIds.has(unit.id)) {
+      runFireControl(unit, () => applyLocalFireSpecial(selectedUnit.id, unit.id));
+    } else {
+      showToast(`${NavalExtras.getSpecialWeapon(selectedUnit)?.label || 'That weapon'} can't reach that target.`);
+    }
     return;
   }
 
@@ -1064,6 +1079,41 @@ function renderBuildButtons(state) {
       buyTorpedo(unit.id);
     });
     structureButtons.push(torpedoButton);
+  });
+
+  // Special-weapon reloads: cruisers, F-22s, F-35s and B-2s at the shipyard.
+  (shipyard ? state.units.filter((unit) => {
+    const weapon = NavalExtras.getSpecialWeapon(unit);
+    return weapon && unit.owner === localPlayerNumber && unit.row === shipyard.row && unit.col === shipyard.col &&
+      (unit.specialCharges || 0) < weapon.charges;
+  }) : []).forEach((unit) => {
+    const weapon = NavalExtras.getSpecialWeapon(unit);
+    const reloadButton = document.createElement('button');
+    reloadButton.type = 'button';
+    reloadButton.disabled = !interactionEnabled || !inBuildPhase || bank < weapon.reloadCost;
+    reloadButton.dataset.sortCost = String(weapon.reloadCost);
+    reloadButton.dataset.sortLabel = `Reload ${weapon.label}`;
+    reloadButton.style.display = 'flex';
+    reloadButton.style.alignItems = 'center';
+    reloadButton.style.gap = '10px';
+    reloadButton.style.textAlign = 'left';
+    const icon = createUnitIcon({ type: unit.type, owner: localPlayerNumber || 1, size: 'small', alt: UNIT_LABELS[unit.type] || unit.type });
+    const textWrap = document.createElement('div');
+    textWrap.style.display = 'flex';
+    textWrap.style.flexDirection = 'column';
+    textWrap.style.gap = '2px';
+    const primaryText = document.createElement('span');
+    primaryText.style.fontWeight = '700';
+    primaryText.style.fontSize = '0.8rem';
+    primaryText.textContent = `Reload ${weapon.label} on ${UNIT_LABELS[unit.type] || unit.type}`;
+    const secondaryText = document.createElement('span');
+    secondaryText.style.fontSize = '0.7rem';
+    secondaryText.style.opacity = '0.9';
+    secondaryText.textContent = `Cost: ${weapon.reloadCost} • ${weapon.summary}`;
+    textWrap.append(primaryText, secondaryText);
+    reloadButton.append(icon, textWrap);
+    reloadButton.addEventListener('click', () => applyLocalBuySpecial(unit.id));
+    structureButtons.push(reloadButton);
   });
 
   const tomahawkEligibleUnits = shipyard

@@ -376,6 +376,7 @@ function createUnitFromRules(state, owner, type, row, col, hasActed) {
     tomahawkLoaded: false,
     tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
     mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
+    specialCharges: NavalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link
     flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
     admiralLoaded: false,
     convoyAttackBonus: false,

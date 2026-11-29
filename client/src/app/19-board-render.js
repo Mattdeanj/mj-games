@@ -562,6 +562,7 @@ function renderBoard(state) {
         unitButton.type = 'button';
         unitButton.className = `unit-chip ${getTeamClass(unit.owner)}`;
         if (NavalExtras.hasShipRadar(unit) && !NavalExtras.isRadarOn(unit)) unitButton.classList.add('radar-silent');
+        if (NavalExtras.isSensorLinked(state, unit)) unitButton.classList.add('sensor-linked');
         appendRadarReachTag(unitButton, unit, state);
         unitButton.dataset.unitId = unit.id;
         if (unitsInTransit.has(unit.id)) {

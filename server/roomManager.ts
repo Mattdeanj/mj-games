@@ -29,6 +29,7 @@ import {
   placeMine,
   repairCarrierAtShipyard,
   resolveAttack,
+  fireSpecialWeapon,
   resolveAutoAttack,
   createHarborTownSailboats,
   spawnGauntletWave,
@@ -1018,6 +1019,7 @@ function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
     mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
+    specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link
     flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
   };
 }
@@ -3358,6 +3360,63 @@ export function attachRoomManager(io: SocketIOServer): void {
       nextState.log.push(`${getPlayerLabel(player)} loaded a torpedo onto ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
       clearUndoMoveState(room);
 
+      persistRoomState(roomId, nextState);
+      room.state = nextState;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('fire_special', (payload: { actorId?: string; targetId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+      const { roomId, room, player } = loaded;
+      if (room.state.activePlayer !== player || room.state.phase !== 'action') {
+        emitGameError(socket, 'Special weapons fire during your action phase.');
+        return;
+      }
+      if (!payload.actorId || !payload.targetId) {
+        emitGameError(socket, 'Special weapon target is invalid.');
+        return;
+      }
+      const result = fireSpecialWeapon(room.state, player, payload.actorId, payload.targetId);
+      if (result.error) {
+        emitGameError(socket, result.error);
+        return;
+      }
+      clearUndoMoveState(room);
+      persistRoomState(roomId, result.state);
+      room.state = result.state;
+      broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+    });
+
+    socket.on('buy_special', (payload: { unitId?: string }) => {
+      const loaded = loadRoomForAction(socket);
+      if (!loaded) {
+        return;
+      }
+      const { roomId, room, player } = loaded;
+      const shipyard = getBuildAnchorForPlayer(player, room.state);
+      if (room.state.activePlayer !== player || room.state.phase !== 'build' || !shipyard || !payload.unitId) {
+        emitGameError(socket, 'Special weapons reload at your shipyard during the build phase.');
+        return;
+      }
+      const unit = room.state.units.find((candidate) => candidate.id === payload.unitId);
+      const weapon = navalExtras.getSpecialWeapon(unit);
+      if (!unit || !weapon || unit.owner !== player || unit.row !== shipyard.row || unit.col !== shipyard.col || (unit.specialCharges || 0) >= weapon.charges) {
+        emitGameError(socket, 'Nothing at your shipyard needs that reload.');
+        return;
+      }
+      if (room.state.players[player]!.bank < weapon.reloadCost) {
+        emitGameError(socket, 'Not enough resources.');
+        return;
+      }
+      const nextState = cloneGameState(room.state);
+      const nextUnit = nextState.units.find((candidate) => candidate.id === payload.unitId)!;
+      nextState.players[player]!.bank -= weapon.reloadCost;
+      nextUnit.specialCharges = weapon.charges;
+      nextState.log.push(`${getPlayerLabel(player)} reloaded the ${weapon.label} on ${nextUnit.type} at shipyard (${shipyard.row}, ${shipyard.col}).`);
+      clearUndoMoveState(room);
       persistRoomState(roomId, nextState);
       room.state = nextState;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});

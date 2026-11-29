@@ -538,7 +538,9 @@ function getBaseUnitAttackRange(unit, target, state = currentGameState) {
 function getUnitAttackDice(unit, target, state = currentGameState) {
   const base = getBaseUnitAttackDice(unit, target, state);
   // Veterans: +1 die at 3 kills, +2 at 6 (only for units that roll dice at all).
-  return base > 0 ? base + NavalExtras.getVeteranDiceBonus(unit) : base;
+  // An F-35's sensor link on the target: +1 die for every friendly attacker this turn.
+  const link = base > 0 && target && state ? NavalExtras.getSensorLinkBonus(state, unit, target, (a, b) => areOwnersAllied(state, a, b)) : 0;
+  return base > 0 ? base + NavalExtras.getVeteranDiceBonus(unit) + link : base;
 }
 
 function getBaseUnitAttackDice(unit, target, state = currentGameState) {

@@ -164,6 +164,20 @@ function renderCaptureActions(state) {
       disabled: true,
     });
   }
+  // Special weapon: cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link.
+  const specialWeapon = selectedUnit && NavalExtras.getSpecialWeapon(selectedUnit);
+  if (specialWeapon && selectedUnit.owner === state.activePlayer && state.phase === 'action' && (selectedUnit.specialCharges || 0) > 0) {
+    const specialTargets = NavalExtras.getSpecialTargets(state, selectedUnit, getSpecialWeaponContext(state));
+    actionOptions.push({
+      type: 'fire_special',
+      actorId: selectedUnit.id,
+      label: specialWeapon.label,
+      weapon: specialWeapon,
+      charges: selectedUnit.specialCharges || 0,
+      disabled: specialTargets.length === 0,
+      description: specialWeapon.summary,
+    });
+  }
   if (canOrder && mineTargets.length === 0 && canUnitUseMine(selectedUnit)) {
     actionOptions.push({ type: 'place_mine', actorId: selectedUnit.id, label: 'Place Mine', disabled: true });
   }

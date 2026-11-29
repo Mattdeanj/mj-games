@@ -136,6 +136,10 @@ function createProjectileSprite(type, angleDegrees) {
       icon.alt = 'AGM-65 missile';
     }
     sprite.append(icon);
+  } else if (type === 'link') {
+    const pulse = document.createElement('div');
+    pulse.className = 'projectile-link-pulse';
+    sprite.append(pulse);
   } else if (type === 'railgun') {
     // A white-hot slug with a short glowing tail; the long streak is drawn separately.
     const slug = document.createElement('div');
@@ -302,7 +306,7 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
       spawnRailgunStreak(startLeft, startTop, endLeft, endTop, delay, flightDuration);
       if (!projectile.missed) spawnBoardFx('fx-railgun-impact', endLeft, endTop, delay + flightDuration - 10, angleDegrees, 900);
     }
-    if (sequenceIndex === 0 || projectile.type !== 'bullets') {
+    if ((sequenceIndex === 0 || projectile.type !== 'bullets') && projectile.type !== 'link') {
       spawnBoardFx(launchClass, startCenter.left, startCenter.top, delay, angleDegrees, 700);
     }
     if (SPECIAL_PROJECTILES.has(projectile.type)) {
@@ -335,6 +339,9 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
       };
       interceptorRun.addEventListener('finish', finishInterceptor, { once: true });
       interceptorRun.addEventListener('cancel', finishInterceptor, { once: true });
+    } else if (projectile.type === 'link') {
+      // Sensor link: a lock ring on the target instead of an explosion.
+      spawnBoardFx('fx-link-lock', endLeft, endTop, delay + flightDuration - 20, angleDegrees, 1400);
     } else if (projectile.type !== 'bullets' || sequenceIndex % 3 === 2 || sequenceCount === 1) {
       const impactClass = projectile.missed
         ? 'fx-splash'

@@ -1000,6 +1000,85 @@ function applyLocalSetHelicopterLanded(unitId, landed) {
   applyLocalResolvedState(nextState);
 }
 
+/** Spends a unit's attack for the turn (aircraft and split movers keep moving). */
+function markLocalUnitAttacked(attacker) {
+  if (attacker.isAircraft) {
+    const remainingMove = typeof attacker.remainingMove === 'number' ? attacker.remainingMove : getMovementAllowance(attacker);
+    attacker.aircraftActionsUsed = getAircraftActionsUsed(attacker) + 1;
+    attacker.hasActed = false;
+    attacker.remainingMove = remainingMove;
+    attacker.aircraftActionStage = 'attacked';
+    if (attacker.aircraftActionsUsed >= 2 && remainingMove <= 0) attacker.hasActed = true;
+  } else if (canUnitSplitMove(attacker)) {
+    attacker.hasActed = false;
+    attacker.remainingMove = typeof attacker.remainingMove === 'number' ? attacker.remainingMove : getMovementAllowance(attacker);
+    attacker.aircraftActionStage = 'attacked';
+  } else {
+    attacker.attackedThisTurn = true;
+    attacker.hasActed = Boolean(attacker.movedThisTurn);
+  }
+}
+
+function getSpecialWeaponContext(state) {
+  return {
+    isEnemy: (a, b) => !areOwnersAllied(state, a, b),
+    isVisible: (owner, unit) => isUnitVisibleToOwner(state, owner, unit),
+    canAttackNow: (unit) => canUnitInitiateManualAttack(unit),
+    hitChance: (attacker, target) => getAttackHitChance(attacker, target),
+    consumeFlare: (s, unit, damage) => consumeAircraftFlareIfNeeded(s, unit, damage),
+    removeDestroyed: (s) => removeDestroyedUnits(s),
+    markAttacked: (_s, unit) => markLocalUnitAttacked(unit),
+    random: () => Math.random(),
+  };
+}
+
+/** Cruiser SM-6, F-22 AMRAAM, B-2 JASSM or F-35 sensor link. */
+function applyLocalFireSpecial(actorId, targetId) {
+  if (!currentGameState) return;
+  if (!isLocalMode()) {
+    ensureSocket().emit('fire_special', { actorId, targetId });
+    return;
+  }
+  const nextState = cloneGameState(currentGameState);
+  const error = NavalExtras.fireSpecial(nextState, actorId, targetId, getSpecialWeaponContext(nextState));
+  if (error) {
+    showToast(error);
+    return;
+  }
+  updateWinner(nextState);
+  const actor = nextState.units.find((unit) => unit.id === actorId);
+  // The salvo stays armed while SM-6s remain for a second target.
+  const weapon = NavalExtras.getSpecialWeapon(actor);
+  if (!(weapon?.salvo && actor.specialCharges > 0)) clearPendingSpecialWeaponAction();
+  applyLocalResolvedState(nextState);
+}
+
+function applyLocalBuySpecial(unitId) {
+  if (!currentGameState) return;
+  if (!isLocalMode()) {
+    ensureSocket().emit('buy_special', { unitId });
+    return;
+  }
+  const player = currentGameState.activePlayer;
+  const shipyard = getBuildAnchorForPlayer(player);
+  const unit = currentGameState.units.find((candidate) => candidate.id === unitId);
+  const weapon = NavalExtras.getSpecialWeapon(unit);
+  if (currentGameState.phase !== 'build' || !shipyard || !unit || !weapon || unit.owner !== player ||
+    unit.row !== shipyard.row || unit.col !== shipyard.col || (unit.specialCharges || 0) >= weapon.charges) {
+    showToast('Nothing at your shipyard needs that reload.');
+    return;
+  }
+  if (currentGameState.players[player].bank < weapon.reloadCost) {
+    showToast('Not enough resources.');
+    return;
+  }
+  const nextState = cloneGameState(currentGameState);
+  nextState.players[player].bank -= weapon.reloadCost;
+  nextState.units.find((candidate) => candidate.id === unitId).specialCharges = weapon.charges;
+  nextState.log.push(`Player ${player} reloaded the ${weapon.label} on ${unit.type} at the shipyard.`);
+  applyLocalResolvedState(nextState);
+}
+
 function applyLocalFireTomahawk(attackerId, targetId) {
   const nextState = cloneGameState(currentGameState);
   const previousState = cloneGameState(currentGameState);

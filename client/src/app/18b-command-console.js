@@ -47,13 +47,19 @@ function patternDiagram(pattern) {
   return `<span class="cmd-pattern${pattern.stack ? ' stack' : ''}" aria-hidden="true">${cells}</span>`;
 }
 
-const ARMABLE_ACTIONS = new Set(['fire_torpedo', 'fire_tomahawk', 'place_mine']);
+const ARMABLE_ACTIONS = new Set(['fire_torpedo', 'fire_tomahawk', 'place_mine', 'fire_special']);
 
 /** Which group, glyph and look each order gets. */
 function describeCommand(action, unit) {
   switch (action.type) {
     case 'fire_torpedo': return { group: 'weapons', glyph: 'torpedo', label: 'Torpedo', range: '2', sub: 'straight line · 2 dmg' };
     case 'fire_tomahawk': return { group: 'weapons', glyph: 'tomahawk', label: 'Tomahawk', range: '5', sub: 'over land · 2 dmg' };
+    case 'fire_special': {
+      const w = action.weapon;
+      const ammo = w.charges > 1 ? ` · ${action.charges}/${w.charges}` : '';
+      const sub = w.link ? '+1 die for all' : w.key === 'sm6' ? '1 dmg · 2 targets' : w.key === 'amraam' ? `${w.dice}d vs air` : `${w.dice}d vs ships`;
+      return { group: 'weapons', glyph: w.link ? 'radar' : 'tomahawk', label: w.label, range: String(w.range), sub: `${sub}${ammo}` };
+    }
     case 'place_mine': return { group: 'weapons', glyph: 'mine', label: 'Lay mine', range: '1', sub: 'next square · 3 dmg' };
     case 'submerge_submarine': return { group: 'maneuver', glyph: 'dive', label: 'Dive', sub: 'hidden from guns', status: 'Surfaced' };
     case 'resurface_submarine': return { group: 'maneuver', glyph: 'surface', label: 'Surface', sub: 'guns back online', status: 'Submerged' };
@@ -188,6 +194,13 @@ function getConsoleArmedText(unit) {
     const type = pendingSpecialWeaponAction.type;
     if (type === 'fire_torpedo') return { label: 'Torpedo armed', hint: 'Tap an enemy ship in a straight line' };
     if (type === 'fire_tomahawk') return { label: 'Tomahawk armed', hint: 'Tap an enemy ship or land target' };
+    if (type === 'fire_special') {
+      const w = NavalExtras.getSpecialWeapon(getSelectedUnit(currentGameState));
+      if (w?.link) return { label: 'Sensor link armed', hint: 'Tap an enemy within 3 to mark it for the fleet' };
+      if (w?.key === 'amraam') return { label: 'AMRAAM armed', hint: 'Tap an enemy aircraft within 4' };
+      if (w?.key === 'sm6') return { label: 'SM-6 armed', hint: 'Tap an enemy ship within 5 (two missiles, two targets)' };
+      return { label: `${w?.label || 'Special'} armed`, hint: `Tap an enemy ship within ${w?.range || ''}` };
+    }
     if (type === 'place_mine') return { label: 'Mine ready', hint: 'Tap a marked square next to you' };
     const pattern = BATTLESHIP_PATTERNS.find((entry) => entry.mode === type);
     if (pattern && pattern.mode !== BATTLESHIP_ATTACK_MODES.unit) {

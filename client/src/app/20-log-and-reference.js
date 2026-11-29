@@ -74,6 +74,10 @@ function formatBoardCoordinateLabel(row, col) {
 
 function getUnitSpecialRuleText(unitType, rule) {
   const specialRules = [];
+  const specialWeapon = NavalExtras.SPECIAL_WEAPONS[unitType];
+  if (specialWeapon) {
+    specialRules.push(`Special weapon, ${specialWeapon.label}: ${specialWeapon.summary} Comes loaded; reload at the shipyard for ${specialWeapon.reloadCost}.`);
+  }
 
   if (unitType === 'carrier') {
     specialRules.push('Comes from the shipyard with three F/A-18 Super Hornets aboard.');

@@ -43,6 +43,10 @@ export interface Unit {
   kills?: number;
   /** Unit types this unit has sunk or shot down, newest last (kill markers). */
   killMarks?: string[];
+  /** Special-weapon stores left (cruiser SM-6, F-22 AMRAAM, B-2 JASSM, F-35 sensor link). */
+  specialCharges?: number;
+  specialTurnKey?: string;
+  specialTargetIds?: string[];
   /** Damage this unit has dealt. */
   damageDealt?: number;
   /** Owner the ship was captured from by a prize crew. */
@@ -122,6 +126,8 @@ export interface Island {
 
 export interface GameState {
   /** Transient: damage/kills per attacker from the last gun volley (read by creditCombat). */
+  /** F-35 sensor links this turn: friendly attacks on the target roll +1 die. */
+  sensorLinks?: Array<{ targetId: string; side: UnitOwner; turnKey: string }>;
   attackCredits?: Record<string, { damage: number; kills: number; killedIds?: string[] }>;
   lastRiskBattle?: { seq: number; from: string; to: string; attacker: number; defender: number; rounds: Array<{ attack: number[]; defend: number[]; attackLost: number; defendLost: number }>; won: boolean; attackLost: number; defendLost: number; advanced: number; taken: boolean };
   /** Ship names already given out this game (never reused). */

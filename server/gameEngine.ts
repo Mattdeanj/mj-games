@@ -124,7 +124,22 @@ export const navalExtras = require('../shared/naval-extras.js') as {
   applyRam: (state: GameState, rammerId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string };
   getBoardTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
   applyBoarding: (state: GameState, marineId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string; creditUnitId?: string | null };
+  getSpecialWeapon: (unit: Unit | undefined) => { key: string; label: string; reloadCost: number; charges: number; range: number } | null;
+  getSpecialWeaponCharges: (type: UnitType) => number;
+  fireSpecial: (state: GameState, actorId: string, targetId: string, ctx: SpecialWeaponContext) => string | null;
+  getSensorLinkBonus: (state: GameState, attacker: Unit, target: Unit, isAllied: (a: UnitOwner, b: UnitOwner) => boolean) => number;
 };
+
+interface SpecialWeaponContext {
+  isEnemy: (a: UnitOwner, b: UnitOwner) => boolean;
+  isVisible: (owner: UnitOwner, unit: Unit) => boolean;
+  canAttackNow: (unit: Unit) => boolean;
+  hitChance: (attacker: Unit, target: Unit) => number;
+  consumeFlare: (state: GameState, unit: Unit, damage: number) => boolean;
+  removeDestroyed: (state: GameState) => void;
+  markAttacked: (state: GameState, unit: Unit) => void;
+  random: () => number;
+}
 
 // ---------------------------------------------------------------------------
 // Rules loaded at module level — all game functions read from these.
@@ -341,6 +356,7 @@ export function createUnitFromRules(
     tomahawkLoaded: false,
     tomahawkCharges: rule.startsWithTomahawk ? 1 : 0, // destroyers come with one Tomahawk
     mineLoaded: Boolean(rule.startsWithMine), // frigates come with one mine
+    specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F-22 AMRAAM, B-2 JASSM, F-35 sensor link
     flareLoaded: Boolean(rule.startsWithFlare), // F-22: comes with one set of flares
     admiralLoaded: false,
     convoyAttackBonus: false,
@@ -2221,7 +2237,9 @@ export function canAttackTarget(attacker: Unit, target: Unit, state: GameState):
 function getAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
   const base = getBaseAttackDice(unit, target, state);
   // Veterans: +1 die at 3 kills, +2 at 6 (only for units that roll dice at all).
-  return base > 0 ? base + navalExtras.getVeteranDiceBonus(unit) : base;
+  // An F-35's sensor link on the target: +1 die for every friendly attacker this turn.
+  const link = base > 0 && target && state ? navalExtras.getSensorLinkBonus(state, unit, target, (a, b) => areOwnersAllied(state, a, b)) : 0;
+  return base > 0 ? base + navalExtras.getVeteranDiceBonus(unit) + link : base;
 }
 
 function getBaseAttackDice(unit: Unit, target?: Unit, state?: GameState): number {
@@ -3731,7 +3749,18 @@ export function resolveAttack(
   const spentAttackerIds = firedAttackerIds && firedAttackerIds.length ? firedAttackerIds : attackerIds;
   spentAttackerIds.forEach((id) => {
     const attacker = nextState.units.find((u) => u.id === id);
-    if (attacker) {
+    if (attacker) markUnitAttacked(attacker);
+  });
+
+  updateWinner(nextState);
+  logHillControlTransition(previousState, nextState);
+  return nextState;
+}
+
+/** Spends a unit's attack for the turn (aircraft and split movers keep moving). */
+function markUnitAttacked(attacker: Unit): void {
+  {
+    {
       if (attacker.isAircraft) {
         const remainingMove = typeof attacker.remainingMove === 'number'
           ? attacker.remainingMove
@@ -3754,11 +3783,30 @@ export function resolveAttack(
         attacker.hasActed = Boolean(attacker.movedThisTurn);
       }
     }
-  });
+  }
+}
 
+/**
+ * Fires a unit's special weapon (cruiser SM-6, F-22 AMRAAM, B-2 JASSM, F-35 sensor
+ * link). One store, fired once, reloaded at the shipyard; no return fire.
+ */
+export function fireSpecialWeapon(state: GameState, player: UnitOwner, actorId: string, targetId: string): { state: GameState; error?: string } {
+  const actor = state.units.find((unit) => unit.id === actorId);
+  if (!actor || actor.owner !== player || state.activePlayer !== player) return { state, error: 'That special weapon is not available.' };
+  const nextState = cloneGameState(state);
+  const error = navalExtras.fireSpecial(nextState, actorId, targetId, {
+    isEnemy: (a, b) => !areOwnersAllied(nextState, a, b),
+    isVisible: (owner, unit) => isUnitVisibleToOwner(nextState, owner, unit),
+    canAttackNow: (unit) => canUnitInitiateManualAttack(unit),
+    hitChance: (attacker, target) => getAttackHitChance(attacker, target),
+    consumeFlare: (s, unit, damage) => consumeAircraftFlareIfNeeded(s, unit, damage),
+    removeDestroyed: (s) => removeDestroyedUnits(s),
+    markAttacked: (_s, unit) => markUnitAttacked(unit),
+    random: () => Math.random(),
+  });
+  if (error) return { state, error };
   updateWinner(nextState);
-  logHillControlTransition(previousState, nextState);
-  return nextState;
+  return { state: nextState };
 }
 
 function getAutoAttackTarget(

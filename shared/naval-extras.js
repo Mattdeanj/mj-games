@@ -501,7 +501,163 @@
     return Math.max(1, viewerRadius + (isRadarOn(target) ? 1 : -1));
   }
 
+  // ------------------------------------------------------------------
+  // Special weapons: one loaded store per aircraft or cruiser, fired once and
+  // reloaded at the shipyard. The SM-6 is a two-missile salvo: two different targets.
+  // ------------------------------------------------------------------
+  const SPECIAL_WEAPONS = {
+    cruiser: {
+      key: 'sm6', name: 'SM-6', label: 'SM-6 salvo', charges: 2, range: 5, dice: 1, maxDamage: 1,
+      targets: 'surface', projectile: 'sm6', reloadCost: 3, salvo: true,
+      summary: 'Two SM-6 missiles at two different ships up to 5 away: 1 die and 1 damage each, no return fire.',
+    },
+    f22: {
+      key: 'amraam', name: 'AIM-120D', label: 'AMRAAM', charges: 1, range: 4, dice: 2,
+      targets: 'air', projectile: 'sm6', reloadCost: 3,
+      summary: 'A long-range air-to-air missile: 2 dice at an aircraft up to 4 away, too far for return fire.',
+    },
+    stealth_bomber: {
+      key: 'jassm', name: 'JASSM', label: 'JASSM salvo', charges: 1, range: 5, dice: 3,
+      targets: 'surface', projectile: 'tomahawk', reloadCost: 4,
+      summary: 'Stealthy cruise missiles: 3 dice at a ship up to 5 away, no return fire.',
+    },
+    f35: {
+      key: 'sensor_link', name: 'Sensor link', label: 'Sensor link', charges: 1, range: 3, dice: 0,
+      targets: 'any', link: true, reloadCost: 2,
+      summary: 'Marks an enemy up to 3 away: every friendly attack on it this turn rolls +1 die. Does not use the F-35\'s own attack.',
+    },
+  };
+
+  function getSpecialWeapon(unit) {
+    return (unit && SPECIAL_WEAPONS[unit.type]) || null;
+  }
+
+  function getSpecialWeaponCharges(type) {
+    return SPECIAL_WEAPONS[type]?.charges || 0;
+  }
+
+  function specialTurnKey(state) {
+    return `${state.turn}:${state.activePlayer}`;
+  }
+
+  function isSpecialTargetType(weapon, target) {
+    if (!target || target.hp <= 0 || target.dockedOnCarrierId || target.transportedByUnitId) return false;
+    if (['mine', 'flag_bridge', 'iceberg'].includes(target.type)) return false;
+    if (weapon.targets === 'air') return Boolean(target.isAircraft);
+    if (weapon.targets === 'surface') return !target.isAircraft && !(target.type === 'submarine' && target.submerged);
+    return true;
+  }
+
+  /** True when this unit could fire its special now (ammo, turn, and its attack unused). */
+  function canFireSpecial(state, unit, canAttackNow) {
+    const weapon = getSpecialWeapon(unit);
+    if (!weapon || !state || state.phase !== 'action' || unit.owner !== state.activePlayer) return false;
+    if ((unit.specialCharges || 0) <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return false;
+    if (weapon.link) return true;
+    // The second SM-6 of a salvo may follow the first in the same turn.
+    if (weapon.salvo && unit.specialTurnKey === specialTurnKey(state)) return true;
+    return Boolean(canAttackNow(unit));
+  }
+
+  function getSpecialTargets(state, unit, ctx) {
+    const weapon = getSpecialWeapon(unit);
+    if (!weapon || !canFireSpecial(state, unit, ctx.canAttackNow)) return [];
+    const already = unit.specialTurnKey === specialTurnKey(state) ? (unit.specialTargetIds || []) : [];
+    return state.units.filter((target) => {
+      if (!ctx.isEnemy(unit.owner, target.owner) || !isSpecialTargetType(weapon, target)) return false;
+      if (already.includes(target.id)) return false;
+      if (ctx.isVisible && !ctx.isVisible(unit.owner, target)) return false;
+      return Math.abs(target.row - unit.row) + Math.abs(target.col - unit.col) <= weapon.range;
+    });
+  }
+
+  /**
+   * Fires a unit's special weapon on a cloned state. ctx: isEnemy(a, b), isVisible,
+   * canAttackNow(unit), hitChance(attacker, target), consumeFlare(state, unit, damage),
+   * removeDestroyed(state), markAttacked(state, unit), random(). Returns an error string
+   * or null.
+   */
+  function fireSpecial(state, actorId, targetId, ctx) {
+    const actor = state.units.find((unit) => unit.id === actorId);
+    const target = state.units.find((unit) => unit.id === targetId);
+    const weapon = getSpecialWeapon(actor);
+    if (!actor || !target || !weapon) return 'That special weapon is not available.';
+    if (!getSpecialTargets(state, actor, ctx).some((unit) => unit.id === targetId)) {
+      return `${weapon.label}: no valid target there.`;
+    }
+    const key = specialTurnKey(state);
+    const firstOfTurn = actor.specialTurnKey !== key;
+    actor.specialCharges = Math.max(0, (actor.specialCharges || 0) - 1);
+    actor.specialTargetIds = [...(firstOfTurn ? [] : actor.specialTargetIds || []), target.id];
+    actor.specialTurnKey = key;
+
+    if (weapon.link) {
+      state.sensorLinks = [...(state.sensorLinks || []).filter((link) => link.turnKey === key), { targetId: target.id, side: actor.owner, turnKey: key }];
+      state.log.push(`Player ${actor.owner} ${actor.type} sensor-linked Player ${target.owner} ${target.type}: friendly attacks on it roll +1 die this turn.`);
+      state.pendingProjectileAnimations = [...(state.pendingProjectileAnimations || []), {
+        type: 'link', attackerRow: actor.row, attackerCol: actor.col, targetRow: target.row, targetCol: target.col,
+        attackerOwner: actor.owner, targetOwner: target.owner, missed: false,
+      }];
+      return null;
+    }
+
+    let hits = 0;
+    const chance = ctx.hitChance(actor, target);
+    const rolls = [];
+    for (let die = 0; die < weapon.dice; die += 1) {
+      const roll = ctx.random();
+      rolls.push(roll);
+      if (roll >= chance) hits += 1;
+    }
+    const damage = Math.min(hits, weapon.maxDamage || hits);
+    state.log.push(`Player ${actor.owner} fired ${weapon.label === 'SM-6 salvo' ? 'an SM-6' : `a ${weapon.label}`} from ${actor.type} at Player ${target.owner} ${target.type}.`);
+    rolls.forEach((roll, index) => state.log.push(`${weapon.name} roll ${index + 1}: ${roll >= chance ? 'hit' : 'miss'} (${roll.toFixed(2)}).`));
+    for (let shot = 0; shot < Math.max(1, weapon.dice); shot += 1) {
+      state.pendingProjectileAnimations = [...(state.pendingProjectileAnimations || []), {
+        type: weapon.projectile, attackerRow: actor.row, attackerCol: actor.col, targetRow: target.row, targetCol: target.col,
+        attackerOwner: actor.owner, targetOwner: target.owner, missed: shot >= hits, sequenceIndex: shot, sequenceCount: weapon.dice,
+      }];
+    }
+    if (damage > 0 && !ctx.consumeFlare(state, target, damage)) {
+      target.hp -= damage;
+      state.log.push(`Player ${actor.owner} ${actor.type} hit Player ${target.owner} ${target.type} for ${damage} damage.`);
+    } else if (damage > 0) {
+      state.log.push(`Player ${target.owner} ${target.type} burned flares and escaped the ${weapon.name}.`);
+    }
+    if (target.hp <= 0) {
+      state.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
+      actor.kills = (actor.kills || 0) + 1;
+      actor.killMarks = [...(actor.killMarks || []), target.type].slice(-12);
+    }
+    if (damage > 0) actor.damageDealt = (actor.damageDealt || 0) + Math.min(damage, Math.max(0, target.hp + damage));
+    state.log.push('Counterattack: none (stand-off weapon).');
+    if (firstOfTurn) ctx.markAttacked(state, actor);
+    ctx.removeDestroyed(state);
+    return null;
+  }
+
+  /** +1 die when attacking a target that a friendly F-35 has sensor-linked this turn. */
+  function getSensorLinkBonus(state, attacker, target, isAllied) {
+    if (!state || !attacker || !target || !state.sensorLinks) return 0;
+    const key = specialTurnKey(state);
+    return state.sensorLinks.some((link) => link.turnKey === key && link.targetId === target.id && isAllied(link.side, attacker.owner)) ? 1 : 0;
+  }
+
+  function isSensorLinked(state, target) {
+    if (!state?.sensorLinks || !target) return false;
+    const key = specialTurnKey(state);
+    return state.sensorLinks.some((link) => link.turnKey === key && link.targetId === target.id);
+  }
+
   return {
+    SPECIAL_WEAPONS,
+    getSpecialWeapon,
+    getSpecialWeaponCharges,
+    canFireSpecial,
+    getSpecialTargets,
+    fireSpecial,
+    getSensorLinkBonus,
+    isSensorLinked,
     soakHitsWithEscorts,
     recordAttackCredit,
     RADAR_SHIP_TYPES,
