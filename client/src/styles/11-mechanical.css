@@ -429,3 +429,28 @@ html body[data-screen="game"] .actions-grid #deselect-unit-button {
   padding-left: 6px;
   padding-right: 6px;
 }
+
+/* ---------- Unit guide: every word in white for readability ---------- */
+html body #unit-sheet :is(h1, h2, h3, h4, h5, h6, p, li, span, strong, small, b, em, div, dt, dd, label, td, th):not(:where(.unit-sheet-summary *, .cmd-console *, .cic-scope *, .kill-marks *, .wpn-status *)) {
+  color: #ffffff;
+  opacity: 1;
+}
+html body #unit-sheet .unit-reference-card,
+html body #unit-sheet [class*="reference-card"] {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(221, 231, 223, 0.14);
+}
+html body .reference-tab-button,
+html body .reference-tab-button:hover:not(:disabled) {
+  background: var(--mech-face);
+  color: #ffffff;
+  border: 1px solid rgba(221, 231, 223, 0.18);
+  border-radius: 5px;
+  box-shadow: var(--mech-key-shadow);
+  text-shadow: none;
+}
+html body .reference-tab-button.active {
+  background: var(--mech-face-hi);
+  border-color: var(--cmd-amber);
+  box-shadow: var(--mech-key-shadow), inset 0 -2px 0 var(--cmd-amber);
+}
