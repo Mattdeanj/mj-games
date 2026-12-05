@@ -135,3 +135,102 @@ body[data-screen="game"] .banner-stack.nw-live .banner[data-tone="ok"] .banner-d
     animation: none;
   }
 }
+
+/* ---------- Lobby join card (07d-room-join-status.js) ----------
+ * #share-room-box: "Joining room HARBOR · Connecting to the game server…"
+ * with a Cancel key. Dark console panel like the rest of the lobby. */
+#lobby-screen #share-room-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--mech-edge, rgba(243, 181, 74, 0.3));
+  border-radius: 10px;
+  background: linear-gradient(180deg, #16231f, #0c1513);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  color: #dde7df;
+}
+
+#lobby-screen #share-room-box .room-join-status {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+#lobby-screen #share-room-box #room-join-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #c4cfc7;
+  font-family: var(--cmd-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#lobby-screen #share-room-box #room-join-title-text {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+#lobby-screen #share-room-box .room-join-dot {
+  display: none;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f3b54a;
+  box-shadow: 0 0 8px rgba(243, 181, 74, 0.6);
+}
+
+#lobby-screen #share-room-box[data-phase] .room-join-dot {
+  display: inline-block;
+  animation: nw-status-pulse 1.2s ease-in-out infinite;
+}
+
+#lobby-screen #share-room-box[data-phase="unreachable"] .room-join-dot,
+#lobby-screen #share-room-box[data-phase="slow"] .room-join-dot {
+  background: #ff9b7f;
+  box-shadow: 0 0 8px rgba(255, 155, 127, 0.5);
+}
+
+#lobby-screen #share-room-box #share-room-code {
+  overflow: hidden;
+  color: #ffd27a;
+  font-family: var(--cmd-mono, ui-monospace, monospace);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#lobby-screen #share-room-box #share-room-code:empty {
+  display: none;
+}
+
+#lobby-screen #share-room-box .room-join-detail {
+  color: #dde7df;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+#lobby-screen #share-room-box .room-join-detail:empty {
+  display: none;
+}
+
+#lobby-screen #share-room-box .room-join-cancel {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 18px;
+}
+
+#lobby-screen #share-room-box .room-join-cancel[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lobby-screen #share-room-box[data-phase] .room-join-dot {
+    animation: none;
+  }
+}

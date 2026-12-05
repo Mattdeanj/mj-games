@@ -517,8 +517,12 @@
               </div>
 
               <div id="share-room-box" class="room-code" style="display: none">
-                <strong>Share this name</strong>
-                <span id="share-room-code"></span>
+                <div class="room-join-status" role="status" aria-live="polite">
+                  <strong id="room-join-title"><span class="room-join-dot" aria-hidden="true"></span><span id="room-join-title-text">Share this name</span></strong>
+                  <span id="share-room-code"></span>
+                  <small id="room-join-detail" class="room-join-detail"></small>
+                </div>
+                <button id="room-join-cancel" class="secondary-button room-join-cancel" type="button" hidden>Cancel</button>
               </div>
 
               <div>

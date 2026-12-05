@@ -10,9 +10,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 ## Open
 - [1] First-run experience: a new player lands in the lobby with no guidance. A short,
   skippable "how to play" walkthrough (move, attack, end phase, build) on the first game.
-- [1] Loading and connection states (part 2): what the player sees while an online room is
-  first connecting from the lobby (create/join), and whether the board should dim or block
-  input while the socket is down. Part 1 (drop / retry / reconnect messages) is done.
+- [2] Loading and connection states (part 3): whether the board should dim or block input
+  while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
+  2 (lobby join card) are done.
+- [2] Lobby: the "How to play" key reads "HOW TO PL…" on a 393 px phone (three keys in a row
+  under the profile card, `10-lobby.css` / `11-mechanical.css`); shorten the label or let it wrap.
+- [3] Lobby leftovers from the old light theme: audit `#lobby-screen` for other white cards or
+  light chips (the open-room cards and Refresh key were fixed 2026-12-05).
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
@@ -46,6 +50,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Joining or opening an online room from the lobby shows a dark status card
+  ("Joining room HARBOR · Connecting to the game server…" / "Taking your seat…" / "Can't reach
+  the game server. Retrying…" / "Still trying…" after 12 s) with Cancel; it scrolls into view;
+  a second tap can't open a second room; a refusal ("Room not found") says "Couldn't join
+  HARBOR. Room not found." and leaves a clean lobby. Open-room cards and the Refresh key are
+  dark (were white with light text).
 - 2026-12-05: In-game toasts are visible: feedback like "Not enough resources." or a rejected
   move now shows in the dark panel laid over the phase banner (same slot as the connection
   status), never on the board; reading time scales with length (3-7 s).

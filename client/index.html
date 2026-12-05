@@ -6095,6 +6095,105 @@
           animation: none;
         }
       }
+
+      /* ---------- Lobby join card (07d-room-join-status.js) ----------
+       * #share-room-box: "Joining room HARBOR · Connecting to the game server…"
+       * with a Cancel key. Dark console panel like the rest of the lobby. */
+      #lobby-screen #share-room-box {
+        display: grid;
+        gap: 10px;
+        padding: 14px 16px;
+        border: 1px solid var(--mech-edge, rgba(243, 181, 74, 0.3));
+        border-radius: 10px;
+        background: linear-gradient(180deg, #16231f, #0c1513);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+        color: #dde7df;
+      }
+
+      #lobby-screen #share-room-box .room-join-status {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      #lobby-screen #share-room-box #room-join-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: #c4cfc7;
+        font-family: var(--cmd-mono, ui-monospace, monospace);
+        font-size: 0.78rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      #lobby-screen #share-room-box #room-join-title-text {
+        font: inherit;
+        letter-spacing: inherit;
+      }
+
+      #lobby-screen #share-room-box .room-join-dot {
+        display: none;
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #f3b54a;
+        box-shadow: 0 0 8px rgba(243, 181, 74, 0.6);
+      }
+
+      #lobby-screen #share-room-box[data-phase] .room-join-dot {
+        display: inline-block;
+        animation: nw-status-pulse 1.2s ease-in-out infinite;
+      }
+
+      #lobby-screen #share-room-box[data-phase="unreachable"] .room-join-dot,
+      #lobby-screen #share-room-box[data-phase="slow"] .room-join-dot {
+        background: #ff9b7f;
+        box-shadow: 0 0 8px rgba(255, 155, 127, 0.5);
+      }
+
+      #lobby-screen #share-room-box #share-room-code {
+        overflow: hidden;
+        color: #ffd27a;
+        font-family: var(--cmd-mono, ui-monospace, monospace);
+        font-size: 1.6rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #lobby-screen #share-room-box #share-room-code:empty {
+        display: none;
+      }
+
+      #lobby-screen #share-room-box .room-join-detail {
+        color: #dde7df;
+        font-size: 0.9rem;
+        line-height: 1.35;
+      }
+
+      #lobby-screen #share-room-box .room-join-detail:empty {
+        display: none;
+      }
+
+      #lobby-screen #share-room-box .room-join-cancel {
+        justify-self: start;
+        min-height: 40px;
+        padding: 0 18px;
+      }
+
+      #lobby-screen #share-room-box .room-join-cancel[hidden] {
+        display: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #lobby-screen #share-room-box[data-phase] .room-join-dot {
+          animation: none;
+        }
+      }
       /* ================= Tactical overlays (range / threat zones) ================= */
       .board-grid .zone-mark {
         position: absolute;
@@ -11467,6 +11566,25 @@
       html body .combat-preview .cp-actions .cp-saturate small { white-space: nowrap; }
       html body .combat-preview .cp-actions .cp-saturate b { font-size: 0.8rem; }
       html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
+
+      /* ---------- Lobby lists: open rooms, your games, Refresh ----------
+       * The older theme left these as white cards under light text. */
+      #lobby-screen .open-room {
+        background: rgba(0, 0, 0, 0.28);
+        border-color: var(--lobby-line);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        color: var(--text);
+      }
+
+      #lobby-screen .open-room strong { color: var(--text); }
+      #lobby-screen .open-room small { color: var(--muted); }
+
+      .pm-rooms-head #refresh-rooms-button {
+        background: var(--mech-face);
+        color: var(--cmd-amber);
+        border: 1px solid var(--mech-edge);
+        box-shadow: var(--mech-key-shadow);
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -11977,8 +12095,12 @@
               </div>
 
               <div id="share-room-box" class="room-code" style="display: none">
-                <strong>Share this name</strong>
-                <span id="share-room-code"></span>
+                <div class="room-join-status" role="status" aria-live="polite">
+                  <strong id="room-join-title"><span class="room-join-dot" aria-hidden="true"></span><span id="room-join-title-text">Share this name</span></strong>
+                  <span id="share-room-code"></span>
+                  <small id="room-join-detail" class="room-join-detail"></small>
+                </div>
+                <button id="room-join-cancel" class="secondary-button room-join-cancel" type="button" hidden>Cancel</button>
               </div>
 
               <div>
@@ -12898,8 +13020,9 @@
       function syncRoomLabels() {
         const roomName = normalizeRoomName(currentRoomId);
         const hasRoomName = Boolean(roomName);
+        const joining = isRoomJoinActive();
         shareRoomCode.textContent = hasRoomName ? roomName : '';
-        shareRoomBox.style.display = hasRoomName && !isLocalMode() && document.body.dataset.screen !== 'game' ? 'block' : 'none';
+        shareRoomBox.style.display = (hasRoomName || joining) && !isLocalMode() && document.body.dataset.screen !== 'game' ? '' : 'none';
         if (gameRoomLabel) {
           gameRoomLabel.textContent = hasRoomName ? roomName : '';
           gameRoomLabel.classList.toggle('hidden', !hasRoomName);
@@ -14916,6 +15039,7 @@
           onlineCpuFallbackTimer = null;
         }
         cpuThinking = false;
+        clearRoomJoinStatus();
         shareRoomBox.style.display = 'none';
         setPlayerLeftBanner('');
         setConnectionBanner('');
@@ -16240,6 +16364,7 @@
 
       function noteSocketLost() {
         window.clearTimeout(connectionOkTimer);
+        if (noteRoomJoinUnreachable()) return; // the lobby's join card says it
         connectionWasLost = true;
         reconnectAttemptNumber = 0;
         showConnectionLostBanner();
@@ -16253,6 +16378,7 @@
 
       /** The socket couldn't reach the server (as opposed to the server turning us away). */
       function noteSocketUnreachable() {
+        if (noteRoomJoinUnreachable()) return;
         if (currentRoomId) {
           connectionWasLost = true;
           showConnectionLostBanner();
@@ -16283,7 +16409,7 @@
 
       window.addEventListener('offline', () => {
         // Don't wait for the socket's ping timeout to notice.
-        if (currentRoomId && socket) {
+        if (currentRoomId && socket && !isRoomJoinActive()) {
           connectionWasLost = true;
           showConnectionLostBanner();
         }
@@ -16770,10 +16896,12 @@
 
           if (pendingJoinRoomId) {
             socket.emit('join_room', createJoinRoomPayload(pendingJoinRoomId));
+            noteRoomJoinSent();
           } else if (pendingCreateRoomRequested) {
             // A new room was requested before the socket finished connecting.
             pendingCreateRoomRequested = false;
             socket.emit('join_room', createJoinRoomPayload(undefined));
+            noteRoomJoinSent();
           }
         });
 
@@ -16807,6 +16935,7 @@
         socket.on('team_ping', (payload) => handleIncomingTeamPing(payload));
 
         socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
+          noteRoomJoinSettled();
           setGameMode('multiplayer');
           localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
           localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
@@ -16866,6 +16995,7 @@
         });
 
         socket.on('game_error', ({ message }) => {
+          if (noteRoomJoinFailed(message)) return;
           showToast(message);
         });
 
@@ -17138,15 +17268,23 @@
           return;
         }
 
+        if (isRoomJoinActive()) {
+          // A second tap while the first is on its way would open a second room.
+          revealRoomJoinCard();
+          return;
+        }
+
         pendingJoinRoomId = normalizedRoomId || null;
         pendingJoinSettings = normalizeGameSetupSettings(settings);
         pendingCreateRoomRequested = !normalizedRoomId;
         currentRoomId = normalizedRoomId || null;
         setGameMode('multiplayer');
-        syncRoomLabels();
+        noteRoomJoinStarted(normalizedRoomId);
         ensureSocket();
         if (socket.connected) {
+          pendingCreateRoomRequested = false;
           socket.emit('join_room', createJoinRoomPayload(normalizedRoomId || undefined));
+          noteRoomJoinSent();
         }
       }
 
@@ -18307,6 +18445,138 @@
         }
         return consumeRoomDeepLink();
       }
+      /* ================================================================
+       * Room join status: between tapping Join / Open Room / Resume and the
+       * board appearing, the lobby says what is happening ("Joining HARBOR ·
+       * Connecting to the game server…"), keeps a second tap from opening a
+       * second room, offers Cancel, and turns a refusal ("Room not found")
+       * into a clear message instead of a half-joined lobby.
+       * The card is #share-room-box; joinRoom and the socket handlers in
+       * 07-session-and-lobby.js call the note* functions below.
+       * ================================================================ */
+
+      const roomJoinTitleText = document.getElementById('room-join-title-text');
+      const roomJoinDetail = document.getElementById('room-join-detail');
+      const roomJoinCancelButton = document.getElementById('room-join-cancel');
+      const ROOM_JOIN_SLOW_MS = 12000;
+
+      /** { roomName, creating, phase: 'connecting' | 'waiting' | 'unreachable' | 'slow', timer } */
+      // `var`, not `let`: resetGameSessionState (an earlier file) may run before this line has.
+      var roomJoin = null;
+
+      function isRoomJoinActive() {
+        return Boolean(roomJoin);
+      }
+
+      function renderRoomJoinCard() {
+        if (!roomJoinTitleText) return;
+        const box = shareRoomBox;
+        if (!roomJoin) {
+          box.removeAttribute('data-phase');
+          box.removeAttribute('aria-busy');
+          roomJoinTitleText.textContent = 'Share this name';
+          roomJoinDetail.textContent = '';
+          roomJoinCancelButton.hidden = true;
+          return;
+        }
+        const { roomName, creating, phase } = roomJoin;
+        box.dataset.phase = phase;
+        box.setAttribute('aria-busy', 'true');
+        roomJoinTitleText.textContent = creating ? 'Opening a new room' : 'Joining room';
+        shareRoomCode.textContent = creating ? '' : roomName;
+        const offline = !navigator.onLine;
+        roomJoinDetail.textContent = {
+          connecting: 'Connecting to the game server…',
+          waiting: creating ? 'Setting up the board…' : 'Taking your seat…',
+          unreachable: offline
+            ? "You're offline. Joins as soon as you're back."
+            : "Can't reach the game server. Retrying…",
+          slow: 'Still trying. The server is slow to answer; keep waiting or cancel.',
+        }[phase] || '';
+        roomJoinCancelButton.hidden = false;
+      }
+
+      function setRoomJoinPhase(phase) {
+        if (!roomJoin) return;
+        roomJoin.phase = phase;
+        renderRoomJoinCard();
+      }
+
+      /** joinRoom asked for a room; `roomName` is empty when a new room is being opened. */
+      function noteRoomJoinStarted(roomName) {
+        window.clearTimeout(roomJoin?.timer);
+        roomJoin = { roomName: roomName || '', creating: !roomName, phase: 'connecting', timer: null };
+        roomJoin.timer = window.setTimeout(() => {
+          if (roomJoin && roomJoin.phase !== 'unreachable') setRoomJoinPhase('slow');
+        }, ROOM_JOIN_SLOW_MS);
+        syncRoomLabels();
+        renderRoomJoinCard();
+        revealRoomJoinCard();
+      }
+
+      /** The join request reached the server. */
+      function noteRoomJoinSent() {
+        if (roomJoin && roomJoin.phase !== 'slow') setRoomJoinPhase('waiting');
+      }
+
+      /** True when the lost connection belongs to a join in progress (the card says so). */
+      function noteRoomJoinUnreachable() {
+        if (!roomJoin) return false;
+        setRoomJoinPhase('unreachable');
+        return true;
+      }
+
+      function clearRoomJoinStatus() {
+        if (!roomJoin) return;
+        window.clearTimeout(roomJoin.timer);
+        roomJoin = null;
+        renderRoomJoinCard();
+      }
+
+      /** room_ready: the board takes over. */
+      function noteRoomJoinSettled() {
+        clearRoomJoinStatus();
+      }
+
+      /** game_error while joining: back to a clean lobby, and say why. Returns true if handled. */
+      function noteRoomJoinFailed(message) {
+        if (!roomJoin || document.body.dataset.screen === 'game') return false;
+        const { roomName, creating } = roomJoin;
+        const reason = String(message || 'The server turned the request down').trim().replace(/[.!]?$/, '.');
+        leaveRoomJoin();
+        showToast(creating ? `Couldn't open a room. ${reason}` : `Couldn't join ${roomName}. ${reason}`);
+        return true;
+      }
+
+      /** Drop the half-made session: no socket, no room, local play as before. */
+      function leaveRoomJoin() {
+        clearRoomJoinStatus();
+        resetGameSessionState();
+        setGameMode(null);
+        syncRoomLabels();
+      }
+
+      /** Tapped from far down the lobby (Open Rooms, the sticky Open Room key): bring the card into view. */
+      function revealRoomJoinCard() {
+        if (document.body.dataset.screen !== 'lobby' || shareRoomBox.style.display === 'none') return;
+        const rect = shareRoomBox.getBoundingClientRect();
+        const viewHeight = window.innerHeight || document.documentElement.clientHeight;
+        if (rect.top >= 60 && rect.bottom <= viewHeight - 90) return;
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        shareRoomBox.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      }
+
+      roomJoinCancelButton?.addEventListener('click', () => {
+        leaveRoomJoin();
+        loadOpenRooms();
+      });
+
+      window.addEventListener('online', () => {
+        if (roomJoin?.phase === 'unreachable') renderRoomJoinCard();
+      });
+      window.addEventListener('offline', () => {
+        if (roomJoin) setRoomJoinPhase('unreachable');
+      });
       function canUnitTransportSeal(unit) {
         return (getUnitRule(unit).sealCapacity || 0) > 0;
       }

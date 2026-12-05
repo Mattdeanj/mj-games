@@ -426,10 +426,12 @@ function ensureSocket() {
 
     if (pendingJoinRoomId) {
       socket.emit('join_room', createJoinRoomPayload(pendingJoinRoomId));
+      noteRoomJoinSent();
     } else if (pendingCreateRoomRequested) {
       // A new room was requested before the socket finished connecting.
       pendingCreateRoomRequested = false;
       socket.emit('join_room', createJoinRoomPayload(undefined));
+      noteRoomJoinSent();
     }
   });
 
@@ -463,6 +465,7 @@ function ensureSocket() {
   socket.on('team_ping', (payload) => handleIncomingTeamPing(payload));
 
   socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
+    noteRoomJoinSettled();
     setGameMode('multiplayer');
     localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
     localCpuPlayerNumbers = Array.isArray(cpuPlayerNumbers) ? cpuPlayerNumbers : [];
@@ -522,6 +525,7 @@ function ensureSocket() {
   });
 
   socket.on('game_error', ({ message }) => {
+    if (noteRoomJoinFailed(message)) return;
     showToast(message);
   });
 
@@ -794,15 +798,23 @@ function joinRoom(roomId, settings = gameSetupSettings, allowCreate = false) {
     return;
   }
 
+  if (isRoomJoinActive()) {
+    // A second tap while the first is on its way would open a second room.
+    revealRoomJoinCard();
+    return;
+  }
+
   pendingJoinRoomId = normalizedRoomId || null;
   pendingJoinSettings = normalizeGameSetupSettings(settings);
   pendingCreateRoomRequested = !normalizedRoomId;
   currentRoomId = normalizedRoomId || null;
   setGameMode('multiplayer');
-  syncRoomLabels();
+  noteRoomJoinStarted(normalizedRoomId);
   ensureSocket();
   if (socket.connected) {
+    pendingCreateRoomRequested = false;
     socket.emit('join_room', createJoinRoomPayload(normalizedRoomId || undefined));
+    noteRoomJoinSent();
   }
 }
 

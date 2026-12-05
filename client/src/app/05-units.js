@@ -173,6 +173,7 @@ function resetGameSessionState() {
     onlineCpuFallbackTimer = null;
   }
   cpuThinking = false;
+  clearRoomJoinStatus();
   shareRoomBox.style.display = 'none';
   setPlayerLeftBanner('');
   setConnectionBanner('');

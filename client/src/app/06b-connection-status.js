@@ -70,6 +70,7 @@ function noteSocketConnected() {
 
 function noteSocketLost() {
   window.clearTimeout(connectionOkTimer);
+  if (noteRoomJoinUnreachable()) return; // the lobby's join card says it
   connectionWasLost = true;
   reconnectAttemptNumber = 0;
   showConnectionLostBanner();
@@ -83,6 +84,7 @@ function noteReconnectAttempt(attempt) {
 
 /** The socket couldn't reach the server (as opposed to the server turning us away). */
 function noteSocketUnreachable() {
+  if (noteRoomJoinUnreachable()) return;
   if (currentRoomId) {
     connectionWasLost = true;
     showConnectionLostBanner();
@@ -113,7 +115,7 @@ function notePlayerRejoined() {
 
 window.addEventListener('offline', () => {
   // Don't wait for the socket's ping timeout to notice.
-  if (currentRoomId && socket) {
+  if (currentRoomId && socket && !isRoomJoinActive()) {
     connectionWasLost = true;
     showConnectionLostBanner();
   }

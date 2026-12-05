@@ -624,3 +624,22 @@ html body .combat-preview .cp-actions .cp-saturate b,
 html body .combat-preview .cp-actions .cp-saturate small { white-space: nowrap; }
 html body .combat-preview .cp-actions .cp-saturate b { font-size: 0.8rem; }
 html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
+
+/* ---------- Lobby lists: open rooms, your games, Refresh ----------
+ * The older theme left these as white cards under light text. */
+#lobby-screen .open-room {
+  background: rgba(0, 0, 0, 0.28);
+  border-color: var(--lobby-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color: var(--text);
+}
+
+#lobby-screen .open-room strong { color: var(--text); }
+#lobby-screen .open-room small { color: var(--muted); }
+
+.pm-rooms-head #refresh-rooms-button {
+  background: var(--mech-face);
+  color: var(--cmd-amber);
+  border: 1px solid var(--mech-edge);
+  box-shadow: var(--mech-key-shadow);
+}

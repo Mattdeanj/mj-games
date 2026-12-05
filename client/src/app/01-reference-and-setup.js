@@ -94,8 +94,9 @@ function syncExitControls() {
 function syncRoomLabels() {
   const roomName = normalizeRoomName(currentRoomId);
   const hasRoomName = Boolean(roomName);
+  const joining = isRoomJoinActive();
   shareRoomCode.textContent = hasRoomName ? roomName : '';
-  shareRoomBox.style.display = hasRoomName && !isLocalMode() && document.body.dataset.screen !== 'game' ? 'block' : 'none';
+  shareRoomBox.style.display = (hasRoomName || joining) && !isLocalMode() && document.body.dataset.screen !== 'game' ? '' : 'none';
   if (gameRoomLabel) {
     gameRoomLabel.textContent = hasRoomName ? roomName : '';
     gameRoomLabel.classList.toggle('hidden', !hasRoomName);

@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 11:30 UTC: joining a room says what's happening
+- Problem: tapping Join / Resume / Open Room gave no feedback until the board appeared. A light
+  "Share this name" box (white, light text, unreadable on the dark theme) appeared above,
+  usually off-screen; a second tap on Open Room could create a second room; a refusal
+  ("Room not found") left the lobby half-joined (room and online mode still set, so a later
+  socket drop showed "Connection lost" on the lobby and re-sent the join). Open-room cards in
+  the lobby were white with near-white text.
+- Change: new `client/src/app/07d-room-join-status.js` turns `#share-room-box` into a dark
+  join card: "Joining room HARBOR" / "Opening a new room" with a pulsing amber dot and a
+  status line (Connecting to the game server… → Taking your seat… / Can't reach the game
+  server. Retrying… / You're offline… / Still trying… after 12 s) and a Cancel key (drops the
+  socket, back to a clean lobby). The card scrolls into view when tapped from lower down.
+  `joinRoom` ignores taps while a join is in flight; a `game_error` during a join resets the
+  session and toasts "Couldn't join HARBOR. Room not found."; socket drops during a join show
+  in the card, not the game banner. Also fixed: a create emitted on an already-connected socket
+  left `pendingCreateRoomRequested` set (a reconnect could open a second room). Styles in
+  `06c-connection-status.css`; open-room cards and the Refresh key restyled dark in
+  `11-mechanical.css`. Server untouched.
+- Verified (client-only mode: `npm ci` crashed without network, so typecheck and server tests
+  were skipped; they don't cover client/ or docs/). Ran: build, client syntax check, UI smoke
+  ("All UI checks passed."). Scripted a fake socket at 393x852 and 393x660 (isMobile), and
+  1440x1000: join → connect → refused (toast, room/mode cleared, card hidden); double tap
+  (one `join_room` emitted); connect_error → "Can't reach…" → Cancel (card gone, socket
+  closed); Open Room with an online seat → "Opening a new room" → slow → room_ready (game
+  screen, card cleared); Resume from Your games (card scrolled into view). Reduced motion: dot
+  doesn't pulse. Before/after screenshots compared. No page or console errors.
+
 ## 2026-12-05 10:30 UTC: in-game toasts finally show up
 - Problem: `.banner-stack` is hidden on the game screen, so every `showToast` during a game
   (about 150 call sites: "Not enough resources.", "Destination is not a valid move.", server
