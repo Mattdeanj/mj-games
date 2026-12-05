@@ -90,17 +90,14 @@ function showToast(message) {
     window.clearTimeout(toastTimer);
   }
 
-  toastBanner.textContent = message;
+  const repeat = fillToast(message);
   toastBanner.classList.add('visible');
   syncLiveStatusStack();
-  replayToastEntrance();
+  if (!repeat) replayToastEntrance();
 
-  toastTimer = window.setTimeout(() => {
-    toastTimer = null;
-    toastBanner.classList.remove('visible');
-    toastBanner.textContent = '';
-    syncLiveStatusStack();
-  }, toastReadingTime(message));
+  const duration = toastDuration(message, repeat);
+  toastHideAt = Date.now() + duration;
+  toastTimer = window.setTimeout(hideToast, duration);
 }
 
 /**

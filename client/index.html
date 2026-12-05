@@ -6052,6 +6052,36 @@
         animation: nw-status-in 0.18s ease-out;
       }
 
+      /* The panel lets taps through to the page, except on a toast: tapping it clears it. */
+      #toast-banner.visible {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible {
+        pointer-events: auto;
+      }
+
+      /* The same message again counts instead of flashing: "Not a valid move. ×3". */
+      #toast-banner .toast-count {
+        display: inline-block;
+        margin-left: 2px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: rgba(242, 198, 91, 0.18);
+        color: #f2c65b;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.78em;
+        font-weight: 700;
+        line-height: 1.5;
+        vertical-align: 0.05em;
+        animation: nw-toast-count 0.24s ease-out;
+      }
+
+      @keyframes nw-toast-count {
+        from { transform: scale(1.35); }
+      }
+
       body[data-screen="game"] .banner-stack.nw-live .banner-title {
         color: #f2c65b;
         font-size: 0.8rem;
@@ -6091,7 +6121,8 @@
       @media (prefers-reduced-motion: reduce) {
         body[data-screen="game"] .banner-stack.nw-live,
         body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in,
-        body[data-screen="game"] .banner-stack.nw-live .banner-dot {
+        body[data-screen="game"] .banner-stack.nw-live .banner-dot,
+        #toast-banner .toast-count {
           animation: none;
         }
       }
@@ -16461,6 +16492,54 @@
         return Math.min(7000, Math.max(3000, 1200 + length * 55));
       }
 
+      let toastRepeatCount = 0;
+      let toastHideAt = 0;
+
+      /**
+       * Writes the toast text. The same message again while it is still up (tapping an
+       * invalid move twice, say) isn't flashed again: it counts ("×2") so the tap still
+       * reads as heard. Returns true for such a repeat.
+       */
+      function fillToast(message) {
+        const text = String(message ?? '');
+        const repeat = toastBanner.classList.contains('visible') && toastBanner.dataset.message === text;
+        toastRepeatCount = repeat ? toastRepeatCount + 1 : 1;
+        toastBanner.dataset.message = text;
+        toastBanner.textContent = text;
+        if (toastRepeatCount > 1) {
+          const count = document.createElement('span');
+          count.className = 'toast-count';
+          count.setAttribute('aria-hidden', 'true');
+          count.textContent = `×${toastRepeatCount}`;
+          toastBanner.append(' ', count);
+        }
+        return repeat;
+      }
+
+      /** A repeat was already read: keep it up a little longer, not the full reading time again. */
+      function toastDuration(message, repeat) {
+        const full = toastReadingTime(message);
+        if (!repeat) return full;
+        return Math.min(full, Math.max(2500, toastHideAt - Date.now()));
+      }
+
+      /** Clears the toast (its timer ran out, or the player tapped it away). */
+      function hideToast() {
+        window.clearTimeout(toastTimer);
+        toastTimer = null;
+        toastRepeatCount = 0;
+        toastBanner.classList.remove('visible', 'nw-toast-in');
+        toastBanner.textContent = '';
+        delete toastBanner.dataset.message;
+        syncLiveStatusStack();
+      }
+
+      // Tap a toast to clear it, uncovering the phase banner underneath.
+      toastBanner.title = 'Tap to dismiss';
+      toastBanner.addEventListener('click', () => {
+        if (toastBanner.classList.contains('visible')) hideToast();
+      });
+
       /** A new message replacing an old one fades in again, so the change is noticed. */
       function replayToastEntrance() {
         toastBanner.classList.remove('nw-toast-in');
@@ -16590,17 +16669,14 @@
           window.clearTimeout(toastTimer);
         }
 
-        toastBanner.textContent = message;
+        const repeat = fillToast(message);
         toastBanner.classList.add('visible');
         syncLiveStatusStack();
-        replayToastEntrance();
+        if (!repeat) replayToastEntrance();
 
-        toastTimer = window.setTimeout(() => {
-          toastTimer = null;
-          toastBanner.classList.remove('visible');
-          toastBanner.textContent = '';
-          syncLiveStatusStack();
-        }, toastReadingTime(message));
+        const duration = toastDuration(message, repeat);
+        toastHideAt = Date.now() + duration;
+        toastTimer = window.setTimeout(hideToast, duration);
       }
 
       /**

@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 13:30 UTC: toasts can be tapped away and repeats count instead of flashing
+- Problem: an in-game toast sits over the phase banner for 3-7 s. A player tapping around
+  (invalid moves, not enough resources) re-triggered the same message each time: it faded in
+  again, restarted its full timer, and kept the phase line hidden, with no way to clear it.
+- Change: `06b-connection-status.js` gains `fillToast` / `toastDuration` / `hideToast`.
+  The same message while it is still up isn't re-animated: it gets a small amber "×2", "×3"
+  count chip (a quick scale bump, off under reduced motion) and stays up max(remaining, 2.5 s)
+  instead of the full reading time again. A different message resets the count and fades in
+  as before. Tapping a toast clears it (in a game only the toast takes taps; the rest of the
+  status panel stays click-through). `showToast` in `07-session-and-lobby.js` uses them.
+  Styles in `06c-connection-status.css`.
+- Verified (client-only mode: `npm ci` crashed without network, so typecheck and server tests
+  were skipped; they don't cover client/ or docs/). Ran: build, client syntax check, UI smoke
+  ("All UI checks passed."). Scripted at 393x852 and 393x660 (isMobile, touch) plus reduced
+  motion: three identical toasts read "Destination is not a valid move. ×3", panel exactly over
+  the phase banner (91-174 px); a new message replaced it without a count; a touch tap cleared
+  the toast and the panel (no unit selected underneath); a lone toast still expires on its
+  own; lobby pill toast taps away; count animation is "none" under reduced motion. Screenshots
+  checked. No page or console errors (only the expected socket.io 404).
+
 ## 2026-12-05 12:30 UTC: lobby keys no longer cut off their labels
 - Problem: signed in, the three tiles under the profile card read "TRAINING / HOW TO PL… /
   REMINDERS" on a 393 px phone; on a 320 px phone (iPhone SE size) all three were clipped and

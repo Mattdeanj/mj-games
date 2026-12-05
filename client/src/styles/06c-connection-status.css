@@ -92,6 +92,36 @@ body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in {
   animation: nw-status-in 0.18s ease-out;
 }
 
+/* The panel lets taps through to the page, except on a toast: tapping it clears it. */
+#toast-banner.visible {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible {
+  pointer-events: auto;
+}
+
+/* The same message again counts instead of flashing: "Not a valid move. ×3". */
+#toast-banner .toast-count {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(242, 198, 91, 0.18);
+  color: #f2c65b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 0.05em;
+  animation: nw-toast-count 0.24s ease-out;
+}
+
+@keyframes nw-toast-count {
+  from { transform: scale(1.35); }
+}
+
 body[data-screen="game"] .banner-stack.nw-live .banner-title {
   color: #f2c65b;
   font-size: 0.8rem;
@@ -131,7 +161,8 @@ body[data-screen="game"] .banner-stack.nw-live .banner[data-tone="ok"] .banner-d
 @media (prefers-reduced-motion: reduce) {
   body[data-screen="game"] .banner-stack.nw-live,
   body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in,
-  body[data-screen="game"] .banner-stack.nw-live .banner-dot {
+  body[data-screen="game"] .banner-stack.nw-live .banner-dot,
+  #toast-banner .toast-count {
     animation: none;
   }
 }

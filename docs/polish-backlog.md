@@ -37,12 +37,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] End-of-game report: on phones the "Now acting" turn callout can still appear over the
   report when a game ends during a callout; skip the callout once `state.winner` is set
   (inline script at the end of `client/src/index.html`).
-- [3] Toast follow-up: in a game a toast covers the phase banner for 3-7 s. Players who tap
-  around a lot (invalid moves) hide the phase line often; consider de-duplicating repeated
-  messages or tapping the panel to dismiss (`showToast` in `07-session-and-lobby.js`).
 - [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
   signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
   tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
+- [3] Lobby (signed out, 393x852): the login card has ~45 px of empty space under its last
+  key; tighten its bottom padding (`10-lobby.css` / `11-mechanical.css`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 
 ## Needs the owner's decision (do not build without asking)
@@ -51,6 +50,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Toasts can be tapped away (uncovering the phase banner) and a repeated message
+  ("Destination is not a valid move.") no longer flashes and restarts its full timer: it
+  shows a small amber "×2", "×3" count and stays up about 2.5 s more. Works on the menu
+  pill too.
 - 2026-12-05: Lobby keys fit on phones: "How to play" no longer reads "HOW TO PL…" at 393 px;
   on a 320 px phone Training / How to play / Reminders and "Pass & play" were all clipped and
   now fit (tighter tracking, label scales with the screen, two-word labels wrap).

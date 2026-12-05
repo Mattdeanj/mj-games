@@ -137,6 +137,54 @@ function toastReadingTime(message) {
   return Math.min(7000, Math.max(3000, 1200 + length * 55));
 }
 
+let toastRepeatCount = 0;
+let toastHideAt = 0;
+
+/**
+ * Writes the toast text. The same message again while it is still up (tapping an
+ * invalid move twice, say) isn't flashed again: it counts ("×2") so the tap still
+ * reads as heard. Returns true for such a repeat.
+ */
+function fillToast(message) {
+  const text = String(message ?? '');
+  const repeat = toastBanner.classList.contains('visible') && toastBanner.dataset.message === text;
+  toastRepeatCount = repeat ? toastRepeatCount + 1 : 1;
+  toastBanner.dataset.message = text;
+  toastBanner.textContent = text;
+  if (toastRepeatCount > 1) {
+    const count = document.createElement('span');
+    count.className = 'toast-count';
+    count.setAttribute('aria-hidden', 'true');
+    count.textContent = `×${toastRepeatCount}`;
+    toastBanner.append(' ', count);
+  }
+  return repeat;
+}
+
+/** A repeat was already read: keep it up a little longer, not the full reading time again. */
+function toastDuration(message, repeat) {
+  const full = toastReadingTime(message);
+  if (!repeat) return full;
+  return Math.min(full, Math.max(2500, toastHideAt - Date.now()));
+}
+
+/** Clears the toast (its timer ran out, or the player tapped it away). */
+function hideToast() {
+  window.clearTimeout(toastTimer);
+  toastTimer = null;
+  toastRepeatCount = 0;
+  toastBanner.classList.remove('visible', 'nw-toast-in');
+  toastBanner.textContent = '';
+  delete toastBanner.dataset.message;
+  syncLiveStatusStack();
+}
+
+// Tap a toast to clear it, uncovering the phase banner underneath.
+toastBanner.title = 'Tap to dismiss';
+toastBanner.addEventListener('click', () => {
+  if (toastBanner.classList.contains('visible')) hideToast();
+});
+
 /** A new message replacing an old one fades in again, so the change is noticed. */
 function replayToastEntrance() {
   toastBanner.classList.remove('nw-toast-in');
