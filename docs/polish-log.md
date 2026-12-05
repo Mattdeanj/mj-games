@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 10:30 UTC: in-game toasts finally show up
+- Problem: `.banner-stack` is hidden on the game screen, so every `showToast` during a game
+  (about 150 call sites: "Not enough resources.", "Destination is not a valid move.", server
+  `game_error`s, "Tip: pinch the board to zoom") was silent; taps just did nothing.
+- Change: toasts join the in-game status panel from the previous run
+  (`06b-connection-status.js`): `syncLiveStatusStack` counts a visible toast, `showToast`
+  re-syncs on show and hide, so the panel sits exactly over the phase banner and disappears
+  when the last line clears. Toasts read as one light sentence with a steady amber mark, fade
+  in on each new message (off under reduced motion), have `role="status"`, and stay up for
+  3-7 s depending on length (was a flat 3 s). Menu-screen toasts unchanged.
+- Verified (client-only mode: `npm ci` crashed without network, so typecheck and server tests
+  were skipped; they don't cover client/ or docs/). Ran: build, client syntax check, UI smoke
+  ("All UI checks passed."). Scripted hot-seat game at 393x852, 393x660, 852x393 (isMobile)
+  and 1440x1000: before, the toast had a 0x0 box; after, the panel matches the phase banner's
+  box (91-174 on phones) and is gone after the timeout. A 115-character hint wraps to three
+  lines inside the banner area; toast + "Connection lost" together still fit over the banner,
+  and the connection line stays after the toast clears. Reduced motion: no animation. No page
+  or console errors.
+
 ## 2026-12-05 09:30 UTC: connection status you can actually see in a game
 - Problem: the banner stack is hidden on the game screen, so in an online game a dropped
   connection, the reconnect, and "Opponent disconnected" showed nothing at all; the board just

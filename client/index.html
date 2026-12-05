@@ -6013,10 +6013,6 @@
         transform: none;
       }
 
-      /* Game toasts keep their old behaviour (hidden in a game) for now. */
-      body[data-screen="game"] .banner-stack.nw-live #toast-banner {
-        display: none;
-      }
 
       body[data-screen="game"] .banner-stack.nw-live .banner.visible {
         display: block;
@@ -6028,6 +6024,32 @@
         color: #c9d3de;
         font-size: 0.86rem;
         line-height: 1.3;
+      }
+
+      /* Game toasts: one plain sentence in light text with a steady amber mark. */
+      body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible {
+        position: relative;
+        padding-left: 16px;
+        color: #eef3f8;
+        font-size: 0.9rem;
+        font-weight: 600;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+      }
+
+      body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.55em;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #f2c65b;
+      }
+
+      body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in {
+        animation: nw-status-in 0.18s ease-out;
       }
 
       body[data-screen="game"] .banner-stack.nw-live .banner-title {
@@ -6068,6 +6090,7 @@
 
       @media (prefers-reduced-motion: reduce) {
         body[data-screen="game"] .banner-stack.nw-live,
+        body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in,
         body[data-screen="game"] .banner-stack.nw-live .banner-dot {
           animation: none;
         }
@@ -16150,6 +16173,8 @@
        * that loses its connection, retries, and comes back. In a game they
        * sit exactly over the phase banner (never on the board); on the menu
        * screens they keep their usual place in the banner stack.
+       * Toasts (showToast) share the same in-game panel, so feedback like
+       * "Not enough resources." or a rejected move is actually seen.
        * ================================================================ */
 
       const liveStatusStack = document.querySelector('.banner-stack');
@@ -16157,6 +16182,8 @@
       connectionBanner.setAttribute('aria-live', 'polite');
       playerLeftBanner.setAttribute('role', 'status');
       playerLeftBanner.setAttribute('aria-live', 'polite');
+      toastBanner.setAttribute('role', 'status');
+      toastBanner.setAttribute('aria-live', 'polite');
 
       let connectionWasLost = false;
       let reconnectAttemptNumber = 0;
@@ -16271,6 +16298,20 @@
         }
       });
 
+      /* ---------- Toasts ---------- */
+      /** Long enough to read: about 3 s for a short line, up to 7 s for a long hint. */
+      function toastReadingTime(message) {
+        const length = String(message || '').length;
+        return Math.min(7000, Math.max(3000, 1200 + length * 55));
+      }
+
+      /** A new message replacing an old one fades in again, so the change is noticed. */
+      function replayToastEntrance() {
+        toastBanner.classList.remove('nw-toast-in');
+        void toastBanner.offsetWidth;
+        toastBanner.classList.add('nw-toast-in');
+      }
+
       /* ---------- Placement in a game ---------- */
       function placeLiveStatusStack() {
         const inGame = document.body.dataset.screen === 'game';
@@ -16287,7 +16328,9 @@
 
       function syncLiveStatusStack() {
         if (!liveStatusStack) return;
-        const live = connectionBanner.classList.contains('visible') || playerLeftBanner.classList.contains('visible');
+        const live = connectionBanner.classList.contains('visible')
+          || playerLeftBanner.classList.contains('visible')
+          || toastBanner.classList.contains('visible');
         liveStatusStack.classList.toggle('nw-live', live);
         placeLiveStatusStack();
         if (live) {
@@ -16393,11 +16436,15 @@
 
         toastBanner.textContent = message;
         toastBanner.classList.add('visible');
+        syncLiveStatusStack();
+        replayToastEntrance();
 
         toastTimer = window.setTimeout(() => {
+          toastTimer = null;
           toastBanner.classList.remove('visible');
           toastBanner.textContent = '';
-        }, 3000);
+          syncLiveStatusStack();
+        }, toastReadingTime(message));
       }
 
       /**

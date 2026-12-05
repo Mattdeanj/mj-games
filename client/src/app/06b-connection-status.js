@@ -3,6 +3,8 @@
  * that loses its connection, retries, and comes back. In a game they
  * sit exactly over the phase banner (never on the board); on the menu
  * screens they keep their usual place in the banner stack.
+ * Toasts (showToast) share the same in-game panel, so feedback like
+ * "Not enough resources." or a rejected move is actually seen.
  * ================================================================ */
 
 const liveStatusStack = document.querySelector('.banner-stack');
@@ -10,6 +12,8 @@ connectionBanner.setAttribute('role', 'status');
 connectionBanner.setAttribute('aria-live', 'polite');
 playerLeftBanner.setAttribute('role', 'status');
 playerLeftBanner.setAttribute('aria-live', 'polite');
+toastBanner.setAttribute('role', 'status');
+toastBanner.setAttribute('aria-live', 'polite');
 
 let connectionWasLost = false;
 let reconnectAttemptNumber = 0;
@@ -124,6 +128,20 @@ window.addEventListener('online', () => {
   }
 });
 
+/* ---------- Toasts ---------- */
+/** Long enough to read: about 3 s for a short line, up to 7 s for a long hint. */
+function toastReadingTime(message) {
+  const length = String(message || '').length;
+  return Math.min(7000, Math.max(3000, 1200 + length * 55));
+}
+
+/** A new message replacing an old one fades in again, so the change is noticed. */
+function replayToastEntrance() {
+  toastBanner.classList.remove('nw-toast-in');
+  void toastBanner.offsetWidth;
+  toastBanner.classList.add('nw-toast-in');
+}
+
 /* ---------- Placement in a game ---------- */
 function placeLiveStatusStack() {
   const inGame = document.body.dataset.screen === 'game';
@@ -140,7 +158,9 @@ function placeLiveStatusStack() {
 
 function syncLiveStatusStack() {
   if (!liveStatusStack) return;
-  const live = connectionBanner.classList.contains('visible') || playerLeftBanner.classList.contains('visible');
+  const live = connectionBanner.classList.contains('visible')
+    || playerLeftBanner.classList.contains('visible')
+    || toastBanner.classList.contains('visible');
   liveStatusStack.classList.toggle('nw-live', live);
   placeLiveStatusStack();
   if (live) {

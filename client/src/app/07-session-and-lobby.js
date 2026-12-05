@@ -92,11 +92,15 @@ function showToast(message) {
 
   toastBanner.textContent = message;
   toastBanner.classList.add('visible');
+  syncLiveStatusStack();
+  replayToastEntrance();
 
   toastTimer = window.setTimeout(() => {
+    toastTimer = null;
     toastBanner.classList.remove('visible');
     toastBanner.textContent = '';
-  }, 3000);
+    syncLiveStatusStack();
+  }, toastReadingTime(message));
 }
 
 /**

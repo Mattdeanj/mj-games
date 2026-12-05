@@ -13,11 +13,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [1] Loading and connection states (part 2): what the player sees while an online room is
   first connecting from the lobby (create/join), and whether the board should dim or block
   input while the socket is down. Part 1 (drop / retry / reconnect messages) is done.
-- [2] In-game toasts are invisible: `.banner-stack` is hidden on the game screen
-  (`02-game-layout.css`), so `showToast` messages during a game (server `game_error`s like a
-  rejected move, "Room Ready.") never show. Give them a small slot that doesn't cover the
-  board (the connection status now floats over the phase banner; see
-  `06b-connection-status.js`), and decide which toasts are worth showing in a game.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
@@ -40,6 +35,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] End-of-game report: on phones the "Now acting" turn callout can still appear over the
   report when a game ends during a callout; skip the callout once `state.winner` is set
   (inline script at the end of `client/src/index.html`).
+- [3] Toast follow-up: in a game a toast covers the phase banner for 3-7 s. Players who tap
+  around a lot (invalid moves) hide the phase line often; consider de-duplicating repeated
+  messages or tapping the panel to dismiss (`showToast` in `07-session-and-lobby.js`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 
 ## Needs the owner's decision (do not build without asking)
@@ -48,6 +46,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: In-game toasts are visible: feedback like "Not enough resources." or a rejected
+  move now shows in the dark panel laid over the phase banner (same slot as the connection
+  status), never on the board; reading time scales with length (3-7 s).
 - 2026-12-05: Online connection status is visible in a game: "Connection lost · Reconnecting…
   (try N)", "You're offline", a green "Reconnected" that fades, "Opponent disconnected" /
   "Opponent is back", laid over the phase banner (never the board). Raw transport errors like
