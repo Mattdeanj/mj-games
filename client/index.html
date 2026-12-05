@@ -5507,6 +5507,40 @@
         opacity: 0.82;
       }
 
+      /* Phone portrait: the callout takes the phase banner's place (top, left, width
+         and height are set from the banner when it shows), so it never covers the board. */
+      #nw-turn-callout.over-banner {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        max-width: calc(100vw - 16px);
+        padding: 6px 14px;
+        border-radius: 12px;
+        background: linear-gradient(180deg, #0e2238, #081626);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+        transform: translate(-50%, -4px);
+      }
+
+      #nw-turn-callout.over-banner.is-showing {
+        transform: translate(-50%, 0);
+      }
+
+      #nw-turn-callout.over-banner .nw-turn-kicker {
+        font-size: 0.62rem;
+      }
+
+      #nw-turn-callout.over-banner .nw-turn-title {
+        font-size: 1.15rem;
+        margin: 1px 0 0;
+        line-height: 1.2;
+      }
+
+      #nw-turn-callout.over-banner .nw-turn-sub {
+        font-size: 0.8rem;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .tile.move-target,
         .tile.attack-target,
@@ -42789,23 +42823,76 @@
         document.body.appendChild(callout);
 
         let hideTimer = null;
+        let shownCard = null;
         const gameVisible = () => document.getElementById('game-screen')?.classList.contains('visible');
+        const phaseOf = (card) => card.closest('.bank-slot')?.querySelector('.phase-chip.current')?.textContent?.trim() || '';
+        const phoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait)');
+
+        // Where an element sits once its own entrance animation settles (offsets ignore transforms).
+        const layoutBox = (element) => {
+          let top = 0;
+          let left = 0;
+          for (let node = element; node; node = node.offsetParent) {
+            top += node.offsetTop;
+            left += node.offsetLeft;
+          }
+          for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+            top -= node.scrollTop;
+            left -= node.scrollLeft;
+          }
+          top -= window.scrollY;
+          left -= window.scrollX;
+          return { top, left, width: element.offsetWidth, height: element.offsetHeight };
+        };
+
+        // Phone portrait: sit exactly over the phase banner, so the callout briefly
+        // stands in for it and never lands on the board or the turn card.
+        const place = () => {
+          const banner = document.getElementById('pm-phase-banner');
+          const rect = phoneQuery.matches && banner && !banner.classList.contains('hidden') ? layoutBox(banner) : null;
+          const over = Boolean(rect && rect.height > 0);
+          callout.classList.toggle('over-banner', over);
+          callout.style.top = over ? `${Math.round(rect.top)}px` : '';
+          callout.style.left = over ? `${Math.round(rect.left + rect.width / 2)}px` : '';
+          callout.style.width = over ? `${Math.round(rect.width)}px` : '';
+          callout.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
+        };
+
+        const hide = () => {
+          clearTimeout(hideTimer);
+          callout.classList.remove('is-showing');
+          shownCard = null;
+        };
 
         const show = (card) => {
-          const slot = card.closest('.bank-slot');
           const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
-          const phase = slot?.querySelector('.phase-chip.current')?.textContent?.trim() || '';
+          const phase = phaseOf(card);
           callout.querySelector('.nw-turn-title').textContent = `${name} fleet`;
           callout.querySelector('.nw-turn-sub').textContent = phase ? `${phase} phase` : '';
+          place();
           callout.classList.add('is-showing');
+          shownCard = card;
           clearTimeout(hideTimer);
-          hideTimer = setTimeout(() => callout.classList.remove('is-showing'), 1500);
+          hideTimer = setTimeout(hide, 1500);
+        };
+
+        // The player moved on (ended the phase) while the callout was up: keep its
+        // phase line true while it fades, and let it go early.
+        const syncPhase = () => {
+          if (!shownCard) return;
+          const phase = phaseOf(shownCard);
+          const sub = callout.querySelector('.nw-turn-sub');
+          const text = phase ? `${phase} phase` : '';
+          if (sub.textContent === text) return;
+          sub.textContent = text;
+          hide();
         };
 
         const cards = Array.from(document.querySelectorAll('.bank-card'));
         const wasActive = new Map(cards.map((card) => [card, card.classList.contains('active')]));
 
         const observer = new MutationObserver(() => {
+          syncPhase();
           cards.forEach((card) => {
             const isActive = card.classList.contains('active');
             if (isActive && !wasActive.get(card) && gameVisible()) {
@@ -42815,6 +42902,7 @@
           });
         });
 
+        document.querySelectorAll('.bank-slot .phase-chip').forEach((chip) => observer.observe(chip, { attributes: true, attributeFilter: ['class'] }));
         cards.forEach((card) => observer.observe(card, { attributes: true, attributeFilter: ['class'] }));
       })();
     </script>

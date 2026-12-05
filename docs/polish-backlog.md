@@ -30,9 +30,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Build menu follow-up: while expanded on a 393x852 phone it still covers the shipyard
   row on Open Ocean; consider auto-folding it after a purchase, or scrolling the board so
   the player's shipyard sits above it (`06b-build-panel.css`, `17-selection-and-input.js`).
-- [2] Phase banner: the "Now acting / Black fleet" banner still reads "Action phase" after
-  ending the action phase, and on a 393x660 phone it overlaps the turn/objective card while
-  it fades. Find where the banner text is set and keep it in step with the phase.
+- [3] Turn callout follow-up: the "Now acting" callout is a standalone inline script in
+  `client/src/index.html` that scrapes the bank cards. Moving it into the app closure
+  (next to the phase banner in `22b-premium-turn.js`) would let it read game state directly.
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 
 ## Needs the owner's decision (do not build without asking)
@@ -41,5 +41,7 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: "Now acting" callout keeps its phase line true (fades early when you end the
+  phase) and on phone portrait sits exactly over the phase banner instead of the board.
 - 2026-12-05: Build menu folds away on phones so the shipyard stays visible (from branch
   `polish/2026-12-05-0529`, shipped to main in client-only mode).

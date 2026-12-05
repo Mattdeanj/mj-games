@@ -3,6 +3,23 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 07:30 UTC: "Now acting" callout stays truthful and off the board
+- Change: the turn callout (inline script at the end of `client/src/index.html`) now watches
+  the phase chips. If the phase changes while it is up (e.g. End Phase within its 1.5 s), it
+  switches to the new phase and fades out early; before, it kept saying "Action phase" during
+  build. On phone portrait it is laid exactly over the phase banner (measured from its layout
+  box, so the banner's own entrance animation doesn't skew it), with a compact, opaque style
+  (`.over-banner` in `client/src/styles/06-phone.css`); before, it covered the turn card on
+  393x660 and the top of the board on 393x852. Landscape and desktop placement unchanged.
+- Verified (client-only mode: `npm ci` left node_modules without TypeScript/ts-node, so
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted hot-seat game at
+  393x852 and 393x660 (isMobile), plus 852x393 and 1440x1000: after End Phase at 150 ms the
+  callout reads "Build phase" and is hidden; on phones its box matches the banner
+  (91-174 vs 91-174) and the board position is unchanged. Before/after screenshots compared.
+  No page errors; only the expected socket.io 404 from the static test server.
+- Housekeeping: deleted the already-merged `polish/2026-12-05-0529` branch.
+
 ## 2026-12-05 06:30 UTC: shipped the build-menu fold to main
 - Change: merged the client-only work from `polish/2026-12-05-0529` (entry below) unchanged;
   it was already based on main. The branch is deleted after the push.
