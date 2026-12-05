@@ -141,7 +141,11 @@
     announce(r.events);
     save();
     refresh();
-    if (g.phase === "play" && (g.turn !== before || phaseBefore === "setup")) maybeHandoff();
+    var st = stampFor(r.events);
+    if (st) stamp(st[0], st[1]);
+    if (g.phase === "play" && (g.turn !== before || phaseBefore === "setup")) {
+      if (st && !reduced) setTimeout(maybeHandoff, 1300); else maybeHandoff();
+    }
     return r;
   }
 
@@ -154,6 +158,23 @@
       if (e.type === "damage") toast((p ? p.name : "") + " took " + e.amount + " damage (" + e.why + ")");
       if (e.type === "win") setTimeout(winScreen, 400);
     });
+  }
+
+  function stampFor(evs) {
+    var types = evs.map(function (e) { return e.type; });
+    if (types.indexOf("claim") >= 0) return ["Trail claimed!", "glory"];
+    if (types.indexOf("fail") >= 0) return ["Stuck!", "bad"];
+    var pass = evs.filter(function (e) { return e.type === "pass"; })[0];
+    if (pass && pass.winch) return ["Winched through", "good"];
+    if (pass) return [pass.kind === "obstacle" ? "Cleared!" : "Stage " + (pass.stage + 1) + " clear", "good"];
+    if (types.indexOf("shovel") >= 0) return ["Dig out, try again", "good"];
+    return null;
+  }
+  function stamp(text, kind) {
+    var s = el("div", { class: "stamp " + kind, "aria-hidden": "true" }, [el("span", { text: text })]);
+    document.body.append(s);
+    setTimeout(function () { s.remove(); }, reduced ? 900 : 1300);
+    if (kind === "bad") window.MSGDash && window.MSGDash.sfx.clunk();
   }
 
   // ---------- pass & play hand-off ----------
@@ -311,6 +332,11 @@
         stageChips(t.stages)
       ]);
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
+      if (by == null && me && g.t) {
+        var pr = t.stages.reduce(function (acc, s) { return acc * E.odds(g, me.id, s.target, s.terrain, 500); }, 1);
+        li.append(el("p", { class: "odds", text: "Your setup now: " + (pr === 0 ? "no chance" : pr < 0.01 ? "under 1%" : "about " + Math.round(pr * 100) + "%") + " to run it clean on first rolls." }));
+      }
+      if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
         li.append(el("button", { class: "key key-rust", disabled: E.left(g) <= 0 ? "" : null, text: "Run this trail (1 action)",
           onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }));
@@ -350,9 +376,8 @@
         lamps
       ])
     ]));
-    side.append(dashCard(p));
-    if (g.attempt) side.append(attemptPanel(p));
-    else side.append(hereCard(p));
+    if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); side.append(dashCard(p)); }
+    else { side.append(dashCard(p)); side.append(hereCard(p)); }
     side.append(gearCard(p));
     var log = el("ul", { class: "log" });
     g.log.slice(-14).reverse().forEach(function (l) { log.append(el("li", { class: l.kind, text: l.text })); });
@@ -407,32 +432,6 @@
     return el("div", { class: "card" }, kids);
   }
 
-  // Basic dice view (the full dice tray replaces this in chunk 4).
-  function attemptPanel(p) {
-    var a = g.attempt, tot = E.total(g, p, a), held = ui.held || (ui.held = {});
-    var title = a.kind === "trail" ? E.trailById(a.trailId).name + " · stage " + (a.stage + 1) + "/" + E.trailById(a.trailId).stages.length : "Obstacle";
-    var dice = el("div", { class: "row" }, a.dice.map(function (d) {
-      return el("button", { class: "key key-small" + (held[d.id] ? " key-amber" : ""), "aria-pressed": String(!!held[d.id]), title: d.src,
-        text: "d" + d.sides + ": " + E.dieValue(p, d), onclick: function () { held[d.id] = !held[d.id]; renderSide(); } });
-    }));
-    var short = tot < a.target, saves = p.gear.filter(function (c) { return D.gear[c].when === "fail"; });
-    var kids = [
-      el("h3", { text: title }),
-      el("p", { text: "Target " + a.target + " · " + D.TERRAIN[a.terrain].name + " · Your total " + tot + (p.damage && !g.t.fx["zip-ties"] ? " (after −" + p.damage + " damage)" : "") }),
-      el("p", { class: "sub", text: "Tap dice to pick them, then reroll. " + E.rerollsLeft(g) + " reroll(s) left." }),
-      dice,
-      el("div", { class: "row", style: "margin-top:8px" }, [
-        el("button", { class: "key", disabled: E.rerollsLeft(g) > 0 ? null : "", text: "Reroll picked", onclick: function () {
-          var ids = Object.keys(held).filter(function (k) { return held[k]; }).map(Number); ui.held = {}; act({ type: "reroll", dice: ids }); } }),
-        el("button", { class: "key", disabled: !a.bumped && E.left(g) > 0 ? null : "", text: "Bump it (d8)", onclick: function () { act({ type: "bump" }); } }),
-        el("button", { class: "key " + (short ? "key-rust" : "key-amber"), text: short ? "Go anyway" : "Go!", onclick: function () {
-          ui.held = {};
-          if (short && saves.length) return savePrompt(saves);
-          act({ type: "commit" }); } })
-      ])
-    ];
-    return el("div", { class: "card" }, kids);
-  }
   function savePrompt(saves) {
     openSheet("You're coming up short", "Use recovery gear?", saves.map(function (c) {
       return el("button", { class: "key key-amber", text: "Use " + D.gear[c].name, onclick: function () { closeSheet(); act({ type: "commit", save: c }); } });
@@ -485,6 +484,7 @@
 
   function refresh() {
     if (!g) return;
+    $("#screen-game").classList.toggle("rolling", !!g.attempt);
     renderScores(); renderMap(); renderSide();
   }
 
@@ -517,6 +517,7 @@
     });
   }
 
+  window.MSGUI = { savePrompt: savePrompt };
   initHome(); initSetup(); initGame();
   // Test hook (?hook=1), like Naval Warfare's harness.
   if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh };

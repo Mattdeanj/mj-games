@@ -1,0 +1,142 @@
+/* Mud, Steel & Glory: the dice tray and run header shown during an attempt.
+   MSGTray.render(game, player, act) -> element.  Dice are drawn as their real shapes,
+   tinted by where they come from; fresh rolls tumble (skipped with reduced motion). */
+(function (root) {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var seen = {};          // "attemptKey:id:value" already animated
+  var held = {};          // die id -> true
+  var heldKey = "";
+
+  var SHAPES = {
+    4: "50,6 94,88 6,88",
+    6: "12,12 88,12 88,88 12,88",
+    8: "50,4 94,50 50,96 6,50",
+    10: "50,4 92,40 76,92 24,92 8,40",
+    12: "50,4 93,36 77,90 23,90 7,36",
+    20: "50,3 92,27 92,73 50,97 8,73 8,27"
+  };
+  var SRC = {
+    rig: ["Rig", "src-rig"], tire: ["Tires", "src-tire"], front: ["Front locker", "src-lock"], rear: ["Rear locker", "src-lock"],
+    terrain: ["Terrain", "src-terr"], bump: ["Bump", "src-bump"]
+  };
+  function srcInfo(src) { if (SRC[src]) return SRC[src]; var id = src.slice(5); return [(root.MSGData.gear[id] || {}).name || "Gear", "src-gear"]; }
+
+  function die(d, p, animate) {
+    var E = root.MSGEngine, info = srcInfo(d.src), val = E.dieValue(p, d);
+    var b = document.createElement("button");
+    b.className = "die " + info[1] + (held[d.id] ? " held" : "") + (d.src === "bump" ? " locked" : "");
+    b.setAttribute("aria-pressed", String(!!held[d.id]));
+    b.setAttribute("aria-label", info[0] + " d" + d.sides + ": " + val + (held[d.id] ? ", picked to reroll" : ""));
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    var poly = document.createElementNS(NS, "polygon"); poly.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); poly.setAttribute("class", "die-body");
+    var t = document.createElementNS(NS, "text"); t.setAttribute("x", "50"); t.setAttribute("y", d.sides === 4 ? "66" : "56"); t.setAttribute("class", "die-num"); t.textContent = val;
+    svg.append(poly, t);
+    var cap = document.createElement("span"); cap.className = "die-cap"; cap.textContent = "d" + d.sides;
+    b.append(svg, cap);
+    if (p.sway && d.value % 2 === 1) { var s = document.createElement("span"); s.className = "die-sway"; s.textContent = "+1"; b.append(s); }
+    if (animate && !reduced) {
+      b.classList.add("tumble");
+      var n = 0, iv = setInterval(function () {
+        t.textContent = 1 + Math.floor(Math.random() * d.sides);
+        if (++n > 7) { clearInterval(iv); t.textContent = val; }
+      }, 55);
+    }
+    return b;
+  }
+
+  function stageStrip(g, a) {
+    var D = root.MSGData, E = root.MSGEngine, tr = E.trailById(a.trailId);
+    var wrap = document.createElement("div"); wrap.className = "run";
+    var head = document.createElement("div"); head.className = "run-head";
+    head.innerHTML = "<span class='run-name'></span><span class='diff'></span>";
+    head.firstChild.textContent = tr.name; head.lastChild.textContent = tr.difficulty + " pts";
+    var strip = document.createElement("ol"); strip.className = "run-strip";
+    tr.stages.forEach(function (s, i) {
+      var li = document.createElement("li");
+      li.className = "run-stage t-" + s.terrain + (i < a.stage ? " done" : i === a.stage ? " now" : "");
+      li.innerHTML = "<b></b><small></small>";
+      li.firstChild.textContent = i < a.stage ? "✓" : s.target;
+      li.lastChild.textContent = D.TERRAIN[s.terrain].name;
+      strip.append(li);
+    });
+    var rigDot = document.createElement("i"); rigDot.className = "run-rig";
+    rigDot.style.left = "calc(" + ((a.stage + 0.5) / tr.stages.length * 100) + "% - 9px)";
+    strip.append(rigDot);
+    wrap.append(head, strip);
+    return wrap;
+  }
+
+  function render(g, p, act) {
+    var D = root.MSGData, E = root.MSGEngine, a = g.attempt;
+    var key = (a.kind === "trail" ? a.trailId : "obs") + ":" + a.stage + ":" + g.round + ":" + g.turn;
+    if (key !== heldKey) { held = {}; heldKey = key; }
+    var tot = E.total(g, p, a), short = tot < a.target, gap = a.target - tot;
+    var box = document.createElement("section"); box.className = "tray card"; box.setAttribute("aria-label", "Dice tray");
+    if (a.kind === "trail") box.append(stageStrip(g, a));
+    else {
+      var oh = document.createElement("div"); oh.className = "run-head";
+      oh.innerHTML = "<span class='run-name'></span><span class='diff'></span>";
+      oh.firstChild.textContent = D.states[p.at].name + " obstacle";
+      oh.lastChild.textContent = a.target >= 30 ? "red: gear" : "obstacle";
+      box.append(oh);
+    }
+    // target + total bar
+    var max = Math.max(a.target * 1.35, tot + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
+    var meter = document.createElement("div"); meter.className = "meter " + (short ? (gap <= 4 ? "close" : "short") : "made");
+    meter.innerHTML = "<div class='meter-fill'></div><div class='meter-target'><span></span></div><div class='meter-read'><b></b><span></span></div>";
+    meter.querySelector(".meter-fill").style.width = pct + "%";
+    meter.querySelector(".meter-target").style.left = tpct + "%";
+    meter.querySelector(".meter-target span").textContent = D.TERRAIN[a.terrain].icon + " " + a.target;
+    meter.querySelector(".meter-read b").textContent = tot;
+    meter.querySelector(".meter-read span").textContent = short ? gap + " short" : (tot - a.target === 0 ? "dead on (2 dmg)" : tot - a.target === 1 ? "by 1 (1 dmg)" : "clear by " + (tot - a.target));
+    box.append(meter);
+    var mods = [];
+    if (g.t.fx["coilovers"]) mods.push("+4 coilovers");
+    if (p.damage && !g.t.fx["zip-ties"]) mods.push("−" + p.damage + " damage");
+    if (p.damage && g.t.fx["zip-ties"]) mods.push("damage ignored (zip ties)");
+    if (mods.length) { var m = document.createElement("p"); m.className = "tray-mods"; m.textContent = mods.join(" · "); box.append(m); }
+    // dice
+    var dice = document.createElement("div"); dice.className = "dice";
+    a.dice.forEach(function (d) {
+      var k = key + ":" + d.id + ":" + d.value, animate = d.fresh && !seen[k]; seen[k] = 1;
+      var b = die(d, p, animate);
+      if (d.src !== "bump") b.addEventListener("click", function () { held[d.id] = !held[d.id]; b.classList.toggle("held", !!held[d.id]); b.setAttribute("aria-pressed", String(!!held[d.id])); sync(); });
+      dice.append(b);
+    });
+    box.append(dice);
+    var help = document.createElement("p"); help.className = "tray-help";
+    var rl = E.rerollsLeft(g);
+    help.textContent = rl > 0 ? "Tap dice to pick them, then reroll. " + rl + " reroll" + (rl > 1 ? "s" : "") + " left." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L on the dashboard for rerolls." : "No rerolls left.");
+    box.append(help);
+    // actions
+    var row = document.createElement("div"); row.className = "tray-keys";
+    var rr = btn("Reroll", "key", function () {
+      var ids = Object.keys(held).filter(function (k) { return held[k]; }).map(Number);
+      held = {}; act({ type: "reroll", dice: ids });
+    });
+    var bump = btn("Bump · d8", "key key-hazard", function () { act({ type: "bump" }); });
+    bump.hidden = !(short && !a.bumped && E.left(g) > 0);
+    var go = btn(short ? "Go anyway" : (a.kind === "trail" ? "Send it" : "Clear it"), "key " + (short ? "key-rust" : "key-amber"), function () {
+      held = {};
+      var saves = p.gear.filter(function (c) { return D.gear[c].when === "fail"; });
+      if (short && saves.length && root.MSGUI) return root.MSGUI.savePrompt(saves);
+      act({ type: "commit" });
+    });
+    row.append(rr, bump, go);
+    box.append(row);
+    function sync() { rr.disabled = !(rl > 0 && Object.keys(held).some(function (k) { return held[k]; })); }
+    sync();
+    // odds for a fresh roll of this stage with the current setup
+    var odds = document.createElement("p"); odds.className = "tray-odds";
+    odds.textContent = "A fresh roll with this setup clears it " + Math.round(E.odds(g, p.id, a.target, a.terrain, 1200) * 100) + "% of the time.";
+    box.append(odds);
+    return box;
+  }
+
+  function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
+
+  root.MSGTray = { render: render };
+})(typeof self !== "undefined" ? self : this);

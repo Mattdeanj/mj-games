@@ -83,6 +83,22 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   });
   check(ran, vp.name + ": obstacle/trail flow runs");
   await page.screenshot({ path: `${out}/${vp.name}-after.png`, fullPage: true });
+  // dice tray: run a trail through the UI
+  await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) g.attempt = null; const p = m.E.current(g); p.at = "CA"; p.mustClear = false; p.tc = "4L"; g.t.used = 0; m.refresh(); });
+  if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
+  await page.locator(".trail .key-rust").first().click({ timeout: 5000 });
+  await page.waitForSelector(".tray");
+  await page.waitForTimeout(600);
+  check(await page.locator(".tray .die").count() >= 3, vp.name + ": dice tray shows the dice");
+  await page.locator(".tray .die").first().click();
+  await page.locator(".tray-keys .key").first().click();
+  check(await page.evaluate(() => window.__msg.g.attempt && window.__msg.g.attempt.rerolls === 1), vp.name + ": picked die rerolled");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/${vp.name}-tray.png`, fullPage: true });
+  await page.evaluate(() => { const a = window.__msg.g.attempt; a.target = 1; window.__msg.refresh(); });
+  await page.locator(".tray-keys .key-amber").click();
+  check(await page.evaluate(() => { const g = window.__msg.g; return !g.attempt || g.attempt.stage === 1; }), vp.name + ": stage cleared from the tray");
+  await page.waitForTimeout(1500);
   await ctx.close();
 }
 await browser.close();
