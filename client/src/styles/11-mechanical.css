@@ -643,3 +643,33 @@ html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
   border: 1px solid var(--mech-edge);
   box-shadow: var(--mech-key-shadow);
 }
+
+/* ---------- Lobby: three keys to a row on a phone ----------
+   The header tiles (Training / How to play / Reminders) and the opponent keys
+   (Computer / Pass & play / Online) sit three across. The theme's wide mono
+   tracking clipped labels ("HOW TO PL…"), so on phones tighten the tracking,
+   scale the label with the screen, and let a two-word label wrap instead of
+   being cut off. */
+@media (max-width: 720px) {
+  html body .pm-lobby-actions > .pm-tile { padding: 8px 3px !important; }
+  html body .pm-lobby-actions .pm-tile-label,
+  html body .pm-opponent-row button {
+    letter-spacing: 0.03em;
+    white-space: normal;
+    overflow-wrap: normal;
+    text-wrap: balance;
+    text-align: center;
+  }
+  html body .pm-lobby-actions .pm-tile-label {
+    overflow: visible;
+    text-overflow: clip;
+    font-size: clamp(0.68rem, 3.3vw, 0.86rem);
+    line-height: 1.15;
+  }
+  html body .pm-opponent-row button {
+    padding-left: 3px;
+    padding-right: 3px;
+    font-size: clamp(0.7rem, 3.3vw, 0.86rem);
+    line-height: 1.15;
+  }
+}

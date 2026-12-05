@@ -13,8 +13,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Loading and connection states (part 3): whether the board should dim or block input
   while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
   2 (lobby join card) are done.
-- [2] Lobby: the "How to play" key reads "HOW TO PL…" on a 393 px phone (three keys in a row
-  under the profile card, `10-lobby.css` / `11-mechanical.css`); shorten the label or let it wrap.
 - [3] Lobby leftovers from the old light theme: audit `#lobby-screen` for other white cards or
   light chips (the open-room cards and Refresh key were fixed 2026-12-05).
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
@@ -42,6 +40,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Toast follow-up: in a game a toast covers the phase banner for 3-7 s. Players who tap
   around a lot (invalid moves) hide the phase line often; consider de-duplicating repeated
   messages or tapping the panel to dismiss (`showToast` in `07-session-and-lobby.js`).
+- [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
+  signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
+  tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 
 ## Needs the owner's decision (do not build without asking)
@@ -50,6 +51,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Lobby keys fit on phones: "How to play" no longer reads "HOW TO PL…" at 393 px;
+  on a 320 px phone Training / How to play / Reminders and "Pass & play" were all clipped and
+  now fit (tighter tracking, label scales with the screen, two-word labels wrap).
 - 2026-12-05: Joining or opening an online room from the lobby shows a dark status card
   ("Joining room HARBOR · Connecting to the game server…" / "Taking your seat…" / "Can't reach
   the game server. Retrying…" / "Still trying…" after 12 s) with Cancel; it scrolls into view;

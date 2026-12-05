@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 12:30 UTC: lobby keys no longer cut off their labels
+- Problem: signed in, the three tiles under the profile card read "TRAINING / HOW TO PL… /
+  REMINDERS" on a 393 px phone; on a 320 px phone (iPhone SE size) all three were clipped and
+  the "Pass & play" opponent key overflowed. The theme's wide mono tracking (0.08em) plus
+  `nowrap` + ellipsis didn't fit three keys across.
+- Change: one phone-only block (max-width 720px) at the end of
+  `client/src/styles/11-mechanical.css`: tile labels and opponent keys use 0.03em tracking,
+  a font size that scales with the screen (clamp, 0.68-0.86rem), 3 px side padding, and wrap
+  between words (balanced) instead of being cut off. Landscape and desktop are unchanged.
+- Verified (client-only mode: `npm ci` crashed without network, so typecheck and server tests
+  were skipped; they don't cover client/ or docs/). Ran: build, client syntax check, UI smoke
+  ("All UI checks passed."). Scripted lobby (Play locally, signed-in state faked) at 393x852,
+  393x660, 320x640 (isMobile), 852x393 and 1440x1000: clipped labels before 1 / 1 / 4 / 0 / 0,
+  after 0 everywhere; tile and key sizes at 852x393 and 1440x1000 identical before and after.
+  Before/after screenshots compared ("HOW TO PLAY" on one line at 393, "HOW TO / PLAY" and
+  "PASS & / PLAY" at 320). No page errors; only the expected socket.io 404.
+- Noticed: the Reminders tile is a disabled key reading "Sign in" even when signed in if push
+  isn't available; added to the backlog.
+
 ## 2026-12-05 11:30 UTC: joining a room says what's happening
 - Problem: tapping Join / Resume / Open Room gave no feedback until the board appeared. A light
   "Share this name" box (white, light text, unreadable on the dark theme) appeared above,
