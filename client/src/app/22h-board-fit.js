@@ -8,6 +8,7 @@
  * even while it is pulled up: dragging it open is a deliberate peek, not a
  * reason to resize the board.
  * The build panel and tips are temporary and do not count either.
+ * The guided game's folded coach strip does count: the board starts below it.
  * ================================================================ */
 const BOARD_FIT_MARGIN = 8;
 let boardFitRerenderPending = false;
@@ -45,16 +46,29 @@ function getBoardBaseTop() {
   return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
 }
 
+/** Page y the board must start below: the guided game's coach strip (07a-scenarios.js), else 0. */
+function getPhoneBoardTopFloor() {
+  const bottom = typeof tutorialCoachReserveBottom === 'number' ? tutorialCoachReserveBottom : 0;
+  return bottom > 0 ? bottom + window.scrollY + BOARD_FIT_MARGIN : 0;
+}
+
+/** Where the board's free space starts: its natural top, or below the coach strip. */
+function getBoardSpaceTop() {
+  return Math.max(getBoardBaseTop(), getPhoneBoardTopFloor());
+}
+
 /** Height the board may use, or null when it should just fit the width. Measured live. */
 function getPhoneBoardHeightBudget() {
   if (!isPortraitPhoneGame() || boardZoomLevel > 1 || !boardGrid?.isConnected) return null;
-  return Math.max(160, Math.floor(getPhoneDockTop() - getBoardBaseTop() - BOARD_FIT_MARGIN * 2));
+  return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
 }
 
 /** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */
 function syncBoardFit() {
   const wrap = boardGrid?.closest('.board-wrap');
   if (!wrap) return;
+  // The coach card picks full or folded from the space it sees now (07a-scenarios.js).
+  if (typeof fitTutorialCoach === 'function' && !tutorialCoach.classList.contains('hidden')) fitTutorialCoach();
   if (!isPortraitPhoneGame()) {
     wrap.style.removeProperty('--board-fit-offset');
     return;
@@ -76,9 +90,13 @@ function syncBoardFit() {
     }
   }
   // Centre against the dock as it looks now (the size already allows for the taller strip).
-  const space = Math.floor(getPhoneDockTop({ worstCase: false }) - getBoardBaseTop() - BOARD_FIT_MARGIN * 2);
+  const baseTop = getBoardBaseTop();
+  const spaceTop = getBoardSpaceTop();
+  const space = Math.floor(getPhoneDockTop({ worstCase: false }) - spaceTop - BOARD_FIT_MARGIN * 2);
   const boardHeight = boardGrid.getBoundingClientRect().height;
-  const offset = boardZoomLevel > 1 ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+  // Below the coach strip, even when zoomed in.
+  const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
+  const offset = floorShift + (boardZoomLevel > 1 ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2)));
   if (wrap.style.getPropertyValue('--board-fit-offset') !== `${offset}px`) {
     wrap.style.setProperty('--board-fit-offset', `${offset}px`);
     // The zoom keys sit in the board's corner: follow it.

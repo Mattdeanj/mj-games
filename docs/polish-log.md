@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 21:30 UTC: first run on phones: coach card off the board, welcome keys
+- Problem (priority-1 first-run item; seen by playing the guided game at 393x852 and 393x660,
+  isMobile, with `?premium=1` so the welcome card shows under webdriver): the welcome card and
+  7-step guided game already exist, but (1) the coach card (fixed at the top, 120-175 px) sat on
+  the board's top rows once a ship was selected and the player cards tucked away: board top at
+  42 px vs card bottom at 185 px at 393x852; at 393x660 it covered about 70% of the board,
+  including the frigate the step asks you to tap. (2) Ending the action phase out of range (as
+  the "Open fire" card suggests) left "Open fire" up for the whole build phase. (3) The card's
+  content was rebuilt on every render (role="status", so VoiceOver could re-read it) and was
+  slightly see-through over the player cards; its keys were about 30 px. (4) The welcome card's
+  three keys were 22 px slivers with no primary key. (5) "End tutorial" ended silently.
+- Change: `07a-scenarios.js`: each step gets a one-line `hint`; `fitTutorialCoach` keeps the
+  full card when the board still gets its full width below it, otherwise folds it to a strip
+  (progress, title, hint, More/Less) and records `tutorialCoachReserveBottom`; markup is only
+  written when it changes; a build-phase interlude shows the Build step when the player ends the
+  action phase early, then resumes; ending early toasts "Tutorial ended. Replay it any time from
+  Training." `22h-board-fit.js`: the board's budget and offset start below the coach (full or
+  folded), and re-fits the coach before fitting. `22b-premium-turn.js`: the coach arrow flips
+  below a target that sits right under the card. `11-mechanical.css`: folded-strip layout, 40 px
+  keys (44 px on touch), opaque card, 44 px welcome keys with an amber "Play the guided game".
+- Verified (client-only mode: no node_modules; `npm ci` fails without network, so the typecheck
+  and server tests were skipped; they don't cover client/ or docs/). Ran: build, client syntax
+  check, UI smoke ("All UI checks passed."). Scripted walk through all 7 steps at 393x852 and
+  393x660 (isMobile, touch) plus 320x568 (reduced motion): card and board never overlap in
+  portrait (folded strip 59-76 px tall), More/Less and Skip work, the build interlude shows
+  "Training · Build phase" and resumes; End tutorial toasts and hides the card; no horizontal
+  scroll; welcome keys 44 px. Landscape (852x393) and desktop (1440x1000) unchanged (the card
+  still overlaps the board's top there, as before; logged in the backlog). Before/after
+  screenshots checked; no page errors (only the harness's expected socket.io 404).
+
 ## 2026-12-05 20:30 UTC: dialog Close keys: real tap targets, never off the card
 - Problem (seen at 393x852 and 320x568, isMobile): every dialog's Close key (rules, log /
   settings, scenarios, stack picker, custom board, commander profile) had browser-default

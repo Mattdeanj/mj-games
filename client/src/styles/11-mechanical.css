@@ -742,3 +742,80 @@ html body .pm-profile-card .pm-rule-tabs button { flex: 1 1 0; min-width: 0; min
   html body .pm-callsign { font-size: 18px; }
   html body .pm-profile-id { gap: 8px; }
 }
+/* ---------- First run: welcome card and the guided game's coach ---------- */
+/* Welcome keys were 22 px slivers; the guided game is the one amber key. */
+html body .pm-welcome-actions button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 13px;
+}
+html body .pm-welcome-actions button[data-welcome="play"] {
+  background: var(--mech-amber-face);
+  color: #1b1307;
+  border-color: #ffdd95;
+  text-shadow: none;
+}
+html body .pm-welcome-actions button[data-welcome="play"]:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
+  color: #1b1307;
+}
+html body .pm-welcome-card p { color: rgba(221, 231, 223, 0.82); }
+
+/* Coach card: real keys, and a folded strip on phones when the card would sit on the board. */
+html body .tutorial-coach .coach-head { display: flex; align-items: center; gap: 10px; }
+html body .tutorial-coach .coach-title { flex: 1 1 auto; min-width: 0; }
+html body .tutorial-coach .coach-progress { color: #f3c36a; }
+html body .tutorial-coach .coach-toggle,
+html body .tutorial-coach .coach-hint { display: none; }
+html body .tutorial-coach .coach-actions button,
+html body .tutorial-coach .coach-toggle {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  html body .tutorial-coach .coach-actions button,
+  html body .tutorial-coach .coach-toggle { min-height: 44px; }
+}
+html body .tutorial-coach.coach-compact { padding: 6px 8px 6px 12px; }
+html body .tutorial-coach.coach-compact .coach-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 64px;
+}
+html body .tutorial-coach.coach-compact .coach-progress { font-size: 9.5px; }
+html body .tutorial-coach.coach-compact strong {
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-hint {
+  display: block;
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: #efe5cc;
+}
+/* Folded: the hint sits beside the More key, under the title. */
+html body .tutorial-coach.coach-compact:not(.coach-open) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+}
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-head { display: contents; }
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-title { grid-column: 1; grid-row: 1; }
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-hint { grid-column: 1; grid-row: 2; }
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-toggle { grid-column: 2; grid-row: 1 / span 2; }
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-text,
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-actions { display: none; }
+html body .tutorial-coach.coach-compact.coach-open { padding: 10px 12px 12px; }
+html body .tutorial-coach.coach-compact.hidden { display: none; }
+/* Opaque, so the player cards under it don't show through the text. */
+html body .tutorial-coach { background: linear-gradient(180deg, #2b2210 0%, #18130a 100%); }

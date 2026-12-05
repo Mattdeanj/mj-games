@@ -9,8 +9,11 @@ Move finished items to "Done" with the date and commit.
 Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
-- [1] First-run experience: a new player lands in the lobby with no guidance. A short,
-  skippable "how to play" walkthrough (move, attack, end phase, build) on the first game.
+- [2] First-run follow-ups (the welcome card and guided game exist; phone portrait pass done
+  2026-12-05): on landscape phones and desktop the coach card still sits over the board's top
+  rows (`07a-scenarios.js` `fitTutorialCoach` only folds it in portrait); a brand-new player
+  starts on the login screen, so the welcome card only appears after Play Locally or sign-in;
+  the build step shows with the shipyard menu covering the board (see the build menu item).
 - [2] Loading and connection states (part 3): whether the board should dim or block input
   while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
   2 (lobby join card) are done.
@@ -51,6 +54,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: First run, phone pass: the guided game's coach card no longer covers the board in
+  portrait. It was a 120-175 px card fixed at the top, and once you select a ship the board
+  moves up under it (at 393x660 it hid about 70% of the board, including the frigate the step
+  points at). Now, when the full card doesn't fit above the board, it folds into a strip (step,
+  title, a one-line hint, a More key) and the board is fitted below it; More opens the full
+  card until Less or the next step. Ending the action phase before firing now shows the Build
+  step for that build phase (it said "Open fire" all through the build phase). "End tutorial"
+  says where to replay it. The card only redraws when it changes (no VoiceOver re-reads), is
+  opaque, and its keys are 44 px. Welcome card keys were 22 px slivers; now 44 px with the
+  guided game as the amber key.
 - 2026-12-05: Dialog Close keys are real keys: 44 px tall on phones (were 23 px, browser
   default) in the rules, log / settings, scenarios, stack picker, custom board and commander
   profile dialogs. In the profile, Close no longer hangs off the card's right edge (at 320 px

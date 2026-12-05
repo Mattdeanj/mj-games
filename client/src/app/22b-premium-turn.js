@@ -516,7 +516,9 @@ function placeCoachArrow() {
     coachArrow.classList.add('hidden');
     return;
   }
-  const below = rect.top < 70;
+  // Point up from below when there's no room above the target (screen top, or the coach card).
+  const coachBottom = tutorialCoach.getBoundingClientRect().bottom;
+  const below = rect.top < Math.max(70, coachBottom + 30);
   coachArrow.classList.toggle('below', below);
   coachArrow.style.left = `${rect.left + rect.width / 2}px`;
   coachArrow.style.top = `${below ? rect.bottom + 4 : rect.top - 4}px`;

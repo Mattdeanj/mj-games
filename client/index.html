@@ -11747,6 +11747,83 @@
         html body .pm-callsign { font-size: 18px; }
         html body .pm-profile-id { gap: 8px; }
       }
+      /* ---------- First run: welcome card and the guided game's coach ---------- */
+      /* Welcome keys were 22 px slivers; the guided game is the one amber key. */
+      html body .pm-welcome-actions button {
+        min-height: 44px;
+        margin: 0;
+        padding: 0 14px;
+        font-size: 13px;
+      }
+      html body .pm-welcome-actions button[data-welcome="play"] {
+        background: var(--mech-amber-face);
+        color: #1b1307;
+        border-color: #ffdd95;
+        text-shadow: none;
+      }
+      html body .pm-welcome-actions button[data-welcome="play"]:hover:not(:disabled) {
+        background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
+        color: #1b1307;
+      }
+      html body .pm-welcome-card p { color: rgba(221, 231, 223, 0.82); }
+
+      /* Coach card: real keys, and a folded strip on phones when the card would sit on the board. */
+      html body .tutorial-coach .coach-head { display: flex; align-items: center; gap: 10px; }
+      html body .tutorial-coach .coach-title { flex: 1 1 auto; min-width: 0; }
+      html body .tutorial-coach .coach-progress { color: #f3c36a; }
+      html body .tutorial-coach .coach-toggle,
+      html body .tutorial-coach .coach-hint { display: none; }
+      html body .tutorial-coach .coach-actions button,
+      html body .tutorial-coach .coach-toggle {
+        min-height: 40px;
+        margin: 0;
+        padding: 0 14px;
+        font-size: 12px;
+      }
+      @media (pointer: coarse) {
+        html body .tutorial-coach .coach-actions button,
+        html body .tutorial-coach .coach-toggle { min-height: 44px; }
+      }
+      html body .tutorial-coach.coach-compact { padding: 6px 8px 6px 12px; }
+      html body .tutorial-coach.coach-compact .coach-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        min-width: 64px;
+      }
+      html body .tutorial-coach.coach-compact .coach-progress { font-size: 9.5px; }
+      html body .tutorial-coach.coach-compact strong {
+        margin: 0;
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-hint {
+        display: block;
+        margin: 1px 0 0;
+        font-size: 12.5px;
+        line-height: 1.3;
+        color: #efe5cc;
+      }
+      /* Folded: the hint sits beside the More key, under the title. */
+      html body .tutorial-coach.coach-compact:not(.coach-open) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 10px;
+        align-items: center;
+      }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-head { display: contents; }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-title { grid-column: 1; grid-row: 1; }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-hint { grid-column: 1; grid-row: 2; }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-toggle { grid-column: 2; grid-row: 1 / span 2; }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-text,
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-actions { display: none; }
+      html body .tutorial-coach.coach-compact.coach-open { padding: 10px 12px 12px; }
+      html body .tutorial-coach.coach-compact.hidden { display: none; }
+      /* Opaque, so the player cards under it don't show through the text. */
+      html body .tutorial-coach { background: linear-gradient(180deg, #2b2210 0%, #18130a 100%); }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -18441,18 +18518,21 @@
       const TUTORIAL_STEPS = [
         {
           title: 'Select a ship',
+          hint: 'Tap the glowing stack, then pick the Destroyer.',
           text: 'Your fleet is <b>black</b> and starts stacked at your shipyard. Tap the glowing stack and choose the <b>Destroyer</b> from the list.',
           highlight: (state) => state.units.filter((unit) => unit.owner === 1 && unit.type === 'destroyer'),
           done: (state) => getSelectedUnit(state)?.owner === 1,
         },
         {
           title: 'Move',
+          hint: 'Tap an outlined tile toward the enemy frigate.',
           text: 'Outlined tiles show where it can sail this turn. Move toward the enemy <b>frigate</b>.',
           highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
           done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn),
         },
         {
           title: 'Read the threat',
+          hint: 'Deselect, then tap the enemy frigate to see its reach.',
           text: 'With nothing selected, tap (or hover) the enemy frigate. The <b>red striped zone</b> is everywhere it could hit next turn.',
           highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
           done: () => Boolean(threatPreviewUnitId || hoverThreatUnitId),
@@ -18460,6 +18540,7 @@
         },
         {
           title: 'Open fire',
+          hint: 'Select a ship in range, tap the frigate, press Fire.',
           text: 'Select a ship in range, then tap the frigate. The card shows your dice, sink chance and return fire, and lists every unit that can join the volley. Press <b>Fire</b>. Out of range? End the phase and close in next turn.',
           highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
           done: (state) => (state.log || []).some((line) => /^Player 1 [a-z_]+ attacked/.test(line)),
@@ -18467,18 +18548,21 @@
         },
         {
           title: 'End the action phase',
+          hint: 'Ships done? Press End Phase.',
           text: 'When your ships are done, press <b>End Phase</b>.',
           highlightSelector: '#end-turn-button',
           done: (state) => state.phase === 'build' || state.activePlayer !== 1,
         },
         {
           title: 'Build',
+          hint: 'Buy at the shipyard, then press End Turn.',
           text: 'In the build phase, spend your bank at the shipyard: new ships, torpedoes, flares and more. Then press <b>End Turn</b> to let the enemy move.',
           highlightSelector: '#end-turn-button',
           done: (state) => state.activePlayer !== 1,
         },
         {
           title: 'You have the conn',
+          hint: 'Move, fire, build. Sink the enemy carrier to win.',
           text: 'That is the loop: move, fire, build. Capture islands for income and <b>sink the enemy carrier</b> to win. On phones, pinch to zoom and swipe up the unit sheet for stats.',
           final: true,
         },
@@ -18488,6 +18572,52 @@
       tutorialCoach.className = 'tutorial-coach hidden';
       tutorialCoach.setAttribute('role', 'status');
       document.body.append(tutorialCoach);
+
+      /* The card is redrawn on every render; only touch the DOM when its content changes,
+         so VoiceOver doesn't re-read it and a key isn't swapped out under a finger. */
+      let tutorialCoachMarkup = '';
+      function setTutorialCoachMarkup(html) {
+        if (html === tutorialCoachMarkup) return;
+        tutorialCoachMarkup = html;
+        tutorialCoach.innerHTML = html;
+      }
+
+      /* Phone portrait: when the full card would sit on the board, it folds to a slim strip
+         (step, title, one-line hint, More) and the board is fitted below it (22h-board-fit.js).
+         More opens the full card over the board until Less or the next step. */
+      let tutorialCoachExpanded = false;
+      let tutorialCoachShownStep = null;
+      let tutorialCoachReserveBottom = 0; // viewport y the board stays below, or 0
+
+      function fitTutorialCoach() {
+        const portrait = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
+        const tutorialStep = tutorialCoach.dataset.mode === 'tutorial';
+        if (!portrait || !tutorialStep || tutorialCoach.classList.contains('hidden') || !boardGrid?.isConnected) {
+          tutorialCoach.classList.remove('coach-compact', 'coach-open');
+          tutorialCoachReserveBottom = 0;
+          return;
+        }
+        // Full card when the board still gets its full width below it; else the folded strip.
+        // (Measured against the board's width-fit size, not its current size, so the choice
+        // doesn't flip back and forth as the board resizes around the card.)
+        tutorialCoach.classList.remove('coach-compact', 'coach-open');
+        const fullBottom = tutorialCoach.offsetTop + tutorialCoach.offsetHeight;
+        const rows = currentGameState?.grid?.length || 1;
+        const cols = currentGameState?.grid?.[0]?.length || rows;
+        const wrapWidth = boardGrid.closest('.board-wrap')?.clientWidth || window.innerWidth;
+        const fitHeight = Math.min(wrapWidth * (rows / cols), rows * BOARD_MAX_TILE_SIZE);
+        const spaceTop = Math.max(getBoardBaseTop() - window.scrollY, fullBottom + BOARD_FIT_MARGIN);
+        if (getPhoneDockTop() - spaceTop - BOARD_FIT_MARGIN * 2 >= fitHeight - 2) {
+          tutorialCoachReserveBottom = Math.ceil(fullBottom);
+          return;
+        }
+        tutorialCoach.classList.add('coach-compact');
+        tutorialCoachReserveBottom = Math.ceil(tutorialCoach.offsetTop + tutorialCoach.offsetHeight);
+        if (tutorialCoachExpanded) tutorialCoach.classList.add('coach-open');
+      }
+      window.addEventListener('resize', () => {
+        if (!tutorialCoach.classList.contains('hidden')) window.requestAnimationFrame(fitTutorialCoach);
+      });
 
       /* Mission briefings already dismissed, remembered across visits so a game you return to doesn't brief again. */
       const BRIEFED_MISSIONS_KEY = 'nw-briefed-missions';
@@ -18517,6 +18647,7 @@
       new MutationObserver(() => {
         if (document.body.dataset.screen !== 'game') {
           tutorialCoach.classList.add('hidden');
+          tutorialCoachReserveBottom = 0;
           document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
         }
       }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
@@ -18540,11 +18671,14 @@
           if (currentGameState?.campaignMission) briefedMissionGames.add(getMissionGameKey(currentGameState));
         } else if (!activeScenario) {
           return;
+        } else if (button.dataset.coach === 'toggle') {
+          tutorialCoachExpanded = !tutorialCoachExpanded;
         } else if (button.dataset.coach === 'next') {
           activeScenario.step += 1;
         } else if (button.dataset.coach === 'close') {
           activeScenario.tutorial = false;
           if (activeScenario.step >= TUTORIAL_STEPS.length - 1) markScenarioComplete('tutorial');
+          else showToast('Tutorial ended. Replay it any time from Training.');
         }
         if (currentGameState) updateScenarioOverlay(currentGameState);
       });
@@ -18554,6 +18688,7 @@
         const mission = state?.campaignMission ? getMission(state.campaignMission) : null;
         if (document.body.dataset.screen !== 'game' || (!activeScenario && !mission)) {
           tutorialCoach.classList.add('hidden');
+          fitTutorialCoach();
           return;
         }
 
@@ -18574,34 +18709,55 @@
           const coopNote = !isLocalMode() && getOpenOnlineSeats(state).length
             ? '<p class="coach-note">Waiting for your wingman: use <b>Invite a friend</b> to send them the link.</p>'
             : '';
-          tutorialCoach.innerHTML = `
+          tutorialCoach.dataset.mode = 'briefing';
+          setTutorialCoachMarkup(`
             <div class="coach-progress">${mission.chapter ? `${CAMPAIGN_NAME} · ${mission.tag}` : mission.tag}</div>
             <strong>${mission.title}</strong>
             <p>${mission.briefing}</p>
             ${coopNote}
-            <div class="coach-actions"><button type="button" class="secondary-button" data-coach="brief">Begin mission</button></div>`;
+            <div class="coach-actions"><button type="button" class="secondary-button" data-coach="brief">Begin mission</button></div>`);
           tutorialCoach.classList.remove('hidden');
+          fitTutorialCoach();
           return;
         }
 
         if (!activeScenario || !activeScenario.tutorial) {
           tutorialCoach.classList.add('hidden');
+          fitTutorialCoach();
           return;
         }
         // Advance through any steps already satisfied.
         while (activeScenario.step < TUTORIAL_STEPS.length - 1 && TUTORIAL_STEPS[activeScenario.step].done?.(state)) {
           activeScenario.step += 1;
         }
-        const step = TUTORIAL_STEPS[activeScenario.step];
-        tutorialCoach.innerHTML = `
-          <div class="coach-progress">Training · ${activeScenario.step + 1} / ${TUTORIAL_STEPS.length}</div>
-          <strong>${step.title}</strong>
-          <p>${step.text}</p>
+        // Ended the action phase before firing (the card says to close in next turn)? Show the
+        // build step for this build phase, then pick "Open fire" back up next turn.
+        const buildIndex = TUTORIAL_STEPS.findIndex((entry) => entry.title === 'Build');
+        const interlude = state.phase === 'build' && state.activePlayer === 1 && activeScenario.step < buildIndex;
+        const stepIndex = interlude ? buildIndex : activeScenario.step;
+        const step = TUTORIAL_STEPS[stepIndex];
+        if (tutorialCoachShownStep !== stepIndex) {
+          tutorialCoachShownStep = stepIndex;
+          tutorialCoachExpanded = false;
+        }
+        const progress = interlude ? 'Training · Build phase' : `Training · ${stepIndex + 1} / ${TUTORIAL_STEPS.length}`;
+        tutorialCoach.dataset.mode = 'tutorial';
+        setTutorialCoachMarkup(`
+          <div class="coach-head">
+            <div class="coach-title">
+              <div class="coach-progress">${progress}</div>
+              <strong>${step.title}</strong>
+            </div>
+            <button type="button" class="secondary-button coach-toggle" data-coach="toggle" aria-expanded="${tutorialCoachExpanded}">${tutorialCoachExpanded ? 'Less' : 'More'}</button>
+          </div>
+          <p class="coach-hint">${step.hint}</p>
+          <p class="coach-text">${step.text}</p>
           <div class="coach-actions">
             <button type="button" class="secondary-button" data-coach="close">${step.final ? 'Got it' : 'End tutorial'}</button>
-            ${step.skippable ? '<button type="button" class="secondary-button" data-coach="next">Skip</button>' : ''}
-          </div>`;
+            ${step.skippable && !interlude ? '<button type="button" class="secondary-button" data-coach="next">Skip</button>' : ''}
+          </div>`);
         tutorialCoach.classList.remove('hidden');
+        fitTutorialCoach();
         if (step.highlight) {
           step.highlight(state).forEach((unit) => {
             boardGrid?.querySelectorAll(`[data-unit-id="${unit.id}"]`).forEach((element) => element.classList.add('tutorial-pulse'));
@@ -41305,7 +41461,9 @@
           coachArrow.classList.add('hidden');
           return;
         }
-        const below = rect.top < 70;
+        // Point up from below when there's no room above the target (screen top, or the coach card).
+        const coachBottom = tutorialCoach.getBoundingClientRect().bottom;
+        const below = rect.top < Math.max(70, coachBottom + 30);
         coachArrow.classList.toggle('below', below);
         coachArrow.style.left = `${rect.left + rect.width / 2}px`;
         coachArrow.style.top = `${below ? rect.bottom + 4 : rect.top - 4}px`;
@@ -43760,6 +43918,7 @@
        * even while it is pulled up: dragging it open is a deliberate peek, not a
        * reason to resize the board.
        * The build panel and tips are temporary and do not count either.
+       * The guided game's folded coach strip does count: the board starts below it.
        * ================================================================ */
       const BOARD_FIT_MARGIN = 8;
       let boardFitRerenderPending = false;
@@ -43797,16 +43956,29 @@
         return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
       }
 
+      /** Page y the board must start below: the guided game's coach strip (07a-scenarios.js), else 0. */
+      function getPhoneBoardTopFloor() {
+        const bottom = typeof tutorialCoachReserveBottom === 'number' ? tutorialCoachReserveBottom : 0;
+        return bottom > 0 ? bottom + window.scrollY + BOARD_FIT_MARGIN : 0;
+      }
+
+      /** Where the board's free space starts: its natural top, or below the coach strip. */
+      function getBoardSpaceTop() {
+        return Math.max(getBoardBaseTop(), getPhoneBoardTopFloor());
+      }
+
       /** Height the board may use, or null when it should just fit the width. Measured live. */
       function getPhoneBoardHeightBudget() {
         if (!isPortraitPhoneGame() || boardZoomLevel > 1 || !boardGrid?.isConnected) return null;
-        return Math.max(160, Math.floor(getPhoneDockTop() - getBoardBaseTop() - BOARD_FIT_MARGIN * 2));
+        return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
       }
 
       /** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */
       function syncBoardFit() {
         const wrap = boardGrid?.closest('.board-wrap');
         if (!wrap) return;
+        // The coach card picks full or folded from the space it sees now (07a-scenarios.js).
+        if (typeof fitTutorialCoach === 'function' && !tutorialCoach.classList.contains('hidden')) fitTutorialCoach();
         if (!isPortraitPhoneGame()) {
           wrap.style.removeProperty('--board-fit-offset');
           return;
@@ -43828,9 +44000,13 @@
           }
         }
         // Centre against the dock as it looks now (the size already allows for the taller strip).
-        const space = Math.floor(getPhoneDockTop({ worstCase: false }) - getBoardBaseTop() - BOARD_FIT_MARGIN * 2);
+        const baseTop = getBoardBaseTop();
+        const spaceTop = getBoardSpaceTop();
+        const space = Math.floor(getPhoneDockTop({ worstCase: false }) - spaceTop - BOARD_FIT_MARGIN * 2);
         const boardHeight = boardGrid.getBoundingClientRect().height;
-        const offset = boardZoomLevel > 1 ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+        // Below the coach strip, even when zoomed in.
+        const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
+        const offset = floorShift + (boardZoomLevel > 1 ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2)));
         if (wrap.style.getPropertyValue('--board-fit-offset') !== `${offset}px`) {
           wrap.style.setProperty('--board-fit-offset', `${offset}px`);
           // The zoom keys sit in the board's corner: follow it.

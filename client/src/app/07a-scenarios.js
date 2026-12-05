@@ -333,18 +333,21 @@ document.querySelectorAll('[data-open-scenarios]').forEach((button) => {
 const TUTORIAL_STEPS = [
   {
     title: 'Select a ship',
+    hint: 'Tap the glowing stack, then pick the Destroyer.',
     text: 'Your fleet is <b>black</b> and starts stacked at your shipyard. Tap the glowing stack and choose the <b>Destroyer</b> from the list.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 1 && unit.type === 'destroyer'),
     done: (state) => getSelectedUnit(state)?.owner === 1,
   },
   {
     title: 'Move',
+    hint: 'Tap an outlined tile toward the enemy frigate.',
     text: 'Outlined tiles show where it can sail this turn. Move toward the enemy <b>frigate</b>.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
     done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn),
   },
   {
     title: 'Read the threat',
+    hint: 'Deselect, then tap the enemy frigate to see its reach.',
     text: 'With nothing selected, tap (or hover) the enemy frigate. The <b>red striped zone</b> is everywhere it could hit next turn.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
     done: () => Boolean(threatPreviewUnitId || hoverThreatUnitId),
@@ -352,6 +355,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'Open fire',
+    hint: 'Select a ship in range, tap the frigate, press Fire.',
     text: 'Select a ship in range, then tap the frigate. The card shows your dice, sink chance and return fire, and lists every unit that can join the volley. Press <b>Fire</b>. Out of range? End the phase and close in next turn.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
     done: (state) => (state.log || []).some((line) => /^Player 1 [a-z_]+ attacked/.test(line)),
@@ -359,18 +363,21 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'End the action phase',
+    hint: 'Ships done? Press End Phase.',
     text: 'When your ships are done, press <b>End Phase</b>.',
     highlightSelector: '#end-turn-button',
     done: (state) => state.phase === 'build' || state.activePlayer !== 1,
   },
   {
     title: 'Build',
+    hint: 'Buy at the shipyard, then press End Turn.',
     text: 'In the build phase, spend your bank at the shipyard: new ships, torpedoes, flares and more. Then press <b>End Turn</b> to let the enemy move.',
     highlightSelector: '#end-turn-button',
     done: (state) => state.activePlayer !== 1,
   },
   {
     title: 'You have the conn',
+    hint: 'Move, fire, build. Sink the enemy carrier to win.',
     text: 'That is the loop: move, fire, build. Capture islands for income and <b>sink the enemy carrier</b> to win. On phones, pinch to zoom and swipe up the unit sheet for stats.',
     final: true,
   },
@@ -380,6 +387,52 @@ const tutorialCoach = document.createElement('div');
 tutorialCoach.className = 'tutorial-coach hidden';
 tutorialCoach.setAttribute('role', 'status');
 document.body.append(tutorialCoach);
+
+/* The card is redrawn on every render; only touch the DOM when its content changes,
+   so VoiceOver doesn't re-read it and a key isn't swapped out under a finger. */
+let tutorialCoachMarkup = '';
+function setTutorialCoachMarkup(html) {
+  if (html === tutorialCoachMarkup) return;
+  tutorialCoachMarkup = html;
+  tutorialCoach.innerHTML = html;
+}
+
+/* Phone portrait: when the full card would sit on the board, it folds to a slim strip
+   (step, title, one-line hint, More) and the board is fitted below it (22h-board-fit.js).
+   More opens the full card over the board until Less or the next step. */
+let tutorialCoachExpanded = false;
+let tutorialCoachShownStep = null;
+let tutorialCoachReserveBottom = 0; // viewport y the board stays below, or 0
+
+function fitTutorialCoach() {
+  const portrait = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
+  const tutorialStep = tutorialCoach.dataset.mode === 'tutorial';
+  if (!portrait || !tutorialStep || tutorialCoach.classList.contains('hidden') || !boardGrid?.isConnected) {
+    tutorialCoach.classList.remove('coach-compact', 'coach-open');
+    tutorialCoachReserveBottom = 0;
+    return;
+  }
+  // Full card when the board still gets its full width below it; else the folded strip.
+  // (Measured against the board's width-fit size, not its current size, so the choice
+  // doesn't flip back and forth as the board resizes around the card.)
+  tutorialCoach.classList.remove('coach-compact', 'coach-open');
+  const fullBottom = tutorialCoach.offsetTop + tutorialCoach.offsetHeight;
+  const rows = currentGameState?.grid?.length || 1;
+  const cols = currentGameState?.grid?.[0]?.length || rows;
+  const wrapWidth = boardGrid.closest('.board-wrap')?.clientWidth || window.innerWidth;
+  const fitHeight = Math.min(wrapWidth * (rows / cols), rows * BOARD_MAX_TILE_SIZE);
+  const spaceTop = Math.max(getBoardBaseTop() - window.scrollY, fullBottom + BOARD_FIT_MARGIN);
+  if (getPhoneDockTop() - spaceTop - BOARD_FIT_MARGIN * 2 >= fitHeight - 2) {
+    tutorialCoachReserveBottom = Math.ceil(fullBottom);
+    return;
+  }
+  tutorialCoach.classList.add('coach-compact');
+  tutorialCoachReserveBottom = Math.ceil(tutorialCoach.offsetTop + tutorialCoach.offsetHeight);
+  if (tutorialCoachExpanded) tutorialCoach.classList.add('coach-open');
+}
+window.addEventListener('resize', () => {
+  if (!tutorialCoach.classList.contains('hidden')) window.requestAnimationFrame(fitTutorialCoach);
+});
 
 /* Mission briefings already dismissed, remembered across visits so a game you return to doesn't brief again. */
 const BRIEFED_MISSIONS_KEY = 'nw-briefed-missions';
@@ -409,6 +462,7 @@ const finishedMissionGames = new Set();
 new MutationObserver(() => {
   if (document.body.dataset.screen !== 'game') {
     tutorialCoach.classList.add('hidden');
+    tutorialCoachReserveBottom = 0;
     document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
   }
 }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
@@ -432,11 +486,14 @@ tutorialCoach.addEventListener('click', (event) => {
     if (currentGameState?.campaignMission) briefedMissionGames.add(getMissionGameKey(currentGameState));
   } else if (!activeScenario) {
     return;
+  } else if (button.dataset.coach === 'toggle') {
+    tutorialCoachExpanded = !tutorialCoachExpanded;
   } else if (button.dataset.coach === 'next') {
     activeScenario.step += 1;
   } else if (button.dataset.coach === 'close') {
     activeScenario.tutorial = false;
     if (activeScenario.step >= TUTORIAL_STEPS.length - 1) markScenarioComplete('tutorial');
+    else showToast('Tutorial ended. Replay it any time from Training.');
   }
   if (currentGameState) updateScenarioOverlay(currentGameState);
 });
@@ -446,6 +503,7 @@ function updateScenarioOverlay(state) {
   const mission = state?.campaignMission ? getMission(state.campaignMission) : null;
   if (document.body.dataset.screen !== 'game' || (!activeScenario && !mission)) {
     tutorialCoach.classList.add('hidden');
+    fitTutorialCoach();
     return;
   }
 
@@ -466,34 +524,55 @@ function updateScenarioOverlay(state) {
     const coopNote = !isLocalMode() && getOpenOnlineSeats(state).length
       ? '<p class="coach-note">Waiting for your wingman: use <b>Invite a friend</b> to send them the link.</p>'
       : '';
-    tutorialCoach.innerHTML = `
+    tutorialCoach.dataset.mode = 'briefing';
+    setTutorialCoachMarkup(`
       <div class="coach-progress">${mission.chapter ? `${CAMPAIGN_NAME} · ${mission.tag}` : mission.tag}</div>
       <strong>${mission.title}</strong>
       <p>${mission.briefing}</p>
       ${coopNote}
-      <div class="coach-actions"><button type="button" class="secondary-button" data-coach="brief">Begin mission</button></div>`;
+      <div class="coach-actions"><button type="button" class="secondary-button" data-coach="brief">Begin mission</button></div>`);
     tutorialCoach.classList.remove('hidden');
+    fitTutorialCoach();
     return;
   }
 
   if (!activeScenario || !activeScenario.tutorial) {
     tutorialCoach.classList.add('hidden');
+    fitTutorialCoach();
     return;
   }
   // Advance through any steps already satisfied.
   while (activeScenario.step < TUTORIAL_STEPS.length - 1 && TUTORIAL_STEPS[activeScenario.step].done?.(state)) {
     activeScenario.step += 1;
   }
-  const step = TUTORIAL_STEPS[activeScenario.step];
-  tutorialCoach.innerHTML = `
-    <div class="coach-progress">Training · ${activeScenario.step + 1} / ${TUTORIAL_STEPS.length}</div>
-    <strong>${step.title}</strong>
-    <p>${step.text}</p>
+  // Ended the action phase before firing (the card says to close in next turn)? Show the
+  // build step for this build phase, then pick "Open fire" back up next turn.
+  const buildIndex = TUTORIAL_STEPS.findIndex((entry) => entry.title === 'Build');
+  const interlude = state.phase === 'build' && state.activePlayer === 1 && activeScenario.step < buildIndex;
+  const stepIndex = interlude ? buildIndex : activeScenario.step;
+  const step = TUTORIAL_STEPS[stepIndex];
+  if (tutorialCoachShownStep !== stepIndex) {
+    tutorialCoachShownStep = stepIndex;
+    tutorialCoachExpanded = false;
+  }
+  const progress = interlude ? 'Training · Build phase' : `Training · ${stepIndex + 1} / ${TUTORIAL_STEPS.length}`;
+  tutorialCoach.dataset.mode = 'tutorial';
+  setTutorialCoachMarkup(`
+    <div class="coach-head">
+      <div class="coach-title">
+        <div class="coach-progress">${progress}</div>
+        <strong>${step.title}</strong>
+      </div>
+      <button type="button" class="secondary-button coach-toggle" data-coach="toggle" aria-expanded="${tutorialCoachExpanded}">${tutorialCoachExpanded ? 'Less' : 'More'}</button>
+    </div>
+    <p class="coach-hint">${step.hint}</p>
+    <p class="coach-text">${step.text}</p>
     <div class="coach-actions">
       <button type="button" class="secondary-button" data-coach="close">${step.final ? 'Got it' : 'End tutorial'}</button>
-      ${step.skippable ? '<button type="button" class="secondary-button" data-coach="next">Skip</button>' : ''}
-    </div>`;
+      ${step.skippable && !interlude ? '<button type="button" class="secondary-button" data-coach="next">Skip</button>' : ''}
+    </div>`);
   tutorialCoach.classList.remove('hidden');
+  fitTutorialCoach();
   if (step.highlight) {
     step.highlight(state).forEach((unit) => {
       boardGrid?.querySelectorAll(`[data-unit-id="${unit.id}"]`).forEach((element) => element.classList.add('tutorial-pulse'));
