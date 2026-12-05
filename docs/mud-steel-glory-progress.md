@@ -13,7 +13,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 
 ## Verify every chunk
 1. `node --test client/games/mud-steel-glory/tests/*.test.mjs`
-2. Load the page in Playwright (Chrome at /usr/bin/google-chrome, module at
+2. `node client/games/mud-steel-glory/tests/smoke.mjs` (Playwright (Chrome at /usr/bin/google-chrome, module at
    /opt/node22/lib/node_modules/playwright/index.mjs) at 393x852 and 1280x800: no console errors,
    screenshot looks right. Respect prefers-reduced-motion.
 3. Naval Warfare untouched unless the chunk says so. `main` auto-deploys: it must always work.
@@ -21,7 +21,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 ## Chunks
 - [x] 1. Engine + data + art import: rules engine with seeded dice, all 40 trails, 23 gear cards,
       16 rigs, 48-state adjacency, obstacle generator, 13 rules tests.
-- [ ] 2. Game shell + map: new `index.html` (keeps the MJ Games switcher + sign-in greeting), new-game
+- [x] 2. Game shell + map: new `index.html` (keeps the MJ Games switcher + sign-in greeting), new-game
       screen (2-4 players, names, rig picker with the watercolour rig art, CPU toggle per seat), watercolour
       US map in SVG (48 states, trail pins with counts, face-down obstacle tiles, rig tokens), pick start
       states, tap-to-move with route hint, pass & play hand-off screen. Saves the game in localStorage.
@@ -52,4 +52,5 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-05: chunk 2 shipped: playable pass & play shell. Map traced from hand-drawn outlines by `tools/us-map/build.py` (its borders match data.js adjacency exactly). Basic rig buttons, dice list and gear list are stand-ins for chunks 3-5. Browser test: `node client/games/mud-steel-glory/tests/smoke.mjs`. Follow-up for polish: pinch/tap-zoom on the phone map (pins are small at 393px).
 - 2026-12-05: chunk 1 shipped (engine, data, tests, art). Page still shows "coming soon".

@@ -1,286 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
-  <!-- Mud, Steel & Glory: MJ Games' off-road game. For now a "coming soon" home that
-       shares the MJ Games sign-in with Naval Warfare (same site, same saved login). -->
+  <!-- Mud, Steel & Glory: MJ Games' off-road board game. Standalone page (not part of the
+       Naval Warfare build); shares the MJ Games sign-in. Roadmap: docs/mud-steel-glory-progress.md -->
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Mud, Steel &amp; Glory · MJ Games</title>
-    <meta name="description" content="Take a Jeep, Bronco or Land Cruiser down real trails across America. Coming soon from MJ Games." />
+    <meta name="description" content="Drive real off-road trails across America. Set up your rig, roll the dice, claim the trail." />
     <link rel="icon" type="image/svg+xml" href="../../assets/app-icon/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/app-icon/apple-touch-icon.png" />
     <link rel="manifest" href="../../assets/app-icon/manifest.webmanifest" />
-    <meta name="theme-color" content="#14100b" />
+    <meta name="theme-color" content="#2a2016" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MJ Games" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <style>
-      :root {
-        --bg: #14100b;
-        --panel: #1d1812;
-        --panel-hi: #262017;
-        --edge: rgba(243, 181, 74, 0.3);
-        --text: #ece4d6;
-        --muted: rgba(236, 228, 214, 0.74);
-        --amber: #f3b54a;
-        --amber-hi: #ffd27a;
-        --mud: #b0763b;
-        --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-        --ui: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, -apple-system, sans-serif;
-        --key-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -2px 0 rgba(0, 0, 0, 0.45), 0 2px 0 rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.35);
-      }
-
-      * { box-sizing: border-box; }
-
-      html { background: var(--bg); }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        color: var(--text);
-        font-family: var(--ui);
-        line-height: 1.5;
-        background:
-          radial-gradient(120% 70% at 50% 0%, rgba(176, 118, 59, 0.22), transparent 60%),
-          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23b0763b' stroke-opacity='0.12' stroke-width='1.2'%3E%3Cpath d='M-10 60 C40 30 80 90 130 60 S220 30 250 60'/%3E%3Cpath d='M-10 100 C40 70 80 130 130 100 S220 70 250 100'/%3E%3Cpath d='M-10 140 C40 110 80 170 130 140 S220 110 250 140'/%3E%3Cpath d='M-10 180 C40 150 80 210 130 180 S220 150 250 180'/%3E%3Cpath d='M-10 220 C40 190 80 250 130 220 S220 190 250 220'/%3E%3Cpath d='M-10 20 C40 -10 80 50 130 20 S220 -10 250 20'/%3E%3C/g%3E%3C/svg%3E"),
-          var(--bg);
-      }
-
-      .shell {
-        width: min(960px, 100%);
-        margin: 0 auto;
-        padding: calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
-      }
-
-      /* Same switcher as the Naval Warfare page (client/src/styles/12-mj-games.css). */
-      .mj-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 22px; }
-      .mj-mark { font-family: var(--mono); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--amber); }
-      .mj-tabs { display: inline-flex; padding: 3px; gap: 3px; border-radius: 8px; background: rgba(6, 5, 3, 0.78); border: 1px solid var(--edge); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6); }
-      .mj-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 5px; font-family: var(--mono); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; white-space: nowrap; color: var(--text); transition: background-color 0.15s ease, color 0.15s ease; }
-      .mj-tab:hover { background: rgba(243, 181, 74, 0.1); color: #fff; }
-      .mj-tab:focus-visible, .key:focus-visible { outline: 2px solid var(--amber-hi); outline-offset: 2px; }
-      .mj-tab[aria-current="page"] { background: linear-gradient(180deg, #ffd27a 0%, #f3b54a 50%, #c98d2a 100%); color: #1b1405; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 rgba(0, 0, 0, 0.5); pointer-events: none; }
-      .mj-tab small { padding: 1px 5px; border-radius: 3px; border: 1px solid rgba(27, 20, 5, 0.5); font-size: 0.6rem; letter-spacing: 0.08em; }
-
-      .hero h1 {
-        margin: 0;
-        font-family: var(--mono);
-        font-size: clamp(1.8rem, 6vw, 2.8rem);
-        line-height: 1.1;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #fff;
-        text-shadow: 0 3px 18px rgba(0, 0, 0, 0.5);
-      }
-
-      .hero p {
-        margin: 10px 0 0;
-        max-width: 38rem;
-        font-size: 1.02rem;
-        color: var(--muted);
-      }
-
-      .status {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        margin: 0 0 12px;
-        padding: 4px 10px;
-        border-radius: 4px;
-        border: 1px solid rgba(176, 118, 59, 0.6);
-        background: rgba(176, 118, 59, 0.16);
-        font-family: var(--mono);
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: #f0c48f;
-      }
-
-      .status i {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--amber);
-        box-shadow: 0 0 8px rgba(243, 181, 74, 0.8);
-      }
-
-      .panel {
-        margin-top: 22px;
-        padding: 20px;
-        border-radius: 10px;
-        border: 1px solid var(--edge);
-        background: linear-gradient(180deg, var(--panel-hi), var(--panel));
-        box-shadow: 0 18px 38px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
-      }
-
-      .panel h2 {
-        margin: 0 0 4px;
-        font-family: var(--mono);
-        font-size: 1.05rem;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        color: var(--amber);
-      }
-
-      .panel > p { margin: 0; color: var(--muted); }
-
-      .features {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 10px;
-        margin: 16px 0 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .features li {
-        padding: 12px 14px;
-        border-radius: 6px;
-        border: 1px solid rgba(236, 228, 214, 0.1);
-        background: rgba(0, 0, 0, 0.22);
-      }
-
-      .features strong {
-        display: block;
-        margin-bottom: 2px;
-        font-family: var(--mono);
-        font-size: 0.8rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #f0c48f;
-      }
-
-      .features span { font-size: 0.92rem; color: var(--muted); }
-
-      .modes {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin: 14px 0 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .modes li {
-        padding: 5px 10px;
-        border-radius: 4px;
-        border: 1px solid var(--edge);
-        font-family: var(--mono);
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--text);
-      }
-
-      .account {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-      }
-
-      .account p { margin: 0; flex: 1 1 260px; color: var(--muted); }
-      .account b { color: var(--text); }
-
-      .key {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 44px;
-        padding: 0 18px;
-        border-radius: 5px;
-        border: 1px solid var(--edge);
-        background: linear-gradient(180deg, #ffd27a 0%, #f3b54a 50%, #c98d2a 100%);
-        box-shadow: var(--key-shadow);
-        font-family: var(--mono);
-        font-size: 0.82rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        text-decoration: none;
-        color: #1b1405;
-      }
-
-      .key:active { transform: translateY(1px); }
-
-      @media (max-width: 720px) {
-        .mj-switch { gap: 6px; margin-bottom: 18px; }
-        .mj-mark { flex: 0 0 100%; font-size: 0.66rem; }
-        .mj-tabs { flex: 1 1 100%; }
-        .mj-tab { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 40px; padding: 0 6px; font-size: 0.68rem; letter-spacing: 0.03em; }
-        .panel { padding: 16px; }
-        .key { width: 100%; }
-      }
-
-      @media (max-width: 360px) {
-        .mj-tab small { display: none; }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .mj-tab { transition: none; }
-        .key:active { transform: none; }
-      }
-    </style>
+    <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
-    <main class="shell">
+    <!-- Shared SVG filters: watercolour edges and paper grain. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <filter id="wc-edge" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d" />
+          <feGaussianBlur in="d" stdDeviation="0.6" />
+        </filter>
+        <filter id="wc-wash" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="4" seed="3" result="n" />
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.12  0 0 0 0.55 -0.12" />
+          <feComposite in2="SourceGraphic" operator="in" />
+        </filter>
+        <filter id="wc-grain">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" />
+          <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.22  0 0 0 0 0.12  0 0 0 0.10 0" />
+        </filter>
+      </defs>
+    </svg>
+
+    <main class="app" id="app">
       <nav class="mj-switch" aria-label="MJ Games">
         <span class="mj-mark">MJ Games</span>
         <div class="mj-tabs">
           <a class="mj-tab" href="../../../">Naval Warfare</a>
-          <a class="mj-tab" href="./" aria-current="page">Mud, Steel &amp; Glory<small>Soon</small></a>
+          <a class="mj-tab" href="./" aria-current="page">Mud, Steel &amp; Glory</a>
         </div>
       </nav>
 
-      <header class="hero">
-        <div class="status"><i aria-hidden="true"></i>In the workshop</div>
-        <h1>Mud, Steel, and Glory</h1>
-        <p>Take a Jeep, a Bronco or a Land Cruiser down real trails across America. Set up your rig for each obstacle, roll the dice, and drive home in one piece.</p>
-      </header>
-
-      <section class="panel" aria-labelledby="coming-title">
-        <h2 id="coming-title">What's coming</h2>
-        <p>This game is being built. Here's the plan so far.</p>
-        <ul class="features">
-          <li><strong>Pick your rig</strong><span>Jeep, Bronco, Land Cruiser and more, each with its own strengths.</span></li>
-          <li><strong>Real trails</strong><span>Famous off-road trails from across America, one obstacle at a time.</span></li>
-          <li><strong>Work the rig</strong><span>Lock the diffs and air down the tires. A well set-up rig rolls better dice.</span></li>
-          <li><strong>Risk and reward</strong><span>Clear an obstacle to score. Fail, and your rig takes damage that costs time to repair.</span></li>
-        </ul>
-        <ul class="modes" aria-label="Ways to play">
-          <li>Solo</li>
-          <li>Pass &amp; play</li>
-          <li>Online</li>
-        </ul>
+      <!-- Home -->
+      <section class="screen" id="screen-home" data-screen="home">
+        <header class="hero">
+          <p class="kicker">An off-road board game</p>
+          <h1>Mud, Steel <span>&amp;</span> Glory</h1>
+          <p class="lede">Drive real trails across America. Air down, lock the diffs, shift into low, and roll. First to claim enough trails wins.</p>
+        </header>
+        <div class="home-rigs" id="home-rigs" aria-hidden="true"></div>
+        <div class="home-actions">
+          <button class="key key-amber" id="btn-continue" hidden>Continue game</button>
+          <button class="key key-amber" id="btn-new">New game</button>
+          <button class="key" id="btn-howto">How to play</button>
+        </div>
+        <p class="account-line" id="account-line">One MJ Games account works for every game.</p>
       </section>
 
-      <section class="panel account" aria-label="Your MJ Games account">
-        <p id="account-line">One MJ Games account works for every game. Sign in on the Naval Warfare tab.</p>
-        <a class="key" href="../../../">Play Naval Warfare</a>
+      <!-- Setup -->
+      <section class="screen" id="screen-setup" data-screen="setup" hidden>
+        <header class="bar">
+          <button class="key key-small" data-back>Back</button>
+          <h2>New game</h2>
+        </header>
+        <div class="setup-count" role="radiogroup" aria-label="Number of drivers">
+          <span>Drivers</span>
+          <button class="chip" data-count="2">2</button>
+          <button class="chip" data-count="3">3</button>
+          <button class="chip" data-count="4">4</button>
+        </div>
+        <div class="seats" id="seats"></div>
+        <div class="setup-foot">
+          <label class="target">First to <input id="target-score" type="number" min="10" max="80" step="1" value="30" inputmode="numeric" /> points</label>
+          <button class="key key-amber" id="btn-start">Pick starting states</button>
+        </div>
+      </section>
+
+      <!-- Game -->
+      <section class="screen" id="screen-game" data-screen="game" hidden>
+        <header class="bar game-bar">
+          <button class="key key-small" id="btn-menu" aria-label="Menu">☰</button>
+          <div class="scores" id="scores"></div>
+        </header>
+        <div class="game-grid">
+          <div class="map-wrap" id="map-wrap">
+            <svg class="map" id="map" role="img" aria-label="Map of the United States"></svg>
+            <div class="map-hint" id="map-hint" aria-live="polite"></div>
+          </div>
+          <aside class="side" id="side"></aside>
+        </div>
       </section>
     </main>
-    <script>
-      // The site shares one sign-in: Naval Warfare saves it under this key on the same origin.
-      (() => {
-        let username = '';
-        try {
-          const saved = JSON.parse(localStorage.getItem('naval-warfare-auth') || 'null');
-          if (saved && typeof saved.username === 'string' && typeof saved.token === 'string') username = saved.username;
-        } catch {
-          username = '';
-        }
-        if (!username) return;
-        const line = document.getElementById('account-line');
-        line.textContent = '';
-        line.append('Signed in as ');
-        const name = document.createElement('b');
-        name.textContent = username;
-        line.append(name, '. Your account carries over; this game will keep its own XP and medals.');
-      })();
-    </script>
+
+    <!-- Sheets / overlays -->
+    <div class="sheet-scrim" id="scrim" hidden></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+    <div class="handoff" id="handoff" hidden></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="js/data.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/engine.js"></script>
+    <script src="js/ui.js"></script>
   </body>
 </html>
