@@ -1,0 +1,51 @@
+# Naval Warfare: notes for Claude
+
+A turn-based naval strategy game played mostly on an iPhone (portrait, sometimes
+landscape, often as a home-screen app). Express + Socket.IO server in TypeScript,
+a vanilla-JS client built by concatenation. Pushing to `main` auto-deploys to the
+live site, so `main` must always work.
+
+## Layout
+- `client/src/index.html`, `client/src/styles/*.css`, `client/src/app/*.js`.
+  The build concatenates styles and scripts in filename order into `client/index.html`.
+  All app scripts share one closure: function declarations are visible everywhere.
+- `shared/naval-extras.js`: rules shared by client and server (UMD: `NavalExtras` on
+  the client, `navalExtras` on the server; its types are declared in `server/gameEngine.ts`).
+- `server/gameEngine.ts` mirrors the client engine (`client/src/app/14-local-engine.js`):
+  a rule change must land in both.
+- `rules/units.json`: unit stats. `client/src/styles/11-mechanical.css` is the current
+  theme (dark "hardware key" look) and loads last.
+
+## Build and verify (all must pass before pushing)
+```
+node tools/build_client.mjs            # rebuild client/index.html (commit it)
+node tests/check-client-syntax.mjs     # client parses
+npx tsc --noEmit -p .                  # types
+TS_NODE_TRANSPILE_ONLY=1 node -r ./tests/server-test-shim.cjs -r ts-node/register --test server/tests/*.test.ts
+node tests/e2e/ui-smoke.mjs            # phone + desktop UI checks ("All UI checks passed.")
+```
+- The shim stubs `bcrypt` / `better-sqlite3` (native modules) for the server tests.
+- Playwright and Chrome: if `playwright` isn't resolvable, set
+  `PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs` and/or
+  `CHROME_PATH=/usr/bin/google-chrome`.
+- Ad-hoc browser checks: `startTestServer` in `tests/e2e/harness.mjs` serves the client
+  with `?hook=1` exposing `window.__nw` (`start(settings)`, `run(code)` evaluates inside
+  the app closure, `state`). Check phones at 393x852 and 393x660, with `isMobile`.
+
+## Rules for changes
+- Never commit secrets or data: `data/` (DB, VAPID keys, backups) is ignored; keep it so.
+- Commit messages end with the attribution lines the session gives you.
+- Gameplay rules and balance (unit stats, costs, ranges, dice, win conditions) are the
+  owner's decisions. Don't change them unprompted; propose them in `docs/polish-backlog.md`.
+- Keep the mechanical theme consistent: dark panels, light text, amber primary keys.
+  Text must stay readable (contrast >= 4.5:1 for body text).
+- Phone first: nothing may cover the board in portrait (see `22h-board-fit.js`).
+- Respect `prefers-reduced-motion` for new animation.
+
+## The polish agent
+A scheduled task runs every hour to make the game feel like a polished product.
+Its working files:
+- `docs/polish-backlog.md`: the idea list. Each run picks one item (or adds a better one
+  it found), and ticks it off or notes progress.
+- `docs/polish-log.md`: one entry per run: what changed, how it was verified, or why
+  nothing shipped.
