@@ -20,8 +20,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
 - [2] Empty states and copy: every list (rooms, recent battles, medals, log) has a friendly
   empty state; button labels and toasts use one consistent voice.
-- [2] Accessibility: buttons and tiles have meaningful `aria-label`s; focus is visible;
-  modals trap focus and close on Escape.
+- [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
+  the board's unit tiles); the other screens behind an open dialog could be `inert` so
+  VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
+- [3] In-game Rules / Settings keys (`#game-rules-button`, `#game-settings-button`) are never
+  visible in the premium layout (not even under More); Rules is only reachable from the lobby
+  or the unit guide. Decide whether More should offer "Rules" in a game.
 - [2] Landscape phone layout: audit for overlaps and cramped controls like the portrait pass.
 - [2] iPad / tablet layout: use the extra space (side panel for the guide/log).
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
@@ -50,6 +54,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Dialogs behave like dialogs: opening any of them (rules, log/settings,
+  scenarios, stack picker, custom board, welcome, end report, profile) moves focus into it,
+  Tab stays inside, Escape closes it like its Close key, and focus returns to the key that
+  opened it. A toast no longer covers an open dialog's title and Close key in a game.
 - 2026-12-05: Toasts can be tapped away (uncovering the phase banner) and a repeated message
   ("Destination is not a valid move.") no longer flashes and restarts its full timer: it
   shows a small amber "×2", "×3" count and stays up about 2.5 s more. Works on the menu

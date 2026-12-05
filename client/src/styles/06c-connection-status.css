@@ -48,6 +48,12 @@ body[data-screen="game"] .banner-stack.nw-live {
   animation: nw-status-in 0.2s ease-out;
 }
 
+/* An open dialog (rules, log, stack picker, end report) sits above the status panel,
+   so a toast can't cover its title or Close key; the panel waits under the backdrop. */
+body[data-screen="game"]:has(.modal-shell.visible) .banner-stack.nw-live {
+  z-index: 29;
+}
+
 body[data-screen="game"] .banner-stack.nw-live.over-phase {
   max-width: calc(100vw - 16px);
   transform: none;

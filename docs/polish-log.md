@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 14:30 UTC: dialogs take focus, trap Tab and close on Escape
+- Problem: none of the eight dialogs handled the keyboard or screen readers: opening one left
+  focus on the page behind it (VoiceOver kept reading the lobby/board), Tab wandered out,
+  Escape did nothing, and closing dropped focus on the body. Also, in a game the toast panel
+  (z-index 70) sat over an open dialog's title and Close key (seen on the Rules sheet at
+  393x852 with "Started …" showing).
+- Change: new `client/src/app/22i-modal-focus.js` watches every `.modal-shell` (including the
+  ones built later: welcome, end report, profile). On open it remembers the opener and focuses
+  the dialog card (tabindex -1, no scroll, no ring); Tab/Shift+Tab cycle inside the top
+  dialog; Escape clicks its Close key (or "I know the ropes" on the welcome card, or a
+  backdrop tap for the end report); on close focus goes back to the opener if it is still on
+  screen. The dialogs' own open/close code is untouched. `06c-connection-status.css`: while a
+  dialog is open in a game the status panel drops under it (z-index 29) and comes back on
+  top when it closes. `11-mechanical.css`: no outline on the focused card itself.
+- Verified (client-only mode: no node_modules and no network for `npm ci`, so typecheck and
+  server tests were skipped; they don't cover client/ or docs/). Ran: build, client syntax
+  check, UI smoke ("All UI checks passed."). Scripted at 393x852, 393x660 (isMobile, touch,
+  reduced motion) and 1440x1000 with the premium UI on: welcome card takes focus and Escape
+  closes it; lobby Training and How to play, and the in-game Log key: focus moves in, 25 Tabs
+  + 5 Shift+Tabs never leave, Escape closes (aria-hidden true), focus is back on the key; end
+  report takes focus and Escape closes it; backdrop taps still close; Escape with no dialog
+  does nothing; a toast raised over the Rules sheet leaves its Close key hit-testable, panel
+  back to z-index 70 after. Screenshots checked. No page errors; only the expected 404s.
+- Noticed: the in-game Rules / Settings keys are never visible in the premium layout (added
+  to the backlog).
+
 ## 2026-12-05 13:30 UTC: toasts can be tapped away and repeats count instead of flashing
 - Problem: an in-game toast sits over the phase banner for 3-7 s. A player tapping around
   (invalid moves, not enough resources) re-triggered the same message each time: it faded in

@@ -673,3 +673,10 @@ html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
     line-height: 1.15;
   }
 }
+
+/* Dialogs take focus when they open (22i-modal-focus.js); the card itself needs no ring,
+   its keys show the usual green one once someone tabs. */
+.modal-focus-target:focus,
+.modal-focus-target:focus-visible {
+  outline: none;
+}
