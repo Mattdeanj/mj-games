@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 15:30 UTC: turn callout stays off the board at game end and out of dialogs
+- Problem: the "Now acting" callout (z-index 9000) was a standalone inline script that only
+  watched the bank cards. When a game ended with a seat change it popped up "Now acting ·
+  Black fleet · Action phase" in the middle of the board, under the "Black wins the battle"
+  banner (seen at 393x852: not over the phase banner, because that hides at game end). It
+  also showed above any open dialog (Log, Rules, end report), bright over the dimmed backdrop,
+  including a turn change while a dialog was already open.
+- Change: the callout moved into the app closure as `client/src/app/22j-turn-callout.js`
+  (same markup, placement and timing; inline script removed from `client/src/index.html`).
+  It now holds back when `currentGameState.winner` is set or a dialog is open
+  (`getTopModalShell()` from `22i-modal-focus.js`), and a showing callout goes away at once
+  when a dialog opens or the win banner shows. Closes the two backlog follow-ups about it.
+- Verified (client-only mode: no node_modules and network installs are off, so `npm ci`,
+  the typecheck and the server tests were skipped; they don't cover client/ or docs/). Ran:
+  build, client syntax check, UI smoke ("All UI checks passed."). Scripted at 393x852 and
+  393x660 (isMobile, touch), 852x393 landscape, 1440x1000 desktop and reduced motion: a seat
+  change still shows the callout over the phase banner (top 91 px), and a real End Phase x2
+  into the CPU turn shows "Gray (CPU Medium) fleet"; opening the Log during it hides it;
+  a seat change under an open Rules sheet shows nothing; a win with or without a seat change
+  hides it. Before/after screenshots checked. No page or console errors.
+- Also removed the stale remote branch `polish/2026-12-05-0529` (already shipped to main).
+
 ## 2026-12-05 14:30 UTC: dialogs take focus, trap Tab and close on Escape
 - Problem: none of the eight dialogs handled the keyboard or screen readers: opening one left
   focus on the page behind it (VoiceOver kept reading the lobby/board), Tab wandered out,

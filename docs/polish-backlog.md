@@ -35,18 +35,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Build menu follow-up: while expanded on a 393x852 phone it still covers the shipyard
   row on Open Ocean; consider auto-folding it after a purchase, or scrolling the board so
   the player's shipyard sits above it (`06b-build-panel.css`, `17-selection-and-input.js`).
-- [3] Turn callout follow-up: the "Now acting" callout is a standalone inline script in
-  `client/src/index.html` that scrapes the bank cards. Moving it into the app closure
-  (next to the phase banner in `22b-premium-turn.js`) would let it read game state directly.
-- [3] End-of-game report: on phones the "Now acting" turn callout can still appear over the
-  report when a game ends during a callout; skip the callout once `state.winner` is set
-  (inline script at the end of `client/src/index.html`).
 - [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
   signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
   tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
 - [3] Lobby (signed out, 393x852): the login card has ~45 px of empty space under its last
   key; tighten its bottom padding (`10-lobby.css` / `11-mechanical.css`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
+- [3] In-game More row: the leave key reads "Return to Login" in a local game when signed
+  out; "Leave game" or "Main menu" would say what it does (`21-render-game-and-boot.js`).
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -54,6 +50,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: The "Now acting" turn callout no longer appears on the board when a game ends
+  (it used to say "Now acting · Black fleet" over the board under the win banner), never
+  lands on top of an open dialog (it sat above them), and goes away the moment a dialog
+  opens. It now lives in the app (`22j-turn-callout.js`) instead of an inline page script.
 - 2026-12-05: Dialogs behave like dialogs: opening any of them (rules, log/settings,
   scenarios, stack picker, custom board, welcome, end report, profile) moves focus into it,
   Tab stays inside, Escape closes it like its Close key, and focus returns to the key that

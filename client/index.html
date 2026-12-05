@@ -43686,103 +43686,132 @@
           first.focus();
         }
       }, true);
-    </script>
-    <script>
-      /* v2: turn callout. Watches the bank cards and announces whose fleet is acting. */
-      (() => {
-        const callout = document.createElement('div');
-        callout.id = 'nw-turn-callout';
-        callout.setAttribute('role', 'status');
-        callout.setAttribute('aria-live', 'polite');
-        callout.innerHTML =
-          '<div class="nw-turn-kicker">Now acting</div>' +
-          '<div class="nw-turn-title"></div>' +
-          '<div class="nw-turn-sub"></div>';
-        document.body.appendChild(callout);
+      /* Turn callout: a short "Now acting · Black fleet · Action phase" card when the
+       * active seat changes. It watches the bank cards (the seat that turns `active`),
+       * and reads the game state so it stays out of the way:
+       * - never once the game has a winner (the win banner and end report speak then);
+       * - never over an open dialog (it sits above them, z-index 9000), and an open
+       *   dialog sends a showing callout away;
+       * - on phone portrait it sits exactly over the phase banner, never on the board. */
+      const turnCallout = document.createElement('div');
+      turnCallout.id = 'nw-turn-callout';
+      turnCallout.setAttribute('role', 'status');
+      turnCallout.setAttribute('aria-live', 'polite');
+      turnCallout.innerHTML =
+        '<div class="nw-turn-kicker">Now acting</div>' +
+        '<div class="nw-turn-title"></div>' +
+        '<div class="nw-turn-sub"></div>';
+      document.body.appendChild(turnCallout);
 
-        let hideTimer = null;
-        let shownCard = null;
-        const gameVisible = () => document.getElementById('game-screen')?.classList.contains('visible');
-        const phaseOf = (card) => card.closest('.bank-slot')?.querySelector('.phase-chip.current')?.textContent?.trim() || '';
-        const phoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait)');
+      const turnCalloutTitle = turnCallout.querySelector('.nw-turn-title');
+      const turnCalloutSub = turnCallout.querySelector('.nw-turn-sub');
+      const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait)');
+      let turnCalloutHideTimer = null;
+      let turnCalloutCard = null;
 
-        // Where an element sits once its own entrance animation settles (offsets ignore transforms).
-        const layoutBox = (element) => {
-          let top = 0;
-          let left = 0;
-          for (let node = element; node; node = node.offsetParent) {
-            top += node.offsetTop;
-            left += node.offsetLeft;
-          }
-          for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
-            top -= node.scrollTop;
-            left -= node.scrollLeft;
-          }
-          top -= window.scrollY;
-          left -= window.scrollX;
-          return { top, left, width: element.offsetWidth, height: element.offsetHeight };
-        };
+      function isTurnCalloutGameVisible() {
+        return Boolean(document.getElementById('game-screen')?.classList.contains('visible'));
+      }
 
-        // Phone portrait: sit exactly over the phase banner, so the callout briefly
-        // stands in for it and never lands on the board or the turn card.
-        const place = () => {
-          const banner = document.getElementById('pm-phase-banner');
-          const rect = phoneQuery.matches && banner && !banner.classList.contains('hidden') ? layoutBox(banner) : null;
-          const over = Boolean(rect && rect.height > 0);
-          callout.classList.toggle('over-banner', over);
-          callout.style.top = over ? `${Math.round(rect.top)}px` : '';
-          callout.style.left = over ? `${Math.round(rect.left + rect.width / 2)}px` : '';
-          callout.style.width = over ? `${Math.round(rect.width)}px` : '';
-          callout.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
-        };
+      /** True when a callout would be wrong or in the way right now. */
+      function shouldHoldTurnCallout() {
+        return !isTurnCalloutGameVisible() || Boolean(currentGameState?.winner) || Boolean(getTopModalShell());
+      }
 
-        const hide = () => {
-          clearTimeout(hideTimer);
-          callout.classList.remove('is-showing');
-          shownCard = null;
-        };
+      function getTurnCalloutPhase(card) {
+        return card.closest('.bank-slot')?.querySelector('.phase-chip.current')?.textContent?.trim() || '';
+      }
 
-        const show = (card) => {
-          const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
-          const phase = phaseOf(card);
-          callout.querySelector('.nw-turn-title').textContent = `${name} fleet`;
-          callout.querySelector('.nw-turn-sub').textContent = phase ? `${phase} phase` : '';
-          place();
-          callout.classList.add('is-showing');
-          shownCard = card;
-          clearTimeout(hideTimer);
-          hideTimer = setTimeout(hide, 1500);
-        };
+      // Where an element sits once its own entrance animation settles (offsets ignore transforms).
+      function getTurnCalloutLayoutBox(element) {
+        let top = 0;
+        let left = 0;
+        for (let node = element; node; node = node.offsetParent) {
+          top += node.offsetTop;
+          left += node.offsetLeft;
+        }
+        for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+          top -= node.scrollTop;
+          left -= node.scrollLeft;
+        }
+        top -= window.scrollY;
+        left -= window.scrollX;
+        return { top, left, width: element.offsetWidth, height: element.offsetHeight };
+      }
 
-        // The player moved on (ended the phase) while the callout was up: keep its
-        // phase line true while it fades, and let it go early.
-        const syncPhase = () => {
-          if (!shownCard) return;
-          const phase = phaseOf(shownCard);
-          const sub = callout.querySelector('.nw-turn-sub');
-          const text = phase ? `${phase} phase` : '';
-          if (sub.textContent === text) return;
-          sub.textContent = text;
-          hide();
-        };
+      // Phone portrait: sit exactly over the phase banner, so the callout briefly
+      // stands in for it and never lands on the board or the turn card.
+      function placeTurnCallout() {
+        const banner = document.getElementById('pm-phase-banner');
+        const rect = turnCalloutPhoneQuery.matches && banner && !banner.classList.contains('hidden') ? getTurnCalloutLayoutBox(banner) : null;
+        const over = Boolean(rect && rect.height > 0);
+        turnCallout.classList.toggle('over-banner', over);
+        turnCallout.style.top = over ? `${Math.round(rect.top)}px` : '';
+        turnCallout.style.left = over ? `${Math.round(rect.left + rect.width / 2)}px` : '';
+        turnCallout.style.width = over ? `${Math.round(rect.width)}px` : '';
+        turnCallout.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
+      }
 
-        const cards = Array.from(document.querySelectorAll('.bank-card'));
-        const wasActive = new Map(cards.map((card) => [card, card.classList.contains('active')]));
+      function hideTurnCallout() {
+        clearTimeout(turnCalloutHideTimer);
+        turnCallout.classList.remove('is-showing');
+        turnCalloutCard = null;
+      }
 
-        const observer = new MutationObserver(() => {
-          syncPhase();
-          cards.forEach((card) => {
-            const isActive = card.classList.contains('active');
-            if (isActive && !wasActive.get(card) && gameVisible()) {
-              setTimeout(() => show(card), 0);
-            }
-            wasActive.set(card, isActive);
-          });
+      function showTurnCallout(card) {
+        if (shouldHoldTurnCallout() || !card.classList.contains('active')) return;
+        const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
+        const phase = getTurnCalloutPhase(card);
+        turnCalloutTitle.textContent = `${name} fleet`;
+        turnCalloutSub.textContent = phase ? `${phase} phase` : '';
+        placeTurnCallout();
+        turnCallout.classList.add('is-showing');
+        turnCalloutCard = card;
+        clearTimeout(turnCalloutHideTimer);
+        turnCalloutHideTimer = setTimeout(hideTurnCallout, 1500);
+      }
+
+      // While the callout is up: the game ended or a dialog opened, so let it go now;
+      // or the player moved on (ended the phase), so keep its phase line true and let it go early.
+      function syncTurnCallout() {
+        if (!turnCalloutCard) return;
+        if (shouldHoldTurnCallout()) {
+          hideTurnCallout();
+          return;
+        }
+        const phase = getTurnCalloutPhase(turnCalloutCard);
+        const text = phase ? `${phase} phase` : '';
+        if (turnCalloutSub.textContent === text) return;
+        turnCalloutSub.textContent = text;
+        hideTurnCallout();
+      }
+
+      const turnCalloutCards = Array.from(document.querySelectorAll('.bank-card'));
+      const turnCalloutWasActive = new Map(turnCalloutCards.map((card) => [card, card.classList.contains('active')]));
+      const turnCalloutObserver = new MutationObserver(() => {
+        syncTurnCallout();
+        turnCalloutCards.forEach((card) => {
+          const isActive = card.classList.contains('active');
+          if (isActive && !turnCalloutWasActive.get(card)) setTimeout(() => showTurnCallout(card), 0);
+          turnCalloutWasActive.set(card, isActive);
         });
+      });
+      document.querySelectorAll('.bank-slot .phase-chip').forEach((chip) => turnCalloutObserver.observe(chip, { attributes: true, attributeFilter: ['class'] }));
+      turnCalloutCards.forEach((card) => turnCalloutObserver.observe(card, { attributes: true, attributeFilter: ['class'] }));
 
-        document.querySelectorAll('.bank-slot .phase-chip').forEach((chip) => observer.observe(chip, { attributes: true, attributeFilter: ['class'] }));
-        cards.forEach((card) => observer.observe(card, { attributes: true, attributeFilter: ['class'] }));
-      })();
+      // A dialog opening (rules, log, end report…) sends the callout away at once.
+      const turnCalloutModalObserver = new MutationObserver(syncTurnCallout);
+      function watchTurnCalloutModal(shell) {
+        turnCalloutModalObserver.observe(shell, { attributes: true, attributeFilter: ['class'] });
+      }
+      document.querySelectorAll('.modal-shell').forEach(watchTurnCalloutModal);
+      // So does the win banner, which shows as soon as the game has a winner.
+      if (winnerBox) watchTurnCalloutModal(winnerBox);
+      new MutationObserver((records) => {
+        records.forEach((record) => record.addedNodes.forEach((node) => {
+          if (node instanceof HTMLElement && node.classList.contains('modal-shell')) watchTurnCalloutModal(node);
+        }));
+      }).observe(document.body, { childList: true });
     </script>
   </body>
 </html>
