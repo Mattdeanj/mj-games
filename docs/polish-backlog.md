@@ -39,6 +39,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Page background: `html` and `body` are transparent, so where the page scrolls (the
   login card at 320x568 runs past the fold) iOS rubber-band overscroll may show white. Give
   `html` the dark theme colour (`11-mechanical.css`).
+- [3] Profile: locked cosmetics are dimmed twice (disabled opacity on a muted label), so
+  "🔒 Reach level 2" may be under 4.5:1; measure and lift (`09-premium.css` `.pm-cosmetic`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 - [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
   reference panel under the board.
@@ -49,6 +51,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Dialog Close keys are real keys: 44 px tall on phones (were 23 px, browser
+  default) in the rules, log / settings, scenarios, stack picker, custom board and commander
+  profile dialogs. In the profile, Close no longer hangs off the card's right edge (at 320 px
+  only "CL" showed) and the Career / Medals / Cosmetics tabs fit a 320 px screen.
 - 2026-12-05: Lobby lists survive a server outage: when Open rooms / Your games can't load, the
   lobby says "Can't reach the game server. Check your connection, then retry." (or "Couldn't
   load open rooms right now.") with a Retry key, instead of a raw "Request failed" / "Failed to

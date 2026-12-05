@@ -714,3 +714,31 @@ html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
   opacity: 1;
   cursor: progress;
 }
+/* ---------- Dialog Close keys: a real key, never pushed off the card ---------- */
+/* They had browser-default padding (23 px tall, under half a fingertip), and in the
+   profile the callsign field pushed Close past the card's right edge on phones. */
+html body .modal-top > button,
+html body .modal-top > .secondary-button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 4px;
+  font: 700 12px var(--cmd-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@media (pointer: coarse) {
+  html body .modal-top > button,
+  html body .modal-top > .secondary-button { min-height: 44px; }
+}
+html body .pm-profile-id { flex: 1 1 auto; min-width: 0; }
+html body .pm-profile-id > div { flex: 1 1 auto; min-width: 0; }
+html body .pm-profile-id h2 { min-width: 0; }
+html body .pm-callsign { width: 100%; max-width: 240px; min-width: 0; text-overflow: ellipsis; }
+/* Career · Medals · Cosmetics share the row instead of running off a 320 px screen. */
+html body .pm-profile-card .pm-rule-tabs button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 6px; }
+@media (max-width: 359px) {
+  html body .pm-profile-card .pm-rule-tabs button { letter-spacing: 0.02em; font-size: 11px; }
+  html body .pm-callsign { font-size: 18px; }
+  html body .pm-profile-id { gap: 8px; }
+}

@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 20:30 UTC: dialog Close keys: real tap targets, never off the card
+- Problem (seen at 393x852 and 320x568, isMobile): every dialog's Close key (rules, log /
+  settings, scenarios, stack picker, custom board, commander profile) had browser-default
+  padding: 23 px tall, about half of a 44 px touch target, in a small default font. In the
+  commander profile the callsign field (fixed `min(240px, 52vw)`) pushed Close past the card's
+  right edge: 7 px over at 393 px and 42 px over at 320 px, where only "CL" showed. At 320 px
+  the Career / Medals / Cosmetics tabs also ran off the card ("COSMETIC").
+- Change (CSS only, `11-mechanical.css`): `.modal-top > button` is a proper mono key, 40 px
+  tall (44 px on touch screens), never shrinks. The profile header's id block can shrink and
+  the callsign field fills what is left (ellipsis when long; 18 px type under 360 px). Profile
+  tabs share the row equally (36 px tall).
+- Verified (client-only mode: no node_modules; `npm ci` timed out without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted at 393x852, 393x660,
+  320x568 (isMobile, touch) and 852x393 on all three profile tabs: no element past the card's
+  right edge, no horizontal scroll in the card, Close 44 px tall; rules, settings and scenario
+  dialogs at 393 and 320: Close 44 px, inside the card. Tapping Close (320, touch) and clicking
+  it (1440x1000) closes the profile. Before/after screenshots checked; no page errors.
+
 ## 2026-12-05 19:30 UTC: lobby lists: friendly load errors, Retry, local games kept
 - Problem (seen at 393x852 signed in, server unreachable): the Open rooms box and Your games list
   both showed the raw fetch error ("Request failed"; on an iPhone "Load failed") with no way to
