@@ -3,6 +3,20 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 08:30 UTC: fleet strength chart joins the dark theme
+- Change: the end-of-game "Fleet strength" / "Territories held" chart was a white card. It is
+  now a dark instrument panel with a dotted grid and light mono labels
+  (`client/src/styles/11-mechanical.css`). Each line is drawn over a casing (light for dark
+  seat colours like Black, dark for the rest) so every fleet reads on the dark panel; Gray
+  keeps its dashes (`renderStrengthChart` + `isDarkSeatColor` in
+  `client/src/app/22d-premium-progress.js`). Legend text is light.
+- Verified (client-only mode: `npm ci` crashed without network, so typecheck and server tests
+  were skipped; they don't cover client/ or docs/). Ran: build, client syntax check, UI smoke
+  ("All UI checks passed."). Before/after screenshots of a scripted 4-fleet report at 393x852
+  and 393x660 (isMobile, `?premium=1`): chart no longer white, all four lines distinct, Black
+  clearly visible. No page or console errors.
+- Noticed: if a game ends while the turn callout is showing, it sits over the report (backlog).
+
 ## 2026-12-05 07:30 UTC: "Now acting" callout stays truthful and off the board
 - Change: the turn callout (inline script at the end of `client/src/index.html`) now watches
   the phase chips. If the phase changes while it is up (e.g. End Phase within its 1.5 s), it

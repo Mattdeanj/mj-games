@@ -12,8 +12,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   skippable "how to play" walkthrough (move, attack, end phase, build) on the first game.
 - [1] Loading and connection states: what the player sees while an online room connects,
   when the socket drops, and when it reconnects. Clear, calm messages; no frozen board.
-- [2] Fleet strength chart on the end-of-game report is still a white panel; restyle it for
-  the dark theme (keep the Black line visible).
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
@@ -33,6 +31,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Turn callout follow-up: the "Now acting" callout is a standalone inline script in
   `client/src/index.html` that scrapes the bank cards. Moving it into the app closure
   (next to the phase banner in `22b-premium-turn.js`) would let it read game state directly.
+- [3] End-of-game report: on phones the "Now acting" turn callout can still appear over the
+  report when a game ends during a callout; skip the callout once `state.winner` is set
+  (inline script at the end of `client/src/index.html`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 
 ## Needs the owner's decision (do not build without asking)
@@ -41,6 +42,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Fleet strength chart on the end-of-game report restyled for the dark theme
+  (dark instrument panel, dotted grid, mono axis labels, cased lines so Black stays visible).
 - 2026-12-05: "Now acting" callout keeps its phase line true (fades early when you end the
   phase) and on phone portrait sits exactly over the phase banner instead of the board.
 - 2026-12-05: Build menu folds away on phones so the shipyard stays visible (from branch

@@ -291,6 +291,15 @@ function finishGameTrack(state) {
   showEndOfGameReport(state, track, { counts, won, xpGained: premiumProfile.xp - xpBefore, levelBefore });
 }
 
+/** True for seat colours too dark to read on the dark chart panel without a light casing. */
+function isDarkSeatColor(hex) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!match) return false;
+  const n = parseInt(match[1], 16);
+  const luma = (0.299 * (n >> 16)) + (0.587 * ((n >> 8) & 255)) + (0.114 * (n & 255));
+  return luma < 70;
+}
+
 function renderStrengthChart(track) {
   const points = track.history;
   if (points.length < 2) return '<div class="pm-chart-empty">The battle was too short to chart.</div>';
@@ -305,7 +314,10 @@ function renderStrengthChart(track) {
   const lines = track.players.map((player) => {
     const d = points.map((point, index) => `${index ? 'L' : 'M'}${x(point.turn).toFixed(1)} ${y(point.values[player] || 0).toFixed(1)}`).join('');
     const light = getTeamClass(player) === 'team-grey';
-    return `<path d="${d}" fill="none" stroke="${getSeatColor(player)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${light ? 'stroke-dasharray="7 4"' : ''}/>`;
+    // The chart sits on a dark panel: each line gets a casing so dark seats (Black) stay visible.
+    const casing = isDarkSeatColor(getSeatColor(player)) ? 'pm-chart-casing light' : 'pm-chart-casing';
+    return `<path class="${casing}" d="${d}" fill="none" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`
+      + `<path d="${d}" fill="none" stroke="${getSeatColor(player)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${light ? 'stroke-dasharray="7 4"' : ''}/>`;
   }).join('');
   const ticks = [0, Math.round(maxValue / 2), maxValue].map((value) => `<text x="${pad.left - 6}" y="${y(value) + 4}" text-anchor="end">${value}</text><line x1="${pad.left}" x2="${width - pad.right}" y1="${y(value)}" y2="${y(value)}"/>`).join('');
   return `<svg class="pm-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${track.world ? 'Territories' : 'Fleet strength'} by turn">
