@@ -36,6 +36,7 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.screenshot({ path: `${out}/${vp.name}-home.png` });
   await page.click("#btn-new");
   await page.screenshot({ path: `${out}/${vp.name}-setup.png` });
+  await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); // seat 2: human
   await page.click("#btn-start");
   // pick two starting states through the map
   for (const st of ["UT", "CO"]) {
@@ -119,6 +120,21 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.screenshot({ path: `${out}/${vp.name}-claim.png` });
   await page.click(".ceremony .key-amber");
   check(await page.evaluate(() => window.__msg.g.claimed.t16 != null), vp.name + ": trail claimed with ceremony");
+  // solo vs the computer: the CPU picks its start and plays a whole turn by itself
+  await page.evaluate(() => localStorage.removeItem("msg-game-v1"));
+  await page.goto(url);
+  await page.click("#btn-new");
+  await page.click("#btn-start");
+  await page.waitForFunction(() => window.__msg.g && window.__msg.g.setupIndex === 1, null, { timeout: 8000 });
+  await page.click(`[data-st="TX"]`, { force: true });
+  await page.click("#sheet .key-amber");
+  await page.waitForFunction(() => window.__msg.g.phase === "play", null, { timeout: 8000 });
+  const first = await page.evaluate(() => window.__msg.g.turn);
+  if (first === 0) { await page.evaluate(() => window.__msg.act({ type: "endTurn" })); }
+  await page.click("#cpu-bar .key").catch(() => {});
+  await page.waitForFunction(() => window.__msg.g.turn === 0 && !document.querySelector("#cpu-bar"), null, { timeout: 30000 });
+  check(await page.evaluate(() => window.__msg.g.log.some((l) => /Computer/.test(l.text))), vp.name + ": computer driver took its turn");
+  await page.screenshot({ path: `${out}/${vp.name}-solo.png`, fullPage: true });
   await ctx.close();
 }
 await browser.close();

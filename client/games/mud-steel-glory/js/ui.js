@@ -81,9 +81,9 @@
 
   // ---------- setup ----------
   function openSetup() {
-    ui.setup = { count: 2, seats: [0, 1, 2, 3].map(function (i) { return { name: "Driver " + (i + 1), rig: D.rigs[[6, 7, 1, 3][i]].id }; }) };
-    renderSetup();
+    ui.setup = { count: 2, seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
     show("setup");
+    renderSetup();
   }
   function renderSetup() {
     var s = ui.setup;
@@ -102,11 +102,19 @@
         row.append(b);
       });
       var input = el("input", { type: "text", value: seat.name, maxlength: "16", "aria-label": "Driver " + (i + 1) + " name", oninput: function (e) { seat.name = e.target.value; } });
+      var kinds = el("div", { class: "seat-kind", role: "radiogroup", "aria-label": "Who drives seat " + (i + 1) }, [["human", "Human"], ["weekend", "CPU: Weekend Wheeler"], ["boss", "CPU: Trail Boss"]].map(function (k) {
+        return el("button", { class: "chip", role: "radio", "aria-checked": String(seat.kind === k[0]), text: k[1], onclick: function () {
+          var was = seat.kind; seat.kind = k[0];
+          if (k[0] !== "human" && /^Driver \d$/.test(seat.name)) seat.name = "Computer " + i;
+          if (k[0] === "human" && was !== "human" && /^Computer/.test(seat.name)) seat.name = "Driver " + (i + 1);
+          renderSetup(); } });
+      }));
       box.append(el("div", { class: "seat" }, [
         el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), input]),
+        kinds,
         row
       ]));
-      setTimeout(function () { var on = row.querySelector('[aria-pressed="true"]'); if (on) row.scrollLeft = on.offsetLeft - 8; }, 0);
+      requestAnimationFrame(function () { var on = row.querySelector('[aria-pressed="true"]'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 8; });
     })(i);
   }
   function initSetup() {
@@ -119,7 +127,7 @@
       var s = ui.setup;
       g = E.create({
         targetScore: Number($("#target-score").value) || undefined,
-        players: s.seats.slice(0, s.count).map(function (p, i) { return { name: (p.name || "").trim() || "Driver " + (i + 1), rig: p.rig }; })
+        players: s.seats.slice(0, s.count).map(function (p, i) { return { name: (p.name || "").trim() || "Driver " + (i + 1), rig: p.rig, cpu: p.kind !== "human", level: p.kind === "human" ? null : p.kind }; })
       });
       save();
       enterGame();
@@ -132,9 +140,11 @@
     buildMap();
     ui.lastTurn = null;
     refresh();
+    if (cpuActive()) runCpu();
   }
 
-  function act(a) {
+  function act(a, fromCpu) {
+    if (!fromCpu && cpuActive()) { toast("Wait for the computer to finish its turn."); return { ok: false }; }
     var before = g.turn, phaseBefore = g.phase;
     var r = E.apply(g, a);
     if (!r.ok) { toast(r.error); return r; }
@@ -144,6 +154,8 @@
     var st = stampFor(r.events);
     if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before ? maybeHandoff : null); if (g.turn !== before) return r; }
     if (st) stamp(st[0], st[1]);
+    if (g.phase === "setup" && cpuActive()) runCpu();
+    if (fromCpu) return r;
     if (g.phase === "play" && (g.turn !== before || phaseBefore === "setup")) {
       if (st && !reduced) setTimeout(maybeHandoff, 1300); else maybeHandoff();
     }
@@ -188,17 +200,21 @@
       el("p", { class: "cer-kicker", text: "Trail claimed" }),
       el("h2", { text: t.name }),
       el("p", { class: "cer-pts", text: "+" + e.points + " · " + p.name + " now has " + p.score + " / " + g.targetScore }),
-      el("button", { class: "key key-amber", text: g.phase === "over" ? "See the finish" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); } })
+      el("button", { class: "key key-amber", text: g.phase === "over" ? "See the finish" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
     ]);
     document.body.append(box);
     if (window.MSGDash) { window.MSGDash.sfx.clunk(); setTimeout(window.MSGDash.sfx.tick, 160); setTimeout(window.MSGDash.sfx.tick, 300); }
     box.querySelector("button").focus();
+    if (p.cpu && g.phase !== "over") setTimeout(function () { if (box.isConnected) box.querySelector("button").click(); }, ui.fast ? 600 : 2600);
   }
 
   // ---------- pass & play hand-off ----------
+  function humans() { return g.players.filter(function (p) { return !p.cpu; }).length; }
   function maybeHandoff() {
-    if (g.players.length < 2 || g.phase !== "play") return;
+    if (g.phase !== "play") return;
     var p = E.current(g);
+    if (p.cpu) { runCpu(); return; }
+    if (humans() < 2) { refresh(); return; }
     var box = $("#handoff");
     box.textContent = "";
     box.append(el("div", {}, [
@@ -210,6 +226,38 @@
     box.hidden = false;
     var b = box.querySelector("button"); if (b) b.focus();
   }
+
+  // ---------- computer drivers ----------
+  var cpuTimer = null;
+  function cpuActive() { return g && (g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]].cpu : g.phase === "play" && E.current(g).cpu); }
+  function runCpu() {
+    if (cpuTimer || !cpuActive()) return;
+    var who = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
+    showCpuBar(who);
+    var steps = 0;
+    (function step() {
+      cpuTimer = null;
+      if (!cpuActive() || $("#sheet").hidden === false && document.querySelector(".ceremony")) { if (cpuActive()) cpuTimer = setTimeout(step, 600); else hideCpuBar(); return; }
+      if (document.querySelector(".ceremony")) { cpuTimer = setTimeout(step, 600); return; }
+      var cur = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
+      if (cur !== who && cur.cpu) { who = cur; showCpuBar(who); steps = 0; }
+      var a = window.MSGAI.next(g, cur.level || "boss");
+      var r = act(a, true);
+      if (!r.ok) act(g.attempt ? { type: "commit" } : g.phase === "setup" ? window.MSGAI.next(g, "boss") : { type: "endTurn" }, true);
+      if (++steps > 80 && cpuActive() && g.phase === "play") { act({ type: "endTurn" }, true); steps = 0; }
+      if (cpuActive()) cpuTimer = setTimeout(step, ui.fast ? 60 : (a.type === "move" ? 520 : a.type === "commit" ? 900 : 420));
+      else { hideCpuBar(); if (g.phase === "play") maybeHandoff(); }
+    })();
+  }
+  function showCpuBar(p) {
+    var bar = $("#cpu-bar") || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
+    bar.textContent = "";
+    bar.append(el("i", { style: "background:" + p.color }), el("span", { text: p.name + " is driving…" }),
+      el("button", { class: "key key-small", text: ui.fast ? "Normal speed" : "Fast-forward", onclick: function () { ui.fast = !ui.fast; showCpuBar(p); } }));
+    document.body.append(bar);
+    document.body.classList.add("cpu-turn");
+  }
+  function hideCpuBar() { var b = $("#cpu-bar"); if (b) b.remove(); document.body.classList.remove("cpu-turn"); }
 
   // ---------- map ----------
   var map = {};
@@ -304,7 +352,7 @@
     }
     // hint
     var hint = "";
-    if (g.phase === "setup") hint = g.players[g.setupOrder[g.setupIndex]].name + ": tap a state with trails to start";
+    if (g.phase === "setup") hint = g.players[g.setupOrder[g.setupIndex]].name + (g.players[g.setupOrder[g.setupIndex]].cpu ? " is choosing…" : ": tap a state with trails to start");
     else if (me && me.mustClear) hint = "Beat " + D.states[me.at].name + "'s obstacle to move on";
     else if (me && (me.front || me.rear)) hint = "Lockers on: disengage them to drive";
     else if (me) hint = "Tap a glowing state to drive there";
