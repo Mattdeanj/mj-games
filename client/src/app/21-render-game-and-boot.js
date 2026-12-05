@@ -649,6 +649,11 @@ gameRulesButton.addEventListener('click', () => {
   openRulesModal();
 });
 
+// In a game the Rules key lives in the More row (the old floating Rules key is hidden).
+document.getElementById('more-rules-button')?.addEventListener('click', () => {
+  openRulesModal();
+});
+
 closeRulesButton.addEventListener('click', () => {
   closeRulesModal();
 });

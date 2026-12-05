@@ -84,10 +84,13 @@ function getExitScreen() {
 
 function syncExitControls() {
   const exitScreen = getExitScreen();
-  const returnLabel = exitScreen === 'lobby' ? 'Return to Lobby' : 'Return to Login';
-  returnLobbyButton.textContent = returnLabel;
-  settingsReturnLobbyButton.textContent = returnLabel;
-  winnerReturnButton.textContent = exitScreen === 'lobby' ? 'Back to Lobby' : 'Back to Login';
+  // Signed out, "leaving" lands on the start screen (Play locally, Training…): call it the
+  // main menu rather than "Login", which read like a sign-in step.
+  const toLobby = exitScreen === 'lobby';
+  returnLobbyButton.textContent = toLobby ? 'Lobby' : 'Main menu';
+  returnLobbyButton.setAttribute('aria-label', toLobby ? 'Leave game for the lobby' : 'Leave game for the main menu');
+  settingsReturnLobbyButton.textContent = toLobby ? 'Return to Lobby' : 'Main menu';
+  winnerReturnButton.textContent = toLobby ? 'Back to Lobby' : 'Main menu';
   settingsLogoutButton.style.display = authToken ? 'block' : 'none';
 }
 

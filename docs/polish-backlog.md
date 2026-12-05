@@ -23,9 +23,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
   the board's unit tiles); the other screens behind an open dialog could be `inert` so
   VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
-- [3] In-game Rules / Settings keys (`#game-rules-button`, `#game-settings-button`) are never
-  visible in the premium layout (not even under More); Rules is only reachable from the lobby
-  or the unit guide. Decide whether More should offer "Rules" in a game.
 - [2] Landscape phone layout: audit for overlaps and cramped controls like the portrait pass.
 - [2] iPad / tablet layout: use the extra space (side panel for the guide/log).
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
@@ -41,8 +38,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Lobby (signed out, 393x852): the login card has ~45 px of empty space under its last
   key; tighten its bottom padding (`10-lobby.css` / `11-mechanical.css`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
-- [3] In-game More row: the leave key reads "Return to Login" in a local game when signed
-  out; "Leave game" or "Main menu" would say what it does (`21-render-game-and-boot.js`).
+- [3] Small phones (320x568): the phase banner ("BLACK · TURN 1 · 1 ACTION › 2 BUILD" and the
+  goal chip) runs off both edges of the screen instead of fitting or wrapping (`22b-premium-turn.js`
+  / `09-premium.css`).
+- [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
+  reference panel under the board.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -50,6 +50,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Rules are reachable in a game: the More row now reads Main menu (or Lobby when
+  signed in) · Rules · End Game, and Rules opens the illustrated rules sheet. The leave key no
+  longer says "Return to Login" in a local game (it took you to the start screen, not a sign-in);
+  the end-of-game key says "Main menu" too. Labels fit at 320 px and on landscape phones.
 - 2026-12-05: The "Now acting" turn callout no longer appears on the board when a game ends
   (it used to say "Now acting · Black fleet" over the board under the win banner), never
   lands on top of an open dialog (it sat above them), and goes away the moment a dialog

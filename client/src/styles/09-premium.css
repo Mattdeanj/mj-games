@@ -960,3 +960,14 @@ body[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner { z-index: 20
 /* Attack card: enemy cruisers will shoot at your aircraft before the strike lands. */
 .cp-airdef { display: grid; gap: 4px; margin: 6px 0 2px; }
 .cp-airdef span { padding: 5px 8px; border-radius: 8px; background: rgba(214, 70, 52, 0.18); border: 1px solid rgba(240, 110, 90, 0.5); color: #ffd9cf; font-size: 12px; font-weight: 700; line-height: 1.3; }
+
+/* More row: Rules sits between leaving and ending the game, on every layout. */
+.actions-grid #more-rules-button { display: none; }
+body[data-screen="game"] .actions-grid.show-more #more-rules-button { display: block; }
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+  body[data-screen="game"] .actions-grid.show-more #return-lobby-button,
+  body[data-screen="game"] .actions-grid.show-more #end-game-button { order: 10; flex: 1 1 30%; }
+  /* "Rules" is the short label: it gives its room to "Main menu" on landscape phones. */
+  body[data-screen="game"] .actions-grid.show-more #more-rules-button { order: 10; flex: 1 1 18%; }
+  body[data-screen="game"] .actions-grid.show-more #invite-button:not(.invite-waiting) { order: 11; flex: 1 1 100%; }
+}

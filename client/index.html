@@ -10362,6 +10362,17 @@
       /* Attack card: enemy cruisers will shoot at your aircraft before the strike lands. */
       .cp-airdef { display: grid; gap: 4px; margin: 6px 0 2px; }
       .cp-airdef span { padding: 5px 8px; border-radius: 8px; background: rgba(214, 70, 52, 0.18); border: 1px solid rgba(240, 110, 90, 0.5); color: #ffd9cf; font-size: 12px; font-weight: 700; line-height: 1.3; }
+
+      /* More row: Rules sits between leaving and ending the game, on every layout. */
+      .actions-grid #more-rules-button { display: none; }
+      body[data-screen="game"] .actions-grid.show-more #more-rules-button { display: block; }
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] .actions-grid.show-more #return-lobby-button,
+        body[data-screen="game"] .actions-grid.show-more #end-game-button { order: 10; flex: 1 1 30%; }
+        /* "Rules" is the short label: it gives its room to "Main menu" on landscape phones. */
+        body[data-screen="game"] .actions-grid.show-more #more-rules-button { order: 10; flex: 1 1 18%; }
+        body[data-screen="game"] .actions-grid.show-more #invite-button:not(.invite-waiting) { order: 11; flex: 1 1 100%; }
+      }
       /* ================================================================
        * Lobby: illustrated mode and map cards in swipeable rows, pill
        * choices, a one-tap opponent picker, a seats drawer, a sticky start
@@ -12414,6 +12425,7 @@
             <button id="return-lobby-button" class="secondary-button" type="button">
               Return to Lobby
             </button>
+            <button id="more-rules-button" class="secondary-button" type="button">Rules</button>
             <button id="end-game-button" class="secondary-button" type="button">
               End Game
             </button>
@@ -13200,10 +13212,13 @@
 
       function syncExitControls() {
         const exitScreen = getExitScreen();
-        const returnLabel = exitScreen === 'lobby' ? 'Return to Lobby' : 'Return to Login';
-        returnLobbyButton.textContent = returnLabel;
-        settingsReturnLobbyButton.textContent = returnLabel;
-        winnerReturnButton.textContent = exitScreen === 'lobby' ? 'Back to Lobby' : 'Back to Login';
+        // Signed out, "leaving" lands on the start screen (Play locally, Training…): call it the
+        // main menu rather than "Login", which read like a sign-in step.
+        const toLobby = exitScreen === 'lobby';
+        returnLobbyButton.textContent = toLobby ? 'Lobby' : 'Main menu';
+        returnLobbyButton.setAttribute('aria-label', toLobby ? 'Leave game for the lobby' : 'Leave game for the main menu');
+        settingsReturnLobbyButton.textContent = toLobby ? 'Return to Lobby' : 'Main menu';
+        winnerReturnButton.textContent = toLobby ? 'Back to Lobby' : 'Main menu';
         settingsLogoutButton.style.display = authToken ? 'block' : 'none';
       }
 
@@ -39387,6 +39402,11 @@
       });
 
       gameRulesButton.addEventListener('click', () => {
+        openRulesModal();
+      });
+
+      // In a game the Rules key lives in the More row (the old floating Rules key is hidden).
+      document.getElementById('more-rules-button')?.addEventListener('click', () => {
         openRulesModal();
       });
 

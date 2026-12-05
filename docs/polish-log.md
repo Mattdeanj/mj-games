@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 16:30 UTC: Rules key in the game's More row; leave key says "Main menu"
+- Problem: in a game the rules were unreachable (the floating Rules / Settings keys are hidden
+  in the current layout, not even under More), so a player who forgot how something works had
+  to quit to the lobby. And signed out, the leave key read "Return to Login" (and the end
+  report's "Back to Login"), which sounded like a sign-in step rather than leaving the game.
+- Change: new `#more-rules-button` in the actions grid (`client/src/index.html`), shown only
+  while More is open, on every layout; it opens the rules sheet (`21-render-game-and-boot.js`)
+  and the More row folds as for any other key. Phone/landscape row is Main menu · Rules · End
+  Game (Rules takes the smaller share so "Main menu" fits on landscape phones; an invite key,
+  when present, drops to its own full-width row) (`09-premium.css`). Labels in
+  `syncExitControls` (`01-reference-and-setup.js`): "Lobby" / "Main menu" in the row (with an
+  aria-label saying it leaves the game), "Return to Lobby" / "Main menu" in the settings sheet,
+  "Back to Lobby" / "Main menu" on the end report.
+- Verified (client-only mode: no node_modules and `npm ci` fails without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted at 393x852, 393x660
+  (reduced motion), 320x568 (isMobile, touch), 852x393 landscape and 1440x1000 desktop: the
+  Rules key is hidden until More opens; with More open no label overflows; tapping Rules opens
+  the sheet, folds More and moves focus into the sheet; Escape closes it; signed-in exit reads
+  "Lobby". Before/after screenshots checked. No page errors (only the expected 404s).
+- Noticed (added to backlog): the phase banner overflows the screen at 320x568; on desktop the
+  End Game key overlaps the unit reference panel with More open.
+
 ## 2026-12-05 15:30 UTC: turn callout stays off the board at game end and out of dialogs
 - Problem: the "Now acting" callout (z-index 9000) was a standalone inline script that only
   watched the bank cards. When a game ended with a seat change it popped up "Now acting ·
