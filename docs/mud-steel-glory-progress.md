@@ -25,7 +25,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
       screen (2-4 players, names, rig picker with the watercolour rig art, CPU toggle per seat), watercolour
       US map in SVG (48 states, trail pins with counts, face-down obstacle tiles, rig tokens), pick start
       states, tap-to-move with route hint, pass & play hand-off screen. Saves the game in localStorage.
-- [ ] 3. The rig dashboard (top priority, see plan section 2a): the rig's art as the panel with live controls
+- [x] 3. The rig dashboard (top priority, see plan section 2a): the rig's art as the panel with live controls
       laid over the painted ones: drag shifter through the 2H/4H/4L gate with detents, amber action lamps,
       guarded locker/sway switches, draggable tire needle, terrain dial, damage warning light. Sounds (WebAudio,
       no files) + vibration, settings to mute / reduce motion.
@@ -52,5 +52,6 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-05: chunk 3 shipped: `js/dashboard.js` lays live controls over each rig's painted ones: shifter dragged through the Z gate with magnetic detents + clunk + vibration, 4x4/LOW lamp; amber action lamps that preview (and flash red) when a shift would end the turn; locker/sway rockers with guards, LEDs and relay sounds, locked with NEEDS 4WD in 2H; live tire gauge with draggable needle, hiss and a squat bounce; terrain strip with ring light and a NO BONUS warning; damage warning light; dice-pool readout. Sound toggle in the menu; plain buttons behind a "Buttons" toggle. Smoke test drags the shifter, flips a locker and airs down. Polish idea: on desktop, move the dashboard under the map to use the empty space.
 - 2026-12-05: chunk 2 shipped: playable pass & play shell. Map traced from hand-drawn outlines by `tools/us-map/build.py` (its borders match data.js adjacency exactly). Basic rig buttons, dice list and gear list are stand-ins for chunks 3-5. Browser test: `node client/games/mud-steel-glory/tests/smoke.mjs`. Follow-up for polish: pinch/tap-zoom on the phone map (pins are small at 393px).
 - 2026-12-05: chunk 1 shipped (engine, data, tests, art). Page still shows "coming soon".

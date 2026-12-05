@@ -221,3 +221,74 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* ---------- Rig dashboard ---------- */
+.dash { position: relative; border-radius: 12px; overflow: hidden; background: #1c150e; box-shadow: 0 10px 28px rgba(40, 25, 10, 0.35), 0 0 0 1px rgba(0,0,0,.4); user-select: none; -webkit-user-select: none; touch-action: none; }
+.dash-art { display: block; width: 100%; height: auto; aspect-ratio: 1179 / 1031; object-fit: cover; }
+.dash-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dash-plate { fill: rgba(20, 14, 8, 0.78); stroke: rgba(255, 220, 160, 0.25); stroke-width: 2; }
+.dash-cap { font: 700 15px var(--mono); letter-spacing: 3px; fill: rgba(255, 236, 200, 0.75); }
+.lamp-bulb { fill: #3a2c1c; stroke: rgba(0,0,0,.6); stroke-width: 2; transition: fill .25s ease; }
+.lamp-glow { fill: #f3b54a; opacity: 0; transition: opacity .25s ease; }
+.dash-lamps g.on .lamp-bulb { fill: url(#dg-amber); }
+.dash-lamps g.on .lamp-glow { opacity: .85; }
+.dash-lamps g.gone { opacity: .15; }
+.dash-lamps g.preview-off .lamp-bulb { fill: #3a2c1c; } .dash-lamps g.preview-off .lamp-glow { opacity: 0; }
+.dash.warn-end .dash-lamps g.on .lamp-bulb { fill: url(#dg-red); animation: lamp-warn .35s ease-in-out infinite alternate; }
+.dash.warn-end .dash-lamps g.on .lamp-glow { fill: #ff5b3c; }
+@keyframes lamp-warn { to { opacity: .45; } }
+.dmg-glow { fill: #ff5b3c; opacity: 0; transition: opacity .3s ease; }
+.dmg-icon { fill: none; stroke: #6d5a44; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s ease; }
+.dmg-num { font: 800 34px var(--mono); fill: rgba(255, 236, 200, 0.55); }
+.dash-dmg.hot .dmg-glow { opacity: .8; } .dash-dmg.hot .dmg-icon { stroke: #ffd2c4; } .dash-dmg.hot .dmg-num { fill: #ffb19c; }
+
+.sw { cursor: pointer; outline: none; }
+.sw:focus-visible .sw-rocker { stroke: var(--amber); stroke-width: 5; }
+.sw-led { fill: #2a1d12; stroke: rgba(0,0,0,.6); stroke-width: 2; transition: fill .2s ease; }
+.sw-ledglow { fill: #f3b54a; opacity: 0; transition: opacity .25s ease; }
+.sw-rocker { fill: rgba(0, 0, 0, 0.0); stroke: rgba(0,0,0,0); transition: fill .2s ease; }
+.sw-iconlight { fill: #f3b54a; opacity: 0; mix-blend-mode: screen; transition: opacity .3s ease; }
+.sw-guard { fill: rgba(30, 22, 14, 0.0); stroke: rgba(255, 210, 120, 0); stroke-width: 3; transform-box: fill-box; transform-origin: 50% 0%; transition: transform .25s var(--ease), fill .2s ease; }
+.sw:hover .sw-guard { fill: rgba(255, 210, 120, 0.08); }
+.sw.on .sw-led { fill: url(#dg-amber); } .sw.on .sw-ledglow { opacity: .9; }
+.sw.on .sw-iconlight { opacity: .35; }
+.sw.on .sw-rocker { fill: rgba(243, 181, 74, 0.18); }
+.sw.on .sw-guard { transform: scaleY(-0.18); fill: rgba(255, 210, 120, 0.25); }
+.sw.locked { cursor: not-allowed; } .sw.locked .sw-rocker { fill: rgba(0, 0, 0, 0.45); }
+.sw-needs { font: 800 20px var(--mono); letter-spacing: 3px; fill: #ffd27a; text-anchor: middle; paint-order: stroke; stroke: rgba(0,0,0,.75); stroke-width: 5; transition: opacity .25s ease; pointer-events: none; }
+
+.gauge { cursor: grab; outline: none; }
+.gauge:focus-visible .gauge-bezel { stroke: var(--amber); stroke-width: 6; }
+.gauge-bezel { fill: #1a1612; }
+.gauge-face { fill: #f2ede3; }
+.gauge-tick { stroke: #1a1612; stroke-width: 4; stroke-linecap: round; }
+.gauge-lbl { font: 800 17px var(--ui); fill: #1a1612; }
+.gauge-cap { font: 800 20px var(--ui); fill: #1a1612; }
+.gauge-d4 { font: 800 22px var(--mono); fill: #ffd27a; paint-order: stroke; stroke: rgba(0,0,0,.8); stroke-width: 6; }
+.needle { transform-box: view-box; transform-origin: 1040px 124px; transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+.needle-arm { fill: #1a1612; }
+.needle-hub { fill: #1a1612; stroke: #6b6157; stroke-width: 2; }
+.dash.airing .dash-svg, .dash.airing .dash-art { animation: squat .5s ease; }
+@keyframes squat { 40% { transform: translateY(0.6%); } }
+
+.tc-slot { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; }
+.tc-detent { fill: rgba(0,0,0,.35); stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; cursor: pointer; }
+.tc-detent.cur { fill: rgba(243, 181, 74, 0.6); }
+.tc-knob { cursor: grab; outline: none; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
+.dash.dragging .tc-knob { transition: none; cursor: grabbing; }
+.tc-shadow { fill: rgba(0, 0, 0, 0.45); transform: translate(4px, 6px); }
+.tc-shine { fill: rgba(255, 255, 255, 0.35); }
+.tc-knob:focus-visible .tc-ball { stroke: var(--amber); stroke-width: 5; }
+.four-glow { fill: #6fdc5a; opacity: 0; transition: opacity .25s ease; }
+.four-txt { font: 800 24px var(--mono); fill: rgba(255,255,255,.25); transition: fill .25s ease; }
+.low-txt { font: 800 15px var(--mono); letter-spacing: 3px; fill: rgba(255,255,255,0); paint-order: stroke; stroke: rgba(0,0,0,0); stroke-width: 5; }
+.four-lamp.on .four-glow { opacity: .7; } .four-lamp.on .four-txt { fill: #eaffdf; }
+.four-lamp.low .low-txt { fill: #ffd27a; stroke: rgba(0,0,0,.8); }
+
+.terr-hit { cursor: pointer; outline: none; }
+.terr-hit:focus-visible { stroke: var(--amber); stroke-width: 4; }
+.terr-ring { fill: #f3b54a; opacity: .9; transition: cx .3s var(--ease); }
+.terr-core { fill: #ffe7a8; transition: x .3s var(--ease); }
+.terr-note { font: 800 20px var(--mono); letter-spacing: 2px; fill: #ffb19c; paint-order: stroke; stroke: rgba(0,0,0,.8); stroke-width: 6; }
+.dash-pool { padding: 8px 12px; background: #1c150e; color: #f0e2c6; font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.02em; border-top: 1px solid rgba(255, 220, 160, 0.15); }
+.dash-tools { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }

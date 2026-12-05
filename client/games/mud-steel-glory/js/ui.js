@@ -350,7 +350,7 @@
         lamps
       ])
     ]));
-    side.append(rigPanel(p));
+    side.append(dashCard(p));
     if (g.attempt) side.append(attemptPanel(p));
     else side.append(hereCard(p));
     side.append(gearCard(p));
@@ -363,7 +363,20 @@
     return el("div", { class: "row", role: "group", "aria-label": label }, [el("span", { class: "meta", style: "flex:0 0 100%;font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)", text: label })].concat(
       opts.map(function (o) { return el("button", { class: "key key-small" + (o[0] === cur ? " key-amber" : ""), "aria-pressed": String(o[0] === cur), text: o[1], onclick: function () { if (o[0] !== cur) fn(o[0]); } }); })));
   }
-  // Basic rig controls (the full interactive dashboard replaces this in chunk 3).
+  // The live rig dashboard (js/dashboard.js). One instance, moved between renders so its
+  // animations survive refreshes.
+  var dash = null;
+  function dashCard(p) {
+    if (!dash) dash = window.MSGDash.create(function (a) { return act(a); });
+    dash.update(g, p);
+    var tools = el("div", { class: "dash-tools" }, [
+      el("button", { class: "key key-small", text: "Buttons", title: "Show plain buttons for the rig controls", onclick: function () { ui.plain = !ui.plain; refresh(); } })
+    ]);
+    var kids = [dash.el, tools];
+    if (ui.plain) kids.push(rigPanel(p));
+    return el("div", { class: "dash-card" }, kids);
+  }
+  // Plain buttons for the same controls (accessibility / preference).
   function rigPanel(p) {
     var four = p.tc !== "2H";
     return el("div", { class: "card", id: "rig-panel" }, [
@@ -497,6 +510,7 @@
     $("#btn-menu").addEventListener("click", function () {
       openSheet("Menu", "", [
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
+        el("button", { class: "key", text: (localStorage.getItem("msg-mute") === "1" ? "Sound: off" : "Sound: on"), onclick: function () { try { localStorage.setItem("msg-mute", localStorage.getItem("msg-mute") === "1" ? "0" : "1"); } catch (e) { /* ignore */ } closeSheet(); } }),
         el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); $("#btn-continue").hidden = !load(); show("home"); } }),
         el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = true; show("home"); } })
       ]);
