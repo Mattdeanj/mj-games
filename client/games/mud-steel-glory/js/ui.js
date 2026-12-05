@@ -142,6 +142,7 @@
     save();
     refresh();
     var st = stampFor(r.events);
+    if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before ? maybeHandoff : null); if (g.turn !== before) return r; }
     if (st) stamp(st[0], st[1]);
     if (g.phase === "play" && (g.turn !== before || phaseBefore === "setup")) {
       if (st && !reduced) setTimeout(maybeHandoff, 1300); else maybeHandoff();
@@ -155,9 +156,9 @@
       if (e.type === "gear" && p && p.id === g.turn) ui.freshGear = (ui.freshGear || 0) + 1;
       if (e.type === "gear") toast((p ? p.name : "") + " found gear: " + D.gear[e.card].name + " (" + e.why + ")");
       if (e.type === "reveal") pulseState(e.state);
-      if (e.type === "claim") toast(p.name + " claimed " + E.trailById(e.trail).name + "! +" + e.points);
+      if (e.type === "claim") ui.ceremony = e;
       if (e.type === "damage") toast((p ? p.name : "") + " took " + e.amount + " damage (" + e.why + ")");
-      if (e.type === "win") setTimeout(winScreen, 400);
+      if (e.type === "win") ui.pendingWin = true;
     });
   }
 
@@ -176,6 +177,22 @@
     document.body.append(s);
     setTimeout(function () { s.remove(); }, reduced ? 900 : 1300);
     if (kind === "bad") window.MSGDash && window.MSGDash.sfx.clunk();
+  }
+
+  function badgeEl(id, size, grey) { var d = el("span", { class: "badge" }); d.innerHTML = window.MSGBadges.svg(id, size, { grey: grey }); return d; }
+  function ceremony(e, then) {
+    var p = g.players[e.player], t = E.trailById(e.trail);
+    var box = el("div", { class: "ceremony", role: "dialog", "aria-label": "Trail claimed" }, [
+      el("div", { class: "cer-rays", "aria-hidden": "true" }),
+      badgeEl(t.id, 220),
+      el("p", { class: "cer-kicker", text: "Trail claimed" }),
+      el("h2", { text: t.name }),
+      el("p", { class: "cer-pts", text: "+" + e.points + " · " + p.name + " now has " + p.score + " / " + g.targetScore }),
+      el("button", { class: "key key-amber", text: g.phase === "over" ? "See the finish" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); } })
+    ]);
+    document.body.append(box);
+    if (window.MSGDash) { window.MSGDash.sfx.clunk(); setTimeout(window.MSGDash.sfx.tick, 160); setTimeout(window.MSGDash.sfx.tick, 300); }
+    box.querySelector("button").focus();
   }
 
   // ---------- pass & play hand-off ----------
@@ -252,6 +269,7 @@
         var open = st.trails.filter(function (t) { return g.claimed[t] == null; }).length;
         var pin = sv("g", { class: "pin" + (open ? "" : " done"), transform: "translate(" + s.x + "," + (s.y - 2) + ")", "pointer-events": "none" });
         pin.append(sv("circle", { class: "o", r: 9 }));
+        st.trails.forEach(function (tid, i) { var by = g.claimed[tid]; if (by != null) pin.append(sv("circle", { r: 3.2, cx: -8 + i * 6, cy: 10, fill: g.players[by].color, stroke: "#fffaf0", "stroke-width": 1 })); });
         var tx = sv("text", {}); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
         marks.append(pin);
       } else {
@@ -339,8 +357,8 @@
     var ul = el("ul", { class: "trail-list" });
     D.states[k].trails.forEach(function (id) {
       var t = E.trailById(id), by = g.claimed[id];
-      var li = el("li", { class: "trail" }, [
-        el("div", { class: "trail-head" }, [el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" })]),
+      var li = el("li", { class: "trail" + (by != null ? " is-claimed" : "") }, [
+        el("div", { class: "trail-head" }, [badgeEl(t.id, 54, by != null), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" })]),
         stageChips(t.stages)
       ]);
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
@@ -362,7 +380,9 @@
   function renderScores() {
     var box = $("#scores"); box.textContent = "";
     g.players.forEach(function (p) {
-      box.append(el("span", { class: "score" + (g.phase === "play" && p.id === g.turn ? " on" : "") }, [el("i", { style: "background:" + p.color }), p.name + " " + p.score]));
+      var sc = el("button", { class: "score" + (g.phase === "play" && p.id === g.turn ? " on" : ""), title: p.name + ": " + p.score + " of " + g.targetScore + " points", onclick: function () { shelf(p); } }, [el("i", { style: "background:" + p.color }), p.name + " " + p.score]);
+      var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, p.score / g.targetScore * 100) + "%"; bar.style.background = p.color; sc.append(bar);
+      box.append(sc);
     });
   }
 
@@ -514,11 +534,31 @@
       } }));
   }
 
+  function shelf(p) {
+    var kids = [el("p", { text: p.score + " of " + g.targetScore + " points · damage " + p.damage + " · " + p.gear.length + " gear" })];
+    var row = el("div", { class: "shelf" });
+    p.badges.forEach(function (id) { row.append(badgeEl(id, 96)); });
+    kids.push(p.badges.length ? row : el("p", { class: "sub", text: "No trails claimed yet." }));
+    openSheet(p.name + "'s badges", rig(p.rig).name, kids);
+  }
+  function trailGuide() {
+    var row = el("div", { class: "shelf guide" });
+    D.trails.forEach(function (t) {
+      var by = g && g.claimed[t.id];
+      var b = badgeEl(t.id, 92, by != null);
+      if (by != null) b.append(el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }));
+      row.append(b);
+    });
+    openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row]);
+  }
+
   function winScreen() {
     var w = g.players[g.winner];
     openSheet(w.name + " wins!", "First to " + g.targetScore + " points", [
       el("img", { src: rig(w.rig).art, alt: "", style: "width:100%;border-radius:10px" }),
       el("p", { text: w.name + " claimed " + w.badges.length + " trail" + (w.badges.length === 1 ? "" : "s") + " for " + w.score + " points." }),
+      el("div", { class: "shelf" }, w.badges.map(function (id) { return badgeEl(id, 84); })),
+      el("ol", { class: "standings" }, g.players.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p) { return el("li", { text: p.name + " · " + p.score + " pts · " + p.badges.length + " trails" }); })),
       el("button", { class: "key key-amber", text: "Play again", onclick: function () { closeSheet(); clearSave(); openSetup(); } })
     ]);
   }
@@ -551,6 +591,7 @@
     $("#btn-menu").addEventListener("click", function () {
       openSheet("Menu", "", [
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
+        el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
         el("button", { class: "key", text: (localStorage.getItem("msg-mute") === "1" ? "Sound: off" : "Sound: on"), onclick: function () { try { localStorage.setItem("msg-mute", localStorage.getItem("msg-mute") === "1" ? "0" : "1"); } catch (e) { /* ignore */ } closeSheet(); } }),
         el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); $("#btn-continue").hidden = !load(); show("home"); } }),
         el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = true; show("home"); } })

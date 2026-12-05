@@ -368,3 +368,26 @@ button { font: inherit; color: inherit; }
 .map-wrap.picking { box-shadow: 0 0 0 3px var(--sky), var(--shadow); }
 .map-wrap.picking .st:not(.reach) { filter: grayscale(.6) brightness(.85); }
 .pick-bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; background: rgba(34, 26, 18, .92); color: #f4ecdb; font: 700 .76rem var(--mono); white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+
+/* ---------- Badges ---------- */
+.badge { position: relative; display: inline-block; line-height: 0; flex: none; }
+.badge-svg { display: block; filter: drop-shadow(0 3px 4px rgba(60,40,20,.3)); }
+.badge-svg.grey { filter: grayscale(1) opacity(.45); }
+.trail-head { align-items: center; }
+.trail-head .trail-name { flex: 1; }
+.trail.is-claimed { opacity: .7; }
+.shelf { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.badge-by { position: absolute; right: 6px; bottom: 6px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fffaf0; }
+.standings { margin: 0; padding-left: 1.3em; font-family: var(--serif); }
+.score { position: relative; overflow: hidden; cursor: pointer; }
+.score-bar { position: absolute; left: 0; bottom: 0; height: 3px; transition: width .6s var(--ease); }
+.ceremony { position: fixed; inset: 0; z-index: 58; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 42%, #ffebbe, #e8d2a5 60%, #c4a064); animation: cer-in .4s var(--ease); }
+.ceremony h2 { margin: 0; font-family: var(--serif); font-size: clamp(1.6rem, 7vw, 2.4rem); }
+.cer-kicker { margin: 8px 0 0; font: 800 .8rem var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--rust); }
+.cer-pts { margin: 0 0 12px; color: var(--ink-soft); }
+.ceremony .badge { animation: badge-pop .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.cer-rays { position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; margin: -450px 0 0 -450px; background: repeating-conic-gradient(rgba(255,255,255,.35) 0 6deg, transparent 6deg 18deg); border-radius: 50%; mask-image: radial-gradient(circle, #000 20%, transparent 65%); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 65%); animation: spin 30s linear infinite; pointer-events: none; }
+.ceremony > :not(.cer-rays) { position: relative; }
+@keyframes cer-in { from { opacity: 0; } }
+@keyframes badge-pop { from { transform: scale(.2) rotate(-40deg); opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }

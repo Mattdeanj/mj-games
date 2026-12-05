@@ -111,6 +111,14 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.locator(".tray-keys .key-amber").click();
   check(await page.evaluate(() => { const g = window.__msg.g; return !g.attempt || g.attempt.stage === 1; }), vp.name + ": stage cleared from the tray");
   await page.waitForTimeout(1500);
+  // claim a trail: ceremony shows the badge
+  await page.evaluate(() => { const m = window.__msg, g = m.g; const p = m.E.current(g); p.at = "MD"; p.mustClear = false; g.attempt = null; g.t.used = 0; if (document.querySelector("#handoff:not([hidden])")) document.querySelector("#handoff .key-amber").click(); m.refresh(); });
+  await page.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: "t16" }); m.g.attempt.target = 1; m.act({ type: "commit" }); });
+  await page.waitForSelector(".ceremony");
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${out}/${vp.name}-claim.png` });
+  await page.click(".ceremony .key-amber");
+  check(await page.evaluate(() => window.__msg.g.claimed.t16 != null), vp.name + ": trail claimed with ceremony");
   await ctx.close();
 }
 await browser.close();
