@@ -363,11 +363,37 @@ async function loadRules() {
   currentConfig = config;
 }
 
+let authRequestPending = false;
+
+/** Login / Register keys show "Signing in…" / "Creating account…" and can't be tapped twice. */
+function setAuthBusy(endpoint) {
+  authRequestPending = Boolean(endpoint);
+  [loginButton, registerButton].forEach((button) => {
+    if (!button) return;
+    if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent;
+    const busy = button.id === (endpoint === 'register' ? 'register-button' : 'login-button');
+    button.textContent = endpoint && busy
+      ? (endpoint === 'register' ? 'Creating account…' : 'Signing in…')
+      : button.dataset.idleLabel;
+    button.disabled = authRequestPending;
+    button.classList.toggle('is-busy', Boolean(endpoint) && busy);
+  });
+  document.querySelector('.login-panel')?.setAttribute('aria-busy', authRequestPending ? 'true' : 'false');
+}
+
 async function authenticate(endpoint) {
+  if (authRequestPending) return;
   const username = usernameInput.value.trim();
   const password = passwordInput.value;
 
+  if (!username || !password) {
+    setAuthError(!username ? 'Enter a username.' : 'Enter a password.');
+    (!username ? usernameInput : passwordInput).focus();
+    return;
+  }
+
   setAuthError('');
+  setAuthBusy(endpoint);
 
   try {
     const data = await fetchJson(withBasePath(`/${endpoint}`), {
@@ -388,6 +414,8 @@ async function authenticate(endpoint) {
     setAuthError(isNetworkFailure(error)
       ? 'No connection. You can still play locally.'
       : error.message);
+  } finally {
+    setAuthBusy(null);
   }
 }
 

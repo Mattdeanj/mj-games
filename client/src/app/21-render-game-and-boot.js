@@ -922,8 +922,21 @@ boardGrid.addEventListener('click', (event) => {
 
 usernameInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
+    // The keyboard's key says "next": go on to the password unless it's already filled in.
+    if (!passwordInput.value) {
+      event.preventDefault();
+      passwordInput.focus();
+      return;
+    }
     authenticate('login');
   }
+});
+
+[usernameInput, passwordInput].forEach((input) => {
+  // A stale "wrong password" line goes away as soon as the player starts fixing it.
+  input.addEventListener('input', () => {
+    if (authError.textContent && !authRequestPending) setAuthError('');
+  });
 });
 
 passwordInput.addEventListener('keydown', (event) => {

@@ -138,7 +138,8 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: rgba(127, 224, 160, 0.4);
+  /* 0.68 keeps placeholders at about 5.9:1 on the inset readout (0.4 was about 2.6:1). */
+  color: rgba(127, 224, 160, 0.68);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -679,4 +680,26 @@ html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
 .modal-focus-target:focus,
 .modal-focus-target:focus-visible {
   outline: none;
+}
+
+/* ---------- Login card: the error line sits under the password and takes no room when empty ---------- */
+.login-panel .form-error {
+  min-height: 0;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 138, 110, 0.45);
+  border-left: 3px solid #ff8a6e;
+  border-radius: 4px;
+  background: rgba(60, 16, 10, 0.55);
+  color: #ffc9bb;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.login-panel .form-error:empty {
+  display: none;
+}
+/* The key that is waiting on the server keeps its face; the other one dims as usual. */
+.login-panel button.is-busy:disabled {
+  opacity: 1;
+  cursor: progress;
 }

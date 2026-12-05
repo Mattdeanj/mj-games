@@ -11143,7 +11143,8 @@
       }
       input::placeholder,
       textarea::placeholder {
-        color: rgba(127, 224, 160, 0.4);
+        /* 0.68 keeps placeholders at about 5.9:1 on the inset readout (0.4 was about 2.6:1). */
+        color: rgba(127, 224, 160, 0.68);
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
@@ -11685,6 +11686,28 @@
       .modal-focus-target:focus-visible {
         outline: none;
       }
+
+      /* ---------- Login card: the error line sits under the password and takes no room when empty ---------- */
+      .login-panel .form-error {
+        min-height: 0;
+        margin: 0;
+        padding: 9px 12px;
+        border: 1px solid rgba(255, 138, 110, 0.45);
+        border-left: 3px solid #ff8a6e;
+        border-radius: 4px;
+        background: rgba(60, 16, 10, 0.55);
+        color: #ffc9bb;
+        font-size: 0.92rem;
+        line-height: 1.35;
+      }
+      .login-panel .form-error:empty {
+        display: none;
+      }
+      /* The key that is waiting on the server keeps its face; the other one dims as usual. */
+      .login-panel button.is-busy:disabled {
+        opacity: 1;
+        cursor: progress;
+      }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -11837,8 +11860,12 @@
           </p>
 
           <div class="form-grid">
-            <input id="username-input" type="text" placeholder="Username" maxlength="20" />
-            <input id="password-input" type="password" placeholder="Password" maxlength="128" />
+            <input id="username-input" type="text" placeholder="Username" maxlength="20"
+              aria-label="Username" autocomplete="username" autocapitalize="none" autocorrect="off"
+              spellcheck="false" enterkeyhint="next" />
+            <input id="password-input" type="password" placeholder="Password" maxlength="128"
+              aria-label="Password" autocomplete="current-password" enterkeyhint="go" />
+            <div id="auth-error" class="form-error" role="alert"></div>
             <div class="button-row">
               <button id="login-button" type="button">Login</button>
               <button id="register-button" type="button">Register</button>
@@ -11850,8 +11877,6 @@
               Training &amp; Scenarios
             </button>
           </div>
-
-          <div id="auth-error" class="form-error"></div>
         </div>
       </section>
 
@@ -17101,11 +17126,37 @@
         currentConfig = config;
       }
 
+      let authRequestPending = false;
+
+      /** Login / Register keys show "Signing in…" / "Creating account…" and can't be tapped twice. */
+      function setAuthBusy(endpoint) {
+        authRequestPending = Boolean(endpoint);
+        [loginButton, registerButton].forEach((button) => {
+          if (!button) return;
+          if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent;
+          const busy = button.id === (endpoint === 'register' ? 'register-button' : 'login-button');
+          button.textContent = endpoint && busy
+            ? (endpoint === 'register' ? 'Creating account…' : 'Signing in…')
+            : button.dataset.idleLabel;
+          button.disabled = authRequestPending;
+          button.classList.toggle('is-busy', Boolean(endpoint) && busy);
+        });
+        document.querySelector('.login-panel')?.setAttribute('aria-busy', authRequestPending ? 'true' : 'false');
+      }
+
       async function authenticate(endpoint) {
+        if (authRequestPending) return;
         const username = usernameInput.value.trim();
         const password = passwordInput.value;
 
+        if (!username || !password) {
+          setAuthError(!username ? 'Enter a username.' : 'Enter a password.');
+          (!username ? usernameInput : passwordInput).focus();
+          return;
+        }
+
         setAuthError('');
+        setAuthBusy(endpoint);
 
         try {
           const data = await fetchJson(withBasePath(`/${endpoint}`), {
@@ -17126,6 +17177,8 @@
           setAuthError(isNetworkFailure(error)
             ? 'No connection. You can still play locally.'
             : error.message);
+        } finally {
+          setAuthBusy(null);
         }
       }
 
@@ -39695,8 +39748,21 @@
 
       usernameInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
+          // The keyboard's key says "next": go on to the password unless it's already filled in.
+          if (!passwordInput.value) {
+            event.preventDefault();
+            passwordInput.focus();
+            return;
+          }
           authenticate('login');
         }
+      });
+
+      [usernameInput, passwordInput].forEach((input) => {
+        // A stale "wrong password" line goes away as soon as the player starts fixing it.
+        input.addEventListener('input', () => {
+          if (authError.textContent && !authRequestPending) setAuthError('');
+        });
       });
 
       passwordInput.addEventListener('keydown', (event) => {

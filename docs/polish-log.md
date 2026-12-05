@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 18:30 UTC: login card: readable errors, busy keys, iPhone-friendly inputs
+- Problem (backlog item, seen at 393x852 signed out): the login card had ~50 px of dead space
+  under its last key: the empty `#auth-error` line reserved 20 px plus a 12 px margin. When an
+  error did show, it was old-theme dark red (#8d1e1e, about 2:1 on the dark card) below all
+  four keys, far from the fields. Tapping Login gave no feedback until the server answered and
+  could be tapped twice. On an iPhone the username auto-capitalised and autofill had no hints;
+  placeholders (the only labels) were about 2.6:1.
+- Change: `client/src/index.html` moves `#auth-error` (role="alert") between the password and
+  the keys and gives the inputs aria-labels, `autocomplete` username / current-password,
+  `autocapitalize="none"`, `autocorrect="off"`, `enterkeyhint` next / go. `11-mechanical.css`:
+  the error is a red-on-dark line (#ffc9bb) that takes no room when empty; placeholders 0.4 to
+  0.68 alpha (about 5.9:1). `07-session-and-lobby.js`: `setAuthBusy` shows "Signing in…" /
+  "Creating account…" and disables both keys while waiting; empty fields are caught locally.
+  `21-render-game-and-boot.js`: Enter on the username moves to the password if it is empty;
+  typing clears a stale error. Server behaviour unchanged.
+- Verified (client-only mode: no node_modules; `npm ci` timed out without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted with a mocked /login (401
+  after 600 ms) and /register (success) at 393x852, 393x660 (reduced motion), 320x568
+  (isMobile, touch), 852x393 and 1440x1000: empty submit focuses the empty field with a
+  message; Enter on the username moves focus; keys read "Signing in…" and are disabled while
+  waiting, then restore; the error shows under the password, inside the viewport, no overflow;
+  a successful register lands in the lobby with the keys restored. Before/after screenshots
+  checked. No page errors (only the mocked 401s and expected 404s).
+
 ## 2026-12-05 17:30 UTC: phase banner and Next key fit 320 px phones
 - Problem (backlog item, seen at 320x568): the phase banner measured 360 px on a 320 px screen
   (-20..340): it is a centred flex item in `.board-wrap`, so the goal line's nowrap text set its
