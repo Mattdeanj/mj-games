@@ -10,6 +10,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 ## Open
 - [1] Build phase: the floating build menu covers half the board on a phone. Make it
   shorter or collapsible so you can see your shipyard while choosing.
+  PROGRESS 2026-12-05: built and verified on branch `polish/2026-12-05-0529`
+  (not on main: this run could not install deps for typecheck/server tests). Merge it
+  after running the full check list, then move this to Done.
 - [1] First-run experience: a new player lands in the lobby with no guidance. A short,
   skippable "how to play" walkthrough (move, attack, end phase, build) on the first game.
 - [1] Loading and connection states: what the player sees while an online room connects,
@@ -29,6 +32,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
 - [3] Settings screen: group options, explain each in one line.
+- [3] Build menu follow-up: while expanded on a 393x852 phone it still covers the shipyard
+  row on Open Ocean; consider auto-folding it after a purchase, or scrolling the board so
+  the player's shipyard sits above it (`06b-build-panel.css`, `17-selection-and-input.js`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
 
 ## Needs the owner's decision (do not build without asking)

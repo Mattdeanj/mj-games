@@ -5823,6 +5823,107 @@
           margin-top: var(--board-fit-offset, 0px);
         }
       }
+      /* ================================================================
+       * Build menu: a header with the bank and a Hide/Show key, and a body that
+       * scrolls under it. On a phone the menu is shorter and folds down to its
+       * header so the shipyard stays in view while you choose.
+       * ================================================================ */
+      body[data-screen="game"] #build-units-panel:not(.hidden) {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      body[data-screen="game"] #build-units-panel .build-panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex: 0 0 auto;
+        padding-bottom: 8px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid rgba(243, 181, 74, 0.22);
+      }
+
+      body[data-screen="game"] #build-units-panel .build-panel-title {
+        font-family: var(--cmd-mono, ui-monospace, monospace);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #e0b467;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 8px;
+        row-gap: 2px;
+      }
+
+      body[data-screen="game"] #build-units-panel .build-panel-title b {
+        color: var(--text, #dde7df);
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+
+      html body[data-screen="game"] #build-units-panel .build-panel-toggle {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 64px;
+        min-height: 36px;
+        margin: 0;
+        padding: 6px 12px;
+        font-size: 0.72rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      body[data-screen="game"] #build-units-panel .build-panel-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      body[data-screen="game"] #build-units-panel.build-collapsed .build-panel-body {
+        display: none;
+      }
+
+      body[data-screen="game"] #build-units-panel.build-collapsed .build-panel-head {
+        padding-bottom: 0;
+        margin-bottom: 0;
+        border-bottom: 0;
+      }
+
+      /* Phone portrait: keep the top of the board (and usually the shipyard) visible. */
+      @media (max-width: 720px) and (orientation: portrait), (max-width: 720px) and (min-height: 501px) {
+        body[data-screen="game"] #build-units-panel {
+          max-height: min(38vh, 330px);
+        }
+
+        body[data-screen="game"] #build-units-panel.build-collapsed {
+          padding-top: 8px;
+          padding-bottom: 8px;
+        }
+      }
+
+      /* Phone landscape: the menu fills the side rail; folded, it sits above the keys. */
+      @media (orientation: landscape) and (max-height: 500px) {
+        body[data-screen="game"] #build-units-panel.build-collapsed {
+          top: auto;
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        body[data-screen="game"] #build-units-panel .build-panel-body {
+          animation: build-panel-open 160ms ease-out;
+        }
+
+        @keyframes build-panel-open {
+          from { opacity: 0; transform: translateY(6px); }
+          to { opacity: 1; transform: none; }
+        }
+      }
       /* ================= Tactical overlays (range / threat zones) ================= */
       .board-grid .zone-mark {
         position: absolute;
@@ -11823,10 +11924,16 @@
           </div>
 
           <div id="build-units-panel" class="floating-build-panel hidden">
-            <div class="section-label">Build Units</div>
-            <div id="build-unit-list" class="build-grid"></div>
-            <div class="section-label">Build Structures</div>
-            <div id="build-structure-list" class="build-grid"></div>
+            <div class="build-panel-head">
+              <span class="build-panel-title">Shipyard <b id="build-panel-bank"></b></span>
+              <button id="build-panel-toggle" class="build-panel-toggle" type="button" aria-expanded="true" aria-controls="build-panel-body">Hide</button>
+            </div>
+            <div id="build-panel-body" class="build-panel-body">
+              <div class="section-label">Build Units</div>
+              <div id="build-unit-list" class="build-grid"></div>
+              <div class="section-label">Build Structures</div>
+              <div id="build-structure-list" class="build-grid"></div>
+            </div>
           </div>
 
           <div id="marine-raider-deployment-panel" class="floating-build-panel hidden">
@@ -34263,6 +34370,38 @@
         });
       }
 
+      /* The build menu can fold down to its header so you can see your shipyard while
+       * choosing. It opens again at the start of each build phase. */
+      let buildPanelCollapsed = false;
+      let buildPanelPhaseKey = '';
+
+      function setBuildPanelCollapsed(collapsed) {
+        buildPanelCollapsed = Boolean(collapsed);
+        const panel = document.getElementById('build-units-panel');
+        const toggle = document.getElementById('build-panel-toggle');
+        if (panel) panel.classList.toggle('build-collapsed', buildPanelCollapsed);
+        if (toggle) {
+          toggle.setAttribute('aria-expanded', String(!buildPanelCollapsed));
+          toggle.textContent = buildPanelCollapsed ? 'Show' : 'Hide';
+          toggle.setAttribute('aria-label', buildPanelCollapsed ? 'Show build menu' : 'Hide build menu');
+        }
+      }
+
+      function syncBuildPanelCollapse(state, bank) {
+        const key = `${state.turn || 1}|${state.activePlayer}|${state.phase}`;
+        if (key !== buildPanelPhaseKey) {
+          buildPanelPhaseKey = key;
+          if (state.phase === 'build') buildPanelCollapsed = false;
+        }
+        const bankLabel = document.getElementById('build-panel-bank');
+        if (bankLabel) bankLabel.textContent = `${bank} to spend`;
+        setBuildPanelCollapsed(buildPanelCollapsed);
+      }
+
+      document.getElementById('build-panel-toggle')?.addEventListener('click', () => {
+        setBuildPanelCollapsed(!buildPanelCollapsed);
+      });
+
       function renderBuildButtons(state) {
         const interactionEnabled = canInteract(state);
         const inBuildPhase = state.phase === 'build';
@@ -34877,6 +35016,7 @@
           'hidden',
           !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive || isRegrouping(state),
         );
+        syncBuildPanelCollapse(state, bank);
 
         marineRaiderDeploymentPanel.classList.toggle(
           'hidden',

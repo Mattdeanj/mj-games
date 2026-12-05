@@ -895,6 +895,38 @@ function syncPhaseBadges(state) {
   });
 }
 
+/* The build menu can fold down to its header so you can see your shipyard while
+ * choosing. It opens again at the start of each build phase. */
+let buildPanelCollapsed = false;
+let buildPanelPhaseKey = '';
+
+function setBuildPanelCollapsed(collapsed) {
+  buildPanelCollapsed = Boolean(collapsed);
+  const panel = document.getElementById('build-units-panel');
+  const toggle = document.getElementById('build-panel-toggle');
+  if (panel) panel.classList.toggle('build-collapsed', buildPanelCollapsed);
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(!buildPanelCollapsed));
+    toggle.textContent = buildPanelCollapsed ? 'Show' : 'Hide';
+    toggle.setAttribute('aria-label', buildPanelCollapsed ? 'Show build menu' : 'Hide build menu');
+  }
+}
+
+function syncBuildPanelCollapse(state, bank) {
+  const key = `${state.turn || 1}|${state.activePlayer}|${state.phase}`;
+  if (key !== buildPanelPhaseKey) {
+    buildPanelPhaseKey = key;
+    if (state.phase === 'build') buildPanelCollapsed = false;
+  }
+  const bankLabel = document.getElementById('build-panel-bank');
+  if (bankLabel) bankLabel.textContent = `${bank} to spend`;
+  setBuildPanelCollapsed(buildPanelCollapsed);
+}
+
+document.getElementById('build-panel-toggle')?.addEventListener('click', () => {
+  setBuildPanelCollapsed(!buildPanelCollapsed);
+});
+
 function renderBuildButtons(state) {
   const interactionEnabled = canInteract(state);
   const inBuildPhase = state.phase === 'build';
@@ -1509,6 +1541,7 @@ function renderBuildButtons(state) {
     'hidden',
     !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive || isRegrouping(state),
   );
+  syncBuildPanelCollapse(state, bank);
 
   marineRaiderDeploymentPanel.classList.toggle(
     'hidden',

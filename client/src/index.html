@@ -648,10 +648,16 @@
           </div>
 
           <div id="build-units-panel" class="floating-build-panel hidden">
-            <div class="section-label">Build Units</div>
-            <div id="build-unit-list" class="build-grid"></div>
-            <div class="section-label">Build Structures</div>
-            <div id="build-structure-list" class="build-grid"></div>
+            <div class="build-panel-head">
+              <span class="build-panel-title">Shipyard <b id="build-panel-bank"></b></span>
+              <button id="build-panel-toggle" class="build-panel-toggle" type="button" aria-expanded="true" aria-controls="build-panel-body">Hide</button>
+            </div>
+            <div id="build-panel-body" class="build-panel-body">
+              <div class="section-label">Build Units</div>
+              <div id="build-unit-list" class="build-grid"></div>
+              <div class="section-label">Build Structures</div>
+              <div id="build-structure-list" class="build-grid"></div>
+            </div>
           </div>
 
           <div id="marine-raider-deployment-panel" class="floating-build-panel hidden">
