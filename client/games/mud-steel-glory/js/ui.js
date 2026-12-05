@@ -152,6 +152,7 @@
   function announce(events) {
     events.forEach(function (e) {
       var p = e.player != null ? g.players[e.player] : null;
+      if (e.type === "gear" && p && p.id === g.turn) ui.freshGear = (ui.freshGear || 0) + 1;
       if (e.type === "gear") toast((p ? p.name : "") + " found gear: " + D.gear[e.card].name + " (" + e.why + ")");
       if (e.type === "reveal") pulseState(e.state);
       if (e.type === "claim") toast(p.name + " claimed " + E.trailById(e.trail).name + "! +" + e.points);
@@ -241,6 +242,7 @@
       grp.classList.toggle("reach", !!reach[k]);
       grp.classList.toggle("sel", ui.sel === k);
       if (g.phase === "setup") grp.classList.toggle("reach", D.states[k].kind === "trail");
+      if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
     });
     // pins and tiles
     var marks = map.marks; marks.textContent = "";
@@ -288,11 +290,21 @@
     else if (me && me.mustClear) hint = "Beat " + D.states[me.at].name + "'s obstacle to move on";
     else if (me && (me.front || me.rear)) hint = "Lockers on: disengage them to drive";
     else if (me) hint = "Tap a glowing state to drive there";
+    if (ui.pick) hint = "Tap up to 3 hidden obstacles, then Fly";
     $("#map-hint").textContent = hint;
+    $("#map-wrap").classList.toggle("picking", !!ui.pick);
+    pickBar();
   }
   function terrainFill(t) { return { S: "#ecd391", W: "#a9cbe0", N: "#eef4f7", M: "#9a7051", R: "#b9b2aa", P: "#e9e1d0" }[t]; }
 
   function tapState(k) {
+    if (ui.pick) {
+      var o = g.obstacles[k], me0 = E.current(g);
+      if (!o || o.revealed || me0.peeked[k]) { toast("Pick a hidden obstacle (a ? tile)."); return; }
+      var i = ui.pick.chosen.indexOf(k);
+      if (i >= 0) ui.pick.chosen.splice(i, 1); else if (ui.pick.chosen.length < 3) ui.pick.chosen.push(k);
+      refresh(); return;
+    }
     ui.sel = k; renderMap();
     var st = D.states[k], me = g.phase === "play" ? E.current(g) : null;
     var kids = [];
@@ -397,7 +409,7 @@
     var tools = el("div", { class: "dash-tools" }, [
       el("button", { class: "key key-small", text: "Buttons", title: "Show plain buttons for the rig controls", onclick: function () { ui.plain = !ui.plain; refresh(); } })
     ]);
-    var kids = [dash.el, tools];
+    var kids = [dash.el, fxChips(), tools];
     if (ui.plain) kids.push(rigPanel(p));
     return el("div", { class: "dash-card" }, kids);
   }
@@ -438,39 +450,68 @@
     }).concat([el("button", { class: "key", text: "No, take the failure", onclick: function () { closeSheet(); act({ type: "commit" }); } })]));
   }
 
-  // Basic gear list (the fanned hand replaces this in chunk 5).
+  // Gear hand (js/hand.js draws the owner's card frame).
   function gearCard(p) {
-    var list = el("div", { class: "row" });
-    p.gear.forEach(function (id) {
-      var c = D.gear[id];
-      list.append(el("button", { class: "key key-small", title: c.text, text: c.name, onclick: function () { gearSheet(id); } }));
-    });
-    return el("div", { class: "card" }, [el("h3", { text: "Gear (" + p.gear.length + ")" }), p.gear.length ? list : el("p", { text: "No gear. Explore obstacle states to find some." })]);
+    var kids = [el("h3", { text: "Gear in hand (" + p.gear.length + ")" })];
+    if (p.gear.length) kids.push(window.MSGHand.hand(p.gear, { fresh: ui.freshGear || 0, open: gearSheet }));
+    else kids.push(el("p", { text: "No gear. The first driver into an obstacle state finds some." }));
+    kids.push(el("p", { class: "sub hand-note", text: "Gear is free to use, any time on your turn." }));
+    ui.freshGear = 0;
+    return el("div", { class: "card hand-card" }, kids);
+  }
+  function fxChips() {
+    var ids = Object.keys(g.t ? g.t.fx : {}).filter(function (k) { return g.t.fx[k]; });
+    if (g.t && g.t.bonus) ids.push("v8-swap");
+    if (!ids.length) return null;
+    return el("div", { class: "fx-row", "aria-label": "Active this turn" }, ids.map(function (id) {
+      return el("span", { class: "fx-chip", title: D.gear[id].text, text: D.gear[id].name });
+    }));
   }
   function gearSheet(id) {
-    var c = D.gear[id], p = E.current(g), kids = [el("img", { src: c.art, alt: "", style: "width:100%;border-radius:8px;margin-bottom:8px" }), el("p", { text: c.text })];
-    if (c.when === "fail") kids.push(el("p", { class: "sub", text: "This one is offered automatically when you would fail." }));
+    var c = D.gear[id], p = E.current(g);
+    var kids = [window.MSGHand.card(id, { cls: "big" })];
+    if (c.when === "fail") kids.push(el("p", { class: "sub", text: "Keep this one: it pops up by itself when you would fail." }));
     else if (id === "drone-survey") {
-      var hidden = Object.keys(g.obstacles).filter(function (k) { return !g.obstacles[k].revealed && !p.peeked[k]; });
-      var pick = {};
-      var row = el("div", { class: "row" }, hidden.map(function (k) {
-        return el("button", { class: "chip", "aria-checked": "false", role: "checkbox", text: k, onclick: function (e) {
-          if (!pick[k] && Object.keys(pick).length >= 3) return; pick[k] = !pick[k]; if (!pick[k]) delete pick[k]; e.target.setAttribute("aria-checked", String(!!pick[k])); } });
-      }));
-      kids.push(el("p", { class: "sub", text: "Pick up to 3 hidden states:" }), row,
-        el("button", { class: "key key-amber", style: "margin-top:10px", text: "Fly the drone", onclick: function () { closeSheet(); act({ type: "play", card: id, states: Object.keys(pick) }); } }));
+      kids.push(el("button", { class: "key key-amber", text: "Launch the drone", onclick: function () { closeSheet(); startPick(id); } }));
     } else if (id === "rooftop-tent") {
-      g.players.forEach(function (o) {
-        if (o.id === p.id) return;
-        o.gear.forEach(function (gid) { kids.push(el("button", { class: "key key-small", text: "Take " + o.name + "'s " + D.gear[gid].name, onclick: function () { closeSheet(); act({ type: "play", card: id, target: o.id, take: gid }); } })); });
+      var opps = g.players.filter(function (o) { return o.id !== p.id && o.gear.length; });
+      if (!opps.length) kids.push(el("p", { class: "sub", text: "No opponent has gear to trade for." }));
+      opps.forEach(function (o) {
+        kids.push(el("p", { class: "sub", text: o.name + "'s gear: tap one to trade for it." }));
+        kids.push(el("div", { class: "trade-row" }, o.gear.map(function (gid) {
+          return window.MSGHand.card(gid, { button: true, small: true, onclick: function () { closeSheet(); act({ type: "play", card: id, target: o.id, take: gid }); } });
+        })));
       });
     } else if (id === "tow-strap") {
-      g.players.forEach(function (o) {
-        if (o.id !== p.id && o.at === p.at) kids.push(el("button", { class: "key key-amber", text: "Strap onto " + o.name, onclick: function () { closeSheet(); act({ type: "play", card: id, target: o.id }); } }));
-      });
-      if (kids.length === 2) kids.push(el("p", { class: "sub", text: "No opponent in your state." }));
-    } else kids.push(el("button", { class: "key key-amber", text: "Use it", onclick: function () { closeSheet(); act({ type: "play", card: id }); } }));
-    openSheet(c.name, "Gear · free to use", kids);
+      var here = g.players.filter(function (o) { return o.id !== p.id && o.at === p.at; });
+      here.forEach(function (o) { kids.push(el("button", { class: "key key-amber", text: "Strap onto " + o.name, onclick: function () { closeSheet(); act({ type: "play", card: id, target: o.id }); } })); });
+      if (!here.length) kids.push(el("p", { class: "sub", text: "Nobody else is in " + D.states[p.at].name + "." }));
+    } else if (id === "spare-tire" && !p.damage) {
+      kids.push(el("p", { class: "sub", text: "Your rig isn't damaged yet. Save it." }));
+    } else if (g.t && g.t.fx[id]) {
+      kids.push(el("p", { class: "sub", text: "Already active this turn." }));
+    } else {
+      kids.push(el("button", { class: "key key-amber", text: g.attempt ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); act({ type: "play", card: id }); } }));
+    }
+    openSheet(c.name, "Gear card", kids);
+  }
+  // Drone Survey: pick up to 3 hidden obstacle states right on the map.
+  function startPick(card) {
+    ui.pick = { card: card, chosen: [] };
+    if (window.matchMedia("(max-width: 899px)").matches) $("#map-wrap").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    refresh();
+  }
+  function pickBar() {
+    var bar = $("#pick-bar");
+    if (!ui.pick) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = el("div", { id: "pick-bar", class: "pick-bar" }); $("#map-wrap").append(bar); }
+    bar.textContent = "";
+    bar.append(el("span", { text: "Drone: " + ui.pick.chosen.length + "/3 picked" }),
+      el("button", { class: "key key-small", text: "Cancel", onclick: function () { ui.pick = null; refresh(); } }),
+      el("button", { class: "key key-small key-amber", disabled: ui.pick.chosen.length ? null : "", text: "Fly", onclick: function () {
+        var c = ui.pick; ui.pick = null; act({ type: "play", card: c.card, states: c.chosen });
+        c.chosen.forEach(pulseState);
+      } }));
   }
 
   function winScreen() {

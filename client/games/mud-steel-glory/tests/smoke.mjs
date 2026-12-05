@@ -83,6 +83,18 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   });
   check(ran, vp.name + ": obstacle/trail flow runs");
   await page.screenshot({ path: `${out}/${vp.name}-after.png`, fullPage: true });
+  // gear hand: drone survey picked on the map
+  await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) g.attempt = null; const p = m.E.current(g); p.gear = ["drone-survey", "v8-swap", "winch", "rooftop-tent"]; m.refresh(); });
+  if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
+  await page.locator(".hand .gcard").first().click();
+  await page.locator("#sheet .key-amber").click();
+  const hidden = await page.evaluate(() => Object.keys(window.__msg.g.obstacles).filter((k) => !window.__msg.g.obstacles[k].revealed).slice(0, 2));
+  for (const k of hidden) await page.click(`[data-st="${k}"]`, { force: true });
+  await page.screenshot({ path: `${out}/${vp.name}-pick.png` });
+  await page.locator("#pick-bar .key-amber").click();
+  check(await page.evaluate((h) => h.every((k) => window.__msg.E.current(window.__msg.g).peeked[k]), hidden), vp.name + ": drone survey peeks picked states");
+  await page.locator(".hand-card").scrollIntoViewIfNeeded();
+  await page.locator(".hand-card").screenshot({ path: `${out}/${vp.name}-hand.png` });
   // dice tray: run a trail through the UI
   await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) g.attempt = null; const p = m.E.current(g); p.at = "CA"; p.mustClear = false; p.tc = "4L"; g.t.used = 0; m.refresh(); });
   if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");

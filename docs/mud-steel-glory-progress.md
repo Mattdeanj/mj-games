@@ -32,7 +32,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - [x] 4. Attempts: dice tray (real die shapes, tinted by source, tumble animation, total bar vs target line,
       tap-to-hold + reroll, bump hazard switch, commit), live mid-attempt changes, trail run screen with stage
       strip and rig moving along it, obstacle screen, save-card prompts (Winch/Shovel), odds readout.
-- [ ] 5. Gear hand: fanned cards with the owner's art in the card frame, play flows for every card (Drone Survey
+- [x] 5. Gear hand: fanned cards with the owner's art in the card frame, play flows for every card (Drone Survey
       map picking, Rooftop Tent trade picker, Tow Strap target + strap line on map), active-effect badges.
 - [ ] 6. Trail badges: 40 code-painted watercolour patches (SVG, per-trail motif), claim ceremony, badge shelf,
       claimed trails greyed on the map. Score track, win screen with recap.
@@ -52,6 +52,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-05: chunk 5 shipped: `js/hand.js` draws the owner's card frame around his art; fanned hand that lifts on hover/focus and deals new cards in; card sheet with per-card play flow (Drone Survey picks 3 hidden states on the map with a Fly bar; Rooftop Tent shows opponents' cards to trade for; Tow Strap lists drivers in your state; save cards explain they pop up on failure); active-this-turn gear chips under the dashboard.
 - 2026-12-05: chunk 4 shipped: `js/tray.js` dice tray (real die shapes tinted by source, tumble-in animation, tap-to-pick + reroll, sway +1 badges, hazard-stripe Bump, Send it / Go anyway), total-vs-target meter with close-call warnings, trail stage strip with the rig marker, odds readout (per stage, and whole-run odds on each trail card), result stamps (Cleared / Stuck / Trail claimed), and the hand-off waits for the stamp. On phones the map hides while rolling so tray + dashboard fit. Live dashboard changes mid-roll add or drop dice in the tray.
 - 2026-12-05: chunk 3 shipped: `js/dashboard.js` lays live controls over each rig's painted ones: shifter dragged through the Z gate with magnetic detents + clunk + vibration, 4x4/LOW lamp; amber action lamps that preview (and flash red) when a shift would end the turn; locker/sway rockers with guards, LEDs and relay sounds, locked with NEEDS 4WD in 2H; live tire gauge with draggable needle, hiss and a squat bounce; terrain strip with ring light and a NO BONUS warning; damage warning light; dice-pool readout. Sound toggle in the menu; plain buttons behind a "Buttons" toggle. Smoke test drags the shifter, flips a locker and airs down. Polish idea: on desktop, move the dashboard under the map to use the empty space.
 - 2026-12-05: chunk 2 shipped: playable pass & play shell. Map traced from hand-drawn outlines by `tools/us-map/build.py` (its borders match data.js adjacency exactly). Basic rig buttons, dice list and gear list are stand-ins for chunks 3-5. Browser test: `node client/games/mud-steel-glory/tests/smoke.mjs`. Follow-up for polish: pinch/tap-zoom on the phone map (pins are small at 393px).

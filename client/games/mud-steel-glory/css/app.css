@@ -343,3 +343,28 @@ button { font: inherit; color: inherit; }
 .stamp span { padding: 10px 22px; border: 5px solid currentColor; border-radius: 10px; font: 800 clamp(1.8rem, 9vw, 3.4rem) var(--serif); text-transform: uppercase; letter-spacing: .04em; background: rgba(255, 250, 240, .9); transform: rotate(-8deg); animation: stamp 1.2s ease forwards; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 .stamp.good { color: #3e6b3a; } .stamp.bad { color: var(--danger); } .stamp.glory { color: var(--rust); }
 @keyframes stamp { 0% { transform: rotate(-8deg) scale(2.2); opacity: 0; } 18% { transform: rotate(-8deg) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(-8deg) scale(.96); } }
+
+/* ---------- Gear cards ---------- */
+.gcard { --rot: 0deg; --lift: 0px; display: grid; grid-template-rows: auto auto 1fr; width: 100%; padding: 7px; border-radius: 12px; border: 0; text-align: center; background: #f1e4c6; box-shadow: inset 0 0 0 1px rgba(60,40,20,.35), 0 6px 16px rgba(60,40,20,.25); font: inherit; color: var(--ink); }
+.gcard-art { display: block; border-radius: 8px 8px 0 0; overflow: hidden; border: 1.5px solid #3a2a1a; border-bottom: 0; aspect-ratio: 640 / 551; background: #ccb98f; }
+.gcard-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gcard-title { display: block; padding: 6px 4px; background: linear-gradient(180deg, #d4b061, #c19a47); border: 1.5px solid #3a2a1a; font: 800 1rem var(--ui); letter-spacing: .02em; text-transform: uppercase; color: #22180c; }
+.gcard-text { display: block; padding: 10px 10px 12px; border: 1.5px solid #3a2a1a; border-top: 0; border-radius: 0 0 8px 8px; background: #f6ecd6; font-family: var(--serif); font-size: 1.05rem; line-height: 1.3; }
+.gcard.small { width: 112px; padding: 4px; border-radius: 9px; }
+.gcard.small .gcard-title { padding: 3px 2px; font-size: .58rem; line-height: 1.15; }
+.gcard.small .gcard-text { display: none; }
+.gcard.small .gcard-art { border-radius: 6px 6px 0 0; }
+.gcard.big { max-width: 300px; margin: 0 auto; }
+.hand { display: flex; justify-content: center; padding: 10px 6px 6px; overflow-x: auto; }
+.hand .gcard { flex: none; margin: 0 -14px; cursor: pointer; transform: translateY(var(--lift)) rotate(var(--rot)); transform-origin: 50% 120%; transition: transform .2s var(--ease), box-shadow .2s ease; }
+.hand .gcard:hover, .hand .gcard:focus-visible { transform: translateY(-12px) rotate(0deg); z-index: 50 !important; box-shadow: 0 14px 24px rgba(60,40,20,.35); outline: none; }
+.hand .gcard.fresh { animation: deal .7s var(--ease) both; }
+@keyframes deal { from { transform: translate(60px, -80px) rotate(25deg) scale(.6); opacity: 0; } }
+.hand-note { margin-top: 4px; text-align: center; }
+.trade-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.trade-row .gcard { flex: none; cursor: pointer; }
+.fx-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fx-chip { padding: 4px 10px; border-radius: 14px; background: linear-gradient(180deg, #e2bf6c, #c9a24f); border: 1px solid #8a6a26; font: 800 .7rem var(--mono); letter-spacing: .04em; text-transform: uppercase; color: #22180c; box-shadow: 0 0 10px rgba(226, 191, 108, .6); }
+.map-wrap.picking { box-shadow: 0 0 0 3px var(--sky), var(--shadow); }
+.map-wrap.picking .st:not(.reach) { filter: grayscale(.6) brightness(.85); }
+.pick-bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; background: rgba(34, 26, 18, .92); color: #f4ecdb; font: 700 .76rem var(--mono); white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
