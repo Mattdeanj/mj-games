@@ -18,7 +18,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   callout reads "Build phase" and is hidden; on phones its box matches the banner
   (91-174 vs 91-174) and the board position is unchanged. Before/after screenshots compared.
   No page errors; only the expected socket.io 404 from the static test server.
-- Housekeeping: deleted the already-merged `polish/2026-12-05-0529` branch.
+- Housekeeping: `polish/2026-12-05-0529` is fully merged into main, but deleting it from
+  this session was refused; the owner can delete it on GitHub.
 
 ## 2026-12-05 06:30 UTC: shipped the build-menu fold to main
 - Change: merged the client-only work from `polish/2026-12-05-0529` (entry below) unchanged;
