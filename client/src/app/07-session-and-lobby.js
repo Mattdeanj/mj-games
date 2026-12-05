@@ -650,22 +650,76 @@ function describeSavedGameKind(game) {
   return { mode: modeName, map: mapName, modeKey };
 }
 
+/** A lobby list that couldn't load: a plain-language reason and a Retry key. */
+function makeLobbyLoadErrorState(text) {
+  const emptyState = document.createElement('div');
+  emptyState.className = 'empty-state lobby-load-error';
+  emptyState.setAttribute('role', 'status');
+  const message = document.createElement('span');
+  message.textContent = text;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'refresh-button lobby-retry-button';
+  retry.textContent = 'Retry';
+  retry.addEventListener('click', () => loadOpenRooms());
+  emptyState.append(message, retry);
+  return emptyState;
+}
+
+function setRoomsRefreshBusy(busy) {
+  if (!refreshRoomsButton) return;
+  if (busy) {
+    if (!refreshRoomsButton.dataset.idleLabel) refreshRoomsButton.dataset.idleLabel = refreshRoomsButton.textContent;
+    refreshRoomsButton.textContent = '↻ Loading…';
+  } else if (refreshRoomsButton.dataset.idleLabel) {
+    refreshRoomsButton.textContent = refreshRoomsButton.dataset.idleLabel;
+    delete refreshRoomsButton.dataset.idleLabel;
+  }
+  refreshRoomsButton.disabled = busy;
+  refreshRoomsButton.setAttribute('aria-busy', busy ? 'true' : 'false');
+}
+
+var lobbyLoadSequence = 0;
+
 async function loadOpenRooms() {
   const localGames = renderLocalActiveGames();
+  const sequence = ++lobbyLoadSequence;
 
   try {
     let rooms = [];
     let activeGames = [];
+    let loadError = null;
     if (authToken) {
-      [rooms, activeGames] = await Promise.all([
-        fetchJson(withBasePath('/rooms')),
-        fetchJson(withBasePath('/my-games')),
-      ]);
+      setRoomsRefreshBusy(true);
+      try {
+        [rooms, activeGames] = await Promise.all([
+          fetchJson(withBasePath('/rooms')),
+          fetchJson(withBasePath('/my-games')),
+        ]);
+      } catch (error) {
+        loadError = error;
+        rooms = [];
+        activeGames = [];
+      }
+      // A newer refresh started while this one waited: let it draw the lists.
+      if (sequence !== lobbyLoadSequence) return;
+      setRoomsRefreshBusy(false);
     }
-    cachedOpenRooms = rooms;
-    cachedActiveOnlineGames = activeGames;
 
-    if (!rooms.length) {
+    if (loadError) {
+      // Never show a raw "Failed to fetch" / "Load failed"; local saved games still list below.
+      const offline = isNetworkFailure(loadError);
+      openRoomList.replaceChildren(makeLobbyLoadErrorState(offline
+        ? "Can't reach the game server. Check your connection, then retry."
+        : "Couldn't load open rooms right now."));
+    } else {
+      cachedOpenRooms = rooms;
+      cachedActiveOnlineGames = activeGames;
+    }
+
+    if (loadError) {
+      // Handled above.
+    } else if (!rooms.length) {
       const emptyState = document.createElement('div');
       emptyState.className = 'empty-state';
       emptyState.textContent = authToken
@@ -710,7 +764,9 @@ async function loadOpenRooms() {
     if (!allActiveGames.length) {
       const emptyState = document.createElement('div');
       emptyState.className = 'empty-state';
-      emptyState.textContent = 'No saved games yet.';
+      emptyState.textContent = loadError
+        ? 'Your online games will show here once the server is reachable.'
+        : 'No saved games yet.';
       activeGameList.replaceChildren(emptyState);
     } else {
       const activeCards = allActiveGames
@@ -802,11 +858,10 @@ async function loadOpenRooms() {
       activeGameList.replaceChildren(...activeCards);
     }
   } catch (error) {
-    const emptyState = document.createElement('div');
-    emptyState.className = 'empty-state';
-    emptyState.textContent = error.message || 'Unable to load open rooms.';
-    openRoomList.replaceChildren(emptyState);
-    activeGameList.replaceChildren(emptyState.cloneNode(true));
+    console.error('Lobby lists failed to render', error);
+    if (sequence !== lobbyLoadSequence) return;
+    setRoomsRefreshBusy(false);
+    openRoomList.replaceChildren(makeLobbyLoadErrorState("Couldn't load open rooms right now."));
   }
 }
 

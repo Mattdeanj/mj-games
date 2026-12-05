@@ -279,10 +279,21 @@ html body .pm-welcome-card p { color: var(--muted); }
 
 html body .empty-state {
   background: #070d0c;
-  color: rgba(127, 224, 160, 0.55);
+  color: rgba(127, 224, 160, 0.72);
   border: 1px dashed rgba(127, 224, 160, 0.25);
   font-family: var(--cmd-mono);
 }
+
+/* A lobby list that couldn't load: amber reason and a Retry key beside it. */
+html body .empty-state.lobby-load-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #f2c97a;
+  border-color: rgba(242, 201, 122, 0.35);
+}
+html body .empty-state.lobby-load-error > span { flex: 1; min-width: 0; }
+html body .empty-state.lobby-load-error .lobby-retry-button { flex: none; min-height: 36px; padding: 0 14px; }
 
 html body .pm-rule-tabs,
 html body .pm-prefs,

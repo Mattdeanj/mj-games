@@ -18,8 +18,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
-- [2] Empty states and copy: every list (rooms, recent battles, medals, log) has a friendly
-  empty state; button labels and toasts use one consistent voice.
+- [2] Empty states and copy: every list (recent battles, medals, log) has a friendly
+  empty state (lobby rooms / your games done 2026-12-05, incl. load errors); button labels and toasts use one consistent voice.
 - [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
   the board's unit tiles); the other screens behind an open dialog could be `inert` so
   VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
@@ -48,6 +48,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Lobby lists survive a server outage: when Open rooms / Your games can't load, the
+  lobby says "Can't reach the game server. Check your connection, then retry." (or "Couldn't
+  load open rooms right now.") with a Retry key, instead of a raw "Request failed" / "Failed to
+  fetch" / iOS "Load failed". Games saved on this device still list (an outage used to replace
+  them with the error). Refresh reads "↻ Loading…" and can't double-fire; a stale reply can't
+  overwrite a newer one. Empty-state text is readable (about 6:1, was about 4.4:1).
 - 2026-12-05: Login card: the empty gap under its last key is gone (51 px to 19 px). A sign-in
   error now shows right under the password in a readable red-on-dark line (it was dark red
   #8d1e1e on the dark card, about 2:1, under all four keys) and is announced (role="alert");

@@ -11284,10 +11284,21 @@
 
       html body .empty-state {
         background: #070d0c;
-        color: rgba(127, 224, 160, 0.55);
+        color: rgba(127, 224, 160, 0.72);
         border: 1px dashed rgba(127, 224, 160, 0.25);
         font-family: var(--cmd-mono);
       }
+
+      /* A lobby list that couldn't load: amber reason and a Retry key beside it. */
+      html body .empty-state.lobby-load-error {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #f2c97a;
+        border-color: rgba(242, 201, 122, 0.35);
+      }
+      html body .empty-state.lobby-load-error > span { flex: 1; min-width: 0; }
+      html body .empty-state.lobby-load-error .lobby-retry-button { flex: none; min-height: 36px; padding: 0 14px; }
 
       html body .pm-rule-tabs,
       html body .pm-prefs,
@@ -17413,22 +17424,76 @@
         return { mode: modeName, map: mapName, modeKey };
       }
 
+      /** A lobby list that couldn't load: a plain-language reason and a Retry key. */
+      function makeLobbyLoadErrorState(text) {
+        const emptyState = document.createElement('div');
+        emptyState.className = 'empty-state lobby-load-error';
+        emptyState.setAttribute('role', 'status');
+        const message = document.createElement('span');
+        message.textContent = text;
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'refresh-button lobby-retry-button';
+        retry.textContent = 'Retry';
+        retry.addEventListener('click', () => loadOpenRooms());
+        emptyState.append(message, retry);
+        return emptyState;
+      }
+
+      function setRoomsRefreshBusy(busy) {
+        if (!refreshRoomsButton) return;
+        if (busy) {
+          if (!refreshRoomsButton.dataset.idleLabel) refreshRoomsButton.dataset.idleLabel = refreshRoomsButton.textContent;
+          refreshRoomsButton.textContent = '↻ Loading…';
+        } else if (refreshRoomsButton.dataset.idleLabel) {
+          refreshRoomsButton.textContent = refreshRoomsButton.dataset.idleLabel;
+          delete refreshRoomsButton.dataset.idleLabel;
+        }
+        refreshRoomsButton.disabled = busy;
+        refreshRoomsButton.setAttribute('aria-busy', busy ? 'true' : 'false');
+      }
+
+      var lobbyLoadSequence = 0;
+
       async function loadOpenRooms() {
         const localGames = renderLocalActiveGames();
+        const sequence = ++lobbyLoadSequence;
 
         try {
           let rooms = [];
           let activeGames = [];
+          let loadError = null;
           if (authToken) {
-            [rooms, activeGames] = await Promise.all([
-              fetchJson(withBasePath('/rooms')),
-              fetchJson(withBasePath('/my-games')),
-            ]);
+            setRoomsRefreshBusy(true);
+            try {
+              [rooms, activeGames] = await Promise.all([
+                fetchJson(withBasePath('/rooms')),
+                fetchJson(withBasePath('/my-games')),
+              ]);
+            } catch (error) {
+              loadError = error;
+              rooms = [];
+              activeGames = [];
+            }
+            // A newer refresh started while this one waited: let it draw the lists.
+            if (sequence !== lobbyLoadSequence) return;
+            setRoomsRefreshBusy(false);
           }
-          cachedOpenRooms = rooms;
-          cachedActiveOnlineGames = activeGames;
 
-          if (!rooms.length) {
+          if (loadError) {
+            // Never show a raw "Failed to fetch" / "Load failed"; local saved games still list below.
+            const offline = isNetworkFailure(loadError);
+            openRoomList.replaceChildren(makeLobbyLoadErrorState(offline
+              ? "Can't reach the game server. Check your connection, then retry."
+              : "Couldn't load open rooms right now."));
+          } else {
+            cachedOpenRooms = rooms;
+            cachedActiveOnlineGames = activeGames;
+          }
+
+          if (loadError) {
+            // Handled above.
+          } else if (!rooms.length) {
             const emptyState = document.createElement('div');
             emptyState.className = 'empty-state';
             emptyState.textContent = authToken
@@ -17473,7 +17538,9 @@
           if (!allActiveGames.length) {
             const emptyState = document.createElement('div');
             emptyState.className = 'empty-state';
-            emptyState.textContent = 'No saved games yet.';
+            emptyState.textContent = loadError
+              ? 'Your online games will show here once the server is reachable.'
+              : 'No saved games yet.';
             activeGameList.replaceChildren(emptyState);
           } else {
             const activeCards = allActiveGames
@@ -17565,11 +17632,10 @@
             activeGameList.replaceChildren(...activeCards);
           }
         } catch (error) {
-          const emptyState = document.createElement('div');
-          emptyState.className = 'empty-state';
-          emptyState.textContent = error.message || 'Unable to load open rooms.';
-          openRoomList.replaceChildren(emptyState);
-          activeGameList.replaceChildren(emptyState.cloneNode(true));
+          console.error('Lobby lists failed to render', error);
+          if (sequence !== lobbyLoadSequence) return;
+          setRoomsRefreshBusy(false);
+          openRoomList.replaceChildren(makeLobbyLoadErrorState("Couldn't load open rooms right now."));
         }
       }
 

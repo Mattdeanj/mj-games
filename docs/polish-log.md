@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 19:30 UTC: lobby lists: friendly load errors, Retry, local games kept
+- Problem (seen at 393x852 signed in, server unreachable): the Open rooms box and Your games list
+  both showed the raw fetch error ("Request failed"; on an iPhone "Load failed") with no way to
+  retry except the small Refresh key, which gave no feedback while loading and could stack
+  requests. Worse, an outage replaced the player's games saved on this device with that error,
+  so an offline player couldn't resume a local game from the lobby. Empty-state text was about
+  4.4:1.
+- Change: `07-session-and-lobby.js` `loadOpenRooms` catches the server fetch on its own: open
+  rooms show a plain-language reason (network vs server) with a Retry key
+  (`makeLobbyLoadErrorState`); local saved games still render, and with none the list says
+  online games will show once the server is reachable; cached room lists are kept on failure.
+  Refresh reads "↻ Loading…", disabled, aria-busy while waiting; a sequence number drops stale
+  replies. `11-mechanical.css`: amber error row with the Retry key beside it; empty-state text
+  alpha 0.55 to 0.72.
+- Verified (client-only mode: no node_modules, `npm ci` fails without network, so typecheck and
+  server tests skipped; they don't cover client/ or docs/). Ran: build, client syntax check, UI
+  smoke ("All UI checks passed."). Scripted at 393x852, 393x660 (reduced motion) and 320x568
+  (isMobile, touch) with mocked /rooms and /my-games: aborted request, slow (Refresh shows
+  Loading…, disabled), success after Retry (normal empty states return), HTTP 500, and a local
+  saved game during an outage (still listed with Resume). No horizontal overflow; Retry 36 px
+  tall inside the box. Before/after screenshots checked; no page errors.
+
 ## 2026-12-05 18:30 UTC: login card: readable errors, busy keys, iPhone-friendly inputs
 - Problem (backlog item, seen at 393x852 signed out): the login card had ~50 px of dead space
   under its last key: the empty `#auth-error` line reserved 20 px plus a 12 px margin. When an
