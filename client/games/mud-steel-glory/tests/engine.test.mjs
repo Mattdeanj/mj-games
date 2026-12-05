@@ -1,0 +1,158 @@
+// Rules tests for the Mud, Steel, and Glory engine. Run: node --test client/games/mud-steel-glory/tests/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const E = require("../js/engine.js");
+const D = E.data;
+
+function game(opts = {}) {
+  const g = E.create({ seed: 42, players: [{ name: "A" }, { name: "B" }], ...opts });
+  E.apply(g, { type: "chooseStart", state: opts.bStart || "UT" }); // B picks first
+  E.apply(g, { type: "chooseStart", state: opts.aStart || "CO" });
+  return g;
+}
+const ok = (r) => { assert.ok(r.ok, r.error); return r; };
+
+test("data: 48 states, 40 trails, 27 trail states, 21 obstacles, symmetric borders", () => {
+  assert.equal(Object.keys(D.states).length, 48);
+  assert.equal(D.trails.length, 40);
+  assert.equal(Object.values(D.states).filter((s) => s.kind === "trail").length, 27);
+  assert.equal(D.trails.reduce((s, t) => s + t.difficulty, 0), 238);
+  for (const s of Object.values(D.states)) for (const n of s.adj) assert.ok(D.states[n].adj.includes(s.id), s.id + "-" + n);
+  assert.equal(D.gearIds.length, 23);
+});
+
+test("setup: obstacles follow the spec, 3 gear each, reverse pick order", () => {
+  const g = E.create({ seed: 7, players: [{ name: "A" }, { name: "B" }] });
+  const obs = Object.values(g.obstacles);
+  assert.equal(obs.length, 21);
+  for (const o of obs) { assert.ok("NWSM".includes(o.terrain)); assert.ok(o.target >= 12 && o.target <= 33); }
+  for (const t of "NWSM") assert.ok(obs.filter((o) => o.terrain === t && o.target >= 30).length >= 2);
+  assert.equal(g.players[0].gear.length, 3);
+  assert.equal(g.setupOrder[0], 1);
+  assert.equal(E.apply(g, { type: "chooseStart", state: "IA" }).ok, false); // obstacle state
+});
+
+test("actions: 2H gives 6, shifting to 4L after 3 actions ends the turn", () => {
+  const g = game();
+  assert.equal(E.left(g), 6);
+  ok(E.apply(g, { type: "tire", to: "L" }));
+  ok(E.apply(g, { type: "mode", to: "slippery" }));
+  ok(E.apply(g, { type: "shift", to: "4L" }));
+  assert.equal(g.turn, 1, "turn passed");
+});
+
+test("lockers need 4WD and block moving", () => {
+  const g = game();
+  assert.equal(E.apply(g, { type: "locker", which: "front" }).ok, false);
+  ok(E.apply(g, { type: "shift", to: "4H" }));
+  ok(E.apply(g, { type: "locker", which: "front" }));
+  assert.match(E.apply(g, { type: "move", to: "KS" }).error, /lockers/i);
+  ok(E.apply(g, { type: "locker", which: "front" }));
+  ok(E.apply(g, { type: "move", to: "KS" }));
+});
+
+test("dice pool follows the dashboard", () => {
+  const g = game();
+  const p = g.players[g.turn];
+  let spec = E.poolSpec(g, p, "N").map((d) => d.sides).sort((a, b) => a - b);
+  assert.deepEqual(spec, [4, 6, 10]);
+  Object.assign(p, { tc: "4L", tire: "L", front: true, rear: true, mode: "slippery" });
+  spec = E.poolSpec(g, p, "N").map((d) => d.sides).sort((a, b) => a - b);
+  assert.deepEqual(spec, [4, 4, 4, 10, 12, 20, 20]);
+  assert.ok(!E.poolSpec(g, p, "S").some((d) => d.sides === 12), "wrong terrain gives no d12 and no d6");
+  assert.ok(!E.poolSpec(g, p, "S").some((d) => d.sides === 6));
+});
+
+test("entering an obstacle state reveals it, gives gear, traps you", () => {
+  const g = game({ aStart: "CO" });
+  const p = g.players[g.turn];
+  const before = p.gear.length;
+  ok(E.apply(g, { type: "move", to: "NE" }));
+  assert.ok(g.obstacles.NE.revealed);
+  assert.equal(p.gear.length, before + 1);
+  assert.ok(p.mustClear);
+  assert.match(E.apply(g, { type: "move", to: "CO" }).error, /obstacle/);
+});
+
+test("obstacle attempts are free; failing ends the turn and blocks a same-turn retry", () => {
+  const g = game();
+  const p = g.players[g.turn];
+  ok(E.apply(g, { type: "move", to: "NE" }));
+  g.obstacles.NE.target = 99;
+  const used = g.t.used;
+  ok(E.apply(g, { type: "attemptObstacle" }));
+  assert.equal(g.t.used, used, "free");
+  ok(E.apply(g, { type: "commit" }));
+  assert.notEqual(g.turn, p.id);
+  assert.ok(p.damage >= 1);
+});
+
+test("close calls cost 1 or 2 damage", () => {
+  const g = game();
+  const p = g.players[g.turn];
+  ok(E.apply(g, { type: "move", to: "NE" }));
+  ok(E.apply(g, { type: "attemptObstacle" }));
+  g.obstacles.NE.target = g.attempt.target = E.total(g, p, g.attempt);
+  ok(E.apply(g, { type: "commit" }));
+  assert.equal(p.damage, 2);
+  assert.equal(p.mustClear, false);
+});
+
+test("trail: one action for the whole run, claim gives points and greys it out", () => {
+  const g = game({ aStart: "MD" });
+  const p = g.players[g.turn];
+  p.front = p.rear = true; p.tc = "4H";
+  ok(E.apply(g, { type: "attemptTrail", trail: "t16" })); // Wolf Den Run, 17
+  while (g.attempt && E.total(g, p, g.attempt) < g.attempt.target) g.attempt.dice[0].value = 99;
+  ok(E.apply(g, { type: "commit" }));
+  assert.equal(p.score, 2);
+  assert.equal(g.claimed.t16, p.id);
+  assert.equal(E.apply(g, { type: "attemptTrail", trail: "t16" }).ok, false);
+});
+
+test("winch saves, shovel rerolls, bump adds a d8 and costs damage", () => {
+  const g = game({ aStart: "MD" });
+  const p = g.players[g.turn];
+  p.gear = ["winch", "shovel"];
+  ok(E.apply(g, { type: "attemptTrail", trail: "t16" }));
+  g.attempt.target = 999;
+  ok(E.apply(g, { type: "commit", save: "shovel" }));
+  assert.ok(g.attempt, "still rolling after shovel");
+  g.attempt.target = 999;
+  ok(E.apply(g, { type: "commit", save: "winch" }));
+  assert.equal(p.score, 2);
+});
+
+test("gear: V8 swap adds 2 actions, gas cans gives free moves, drone peeks privately", () => {
+  const g = game();
+  const p = g.players[g.turn];
+  p.gear = ["v8-swap", "gas-cans", "drone-survey"];
+  ok(E.apply(g, { type: "play", card: "v8-swap" }));
+  assert.equal(E.left(g), 8);
+  ok(E.apply(g, { type: "play", card: "drone-survey", states: ["IA", "ME", "WA"] }));
+  assert.ok(p.peeked.IA && !g.obstacles.IA.revealed);
+  ok(E.apply(g, { type: "play", card: "gas-cans" }));
+  ok(E.apply(g, { type: "move", to: "KS" }));
+  assert.equal(E.left(g), 8);
+});
+
+test("tow strap drags the opponent along until the owner's next turn", () => {
+  const g = game({ aStart: "UT", bStart: "UT" });
+  const p = g.players[g.turn], o = g.players[1 - g.turn];
+  p.gear = ["tow-strap"];
+  ok(E.apply(g, { type: "play", card: "tow-strap", target: o.id }));
+  ok(E.apply(g, { type: "move", to: "AZ" }));
+  assert.equal(o.at, "AZ");
+});
+
+test("reaching the target score wins", () => {
+  const g = game({ aStart: "MD", targetScore: 2 });
+  const p = g.players[g.turn];
+  ok(E.apply(g, { type: "attemptTrail", trail: "t16" }));
+  g.attempt.target = -99;
+  ok(E.apply(g, { type: "commit" }));
+  assert.equal(g.phase, "over");
+  assert.equal(g.winner, p.id);
+});

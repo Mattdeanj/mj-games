@@ -1,0 +1,55 @@
+# Mud, Steel, and Glory: build progress
+
+The owner asked (2026-12-05) for the game to be built out non-stop, chunk after chunk, until it's
+as polished as Naval Warfare. Each run takes the **next unchecked chunk**, builds it, verifies it,
+commits and pushes to `main`, then ticks it here and adds a log line.
+
+- Rules: the owner's rules live in the claude.ai project doc `claude/mud-steel-glory-rules.md` and are encoded in `js/engine.js` + its tests. Do not change gameplay without asking.
+- Plan: claude.ai project doc `claude/mud-steel-glory-build-plan.md` (dashboard design in section 2a).
+- Code: `client/games/mud-steel-glory/` (standalone page, own JS, not part of the Naval Warfare build).
+  - `js/data.js` (trails, gear, rigs, states), `js/engine.js` (rules, seeded dice; UMD so the
+    server can reuse it), `tests/*.test.mjs` (`node --test client/games/mud-steel-glory/tests/*.test.mjs`).
+  - Art: `assets/rigs/*.webp` (16 rigs, dashboard controls painted in), `assets/gear/*.webp` (23 cards, picture only).
+
+## Verify every chunk
+1. `node --test client/games/mud-steel-glory/tests/*.test.mjs`
+2. Load the page in Playwright (Chrome at /usr/bin/google-chrome, module at
+   /opt/node22/lib/node_modules/playwright/index.mjs) at 393x852 and 1280x800: no console errors,
+   screenshot looks right. Respect prefers-reduced-motion.
+3. Naval Warfare untouched unless the chunk says so. `main` auto-deploys: it must always work.
+
+## Chunks
+- [x] 1. Engine + data + art import: rules engine with seeded dice, all 40 trails, 23 gear cards,
+      16 rigs, 48-state adjacency, obstacle generator, 13 rules tests.
+- [ ] 2. Game shell + map: new `index.html` (keeps the MJ Games switcher + sign-in greeting), new-game
+      screen (2-4 players, names, rig picker with the watercolour rig art, CPU toggle per seat), watercolour
+      US map in SVG (48 states, trail pins with counts, face-down obstacle tiles, rig tokens), pick start
+      states, tap-to-move with route hint, pass & play hand-off screen. Saves the game in localStorage.
+- [ ] 3. The rig dashboard (top priority, see plan section 2a): the rig's art as the panel with live controls
+      laid over the painted ones: drag shifter through the 2H/4H/4L gate with detents, amber action lamps,
+      guarded locker/sway switches, draggable tire needle, terrain dial, damage warning light. Sounds (WebAudio,
+      no files) + vibration, settings to mute / reduce motion.
+- [ ] 4. Attempts: dice tray (real die shapes, tinted by source, tumble animation, total bar vs target line,
+      tap-to-hold + reroll, bump hazard switch, commit), live mid-attempt changes, trail run screen with stage
+      strip and rig moving along it, obstacle screen, save-card prompts (Winch/Shovel), odds readout.
+- [ ] 5. Gear hand: fanned cards with the owner's art in the card frame, play flows for every card (Drone Survey
+      map picking, Rooftop Tent trade picker, Tow Strap target + strap line on map), active-effect badges.
+- [ ] 6. Trail badges: 40 code-painted watercolour patches (SVG, per-trail motif), claim ceremony, badge shelf,
+      claimed trails greyed on the map. Score track, win screen with recap.
+- [ ] 7. CPU drivers: two levels (Weekend Wheeler, Trail Boss): route planning, setup ordering under the action
+      limit, reroll/bump/gear decisions. Solo mode. Balance simulator script + report in docs.
+- [ ] 8. Polish pass: turn callouts, log feed, tutorial / how-to-play sheet, first-run tips, landscape + desktop
+      layouts, accessibility (labels, focus, contrast), performance on phone.
+- [ ] 9. Online multiplayer: server engine reuse (`require` the UMD engine), room type on the Socket.IO server,
+      invites/rejoin, hidden info (obstacles, drone peeks) kept server-side. Needs typecheck + server tests.
+- [ ] 10. MJ Games integration: `/mud` route, per-game XP/medals/badges on the profile, app icon.
+
+## Defaults used where the rules were silent (owner can change any)
+- Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
+- Gear deck: 2 copies of each card, reshuffle discards. No hand limit.
+- Re-Gear Kit: at least 2 rerolls per obstacle/stage. Bump: once per stage. Sway bar +1 applies to every die.
+- Coilovers: +4 on every roll that turn. Spotter: no close-call or bump damage that turn.
+- Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
+
+## Log
+- 2026-12-05: chunk 1 shipped (engine, data, tests, art). Page still shows "coming soon".
