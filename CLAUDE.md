@@ -48,7 +48,8 @@ node tests/e2e/ui-smoke.mjs            # phone + desktop UI checks ("All UI chec
 ## The polish agent
 A scheduled task runs every hour to make the game feel like a polished product.
 Its working files:
-- `docs/polish-backlog.md`: the idea list. Each run picks one item (or adds a better one
-  it found), and ticks it off or notes progress.
+- `docs/polish-backlog.md`: the idea list. Each run takes a batch: two or three related
+  items (or one substantial one), plus any better ideas it finds, and ticks them off or
+  notes progress. The owner prefers bigger bites over single minor fixes.
 - `docs/polish-log.md`: one entry per run: what changed, how it was verified, or why
   nothing shipped.

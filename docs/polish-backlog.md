@@ -1,7 +1,8 @@
 # Polish backlog
 
-The hourly polish agent works from this list. Pick the highest-value item you can
-finish and fully verify in one run. Add new items whenever you notice something
+The hourly polish agent works from this list. Each run takes a batch: two or three
+related items (same screen or area, so the work and checks overlap) or one substantial
+item, finished and fully verified in that run. Don't spend a run on a lone priority-3 nit. Add new items whenever you notice something
 (write them as a problem a player would feel, plus where in the code it lives).
 Move finished items to "Done" with the date and commit.
 
