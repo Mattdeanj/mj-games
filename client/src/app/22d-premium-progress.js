@@ -109,6 +109,36 @@ function describeUnlock(item) {
   return medal ? `Earn ${medal.name}` : '';
 }
 
+/** The lock line under a locked cosmetic: what unlocks it, plus how far off it is for level unlocks. */
+function describeUnlockProgress(item) {
+  const base = describeUnlock(item);
+  if (!item.unlock?.level) return base;
+  // XP needed to reach the start of the target level (levels need 100, 200, 300, ... XP each).
+  let floor = 0;
+  for (let level = 1; level < item.unlock.level; level += 1) floor += level * 100;
+  const remaining = Math.max(0, floor - premiumProfile.xp);
+  return remaining > 0 ? `${base} · ${remaining} XP to go` : base;
+}
+
+const COSMETIC_SLOT_NAMES = { theme: 'theme', flag: 'flag', skin: 'finish' };
+
+/** Ids ("slot:id") of every cosmetic unlocked right now, to spot new unlocks after a battle. */
+function getUnlockedCosmeticKeys() {
+  return new Set(Object.entries(COSMETICS).flatMap(([slot, items]) => items.filter((item) => item.unlock && isCosmeticUnlocked(item)).map((item) => `${slot}:${item.id}`)));
+}
+
+function describeNewUnlocks(before) {
+  return Object.entries(COSMETICS).flatMap(([slot, items]) => items
+    .filter((item) => item.unlock && isCosmeticUnlocked(item) && !before.has(`${slot}:${item.id}`))
+    .map((item) => `${item.name} ${COSMETIC_SLOT_NAMES[slot]}`));
+}
+
+function formatMedalDate(stamp) {
+  const date = new Date(Number(stamp));
+  if (!Number.isFinite(date.getTime()) || Number(stamp) < 1e11) return '';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
 /* ---------- Per-game tracker ---------- */
 let gameTrack = null;
 
@@ -253,6 +283,7 @@ function finishGameTrack(state) {
   const turns = state.turn || 1;
   const xpBefore = premiumProfile.xp;
   const levelBefore = getProfileLevel().level;
+  const unlockedBefore = getUnlockedCosmeticKeys();
   if (counts) {
     const kills = viewers.reduce((sum, p) => sum + (track.kills[p] || 0), 0);
     const losses = viewers.reduce((sum, p) => sum + (track.losses[p] || 0), 0);
@@ -288,7 +319,9 @@ function finishGameTrack(state) {
     if (premiumProfile.kills >= 100) awardMedal('centurion', true);
   }
   if (getScenarioProgress().has('tutorial')) awardMedal('trainee', true);
-  showEndOfGameReport(state, track, { counts, won, xpGained: premiumProfile.xp - xpBefore, levelBefore });
+  showEndOfGameReport(state, track, {
+    counts, won, xpGained: premiumProfile.xp - xpBefore, xpBefore, levelBefore, newUnlocks: describeNewUnlocks(unlockedBefore),
+  });
 }
 
 /** True for seat colours too dark to read on the dark chart panel without a light casing. */
@@ -353,7 +386,7 @@ function showEndOfGameReport(state, track, outcome) {
         ${track.players.map((player) => `<tr><td><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}${state.winner && areOwnersAllied(state, state.winner, player) ? ' 🏆' : ''}</td><td>${track.kills[player] || 0}</td><td>${track.losses[player] || 0}</td><td>${track.captures[player] || 0}</td></tr>`).join('')}
       </tbody></table></section>
       ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
-      ${outcome.counts ? `<section class="pm-end-xp"><div><strong>+${outcome.xpGained} XP</strong><span>${escapeHtml(level.rank)} · Level ${level.level}${level.level > outcome.levelBefore ? ' · Promoted!' : ''}</span></div><span class="pm-bar big"><i style="width:${Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100)}%"></i></span></section>` : ''}
+      ${renderEndXp(outcome, level)}
       <div class="pm-end-actions">
         <button type="button" data-end="again">Play again</button>
         <button type="button" class="secondary-button" data-end="board">View board</button>
@@ -362,6 +395,24 @@ function showEndOfGameReport(state, track, outcome) {
     </div>`;
   endReport.classList.add('visible');
   endReport.setAttribute('aria-hidden', 'false');
+  // The XP bar fills from where it stood before the battle (CSS skips the motion when reduced).
+  const fill = endReport.querySelector('.pm-end-xp .pm-bar i[data-to]');
+  if (fill) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { fill.style.width = `${fill.dataset.to}%`; }));
+}
+
+/** XP earned this battle; a promotion gets its own line with the new rank and anything it unlocked. */
+function renderEndXp(outcome, level) {
+  const unlocks = outcome.newUnlocks || [];
+  if (!outcome.counts && !unlocks.length) return '';
+  const promoted = outcome.counts && level.level > outcome.levelBefore;
+  const span = level.next - level.floor;
+  const to = Math.round(((premiumProfile.xp - level.floor) / span) * 100);
+  const from = promoted ? 0 : Math.max(0, Math.min(to, Math.round((((outcome.xpBefore ?? premiumProfile.xp) - level.floor) / span) * 100)));
+  const promo = promoted ? `<div class="pm-end-promo" role="status"><b aria-hidden="true">${level.level}</b><span><small>Promoted</small><strong>${escapeHtml(level.rank)} · Level ${level.level}</strong></span></div>` : '';
+  const unlockLine = unlocks.length ? `<div class="pm-end-unlocks"><span>Unlocked · equip in your profile</span><ul>${unlocks.map((name) => `<li>${escapeHtml(name)}</li>`).join('')}</ul></div>` : '';
+  const bar = outcome.counts ? `<div><strong>+${outcome.xpGained} XP</strong><span>${promoted ? `${level.next - premiumProfile.xp} XP to level ${level.level + 1}` : `${escapeHtml(level.rank)} · Level ${level.level}`}</span></div>
+    <span class="pm-bar big" role="progressbar" aria-label="Progress to level ${level.level + 1}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${to}"><i style="width:${from}%" data-to="${to}"></i></span>` : '';
+  return `<section class="pm-end-xp${promoted ? ' promoted' : ''}">${promo}${bar}${unlockLine}</section>`;
 }
 
 function closeEndReport() {
@@ -393,6 +444,21 @@ function getFavoriteUnit() {
   return entries[0] ? `${UNIT_LABELS[entries[0][0]] || entries[0][0]} (${entries[0][1]} kills)` : '—';
 }
 
+/** Medals tab: a progress meter, then earned medals (newest first) ahead of the locked ones. */
+function renderMedalsTab(earned) {
+  const percent = Math.round((earned / MEDALS.length) * 100);
+  const sorted = [...MEDALS].sort((a, b) => (Number(premiumProfile.medals[b.id]) || 0) - (Number(premiumProfile.medals[a.id]) || 0));
+  const meter = `<div class="pm-medal-meter"><div><strong>${earned} of ${MEDALS.length} earned</strong><span>${earned ? `${MEDALS.length - earned} to go` : 'Play a battle to earn your first'}</span></div>
+    <span class="pm-bar big" role="progressbar" aria-label="Medals earned" aria-valuemin="0" aria-valuemax="${MEDALS.length}" aria-valuenow="${earned}"><i style="width:${percent}%"></i></span></div>`;
+  const cards = sorted.map((medal) => {
+    const got = hasMedal(medal.id);
+    const date = got ? formatMedalDate(premiumProfile.medals[medal.id]) : '';
+    const status = got ? `✓ Earned${date ? ` ${date}` : ''}` : `🔒 +${medal.xp} XP`;
+    return `<li class="pm-medal ${got ? 'earned' : 'locked'}" aria-label="${escapeHtml(`${medal.name}, ${got ? 'earned' : 'not earned yet'}. ${medal.text} ${medal.xp} XP.`)}"><b aria-hidden="true">${medal.icon}</b><strong aria-hidden="true">${escapeHtml(medal.name)}</strong><small aria-hidden="true">${escapeHtml(medal.text)}</small><em aria-hidden="true">${escapeHtml(status)}</em></li>`;
+  }).join('');
+  return `${meter}<ul class="pm-medal-grid">${cards}</ul>`;
+}
+
 function renderProfile() {
   const level = getProfileLevel();
   const progress = Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100);
@@ -407,14 +473,15 @@ function renderProfile() {
   const earned = MEDALS.filter((medal) => hasMedal(medal.id)).length;
   const tabBody = {
     career: `<div class="pm-stat-grid">${stats.map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
-      <h3>Recent battles</h3>${premiumProfile.recordedGames.length ? `<ul class="pm-recent">${premiumProfile.recordedGames.slice(-8).reverse().map((game) => `<li class="${game.won ? 'won' : 'lost'}"><b>${game.won ? 'Won' : 'Lost'}</b><span>${escapeHtml(game.mode)} vs ${escapeHtml(game.opponent || '—')}</span><em>${game.turns} turns · ${game.kills} kills</em></li>`).join('')}</ul>` : '<div class="empty-state">Finish a battle to see it here.</div>'}`,
-    medals: `<p class="hint">${earned} of ${MEDALS.length} earned</p><div class="pm-medal-grid">${MEDALS.map((medal) => `<div class="pm-medal ${hasMedal(medal.id) ? 'earned' : 'locked'}"><b>${medal.icon}</b><strong>${escapeHtml(medal.name)}</strong><small>${escapeHtml(medal.text)}</small><em>+${medal.xp} XP</em></div>`).join('')}</div>`,
+      <h3>Recent battles</h3>${premiumProfile.recordedGames.length ? `<ul class="pm-recent">${premiumProfile.recordedGames.slice(-8).reverse().map((game) => `<li class="${game.won ? 'won' : 'lost'}"><b>${game.won ? 'Won' : 'Lost'}</b><span>${escapeHtml(game.mode)} vs ${escapeHtml(game.opponent || '—')}</span><em>${game.turns} turns · ${game.kills} kills</em></li>`).join('')}</ul>` : '<div class="empty-state pm-empty"><b aria-hidden="true">⚓</b><span><strong>No battles logged yet</strong>Finish a game against the computer or a friend and it will show here, with turns and kills.</span></div>'}`,
+    medals: renderMedalsTab(earned),
     style: Object.entries(COSMETICS).map(([slot, items]) => `<h3>${{ theme: 'Board theme', flag: 'Capture flag', skin: 'Fleet finish' }[slot]}</h3>
       <div class="pm-cosmetic-row">${items.map((item) => {
         const unlocked = isCosmeticUnlocked(item);
         const chosen = premiumPrefs[slot] === item.id;
-        return `<button type="button" class="pm-cosmetic ${chosen ? 'chosen' : ''}" data-cosmetic-slot="${slot}" data-cosmetic-id="${item.id}" ${unlocked ? '' : 'disabled'}>
-          <span class="pm-swatch pm-swatch-${slot}-${item.id}">${slot === 'flag' ? escapeHtml(PREMIUM_FLAGS[item.id]?.glyph || '') : ''}</span><strong>${escapeHtml(item.name)}</strong><small>${unlocked ? (chosen ? 'Equipped' : 'Tap to use') : `🔒 ${escapeHtml(describeUnlock(item))}`}</small></button>`;
+        const status = unlocked ? (chosen ? '✓ Equipped' : 'Tap to use') : `🔒 ${describeUnlockProgress(item)}`;
+        return `<button type="button" class="pm-cosmetic ${chosen ? 'chosen' : ''} ${unlocked ? '' : 'locked'}" data-cosmetic-slot="${slot}" data-cosmetic-id="${item.id}" ${unlocked ? '' : 'disabled'} ${chosen ? 'aria-pressed="true"' : ''} aria-label="${escapeHtml(`${item.name}: ${status.replace(/^[✓🔒] /u, unlocked ? '' : 'locked, ')}`)}">
+          <span class="pm-swatch pm-swatch-${slot}-${item.id}" aria-hidden="true">${slot === 'flag' ? escapeHtml(PREMIUM_FLAGS[item.id]?.glyph || '') : ''}</span><strong aria-hidden="true">${escapeHtml(item.name)}</strong><small aria-hidden="true">${escapeHtml(status)}</small></button>`;
       }).join('')}</div>`).join(''),
   }[profileTab];
   profileModal.innerHTML = `

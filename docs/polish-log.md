@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 22:30 UTC: commander profile and progress: medals, cosmetics, promotion
+- Problem (three backlog items plus one found in the profile at 393x852, isMobile,
+  `?premium=1`): (1) locked cosmetics were dimmed twice (button opacity on a muted label):
+  "🔒 Reach level 2" measured 3.24:1. (2) In the Medals tab earned and locked medals looked
+  nearly alike (same lit plate, only the icon greyed), with a plain "0 of 18 earned" line.
+  (3) A promotion was a bare "· Promoted!" after the level in the end-of-game report, and
+  nothing said what it unlocked. (4) Recent battles' empty state was one terse line; `html` had
+  no background, so iOS overscroll could show white.
+- Change: `22d-premium-progress.js`: `renderMedalsTab` (progress meter, earned first, newest
+  first, "✓ Earned <date>" / "🔒 +XP", list markup with aria-labels); cosmetics get a `locked`
+  class, "✓ Equipped", `describeUnlockProgress` ("· N XP to go" for level unlocks), aria-labels
+  and aria-pressed; `finishGameTrack` snapshots unlocked cosmetics and passes `xpBefore` and
+  `newUnlocks`; `renderEndXp` shows a promotion plate (rank badge pop + one shine), unlock chips
+  and an XP bar that animates from the pre-battle value (from 0 after a promotion).
+  `11-mechanical.css`: dashed "locked" outlines, swatch dimmed instead of text, readable
+  colours, empty-state layout, promotion plate, reduced-motion overrides, `html` background.
+- Verified (client-only mode: no node_modules; `npm ci` fails without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted at 393x852, 393x660 and
+  320x568 (isMobile, touch; with and without reduced motion): all three profile tabs on a fresh
+  profile and after a forced CPU-game win from 90 XP (promoted to level 3, 3 medals, 5 unlock
+  chips); no element past the card edge, no horizontal scroll. Contrast measured: locked
+  cosmetic text 8.5:1 (was 3.24:1), locked medal text 7.7-10:1, empty state 8.5:1. Equipping an
+  unlocked theme still works; locked ones stay disabled with a spoken reason. Desktop
+  (1440x1000) medals and cosmetics checked. Before/after screenshots checked; no page errors.
+
 ## 2026-12-05 21:30 UTC: first run on phones: coach card off the board, welcome keys
 - Problem (priority-1 first-run item; seen by playing the guided game at 393x852 and 393x660,
   isMobile, with `?premium=1` so the welcome card shows under webdriver): the welcome card and

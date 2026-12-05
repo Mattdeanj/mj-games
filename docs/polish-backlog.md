@@ -22,8 +22,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
-- [2] Empty states and copy: every list (recent battles, medals, log) has a friendly
-  empty state (lobby rooms / your games done 2026-12-05, incl. load errors); button labels and toasts use one consistent voice.
+- [2] Empty states and copy: every list has a friendly empty state (lobby rooms / your games
+  done 2026-12-05, incl. load errors; profile Recent battles and Medals done 2026-12-05). Left:
+  the in-game log still says a bare "No events yet." (`20-log-and-reference.js` `renderLog`);
+  button labels and toasts use one consistent voice.
+- [2] End-of-game report keys on phones: Play again / View board / Lobby are short (about 22 px
+  tall) and wrap onto two rows at 393 px; make them 44 px touch keys with Play again as the
+  amber primary (`22d-premium-progress.js` `.pm-end-actions`, `11-mechanical.css`).
+- [3] Theme colour: `<meta name="theme-color">` is navy #0d2238 while the app is gunmetal
+  (#0c1513); the iPhone status bar and Safari chrome don't match the theme (`client/src/index.html`).
 - [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
   the board's unit tiles); the other screens behind an open dialog could be `inert` so
   VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
@@ -39,12 +46,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
   signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
   tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
-- [3] Page background: `html` and `body` are transparent, so where the page scrolls (the
-  login card at 320x568 runs past the fold) iOS rubber-band overscroll may show white. Give
-  `html` the dark theme colour (`11-mechanical.css`).
-- [3] Profile: locked cosmetics are dimmed twice (disabled opacity on a muted label), so
-  "🔒 Reach level 2" may be under 4.5:1; measure and lift (`09-premium.css` `.pm-cosmetic`).
-- [3] Medal and XP moments: a small celebration when a medal or level is earned.
 - [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
   reference panel under the board.
 
@@ -54,6 +55,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Commander profile and progress: locked cosmetics are readable (the lock line was
+  faded twice, about 3.2:1; now about 8.5:1) and say how far off they are ("Reach level 3 · 150
+  XP to go"); locked items show a dashed outline and a dimmed swatch, the equipped one says
+  "✓ Equipped". Medals tab: a progress meter ("3 of 18 earned · 15 to go"), earned medals first
+  with "✓ Earned 5 Dec", locked ones as dashed outlines with "🔒 +60 XP" (earned and locked
+  looked alike before). Recent battles has a friendly empty state. The end-of-game report
+  celebrates a promotion (a rank plate with the new level, a one-off shine), lists cosmetics the
+  battle unlocked, and its XP bar fills from where it stood (no motion with reduced motion).
+  The page behind the app is dark, so iOS overscroll can't flash white. Screen-reader labels on
+  medals and cosmetics.
 - 2026-12-05: First run, phone pass: the guided game's coach card no longer covers the board in
   portrait. It was a 120-175 px card fixed at the top, and once you select a ship the board
   moves up under it (at 393x660 it hid about 70% of the board, including the frigate the step
