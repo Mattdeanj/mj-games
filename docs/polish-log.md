@@ -3,6 +3,23 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 17:30 UTC: phase banner and Next key fit 320 px phones
+- Problem (backlog item, seen at 320x568): the phase banner measured 360 px on a 320 px screen
+  (-20..340): it is a centred flex item in `.board-wrap`, so the goal line's nowrap text set its
+  min-content width. The toast and the "Now acting" callout sit over the banner, so they ran off
+  the edges too. Also the action rail's "Next ready · 7" key clipped its count (103 px of text in
+  an 87 px key).
+- Change: `09-premium.css` caps the banner at `calc(100% - 16px)` on phones and lets its top row
+  wrap; under 360 px the name and step pills are a little tighter so they stay on one row.
+  `12b-battle-feel.js` puts " ready" in a span that `07-tactical.css` hides under 360 px
+  ("Next · 7"). Nothing changes at 393 px or in landscape (measured: same banner box).
+- Verified (client-only mode: no node_modules and `npm ci` hangs without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted at 320x568, 393x852,
+  393x660 (isMobile, touch) and 852x393: no banner child or button outside the viewport or
+  clipped; a toast at 320 sits inside the banner (23..297). Before/after screenshots checked.
+  No page or console errors.
+
 ## 2026-12-05 16:30 UTC: Rules key in the game's More row; leave key says "Main menu"
 - Problem: in a game the rules were unreachable (the floating Rules / Settings keys are hidden
   in the current layout, not even under More), so a player who forgot how something works had

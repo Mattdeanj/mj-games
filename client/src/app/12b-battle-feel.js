@@ -107,7 +107,9 @@ function syncNextReadyButton(state) {
   if (!nextReadyButton) return;
   const count = getReadyUnits(state).length;
   nextReadyButton.classList.toggle('hidden', count === 0);
-  nextReadyButton.textContent = `${isPhoneLandscape() || document.body.classList.contains("battle-dock") ? "Next" : "Next ready"} · ${count}`;
+  // " ready" drops on 320 px phones (CSS) so the key's count stays visible.
+  const short = isPhoneLandscape() || document.body.classList.contains("battle-dock");
+  nextReadyButton.innerHTML = `Next${short ? '' : '<span class="next-ready-long"> ready</span>'} · ${Number(count)}`;
   nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
 }
 

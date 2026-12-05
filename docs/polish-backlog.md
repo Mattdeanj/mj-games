@@ -38,9 +38,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Lobby (signed out, 393x852): the login card has ~45 px of empty space under its last
   key; tighten its bottom padding (`10-lobby.css` / `11-mechanical.css`).
 - [3] Medal and XP moments: a small celebration when a medal or level is earned.
-- [3] Small phones (320x568): the phase banner ("BLACK · TURN 1 · 1 ACTION › 2 BUILD" and the
-  goal chip) runs off both edges of the screen instead of fitting or wrapping (`22b-premium-turn.js`
-  / `09-premium.css`).
 - [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
   reference panel under the board.
 
@@ -50,6 +47,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Small phones (320 px): the phase banner fits the screen (it ran 20 px off both
+  edges, taking the toast and the "Now acting" callout with it); name and phase steps share one
+  row, the goal line ellipsizes. The "Next ready · 7" key read "NEXT READY · " with the count cut
+  off; it now says "Next · 7" there. 393 px phones and landscape are unchanged.
 - 2026-12-05: Rules are reachable in a game: the More row now reads Main menu (or Lobby when
   signed in) · Rules · End Game, and Rules opens the illustrated rules sheet. The leave key no
   longer says "Return to Login" in a local game (it took you to the start screen, not a sign-in);

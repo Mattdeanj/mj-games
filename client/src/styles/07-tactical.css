@@ -1180,6 +1180,9 @@ body[data-screen="game"] .actions-grid #next-ready-button {
     order: 2;
   }
 }
+@media (max-width: 359px) {
+  body[data-screen="game"] .actions-grid #next-ready-button .next-ready-long { display: none; }
+}
 
 /* ================= Team pings ================= */
 .ping-menu {

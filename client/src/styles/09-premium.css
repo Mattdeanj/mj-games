@@ -820,12 +820,24 @@ body[data-skin="ghost"][data-my-team="team-red"] .board-grid .team-red img { fil
 /* ---------- Phones ---------- */
 @media (max-width: 720px) {
   .pm-phase-banner { margin: 4px 8px 6px; width: auto; padding: 6px 10px 7px; }
+  /* The banner is a centred flex item, so its long goal line would size it past the
+     screen edges on small phones; cap it at the board's width and let the top row wrap. */
+  .pm-phase-banner { max-width: calc(100% - 16px); }
+  .pm-pb-top { flex-wrap: wrap; row-gap: 3px; }
   .pm-pb-hint { font-size: 11.5px; }
   .pm-end-highlights { grid-template-columns: 1fr; }
   .pm-end-hero h2 { font-size: 34px; }
   .pm-tip { right: 10px; left: 10px; width: auto; bottom: calc(150px + env(safe-area-inset-bottom)); }
   .pm-rule-grid, .pm-unit-grid { grid-template-columns: 1fr; }
   .pm-minimap { width: 96px; height: 96px; }
+}
+
+/* Small phones (320 px wide): the name and the phase steps share one row. */
+@media (max-width: 359px) {
+  .pm-phase-banner .pm-pb-top { gap: 6px; }
+  .pm-phase-banner .pm-pb-who { gap: 5px; font-size: 12px; letter-spacing: 0.02em; }
+  .pm-phase-banner .pm-pb-steps { gap: 3px; }
+  .pm-phase-banner .pm-pb-steps b { padding: 2px 6px; font-size: 10px; letter-spacing: 0.03em; }
 }
 
 /* ---------- Phones held sideways ---------- */
