@@ -23,7 +23,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   into the CPU turn shows "Gray (CPU Medium) fleet"; opening the Log during it hides it;
   a seat change under an open Rules sheet shows nothing; a win with or without a seat change
   hides it. Before/after screenshots checked. No page or console errors.
-- Also removed the stale remote branch `polish/2026-12-05-0529` (already shipped to main).
+- The stale remote branch `polish/2026-12-05-0529` (already shipped to main) is still on
+  origin: deleting it was refused in this session. The owner can delete it.
 
 ## 2026-12-05 14:30 UTC: dialogs take focus, trap Tab and close on Escape
 - Problem: none of the eight dialogs handled the keyboard or screen readers: opening one left
