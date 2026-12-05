@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-05 09:30 UTC: connection status you can actually see in a game
+- Problem: the banner stack is hidden on the game screen, so in an online game a dropped
+  connection, the reconnect, and "Opponent disconnected" showed nothing at all; the board just
+  froze. Outside a game, errors read "Connection failed: xhr poll error".
+- Change: new `client/src/app/06b-connection-status.js` + `client/src/styles/06c-connection-status.css`,
+  hooks in `07-session-and-lobby.js`. In a game the status floats as one dark panel laid
+  exactly over the phase banner (measured, re-placed on resize/scroll), on every layout:
+  "Connection lost · Reconnecting… (try N)" (socket.io `reconnect_attempt`), "You're offline"
+  (window `offline`, without waiting for the ping timeout), a green "Reconnected · Back in the
+  game." that fades after 2.6 s, and "Opponent disconnected" / "Opponent is back". On menu
+  screens: "Can't reach the game server · Retrying… Local games still work." Banners have
+  `role="status"`/`aria-live`. Pulse dot is off under reduced motion. Game toasts stay hidden
+  (separate backlog item). Server behaviour unchanged.
+- Verified (client-only mode: `npm ci` left node_modules without TypeScript/ts-node, so
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted a fake socket through
+  connect → disconnect → reconnect_attempt 3 + connect_error → player_left → connect → fade →
+  lobby-side connect_error → connect at 393x852, 393x660, 852x393 (isMobile) and 1440x1000,
+  with and without reduced motion: every message appears, the panel matches the phase banner's
+  box (e.g. 91-174 on phones) and never overlaps the board, it clears correctly. Before/after
+  screenshots compared (before: nothing visible). No page or console errors.
+
 ## 2026-12-05 08:30 UTC: fleet strength chart joins the dark theme
 - Change: the end-of-game "Fleet strength" / "Territories held" chart was a white card. It is
   now a dark instrument panel with a dotted grid and light mono labels

@@ -1,0 +1,154 @@
+/* ================================================================
+ * Connection status: calm, plain-language lines for an online game
+ * that loses its connection, retries, and comes back. In a game they
+ * sit exactly over the phase banner (never on the board); on the menu
+ * screens they keep their usual place in the banner stack.
+ * ================================================================ */
+
+const liveStatusStack = document.querySelector('.banner-stack');
+connectionBanner.setAttribute('role', 'status');
+connectionBanner.setAttribute('aria-live', 'polite');
+playerLeftBanner.setAttribute('role', 'status');
+playerLeftBanner.setAttribute('aria-live', 'polite');
+
+let connectionWasLost = false;
+let reconnectAttemptNumber = 0;
+let connectionOkTimer = null;
+let playerLeftOkTimer = null;
+
+/** Title in bold plus an optional quieter detail; text only, never HTML. */
+function fillStatusBanner(banner, message, detail) {
+  banner.replaceChildren();
+  if (!message) return;
+  const dot = document.createElement('span');
+  dot.className = 'banner-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const title = document.createElement('strong');
+  title.className = 'banner-title';
+  title.textContent = message;
+  banner.append(dot, title);
+  if (detail) {
+    const more = document.createElement('span');
+    more.className = 'banner-detail';
+    more.textContent = detail;
+    banner.append(more);
+  }
+}
+
+function showConnectionLostBanner() {
+  if (!navigator.onLine) {
+    setConnectionBanner("You're offline", { detail: 'The game rejoins when your connection is back.' });
+    return;
+  }
+  setConnectionBanner('Connection lost', {
+    detail: reconnectAttemptNumber > 1 ? `Reconnecting… (try ${reconnectAttemptNumber})` : 'Reconnecting…',
+  });
+}
+
+function flashConnectionOk(message, detail) {
+  window.clearTimeout(connectionOkTimer);
+  setConnectionBanner(message, { tone: 'ok', detail });
+  connectionOkTimer = window.setTimeout(() => {
+    if (connectionBanner.dataset.tone === 'ok') setConnectionBanner('');
+  }, 2600);
+}
+
+function noteSocketConnected() {
+  const recovered = connectionWasLost && Boolean(currentRoomId);
+  connectionWasLost = false;
+  reconnectAttemptNumber = 0;
+  if (recovered) {
+    flashConnectionOk('Reconnected', 'Back in the game.');
+  } else if (connectionBanner.dataset.tone !== 'ok') {
+    setConnectionBanner('');
+  }
+}
+
+function noteSocketLost() {
+  window.clearTimeout(connectionOkTimer);
+  connectionWasLost = true;
+  reconnectAttemptNumber = 0;
+  showConnectionLostBanner();
+}
+
+function noteReconnectAttempt(attempt) {
+  if (!currentRoomId || !connectionWasLost) return;
+  reconnectAttemptNumber = Number(attempt) || 0;
+  showConnectionLostBanner();
+}
+
+/** The socket couldn't reach the server (as opposed to the server turning us away). */
+function noteSocketUnreachable() {
+  if (currentRoomId) {
+    connectionWasLost = true;
+    showConnectionLostBanner();
+    return;
+  }
+  setConnectionBanner("Can't reach the game server", {
+    detail: navigator.onLine ? 'Retrying… Local games still work.' : "You're offline. Local games still work.",
+  });
+}
+
+/** room_ready: everyone's seat is connected again. */
+function notePlayerRejoined() {
+  const wasWaiting = playerLeftBanner.classList.contains('visible') && Boolean(currentGameState);
+  window.clearTimeout(playerLeftOkTimer);
+  if (!wasWaiting) {
+    setPlayerLeftBanner('');
+    return;
+  }
+  setPlayerLeftBanner('Opponent is back', 'Play on.');
+  playerLeftBanner.dataset.tone = 'ok';
+  playerLeftOkTimer = window.setTimeout(() => {
+    if (playerLeftBanner.dataset.tone === 'ok') {
+      playerLeftBanner.dataset.tone = '';
+      setPlayerLeftBanner('');
+    }
+  }, 2600);
+}
+
+window.addEventListener('offline', () => {
+  // Don't wait for the socket's ping timeout to notice.
+  if (currentRoomId && socket) {
+    connectionWasLost = true;
+    showConnectionLostBanner();
+  }
+});
+
+window.addEventListener('online', () => {
+  if (!currentRoomId || !connectionWasLost) return;
+  if (socket?.connected) {
+    noteSocketConnected(); // a short blip the socket rode out
+  } else {
+    showConnectionLostBanner();
+  }
+});
+
+/* ---------- Placement in a game ---------- */
+function placeLiveStatusStack() {
+  const inGame = document.body.dataset.screen === 'game';
+  const live = liveStatusStack.classList.contains('nw-live');
+  const phase = document.getElementById('pm-phase-banner');
+  const rect = inGame && live && phase && !phase.classList.contains('hidden') ? phase.getBoundingClientRect() : null;
+  const over = Boolean(rect && rect.height > 0 && rect.bottom > 0);
+  liveStatusStack.classList.toggle('over-phase', over);
+  liveStatusStack.style.top = over ? `${Math.round(rect.top)}px` : '';
+  liveStatusStack.style.left = over ? `${Math.round(rect.left)}px` : '';
+  liveStatusStack.style.width = over ? `${Math.round(rect.width)}px` : '';
+  liveStatusStack.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
+}
+
+function syncLiveStatusStack() {
+  if (!liveStatusStack) return;
+  const live = connectionBanner.classList.contains('visible') || playerLeftBanner.classList.contains('visible');
+  liveStatusStack.classList.toggle('nw-live', live);
+  placeLiveStatusStack();
+  if (live) {
+    // The phase banner may still be settling from its entrance animation.
+    window.setTimeout(placeLiveStatusStack, 650);
+  }
+}
+
+window.addEventListener('resize', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack());
+window.addEventListener('scroll', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack(), { passive: true, capture: true });
+new MutationObserver(() => syncLiveStatusStack()).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });

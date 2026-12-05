@@ -99,14 +99,22 @@ function showToast(message) {
   }, 3000);
 }
 
-function setConnectionBanner(message) {
-  connectionBanner.textContent = message || '';
+/**
+ * Connection status line. `tone` is 'warning' (lost / retrying), 'ok' (back online,
+ * fades by itself) or 'error'; `detail` is an optional second, calmer line.
+ */
+function setConnectionBanner(message, { tone = 'warning', detail = '' } = {}) {
+  fillStatusBanner(connectionBanner, message, detail);
   connectionBanner.classList.toggle('visible', Boolean(message));
+  connectionBanner.dataset.tone = message ? tone : '';
+  syncLiveStatusStack();
 }
 
-function setPlayerLeftBanner(message) {
-  playerLeftBanner.textContent = message || '';
+function setPlayerLeftBanner(message, detail = '') {
+  fillStatusBanner(playerLeftBanner, message, detail);
+  playerLeftBanner.dataset.tone = '';
   playerLeftBanner.classList.toggle('visible', Boolean(message));
+  syncLiveStatusStack();
 }
 
 function getPlayerDisplayName(playerNumber) {
@@ -410,7 +418,7 @@ function ensureSocket() {
   });
 
   socket.on('connect', () => {
-    setConnectionBanner('');
+    noteSocketConnected();
 
     if (pendingJoinRoomId) {
       socket.emit('join_room', createJoinRoomPayload(pendingJoinRoomId));
@@ -423,28 +431,29 @@ function ensureSocket() {
 
   socket.on('disconnect', () => {
     if (currentRoomId) {
-      setConnectionBanner('Connection lost. Attempting to reconnect...');
+      noteSocketLost();
       pendingJoinRoomId = currentRoomId;
     }
   });
 
-  socket.on('connect_error', (error) => {
-    const message = error?.message === 'Unauthorized'
-      ? 'Unauthorized. Please log in again.'
-      : `Connection failed: ${error?.message || 'Unknown error'}`;
+  socket.io.on('reconnect_attempt', (attempt) => noteReconnectAttempt(attempt));
 
-    if (error?.message === 'Unauthorized') {
-      authToken = null;
-      authUsername = null;
-      clearPersistedAuth();
-      resetGameSessionState();
-      setGameMode(null);
-      setAccountPill();
-      setAuthError('Your session expired. Please log in again.');
-      showScreen('login');
+  socket.on('connect_error', (error) => {
+    if (error?.message !== 'Unauthorized') {
+      // Transport errors ("xhr poll error") mean nothing to a player: say what's happening.
+      noteSocketUnreachable();
+      return;
     }
 
-    setConnectionBanner(message);
+    // The login screen says why (setAuthError), so no banner on top of it.
+    authToken = null;
+    authUsername = null;
+    clearPersistedAuth();
+    resetGameSessionState();
+    setGameMode(null);
+    setAccountPill();
+    setAuthError('Your session expired. Please log in again.');
+    showScreen('login');
   });
 
   socket.on('team_ping', (payload) => handleIncomingTeamPing(payload));
@@ -469,7 +478,7 @@ function ensureSocket() {
     }
     currentPlayerNames = playerNames || currentPlayerNames;
     syncRoomLabels();
-    setPlayerLeftBanner('');
+    notePlayerRejoined();
     showToast('Room Ready.');
     showScreen('game');
     scrollGameViewToBoard();
@@ -513,7 +522,7 @@ function ensureSocket() {
   });
 
   socket.on('player_left', () => {
-    setPlayerLeftBanner('Opponent disconnected. Waiting for them to rejoin...');
+    setPlayerLeftBanner('Opponent disconnected', 'Waiting for them to rejoin.');
   });
 
   socket.on('room_closed', ({ roomId }) => {

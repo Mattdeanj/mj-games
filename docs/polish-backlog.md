@@ -10,8 +10,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 ## Open
 - [1] First-run experience: a new player lands in the lobby with no guidance. A short,
   skippable "how to play" walkthrough (move, attack, end phase, build) on the first game.
-- [1] Loading and connection states: what the player sees while an online room connects,
-  when the socket drops, and when it reconnects. Clear, calm messages; no frozen board.
+- [1] Loading and connection states (part 2): what the player sees while an online room is
+  first connecting from the lobby (create/join), and whether the board should dim or block
+  input while the socket is down. Part 1 (drop / retry / reconnect messages) is done.
+- [2] In-game toasts are invisible: `.banner-stack` is hidden on the game screen
+  (`02-game-layout.css`), so `showToast` messages during a game (server `game_error`s like a
+  rejected move, "Room Ready.") never show. Give them a small slot that doesn't cover the
+  board (the connection status now floats over the phase banner; see
+  `06b-connection-status.js`), and decide which toasts are worth showing in a game.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
@@ -42,6 +48,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-05: Online connection status is visible in a game: "Connection lost · Reconnecting…
+  (try N)", "You're offline", a green "Reconnected" that fades, "Opponent disconnected" /
+  "Opponent is back", laid over the phase banner (never the board). Raw transport errors like
+  "xhr poll error" are replaced with plain language.
 - 2026-12-05: Fleet strength chart on the end-of-game report restyled for the dark theme
   (dark instrument panel, dotted grid, mono axis labels, cased lines so Black stays visible).
 - 2026-12-05: "Now acting" callout keeps its phase line true (fades early when you end the
