@@ -1,7 +1,7 @@
 {
-  "name": "Naval Warfare: Strike Groups",
-  "short_name": "Naval Warfare",
-  "description": "Command a carrier strike group. Seize islands, build your fleet, and sink the enemy carriers.",
+  "name": "MJ Games",
+  "short_name": "MJ Games",
+  "description": "Turn-based games from MJ Games: Naval Warfare: Strike Groups, with Mud, Steel, and Glory on the way.",
   "start_url": "../../../",
   "scope": "../../../",
   "display": "standalone",

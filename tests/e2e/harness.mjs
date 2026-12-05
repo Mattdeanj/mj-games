@@ -84,7 +84,9 @@ export function startTestServer(port = Number(process.env.PORT || 3200)) {
       res.end(existsSync(client) ? readFileSync(client) : '');
       return;
     }
-    const file = path.join(ROOT, pathname);
+    let file = path.join(ROOT, pathname);
+    // Like the real server's static files: a folder serves its index.html.
+    if (file.startsWith(ROOT) && existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
     if (!file.startsWith(ROOT) || !existsSync(file) || statSync(file).isDirectory()) {
       res.writeHead(404);
       res.end('not found');

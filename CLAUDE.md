@@ -14,7 +14,10 @@ live site, so `main` must always work.
 - `server/gameEngine.ts` mirrors the client engine (`client/src/app/14-local-engine.js`):
   a rule change must land in both.
 - `rules/units.json`: unit stats. `client/src/styles/11-mechanical.css` is the current
-  theme (dark "hardware key" look) and loads last.
+  theme (dark "hardware key" look); `12-mj-games.css` (the MJ Games game switcher) loads after it.
+- The site is **MJ Games** and hosts a second game, Mud, Steel, and Glory, at
+  `client/games/mud-steel-glory/` (a standalone page, not part of the build). Plan and
+  decisions: `docs/mj-games.md`.
 
 ## Build and verify (all must pass before pushing)
 ```
