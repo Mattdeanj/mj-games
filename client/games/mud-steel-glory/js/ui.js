@@ -519,18 +519,40 @@
   // ---------- map ----------
   var map = {};
   function hueFor(k, kind) {
+    // dark topo sheet: trail states warm olive-bronze, obstacle states cool slate, small per-state variation
     var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 997;
-    var j = (h % 9) - 4;
-    return kind === "trail" ? "hsl(" + (36 + j) + ", " + (48 + j) + "%, " + (72 + (h % 5)) + "%)"
-                            : "hsl(" + (110 + j * 4) + ", " + (16 + (h % 6)) + "%, " + (70 + (h % 5)) + "%)";
+    var j = (h % 7) - 3;
+    return kind === "trail" ? "hsl(" + (38 + j * 2) + ", " + (22 + (h % 5)) + "%, " + (20 + (h % 4)) + "%)"
+                            : "hsl(" + (208 + j * 3) + ", " + (14 + (h % 4)) + "%, " + (15 + (h % 4)) + "%)";
+  }
+  // Contour lines: concentric wobbly rings around a few "summits", drawn once per map.
+  function contours(svg, clipId) {
+    var g = sv("g", { "clip-path": "url(#" + clipId + ")", class: "topo", "pointer-events": "none" });
+    var peaks = [[170, 250, 9], [300, 300, 8], [255, 180, 7], [380, 230, 6], [700, 330, 6], [800, 200, 5], [880, 120, 5], [560, 420, 4], [470, 150, 4], [120, 120, 6]];
+    peaks.forEach(function (pk, n) {
+      for (var r = 1; r <= pk[2]; r++) {
+        var rad = r * 16, pts = [];
+        for (var t = 0; t <= 48; t++) {
+          var ang = t / 48 * Math.PI * 2;
+          var wob = 1 + 0.16 * Math.sin(ang * 3 + n + r * 0.7) + 0.08 * Math.sin(ang * 5 + n * 2);
+          pts.push((pk[0] + Math.cos(ang) * rad * wob * 1.25).toFixed(1) + "," + (pk[1] + Math.sin(ang) * rad * wob * 0.8).toFixed(1));
+        }
+        g.append(sv("path", { d: "M" + pts.join("L") + "Z", class: r % 4 === 0 ? "topo-line idx" : "topo-line" }));
+      }
+    });
+    return g;
   }
   function buildMap() {
     var svg = $("#map");
     svg.textContent = "";
     svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h);
     if (ui.resetZoom) ui.resetZoom();
-    var fills = sv("g", { filter: "url(#wc-edge)" });
-    var wash = sv("rect", { x: 0, y: 0, width: M.w, height: M.h, filter: "url(#wc-wash)", "pointer-events": "none", opacity: "0.9", style: "mix-blend-mode:multiply" });
+    var fills = sv("g", {});
+    var defs = sv("defs", {}), clip = sv("clipPath", { id: "land-clip" }); defs.append(clip);
+    Object.keys(M.states).forEach(function (k) { clip.append(sv("path", { d: M.states[k].d })); });
+    var grid = sv("g", { class: "map-grid", "pointer-events": "none" });
+    for (var gx = 50; gx < M.w; gx += 50) grid.append(sv("line", { x1: gx, y1: 0, x2: gx, y2: M.h }));
+    for (var gy = 50; gy < M.h; gy += 50) grid.append(sv("line", { x1: 0, y1: gy, x2: M.w, y2: gy }));
     var hits = sv("g", {}), labels = sv("g", { "pointer-events": "none" }), marks = sv("g", {}), toks = sv("g", { "pointer-events": "none" });
     map.states = {};
     Object.keys(M.states).forEach(function (k) {
@@ -548,7 +570,7 @@
         t.textContent = k; labels.append(t);
       }
     });
-    svg.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, fill: "#e9dcc0" }), fills, wash, hits, labels, marks, toks);
+    svg.append(defs, sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), grid, fills, contours(svg, "land-clip"), hits, labels, marks, toks);
     map.marks = marks; map.toks = toks; map.strap = null;
   }
   function dust(st0) {
