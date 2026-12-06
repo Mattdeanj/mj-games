@@ -14,14 +14,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   coach card still sits over the board's top rows (`07a-scenarios.js` `fitTutorialCoach`); a
   brand-new player starts on the login screen, so the welcome card only appears after Play
   Locally or sign-in.
-- [2] Loading and connection states (part 3): whether the board should dim or block input
-  while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
-  2 (lobby join card) are done.
-- [3] Copy voice, what's left (toasts and the leave keys done 2026-12-06): computer players are
-  named "Gray (CPU Easy)" on the player cards (`00-core.js`, `02-game-settings.js`) but
-  "Computer (Easy)" in the lobby; the in-game log still says "Player 2 destroyer moved from
-  (3, 4)…" with raw coordinates and type ids (`14-local-engine.js` log lines; the log view may
-  already reword some). Check width at 320 px before lengthening the card names.
+- [3] Copy voice, last bit: the log's dice lines still read "Gray rolled a 0.93 for a hit." (the
+  engine's 0-1 roll shown raw; `formatLogEntries` in `07-session-and-lobby.js`). Maybe "Gray
+  rolled 93 (needed 50+): hit", but that needs the hit threshold, so check with the owner how
+  rolls should be shown. Player cards keep "Gray (CPU Easy)": "Computer" names wrap to two
+  lines at 320 px (measured 2026-12-06), so the lobby's "Computer" and the cards' "CPU" stay.
 - [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
   you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
   unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
@@ -54,6 +51,20 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Match log in plain words: every engine line is reworded for players. Fleet names
+  without the "(CPU Hard)" tag ("Gray's Destroyer", was "Gray (CPU Hard)'s Destroyer" or "Gray
+  (CPU Hard) destroyer"), unit names instead of type ids ("from a Northrop B-2 Spirit", was "from
+  stealth_bomber"), board squares as the board labels them ("moved from F11 to F10", was "5,10"
+  or "(5, 10)"), internal ids gone ("Escort rule: Black's Destroyer absorbed 2 damage", was
+  "destroyer p1-destroyer-0"), a counterattack keeps its "Counterattack:" label, a shot that
+  did nothing says "fired on …: no damage", pirates read "The Pirate Raider attacked …", and
+  mode banners are no longer shouted ("The Gauntlet: Round 4…"). Checked against 308 distinct
+  lines from CPU games in all nine modes (`formatLogEntries` in `07-session-and-lobby.js`).
+- 2026-12-06: Online game while the connection is down: the board dims (never covered), moves
+  are paused (a move made while the browser reports offline used to be accepted locally and
+  sent late), the status line says "Moves are paused", and a tap on the board gives the status
+  line a small shake (none with reduced motion) and a light buzz instead of doing nothing. All
+  back the moment the socket reconnects (`syncLinkDownBoard` in `06b-connection-status.js`).
 - 2026-12-06: Sound: the game had none. Short sounds made on the fly with Web Audio (no files):
   a launch per weapon family (gun, missile, torpedo, railgun, small-arms rattle, bomb whistle),
   an impact per shot (hit, heavy hit, splash, intercept), a sinking, moves, builds, phase

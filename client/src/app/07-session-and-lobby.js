@@ -161,81 +161,112 @@ function getPossessiveName(name) {
   return name.endsWith('s') ? `${name}'` : `${name}'s`;
 }
 
+/* ---------- The match log in plain words ----------
+ * The rules engine (here and on the server) writes terse lines such as
+ * "Player 2 destroyer moved from (3, 4) to (3, 6)." The log view rewords them for
+ * players: fleet names (without the "(CPU Easy)" tag, so "Gray's Destroyer", not
+ * "Gray (CPU Easy)'s destroyer"), unit names, and squares as the board labels them
+ * ("D5"). The raw lines stay in the game state; the log's View key reads their
+ * coordinates. */
+const LOG_PLAIN_UNIT_IDS = Object.keys(UNIT_LABELS)
+  .filter((id) => !['mine', 'pirate', 'tower', 'dock', 'iceberg', 'seal', 'admiral'].includes(id));
+const LOG_UNIT_TOKEN = [
+  ...Object.values(UNIT_LABELS).map((label) => label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')),
+  ...Object.keys(UNIT_LABELS),
+].sort((a, b) => b.length - a.length).join('|');
+const LOG_PLAYER_TOKEN = '([1-4]|pirate|engineer)';
+
+function getLogFleetName(player) {
+  if (player === 'pirate') return 'the pirates';
+  if (player === 'engineer') return 'the Engineer';
+  return String(getPlayerDisplayName(Number(player))).replace(/\s*\((?:CPU|Computer)\b[^)]*\)$/i, '');
+}
+
+function getLogUnitLabel(token) {
+  return UNIT_LABELS[token] || token;
+}
+
+/** "Gray's Destroyer"; a pirate raider is "the Pirate Raider". */
+function getLogUnitRef(player, token) {
+  const label = getLogUnitLabel(token);
+  if (player === 'pirate') return `the ${label}`;
+  return `${getPossessiveName(getLogFleetName(player))} ${label}`;
+}
+
+/** "a Destroyer", "an F/A-18 Super Hornet", "an MH-60R Seahawk". */
+function withLogArticle(label) {
+  return `${/^([AEIOU]|F[-/]|M[HQ]-)/.test(label) ? 'an' : 'a'} ${label}`;
+}
+
+function getLogSquare(row, col) {
+  return formatBoardCoordinateLabel(Number(row), Number(col));
+}
+
+function capitalizeLogLine(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Anything without its own wording: names, units and squares swapped in place. */
+function rewordLogLine(entry) {
+  return entry
+    // "THE GAUNTLET: Round 4…" -> "The Gauntlet: Round 4…"
+    .replace(/^([A-Z][A-Z' ]{3,}):/, (_match, title) => `${title.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase())}:`)
+    .replace(new RegExp(`\\bPlayer ${LOG_PLAYER_TOKEN} (marines)\\b`, 'g'), (_match, player, word) => `${getPossessiveName(getLogFleetName(player))} ${word}`)
+    .replace(new RegExp(`\\bPlayer ${LOG_PLAYER_TOKEN} (${LOG_UNIT_TOKEN})(?![\\w'])`, 'g'), (_match, player, unit) => getLogUnitRef(player, unit))
+    .replace(new RegExp(`\\bPlayer ${LOG_PLAYER_TOKEN}'s\\b`, 'g'), (_match, player) => getPossessiveName(getLogFleetName(player)))
+    .replace(new RegExp(`\\bPlayer ${LOG_PLAYER_TOKEN}\\b`, 'g'), (_match, player) => getLogFleetName(player))
+    // "destroyer p1-destroyer-0" (an internal unit id) -> "Black's Destroyer"
+    .replace(new RegExp(`\\b(${LOG_UNIT_TOKEN}) p([1-4])-[a-z_]+-\\d+\\b`, 'g'), (_match, unit, player) => getLogUnitRef(player, unit))
+    .replace(/\(\s*(\d+),\s*(\d+)\s*\)/g, (_match, row, col) => getLogSquare(row, col))
+    .replace(new RegExp(`\\b(from|onto|on|with|boarded|aboard|into|repaired) (${LOG_PLAIN_UNIT_IDS.join('|')})\\b`, 'g'), (_match, word, unit) => `${word} ${withLogArticle(getLogUnitLabel(unit))}`)
+    .replace(new RegExp(`\\b(the) (${LOG_PLAIN_UNIT_IDS.join('|')})\\b`, 'g'), (_match, word, unit) => `${word} ${getLogUnitLabel(unit)}`)
+    // "the incoming Gray's B-2" -> "Gray's incoming B-2"
+    .replace(/\bthe incoming (\S+'s?) /g, '$1 incoming ')
+    // A pirate raider's attack (the engine's present tense) reads like everyone else's.
+    .replace(/ attacks (.+) with (\d+) (?:dice|die)\.$/, (_match, target, dice) => ` attacked ${target} with ${dice} ${Number(dice) === 1 ? 'die' : 'dice'}.`);
+}
+
 function formatLogEntries(entries) {
   let attackContext = null;
+  const P = LOG_PLAYER_TOKEN;
+  const U = `(${LOG_UNIT_TOKEN})`;
+  const SQ = '\\((\\d+), ?(\\d+)\\)';
+  const patterns = [
+    [new RegExp(`^Player ${P} ${U} moved from ${SQ} to ${SQ}\\.$`), (m) =>
+      `${getLogUnitRef(m[1], m[2])} moved from ${getLogSquare(m[3], m[4])} to ${getLogSquare(m[5], m[6])}.`],
+    [new RegExp(`^Player ${P} attacks Player ${P} ${U} with (\\d+) (?:dice|dies|die)\\.$`), (m) => {
+      attackContext = { attacker: m[1], defender: m[2] };
+      const dice = Number(m[4]);
+      return `${getLogFleetName(m[1])} attacked ${getLogUnitRef(m[2], m[3])} with ${dice} ${dice === 1 ? 'die' : 'dice'}.`;
+    }],
+    [/^Attack roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/, (m) => (attackContext
+      ? `${getLogFleetName(attackContext.attacker)} rolled a ${m[3]}${m[2] === 'hit' ? ' for a hit.' : '.'}`
+      : null)],
+    [new RegExp(`^(Counterattack: )?Player ${P} ${U} (?:attacked|hit) Player ${P} ${U} for (\\d+) damage\\.$`), (m) => {
+      const damage = Number(m[6]);
+      const line = damage > 0
+        ? `${getLogUnitRef(m[2], m[3])} hit ${getLogUnitRef(m[4], m[5])} for ${damage} damage.`
+        : `${getLogUnitRef(m[2], m[3])} fired on ${getLogUnitRef(m[4], m[5])}: no damage.`;
+      return m[1] ? `Counterattack: ${line}` : line;
+    }],
+    [new RegExp(`^Player ${P} ${U} was destroyed( by counterattack| by tower)?\\.$`), (m) =>
+      `${capitalizeLogLine(getLogUnitRef(m[1], m[2]))} was destroyed${m[3] === ' by counterattack' ? ' in the counterattack' : m[3] === ' by tower' ? ' by a tower' : ''}.`],
+    [/^Counterattack roll: (hit|miss) \((0?\.\d+)\)\.$/, (m) => (attackContext
+      ? `${getLogFleetName(attackContext.defender)} rolled a ${m[2]} on counterattack${m[1] === 'hit' ? ' for a hit.' : '.'}`
+      : null)],
+    [new RegExp(`^Player ${P} built ${U} (?:at shipyard|on island) ${SQ}\\.$`), (m) =>
+      `${getLogFleetName(m[1])} built ${withLogArticle(getLogUnitLabel(m[2]))} at ${getLogSquare(m[3], m[4])}.`],
+  ];
 
   return entries.map((entry) => {
-    const moveMatch = entry.match(
-      /^Player (\d) (\w+) moved from \((\d+), (\d+)\) to \((\d+), (\d+)\)\.$/,
-    );
-    if (moveMatch) {
-      return `${getPlayerDisplayName(Number(moveMatch[1]))} moved ${UNIT_LABELS[moveMatch[2]] || moveMatch[2]} from ${moveMatch[3]},${moveMatch[4]} to ${moveMatch[5]},${moveMatch[6]}.`;
+    const text = String(entry ?? '');
+    for (const [pattern, format] of patterns) {
+      const match = text.match(pattern);
+      if (!match) continue;
+      const line = format(match);
+      if (line) return capitalizeLogLine(line);
     }
-
-    const attackStartMatch = entry.match(
-      /^Player (\d) attacks Player (\d) (\w+) with (\d+) (?:dice|dies|die)\.$/,
-    );
-    if (attackStartMatch) {
-      attackContext = {
-        attacker: Number(attackStartMatch[1]),
-        defender: Number(attackStartMatch[2]),
-        defenderType: attackStartMatch[3],
-      };
-      return `${getPlayerDisplayName(Number(attackStartMatch[1]))} attacked ${getPossessiveName(getPlayerDisplayName(Number(attackStartMatch[2])))} ${UNIT_LABELS[attackStartMatch[3]] || attackStartMatch[3]}.`;
-    }
-
-    const attackRollMatch = entry.match(/^Attack roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/);
-    if (attackRollMatch && attackContext) {
-      return `${getPlayerDisplayName(attackContext.attacker)} rolled a ${attackRollMatch[3]}${attackRollMatch[2] === 'hit' ? ' for a hit.' : '.'}`;
-    }
-
-    const damageMatch = entry.match(
-      /^Player (\d) (\w+) attacked Player (\d) (\w+) for (\d+) damage\.$/,
-    );
-    if (damageMatch) {
-      return `${getPossessiveName(getPlayerDisplayName(Number(damageMatch[1])))} ${UNIT_LABELS[damageMatch[2]] || damageMatch[2]} hit ${getPossessiveName(getPlayerDisplayName(Number(damageMatch[3])))} ${UNIT_LABELS[damageMatch[4]] || damageMatch[4]} for ${damageMatch[5]} damage.`;
-    }
-
-    const destroyMatch = entry.match(/^Player (\d) (\w+) was destroyed(?: by counterattack| by tower)?\.$/);
-    if (destroyMatch) {
-      return `${getPossessiveName(getPlayerDisplayName(Number(destroyMatch[1])))} ${UNIT_LABELS[destroyMatch[2]] || destroyMatch[2]} was destroyed.`;
-    }
-
-    const counterRollMatch = entry.match(/^Counterattack roll: (hit|miss) \((0?\.\d+)\)\.$/);
-    if (counterRollMatch && attackContext) {
-      return `${getPlayerDisplayName(attackContext.defender)} rolled a ${counterRollMatch[2]} on counterattack${counterRollMatch[1] === 'hit' ? ' for a hit.' : '.'}`;
-    }
-
-    const counterHitMatch = entry.match(
-      /^Counterattack: Player (\d) (\w+) hit Player (\d) (\w+) for (\d+) damage\.$/,
-    );
-    if (counterHitMatch) {
-      return `${getPossessiveName(getPlayerDisplayName(Number(counterHitMatch[1])))} ${UNIT_LABELS[counterHitMatch[2]] || counterHitMatch[2]} hit ${getPossessiveName(getPlayerDisplayName(Number(counterHitMatch[3])))} ${UNIT_LABELS[counterHitMatch[4]] || counterHitMatch[4]} for ${counterHitMatch[5]} damage.`;
-    }
-
-    const builtMatch = entry.match(/^Player (\d) built (\w+) at shipyard \((\d+), (\d+)\)\.$/);
-    if (builtMatch) {
-      return `${getPlayerDisplayName(Number(builtMatch[1]))} built ${UNIT_LABELS[builtMatch[2]] || builtMatch[2]} at shipyard ${builtMatch[3]},${builtMatch[4]}.`;
-    }
-
-    const torpedoLoadMatch = entry.match(/^Player (\d) loaded a torpedo onto (\w+) at shipyard \((\d+), (\d+)\)\.$/);
-    if (torpedoLoadMatch) {
-      return `${getPlayerDisplayName(Number(torpedoLoadMatch[1]))} loaded a torpedo onto ${UNIT_LABELS[torpedoLoadMatch[2]] || torpedoLoadMatch[2]} at shipyard ${torpedoLoadMatch[3]},${torpedoLoadMatch[4]}.`;
-    }
-
-    const tomahawkLoadMatch = entry.match(/^Player (\d) loaded a Tomahawk missile onto (\w+) at shipyard \((\d+), (\d+)\)\.$/);
-    if (tomahawkLoadMatch) {
-      return `${getPlayerDisplayName(Number(tomahawkLoadMatch[1]))} loaded a Tomahawk onto ${UNIT_LABELS[tomahawkLoadMatch[2]] || tomahawkLoadMatch[2]} at shipyard ${tomahawkLoadMatch[3]},${tomahawkLoadMatch[4]}.`;
-    }
-
-    const structureMatch = entry.match(/^Player (\d) built (\w+) on island \((\d+), (\d+)\)\.$/);
-    if (structureMatch) {
-      return `${getPlayerDisplayName(Number(structureMatch[1]))} built ${UNIT_LABELS[structureMatch[2]] || structureMatch[2]} on island ${structureMatch[3]},${structureMatch[4]}.`;
-    }
-
-    return entry.replace(/Player ([1-4])/g, (_match, player) =>
-      getPlayerDisplayName(Number(player)),
-    );
+    return capitalizeLogLine(rewordLogLine(text));
   });
 }
 

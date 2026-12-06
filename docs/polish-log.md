@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 22:40 UTC: the match log in plain words, a paused board while reconnecting
+- Problem (backlog: copy voice, connection states part 3; seen at 393x852 and 393x660, isMobile,
+  touch): (1) the match log mixed reworded lines with raw engine text: "Gray (CPU Hard)'s MH-60R
+  Seahawk", "Gray (CPU Hard) destroyer hit Black carrier with a Tomahawk", "from stealth_bomber",
+  "destroyer p1-destroyer-0", squares as "5,10" or "(5, 10)" while the board says "F11", and
+  "Player pirate pirate attacks …"; (2) in an online game that lost its connection the board
+  looked live, taps silently did nothing, and right after the browser went offline (before the
+  socket noticed) moves were still accepted.
+- Change: `07-session-and-lobby.js` `formatLogEntries` rewritten: a few whole-line patterns
+  (moves, attacks, damage, counterattacks, losses, builds) and a general rewording pass for the
+  rest (fleet names without the CPU tag, unit labels with "a/an", internal ids, board squares,
+  pirates, mode banners). `22c-premium-info.js` no longer turns "P1" into a fleet name in the
+  log (it is a square now). `06b-connection-status.js` `syncLinkDownBoard` /
+  `nudgeLinkDownBanner`, `canInteract` also waits while `connectionWasLost`, styles in
+  `06c-connection-status.css`. Player cards keep "Gray (CPU Easy)" ("Computer" wraps at 320 px).
+  Two new UI smoke checks (log wording; pause, tap, reconnect). Raw log lines in the game state
+  are unchanged, so the server and saved games are untouched. No rule changes.
+- Verified (client-only mode: no node_modules and no network for installs, so the typecheck and
+  server tests were skipped; nothing outside client/, tests/ and docs/ changed). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed.", 16 checks), full-game test at 393x852
+  and 393x660 (passed). 308 distinct log lines from CPU games in all nine modes reworded and read
+  through. Screenshots: the log sheet at 393x852; the paused board, its status line and the
+  reconnect at 393x852 and 393x660.
+
 ## 2026-12-06 20:40 UTC: sound, one switch for vibration, a grouped Settings sheet
 - Problem (backlog: sound, haptics, settings screen; seen at 393x852, 393x660, 852x393 and
   1280x800, isMobile, touch): the game had no sound at all; vibration fired from 14 places with no

@@ -251,7 +251,8 @@ function canInteract(state) {
       controlledPlayers.length > 0 &&
       controlledPlayers.includes(state.activePlayer) &&
       !state.winner &&
-      (isLocalMode() || (socket && socket.connected)),
+      // Online moves wait while the link is down (the browser can report offline before the socket notices).
+      (isLocalMode() || (socket && socket.connected && !connectionWasLost)),
   );
 }
 

@@ -338,6 +338,63 @@ await check('settings sheet: grouped, sound turns on and plays shots, vibration 
   assert(after === buzzed, 'vibrated with reduced motion on');
 }));
 
+await check('match log reads in plain words: fleet names, unit names, board squares', () => withPage({}, async (page) => {
+  await page.evaluate(() => window.__nw.start({ opponentType: 'cpu', cpuDifficulty: 'easy', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(400);
+  const raw = [
+    'Player 2 destroyer moved from (3, 4) to (3, 6).',
+    'Player 1 attacks Player 2 stealth_bomber with 1 die.',
+    'Player 1 plane attacked Player 2 carrier for 0 damage.',
+    'Counterattack: Player 2 carrier hit Player 1 plane for 1 damage.',
+    'Escort rule: destroyer p1-destroyer-0 absorbed 2 missile damage.',
+    'Player pirate pirate attacks Player 1 helicopter with 2 dice.',
+    'Player 2 fired a Tomahawk missile from destroyer at Player 1 carrier.',
+    'THE GAUNTLET: Round 4 enemy wave deployed.',
+  ];
+  const out = await page.evaluate((lines) => window.__nw.run(`formatLogEntries(${JSON.stringify(lines)})`), raw);
+  const want = [
+    "Gray's Destroyer moved from D5 to D7.",
+    "Black attacked Gray's Northrop B-2 Spirit with 1 die.",
+    "Black's F/A-18 Super Hornet fired on Gray's Ford-class Aircraft Carrier: no damage.",
+    "Counterattack: Gray's Ford-class Aircraft Carrier hit Black's F/A-18 Super Hornet for 1 damage.",
+    "Escort rule: Black's Destroyer absorbed 2 missile damage.",
+    "The Pirate Raider attacked Black's MH-60R Seahawk with 2 dice.",
+    "Gray fired a Tomahawk missile from a Destroyer at Black's Ford-class Aircraft Carrier.",
+    'The Gauntlet: Round 4 enemy wave deployed.',
+  ];
+  want.forEach((line, index) => assert(out[index] === line, `line ${index}: ${JSON.stringify(out[index])}`));
+}));
+
+await check('online game: the board pauses (dimmed, taps nudge the status line) while reconnecting', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [2, 'frigate', 0, 6]]);
+  // Pose as seat 1 of an online room with a live socket.
+  await page.evaluate(() => window.__nw.run(`gameMode = 'online'; currentRoomId = 'TEST01'; localPlayerNumber = 1;
+    socket = { connected: true, emit() {}, on() {}, io: { on() {} }, disconnect() {} }; renderGame(currentGameState)`));
+  assert(!(await page.evaluate(() => document.body.classList.contains('nw-link-down'))), 'paused before the link dropped');
+  await page.evaluate(() => window.__nw.run(`socket.connected = false; noteSocketLost()`));
+  await page.waitForTimeout(350);
+  const down = await page.evaluate(() => ({
+    paused: document.body.classList.contains('nw-link-down'),
+    filter: getComputedStyle(document.getElementById('board-grid')).filter,
+    banner: document.getElementById('connection-banner').textContent,
+  }));
+  assert(down.paused && down.filter !== 'none', `board not dimmed: ${JSON.stringify(down)}`);
+  assert(/Connection lost/.test(down.banner) && /Moves are paused/.test(down.banner), `banner: ${down.banner}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/link-down-393.png` });
+  await page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true });
+  await page.waitForTimeout(100);
+  const tapped = await page.evaluate(() => ({ selected: window.__nw.run('selectedUnitId'), nudged: document.getElementById('connection-banner').classList.contains('nw-nudge') }));
+  assert(!tapped.selected, 'a unit was selected while the link was down');
+  assert(tapped.nudged, 'tapping the paused board did not point at the status line');
+  await page.evaluate(() => window.__nw.run(`socket.connected = true; noteSocketConnected()`));
+  await page.waitForTimeout(350);
+  const up = await page.evaluate(() => ({ paused: document.body.classList.contains('nw-link-down'), banner: document.getElementById('connection-banner').textContent }));
+  assert(!up.paused && /Reconnected/.test(up.banner), `after reconnect: ${JSON.stringify(up)}`);
+  await page.locator(`[data-unit-id="${me}"]`).first().tap();
+  assert(await page.evaluate(() => Boolean(window.__nw.run('selectedUnitId'))), 'could not select a unit after reconnecting');
+  await page.evaluate(() => window.__nw.run(`gameMode = 'local'; currentRoomId = null; socket = null`));
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

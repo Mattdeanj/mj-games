@@ -271,3 +271,25 @@ body[data-screen="game"] .banner-stack.nw-live .banner[data-tone="ok"] .banner-d
     animation: none;
   }
 }
+
+/* ---------- Paused board while an online game reconnects (06b syncLinkDownBoard) ----------
+ * Dimmed and desaturated, never covered: the player can still read the position. */
+body.nw-link-down #board-grid {
+  filter: saturate(0.35) brightness(0.72);
+  transition: filter 0.25s ease;
+}
+
+#connection-banner.nw-nudge {
+  animation: nw-status-nudge 0.42s ease;
+}
+
+@keyframes nw-status-nudge {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.nw-link-down #board-grid { transition: none; }
+  #connection-banner.nw-nudge { animation: none; }
+}

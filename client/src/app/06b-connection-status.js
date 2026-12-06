@@ -40,14 +40,60 @@ function fillStatusBanner(banner, message, detail) {
 }
 
 function showConnectionLostBanner() {
+  // In a game the board is paused too (syncLinkDownBoard), so the line says so.
+  const paused = isOnlineGameOnScreen() ? ' Moves are paused.' : '';
   if (!navigator.onLine) {
-    setConnectionBanner("You're offline", { detail: 'The game rejoins when your connection is back.' });
-    return;
+    setConnectionBanner("You're offline", { detail: paused ? `Moves are paused until you're back.` : 'The game rejoins when your connection is back.' });
+  } else {
+    setConnectionBanner('Connection lost', {
+      detail: `${reconnectAttemptNumber > 1 ? `Reconnecting… (try ${reconnectAttemptNumber})` : 'Reconnecting…'}${paused}`,
+    });
   }
-  setConnectionBanner('Connection lost', {
-    detail: reconnectAttemptNumber > 1 ? `Reconnecting… (try ${reconnectAttemptNumber})` : 'Reconnecting…',
-  });
+  syncLinkDownBoard();
 }
+
+/* ---------- A paused board while an online game reconnects ----------
+ * Moves can't reach the server while the link is down, so the board dims (it is
+ * never covered) and taps on it point at the status line instead of silently
+ * doing nothing. Everything comes back as soon as the socket reconnects. */
+let linkDownBoardShown = false;
+
+function isOnlineGameOnScreen() {
+  return Boolean(currentRoomId && currentGameState && !isLocalMode() && document.body.dataset.screen === 'game');
+}
+
+function isOnlineLinkDown() {
+  return Boolean(connectionWasLost && isOnlineGameOnScreen());
+}
+
+function syncLinkDownBoard() {
+  const down = isOnlineLinkDown();
+  document.body.classList.toggle('nw-link-down', down);
+  boardGrid?.setAttribute('aria-disabled', down ? 'true' : 'false');
+  if (down === linkDownBoardShown) return;
+  linkDownBoardShown = down;
+  // Redraw so move squares, attack marks and the action keys reflect the pause (or come back).
+  if (currentGameState && typeof renderGame === 'function') renderGame(currentGameState);
+}
+
+/** A tap on the paused board: draw the eye to the status line (and say it again for screen readers). */
+function nudgeLinkDownBanner() {
+  if (!connectionBanner.classList.contains('visible')) showConnectionLostBanner();
+  connectionBanner.classList.remove('nw-nudge');
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    void connectionBanner.offsetWidth;
+    connectionBanner.classList.add('nw-nudge');
+  }
+  if (typeof buzz === 'function') buzz(20);
+}
+
+boardGrid?.addEventListener('click', (event) => {
+  if (!isOnlineLinkDown()) return;
+  event.stopPropagation();
+  event.preventDefault();
+  nudgeLinkDownBanner();
+}, true);
+connectionBanner.addEventListener('animationend', () => connectionBanner.classList.remove('nw-nudge'));
 
 function flashConnectionOk(message, detail) {
   window.clearTimeout(connectionOkTimer);
@@ -66,6 +112,7 @@ function noteSocketConnected() {
   } else if (connectionBanner.dataset.tone !== 'ok') {
     setConnectionBanner('');
   }
+  syncLinkDownBoard();
 }
 
 function noteSocketLost() {
@@ -221,4 +268,4 @@ function syncLiveStatusStack() {
 
 window.addEventListener('resize', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack());
 window.addEventListener('scroll', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack(), { passive: true, capture: true });
-new MutationObserver(() => syncLiveStatusStack()).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+new MutationObserver(() => { syncLiveStatusStack(); syncLinkDownBoard(); }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });

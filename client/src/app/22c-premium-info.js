@@ -14,8 +14,11 @@ function cleanDisplayText(text) {
 }
 
 const premiumBaseFormatLogEntries = formatLogEntries;
+// Leftover raw names only. Not the "P1" shorthand: in the log that is a board square.
 formatLogEntries = function premiumFormatLogEntries(entries) {
-  return premiumBaseFormatLogEntries(entries).map(cleanDisplayText);
+  return premiumBaseFormatLogEntries(entries).map((line) => String(line)
+    .replace(/\bPlayer ([1-4])\b/g, (_match, player) => getLogFleetName(player))
+    .replace(RAW_UNIT_ID_PATTERN, (match) => UNIT_LABELS[match] || match));
 };
 
 /* ---------- Game log ---------- */
