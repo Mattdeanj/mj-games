@@ -954,3 +954,47 @@ body.phone .trail:has(.advise-go) > .trail-head { order: 0; }
 body.phone .trail:has(.advise-go) > .stages, body.phone .trail:has(.advise-go) > ol, body.phone .trail:has(.advise-go) > .chips { order: 1; }
 body.phone .trail:has(.advise-go) .advise { display: contents; }
 body.phone .trail:has(.advise-go) .advise-go, body.phone .trail:has(.advise-go) > .key { order: 2; flex: 1 1 0; min-width: 0; margin: 8px 0; min-height: 44px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---------- Batch 12, chunks 70-72 ---------- */
+/* 70: the obstacle card uses the trail card's key row on phones (Set it up + Attempt side by side, advice under) */
+.obs-block .obs-go { margin-top: 8px; }
+body.phone .obs-block:has(.advise-go) { display: flex; flex-wrap: wrap; gap: 0 8px; }
+body.phone .obs-block:has(.advise-go) > *, body.phone .obs-block:has(.advise-go) .advise > * { flex: 1 1 100%; order: 3; }
+body.phone .obs-block:has(.advise-go) > .obs-line { order: 0; margin-bottom: 0; }
+body.phone .obs-block:has(.advise-go) .advise { display: contents; }
+body.phone .obs-block:has(.advise-go) .advise-go, body.phone .obs-block:has(.advise-go) > .key { order: 2; flex: 1 1 0; min-width: 0; margin: 8px 0; min-height: 44px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.phone .obs-block .obs-go { min-height: 44px; }
+/* 71: the hand-off says where you are and what's worth doing; it scrolls instead of overflowing short phones */
+.handoff { overflow-y: auto; place-items: safe center; }
+.handoff > div { max-width: 440px; width: 100%; }
+.handoff .ho-where { margin: 0 auto 16px; max-width: 420px; padding: 10px 14px; border-radius: 10px; text-align: left; background: rgba(244, 236, 219, 0.1); border: 1px solid rgba(243, 181, 74, 0.45); }
+.handoff .ho-where p { margin: 0; color: #f4eddd; }
+.handoff .ho-where .ho-at { font-family: var(--display); font-size: 1.15rem; letter-spacing: .03em; text-transform: uppercase; }
+.handoff .ho-where .ho-meta { font-size: .9rem; color: #e2d3b8; margin-top: 2px; }
+.handoff .ho-where .ho-next { margin-top: 6px; font-weight: 700; color: #f3b54a; }
+.handoff .ho-lamps { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 6px; }
+.handoff .ho-lamps i { width: 9px; height: 9px; border-radius: 50%; background: #f3b54a; box-shadow: 0 0 6px rgba(243, 181, 74, 0.7); }
+body:has(#handoff:not([hidden])) .toast { visibility: hidden; }
+@media (max-height: 740px) {
+  .handoff { padding: 16px; }
+  .handoff img, .handoff svg.rig-art { width: min(240px, 62vw); }
+  .handoff h2 { font-size: 1.8rem; margin: 6px 0 4px; }
+  .handoff p { margin-bottom: 12px; }
+  .handoff .recap, .handoff .ho-where { margin-bottom: 12px; }
+}
+/* 72: gear that helps this roll, one tap from the tray */
+.tray-gear { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tray-gear > small { flex: 0 0 auto; font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.tg-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 6px; border-radius: 999px; border: 2px solid #3f7a3a; background: #f6f1e4; color: #2c2116; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; box-shadow: 0 0 0 3px rgba(95, 170, 80, 0.25); }
+.tg-chip img { width: 28px; height: 28px; border-radius: 6px; background: #5a4130; }
+.tg-chip:active { transform: translateY(1px); }
+.tg-chip:focus-visible { outline: 3px solid #c2571c; outline-offset: 2px; }
+@media (max-height: 740px) { body.phone .tg-chip { min-height: 36px; } body.phone .tg-chip img { width: 24px; height: 24px; } }
+body.phone .tray-gear { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 3px 4px; margin: 0 -3px; }
+body.phone .tray-gear::-webkit-scrollbar { display: none; }
+body.phone .tg-chip { flex: 0 0 auto; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .tray-gear { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 3px 4px; margin: 0 -3px; }
+  .tray-gear::-webkit-scrollbar { display: none; }
+  .tg-chip { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
+  .tg-chip img { width: 24px; height: 24px; }
+}

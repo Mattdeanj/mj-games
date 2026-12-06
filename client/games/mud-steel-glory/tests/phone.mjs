@@ -168,6 +168,35 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p2.locator("#side .dash-more .key").scrollIntoViewIfNeeded(); await p2.click("#side .dash-more .key");
   await p2.waitForTimeout(300);
   check(await p2.locator("#side .dash").count() === 1, "Full dashboard opens the cluster mid-run");
+  // chunk 72: gear that helps the roll shows as one-tap chips under the roll keys
+  await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); me.gear = ["re-gear-kit", "v8-swap", "winch"]; m.refresh(); });
+  await p2.waitForTimeout(300);
+  const chips = await p2.locator("#side .tray .tray-gear .tg-chip").allTextContents();
+  check(chips.length === 1 && /Re-Gear Kit/.test(chips[0]), "mid-run the tray offers only the gear that helps this roll (" + chips.join(", ") + ")");
+  const tgb = await p2.locator("#side .tray .tray-gear .tg-chip").first().boundingBox(), kb = await p2.locator("#side .tray-keys").boundingBox();
+  check(tgb && kb && tgb.y >= kb.y + kb.height - 1 && tgb.y + tgb.height <= dock2.y, "the gear chip sits right under the roll keys, on screen");
+  await p2.click("#side .tray .tray-gear .tg-chip");
+  await p2.waitForTimeout(300);
+  check(await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); return me.gear.indexOf("re-gear-kit") < 0 && !!m.g.t.fx["re-gear-kit"]; }), "one tap plays it on this roll");
+  check(await p2.locator("#side .tray .tray-gear").count() === 0, "the chip row goes once nothing else helps");
+  await p2.evaluate(() => { const m = window.__msg; if (m.g.attempt) m.act({ type: "commit" }); });
+  await p2.waitForTimeout(900);
+  await p2.waitForTimeout(1500);
+  if (await p2.isVisible("#handoff")) { await p2.click("#handoff .key-amber"); await p2.waitForTimeout(600); }
+  // chunk 70: obstacle card keys side by side; no Repair key without damage
+  await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); me.doneHere = null; me.damage = 0; m.g.t.used = 0; m.g.t.obstacleFailed = false; m.act({ type: "move", to: "MS" }); document.querySelectorAll(".callout,.stamp,.ceremony").forEach((n) => n.remove()); });
+  await p2.waitForTimeout(900);
+  if (!(await p2.locator("#side.open").count())) await p2.click('.dock-tab[data-tab="here"]');
+  await p2.waitForSelector("#side .obs-block .advise-go, #side .obs-block .advise-none, #side .obs-block .odds", { timeout: 5000 });
+  await p2.waitForTimeout(350);
+  const ob = await p2.evaluate(() => { const b = (s) => { const n = document.querySelector(s); return n ? n.getBoundingClientRect().toJSON() : null; }; return { go: b("#side .obs-block .advise-go"), att: b("#side .obs-block .obs-go"), rep: !!document.querySelector("#side .here-repair"), mc: window.__msg.E.current(window.__msg.g).mustClear }; });
+  check(ob.mc && ob.att && ob.att.bottom < 600 && (!ob.go || Math.abs(ob.go.y - ob.att.y) < 4), "660 tall: obstacle card puts Set it up and Attempt side by side on screen");
+  check(!ob.rep, "no Repair key when there's no damage");
+  // chunk 71: the hand-off names where the next driver is and what to do
+  await p2.evaluate(() => { const m = window.__msg; m.act({ type: "endTurn" }); });
+  await p2.waitForTimeout(900);
+  const ho = await p2.evaluate(() => { const h = document.querySelector("#handoff"); return h && !h.hidden ? { at: (h.querySelector(".ho-at") || {}).textContent, next: (h.querySelector(".ho-next") || {}).textContent, fit: h.querySelector(".key-amber").getBoundingClientRect().bottom <= innerHeight || h.scrollHeight > h.clientHeight } : null; });
+  check(ho && /You're in Tennessee/.test(ho.at) && /^Next: /.test(ho.next || "") && ho.fit, "hand-off shows the incoming driver's state and Next (" + (ho ? ho.at + " / " + ho.next : "none") + ")");
   check(e2.length === 0, "660 tall: no page errors" + (e2.length ? ": " + e2.join(" | ") : ""));
   await c2.close();
 }

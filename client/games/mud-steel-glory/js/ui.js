@@ -536,11 +536,28 @@
       el("img", { src: rig(p.rig).art, alt: "" }),
       el("h2", { text: p.name + ", you're up" }),
       el("p", { text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
+      handoffWhere(p),
       recapEl(recapLines(p)),
       el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; refresh(); callout(p); coach(); } })
     ]));
     box.hidden = false;
     var b = box.querySelector("button"); if (b) b.focus();
+  }
+
+  // Chunk 71: the incoming driver sees where they are, what this turn holds and the "Next" suggestion.
+  function handoffWhere(p) {
+    if (!g.t || !p.at || !D.states[p.at]) return null;
+    var left = E.left(g), lamps = el("span", { class: "ho-lamps", "aria-hidden": "true" });
+    for (var i = 0; i < Math.min(left, 8); i++) lamps.append(el("i"));
+    var bits = [left + " action" + (left === 1 ? "" : "s") + " (" + p.tc + ")"];
+    if (p.gear.length) bits.push(p.gear.length + " gear card" + (p.gear.length === 1 ? "" : "s"));
+    if (p.damage) bits.push(p.damage + " damage");
+    var nm = nextMove(p), next = nm ? nm.text.replace(/^Next · /, "Next: ") : "";
+    return el("div", { class: "ho-where" }, [
+      el("p", { class: "ho-at", text: "You're in " + D.states[p.at].name + (p.mustClear ? " · obstacle" : "") }),
+      el("p", { class: "ho-meta" }, [lamps, document.createTextNode(bits.join(" · "))]),
+      next ? el("p", { class: "ho-next", text: next }) : null
+    ]);
   }
 
   // ---------- online (server owns the game) ----------
@@ -1203,7 +1220,9 @@
     var ld = $("#left-dash"); ld.textContent = "";
     if (wide) ld.append(dashCard(p));
     if (g.attempt) {
-      side.append(window.MSGTray.render(g, p, act));
+      var trayEl = window.MSGTray.render(g, p, act), tg = trayGear(ui.online ? g.players[ui.online.you] || p : p), tk = trayEl.querySelector(".tray-keys");
+      if (tg && tk) tk.after(tg);
+      side.append(trayEl);
       // phones: the tray's quick rig strip has the same switches, so the full cluster folds away mid-run
       if (!wide && isPhone() && !ui.fullDash) side.append(el("div", { class: "card dash-card dash-more" }, [
         el("button", { class: "key key-small", text: "Full dashboard ›", "aria-label": "Show the full dashboard (tire gauge, shifter, switches)", onclick: function () { ui.fullDash = true; renderSide(); } })
@@ -1286,7 +1305,7 @@
     else if (ui.wasRun) { ui.tab = null; ui.fullDash = false; } // the run is over: back to the map
     ui.wasRun = !!g.attempt;
     var tray = side.querySelector(".tray");
-    if (tray && g.attempt) { var keys = tray.querySelector(".tray-keys"); if (keys && keys.nextSibling) tray.insertBefore(quickRig(p), keys.nextSibling); else tray.append(quickRig(p)); }
+    if (tray && g.attempt) { var keys = tray.querySelector(".tray-gear") || tray.querySelector(".tray-keys"); if (keys && keys.nextSibling) tray.insertBefore(quickRig(p), keys.nextSibling); else tray.append(quickRig(p)); }
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
     side.classList.toggle("open", !!ui.tab);
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
@@ -1347,7 +1366,7 @@
         el("span", { text: " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)") })
       ]));
       if (r.steps.some(function (s) { return s.type === "locker"; })) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
-      var label = ui.online ? "Next: " + A.stepText(r.steps[0]) : isPhone() && kind === "trail" ? "Set it up · " + n : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")";
+      var label = ui.online ? "Next: " + A.stepText(r.steps[0]) : isPhone() ? "Set it up · " + n : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")";
       box.append(el("button", { class: "key key-small advise-go", text: label, "aria-label": ui.online ? null : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")", onclick: function () {
         if (cpuActive()) return;
         if (ui.online) { act(r.steps[0]); return; }
@@ -1370,16 +1389,19 @@
   function hereCard(p) {
     var kids = [el("h3", { text: D.states[p.at].name })];
     if (p.mustClear) {
-      var o = g.obstacles[p.at];
-      kids.push(el("p", { text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free)." }));
-      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) kids.push(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle"));
-      kids.push(el("button", { class: "key key-rust", disabled: g.t.obstacleFailed ? "" : null, text: g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", onclick: function () { act({ type: "attemptObstacle" }); } }));
+      // Chunk 70: one block like a trail's (obstacle line, then Set it up + Attempt side by side
+      // on phones via the Batch 12 CSS, the advice under them).
+      var o = g.obstacles[p.at], ob = el("div", { class: "obs-block" });
+      ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free)." }));
+      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle"));
+      ob.append(el("button", { class: "key key-rust obs-go", disabled: g.t.obstacleFailed ? "" : null, text: g.t.obstacleFailed ? "Try again next turn" : isPhone() ? "Attempt · free" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }));
+      kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
-    kids.push(el("div", { class: "row", style: "margin-top:10px" }, [
-      el("button", { class: "key", disabled: p.damage && E.left(g) > 0 ? null : "", text: "Repair (−4)", onclick: function () { act({ type: "repair" }); } }),
-      el("button", { class: "key key-amber here-end" + (endLabel() !== "End turn" ? " armed" : ""), text: endLabel(), onclick: endTurnTap })
-    ]));
+    // Repair only shows when there's damage to fix (it used to sit there disabled, a full-width row on phones)
+    var repair = p.damage ? el("button", { class: "key here-repair", disabled: E.left(g) > 0 ? null : "", text: "Repair (−4)", title: E.left(g) > 0 ? "Fix 4 damage for 1 action" : "No actions left to repair", onclick: function () { act({ type: "repair" }); } }) : null;
+    var end = isPhone() ? null : el("button", { class: "key key-amber here-end" + (endLabel() !== "End turn" ? " armed" : ""), text: endLabel(), onclick: endTurnTap });
+    if (repair || end) kids.push(el("div", { class: "row", style: "margin-top:10px" }, [repair, end]));
     return el("div", { class: "card here-card" }, kids);
   }
 
@@ -1403,6 +1425,23 @@
   }
   // Chunk 64: whether a card does something useful right now (it glows), and if not, when it
   // will. Display only: the engine still lets any card but the saves be played on your turn.
+  // Chunk 72: gear that helps the roll in progress, as one-tap chips under the roll keys (no Gear tab trip).
+  var ROLL_GEAR = { "spare-tire": 1, "zip-ties": 1, "roll-cage": 1, "skid-plates": 1, "spotter": 1 };
+  function trayGear(p) {
+    if (!g.attempt || p.id !== g.turn) return null;
+    var ids = p.gear.filter(function (id, i) {
+      var c = D.gear[id];
+      return p.gear.indexOf(id) === i && (c.when === "attempt" || ROLL_GEAR[id]) && gearStatus(p, id).ready;
+    });
+    if (!ids.length) return null;
+    return el("div", { class: "tray-gear", role: "group", "aria-label": "Gear that helps this roll" }, [el("small", { text: "Gear" })].concat(ids.map(function (id) {
+      var c = D.gear[id], why = gearStatus(p, id).why;
+      return el("button", { class: "tg-chip", type: "button", title: why, "aria-label": "Play " + c.name + ": " + c.text, "data-tip": c.name + ": " + c.text, onclick: function () {
+        if (cpuActive()) return;
+        act({ type: "play", card: id });
+      } }, [el("img", { src: c.art, alt: "" }), el("span", { text: c.name })]);
+    })));
+  }
   function gearMine(p) { return g.phase === "play" && p.id === g.turn && (!ui.online || myTurn()) && !cpuActive(); }
   function gearStatus(p, id) {
     var c = D.gear[id], a = g.attempt;
