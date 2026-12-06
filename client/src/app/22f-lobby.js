@@ -488,3 +488,9 @@ new MutationObserver(() => {
     window.requestAnimationFrame(revealChosenCards);
   }
 }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+
+// A signed-in player's lists were first drawn during boot, before this file's mode art
+// existed (see `readLateBinding`): draw them again so the saved-game cards get their art.
+if (document.body.dataset.screen === 'lobby' && authToken && activeGameList.querySelector('.open-room:not(:has(.pm-game-thumb))')) {
+  loadOpenRooms();
+}

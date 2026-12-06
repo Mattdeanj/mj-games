@@ -3,7 +3,9 @@
  * - opening moves focus into the dialog, so VoiceOver and keyboards start there;
  * - Tab / Shift+Tab stay inside the top dialog;
  * - Escape closes the top dialog the same way its Close key (or a backdrop tap) does;
- * - closing puts focus back on the key that opened it.
+ * - closing puts focus back on the key that opened it;
+ * - everything behind the top dialog is `inert`, so VoiceOver's swipe and taps can't
+ *   wander onto the board or the lobby (status lines and toasts stay live).
  * The dialogs keep their own open/close code; this watches their `visible` class. */
 const MODAL_FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const modalOpeners = new WeakMap();
@@ -50,7 +52,51 @@ function canReturnFocusTo(element) {
     && element.getClientRects().length > 0 && !element.closest('.modal-shell:not(.visible)');
 }
 
+/* Status lines and toasts announce themselves; they must keep working behind a dialog. */
+const MODAL_INERT_EXEMPT = '#toast-banner, #connection-banner, #player-left-banner, [role="status"], [role="alert"], [aria-live]';
+const modalInertElements = new Set();
+let modalInertTop = null;
+
+function releaseModalInert() {
+  modalInertElements.forEach((element) => {
+    element.inert = false;
+    delete element.dataset.modalInert;
+  });
+  modalInertElements.clear();
+}
+
+/** Marks `element` inert, or, when it holds a live status line, its other children. */
+function inertBehindModal(element) {
+  if (!(element instanceof HTMLElement) || element.inert) return;
+  if (['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK'].includes(element.tagName)) return;
+  if (element.matches(MODAL_INERT_EXEMPT)) return;
+  if (element.querySelector(MODAL_INERT_EXEMPT)) {
+    [...element.children].forEach(inertBehindModal);
+    return;
+  }
+  element.inert = true;
+  element.dataset.modalInert = '1';
+  modalInertElements.add(element);
+}
+
+function syncModalInert() {
+  const top = getTopModalShell();
+  if (top === modalInertTop) return;
+  modalInertTop = top;
+  releaseModalInert();
+  if (!top || !('inert' in HTMLElement.prototype)) return;
+  // Inert every sibling of the dialog and of each of its ancestors, up to <body>.
+  for (let node = top; node && node !== document.body; node = node.parentElement) {
+    const parent = node.parentElement;
+    if (!parent) break;
+    [...parent.children].forEach((sibling) => {
+      if (sibling !== node) inertBehindModal(sibling);
+    });
+  }
+}
+
 function handleModalShellChange(shell) {
+  syncModalInert();
   const open = isModalShellOpen(shell);
   const wasOpen = shell.dataset.modalOpen === '1';
   if (open === wasOpen) return;
@@ -92,6 +138,7 @@ function watchModalShell(shell) {
 }
 
 document.querySelectorAll('.modal-shell').forEach(watchModalShell);
+syncModalInert();
 new MutationObserver((records) => {
   records.forEach((record) => record.addedNodes.forEach((node) => {
     if (node instanceof HTMLElement && node.classList.contains('modal-shell')) watchModalShell(node);

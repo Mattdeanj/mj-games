@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 16:40 UTC: signed-in lobby boot fix, dialogs inert, board names for VoiceOver
+- Problem (backlog: accessibility part 2, lobby light-theme audit; seen at 393x852 and 393x660,
+  isMobile, touch): (1) auditing the signed-in lobby (with `/session`, `/rooms`, `/my-games`
+  stubbed) showed a real bug: a returning signed-in player with any saved game saw "Couldn't load
+  open rooms right now." and no Your Games panel on first load, because `restoreSession` draws
+  the lists during boot, before `MODE_INFO` (22c) exists; (2) with a dialog open, VoiceOver could
+  still swipe onto the lobby or board behind it; (3) the board's unit keys never said whose they
+  were or where, and empty squares you could move to weren't reachable by keyboard or named.
+- Change: `07-session-and-lobby.js` `readLateBinding` (mode name and card art fall back during
+  boot); `22f-lobby.js` redraws the lists once the art exists. `22i-modal-focus.js`: siblings of
+  the top dialog and of its ancestors become `inert` (toast, connection and status lines exempt),
+  released on close or when another dialog takes over. New `22l-board-a11y.js` (called from
+  `applyEngagementLayers`): board `role="group"` with a size label, unit key labels ("F2, Black
+  (yours): USS Laffey (Destroyer) · HP 2 of 2 · Ready · selected"), actionable empty squares get
+  `role="button"`, `tabindex=0`, "B2: move here" etc., and Enter/Space taps them;
+  `11-mechanical.css` inset focus ring. Lobby colour audit found no light leftovers. Two new UI
+  smoke checks (signed-in boot lists; inert + labels + Enter moves a ship); the boot check fails
+  on the old code. No rule changes.
+- Verified (client-only mode: `npm ci` failed without network, so the typecheck and server tests
+  were skipped; nothing outside client/, tests/ and docs/ changed). Ran: build, client syntax check,
+  UI smoke ("All UI checks passed.", 10 checks), full-game test at 393x852 and 393x660 (passed).
+  Screenshots: signed-in lobby before (error card, no Your Games) and after (Your Games with art,
+  open room listed), welcome card, game board and end report at both sizes (unchanged visually).
+
 ## 2026-12-06 14:40 UTC: full-game phone test, and what it turned up
 - Problem (backlog: full-game regression test, end-report hero, Reminders tile; seen at 393x852
   and 393x660, isMobile, touch, `?premium=1`): nothing checked a whole game the way a phone

@@ -686,6 +686,13 @@ html body .combat-preview .cp-actions .cp-saturate small { font-size: 0.64rem; }
   }
 }
 
+/* Squares you can act on are keys for keyboards and VoiceOver (22l-board-a11y.js).
+   Inset ring, so it isn't clipped by the neighbouring squares. */
+.board-grid .tile[role="button"]:focus-visible {
+  outline: 2px solid var(--cmd-green);
+  outline-offset: -2px;
+}
+
 /* Dialogs take focus when they open (22i-modal-focus.js); the card itself needs no ring,
    its keys show the usual green one once someone tabs. */
 .modal-focus-target:focus,

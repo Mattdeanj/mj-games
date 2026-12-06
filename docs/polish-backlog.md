@@ -17,8 +17,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Loading and connection states (part 3): whether the board should dim or block input
   while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
   2 (lobby join card) are done.
-- [3] Lobby leftovers from the old light theme: audit `#lobby-screen` for other white cards or
-  light chips (the open-room cards and Refresh key were fixed 2026-12-05).
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
@@ -28,9 +26,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Empty states and copy: every list has a friendly empty state (lobby rooms, your games,
   profile lists and the in-game log are done). Left: button labels and toasts use one
   consistent voice (audit `showToast` calls and key labels, e.g. "Return to Lobby" vs "Lobby").
-- [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
-  the board's unit tiles); the other screens behind an open dialog could be `inert` so
-  VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
+- [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
+  you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
+  unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
+- [2] First-run tip card over the board on phones: in the action phase at 393x852 the "Changed
+  your mind?" tip sits over the board's bottom rows until dismissed (seen in the full-game test's
+  step 4 screenshot); check against `22h-board-fit.js` and `placeTipBubble` in `22b-premium-turn.js`.
 - [2] Landscape phone layout (part 2; part 1 done 2026-12-06: coach card, turn callout,
   welcome card, unit guide tip): the board is sized up to 1.2x the screen height on purpose
   (`18-hud.js` `computeBoardMetrics`), so its bottom rows sit below the fold at 852x393 and
@@ -57,6 +58,19 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Signed-in lobby on first load: a returning signed-in player with any saved or online
+  game got "Couldn't load open rooms right now." and no Your Games panel, because the boot draws
+  the lobby before the later script files' `MODE_INFO` / mode art exist (a `ReferenceError` even
+  through `typeof`). `readLateBinding` in `07-session-and-lobby.js`, and `22f-lobby.js` redraws the
+  lists once the art exists. UI smoke checks the signed-in boot.
+- 2026-12-06: Lobby light-theme leftovers audit: scanned every visible element of the signed-out
+  and signed-in lobby (rooms, Your Games, Join card, all disclosures open) for light backgrounds
+  or dark text; only the intended amber keys and badges remain. Nothing to change.
+- 2026-12-06: Accessibility part 2: everything behind the top dialog is `inert` (status lines and
+  toasts stay live), released on close (`22i-modal-focus.js`). Board: unit keys say square, fleet,
+  "(yours)", ship name, HP, status and selected/in range; squares you can act on are keys ("D5:
+  move here", Enter/Space press them) with a green inset focus ring (`22l-board-a11y.js`). Icon
+  keys elsewhere already had names (audited on login, lobby and in game).
 - 2026-12-06: Full-game regression test: `tests/e2e/full-game.mjs` plays a phone game from the
   login screen to the end report and back (welcome card, lobby picks, a hand-played first turn
   with a move and a shipyard buy, tips and briefings, then the easy computer wins), no page

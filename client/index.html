@@ -11708,6 +11708,13 @@
         }
       }
 
+      /* Squares you can act on are keys for keyboards and VoiceOver (22l-board-a11y.js).
+         Inset ring, so it isn't clipped by the neighbouring squares. */
+      .board-grid .tile[role="button"]:focus-visible {
+        outline: 2px solid var(--cmd-green);
+        outline-offset: -2px;
+      }
+
       /* Dialogs take focus when they open (22i-modal-focus.js); the card itself needs no ring,
          its keys show the usual green one once someone tabs. */
       .modal-focus-target:focus,
@@ -17783,6 +17790,21 @@
         return new Date(time).toLocaleDateString();
       }
 
+      /**
+       * Reads something declared in a later script file (22*), or returns `fallback`.
+       * A signed-in player's lobby is first drawn during boot (`restoreSession` in
+       * 21-render-game-and-boot.js), before the later files' `const`s exist; touching one
+       * then throws (even `typeof`), which used to replace both lobby lists with an error.
+       */
+      function readLateBinding(read, fallback = null) {
+        try {
+          return read();
+        } catch (error) {
+          if (error instanceof ReferenceError) return fallback;
+          throw error;
+        }
+      }
+
       /** "Capture the Flag · Strait" for a saved game card. */
       function describeSavedGameKind(game) {
         const state = game.state || {};
@@ -17793,7 +17815,7 @@
         }
         const modeKey = game.objectiveMode || state.objectiveMode || game.settings?.objectiveMode || 'carrier_elimination';
         const mapKey = game.boardLayoutMode || state.setupSettings?.boardLayoutMode || game.settings?.boardLayoutMode || 'default';
-        const modeName = (typeof MODE_INFO !== 'undefined' && MODE_INFO[modeKey]?.name) || modeKey.replace(/_/g, ' ');
+        const modeName = readLateBinding(() => MODE_INFO[modeKey]?.name) || modeKey.replace(/_/g, ' ');
         let mapName;
         if (modeKey === 'harbor_town') {
           mapName = 'Harbor Town';
@@ -17962,11 +17984,12 @@
               kindLine.innerHTML = `<b></b><i aria-hidden="true">·</i><span></span>`;
               kindLine.querySelector('b').textContent = kind.mode;
               kindLine.querySelector('span').textContent = kind.map;
-              if (typeof getModeArt === 'function') {
+              const thumbArt = readLateBinding(() => getModeArt(kind.modeKey));
+              if (thumbArt) {
                 const thumb = document.createElement('span');
                 thumb.className = 'pm-game-thumb';
                 thumb.setAttribute('aria-hidden', 'true');
-                thumb.innerHTML = getModeArt(kind.modeKey);
+                thumb.innerHTML = thumbArt;
                 item.append(thumb);
               }
               meta.append(title, kindLine, subtitle);
@@ -25967,6 +25990,7 @@
         applyLastStand(state);
         applyDangerPreview(state);
         if (typeof applyThreatOverlay === 'function') applyThreatOverlay(state);
+        if (typeof applyBoardAccessibility === 'function') applyBoardAccessibility(state);
       }
       /*
        * World map, Risk rules on the client: placing continent-bonus Marines and
@@ -44350,6 +44374,12 @@
           window.requestAnimationFrame(revealChosenCards);
         }
       }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+
+      // A signed-in player's lists were first drawn during boot, before this file's mode art
+      // existed (see `readLateBinding`): draw them again so the saved-game cards get their art.
+      if (document.body.dataset.screen === 'lobby' && authToken && activeGameList.querySelector('.open-room:not(:has(.pm-game-thumb))')) {
+        loadOpenRooms();
+      }
       /* ================================================================
        * Busy-board mode: with lots of units on screen, idle animations
        * (ships bobbing, aircraft hovering) are switched off. Each one keeps
@@ -44554,7 +44584,9 @@
        * - opening moves focus into the dialog, so VoiceOver and keyboards start there;
        * - Tab / Shift+Tab stay inside the top dialog;
        * - Escape closes the top dialog the same way its Close key (or a backdrop tap) does;
-       * - closing puts focus back on the key that opened it.
+       * - closing puts focus back on the key that opened it;
+       * - everything behind the top dialog is `inert`, so VoiceOver's swipe and taps can't
+       *   wander onto the board or the lobby (status lines and toasts stay live).
        * The dialogs keep their own open/close code; this watches their `visible` class. */
       const MODAL_FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
       const modalOpeners = new WeakMap();
@@ -44601,7 +44633,51 @@
           && element.getClientRects().length > 0 && !element.closest('.modal-shell:not(.visible)');
       }
 
+      /* Status lines and toasts announce themselves; they must keep working behind a dialog. */
+      const MODAL_INERT_EXEMPT = '#toast-banner, #connection-banner, #player-left-banner, [role="status"], [role="alert"], [aria-live]';
+      const modalInertElements = new Set();
+      let modalInertTop = null;
+
+      function releaseModalInert() {
+        modalInertElements.forEach((element) => {
+          element.inert = false;
+          delete element.dataset.modalInert;
+        });
+        modalInertElements.clear();
+      }
+
+      /** Marks `element` inert, or, when it holds a live status line, its other children. */
+      function inertBehindModal(element) {
+        if (!(element instanceof HTMLElement) || element.inert) return;
+        if (['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK'].includes(element.tagName)) return;
+        if (element.matches(MODAL_INERT_EXEMPT)) return;
+        if (element.querySelector(MODAL_INERT_EXEMPT)) {
+          [...element.children].forEach(inertBehindModal);
+          return;
+        }
+        element.inert = true;
+        element.dataset.modalInert = '1';
+        modalInertElements.add(element);
+      }
+
+      function syncModalInert() {
+        const top = getTopModalShell();
+        if (top === modalInertTop) return;
+        modalInertTop = top;
+        releaseModalInert();
+        if (!top || !('inert' in HTMLElement.prototype)) return;
+        // Inert every sibling of the dialog and of each of its ancestors, up to <body>.
+        for (let node = top; node && node !== document.body; node = node.parentElement) {
+          const parent = node.parentElement;
+          if (!parent) break;
+          [...parent.children].forEach((sibling) => {
+            if (sibling !== node) inertBehindModal(sibling);
+          });
+        }
+      }
+
       function handleModalShellChange(shell) {
+        syncModalInert();
         const open = isModalShellOpen(shell);
         const wasOpen = shell.dataset.modalOpen === '1';
         if (open === wasOpen) return;
@@ -44643,6 +44719,7 @@
       }
 
       document.querySelectorAll('.modal-shell').forEach(watchModalShell);
+      syncModalInert();
       new MutationObserver((records) => {
         records.forEach((record) => record.addedNodes.forEach((node) => {
           if (node instanceof HTMLElement && node.classList.contains('modal-shell')) watchModalShell(node);
@@ -44935,6 +45012,74 @@
       });
 
       onPremiumRender(() => syncThreatOverlayButton());
+      /* ================================================================
+       * Board accessibility: names for what VoiceOver (or a keyboard) lands on.
+       * Runs after every board render (12d-engagement.js applyEngagementLayers).
+       * - Each unit key says where it is and whose: "C4, Red (yours): USS Kidd (Destroyer) · HP 2 of 2 · Ready".
+       *   Its hover tooltip (`title`) is unchanged; it never said the team.
+       * - An empty square you can act on (move, attack, place, capture) becomes a key you can
+       *   reach and press: "D5: move here". Enter or Space presses it, like a tap.
+       * Display only: the tap handlers are the board's own.
+       * ================================================================ */
+      boardGrid?.setAttribute('role', 'group');
+
+      function describeBoardTileAction(tile) {
+        if (tile.classList.contains('reinforce-target')) return 'place here';
+        if (tile.classList.contains('move-target')) return 'move here';
+        if (tile.dataset.capturableIsland === 'true') return 'capture this island';
+        if (tile.classList.contains('attack-target')) return 'target this square';
+        return '';
+      }
+
+      function labelBoardUnitKey(button, unit, coord, tileAction) {
+        // "yours" only when this device plays one fleet (not for pass and play).
+        const controlled = getControlledPlayerNumbers();
+        const mine = controlled.length === 1 ? controlled[0] === unit.owner : (controlled.length === 0 && isOwnUnit(unit));
+        const typeLabel = UNIT_LABELS[unit.type] || unit.type;
+        const name = unit.name ? `${NavalExtras.formatShipName(unit)} (${typeLabel})` : typeLabel;
+        const parts = [`${coord}, ${getTeamName(unit.owner)}${mine ? ' (yours)' : ''}: ${name}`];
+        if (shouldShowUnitHp(unit)) parts.push(`HP ${unit.hp} of ${unit.maxHp}`);
+        if (unit.carryingFlagOwner) parts.push(`carrying ${getTeamName(unit.carryingFlagOwner)} flag`);
+        if (mine) parts.push(getUnitStatusLabel(unit));
+        if (button.classList.contains('selected')) parts.push('selected');
+        if (button.classList.contains('attackable')) parts.push('in your range');
+        else if (tileAction && !mine) parts.push(tileAction);
+        button.setAttribute('aria-label', parts.join(' · '));
+      }
+
+      function applyBoardAccessibility(state) {
+        if (!boardGrid || !state?.grid) return;
+        const size = state.grid.length;
+        boardGrid.setAttribute('aria-label', `Board, ${size} by ${size} squares`);
+        const interactive = typeof canInteract === 'function' && canInteract(state);
+        const unitsById = new Map(state.units.map((unit) => [String(unit.id), unit]));
+        boardGrid.querySelectorAll('.tile').forEach((tile) => {
+          const coord = tile.querySelector('.tile-top strong')?.textContent?.trim() || '';
+          const action = interactive && tile.classList.contains('clickable') ? describeBoardTileAction(tile) : '';
+          const unitKeys = tile.querySelectorAll('button[data-unit-id]');
+          unitKeys.forEach((button) => {
+            const unit = unitsById.get(button.dataset.unitId);
+            if (unit) labelBoardUnitKey(button, unit, coord, action);
+          });
+          if (action && !unitKeys.length) {
+            tile.setAttribute('role', 'button');
+            tile.tabIndex = 0;
+            tile.setAttribute('aria-label', `${coord}: ${action}`);
+          } else if (tile.getAttribute('role') === 'button') {
+            tile.removeAttribute('role');
+            tile.removeAttribute('tabindex');
+            tile.removeAttribute('aria-label');
+          }
+        });
+      }
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const tile = event.target;
+        if (!(tile instanceof HTMLElement) || !tile.matches('.board-grid .tile[role="button"]')) return;
+        event.preventDefault();
+        tile.click();
+      });
     </script>
   </body>
 </html>

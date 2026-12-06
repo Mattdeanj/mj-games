@@ -12,11 +12,18 @@ const { server, url } = await startTestServer(Number(process.env.PORT || 3211));
 const browser = await launchBrowser();
 const failures = [];
 
-async function withPage({ width = 1440, height = 1000, touch = false } = {}, fn) {
+async function withPage({ width = 1440, height = 1000, touch = false, before = null, consoleErrors = false } = {}, fn) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  if (consoleErrors) {
+    page.on('console', (message) => {
+      // The test server has no socket.io client; that 404 is expected.
+      if (message.type() === 'error' && !/Failed to load resource.*404/.test(message.text())) errors.push(`console: ${message.text()}`);
+    });
+  }
+  if (before) await before(page, context);
   await page.goto(`${url}/?hook=1`);
   await page.waitForFunction(() => window.__nw);
   try {
@@ -186,6 +193,54 @@ await check('enemy reach overlay toggles from the board corner and survives a re
   await toggle.click();
   await page.waitForTimeout(150);
   assert(await page.locator('.board-grid .threat-tint').count() === 0, 'tint stayed after turning off');
+}));
+
+await check('signed-in boot: lobby lists open rooms and saved games (no error card)', () => withPage({
+  width: 393, height: 852, touch: true, consoleErrors: true,
+  before: async (page, context) => {
+    await context.addInitScript(() => localStorage.setItem('naval-warfare-auth', JSON.stringify({ token: 'test', username: 'ahab' })));
+    const now = new Date().toISOString();
+    await page.route('**/session', (route) => route.fulfill({ json: { username: 'ahab' } }));
+    await page.route('**/rooms', (route) => route.fulfill({ json: [{ id: 'harbor-1', player1_username: 'ishmael', created_at: now }] }));
+    await page.route('**/my-games', (route) => route.fulfill({ json: [{ id: 'my-game', updated_at: now, player1_username: 'ahab', player2_username: 'starbuck', status: 'active', objectiveMode: 'capture_flag' }] }));
+  },
+}, async (page) => {
+  await page.waitForFunction(() => document.body.dataset.screen === 'lobby');
+  await page.waitForTimeout(300);
+  const lists = await page.evaluate(() => ({
+    rooms: document.querySelectorAll('#open-room-list .open-room').length,
+    error: Boolean(document.querySelector('#open-room-list .lobby-load-error, #open-room-list [role="status"]')),
+    games: document.querySelectorAll('#active-game-list .open-room').length,
+    art: document.querySelectorAll('#active-game-list .pm-game-thumb svg').length,
+    kind: document.querySelector('#active-game-list .pm-game-kind b')?.textContent,
+  }));
+  assert(lists.rooms === 1 && !lists.error, `open rooms: ${JSON.stringify(lists)}`);
+  assert(lists.games === 1 && lists.art === 1, `saved games: ${JSON.stringify(lists)}`);
+  assert(lists.kind === 'Capture the Flag', `mode name: ${lists.kind}`);
+}));
+
+await check('dialogs make the screen behind inert; board squares are named keys', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const [mine] = await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 8]]);
+  await page.evaluate(() => window.__nw.run('openSettingsModal()'));
+  await page.waitForTimeout(150);
+  assert(await page.evaluate(() => document.getElementById('board-grid').closest('[inert]') !== null), 'board not inert behind the dialog');
+  assert(await page.evaluate(() => !document.getElementById('toast-banner').closest('[inert]')), 'toast line went inert');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  assert(await page.evaluate(() => document.querySelectorAll('[inert]').length === 0), 'inert left behind after closing');
+  await page.evaluate((id) => window.__nw.run(`handleUnitClick(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), mine);
+  await page.waitForTimeout(150);
+  const label = await page.locator(`.board-grid button[data-unit-id="${mine}"]`).first().getAttribute('aria-label');
+  assert(/^[A-Z]+\d+, \w+.*Destroyer.*HP 2 of 2.*selected/.test(label || ''), `unit label: ${label}`);
+  const square = page.locator('.board-grid .tile[role="button"]').first();
+  assert(/: move here$/.test(await square.getAttribute('aria-label') || ''), 'no "move here" square');
+  const before = await page.evaluate((id) => window.__nw.run(`JSON.stringify(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), mine);
+  await square.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1200);
+  const after = await page.evaluate((id) => window.__nw.run(`JSON.stringify(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), mine);
+  const [b, a] = [JSON.parse(before), JSON.parse(after)];
+  assert(b.row !== a.row || b.col !== a.col, 'Enter on a "move here" square did not move the ship');
 }));
 
 await browser.close();

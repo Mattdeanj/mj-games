@@ -627,6 +627,21 @@ function formatLobbyAgo(value) {
   return new Date(time).toLocaleDateString();
 }
 
+/**
+ * Reads something declared in a later script file (22*), or returns `fallback`.
+ * A signed-in player's lobby is first drawn during boot (`restoreSession` in
+ * 21-render-game-and-boot.js), before the later files' `const`s exist; touching one
+ * then throws (even `typeof`), which used to replace both lobby lists with an error.
+ */
+function readLateBinding(read, fallback = null) {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof ReferenceError) return fallback;
+    throw error;
+  }
+}
+
 /** "Capture the Flag · Strait" for a saved game card. */
 function describeSavedGameKind(game) {
   const state = game.state || {};
@@ -637,7 +652,7 @@ function describeSavedGameKind(game) {
   }
   const modeKey = game.objectiveMode || state.objectiveMode || game.settings?.objectiveMode || 'carrier_elimination';
   const mapKey = game.boardLayoutMode || state.setupSettings?.boardLayoutMode || game.settings?.boardLayoutMode || 'default';
-  const modeName = (typeof MODE_INFO !== 'undefined' && MODE_INFO[modeKey]?.name) || modeKey.replace(/_/g, ' ');
+  const modeName = readLateBinding(() => MODE_INFO[modeKey]?.name) || modeKey.replace(/_/g, ' ');
   let mapName;
   if (modeKey === 'harbor_town') {
     mapName = 'Harbor Town';
@@ -806,11 +821,12 @@ async function loadOpenRooms() {
         kindLine.innerHTML = `<b></b><i aria-hidden="true">·</i><span></span>`;
         kindLine.querySelector('b').textContent = kind.mode;
         kindLine.querySelector('span').textContent = kind.map;
-        if (typeof getModeArt === 'function') {
+        const thumbArt = readLateBinding(() => getModeArt(kind.modeKey));
+        if (thumbArt) {
           const thumb = document.createElement('span');
           thumb.className = 'pm-game-thumb';
           thumb.setAttribute('aria-hidden', 'true');
-          thumb.innerHTML = getModeArt(kind.modeKey);
+          thumb.innerHTML = thumbArt;
           item.append(thumb);
         }
         meta.append(title, kindLine, subtitle);

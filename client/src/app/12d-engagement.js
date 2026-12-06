@@ -403,4 +403,5 @@ function applyEngagementLayers(state) {
   applyLastStand(state);
   applyDangerPreview(state);
   if (typeof applyThreatOverlay === 'function') applyThreatOverlay(state);
+  if (typeof applyBoardAccessibility === 'function') applyBoardAccessibility(state);
 }
