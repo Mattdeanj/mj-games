@@ -12,6 +12,7 @@
   var SWITCHES = [{ id: "front", x: 612, label: "FRONT" }, { id: "rear", x: 700, label: "REAR" }, { id: "sway", x: 788, label: "SWAY" }];
   var TIRE_ANG = { L: -52, M: 0, H: 52 };
   var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  root.addEventListener && root.addEventListener("msg-motion", function () { reduced = !!root.MSG_REDUCED; });
 
   // ---------- sound ----------
   var ac = null;
@@ -63,7 +64,8 @@
     },
     tick: function () { var a = ctx(); if (!a) return; var t = a.currentTime; var o = a.createOscillator(); o.frequency.value = 1400; env(a, o, t, 0.08, 0.03); o.start(t); o.stop(t + 0.04); }
   };
-  function buzz(ms) { if (navigator.vibrate && !muted()) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
+  function noBuzz() { try { return localStorage.getItem("msg-nobuzz") === "1"; } catch (e) { return false; } }
+  function buzz(ms) { if (navigator.vibrate && !muted() && !noBuzz()) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
 
   // ---------- helpers ----------
   function s(tag, attrs, parent) {

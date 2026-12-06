@@ -85,6 +85,33 @@
   function load() { var l = readSaves(); return l.length ? l[0].g : null; }
   function clearSave() { if (!g) return; writeSaves(readSaves().filter(function (s) { return s.id !== g.saveId; })); }
   function muted() { try { return localStorage.getItem("msg-mute") === "1"; } catch (e) { return false; } }
+  // Settings (owner polish, 2026-12-06): stored per device.
+  function pref(k) { try { return localStorage.getItem("msg-" + k) === "1"; } catch (e) { return false; } }
+  function setPref(k, on) { try { localStorage.setItem("msg-" + k, on ? "1" : "0"); } catch (e) { /* ignore */ } applyPrefs(); }
+  var SHAPES = ["●", "■", "▲", "◆"]; // one per seat, shown with player colours when shape markers are on
+  function applyPrefs() {
+    var b = document.body.classList;
+    var rm = pref("calm") || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    reduced = rm; b.toggle("reduce-motion", pref("calm"));
+    window.MSG_REDUCED = rm; window.dispatchEvent(new Event("msg-motion"));
+    b.toggle("shapes", pref("shapes")); b.toggle("lefty", pref("lefty"));
+  }
+  function settingsSheet() {
+    function row(k, title, line, get, set) {
+      var on = get();
+      var sw = el("button", { class: "set-sw" + (on ? " on" : ""), role: "switch", "aria-checked": String(on), "aria-label": title, onclick: function () { set(!get()); var now = get(); sw.classList.toggle("on", now); sw.setAttribute("aria-checked", String(now)); if (g && !$("#screen-game").hidden) refresh(); } }, [el("i")]);
+      return el("div", { class: "set-row" }, [el("div", {}, [el("b", { text: title }), el("small", { text: line })]), sw]);
+    }
+    openSheet("Settings", "Saved on this device.", [
+      el("h3", { class: "set-h", text: "Sound and feel" }),
+      row("sound", "Sound", "Engine, shifter clunks, dice and chimes.", function () { return !muted(); }, function (v) { try { localStorage.setItem("msg-mute", v ? "0" : "1"); } catch (e) { /* ignore */ } }),
+      row("haptics", "Haptics", "Little buzzes on switches and stuck rolls (phones that support it).", function () { return !pref("nobuzz"); }, function (v) { setPref("nobuzz", !v); }),
+      row("calm", "Reduce motion", "Skips tumbling dice, gliding rigs and the camera sweep. Your device setting also counts.", function () { return pref("calm"); }, function (v) { setPref("calm", v); }),
+      el("h3", { class: "set-h", text: "Seeing and reaching" }),
+      row("shapes", "Shape markers", "Adds ● ■ ▲ ◆ to each driver so colours aren't the only cue.", function () { return pref("shapes"); }, function (v) { setPref("shapes", v); }),
+      row("lefty", "Left-handed dock", "Puts End turn on the left of the bottom bar on phones.", function () { return pref("lefty"); }, function (v) { setPref("lefty", v); })
+    ]);
+  }
   function hasSaves() { return readSaves().length > 0; }
   function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
   function gameCode(x) { return "MSG1." + btoa(unescape(encodeURIComponent(JSON.stringify(x)))); }
@@ -151,6 +178,7 @@
     $("#btn-new").addEventListener("click", function () { openSetup(); });
     $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
+    $("#btn-settings").addEventListener("click", settingsSheet);
     $("#btn-online").addEventListener("click", onlineMenu);
     initTips();
     $("#btn-code").addEventListener("click", importSheet);
@@ -747,6 +775,10 @@
           if (window.MSGRigs) mini.innerHTML = window.MSGRigs.svg(p.rig, { bare: true }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
           art.append(mini);
           t.append(art);
+          var sh = sv("g", { class: "tok-shape" });
+          sh.append(sv("circle", { cx: 24, cy: -15, r: 7.5, fill: p.color, stroke: "#fff8ea", "stroke-width": 1.5 }));
+          var tx = sv("text", { x: 24, y: -14.5 }); tx.textContent = SHAPES[p.id % 4]; sh.append(tx);
+          t.append(sh);
           t = t.parentNode;
           toks.append(t); map.tokNodes[p.id] = t;
           t.style.transform = "translate(" + x + "px," + y + "px)";
@@ -908,7 +940,7 @@
   function renderScores() {
     var box = $("#scores"); box.textContent = "";
     g.players.forEach(function (p) {
-      var sc = el("button", { class: "score" + (g.phase === "play" && p.id === g.turn ? " on" : ""), title: p.name + ": " + p.score + " of " + g.targetScore + " points", onclick: function () { shelf(p); } }, [el("i", { style: "background:" + p.color }), p.name + " " + p.score]);
+      var sc = el("button", { class: "score" + (g.phase === "play" && p.id === g.turn ? " on" : ""), title: p.name + ": " + p.score + " of " + g.targetScore + " points", onclick: function () { shelf(p); } }, [el("i", { style: "background:" + p.color }), el("span", { class: "shape", "aria-hidden": "true", text: SHAPES[p.id % 4] }), p.name + " " + p.score]);
       var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, p.score / g.targetScore * 100) + "%"; bar.style.background = p.color; sc.append(bar);
       box.append(sc);
     });
@@ -1407,6 +1439,7 @@
   }
 
   function initGame() {
+    applyPrefs();
     initZoom();
     $("#scrim").addEventListener("click", closeSheet);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
@@ -1414,7 +1447,7 @@
       openSheet("Menu", "", [
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
-        el("button", { class: "key", text: (muted() ? "Sound: off" : "Sound: on"), onclick: function () { try { localStorage.setItem("msg-mute", localStorage.getItem("msg-mute") === "1" ? "0" : "1"); } catch (e) { /* ignore */ } closeSheet(); } }),
+        el("button", { class: "key", text: "Settings", onclick: function () { closeSheet(); settingsSheet(); } }),
         el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !hasSaves(); show("home"); } }),
         ui.online ? null : el("button", { class: "key", text: "Game code (play on another device)", onclick: exportSheet }),
         ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })

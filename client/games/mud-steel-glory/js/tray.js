@@ -5,6 +5,7 @@
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
   var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  root.addEventListener && root.addEventListener("msg-motion", function () { reduced = !!root.MSG_REDUCED; });
   var seen = {};          // "attemptKey:id:value" already animated
   var held = {};          // die id -> true
   var heldKey = "";

@@ -765,3 +765,20 @@ body.deskfill .rs-rig { bottom: 5px; width: 52px; height: 25px; }
   body.deskfill .run.has-scene .run-stage small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.deskfill .tray-help { display: none; } /* the Reroll key says the same when it's off */
 }
+
+/* ---------- Settings (sheet, reduce motion, shape markers, left-handed dock) ---------- */
+.set-h { margin: 6px 0 0; font: 800 .78rem var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--mud); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border-radius: 12px; background: #fff8ea; border: 1px solid var(--edge-hi, #cdbb98); }
+.set-row b { display: block; font-size: 1rem; }
+.set-row small { display: block; color: var(--ink-soft, #5a4a3a); font-size: .84rem; line-height: 1.35; margin-top: 2px; }
+.set-sw { flex: none; position: relative; width: 58px; height: 32px; border-radius: 16px; border: 2px solid #2c1d10; background: linear-gradient(180deg, #4a3a2c, #2e241b); box-shadow: inset 0 2px 4px rgba(0,0,0,.5); cursor: pointer; padding: 0; }
+.set-sw i { position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4eddd, #b9a98c); box-shadow: 0 2px 3px rgba(0,0,0,.5); transition: left .18s var(--ease); }
+.set-sw.on { background: linear-gradient(180deg, #e98d3d, #b85f1c); }
+.set-sw.on i { left: 28px; }
+.set-sw:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+.score .shape, .tok-shape { display: none; }
+body.shapes .score .shape { display: inline; margin-right: 4px; font-size: .8em; }
+body.shapes .tok-shape { display: inline; }
+.tok-shape text { font-size: 9px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+body.lefty .dock { flex-direction: row-reverse; }
