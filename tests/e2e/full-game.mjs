@@ -138,6 +138,8 @@ await step('End Phase opens the build phase with the shipyard menu', async () =>
   await page.locator('#end-turn-button').tap();
   await page.waitForFunction(() => window.__nw.state.phase === 'build', null, { timeout: 8000 });
   await page.waitForSelector('#build-units-panel:not(.hidden)', { timeout: 5000 });
+  // The menu fades in (160 ms); wait it out so the screenshot shows the keys as they settle.
+  await page.waitForFunction(() => !document.getElementById('build-panel-body')?.getAnimations().length, null, { timeout: 2000 });
   assert(await page.locator('#build-unit-list button:not([disabled])').count() > 0, 'nothing affordable in the shipyard');
 });
 
@@ -147,6 +149,9 @@ await step('shipyard: buying a unit spends money and adds it to the fleet', asyn
   await page.waitForFunction((bank) => window.__nw.state.players[1].bank < bank, before.bank, { timeout: 5000 });
   const after = await gameInfo();
   assert(after.mine > before.mine, `fleet ${before.mine} -> ${after.mine}`);
+  // The menu stays put while you shop (its fade-in is for opening it, not every purchase).
+  const replayed = await page.evaluate(() => document.getElementById('build-panel-body')?.getAnimations().length || 0);
+  assert(!replayed, 'the shipyard menu faded in again after a purchase');
 });
 
 await step('End Turn passes play to the computer and back', async () => {

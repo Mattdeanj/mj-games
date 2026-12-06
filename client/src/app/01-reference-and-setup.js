@@ -89,8 +89,9 @@ function syncExitControls() {
   const toLobby = exitScreen === 'lobby';
   returnLobbyButton.textContent = toLobby ? 'Lobby' : 'Main menu';
   returnLobbyButton.setAttribute('aria-label', toLobby ? 'Leave game for the lobby' : 'Leave game for the main menu');
-  settingsReturnLobbyButton.textContent = toLobby ? 'Return to Lobby' : 'Main menu';
-  winnerReturnButton.textContent = toLobby ? 'Back to Lobby' : 'Main menu';
+  // One label everywhere you can leave a game: the More row, Settings, the win box and the report.
+  settingsReturnLobbyButton.textContent = toLobby ? 'Lobby' : 'Main menu';
+  winnerReturnButton.textContent = toLobby ? 'Lobby' : 'Main menu';
   settingsLogoutButton.style.display = authToken ? 'block' : 'none';
 }
 

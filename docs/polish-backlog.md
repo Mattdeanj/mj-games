@@ -20,18 +20,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
-- [3] Shipyard keys on entering the build phase on phones read dimmed for a moment even when
-  affordable (seen in the full-game test's screenshots); check whether it is the entry
-  animation or a stale "can't afford" state (`17-selection-and-input.js` build list).
-- [2] Empty states and copy: every list has a friendly empty state (lobby rooms, your games,
-  profile lists and the in-game log are done). Left: button labels and toasts use one
-  consistent voice (audit `showToast` calls and key labels, e.g. "Return to Lobby" vs "Lobby").
+- [3] Copy voice, what's left (toasts and the leave keys done 2026-12-06): computer players are
+  named "Gray (CPU Easy)" on the player cards (`00-core.js`, `02-game-settings.js`) but
+  "Computer (Easy)" in the lobby; the in-game log still says "Player 2 destroyer moved from
+  (3, 4)…" with raw coordinates and type ids (`14-local-engine.js` log lines; the log view may
+  already reword some). Check width at 320 px before lengthening the card names.
 - [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
   you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
   unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
-- [2] First-run tip card over the board on phones: in the action phase at 393x852 the "Changed
-  your mind?" tip sits over the board's bottom rows until dismissed (seen in the full-game test's
-  step 4 screenshot); check against `22h-board-fit.js` and `placeTipBubble` in `22b-premium-turn.js`.
 - [2] Landscape phone layout (part 2; part 1 done 2026-12-06: coach card, turn callout,
   welcome card, unit guide tip): the board is sized up to 1.2x the screen height on purpose
   (`18-hud.js` `computeBoardMetrics`), so its bottom rows sit below the fold at 852x393 and
@@ -58,6 +54,27 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: First-run tips never sit on the board on phones held upright: the tip takes the
+  slot under the board (over the unit guide) when that clears the board, otherwise the top
+  (over the score and phase cards; always there while the shipyard menu is up), and a tighter
+  version if neither clears it. It re-places itself as the board settles or the page scrolls
+  (`placeTipBubble` in `22b-premium-turn.js`). Before, "Changed your mind?" hid the bottom third
+  of the board at 393x852 and about half of it at 393x660.
+- 2026-12-06: Battle dock key row: with a unit selected after a move (Undo, Deselect, Attack,
+  End Phase, More, Next) the six keys shared one row on a 393 px phone, cut to "DESELEC" and
+  "END PHAS", 34 px tall. Five or more keys now take two rows (context keys on top), 40 px tall,
+  whole labels (`syncBattleDockKeyRows` in `18d-battle-dock.js`, `06-phone.css`); the console
+  under the board gives up the room.
+- 2026-12-06: Shipyard keys "dimmed for a moment" on entering the build phase: not a stale
+  can't-afford state, it is the menu's 160 ms fade-in (already off with reduced motion). The
+  full-game test now waits it out before its screenshot and checks a purchase doesn't replay it.
+- 2026-12-06: One voice for toasts and leave keys: the rules engine's developer wording ("Attack
+  payload is invalid.", "Shipyard not found for your player.", "Destination is not a valid
+  move.", "Mine placement ship is invalid." and 16 more) is reworded for players in one place
+  (`toPlayerVoice` in `07-session-and-lobby.js`, so server refusals get it too); "The CPU hit an
+  error… Press End Phase" reads "The computer got stuck ending its turn. Tap End Phase to carry
+  on."; "Room Ready." is "Room ready."; the leave key says "Lobby" (or "Main menu") everywhere,
+  instead of "Lobby" / "Return to Lobby" / "Back to Lobby".
 - 2026-12-06: Signed-in lobby on first load: a returning signed-in player with any saved or online
   game got "Couldn't load open rooms right now." and no Your Games panel, because the boot draws
   the lobby before the later script files' `MODE_INFO` / mode art exist (a `ReferenceError` even

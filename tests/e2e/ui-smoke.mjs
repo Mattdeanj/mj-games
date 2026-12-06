@@ -12,7 +12,7 @@ const { server, url } = await startTestServer(Number(process.env.PORT || 3211));
 const browser = await launchBrowser();
 const failures = [];
 
-async function withPage({ width = 1440, height = 1000, touch = false, before = null, consoleErrors = false } = {}, fn) {
+async function withPage({ width = 1440, height = 1000, touch = false, before = null, consoleErrors = false, query = '' } = {}, fn) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
   const page = await context.newPage();
   const errors = [];
@@ -24,7 +24,7 @@ async function withPage({ width = 1440, height = 1000, touch = false, before = n
     });
   }
   if (before) await before(page, context);
-  await page.goto(`${url}/?hook=1`);
+  await page.goto(`${url}/?hook=1${query}`);
   await page.waitForFunction(() => window.__nw);
   try {
     await fn(page, context);
@@ -241,6 +241,65 @@ await check('dialogs make the screen behind inert; board squares are named keys'
   const after = await page.evaluate((id) => window.__nw.run(`JSON.stringify(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), mine);
   const [b, a] = [JSON.parse(before), JSON.parse(after)];
   assert(b.row !== a.row || b.col !== a.col, 'Enter on a "move here" square did not move the ship');
+}));
+
+await check('phone portrait: a first-run tip never sits on the board', () => withPage({ width: 393, height: 660, touch: true, query: '&premium=1' }, async (page) => {
+  await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 8]]);
+  for (const id of ['undo', 'build']) {
+    if (id === 'build') {
+      // Build phase: the shipyard menu is up, so the tip has to go above the board.
+      await page.evaluate(() => window.__nw.run(`(() => { currentGameState.phase = 'build'; renderGame(currentGameState); })()`));
+      await page.waitForSelector('#build-units-panel:not(.hidden)');
+    }
+    const placed = await page.evaluate((tipId) => window.__nw.run(`(() => {
+      premiumPrefs.tips = true;
+      delete premiumProfile.tipsSeen[${JSON.stringify(tipId)}];
+      tipQueue.length = 0;
+      activeTipId = null;
+      showNextTip();
+      queueTip(${JSON.stringify(tipId)});
+      return Boolean(document.querySelector('.pm-tip:not(.hidden)'));
+    })()`), id);
+    assert(placed, `tip "${id}" did not show`);
+    await page.waitForTimeout(600);
+    const overlap = await page.evaluate(() => {
+      const tip = document.querySelector('.pm-tip').getBoundingClientRect();
+      const board = document.getElementById('board-grid').getBoundingClientRect();
+      return Math.max(0, Math.min(tip.bottom, board.bottom) - Math.max(tip.top, board.top));
+    });
+    assert(overlap === 0, `tip "${id}" covers ${overlap}px of the board`);
+    await page.evaluate(() => document.querySelector('.pm-tip [data-tip=ok]')?.click());
+  }
+}));
+
+await check('phone battle dock: five or more keys get two rows and whole labels', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const [mine] = await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 5]]);
+  await page.evaluate((id) => window.__nw.run(`(() => {
+    const s = currentGameState;
+    const unit = s.units.find((u) => u.id === ${JSON.stringify(id)});
+    handleUnitClick(unit);
+    const [row, col] = [...getSelectionModel(s).validMoveKeys].map((k) => k.split(',').map(Number))
+      .find(([r, c]) => (r !== unit.row || c !== unit.col) && !s.units.some((u) => u.row === r && u.col === c));
+    applyLocalMove({ unitId: unit.id, toRow: row, toCol: col });
+    handleUnitClick(currentGameState.units.find((u) => u.id === unit.id));
+  })()`), mine);
+  await page.waitForTimeout(700);
+  const keys = await page.evaluate(() => ({
+    dock: document.body.classList.contains('battle-dock'),
+    rows: document.querySelector('.actions-grid').classList.contains('dock-two-rows'),
+    list: [...document.querySelectorAll('.actions-grid > button')].filter((b) => b.getClientRects().length)
+      .map((b) => ({ id: b.id, cut: b.scrollWidth - b.clientWidth, h: b.offsetHeight })),
+  }));
+  assert(keys.dock, 'battle dock did not open');
+  assert(keys.list.length >= 5, `only ${keys.list.length} keys: ${JSON.stringify(keys.list)}`);
+  assert(keys.rows, 'keys stayed on one row');
+  const cut = keys.list.filter((k) => k.cut > 1 || k.h < 40);
+  assert(!cut.length, `cut or short keys: ${JSON.stringify(cut)}`);
+}));
+
+await check('toasts speak plainly: engine refusals are reworded, others pass through', () => withPage({}, async (page) => {
+  const out = await page.evaluate(() => window.__nw.run(`[toPlayerVoice('Attack payload is invalid.'), toPlayerVoice('Shipyard not found for your player.'), toPlayerVoice('Not enough resources.')]`));
+  assert(out[0] === "That attack can't be made." && out[1] === 'You have no shipyard to build at.' && out[2] === 'Not enough resources.', JSON.stringify(out));
 }));
 
 await browser.close();

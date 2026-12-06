@@ -5853,6 +5853,16 @@
           font-size: 0.74rem;
         }
         body.battle-dock[data-screen="game"] .actions-grid > #end-turn-button { flex: 1.3 1 0 !important; }
+        /* Five or more keys (18d-battle-dock.js): context keys on their own row, full-size labels. */
+        body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > button {
+          flex: 1 1 22% !important;
+          min-height: 40px;
+          font-size: 0.78rem;
+        }
+        body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > :is(#undo-move-button, #deselect-unit-button, #auto-attack-button, #capture-action-button) {
+          flex: 1 1 26% !important;
+        }
+        body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
       }
 
       /* Portrait phone: board centred between the top of the game and the bottom dock (22h-board-fit.js). */
@@ -12095,6 +12105,11 @@
         top: calc(8px + env(safe-area-inset-top));
         bottom: auto;
       }
+      /* Phone portrait with little room around the board: a tighter tip (same text and keys,
+         less padding; `placeTipBubble` picks it only when neither slot clears the board). */
+      html body .pm-tip.pm-tip-compact { padding: 8px 12px 8px; }
+      html body .pm-tip.pm-tip-compact strong { font-size: 14px; }
+      html body .pm-tip.pm-tip-compact p { margin: 3px 0 6px; font-size: 13px; line-height: 1.32; }
 
       /* End-of-game report for battles that don't count for you (pass & play, all-computer):
          a gunmetal hero with a brass edge instead of the old navy gradient. Won (gold) and
@@ -12863,7 +12878,7 @@
             <button id="end-turn-button" type="button">End Phase</button>
             <button id="more-actions-button" type="button" class="secondary-button mobile-only" aria-expanded="false">More</button>
             <button id="return-lobby-button" class="secondary-button" type="button">
-              Return to Lobby
+              Lobby
             </button>
             <button id="more-rules-button" class="secondary-button" type="button">Rules</button>
             <button id="end-game-button" class="secondary-button" type="button">
@@ -12896,7 +12911,7 @@
             <strong id="winner-text"></strong>
             <div class="winner-actions">
               <button id="winner-rematch-button" type="button">Play Again</button>
-              <button id="winner-return-button" class="secondary-button" type="button">Back to Lobby</button>
+              <button id="winner-return-button" class="secondary-button" type="button">Lobby</button>
             </div>
           </div>
 
@@ -12958,7 +12973,7 @@
             <button id="close-settings-button" class="secondary-button" type="button">Close</button>
           </div>
           <div class="stack-picker-list">
-            <button id="settings-return-lobby-button" class="secondary-button" type="button">Return to Lobby</button>
+            <button id="settings-return-lobby-button" class="secondary-button" type="button">Lobby</button>
             <button id="settings-end-game-button" class="secondary-button" type="button">End Game</button>
             <button id="settings-logout-button" class="secondary-button" type="button">Logout</button>
             <div>
@@ -13657,8 +13672,9 @@
         const toLobby = exitScreen === 'lobby';
         returnLobbyButton.textContent = toLobby ? 'Lobby' : 'Main menu';
         returnLobbyButton.setAttribute('aria-label', toLobby ? 'Leave game for the lobby' : 'Leave game for the main menu');
-        settingsReturnLobbyButton.textContent = toLobby ? 'Return to Lobby' : 'Main menu';
-        winnerReturnButton.textContent = toLobby ? 'Back to Lobby' : 'Main menu';
+        // One label everywhere you can leave a game: the More row, Settings, the win box and the report.
+        settingsReturnLobbyButton.textContent = toLobby ? 'Lobby' : 'Main menu';
+        winnerReturnButton.textContent = toLobby ? 'Lobby' : 'Main menu';
         settingsLogoutButton.style.display = authToken ? 'block' : 'none';
       }
 
@@ -17248,7 +17264,42 @@
         authError.textContent = message || '';
       }
 
+      /**
+       * One voice for toasts. The rules engine (here and on the server) words its refusals for
+       * developers ("Attack payload is invalid.", "Shipyard not found for your player."); the
+       * player sees the same refusal in plain words. Unlisted messages pass through unchanged.
+       * Built inside the function: toasts can fire during boot, before later files' constants exist.
+       */
+      function toPlayerVoice(message) {
+        if (typeof message !== 'string') return message;
+        const plain = {
+          'Shipyard not found for your player.': 'You have no shipyard to build at.',
+          'Shipyard not found.': 'You have no shipyard to build at.',
+          'One or more units were not found.': 'Some of those units are no longer on the board.',
+          'Destination is not a valid move.': "Can't move there.",
+          'Attack payload is invalid.': "That attack can't be made.",
+          'Torpedo target is invalid.': "That can't be torpedoed.",
+          'Tomahawk target is invalid.': "That isn't a Tomahawk target.",
+          'Mine placement ship is invalid.': "That ship can't lay a mine.",
+          'Unable to build that unit.': "That unit can't be built right now.",
+          'Structure build failed.': "That can't be built there.",
+          'Island capture failed.': "That island can't be captured right now.",
+          'Island not found.': "Couldn't find that island.",
+          'Carrier not found.': 'That carrier is no longer available.',
+          'Tower must be destroyed first.': 'Destroy the island tower first.',
+          'Enemy dock must be destroyed first.': 'Destroy the enemy dock first.',
+          'No adjacent amphibious unit.': 'No amphibious unit is next to it.',
+          'That is not a valid Raider drop tile.': "Raiders can't drop on that square.",
+          'That submarine is already resurfaced.': 'That submarine is already surfaced.',
+          'There is no compatible friendly ship with room for that helicopter here.': 'No friendly ship here can take that helicopter.',
+          'Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.':
+            'Pick a land or coastal water square with no enemies on it, at least 3 squares from an enemy shipyard.',
+        };
+        return plain[message.trim()] || message;
+      }
+
       function showToast(message) {
+        message = toPlayerVoice(message);
         if (toastTimer) {
           window.clearTimeout(toastTimer);
         }
@@ -17674,7 +17725,7 @@
           currentPlayerNames = playerNames || currentPlayerNames;
           syncRoomLabels();
           notePlayerRejoined();
-          showToast('Room Ready.');
+          showToast('Room ready.');
           showScreen('game');
           scrollGameViewToBoard();
           reportClientVisibility();
@@ -33298,7 +33349,7 @@
           }
         } catch (error) {
           console.error('CPU could not end its phase', error);
-          showToast('The CPU hit an error ending its turn. Press End Phase to continue.');
+          showToast('The computer got stuck ending its turn. Tap End Phase to carry on.');
         }
       }
 
@@ -37811,6 +37862,7 @@
         const open = isBattleDockLayout() && isBattleMenuOpen();
         const changed = document.body.classList.contains('battle-dock') !== open;
         document.body.classList.toggle('battle-dock', open);
+        syncBattleDockKeyRows(open);
         if (changed) {
           // The HUD above the board just appeared or folded away: re-place what hangs off the board.
           window.requestAnimationFrame(() => {
@@ -37841,6 +37893,22 @@
         const room = window.innerHeight - boardBottom - safeBottom - sheetHeight - buttonsHeight - 18;
         document.body.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
         document.body.style.setProperty('--battle-dock-top', `${Math.round(boardBottom + 6)}px`);
+      }
+
+      /**
+       * The dock's keys share one compact row, which holds four keys. With five or six
+       * (Undo, Deselect, Attack, End Phase, More, Next) their labels were cut off ("DESELEC",
+       * "END PHAS") on a 393 px phone and the keys were 34 px tall, so the context keys take
+       * a row of their own above End Phase / More / Next. syncBattleDock measures the key
+       * block after this, so the console under the board gives up the room.
+       */
+      function syncBattleDockKeyRows(open) {
+        const actions = document.querySelector('.actions-grid');
+        if (!actions) return;
+        const keys = open
+          ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && el.getClientRects().length).length
+          : 0;
+        actions.classList.toggle('dock-two-rows', keys >= 5);
       }
 
       /**
@@ -41784,15 +41852,64 @@
           <div><button type="button" class="secondary-button" data-tip="off">No more tips</button><button type="button" data-tip="ok">Got it</button></div>`;
         tipBubble.classList.remove('hidden');
         placeTipBubble();
+        schedulePlaceTipBubble();
         pulseElement(tipBubble, 'pm-tip-in', 400);
       }
 
-      /* Phone portrait: while the shipyard menu is up, the tip moves to the top of the screen
-         (over the score and phase cards) so it never covers the keys you build with. */
+      /* Phone portrait: a tip never sits on the board. It takes the bottom slot (over the unit
+         guide, above the action keys) when that is clear of the board, otherwise the top slot
+         (over the score and phase cards). While the shipyard menu is up it always goes to the top,
+         so it never covers the keys you build with. If neither slot clears the board (a short
+         phone with the player cards tucked away) it takes the one that covers less, in its
+         compact form. */
+      function getTipBoardOverlap(boardRect) {
+        const rect = tipBubble.getBoundingClientRect();
+        if (!rect.height) return 0;
+        const top = Math.max(rect.top, boardRect.top, 0);
+        const bottom = Math.min(rect.bottom, boardRect.bottom, window.innerHeight);
+        return Math.max(0, bottom - top);
+      }
+
       function placeTipBubble() {
-        const top = !tipBubble.classList.contains('hidden') && typeof isPortraitPhoneGame === 'function'
-          && isPortraitPhoneGame() && isBuildPanelShown();
-        tipBubble.classList.toggle('pm-tip-top', top);
+        const shown = !tipBubble.classList.contains('hidden');
+        const portrait = shown && typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
+        const boardRect = portrait && boardGrid?.isConnected ? boardGrid.getBoundingClientRect() : null;
+        if (!portrait || !boardRect?.height) {
+          tipBubble.classList.remove('pm-tip-top', 'pm-tip-compact');
+          return;
+        }
+        tipBubble.classList.remove('pm-tip-compact');
+        if (isBuildPanelShown()) {
+          tipBubble.classList.add('pm-tip-top');
+          if (getTipBoardOverlap(boardRect) > 0) tipBubble.classList.add('pm-tip-compact');
+          return;
+        }
+        tipBubble.classList.remove('pm-tip-top');
+        const bottomOverlap = getTipBoardOverlap(boardRect);
+        if (!bottomOverlap) return;
+        tipBubble.classList.add('pm-tip-top');
+        const topOverlap = getTipBoardOverlap(boardRect);
+        if (!topOverlap) return;
+        tipBubble.classList.add('pm-tip-compact');
+        const compactTop = getTipBoardOverlap(boardRect);
+        tipBubble.classList.remove('pm-tip-top');
+        const compactBottom = getTipBoardOverlap(boardRect);
+        tipBubble.classList.toggle('pm-tip-top', compactTop < compactBottom);
+      }
+
+      let tipPlaceFrame = 0;
+      let tipPlaceTimer = 0;
+      function schedulePlaceTipBubble() {
+        if (tipBubble.classList.contains('hidden')) return;
+        if (!tipPlaceFrame) {
+          tipPlaceFrame = window.requestAnimationFrame(() => {
+            tipPlaceFrame = 0;
+            placeTipBubble();
+          });
+        }
+        // Once more after the board's own glide (selecting a unit can lift it under the tip).
+        window.clearTimeout(tipPlaceTimer);
+        tipPlaceTimer = window.setTimeout(placeTipBubble, 450);
       }
 
       tipBubble.addEventListener('click', (event) => {
@@ -41814,6 +41931,8 @@
           if (activeTipId !== 'waiting') activeTipId = null;
         }
         placeTipBubble();
+        // The board settles after the render (fit, centring, the player cards tucking away).
+        schedulePlaceTipBubble();
         if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
         const mine = canInteract(state);
         if (WorldMap.isWorldState(state)) queueTip('world');
@@ -41873,6 +41992,7 @@
       window.addEventListener('scroll', () => window.requestAnimationFrame(placeCoachArrow), { passive: true });
       window.addEventListener('resize', placeCoachArrow);
       window.addEventListener('resize', placeTipBubble);
+      window.addEventListener('scroll', schedulePlaceTipBubble, { passive: true });
 
       /* Welcome card: the first time someone reaches the lobby, offer the guided game. */
       const welcomeCard = document.createElement('div');

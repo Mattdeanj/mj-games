@@ -1073,6 +1073,11 @@ html body .pm-tip.pm-tip-top {
   top: calc(8px + env(safe-area-inset-top));
   bottom: auto;
 }
+/* Phone portrait with little room around the board: a tighter tip (same text and keys,
+   less padding; `placeTipBubble` picks it only when neither slot clears the board). */
+html body .pm-tip.pm-tip-compact { padding: 8px 12px 8px; }
+html body .pm-tip.pm-tip-compact strong { font-size: 14px; }
+html body .pm-tip.pm-tip-compact p { margin: 3px 0 6px; font-size: 13px; line-height: 1.32; }
 
 /* End-of-game report for battles that don't count for you (pass & play, all-computer):
    a gunmetal hero with a brass edge instead of the old navy gradient. Won (gold) and

@@ -28,6 +28,7 @@ function syncBattleDock() {
   const open = isBattleDockLayout() && isBattleMenuOpen();
   const changed = document.body.classList.contains('battle-dock') !== open;
   document.body.classList.toggle('battle-dock', open);
+  syncBattleDockKeyRows(open);
   if (changed) {
     // The HUD above the board just appeared or folded away: re-place what hangs off the board.
     window.requestAnimationFrame(() => {
@@ -58,6 +59,22 @@ function syncBattleDock() {
   const room = window.innerHeight - boardBottom - safeBottom - sheetHeight - buttonsHeight - 18;
   document.body.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
   document.body.style.setProperty('--battle-dock-top', `${Math.round(boardBottom + 6)}px`);
+}
+
+/**
+ * The dock's keys share one compact row, which holds four keys. With five or six
+ * (Undo, Deselect, Attack, End Phase, More, Next) their labels were cut off ("DESELEC",
+ * "END PHAS") on a 393 px phone and the keys were 34 px tall, so the context keys take
+ * a row of their own above End Phase / More / Next. syncBattleDock measures the key
+ * block after this, so the console under the board gives up the room.
+ */
+function syncBattleDockKeyRows(open) {
+  const actions = document.querySelector('.actions-grid');
+  if (!actions) return;
+  const keys = open
+    ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && el.getClientRects().length).length
+    : 0;
+  actions.classList.toggle('dock-two-rows', keys >= 5);
 }
 
 /**

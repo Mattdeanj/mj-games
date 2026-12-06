@@ -85,7 +85,42 @@ function setAuthError(message) {
   authError.textContent = message || '';
 }
 
+/**
+ * One voice for toasts. The rules engine (here and on the server) words its refusals for
+ * developers ("Attack payload is invalid.", "Shipyard not found for your player."); the
+ * player sees the same refusal in plain words. Unlisted messages pass through unchanged.
+ * Built inside the function: toasts can fire during boot, before later files' constants exist.
+ */
+function toPlayerVoice(message) {
+  if (typeof message !== 'string') return message;
+  const plain = {
+    'Shipyard not found for your player.': 'You have no shipyard to build at.',
+    'Shipyard not found.': 'You have no shipyard to build at.',
+    'One or more units were not found.': 'Some of those units are no longer on the board.',
+    'Destination is not a valid move.': "Can't move there.",
+    'Attack payload is invalid.': "That attack can't be made.",
+    'Torpedo target is invalid.': "That can't be torpedoed.",
+    'Tomahawk target is invalid.': "That isn't a Tomahawk target.",
+    'Mine placement ship is invalid.': "That ship can't lay a mine.",
+    'Unable to build that unit.': "That unit can't be built right now.",
+    'Structure build failed.': "That can't be built there.",
+    'Island capture failed.': "That island can't be captured right now.",
+    'Island not found.': "Couldn't find that island.",
+    'Carrier not found.': 'That carrier is no longer available.',
+    'Tower must be destroyed first.': 'Destroy the island tower first.',
+    'Enemy dock must be destroyed first.': 'Destroy the enemy dock first.',
+    'No adjacent amphibious unit.': 'No amphibious unit is next to it.',
+    'That is not a valid Raider drop tile.': "Raiders can't drop on that square.",
+    'That submarine is already resurfaced.': 'That submarine is already surfaced.',
+    'There is no compatible friendly ship with room for that helicopter here.': 'No friendly ship here can take that helicopter.',
+    'Choose any land or coastal water tile that is not occupied by enemies and not within 2 tiles of an enemy shipyard.':
+      'Pick a land or coastal water square with no enemies on it, at least 3 squares from an enemy shipyard.',
+  };
+  return plain[message.trim()] || message;
+}
+
 function showToast(message) {
+  message = toPlayerVoice(message);
   if (toastTimer) {
     window.clearTimeout(toastTimer);
   }
@@ -511,7 +546,7 @@ function ensureSocket() {
     currentPlayerNames = playerNames || currentPlayerNames;
     syncRoomLabels();
     notePlayerRejoined();
-    showToast('Room Ready.');
+    showToast('Room ready.');
     showScreen('game');
     scrollGameViewToBoard();
     reportClientVisibility();

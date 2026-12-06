@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 18:40 UTC: tips off the board, a battle-dock key row that fits, one voice for toasts
+- Problem (backlog: first-run tip over the board, shipyard keys dimmed, copy voice; seen at
+  393x852, 393x660 and 320x568, isMobile, touch, `?premium=1`): (1) the "Changed your mind?" tip
+  sat over the bottom third (852) to half (660) of the board until dismissed; (2) found while
+  checking it: with a unit selected after a move, the battle dock squeezed six keys into one
+  row at 393 px, cutting "DESELECT" and "END PHASE" and leaving 34 px keys; (3) the "dimmed"
+  shipyard keys; (4) toasts mixed player wording with the engine's developer wording, and the
+  leave key had three names.
+- Change: `22b-premium-turn.js` `placeTipBubble` picks the bottom slot, the top slot or a compact
+  tip by measuring against the board, re-placed after render, after the board's glide and on
+  scroll; `.pm-tip-compact` in `11-mechanical.css`. `18d-battle-dock.js`
+  `syncBattleDockKeyRows` + `06-phone.css` `.dock-two-rows`. Shipyard: the 160 ms open fade, no
+  code change. `07-session-and-lobby.js` `toPlayerVoice` (20 engine/server refusals reworded,
+  everything else unchanged), CPU-error and "Room ready." toasts, "Lobby" labels in
+  `index.html` and `01-reference-and-setup.js`. Three new UI smoke checks (tip vs board in action
+  and build phase at 393x660, battle dock rows and labels, toast voice); the first two fail on
+  the old code. Full-game test waits out the shipyard fade and checks a buy doesn't replay it.
+  No rule changes.
+- Verified (client-only mode: no node_modules and no network for installs, so the typecheck and
+  server tests were skipped; nothing outside client/, tests/ and docs/ changed). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed.", 13 checks), full-game test at 393x852
+  and 393x660 (passed). Screenshots before/after: action phase with the tip (now at the top,
+  board clear) at 852, 660 and 320x568; build phase; battle dock with six keys at 852.
+
 ## 2026-12-06 16:40 UTC: signed-in lobby boot fix, dialogs inert, board names for VoiceOver
 - Problem (backlog: accessibility part 2, lobby light-theme audit; seen at 393x852 and 393x660,
   isMobile, touch): (1) auditing the signed-in lobby (with `/session`, `/rooms`, `/my-games`

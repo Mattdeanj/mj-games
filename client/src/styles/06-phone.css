@@ -647,6 +647,16 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
     font-size: 0.74rem;
   }
   body.battle-dock[data-screen="game"] .actions-grid > #end-turn-button { flex: 1.3 1 0 !important; }
+  /* Five or more keys (18d-battle-dock.js): context keys on their own row, full-size labels. */
+  body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > button {
+    flex: 1 1 22% !important;
+    min-height: 40px;
+    font-size: 0.78rem;
+  }
+  body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > :is(#undo-move-button, #deselect-unit-button, #auto-attack-button, #capture-action-button) {
+    flex: 1 1 26% !important;
+  }
+  body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
 }
 
 /* Portrait phone: board centred between the top of the game and the bottom dock (22h-board-fit.js). */

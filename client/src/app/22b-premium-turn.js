@@ -466,15 +466,64 @@ function showNextTip() {
     <div><button type="button" class="secondary-button" data-tip="off">No more tips</button><button type="button" data-tip="ok">Got it</button></div>`;
   tipBubble.classList.remove('hidden');
   placeTipBubble();
+  schedulePlaceTipBubble();
   pulseElement(tipBubble, 'pm-tip-in', 400);
 }
 
-/* Phone portrait: while the shipyard menu is up, the tip moves to the top of the screen
-   (over the score and phase cards) so it never covers the keys you build with. */
+/* Phone portrait: a tip never sits on the board. It takes the bottom slot (over the unit
+   guide, above the action keys) when that is clear of the board, otherwise the top slot
+   (over the score and phase cards). While the shipyard menu is up it always goes to the top,
+   so it never covers the keys you build with. If neither slot clears the board (a short
+   phone with the player cards tucked away) it takes the one that covers less, in its
+   compact form. */
+function getTipBoardOverlap(boardRect) {
+  const rect = tipBubble.getBoundingClientRect();
+  if (!rect.height) return 0;
+  const top = Math.max(rect.top, boardRect.top, 0);
+  const bottom = Math.min(rect.bottom, boardRect.bottom, window.innerHeight);
+  return Math.max(0, bottom - top);
+}
+
 function placeTipBubble() {
-  const top = !tipBubble.classList.contains('hidden') && typeof isPortraitPhoneGame === 'function'
-    && isPortraitPhoneGame() && isBuildPanelShown();
-  tipBubble.classList.toggle('pm-tip-top', top);
+  const shown = !tipBubble.classList.contains('hidden');
+  const portrait = shown && typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
+  const boardRect = portrait && boardGrid?.isConnected ? boardGrid.getBoundingClientRect() : null;
+  if (!portrait || !boardRect?.height) {
+    tipBubble.classList.remove('pm-tip-top', 'pm-tip-compact');
+    return;
+  }
+  tipBubble.classList.remove('pm-tip-compact');
+  if (isBuildPanelShown()) {
+    tipBubble.classList.add('pm-tip-top');
+    if (getTipBoardOverlap(boardRect) > 0) tipBubble.classList.add('pm-tip-compact');
+    return;
+  }
+  tipBubble.classList.remove('pm-tip-top');
+  const bottomOverlap = getTipBoardOverlap(boardRect);
+  if (!bottomOverlap) return;
+  tipBubble.classList.add('pm-tip-top');
+  const topOverlap = getTipBoardOverlap(boardRect);
+  if (!topOverlap) return;
+  tipBubble.classList.add('pm-tip-compact');
+  const compactTop = getTipBoardOverlap(boardRect);
+  tipBubble.classList.remove('pm-tip-top');
+  const compactBottom = getTipBoardOverlap(boardRect);
+  tipBubble.classList.toggle('pm-tip-top', compactTop < compactBottom);
+}
+
+let tipPlaceFrame = 0;
+let tipPlaceTimer = 0;
+function schedulePlaceTipBubble() {
+  if (tipBubble.classList.contains('hidden')) return;
+  if (!tipPlaceFrame) {
+    tipPlaceFrame = window.requestAnimationFrame(() => {
+      tipPlaceFrame = 0;
+      placeTipBubble();
+    });
+  }
+  // Once more after the board's own glide (selecting a unit can lift it under the tip).
+  window.clearTimeout(tipPlaceTimer);
+  tipPlaceTimer = window.setTimeout(placeTipBubble, 450);
 }
 
 tipBubble.addEventListener('click', (event) => {
@@ -496,6 +545,8 @@ onPremiumRender((state) => {
     if (activeTipId !== 'waiting') activeTipId = null;
   }
   placeTipBubble();
+  // The board settles after the render (fit, centring, the player cards tucking away).
+  schedulePlaceTipBubble();
   if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
   const mine = canInteract(state);
   if (WorldMap.isWorldState(state)) queueTip('world');
@@ -555,6 +606,7 @@ if (typeof updateScenarioOverlay === 'function') {
 window.addEventListener('scroll', () => window.requestAnimationFrame(placeCoachArrow), { passive: true });
 window.addEventListener('resize', placeCoachArrow);
 window.addEventListener('resize', placeTipBubble);
+window.addEventListener('scroll', schedulePlaceTipBubble, { passive: true });
 
 /* Welcome card: the first time someone reaches the lobby, offer the guided game. */
 const welcomeCard = document.createElement('div');

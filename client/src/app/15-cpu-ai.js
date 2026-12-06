@@ -2425,7 +2425,7 @@ function forceCpuPhaseEnd(message) {
     }
   } catch (error) {
     console.error('CPU could not end its phase', error);
-    showToast('The CPU hit an error ending its turn. Press End Phase to continue.');
+    showToast('The computer got stuck ending its turn. Tap End Phase to carry on.');
   }
 }
 
