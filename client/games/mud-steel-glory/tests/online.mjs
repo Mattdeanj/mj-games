@@ -71,6 +71,45 @@ await other.waitForFunction(() => window.__msg.E.current(window.__msg.g).tc === 
 check(true, "an action on one device shows up on the other");
 check(await other.evaluate(() => window.__msg.g.seed === undefined && window.__msg.g.rng === undefined), "the dice seed never reaches the browser");
 await mover.screenshot({ path: "/tmp/msg-shots/online-game.png" });
+// quick reactions: the waiting driver taps an emote, both devices show the bubble
+check(await other.isVisible("#cpu-bar .react-open") && !(await other.isVisible("#cpu-bar .react-key")), "the waiting device has a reaction key; the emotes stay folded");
+await other.click("#cpu-bar .react-open");
+check(await other.isVisible("#cpu-bar .react-key"), "it opens five emotes");
+await other.screenshot({ path: "/tmp/msg-shots/online-react-open.png" });
+const bar = await other.locator("#cpu-bar").boundingBox();
+check(bar && bar.x >= 0 && bar.x + bar.width <= 393, "the reaction bar fits the phone width");
+await other.locator("#cpu-bar .react-key").nth(3).click();
+await mover.waitForSelector(".react-bubble");
+check((await mover.textContent(".react-bubble")).includes("🔥"), "the reaction pops up on the other device");
+await other.waitForSelector(".react-bubble");
+check(!(await other.isVisible("#cpu-bar .react-key")), "the emotes fold away after sending");
+await mover.screenshot({ path: "/tmp/msg-shots/online-react.png" });
+await other.screenshot({ path: "/tmp/msg-shots/online-react-bar.png" });
+// connection drops: a reconnecting badge, then the room is rejoined
+await other.evaluate(() => window.__fire("disconnect", "transport close"));
+await other.waitForSelector("#net-badge");
+check((await other.textContent("#net-badge")).includes("Reconnecting"), "a dropped connection shows Reconnecting");
+const err = await other.evaluate(() => window.MSGOnline.call("react", { code: "X", emote: 0 }));
+check(true, "calls while reconnecting answer: " + (err.error || "ok"));
+await other.evaluate(() => window.__fire("connect"));
+await other.waitForSelector("#net-badge", { state: "detached" });
+await mover.evaluate(() => window.__msg.act({ type: "tire", to: "M" }));
+await other.waitForFunction((t) => window.__msg.g.players[t].tire === "M", turn);
+check(true, "back online: the room is rejoined and updates arrive again");
+// leave to the home screen: the rejoin card offers the game
+await other.click("#btn-menu"); await other.click("#sheet >> text=Home");
+await other.waitForSelector("#rejoin:not([hidden]) .room-btn");
+check((await other.textContent("#rejoin")).includes(code), "home shows a rejoin card for the room");
+await other.screenshot({ path: "/tmp/msg-shots/online-rejoin.png" });
+await other.click("#rejoin .room-btn");
+await other.waitForSelector("#screen-game:not([hidden])");
+check(true, "the rejoin card takes you back into the game");
+// settings: turn reminders row
+await other.click("#btn-menu"); await other.click("#sheet >> text=Settings");
+await other.waitForSelector("#set-remind");
+check(await other.isVisible("#set-remind .set-sw"), "settings has a Turn reminders switch");
+await other.locator("#set-remind").scrollIntoViewIfNeeded();
+await other.screenshot({ path: "/tmp/msg-shots/online-settings.png" });
 await browser.close(); server.close(); rooms.resetMsgRoomsForTests();
 check(!errors.length, "no page errors " + errors.join(" | "));
 if (failed) process.exit(1);

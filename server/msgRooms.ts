@@ -39,6 +39,15 @@ interface Profile { username: string; games: number; wins: number; points: numbe
 const profiles = new Map<number, Profile>();
 const sockets = new Map<string, { socket: MsgSocket; code: string | null }>();
 const cpuTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Page visibility per socket (false = tab hidden / app in the background). */
+const visible = new Map<string, boolean>();
+const lastTurnKey = new Map<string, string>();
+const lastPushAt = new Map<string, number>();
+const lastReactAt = new Map<number, number>();
+export interface MsgPush { title: string; body: string; url: string; tag: string }
+let notifier: ((userId: number, message: MsgPush) => void) | null = null;
+const PUSH_THROTTLE_MS = 30_000;
+export const EMOTES = ['👍', '😂', '😬', '🔥', '👏'];
 let saveFile: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const MAX_AGE_MS = 14 * 24 * 3600 * 1000;
@@ -139,6 +148,40 @@ function recordRoom(room: Room): void {
   });
 }
 
+function turnSeat(game: Json): number {
+  if (!game || game.phase === 'over') return -1;
+  return game.phase === 'setup' ? game.setupOrder[game.setupIndex] : game.turn;
+}
+
+/**
+ * "Your turn" reminders through the MJ Games push service: when the turn passes to a human
+ * who isn't looking at this room (no connected, visible page), send one notification.
+ */
+function remindTurn(room: Room): void {
+  const g = room.game;
+  const seat = turnSeat(g);
+  if (seat < 0) { lastTurnKey.delete(room.code); return; }
+  const key = g.phase + ':' + (g.round || 0) + ':' + seat;
+  const prev = lastTurnKey.get(room.code);
+  lastTurnKey.set(room.code, key);
+  if (prev === key || !notifier) return;
+  if (prev && prev.split(':')[2] === String(seat)) return;
+  const s = room.seats[seat];
+  if (!s || s.kind !== 'human' || s.userId == null) return;
+  const watching = [...sockets.entries()].some(([id, e]) => e.code === room.code && e.socket.data.msg?.userId === s.userId && visible.get(id) !== false);
+  if (watching) return;
+  const throttle = s.userId + ':' + room.code;
+  if (Date.now() - (lastPushAt.get(throttle) || 0) < PUSH_THROTTLE_MS) return;
+  lastPushAt.set(throttle, Date.now());
+  const others = room.seats.filter((_x, i) => i !== seat).map((x) => x.name).join(', ');
+  notifier(s.userId, {
+    title: g.phase === 'setup' ? 'Pick your starting state' : 'Your turn on the trail',
+    body: `Mud, Steel & Glory, room ${room.code} with ${others}: you're up` + (g.phase === 'play' ? ` (round ${g.round}).` : '.'),
+    url: 'client/games/mud-steel-glory/?room=' + room.code,
+    tag: 'msg-turn-' + room.code,
+  });
+}
+
 function currentIsCpu(game: Json): boolean {
   if (!game) return false;
   if (game.phase === 'setup') return !!game.players[game.setupOrder[game.setupIndex]].cpu;
@@ -158,6 +201,7 @@ function scheduleCpu(room: Room): void {
     room.updated = Date.now();
     recordRoom(room);
     broadcast(room, r.ok ? r.events : []);
+    remindTurn(room);
     persist();
     scheduleCpu(room);
   }, CPU_DELAY_MS);
@@ -234,6 +278,7 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       });
       room.updated = Date.now();
       persist(); broadcast(room, [{ type: 'started' }]);
+      remindTurn(room);
       scheduleCpu(room);
       return { ok: true };
     }
@@ -247,9 +292,11 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       const action = Object.assign({}, payload.action || {}, { player: seat });
       const r = Engine.apply(g, action);
       if (!r.ok) return { error: r.error };
+      lastPushAt.delete(auth.userId + ':' + room.code); // they're back, so the next turn may remind them again
       room.updated = Date.now();
       recordRoom(room);
       persist(); broadcast(room, r.events);
+      remindTurn(room);
       scheduleCpu(room);
       return { ok: true };
     }
@@ -271,6 +318,23 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       persist();
       return { ok: true };
     }
+    case 'react': {
+      // Quick reactions: one of five emotes, shown to everyone in the room. One a second per driver.
+      if (!room || !room.game) return { error: 'No game in progress.' };
+      const seat = seatOf(room, auth.userId);
+      if (seat < 0) return { error: 'You are watching this game.' };
+      const emote = Number(payload.emote);
+      if (!Number.isInteger(emote) || emote < 0 || emote >= EMOTES.length) return { error: 'Unknown reaction.' };
+      const now = Date.now();
+      if (now - (lastReactAt.get(auth.userId) || 0) < 1000) return { error: 'Easy on the horn.' };
+      lastReactAt.set(auth.userId, now);
+      for (const { socket: s, code } of sockets.values()) if (code === room.code) s.emit('msg:react', { seat, emote });
+      return { ok: true };
+    }
+    case 'visible': {
+      visible.set(socket.id, payload.visible !== false);
+      return { ok: true };
+    }
     case 'leave': {
       if (entry) entry.code = null;
       return { ok: true };
@@ -280,8 +344,9 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
 }
 
 /** Wire the namespace. `verify` turns a sign-in token into the user (throws when invalid). */
-export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => MsgAuth, file?: string): void {
+export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => MsgAuth, file?: string, notify?: (userId: number, message: MsgPush) => void): void {
   saveFile = file || null;
+  notifier = notify || null;
   if (saveFile) load(saveFile);
   nsp.use((socket, next) => {
     const token = socket.handshake.auth && typeof socket.handshake.auth.token === 'string' ? socket.handshake.auth.token : '';
@@ -294,7 +359,7 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
   });
   nsp.on('connection', (socket) => {
     sockets.set(socket.id, { socket, code: null });
-    for (const ev of ['create', 'join', 'rig', 'start', 'act', 'mine', 'profile', 'record', 'leave']) {
+    for (const ev of ['create', 'join', 'rig', 'start', 'act', 'mine', 'profile', 'record', 'react', 'visible', 'leave']) {
       socket.on('msg:' + ev, (payload: Json, reply?: (res: Json) => void) => {
         let res: Json;
         try { res = handleMsg(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }
@@ -302,7 +367,7 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
         else if (res && res.error) socket.emit('msg:error', res.error);
       });
     }
-    socket.on('disconnect', () => { sockets.delete(socket.id); });
+    socket.on('disconnect', () => { sockets.delete(socket.id); visible.delete(socket.id); });
   });
   for (const r of rooms.values()) scheduleCpu(r);
 }
@@ -310,6 +375,7 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
 /** Tests only. */
 export function resetMsgRoomsForTests(): void {
   rooms.clear(); sockets.clear(); profiles.clear();
+  visible.clear(); lastTurnKey.clear(); lastPushAt.clear(); lastReactAt.clear(); notifier = null;
   for (const t of cpuTimers.values()) clearTimeout(t);
   cpuTimers.clear();
 }

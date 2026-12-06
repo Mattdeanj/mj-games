@@ -11,7 +11,7 @@ import { db, init as initDb } from './db';
 import { resolveProjectPath } from './paths';
 import { attachRoomManager, endRoomForUser } from './roomManager';
 import { attachMsgRooms, type MsgNamespace } from './msgRooms';
-import { addSubscription, getVapidKeys, isValidSubscription, removeSubscription } from './push';
+import { addSubscription, getVapidKeys, hasSubscriptions, isValidSubscription, removeSubscription, sendPushToUser } from './push';
 
 type AuthUserRow = {
   id: number;
@@ -441,6 +441,9 @@ attachMsgRooms(
     return { userId: decoded.userId, username: decoded.username };
   },
   resolveProjectPath('data', 'msg-rooms.json'),
+  (userId, message) => {
+    if (hasSubscriptions(userId)) void sendPushToUser(userId, message).catch(() => undefined);
+  },
 );
 
 server.listen(port, () => {

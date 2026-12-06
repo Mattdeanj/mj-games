@@ -27,7 +27,9 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const base = new URL('../', self.registration.scope).href;
-    const existing = windows.find((client) => client.url.startsWith(base));
+    // Mud, Steel & Glory shares the account's reminders: open its page, not Naval Warfare's, and vice versa.
+    const isMsg = (url) => url.includes('/games/mud-steel-glory/');
+    const existing = windows.find((client) => client.url.startsWith(base) && isMsg(client.url) === isMsg(target));
     if (existing) {
       await existing.focus();
       existing.postMessage({ type: 'open-room', url: target });

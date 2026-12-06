@@ -1,7 +1,7 @@
 // Mud, Steel & Glory online rooms: create, join, start, turn order, hidden info, computer turns.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachMsgRooms, handleMsg, viewFor, resetMsgRoomsForTests, type MsgSocket } from '../msgRooms';
+import { attachMsgRooms, handleMsg, viewFor, resetMsgRoomsForTests, type MsgSocket, type MsgPush } from '../msgRooms';
 
 function fakeSocket(id: string, userId: number, username: string) {
   const sent: { ev: string; data: any }[] = [];
@@ -14,7 +14,7 @@ function fakeSocket(id: string, userId: number, username: string) {
   };
   return s;
 }
-function setup() {
+function setup(notify?: (userId: number, m: MsgPush) => void) {
   resetMsgRoomsForTests();
   let connect: (s: MsgSocket) => void = () => {};
   const uses: ((s: MsgSocket, n: (e?: Error) => void) => void)[] = [];
@@ -22,7 +22,7 @@ function setup() {
     const id = Number(token.slice(1));
     if (!id) throw new Error('bad');
     return { userId: id, username: 'user' + id };
-  });
+  }, undefined, notify);
   return (s: MsgSocket) => { uses.forEach((u) => u(s, () => {})); connect(s); };
 }
 const lastState = (s: any) => [...s.sent].reverse().find((m: any) => m.ev === 'msg:state')?.data;
@@ -85,4 +85,44 @@ test('finished games credit the profile once', () => {
   const p = a.call('profile', {}).profile;
   assert.equal(p.games, 1); assert.equal(p.wins, 1); assert.equal(p.points, 31);
   assert.deepEqual(p.badges, ['t1', 't34']);
+});
+
+test('turn reminders go to the next human only when their page is away', () => {
+  const pushes: { userId: number; m: MsgPush }[] = [];
+  const join = setup((userId, m) => pushes.push({ userId, m }));
+  const a = fakeSocket('a', 1, 'ann'), b = fakeSocket('b', 2, 'bob');
+  join(a); join(b);
+  const { code } = a.call('create', { seats: [{ kind: 'human' }, { kind: 'human' }] });
+  b.call('join', { code });
+  b.call('visible', { visible: false }); // bob's app went to the background
+  assert.ok(a.call('start', { code }).ok); // bob (seat 1) picks a start first
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].userId, 2);
+  assert.match(pushes[0].m.url, new RegExp('mud-steel-glory/\\?room=' + code + '$'));
+  b.call('visible', { visible: true });
+  assert.ok(b.call('act', { code, action: { type: 'chooseStart', state: 'NH' } }).ok);
+  assert.equal(pushes.length, 1, 'ann is looking at the room: no push');
+  assert.ok(a.call('act', { code, action: { type: 'chooseStart', state: 'NH' } }).ok);
+  const g = lastState(a).game;
+  const next = g.turn === 0 ? a : b, other = g.turn === 0 ? b : a;
+  assert.ok(next.call('act', { code, action: { type: 'shift', to: '4H' } }).ok);
+  other.call('leave', {}); // the other driver went back to the home screen
+  assert.ok(next.call('act', { code, action: { type: 'endTurn' } }).ok);
+  assert.equal(pushes.length, 2);
+  assert.equal(pushes[1].userId, g.turn === 0 ? 2 : 1);
+  resetMsgRoomsForTests();
+});
+
+test('quick reactions reach the room, one a second', () => {
+  const join = setup();
+  const a = fakeSocket('a', 1, 'ann'), b = fakeSocket('b', 2, 'bob');
+  join(a); join(b);
+  const { code } = a.call('create', { seats: [{ kind: 'human' }, { kind: 'human' }] });
+  b.call('join', { code });
+  assert.equal(b.call('react', { code, emote: 1 }).error, 'No game in progress.');
+  a.call('start', { code });
+  assert.ok(b.call('react', { code, emote: 3 }).ok);
+  assert.deepEqual(a.sent.filter((m) => m.ev === 'msg:react').map((m) => m.data), [{ seat: 1, emote: 3 }]);
+  assert.equal(b.call('react', { code, emote: 2 }).error, 'Easy on the horn.');
+  assert.equal(a.call('react', { code, emote: 9 }).error, 'Unknown reaction.');
 });

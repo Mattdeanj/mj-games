@@ -115,8 +115,35 @@
       row("calm", "Reduce motion", "Skips tumbling dice, gliding rigs and the camera sweep. Your device setting also counts.", function () { return pref("calm"); }, function (v) { setPref("calm", v); }),
       el("h3", { class: "set-h", text: "Seeing and reaching" }),
       row("shapes", "Shape markers", "Adds ● ■ ▲ ◆ to each driver so colours aren't the only cue.", function () { return pref("shapes"); }, function (v) { setPref("shapes", v); }),
-      row("lefty", "Left-handed dock", "Puts End turn on the left of the bottom bar on phones.", function () { return pref("lefty"); }, function (v) { setPref("lefty", v); })
+      row("lefty", "Left-handed dock", "Puts End turn on the left of the bottom bar on phones.", function () { return pref("lefty"); }, function (v) { setPref("lefty", v); }),
+      el("h3", { class: "set-h", text: "Online" }),
+      reminderRow()
     ]);
+  }
+  // "Your turn" reminders through the MJ Games push service (one setting for both games).
+  var REMIND_TEXT = { on: "On", off: "Off", signin: "Sign in first", ios: "Add to Home Screen first", unsupported: "Not on this browser", denied: "Blocked in settings" };
+  function reminderRow() {
+    var O = window.MSGOnline;
+    var sw = el("button", { class: "set-sw", role: "switch", "aria-checked": "false", "aria-label": "Turn reminders", onclick: function () {
+      sw.disabled = true;
+      O.toggleReminders().then(function (msg) { toast(msg); paint(); });
+    } }, [el("i")]);
+    var note = el("small", { text: "A notification when it's your turn in an online game, even with the app closed." });
+    function paint() {
+      O.reminderState().then(function (st) {
+        var on = st === "on";
+        sw.classList.toggle("on", on); sw.setAttribute("aria-checked", String(on));
+        sw.disabled = st === "unsupported" || st === "denied" || st === "signin";
+        sw.title = REMIND_TEXT[st];
+        note.textContent = st === "ios" ? "On iPhone: Share, Add to Home Screen, then open the game from there to get notified when it's your turn."
+          : st === "signin" ? "Sign in on Naval Warfare to get notified when it's your turn online."
+          : st === "denied" ? "Notifications are blocked for this site in your browser settings."
+          : st === "unsupported" ? "This browser can't show notifications."
+          : "A notification when it's your turn in an online game, even with the app closed. Shared with Naval Warfare.";
+      });
+    }
+    paint();
+    return el("div", { class: "set-row", id: "set-remind" }, [el("div", {}, [el("b", { text: "Turn reminders" }), note]), sw]);
   }
   function hasSaves() { return readSaves().length > 0; }
   function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
@@ -162,6 +189,7 @@
   // ---------- screens ----------
   function show(name) {
     if (name === "home") markPlaying(false);
+    if (name !== "game") { $$(".react-bubble").forEach(function (b) { b.remove(); }); }
     if (name !== "game") { ui.guide = null; var gd = document.getElementById("guide"); if (gd) gd.remove(); }
     $$(".screen").forEach(function (s) { s.hidden = s.dataset.screen !== name; });
     window.scrollTo(0, 0);
@@ -202,7 +230,13 @@
     initTips();
     $("#btn-code").addEventListener("click", importSheet);
     $("#btn-garage").addEventListener("click", garage);
+    // a turn reminder tapped while the game is already open (either game's worker sends this)
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", function (ev) {
+      var d = ev.data; if (!d || d.type !== "open-room" || !/mud-steel-glory/.test(d.url || "")) return;
+      var rm = /[?&]room=([A-Za-z]{4})/.exec(d.url); if (rm && !(ui.online && ui.online.code === rm[1].toUpperCase())) joinRoom(rm[1]);
+    });
     var m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
+    if (!m) rejoinCard();
     if (m) setTimeout(function () { if (window.MSGOnline.signedIn()) joinRoom(m[1]); else onlineMenu(); }, 50);
     $("#btn-continue").hidden = !hasSaves();
     var cnt = readSaves().length; if (cnt > 1) $("#btn-continue").textContent = "Continue a game (" + cnt + ")";
@@ -529,7 +563,49 @@
     after(st.events || [], before, phaseBefore, false);
   }
   function goOnline() {
-    return window.MSGOnline.connect(onState, function (m) { toast(m); });
+    var O = window.MSGOnline;
+    O.on("status", netStatus);
+    O.on("react", showReaction);
+    return O.connect(onState, function (m) { toast(m); });
+  }
+  // Lost the server mid-game: say so, and rejoin the room as soon as the socket is back.
+  function netStatus(st) {
+    var b = $("#net-badge");
+    if (st === "reconnecting") {
+      if (!b) { b = el("div", { id: "net-badge", class: "offline-badge net-badge", role: "status" }); document.body.append(b); }
+      b.textContent = navigator.onLine === false ? "Offline · waiting for signal…" : "Reconnecting to the server…";
+      b.hidden = false;
+      return;
+    }
+    if (b) b.remove();
+    var code = ui.online ? ui.online.code : ui.lobby && ui.lobby.room ? ui.lobby.room.code : null;
+    if (code) window.MSGOnline.call("join", { code: code }).then(function (r) { if (r.error) toast(r.error); else toast("Back online."); });
+    else if (!$("#screen-home").hidden) rejoinCard();
+  }
+  // Quick reactions: five emotes anyone in the room can send on someone else's turn.
+  function showReaction(r) {
+    if (!ui.online || !g || !g.players[r.seat]) return;
+    var emo = window.MSGOnline.emotes[r.emote]; if (!emo) return;
+    var p = g.players[r.seat], chip = $$("#scores .score")[r.seat];
+    var bub = el("div", { class: "react-bubble", role: "status", "aria-label": p.name + " reacted " + emo }, [el("span", { text: emo }), el("small", { text: r.seat === ui.online.you ? "you" : p.name })]);
+    bub.style.borderColor = p.color;
+    var box = chip ? chip.getBoundingClientRect() : null;
+    document.body.append(bub);
+    var w = bub.offsetWidth || 80;
+    if (box && box.width) { bub.style.left = Math.max(8, Math.min(innerWidth - w - 8, box.left + box.width / 2 - w / 2)) + "px"; bub.style.top = (box.bottom + 6) + "px"; }
+    else { bub.style.left = Math.max(8, innerWidth / 2 - w / 2) + "px"; bub.style.top = "30%"; }
+    if (!pref("nobuzz") && navigator.vibrate && r.seat !== ui.online.you) try { navigator.vibrate(12); } catch (e) { /* ignore */ }
+    setTimeout(function () { bub.remove(); }, 2200);
+  }
+  function reactRow(sent) {
+    var last = 0;
+    return el("div", { class: "react-row", role: "group", "aria-label": "Send a reaction" }, window.MSGOnline.emotes.map(function (e, i) {
+      return el("button", { class: "react-key", "aria-label": "React " + e, text: e, onclick: function () {
+        if (Date.now() - last < 1000) return; last = Date.now();
+        window.MSGOnline.call("react", { code: ui.online.code, emote: i }).then(function (r) { if (r.error) toast(r.error); });
+        if (sent) sent();
+      } });
+    }));
   }
   function onlineMenu() {
     if (!window.MSGOnline.signedIn()) {
@@ -556,6 +632,24 @@
         ]));
       });
     }).catch(function (e) { mine.textContent = ""; mine.append(el("p", { class: "sub", text: e.message })); });
+  }
+  // Home: "Your online games" card, so a game in progress is one tap away.
+  function rejoinCard() {
+    var box = $("#rejoin");
+    if (!box || window.MSG_STANDALONE || !window.MSGOnline.signedIn() || navigator.onLine === false) return;
+    goOnline().then(function () { return window.MSGOnline.call("mine"); }).then(function (r) {
+      box.textContent = "";
+      var live = (r.rooms || []).filter(function (rm) { return !rm.over; }).slice(0, 3);
+      if (!live.length || $("#screen-home").hidden) { box.hidden = true; return; }
+      var mineTurn = live.filter(function (rm) { return rm.yourTurn; }).length;
+      box.append(el("h3", { text: mineTurn ? (mineTurn > 1 ? mineTurn + " games are" : "A game is") + " waiting on you" : "Your online games" }));
+      live.forEach(function (rm) {
+        box.append(el("button", { class: "key room-btn" + (rm.yourTurn ? " key-amber" : ""), onclick: function () { joinRoom(rm.code); } }, [
+          el("b", { text: rm.code }), el("span", { text: rm.names.join(" · ") }), el("small", { text: rm.yourTurn ? "your turn" : rm.started ? "in progress" : "in the lobby" })
+        ]));
+      });
+      box.hidden = false;
+    }).catch(function () { box.hidden = true; });
   }
   function joinRoom(code) {
     code = String(code || "").trim().toUpperCase();
@@ -628,7 +722,7 @@
   }
   function showCpuBar(p) {
     var bar = $("#cpu-bar") || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
-    bar.textContent = "";
+    bar.textContent = ""; delete bar.dataset.label; bar.classList.remove("with-react");
     bar.append(el("i", { style: "background:" + p.color }), el("span", { text: p.name + " is driving…" }),
       el("button", { class: "key key-small", text: ui.fast ? "Normal" : "Faster", onclick: function () { ui.fast = !ui.fast; showCpuBar(p); } }),
       el("button", { class: "key key-small key-amber", text: "Skip", onclick: function () { ui.skip = true; } }));
@@ -1368,8 +1462,20 @@
       if (waiting) {
         var cur = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
         bar = bar || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
-        bar.textContent = ""; bar.append(el("i", { style: "background:" + cur.color }), el("span", { text: cur.name + (cur.cpu ? " is driving…" : "'s turn · room " + ui.online.code) }));
-        document.body.append(bar);
+        var label = cur.name + (cur.cpu ? " is driving…" : "'s turn · room " + ui.online.code);
+        if (bar.dataset.label !== g.phase + label) {
+          bar.textContent = ""; bar.dataset.label = g.phase + label;
+          var line = el("div", { class: "cpu-line" }, [el("i", { style: "background:" + cur.color }), el("span", { text: label })]);
+          bar.append(line); bar.classList.remove("with-react");
+          if (g.phase === "play" && ui.online.you >= 0) {
+            // one small key opens the five emotes, so the bar stays a single line over the map
+            var row = reactRow(function () { setOpen(false); }), opener;
+            var setOpen = function (on) { row.hidden = !on; bar.classList.toggle("with-react", on); opener.setAttribute("aria-expanded", String(on)); opener.textContent = on ? "✕" : "😀"; };
+            opener = el("button", { class: "react-open", "aria-label": "Send a reaction", "aria-expanded": "false", text: "😀", onclick: function () { setOpen(row.hidden); } });
+            line.append(opener); bar.append(row); setOpen(false);
+          }
+        }
+        if (!bar.parentNode) document.body.append(bar);
       } else if (bar) bar.remove();
     }
     $("#screen-game").classList.toggle("rolling", !!g.attempt);
@@ -1591,7 +1697,7 @@
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
         el("button", { class: "key", text: "Settings", onclick: function () { closeSheet(); settingsSheet(); } }),
-        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !hasSaves(); show("home"); } }),
+        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !hasSaves(); show("home"); rejoinCard(); } }),
         ui.online ? null : el("button", { class: "key", text: "Game code (play on another device)", onclick: exportSheet }),
         ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })
       ]);

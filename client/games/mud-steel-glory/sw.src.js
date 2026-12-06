@@ -47,3 +47,27 @@ self.addEventListener("fetch", (event) => {
     }
   })());
 });
+
+// "Your turn" reminders from the MJ Games push service (shared with Naval Warfare). The server's url
+// is relative to the site root (e.g. client/games/mud-steel-glory/?room=ABCD, or ?room=X for Naval Warfare).
+function siteRoot() { const sc = self.registration.scope, i = sc.indexOf("/client/"); return i >= 0 ? sc.slice(0, i + 1) : new URL("../../../", sc).href; }
+self.addEventListener("push", (event) => {
+  let m = { title: "Mud, Steel & Glory", body: "It's your turn." };
+  try { if (event.data) m = Object.assign(m, event.data.json()); } catch (e) { /* plain text: keep the default */ }
+  event.waitUntil(self.registration.showNotification(m.title, {
+    body: m.body, tag: m.tag || "msg-turn", renotify: true,
+    icon: new URL("assets/app/icon-192.png", self.registration.scope).href,
+    data: { url: m.url || "" },
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "client/games/mud-steel-glory/", siteRoot()).href;
+  const isMsg = (u) => u.includes("/games/mud-steel-glory/");
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = wins.find((c) => c.url.startsWith(siteRoot()) && isMsg(c.url) === isMsg(target));
+    if (open) { await open.focus(); open.postMessage({ type: "open-room", url: target }); return; }
+    await self.clients.openWindow(target);
+  })());
+});
