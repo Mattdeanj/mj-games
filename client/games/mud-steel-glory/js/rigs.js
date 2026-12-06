@@ -148,11 +148,173 @@
     return o;
   }
 
+  // ---------- hand-drawn rigs (owner, 2026-12-06: "make all the trucks look like how they do in real life") ----------
+  // Each is drawn to its real proportions at about 48 units per metre (ground at y=150, facing right).
+  function arch(x, cy, r, sill) { var dx = Math.sqrt(Math.max(0, r * r - (cy - sill) * (cy - sill))); return " L" + (x - dx).toFixed(1) + " " + sill + " A" + r + " " + r + " 0 0 1 " + (x + dx).toFixed(1) + " " + sill; }
+  function trapArch(x, sill, top, wb, wt) { return " L" + (x - wb) + " " + sill + " L" + (x - wt) + " " + top + " L" + (x + wt) + " " + top + " L" + (x + wb) + " " + sill; }
+  function tire(x, r, rim, uid, k) {
+    var y = GROUND - r, o = "", n = Math.round(r * 1.25);
+    o += "<g>";
+    o += "<circle cx='" + x + "' cy='" + y + "' r='" + r + "' fill='#1a1b1d'/>";
+    for (var i = 0; i < n; i++) { // tread blocks around the edge
+      var a = i / n * Math.PI * 2, a2 = a + Math.PI / n * 0.9;
+      var p = function (ang, rr) { return (x + Math.cos(ang) * rr).toFixed(1) + " " + (y + Math.sin(ang) * rr).toFixed(1); };
+      o += "<path d='M" + p(a, r - 0.5) + " L" + p(a2, r - 0.5) + " L" + p(a2, r - 4) + " L" + p(a, r - 4) + "Z' fill='#2a2c2f'/>";
+    }
+    o += "<circle cx='" + x + "' cy='" + y + "' r='" + (r - 4.5) + "' fill='#202225'/>";
+    o += "<circle cx='" + x + "' cy='" + y + "' r='" + (r - 6) + "' fill='none' stroke='#2c2f33' stroke-width='1'/>"; // sidewall lettering ring
+    var rr = r * 0.56;
+    if (rim.style === "steel") {
+      o += "<circle cx='" + x + "' cy='" + y + "' r='" + rr + "' fill='" + rim.color + "' stroke='#3a3a3a' stroke-width='1'/>";
+      o += "<circle cx='" + x + "' cy='" + y + "' r='" + (rr * 0.72) + "' fill='none' stroke='rgba(0,0,0,.25)' stroke-width='1.2'/>";
+      for (var j = 0; j < 6; j++) { var b = j / 6 * Math.PI * 2; o += "<circle cx='" + (x + Math.cos(b) * rr * 0.5).toFixed(1) + "' cy='" + (y + Math.sin(b) * rr * 0.5).toFixed(1) + "' r='1' fill='#333'/>"; }
+      o += "<circle cx='" + x + "' cy='" + y + "' r='" + (rr * 0.3) + "' fill='" + shade(rim.color, -0.25) + "'/>";
+    } else {
+      var spokes = rim.spokes || 6;
+      o += "<circle cx='" + x + "' cy='" + y + "' r='" + rr + "' fill='" + shade(rim.color, -0.45) + "'/>";
+      for (var q = 0; q < spokes; q++) {
+        var c = q / spokes * Math.PI * 2 + 0.3, w = Math.PI / spokes * 0.55;
+        var P2 = function (ang, rad) { return (x + Math.cos(ang) * rad).toFixed(1) + " " + (y + Math.sin(ang) * rad).toFixed(1); };
+        o += "<path d='M" + P2(c - w * 0.6, rr * 0.3) + " L" + P2(c - w, rr * 0.92) + " L" + P2(c + w, rr * 0.92) + " L" + P2(c + w * 0.6, rr * 0.3) + "Z' fill='" + rim.color + "'/>";
+      }
+      o += "<circle cx='" + x + "' cy='" + y + "' r='" + rr + "' fill='none' stroke='" + rim.color + "' stroke-width='2'/>";
+      if (rim.style === "beadlock") for (var t = 0; t < 16; t++) { var e = t / 16 * Math.PI * 2; o += "<circle cx='" + (x + Math.cos(e) * (rr + 0.2)).toFixed(1) + "' cy='" + (y + Math.sin(e) * (rr + 0.2)).toFixed(1) + "' r='0.7' fill='#111'/>"; }
+      o += "<circle cx='" + x + "' cy='" + y + "' r='" + (rr * 0.26) + "' fill='" + shade(rim.color, -0.2) + "' stroke='#111' stroke-width='.8'/>";
+    }
+    o += "<path d='M" + (x - r * 0.7) + " " + (y - r * 0.55) + " A" + r + " " + r + " 0 0 1 " + (x + r * 0.2) + " " + (y - r * 0.92) + "' fill='none' stroke='rgba(255,255,255,.10)' stroke-width='2'/>";
+    return o + "</g>";
+  }
+  function well(x, cy, R, sill) { var dx = Math.sqrt(Math.max(0, R * R - (cy - sill) * (cy - sill))); return "<path d='M" + (x - dx).toFixed(1) + " " + sill + " A" + R + " " + R + " 0 0 1 " + (x + dx).toFixed(1) + " " + sill + " Z' fill='#16130f'/>"; }
+  function trapWell(x, sill, top, wb, wt) { return "<path d='M" + (x - wb) + " " + sill + " L" + (x - wt) + " " + top + " L" + (x + wt) + " " + top + " L" + (x + wb) + " " + sill + " Z' fill='#16130f'/>"; }
+  function flareRound(x, cy, R, color, w, bottom) {
+    var a = R + 2, dy = cy - bottom, dx = Math.sqrt(Math.max(0, a * a - dy * dy));
+    return "<path d='M" + (x - dx).toFixed(1) + " " + bottom + " A" + a + " " + a + " 0 0 1 " + (x + dx).toFixed(1) + " " + bottom + "' fill='none' stroke='" + color + "' stroke-width='" + (w || 5) + "'/>";
+  }
+  function flareSquare(x, cy, R, color, w, bottom) {
+    var a = R + 3;
+    return "<path d='M" + (x - a) + " " + bottom + " L" + (x - a + 1) + " " + (cy - R * 0.5) + " Q" + (x - a + 3) + " " + (cy - a) + " " + (x - R * 0.55) + " " + (cy - a) + " L" + (x + R * 0.55) + " " + (cy - a) + " Q" + (x + a - 3) + " " + (cy - a) + " " + (x + a - 1) + " " + (cy - R * 0.5) + " L" + (x + a) + " " + bottom + "' fill='none' stroke='" + color + "' stroke-width='" + (w || 6.5) + "' stroke-linejoin='round'/>";
+  }
+  function glass(pts, uid) {
+    return "<path d='" + P(pts) + "' fill='url(#gl" + uid + ")' stroke='#111' stroke-width='1.2' stroke-linejoin='round'/>";
+  }
+  function defsFor(uid) {
+    return "<defs><linearGradient id='gl" + uid + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#3d5263'/><stop offset='1' stop-color='#141c23'/></linearGradient>" +
+      "<linearGradient id='sh" + uid + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#fff' stop-opacity='.30'/><stop offset='.22' stop-color='#fff' stop-opacity='.06'/><stop offset='.55' stop-color='#000' stop-opacity='0'/><stop offset='1' stop-color='#000' stop-opacity='.35'/></linearGradient>" +
+      "<linearGradient id='rf" + uid + "' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#fff' stop-opacity='0'/><stop offset='.5' stop-color='#fff' stop-opacity='.22'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient></defs>";
+  }
+  function paint(path, color, uid, extraTop) {
+    // body colour, optional top colour above a line, then shading clipped to the body
+    var o = "<clipPath id='bd" + uid + "'><path d='" + path + "'/></clipPath>";
+    o += "<path d='" + path + "' fill='" + color + "'/>";
+    if (extraTop) o += "<g clip-path='url(#bd" + uid + ")'>" + extraTop + "</g>";
+    o += "<path d='" + path + "' fill='url(#sh" + uid + ")'/>";
+    return o;
+  }
+  function outline(path) { return "<path d='" + path + "' fill='none' stroke='#141210' stroke-width='1.6' stroke-linejoin='round'/>"; }
+  function shadowUnder(a, b) { return "<ellipse cx='" + ((a + b) / 2) + "' cy='" + (GROUND + 1.5) + "' rx='" + ((b - a) / 2 + 10) + "' ry='5' fill='rgba(40,25,10,.4)'/>"; }
+  function line(d, c, w, op) { return "<path d='" + d + "' fill='none' stroke='" + c + "' stroke-width='" + (w || 1) + "'" + (op != null ? " stroke-opacity='" + op + "'" : "") + " stroke-linecap='round' stroke-linejoin='round'/>"; }
+  function rect(x, y, w, h, fill, rx, extra) { return "<rect x='" + x + "' y='" + y + "' width='" + w + "' height='" + h + "' rx='" + (rx || 0) + "' fill='" + fill + "'" + (extra || "") + "/>"; }
+
+  var DETAIL = {
+    // 2021+ Ford Bronco 4-door (Badlands): squared flares, black hardtop, round lamps in the grille, trail sights, rear-mounted spare
+    "ford-bronco": function (uid) {
+      var C = "#d8661f", fa = 238, ra = 97, r = 22, sill = 122, cy = 128, R = 27;
+      var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L282 " + sill + " L282 94 Q282 89 275 89 L206 87 L191 62 L58 61 Q49 61 48 68 Z";
+      var o = shadowUnder(40, 290);
+      o += rect(33, 72, 14, 46, "#1d1e20", 6) + line("M36 76 V114 M40 74 V116 M44 76 V114", "#2c2e31", 1.4);
+      o += paint(body, C, uid, rect(0, 0, 207, 88, "#1c1d1f")) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += glass([[201, 86], [188, 65], [154, 65], [154, 86]], uid) + glass([[148, 86], [148, 65], [111, 65], [110, 86]], uid) + glass([[104, 86], [104, 65], [62, 65], [57, 86]], uid);
+      o += "<path d='M188 65 L170 65 L178 86 L195 86 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M50 95 H278", "#fff", 1.4, 0.35) + line("M50 96.5 H278", "#000", 1, 0.25);
+      o += line("M205 88 V120 M151 88 V120 M107 88 L107 102", "#000", 1.1, 0.5);
+      o += rect(160, 99, 9, 2.6, "#1c1d1f", 1) + rect(115, 99, 9, 2.6, "#1c1d1f", 1) + line("M52 112 H276", "#000", 1, 0.25);
+      o += "<path d='M204 87 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1c1d1f'/>";
+      o += rect(266, 84, 6, 4, "#1c1d1f", 1);
+      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#1c1d1f", 7, sill + 3); });
+      o += rect(128, 120, 78, 6, "#1c1d1f", 2);
+      o += rect(276, 108, 16, 13, "#1c1d1f", 2) + rect(288, 112, 4, 4, "#b33a26", 1) + rect(40, 110, 10, 12, "#1c1d1f", 2);
+      o += "<circle cx='280' cy='97' r='4.2' fill='#fff6d8' stroke='#1c1d1f' stroke-width='1.6'/>" + rect(47, 70, 3, 22, "#b33a26", 1);
+      o += rect(70, 92, 7, 6, "none", 1, " stroke='rgba(0,0,0,.35)' stroke-width='.8'");
+      o += outline(body);
+      o += tire(ra, r, { color: "#3b3f44", spokes: 6, style: "beadlock" }, uid) + tire(fa, r, { color: "#3b3f44", spokes: 6, style: "beadlock" }, uid);
+      return o;
+    },
+    // 2018+ Jeep Wrangler JL Unlimited: trapezoid flares, flat fenders, upright hinged windshield, exposed door hinges, round headlamp
+    "jeep-wrangler-jl": function (uid) {
+      var C = "#5d6369", fa = 236, ra = 91, r = 21, sill = 121, top = 101;
+      var body = "M47 " + sill + trapArch(ra, sill, top, 27, 19) + trapArch(fa, sill, top, 27, 19) + " L283 " + sill + " L283 89 L278 85 L209 84 L197 60 L56 59 Q47 59 47 66 Z";
+      var o = shadowUnder(40, 290);
+      o += rect(33, 70, 14, 46, "#1d1e20", 6) + line("M36 74 V112 M40 72 V114 M44 74 V112", "#2c2e31", 1.4);
+      o += paint(body, C, uid, rect(0, 0, 210, 84, "#1c1d1f")) + trapWell(ra, sill, top, 27, 19) + trapWell(fa, sill, top, 27, 19);
+      o += glass([[204, 83], [194, 63], [162, 63], [162, 83]], uid) + glass([[156, 83], [156, 63], [119, 63], [119, 83]], uid) + glass([[113, 83], [113, 63], [60, 63], [56, 83]], uid);
+      o += "<path d='M194 63 L178 63 L186 83 L201 83 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M209 84 L198 61", "#1c1d1f", 2.2);
+      o += line("M206 85 V119 M159 85 V119 M116 85 V102", "#000", 1.1, 0.5);
+      [[202, 90], [202, 108], [156, 90], [156, 108]].forEach(function (h) { o += rect(h[0], h[1], 5, 4.5, "#1c1d1f", 1); });
+      o += rect(167, 92, 9, 2.6, "#1c1d1f", 1) + rect(123, 92, 9, 2.6, "#1c1d1f", 1);
+      o += "<path d='M206 84 l-1 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1c1d1f'/>";
+      o += line("M272 86 L266 64", "#1c1d1f", 0.9) + rect(271, 86, 6, 3, "#1c1d1f", 1);
+      [ra, fa].forEach(function (x) { o += "<path d='M" + (x - 31) + " " + (sill + 3) + " L" + (x - 22) + " " + (top - 3) + " L" + (x + 22) + " " + (top - 3) + " L" + (x + 31) + " " + (sill + 3) + "' fill='none' stroke='#1c1d1f' stroke-width='7' stroke-linejoin='round'/>"; });
+      o += rect(122, 119, 78, 6, "#1c1d1f", 2);
+      o += rect(278, 107, 15, 13, "#1c1d1f", 2) + rect(40, 108, 10, 12, "#1c1d1f", 2);
+      o += "<circle cx='282' cy='94' r='5' fill='#fff6d8' stroke='#1c1d1f' stroke-width='2'/>" + rect(47, 86, 3, 14, "#b33a26", 1);
+      o += line("M282 90 V120", "#1c1d1f", 2);
+      o += outline(body);
+      o += tire(ra, r, { color: "#2b2e32", spokes: 5 }, uid) + tire(fa, r, { color: "#2b2e32", spokes: 5 }, uid);
+      return o;
+    },
+    // Toyota FJ40 Land Cruiser hardtop: short wheelbase, white top with rounded corners and wrap-around rear windows, fender mirrors, round lamps, steel wheels
+    "toyota-fj40": function (uid) {
+      var C = "#6fa5c0", fa = 230, ra = 120, r = 19, sill = 119, cy = 131, R = 24;
+      var body = "M87 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L272 " + sill + " L272 93 Q271 88 265 88 L215 86 L210 60 Q209 55 203 55 L97 55 Q87 55 87 65 Z";
+      var o = shadowUnder(80, 280);
+      o += paint(body, C, uid, "<path d='M0 0 H216 V86 H0 Z' fill='#f1efe8'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += glass([[210, 84], [206, 62], [180, 62], [180, 84]], uid) + glass([[174, 84], [174, 62], [134, 62], [134, 84]], uid) + glass([[128, 84], [128, 62], [99, 62], [93, 66], [93, 84]], uid);
+      o += line("M199 62 V84", "#f1efe8", 2) + "<path d='M206 62 L192 62 L199 84 L210 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M90 96 H268", "#fff", 1.3, 0.4) + line("M90 97.5 H268", "#000", 1, 0.25);
+      o += line("M214 87 V117 M177 87 V117", "#000", 1.1, 0.5) + rect(184, 92, 8, 2.4, "#c9ccd0", 1);
+      o += line("M252 88 L247 75", "#c9ccd0", 1.4) + "<circle cx='246' cy='73' r='3.2' fill='#d9dde1' stroke='#555' stroke-width='.8'/>";
+      o += rect(265, 110, 14, 8, "#2a2a2a", 1.5) + rect(80, 110, 10, 8, "#2a2a2a", 1.5);
+      o += "<circle cx='270' cy='95' r='4.6' fill='#fff6d8' stroke='#c9ccd0' stroke-width='1.8'/>" + "<circle cx='269' cy='103' r='1.8' fill='#f0a24a'/>";
+      o += "<circle cx='88' cy='98' r='2.2' fill='#b33a26'/>";
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, shade(C, -0.25), 3, sill + 1); });
+      o += outline(body);
+      o += tire(ra, r, { color: "#e7e3d8", style: "steel" }, uid) + tire(fa, r, { color: "#e7e3d8", style: "steel" }, uid);
+      return o;
+    },
+    // Mercedes-Benz G-Class (W463): slab sides, near-vertical glass, drip rails, fender-top indicators, exposed hinges, rub strip, covered spare
+    "mercedes-g-class": function (uid) {
+      var C = "#2b2e33", fa = 236, ra = 97, r = 20, sill = 121, cy = 130, R = 25;
+      var body = "M50 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L281 " + sill + " L281 91 L278 88 L216 86 L213 57 L54 55 Q50 55 50 59 Z";
+      var o = shadowUnder(40, 290);
+      o += rect(35, 68, 15, 46, "#1b1c1e", 7) + rect(37, 72, 11, 38, "#9aa0a6", 5) + "<circle cx='42.5' cy='88' r='3' fill='none' stroke='#2b2e33' stroke-width='1'/>";
+      o += paint(body, C, uid) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += rect(54, 58, 160, 27, "#141516", 2);
+      o += glass([[211, 84], [209, 61], [172, 61], [172, 84]], uid) + glass([[167, 84], [167, 61], [128, 61], [128, 84]], uid) + glass([[123, 84], [123, 61], [58, 61], [58, 84]], uid);
+      o += "<path d='M209 61 L194 61 L198 84 L211 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M214 56.5 L52 54.5", "#000", 1.6, 0.6) + line("M55 88 H278", "#fff", 1.2, 0.3);
+      [[126, 206], [56, 68], [266, 279]].forEach(function (sg) { o += rect(sg[0], 101, sg[1] - sg[0], 3.5, "#141516", 1); });
+      o += line("M214 87 V119 M170 87 V119 M126 87 V102", "#000", 1, 0.6);
+      [[211, 90], [211, 108], [166, 90], [166, 108]].forEach(function (h) { o += rect(h[0], h[1], 4, 5, "#141516", 1); });
+      o += rect(177, 92, 9, 2.4, "#bfc4c9", 1) + rect(133, 92, 9, 2.4, "#bfc4c9", 1);
+      o += "<path d='M216 84 l-1 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#141516'/>";
+      o += rect(256, 82, 13, 5, "#bfc4c9", 2) + rect(259, 83, 7, 3, "#f0a24a", 1);
+      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, shade(C, 0.14), 5, sill + 2); });
+      o += rect(124, 121, 84, 4, "#141516", 2);
+      o += rect(276, 108, 14, 13, "#141516", 2) + rect(43, 109, 9, 12, "#141516", 2);
+      o += "<circle cx='280' cy='96' r='4.5' fill='#fff6d8' stroke='#bfc4c9' stroke-width='1.6'/>" + rect(50, 88, 3, 12, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#c4c9ce", spokes: 6 }, uid) + tire(fa, r, { color: "#c4c9ce", spokes: 6 }, uid);
+      return o;
+    }
+  };
+
   function svg(id, opts) {
     opts = opts || {};
     var s = RIGS[id] || RIGS["jeep-wrangler-jl"], uid = id.replace(/[^a-z0-9]/g, "");
+    var art = DETAIL[id] ? defsFor(uid) + DETAIL[id](uid) : body(s, uid);
     return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180' role='img' aria-label='" + id.replace(/-/g, " ") + "'>" +
-      (opts.bare ? "" : backdrop(uid)) + body(s, uid) + "</svg>";
+      (opts.bare ? "" : backdrop(uid)) + art + "</svg>";
   }
 
   return { svg: svg, ids: Object.keys(RIGS), specs: RIGS };
