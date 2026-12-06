@@ -781,6 +781,7 @@
     if (can <= 0) return false;
     if (ui.pending && ui.pending.to === k) { var go = ui.pending; clearPending(); if (moves === 1) act({ type: "move", to: k }); else driveRoute(go.path.slice(0, go.can + 1)); return true; }
     ui.pending = { to: k, path: path, can: can }; ui.route = path; ui.sel = k; ui.tab = null; renderMap(); renderSide();
+    if (ui.frameRoute) ui.frameRoute(path);
     var obs = path.slice(1, can + 1).filter(function (x) { return D.states[x].kind === "obstacle"; });
     var bar = $("#go-bar") || el("div", { id: "go-bar", class: "go-bar", role: "status" });
     bar.textContent = "";
@@ -817,7 +818,7 @@
     } else if (me && me.at !== k && !g.attempt && E.moveOptions(g, me.id).indexOf(k) < 0 && !E.canMove(g, me) && !ui.online) {
       var path = routeTo(me.at, k);
       if (path) {
-        ui.route = path; renderMap();
+        ui.route = path; renderMap(); if (ui.frameRoute) ui.frameRoute(path);
         var moves = path.length - 1, free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0, can = Math.min(moves, E.left(g) + free);
         var obs = path.slice(1, -1).filter(function (x) { return D.states[x].kind === "obstacle"; });
         kids.push(el("p", { class: "route-info", text: moves + " move" + (moves > 1 ? "s" : "") + " away (" + moves + " action" + (moves > 1 ? "s" : "") + "). " + (can < moves ? "You can make " + can + " this turn." : "You can make it this turn.") + (obs.length ? " Passes through " + obs.map(function (x) { return D.states[x].name; }).join(", ") + ": an obstacle stops you there." : "") }));
@@ -1342,6 +1343,17 @@
       if (!st) { view = null; apply(); return; }
       var r = ratio(), w = Math.min(M.w * 0.42, M.h * 0.72 / r), h = w * r; // ~a state or two around you
       view = clamp({ w: w, x: st.x - w / 2, y: st.y - h * 0.5 });
+      apply();
+    };
+    // a planned drive: if the route runs off screen, pull back just enough to show all of it
+    ui.frameRoute = function (path) {
+      if (!path || path.length < 2) return;
+      var v = view || full(), pad = 50, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      path.forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+      if (x0 - pad >= v.x && x1 + pad <= v.x + v.w && y0 - pad >= v.y && y1 + pad <= v.y + v.h) return;
+      var r = ratio(), w = Math.max(v.w, x1 - x0 + pad * 2, (y1 - y0 + pad * 2) / r), h = w * r;
+      view = clamp({ w: w, x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2 });
+      if (view.w >= M.w - 1) view = null;
       apply();
     };
     ui.zoomApply = apply;

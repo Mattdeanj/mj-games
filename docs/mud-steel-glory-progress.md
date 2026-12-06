@@ -99,6 +99,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 ### Batch 9: map readability, 2026-12-06
 - [x] 45. Tokens and obstacle tiles keep a steady size on screen: zoomed in they shrink on the map, sit above the trail badge, and no longer hide small states.
 - [x] 46. Starting picks on phones: full-screen map framed on the states east of the Mississippi, the pick card under it, no dock; the map hint says "tap a lit state".
+- [x] 47. Long drives: tapping a far state pulls the camera back just enough to show the whole route; the route line keeps a steady, bolder width at any zoom (still respects reduced motion).
 
 ### Batch 8: product polish (hourly plan, 2026-12-06; after Batch 7. No rule changes)
 - [ ] 42. Guided first game: a short scripted solo game (fixed seed, coach card like Naval Warfare's) that teaches drive, set up, run a trail, gear and claim in about 3 minutes; offered once on the home screen, replayable from How to play.
@@ -119,6 +120,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 47: planned routes are framed by the camera and drawn with a screen-width dotted line.
 - 2026-12-06: chunk 46: starting picks use the phone layout (tall map framed on the east, pick card below); desktop also frames the east during picks.
 - 2026-12-06: chunk 45: zoomed in, rig tokens and obstacle tiles shrink on the map (to 60% / 75%) so New England stays readable; tokens lift above the trail-count badge.
 - 2026-12-06: batch 8 done. Starts: any of 26 states east of the Mississippi (MN and LA straddle the river, so they're out). Camera: on every device the map frames your region on your turn; Fit shows the country, tapping a far state still maps the route. Tokens: each driver's hand-drawn rig on a plate in their colour, facing the way it drove. Balance sim: seat 1 now wins 62% (was 71% with New England starts).

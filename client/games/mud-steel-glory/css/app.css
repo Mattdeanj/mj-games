@@ -513,8 +513,8 @@ body.cpu-turn .side { opacity: .96; }
 .medals li.won { opacity: 1; } .medals li.won::before { color: var(--amber); }
 .medals span { font-size: .84rem; color: var(--muted); }
 .token { transition: transform .38s cubic-bezier(.3, .8, .3, 1); }
-.route { fill: none; stroke-width: 3.5; stroke-dasharray: 2 7; stroke-linecap: round; animation: march 1s linear infinite; pointer-events: none; }
-@keyframes march { to { stroke-dashoffset: -18; } }
+.route { fill: none; stroke-width: 5px; stroke-dasharray: 1 10; stroke-linecap: round; vector-effect: non-scaling-stroke; animation: march 1s linear infinite; pointer-events: none; filter: drop-shadow(0 0 1.5px rgba(43,33,24,.9)); }
+@keyframes march { to { stroke-dashoffset: -22; } }
 .dust { fill: rgba(150, 110, 70, .5); animation: dust .9s ease-out forwards; pointer-events: none; }
 @keyframes dust { to { opacity: 0; transform: translateY(-6px) scale(1.8); transform-box: fill-box; transform-origin: center; } }
 .route-info { margin: 0; color: var(--ink-soft); }
@@ -564,7 +564,7 @@ body.cpu-turn .side { opacity: .96; }
 @keyframes fp-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fp-bar { from { width: 0; } }
 @keyframes fm-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .fp-row, .fp-bar i { animation: none; } .fm-route { animation: none; stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .fp-row, .fp-bar i { animation: none; } .fm-route, .route { animation: none; stroke-dashoffset: 0; } }
 
 /* trail run strip: stage clears and failures */
 .run-stage { position: relative; overflow: hidden; transition: opacity .3s ease, background-color .3s ease; }
