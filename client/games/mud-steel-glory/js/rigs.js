@@ -306,6 +306,90 @@
       o += outline(body);
       o += tire(ra, r, { color: "#c4c9ce", spokes: 6 }, uid) + tire(fa, r, { color: "#c4c9ce", spokes: 6 }, uid);
       return o;
+    },
+    // Land Rover Defender 110 (classic): white roof with alpine windows, flat bonnet and wings, near-vertical screen, snorkel, rack, galvanised bumper, wolf wheels
+    "defender-classic": function (uid) {
+      var C = "#2f5a3d", fa = 235, ra = 101, r = 20, sill = 120, cy = 130, R = 25;
+      var body = "M55 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L277 " + sill + " L277 92 Q277 89 273 89 L219 88 L215 58 Q214 54 209 54 L63 54 Q55 54 55 61 Z";
+      var o = shadowUnder(42, 288);
+      o += rect(41, 70, 14, 44, "#1b1c1e", 6) + line("M44 74 V110 M48 72 V112 M52 74 V110", "#2b2d30", 1.4);
+      o += paint(body, C, uid, "<path d='M0 0 H220 V88 H0 Z' fill='#efede6'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += rect(66, 49, 146, 4, "#26282b", 1) + [74, 112, 150, 196].map(function (x) { return rect(x, 49, 3, 6, "#26282b"); }).join("");
+      [[72, 100], [114, 140], [156, 186]].forEach(function (a) { o += glass([[a[0], 56.5], [a[1], 56.5], [a[1], 59.5], [a[0], 59.5]], uid); });
+      o += glass([[212, 85], [209, 63], [180, 63], [180, 85]], uid) + glass([[174, 85], [174, 63], [140, 63], [140, 85]], uid) + glass([[132, 85], [132, 63], [64, 63], [62, 85]], uid);
+      o += "<path d='M209 63 L196 63 L200 85 L212 85 Z' fill='url(#rf" + uid + ")'/>" + line("M98 63 V85", "#efede6", 2);
+      o += line("M58 96 H274", "#000", 1, 0.3) + line("M219 89 V118 M177 89 V118 M135 89 V102", "#000", 1, 0.5);
+      [[215, 92], [215, 106], [173, 92], [173, 106]].forEach(function (h) { o += rect(h[0], h[1], 4, 5, "#1b1c1e", 1); });
+      o += rect(184, 95, 8, 2.4, "#1b1c1e", 1) + rect(142, 95, 8, 2.4, "#1b1c1e", 1);
+      o += "<path d='M232 104 L227 89 L221 60 L222 52' fill='none' stroke='#1b1c1e' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/>" + rect(218, 47, 9, 6, "#1b1c1e", 2);
+      o += "<path d='M218 88 l-1 -8 q0 -2 -2 -2 h-6 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1b1c1e'/>";
+      o += line("M224 88 Q248 86 272 89", "#000", 0.9, 0.35);
+      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#1b1c1e", 5, sill + 2); });
+      o += rect(128, 119, 82, 5, "#1b1c1e", 2) + rect(272, 107, 15, 12, "#a9adb0", 1.5) + rect(46, 108, 10, 11, "#a9adb0", 1.5);
+      o += rect(273, 92, 4, 10, "#2a2a2a", 1) + "<circle cx='276' cy='97' r='4.3' fill='#fff6d8' stroke='#2a2a2a' stroke-width='1.4'/>" + rect(55, 92, 3, 8, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#c8cbcd", style: "steel" }, uid) + tire(fa, r, { color: "#c8cbcd", style: "steel" }, uid);
+      return o;
+    },
+    // Land Rover Defender 110 (2020+): softer box, black floating roof with alpine light, square rear side panel, short overhangs, black cladding
+    "defender-new": function (uid) {
+      var C = "#a3a08e", fa = 246, ra = 101, r = 21, sill = 120, cy = 129, R = 26;
+      var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L287 " + sill + " L287 101 Q287 92 279 90 L223 86 L205 58 Q203 55 198 55 L60 55 Q49 55 48 64 Z";
+      var o = shadowUnder(38, 296);
+      o += rect(34, 70, 14, 44, "#1b1c1e", 6) + line("M37 74 V110 M41 72 V112 M45 74 V110", "#2b2d30", 1.4);
+      o += paint(body, C, uid, "<path d='M0 0 H230 V60 H0 Z' fill='#1b1c1e'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += "<g clip-path='url(#bd" + uid + ")'>" + rect(52, 60, 172, 26, "#1b1c1e", 2) + "</g>";
+      o += glass([[217, 84], [203, 62], [172, 62], [172, 84]], uid) + glass([[166, 84], [166, 62], [129, 62], [129, 84]], uid);
+      o += rect(60, 62, 62, 22, C, 3) + rect(60, 62, 62, 22, "url(#sh" + uid + ")", 3) + rect(60, 62, 62, 22, "none", 3, " stroke='#1b1c1e' stroke-width='1.4'");
+      o += glass([[66, 56], [118, 56], [118, 59], [66, 59]], uid);
+      o += "<path d='M203 62 L188 62 L196 84 L211 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M52 88 H282", "#fff", 1.1, 0.3) + line("M222 88 V118 M169 88 V118 M126 88 V102", "#000", 1, 0.5);
+      o += rect(177, 93, 10, 2.4, "#1b1c1e", 1) + rect(134, 93, 10, 2.4, "#1b1c1e", 1);
+      o += "<path d='M222 85 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1b1c1e'/>";
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#1b1c1e", 5, sill + 1); });
+      o += rect(50, 115, 236, 6, "#1b1c1e", 2);
+      o += rect(281, 106, 9, 14, "#1b1c1e", 2) + rect(42, 106, 8, 14, "#1b1c1e", 2);
+      o += rect(278, 92, 9, 7, "#fff6d8", 3, " stroke='#1b1c1e' stroke-width='1.4'") + rect(48, 70, 3, 18, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#c4c9ce", spokes: 5 }, uid) + tire(fa, r, { color: "#c4c9ce", spokes: 5 }, uid);
+      return o;
+    },
+    // Willys MB (1942): open tub with the door cut-out, flat fenders, fold-down screen, seat backs and wheel, rear spare, pioneer tools, white star
+    "willys-mb": function (uid) {
+      var C = "#55602f", fa = 212, ra = 115, r = 17, sill = 124, cy = 133, R = 21;
+      var body = "M81 " + sill + arch(ra, cy, R, sill) + " L" + (fa - 22) + " " + sill + " L" + (fa - 22) + " 112 L" + (fa + 26) + " 110 L" + (fa + 26) + " " + sill + " L241 " + sill + " L241 102 L193 100 L190 102 L183 103 Q177 113 166 113 L151 113 Q144 113 141 105 L86 104 Q81 104 81 109 Z";
+      var o = shadowUnder(70, 250);
+      o += rect(70, 92, 12, 32, "#1b1c1e", 5) + line("M73 95 V121 M77 94 V122", "#2b2d30", 1.3);
+      o += line("M193 100 L190 66", "#3b4322", 4) + line("M190 70 L188 98", "rgba(190,215,235,.5)", 2.2) + line("M186 66 L194 66", "#3b4322", 3);
+      o += line("M156 104 L152 86 Q151 82 155 82 L161 82", "#3e3a2c", 6) + "<ellipse cx='178' cy='94' rx='2.5' ry='8' fill='none' stroke='#1b1c1e' stroke-width='2'/>" + line("M178 94 L188 100", "#1b1c1e", 2);
+      o += paint(body, C, uid) + well(ra, cy, R, sill);
+      o += "<path d='M" + (fa - 22) + " 112 L" + (fa + 26) + " 110' stroke='" + shade(C, -0.35) + "' stroke-width='2'/>";
+      o += line("M95 113 H136", "#8a6a44", 2.4) + "<path d='M136 110 l6 3 l-6 3 z' fill='#8e9296'/>" + line("M98 118 H128", "#8a6a44", 2) + "<path d='M94 115 h6 v6 h-6 z' fill='#8e9296'/>";
+      o += "<g transform='translate(216,111)'><circle r='5.2' fill='none' stroke='#f1efe8' stroke-width='1'/><path d='M0 -4 L1.2 -1.2 L4 -1.2 L1.8 .6 L2.6 3.6 L0 1.8 L-2.6 3.6 L-1.8 .6 L-4 -1.2 L-1.2 -1.2 Z' fill='#f1efe8'/></g>";
+      o += "<circle cx='238' cy='105' r='3' fill='#e8e2c8' stroke='#1b1c1e' stroke-width='1'/>" + rect(236, 118, 12, 6, C, 1, " stroke='#1b1c1e' stroke-width='1'") + rect(76, 118, 8, 6, C, 1, " stroke='#1b1c1e' stroke-width='1'");
+      o += line("M241 104 V122", "#1b1c1e", 1.4) + line("M84 104 V110", "#000", 0.8, 0.4) + rect(239, 103, 4, 17, "#2b3018", 1) + line("M240 106 V118 M242 106 V118", "#55602f", 0.7);
+      o += "<text x='216' y='121' font-family='Arial,sans-serif' font-size='4' font-weight='700' fill='#f1efe8' text-anchor='middle'>USA 20128</text>";
+      o += outline(body);
+      o += tire(ra, r, { color: C, style: "steel" }, uid) + tire(fa, r, { color: C, style: "steel" }, uid);
+      return o;
+    },
+    // Chevrolet K5 Blazer (square body): long hood, white removable top, big rear side glass, square-cut arches, chrome bumpers and trim, rally wheels
+    "chevy-k5": function (uid) {
+      var C = "#b02a22", fa = 241, ra = 114, r = 20, sill = 119, top = 102;
+      var body = "M55 " + sill + trapArch(ra, sill, top, 28, 24) + trapArch(fa, sill, top, 28, 24) + " L282 " + sill + " L282 92 Q281 88 275 88 L199 86 L188 62 L61 61 Q55 61 55 67 Z";
+      var o = shadowUnder(44, 292);
+      o += paint(body, C, uid, "<path d='M0 0 H200 V86 H0 Z' fill='#efede6'/>") + trapWell(ra, sill, top, 28, 24) + trapWell(fa, sill, top, 28, 24);
+      o += glass([[194, 84], [185, 64], [153, 64], [153, 84]], uid) + glass([[146, 84], [146, 64], [66, 64], [60, 84]], uid);
+      o += line("M180 64 V84", "#efede6", 2) + "<path d='M185 64 L170 64 L178 84 L192 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M58 86.5 H200", "#d6dade", 1.4) + line("M58 98 H279", "#000", 1.2, 0.3) + line("M58 99.5 H279", "#fff", 1, 0.3);
+      o += line("M199 88 V117 M150 88 V117", "#000", 1, 0.5) + rect(158, 92, 9, 2.4, "#d6dade", 1);
+      o += "<path d='M198 85 l-1 -9 h-7 v6 q0 2 2 2 z' fill='#d6dade' stroke='#555' stroke-width='.6'/>";
+      o += rect(268, 96, 6, 3, "#f0a24a", 1) + rect(57, 96, 5, 3, "#b33a26", 1);
+      o += rect(276, 106, 14, 9, "#d6dade", 2, " stroke='#777' stroke-width='.8'") + rect(46, 106, 11, 9, "#d6dade", 2, " stroke='#777' stroke-width='.8'");
+      o += rect(278, 91, 5, 9, "#fff6d8", 1, " stroke='#555' stroke-width='1'");
+      o += outline(body);
+      o += tire(ra, r, { color: "#d6dade", style: "steel" }, uid) + tire(fa, r, { color: "#d6dade", style: "steel" }, uid);
+      return o;
     }
   };
 
