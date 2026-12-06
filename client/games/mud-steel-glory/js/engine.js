@@ -303,7 +303,7 @@
       if (act.player != null && act.player !== pid) return "Not your pick.";
       var st = D.states[act.state];
       if (!st) return "Unknown state.";
-      if (D.START_STATES.indexOf(act.state) < 0) return "Everyone starts in New England.";
+      if (D.START_STATES.indexOf(act.state) < 0) return "Start in a state east of the Mississippi.";
       var sp = g.players[pid];
       sp.at = act.state; sp.path = [act.state]; sp.doneHere = null;
       log(g, sp.name + " starts in " + st.name + ".");

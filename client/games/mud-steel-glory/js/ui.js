@@ -153,7 +153,7 @@
     function sec(title, body) { return el("section", { class: "howto-sec" }, [el("h3", { text: title }), el("p", { text: body })]); }
     openSheet("How to play", "First to the target score wins", [
       sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
-      sec("Starting out", "Everyone starts in New England. Starting states are picked in reverse turn order. Starting gear also goes by turn order: whoever moves first starts with none and has to earn it, the second driver gets 2, the third 3 and the fourth 4."),
+      sec("Starting out", "Everyone starts east of the Mississippi. Starting states are picked in reverse turn order. Starting gear also goes by turn order: whoever moves first starts with none and has to earn it, the second driver gets 2, the third 3 and the fourth 4."),
       sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
       sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
       sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll, 4L gives 2. Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),
@@ -705,19 +705,18 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var dx = (i - (list.length - 1) / 2) * 24, x = s.x + dx + 4, y = s.y - 22;
+        var dx = (i - (list.length - 1) / 2) * 50, x = s.x + dx + 4, y = s.y - 28;
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
-          // a little plate in the driver's colour with a 4x4 silhouette; it flips to face the way it drove
+          // the driver's own rig, drawn small on a plate in their colour; it flips to face the way it drove
           t = sv("g", { class: "token" });
-          t.append(sv("path", { class: "tok-pin", d: "M-4 8 L0 14 L4 8 Z", fill: p.color }));
-          t.append(sv("rect", { class: "tok-plate", x: -15, y: -11, width: 30, height: 20, rx: 6, fill: p.color }));
+          t.append(sv("path", { class: "tok-pin", d: "M-5 13 L0 21 L5 13 Z", fill: p.color }));
+          t.append(sv("rect", { class: "tok-plate", x: -27, y: -17, width: 54, height: 31, rx: 8, fill: "#fff8ea", stroke: p.color }));
           var art = sv("g", { class: "tok-art" });
-          art.append(sv("path", { d: "M-11 2 V-3 L-9 -7 H3 L6 -3 H11 V2 Z", fill: "#0b0d10" }));
-          art.append(sv("circle", { cx: -6, cy: 3, r: 3.4, fill: "#0b0d10", stroke: p.color, "stroke-width": 1.2 }));
-          art.append(sv("circle", { cx: 6, cy: 3, r: 3.4, fill: "#0b0d10", stroke: p.color, "stroke-width": 1.2 }));
-          art.append(sv("rect", { x: -7, y: -6, width: 8, height: 3, rx: 0.8, fill: p.color, opacity: 0.55 }));
+          var mini = sv("svg", { x: -25, y: -16, width: 50, height: 28, viewBox: "18 40 290 120", preserveAspectRatio: "xMidYMid meet" });
+          if (window.MSGRigs) mini.innerHTML = window.MSGRigs.svg(p.rig, { bare: true }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+          art.append(mini);
           t.append(art);
           toks.append(t); map.tokNodes[p.id] = t;
           t.style.transform = "translate(" + x + "px," + y + "px)";
@@ -798,7 +797,7 @@
       if (i >= 0) ui.pick.chosen.splice(i, 1); else if (ui.pick.chosen.length < 3) ui.pick.chosen.push(k);
       refresh(); return;
     }
-    if (g.phase === "setup" && D.START_STATES.indexOf(k) < 0) { toast("Everyone starts in New England."); return; }
+    if (g.phase === "setup" && D.START_STATES.indexOf(k) < 0) { toast("Start in a state east of the Mississippi."); return; }
     ui.sel = k; renderMap();
     var st = D.states[k], me = g.phase === "play" ? E.current(g) : null;
     var kids = [];
@@ -807,7 +806,7 @@
         if (st.kind !== "trail") kids.push(el("p", { text: "Hides an obstacle. Starting here reveals it (the first driver in takes a gear card), and you'll have to beat it before you can leave." }));
         kids.push(el("button", { class: "key key-amber", text: "Start here", onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
       }
-      else kids.push(el("p", { text: "Everyone starts in New England. Pick Maine, New Hampshire, Vermont, Massachusetts, Rhode Island or Connecticut." }));
+      else kids.push(el("p", { text: "Start east of the Mississippi River: tap one of the lit states." }));
     } else if (me && me.at !== k && !g.attempt && E.moveOptions(g, me.id).indexOf(k) < 0 && !E.canMove(g, me) && !ui.online) {
       var path = routeTo(me.at, k);
       if (path) {
@@ -888,7 +887,7 @@
     if (g.phase !== "play") { var dk = $("#dock"); if (dk) dk.remove(); side.classList.remove("open"); }
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
-      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Everyone starts in New England: tap one of the six lit states. The last driver in turn order picks first." })]));
+      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Start anywhere east of the Mississippi: tap a lit state. The last driver in turn order picks first." })]));
       return;
     }
     if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } })])); return; }
@@ -1229,7 +1228,8 @@
     var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : "";
     var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone");
     if (ui.pending && (g.phase !== "play" || cam.split(":").slice(0, 2).join(":") !== (ui.cam || "").split(":").slice(0, 2).join(":"))) clearPending();
-    if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (ui.camPhone) ui.follow(); else if (wasPhone && ui.resetZoom) ui.resetZoom(); }
+    // every device: on your turn the camera frames your region (owner, 2026-12-06); Fit or pinch out for the country
+    if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
   }
 
   // ---------- sheets ----------
@@ -1309,10 +1309,10 @@
     ui.resetZoom = function () { view = null; apply(); };
     // Phones: frame the current driver's part of the country (about 40% of its width).
     ui.follow = function () {
-      if (!g || !document.body.classList.contains("phone")) { apply(); return; }
+      if (!g || CLASSIC) { apply(); return; }
       var p = g.phase === "play" ? E.current(g) : null, st = p && p.at && M.states[p.at];
       if (!st) { view = null; apply(); return; }
-      var r = ratio(), w = Math.min(M.w * 0.42, M.h * 0.72 / r), h = w * r;
+      var r = ratio(), w = Math.min(M.w * 0.42, M.h * 0.72 / r), h = w * r; // ~a state or two around you
       view = clamp({ w: w, x: st.x - w / 2, y: st.y - h * 0.5 });
       apply();
     };

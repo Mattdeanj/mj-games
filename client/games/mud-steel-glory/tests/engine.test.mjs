@@ -8,7 +8,7 @@ const D = E.data;
 
 function game(opts = {}) {
   const g = E.create({ seed: 42, players: [{ name: "A" }, { name: "B" }], ...opts });
-  E.apply(g, { type: "chooseStart", state: "NH" }); // B picks first (New England starts)
+  E.apply(g, { type: "chooseStart", state: "NH" }); // B picks first (east of the Mississippi)
   E.apply(g, { type: "chooseStart", state: "NH" });
   g.players[1].at = opts.bStart || "UT"; g.players[0].at = opts.aStart || "CO"; // then place them for the test
   return g;
@@ -37,9 +37,9 @@ test("setup: obstacles follow the spec, starting gear 0/2/3/4 by turn order, rev
   const g4 = E.create({ seed: 3, players: [{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }] });
   assert.deepEqual(g4.players.map((p) => p.gear.length), [0, 2, 3, 4]);
   assert.equal(g.setupOrder[0], 1);
-  assert.equal(E.apply(g, { type: "chooseStart", state: "IA" }).ok, false); // outside New England
+  assert.equal(E.apply(g, { type: "chooseStart", state: "IA" }).ok, false); // west of the Mississippi
   assert.equal(E.apply(g, { type: "chooseStart", state: "UT" }).ok, false);
-  assert.ok(E.apply(g, { type: "chooseStart", state: "VT" }).ok); // obstacle state in New England: revealed, must clear
+  assert.ok(E.apply(g, { type: "chooseStart", state: "VT" }).ok); // obstacle state in the east: revealed, must clear
   assert.equal(g.obstacles.VT.revealed, true);
   assert.equal(g.players[1].mustClear, true);
 });

@@ -188,7 +188,7 @@
   function setupStart(g, level) {
     var taken = {};
     g.players.forEach(function (p) { if (p.at) taken[p.at] = 1; });
-    // owner, 2026-12-05: starts are New England only. Weigh the way west, the local trail, and scouting gear.
+    // owner, 2026-12-06: starts are east of the Mississippi. Weigh the way west, the local trail, and scouting gear.
     var west = distances(g, "UT");
     var opts = D.START_STATES.map(function (k) {
       var v = 10 - (west[k] || 0) * 1.2;
