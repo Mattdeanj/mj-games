@@ -1,5 +1,5 @@
-/* Mud, Steel & Glory: gear cards. Draws the owner's card frame (cream card, painted picture,
-   gold title bar, serif rules text) and the fanned hand.
+/* Mud, Steel & Glory: gear cards. One dark machined frame: a group band (colour + label + when
+   it can be played), the drawn icon, the name and the rules text; and the fanned hand.
    MSGHand.card(id, opts) -> element; MSGHand.hand(ids, opts) -> element */
 (function (root) {
   "use strict";
@@ -8,7 +8,12 @@
     var c = root.MSGData.gear[id];
     var b = document.createElement(opts.button ? "button" : "div");
     b.className = "gcard" + (opts.small ? " small" : "") + (opts.cls ? " " + opts.cls : "");
-    b.innerHTML = "<span class='gcard-art'><img alt='' loading='lazy'></span><span class='gcard-title'></span><span class='gcard-text'></span>";
+    var grp = (root.MSGGearArt && root.MSGGearArt.GROUPS[c.group]) || { label: "Gear", color: "#ffb22e" };
+    var WHEN = { attempt: "During a roll", fail: "When you'd fail", any: "Any time" };
+    b.style.setProperty("--grp", grp.color);
+    b.innerHTML = "<span class='gcard-band'><i></i><b></b></span><span class='gcard-art'><img alt='' loading='lazy'></span><span class='gcard-title'></span><span class='gcard-text'></span>";
+    b.querySelector(".gcard-band i").textContent = grp.label;
+    b.querySelector(".gcard-band b").textContent = WHEN[c.when] || "";
     b.querySelector("img").src = c.art;
     b.querySelector(".gcard-title").textContent = c.name;
     b.querySelector(".gcard-text").textContent = c.text;

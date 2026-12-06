@@ -143,9 +143,17 @@
     ["tow-strap", "Tow Strap", "Tether an opponent in your state until your next turn: when either of you moves, the other is dragged along.", "any"]
   ];
   var TERRAIN_GEAR = { "mud-tires": "M", "limited-slip-differential": "S", "40s-with-a-lift": "R", "snorkel": "W", "studded-tires": "N" };
+  var GEAR_GROUP = {
+    "re-gear-kit": "dice", "portal-axels": "dice", "traction-boards": "dice", "air-lockers": "dice", "beadlock-wheels": "dice", "coilovers": "dice",
+    "mud-tires": "terrain", "limited-slip-differential": "terrain", "40s-with-a-lift": "terrain", "snorkel": "terrain", "studded-tires": "terrain",
+    "winch": "save", "shovel": "save",
+    "spare-tire": "damage", "zip-ties": "damage", "roll-cage": "damage", "skid-plates": "damage", "spotter": "damage",
+    "v8-swap": "move", "gas-cans": "move", "drone-survey": "move",
+    "rooftop-tent": "rival", "tow-strap": "rival"
+  };
   var gear = {};
   GEAR.forEach(function (g) {
-    gear[g[0]] = { id: g[0], name: g[1], text: g[2], when: g[3], terrain: TERRAIN_GEAR[g[0]] || null, art: "assets/gear/" + g[0] + ".webp" };
+    gear[g[0]] = { id: g[0], name: g[1], text: g[2], when: g[3], terrain: TERRAIN_GEAR[g[0]] || null, group: GEAR_GROUP[g[0]], art: "assets/gear/" + g[0] + ".svg" };
   });
 
   var RIGS = [
