@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 UTC: build phase on phones: shipyard stays in view, coach and callout stop stacking
+- Problem (backlog: build menu follow-up, the first-run item's build-step part, and the turn
+  callout over the coach card; seen at 393x852, 393x660 and 320x568, isMobile, `?premium=1`):
+  (1) in the build phase the shipyard menu (38vh, rising from the dock) covered the board's
+  shipyard row on every map, because the board stays centred in its space; (2) in the guided
+  game's build step the full coach card also pushed the board down, so the yard sat well under
+  the menu; (3) at the start of the tutorial the "Now acting · Black fleet" callout landed on the
+  coach card for 1.5 s, the two texts overprinting.
+- Change: `22h-board-fit.js`: while the build panel shows in phone portrait the board is
+  top-aligned (no centring offset), and `fitBuildPanelToShipyard` caps the open panel's height
+  so its top sits 8 px below the active player's build anchor tile (`getBuildAnchorForPlayer`),
+  never below 156 px; cleared when zoomed in, in landscape/desktop, or when the panel hides.
+  `17-selection-and-input.js`: Hide/Show re-runs the board fit. `07a-scenarios.js`: the coach
+  card uses its folded strip while the build panel shows. `22j-turn-callout.js`:
+  `isTurnCalloutOverCoach` skips the callout when its slot overlaps a visible coach card.
+  No new animation; landscape and desktop layouts unchanged.
+- Verified (client-only mode: no node_modules; `npm ci` failed without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted: the tutorial start and
+  build step at 393x852, 393x660, 320x568, 852x393 and 1440x1000; build phase for both players
+  on Open Ocean, default, Three Isles and Strait at 393x852, 393x660, 852x393 and 1440x1000:
+  the yard tile is clear of the menu in every case (it was covered before); Hide/Show keeps
+  the board still; buying a Super Hornet works; rotating to landscape clears the inline cap.
+  Before/after screenshots checked; no page errors.
+
 ## 2026-12-06 UTC: landscape phones: coach card and turn callout in the rail, welcome card
 - Problem (backlog: landscape phone layout, and the first-run item's landscape part; seen at
   852x393 and 667x375, isMobile, touch, `?premium=1`): (1) the guided game's coach card (440 px

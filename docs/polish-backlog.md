@@ -10,10 +10,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
 - [2] First-run follow-ups (the welcome card and guided game exist; phone portrait pass done
-  2026-12-05, landscape phones 2026-12-06): on desktop the coach card still sits over the
-  board's top rows (`07a-scenarios.js` `fitTutorialCoach`); a brand-new player starts on the
-  login screen, so the welcome card only appears after Play Locally or sign-in; the build step
-  shows with the shipyard menu covering the board in portrait (see the build menu item).
+  2026-12-05, landscape phones 2026-12-06, build step in portrait 2026-12-06): on desktop the
+  coach card still sits over the board's top rows (`07a-scenarios.js` `fitTutorialCoach`); a
+  brand-new player starts on the login screen, so the welcome card only appears after Play
+  Locally or sign-in.
 - [2] Loading and connection states (part 3): whether the board should dim or block input
   while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
   2 (lobby join card) are done.
@@ -36,20 +36,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (`18-hud.js` `computeBoardMetrics`), so its bottom rows sit below the fold at 852x393 and
   need a scroll; consider fitting it to the height (smaller tiles) or a clear scroll hint.
   The shipyard menu in the rail is short (about 140 px at 852x393): its unit keys scroll.
-- [3] Turn callout over the guided game's coach card: "Now acting · Black fleet" lands on the
-  coach card for 1.5 s at the start of the tutorial (portrait and landscape), since both use the
-  phase banner's slot (`22j-turn-callout.js`); skip or shift it while the coach shows.
 - [2] iPad / tablet layout: use the extra space (side panel for the guide/log).
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
 - [3] Settings screen: group options, explain each in one line.
-- [3] Build menu follow-up: while expanded on a 393x852 phone it still covers the shipyard
-  row on Open Ocean; consider auto-folding it after a purchase, or scrolling the board so
-  the player's shipyard sits above it (`06b-build-panel.css`, `17-selection-and-input.js`).
 - [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
   signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
   tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
+- [3] Build menu folded on a short phone (393x660): the folded "Shipyard · Show" bar overlaps
+  about half of the board's bottom row, since the board fit doesn't count the build panel
+  (`22h-board-fit.js` `getPhoneDockTop`); count the folded bar's height while it shows.
 - [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
   reference panel under the board.
 
@@ -59,6 +56,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Build phase on phone portrait: the shipyard menu covered the shipyard row (and in
+  the guided game's build step the full coach card pushed the board further down). While the
+  menu shows, the board sits at the top of its space instead of centred (steady on Hide/Show),
+  the open menu is capped so its top stops just below the shipyard you're building at (never
+  under 156 px; its list scrolls), and the coach card folds to its strip. The "Now acting"
+  callout is skipped when it would land on the coach card or a briefing (portrait start of the
+  tutorial, landscape rail).
 - 2026-12-06: Landscape phones, part 1: the guided game's coach card moved off the board into
   the right-hand control rail, over the phase banner (it covered the board's top rows and
   overlapped the player cards); it folds to the one-line strip with More when the full card

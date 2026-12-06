@@ -422,13 +422,16 @@ function fitTutorialCoach() {
   // (Measured against the board's width-fit size, not its current size, so the choice
   // doesn't flip back and forth as the board resizes around the card.)
   tutorialCoach.classList.remove('coach-compact', 'coach-open');
+  // The shipyard menu needs the room: fold to the strip while it shows (open or folded,
+  // so the board doesn't jump on Hide/Show) and the board rises above it.
+  const buildMenuOpen = typeof isBuildPanelShown === 'function' && isBuildPanelShown();
   const fullBottom = tutorialCoach.offsetTop + tutorialCoach.offsetHeight;
   const rows = currentGameState?.grid?.length || 1;
   const cols = currentGameState?.grid?.[0]?.length || rows;
   const wrapWidth = boardGrid.closest('.board-wrap')?.clientWidth || window.innerWidth;
   const fitHeight = Math.min(wrapWidth * (rows / cols), rows * BOARD_MAX_TILE_SIZE);
   const spaceTop = Math.max(getBoardBaseTop() - window.scrollY, fullBottom + BOARD_FIT_MARGIN);
-  if (getPhoneDockTop() - spaceTop - BOARD_FIT_MARGIN * 2 >= fitHeight - 2) {
+  if (!buildMenuOpen && getPhoneDockTop() - spaceTop - BOARD_FIT_MARGIN * 2 >= fitHeight - 2) {
     tutorialCoachReserveBottom = Math.ceil(fullBottom);
     return;
   }

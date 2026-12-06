@@ -7,7 +7,9 @@
  * The unit guide counts at its collapsed height (with a unit's summary showing)
  * even while it is pulled up: dragging it open is a deliberate peek, not a
  * reason to resize the board.
- * The build panel and tips are temporary and do not count either.
+ * The build panel and tips are temporary and do not count either; while the
+ * build panel shows the board sits at the top of its space (not centred) and
+ * the open panel stops just below the shipyard you are building at (see below).
  * The guided game's folded coach strip does count: the board starts below it.
  * ================================================================ */
 const BOARD_FIT_MARGIN = 8;
@@ -71,6 +73,7 @@ function syncBoardFit() {
   if (typeof fitTutorialCoach === 'function' && !tutorialCoach.classList.contains('hidden')) fitTutorialCoach();
   if (!isPortraitPhoneGame()) {
     wrap.style.removeProperty('--board-fit-offset');
+    fitBuildPanelToShipyard();
     return;
   }
   // Did the space change after the board was drawn (player cards tucked away, a console row appeared)?
@@ -96,12 +99,48 @@ function syncBoardFit() {
   const boardHeight = boardGrid.getBoundingClientRect().height;
   // Below the coach strip, even when zoomed in.
   const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
-  const offset = floorShift + (boardZoomLevel > 1 ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2)));
+  // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.
+  const centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+  const offset = floorShift + centre;
   if (wrap.style.getPropertyValue('--board-fit-offset') !== `${offset}px`) {
     wrap.style.setProperty('--board-fit-offset', `${offset}px`);
     // The zoom keys sit in the board's corner: follow it.
     if (typeof syncZoomControls === 'function') syncZoomControls();
   }
+  fitBuildPanelToShipyard();
+}
+
+/* Build phase, phone portrait: the shipyard menu rises from the dock and used to
+ * cover the shipyard row. With the board at the top of its space, the menu is
+ * capped so its top sits just below the shipyard you are building at (never
+ * shorter than its header and a row of keys; its list scrolls). */
+const BUILD_PANEL_MIN_HEIGHT = 156;
+
+function isBuildPanelShown() {
+  const panel = document.getElementById('build-units-panel');
+  return Boolean(panel && !panel.classList.contains('hidden') && panel.getClientRects().length);
+}
+
+function isBuildPanelOpen() {
+  return isBuildPanelShown() && !document.getElementById('build-units-panel').classList.contains('build-collapsed');
+}
+
+function fitBuildPanelToShipyard() {
+  const panel = document.getElementById('build-units-panel');
+  if (!panel) return;
+  const anchor = isPortraitPhoneGame() && boardZoomLevel <= 1 && isBuildPanelOpen() && currentGameState &&
+    typeof getBuildAnchorForPlayer === 'function' ? getBuildAnchorForPlayer(currentGameState.activePlayer) : null;
+  const tile = anchor ? boardGrid?.querySelector(`[data-tile-row="${anchor.row}"][data-tile-col="${anchor.col}"]`) : null;
+  const current = panel.style.maxHeight;
+  if (!tile) {
+    if (current) panel.style.removeProperty('max-height');
+    return;
+  }
+  // Measure against the menu's own cap (06b-build-panel.css), not the last inline one.
+  panel.style.removeProperty('max-height');
+  const rect = panel.getBoundingClientRect();
+  const room = Math.floor(rect.bottom - tile.getBoundingClientRect().bottom - BOARD_FIT_MARGIN);
+  if (room < rect.height) panel.style.maxHeight = `${Math.max(BUILD_PANEL_MIN_HEIGHT, room)}px`;
 }
 
 // The size is worked out while the board renders; if the dock changes size

@@ -65,6 +65,20 @@ function placeTurnCallout() {
   turnCallout.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
 }
 
+function isTurnCalloutOverCoach() {
+  const coach = document.querySelector('.tutorial-coach:not(.hidden)');
+  if (!coach) return false;
+  const a = coach.getBoundingClientRect();
+  const b = turnCallout.classList.contains('over-banner')
+    ? { top: Number.parseFloat(turnCallout.style.top) || 0, height: Number.parseFloat(turnCallout.style.minHeight) || 0 }
+    : turnCallout.getBoundingClientRect();
+  const left = turnCallout.classList.contains('over-banner')
+    ? (Number.parseFloat(turnCallout.style.left) || 0) - (Number.parseFloat(turnCallout.style.width) || 0) / 2
+    : b.left;
+  const width = turnCallout.classList.contains('over-banner') ? Number.parseFloat(turnCallout.style.width) || 0 : b.width;
+  return a.width > 0 && a.height > 0 && a.left < left + width && left < a.right && a.top < b.top + b.height && b.top < a.bottom;
+}
+
 function hideTurnCallout() {
   clearTimeout(turnCalloutHideTimer);
   turnCallout.classList.remove('is-showing');
@@ -78,6 +92,9 @@ function showTurnCallout(card) {
   turnCalloutTitle.textContent = `${name} fleet`;
   turnCalloutSub.textContent = phase ? `${phase} phase` : '';
   placeTurnCallout();
+  // The guided game's coach card (or a mission briefing) already says whose move it is
+  // and sits in the same slot: don't stack the callout on top of it.
+  if (isTurnCalloutOverCoach()) return;
   turnCallout.classList.add('is-showing');
   turnCalloutCard = card;
   clearTimeout(turnCalloutHideTimer);

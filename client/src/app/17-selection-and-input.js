@@ -925,6 +925,8 @@ function syncBuildPanelCollapse(state, bank) {
 
 document.getElementById('build-panel-toggle')?.addEventListener('click', () => {
   setBuildPanelCollapsed(!buildPanelCollapsed);
+  // Phones: the board re-centres (or rises above the menu) and the coach card refits.
+  if (typeof syncBoardFit === 'function') syncBoardFit();
 });
 
 function renderBuildButtons(state) {
