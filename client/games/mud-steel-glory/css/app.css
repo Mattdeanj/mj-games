@@ -492,3 +492,29 @@ body.cpu-turn .side { opacity: .96; }
 .recap-x { position: absolute; top: 8px; right: 8px; }
 @keyframes recap-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .recap-list li { animation: none; } }
+
+/* finish screen */
+.finish-hero { width: 100%; border-radius: 10px; box-shadow: var(--shadow); }
+.finish-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fp-row { display: grid; grid-template-columns: 22px 64px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px; border-radius: 10px; background: rgba(255, 252, 244, 0.9); border: 1px solid var(--paper-edge); animation: fp-in 0.45s ease both; animation-delay: calc(var(--i) * 120ms); }
+.fp-row.won { border-color: #c8952e; box-shadow: 0 0 0 2px rgba(243, 181, 74, 0.45); }
+.fp-rank { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; text-align: center; color: var(--ink-soft); }
+.fp-row img { width: 64px; height: 56px; object-fit: cover; border-radius: 6px; }
+.fp-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.92rem; }
+.fp-name i { width: 10px; height: 10px; border-radius: 50%; }
+.fp-name span { color: var(--ink-soft); }
+.fp-bar { height: 6px; margin: 5px 0; border-radius: 3px; background: rgba(70, 50, 30, 0.12); overflow: hidden; }
+.fp-bar i { display: block; height: 100%; width: var(--w); border-radius: 3px; animation: fp-bar 0.9s ease-out both; animation-delay: calc(var(--i, 0) * 120ms + 250ms); }
+.fp-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.fp-none { font-size: 0.82rem; color: var(--ink-soft); }
+.finish-h { margin: 6px 0 0; font-family: var(--serif); }
+.finish-map { width: 100%; height: auto; border-radius: 10px; background: #efe4cc; }
+.fm-st { fill: #e6d9bd; stroke: rgba(70, 50, 30, 0.35); stroke-width: 0.8; }
+.fm-st.trail { fill: #dccaa3; }
+.fm-route { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: fm-draw 2.4s ease-in-out 0.4s forwards; }
+.fm-end { stroke: #fffaf0; stroke-width: 3; }
+.finish-meta { margin: 0; color: var(--ink-soft); font-size: 0.88rem; }
+@keyframes fp-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fp-bar { from { width: 0; } }
+@keyframes fm-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .fp-row, .fp-bar i { animation: none; } .fm-route { animation: none; stroke-dashoffset: 0; } }

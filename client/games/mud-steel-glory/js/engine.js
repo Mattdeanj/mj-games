@@ -58,7 +58,7 @@
       g.players.push({
         id: i, name: p.name || "Player " + (i + 1), cpu: !!p.cpu, level: p.level || "normal",
         rig: p.rig || D.rigs[i % D.rigs.length].id, color: D.COLORS[i % D.COLORS.length],
-        at: null, score: 0, damage: 0, gear: [], badges: [], peeked: {},
+        at: null, path: [], score: 0, damage: 0, gear: [], badges: [], peeked: {},
         tc: "2H", tire: "H", front: false, rear: false, sway: false, mode: "auto",
         mustClear: false
       });
@@ -244,6 +244,7 @@
   // ---------- movement ----------
   function enterState(g, p, to, ev, dragged) {
     p.at = to;
+    if (p.path) { p.path.push(to); if (p.path.length > 400) p.path.shift(); }
     ev.push({ type: "move", player: p.id, to: to, dragged: !!dragged });
     var o = g.obstacles[to];
     if (!o) return;
@@ -299,7 +300,7 @@
       var st = D.states[act.state];
       if (!st) return "Unknown state.";
       if (st.kind !== "trail") return "Start in a state with trails.";
-      g.players[pid].at = act.state;
+      g.players[pid].at = act.state; g.players[pid].path = [act.state];
       log(g, g.players[pid].name + " starts in " + st.name + ".");
       ev.push({ type: "start", player: pid, state: act.state });
       g.setupIndex++;

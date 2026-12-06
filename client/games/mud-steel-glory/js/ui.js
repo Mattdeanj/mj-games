@@ -873,16 +873,67 @@
     } else show2(localProfile(), "This device · sign in on Naval Warfare to keep it across devices");
   }
 
+  function routeMap(players) {
+    var M = window.MSGMap, NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h); svg.setAttribute("class", "finish-map"); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Everyone's route across the map");
+    Object.keys(M.states).forEach(function (k) {
+      var pa = document.createElementNS(NS, "path"); pa.setAttribute("d", M.states[k].d);
+      pa.setAttribute("class", "fm-st" + (D.states[k] && D.states[k].kind === "trail" ? " trail" : "")); svg.append(pa);
+    });
+    players.forEach(function (p, i) {
+      var pts = (p.path && p.path.length ? p.path : [p.at]).filter(function (k) { return M.states[k]; }).map(function (k) {
+        var o = (i - (players.length - 1) / 2) * 5; return (M.states[k].x + o) + "," + (M.states[k].y + o);
+      });
+      if (pts.length > 1) {
+        var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", pts.join(" "));
+        pl.setAttribute("class", "fm-route"); pl.setAttribute("stroke", p.color); pl.style.setProperty("--len", String(pts.length * 120)); svg.append(pl);
+      }
+      var end = pts[pts.length - 1].split(",");
+      var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", end[0]); c.setAttribute("cy", end[1]); c.setAttribute("r", "9");
+      c.setAttribute("fill", p.color); c.setAttribute("class", "fm-end"); svg.append(c);
+    });
+    return svg;
+  }
+  function rematch() {
+    var ps = g.players, target = g.targetScore;
+    ui.creating = false;
+    ui.setup = { count: ps.length, target: target, seats: [0, 1, 2, 3].map(function (i) {
+      var p = ps[i]; return p ? { name: p.name, rig: p.rig, kind: p.cpu ? (p.level || "boss") : "human" } : { name: "Computer " + i, rig: D.rigs[i].id, kind: "boss" };
+    }) };
+    closeSheet(); clearSave(); show("setup"); renderSetup(); $("#btn-start").click();
+  }
   function winScreen() {
     recordFinish();
     var w = g.players[g.winner];
-    openSheet(w.name + " wins!", "First to " + g.targetScore + " points", [
-      el("img", { src: rig(w.rig).art, alt: "", style: "width:100%;border-radius:10px" }),
-      el("p", { text: w.name + " claimed " + w.badges.length + " trail" + (w.badges.length === 1 ? "" : "s") + " for " + w.score + " points." }),
-      el("div", { class: "shelf" }, w.badges.map(function (id) { return badgeEl(id, 84); })),
-      el("ol", { class: "standings" }, g.players.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p) { return el("li", { text: p.name + " · " + p.score + " pts · " + p.badges.length + " trails" }); })),
-      el("button", { class: "key key-amber", text: "Play again", onclick: function () { closeSheet(); clearSave(); openSetup(); } })
-    ]);
+    var ranked = g.players.slice().sort(function (a, b) { return b.score - a.score; });
+    var podium = el("ol", { class: "finish-podium" }, ranked.map(function (p, i) {
+      var pct = Math.min(100, Math.round(100 * p.score / g.targetScore));
+      var row = el("li", { class: "fp-row" + (p.id === g.winner ? " won" : "") }, [
+        el("span", { class: "fp-rank", text: String(i + 1) }),
+        el("img", { src: rig(p.rig).art, alt: "" }),
+        el("div", { class: "fp-main" }, [
+          el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
+          el("div", { class: "fp-bar" }, [el("i", { style: "background:" + p.color + ";--w:" + pct + "%" })]),
+          el("div", { class: "fp-badges" }, p.badges.length ? p.badges.map(function (id) { return badgeEl(id, 44); }) : [el("span", { class: "fp-none", text: "No trails claimed" })])
+        ])
+      ]);
+      row.style.setProperty("--i", i);
+      return row;
+    }));
+    var kids = [
+      el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero" }),
+      podium,
+      el("h3", { class: "finish-h", text: "The routes" }),
+      routeMap(g.players),
+      el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." })
+    ];
+    if (!ui.online) kids.push(el("button", { class: "key key-amber", text: "Rematch, same rigs", onclick: rematch }));
+    kids.push(el("button", { class: "key", text: "New game", onclick: function () { closeSheet(); clearSave(); if (ui.online) location.href = location.pathname; else openSetup(); } }));
+    openSheet(w.name + " wins!", "First to " + g.targetScore + " points", kids);
+    $("#sheet").classList.add("finish");
+    onSheetClose = function () { $("#sheet").classList.remove("finish"); };
   }
 
   function refresh() {
@@ -1020,5 +1071,5 @@
   var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { if (g && !$("#screen-game").hidden) refresh(); }, 200); });
   initHome(); initSetup(); initGame();
   // Test hook (?hook=1), like Naval Warfare's harness.
-  if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh };
+  if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh, winScreen: winScreen };
 })();

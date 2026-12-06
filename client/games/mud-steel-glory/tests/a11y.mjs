@@ -71,6 +71,15 @@ const recap = await page.evaluate(() => { const r = document.querySelector("#sid
 check(/Computer/.test(recap), "Side panel recaps the computer's turn (" + recap.slice(0, 80) + ")");
 await page.click("#side .recap-x");
 check(await page.locator("#side .recap").count() === 0, "Recap dismisses");
+// finish screen and rematch
+const rigs0 = await page.evaluate(() => { const m = window.__msg, g = m.g; g.players[0].path = ["UT", "CO", "KS", "MO"]; g.phase = "over"; g.winner = 0; g.players[0].score = 31; g.players[0].badges = ["t9"]; m.winScreen(); return g.players.map((p) => p.rig).join(); });
+check(await page.locator("#sheet .fp-row").count() === 2, "Finish screen ranks every driver");
+check(await page.locator("#sheet .finish-map .fm-route").count() >= 1, "Finish screen draws the routes");
+await page.setViewportSize({ width: 393, height: 852 });
+await page.locator("#sheet").screenshot({ path: "/tmp/msg-shots/finish.png" });
+await page.click("#sheet >> text=Rematch, same rigs");
+const after = await page.evaluate(() => { const g = window.__msg.g; return { phase: g.phase, rigs: g.players.map((p) => p.rig).join() }; });
+check(after.phase === "setup" && after.rigs === rigs0, "Rematch starts a new game with the same rigs");
 const long = await page.evaluate(() => document.getAnimations().filter((a) => { const t = a.effect && a.effect.getTiming(); return t && (t.iterations === Infinity || Number(t.duration) > 400); }).length);
 check(long === 0, `No long or looping animations with reduced motion (${long})`);
 check(errors.length === 0, "No page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
