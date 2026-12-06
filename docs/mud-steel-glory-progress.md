@@ -125,8 +125,8 @@ Found by playing at 393x852 and 393x660.
 - [ ] 65. Trail log is a flat list (Log tab): group by round with driver colour dots, newest first, tap a line that names a state to see it on the map (`.log-card` in `renderSide`, `js/ui.js`).
 - [ ] 66. After a run ends on a phone the drawer closes back to the map, but the next useful move isn't suggested: a short "next" hint (drive on toward the nearest unclaimed trail you can reach this turn / end turn) on the map hint line.
 
-### Questions for the owner
-- Tennessee has a trail named "Trail #26" (`js/data.js` line 86, 5 pts, mud 31 / rock 30 / mud 29). Is there a real trail name for it? It shows as "Trail #26" on the map, the trail card and its badge.
+### Answered by the owner
+- "Trail #26" (Tennessee, `js/data.js` line 86) is the trail's real name (owner, 2026-12-06). Keep it as is.
 
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
