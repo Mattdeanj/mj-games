@@ -185,6 +185,15 @@
     $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
     $("#btn-settings").addEventListener("click", settingsSheet);
+    // iPhone/iPad Safari, not yet on the home screen: one quiet hint on how to install
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    var hintSeen = false; try { hintSeen = localStorage.getItem("msg-install-hint") === "1"; } catch (e) { /* ignore */ }
+    if (ios && !standalone && !hintSeen && !window.MSG_STANDALONE) $("#install-hint").hidden = false;
+    $("#install-x").addEventListener("click", function () { $("#install-hint").hidden = true; try { localStorage.setItem("msg-install-hint", "1"); } catch (e) { /* ignore */ } });
+    // offline badge
+    function net() { $("#offline-badge").hidden = navigator.onLine !== false; }
+    window.addEventListener("online", net); window.addEventListener("offline", net); net();
     $("#btn-online").addEventListener("click", onlineMenu);
     initTips();
     $("#btn-code").addEventListener("click", importSheet);

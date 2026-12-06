@@ -8,13 +8,13 @@
     <title>Mud, Steel &amp; Glory · MJ Games</title>
     <meta name="description" content="Drive real off-road trails across America. Set up your rig, roll the dice, claim the trail." />
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/app-icon/apple-touch-icon.png" />
-    <link rel="manifest" href="../../assets/app-icon/manifest.webmanifest" />
-    <meta name="theme-color" content="#0b0d10" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/app/icon-180.png" />
+    <link rel="manifest" href="assets/app/manifest.webmanifest" />
+    <meta name="theme-color" content="#d9ccb0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="MJ Games" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Mud &amp; Steel" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
@@ -65,7 +65,12 @@
           <button class="link-key" id="btn-settings">Settings</button>
         </div>
         <p class="account-line" id="account-line">One MJ Games account works for every game.</p>
+        <div class="install-hint" id="install-hint" hidden>
+          <p><b>Play it like an app.</b> In Safari, tap the Share button (the square with an arrow), then <b>Add to Home Screen</b>. It works offline against the computer.</p>
+          <button class="key key-small" id="install-x">Got it</button>
+        </div>
       </section>
+      <div class="offline-badge" id="offline-badge" role="status" hidden>Offline · solo play still works</div>
 
       <!-- Setup -->
       <section class="screen" id="screen-setup" data-screen="setup" hidden>

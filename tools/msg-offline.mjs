@@ -10,7 +10,7 @@ function walk(rel) {
   for (const name of fs.readdirSync(path.join(dir, rel)).sort()) {
     const r = rel ? rel + "/" + name : name, full = path.join(dir, r);
     if (fs.statSync(full).isDirectory()) { if (!["tests"].includes(r)) walk(r); continue; }
-    if (/^(sw\.js|sw\.src\.js)$/.test(r) || !/\.(html|js|css|webp|png|svg)$/.test(r)) continue;
+    if (/^(sw\.js|sw\.src\.js)$/.test(r) || !/\.(html|js|css|webp|png|svg|webmanifest)$/.test(r)) continue;
     if (r !== "index.html") files.push("./" + r);
     hash.update(r); hash.update(fs.readFileSync(full));
   }
