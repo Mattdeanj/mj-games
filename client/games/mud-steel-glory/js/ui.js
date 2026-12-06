@@ -152,6 +152,7 @@
     function sec(title, body) { return el("section", { class: "howto-sec" }, [el("h3", { text: title }), el("p", { text: body })]); }
     openSheet("How to play", "First to the target score wins", [
       sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
+      sec("Starting out", "Everyone starts in New England. Starting states are picked in reverse turn order. Starting gear also goes by turn order: whoever moves first starts with none and has to earn it, the second driver gets 2, the third 3 and the fourth 4."),
       sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
       sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
       sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll, 4L gives 2. Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),

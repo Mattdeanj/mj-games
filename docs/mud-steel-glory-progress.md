@@ -83,6 +83,14 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [x] 34. Rigs, part 4: Humvee, GMC Hummer EV, Rivian R1T, Cybertruck; then re-tune the home hero and map tokens to the new rigs.
 - [x] 35. Gear icons and badges re-tinted for the light outdoors theme; final phone review of every screen.
 
+### Batch 7: streamline play (owner, 2026-12-06: "a lot of zooming and scrolling and moving around to play... streamline it a lot, like the Navy game")
+- [ ] 36. Phone play audit: count taps/scrolls for a typical turn (drive 2 states, set up, run a trail) and record the baseline in this log; identify every forced scroll or zoom.
+- [ ] 37. One-screen turn on phones: the map stays on screen (compact sticky map strip that shrinks while you use the dashboard), a fixed bottom action bar (Run trail / Attempt obstacle / End turn / Gear) so the main actions never need a scroll, and the here-card/trail list in a pull-up drawer.
+- [ ] 38. Tap-to-drive without zoom: bigger touch targets for small Northeast states (tap snaps to the nearest reachable state, magnifier bubble for the Northeast), route preview with one confirm tap, no sheet needed for a plain move.
+- [ ] 39. Trail runs in place: the dice tray opens as a bottom sheet over the map (dashboard controls reachable from it in a compact strip), no page jump; return to the map when the run ends.
+- [ ] 40. Compact dashboard mode for phones (shorter cluster: gauge, shifter and switches in one row) with the full cluster one tap away; re-measure taps/scrolls against the baseline.
+- [ ] 41. Computer turns: watchable but quick (auto-follow on the map, skip button), recap stays.
+
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
 - Gear deck: 2 copies of each card, reshuffle discards. No hand limit.
@@ -91,6 +99,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: owner rule: starting gear by turn order, 0 for whoever moves first, then 2, 3, 4. Engine + how-to + test; balance report: first mover now wins 71% (was 84%). Owner asked to resume polishing until usage runs out, focused on playability; added batch 7.
 - 2026-12-06: balance report regenerated with the owner's new rules (New England starts, one trail per visit, all-terrain stages): seat 1 (picks start last, moves first) now wins 84%; games ~32 rounds; western trails almost never claimed by the computer. Reported to the owner as a decision; no rule changed. Auto-chain paused for owner review after batch 6.
 - 2026-12-06: chunk 29 done: in landscape (phones, tablets, laptops up to 920 px tall) the dashboard sits at the top of the side column beside a sticky map, so every control is on screen without scrolling (landscape phones put it above the turn card). Tall wide screens keep it under the map. New tests/layout.mjs checks 852x393, 820x1180 and 1180x820. All batches done; next: owner review.
 - 2026-12-06: chunk 35 done: gear art on warm leather-brown with earthier group colours, badges in a brass bezel with cream lettering. Final phone review fixed the last dark leftovers: claim ceremony (sunrise rays), garage stats and medals, finish rows and the failed-stage overlay are now light; only one turn callout at a time. Batch 6 complete; chunk 29 (landscape/tablet) is next.

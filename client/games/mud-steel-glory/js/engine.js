@@ -63,13 +63,16 @@
         mustClear: false
       });
     });
-    g.players.forEach(function (p) { for (var k = 0; k < 3; k++) draw(g, p); });
+    // Starting hands by turn order (owner, 2026-12-06): the first to move earns all their gear;
+    // the second starts with 2, the third with 3, the fourth with 4.
+    g.players.forEach(function (p, i) { var n = START_GEAR[i] || 0; for (var k = 0; k < n; k++) draw(g, p); });
     // Starting states are picked in reverse turn order (the last player picks first).
     g.setupOrder = g.players.map(function (p) { return p.id; }).reverse();
     log(g, "New game. First to " + g.targetScore + " points wins.");
     return g;
   }
 
+  var START_GEAR = [0, 2, 3, 4];
   function draw(g, p) {
     if (!g.deck.length) { g.deck = shuffle(g, g.discard); g.discard = []; }
     var c = g.deck.pop();
