@@ -71,6 +71,14 @@ const recap = await page.evaluate(() => { const r = document.querySelector("#sid
 check(/Computer/.test(recap), "Side panel recaps the computer's turn (" + recap.slice(0, 80) + ")");
 await page.click("#side .recap-x");
 check(await page.locator("#side .recap").count() === 0, "Recap dismisses");
+// trail run strip: a failed stage cracks in a brief overlay; a cleared stage lights up
+await page.evaluate(() => window.MSGTray.failFlash("t9", 1));
+await page.waitForTimeout(500); await page.locator(".run-flash").screenshot({ path: "/tmp/msg-shots/run-fail.png" });
+check(await page.locator(".run-flash .run-stage.failed .crack").count() === 1, "Failed stage shows a crack");
+check(await page.locator(".run-flash .run-stage.done").count() === 1, "Stages before the failure show as cleared");
+await page.evaluate(() => document.body.append(Object.assign(window.MSGTray.strip(window.__msg.E.trailById("t10"), 2, { justDone: 1, from: 1 }), { id: "strip-test" })));
+check(await page.locator("#strip-test .just-done").count() === 1, "Cleared stage gets the light-up state");
+await page.evaluate(() => document.querySelector("#strip-test").remove());
 // finish screen and rematch
 const rigs0 = await page.evaluate(() => { const m = window.__msg, g = m.g; g.players[0].path = ["UT", "CO", "KS", "MO"]; g.phase = "over"; g.winner = 0; g.players[0].score = 31; g.players[0].badges = ["t9"]; m.winScreen(); return g.players.map((p) => p.rig).join(); });
 check(await page.locator("#sheet .fp-row").count() === 2, "Finish screen ranks every driver");

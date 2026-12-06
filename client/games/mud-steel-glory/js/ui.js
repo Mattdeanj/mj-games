@@ -195,6 +195,7 @@
       if (e.type === "claim") ui.ceremony = e;
       if (e.type === "damage") toast((p ? p.name : "") + " took " + e.amount + " damage (" + e.why + ")");
       if (e.type === "win") ui.pendingWin = true;
+      if (e.type === "fail" && e.kind === "trail" && e.trail && window.MSGTray.failFlash) window.MSGTray.failFlash(e.trail, e.stage);
     });
   }
 

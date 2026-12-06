@@ -518,3 +518,26 @@ body.cpu-turn .side { opacity: .96; }
 @keyframes fp-bar { from { width: 0; } }
 @keyframes fm-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .fp-row, .fp-bar i { animation: none; } .fm-route { animation: none; stroke-dashoffset: 0; } }
+
+/* trail run strip: stage clears and failures */
+.run-stage { position: relative; overflow: hidden; transition: opacity .3s ease, background-color .3s ease; }
+.run-stage.done { background: rgba(62, 107, 58, 0.12); border-color: rgba(62, 107, 58, 0.45); }
+.run-stage.done b { color: #2f5a2c; }
+.run-stage.just-done { animation: stage-clear 0.7s ease-out; }
+.run-stage.failed { opacity: 1; border-color: #b23a2a; background: rgba(178, 58, 42, 0.1); animation: stage-shake 0.4s ease; }
+.run-stage .crack { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(118deg, transparent 46%, rgba(178,58,42,.85) 47%, rgba(178,58,42,.85) 49%, transparent 50%),
+  linear-gradient(62deg, transparent 58%, rgba(178,58,42,.7) 59%, rgba(178,58,42,.7) 60.5%, transparent 61.5%);
+  clip-path: inset(0 100% 0 0); animation: crack-in 0.35s ease-out 0.1s forwards; }
+.run-flash { background: #fffaf0; box-shadow: 0 12px 28px rgba(40,25,10,.35); position: fixed; left: 50%; bottom: 18px; z-index: 45; width: min(440px, calc(100vw - 24px)); transform: translateX(-50%); animation: flash-in 0.3s ease both; }
+.run-flash.out { opacity: 0; transform: translate(-50%, 10px); transition: opacity .35s ease, transform .35s ease; }
+@keyframes stage-clear { 0% { box-shadow: 0 0 0 0 rgba(243,181,74,.9); transform: scale(1.06); } 100% { box-shadow: 0 0 0 10px rgba(243,181,74,0); transform: none; } }
+@keyframes stage-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes crack-in { to { clip-path: inset(0 0 0 0); } }
+@keyframes flash-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .run-stage.just-done, .run-stage.failed, .run-flash { animation: none; }
+  .run-stage .crack { animation: none; clip-path: none; }
+  .run-rig { transition: none; }
+}
+.run-stage.done small, .run-stage.failed small, .run-stage.failed b { color: var(--ink); }

@@ -52,6 +52,15 @@
       f.frequency.setValueAtTime(up ? 2500 : 5200, t); f.frequency.linearRampToValueAtTime(up ? 5200 : 2200, t + 0.45);
       n.connect(f); env(a, f, t, 0.22, 0.45); n.start(t);
     },
+    chime: function () { // stage cleared: two soft rising notes
+      var a = ctx(); if (!a) return; var t = a.currentTime;
+      [523, 784].forEach(function (f, i) { var o = a.createOscillator(); o.type = "triangle"; o.frequency.value = f; env(a, o, t + i * 0.09, 0.14, 0.32); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.35); });
+    },
+    crunch: function () { // failed: low thud and gravel
+      var a = ctx(); if (!a) return; var t = a.currentTime;
+      var o = a.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.25); env(a, o, t, 0.5, 0.3); o.start(t); o.stop(t + 0.32);
+      var n = noise(a, 0.35), f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900; n.connect(f); env(a, f, t + 0.02, 0.3, 0.32); n.start(t);
+    },
     tick: function () { var a = ctx(); if (!a) return; var t = a.currentTime; var o = a.createOscillator(); o.frequency.value = 1400; env(a, o, t, 0.08, 0.03); o.start(t); o.stop(t + 0.04); }
   };
   function buzz(ms) { if (navigator.vibrate && !muted()) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
@@ -324,5 +333,5 @@
     return api;
   }
 
-  root.MSGDash = { create: create, sfx: sfx };
+  root.MSGDash = { create: create, sfx: sfx, buzz: buzz };
 })(typeof self !== "undefined" ? self : this);

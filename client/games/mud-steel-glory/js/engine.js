@@ -234,7 +234,7 @@
     if (a.bumped) { var bd = a.dice.filter(function (d) { return d.src === "bump"; })[0]; if (bd) dmg += bd.value; }
     if (g.t.fx["roll-cage"]) dmg = Math.ceil(dmg / 2 + (dmg % 2 ? 0.5 : 0)) ;
     takeDamage(g, p, dmg, ev, "failed");
-    ev.push({ type: "fail", kind: a.kind, stage: a.stage, rolls: rolls });
+    ev.push({ type: "fail", kind: a.kind, stage: a.stage, trail: a.trailId || null, rolls: rolls });
     if (a.kind === "obstacle") { g.t.obstacleFailed = true; log(g, p.name + " got stuck in " + D.states[p.at].name + ".", "bad"); }
     else log(g, p.name + " failed stage " + (a.stage + 1) + " of " + trailById(a.trailId).name + ".", "bad");
     g.attempt = null;

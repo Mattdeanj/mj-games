@@ -8,6 +8,8 @@
   var seen = {};          // "attemptKey:id:value" already animated
   var held = {};          // die id -> true
   var heldKey = "";
+  var lastRun = null;     // { key, stage } of the run shown last, to animate stage clears
+  function fx(name, ms) { var d = root.MSGDash; if (!d) return; if (d.sfx && d.sfx[name]) d.sfx[name](); if (ms && d.buzz) d.buzz(ms); }
 
   var SHAPES = {
     4: "50,6 94,88 6,88",
@@ -47,26 +49,53 @@
     return b;
   }
 
-  function stageStrip(g, a) {
-    var D = root.MSGData, E = root.MSGEngine, tr = E.trailById(a.trailId);
+  // The trail as a row of stages: cleared ones light up, the current one is outlined,
+  // and a failed one cracks. `opts.failed` draws the failure state (used by failFlash).
+  function strip(tr, stage, opts) {
+    opts = opts || {};
+    var D = root.MSGData;
     var wrap = document.createElement("div"); wrap.className = "run";
     var head = document.createElement("div"); head.className = "run-head";
     head.innerHTML = "<span class='run-name'></span><span class='diff'></span>";
-    head.firstChild.textContent = tr.name; head.lastChild.textContent = tr.difficulty + " pts";
-    var strip = document.createElement("ol"); strip.className = "run-strip";
-    tr.stages.forEach(function (s, i) {
+    head.firstChild.textContent = tr.name; head.lastChild.textContent = opts.failed ? "Stuck: back to stage 1" : tr.difficulty + " pts";
+    var ol = document.createElement("ol"); ol.className = "run-strip";
+    ol.setAttribute("aria-label", "Stage " + (stage + 1) + " of " + tr.stages.length);
+    tr.stages.forEach(function (st, i) {
       var li = document.createElement("li");
-      li.className = "run-stage t-" + s.terrain + (i < a.stage ? " done" : i === a.stage ? " now" : "");
+      var cls = i < stage ? " done" : i === stage ? (opts.failed ? " failed" : " now") : "";
+      if (opts.justDone === i) cls += " just-done";
+      li.className = "run-stage t-" + st.terrain + cls;
       li.innerHTML = "<b></b><small></small>";
-      li.firstChild.textContent = i < a.stage ? "✓" : s.target;
-      li.lastChild.textContent = D.TERRAIN[s.terrain].name;
-      strip.append(li);
+      li.firstChild.textContent = i < stage ? "✓" : st.target;
+      li.lastChild.textContent = D.TERRAIN[st.terrain].icon + " " + D.TERRAIN[st.terrain].name;
+      if (i === stage && opts.failed) { var c = document.createElement("i"); c.className = "crack"; li.append(c); }
+      ol.append(li);
     });
-    var rigDot = document.createElement("i"); rigDot.className = "run-rig";
-    rigDot.style.left = "calc(" + ((a.stage + 0.5) / tr.stages.length * 100) + "% - 9px)";
-    strip.append(rigDot);
-    wrap.append(head, strip);
+    var dot = document.createElement("i"); dot.className = "run-rig";
+    var pos = function (k) { return "calc(" + ((k + 0.5) / tr.stages.length * 100) + "% - 9px)"; };
+    dot.style.left = pos(opts.from != null ? opts.from : stage);
+    if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { dot.style.left = pos(stage); }); });
+    ol.append(dot);
+    wrap.append(head, ol);
     return wrap;
+  }
+  function stageStrip(g, a) {
+    var tr = root.MSGEngine.trailById(a.trailId), key = a.trailId + ":" + g.round + ":" + g.turn;
+    var prev = lastRun && lastRun.key === key ? lastRun.stage : null;
+    var advanced = prev != null && a.stage > prev;
+    lastRun = { key: key, stage: a.stage };
+    if (advanced) fx("chime", 20);
+    return strip(tr, a.stage, advanced ? { justDone: a.stage - 1, from: reduced ? null : prev } : {});
+  }
+  // Brief overlay after a failed trail stage: the strip with the stage cracked.
+  function failFlash(trailId, stage) {
+    var tr = root.MSGEngine.trailById(trailId); if (!tr) return;
+    lastRun = null;
+    fx("crunch", [30, 40, 60]);
+    var box = document.createElement("div"); box.className = "run-flash card"; box.setAttribute("role", "status");
+    box.append(strip(tr, stage, { failed: true }));
+    document.body.append(box);
+    setTimeout(function () { box.classList.add("out"); setTimeout(function () { box.remove(); }, 400); }, reduced ? 1400 : 2000);
   }
 
   function render(g, p, act) {
@@ -138,5 +167,5 @@
 
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
-  root.MSGTray = { render: render };
+  root.MSGTray = { failFlash: failFlash, strip: strip, render: render };
 })(typeof self !== "undefined" ? self : this);

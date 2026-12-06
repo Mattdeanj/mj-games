@@ -55,7 +55,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 ### Batch 3 (polish)
 - [x] 16. Turn recap: a short "what happened" strip when a turn passes to you (others' moves, claims, obstacle results), replayable from the log, so pass-and-play and online players don't miss CPU/opponent turns.
 - [x] 17. End-of-game screen: final scores, badges earned per player, a mini map of everyone's route, rematch with the same rigs.
-- [ ] 18. Trail run feel: per-stage terrain strip above the tray (stage icons lighting up as you clear them, a crack on failure), with sound and haptics, reduced-motion aware.
+- [x] 18. Trail run feel: per-stage terrain strip above the tray (stage icons lighting up as you clear them, a crack on failure), with sound and haptics, reduced-motion aware.
 - [ ] 19. Rules reference in game: tap any lamp, die or gear card for a one-line explanation (long-press on phone), linked to How to play.
 - [ ] 20. Save slots and resume safety: keep the last 3 local games, guard against a corrupted save, and export/import a game code.
 
@@ -67,6 +67,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 18 done: run strip lights up a cleared stage (chime + haptic, rig marker slides on), and a failed trail stage shows a brief cracked-strip overlay (crunch + haptic) before the turn passes. Reduced motion: no shake/slide/crack animation. Tests in a11y.mjs.
 - 2026-12-06: chunk 17 done: finish screen ranks every driver (rig, score bar, claimed badges), draws everyone's route on a mini map (engine now keeps `p.path`), and offers "Rematch, same rigs" (local games). Covered in tests/a11y.mjs.
 - 2026-12-05: owner approved the terrain change: "no plain; every stage and obstacle has a terrain". Applied the rock and mud proposals and gave every remaining plain stage its real-trail terrain (rock 58, sand 27, mud 22, water 10, snow 10). Engine test asserts no plain stage; balance report regenerated (seat-2 edge unchanged at 78%).
 - 2026-12-06: chunk 16 done: "Since your last turn" recap (hand-off screen in pass and play; dismissable side card in solo and online). The log now records moves (routes collapse to A → B → C) and where each turn ended. Covered in tests/a11y.mjs.
