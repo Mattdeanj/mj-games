@@ -7,12 +7,15 @@
  * The unit guide counts at its collapsed height (with a unit's summary showing)
  * even while it is pulled up: dragging it open is a deliberate peek, not a
  * reason to resize the board.
- * The build panel and tips are temporary and do not count either; while the
+ * Tips are temporary and do not count. The build menu counts at its folded
+ * height (its "Shipyard · Show" bar) whenever it shows; while the
  * build panel shows the board sits at the top of its space (not centred) and
  * the open panel stops just below the shipyard you are building at (see below).
  * The guided game's folded coach strip does count: the board starts below it.
  * ================================================================ */
 const BOARD_FIT_MARGIN = 8;
+/** Room the folded build menu takes above the action keys (measured while folded). */
+let foldedBuildBarReserve = 62;
 let boardFitRerenderPending = false;
 
 function isPortraitPhoneGame() {
@@ -26,6 +29,18 @@ function getPhoneDockTop({ worstCase = true } = {}) {
   if (bar) {
     const rect = bar.getBoundingClientRect();
     if (rect.height > 0) top = Math.min(top, rect.top);
+  }
+  // Build phase: the menu's folded "Shipyard · Show" bar sits on the dock. Budget for it
+  // while the menu shows at all (open or folded), so folding it never covers the bottom
+  // row and the board doesn't change size each time it folds. The open menu itself is
+  // capped below the shipyard instead (fitBuildPanelToShipyard).
+  if (isBuildPanelShown()) {
+    const panel = document.getElementById('build-units-panel');
+    if (panel.classList.contains('build-collapsed')) {
+      const rect = panel.getBoundingClientRect();
+      if (rect.height > 0) foldedBuildBarReserve = Math.max(0, Math.round(top - rect.top));
+    }
+    top -= foldedBuildBarReserve;
   }
   const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
   if (guide && getComputedStyle(guide).display !== 'none') {

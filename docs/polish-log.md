@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 10:40 UTC: threat overlay, and the folded build bar on short phones
+- Problem (backlog: threat overlay from the hourly plan, and the folded build menu item; seen
+  at 393x852, 393x660, 320x568, 852x393 and 1440x1000, isMobile, `?premium=1`): (1) to see
+  where the enemy could hit you next turn you had to tap every enemy ship in turn; (2) at
+  393x660 and 320x568 the build menu's folded "Shipyard · Show" bar covered 17-28 px of the
+  board's bottom row, because the board fit didn't count it.
+- Change: new `22k-threat-overlay.js`: a crosshair key appended to the zoom keys
+  (`pm-zoom-controls`), `aria-pressed`, remembered in localStorage (try/catch); when on, every
+  board render (`applyEngagementLayers` in `12d-engagement.js`) adds a `.threat-tint` span to
+  each square in `getEnemyThreatZones(state, null)`, levelled by how many enemy units reach it
+  (1 / 2 / 3+). Styles in `11-mechanical.css` (red key while on; hatched tint under the units).
+  No animation. `22h-board-fit.js` `getPhoneDockTop`: while the build menu shows, subtract the
+  folded bar's room (measured while folded, 62 px default). UI smoke gained an overlay check.
+  No rule changes: the overlay only reads the existing reach and range helpers.
+- Verified (client-only mode: `npm ci` failed without network, so the typecheck and server tests
+  were skipped; nothing outside client/, tests/ and docs/ changed). Ran: build, client syntax
+  check, UI smoke ("All UI checks passed.", 8 checks incl. the new one). Scripted: overlay on/off
+  at 393x852, 393x660, 852x393, 1440x1000 (tint on the right squares, key in the board corner,
+  no page errors); build phase folded on Open Ocean, default and Strait at 393x660 / 393x852 /
+  320x568 (bar now 16 px clear of the board; was overlapping 17-28 px); open menu still clears
+  the shipyard on Open Ocean, default, Three Isles and Strait at 393x660 / 393x852 / 320x568 /
+  852x393. Before/after screenshots checked.
+
 ## 2026-12-06 UTC: build phase on phones: shipyard stays in view, coach and callout stop stacking
 - Problem (backlog: build menu follow-up, the first-run item's build-step part, and the turn
   callout over the coach card; seen at 393x852, 393x660 and 320x568, isMobile, `?premium=1`):

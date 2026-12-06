@@ -172,6 +172,22 @@ await check('threat zone paints when hovering an enemy', () => withPage({}, asyn
   assert(marks > 10, `only ${marks} threat tiles`);
 }));
 
+await check('enemy reach overlay toggles from the board corner and survives a re-render', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await setupSkirmish(page, [[1, 'destroyer', 2, 1], [2, 'battleship', -2, 6]]);
+  const toggle = page.locator('.pm-threat-toggle');
+  assert(await toggle.isVisible(), 'threat key not visible');
+  await toggle.click();
+  await page.waitForTimeout(150);
+  const tinted = await page.locator('.board-grid .threat-tint').count();
+  assert(tinted > 10, `only ${tinted} tinted squares`);
+  assert(await toggle.getAttribute('aria-pressed') === 'true', 'key not pressed');
+  await page.evaluate(() => window.__nw.run('renderGame(currentGameState)'));
+  assert(await page.locator('.board-grid .threat-tint').count() === tinted, 'tint lost on re-render');
+  await toggle.click();
+  await page.waitForTimeout(150);
+  assert(await page.locator('.board-grid .threat-tint').count() === 0, 'tint stayed after turning off');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

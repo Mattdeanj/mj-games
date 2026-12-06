@@ -44,18 +44,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
   signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
   tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
-- [3] Build menu folded on a short phone (393x660): the folded "Shipyard · Show" bar overlaps
-  about half of the board's bottom row, since the board fit doesn't count the build panel
-  (`22h-board-fit.js` `getPhoneDockTop`); count the folded bar's height while it shows.
 - [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
   reference panel under the board.
-- [2] Threat overlay (hourly plan, 2026-12-06): a toggle that tints tiles the enemy can hit next
-  turn, computed from the existing range rules (display only, no rule change), so a player on a
-  phone can see danger without tapping every enemy unit.
 - [2] Opponent turn replay (hourly plan): when an online turn passes back to you, a short
   "their turn" replay of moves and shots with a skip key, like Mud, Steel, and Glory's recap.
 - [2] Full-game regression test (hourly plan): a scripted Playwright game against the CPU at
   393x852 from lobby to end report, no console errors; add it to CLAUDE.md's verify list.
+- [3] Threat overlay follow-ups (overlay shipped 2026-12-06): it counts every visible enemy
+  that could hit a square, whatever your unit type, so a square shows red even where only an
+  anti-air gun reaches it and you sail a submarine. Per-unit-type filtering (e.g. tint only for
+  the selected unit, like the move badges) could come later; also consider a small count on the
+  darkest squares, and showing it on the world map with a lighter tint.
 - [3] Match history (hourly plan): a "Recent games" list on the profile with result, opponent,
   map and length, each opening its end-of-game report.
 
@@ -65,6 +64,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Threat overlay: a crosshair key under the board's zoom keys tints every square a
+  visible enemy could hit next turn (its next-turn reach plus gun range, the same rule as the
+  move-square danger badges; display only), in three levels with a hatch, darker where more
+  enemy units reach. Lit red while on, remembered per device, a toast explains it; hidden on
+  the world map and after the game ends. Smoke-tested in `tests/e2e/ui-smoke.mjs`.
+- 2026-12-06: Build phase on short phones: the folded "Shipyard · Show" bar overlapped about
+  half of the board's bottom row (393x660, 320x568). The board fit now budgets the folded bar
+  whenever the build menu shows (open or folded), so folding never covers a row and the board
+  keeps its size on Hide/Show.
 - 2026-12-06: Build phase on phone portrait: the shipyard menu covered the shipyard row (and in
   the guided game's build step the full coach card pushed the board further down). While the
   menu shows, the board sits at the top of its space instead of centred (steady on Hide/Show),

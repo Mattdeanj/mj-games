@@ -402,4 +402,5 @@ function applyEngagementLayers(state) {
   decorateVeterans(state);
   applyLastStand(state);
   applyDangerPreview(state);
+  if (typeof applyThreatOverlay === 'function') applyThreatOverlay(state);
 }
