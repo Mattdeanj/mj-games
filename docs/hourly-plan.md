@@ -39,6 +39,7 @@ a live Mud, Steel, and Glory build) draw on the same allowance.
 
 ## Rules for every run
 - Read CLAUDE.md. No gameplay or balance changes: questions go in the game's doc.
+- Names in the game data (trails, states, rigs, gear, units) are the owner's and final, even ones that look like placeholders (e.g. "Trail #26"). Don't rename them or ask about them (owner, 2026-12-06).
 - Everything verified before pushing to `main` (it auto-deploys). A failed check that can't be
   fixed in the run: drop that item, ship the rest.
 - Commit messages end with the `Hourly-Plan: run` trailer, then the session's attribution lines.
