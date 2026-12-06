@@ -19,6 +19,8 @@ test("data: 48 states, 40 trails, 27 trail states, 21 obstacles, symmetric borde
   assert.equal(D.trails.length, 40);
   assert.equal(Object.values(D.states).filter((s) => s.kind === "trail").length, 27);
   assert.equal(D.trails.reduce((s, t) => s + t.difficulty, 0), 238);
+  // owner: every stage has a terrain (no plain)
+  D.trails.forEach((t) => t.stages.forEach((st) => assert.notEqual(st.terrain, "P", t.name)));
   for (const s of Object.values(D.states)) for (const n of s.adj) assert.ok(D.states[n].adj.includes(s.id), s.id + "-" + n);
   assert.equal(D.gearIds.length, 23);
 });
