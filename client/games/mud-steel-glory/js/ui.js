@@ -233,6 +233,9 @@
     var on = isPhone() && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden;
     document.body.classList.toggle("phone", on);
     document.body.classList.toggle("phone-setup", on && g.phase === "setup"); // starting picks: tall map, the pick card under it, no dock
+    // laptops and landscape tablets: the map fills the window's height and the side column scrolls on its own
+    var fill = !on && !CLASSIC && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden && window.matchMedia("(orientation: landscape) and (max-height: 920px) and (min-width: 900px) and (min-height: 521px)").matches;
+    document.body.classList.toggle("deskfill", fill);
   }
   function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
   function tabFor(n) {
@@ -1235,7 +1238,7 @@
     renderScores(); renderMap(); renderSide();
     // phones: keep the camera on whoever is driving
     var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : g.phase === "setup" ? "setup" : "";
-    var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone");
+    var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone") ? "phone" : document.body.classList.contains("deskfill") ? "fill" : "";
     if (ui.pending && (g.phase !== "play" || cam.split(":").slice(0, 2).join(":") !== (ui.cam || "").split(":").slice(0, 2).join(":"))) clearPending();
     // every device: on your turn the camera frames your region (owner, 2026-12-06); Fit or pinch out for the country
     if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play" || g.phase === "setup") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
@@ -1262,7 +1265,7 @@
     var svg = $("#map"), wrap = $("#map-wrap"), fit = $("#map-zoom");
     var view = null, pts = {}, start = null, moved = false, lastTap = 0;
     // On phones the map fills a tall box, so the view keeps the box's shape (not the map's).
-    function ratio() { return document.body.classList.contains("phone") && wrap.clientWidth ? wrap.clientHeight / wrap.clientWidth : M.h / M.w; }
+    function ratio() { var b = document.body.classList; return (b.contains("phone") || b.contains("deskfill")) && wrap.clientWidth ? wrap.clientHeight / wrap.clientWidth : M.h / M.w; }
     function full() { var r = ratio(), h = M.w * r; return r === M.h / M.w ? { x: 0, y: 0, w: M.w, h: M.h } : { x: 0, y: (M.h - h) / 2, w: M.w, h: h }; }
     function apply() {
       var v = view ? clamp(view) : full();

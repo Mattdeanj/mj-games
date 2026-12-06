@@ -455,6 +455,12 @@ body.cpu-turn .side { opacity: .96; }
   .map-wrap { max-height: calc(100vh - 80px); }
   .map { max-height: calc(100vh - 86px); }
 }
+/* laptops / landscape tablets (owner, 2026-12-06: play up close, no page scrolling) */
+body.deskfill { overflow: hidden; }
+body.deskfill .left-col { height: calc(100vh - 134px); grid-template-rows: minmax(0, 1fr); }
+body.deskfill .map-wrap, body.deskfill .map-scroll { height: 100%; max-height: none; }
+body.deskfill .map { width: 100%; height: 100%; max-height: none; }
+body.deskfill .side { max-height: calc(100vh - 134px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; align-content: start; }
 @media (orientation: landscape) and (max-height: 520px) {
   .side > .dash-card { order: -1; }
   .side > .tray { order: -2; }

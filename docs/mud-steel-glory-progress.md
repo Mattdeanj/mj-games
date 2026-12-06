@@ -100,6 +100,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [x] 45. Tokens and obstacle tiles keep a steady size on screen: zoomed in they shrink on the map, sit above the trail badge, and no longer hide small states.
 - [x] 46. Starting picks on phones: full-screen map framed on the states east of the Mississippi, the pick card under it, no dock; the map hint says "tap a lit state".
 - [x] 47. Long drives: tapping a far state pulls the camera back just enough to show the whole route; the route line keeps a steady, bolder width at any zoom (still respects reduced motion).
+- [x] 48. Laptops and landscape tablets (900px+ wide, 521-920px tall): the map fills the window height and the side column scrolls on its own, so there's no page scrolling and the local camera has room.
 
 ### Batch 8: product polish (hourly plan, 2026-12-06; after Batch 7. No rule changes)
 - [ ] 42. Guided first game: a short scripted solo game (fixed seed, coach card like Naval Warfare's) that teaches drive, set up, run a trail, gear and claim in about 3 minutes; offered once on the home screen, replayable from How to play.
@@ -120,6 +121,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 48: desktop fill layout (body.deskfill): map is ~670px tall at 1280x800 (was 462); the camera uses the box's shape.
 - 2026-12-06: chunk 47: planned routes are framed by the camera and drawn with a screen-width dotted line.
 - 2026-12-06: chunk 46: starting picks use the phone layout (tall map framed on the east, pick card below); desktop also frames the east during picks.
 - 2026-12-06: chunk 45: zoomed in, rig tokens and obstacle tiles shrink on the map (to 60% / 75%) so New England stays readable; tokens lift above the trail-count badge.
