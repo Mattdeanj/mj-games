@@ -60,6 +60,7 @@
     $("#btn-continue").addEventListener("click", function () { g = load(); if (g) enterGame(); });
     $("#btn-howto").addEventListener("click", howTo);
     $("#btn-online").addEventListener("click", onlineMenu);
+    $("#btn-garage").addEventListener("click", garage);
     var m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
     if (m) setTimeout(function () { if (window.MSGOnline.signedIn()) joinRoom(m[1]); else onlineMenu(); }, 50);
     $("#btn-continue").hidden = !load();
@@ -729,7 +730,61 @@
     openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row]);
   }
 
+  // ---------- garage: lifetime stats, badge collection, medals ----------
+  var RANKS = [[0, "Weekend Warrior"], [30, "Trail Rookie"], [90, "Rock Hopper"], [180, "Mud Slinger"], [300, "Trail Boss"], [500, "Legend of the Rubicon"]];
+  function rankFor(pts) { var r = RANKS[0], next = null; RANKS.forEach(function (x, i) { if (pts >= x[0]) { r = x; next = RANKS[i + 1] || null; } }); return { name: r[1], next: next, base: r[0] }; }
+  function medals(pr) {
+    var has = function (id) { return pr.badges.indexOf(id) >= 0; }, inState = function (st) { return pr.badges.some(function (b) { return E.trailById(b).state === st; }); };
+    var east = ["NC", "VA", "PA", "NH", "MD", "WV", "SC", "GA", "FL"].some(inState), west = ["CA", "OR", "NV", "UT", "AZ"].some(inState);
+    return [
+      ["First claim", "Claim your first trail", pr.badges.length >= 1],
+      ["Ten-pointer", "Claim a difficulty-10 trail", pr.badges.some(function (b) { return E.trailById(b).difficulty === 10; })],
+      ["Moab regular", "Claim all five Utah trails", ["t33", "t34", "t35", "t36", "t37"].every(has)],
+      ["Coast to coast", "Badges from both the West and the East Coast", east && west],
+      ["Collector", "10 different badges", pr.badges.length >= 10],
+      ["Every trail", "All 40 badges", pr.badges.length >= 40],
+      ["Champion", "Win 5 games", pr.wins >= 5]
+    ];
+  }
+  function localProfile() { try { return JSON.parse(localStorage.getItem("msg-profile") || "null") || { games: 0, wins: 0, points: 0, badges: [], recorded: [] }; } catch (e) { return { games: 0, wins: 0, points: 0, badges: [], recorded: [] }; } }
+  function recordFinish() {
+    if (!g || g.phase !== "over" || ui.online) return;
+    var humansList = g.players.filter(function (p) { return !p.cpu; });
+    if (humansList.length !== 1) return; // pass & play: we can't tell which driver is this device's owner
+    var me = humansList[0], id = String(g.seed) + "-" + g.round;
+    var pr = localProfile(); pr.recorded = pr.recorded || [];
+    if (pr.recorded.indexOf(id) < 0) {
+      pr.recorded.push(id); pr.games++; if (g.winner === me.id) pr.wins++; pr.points += me.score;
+      me.badges.forEach(function (b) { if (pr.badges.indexOf(b) < 0) pr.badges.push(b); });
+      try { localStorage.setItem("msg-profile", JSON.stringify(pr)); } catch (e) { /* ignore */ }
+    }
+    if (window.MSGOnline.signedIn()) goOnline().then(function () { return window.MSGOnline.call("record", { id: id, won: g.winner === me.id, points: me.score, badges: me.badges }); }).catch(function () {});
+  }
+  function garage() {
+    var show2 = function (pr, where) {
+      var rk = rankFor(pr.points), shelf = el("div", { class: "shelf guide" });
+      D.trails.forEach(function (t) { shelf.append(badgeEl(t.id, 72, pr.badges.indexOf(t.id) < 0)); });
+      var bar = el("div", { class: "rank-bar" }, [el("b", { style: "width:" + (rk.next ? Math.round((pr.points - rk.base) / (rk.next[0] - rk.base) * 100) : 100) + "%" })]);
+      openSheet("Your garage", where, [
+        el("div", { class: "rank" }, [el("p", { class: "rank-name", text: rk.name }), bar, el("p", { class: "sub", text: pr.points + " trail points" + (rk.next ? " · " + (rk.next[0] - pr.points) + " to " + rk.next[1] : "") })]),
+        el("div", { class: "stats" }, [["Games", pr.games], ["Wins", pr.wins], ["Badges", pr.badges.length + " / 40"]].map(function (x) { return el("div", {}, [el("b", { text: String(x[1]) }), el("span", { text: x[0] })]); })),
+        el("h3", { text: "Medals" }),
+        el("ul", { class: "medals" }, medals(pr).map(function (m) { return el("li", { class: m[2] ? "won" : "" }, [el("b", { text: m[0] }), el("span", { text: m[1] })]); })),
+        el("h3", { text: "Badge collection" }), shelf
+      ]);
+    };
+    if (window.MSGOnline.signedIn()) {
+      goOnline().then(function () { return window.MSGOnline.call("profile"); }).then(function (r) {
+        if (r.error) throw new Error(r.error);
+        var loc = localProfile(); var pr = r.profile;
+        loc.badges.forEach(function (b) { if (pr.badges.indexOf(b) < 0) pr.badges.push(b); });
+        show2(pr, "MJ Games account: " + window.MSGOnline.user());
+      }).catch(function () { show2(localProfile(), "This device (offline)"); });
+    } else show2(localProfile(), "This device · sign in on Naval Warfare to keep it across devices");
+  }
+
   function winScreen() {
+    recordFinish();
     var w = g.players[g.winner];
     openSheet(w.name + " wins!", "First to " + g.targetScore + " points", [
       el("img", { src: rig(w.rig).art, alt: "", style: "width:100%;border-radius:10px" }),

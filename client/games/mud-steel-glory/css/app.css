@@ -449,3 +449,18 @@ body.cpu-turn .side { opacity: .96; }
 .lobby-seats img { grid-row: span 2; width: 64px; height: 44px; object-fit: cover; border-radius: 5px; }
 .lobby-seats span { font-weight: 700; }
 .lobby-seats small { color: var(--muted); }
+
+/* ---------- Garage ---------- */
+.rank { text-align: center; }
+.rank-name { margin: 0; font: 700 1.6rem var(--serif); color: var(--rust); }
+.rank-bar { height: 10px; margin: 6px 0; border-radius: 6px; background: var(--paper-2); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.2); }
+.rank-bar b { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--rust)); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.stats div { padding: 10px 4px; border-radius: 8px; background: #fffdf7; border: 1px solid var(--paper-edge); }
+.stats b { display: block; font: 800 1.4rem var(--mono); }
+.stats span { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.medals { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.medals li { display: grid; gap: 1px; padding: 8px 10px 8px 38px; border-radius: 8px; background: #fffdf7; border: 1px solid var(--paper-edge); position: relative; opacity: .55; }
+.medals li::before { content: "★"; position: absolute; left: 12px; top: 9px; color: #b9a27a; }
+.medals li.won { opacity: 1; } .medals li.won::before { color: var(--gold); text-shadow: 0 0 6px rgba(226,191,108,.8); }
+.medals span { font-size: .84rem; color: var(--muted); }

@@ -21,8 +21,7 @@ The site is branded **MJ Games**. It hosts Naval Warfare: Strike Groups and, in 
 
 ## Next steps
 1. Game design: done (2026-12-05). Build progress and roadmap: `docs/mud-steel-glory-progress.md`.
-2. A nicer URL (`<base>/mud`): a server route in `server/index.ts`. Needs the typecheck and
-   server tests, so it waits for a session that can install packages.
+2. Done (2026-12-06): `<base>/mud` redirects to the game.
 3. The game's own source tree, kept apart from Naval Warfare's single-closure client:
    `client/games/mud-steel-glory/src/` with its own build step, its own rules file and,
    for online play, its own engine on the server (same pattern as `server/gameEngine.ts`)

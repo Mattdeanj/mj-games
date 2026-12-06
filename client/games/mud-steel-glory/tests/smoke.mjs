@@ -35,6 +35,10 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.goto(url);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${out}/${vp.name}-home.png` });
+  await page.click("#btn-garage");
+  check(await page.locator("#sheet .badge").count() === 40, vp.name + ": garage shows the 40-badge collection");
+  await page.screenshot({ path: `${out}/${vp.name}-garage.png` });
+  await page.click("#sheet .close");
   await page.click("#btn-new");
   await page.screenshot({ path: `${out}/${vp.name}-setup.png` });
   await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); // seat 2: human

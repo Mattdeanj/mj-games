@@ -35,6 +35,8 @@ const AI: Json = require(path.join(gameDir, 'ai.js'));
 const Data: Json = Engine.data;
 
 const rooms = new Map<string, Room>();
+interface Profile { username: string; games: number; wins: number; points: number; badges: string[]; recorded: string[] }
+const profiles = new Map<number, Profile>();
 const sockets = new Map<string, { socket: MsgSocket; code: string | null }>();
 const cpuTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let saveFile: string | null = null;
@@ -61,7 +63,7 @@ function persist(): void {
       const now = Date.now();
       const keep = [...rooms.values()].filter((r) => now - r.updated < MAX_AGE_MS);
       fs.mkdirSync(path.dirname(saveFile as string), { recursive: true });
-      fs.writeFileSync(saveFile as string, JSON.stringify(keep));
+      fs.writeFileSync(saveFile as string, JSON.stringify({ rooms: keep, profiles: [...profiles.entries()] }));
     } catch (err) {
       console.error('msg rooms: save failed', err);
     }
@@ -71,9 +73,11 @@ function persist(): void {
 function load(file: string): void {
   try {
     if (!fs.existsSync(file)) return;
-    const list = JSON.parse(fs.readFileSync(file, 'utf8')) as Room[];
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const list: Room[] = Array.isArray(saved) ? saved : saved.rooms || [];
     const now = Date.now();
     for (const r of list) if (r && r.code && now - r.updated < MAX_AGE_MS) rooms.set(r.code, r);
+    if (saved && Array.isArray(saved.profiles)) for (const [id, pr] of saved.profiles) profiles.set(Number(id), pr);
   } catch (err) {
     console.error('msg rooms: load failed', err);
   }
@@ -112,6 +116,29 @@ function broadcast(room: Room, events: Json[] = []): void {
   }
 }
 
+function profileFor(userId: number, username: string): Profile {
+  let p = profiles.get(userId);
+  if (!p) { p = { username, games: 0, wins: 0, points: 0, badges: [], recorded: [] }; profiles.set(userId, p); }
+  p.username = username;
+  return p;
+}
+/** Credit one finished game to a signed-in driver (once per game id). */
+function credit(userId: number, username: string, gameId: string, won: boolean, points: number, badges: string[]): void {
+  const p = profileFor(userId, username);
+  if (p.recorded.includes(gameId)) return;
+  p.recorded.push(gameId); if (p.recorded.length > 300) p.recorded.shift();
+  p.games++; if (won) p.wins++;
+  p.points += Math.max(0, Math.min(80, Math.round(points)));
+  for (const b of badges) if (Data.trails.some((t: Json) => t.id === b) && !p.badges.includes(b)) p.badges.push(b);
+}
+function recordRoom(room: Room): void {
+  const g = room.game;
+  if (!g || g.phase !== 'over') return;
+  room.seats.forEach((s, i) => {
+    if (s.kind === 'human' && s.userId != null) credit(s.userId, s.name, 'room:' + room.code + ':' + room.created, g.winner === i, g.players[i].score, g.players[i].badges);
+  });
+}
+
 function currentIsCpu(game: Json): boolean {
   if (!game) return false;
   if (game.phase === 'setup') return !!game.players[game.setupOrder[game.setupIndex]].cpu;
@@ -129,6 +156,7 @@ function scheduleCpu(room: Room): void {
     if (!r.ok) r = Engine.apply(g, g.attempt ? { type: 'commit' } : g.phase === 'setup' ? AI.next(g, 'boss') : { type: 'endTurn' });
     if (!r.ok && g.phase === 'play') r = Engine.apply(g, { type: 'endTurn' });
     room.updated = Date.now();
+    recordRoom(room);
     broadcast(room, r.ok ? r.events : []);
     persist();
     scheduleCpu(room);
@@ -220,6 +248,7 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       const r = Engine.apply(g, action);
       if (!r.ok) return { error: r.error };
       room.updated = Date.now();
+      recordRoom(room);
       persist(); broadcast(room, r.events);
       scheduleCpu(room);
       return { ok: true };
@@ -229,6 +258,18 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
         .sort((a, b) => b.updated - a.updated).slice(0, 10)
         .map((r) => ({ code: r.code, started: !!r.game, over: r.game?.phase === 'over', names: r.seats.map((s) => s.name), yourTurn: !!r.game && r.game.phase !== 'over' && (r.game.phase === 'setup' ? r.game.setupOrder[r.game.setupIndex] : r.game.turn) === seatOf(r, auth.userId) }));
       return { ok: true, rooms: list };
+    }
+    case 'profile': {
+      const p = profiles.get(auth.userId);
+      return { ok: true, profile: p ? { games: p.games, wins: p.wins, points: p.points, badges: p.badges } : { games: 0, wins: 0, points: 0, badges: [] } };
+    }
+    case 'record': {
+      // A solo game finished on this device (the signed-in player is seat 0's human).
+      const id = typeof payload.id === 'string' ? payload.id.slice(0, 40) : '';
+      if (!id) return { error: 'Missing game id.' };
+      credit(auth.userId, auth.username, 'local:' + id, !!payload.won, Number(payload.points) || 0, Array.isArray(payload.badges) ? payload.badges.slice(0, 40) : []);
+      persist();
+      return { ok: true };
     }
     case 'leave': {
       if (entry) entry.code = null;
@@ -253,7 +294,7 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
   });
   nsp.on('connection', (socket) => {
     sockets.set(socket.id, { socket, code: null });
-    for (const ev of ['create', 'join', 'rig', 'start', 'act', 'mine', 'leave']) {
+    for (const ev of ['create', 'join', 'rig', 'start', 'act', 'mine', 'profile', 'record', 'leave']) {
       socket.on('msg:' + ev, (payload: Json, reply?: (res: Json) => void) => {
         let res: Json;
         try { res = handleMsg(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }
@@ -268,7 +309,7 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
 
 /** Tests only. */
 export function resetMsgRoomsForTests(): void {
-  rooms.clear(); sockets.clear();
+  rooms.clear(); sockets.clear(); profiles.clear();
   for (const t of cpuTimers.values()) clearTimeout(t);
   cpuTimers.clear();
 }

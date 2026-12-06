@@ -75,3 +75,14 @@ test('requests without a sign-in are refused', () => {
   const s = fakeSocket('x', 0, '');
   assert.equal(handleMsg(s, 'create', {}).error, 'Sign in to play online.');
 });
+
+test('finished games credit the profile once', () => {
+  const join = setup();
+  const a = fakeSocket('a', 1, 'ann');
+  join(a);
+  assert.ok(a.call('record', { id: 'g1', won: true, points: 31, badges: ['t1', 't34', 'bogus'] }).ok);
+  a.call('record', { id: 'g1', won: true, points: 31, badges: ['t1'] });
+  const p = a.call('profile', {}).profile;
+  assert.equal(p.games, 1); assert.equal(p.wins, 1); assert.equal(p.points, 31);
+  assert.deepEqual(p.badges, ['t1', 't34']);
+});

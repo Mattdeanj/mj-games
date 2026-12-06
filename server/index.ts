@@ -216,6 +216,11 @@ app.get(withBasePath('/offline-sw.js'), (_req, res) => {
 });
 
 app.use(withBasePath('/client'), express.static(clientDir));
+// Short link to Mud, Steel & Glory.
+app.get([withBasePath('/mud'), withBasePath('/mud/')], (req, res) => {
+  const q = req.url.indexOf('?');
+  res.redirect(302, withBasePath('/client/games/mud-steel-glory/') + (q >= 0 ? req.url.slice(q) : ''));
+});
 app.use(withBasePath('/rules'), express.static(rulesDir));
 app.use(withBasePath('/shared'), express.static(resolveProjectPath('shared')));
 
