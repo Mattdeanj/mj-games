@@ -49,7 +49,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - [x] 11. Driving feel on the map: tap any state to see a route line with its action cost and obstacle warnings, "Drive there" moves step by step (stopping at obstacles), rig tokens animate along the route with a dust puff.
 - [x] 12. Map gestures: pinch-zoom and drag-pan on phones (replacing the zoom toggle), double-tap to zoom, keep tap-to-select working.
 - [x] 13. Works offline: service worker for the game page and its art so solo / pass & play run without signal (trailheads rarely have any).
-- [ ] 14. Rock-stage proposal: research each real trail and write `docs/mud-steel-glory-rock-proposal.md` (which unmarked stages are rock), for the owner to approve. Data stays unchanged until he does.
+- [x] 14. Rock-stage proposal: research each real trail and write `docs/mud-steel-glory-rock-proposal.md` (which unmarked stages are rock), for the owner to approve. Data stays unchanged until he does.
 - [ ] 15. Accessibility and performance audit: keyboard play end to end (map, dashboard, tray), contrast on the dashboard overlays, reduced-motion pass, phone CPU profile of the map filters.
 
 ## Defaults used where the rules were silent (owner can change any)
@@ -60,6 +60,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 14 done: `docs/mud-steel-glory-rock-proposal.md` proposes ~45 rock stages (per real trail) plus an optional 5 extra mud stages. Waiting on the owner; data unchanged.
 - 2026-12-06: chunk 13 shipped: `sw.js` (built from `sw.src.js` by `tools/msg-offline.mjs`, versioned by a content hash) precaches the page, scripts and all art in the game folder; code is network-first with a 3 s timeout, art cache-first; socket.io never cached. `tests/offline.mjs` loads, goes offline, reloads and checks the page and art. Remember to regenerate sw.js after changing game files.
 - 2026-12-06: chunk 12 shipped: viewBox pinch-zoom (up to 5x) and one-finger pan when zoomed, double-tap to zoom in, ctrl/trackpad-pinch wheel zoom on desktop (plain wheel still scrolls the page), a Fit button when zoomed; taps still select states (drags don't). Map keeps touch-action pan-y when not zoomed so the page scrolls normally.
 - 2026-12-06: chunk 11 shipped: tapping any reachable state draws a marching route line with move/action count, how far you get this turn, and which obstacle states would stop you; "Drive there" drives it step by step. Rig tokens are persistent and glide between states with a dust puff (reduced motion: no glide/dust). Not in online games yet (each move is a server round trip; single-step moves work).
