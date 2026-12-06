@@ -28,6 +28,7 @@ function check(cond, msg) { if (!cond) { failed = true; console.error("FAIL:", m
 
 for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasTouch: true }, { name: "desktop", width: 1280, height: 800 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch, deviceScaleFactor: 2 });
+  await ctx.addInitScript(() => { try { localStorage.setItem("msg-tips", "9"); } catch (e) {} });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(vp.name + ": " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(vp.name + ": " + m.text()); });

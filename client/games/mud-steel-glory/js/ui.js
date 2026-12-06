@@ -71,11 +71,14 @@
   }
 
   function howTo() {
-    openSheet("How to play", "The short version", [
-      el("p", { text: "Drive your rig around the US map and run real off-road trails. Each trail has stages; beat each stage's number with your dice, in order. Finish a trail first and you claim it: its difficulty is your score." }),
-      el("p", { text: "Your rig sets your dice: the rig rolls a d10; tire pressure adds d4s (air down for more, but failures hurt more); each locker adds a d20; terrain response adds a d6 in Auto or a d12 when matched to the stage's terrain." }),
-      el("p", { text: "The transfer case sets your actions: 2H = 6 actions, 4H = 4 and one reroll, 4L = 2 and two rerolls. Lockers and the sway bar need 4WD, and you can't drive to another state with a locker on." }),
-      el("p", { text: "States without trails hide an obstacle. Entering one traps you until you beat it, but the first explorer gets a gear card, and beating a red (30+) obstacle gives another. Damage subtracts from every roll until you repair." })
+    function sec(title, body) { return el("section", { class: "howto-sec" }, [el("h3", { text: title }), el("p", { text: body })]); }
+    openSheet("How to play", "First to the target score wins", [
+      sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
+      sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
+      sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
+      sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll, 4L gives 2. Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),
+      sec("Failing", "Your turn ends and you take damage: one d4 per tire-pressure level. A failed trail starts over from stage 1 next time. Damage comes off every roll until you repair."),
+      sec("Obstacles", "States without trails hide an obstacle. Driving in traps you until you beat it (attempts are free). The first explorer takes a gear card; beating a red obstacle (30+) gives another. You can't drive anywhere with a locker on.")
     ]);
   }
 
@@ -141,6 +144,7 @@
     ui.lastTurn = null;
     refresh();
     if (cpuActive()) runCpu();
+    else if (g.phase === "play" && humans() < 2) setTimeout(coach, 500);
   }
 
   function act(a, fromCpu) {
@@ -209,19 +213,31 @@
   }
 
   // ---------- pass & play hand-off ----------
+  function callout(p) {
+    if (!p) return;
+    var c = el("div", { class: "callout", "aria-hidden": "true" }, [
+      el("i", { style: "background:" + p.color }),
+      el("span", { class: "callout-r", text: "Round " + g.round }),
+      el("b", { text: p.name }),
+      el("span", { class: "callout-s", text: p.score + " / " + g.targetScore + " · " + D.states[p.at].name })
+    ]);
+    document.body.append(c);
+    setTimeout(function () { c.remove(); }, reduced ? 900 : 1700);
+    var live = $("#map-hint"); if (live) live.textContent = p.name + "'s turn, round " + g.round;
+  }
   function humans() { return g.players.filter(function (p) { return !p.cpu; }).length; }
   function maybeHandoff() {
     if (g.phase !== "play") return;
     var p = E.current(g);
-    if (p.cpu) { runCpu(); return; }
-    if (humans() < 2) { refresh(); return; }
+    if (p.cpu) { callout(p); runCpu(); return; }
+    if (humans() < 2) { refresh(); callout(p); return; }
     var box = $("#handoff");
     box.textContent = "";
     box.append(el("div", {}, [
       el("img", { src: rig(p.rig).art, alt: "" }),
       el("h2", { text: p.name + ", you're up" }),
       el("p", { text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
-      el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; refresh(); } })
+      el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; refresh(); callout(p); coach(); } })
     ]));
     box.hidden = false;
     var b = box.querySelector("button"); if (b) b.focus();
@@ -435,7 +451,7 @@
   }
 
   function renderSide() {
-    var side = $("#side"); side.textContent = "";
+    var side = $("#side"); side.textContent = ""; $("#left-dash").textContent = "";
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
       side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Tap a state with trails on the map. The last driver in turn order picks first." })]));
@@ -456,8 +472,11 @@
         lamps
       ])
     ]));
-    if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); side.append(dashCard(p)); }
-    else { side.append(dashCard(p)); side.append(hereCard(p)); }
+    var wide = window.matchMedia("(min-width: 900px), (orientation: landscape) and (max-height: 520px)").matches;
+    var ld = $("#left-dash"); ld.textContent = "";
+    if (wide) ld.append(dashCard(p));
+    if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); if (!wide) side.append(dashCard(p)); }
+    else { if (!wide) side.append(dashCard(p)); side.append(hereCard(p)); }
     side.append(gearCard(p));
     var log = el("ul", { class: "log" });
     g.log.slice(-14).reverse().forEach(function (l) { log.append(el("li", { class: l.kind, text: l.text })); });
@@ -633,7 +652,46 @@
     var f = onSheetClose; onSheetClose = null; if (f) f();
   }
 
+  function initZoom() {
+    var b = $("#map-zoom"), wrap = $("#map-wrap"), sc = $("#map-scroll");
+    b.addEventListener("click", function () {
+      var on = !wrap.classList.contains("zoomed");
+      wrap.classList.toggle("zoomed", on); b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "⤡ Fit" : "⤢ Zoom";
+      if (on) centerOn(g && g.phase === "play" ? E.current(g).at : null);
+    });
+    function centerOn(k) {
+      var s = k && M.states[k]; if (!s) return;
+      requestAnimationFrame(function () {
+        var svg = $("#map"), r = svg.getBoundingClientRect();
+        sc.scrollLeft = s.x / M.w * r.width - sc.clientWidth / 2;
+        sc.scrollTop = s.y / M.h * r.height - sc.clientHeight / 2;
+      });
+    }
+    ui.centerOn = centerOn;
+  }
+  // First-run tips, one at a time, once per device.
+  var TIPS = [
+    ["The map", "Glowing states are where you can drive. Each move costs one action. Pins count a state's open trails; brown ? tiles hide obstacles that trap you until you beat them."],
+    ["Your rig", "Drag the shifter through 2H → 4H → 4L. 4WD unlocks the locker switches (+d20 each) but leaves fewer actions. Drag the tire needle to air down, and turn the terrain strip to match the ground."],
+    ["Running a trail", "Tap a trail and Run it (1 action). Beat each stage's number in order. Short? Change the rig mid-roll, reroll in 4H/4L, play gear, or bump it for a d8."]
+  ];
+  function coach() {
+    var n = 0; try { n = Number(localStorage.getItem("msg-tips") || 0); } catch (e) { /* ignore */ }
+    if (n >= TIPS.length || !g || g.phase !== "play" || E.current(g).cpu) return;
+    var t = TIPS[n];
+    var box = el("div", { class: "coach", role: "dialog", "aria-label": "Tip" }, [
+      el("p", { class: "coach-k", text: "Tip " + (n + 1) + " of " + TIPS.length }),
+      el("h3", { text: t[0] }), el("p", { text: t[1] }),
+      el("div", { class: "row" }, [
+        el("button", { class: "key key-small", text: "Skip tips", onclick: function () { try { localStorage.setItem("msg-tips", "9"); } catch (e) { /* ignore */ } box.remove(); } }),
+        el("button", { class: "key key-small key-amber", text: n + 1 < TIPS.length ? "Next" : "Got it", onclick: function () { try { localStorage.setItem("msg-tips", String(n + 1)); } catch (e) { /* ignore */ } box.remove(); coach(); } })
+      ])
+    ]);
+    document.body.append(box);
+  }
+
   function initGame() {
+    initZoom();
     $("#scrim").addEventListener("click", closeSheet);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
     $("#btn-menu").addEventListener("click", function () {
@@ -648,6 +706,7 @@
   }
 
   window.MSGUI = { savePrompt: savePrompt };
+  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { if (g && !$("#screen-game").hidden) refresh(); }, 200); });
   initHome(); initSetup(); initGame();
   // Test hook (?hook=1), like Naval Warfare's harness.
   if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh };

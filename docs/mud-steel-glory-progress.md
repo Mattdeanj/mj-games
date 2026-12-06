@@ -38,7 +38,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
       claimed trails greyed on the map. Score track, win screen with recap.
 - [x] 7. CPU drivers: two levels (Weekend Wheeler, Trail Boss): route planning, setup ordering under the action
       limit, reroll/bump/gear decisions. Solo mode. Balance simulator script + report in docs.
-- [ ] 8. Polish pass: turn callouts, log feed, tutorial / how-to-play sheet, first-run tips, landscape + desktop
+- [x] 8. Polish pass: turn callouts, log feed, tutorial / how-to-play sheet, first-run tips, landscape + desktop
       layouts, accessibility (labels, focus, contrast), performance on phone.
 - [ ] 9. Online multiplayer: server engine reuse (`require` the UMD engine), room type on the Socket.IO server,
       invites/rejoin, hidden info (obstacles, drone peeks) kept server-side. Needs typecheck + server tests.
@@ -52,6 +52,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 8 shipped: turn callout banner (round, driver, score) + screen-reader announcement; map zoom toggle on phones (230%, centred on your rig); desktop puts the dashboard under the map, landscape phones get a two-column layout (map + dash left, panel right); three first-run tips (once per device); a sectioned How to play. Still open for later polish: pinch-zoom gestures, a richer log feed.
 - 2026-12-05: chunk 7 shipped: `js/ai.js` computer drivers (Weekend Wheeler, Trail Boss): start picks, target choice by points x odds / distance (sticks to a target until claimed), routes around obstacle traps, sets up under the action limit and runs when ready, rerolls low dice, adds lockers/terrain mid-roll, plays gear, bumps, uses Winch/Shovel. Setup seats are Human / Weekend Wheeler / Trail Boss; CPU turns play out on screen with a "driving" bar and fast-forward; hand-off only between humans. `tests/simulate.mjs` + `docs/mud-steel-glory-balance.md` (200 games): the second seat (who picks start first) wins ~78%: flagged for the owner.
 - 2026-12-05: chunk 6 shipped: `js/badges.js` paints 40 watercolour patch badges in SVG (scene per real trail: slickrock domes for Hell's Revenge, fins for Fins and Things, the arch for Pritchett Canyon, granite + lake for the Rubicon, switchbacks + waterfall for Black Bear Pass, etc.). Claim ceremony with spinning rays and the badge, badge shelf per driver (tap a score), Trail guide in the menu (claimed ones greyed with the claimer's colour), progress bars on the scores, claimer dots on map pins, win screen with badges and standings. Owner may later swap in photo-watercolour badge art.
 - 2026-12-05: chunk 5 shipped: `js/hand.js` draws the owner's card frame around his art; fanned hand that lifts on hover/focus and deals new cards in; card sheet with per-card play flow (Drone Survey picks 3 hidden states on the map with a Fly bar; Rooftop Tent shows opponents' cards to trade for; Tow Strap lists drivers in your state; save cards explain they pop up on failure); active-this-turn gear chips under the dashboard.

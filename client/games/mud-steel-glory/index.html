@@ -89,9 +89,15 @@
           <div class="scores" id="scores"></div>
         </header>
         <div class="game-grid">
-          <div class="map-wrap" id="map-wrap">
-            <svg class="map" id="map" role="img" aria-label="Map of the United States"></svg>
-            <div class="map-hint" id="map-hint" aria-live="polite"></div>
+          <div class="left-col" id="left-col">
+            <div class="map-wrap" id="map-wrap">
+              <div class="map-scroll" id="map-scroll">
+                <svg class="map" id="map" role="img" aria-label="Map of the United States"></svg>
+              </div>
+              <button class="key key-small map-zoom" id="map-zoom" aria-pressed="false" aria-label="Zoom the map">⤢ Zoom</button>
+              <div class="map-hint" id="map-hint" aria-live="polite"></div>
+            </div>
+            <div class="left-dash" id="left-dash"></div>
           </div>
           <aside class="side" id="side"></aside>
         </div>
