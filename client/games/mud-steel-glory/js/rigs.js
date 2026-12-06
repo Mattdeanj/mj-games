@@ -390,6 +390,91 @@
       o += outline(body);
       o += tire(ra, r, { color: "#d6dade", style: "steel" }, uid) + tire(fa, r, { color: "#d6dade", style: "steel" }, uid);
       return o;
+    },
+    // Toyota Tacoma TRD Pro (double cab, short bed): sloping hood with scoop, raked glass, bed rails, snorkel, black flares and wheels
+    "toyota-trd-pro": function (uid) {
+      var C = "#a7ab9e", fa = 244, ra = 89, r = 20, sill = 120, cy = 130, R = 25;
+      var body = "M31 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L290 " + sill + " L290 97 Q289 91 281 89 L213 84 L191 62 L135 61 Q129 61 128 66 L127 84 L34 84 Q31 84 31 88 Z";
+      var o = shadowUnder(24, 298);
+      o += paint(body, C, uid) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += glass([[205, 82], [189, 64], [161, 64], [161, 82]], uid) + glass([[155, 82], [155, 64], [135, 64], [132, 82]], uid);
+      o += "<path d='M189 64 L175 64 L185 82 L199 82 Z' fill='url(#rf" + uid + ")'/>";
+      o += rect(31, 83, 96, 3, shade(C, -0.35), 1) + line("M34 88 V118", "#000", 1, 0.45) + line("M127 86 V118 M158 84 V118 M207 85 V118", "#000", 1, 0.5);
+      o += line("M36 96 H284", "#fff", 1.1, 0.3) + line("M36 97.5 H284", "#000", 0.9, 0.22);
+      o += rect(166, 92, 9, 2.4, "#1b1c1e", 1) + rect(137, 92, 8, 2.4, "#1b1c1e", 1);
+      o += "<path d='M226 84 L230 80.5 L246 81.5 L248 85 Z' fill='" + shade(C, -0.2) + "' stroke='#1b1c1e' stroke-width='.8'/>";
+      o += "<path d='M216 103 L211 86 L195 62 L196 55' fill='none' stroke='#1b1c1e' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/>" + rect(192, 51, 8, 5, "#1b1c1e", 2);
+      o += "<path d='M206 82 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1b1c1e'/>";
+      o += "<text x='60' y='93' font-family='Arial,sans-serif' font-size='6' font-weight='800' fill='#1b1c1e' text-anchor='middle' opacity='.75'>TRD PRO</text>";
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#1b1c1e", 4.5, sill + 1); });
+      o += rect(128, 119, 78, 5, "#1b1c1e", 2);
+      o += rect(285, 106, 9, 14, "#1b1c1e", 2) + rect(25, 108, 9, 11, "#1b1c1e", 2);
+      o += rect(276, 89, 12, 5, "#fff6d8", 2, " stroke='#1b1c1e' stroke-width='1.2'") + rect(31, 88, 3, 12, "#b33a26", 1);
+      o += rect(287, 95, 3, 10, "#1b1c1e", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#2b2e32", spokes: 6 }, uid) + tire(fa, r, { color: "#2b2e32", spokes: 6 }, uid);
+      return o;
+    },
+    // Toyota Land Cruiser 80: big rounded box, overfenders, blacked-out pillars, roof rails, rub strip, snorkel
+    "toyota-older": function (uid) {
+      var C = "#6e2226", fa = 240, ra = 103, r = 20, sill = 120, cy = 130, R = 25;
+      var body = "M48 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L280 " + sill + " L280 95 Q279 89 271 89 L206 86 L190 61 Q188 59 183 59 L57 59 Q48 59 48 67 Z";
+      var o = shadowUnder(38, 290);
+      o += paint(body, C, uid) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += "<g clip-path='url(#bd" + uid + ")'>" + rect(50, 62, 158, 23, "#18191b") + "</g>";
+      o += glass([[202, 84], [189, 64], [166, 64], [166, 84]], uid) + glass([[160, 84], [160, 64], [124, 64], [124, 84]], uid) + glass([[117, 84], [117, 64], [62, 64], [59, 84]], uid);
+      o += "<path d='M189 64 L175 64 L184 84 L198 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += rect(60, 54, 126, 3, "#18191b", 1) + [66, 120, 176].map(function (x) { return rect(x, 54, 3, 6, "#18191b"); }).join("");
+      [[124, 208], [52, 76], [266, 278]].forEach(function (sg) { o += rect(sg[0], 100, sg[1] - sg[0], 4, "#18191b", 1); });
+      o += line("M206 87 V118 M163 87 V118 M121 87 V102", "#000", 1, 0.5);
+      o += rect(170, 93, 9, 2.4, "#c4c9ce", 1) + rect(128, 93, 9, 2.4, "#c4c9ce", 1);
+      o += "<path d='M217 104 L212 87 L196 61 L197 53' fill='none' stroke='#18191b' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/>" + rect(193, 49, 8, 5, "#18191b", 2);
+      o += "<path d='M205 84 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#18191b'/>";
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, shade(C, -0.25), 6, sill + 1); });
+      o += rect(275, 106, 10, 14, "#9aa0a6", 2) + rect(42, 106, 9, 13, "#9aa0a6", 2);
+      o += rect(273, 90, 8, 6, "#fff6d8", 1.5, " stroke='#18191b' stroke-width='1.2'") + rect(274, 97, 6, 3, "#f0a24a", 1) + rect(48, 88, 3, 10, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#c4c9ce", spokes: 6 }, uid) + tire(fa, r, { color: "#c4c9ce", spokes: 6 }, uid);
+      return o;
+    },
+    // Lexus GX 550 Overtrail: long flat roof, thick D-pillar, black roof and cladding, tall spindle grille, slim lamps, rack
+    "lexus-gx": function (uid) {
+      var C = "#6b6452", fa = 242, ra = 105, r = 20, sill = 120, cy = 130, R = 25;
+      var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L286 " + sill + " L286 97 Q285 90 276 89 L216 86 L197 60 L55 58 Q47 58 47 66 Z";
+      var o = shadowUnder(36, 296);
+      o += paint(body, C, uid, "<path d='M0 0 H230 V61 H0 Z' fill='#18191b'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += "<g clip-path='url(#bd" + uid + ")'>" + rect(50, 61, 166, 24, "#18191b") + "</g>";
+      o += glass([[211, 84], [195, 63], [168, 63], [168, 84]], uid) + glass([[162, 84], [162, 63], [124, 63], [124, 84]], uid) + glass([[118, 84], [118, 63], [80, 63], [84, 84]], uid);
+      o += "<path d='M195 63 L180 63 L190 84 L205 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += rect(58, 53, 132, 3, "#18191b", 1) + [62, 124, 184].map(function (x) { return rect(x, 53, 3, 6, "#18191b"); }).join("");
+      o += line("M52 90 H282", "#fff", 1.1, 0.32) + line("M215 87 V113 M165 87 V113 M121 87 V102", "#000", 1, 0.5);
+      o += rect(172, 93, 10, 2.4, "#18191b", 1) + rect(129, 93, 10, 2.4, "#18191b", 1);
+      o += "<path d='M214 84 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#18191b'/>";
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#18191b", 5, sill + 1); });
+      o += rect(48, 113, 238, 7, "#18191b", 2);
+      o += "<path d='M281 92 L287 95 L287 116 L280 118 Z' fill='#18191b'/>" + rect(270, 89, 12, 3, "#fff6d8", 1.5, " stroke='#18191b' stroke-width='1'") + rect(47, 74, 3, 16, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#2b2e32", spokes: 6, style: "beadlock" }, uid) + tire(fa, r, { color: "#2b2e32", spokes: 6, style: "beadlock" }, uid);
+      return o;
+    },
+    // Suzuki Jimny (JB74): tiny upright box, drip rails, round lamps, square black flares, black roof, steel wheels, rear spare
+    "suzuki-jimny": function (uid) {
+      var C = "#d9c232", fa = 220, ra = 112, r = 17, sill = 124, cy = 133, R = 21;
+      var body = "M80 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L248 " + sill + " L248 97 Q247 92 242 92 L197 90 L191 68 L85 67 Q80 67 80 72 Z";
+      var o = shadowUnder(66, 256);
+      o += rect(66, 76, 14, 42, "#1b1c1e", 6) + line("M69 80 V114 M73 78 V116 M77 80 V114", "#2b2d30", 1.3);
+      o += paint(body, C, uid, "<path d='M0 0 H198 V90 H0 Z' fill='#1b1c1e'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += glass([[193, 88], [188, 71], [152, 71], [152, 88]], uid) + glass([[145, 88], [145, 71], [88, 71], [86, 88]], uid);
+      o += "<path d='M188 71 L176 71 L182 88 L193 88 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M191 67.5 L84 66.5", "#000", 1.4, 0.6) + line("M83 99 H245", "#000", 1, 0.25);
+      o += line("M196 91 V122 M149 91 V122", "#000", 1, 0.5) + rect(156, 96, 8, 2.4, "#1b1c1e", 1);
+      o += "<path d='M196 88 l-1 -7 q0 -2 -2 -2 h-6 q-2 0 -2 2 v4 q0 2 2 2 z' fill='#1b1c1e'/>";
+      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#1b1c1e", 5.5, sill + 2); });
+      o += rect(242, 110, 11, 12, "#1b1c1e", 2) + rect(73, 112, 9, 10, "#1b1c1e", 2);
+      o += "<circle cx='246' cy='99' r='4.3' fill='#fff6d8' stroke='#1b1c1e' stroke-width='1.6'/>" + rect(80, 96, 3, 12, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#3a3d41", style: "steel" }, uid) + tire(fa, r, { color: "#3a3d41", style: "steel" }, uid);
+      return o;
     }
   };
 
