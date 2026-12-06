@@ -291,15 +291,15 @@
         row.append(b);
       });
       var input = el("input", { type: "text", value: seat.name, maxlength: "16", "aria-label": "Driver " + (i + 1) + " name", oninput: function (e) { seat.name = e.target.value; } });
-      var kinds = el("div", { class: "seat-kind", role: "radiogroup", "aria-label": "Who drives seat " + (i + 1) }, [["human", "Human"], ["weekend", "CPU: Weekend Wheeler"], ["boss", "CPU: Trail Boss"]].map(function (k) {
-        return el("button", { class: "chip", role: "radio", "aria-checked": String(seat.kind === k[0]), text: k[1], onclick: function () {
+      var kinds = el("div", { class: "seat-kind", role: "radiogroup", "aria-label": "Who drives seat " + (i + 1) }, [["human", "Human", "a person"], ["weekend", "Weekend Wheeler", "easy computer"], ["boss", "Trail Boss", "hard computer"]].map(function (k) {
+        return el("button", { class: "chip", role: "radio", "aria-checked": String(seat.kind === k[0]), "aria-label": k[1] + ", " + k[2], onclick: function () {
           var was = seat.kind; seat.kind = k[0];
           if (k[0] !== "human" && /^Driver \d$/.test(seat.name)) seat.name = "Computer " + i;
           if (k[0] === "human" && was !== "human" && /^Computer/.test(seat.name)) seat.name = "Driver " + (i + 1);
-          renderSetup(); } });
+          renderSetup(); } }, [el("b", { text: k[1] }), el("small", { text: k[2] })]);
       }));
       box.append(el("div", { class: "seat" }, [
-        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), input]),
+        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), input, el("span", { class: "seat-rig", text: (D.rigs.filter(function (r) { return r.id === seat.rig; })[0] || {}).name || "" })]),
         kinds,
         row
       ]));
@@ -358,7 +358,7 @@
       ]));
     });
     var mine = !ui.online || myTurn();
-    d.append(el("button", { class: "key key-amber dock-end", disabled: (!mine || g.attempt || cpuActive()) ? "" : null, text: "End turn", onclick: function () { ui.tab = null; act({ type: "endTurn" }); } }));
+    d.append(el("button", { class: "key key-amber dock-end" + (endLabel() !== "End turn" ? " armed" : ""), disabled: (!mine || g.attempt || cpuActive()) ? "" : null, text: endLabel(), onclick: endTurnTap }));
     if (!d.isConnected) document.body.append(d);
     return d;
   }
@@ -925,10 +925,36 @@
     else if (me) hint = "Tap a glowing state to drive there";
     if (ui.pick) hint = "Tap up to 3 hidden obstacles, then Fly";
     $("#map-hint").textContent = hint;
+    turnPill(me);
     $("#map-wrap").classList.toggle("picking", !!ui.pick);
     pickBar();
   }
   function terrainFill(t) { return { S: "#ecd391", W: "#a9cbe0", N: "#eef4f7", M: "#9a7051", R: "#b9b2aa", P: "#e9e1d0" }[t]; }
+
+  // Phones: actions left and the transfer case at a glance on the map (the dashboard lives in a
+  // drawer there); tap it to open the Rig panel.
+  function turnPill(me) {
+    var pill = $("#turn-pill");
+    var show = me && g.phase === "play" && !me.cpu && (!ui.online || myTurn()) && !g.attempt && g.t;
+    if (!show) { if (pill) pill.remove(); return; }
+    if (!pill) { pill = el("button", { id: "turn-pill", class: "turn-pill", onclick: function () { setTab("rig"); } }); $("#map-wrap").append(pill); }
+    var lim = E.limit(g), left = E.left(g), lamps = el("span", { class: "tp-lamps", "aria-hidden": "true" });
+    for (var i = 0; i < lim; i++) lamps.append(el("i", { class: i < left ? "on" : "" }));
+    pill.textContent = "";
+    pill.setAttribute("aria-label", left + " of " + lim + " actions left, " + me.tc + ". Open the rig controls.");
+    pill.append(lamps, el("b", { text: left + " left" }), el("span", { class: "tp-tc", text: me.tc + (me.front || me.rear ? " · LOCKED" : "") }));
+  }
+  // End turn with actions to spare takes a second tap (a stray tap next to Log used to end turns).
+  function endTurnTap() {
+    var left = g.t ? E.left(g) : 0;
+    if (left > 0 && !(ui.endArm && Date.now() - ui.endArm < 3500)) {
+      ui.endArm = Date.now(); refresh();
+      setTimeout(function () { if (ui.endArm && Date.now() - ui.endArm >= 3500) { ui.endArm = 0; if (g && g.phase === "play") refresh(); } }, 3600);
+      return;
+    }
+    ui.endArm = 0; ui.tab = null; act({ type: "endTurn" });
+  }
+  function endLabel() { return ui.endArm && Date.now() - ui.endArm < 3500 && g.t && E.left(g) > 0 ? "End with " + E.left(g) + " left?" : "End turn"; }
 
   // Phones: a tap near a reachable state counts as that state (small Northeast states).
   function snapTap(k, e) {
@@ -1037,10 +1063,9 @@
         stageChips(t.stages)
       ]);
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
-      if (by == null && me && g.t) {
-        var pr = t.stages.reduce(function (acc, s) { return acc * window.MSGTray.odds(g, me.id, s.target, s.terrain, 500); }, 1);
-        li.append(el("p", { class: "odds", text: "Your setup now: " + (pr === 0 ? "no chance" : pr < 0.01 ? "under 1%" : "about " + Math.round(pr * 100) + "%") + " to run it clean on first rolls." }));
-      }
+      var canRunHere = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k && g.phase === "play" && (!ui.online || myTurn()) && !me.cpu;
+      if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail"));
+      else if (by == null && me && g.t) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds) + " to clear it (counting rerolls)." }));
       if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
@@ -1175,17 +1200,58 @@
     ]);
   }
 
+  // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
+  // fits the actions left this turn, and one key that makes those changes (one step at a time online).
+  var advMemo = {};
+  function advisorEl(p, stages, kind) {
+    var A = window.MSGAdvisor, box = el("div", { class: "advise", "aria-live": "polite" });
+    function keyNow() { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
+    var key = keyNow();
+    function fill(r) {
+      box.textContent = "";
+      box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
+      if (!r.better) {
+        if (r.now.odds < 0.6) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
+        return;
+      }
+      var n = r.steps.length, leftAfter = D.TC[r.best.setup.tc].actions + (g.t.bonus || 0) - g.t.used - n;
+      box.append(el("p", { class: "advise-best" }, [
+        el("b", { text: "Best this turn: " + A.pct(r.best.odds) }),
+        el("span", { text: " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)") })
+      ]));
+      if (r.steps.some(function (s) { return s.type === "locker"; })) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
+      var label = ui.online ? "Next: " + A.stepText(r.steps[0]) : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")";
+      box.append(el("button", { class: "key key-small advise-go", text: label, onclick: function () {
+        if (cpuActive()) return;
+        if (ui.online) { act(r.steps[0]); return; }
+        for (var i = 0; i < r.steps.length; i++) { var res = act(r.steps[i]); if (!res || !res.ok) return; }
+        toast("Set up: " + A.pct(r.best.odds) + " to clear it.");
+      } }));
+    }
+    if (advMemo[key]) fill(advMemo[key]);
+    else {
+      box.append(el("p", { class: "odds", text: "Working out your best setup…" }));
+      setTimeout(function () {
+        if (!g || !g.t || keyNow() !== key) return; // the game moved on; a newer card has its own
+        if (!advMemo[key]) { if (Object.keys(advMemo).length > 40) advMemo = {}; advMemo[key] = A.plan(g, p.id, stages); }
+        fill(advMemo[key]);
+      }, 40);
+    }
+    return box;
+  }
+
   function hereCard(p) {
     var kids = [el("h3", { text: D.states[p.at].name })];
     if (p.mustClear) {
       var o = g.obstacles[p.at];
       kids.push(el("p", { text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free)." }));
+      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) kids.push(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle"));
       kids.push(el("button", { class: "key key-rust", disabled: g.t.obstacleFailed ? "" : null, text: g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", onclick: function () { act({ type: "attemptObstacle" }); } }));
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
     kids.push(el("div", { class: "row", style: "margin-top:10px" }, [
       el("button", { class: "key", disabled: p.damage && E.left(g) > 0 ? null : "", text: "Repair (−4)", onclick: function () { act({ type: "repair" }); } }),
-      el("button", { class: "key key-amber here-end", text: "End turn", onclick: function () { act({ type: "endTurn" }); } })
+      el("button", { class: "key key-amber here-end" + (endLabel() !== "End turn" ? " armed" : ""), text: endLabel(), onclick: endTurnTap })
     ]));
     return el("div", { class: "card here-card" }, kids);
   }
@@ -1635,7 +1701,7 @@
     { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like (4H or 4L), set terrain response to Rock, or Bump for a d8. Clear it and you move on to the mud stage.", done: function () { return !g.attempt; } },
     { k: "Gear cards", t: "You find gear by exploring new states and finishing trails. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
     { k: "Drive", t: "Tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
-    { k: "End your turn", t: "Tap End turn. The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
+    { k: "End your turn", t: "Tap End turn (tap again if it asks: you still have actions). The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
     { k: "You've got it", t: "That's the whole loop: set up, run, roll, drive. Keep playing this game, or head home and start your own.", end: true }
   ];
   function startGuided() {

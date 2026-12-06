@@ -35,6 +35,7 @@ for (let i = 0; i < 2; i++) { if (await page.evaluate(() => window.__msg.g.phase
 if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
 await page.waitForTimeout(2000);
 await page.evaluate(() => { window.__lt.length = 0; window.__tag = "endturn"; });
+await page.evaluate(() => { const m = window.__msg; m.g.t.used = m.E.limit(m.g) - 1; m.refresh(); }); // one tap ends it
 const t0 = Date.now(); await page.click(".dock-end"); await page.waitForTimeout(1500);
 if (await page.isVisible("#handoff")) { await page.evaluate(() => window.__tag = "handoff"); await page.click("#handoff .key-amber"); await page.waitForTimeout(2000); }
 await page.evaluate(() => { window.__tag = "pan"; window.__fr = []; let last = performance.now(); (function f(t) { window.__fr.push(t - last); last = t; if (window.__fr.length < 400) requestAnimationFrame(f); })(performance.now()); });

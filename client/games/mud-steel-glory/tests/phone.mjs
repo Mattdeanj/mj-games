@@ -78,7 +78,23 @@ const trayBox = await page.locator("#side .tray .tray-keys").boundingBox();
 check(trayBox && trayBox.y + trayBox.height <= 852 - 60, "roll keys are on screen without scrolling");
 await page.screenshot({ path: "/tmp/msg-shots/phone2-run.png" });
 await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) { g.attempt = null; m.refresh(); } });
+// turn pill: actions left + transfer case on the map, opens the Rig panel
+check(await page.locator("#turn-pill").isVisible(), "turn pill shows actions left on the map");
+check(/\d+ left/i.test(await page.locator("#turn-pill").innerText()), "turn pill reads '" + (await page.locator("#turn-pill").innerText()).replace(/\s+/g, " ") + "'");
+// setup advisor on the Here card: best setup that fits this turn, one key to make it
+await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.tc = "2H"; p.front = p.rear = p.sway = false; p.tire = "H"; p.mode = "auto"; g.t.used = 0; m.refresh(); });
+await page.click('.dock-tab[data-tab="here"]');
+await page.waitForSelector(".advise-go", { timeout: 5000 });
+const turnBefore = await page.evaluate(() => window.__msg.g.turn);
+await page.locator(".advise-go").first().click();
+await page.waitForTimeout(300);
+check(await page.evaluate((t) => { const m = window.__msg; return m.g.turn === t && m.E.left(m.g) >= 1 && m.E.current(m.g).tc !== "2H"; }, turnBefore), "Set it up changes the rig and leaves an action to run");
+await page.click('.dock-tab[data-tab="here"]');
+// End turn with actions left takes a second tap
 const t0 = await page.evaluate(() => window.__msg.g.turn);
+await page.click(".dock-end");
+await page.waitForTimeout(200);
+check(await page.evaluate((t) => window.__msg.g.turn === t, t0) && /left\?/i.test(await page.locator(".dock-end").innerText()), "first End turn tap with actions left asks again");
 await page.click(".dock-end");
 await page.waitForFunction(() => window.__msg.g.turn !== 0 || window.__msg.g.round > 1, null, { timeout: 30000 });
 check(true, "End turn in the dock passes the turn");
