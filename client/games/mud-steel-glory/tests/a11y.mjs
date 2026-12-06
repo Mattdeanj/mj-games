@@ -1,0 +1,71 @@
+// Keyboard-only play and reduced-motion checks (desktop, no mouse).
+// Run: node client/games/mud-steel-glory/tests/a11y.mjs
+// Uses PLAYWRIGHT_MODULE / CHROME_PATH like the Naval Warfare tests.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."); // the client/ folder
+const out = process.argv[2] || "/tmp/msg-shots";
+fs.mkdirSync(out, { recursive: true });
+const pwPath = process.env.PLAYWRIGHT_MODULE || "/opt/node22/lib/node_modules/playwright/index.mjs";
+const { chromium } = await import(pathToFileURL(pwPath).href);
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent(req.url.split("?")[0]);
+  let f = path.join(root, u.endsWith("/") ? u + "index.html" : u);
+  if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise((r) => server.listen(0, r));
+const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1&nosw=1`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome" });
+let failed = false;
+function check(cond, msg) { if (!cond) { failed = true; console.error("FAIL:", msg); } else console.log("ok -", msg); }
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+await ctx.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+const page = await ctx.newPage();
+const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
+await page.goto(url);
+async function tabTo(sel, max = 400) {
+  for (let i = 0; i < max; i++) { await page.keyboard.press("Tab"); if (await page.evaluate((s) => document.activeElement && document.activeElement.matches(s), sel)) return true; }
+  return false;
+}
+check(await tabTo("#btn-new"), "Tab reaches New game");
+await page.keyboard.press("Enter");
+check(await tabTo("#btn-start"), "Tab reaches Start");
+await page.keyboard.press("Enter");
+for (const st of ["UT", "CO"]) {
+  check(await tabTo(`[data-st="${st}"]`), `Tab reaches ${st} on the map`);
+  await page.keyboard.press("Enter");
+  check(await tabTo("#sheet .key-amber"), "Tab reaches the sheet's confirm key");
+  await page.keyboard.press("Enter");
+}
+if (await page.isVisible("#handoff")) { check(await tabTo("#handoff .key-amber"), "Tab reaches handoff key"); await page.keyboard.press("Enter"); }
+const tc0 = await page.evaluate(() => { const m = window.__msg; return m.E.current(m.g).tc; });
+check(await tabTo(".tc-knob"), "Tab reaches the transfer-case knob");
+await page.keyboard.press("ArrowDown");
+const tc1 = await page.evaluate(() => { const m = window.__msg; return m.E.current(m.g).tc; });
+check(tc0 !== tc1, `Arrow key shifts the transfer case (${tc0} -> ${tc1})`);
+check(await tabTo(".gauge"), "Tab reaches the tire gauge");
+check(await tabTo(".sw"), "Tab reaches a locker switch");
+const missing = await page.evaluate(() => {
+  const rules = []; for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) collect(r); } catch (e) {} }
+  function collect(r) { if (r.cssRules) for (const c of r.cssRules) collect(c); if (r.selectorText) rules.push(r.selectorText); }
+  const seen = new Set(); const out = [];
+  for (const el of document.querySelectorAll('[tabindex="0"], button, .gcard')) {
+    const cls = [...el.classList].find((c) => rules.some((s) => s.includes("." + c + ":focus-visible")));
+    const tag = el.tagName.toLowerCase() + "." + [...el.classList].join(".");
+    if (!cls && el.getAttribute("tabindex") === "0" && !seen.has(tag)) { seen.add(tag); out.push(tag); }
+  }
+  return out;
+});
+check(missing.length === 0, "Every custom focusable control has a focus-visible style" + (missing.length ? ": " + missing.join(", ") : ""));
+await page.keyboard.press("Escape");
+const long = await page.evaluate(() => document.getAnimations().filter((a) => { const t = a.effect && a.effect.getTiming(); return t && (t.iterations === Infinity || Number(t.duration) > 400); }).length);
+check(long === 0, `No long or looping animations with reduced motion (${long})`);
+check(errors.length === 0, "No page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
+await browser.close(); server.close();
+process.exit(failed ? 1 : 0);

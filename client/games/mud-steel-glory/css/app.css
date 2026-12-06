@@ -7,7 +7,7 @@
   --ink-soft: #5c4a37;
   --muted: #6e5c48;
   --sand: #d8b878;
-  --rust: #a8552f;
+  --rust: #9a4a28;
   --rust-hi: #c86a3c;
   --sage: #7f9a7a;
   --sky: #6f9fbf;
@@ -136,6 +136,9 @@ button { font: inherit; color: inherit; }
 .st.reach { animation: reach 1.6s ease-in-out infinite; }
 @keyframes reach { 50% { filter: brightness(1.08) saturate(1.15); } }
 .st.sel path.fill { stroke: var(--ink); stroke-width: 2.6; }
+.st:focus { outline: none; }
+.st:focus-visible path.fill { stroke: var(--ink); stroke-width: 3; stroke-dasharray: 6 3; }
+.gcard:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
 .st:hover { filter: brightness(1.05); }
 .st-label { font-family: var(--mono); font-size: 9px; font-weight: 700; fill: rgba(51, 38, 26, 0.55); pointer-events: none; letter-spacing: 0.04em; }
 .pin circle.o { fill: #fffaf0; stroke: var(--ink); stroke-width: 1.4; }
