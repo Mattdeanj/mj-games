@@ -44,6 +44,13 @@ commits and pushes to `main`, then ticks it here and adds a log line.
       invites/rejoin, hidden info (obstacles, drone peeks) kept server-side. Needs typecheck + server tests.
 - [x] 10. MJ Games integration: `/mud` route, per-game XP/medals/badges on the profile, app icon.
 
+### Batch 2 (polish, added 2026-12-06 after the roadmap was done)
+- [ ] 11. Driving feel on the map: tap any state to see a route line with its action cost and obstacle warnings, "Drive there" moves step by step (stopping at obstacles), rig tokens animate along the route with a dust puff.
+- [ ] 12. Map gestures: pinch-zoom and drag-pan on phones (replacing the zoom toggle), double-tap to zoom, keep tap-to-select working.
+- [ ] 13. Works offline: service worker for the game page and its art so solo / pass & play run without signal (trailheads rarely have any).
+- [ ] 14. Rock-stage proposal: research each real trail and write `docs/mud-steel-glory-rock-proposal.md` (which unmarked stages are rock), for the owner to approve. Data stays unchanged until he does.
+- [ ] 15. Accessibility and performance audit: keyboard play end to end (map, dashboard, tray), contrast on the dashboard overlays, reduced-motion pass, phone CPU profile of the map filters.
+
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
 - Gear deck: 2 copies of each card, reshuffle discards. No hand limit.
