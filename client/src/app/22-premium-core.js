@@ -29,6 +29,8 @@ const PREMIUM_DEFAULT_PREFS = Object.freeze({
   tips: true,
   cameraFollow: true,
   quickCpu: true,
+  sound: false,
+  haptics: true,
   attackArrows: false,
   theme: 'classic',
   flag: 'anchor',

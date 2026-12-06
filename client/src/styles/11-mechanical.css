@@ -1091,3 +1091,31 @@ html body .pm-end-card:not(.won):not(.lost) .pm-end-hero {
 }
 html body .pm-end-card:not(.won):not(.lost) .pm-end-hero small { color: #f3c46e; opacity: 1; }
 html body .pm-end-card:not(.won):not(.lost) .pm-end-hero h2 { color: #fff4dc; }
+
+/* ---------- Settings sheet groups (22m-feedback.js) ---------- */
+#settings-modal .settings-group-title,
+#settings-modal .settings-log-group > h3 {
+  margin: 0 0 8px;
+  color: var(--cmd-amber);
+}
+#settings-modal .settings-game-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#settings-modal .settings-game-group > .settings-group-title,
+#settings-modal .settings-game-group > .pm-settings-profile,
+#settings-modal .settings-game-group > #settings-logout-button {
+  grid-column: 1 / -1;
+}
+#settings-modal .settings-game-group > button {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+#settings-modal.log-only .settings-game-group,
+#settings-modal.log-only .pm-feel { display: none; }
+html body .pm-pref-row input:disabled { opacity: 0.45; cursor: not-allowed; }
+.pm-feel .pm-feel-sample { min-height: 44px; margin-top: 4px; }
+.pm-feel .pm-feel-sample[hidden] { display: none; }
+/* iPhone haptic tap: a switch control toggled off screen (see buzz()). */
+.feedback-haptic-switch { display: none; }

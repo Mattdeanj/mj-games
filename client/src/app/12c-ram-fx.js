@@ -171,7 +171,7 @@ function playRamCinematic(previousState, nextState, ram) {
     const impact = at(0.5);
     spawnRamImpact(impact, heading, size);
     shakeBoard(ram.targetSunk || ram.escortId ? 1.4 : 1);
-    if (navigator.vibrate) navigator.vibrate([40, 30, 90]);
+    buzz([40, 30, 90]);
 
     const sunkId = ram.escortId || (ram.targetSunk ? ram.targetId : null);
     if (sunkId) {

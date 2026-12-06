@@ -176,7 +176,7 @@ const PREF_TOGGLES = [
 const prefsPanel = document.createElement('div');
 prefsPanel.className = 'pm-prefs';
 function renderPrefsPanel() {
-  prefsPanel.innerHTML = `<h3>Preferences</h3>${PREF_TOGGLES.map(([key, label, hint]) => `
+  prefsPanel.innerHTML = `<h3>Play</h3>${PREF_TOGGLES.map(([key, label, hint]) => `
     <label class="pm-pref-row"><span><strong>${label}</strong><small>${hint}</small></span>
       <input type="checkbox" role="switch" data-pref="${key}" ${premiumPrefs[key] ? 'checked' : ''}/></label>`).join('')}
     <button type="button" class="secondary-button" data-reset-tips>Show first-time tips again</button>`;

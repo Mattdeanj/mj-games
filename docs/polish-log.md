@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 20:40 UTC: sound, one switch for vibration, a grouped Settings sheet
+- Problem (backlog: sound, haptics, settings screen; seen at 393x852, 393x660, 852x393 and
+  1280x800, isMobile, touch): the game had no sound at all; vibration fired from 14 places with no
+  setting and ignored reduced motion (and never worked on iPhones, which lack
+  `navigator.vibrate`); the Settings sheet was a stack of full-width keys, a "Preferences" card
+  and a "Report Log" with no grouping.
+- Change: new `22m-feedback.js`: Web Audio cues (20, synthesised, no files), `playSound` with
+  per-cue throttle and a voice cap, `buzz` (vibrate, or a hidden switch-control tap on iOS Safari),
+  launch and impact sounds per shot from `triggerProjectileAnimations`, sinking from
+  `triggerHitEffects`, moves / builds / phases / your turn / result from `onPremiumStateChange`.
+  Prefs `sound` (off) and `haptics` (on) in `22-premium-core.js`. Settings sheet regrouped (Game,
+  Sound & feel, Play, Match log), styles in `11-mechanical.css`. New UI smoke check (group order,
+  the sound switch, sample and shot cues played, vibration on a shot and none with reduced motion).
+  No rule changes.
+- Verified (client-only mode: no node_modules and no network for installs, so the typecheck and
+  server tests were skipped; nothing outside client/, tests/ and docs/ changed). Ran: build, client
+  syntax check, UI smoke ("All UI checks passed.", 14 checks), full-game test at 393x852 and
+  393x660 (passed). Every cue rendered offline for errors and levels. Screenshots before/after of
+  the Settings sheet at all four sizes; log-only mode still shows just the log. Not checkable here:
+  real audio on an iPhone and the iOS haptic tap.
+
 ## 2026-12-06 18:40 UTC: tips off the board, a battle-dock key row that fits, one voice for toasts
 - Problem (backlog: first-run tip over the board, shipyard keys dimmed, copy voice; seen at
   393x852, 393x660 and 320x568, isMobile, touch, `?premium=1`): (1) the "Changed your mind?" tip

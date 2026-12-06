@@ -129,7 +129,7 @@ function spawnSpecialWeaponImpact(projectile, point, delay) {
         spawnSmokePlume(point, 3, { spread: 0.3, delay: 300, dark: true, life: 2200 });
       }
       shakeBoard(projectile.missed ? 0.5 : 1.2);
-      if (navigator.vibrate) navigator.vibrate([30, 30, 70]);
+      buzz([30, 30, 70]);
     } else if (projectile.type === 'tomahawk' || projectile.type === 'agm') {
       const big = projectile.type === 'tomahawk';
       if (projectile.missed) {
@@ -143,7 +143,7 @@ function spawnSpecialWeaponImpact(projectile, point, delay) {
       spawnFx('fx-ram-shock', point.left, point.top, { life: 900 });
       if (big) spawnFx('fx-ram-shock fx-ram-shock-late', point.left, point.top, { delay: 110, life: 1000 });
       shakeBoard(big ? 1.5 : 0.8);
-      if (navigator.vibrate) navigator.vibrate(big ? [50, 30, 110] : 40);
+      buzz(big ? [50, 30, 110] : 40);
     } else if (projectile.type === 'sm6') {
       // Heavy shells: each lands with a burst (or a tall splash on a miss / empty water).
       spawnFx(projectile.missed ? 'fx-water-column fx-water-column-small' : 'fx-shell-burst', point.left, point.top, { life: 1300 });
@@ -152,7 +152,7 @@ function spawnSpecialWeaponImpact(projectile, point, delay) {
         spawnSmokePlume(point, 2, { spread: 0.3, delay: 200, life: 2000 });
       }
       if ((projectile.sequenceIndex || 0) % 2 === 0) shakeBoard(0.7);
-      if (navigator.vibrate && (projectile.sequenceIndex || 0) === 0) navigator.vibrate(35);
+      if ((projectile.sequenceIndex || 0) === 0) buzz(35);
     }
   }, Math.max(0, delay));
 }

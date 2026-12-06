@@ -469,7 +469,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
         } else {
           airburst(point, size, { big: type === 'aam' });
         }
-        if (navigator.vibrate && index === 0 && !missed) navigator.vibrate(25);
+        if (index === 0 && !missed) buzz(25);
       });
       return true;
     case 'sm6':
@@ -483,7 +483,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
           spawnSmokePlume(point, 3, { spread: 0.3, delay: 200, dark: true, life: 2400 });
         }
         shakeBoard(0.6);
-        if (navigator.vibrate && index === 0) navigator.vibrate(35);
+        if (index === 0) buzz(35);
       });
       return true;
     case 'hellfire':
@@ -497,7 +497,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
           spawnSmokePlume(point, 3, { spread: 0.3, delay: 200, dark: true, life: 2400 });
         }
         shakeBoard(0.6);
-        if (navigator.vibrate) navigator.vibrate(30);
+        buzz(30);
       });
       return true;
     case 'ciws':
@@ -542,7 +542,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
           spawnFx('fx-ram-shock', point.left, point.top, { delay: 90, life: 900 });
         }
         shakeBoard(missed ? 0.5 : 1.2);
-        if (navigator.vibrate) navigator.vibrate(missed ? 30 : [40, 30, 90]);
+        buzz(missed ? 30 : [40, 30, 90]);
       });
       return true;
     case 'jassm':
@@ -561,7 +561,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
         spawnDebris(point, 10);
         spawnSmokePlume(point, 6, { spread: 0.4, delay: 300, dark: true, life: 3400 });
         shakeBoard(1.3);
-        if (navigator.vibrate) navigator.vibrate([50, 40, 120]);
+        buzz([50, 40, 120]);
       });
       return true;
     case 'glidebomb':
@@ -579,7 +579,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
           spawnSmokePlume(point, big ? 5 : 3, { spread: 0.35, delay: 220, dark: true, life: 3000 });
         }
         shakeBoard(big ? 1 : 0.8);
-        if (navigator.vibrate) navigator.vibrate(big ? [40, 20, 60] : 40);
+        buzz(big ? [40, 20, 60] : 40);
       });
       return true;
     case 'heavytorpedo':
@@ -601,7 +601,7 @@ function spawnProfileImpact(type, projectile, point, delay) {
           spawnSmokePlume(point, heavy ? 3 : 2, { spread: 0.3, delay: 300, dark: true, life: 2200 });
         }
         shakeBoard(missed ? 0.4 : heavy ? 1.1 : 0.7);
-        if (navigator.vibrate) navigator.vibrate(heavy ? [30, 30, 70] : 40);
+        buzz(heavy ? [30, 30, 70] : 40);
       });
       return true;
     default:

@@ -24,6 +24,7 @@ function triggerHitEffects(tileEffects) {
     boardGrid.classList.add('board-shake');
     window.setTimeout(() => boardGrid?.classList.remove('board-shake'), 520);
   }
+  if (tileEffects.some(({ effectType }) => effectType === 'destroy')) playSound('sink');
   tileEffects.forEach(({ tileKey, effectType }) => {
     const nextEffectType = effectType === 'destroy'
       ? 'destroy'

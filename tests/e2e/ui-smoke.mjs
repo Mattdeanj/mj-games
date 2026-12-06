@@ -302,6 +302,42 @@ await check('toasts speak plainly: engine refusals are reworded, others pass thr
   assert(out[0] === "That attack can't be made." && out[1] === 'You have no shipyard to build at.' && out[2] === 'Not enough resources.', JSON.stringify(out));
 }));
 
+await check('settings sheet: grouped, sound turns on and plays shots, vibration respects reduced motion', () => withPage({
+  width: 393, height: 660, touch: true, query: '&premium=1',
+  before: (page) => page.addInitScript(() => {
+    window.__buzzes = [];
+    navigator.vibrate = (pattern) => { window.__buzzes.push(pattern); return true; };
+  }),
+}, async (page) => {
+  await page.evaluate(() => window.__nw.run("setPremiumPref('tips', false); setPremiumPref('briefing', false)"));
+  const [me, foe] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [2, 'frigate', 0, 3]]);
+  await page.evaluate(() => window.__nw.run('openSettingsModal()'));
+  await page.waitForTimeout(250);
+  const order = await page.evaluate(() => [...document.querySelectorAll('#settings-modal .stack-picker-list > *')]
+    .filter((el) => el.offsetParent).map((el) => el.querySelector('h3')?.textContent.trim() || el.textContent.trim()));
+  assert(JSON.stringify(order) === JSON.stringify(['Game', 'Sound & feel', 'Play', 'Match log']), `group order ${JSON.stringify(order)}`);
+  assert(await page.evaluate(() => !window.__nw.run('Boolean(premiumPrefs.sound)')), 'sound should start off');
+  await page.locator('#settings-modal [data-feel="sound"]').tap();
+  assert(await page.evaluate(() => window.__nw.run('Boolean(premiumPrefs.sound)')), 'sound switch did not turn sound on');
+  assert(await page.locator('#settings-modal [data-feel-sample]').isVisible(), 'sample key hidden with sound on');
+  await page.locator('#settings-modal [data-feel-sample]').tap();
+  await page.locator('#close-settings-button').tap();
+  await page.locator(`[data-unit-id="${me}"]`).first().tap();
+  await page.locator(`[data-unit-id="${foe}"]`).first().tap();
+  await page.waitForTimeout(200);
+  await page.locator('.combat-preview .cp-fire').tap();
+  await page.waitForFunction(() => window.__nw.state.log.some((line) => / attacked /.test(line)), null, { timeout: 8000 });
+  await page.waitForTimeout(2500);
+  const played = await page.evaluate(() => window.__nw.run('[...feedbackLastPlayed.keys()]'));
+  assert(played.includes('sample') && played.includes('gun') && played.some((cue) => ['hit', 'splash', 'heavyHit'].includes(cue)),
+    `cues played: ${JSON.stringify(played)}`);
+  const buzzed = await page.evaluate(() => window.__buzzes.length);
+  assert(buzzed > 0, 'no vibration on the shot');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const after = await page.evaluate(() => { window.__nw.run('buzz(40)'); return window.__buzzes.length; });
+  assert(after === buzzed, 'vibrated with reduced motion on');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

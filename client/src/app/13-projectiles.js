@@ -254,6 +254,7 @@ function triggerProjectileAnimations(projectiles, delayedHitEffects = [], onImpa
     const flightDuration = Math.round(duration * (projectile.intercepted ? Math.max(0.55, interceptFraction) : 1));
     longestDuration = Math.max(longestDuration, flightDuration + delay + (projectile.intercepted ? 500 : 0));
 
+    soundProjectile(projectile, delay, flightDuration);
     const sprite = createProjectileSprite(projectile.type, angleDegrees);
     layer.append(sprite);
     activeAnimations += 1;
@@ -411,6 +412,6 @@ function spawnInterceptBlast(point, delay) {
     spawnSparkBurst(point, 18, size * 1.1, 900);
     spawnSmokePlume(point, 4, { spread: 0.3, delay: 200, life: 2400 });
     shakeBoard(0.6);
-    if (navigator.vibrate) navigator.vibrate([20, 20, 40]);
+    buzz([20, 20, 40]);
   }, Math.max(0, delay));
 }

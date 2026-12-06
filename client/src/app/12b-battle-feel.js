@@ -166,7 +166,7 @@ function sendTeamPing(kind, row, col, unitId = null) {
   const ping = { kind, row, col, unitId: unitId || undefined, player: getPingSender(state) };
   addTeamPing(ping);
   if (!isLocalMode()) ensureSocket().emit('team_ping', { kind, row, col, unitId: unitId || undefined });
-  if (navigator.vibrate) navigator.vibrate(15);
+  playFeedback('ping', 15);
 }
 
 function applyTeamPings(state) {
@@ -287,7 +287,7 @@ function handleIncomingTeamPing(payload) {
   const unit = payload.unitId ? state.units.find((candidate) => candidate.id === payload.unitId) : null;
   addTeamPing({ kind: payload.kind, row: payload.row, col: payload.col, unitId: unit?.id, player: payload.player });
   showToast(`${currentPlayerNames?.[payload.player] || getTeamName(payload.player)}: ${PING_KINDS[payload.kind].label} (${unit ? describePingUnit(unit) : formatBoardCoordinateLabel(payload.row, payload.col)})`);
-  if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+  playFeedback('ping', [20, 40, 20]);
 }
 
 /* ---------- Killcam ---------- */

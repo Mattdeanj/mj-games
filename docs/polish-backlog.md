@@ -17,9 +17,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Loading and connection states (part 3): whether the board should dim or block input
   while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
   2 (lobby join card) are done.
-- [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
-  the existing settings, and none when reduced motion / sounds are off.
-- [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
 - [3] Copy voice, what's left (toasts and the leave keys done 2026-12-06): computer players are
   named "Gray (CPU Easy)" on the player cards (`00-core.js`, `02-game-settings.js`) but
   "Computer (Easy)" in the lobby; the in-game log still says "Player 2 destroyer moved from
@@ -37,7 +34,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
-- [3] Settings screen: group options, explain each in one line.
 - [2] Opponent turn replay (hourly plan): when an online turn passes back to you, a short
   "their turn" replay of moves and shots with a skip key, like Mud, Steel, and Glory's recap.
 - [3] Threat overlay follow-ups (overlay shipped 2026-12-06): it counts every visible enemy
@@ -45,6 +41,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   anti-air gun reaches it and you sail a submarine. Per-unit-type filtering (e.g. tint only for
   the selected unit, like the move badges) could come later; also consider a small count on the
   darkest squares, and showing it on the world map with a lighter tint.
+- [3] Sound and vibration follow-ups (shipped 2026-12-06): check on a real iPhone that the
+  silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
+  `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step, and a
+  sound toggle on the lobby's settings card so players find it before a game.
 - [3] Match history (hourly plan): a "Recent games" list on the profile with result, opponent,
   map and length, each opening its end-of-game report.
 
@@ -54,6 +54,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Sound: the game had none. Short sounds made on the fly with Web Audio (no files):
+  a launch per weapon family (gun, missile, torpedo, railgun, small-arms rattle, bomb whistle),
+  an impact per shot (hit, heavy hit, splash, intercept), a sinking, moves, builds, phase
+  changes, a chime when your turn starts, a victory or defeat phrase, team pings. Off by default
+  (Settings, Sound & feel), follows the silent switch, pauses while the app is hidden, thins out
+  volley repeats (`22m-feedback.js`).
+- 2026-12-06: Vibration: 14 scattered `navigator.vibrate` calls now go through one `buzz()` behind
+  a Vibration switch (on by default), never with reduced motion; iPhones (no
+  `navigator.vibrate`) get a light tap through Safari's switch control where it exists.
+- 2026-12-06: Settings sheet grouped: Game (Main menu and End Game side by side, Profile), Sound &
+  feel, Play (was "Preferences"), Match log (was "Report Log"); every switch has a one-line
+  explanation, the subtitle says what's there.
 - 2026-12-06: First-run tips never sit on the board on phones held upright: the tip takes the
   slot under the board (over the unit guide) when that clears the board, otherwise the top
   (over the score and phase cards; always there while the shipyard menu is up), and a tighter
