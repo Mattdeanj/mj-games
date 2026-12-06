@@ -229,7 +229,11 @@
   // ---------- phone layout: full-screen map, a dock of tabs, panels in a pull-up drawer ----------
   var CLASSIC = /[?&]classic=1/.test(location.search);
   function isPhone() { return !CLASSIC && window.matchMedia("(max-width: 699px) and (orientation: portrait)").matches; }
-  function applyPhone() { document.body.classList.toggle("phone", isPhone() && !!g && g.phase === "play" && !$("#screen-game").hidden); }
+  function applyPhone() {
+    var on = isPhone() && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden;
+    document.body.classList.toggle("phone", on);
+    document.body.classList.toggle("phone-setup", on && g.phase === "setup"); // starting picks: tall map, the pick card under it, no dock
+  }
   function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
   function tabFor(n) {
     if (n.classList.contains("tray") || n.classList.contains("dash-card") || n.classList.contains("turn-card")) return "rig";
@@ -741,7 +745,7 @@
     }
     // hint
     var hint = "";
-    if (g.phase === "setup") hint = g.players[g.setupOrder[g.setupIndex]].name + (g.players[g.setupOrder[g.setupIndex]].cpu ? " is choosing…" : ": tap a state with trails to start");
+    if (g.phase === "setup") hint = g.players[g.setupOrder[g.setupIndex]].name + (g.players[g.setupOrder[g.setupIndex]].cpu ? " is choosing…" : ": tap a lit state to start");
     else if (me && me.mustClear) hint = "Beat " + D.states[me.at].name + "'s obstacle to move on";
     else if (me && (me.front || me.rear)) hint = "Lockers on: disengage them to drive";
     else if (me) hint = "Tap a glowing state to drive there";
@@ -891,6 +895,7 @@
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
       side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Start anywhere east of the Mississippi: tap a lit state. The last driver in turn order picks first." })]));
+      phoneDrawer(side, null);
       return;
     }
     if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } })])); return; }
@@ -947,7 +952,7 @@
   function phoneDrawer(side, p) {
     applyPhone();
     var d = $("#dock");
-    if (!isPhone() || $("#screen-game").hidden) { if (d) d.remove(); side.classList.remove("open"); return; }
+    if (!isPhone() || $("#screen-game").hidden || g.phase !== "play") { if (d) d.remove(); side.classList.remove("open"); return; }
     if (g.attempt) ui.tab = "rig";
     else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
     ui.wasRun = !!g.attempt;
@@ -1228,11 +1233,11 @@
     $("#screen-game").classList.toggle("rolling", !!g.attempt);
     renderScores(); renderMap(); renderSide();
     // phones: keep the camera on whoever is driving
-    var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : "";
+    var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : g.phase === "setup" ? "setup" : "";
     var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone");
     if (ui.pending && (g.phase !== "play" || cam.split(":").slice(0, 2).join(":") !== (ui.cam || "").split(":").slice(0, 2).join(":"))) clearPending();
     // every device: on your turn the camera frames your region (owner, 2026-12-06); Fit or pinch out for the country
-    if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
+    if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play" || g.phase === "setup") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
   }
 
   // ---------- sheets ----------
@@ -1324,6 +1329,15 @@
     // Phones: frame the current driver's part of the country (about 40% of its width).
     ui.follow = function () {
       if (!g || CLASSIC) { apply(); return; }
+      if (g.phase === "setup") {
+        // starting picks: frame the states east of the Mississippi, where everyone must start
+        var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        D.START_STATES.forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+        var r0 = ratio(), w0 = Math.max(x1 - x0 + 120, (y1 - y0 + 120) / r0), h0 = w0 * r0;
+        view = clamp({ w: w0, x: (x0 + x1) / 2 - w0 / 2, y: (y0 + y1) / 2 - h0 / 2 });
+        if (view.w >= M.w - 1) view = null;
+        apply(); return;
+      }
       var p = g.phase === "play" ? E.current(g) : null, st = p && p.at && M.states[p.at];
       if (!st) { view = null; apply(); return; }
       var r = ratio(), w = Math.min(M.w * 0.42, M.h * 0.72 / r), h = w * r; // ~a state or two around you

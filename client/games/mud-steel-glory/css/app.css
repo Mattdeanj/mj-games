@@ -657,6 +657,11 @@ body.phone .map { width: 100%; height: 100%; max-height: none; }
 body.phone .left-dash { display: none; }
 body.phone #side { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 30; max-height: 66vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 12px; border-radius: 18px 18px 0 0; background: var(--canvas), linear-gradient(180deg, #f8f2e5, #ece2cc); border-top: 1px solid var(--edge-hi); box-shadow: 0 -10px 30px rgba(43,33,24,.3); transform: translateY(calc(100% + 80px)); transition: transform .28s var(--ease); }
 body.phone #side.open { transform: none; }
+body.phone.phone-setup #screen-game { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+body.phone.phone-setup #side { bottom: 0; transform: none; max-height: 132px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; background: var(--bg); border-top: 0; }
+body.phone.phone-setup #side .card { margin: 0; padding: 10px 14px; }
+body.phone.phone-setup #side .card h3 { font-size: 15px; margin: 0 0 4px; }
+body.phone.phone-setup #side .card p { font-size: 14px; line-height: 1.4; margin: 0; }
 body.phone #side > [data-tab]:not(.tab-on) { display: none; }
 body.phone #side .here-end { display: none; }
 .drawer-grip { display: none; }
