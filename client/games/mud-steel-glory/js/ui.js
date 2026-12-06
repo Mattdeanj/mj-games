@@ -254,8 +254,9 @@
     document.body.classList.toggle("phone", on);
     document.body.classList.toggle("phone-setup", on && g.phase === "setup"); // starting picks: tall map, the pick card under it, no dock
     // laptops and landscape tablets: the map fills the window's height and the side column scrolls on its own
-    var fill = !on && !CLASSIC && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden && window.matchMedia("(orientation: landscape) and (max-height: 920px) and (min-width: 900px) and (min-height: 521px)").matches;
+    var fill = !on && !CLASSIC && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden && window.matchMedia("(orientation: landscape) and (max-height: 920px) and (min-width: 700px)").matches;
     document.body.classList.toggle("deskfill", fill);
+    if (fill) { var gg = $(".game-grid"); if (gg) document.body.style.setProperty("--fill-top", Math.round(gg.getBoundingClientRect().top + window.scrollY + 8) + "px"); }
   }
   function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
   function tabFor(n) {
@@ -955,6 +956,8 @@
     var log = el("ul", { class: "log" });
     g.log.slice(-14).reverse().forEach(function (l) { log.append(el("li", { class: l.kind, text: l.text })); });
     side.append(el("div", { class: "card log-card" }, [el("h3", { text: "Trail log" }), log]));
+    if (g.attempt && !ui.fillRun) side.scrollTop = 0; // a run starts: show the tray, not wherever the column was scrolled
+    ui.fillRun = !!g.attempt;
     phoneDrawer(side, p);
   }
   // Phones, mid-run: the rig controls that matter for a roll, as one compact strip in the tray.

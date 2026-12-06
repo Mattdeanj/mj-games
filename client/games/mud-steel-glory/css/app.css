@@ -457,10 +457,29 @@ body.cpu-turn .side { opacity: .96; }
 }
 /* laptops / landscape tablets (owner, 2026-12-06: play up close, no page scrolling) */
 body.deskfill { overflow: hidden; }
-body.deskfill .left-col { height: calc(100vh - 134px); grid-template-rows: minmax(0, 1fr); }
+body.deskfill .left-col { height: calc(100vh - var(--fill-top, 134px)); height: calc(100dvh - var(--fill-top, 134px)); grid-template-rows: minmax(0, 1fr); }
 body.deskfill .map-wrap, body.deskfill .map-scroll { height: 100%; max-height: none; }
 body.deskfill .map { width: 100%; height: 100%; max-height: none; }
-body.deskfill .side { max-height: calc(100vh - 134px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; align-content: start; }
+body.deskfill .side { max-height: calc(100vh - var(--fill-top, 134px)); max-height: calc(100dvh - var(--fill-top, 134px)); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; align-content: start; }
+/* landscape phones mid-run: the map steps aside; tray and dashboard side by side */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill #screen-game.rolling .left-col { display: none; }
+  body.deskfill #screen-game.rolling .game-grid { grid-template-columns: minmax(0, 1fr); }
+  body.deskfill #screen-game.rolling .side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  body.deskfill #screen-game.rolling .side > .tray { grid-row: span 3; }
+  body.deskfill .tray { gap: 6px; padding: 8px 10px; }
+  body.deskfill .run-name { font-size: 1rem; }
+  body.deskfill .run-strip { padding-top: 14px; margin-top: 2px; }
+  body.deskfill .run-stage { padding: 2px; }
+  body.deskfill .run-stage b { font-size: .95rem; }
+  body.deskfill .meter { padding: 6px 10px; gap: 4px; }
+  body.deskfill .m-tot b { font-size: 1.5rem; }
+  body.deskfill .dice { gap: 8px; padding: 0; }
+  body.deskfill .die, body.deskfill .die svg { width: 42px; }
+  body.deskfill .die svg { height: 42px; }
+  body.deskfill .tray-help, body.deskfill .tray-odds { font-size: .78rem; }
+  body.deskfill .tray .key { min-height: 40px; }
+}
 @media (orientation: landscape) and (max-height: 520px) {
   .side > .dash-card { order: -1; }
   .side > .tray { order: -2; }
