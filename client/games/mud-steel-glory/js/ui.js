@@ -34,7 +34,7 @@
   }
 
   // ---------- persistence ----------
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { /* storage full or blocked */ } }
+  function save() { if (ui.online) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { /* storage full or blocked */ } }
   function load() { try { var s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
 
@@ -59,6 +59,9 @@
     $("#btn-new").addEventListener("click", function () { openSetup(); });
     $("#btn-continue").addEventListener("click", function () { g = load(); if (g) enterGame(); });
     $("#btn-howto").addEventListener("click", howTo);
+    $("#btn-online").addEventListener("click", onlineMenu);
+    var m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
+    if (m) setTimeout(function () { if (window.MSGOnline.signedIn()) joinRoom(m[1]); else onlineMenu(); }, 50);
     $("#btn-continue").hidden = !load();
     // Shared MJ Games sign-in.
     try {
@@ -83,13 +86,17 @@
   }
 
   // ---------- setup ----------
-  function openSetup() {
+  function openSetup(online) {
+    ui.creating = !!online;
     ui.setup = { count: 2, seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
     show("setup");
     renderSetup();
   }
   function renderSetup() {
     var s = ui.setup;
+    $("#screen-setup h2").textContent = ui.creating ? "New online room" : "New game";
+    $("#btn-start").textContent = ui.creating ? "Create the room" : "Pick starting states";
+    if (ui.creating) s.seats.forEach(function (seat, i) { if (i === 0) seat.kind = "human"; });
     $$(".setup-count .chip").forEach(function (c) {
       c.setAttribute("role", "radio");
       c.setAttribute("aria-checked", String(Number(c.dataset.count) === s.count));
@@ -128,6 +135,10 @@
     $("#target-score").addEventListener("change", function (e) { ui.setup.target = Math.max(10, Math.min(80, Number(e.target.value) || 30)); });
     $("#btn-start").addEventListener("click", function () {
       var s = ui.setup;
+      if (ui.creating) {
+        createRoom(s.seats.slice(0, s.count).map(function (p) { return { kind: p.kind, rig: p.rig, name: p.name }; }), Number($("#target-score").value) || null);
+        return;
+      }
       g = E.create({
         targetScore: Number($("#target-score").value) || undefined,
         players: s.seats.slice(0, s.count).map(function (p, i) { return { name: (p.name || "").trim() || "Driver " + (i + 1), rig: p.rig, cpu: p.kind !== "human", level: p.kind === "human" ? null : p.kind }; })
@@ -148,23 +159,29 @@
   }
 
   function act(a, fromCpu) {
+    if (ui.online) return actOnline(a);
     if (!fromCpu && cpuActive()) { toast("Wait for the computer to finish its turn."); return { ok: false }; }
     var before = g.turn, phaseBefore = g.phase;
     var r = E.apply(g, a);
     if (!r.ok) { toast(r.error); return r; }
-    announce(r.events);
     save();
+    after(r.events, before, phaseBefore, fromCpu);
+    return r;
+  }
+  function after(events, before, phaseBefore, fromCpu) {
+    announce(events);
     refresh();
-    var st = stampFor(r.events);
-    if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before ? maybeHandoff : null); if (g.turn !== before) return r; }
+    var st = stampFor(events);
+    if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null); if (g.turn !== before) return; }
     if (st) stamp(st[0], st[1]);
+    if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) callout(E.current(g)); return; }
     if (g.phase === "setup" && cpuActive()) runCpu();
-    if (fromCpu) return r;
+    if (fromCpu) return;
     if (g.phase === "play" && (g.turn !== before || phaseBefore === "setup")) {
       if (st && !reduced) setTimeout(maybeHandoff, 1300); else maybeHandoff();
     }
-    return r;
   }
+
 
   function announce(events) {
     events.forEach(function (e) {
@@ -243,9 +260,102 @@
     var b = box.querySelector("button"); if (b) b.focus();
   }
 
+  // ---------- online (server owns the game) ----------
+  function myTurn() {
+    if (!ui.online || !g) return true;
+    var seat = g.phase === "setup" ? g.setupOrder[g.setupIndex] : g.turn;
+    return seat === ui.online.you;
+  }
+  function actOnline(a) {
+    if (!myTurn()) { toast("It's not your turn."); return { ok: false }; }
+    window.MSGOnline.call("act", { code: ui.online.code, action: a }).then(function (r) { if (r.error) toast(r.error); });
+    return { ok: true };
+  }
+  function onState(st) {
+    if (!st || !st.room) return;
+    if (!st.game) { ui.lobby = st; renderLobby(); return; }
+    var first = !g || !ui.online || ui.online.code !== st.room.code;
+    var before = g ? g.turn : null, phaseBefore = g ? g.phase : null;
+    ui.online = { code: st.room.code, you: st.you, room: st.room };
+    g = st.game;
+    try { history.replaceState(null, "", "?room=" + st.room.code); } catch (e) { /* ignore */ }
+    if (first) { closeSheet(); enterGame(); if (st.events && st.events.length) announce([]); return; }
+    after(st.events || [], before, phaseBefore, false);
+  }
+  function goOnline() {
+    return window.MSGOnline.connect(onState, function (m) { toast(m); });
+  }
+  function onlineMenu() {
+    if (!window.MSGOnline.signedIn()) {
+      openSheet("Play online", "Uses your MJ Games account", [
+        el("p", { text: "Sign in on the Naval Warfare tab first. The same account works here, and your games follow you between devices." }),
+        el("a", { class: "key key-amber", href: "../../../", text: "Sign in on Naval Warfare" })
+      ]);
+      return;
+    }
+    var code = el("input", { type: "text", maxlength: "4", placeholder: "CODE", "aria-label": "Room code", class: "code-input", autocapitalize: "characters" });
+    var mine = el("div", { class: "my-rooms" }, [el("p", { class: "sub", text: "Connecting…" })]);
+    openSheet("Play online", "Signed in as " + window.MSGOnline.user(), [
+      el("button", { class: "key key-amber", text: "Create a room", onclick: function () { closeSheet(); openSetup(true); } }),
+      el("div", { class: "row join-row" }, [code, el("button", { class: "key", text: "Join", onclick: function () { joinRoom(code.value); } })]),
+      el("h3", { text: "Your games" }), mine
+    ]);
+    goOnline().then(function () { return window.MSGOnline.call("mine"); }).then(function (r) {
+      mine.textContent = "";
+      if (r.error) { mine.append(el("p", { class: "sub", text: r.error })); return; }
+      if (!r.rooms.length) mine.append(el("p", { class: "sub", text: "No online games yet." }));
+      r.rooms.forEach(function (rm) {
+        mine.append(el("button", { class: "key room-btn" + (rm.yourTurn ? " key-amber" : ""), onclick: function () { joinRoom(rm.code); } }, [
+          el("b", { text: rm.code }), el("span", { text: rm.names.join(" · ") }), el("small", { text: rm.over ? "finished" : rm.yourTurn ? "your turn" : rm.started ? "in progress" : "in the lobby" })
+        ]));
+      });
+    }).catch(function (e) { mine.textContent = ""; mine.append(el("p", { class: "sub", text: e.message })); });
+  }
+  function joinRoom(code) {
+    code = String(code || "").trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code)) { toast("Room codes are 4 letters."); return; }
+    goOnline().then(function () { return window.MSGOnline.call("join", { code: code }); }).then(function (r) { if (r.error) toast(r.error); })
+      .catch(function (e) { toast(e.message); });
+  }
+  function createRoom(seats, target) {
+    show("home");
+    goOnline().then(function () { return window.MSGOnline.call("create", { seats: seats, targetScore: target }); })
+      .then(function (r) { if (r.error) toast(r.error); }).catch(function (e) { toast(e.message); });
+  }
+  function renderLobby() {
+    var st = ui.lobby, room = st.room, link = location.origin + location.pathname + "?room=" + room.code;
+    var seats = el("ol", { class: "lobby-seats" }, room.seats.map(function (s, i) {
+      return el("li", {}, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }),
+        el("img", { src: rig(s.rig).art, alt: "" }),
+        el("span", { text: s.name + (s.you ? " (you)" : "") }),
+        el("small", { text: s.kind === "human" ? (s.taken ? rig(s.rig).name : "waiting…") : s.kind === "boss" ? "Trail Boss (CPU)" : "Weekend Wheeler (CPU)" })]);
+    }));
+    var kids = [
+      el("p", { class: "room-code", text: room.code }),
+      el("p", { class: "sub", text: "Share this code, or the link, with the other drivers." }),
+      el("div", { class: "row" }, [
+        el("button", { class: "key key-small", text: "Copy link", onclick: function () {
+          if (navigator.share) navigator.share({ title: "Mud, Steel & Glory", text: "Join my game: " + room.code, url: link }).catch(function () {});
+          else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { toast("Link copied."); });
+        } })
+      ]),
+      seats
+    ];
+    var mine = room.seats.filter(function (s) { return s.you; })[0];
+    if (mine) {
+      var row = el("div", { class: "rig-row" });
+      D.rigs.forEach(function (r) { row.append(el("button", { class: "rig-pick", "aria-pressed": String(mine.rig === r.id), onclick: function () { window.MSGOnline.call("rig", { code: room.code, rig: r.id }); } }, [el("img", { src: r.art, alt: "", loading: "lazy" }), el("span", { text: r.name })])); });
+      kids.push(el("p", { class: "sub", text: "Your rig:" }), row);
+    }
+    var ready = room.seats.every(function (s) { return s.kind !== "human" || s.taken; });
+    if (room.host) kids.push(el("button", { class: "key key-amber", disabled: ready ? null : "", text: ready ? "Start the game" : "Waiting for drivers…", onclick: function () { window.MSGOnline.call("start", { code: room.code }).then(function (r) { if (r.error) toast(r.error); }); } }));
+    else kids.push(el("p", { class: "sub", text: "Waiting for the host to start." }));
+    openSheet("Room " + room.code, "Online lobby", kids);
+  }
+
   // ---------- computer drivers ----------
   var cpuTimer = null;
-  function cpuActive() { return g && (g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]].cpu : g.phase === "play" && E.current(g).cpu); }
+  function cpuActive() { return g && !ui.online && (g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]].cpu : g.phase === "play" && E.current(g).cpu); }
   function runCpu() {
     if (cpuTimer || !cpuActive()) return;
     var who = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
@@ -477,7 +587,7 @@
     if (wide) ld.append(dashCard(p));
     if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); if (!wide) side.append(dashCard(p)); }
     else { if (!wide) side.append(dashCard(p)); side.append(hereCard(p)); }
-    side.append(gearCard(p));
+    side.append(gearCard(ui.online ? g.players[ui.online.you] || p : p));
     var log = el("ul", { class: "log" });
     g.log.slice(-14).reverse().forEach(function (l) { log.append(el("li", { class: l.kind, text: l.text })); });
     side.append(el("div", { class: "card" }, [el("h3", { text: "Trail log" }), log]));
@@ -632,6 +742,17 @@
 
   function refresh() {
     if (!g) return;
+    if (ui.online) {
+      var waiting = g.phase !== "over" && !myTurn();
+      document.body.classList.toggle("cpu-turn", waiting);
+      var bar = $("#cpu-bar");
+      if (waiting) {
+        var cur = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
+        bar = bar || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
+        bar.textContent = ""; bar.append(el("i", { style: "background:" + cur.color }), el("span", { text: cur.name + (cur.cpu ? " is driving…" : "'s turn · room " + ui.online.code) }));
+        document.body.append(bar);
+      } else if (bar) bar.remove();
+    }
     $("#screen-game").classList.toggle("rolling", !!g.attempt);
     renderScores(); renderMap(); renderSide();
   }
@@ -641,7 +762,7 @@
   function openSheet(title, sub, kids, onClose) {
     var sh = $("#sheet"); sh.textContent = "";
     sh.append(el("button", { class: "key key-small close", text: "Close", onclick: closeSheet }), el("h2", { text: title }), el("p", { class: "sub", text: sub || "" }));
-    var body = el("div", { style: "display:grid;gap:10px" }); kids.forEach(function (k) { body.append(k); }); sh.append(body);
+    var body = el("div", { style: "display:grid;gap:10px" }); kids.forEach(function (k) { if (k != null) body.append(k); }); sh.append(body);
     sh.setAttribute("aria-label", title);
     sh.hidden = false; $("#scrim").hidden = false;
     onSheetClose = onClose || null;
@@ -699,8 +820,8 @@
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
         el("button", { class: "key", text: (localStorage.getItem("msg-mute") === "1" ? "Sound: off" : "Sound: on"), onclick: function () { try { localStorage.setItem("msg-mute", localStorage.getItem("msg-mute") === "1" ? "0" : "1"); } catch (e) { /* ignore */ } closeSheet(); } }),
-        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); $("#btn-continue").hidden = !load(); show("home"); } }),
-        el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = true; show("home"); } })
+        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !load(); show("home"); } }),
+        ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = true; show("home"); } })
       ]);
     });
   }

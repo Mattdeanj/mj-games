@@ -1,0 +1,78 @@
+// Online play, end to end: two browser pages talk to the real room logic (server/msgRooms.ts)
+// through a bridge that stands in for Socket.IO. Run: npx tsx client/games/mud-steel-glory/tests/online.mjs
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "../../..");
+const rooms = await import(pathToFileURL(path.resolve(here, "../../../../server/msgRooms.ts")).href);
+const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || "/opt/node22/lib/node_modules/playwright/index.mjs").href);
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent(req.url.split("?")[0]); const f = path.join(root, u.endsWith("/") ? u + "index.html" : u);
+  if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
+});
+await new Promise((r) => server.listen(0, r));
+const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1`;
+let connect;
+rooms.resetMsgRoomsForTests();
+rooms.attachMsgRooms({ use: () => {}, on: (_e, fn) => { connect = fn; } }, () => ({}));
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome" });
+let failed = false; const errors = [];
+const check = (c, m) => { if (!c) { failed = true; console.error("FAIL:", m); } else console.log("ok -", m); };
+
+async function player(userId, username) {
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(([u, t]) => {
+    localStorage.setItem("naval-warfare-auth", JSON.stringify({ username: u, token: t }));
+    localStorage.setItem("msg-tips", "9");
+    const handlers = {};
+    window.__fire = (ev, data) => (handlers[ev] || []).forEach((f) => f(data));
+    window.io = () => { const s = { connected: true, on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); if (ev === "connect") setTimeout(fn, 0); }, emit(ev, p, cb) { window.__bridge(ev, p).then((r) => cb && cb(r)); } }; return s; };
+  }, [username, "T" + userId]);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(username + ": " + e.message));
+  const sock = { id: "s" + userId, data: { msg: { userId, username } }, handshake: { auth: {} }, h: {},
+    on(ev, fn) { this.h[ev] = fn; }, emit(ev, data) { page.evaluate(([e, d]) => window.__fire(e, d), [ev, data]).catch(() => {}); } };
+  connect(sock);
+  await page.exposeFunction("__bridge", (ev, p) => new Promise((res) => sock.h[ev](p, res)));
+  await page.goto(url);
+  return page;
+}
+const ann = await player(1, "ann"), bob = await player(2, "bob");
+await ann.click("#btn-online");
+await ann.click("#sheet .key-amber"); // create a room
+await ann.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); // seat 2 human
+await ann.click("#btn-start");
+await ann.waitForSelector(".room-code");
+const code = (await ann.textContent(".room-code")).trim();
+check(/^[A-Z]{4}$/.test(code), "room created: " + code);
+await ann.screenshot({ path: "/tmp/msg-shots/online-lobby.png" });
+await bob.click("#btn-online");
+await bob.fill(".code-input", code);
+await bob.click(".join-row .key");
+await bob.waitForSelector(".lobby-seats");
+await ann.waitForSelector(".lobby-seats li:nth-child(2) small:not(:has-text('waiting'))");
+await ann.click("#sheet .key-amber"); // start
+await bob.waitForFunction(() => window.__msg.g && window.__msg.g.phase === "setup");
+check(true, "game started on both devices");
+// bob (seat 2) picks first
+await bob.click('[data-st="UT"]', { force: true }); await bob.click("#sheet .key-amber");
+await ann.waitForFunction(() => window.__msg.g.setupIndex === 1);
+await ann.click('[data-st="CO"]', { force: true }); await ann.click("#sheet .key-amber");
+await bob.waitForFunction(() => window.__msg.g.phase === "play");
+const turn = await ann.evaluate(() => window.__msg.g.turn);
+const mover = turn === 0 ? ann : bob, other = turn === 0 ? bob : ann;
+check(await other.isVisible("#cpu-bar"), "the other device shows whose turn it is");
+await mover.evaluate(() => window.__msg.act({ type: "shift", to: "4H" }));
+await other.waitForFunction(() => window.__msg.E.current(window.__msg.g).tc === "4H");
+check(true, "an action on one device shows up on the other");
+check(await other.evaluate(() => window.__msg.g.seed === undefined && window.__msg.g.rng === undefined), "the dice seed never reaches the browser");
+await mover.screenshot({ path: "/tmp/msg-shots/online-game.png" });
+await browser.close(); server.close(); rooms.resetMsgRoomsForTests();
+check(!errors.length, "no page errors " + errors.join(" | "));
+if (failed) process.exit(1);
+console.log("Online checks passed.");
+process.exit(0);

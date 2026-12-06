@@ -1,0 +1,274 @@
+// Mud, Steel & Glory online rooms, on their own Socket.IO namespace ("/msg") so they never touch
+// Naval Warfare's rooms. The server owns every game: it applies actions with the same UMD engine
+// the browser uses, rolls all dice, plays computer drivers, and sends each player a view with
+// hidden information (unrevealed obstacles, other players' drone peeks, the dice seed) removed.
+// Rooms are kept in memory and saved to data/msg-rooms.json so a restart or deploy doesn't lose them.
+import fs from 'node:fs';
+import path from 'node:path';
+import { resolveProjectPath } from './paths';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Json = any;
+export interface MsgAuth { userId: number; username: string }
+export interface MsgSocket {
+  id: string;
+  data: { msg?: MsgAuth };
+  handshake: { auth?: Record<string, unknown> };
+  on(event: string, fn: (...args: any[]) => void): void;
+  emit(event: string, ...args: any[]): void;
+}
+export interface MsgNamespace {
+  use(fn: (socket: MsgSocket, next: (err?: Error) => void) => void): void;
+  on(event: 'connection', fn: (socket: MsgSocket) => void): void;
+}
+interface Seat { kind: 'human' | 'weekend' | 'boss'; userId: number | null; name: string; rig: string }
+interface Room {
+  code: string; hostId: number; seats: Seat[]; targetScore: number | null;
+  game: Json | null; created: number; updated: number;
+}
+
+const gameDir = resolveProjectPath('client', 'games', 'mud-steel-glory', 'js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Engine: Json = require(path.join(gameDir, 'engine.js'));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const AI: Json = require(path.join(gameDir, 'ai.js'));
+const Data: Json = Engine.data;
+
+const rooms = new Map<string, Room>();
+const sockets = new Map<string, { socket: MsgSocket; code: string | null }>();
+const cpuTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let saveFile: string | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+const MAX_AGE_MS = 14 * 24 * 3600 * 1000;
+const CPU_DELAY_MS = 650;
+
+function newCode(): string {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  for (let tries = 0; tries < 50; tries++) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += letters[Math.floor(Math.random() * letters.length)];
+    if (!rooms.has(c)) return c;
+  }
+  throw new Error('No free room codes.');
+}
+
+function persist(): void {
+  if (!saveFile) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      const now = Date.now();
+      const keep = [...rooms.values()].filter((r) => now - r.updated < MAX_AGE_MS);
+      fs.mkdirSync(path.dirname(saveFile as string), { recursive: true });
+      fs.writeFileSync(saveFile as string, JSON.stringify(keep));
+    } catch (err) {
+      console.error('msg rooms: save failed', err);
+    }
+  }, 400);
+}
+
+function load(file: string): void {
+  try {
+    if (!fs.existsSync(file)) return;
+    const list = JSON.parse(fs.readFileSync(file, 'utf8')) as Room[];
+    const now = Date.now();
+    for (const r of list) if (r && r.code && now - r.updated < MAX_AGE_MS) rooms.set(r.code, r);
+  } catch (err) {
+    console.error('msg rooms: load failed', err);
+  }
+}
+
+/** What one seat may see: no dice seed, no deck order, no hidden obstacles or others' peeks. */
+export function viewFor(game: Json, seat: number): Json {
+  if (!game) return null;
+  const v = JSON.parse(JSON.stringify(game));
+  delete v.seed; delete v.rng;
+  v.deck = { length: game.deck.length };
+  for (const k of Object.keys(v.obstacles)) {
+    if (!v.obstacles[k].revealed) v.obstacles[k] = { revealed: false };
+  }
+  v.players.forEach((p: Json, i: number) => { if (i !== seat) p.peeked = {}; delete p.ai; });
+  return v;
+}
+
+function roomInfo(room: Room, userId: number): Json {
+  return {
+    code: room.code, host: room.hostId === userId, targetScore: room.targetScore,
+    seats: room.seats.map((s) => ({ kind: s.kind, name: s.name, rig: s.rig, taken: s.userId != null, you: s.userId === userId })),
+    started: !!room.game,
+  };
+}
+
+function seatOf(room: Room, userId: number): number {
+  return room.seats.findIndex((s) => s.kind === 'human' && s.userId === userId);
+}
+
+function broadcast(room: Room, events: Json[] = []): void {
+  for (const { socket, code } of sockets.values()) {
+    if (code !== room.code || !socket.data.msg) continue;
+    const uid = socket.data.msg.userId;
+    socket.emit('msg:state', { room: roomInfo(room, uid), you: seatOf(room, uid), game: viewFor(room.game, seatOf(room, uid)), events });
+  }
+}
+
+function currentIsCpu(game: Json): boolean {
+  if (!game) return false;
+  if (game.phase === 'setup') return !!game.players[game.setupOrder[game.setupIndex]].cpu;
+  return game.phase === 'play' && !!game.players[game.turn].cpu;
+}
+
+function scheduleCpu(room: Room): void {
+  if (cpuTimers.has(room.code) || !currentIsCpu(room.game)) return;
+  const t = setTimeout(() => {
+    cpuTimers.delete(room.code);
+    const g = room.game;
+    if (!currentIsCpu(g)) return;
+    const who = g.phase === 'setup' ? g.players[g.setupOrder[g.setupIndex]] : g.players[g.turn];
+    let r = Engine.apply(g, AI.next(g, who.level || 'boss'));
+    if (!r.ok) r = Engine.apply(g, g.attempt ? { type: 'commit' } : g.phase === 'setup' ? AI.next(g, 'boss') : { type: 'endTurn' });
+    if (!r.ok && g.phase === 'play') r = Engine.apply(g, { type: 'endTurn' });
+    room.updated = Date.now();
+    broadcast(room, r.ok ? r.events : []);
+    persist();
+    scheduleCpu(room);
+  }, CPU_DELAY_MS);
+  cpuTimers.set(room.code, t);
+}
+
+function cleanName(s: unknown, fallback: string): string {
+  const n = typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '._-]/gu, '').trim().slice(0, 16) : '';
+  return n || fallback;
+}
+function cleanRig(s: unknown, fallback: string): string {
+  return Data.rigs.some((r: Json) => r.id === s) ? (s as string) : fallback;
+}
+
+export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json {
+  const auth = socket.data.msg;
+  if (!auth) return { error: 'Sign in to play online.' };
+  const entry = sockets.get(socket.id);
+  const room = payload && typeof payload.code === 'string' ? rooms.get(payload.code.toUpperCase()) : undefined;
+  switch (event) {
+    case 'create': {
+      const seatsIn = Array.isArray(payload?.seats) ? payload.seats.slice(0, 4) : [{ kind: 'human' }, { kind: 'human' }];
+      if (seatsIn.length < 2) return { error: 'Pick 2 to 4 drivers.' };
+      const code = newCode();
+      const seats: Seat[] = seatsIn.map((s: Json, i: number) => {
+        const kind = s && (s.kind === 'weekend' || s.kind === 'boss') ? s.kind : 'human';
+        return {
+          kind, userId: i === 0 ? auth.userId : null,
+          name: i === 0 ? auth.username : kind === 'human' ? 'Open seat' : cleanName(s.name, 'Computer ' + i),
+          rig: cleanRig(s.rig, Data.rigs[i % Data.rigs.length].id),
+        };
+      });
+      seats[0].kind = 'human';
+      const ts = Number(payload?.targetScore);
+      const r: Room = { code, hostId: auth.userId, seats, targetScore: ts >= 10 && ts <= 80 ? Math.round(ts) : null, game: null, created: Date.now(), updated: Date.now() };
+      rooms.set(code, r);
+      if (entry) entry.code = code;
+      persist();
+      broadcast(r);
+      return { ok: true, code };
+    }
+    case 'join': {
+      if (!room) return { error: 'No room with that code.' };
+      if (entry) entry.code = room.code;
+      if (seatOf(room, auth.userId) < 0) {
+        if (room.game) { broadcast(room); return { ok: true, watching: true }; }
+        const open = room.seats.findIndex((s) => s.kind === 'human' && s.userId == null);
+        if (open < 0) return { error: 'That room is full.' };
+        room.seats[open].userId = auth.userId;
+        room.seats[open].name = auth.username;
+        room.updated = Date.now();
+        persist();
+      }
+      broadcast(room);
+      scheduleCpu(room);
+      return { ok: true, code: room.code };
+    }
+    case 'rig': {
+      if (!room || room.game) return { error: 'The game has started.' };
+      const i = seatOf(room, auth.userId);
+      if (i < 0) return { error: 'You are not in this room.' };
+      room.seats[i].rig = cleanRig(payload.rig, room.seats[i].rig);
+      persist(); broadcast(room);
+      return { ok: true };
+    }
+    case 'start': {
+      if (!room) return { error: 'No room with that code.' };
+      if (room.hostId !== auth.userId) return { error: 'Only the host can start.' };
+      if (room.game) return { error: 'Already started.' };
+      if (room.seats.some((s) => s.kind === 'human' && s.userId == null)) return { error: 'Waiting for every seat to be filled.' };
+      room.game = Engine.create({
+        targetScore: room.targetScore || undefined,
+        players: room.seats.map((s) => ({ name: s.name, rig: s.rig, cpu: s.kind !== 'human', level: s.kind === 'human' ? null : s.kind })),
+      });
+      room.updated = Date.now();
+      persist(); broadcast(room, [{ type: 'started' }]);
+      scheduleCpu(room);
+      return { ok: true };
+    }
+    case 'act': {
+      if (!room || !room.game) return { error: 'No game in progress.' };
+      const seat = seatOf(room, auth.userId);
+      if (seat < 0) return { error: 'You are watching this game.' };
+      const g = room.game;
+      const turnSeat = g.phase === 'setup' ? g.setupOrder[g.setupIndex] : g.turn;
+      if (turnSeat !== seat) return { error: "It's not your turn." };
+      const action = Object.assign({}, payload.action || {}, { player: seat });
+      const r = Engine.apply(g, action);
+      if (!r.ok) return { error: r.error };
+      room.updated = Date.now();
+      persist(); broadcast(room, r.events);
+      scheduleCpu(room);
+      return { ok: true };
+    }
+    case 'mine': {
+      const list = [...rooms.values()].filter((r) => seatOf(r, auth.userId) >= 0)
+        .sort((a, b) => b.updated - a.updated).slice(0, 10)
+        .map((r) => ({ code: r.code, started: !!r.game, over: r.game?.phase === 'over', names: r.seats.map((s) => s.name), yourTurn: !!r.game && r.game.phase !== 'over' && (r.game.phase === 'setup' ? r.game.setupOrder[r.game.setupIndex] : r.game.turn) === seatOf(r, auth.userId) }));
+      return { ok: true, rooms: list };
+    }
+    case 'leave': {
+      if (entry) entry.code = null;
+      return { ok: true };
+    }
+  }
+  return { error: 'Unknown request.' };
+}
+
+/** Wire the namespace. `verify` turns a sign-in token into the user (throws when invalid). */
+export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => MsgAuth, file?: string): void {
+  saveFile = file || null;
+  if (saveFile) load(saveFile);
+  nsp.use((socket, next) => {
+    const token = socket.handshake.auth && typeof socket.handshake.auth.token === 'string' ? socket.handshake.auth.token : '';
+    try {
+      socket.data.msg = verify(token);
+      next();
+    } catch {
+      next(new Error('Unauthorized'));
+    }
+  });
+  nsp.on('connection', (socket) => {
+    sockets.set(socket.id, { socket, code: null });
+    for (const ev of ['create', 'join', 'rig', 'start', 'act', 'mine', 'leave']) {
+      socket.on('msg:' + ev, (payload: Json, reply?: (res: Json) => void) => {
+        let res: Json;
+        try { res = handleMsg(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }
+        if (typeof reply === 'function') reply(res);
+        else if (res && res.error) socket.emit('msg:error', res.error);
+      });
+    }
+    socket.on('disconnect', () => { sockets.delete(socket.id); });
+  });
+  for (const r of rooms.values()) scheduleCpu(r);
+}
+
+/** Tests only. */
+export function resetMsgRoomsForTests(): void {
+  rooms.clear(); sockets.clear();
+  for (const t of cpuTimers.values()) clearTimeout(t);
+  cpuTimers.clear();
+}

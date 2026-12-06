@@ -433,3 +433,19 @@ body.cpu-turn .side { opacity: .96; }
 .howto-sec p { margin: 0; color: var(--ink-soft); }
 .left-dash { width: 100%; max-width: 640px; justify-self: center; }
 .tray-keys .key { white-space: nowrap; padding: 0 10px; }
+
+/* ---------- Online ---------- */
+.code-input { width: 120px; min-height: 46px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--paper-edge); background: #fffdf7; font: 800 1.3rem var(--mono); letter-spacing: .3em; text-transform: uppercase; text-align: center; color: var(--ink); }
+.join-row { align-items: center; }
+.my-rooms { display: grid; gap: 8px; }
+.room-btn { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; text-align: left; text-transform: none; letter-spacing: 0; }
+.room-btn b { font-family: var(--mono); letter-spacing: .2em; }
+.room-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ui); font-weight: 600; }
+.room-btn small { font-family: var(--mono); text-transform: uppercase; font-size: .62rem; }
+.room-code { margin: 0; text-align: center; font: 800 2.6rem var(--mono); letter-spacing: .3em; color: var(--rust); }
+.lobby-seats { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lobby-seats li { display: grid; grid-template-columns: 16px 64px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px; border-radius: 8px; background: #fffdf7; border: 1px solid var(--paper-edge); }
+.lobby-seats .seat-dot { grid-row: span 2; }
+.lobby-seats img { grid-row: span 2; width: 64px; height: 44px; object-fit: cover; border-radius: 5px; }
+.lobby-seats span { font-weight: 700; }
+.lobby-seats small { color: var(--muted); }

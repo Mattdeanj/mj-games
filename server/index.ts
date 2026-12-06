@@ -10,6 +10,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { db, init as initDb } from './db';
 import { resolveProjectPath } from './paths';
 import { attachRoomManager, endRoomForUser } from './roomManager';
+import { attachMsgRooms, type MsgNamespace } from './msgRooms';
 import { addSubscription, getVapidKeys, isValidSubscription, removeSubscription } from './push';
 
 type AuthUserRow = {
@@ -426,6 +427,16 @@ io.use((socket, next) => {
 });
 
 attachRoomManager(io);
+
+// Mud, Steel & Glory online rooms (own namespace, same sign-in).
+attachMsgRooms(
+  io.of('/msg') as unknown as MsgNamespace,
+  (token: string) => {
+    const decoded = jwt.verify(token, jwtSecret) as unknown as JwtPayload;
+    return { userId: decoded.userId, username: decoded.username };
+  },
+  resolveProjectPath('data', 'msg-rooms.json'),
+);
 
 server.listen(port, () => {
   console.log(`Naval Warfare server listening on http://localhost:${port}`);
