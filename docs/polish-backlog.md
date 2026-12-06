@@ -44,8 +44,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
   signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
   tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
-- [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
-  reference panel under the board.
 - [2] Opponent turn replay (hourly plan): when an online turn passes back to you, a short
   "their turn" replay of moves and shots with a skip key, like Mud, Steel, and Glory's recap.
 - [2] Full-game regression test (hourly plan): a scripted Playwright game against the CPU at
@@ -64,6 +62,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Desktop / tablet: the fixed action-key column (and with More open, End Game)
+  covered the right edge of the unit reference under the board, its text and its Special
+  Weapons tab, as the page scrolled. The reference now stops 192 px short of the right edge,
+  with inner padding (its intro line sat on the panel border). Phones unchanged.
 - 2026-12-06: Threat overlay: a crosshair key under the board's zoom keys tints every square a
   visible enemy could hit next turn (its next-turn reach plus gun range, the same rule as the
   move-square danger badges; display only), in three levels with a hatch, darker where more

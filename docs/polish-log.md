@@ -3,6 +3,17 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 10:50 UTC: desktop unit reference clear of the action keys
+- Problem (backlog: desktop End Game overlap; seen at 1440x1000, 1280x800, 1024x768 and
+  768x1024): the fixed action-key column sits over the unit reference panel under the board, so
+  its right edge (stat columns, long Special lines, the Special Weapons tab with More open) was
+  hidden behind the keys as you scrolled; the panel's intro line also sat on its border.
+- Change: `11-mechanical.css`, desktop/tablet only (`min-width: 721px` and `min-height: 501px`):
+  the panel gets 14/18 px padding and a 192 px right margin (160 px keys + edge + gap).
+- Verified: build, syntax check, UI smoke ("All UI checks passed."); measured the panel's right
+  edge against the key column at all four sizes (clear everywhere); screenshots scrolled with
+  More open; 393x852, 393x660 and 852x393 unchanged.
+
 ## 2026-12-06 10:40 UTC: threat overlay, and the folded build bar on short phones
 - Problem (backlog: threat overlay from the hourly plan, and the folded build menu item; seen
   at 393x852, 393x660, 320x568, 852x393 and 1440x1000, isMobile, `?premium=1`): (1) to see
