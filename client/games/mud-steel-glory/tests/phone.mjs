@@ -77,6 +77,16 @@ check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHe
 const trayBox = await page.locator("#side .tray .tray-keys").boundingBox();
 check(trayBox && trayBox.y + trayBox.height <= 852 - 60, "roll keys are on screen without scrolling");
 await page.screenshot({ path: "/tmp/msg-shots/phone2-run.png" });
+// chunk 64: the Gear tab opens mid-run (it used to snap back to the tray); cards say when they help
+await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.gear = ["coilovers", "winch"]; m.refresh(); });
+await page.click('.dock-tab[data-tab="gear"]');
+await page.waitForTimeout(300);
+check(await page.locator("#side.open .gear-card").isVisible(), "Gear tab opens during a run");
+check(await page.locator(".gear-card .gcard.ready").count() === 1 && /Saves a failure/.test(await page.locator(".gear-card .gcard.later").innerText()), "playable gear glows, the save says when it works");
+await page.click('.dock-tab[data-tab="rig"]');
+// chunk 63: score chips stay on one row with name and score / target apart
+const chips = await page.evaluate(() => [...document.querySelectorAll("#scores .score")].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), pts: b.querySelector(".sc-pts").textContent }; }));
+check(chips.length >= 2 && chips.every((c) => c.top === chips[0].top) && chips.every((c) => /^\d+\/\d+$/.test(c.pts)), "score chips on one row, score / target (" + chips.map((c) => c.pts).join(", ") + ")");
 await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) { g.attempt = null; m.refresh(); } });
 // turn pill: actions left + transfer case on the map, opens the Rig panel
 check(await page.locator("#turn-pill").isVisible(), "turn pill shows actions left on the map");
@@ -90,6 +100,16 @@ await page.locator(".advise-go").first().click();
 await page.waitForTimeout(300);
 check(await page.evaluate((t) => { const m = window.__msg; return m.g.turn === t && m.E.left(m.g) >= 1 && m.E.current(m.g).tc !== "2H"; }, turnBefore), "Set it up changes the rig and leaves an action to run");
 await page.click('.dock-tab[data-tab="here"]');
+// chunk 65: the log groups by round; a line naming a state shows it on the map
+await page.click('.dock-tab[data-tab="log"]').catch(() => {});
+await page.waitForTimeout(300);
+check(await page.locator("#side .log-round").count() >= 1, "trail log is grouped by round");
+const seeLine = page.locator("#side button.log-line").first();
+if (await seeLine.count()) {
+  await seeLine.click();
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => !document.querySelector("#side").classList.contains("open") && !!document.querySelector(".st.ping")), "tapping a log line closes the drawer and marks the state");
+} else check(false, "a log line names a state");
 // End turn with actions left takes a second tap
 const t0 = await page.evaluate(() => window.__msg.g.turn);
 await page.click(".dock-end");

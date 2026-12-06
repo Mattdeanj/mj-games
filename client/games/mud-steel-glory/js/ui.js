@@ -352,8 +352,9 @@
     d.textContent = "";
     var canRun = !p.mustClear && D.states[p.at].kind === "trail" && p.doneHere !== p.at && D.states[p.at].trails.some(function (id) { return g.claimed[id] == null; });
     var tabs = [["rig", "Rig", ""], ["here", p.mustClear ? "Obstacle" : "Here", (p.mustClear || canRun) ? "!" : ""], ["gear", "Gear", String(p.gear.length)], ["log", "Log", ""]];
+    var gearHot = p.gear.some(function (id) { return gearStatus(p, id).ready && D.gear[id].when === "attempt"; }) && !!g.attempt;
     tabs.forEach(function (t) {
-      d.append(el("button", { class: "dock-tab" + (ui.tab === t[0] ? " on" : ""), "aria-pressed": String(ui.tab === t[0]), "data-tab": t[0], onclick: function () { setTab(t[0]); } }, [
+      d.append(el("button", { class: "dock-tab" + (ui.tab === t[0] ? " on" : "") + (t[0] === "gear" && gearHot ? " hot" : ""), title: t[0] === "gear" && gearHot ? "Gear that helps this roll" : null, "aria-pressed": String(ui.tab === t[0]), "data-tab": t[0], onclick: function () { setTab(t[0]); } }, [
         el("span", { text: t[1] }), t[2] ? el("i", { class: "dock-dot", text: t[2] === "!" ? "" : t[2] }) : null
       ]));
     });
@@ -1080,10 +1081,32 @@
   }
 
   // ---------- side panel ----------
+  // Phones with 3-4 drivers: ~7 characters per chip, keeping a trailing seat number ("Compu… 2").
+  function shortName(n) {
+    if (n.length <= 8) return n;
+    var m = /\s\d+$/.exec(n);
+    return m ? n.slice(0, Math.max(2, 7 - m[0].length)).trim() + "…" + m[0] : n.slice(0, 7).trim() + "…";
+  }
   function renderScores() {
     var box = $("#scores"); box.textContent = "";
+    // Name over score / target, a progress sliver in the driver's colour, the sole leader starred.
+    var top = Math.max.apply(null, g.players.map(function (p) { return p.score; }));
+    var leaders = g.players.filter(function (p) { return p.score === top; });
+    var lead = top > 0 && leaders.length === 1 ? leaders[0].id : null;
+    box.classList.toggle("many", g.players.length >= 3);
     g.players.forEach(function (p) {
-      var sc = el("button", { class: "score" + (g.phase === "play" && p.id === g.turn ? " on" : ""), title: p.name + ": " + p.score + " of " + g.targetScore + " points", onclick: function () { shelf(p); } }, [el("i", { style: "background:" + p.color }), el("span", { class: "shape", "aria-hidden": "true", text: SHAPES[p.id % 4] }), p.name + " " + p.score]);
+      var on = g.phase === "play" && p.id === g.turn, isLead = p.id === lead;
+      var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
+      var sc = el("button", { class: "score" + (on ? " on" : "") + (isLead ? " lead" : ""), title: said, "aria-label": said, onclick: function () { shelf(p); } }, [
+        el("i", { style: "background:" + p.color }),
+        el("span", { class: "shape", "aria-hidden": "true", text: SHAPES[p.id % 4] }),
+        el("span", { class: "sc-txt", "aria-hidden": "true" }, [
+          el("span", { class: "sc-name", text: p.name }),
+          el("span", { class: "sc-name sc-short", text: shortName(p.name) }),
+          el("span", { class: "sc-pts" }, [el("b", { text: String(p.score) }), el("small", { text: "/" + g.targetScore })])
+        ]),
+        isLead ? el("span", { class: "sc-lead", "aria-hidden": "true", text: "★" }) : null
+      ]);
       var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, p.score / g.targetScore * 100) + "%"; bar.style.background = p.color; sc.append(bar);
       box.append(sc);
     });
@@ -1128,12 +1151,55 @@
     if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); if (!wide) side.append(dashCard(p)); }
     else { if (!wide) side.append(dashCard(p)); side.append(hereCard(p)); }
     side.append(gearCard(ui.online ? g.players[ui.online.you] || p : p));
-    var log = el("ul", { class: "log" });
-    g.log.slice(-14).reverse().forEach(function (l) { log.append(el("li", { class: l.kind, text: l.text })); });
-    side.append(el("div", { class: "card log-card" }, [el("h3", { text: "Trail log" }), log]));
+    side.append(logCard());
     if (g.attempt && !ui.fillRun) side.scrollTop = 0; // a run starts: show the tray, not wherever the column was scrolled
     ui.fillRun = !!g.attempt;
     phoneDrawer(side, p);
+  }
+  // Chunk 65: the trail log, newest first, grouped by round. Each line carries the colour dot
+  // of the driver it starts with; a line that names a state is a button that shows it on the map.
+  var stateRe = null, stateByName = {};
+  function logState(text) {
+    if (!stateRe) {
+      var names = Object.keys(D.states).map(function (k) { stateByName[D.states[k].name] = k; return D.states[k].name; });
+      names.sort(function (a, b) { return b.length - a.length; });
+      stateRe = new RegExp("\\b(" + names.map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|") + ")\\b");
+    }
+    var m = stateRe.exec(text);
+    return m ? stateByName[m[1]] : null;
+  }
+  function logWho(text) {
+    var best = null;
+    g.players.forEach(function (q) { if (text.indexOf(q.name) === 0 && (!best || q.name.length > best.name.length)) best = q; });
+    return best;
+  }
+  function logCard() {
+    var box = el("div", { class: "log" }), lines = g.log.slice(-40).reverse(), ul = null, round;
+    lines.forEach(function (l, i) {
+      if (!ul || l.r !== round) {
+        round = l.r;
+        if (round != null) box.append(el("h4", { class: "log-round", text: "Round " + round + (round === g.round && g.phase === "play" ? " · now" : "") }));
+        ul = el("ul", { class: "log-list" }); box.append(ul);
+      }
+      var who = logWho(l.text), st = logState(l.text);
+      var dot = el("i", { class: "log-dot", "aria-hidden": "true", style: who ? "background:" + who.color : null });
+      var kids = [dot, el("span", { text: l.text })];
+      if (st) kids.push(el("span", { class: "log-see", "aria-hidden": "true", text: "Map ›" }));
+      var line = st ? el("button", { class: "log-line", title: "Show " + D.states[st].name + " on the map", onclick: function () { seeOnMap(st); } }, kids) : el("div", { class: "log-line" }, kids);
+      ul.append(el("li", { class: l.kind }, [line]));
+    });
+    if (!lines.length) box.append(el("p", { class: "sub", text: "Nothing yet." }));
+    return el("div", { class: "card log-card" }, [el("h3", { text: "Trail log" }), box]);
+  }
+  function seeOnMap(k) {
+    if (isPhone()) { ui.tab = null; renderSide(); }
+    else $("#map-wrap").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+    if (ui.showState) ui.showState(k);
+    var s = map.states[k]; if (!s) return;
+    if (ui.pinged) ui.pinged.classList.remove("ping");
+    ui.pinged = s.grp; s.grp.classList.add("ping");
+    clearTimeout(ui.pingT); ui.pingT = setTimeout(function () { s.grp.classList.remove("ping"); ui.pinged = null; }, 1800);
+    pulseState(k);
   }
   // Phones, mid-run: the rig controls that matter for a roll, as one compact strip in the tray.
   function quickRig(p) {
@@ -1155,7 +1221,7 @@
     applyPhone();
     var d = $("#dock");
     if (!isPhone() || $("#screen-game").hidden || g.phase !== "play") { if (d) d.remove(); side.classList.remove("open"); return; }
-    if (g.attempt) ui.tab = "rig";
+    if (g.attempt) { if (!ui.wasRun || !ui.tab) ui.tab = "rig"; } // a run opens on the tray; Gear and Log stay reachable mid-run
     else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
     ui.wasRun = !!g.attempt;
     var tray = side.querySelector(".tray");
@@ -1265,11 +1331,41 @@
   // Gear hand (js/hand.js draws the owner's card frame).
   function gearCard(p) {
     var kids = [el("h3", { text: "Gear in hand (" + p.gear.length + ")" })];
-    if (p.gear.length) kids.push(window.MSGHand.hand(p.gear, { fresh: ui.freshGear || 0, open: gearSheet }));
+    var ready = p.gear.filter(function (id) { return gearStatus(p, id).ready; }).length;
+    if (p.gear.length) kids.push(window.MSGHand.hand(p.gear, { fresh: ui.freshGear || 0, open: gearSheet, status: function (id) { return gearStatus(p, id); } }));
     else kids.push(el("p", { text: "No gear. The first driver into an obstacle state finds some." }));
-    kids.push(el("p", { class: "sub hand-note", text: "Gear is free to use, any time on your turn." }));
+    var note = !p.gear.length || !gearMine(p) ? "Gear is free to use, any time on your turn." :
+      ready ? "Gear is free to use. " + (ready === 1 ? "The glowing card helps" : ready + " glowing cards help") + " right now." : "Nothing here helps right now: each card says when it will.";
+    kids.push(el("p", { class: "sub hand-note", text: note }));
     ui.freshGear = 0;
     return el("div", { class: "card hand-card gear-card" }, kids);
+  }
+  // Chunk 64: whether a card does something useful right now (it glows), and if not, when it
+  // will. Display only: the engine still lets any card but the saves be played on your turn.
+  function gearMine(p) { return g.phase === "play" && p.id === g.turn && (!ui.online || myTurn()) && !cpuActive(); }
+  function gearStatus(p, id) {
+    var c = D.gear[id], a = g.attempt;
+    var yes = function (why) { return { ready: true, why: why }; }, no = function (why) { return { ready: false, why: why }; };
+    if (c.when === "fail") return no("Saves a failure");
+    if (!gearMine(p)) return no("On your turn");
+    if (g.t && g.t.fx[id]) return no("Working this turn");
+    if (c.terrain) {
+      var tn = D.TERRAIN[c.terrain].name.toLowerCase();
+      return a && a.terrain === c.terrain ? yes("Helps this " + tn + " roll") : no("For a " + tn + " roll");
+    }
+    if (c.when === "attempt") return a ? yes("Helps this roll") : no("Play during a roll");
+    var risky = a || p.mustClear;
+    switch (id) {
+      case "spare-tire": return p.damage ? yes("Fixes " + Math.min(10, p.damage) + " damage") : no("No damage to fix");
+      case "zip-ties": return p.damage ? yes("Damage won't hurt rolls") : no("No damage yet");
+      case "roll-cage": case "skid-plates": case "spotter": return risky ? yes("Guards this run") : no("Before a risky run");
+      case "v8-swap": return yes("+2 actions");
+      case "gas-cans": return a ? no("Before you drive") : yes("3 free moves");
+      case "drone-survey": return Object.keys(g.obstacles).some(function (s) { return g.obstacles[s] && !g.obstacles[s].revealed && !p.peeked[s]; }) ? yes("Scout 3 obstacles") : no("Nothing hidden left");
+      case "rooftop-tent": return g.players.some(function (o) { return o.id !== p.id && o.gear.length; }) ? yes("Trade with a rival") : no("Rivals have no gear");
+      case "tow-strap": return g.players.some(function (o) { return o.id !== p.id && o.at === p.at; }) ? yes("Strap on a rival") : no("Nobody else here");
+    }
+    return yes("Ready");
   }
   function fxChips() {
     var ids = Object.keys(g.t ? g.t.fx : {}).filter(function (k) { return g.t.fx[k]; });
@@ -1303,7 +1399,7 @@
     } else if (g.t && g.t.fx[id]) {
       kids.push(el("p", { class: "sub", text: "Already active this turn." }));
     } else {
-      kids.push(el("button", { class: "key key-amber", text: g.attempt ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); act({ type: "play", card: id }); } }));
+      kids.push(el("button", { class: "key key-amber", text: g.attempt ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); if (g.attempt) ui.tab = "rig"; act({ type: "play", card: id }); } }));
     }
     openSheet(c.name, "Gear card", kids);
   }
@@ -1667,6 +1763,14 @@
       if (!st) { view = null; apply(); return; }
       var r = ratio(), w = Math.min(M.w * 0.42, M.h * 0.72 / r), h = w * r; // ~a state or two around you
       view = clamp({ w: w, x: st.x - w / 2, y: st.y - h * 0.5 });
+      apply();
+    };
+    // a log line was tapped: bring that state into view at the current zoom
+    ui.showState = function (k) {
+      var q = M.states[k]; if (!q || !view) { apply(); return; }
+      var r = ratio(), h = view.w * r, pad = 40;
+      if (q.x - pad >= view.x && q.x + pad <= view.x + view.w && q.y - pad >= view.y && q.y + pad <= view.y + h) return;
+      view = clamp({ w: view.w, x: q.x - view.w / 2, y: q.y - h / 2 });
       apply();
     };
     // a planned drive: if the route runs off screen, pull back just enough to show all of it
