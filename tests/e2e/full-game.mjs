@@ -1,0 +1,230 @@
+#!/usr/bin/env node
+/**
+ * Full-game regression test: a phone player goes from the login screen to the
+ * end-of-game report and back to the lobby, tapping the real UI the whole way.
+ *   node tests/e2e/full-game.mjs              393x852 (isMobile, touch)
+ *   SIZE=393x660 node tests/e2e/full-game.mjs another phone size
+ *   SHOTS=/tmp/shots node tests/e2e/...      also save a screenshot per step
+ *
+ * The first-run pop-ups are on (?premium=1), so this also covers the welcome
+ * card, first-run tips and the end-of-game report. The player plays their first
+ * turn by hand (move a ship, end the phase, buy a unit in the shipyard, end the
+ * turn), then ends each phase until the easy computer wins on Open Ocean.
+ * Time is compressed, so a game takes about a minute.
+ */
+import { startTestServer, launchBrowser, timeCompressionScript } from './harness.mjs';
+
+const SHOTS = process.env.SHOTS || '';
+const [WIDTH, HEIGHT] = (process.env.SIZE || '393x852').split('x').map(Number);
+const GAME_TIMEOUT_MS = Number(process.env.GAME_TIMEOUT_MS || 150000);
+
+const { server, url } = await startTestServer(Number(process.env.PORT || 3213));
+const browser = await launchBrowser();
+const steps = [];
+let failed = false;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+await context.addInitScript(timeCompressionScript(20));
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+page.on('console', (message) => {
+  if (message.type() !== 'error') return;
+  // The test server has no socket.io client (no game server); that 404 is expected.
+  if (/Failed to load resource.*404/.test(message.text())) return;
+  errors.push(`console: ${message.text()}`);
+});
+
+async function step(name, fn) {
+  if (failed) return;
+  const started = Date.now();
+  try {
+    await fn();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(overflow <= 1, `page scrolls sideways by ${overflow}px`);
+    assert(!errors.length, `page errors: ${errors.join(' | ')}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/full-game-${steps.length + 1}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png` });
+    steps.push(name);
+    console.log(`ok    ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    failed = true;
+    console.log(`FAIL  ${name}: ${error.message}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/full-game-failed.png` }).catch(() => {});
+  }
+}
+
+const gameInfo = () => page.evaluate(() => {
+  const s = window.__nw.state;
+  return s ? { phase: s.phase, active: s.activePlayer, turn: s.turn, winner: s.winner, bank: s.players?.[1]?.bank, mine: s.units.filter((u) => u.owner === 1).length } : null;
+});
+
+/** Taps the element if it is showing and not covered; false if the tap didn't happen. */
+async function tapIfShown(selector) {
+  const target = page.locator(selector).first();
+  if (!(await target.isVisible())) return false;
+  return target.tap({ timeout: 1500 }).then(() => true, () => false);
+}
+
+/** True if the element's box lies inside the viewport. */
+const inView = (selector) => page.evaluate((sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1;
+}, selector);
+
+await page.goto(`${url}/?hook=1&premium=1`);
+await page.waitForFunction(() => window.__nw);
+
+await step('login screen offers Play Locally', async () => {
+  assert(await page.locator('#login-screen').isVisible(), 'login screen not shown');
+  await page.locator('#play-local-login-button').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'lobby');
+});
+
+await step('first visit shows the welcome card; "I know the ropes" closes it', async () => {
+  await page.waitForSelector('.pm-welcome.visible', { timeout: 5000 });
+  assert(await inView('.pm-welcome [data-welcome=skip]'), 'skip key is off screen');
+  await page.locator('.pm-welcome [data-welcome=skip]').tap();
+  await page.waitForFunction(() => !document.querySelector('.pm-welcome.visible'));
+});
+
+await step('lobby: pick Open Ocean and an easy computer, then Start', async () => {
+  await page.locator('label[for=board-layout-open-ocean]').tap();
+  await page.locator('label[for=cpu-difficulty-easy]').tap();
+  const summary = await page.locator('.pm-start-summary').innerText();
+  assert(/Open Ocean/.test(summary) && /Computer \(Easy\)/.test(summary), `start bar reads "${summary.replace(/\s+/g, ' ')}"`);
+  assert(await inView('#start-game-button'), 'Start key is off screen');
+  await page.locator('#start-game-button').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'game' && window.__nw.state);
+  const info = await gameInfo();
+  assert(info.active === 1 && info.phase === 'action', `expected my action phase, got ${JSON.stringify(info)}`);
+});
+
+await step('turn 1: Next ready picks a ship, tapping a square in reach moves it', async () => {
+  // The yard tile holds a stack, so a first tap on it only previews; Next ready selects one ship.
+  await page.locator('#next-ready-button').tap();
+  const plan = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    const unit = getSelectedUnit(s);
+    if (!unit) return null;
+    const moves = [...getSelectionModel(s).validMoveKeys].map((key) => key.split(',').map(Number))
+      .filter(([row, col]) => row !== unit.row || col !== unit.col)
+      .sort((a, b) => Math.abs(b[1] - unit.col) - Math.abs(a[1] - unit.col));
+    return moves.length ? { id: unit.id, from: [unit.row, unit.col], to: moves[0] } : null;
+  })()`));
+  assert(plan, 'Next ready selected nothing that can move');
+  // First-run tip about moving: read it and tap Got it, like a new player would.
+  const tip = page.locator('[data-tip=ok]');
+  if (await tip.isVisible()) await tip.tap();
+  const moved = () => page.waitForFunction(({ id, from }) => {
+    const unit = window.__nw.state.units.find((u) => u.id === id);
+    return unit && (unit.row !== from[0] || unit.col !== from[1]);
+  }, plan, { timeout: 2500 }).then(() => true, () => false);
+  const square = page.locator(`.tile[data-tile-row="${plan.to[0]}"][data-tile-col="${plan.to[1]}"]`);
+  await square.tap({ force: true });
+  // A long move may show its path first and take a second tap to confirm.
+  if (!(await moved())) {
+    await square.tap({ force: true });
+    assert(await moved(), `ship ${plan.id} did not leave ${plan.from} for ${plan.to}`);
+  }
+});
+
+await step('End Phase opens the build phase with the shipyard menu', async () => {
+  await page.locator('#end-turn-button').tap();
+  await page.waitForFunction(() => window.__nw.state.phase === 'build', null, { timeout: 8000 });
+  await page.waitForSelector('#build-units-panel:not(.hidden)', { timeout: 5000 });
+  assert(await page.locator('#build-unit-list button:not([disabled])').count() > 0, 'nothing affordable in the shipyard');
+});
+
+await step('shipyard: buying a unit spends money and adds it to the fleet', async () => {
+  const before = await gameInfo();
+  await page.locator('#build-unit-list button:not([disabled])').first().tap();
+  await page.waitForFunction((bank) => window.__nw.state.players[1].bank < bank, before.bank, { timeout: 5000 });
+  const after = await gameInfo();
+  assert(after.mine > before.mine, `fleet ${before.mine} -> ${after.mine}`);
+});
+
+await step('End Turn passes play to the computer and back', async () => {
+  await page.locator('#end-turn-button').tap();
+  await page.waitForFunction(() => window.__nw.state.activePlayer === 2, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__nw.state.activePlayer === 1 || window.__nw.state.winner, null, { timeout: 60000 });
+});
+
+await step('the battle plays out to the end-of-game report', async () => {
+  // From here the player just ends each of their phases (tapping Got it on any tip) until the
+  // computer finishes them off; the computer's turns run on their own.
+  const deadline = Date.now() + GAME_TIMEOUT_MS;
+  let myPhases = 0;
+  let briefings = 0;
+  while (Date.now() < deadline) {
+    const info = await gameInfo();
+    if (info.winner) break;
+    // Cards come and go as the computer plays, so each tap is a short try: a card that is
+    // covered or gone by the time of the tap is simply handled on the next pass.
+    await tapIfShown('.pm-tip:not(.hidden) [data-tip=ok]');
+    // "Since your last turn" briefing: read, then To battle.
+    if (await tapIfShown('.pm-briefing:not(.hidden):not(.out) [data-brief=go]')) briefings += 1;
+    if (info.active === 1 && await page.locator('#end-turn-button').isEnabled() && await tapIfShown('#end-turn-button')) myPhases += 1;
+    await page.waitForTimeout(250);
+  }
+  assert((await gameInfo()).winner, `no winner after ${GAME_TIMEOUT_MS / 1000}s (${myPhases} phases ended)`);
+  assert(briefings > 0, 'no turn briefing was shown');
+  await page.waitForSelector('.pm-end-report.visible', { timeout: 15000 });
+  const report = await page.evaluate(() => {
+    const card = document.querySelector('.pm-end-card');
+    const r = card.getBoundingClientRect();
+    return {
+      title: document.getElementById('pm-end-title')?.textContent.trim(),
+      fleets: card.querySelectorAll('.pm-end-table tbody tr').length,
+      chart: Boolean(card.querySelector('.pm-chart, .pm-chart-empty')),
+      left: r.left, right: r.right,
+      result: card.classList.contains('won') ? 'won' : card.classList.contains('lost') ? 'lost' : 'neutral',
+      tipShowing: Boolean(document.querySelector('.pm-tip:not(.hidden)')),
+    };
+  });
+  // A game against the computer counts for the player: Victory (gold) or Defeat (red).
+  assert(/^(Victory|Defeat)$/.test(report.title), `headline "${report.title}"`);
+  assert(report.result === (report.title === 'Victory' ? 'won' : 'lost'), `card style ${report.result} for ${report.title}`);
+  assert(!report.tipShowing, 'a first-run tip is still showing over the report');
+  assert(report.fleets === 2, `expected 2 fleet rows, saw ${report.fleets}`);
+  assert(report.chart, 'no strength chart');
+  assert(report.left >= 0 && report.right <= WIDTH, `report card ${report.left}-${report.right} wider than the screen`);
+});
+
+await step('report keys are reachable; View board closes it over the finished board', async () => {
+  const keys = page.locator('.pm-end-actions button');
+  assert(await keys.count() === 3, 'expected Play again, View board and Main menu');
+  const exitLabel = (await page.locator('[data-end=lobby]').innerText()).trim().toLowerCase();
+  assert(exitLabel === 'main menu', `report's exit key reads "${exitLabel}" but leads to the main menu`);
+  await page.locator('[data-end=board]').scrollIntoViewIfNeeded();
+  assert(await inView('[data-end=board]'), 'View board key cannot be scrolled into view');
+  await page.locator('[data-end=board]').tap();
+  await page.waitForFunction(() => !document.querySelector('.pm-end-report.visible'));
+  assert(await page.locator('#board-grid').isVisible(), 'board hidden after View board');
+});
+
+await step('Main menu leads back to the start screen, and Play Locally to the lobby', async () => {
+  // Signed out, leaving a local game lands on the start screen; the keys say "Main menu".
+  const back = page.locator('#winner-return-button');
+  await back.waitFor({ state: 'visible', timeout: 5000 });
+  assert((await back.innerText()).trim().toLowerCase() === 'main menu', `winner key reads "${await back.innerText()}"`);
+  await back.tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'login');
+  await page.locator('#play-local-login-button').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'lobby');
+  assert(await page.locator('#start-game-button').isVisible(), 'Start key missing in the lobby');
+  assert(!(await page.locator('.pm-welcome.visible').count()), 'welcome card came back');
+  const recorded = await page.evaluate(() => window.__nw.run('premiumProfile.games'));
+  assert(recorded === 1, `profile recorded ${recorded} battles`);
+});
+
+await context.close();
+await browser.close();
+server.close();
+console.log(failed ? `\nFull game test failed after ${steps.length} step(s).` : `\nFull game test passed (${steps.length} steps, ${WIDTH}x${HEIGHT}).`);
+process.exit(failed ? 1 : 0);

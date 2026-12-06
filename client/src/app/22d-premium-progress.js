@@ -390,11 +390,13 @@ function showEndOfGameReport(state, track, outcome) {
       <div class="pm-end-actions">
         <button type="button" class="pm-end-primary" data-end="again">Play again</button>
         <button type="button" class="secondary-button" data-end="board">View board</button>
-        <button type="button" class="secondary-button" data-end="lobby">Lobby</button>
+        <button type="button" class="secondary-button" data-end="lobby">${getExitScreen() === 'lobby' ? 'Lobby' : 'Main menu'}</button>
       </div>
     </div>`;
   endReport.classList.add('visible');
   endReport.setAttribute('aria-hidden', 'false');
+  // A first-run tip left open from the last turn would sit over the finished board.
+  document.querySelector('.pm-tip')?.classList.add('hidden');
   // The XP bar fills from where it stood before the battle (CSS skips the motion when reduced).
   const fill = endReport.querySelector('.pm-end-xp .pm-bar i[data-to]');
   if (fill) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { fill.style.width = `${fill.dataset.to}%`; }));

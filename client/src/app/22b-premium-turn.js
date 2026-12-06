@@ -465,7 +465,16 @@ function showNextTip() {
   tipBubble.innerHTML = `<span class="pm-tip-badge">Tip</span><strong>${escapeHtml(tip.title)}</strong><p>${escapeHtml(tip.text)}</p>
     <div><button type="button" class="secondary-button" data-tip="off">No more tips</button><button type="button" data-tip="ok">Got it</button></div>`;
   tipBubble.classList.remove('hidden');
+  placeTipBubble();
   pulseElement(tipBubble, 'pm-tip-in', 400);
+}
+
+/* Phone portrait: while the shipyard menu is up, the tip moves to the top of the screen
+   (over the score and phase cards) so it never covers the keys you build with. */
+function placeTipBubble() {
+  const top = !tipBubble.classList.contains('hidden') && typeof isPortraitPhoneGame === 'function'
+    && isPortraitPhoneGame() && isBuildPanelShown();
+  tipBubble.classList.toggle('pm-tip-top', top);
 }
 
 tipBubble.addEventListener('click', (event) => {
@@ -480,6 +489,13 @@ tipBubble.addEventListener('click', (event) => {
 });
 
 onPremiumRender((state) => {
+  if (state?.winner) {
+    // The battle is over: drop any tip still showing or waiting.
+    tipQueue.length = 0;
+    tipBubble.classList.add('hidden');
+    if (activeTipId !== 'waiting') activeTipId = null;
+  }
+  placeTipBubble();
   if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
   const mine = canInteract(state);
   if (WorldMap.isWorldState(state)) queueTip('world');
@@ -538,6 +554,7 @@ if (typeof updateScenarioOverlay === 'function') {
 }
 window.addEventListener('scroll', () => window.requestAnimationFrame(placeCoachArrow), { passive: true });
 window.addEventListener('resize', placeCoachArrow);
+window.addEventListener('resize', placeTipBubble);
 
 /* Welcome card: the first time someone reaches the lobby, offer the guided game. */
 const welcomeCard = document.createElement('div');

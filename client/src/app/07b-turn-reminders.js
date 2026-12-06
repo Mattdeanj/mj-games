@@ -63,11 +63,12 @@ async function refreshTurnReminderButtons() {
     label = 'Turn reminders: add to Home Screen first';
     title = 'On iPhone and iPad, notifications work once the game is added to your Home Screen (Share → Add to Home Screen).';
   } else if (!isPushSupported()) {
+    // Left tappable so a tap can say why (a dimmed key that does nothing explains nothing).
     label = 'Turn reminders unavailable here';
-    disabled = true;
+    title = 'This browser cannot show notifications.';
   } else if (Notification.permission === 'denied') {
     label = 'Turn reminders blocked in browser settings';
-    disabled = true;
+    title = 'Notifications are blocked for this site in your browser settings.';
   } else if (await getCurrentPushSubscription()) {
     label = 'Turn reminders: On';
   }
@@ -84,7 +85,15 @@ async function toggleTurnReminders() {
     showToast('On iPhone/iPad: tap Share → Add to Home Screen, open the game from there, then turn reminders on.');
     return;
   }
-  if (!authToken || !isPushSupported()) return;
+  if (!authToken) return;
+  if (!isPushSupported()) {
+    showToast('This browser can\'t show notifications, so turn reminders can\'t work here. Try Chrome, Edge or Firefox, or Safari from the Home Screen on iPhone.');
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    showToast('Notifications are blocked for this site. Allow them in your browser\'s site settings, then tap Reminders again.');
+    return;
+  }
   try {
     const existing = await getCurrentPushSubscription();
     if (existing) {

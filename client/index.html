@@ -12081,6 +12081,26 @@
         }
         body[data-screen="game"] .unit-reference-panel > .unit-sheet-title p { margin: 0; }
       }
+
+      /* Phone portrait, shipyard menu up: first-run tips sit at the top (over the score and phase
+         cards) instead of on the shipyard keys (`placeTipBubble` in 22b-premium-turn.js). */
+      html body .pm-tip.pm-tip-top {
+        top: calc(8px + env(safe-area-inset-top));
+        bottom: auto;
+      }
+
+      /* End-of-game report for battles that don't count for you (pass & play, all-computer):
+         a gunmetal hero with a brass edge instead of the old navy gradient. Won (gold) and
+         lost (red) keep their colours. */
+      html body .pm-end-card:not(.won):not(.lost) .pm-end-hero {
+        background:
+          radial-gradient(ellipse at 50% -10%, rgba(243, 181, 74, 0.28) 0%, rgba(243, 181, 74, 0) 60%),
+          linear-gradient(170deg, #3a3f3a 0%, #222824 55%, #151a17 100%);
+        border-bottom: 2px solid rgba(243, 181, 74, 0.55);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      }
+      html body .pm-end-card:not(.won):not(.lost) .pm-end-hero small { color: #f3c46e; opacity: 1; }
+      html body .pm-end-card:not(.won):not(.lost) .pm-end-hero h2 { color: #fff4dc; }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -19149,11 +19169,12 @@
           label = 'Turn reminders: add to Home Screen first';
           title = 'On iPhone and iPad, notifications work once the game is added to your Home Screen (Share → Add to Home Screen).';
         } else if (!isPushSupported()) {
+          // Left tappable so a tap can say why (a dimmed key that does nothing explains nothing).
           label = 'Turn reminders unavailable here';
-          disabled = true;
+          title = 'This browser cannot show notifications.';
         } else if (Notification.permission === 'denied') {
           label = 'Turn reminders blocked in browser settings';
-          disabled = true;
+          title = 'Notifications are blocked for this site in your browser settings.';
         } else if (await getCurrentPushSubscription()) {
           label = 'Turn reminders: On';
         }
@@ -19170,7 +19191,15 @@
           showToast('On iPhone/iPad: tap Share → Add to Home Screen, open the game from there, then turn reminders on.');
           return;
         }
-        if (!authToken || !isPushSupported()) return;
+        if (!authToken) return;
+        if (!isPushSupported()) {
+          showToast('This browser can\'t show notifications, so turn reminders can\'t work here. Try Chrome, Edge or Firefox, or Safari from the Home Screen on iPhone.');
+          return;
+        }
+        if (Notification.permission === 'denied') {
+          showToast('Notifications are blocked for this site. Allow them in your browser\'s site settings, then tap Reminders again.');
+          return;
+        }
         try {
           const existing = await getCurrentPushSubscription();
           if (existing) {
@@ -41730,7 +41759,16 @@
         tipBubble.innerHTML = `<span class="pm-tip-badge">Tip</span><strong>${escapeHtml(tip.title)}</strong><p>${escapeHtml(tip.text)}</p>
           <div><button type="button" class="secondary-button" data-tip="off">No more tips</button><button type="button" data-tip="ok">Got it</button></div>`;
         tipBubble.classList.remove('hidden');
+        placeTipBubble();
         pulseElement(tipBubble, 'pm-tip-in', 400);
+      }
+
+      /* Phone portrait: while the shipyard menu is up, the tip moves to the top of the screen
+         (over the score and phase cards) so it never covers the keys you build with. */
+      function placeTipBubble() {
+        const top = !tipBubble.classList.contains('hidden') && typeof isPortraitPhoneGame === 'function'
+          && isPortraitPhoneGame() && isBuildPanelShown();
+        tipBubble.classList.toggle('pm-tip-top', top);
       }
 
       tipBubble.addEventListener('click', (event) => {
@@ -41745,6 +41783,13 @@
       });
 
       onPremiumRender((state) => {
+        if (state?.winner) {
+          // The battle is over: drop any tip still showing or waiting.
+          tipQueue.length = 0;
+          tipBubble.classList.add('hidden');
+          if (activeTipId !== 'waiting') activeTipId = null;
+        }
+        placeTipBubble();
         if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
         const mine = canInteract(state);
         if (WorldMap.isWorldState(state)) queueTip('world');
@@ -41803,6 +41848,7 @@
       }
       window.addEventListener('scroll', () => window.requestAnimationFrame(placeCoachArrow), { passive: true });
       window.addEventListener('resize', placeCoachArrow);
+      window.addEventListener('resize', placeTipBubble);
 
       /* Welcome card: the first time someone reaches the lobby, offer the guided game. */
       const welcomeCard = document.createElement('div');
@@ -42696,11 +42742,13 @@
             <div class="pm-end-actions">
               <button type="button" class="pm-end-primary" data-end="again">Play again</button>
               <button type="button" class="secondary-button" data-end="board">View board</button>
-              <button type="button" class="secondary-button" data-end="lobby">Lobby</button>
+              <button type="button" class="secondary-button" data-end="lobby">${getExitScreen() === 'lobby' ? 'Lobby' : 'Main menu'}</button>
             </div>
           </div>`;
         endReport.classList.add('visible');
         endReport.setAttribute('aria-hidden', 'false');
+        // A first-run tip left open from the last turn would sit over the finished board.
+        document.querySelector('.pm-tip')?.classList.add('hidden');
         // The XP bar fills from where it stood before the battle (CSS skips the motion when reduced).
         const fill = endReport.querySelector('.pm-end-xp .pm-bar i[data-to]');
         if (fill) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { fill.style.width = `${fill.dataset.to}%`; }));

@@ -22,12 +22,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
+- [3] Shipyard keys on entering the build phase on phones read dimmed for a moment even when
+  affordable (seen in the full-game test's screenshots); check whether it is the entry
+  animation or a stale "can't afford" state (`17-selection-and-input.js` build list).
 - [2] Empty states and copy: every list has a friendly empty state (lobby rooms, your games,
   profile lists and the in-game log are done). Left: button labels and toasts use one
   consistent voice (audit `showToast` calls and key labels, e.g. "Return to Lobby" vs "Lobby").
-- [3] End-of-game report hero: in games that don't count for the viewer (hotseat, all-CPU) the
-  hero is the old navy gradient (`09-premium.css` `.pm-end-hero`); a gunmetal/brass version
-  would sit better with the theme (won = gold and lost = red are fine).
 - [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
   the board's unit tiles); the other screens behind an open dialog could be `inert` so
   VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
@@ -41,13 +41,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
 - [3] Settings screen: group options, explain each in one line.
-- [3] Lobby: the Reminders tile shows as a dimmed, disabled key with a "Sign in" state even when
-  signed in, if push isn't available (e.g. not installed to the home screen). Say why in the
-  tile ("Add to Home Screen") or hide it (`07b-turn-reminders.js`).
 - [2] Opponent turn replay (hourly plan): when an online turn passes back to you, a short
   "their turn" replay of moves and shots with a skip key, like Mud, Steel, and Glory's recap.
-- [2] Full-game regression test (hourly plan): a scripted Playwright game against the CPU at
-  393x852 from lobby to end report, no console errors; add it to CLAUDE.md's verify list.
 - [3] Threat overlay follow-ups (overlay shipped 2026-12-06): it counts every visible enemy
   that could hit a square, whatever your unit type, so a square shows red even where only an
   anti-air gun reaches it and you sail a submarine. Per-unit-type filtering (e.g. tint only for
@@ -62,6 +57,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Full-game regression test: `tests/e2e/full-game.mjs` plays a phone game from the
+  login screen to the end report and back (welcome card, lobby picks, a hand-played first turn
+  with a move and a shipyard buy, tips and briefings, then the easy computer wins), no page
+  errors; in CLAUDE.md's verify list. It found and fixed: first-run tips covered the shipyard
+  keys on phones (they now sit at the top while the menu is up), a tip stayed on the finished
+  board, and the report's exit key said "Lobby" while it led to the main menu.
+- 2026-12-06: End-of-game report hero for battles that don't count for you: gunmetal with a
+  brass edge instead of the old navy gradient.
+- 2026-12-06: Reminders tile: "Not here" / "Blocked" were dimmed keys that did nothing; they
+  are tappable now and explain why (browser can't notify / allow notifications in site
+  settings). The "Sign in while signed in" state didn't reproduce with a real sign-in (it came
+  from a faked signed-in state in an earlier check).
 - 2026-12-06: Desktop / tablet: the fixed action-key column (and with More open, End Game)
   covered the right edge of the unit reference under the board, its text and its Special
   Weapons tab, as the page scrolled. The reference now stops 192 px short of the right edge,

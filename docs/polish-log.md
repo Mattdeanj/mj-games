@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 14:40 UTC: full-game phone test, and what it turned up
+- Problem (backlog: full-game regression test, end-report hero, Reminders tile; seen at 393x852
+  and 393x660, isMobile, touch, `?premium=1`): nothing checked a whole game the way a phone
+  player plays it. Writing that test turned up: (1) in the build phase the first-run tip ("Changed
+  your mind?", then "Build phase") sat over the shipyard keys, so the first purchase needed the
+  tip dismissed first; (2) a tip left open stayed on the finished board after the report;
+  (3) signed out, the report's third key said "Lobby" but led to the start screen (the board's
+  own key already says "Main menu"); (4) the hero of a battle that doesn't count for you was the
+  old navy gradient; (5) the Reminders tile's "Not here" / "Blocked" states were dimmed keys that
+  did nothing when tapped.
+- Change: new `tests/e2e/full-game.mjs` (login -> Play Locally -> welcome card -> Open Ocean vs
+  easy computer -> Next ready + tap a square to move -> End Phase -> buy in the shipyard -> End
+  Turn -> ends each phase, tapping Got it / To battle, until the computer wins -> Defeat report
+  -> View board -> Main menu -> lobby; no page errors, no sideways scroll; SIZE= for other
+  phones); added to CLAUDE.md. `22b-premium-turn.js`: `placeTipBubble` puts the tip at the top
+  (`.pm-tip-top`) in phone portrait while the build menu shows; tips are dropped once there's a
+  winner. `22d-premium-progress.js`: the report hides any tip, and its exit key follows
+  `getExitScreen()` ("Lobby" / "Main menu"). `11-mechanical.css`: gunmetal/brass neutral hero,
+  `.pm-tip-top`. `07b-turn-reminders.js`: unavailable/blocked tiles stay tappable and explain
+  why in a toast. No rule changes.
+- Verified (client-only mode: `npm ci` failed without network, so the typecheck and server tests
+  were skipped; nothing outside client/, tests/, docs/ and CLAUDE.md changed). Ran: build, client
+  syntax check, UI smoke ("All UI checks passed."), full-game test at 393x852 and 393x660
+  (passed, about 15 s each). Scripted: Reminders tile signed in on desktop Chrome, iPhone Safari
+  tab, no PushManager and notifications denied (states and toasts read right); neutral hero
+  before/after screenshots. Screenshots of every test step checked at both sizes.
+
 ## 2026-12-06 10:50 UTC: desktop unit reference clear of the action keys
 - Problem (backlog: desktop End Game overlap; seen at 1440x1000, 1280x800, 1024x768 and
   768x1024): the fixed action-key column sits over the unit reference panel under the board, so

@@ -1059,3 +1059,23 @@ html body .pm-zoom-controls .pm-threat-toggle.hidden { display: none; }
   }
   body[data-screen="game"] .unit-reference-panel > .unit-sheet-title p { margin: 0; }
 }
+
+/* Phone portrait, shipyard menu up: first-run tips sit at the top (over the score and phase
+   cards) instead of on the shipyard keys (`placeTipBubble` in 22b-premium-turn.js). */
+html body .pm-tip.pm-tip-top {
+  top: calc(8px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+/* End-of-game report for battles that don't count for you (pass & play, all-computer):
+   a gunmetal hero with a brass edge instead of the old navy gradient. Won (gold) and
+   lost (red) keep their colours. */
+html body .pm-end-card:not(.won):not(.lost) .pm-end-hero {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(243, 181, 74, 0.28) 0%, rgba(243, 181, 74, 0) 60%),
+    linear-gradient(170deg, #3a3f3a 0%, #222824 55%, #151a17 100%);
+  border-bottom: 2px solid rgba(243, 181, 74, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html body .pm-end-card:not(.won):not(.lost) .pm-end-hero small { color: #f3c46e; opacity: 1; }
+html body .pm-end-card:not(.won):not(.lost) .pm-end-hero h2 { color: #fff4dc; }
