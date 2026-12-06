@@ -62,6 +62,25 @@
     var list = readSaves().filter(function (s) { return s.id !== g.saveId; });
     list.unshift({ id: g.saveId, at: Date.now(), g: g });
     if (!writeSaves(list)) { g.log = g.log.slice(-60); list[0].g = g; writeSaves(list.slice(0, 1)); } // storage full: keep at least this game
+    markPlaying(g.phase !== "over");
+  }
+  // "Playing" marker: if the page reloads mid-game (the claude.ai artifact reloads whenever a new
+  // version is published; phones also drop background tabs), boot straight back into that game.
+  var PLAYING_KEY = "msg-playing", RESUME_MS = 60 * 60 * 1000;
+  function markPlaying(on) {
+    try { if (on && g && g.saveId) localStorage.setItem(PLAYING_KEY, JSON.stringify({ id: g.saveId, at: Date.now() })); else localStorage.removeItem(PLAYING_KEY); } catch (e) { /* no storage: nothing to resume */ }
+  }
+  function resumeAfterReload() {
+    if (/[?&]room=/.test(location.search)) return false;
+    try {
+      var p = JSON.parse(localStorage.getItem(PLAYING_KEY) || "null");
+      if (!p || !p.id || !(Date.now() - p.at < RESUME_MS)) return false;
+      var s = readSaves().filter(function (x) { return x.id === p.id; })[0];
+      if (!s || s.g.phase === "over") return false;
+      resume(s.g);
+      setTimeout(function () { toast("Back in your game."); }, 300);
+      return true;
+    } catch (e) { return false; }
   }
   function load() { var l = readSaves(); return l.length ? l[0].g : null; }
   function clearSave() { if (!g) return; writeSaves(readSaves().filter(function (s) { return s.id !== g.saveId; })); }
@@ -109,6 +128,7 @@
 
   // ---------- screens ----------
   function show(name) {
+    if (name === "home") markPlaying(false);
     $$(".screen").forEach(function (s) { s.hidden = s.dataset.screen !== name; });
     window.scrollTo(0, 0);
     if (name !== "game") { document.body.classList.remove("phone"); var dk = document.getElementById("dock"); if (dk) dk.remove(); }
@@ -1406,6 +1426,7 @@
   }
   var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { if (g && !$("#screen-game").hidden) refresh(); }, 200); });
   initHome(); initSetup(); initGame();
+  resumeAfterReload();
   // Test hook (?hook=1), like Naval Warfare's harness.
   if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh, winScreen: winScreen };
 })();
