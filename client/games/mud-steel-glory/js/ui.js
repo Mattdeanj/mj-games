@@ -34,9 +34,78 @@
   }
 
   // ---------- persistence ----------
-  function save() { if (ui.online) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { /* storage full or blocked */ } }
-  function load() { try { var s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
+  // Local saves: the last 3 games, newest first, under SAVES_KEY. Each is { id, at, g }.
+  var SAVES_KEY = "msg-games-v1", KEEP = 3;
+  function valid(x) {
+    return !!(x && x.v === 1 && Array.isArray(x.players) && x.players.length >= 2 && x.players.length <= 4 &&
+      /^(setup|play|over)$/.test(x.phase) && x.obstacles && x.claimed && Array.isArray(x.log) &&
+      x.players.every(function (p) { return p && typeof p.name === "string" && (p.at === null || D.states[p.at]); }));
+  }
+  function readSaves() {
+    var list = [];
+    try {
+      var raw = localStorage.getItem(SAVES_KEY);
+      if (raw) list = JSON.parse(raw);
+      var legacy = localStorage.getItem(SAVE_KEY); // single save from before save slots
+      if (legacy) { var lg = JSON.parse(legacy); if (valid(lg)) list.unshift({ id: lg.saveId || "legacy", at: Date.now(), g: lg }); localStorage.removeItem(SAVE_KEY); localStorage.setItem(SAVES_KEY, JSON.stringify(list)); }
+    } catch (e) {
+      try { localStorage.setItem("msg-games-bad", localStorage.getItem(SAVES_KEY) || ""); localStorage.removeItem(SAVES_KEY); } catch (e2) { /* ignore */ }
+      if (!readSaves.warned) { readSaves.warned = true; setTimeout(function () { toast("A saved game was damaged and couldn't be opened."); }, 400); }
+      return [];
+    }
+    return Array.isArray(list) ? list.filter(function (s) { return s && valid(s.g); }) : [];
+  }
+  function writeSaves(list) { try { localStorage.setItem(SAVES_KEY, JSON.stringify(list.slice(0, KEEP))); return true; } catch (e) { return false; } }
+  function save() {
+    if (ui.online || !g) return;
+    if (!g.saveId) g.saveId = Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    var list = readSaves().filter(function (s) { return s.id !== g.saveId; });
+    list.unshift({ id: g.saveId, at: Date.now(), g: g });
+    if (!writeSaves(list)) { g.log = g.log.slice(-60); list[0].g = g; writeSaves(list.slice(0, 1)); } // storage full: keep at least this game
+  }
+  function load() { var l = readSaves(); return l.length ? l[0].g : null; }
+  function clearSave() { if (!g) return; writeSaves(readSaves().filter(function (s) { return s.id !== g.saveId; })); }
+  function muted() { try { return localStorage.getItem("msg-mute") === "1"; } catch (e) { return false; } }
+  function hasSaves() { return readSaves().length > 0; }
+  function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function gameCode(x) { return "MSG1." + btoa(unescape(encodeURIComponent(JSON.stringify(x)))); }
+  function readCode(code) {
+    try { var c = String(code).trim().replace(/\s+/g, ""); if (c.indexOf("MSG1.") !== 0) return null; var x = JSON.parse(decodeURIComponent(escape(atob(c.slice(5))))); return valid(x) ? x : null; } catch (e) { return null; }
+  }
+  function resume(x) { g = x; if (!g.saveId) g.saveId = Date.now().toString(36); save(); closeSheet(); enterGame(); }
+  function savesSheet() {
+    var list = readSaves();
+    var kids = list.map(function (s) {
+      var x = s.g, lead = x.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
+      var row = el("div", { class: "save-row card" }, [
+        el("div", { class: "save-who" }, x.players.map(function (p) { return el("span", {}, [el("i", { style: "background:" + p.color }), document.createTextNode(p.name + " " + p.score)]); })),
+        el("p", { class: "save-meta", text: (x.phase === "over" ? "Finished" : x.phase === "setup" ? "Picking starts" : "Round " + x.round + " · " + lead.name + " leads") + " · first to " + x.targetScore + " · " + ago(s.at) }),
+        el("div", { class: "save-keys" }, [
+          el("button", { class: "key key-amber key-small", text: "Continue", onclick: function () { resume(s.g); } }),
+          el("button", { class: "key key-small", text: "Delete", onclick: function () { writeSaves(readSaves().filter(function (o) { return o.id !== s.id; })); $("#btn-continue").hidden = !hasSaves(); if (hasSaves()) savesSheet(); else closeSheet(); } })
+        ])
+      ]);
+      return row;
+    });
+    if (!list.length) kids.push(el("p", { text: "No saved games on this device." }));
+    kids.push(el("button", { class: "key", text: "Open a game code", onclick: importSheet }));
+    openSheet("Saved games", "The last " + KEEP + " games on this device", kids);
+  }
+  function importSheet() {
+    var ta = el("textarea", { class: "code-box", rows: "5", placeholder: "Paste a game code (starts with MSG1.)", "aria-label": "Game code" });
+    openSheet("Open a game code", "Continue a game from another device", [ta,
+      el("button", { class: "key key-amber", text: "Open game", onclick: function () { var x = readCode(ta.value); if (!x) { toast("That code isn't a Mud, Steel & Glory game."); return; } x.saveId = null; resume(x); } })]);
+    ta.focus();
+  }
+  function exportSheet() {
+    var code = gameCode(g);
+    var ta = el("textarea", { class: "code-box", rows: "5", readonly: "", "aria-label": "Game code" }); ta.value = code;
+    openSheet("Game code", "Open it on another device to keep playing there", [ta,
+      el("button", { class: "key key-amber", text: "Copy code", onclick: function () {
+        var done = function () { toast("Game code copied."); };
+        try { navigator.clipboard.writeText(code).then(done, function () { ta.select(); toast("Select the code and copy it."); }); } catch (e) { ta.select(); toast("Select the code and copy it."); }
+      } })]);
+  }
 
   // ---------- screens ----------
   function show(name) {
@@ -57,14 +126,16 @@
     next();
     if (!reduced) setInterval(next, 4200);
     $("#btn-new").addEventListener("click", function () { openSetup(); });
-    $("#btn-continue").addEventListener("click", function () { g = load(); if (g) enterGame(); });
+    $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
     $("#btn-online").addEventListener("click", onlineMenu);
     initTips();
+    $("#btn-code").addEventListener("click", importSheet);
     $("#btn-garage").addEventListener("click", garage);
     var m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
     if (m) setTimeout(function () { if (window.MSGOnline.signedIn()) joinRoom(m[1]); else onlineMenu(); }, 50);
-    $("#btn-continue").hidden = !load();
+    $("#btn-continue").hidden = !hasSaves();
+    var cnt = readSaves().length; if (cnt > 1) $("#btn-continue").textContent = "Continue a game (" + cnt + ")";
     // Shared MJ Games sign-in.
     try {
       var saved = JSON.parse(localStorage.getItem("naval-warfare-auth") || "null");
@@ -1097,9 +1168,10 @@
       openSheet("Menu", "", [
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
-        el("button", { class: "key", text: (localStorage.getItem("msg-mute") === "1" ? "Sound: off" : "Sound: on"), onclick: function () { try { localStorage.setItem("msg-mute", localStorage.getItem("msg-mute") === "1" ? "0" : "1"); } catch (e) { /* ignore */ } closeSheet(); } }),
-        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !load(); show("home"); } }),
-        ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = true; show("home"); } })
+        el("button", { class: "key", text: (muted() ? "Sound: off" : "Sound: on"), onclick: function () { try { localStorage.setItem("msg-mute", localStorage.getItem("msg-mute") === "1" ? "0" : "1"); } catch (e) { /* ignore */ } closeSheet(); } }),
+        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !hasSaves(); show("home"); } }),
+        ui.online ? null : el("button", { class: "key", text: "Game code (play on another device)", onclick: exportSheet }),
+        ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })
       ]);
     });
   }

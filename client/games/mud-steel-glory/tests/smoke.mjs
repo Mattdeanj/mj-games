@@ -144,7 +144,7 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.click(".ceremony .key-amber");
   check(await page.evaluate(() => window.__msg.g.claimed.t16 != null), vp.name + ": trail claimed with ceremony");
   // solo vs the computer: the CPU picks its start and plays a whole turn by itself
-  await page.evaluate(() => localStorage.removeItem("msg-game-v1"));
+  await page.evaluate(() => localStorage.removeItem("msg-games-v1"));
   await page.goto(url);
   await page.click("#btn-new");
   await page.click("#btn-start");

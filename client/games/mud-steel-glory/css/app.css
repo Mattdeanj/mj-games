@@ -550,3 +550,13 @@ body.cpu-turn .side { opacity: .96; }
 .tip-more { background: none; border: 0; padding: 4px 0; min-height: 32px; color: #f3b54a; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
+
+/* saved games and game codes */
+.save-row { display: grid; gap: 6px; }
+.save-who { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 700; }
+.save-who i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; }
+.save-meta { font-size: 0.86rem; }
+.save-keys { display: flex; gap: 8px; }
+.code-box { width: 100%; min-height: 110px; padding: 10px; border-radius: 10px; border: 1px solid var(--paper-edge); background: #fffdf7; color: var(--ink); font: 16px/1.4 var(--mono); word-break: break-all; resize: vertical; }
+.link-key { justify-self: center; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 0.92rem; text-decoration: underline; cursor: pointer; }
+.link-key:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }

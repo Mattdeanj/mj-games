@@ -57,7 +57,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - [x] 17. End-of-game screen: final scores, badges earned per player, a mini map of everyone's route, rematch with the same rigs.
 - [x] 18. Trail run feel: per-stage terrain strip above the tray (stage icons lighting up as you clear them, a crack on failure), with sound and haptics, reduced-motion aware.
 - [x] 19. Rules reference in game: tap any lamp, die or gear card for a one-line explanation (long-press on phone), linked to How to play.
-- [ ] 20. Save slots and resume safety: keep the last 3 local games, guard against a corrupted save, and export/import a game code.
+- [x] 20. Save slots and resume safety: keep the last 3 local games, guard against a corrupted save, and export/import a game code.
 
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
@@ -67,6 +67,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 20 done: last 3 local games kept (`msg-games-v1`, migrates the old single save), saved-games sheet (continue/delete), a damaged save shows a notice instead of breaking, and game codes (menu: copy; home: "Open a game code") to move a game between devices. Tests in a11y.mjs.
 - 2026-12-06: chunk 19 done: quick-rules tips. Tap the action lamps or a stage chip; long-press (or right-click) a die to see what it is without toggling it. Each tip links to How to play. Test in a11y.mjs.
 - 2026-12-06: owner's server was down, so the game is also published as a standalone claude.ai artifact (slug 864f07cb-5c4e-424d-8738-840e45d6f874, https://claude.ai/artifact/HavywqMFN59V4Drn7b4okf): solo vs computer and pass and play, no online, no service worker. Build with `node tools/msg-standalone.mjs /home/claude/msg-standalone` and republish with publish_files (slug + base_version) after game changes.
 - 2026-12-05: owner rules: (1) one trail per visit to a state: after claiming a trail you must leave the state and come back to run another (`p.doneHere`, cleared on any move); (2) everyone starts in New England (CT, ME, MA, NH, RI, VT; `D.START_STATES`). Starting in an obstacle state counts as arriving: it's revealed (first one in takes gear) and must be beaten before leaving (my default; owner can change). AI start pick weighs the trip west, NH's trail and scouting gear. Tests updated.
