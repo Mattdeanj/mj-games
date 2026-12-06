@@ -82,6 +82,7 @@ const t0 = await page.evaluate(() => window.__msg.g.turn);
 await page.click(".dock-end");
 await page.waitForFunction(() => window.__msg.g.turn !== 0 || window.__msg.g.round > 1, null, { timeout: 30000 });
 check(true, "End turn in the dock passes the turn");
+check(await page.locator("#handoff").isVisible(), "pass-and-play hand-off appears for the next driver");
 check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

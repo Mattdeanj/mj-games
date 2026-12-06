@@ -89,7 +89,12 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [x] 38. Tap-to-drive without zoom: bigger touch targets for small Northeast states (tap snaps to the nearest reachable state, magnifier bubble for the Northeast), route preview with one confirm tap, no sheet needed for a plain move.
 - [x] 39. Trail runs in place: the dice tray opens as a bottom sheet over the map (dashboard controls reachable from it in a compact strip), no page jump; return to the map when the run ends.
 - [x] 40. Compact dashboard mode for phones (shorter cluster: gauge, shifter and switches in one row) with the full cluster one tap away; re-measure taps/scrolls against the baseline.
-- [ ] 41. Computer turns: watchable but quick (auto-follow on the map, skip button), recap stays.
+- [x] 41. Computer turns: watchable but quick (auto-follow on the map, skip button), recap stays.
+
+### Batch 8: owner requests, 2026-12-06 01:24-01:25
+- [ ] 42. Starts east of the Mississippi (owner rule): any state east of the river (AL CT DE FL GA IL IN KY ME MD MA MI MS NH NJ NY NC OH PA RI SC TN VT VA WV WI); engine, AI start pick, setup text, how-to, rules doc, tests.
+- [ ] 43. Local camera on every device: on your turn the map zooms to your region (a state or two around you, more detail); drag to look around, Fit/zoom out for the whole country, tap a far state to get the route. Not just phones.
+- [ ] 44. Map tokens are your actual rig: the hand-drawn rig shrunk onto the map in a plate of your colour, facing the way you drove.
 
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
@@ -99,6 +104,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 41 done: computer turns get Faster and Skip (plays the rest of its turn at once, stops for ceremonies); on phones the bar sits above the dock and the camera follows the computer's rig. Owner asked for east-of-Mississippi starts, a local camera on every device and rig-shaped map tokens: batch 8.
 - 2026-12-06: chunks 39-40 done: on phones a run opens in the drawer over the map (taller while rolling), with a compacted tray and, right under the roll keys, a quick rig strip (transfer case, lockers/sway, tires, terrain mode as lit mechanical chips) so mid-roll changes need no scrolling; the full cluster stays on the Rig tab. When the run ends the drawer closes back to the map. Toasts sit above the dock. Re-measured: a full turn (drive, run a trail, roll, end) is now taps only, zero page scrolls and zero zooms on 393x852.
 - 2026-12-06: chunk 38 done: on phones a tap on a state previews the drive (route drawn, a Go bar above the dock with moves and what's there); Go or a second tap drives, Info opens the full sheet; tapping your own state opens Here. Taps on borders, the sea or a neighbouring state snap to the nearest reachable state within ~30px (Rhode Island etc. no longer need zoom). Covered in tests/phone.mjs.
 - 2026-12-06: chunks 36-37 done. Baseline (393x852): page 1491px tall, map only 232px tall showing the whole country (Rhode Island ~6x7px, untappable without zooming), dashboard at 504-813, Run trail at y 1062 and End turn at 1129 (both below the fold), so a turn meant scrolling down and back up repeatedly. New phone play: the map fills the screen (734px) and the camera frames the current driver's region (~4x larger states, NH ~48px) and follows each move; a dock at the bottom (Rig / Here / Gear / Log / End turn) opens panels in a pull-up drawer over the map, so nothing scrolls the page. New tests/phone.mjs; smoke runs the classic layout with ?classic=1.

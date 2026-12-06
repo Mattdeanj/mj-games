@@ -707,3 +707,6 @@ body.phone .die, body.phone .die svg { width: 50px; }
 body.phone .die svg { height: 50px; }
 body.phone .tray-help, body.phone .tray-odds { font-size: .8rem; }
 body.phone .tray .key { min-height: 42px; }
+body.phone .cpu-bar { top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); background: #3b2a1c; border-color: #2c1d10; color: #f6ecd9; font-family: var(--display); }
+.cpu-bar { background: #3b2a1c; border-color: #2c1d10; color: #f6ecd9; }
+body.phone.cpu-turn .dock-tab, body.phone.cpu-turn .dock-end { opacity: .55; }

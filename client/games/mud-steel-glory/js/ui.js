@@ -533,10 +533,15 @@
       if (document.querySelector(".ceremony")) { cpuTimer = setTimeout(step, 600); return; }
       var cur = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
       if (cur !== who && cur.cpu) { who = cur; showCpuBar(who); steps = 0; }
-      var a = window.MSGAI.next(g, cur.level || "boss");
-      var r = act(a, true);
-      if (!r.ok) act(g.attempt ? { type: "commit" } : g.phase === "setup" ? window.MSGAI.next(g, "boss") : { type: "endTurn" }, true);
-      if (++steps > 80 && cpuActive() && g.phase === "play") { act({ type: "endTurn" }, true); steps = 0; }
+      var a, guard = 0;
+      do { // Skip: play the rest of the computer's turn at once (stops at a human's turn or a ceremony)
+        a = window.MSGAI.next(g, cur.level || "boss");
+        var r = act(a, true);
+        if (!r.ok) act(g.attempt ? { type: "commit" } : g.phase === "setup" ? window.MSGAI.next(g, "boss") : { type: "endTurn" }, true);
+        if (++steps > 80 && cpuActive() && g.phase === "play") { act({ type: "endTurn" }, true); steps = 0; }
+        cur = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
+      } while (ui.skip && cpuActive() && cur === who && !document.querySelector(".ceremony") && ++guard < 400);
+      if (ui.skip && (!cpuActive() || cur !== who)) ui.skip = false;
       if (cpuActive()) cpuTimer = setTimeout(step, ui.fast ? 60 : (a.type === "move" ? 520 : a.type === "commit" ? 900 : 420));
       else { hideCpuBar(); if (g.phase === "play") maybeHandoff(); }
     })();
@@ -545,7 +550,8 @@
     var bar = $("#cpu-bar") || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
     bar.textContent = "";
     bar.append(el("i", { style: "background:" + p.color }), el("span", { text: p.name + " is driving…" }),
-      el("button", { class: "key key-small", text: ui.fast ? "Normal speed" : "Fast-forward", onclick: function () { ui.fast = !ui.fast; showCpuBar(p); } }));
+      el("button", { class: "key key-small", text: ui.fast ? "Normal" : "Faster", onclick: function () { ui.fast = !ui.fast; showCpuBar(p); } }),
+      el("button", { class: "key key-small key-amber", text: "Skip", onclick: function () { ui.skip = true; } }));
     document.body.append(bar);
     document.body.classList.add("cpu-turn");
   }
