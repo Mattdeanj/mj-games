@@ -84,24 +84,72 @@
     dot.style.left = pos(opts.from != null ? opts.from : stage);
     if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { dot.style.left = pos(stage); }); });
     ol.append(dot);
+    var sc = opts.rig ? scene(tr, stage, opts) : null;
     wrap.append(head, ol);
+    if (sc) { wrap.append(sc); wrap.classList.add("has-scene"); }
     return wrap;
   }
-  function stageStrip(g, a) {
+
+  // A side view of the trail under the stage strip: each stage's ground in its terrain, and the
+  // driver's own hand-drawn rig crawling from stage to stage (spinning its wheels when stuck).
+  var GROUND = {
+    R: { fill: "#8a8178", edge: "#5d564f" }, M: { fill: "#6b4a2e", edge: "#4a321e" }, S: { fill: "#d8b877", edge: "#a98a4d" },
+    W: { fill: "#7b6a55", edge: "#4f4335" }, N: { fill: "#eef2f4", edge: "#a9b6bf" }, P: { fill: "#9c8a63", edge: "#6d5f43" }
+  };
+  function groundPath(t, x0, w, base, seed) {
+    var pts = [], n = 10, i, x, y, r = seed;
+    function rnd() { r = (r * 9301 + 49297) % 233280; return r / 233280; }
+    for (i = 0; i <= n; i++) {
+      x = x0 + w * i / n;
+      if (t === "R") y = base - (i % 2 ? 10 + rnd() * 8 : 2 + rnd() * 4);
+      else if (t === "S") y = base - 6 - Math.sin(i / n * Math.PI * 2) * 5;
+      else if (t === "M") y = base - 2 - Math.sin(i / n * Math.PI * 3) * 2;
+      else if (t === "N") y = base - 4 - Math.abs(Math.sin(i / n * Math.PI * 2)) * 6;
+      else y = base - 1;
+      pts.push(x.toFixed(1) + " " + y.toFixed(1));
+    }
+    return "M" + x0 + " 60 L" + pts.join(" L") + " L" + (x0 + w) + " 60 Z";
+  }
+  function scene(tr, stage, opts) {
+    var n = tr.stages.length, W = n * 120, H = 60, base = 50;
+    var box = document.createElement("div"); box.className = "run-scene" + (opts.failed ? " stuck" : ""); box.setAttribute("aria-hidden", "true");
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="rs-ground">';
+    svg += '<rect width="' + W + '" height="' + H + '" fill="#cfe0e3"/><path d="M0 34 Q' + (W * 0.25) + ' 18 ' + (W * 0.5) + ' 30 T' + W + ' 26 V60 H0Z" fill="#a9bfa0" opacity=".55"/>';
+    tr.stages.forEach(function (st, i) {
+      var g = GROUND[st.terrain] || GROUND.P, x0 = i * 120;
+      svg += '<path d="' + groundPath(st.terrain, x0 - 1, 122, base, 7 + i * 13 + st.target) + '" fill="' + g.fill + '" stroke="' + g.edge + '" stroke-width="1.5"/>';
+      if (st.terrain === "W") svg += '<path d="M' + (x0 + 8) + ' ' + (base - 6) + ' Q' + (x0 + 30) + ' ' + (base - 10) + ' ' + (x0 + 60) + ' ' + (base - 6) + ' T' + (x0 + 112) + ' ' + (base - 6) + ' V' + (base + 2) + ' H' + (x0 + 8) + 'Z" fill="#5d9bb8" opacity=".85"/>';
+      if (st.terrain === "M") svg += '<ellipse cx="' + (x0 + 40) + '" cy="' + (base - 1) + '" rx="16" ry="2.5" fill="#3d2816" opacity=".7"/><ellipse cx="' + (x0 + 86) + '" cy="' + (base) + '" rx="11" ry="2" fill="#3d2816" opacity=".6"/>';
+      if (i > 0) svg += '<line x1="' + x0 + '" y1="6" x2="' + x0 + '" y2="' + (base - 12) + '" stroke="#5b3f29" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>';
+      if (i < stage) svg += '<text x="' + (x0 + 60) + '" y="14" text-anchor="middle" font-size="11" font-weight="800" fill="#2f4b33">✓</text>';
+    });
+    svg += "</svg>";
+    box.innerHTML = svg;
+    var rig = document.createElement("div"); rig.className = "rs-rig";
+    var art = root.MSGRigs ? root.MSGRigs.svg(opts.rig, { bare: true }) : "";
+    rig.innerHTML = art.replace(/^<svg[^>]*>/, '<svg viewBox="18 40 290 120" preserveAspectRatio="xMidYMax meet">');
+    var at = function (k) { return "calc(" + ((k + 0.5) / n * 100) + "% - 32px)"; };
+    rig.style.left = at(opts.from != null ? opts.from : stage);
+    if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { rig.style.left = at(stage); }); });
+    box.append(rig);
+    return box;
+  }
+  function stageStrip(g, a, rig) {
     var tr = root.MSGEngine.trailById(a.trailId), key = a.trailId + ":" + g.round + ":" + g.turn;
     var prev = lastRun && lastRun.key === key ? lastRun.stage : null;
     var advanced = prev != null && a.stage > prev;
     lastRun = { key: key, stage: a.stage };
     if (advanced) fx("chime", 20);
-    return strip(tr, a.stage, advanced ? { justDone: a.stage - 1, from: reduced ? null : prev } : {});
+    var o = advanced ? { justDone: a.stage - 1, from: reduced ? null : prev } : {}; o.rig = rig;
+    return strip(tr, a.stage, o);
   }
   // Brief overlay after a failed trail stage: the strip with the stage cracked.
-  function failFlash(trailId, stage) {
+  function failFlash(trailId, stage, rig) {
     var tr = root.MSGEngine.trailById(trailId); if (!tr) return;
     lastRun = null;
     fx("crunch", [30, 40, 60]);
     var box = document.createElement("div"); box.className = "run-flash card"; box.setAttribute("role", "status");
-    box.append(strip(tr, stage, { failed: true }));
+    box.append(strip(tr, stage, { failed: true, rig: rig }));
     document.body.append(box);
     setTimeout(function () { box.classList.add("out"); setTimeout(function () { box.remove(); }, 400); }, reduced ? 1400 : 2000);
   }
@@ -112,7 +160,7 @@
     if (key !== heldKey) { held = {}; heldKey = key; }
     var tot = E.total(g, p, a), short = tot < a.target, gap = a.target - tot;
     var box = document.createElement("section"); box.className = "tray card"; box.setAttribute("aria-label", "Dice tray");
-    if (a.kind === "trail") box.append(stageStrip(g, a));
+    if (a.kind === "trail") box.append(stageStrip(g, a, p.rig));
     else {
       var oh = document.createElement("div"); oh.className = "run-head";
       oh.innerHTML = "<span class='run-name'></span><span class='diff'></span>";

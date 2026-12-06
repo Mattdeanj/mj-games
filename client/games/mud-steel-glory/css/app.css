@@ -335,6 +335,15 @@ button { font: inherit; color: inherit; }
 .run-stage small { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .run-stage.now { opacity: 1; box-shadow: 0 0 0 3px var(--amber); }
 .run-stage.done { opacity: .95; }
+.run-scene { position: relative; height: 62px; margin-top: 6px; border-radius: 10px; overflow: hidden; border: 1px solid #5b3f29; box-shadow: inset 0 1px 3px rgba(43,33,24,.3); }
+.run-scene .rs-ground { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rs-rig { position: absolute; bottom: 9px; width: 64px; height: 30px; transition: left 1.1s cubic-bezier(.45,.05,.4,1); animation: rs-crawl .9s ease-in-out infinite alternate; }
+.rs-rig svg { width: 100%; height: 100%; display: block; }
+.run-scene.stuck .rs-rig { animation: rs-stuck .12s linear infinite alternate; }
+@keyframes rs-crawl { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-1.5px) rotate(-1.5deg); } }
+@keyframes rs-stuck { from { transform: translateX(-1px) rotate(1deg); } to { transform: translateX(1px) rotate(-1deg); } }
+.run.has-scene .run-rig { display: none; }
+@media (prefers-reduced-motion: reduce) { .rs-rig, .run-scene.stuck .rs-rig { animation: none; transition: none; } }
 .run-rig { position: absolute; top: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--amber); border: 3px solid #fff8ea; box-shadow: 0 0 0 1px #6b3510, 0 2px 4px rgba(60,40,20,.4); transition: left .6s var(--ease); }
 /* roll vs target: a readout row over a scaled bar */
 .meter { display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #2e241b; border: 2px solid #5b3f29; box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
@@ -742,3 +751,17 @@ body.phone .tray .key { min-height: 42px; }
 body.phone .cpu-bar { top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); background: #3b2a1c; border-color: #2c1d10; color: #f6ecd9; font-family: var(--display); }
 .cpu-bar { background: #3b2a1c; border-color: #2c1d10; color: #f6ecd9; }
 body.phone.cpu-turn .dock-tab, body.phone.cpu-turn .dock-end { opacity: .55; }
+/* phones: a shorter trail scene, and one-line stage boxes so the roll keys and quick rig stay on screen */
+body.phone .run-scene { height: 44px; margin-top: 4px; }
+body.phone .rs-rig { bottom: 5px; width: 50px; height: 24px; }
+body.phone .run.has-scene .run-stage { display: flex; justify-content: center; align-items: baseline; gap: 5px; padding: 4px 2px; }
+body.phone .run.has-scene .run-stage small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.deskfill .run-scene { height: 46px; }
+body.deskfill .rs-rig { bottom: 5px; width: 52px; height: 25px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill .run-scene { height: 38px; margin-top: 3px; }
+  body.deskfill .rs-rig { bottom: 4px; width: 44px; height: 21px; }
+  body.deskfill .run.has-scene .run-stage { display: flex; justify-content: center; align-items: baseline; gap: 5px; padding: 3px 2px; }
+  body.deskfill .run.has-scene .run-stage small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.deskfill .tray-help { display: none; } /* the Reroll key says the same when it's off */
+}
