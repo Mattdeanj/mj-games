@@ -148,7 +148,7 @@
     box.append(dice);
     var help = document.createElement("p"); help.className = "tray-help";
     var rl = E.rerollsLeft(g);
-    help.textContent = rl > 0 ? "Tap dice to pick them, then reroll. " + rl + " reroll" + (rl > 1 ? "s" : "") + " left." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L on the dashboard for rerolls." : "No rerolls left.");
+    help.textContent = rl > 0 ? "Tap dice to pick them, then reroll. " + rl + " reroll" + (rl > 1 ? "s" : "") + " left." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls." : "No rerolls left.");
     box.append(help);
     // actions
     var row = document.createElement("div"); row.className = "tray-keys";

@@ -920,11 +920,31 @@
     side.append(el("div", { class: "card log-card" }, [el("h3", { text: "Trail log" }), log]));
     phoneDrawer(side, p);
   }
+  // Phones, mid-run: the rig controls that matter for a roll, as one compact strip in the tray.
+  function quickRig(p) {
+    var four = p.tc !== "2H";
+    function chip(label, on, dis, fn, title) { return el("button", { class: "qr-chip" + (on ? " on" : ""), disabled: dis ? "" : null, "aria-pressed": String(!!on), title: title || label, onclick: fn }, [el("i"), el("span", { text: label })]); }
+    function grp(name, kids) { return el("div", { class: "qr-grp", role: "group", "aria-label": name }, [el("small", { text: name })].concat([el("div", { class: "qr-row" }, kids)])); }
+    return el("div", { class: "quick-rig" }, [
+      grp("Transfer case", ["2H", "4H", "4L"].map(function (t) { return chip(t, p.tc === t, false, function () { if (p.tc !== t) act({ type: "shift", to: t }); }); })),
+      grp("Lockers", [
+        chip("Front", p.front, !four, function () { act({ type: "locker", which: "front" }); }, "Front locker +d20"),
+        chip("Rear", p.rear, !four, function () { act({ type: "locker", which: "rear" }); }, "Rear locker +d20"),
+        chip("Sway", p.sway, !four, function () { act({ type: "sway" }); }, "Sway bar disconnect")
+      ]),
+      grp("Tires", [["H", "High"], ["M", "Med"], ["L", "Low"]].map(function (t) { return chip(t[1], p.tire === t[0], false, function () { if (p.tire !== t[0]) act({ type: "tire", to: t[0] }); }); })),
+      grp("Terrain", D.MODES.map(function (m) { return chip(m.name, p.mode === m.id, false, function () { if (p.mode !== m.id) act({ type: "mode", to: m.id }); }); }))
+    ]);
+  }
   function phoneDrawer(side, p) {
     applyPhone();
     var d = $("#dock");
     if (!isPhone() || $("#screen-game").hidden) { if (d) d.remove(); side.classList.remove("open"); return; }
     if (g.attempt) ui.tab = "rig";
+    else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
+    ui.wasRun = !!g.attempt;
+    var tray = side.querySelector(".tray");
+    if (tray && g.attempt) { var keys = tray.querySelector(".tray-keys"); if (keys && keys.nextSibling) tray.insertBefore(quickRig(p), keys.nextSibling); else tray.append(quickRig(p)); }
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
     side.classList.toggle("open", !!ui.tab);
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");

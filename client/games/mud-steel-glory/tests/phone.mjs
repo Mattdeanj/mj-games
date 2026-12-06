@@ -69,6 +69,15 @@ await page.mouse.click(ri[0], ri[1]);
 const pend = await page.evaluate(() => document.querySelector("#go-bar b") && document.querySelector("#go-bar b").textContent);
 check(/Rhode Island|Connecticut|Massachusetts/.test(pend || ""), "a tap near a small state snaps to a reachable one (" + pend + ")");
 await page.evaluate(() => { const b = document.querySelector("#go-bar"); if (b) b.remove(); });
+// a trail run opens in the drawer over the map: tray first, rig controls reachable
+await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; g.t.used = 0; m.refresh(); m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); });
+await page.waitForTimeout(900);
+check(await page.locator("#side.open .tray").isVisible(), "a trail run opens the tray in the drawer");
+check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), "still no page scroll during a run");
+const trayBox = await page.locator("#side .tray .tray-keys").boundingBox();
+check(trayBox && trayBox.y + trayBox.height <= 852 - 60, "roll keys are on screen without scrolling");
+await page.screenshot({ path: "/tmp/msg-shots/phone2-run.png" });
+await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) { g.attempt = null; m.refresh(); } });
 const t0 = await page.evaluate(() => window.__msg.g.turn);
 await page.click(".dock-end");
 await page.waitForFunction(() => window.__msg.g.turn !== 0 || window.__msg.g.round > 1, null, { timeout: 30000 });
