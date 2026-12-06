@@ -407,7 +407,13 @@ let tutorialCoachReserveBottom = 0; // viewport y the board stays below, or 0
 function fitTutorialCoach() {
   const portrait = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
   const tutorialStep = tutorialCoach.dataset.mode === 'tutorial';
-  if (!portrait || !tutorialStep || tutorialCoach.classList.contains('hidden') || !boardGrid?.isConnected) {
+  const shown = !tutorialCoach.classList.contains('hidden') && Boolean(boardGrid?.isConnected);
+  if (shown && isLandscapeRailGame()) {
+    fitTutorialCoachInRail(tutorialStep);
+    return;
+  }
+  clearTutorialCoachRail();
+  if (!portrait || !tutorialStep || !shown) {
     tutorialCoach.classList.remove('coach-compact', 'coach-open');
     tutorialCoachReserveBottom = 0;
     return;
@@ -433,6 +439,56 @@ function fitTutorialCoach() {
 window.addEventListener('resize', () => {
   if (!tutorialCoach.classList.contains('hidden')) window.requestAnimationFrame(fitTutorialCoach);
 });
+
+/* Phone held sideways: the board fills the left and the controls stack in a rail on
+   the right (08-landscape.css). The card moves into the rail, over the phase banner,
+   so it never sits on the board: full when it fits above the unit guide, else the
+   folded strip; More opens it down to the action keys (scrolling if it must).
+   An open build menu starts below it. Mission briefings show in full there. */
+function isLandscapeRailGame() {
+  return document.body.dataset.screen === 'game' && typeof isPhoneLandscape === 'function' && isPhoneLandscape();
+}
+
+function clearTutorialCoachRail() {
+  if (!tutorialCoach.classList.contains('coach-rail')) return;
+  tutorialCoach.classList.remove('coach-rail');
+  ['top', 'min-height', '--coach-rail-max'].forEach((name) => tutorialCoach.style.removeProperty(name));
+  document.body.classList.remove('coach-in-rail');
+  document.body.style.removeProperty('--coach-rail-bottom');
+}
+
+function getVisibleRect(selector) {
+  const element = document.querySelector(selector);
+  if (!element || element.classList.contains('hidden') || getComputedStyle(element).display === 'none') return null;
+  const rect = element.getBoundingClientRect();
+  return rect.height > 0 ? rect : null;
+}
+
+function fitTutorialCoachInRail(tutorialStep) {
+  tutorialCoachReserveBottom = 0;
+  tutorialCoach.classList.add('coach-rail');
+  const gap = 6;
+  const bank = getVisibleRect('body[data-screen="game"] .bank-row');
+  const banner = getVisibleRect('#pm-phase-banner');
+  const actions = getVisibleRect('body[data-screen="game"] .actions-grid');
+  const guide = getVisibleRect('body[data-screen="game"] .unit-reference-panel');
+  const buildOpen = Boolean(getVisibleRect('body[data-screen="game"] .floating-build-panel'));
+  // The phase banner's slot (the card stands in for it), else just under the player cards.
+  const top = Math.round(banner ? banner.top : (bank ? bank.bottom + gap : gap));
+  const actionsTop = actions ? actions.top : window.innerHeight;
+  const foldedRoom = Math.max(0, (guide ? Math.min(guide.top, actionsTop) : actionsTop) - gap - top);
+  tutorialCoach.style.top = `${top}px`;
+  tutorialCoach.style.setProperty('--coach-rail-max', `${Math.max(120, Math.floor(actionsTop - gap - top))}px`);
+  if (banner) tutorialCoach.style.minHeight = `${Math.round(banner.height)}px`;
+  else tutorialCoach.style.removeProperty('min-height');
+  tutorialCoach.classList.remove('coach-compact', 'coach-open');
+  if (tutorialStep && (buildOpen || tutorialCoach.offsetHeight > foldedRoom)) {
+    tutorialCoach.classList.add('coach-compact');
+    if (tutorialCoachExpanded) tutorialCoach.classList.add('coach-open');
+  }
+  document.body.classList.add('coach-in-rail');
+  document.body.style.setProperty('--coach-rail-bottom', `${Math.ceil(top + tutorialCoach.offsetHeight + gap)}px`);
+}
 
 /* Mission briefings already dismissed, remembered across visits so a game you return to doesn't brief again. */
 const BRIEFED_MISSIONS_KEY = 'nw-briefed-missions';
@@ -463,6 +519,7 @@ new MutationObserver(() => {
   if (document.body.dataset.screen !== 'game') {
     tutorialCoach.classList.add('hidden');
     tutorialCoachReserveBottom = 0;
+    clearTutorialCoachRail();
     document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
   }
 }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });

@@ -35,7 +35,7 @@ function renderUnitSheet(state) {
   const subject = getUnitSheetSubject(state);
   unitSheetElement?.classList.toggle('sheet-has-subject', Boolean(subject));
   if (!subject) {
-    unitSheetSummary.innerHTML = `<div class="sheet-empty"><strong>Unit guide</strong><span>Tap a unit for details · swipe up for every unit's stats</span></div>`;
+    unitSheetSummary.innerHTML = `<div class="sheet-empty"><strong>Unit guide</strong><span class="sheet-empty-long">Tap a unit for details · swipe up for every unit's stats</span><span class="sheet-empty-short">Tap a unit · swipe up for all units</span></div>`;
     return;
   }
   if (subject.kind === 'convoy') {

@@ -10,10 +10,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
 - [2] First-run follow-ups (the welcome card and guided game exist; phone portrait pass done
-  2026-12-05): on landscape phones and desktop the coach card still sits over the board's top
-  rows (`07a-scenarios.js` `fitTutorialCoach` only folds it in portrait); a brand-new player
-  starts on the login screen, so the welcome card only appears after Play Locally or sign-in;
-  the build step shows with the shipyard menu covering the board (see the build menu item).
+  2026-12-05, landscape phones 2026-12-06): on desktop the coach card still sits over the
+  board's top rows (`07a-scenarios.js` `fitTutorialCoach`); a brand-new player starts on the
+  login screen, so the welcome card only appears after Play Locally or sign-in; the build step
+  shows with the shipyard menu covering the board in portrait (see the build menu item).
 - [2] Loading and connection states (part 3): whether the board should dim or block input
   while the socket is down in an online game. Parts 1 (drop / retry / reconnect messages) and
   2 (lobby join card) are done.
@@ -31,7 +31,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
   the board's unit tiles); the other screens behind an open dialog could be `inert` so
   VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
-- [2] Landscape phone layout: audit for overlaps and cramped controls like the portrait pass.
+- [2] Landscape phone layout (part 2; part 1 done 2026-12-06: coach card, turn callout,
+  welcome card, unit guide tip): the board is sized up to 1.2x the screen height on purpose
+  (`18-hud.js` `computeBoardMetrics`), so its bottom rows sit below the fold at 852x393 and
+  need a scroll; consider fitting it to the height (smaller tiles) or a clear scroll hint.
+  The shipyard menu in the rail is short (about 140 px at 852x393): its unit keys scroll.
+- [3] Turn callout over the guided game's coach card: "Now acting · Black fleet" lands on the
+  coach card for 1.5 s at the start of the tutorial (portrait and landscape), since both use the
+  phase banner's slot (`22j-turn-callout.js`); skip or shift it while the coach shows.
 - [2] iPad / tablet layout: use the extra space (side panel for the guide/log).
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
@@ -52,6 +59,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: Landscape phones, part 1: the guided game's coach card moved off the board into
+  the right-hand control rail, over the phase banner (it covered the board's top rows and
+  overlapped the player cards); it folds to the one-line strip with More when the full card
+  doesn't fit above the unit guide, opens down to the action keys, and an open shipyard menu
+  starts below it. Mission briefings show there too. The "Now acting" callout sits over the
+  rail's phase banner instead of mid-board. The welcome card clipped its last key ("I know the
+  ropes" was unreachable at 852x393); it is now a two-column card (art beside the text, all
+  three keys visible). The unit guide's tip no longer wraps into a clipped second line.
 - 2026-12-06: End-of-game report keys: Play again / View board / Lobby are 44 px touch keys
   (were 23 px), Play again is the amber primary (full row on phones, View board and Lobby side
   by side under it), and the key row stays pinned to the bottom of the card while the report

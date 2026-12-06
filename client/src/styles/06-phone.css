@@ -464,6 +464,10 @@
   color: #93a7bb;
 }
 
+.unit-sheet-summary .sheet-empty .sheet-empty-short {
+  display: none;
+}
+
 .unit-sheet-summary .sheet-row {
   display: flex;
   align-items: center;

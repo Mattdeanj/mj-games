@@ -174,7 +174,20 @@
     flex: 1.3 1 26%;
   }
 
+  /* The long tip wrapped to a second line the rail clipped; a short one fits on one line. */
   body[data-screen="game"] .unit-sheet-summary .sheet-empty span {
-    font-size: 10px;
+    max-width: 100%;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body[data-screen="game"] .unit-sheet-summary .sheet-empty .sheet-empty-long {
+    display: none;
+  }
+
+  body[data-screen="game"] .unit-sheet-summary .sheet-empty .sheet-empty-short {
+    display: block;
   }
 }

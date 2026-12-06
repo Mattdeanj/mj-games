@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 UTC: landscape phones: coach card and turn callout in the rail, welcome card
+- Problem (backlog: landscape phone layout, and the first-run item's landscape part; seen at
+  852x393 and 667x375, isMobile, touch, `?premium=1`): (1) the guided game's coach card (440 px
+  wide, fixed at the top) sat over the board's top rows and over the player cards in the rail;
+  (2) the "Now acting" callout landed mid-board; (3) the welcome card was taller than the screen
+  with `overflow: hidden`, so "I know the ropes" was cut off and unreachable; (4) the unit
+  guide's tip wrapped to a second line the rail clipped ("stats").
+- Change: `07a-scenarios.js`: `fitTutorialCoachInRail` puts the card in the rail at the phase
+  banner's slot (`coach-rail`), full when it fits above the unit guide, else the folded strip
+  (always folded while the shipyard menu is open); More opens it down to the action keys; sets
+  `body.coach-in-rail` / `--coach-rail-bottom` so the build menu starts below it; cleared on
+  rotation back to portrait and on leaving the game. `22b-premium-turn.js`: the coach arrow only
+  dodges the card when it is above the target, and never points from below a key at the screen
+  bottom; welcome art uses `slice`. `22j-turn-callout.js`: the over-banner placement also applies
+  to landscape phones. `18a-unit-sheet.js` + `06-phone.css` / `08-landscape.css`: a short tip
+  ("Tap a unit · swipe up for all units", 11 px, one line) in landscape. `11-mechanical.css`:
+  rail coach styles, two-column landscape welcome card. Portrait and desktop unchanged.
+- Verified (client-only mode: no node_modules; `npm ci` timed out without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke twice ("All UI checks passed."). Scripted at 852x393 and 667x375
+  (isMobile, touch): tutorial step 1 (folded strip in the rail, board untouched), More/Less,
+  the build step (shipyard menu below the card, arrow on End Turn), a campaign briefing (full
+  card in the rail, Begin clears it), rotation portrait -> landscape -> portrait (classes and
+  inline styles cleared), ending the tutorial; portrait 393x852 / 393x660 coach unchanged.
+  Before/after screenshots checked; no page errors (only the expected socket.io 404 in tests).
+
 ## 2026-12-06 UTC: end-of-game keys and the game log's empty states
 - Problem (three backlog items; seen at 393x852, 393x660 and 320x568, isMobile, `?premium=1`):
   (1) the end-of-game report's Play again / View board / Lobby keys were 23 px tall, wrapped to

@@ -517,8 +517,11 @@ function placeCoachArrow() {
     return;
   }
   // Point up from below when there's no room above the target (screen top, or the coach card).
-  const coachBottom = tutorialCoach.getBoundingClientRect().bottom;
-  const below = rect.top < Math.max(70, coachBottom + 30);
+  // The card only counts when it is above the target (sideways it sits in the rail, off the board),
+  // and never point from below a key at the bottom of the screen.
+  const coach = tutorialCoach.getBoundingClientRect();
+  const coachOver = coach.left < rect.right && coach.right > rect.left;
+  const below = rect.top < Math.max(70, coachOver ? coach.bottom + 30 : 0) && rect.bottom + 30 <= window.innerHeight;
   coachArrow.classList.toggle('below', below);
   coachArrow.style.left = `${rect.left + rect.width / 2}px`;
   coachArrow.style.top = `${below ? rect.bottom + 4 : rect.top - 4}px`;
@@ -543,7 +546,7 @@ welcomeCard.setAttribute('aria-hidden', 'true');
 welcomeCard.innerHTML = `
   <div class="modal-card pm-welcome-card" role="dialog" aria-modal="true" aria-labelledby="pm-welcome-title">
     <div class="pm-welcome-art" aria-hidden="true">
-      <svg viewBox="0 0 320 120"><defs><linearGradient id="pmw-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f9e"/><stop offset="1" stop-color="#0f3554"/></linearGradient></defs>
+      <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="pmw-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f9e"/><stop offset="1" stop-color="#0f3554"/></linearGradient></defs>
         <rect width="320" height="120" fill="url(#pmw-sea)"/>
         <path d="M0 88 Q40 80 80 88 T160 88 T240 88 T320 88 V120 H0Z" fill="#0b2a44" opacity="0.7"/>
         <path d="M70 78 L200 78 L188 92 L84 92 Z" fill="#23262d"/><rect x="118" y="62" width="34" height="16" fill="#2f343d"/><rect x="130" y="50" width="6" height="12" fill="#2f343d"/>

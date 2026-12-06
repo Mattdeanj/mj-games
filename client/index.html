@@ -5670,6 +5670,10 @@
         color: #93a7bb;
       }
 
+      .unit-sheet-summary .sheet-empty .sheet-empty-short {
+        display: none;
+      }
+
       .unit-sheet-summary .sheet-row {
         display: flex;
         align-items: center;
@@ -9399,8 +9403,21 @@
           flex: 1.3 1 26%;
         }
 
+        /* The long tip wrapped to a second line the rail clipped; a short one fits on one line. */
         body[data-screen="game"] .unit-sheet-summary .sheet-empty span {
-          font-size: 10px;
+          max-width: 100%;
+          font-size: 11px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        body[data-screen="game"] .unit-sheet-summary .sheet-empty .sheet-empty-long {
+          display: none;
+        }
+
+        body[data-screen="game"] .unit-sheet-summary .sheet-empty .sheet-empty-short {
+          display: block;
         }
       }
       /* ================================================================
@@ -11766,6 +11783,27 @@
         color: #1b1307;
       }
       html body .pm-welcome-card p { color: rgba(221, 231, 223, 0.82); }
+      /* Phone held sideways: the card was taller than the screen and clipped its last key
+         ("I know the ropes" could not be reached). The art becomes a side panel instead. */
+      @media (orientation: landscape) and (max-height: 500px) {
+        html body .pm-welcome-card {
+          display: grid;
+          grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+          grid-template-rows: auto auto 1fr;
+          align-items: start;
+          width: min(640px, calc(100vw - 24px));
+          max-width: none;
+          max-height: calc(100vh - 20px);
+          padding: 0;
+          overflow-y: auto;
+          text-align: left;
+        }
+        html body .pm-welcome-art { grid-column: 1; grid-row: 1 / span 3; align-self: stretch; min-height: 100%; }
+        html body .pm-welcome-art svg { width: 100%; height: 100%; max-height: none; }
+        html body .pm-welcome-card h2 { grid-column: 2; margin: 16px 18px 4px; font-size: 20px; line-height: 1.15; }
+        html body .pm-welcome-card p { grid-column: 2; margin: 0 18px 10px; font-size: 13px; line-height: 1.4; }
+        html body .pm-welcome-actions { grid-column: 2; padding: 0 18px 16px; gap: 6px; }
+      }
 
       /* Coach card: real keys, and a folded strip on phones when the card would sit on the board. */
       html body .tutorial-coach .coach-head { display: flex; align-items: center; gap: 10px; }
@@ -11824,6 +11862,34 @@
       html body .tutorial-coach.coach-compact.hidden { display: none; }
       /* Opaque, so the player cards under it don't show through the text. */
       html body .tutorial-coach { background: linear-gradient(180deg, #2b2210 0%, #18130a 100%); }
+
+      /* Phone held sideways: the card lives in the control rail over the phase banner
+         (top and min-height are set from the banner in 07a-scenarios.js), never on the board. */
+      html body .tutorial-coach.coach-rail {
+        left: auto;
+        right: var(--rail-right, 6px);
+        width: var(--rail-w, 260px);
+        max-width: none;
+        max-height: var(--coach-rail-max, 60vh);
+        margin: 0;
+        padding: 8px 10px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 12px;
+      }
+      html body .tutorial-coach.coach-rail:not(.coach-compact) { display: flex; flex-direction: column; justify-content: center; }
+      html body .tutorial-coach.coach-rail strong { font-size: 14.5px; }
+      html body .tutorial-coach.coach-rail p { margin: 3px 0 6px; font-size: 12.5px; line-height: 1.35; }
+      html body .tutorial-coach.coach-rail .coach-actions button,
+      html body .tutorial-coach.coach-rail .coach-toggle { min-height: 40px; padding: 0 12px; }
+      html body .tutorial-coach.coach-rail.coach-compact { padding: 6px 6px 6px 10px; }
+      html body .tutorial-coach.coach-rail.coach-compact .coach-toggle { min-width: 56px; }
+      html body .tutorial-coach.coach-rail.coach-compact:not(.coach-open) .coach-hint { font-size: 12px; }
+      html body .tutorial-coach.coach-rail.coach-open { padding: 8px 10px 10px; }
+      /* An open build menu starts below the card instead of under it. */
+      @media (orientation: landscape) and (max-height: 500px) {
+        html body[data-screen="game"].coach-in-rail .floating-build-panel { top: var(--coach-rail-bottom, 6px); }
+      }
 
       /* ---------- Commander profile: medals, cosmetics, empty states ---------- */
       /* The page itself is dark, so iOS rubber-band overscroll never flashes white. */
@@ -18739,7 +18805,13 @@
       function fitTutorialCoach() {
         const portrait = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
         const tutorialStep = tutorialCoach.dataset.mode === 'tutorial';
-        if (!portrait || !tutorialStep || tutorialCoach.classList.contains('hidden') || !boardGrid?.isConnected) {
+        const shown = !tutorialCoach.classList.contains('hidden') && Boolean(boardGrid?.isConnected);
+        if (shown && isLandscapeRailGame()) {
+          fitTutorialCoachInRail(tutorialStep);
+          return;
+        }
+        clearTutorialCoachRail();
+        if (!portrait || !tutorialStep || !shown) {
           tutorialCoach.classList.remove('coach-compact', 'coach-open');
           tutorialCoachReserveBottom = 0;
           return;
@@ -18765,6 +18837,56 @@
       window.addEventListener('resize', () => {
         if (!tutorialCoach.classList.contains('hidden')) window.requestAnimationFrame(fitTutorialCoach);
       });
+
+      /* Phone held sideways: the board fills the left and the controls stack in a rail on
+         the right (08-landscape.css). The card moves into the rail, over the phase banner,
+         so it never sits on the board: full when it fits above the unit guide, else the
+         folded strip; More opens it down to the action keys (scrolling if it must).
+         An open build menu starts below it. Mission briefings show in full there. */
+      function isLandscapeRailGame() {
+        return document.body.dataset.screen === 'game' && typeof isPhoneLandscape === 'function' && isPhoneLandscape();
+      }
+
+      function clearTutorialCoachRail() {
+        if (!tutorialCoach.classList.contains('coach-rail')) return;
+        tutorialCoach.classList.remove('coach-rail');
+        ['top', 'min-height', '--coach-rail-max'].forEach((name) => tutorialCoach.style.removeProperty(name));
+        document.body.classList.remove('coach-in-rail');
+        document.body.style.removeProperty('--coach-rail-bottom');
+      }
+
+      function getVisibleRect(selector) {
+        const element = document.querySelector(selector);
+        if (!element || element.classList.contains('hidden') || getComputedStyle(element).display === 'none') return null;
+        const rect = element.getBoundingClientRect();
+        return rect.height > 0 ? rect : null;
+      }
+
+      function fitTutorialCoachInRail(tutorialStep) {
+        tutorialCoachReserveBottom = 0;
+        tutorialCoach.classList.add('coach-rail');
+        const gap = 6;
+        const bank = getVisibleRect('body[data-screen="game"] .bank-row');
+        const banner = getVisibleRect('#pm-phase-banner');
+        const actions = getVisibleRect('body[data-screen="game"] .actions-grid');
+        const guide = getVisibleRect('body[data-screen="game"] .unit-reference-panel');
+        const buildOpen = Boolean(getVisibleRect('body[data-screen="game"] .floating-build-panel'));
+        // The phase banner's slot (the card stands in for it), else just under the player cards.
+        const top = Math.round(banner ? banner.top : (bank ? bank.bottom + gap : gap));
+        const actionsTop = actions ? actions.top : window.innerHeight;
+        const foldedRoom = Math.max(0, (guide ? Math.min(guide.top, actionsTop) : actionsTop) - gap - top);
+        tutorialCoach.style.top = `${top}px`;
+        tutorialCoach.style.setProperty('--coach-rail-max', `${Math.max(120, Math.floor(actionsTop - gap - top))}px`);
+        if (banner) tutorialCoach.style.minHeight = `${Math.round(banner.height)}px`;
+        else tutorialCoach.style.removeProperty('min-height');
+        tutorialCoach.classList.remove('coach-compact', 'coach-open');
+        if (tutorialStep && (buildOpen || tutorialCoach.offsetHeight > foldedRoom)) {
+          tutorialCoach.classList.add('coach-compact');
+          if (tutorialCoachExpanded) tutorialCoach.classList.add('coach-open');
+        }
+        document.body.classList.add('coach-in-rail');
+        document.body.style.setProperty('--coach-rail-bottom', `${Math.ceil(top + tutorialCoach.offsetHeight + gap)}px`);
+      }
 
       /* Mission briefings already dismissed, remembered across visits so a game you return to doesn't brief again. */
       const BRIEFED_MISSIONS_KEY = 'nw-briefed-missions';
@@ -18795,6 +18917,7 @@
         if (document.body.dataset.screen !== 'game') {
           tutorialCoach.classList.add('hidden');
           tutorialCoachReserveBottom = 0;
+          clearTutorialCoachRail();
           document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
         }
       }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
@@ -36830,7 +36953,7 @@
         const subject = getUnitSheetSubject(state);
         unitSheetElement?.classList.toggle('sheet-has-subject', Boolean(subject));
         if (!subject) {
-          unitSheetSummary.innerHTML = `<div class="sheet-empty"><strong>Unit guide</strong><span>Tap a unit for details · swipe up for every unit's stats</span></div>`;
+          unitSheetSummary.innerHTML = `<div class="sheet-empty"><strong>Unit guide</strong><span class="sheet-empty-long">Tap a unit for details · swipe up for every unit's stats</span><span class="sheet-empty-short">Tap a unit · swipe up for all units</span></div>`;
           return;
         }
         if (subject.kind === 'convoy') {
@@ -41609,8 +41732,11 @@
           return;
         }
         // Point up from below when there's no room above the target (screen top, or the coach card).
-        const coachBottom = tutorialCoach.getBoundingClientRect().bottom;
-        const below = rect.top < Math.max(70, coachBottom + 30);
+        // The card only counts when it is above the target (sideways it sits in the rail, off the board),
+        // and never point from below a key at the bottom of the screen.
+        const coach = tutorialCoach.getBoundingClientRect();
+        const coachOver = coach.left < rect.right && coach.right > rect.left;
+        const below = rect.top < Math.max(70, coachOver ? coach.bottom + 30 : 0) && rect.bottom + 30 <= window.innerHeight;
         coachArrow.classList.toggle('below', below);
         coachArrow.style.left = `${rect.left + rect.width / 2}px`;
         coachArrow.style.top = `${below ? rect.bottom + 4 : rect.top - 4}px`;
@@ -41635,7 +41761,7 @@
       welcomeCard.innerHTML = `
         <div class="modal-card pm-welcome-card" role="dialog" aria-modal="true" aria-labelledby="pm-welcome-title">
           <div class="pm-welcome-art" aria-hidden="true">
-            <svg viewBox="0 0 320 120"><defs><linearGradient id="pmw-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f9e"/><stop offset="1" stop-color="#0f3554"/></linearGradient></defs>
+            <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="pmw-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f9e"/><stop offset="1" stop-color="#0f3554"/></linearGradient></defs>
               <rect width="320" height="120" fill="url(#pmw-sea)"/>
               <path d="M0 88 Q40 80 80 88 T160 88 T240 88 T320 88 V120 H0Z" fill="#0b2a44" opacity="0.7"/>
               <path d="M70 78 L200 78 L188 92 L84 92 Z" fill="#23262d"/><rect x="118" y="62" width="34" height="16" fill="#2f343d"/><rect x="130" y="50" width="6" height="12" fill="#2f343d"/>
@@ -44417,7 +44543,8 @@
        * - never once the game has a winner (the win banner and end report speak then);
        * - never over an open dialog (it sits above them, z-index 9000), and an open
        *   dialog sends a showing callout away;
-       * - on phone portrait it sits exactly over the phase banner, never on the board. */
+       * - on phones (portrait, or held sideways where the banner is in the right-hand
+       *   rail) it sits exactly over the phase banner, never on the board. */
       const turnCallout = document.createElement('div');
       turnCallout.id = 'nw-turn-callout';
       turnCallout.setAttribute('role', 'status');
@@ -44430,7 +44557,7 @@
 
       const turnCalloutTitle = turnCallout.querySelector('.nw-turn-title');
       const turnCalloutSub = turnCallout.querySelector('.nw-turn-sub');
-      const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait)');
+      const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)');
       let turnCalloutHideTimer = null;
       let turnCalloutCard = null;
 
@@ -44464,7 +44591,7 @@
         return { top, left, width: element.offsetWidth, height: element.offsetHeight };
       }
 
-      // Phone portrait: sit exactly over the phase banner, so the callout briefly
+      // Phones: sit exactly over the phase banner, so the callout briefly
       // stands in for it and never lands on the board or the turn card.
       function placeTurnCallout() {
         const banner = document.getElementById('pm-phase-banner');

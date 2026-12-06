@@ -4,7 +4,8 @@
  * - never once the game has a winner (the win banner and end report speak then);
  * - never over an open dialog (it sits above them, z-index 9000), and an open
  *   dialog sends a showing callout away;
- * - on phone portrait it sits exactly over the phase banner, never on the board. */
+ * - on phones (portrait, or held sideways where the banner is in the right-hand
+ *   rail) it sits exactly over the phase banner, never on the board. */
 const turnCallout = document.createElement('div');
 turnCallout.id = 'nw-turn-callout';
 turnCallout.setAttribute('role', 'status');
@@ -17,7 +18,7 @@ document.body.appendChild(turnCallout);
 
 const turnCalloutTitle = turnCallout.querySelector('.nw-turn-title');
 const turnCalloutSub = turnCallout.querySelector('.nw-turn-sub');
-const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait)');
+const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)');
 let turnCalloutHideTimer = null;
 let turnCalloutCard = null;
 
@@ -51,7 +52,7 @@ function getTurnCalloutLayoutBox(element) {
   return { top, left, width: element.offsetWidth, height: element.offsetHeight };
 }
 
-// Phone portrait: sit exactly over the phase banner, so the callout briefly
+// Phones: sit exactly over the phase banner, so the callout briefly
 // stands in for it and never lands on the board or the turn card.
 function placeTurnCallout() {
   const banner = document.getElementById('pm-phase-banner');
