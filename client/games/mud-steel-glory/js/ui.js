@@ -115,16 +115,18 @@
 
   // ---------- home ----------
   function initHome() {
-    var box = $("#home-rigs"), picks = D.rigs.slice(), i = 0;
-    var imgs = [0, 1].map(function () { var im = el("img", { alt: "" }); box.append(im); return im; });
-    function next() {
-      var a = imgs[i % 2], b = imgs[(i + 1) % 2];
-      a.src = picks[i % picks.length].art; a.style.opacity = 1; a.style.transform = "scale(1.04)";
-      b.style.opacity = 0; b.style.transform = "scale(1)";
-      i++;
-    }
-    next();
-    if (!reduced) setInterval(next, 4200);
+    // Hero: a drawn rig drives across a topo horizon; the rig changes every few seconds.
+    var box = $("#home-rigs"), picks = D.rigs.map(function (r) { return r.id; }), i = Math.floor(Math.random() * picks.length);
+    box.className = "home-rigs hero-scene";
+    box.innerHTML = "<div class='hs-far'></div><div class='hs-near'></div><div class='hs-ground'></div><div class='hs-rig'><div class='hs-body'></div><i class='hs-dust'></i><i class='hs-dust d2'></i><i class='hs-dust d3'></i></div>";
+    var rigEl = box.querySelector(".hs-rig"), bodyEl = box.querySelector(".hs-body");
+    function show(id) { bodyEl.innerHTML = window.MSGRigs ? window.MSGRigs.svg(id, { bare: true }) : ""; rigEl.setAttribute("aria-label", rig(id).name); }
+    show(picks[i]);
+    if (!reduced) setInterval(function () {
+      if (document.hidden || $("#screen-home").hidden) return;
+      rigEl.classList.add("out");
+      setTimeout(function () { i = (i + 1) % picks.length; show(picks[i]); rigEl.classList.remove("out"); rigEl.classList.add("in"); void rigEl.offsetWidth; rigEl.classList.remove("in"); }, 900);
+    }, 5200);
     $("#btn-new").addEventListener("click", function () { openSetup(); });
     $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
