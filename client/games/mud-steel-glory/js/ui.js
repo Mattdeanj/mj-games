@@ -689,7 +689,7 @@
         var o = g.obstacles[k], peek = me && me.peeked[k];
         var shown = o.revealed ? o : peek || null;
         var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "");
-        var tile = sv("g", { class: cls, transform: "translate(" + s.x + "," + (s.y - 2) + ") rotate(-6)", "pointer-events": "none" });
+        var tile = sv("g", { class: cls, transform: "translate(" + s.x + "," + (s.y - 2) + ") rotate(-6) scale(" + Math.max(0.75, ui.tokScale || 1) + ")", "pointer-events": "none", "data-x": s.x, "data-y": s.y - 2 });
         tile.append(sv("rect", { x: -13, y: -9, width: 26, height: 18, rx: 3, fill: shown ? terrainFill(shown.terrain) : "#6b5a44" }));
         var t2 = sv("text", {}); t2.textContent = shown ? shown.target : "?"; tile.append(t2);
         marks.append(tile);
@@ -705,12 +705,13 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var dx = (i - (list.length - 1) / 2) * 50, x = s.x + dx + 4, y = s.y - 28;
+        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, x = s.x + off * 50 * ts + 4, y = s.y - 14 - 22 * ts;
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
           // the driver's own rig, drawn small on a plate in their colour; it flips to face the way it drove
           t = sv("g", { class: "token" });
+          var body = sv("g", { class: "tok-body" }); t.append(body); t = body;
           t.append(sv("path", { class: "tok-pin", d: "M-5 13 L0 21 L5 13 Z", fill: p.color }));
           t.append(sv("rect", { class: "tok-plate", x: -27, y: -17, width: 54, height: 31, rx: 8, fill: "#fff8ea", stroke: p.color }));
           var art = sv("g", { class: "tok-art" });
@@ -718,13 +719,15 @@
           if (window.MSGRigs) mini.innerHTML = window.MSGRigs.svg(p.rig, { bare: true }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
           art.append(mini);
           t.append(art);
+          t = t.parentNode;
           toks.append(t); map.tokNodes[p.id] = t;
           t.style.transform = "translate(" + x + "px," + y + "px)";
         }
         var prev = t.dataset.at;
         if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
         if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-art"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
-        t.dataset.at = p.at;
+        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.off = off;
+        var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
         t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
         t.style.transform = "translate(" + x + "px," + y + "px)";
       });
@@ -1260,6 +1263,17 @@
       svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
       var z = !!view && view.w < M.w - 1;
       wrap.classList.toggle("zoomed", z); fit.hidden = !z;
+      // tokens keep a steady size on screen: zoomed in, they shrink on the map so they don't hide the state
+      var ts = Math.max(0.6, Math.min(1, (v.w / M.w) * 1.7));
+      if (Math.abs(ts - (ui.tokScale || 1)) > 0.01) {
+        ui.tokScale = ts;
+        $$(".tile[data-x]", svg).forEach(function (t) { t.setAttribute("transform", "translate(" + t.dataset.x + "," + t.dataset.y + ") rotate(-6) scale(" + Math.max(0.75, ts) + ")"); });
+        $$(".token", svg).forEach(function (t) {
+          if (t.dataset.sx == null) return;
+          var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
+          t.style.transform = "translate(" + (+t.dataset.sx + t.dataset.off * 50 * ts + 4) + "px," + (t.dataset.sy - 14 - 22 * ts) + "px)";
+        });
+      }
     }
     function clamp(v) {
       var w = Math.max(M.w / 5, Math.min(M.w, v.w)), h = w * ratio();
