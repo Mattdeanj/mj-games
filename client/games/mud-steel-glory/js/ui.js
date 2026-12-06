@@ -230,7 +230,7 @@
   var CLASSIC = /[?&]classic=1/.test(location.search);
   function isPhone() { return !CLASSIC && window.matchMedia("(max-width: 699px) and (orientation: portrait)").matches; }
   function applyPhone() { document.body.classList.toggle("phone", isPhone() && !!g && g.phase === "play" && !$("#screen-game").hidden); }
-  function setTab(t) { ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
+  function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
   function tabFor(n) {
     if (n.classList.contains("tray") || n.classList.contains("dash-card") || n.classList.contains("turn-card")) return "rig";
     if (n.classList.contains("here-card") || n.classList.contains("recap")) return "here";
@@ -580,6 +580,14 @@
   function buildMap() {
     var svg = $("#map");
     svg.textContent = "";
+    if (!svg.dataset.snap) { // taps on the sea or a border still find the nearest reachable state
+      svg.dataset.snap = "1";
+      svg.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest(".st")) return;
+        if (!g || g.phase !== "play") return;
+        var k = snapTap(null, e); if (k) tapState(k);
+      });
+    }
     svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h);
     if (ui.resetZoom) ui.resetZoom();
     var fills = sv("g", {});
@@ -596,7 +604,7 @@
       fills.append(f);
       var grp = sv("g", { class: "st", "data-st": k, tabindex: "0", role: "button", "aria-label": D.states[k].name });
       grp.append(sv("path", { class: "fill", d: s.d, fill: "transparent" }));
-      grp.addEventListener("click", function () { tapState(k); });
+      grp.addEventListener("click", function (e) { tapState(snapTap(k, e)); });
       grp.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapState(k); } });
       hits.append(grp);
       map.states[k] = { fill: f, grp: grp };
@@ -736,7 +744,47 @@
   }
   function terrainFill(t) { return { S: "#ecd391", W: "#a9cbe0", N: "#eef4f7", M: "#9a7051", R: "#b9b2aa", P: "#e9e1d0" }[t]; }
 
-  function tapState(k) {
+  // Phones: a tap near a reachable state counts as that state (small Northeast states).
+  function snapTap(k, e) {
+    if (!document.body.classList.contains("phone") || g.phase !== "play" || !e || e.clientX == null) return k;
+    var me = E.current(g); if (!me || g.attempt || E.canMove(g, me)) return k;
+    var opts = E.moveOptions(g, me.id); if (k && (opts.indexOf(k) >= 0 || k === me.at)) return k;
+    var svg = $("#map"), ctm = svg.getScreenCTM(); if (!ctm) return k;
+    var best = k, bd = 30;
+    opts.forEach(function (o) {
+      var st = M.states[o], pt = svg.createSVGPoint(); pt.x = st.x; pt.y = st.y; var sp = pt.matrixTransform(ctm);
+      var d = Math.hypot(sp.x - e.clientX, sp.y - e.clientY); if (d < bd) { bd = d; best = o; }
+    });
+    return best;
+  }
+  // Phones: first tap previews the drive (route + a Go bar above the dock), second tap or Go drives.
+  function quickDrive(k) {
+    var me = E.current(g);
+    if (k === me.at) { clearPending(); ui.tab = "here"; renderSide(); return true; }
+    if (g.attempt || ui.online && !myTurn()) return false;
+    var direct = E.moveOptions(g, me.id).indexOf(k) >= 0 && !E.canMove(g, me);
+    var path = direct ? [me.at, k] : (!E.canMove(g, me) ? routeTo(me.at, k) : null);
+    if (!path) return false;
+    var moves = path.length - 1, free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0, can = Math.min(moves, E.left(g) + free);
+    if (can <= 0) return false;
+    if (ui.pending && ui.pending.to === k) { var go = ui.pending; clearPending(); if (moves === 1) act({ type: "move", to: k }); else driveRoute(go.path.slice(0, go.can + 1)); return true; }
+    ui.pending = { to: k, path: path, can: can }; ui.route = path; ui.sel = k; ui.tab = null; renderMap(); renderSide();
+    var obs = path.slice(1, can + 1).filter(function (x) { return D.states[x].kind === "obstacle"; });
+    var bar = $("#go-bar") || el("div", { id: "go-bar", class: "go-bar", role: "status" });
+    bar.textContent = "";
+    bar.append(
+      el("div", { class: "go-txt" }, [el("b", { text: D.states[k].name }), el("span", { text: (can < moves ? "Drive " + can + " of " + moves + " moves" : moves + " move" + (moves > 1 ? "s" : "")) + (obs.length ? (obs[0] === k ? " · obstacle state" : " · stops at the obstacle in " + D.states[obs[0]].name) : D.states[k].kind === "trail" ? " · " + D.states[k].trails.length + " trail" + (D.states[k].trails.length > 1 ? "s" : "") : "") })]),
+      el("button", { class: "key key-small go-info", text: "Info", onclick: function () { var kk = k; clearPending(); tapState(kk, true); } }),
+      el("button", { class: "key key-amber go-go", text: "Go", onclick: function () { quickDrive(k); } })
+    );
+    if (!bar.isConnected) document.body.append(bar);
+    return true;
+  }
+  function clearPending() { ui.pending = null; var b = $("#go-bar"); if (b) b.remove(); if (!ui.driving) ui.route = null; ui.sel = null; }
+
+  function tapState(k, full) {
+    if (!full && !ui.pick && g.phase === "play" && document.body.classList.contains("phone") && quickDrive(k)) return;
+    if (ui.pending) clearPending();
     if (ui.pick) {
       var o = g.obstacles[k], me0 = E.current(g);
       if (!o || o.revealed || me0.peeked[k]) { toast("Pick a hidden obstacle (a ? tile)."); return; }
@@ -1154,6 +1202,7 @@
     // phones: keep the camera on whoever is driving
     var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : "";
     var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone");
+    if (ui.pending && (g.phase !== "play" || cam.split(":").slice(0, 2).join(":") !== (ui.cam || "").split(":").slice(0, 2).join(":"))) clearPending();
     if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (ui.camPhone) ui.follow(); else if (wasPhone && ui.resetZoom) ui.resetZoom(); }
   }
 

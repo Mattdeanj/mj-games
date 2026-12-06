@@ -53,6 +53,22 @@ await page.screenshot({ path: "/tmp/msg-shots/phone2-here.png" });
 await page.click('.dock-tab[data-tab="here"]');
 await page.waitForTimeout(400);
 check(await page.evaluate(() => !document.querySelector("#side").classList.contains("open")), "tapping the open tab closes the drawer");
+// tap to drive: first tap previews (Go bar), Go drives
+await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.mustClear = false; m.refresh(); });
+await page.locator('[data-st="MA"] path.fill').click({ force: true });
+check(await page.locator("#go-bar").isVisible(), "tapping a neighbour shows the Go bar (no sheet)");
+check(await page.isHidden("#sheet"), "no sheet for a plain move");
+await page.screenshot({ path: "/tmp/msg-shots/phone2-go.png" });
+await page.click("#go-bar .go-go");
+await page.waitForTimeout(500);
+check(await page.evaluate(() => window.__msg.E.current(window.__msg.g).at) === "MA", "Go drives there");
+// snapping: a tap just off a reachable small state picks that state
+await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.mustClear = false; m.refresh(); });
+const ri = await page.evaluate(() => { const svg = document.querySelector("#map"), st = window.MSGMap.states.RI, pt = svg.createSVGPoint(); pt.x = st.x + 9; pt.y = st.y + 9; const sp = pt.matrixTransform(svg.getScreenCTM()); return [sp.x, sp.y]; });
+await page.mouse.click(ri[0], ri[1]);
+const pend = await page.evaluate(() => document.querySelector("#go-bar b") && document.querySelector("#go-bar b").textContent);
+check(/Rhode Island|Connecticut|Massachusetts/.test(pend || ""), "a tap near a small state snaps to a reachable one (" + pend + ")");
+await page.evaluate(() => { const b = document.querySelector("#go-bar"); if (b) b.remove(); });
 const t0 = await page.evaluate(() => window.__msg.g.turn);
 await page.click(".dock-end");
 await page.waitForFunction(() => window.__msg.g.turn !== 0 || window.__msg.g.round > 1, null, { timeout: 30000 });

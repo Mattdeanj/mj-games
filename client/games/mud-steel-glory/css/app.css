@@ -672,3 +672,10 @@ body.phone .drawer-grip::before { content: ""; display: block; width: 48px; heig
 body.phone #side .turn-card { display: none; }
 @media (prefers-reduced-motion: reduce) { body.phone #side { transition: none; } }
 body.phone #screen-game.rolling .map-wrap { display: block; }
+.go-bar { position: fixed; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 34; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 14px; background: #3b2a1c; color: #f6ecd9; box-shadow: 0 10px 24px rgba(43,33,24,.45); animation: sheet-in .2s var(--ease); }
+.go-txt { flex: 1; min-width: 0; display: grid; }
+.go-txt b { font: 800 1.1rem var(--display); letter-spacing: .03em; text-transform: uppercase; }
+.go-txt span { font-size: .84rem; color: #e2d3b8; }
+.go-go { min-width: 84px; }
+body:not(.phone) .go-bar { display: none; }
+body:has(#go-bar) .map-hint { visibility: hidden; }
