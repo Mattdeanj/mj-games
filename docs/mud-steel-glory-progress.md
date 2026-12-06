@@ -112,7 +112,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [ ] 55. Online polish: "your turn" push reminders through the MJ Games reminder service, quick reactions (5 emotes) on others' turns, rejoin card on the home screen, clear offline/reconnecting state.
 - [ ] 56. Home-screen app: the game's own manifest, icons, splash and status-bar colour for /mud; install hint on iPhone; offline badge.
 - [ ] 57. Performance on a slow phone (CPU throttle 4x at 393x852): 60 fps map pan and token glide, lazy badge painting, no long tasks over 50 ms on a turn change; record before/after.
-- [ ] 58. Full-game regression test: Playwright plays a complete 2-player game (1 human by script + 1 computer) at 393x852 and 1280x800 to the finish screen with no console errors; added to the verify list.
+- [x] 58. Full-game regression test: Playwright plays a complete 2-player game (1 human by script + 1 computer) at 393x852 and 1280x800 to the finish screen with no console errors; added to the verify list.
 - [ ] 59. End-of-game replay: scrub through the game turn by turn on the mini map (routes grow, claims pop), share a text summary.
 
 ## Defaults used where the rules were silent (owner can change any)
@@ -123,6 +123,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 58: tests/fullgame.mjs plays a full 2-player game (seat 1 scripted through the UI's act(), seat 2 computer with Skip) to the finish podium at 393x852 and 1280x800, failing on console errors or a stall (~15 s each). Add it to the verify list.
 - 2026-12-06: chunk 50: landscape phones get the fill layout (top offset measured, dvh); runs show tray + dashboard side by side (852x393: all tray keys end at y=360).
 - 2026-12-06: chunk 49: phone toasts moved to the top; quick-rig terrain chip labels fit.
 - 2026-12-06: chunk 48: desktop fill layout (body.deskfill): map is ~670px tall at 1280x800 (was 462); the camera uses the box's shape.
