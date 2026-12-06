@@ -801,3 +801,16 @@ body.lefty .dock { flex-direction: row-reverse; }
 .fm-claim.fresh { animation: fm-pop .5s cubic-bezier(.3,1.6,.5,1); transform-box: fill-box; transform-origin: center; }
 @keyframes fm-pop { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fm-claim.fresh { animation: none; } }
+
+/* ---------- guided first game ---------- */
+.coach.guide { z-index: 38; }
+.coach.guide .row { display: flex; gap: 8px; justify-content: flex-end; }
+body.phone .coach.guide { top: calc(56px + env(safe-area-inset-top)); bottom: auto; padding: 10px 12px; }
+body.phone .coach.guide p:not(.coach-k) { font-size: .86rem; margin-bottom: 8px; }
+body.phone #side.open ~ .coach.guide, body.phone.cpu-turn .coach.guide { opacity: .96; }
+body.deskfill .coach.guide { left: 24px; bottom: 24px; transform: none; width: min(380px, 40vw); }
+.coach.guide.inline { position: static; transform: none; width: auto; margin: 6px 0 2px; animation: none; box-shadow: none; padding: 8px 10px; }
+.coach.guide.inline h3 { font-size: .95rem; color: #f6ecd9; text-transform: none; letter-spacing: 0; margin: 0 0 2px; }
+.coach.guide.inline .row .key { min-height: 32px; padding: 0 12px; flex: none; }
+.coach.guide.inline p:not(.coach-k) { font-size: .8rem; margin-bottom: 6px; }
+#btn-guided.fresh { color: var(--amber-deep, #a6501a); font-weight: 800; }

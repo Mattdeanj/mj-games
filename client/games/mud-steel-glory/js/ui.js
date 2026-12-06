@@ -162,6 +162,7 @@
   // ---------- screens ----------
   function show(name) {
     if (name === "home") markPlaying(false);
+    if (name !== "game") { ui.guide = null; var gd = document.getElementById("guide"); if (gd) gd.remove(); }
     $$(".screen").forEach(function (s) { s.hidden = s.dataset.screen !== name; });
     window.scrollTo(0, 0);
     if (name !== "game") { document.body.classList.remove("phone"); var dk = document.getElementById("dock"); if (dk) dk.remove(); }
@@ -185,6 +186,9 @@
     $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
     $("#btn-settings").addEventListener("click", settingsSheet);
+    $("#btn-guided").addEventListener("click", startGuided);
+    var guided = false; try { guided = localStorage.getItem("msg-guided") === "1"; } catch (e) { /* ignore */ }
+    if (!guided) $("#btn-guided").classList.add("fresh");
     // iPhone/iPad Safari, not yet on the home screen: one quiet hint on how to install
     var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     var standalone = navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -215,6 +219,7 @@
   function howTo() {
     function sec(title, body) { return el("section", { class: "howto-sec" }, [el("h3", { text: title }), el("p", { text: body })]); }
     openSheet("How to play", "First to the target score wins", [
+      el("button", { class: "key key-amber", text: "Play the 3-minute guided game", onclick: startGuided }),
       sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
       sec("Starting out", "Everyone starts east of the Mississippi. Starting states are picked in reverse turn order. Starting gear also goes by turn order: whoever moves first starts with none and has to earn it, the second driver gets 2, the third 3 and the fourth 4."),
       sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
@@ -1373,6 +1378,7 @@
     var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : g.phase === "setup" ? "setup" : "";
     var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone") ? "phone" : document.body.classList.contains("deskfill") ? "fill" : "";
     if (ui.pending && (g.phase !== "play" || cam.split(":").slice(0, 2).join(":") !== (ui.cam || "").split(":").slice(0, 2).join(":"))) clearPending();
+    guideCheck();
     // every device: on your turn the camera frames your region (owner, 2026-12-06); Fit or pinch out for the country
     if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play" || g.phase === "setup") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
   }
@@ -1511,6 +1517,55 @@
     ["Your rig", "Drag the shifter through 2H → 4H → 4L. 4WD unlocks the locker switches (+d20 each) but leaves fewer actions. Drag the tire needle to air down, and turn the terrain strip to match the ground."],
     ["Running a trail", "Tap a trail and Run it (1 action). Beat each stage's number in order. Short? Change the rig mid-roll, reroll in 4H/4L, play gear, or bump it for a d8."]
   ];
+
+  // ---------- guided first game (about 3 minutes, fixed deal) ----------
+  // You start in Tennessee on Panther Rock Trail (rock 22, mud 22) against a relaxed computer, and a
+  // coach card walks through: set up the rig, run the trail, roll, gear, drive, end the turn.
+  var GUIDE = [
+    { k: "Your first trail", t: "You're in Tennessee in the Jeep. Panther Rock Trail is right here: a rock stage, then a mud stage, 22 to beat on each. Clear both to claim its 4 points.", next: true },
+    { k: "Shift into 4H", t: "Open your rig (the Rig tab on a phone) and drag the shifter from 2H down to 4H. Four-wheel drive gives you rerolls and unlocks the lockers, but you get fewer actions this turn.", done: function (p) { return p.tc !== "2H"; } },
+    { k: "Lock it and air down", t: "Flip the front and rear lockers (+d20 each) and drag the tire needle toward LOW for extra d4s. Every switch costs an action, so stop when you feel ready.", next: true },
+    { k: "Run the trail", t: "Open Here and tap Run this trail. It costs one action.", done: function () { return !!g.attempt; } },
+    { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like (4H or 4L), set terrain response to Rock, or Bump for a d8. Clear it and you move on to the mud stage.", done: function () { return !g.attempt; } },
+    { k: "Gear cards", t: "You find gear by exploring new states and finishing trails. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
+    { k: "Drive", t: "Tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
+    { k: "End your turn", t: "Tap End turn. The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
+    { k: "You've got it", t: "That's the whole loop: set up, run, roll, drive. Keep playing this game, or head home and start your own.", end: true }
+  ];
+  function startGuided() {
+    closeSheet();
+    g = E.create({ seed: 20261206, targetScore: 20, players: [{ name: "You", rig: "jeep-wrangler-jl" }, { name: "Computer", rig: "ford-bronco", cpu: true, level: "weekend" }] });
+    E.apply(g, { type: "chooseStart", state: "GA" }); // the computer picks first (it moves second)
+    E.apply(g, { type: "chooseStart", state: "TN" });
+    try { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-guided", "1"); } catch (e) { /* ignore */ }
+    ui.guide = { step: 0 };
+    save();
+    enterGame();
+    guideRender();
+  }
+  function guideRender() {
+    var old = $("#guide"); if (old) old.remove();
+    if (!ui.guide || !g || $("#screen-game").hidden) return;
+    var st = GUIDE[ui.guide.step]; if (!st) { ui.guide = null; return; }
+    var box = el("div", { id: "guide", class: "coach guide", role: "status", "aria-live": "polite" }, [
+      el("p", { class: "coach-k", text: "Guided game · " + (ui.guide.step + 1) + " of " + GUIDE.length }),
+      el("h3", { text: st.k }), el("p", { text: st.t }),
+      el("div", { class: "row" }, [
+        st.end ? el("button", { class: "key key-small", text: "Home", onclick: function () { ui.guide = null; guideRender(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })
+               : el("button", { class: "key key-small", text: "End the tour", onclick: function () { ui.guide = null; guideRender(); } }),
+        st.next || st.end ? el("button", { class: "key key-small key-amber", text: st.end ? "Keep playing" : "Next", onclick: function () { if (st.end) ui.guide = null; else ui.guide.step++; guideRender(); } }) : null
+      ])
+    ]);
+    // phones mid-run: the drawer fills the screen, so the coach rides inside the tray instead of over it
+    var tray = document.body.classList.contains("phone") && g.attempt && document.querySelector("#side .tray .run");
+    if (tray) { box.classList.add("inline"); tray.after(box); } else document.body.append(box);
+  }
+  function guideCheck() {
+    if (!ui.guide || !g) return;
+    var st = GUIDE[ui.guide.step], p = g.players[0];
+    if (st && st.done && st.done(p)) ui.guide.step++;
+    guideRender(); // the side column was rebuilt: put the card back where it belongs
+  }
   function coach() {
     var n = 0; try { n = Number(localStorage.getItem("msg-tips") || 0); } catch (e) { /* ignore */ }
     if (n >= TIPS.length || !g || g.phase !== "play" || E.current(g).cpu) return;
