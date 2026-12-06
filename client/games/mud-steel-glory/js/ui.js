@@ -398,6 +398,7 @@
     var svg = $("#map");
     svg.textContent = "";
     svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h);
+    if (ui.resetZoom) ui.resetZoom();
     var fills = sv("g", { filter: "url(#wc-edge)" });
     var wash = sv("rect", { x: 0, y: 0, width: M.w, height: M.h, filter: "url(#wc-wash)", "pointer-events": "none", opacity: "0.9", style: "mix-blend-mode:multiply" });
     var hits = sv("g", {}), labels = sv("g", { "pointer-events": "none" }), marks = sv("g", {}), toks = sv("g", { "pointer-events": "none" });
@@ -885,22 +886,63 @@
     var f = onSheetClose; onSheetClose = null; if (f) f();
   }
 
+  // Pinch-zoom and drag-pan on the map (viewBox based), wheel zoom on desktop, double-tap zoom.
   function initZoom() {
-    var b = $("#map-zoom"), wrap = $("#map-wrap"), sc = $("#map-scroll");
-    b.addEventListener("click", function () {
-      var on = !wrap.classList.contains("zoomed");
-      wrap.classList.toggle("zoomed", on); b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "⤡ Fit" : "⤢ Zoom";
-      if (on) centerOn(g && g.phase === "play" ? E.current(g).at : null);
-    });
-    function centerOn(k) {
-      var s = k && M.states[k]; if (!s) return;
-      requestAnimationFrame(function () {
-        var svg = $("#map"), r = svg.getBoundingClientRect();
-        sc.scrollLeft = s.x / M.w * r.width - sc.clientWidth / 2;
-        sc.scrollTop = s.y / M.h * r.height - sc.clientHeight / 2;
-      });
+    var svg = $("#map"), wrap = $("#map-wrap"), fit = $("#map-zoom");
+    var view = null, pts = {}, start = null, moved = false, lastTap = 0;
+    function full() { return { x: 0, y: 0, w: M.w, h: M.h }; }
+    function apply() {
+      var v = view || full();
+      svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
+      var z = !!view && view.w < M.w - 1;
+      wrap.classList.toggle("zoomed", z); fit.hidden = !z;
     }
-    ui.centerOn = centerOn;
+    function clamp(v) {
+      var w = Math.max(M.w / 5, Math.min(M.w, v.w)), h = w * M.h / M.w;
+      return { w: w, h: h, x: Math.max(0, Math.min(M.w - w, v.x)), y: Math.max(0, Math.min(M.h - h, v.y)) };
+    }
+    function toMap(cx, cy) { var r = svg.getBoundingClientRect(), v = view || full(); return [v.x + (cx - r.left) / r.width * v.w, v.y + (cy - r.top) / r.height * v.h]; }
+    function zoomAt(cx, cy, factor) {
+      var v = view || full(), p = toMap(cx, cy), w = v.w / factor;
+      view = clamp({ w: w, x: p[0] - (p[0] - v.x) * (w / v.w), y: p[1] - (p[1] - v.y) * (w / v.w) });
+      if (view.w >= M.w - 1) view = null;
+      apply();
+    }
+    svg.addEventListener("pointerdown", function (e) {
+      pts[e.pointerId] = [e.clientX, e.clientY]; moved = false;
+      var ids = Object.keys(pts);
+      if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; start = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), view: view || full(), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
+      else start = { x: e.clientX, y: e.clientY, view: view || full() };
+    });
+    svg.addEventListener("pointermove", function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = [e.clientX, e.clientY];
+      var ids = Object.keys(pts), r = svg.getBoundingClientRect();
+      if (ids.length === 2 && start && start.d) {
+        var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        view = start.view; zoomAt(start.mid[0], start.mid[1], d / start.d); moved = true;
+      } else if (ids.length === 1 && view && start && start.x != null) {
+        var dx = (e.clientX - start.x) / r.width * start.view.w, dy = (e.clientY - start.y) / r.height * start.view.h;
+        if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 6) moved = true;
+        if (moved) { view = clamp({ x: start.view.x - dx, y: start.view.y - dy, w: start.view.w }); apply(); }
+      }
+    });
+    function up(e) {
+      delete pts[e.pointerId];
+      if (!Object.keys(pts).length) {
+        var now = Date.now();
+        if (!moved && e.pointerType === "touch" && now - lastTap < 300) { zoomAt(e.clientX, e.clientY, view ? 1 / 1.0001 : 2.2); if (view && view.w < M.w / 2.1) { /* stay */ } moved = true; }
+        lastTap = now;
+        start = null;
+      } else { var id = Object.keys(pts)[0]; start = { x: pts[id][0], y: pts[id][1], view: view || full() }; }
+    }
+    svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+    svg.addEventListener("click", function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    svg.addEventListener("wheel", function (e) { if (!e.ctrlKey && !view) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+    fit.addEventListener("click", function () { view = null; apply(); });
+    fit.textContent = "⤡ Fit";
+    ui.resetZoom = function () { view = null; apply(); };
+    apply();
   }
   // First-run tips, one at a time, once per device.
   var TIPS = [

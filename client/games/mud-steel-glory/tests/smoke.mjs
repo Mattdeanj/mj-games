@@ -74,6 +74,16 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.waitForTimeout(500);
   await page.locator(".dash").screenshot({ path: `${out}/${vp.name}-dash.png` });
   await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); m.act({ type: "locker", which: "front" }); });
+  // wheel / pinch zoom then fit
+  if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
+  await page.locator("#map").scrollIntoViewIfNeeded();
+  const mb = await page.locator("#map").boundingBox();
+  await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
+  if (!vp.isMobile) { await page.keyboard.down("Control"); await page.mouse.wheel(0, -300); await page.keyboard.up("Control"); }
+  else await page.evaluate(() => { const svg = document.querySelector("#map"); const r = svg.getBoundingClientRect(); const fire = (t, id, x) => svg.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: r.top + r.height / 2, bubbles: true, pointerType: "touch" })); const c = r.left + r.width / 2; fire("pointerdown", 1, c - 20); fire("pointerdown", 2, c + 20); fire("pointermove", 1, c - 80); fire("pointermove", 2, c + 80); fire("pointerup", 1, c - 80); fire("pointerup", 2, c + 80); });
+  check(await page.evaluate(() => document.querySelector("#map").getAttribute("viewBox").split(" ")[2] < 900), vp.name + ": map zooms in");
+  await page.click("#map-zoom");
+  check(await page.evaluate(() => document.querySelector("#map").getAttribute("viewBox").startsWith("0 0 1000")), vp.name + ": Fit shows the whole map");
   // route: tap a state two moves away and drive there
   await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "CO"; p.tc = "2H"; p.front = p.rear = false; p.mustClear = false; m.g.t.used = 0; m.refresh(); });
   if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");

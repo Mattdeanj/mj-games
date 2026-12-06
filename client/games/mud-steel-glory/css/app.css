@@ -406,10 +406,8 @@ body.cpu-turn .side { opacity: .96; }
 .left-col { display: grid; gap: 12px; min-width: 0; }
 .left-dash:empty { display: none; }
 .map-scroll { overflow: hidden; }
-.map-wrap.zoomed .map-scroll { overflow: auto; max-height: 62vh; -webkit-overflow-scrolling: touch; }
-.map-wrap.zoomed .map { width: 230%; }
 .map-zoom { position: absolute; right: 8px; top: 8px; min-height: 32px; padding: 0 10px; opacity: .92; }
-@media (min-width: 900px) { .map-zoom { display: none; } }
+
 @media (orientation: landscape) and (max-height: 520px) {
   .app { padding-top: calc(6px + env(safe-area-inset-top)); }
   .mj-switch { display: none; }
@@ -470,3 +468,6 @@ body.cpu-turn .side { opacity: .96; }
 .dust { fill: rgba(150, 110, 70, .5); animation: dust .9s ease-out forwards; pointer-events: none; }
 @keyframes dust { to { opacity: 0; transform: translateY(-6px) scale(1.8); transform-box: fill-box; transform-origin: center; } }
 .route-info { margin: 0; color: var(--ink-soft); }
+
+.map { touch-action: pan-y; }
+.map-wrap.zoomed .map { touch-action: none; cursor: grab; }
