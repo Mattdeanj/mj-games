@@ -72,7 +72,7 @@ Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (ph
 - [x] 26. Home hero: a drawn rig drives across a topo horizon (parallax hills, dust, wheel spin), cycling rigs; respects reduced motion.
 - [x] 27. Map tokens: small drawn rig silhouettes (player colour outline) instead of dots, facing the way they drove; route lines in player colour.
 - [x] 28. Sheets and state cards: restyle trail list, state sheet, obstacle sheet, gear sheet, how-to and online lobby to the cluster look (headers, dividers, chips), and check every sheet on phone.
-- [ ] 29. Landscape phone and tablet pass with the new dashboard (fit dashboard beside the map, no scrolling to reach the switches).
+- [x] 29. Landscape phone and tablet pass with the new dashboard (fit dashboard beside the map, no scrolling to reach the switches).
 
 ### Batch 6: owner direction, 2026-12-06 (takes priority over 29)
 Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud and rock or trees, very outdoorsy, not carbon fiber. But the interaction with the machine should be very mechanical." And: make the rigs "actually look like how they do in real life... they are just squares right now", with the same care as Naval Warfare's F-22, B-2 and ships.
@@ -91,6 +91,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 29 done: in landscape (phones, tablets, laptops up to 920 px tall) the dashboard sits at the top of the side column beside a sticky map, so every control is on screen without scrolling (landscape phones put it above the turn card). Tall wide screens keep it under the map. New tests/layout.mjs checks 852x393, 820x1180 and 1180x820. All batches done; next: owner review.
 - 2026-12-06: chunk 35 done: gear art on warm leather-brown with earthier group colours, badges in a brass bezel with cream lettering. Final phone review fixed the last dark leftovers: claim ceremony (sunrise rays), garage stats and medals, finish rows and the failed-stage overlay are now light; only one turn callout at a time. Batch 6 complete; chunk 29 (landscape/tablet) is next.
 - 2026-12-06: chunk 34 done: hand-drawn Humvee (long wheelbase, slatted sloped nose, sloping rear deck, armoured glass, portal hubs), Hummer EV (black roof with sky panels, sail panels, squared flares, light bar), Rivian R1T (raked cab, stadium headlamps, gear tunnel door) and Cybertruck (stainless wedge, angular cladded arches, light bar, aero covers). All 16 rigs are now hand-drawn; the old box generator only remains as a fallback. Hero and map tokens checked with the new art.
 - 2026-12-06: chunk 33 done: hand-drawn Tacoma TRD Pro (double cab, short bed, hood scoop, snorkel, TRD PRO bedside), Land Cruiser 80 (burgundy, overfenders, blacked-out pillars, roof rails, rub strip, snorkel), Lexus GX 550 Overtrail (black roof and cladding, thick D-pillar, spindle grille, rack, beadlock-style wheels) and Jimny (kinetic yellow, black roof, drip rails, square flares, steel wheels, rear spare).

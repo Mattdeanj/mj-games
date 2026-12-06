@@ -449,7 +449,16 @@ body.cpu-turn .side { opacity: .96; }
 .map-scroll { overflow: hidden; }
 .map-zoom { position: absolute; right: 8px; top: 8px; min-height: 32px; padding: 0 10px; opacity: .92; }
 
+@media (orientation: landscape) and (max-height: 920px) and (min-width: 700px) {
+  .game-grid { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); align-items: start; }
+  .left-col { position: sticky; top: 6px; }
+  .map-wrap { max-height: calc(100vh - 80px); }
+  .map { max-height: calc(100vh - 86px); }
+}
 @media (orientation: landscape) and (max-height: 520px) {
+  .side > .dash-card { order: -1; }
+  .side > .tray { order: -2; }
+  .dash-tools { display: none; }
   .app { padding-top: calc(6px + env(safe-area-inset-top)); }
   .mj-switch { display: none; }
   .game-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }

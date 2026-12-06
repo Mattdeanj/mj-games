@@ -824,7 +824,11 @@
       if (!rc.querySelector(".recap-x")) rc.prepend(el("button", { class: "key key-small recap-x", text: "Got it", onclick: function () { ui.recap = null; rc.remove(); } }));
       side.append(rc);
     }
-    var wide = window.matchMedia("(min-width: 900px), (orientation: landscape) and (max-height: 520px)").matches;
+    // Where the dashboard goes: under the map only on big screens tall enough to show both;
+    // in landscape (phones, tablets, laptops) it sits at the top of the side column so the
+    // switches never need a scroll; in portrait phones it follows the map.
+    var landscapeFit = window.matchMedia("(orientation: landscape) and (max-height: 920px)").matches;
+    var wide = !landscapeFit && window.matchMedia("(min-width: 900px)").matches;
     var ld = $("#left-dash"); ld.textContent = "";
     if (wide) ld.append(dashCard(p));
     if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); if (!wide) side.append(dashCard(p)); }
