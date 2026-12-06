@@ -43,12 +43,12 @@
       var y = 40 + i * 13, a = 6 + i * 2;
       lines += "<path d='M-10 " + y + " C 60 " + (y - a) + ", 110 " + (y + a) + ", 170 " + (y - a * 0.6) + " S 280 " + (y + a) + ", 330 " + (y - a * 0.4) + "' class='rg-topo'/>";
     }
-    return "<defs><linearGradient id='bg-" + id + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#1e252c'/><stop offset='.75' stop-color='#11151a'/><stop offset='1' stop-color='#0b0d10'/></linearGradient>" +
+    return "<defs><linearGradient id='bg-" + id + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#b4d0da'/><stop offset='.8' stop-color='#ece0c4'/><stop offset='1' stop-color='#e2d2b0'/></linearGradient>" +
       "<radialGradient id='glow-" + id + "' cx='.7' cy='.85' r='.6'><stop offset='0' stop-color='#ffb22e' stop-opacity='.18'/><stop offset='1' stop-color='#ffb22e' stop-opacity='0'/></radialGradient></defs>" +
       "<rect width='320' height='180' fill='url(#bg-" + id + ")'/><rect width='320' height='180' fill='url(#glow-" + id + ")'/>" +
-      "<g fill='none' stroke='rgba(220,232,242,.06)' stroke-width='1'>" + lines.replace(/ class='rg-topo'/g, "") + "</g>" +
-      "<path d='M0 " + GROUND + " H320 V180 H0 Z' fill='#0a0c0e'/><path d='M0 " + GROUND + " H320' stroke='rgba(255,178,46,.25)' stroke-width='1'/>" +
-      "<g stroke='rgba(255,255,255,.05)' stroke-width='1'><path d='M12 160 h40 M90 168 h60 M190 158 h30 M240 170 h50'/></g>";
+      "<g fill='none' stroke='rgba(91,63,41,.12)' stroke-width='1'>" + lines.replace(/ class='rg-topo'/g, "") + "</g>" +
+      "<path d='M0 " + GROUND + " H320 V180 H0 Z' fill='#7a5a3c'/><path d='M0 " + GROUND + " H320' stroke='#4a3220' stroke-width='2'/>" +
+      "<g stroke='rgba(255,240,210,.3)' stroke-width='1.5'><path d='M12 160 h40 M90 168 h60 M190 158 h30 M240 170 h50'/></g>";
   }
 
   function wheel(x, r, s, id) {
@@ -70,7 +70,7 @@
     var F = s.F, R = s.R, ws = s.ws, rk = s.rake, hoodFront = belt + (s.hoodDrop || 0);
     var dark = shade(s.color, -0.45), light = shade(s.color, 0.28), top = s.top || s.color;
     var o = "";
-    o += "<ellipse cx='" + ((F + R) / 2) + "' cy='" + (GROUND + 2) + "' rx='" + ((F - R) / 2 + 8) + "' ry='6' fill='rgba(0,0,0,.6)'/>";
+    o += "<ellipse cx='" + ((F + R) / 2) + "' cy='" + (GROUND + 2) + "' rx='" + ((F - R) / 2 + 8) + "' ry='6' fill='rgba(40,25,10,.45)'/>";
     // wheel wells behind the body
     var outline, glass = [], rr = s.rearRound || 0;
     if (s.type === "pickup") {

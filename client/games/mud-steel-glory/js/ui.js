@@ -521,11 +521,11 @@
   // ---------- map ----------
   var map = {};
   function hueFor(k, kind) {
-    // dark topo sheet: trail states warm olive-bronze, obstacle states cool slate, small per-state variation
+    // daylight relief map: trail states in warm canyon/meadow tones, obstacle states in muted sage and stone
     var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 997;
     var j = (h % 7) - 3;
-    return kind === "trail" ? "hsl(" + (38 + j * 2) + ", " + (22 + (h % 5)) + "%, " + (20 + (h % 4)) + "%)"
-                            : "hsl(" + (208 + j * 3) + ", " + (14 + (h % 4)) + "%, " + (15 + (h % 4)) + "%)";
+    return kind === "trail" ? "hsl(" + (34 + j * 4) + ", " + (38 + (h % 6)) + "%, " + (66 + (h % 5)) + "%)"
+                            : "hsl(" + (78 + j * 6) + ", " + (14 + (h % 5)) + "%, " + (62 + (h % 5)) + "%)";
   }
   // Contour lines: concentric wobbly rings around a few "summits", drawn once per map.
   function contours(svg, clipId) {

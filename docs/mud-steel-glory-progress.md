@@ -74,6 +74,15 @@ Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (ph
 - [x] 28. Sheets and state cards: restyle trail list, state sheet, obstacle sheet, gear sheet, how-to and online lobby to the cluster look (headers, dividers, chips), and check every sheet on phone.
 - [ ] 29. Landscape phone and tablet pass with the new dashboard (fit dashboard beside the map, no scrolling to reach the switches).
 
+### Batch 6: owner direction, 2026-12-06 (takes priority over 29)
+Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud and rock or trees, very outdoorsy, not carbon fiber. But the interaction with the machine should be very mechanical." And: make the rigs "actually look like how they do in real life... they are just squares right now", with the same care as Naval Warfare's F-22, B-2 and ships.
+- [x] 30. Outdoors theme: earth palette (mud brown, canyon rock, forest green, canvas, topo-paper map), wood/leather/canvas surfaces instead of carbon, warm daylight map (relief tones, contour lines, rivers). Dashboard keeps its metal mechanical controls, set into a worn steel and leather fascia. Contrast >= 4.5:1.
+- [ ] 31. Rigs, part 1: hand-authored side profiles for Ford Bronco, Jeep Wrangler JL, Toyota FJ40, Mercedes G-Class (real proportions, body lines, glass shapes, lights, grille, mirrors, door handles, hinges, tire tread), shaded with highlights; contact sheet reviewed against the real trucks.
+- [ ] 32. Rigs, part 2: Land Rover Defender (classic and new), Willys MB, Chevy K5 Blazer.
+- [ ] 33. Rigs, part 3: Toyota Tacoma TRD Pro, Toyota Land Cruiser 80 (older Toyota), Lexus GX, Suzuki Jimny.
+- [ ] 34. Rigs, part 4: Humvee, GMC Hummer EV, Rivian R1T, Cybertruck; then re-tune the home hero and map tokens to the new rigs.
+- [ ] 35. Gear icons and badges re-tinted for the light outdoors theme; final phone review of every screen.
+
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
 - Gear deck: 2 copies of each card, reshuffle discards. No hand limit.
@@ -82,6 +91,7 @@ Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (ph
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 30 done: outdoors theme. Canvas and topo-paper background, mud-brown and trail-orange keys with a real press, forest-green chips and badges, daylight relief map (sage/stone obstacle states, canyon/meadow trail states, blue-grey water, brown contours), light canvas trays and gear cards, ivory dice with source-coloured rims. The rig dashboard keeps its metal controls, now set in a stitched leather surround. Daylight sky/ridges/dirt road in the home hero and rig backdrops.
 - 2026-12-06: chunk 28 done: reviewed every sheet on a phone (state, obstacle, gear, how-to, menu). Obstacle sheet now shows the tile itself (face-down striped tile listing the four possible terrains, or the terrain-coloured tile with its number; red ones glow). Run-trail key is amber (primary), not red. Turn callout sits under open sheets instead of covering them.
 - 2026-12-06: chunk 27 done: map tokens are small plates in the driver's colour with a 4x4 silhouette and a pin; they flip to face the way they last drove, and the planned route is drawn in the driver's colour.
 - 2026-12-06: chunk 26 done: home hero is a parallax topo horizon (two ridge layers, moving road, dust) with a drawn rig driving through; a new rig drives in every ~5 s. Static with reduced motion; paused when the home screen is hidden.
