@@ -110,6 +110,27 @@ if (await seeLine.count()) {
   await page.waitForTimeout(300);
   check(await page.evaluate(() => !document.querySelector("#side").classList.contains("open") && !!document.querySelector(".st.ping")), "tapping a log line closes the drawer and marks the state");
 } else check(false, "a log line names a state");
+// chunk 66: the map hint suggests the next move and taps through to it
+await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.front = p.rear = false; g.t.used = 0; m.refresh(); });
+await page.waitForTimeout(200);
+check(/run the trail here/i.test(await page.locator(".next-pill").innerText().catch(() => "")), "map hint: run the trail here");
+await page.click(".next-pill");
+await page.waitForTimeout(350);
+check(await page.locator("#side.open .here-card").isVisible(), "tapping the hint opens Here");
+await page.click('.dock-tab[data-tab="here"]');
+await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.doneHere = p.at; m.refresh(); });
+await page.waitForTimeout(200);
+const nextTxt = await page.locator(".next-pill").innerText().catch(() => "");
+check(/^Next · \w/i.test(nextTxt) && /pts/i.test(nextTxt), "after a run the hint names the next trail state (" + nextTxt + ")");
+const pb = await page.locator(".next-pill").boundingBox(), dk = await page.locator("#dock").boundingBox();
+check(pb && dk && pb.y + pb.height <= dk.y && pb.x >= 0 && pb.x + pb.width <= 393, "hint pill sits on the map above the dock");
+await page.click(".next-pill");
+await page.waitForTimeout(350);
+check(await page.locator("#go-bar").isVisible(), "tapping the hint previews the drive (Go bar)");
+await page.click('.dock-tab[data-tab="log"]'); await page.click('.dock-tab[data-tab="log"]');
+await page.evaluate(() => { const m = window.__msg; m.g.t.used = m.E.limit(m.g); m.refresh(); });
+check(/end your turn/i.test(await page.locator("#map-hint").innerText()), "out of actions: the hint says end your turn");
+await page.evaluate(() => { const m = window.__msg; m.g.t.used = 0; m.refresh(); });
 // End turn with actions left takes a second tap
 const t0 = await page.evaluate(() => window.__msg.g.turn);
 await page.click(".dock-end");
@@ -120,5 +141,35 @@ await page.waitForFunction(() => window.__msg.g.turn !== 0 || window.__msg.g.rou
 check(true, "End turn in the dock passes the turn");
 check(await page.locator("#handoff").isVisible(), "pass-and-play hand-off appears for the next driver");
 check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
+// Batch 12 (chunks 67-68): a short phone (393x660). Here keys side by side; mid-run the roll keys and
+// the quick rig fit without scrolling the drawer, and the full dashboard folds behind one key.
+{
+  const c2 = await browser.newContext({ viewport: { width: 393, height: 660 }, isMobile: true, hasTouch: true });
+  await c2.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); localStorage.setItem("msg-guided", "1"); });
+  const p2 = await c2.newPage(); const e2 = []; p2.on("pageerror", (e) => e2.push(String(e)));
+  await p2.goto(url);
+  await p2.click("#btn-new"); await p2.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p2.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p2.evaluate(() => window.__msg.g.phase !== "setup")) break; await p2.click('[data-st="TN"]', { force: true }); await p2.click("#sheet .key-amber"); }
+  if (await p2.isVisible("#handoff")) await p2.click("#handoff .key-amber");
+  await p2.waitForTimeout(900);
+  await p2.click('.dock-tab[data-tab="here"]');
+  await p2.waitForSelector("#side .trail .advise-go", { timeout: 5000 });
+  await p2.waitForTimeout(350);
+  const sb = await p2.locator("#side .trail .advise-go").first().boundingBox(), rb = await p2.locator("#side .trail > .key-amber").first().boundingBox();
+  check(sb && rb && Math.abs(sb.y - rb.y) < 4 && rb.y + rb.height < 600, "660 tall: Set it up and Run sit side by side on screen");
+  await p2.click('.dock-tab[data-tab="here"]');
+  await p2.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.TN.trails[0] }); });
+  await p2.waitForTimeout(600);
+  const dock2 = await p2.locator("#dock").boundingBox();
+  const keys2 = await p2.locator("#side .tray-keys .key").evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().bottom));
+  const qr1 = await p2.locator("#side .quick-rig .qr-grp").first().boundingBox();
+  check(keys2.length >= 2 && Math.max(...keys2) <= dock2.y && qr1 && qr1.y + qr1.height <= dock2.y, "660 tall: roll keys and the quick rig's transfer case show without scrolling");
+  check(await p2.locator("#side .dash-more .key").isVisible().catch(() => false) || await p2.locator("#side .dash-more .key").count() === 1, "mid-run the full dashboard folds behind one key");
+  await p2.locator("#side .dash-more .key").scrollIntoViewIfNeeded(); await p2.click("#side .dash-more .key");
+  await p2.waitForTimeout(300);
+  check(await p2.locator("#side .dash").count() === 1, "Full dashboard opens the cluster mid-run");
+  check(e2.length === 0, "660 tall: no page errors" + (e2.length ? ": " + e2.join(" | ") : ""));
+  await c2.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

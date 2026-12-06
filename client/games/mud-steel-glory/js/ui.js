@@ -467,6 +467,8 @@
     document.body.append(c);
     setTimeout(function () { c.remove(); }, reduced ? 900 : 1700);
     var live = $("#map-hint"); if (live) live.textContent = p.name + "'s turn, round " + g.round;
+    // then back to the next-move hint (the line is a live region, so screen readers hear both)
+    setTimeout(function () { if (g && g.phase === "play" && !$("#screen-game").hidden) mapHint(E.current(g)); }, reduced ? 900 : 1700);
   }
   // ---------- recap: what happened since this driver's last turn ----------
   function logTop() { var l = g.log[g.log.length - 1]; return l ? (l.n || g.log.length) : 0; }
@@ -918,17 +920,69 @@
     if (ui.route && ui.route.length > 1) {
       toks.prepend(sv("path", { class: "route", stroke: me ? me.color : "#ffb22e", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
     }
-    // hint
-    var hint = "";
-    if (g.phase === "setup") hint = g.players[g.setupOrder[g.setupIndex]].name + (g.players[g.setupOrder[g.setupIndex]].cpu ? " is choosing…" : ": tap a lit state to start");
-    else if (me && me.mustClear) hint = "Beat " + D.states[me.at].name + "'s obstacle to move on";
-    else if (me && (me.front || me.rear)) hint = "Lockers on: disengage them to drive";
-    else if (me) hint = "Tap a glowing state to drive there";
-    if (ui.pick) hint = "Tap up to 3 hidden obstacles, then Fly";
-    $("#map-hint").textContent = hint;
+    mapHint(me);
     turnPill(me);
     $("#map-wrap").classList.toggle("picking", !!ui.pick);
     pickBar();
+  }
+  // The next useful move for the driver whose turn it is (display only; the rules live in the
+  // engine). Every obstacle state stops a drive, so the search only passes through trail states.
+  // { text: short line for the map, label: the full sentence (screen readers, tooltip), tap: state }
+  function nextMove(me) {
+    if (!me || g.phase !== "play" || !g.t || g.attempt) return null;
+    var L = E.left(g), free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0;
+    if (me.mustClear) {
+      if (g.t.obstacleFailed) return { text: "Stuck in " + D.states[me.at].name + ": end turn" };
+      return { text: "Next · beat " + D.states[me.at].name + "'s obstacle", label: "Next: beat " + D.states[me.at].name + "'s obstacle to move on. Opens the obstacle card.", tap: me.at };
+    }
+    function open(k) { var st = D.states[k]; return st.kind === "trail" ? st.trails.filter(function (id) { return g.claimed[id] == null; }) : []; }
+    function best(ids) { return ids.map(E.trailById).sort(function (a, b) { return b.difficulty - a.difficulty; })[0]; }
+    function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+    var hereOpen = me.doneHere === me.at ? [] : open(me.at);
+    if (hereOpen.length && L >= 1) {
+      var th = best(hereOpen);
+      return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
+    }
+    if (me.front || me.rear) return { text: "Lockers on: disengage them to drive" };
+    if (L + free <= 0) return { text: "Out of actions: end your turn" };
+    // breadth-first over trail states (obstacle states end a drive); among the nearest, the most points
+    var dist = {}, q = [me.at], cands = []; dist[me.at] = 0;
+    while (q.length) {
+      var c = q.shift(), d = dist[c];
+      if (c !== me.at && open(c).length) cands.push(c);
+      if (c !== me.at && D.states[c].kind === "obstacle") continue;
+      D.states[c].adj.forEach(function (n) { if (dist[n] == null) { dist[n] = d + 1; q.push(n); } });
+    }
+    function runnable(k) { return Math.max(0, dist[k] - free) + 1 <= L; }
+    function pick(list) {
+      return list.slice().sort(function (a, b) { return dist[a] - dist[b] || best(open(b)).difficulty - best(open(a)).difficulty; })[0];
+    }
+    var reach = pick(cands.filter(runnable)), far = reach ? null : pick(cands);
+    if (reach) {
+      var tr = best(open(reach)), n = dist[reach];
+      return { text: "Next · " + D.states[reach].name + " · " + plural(n, "drive") + " · " + tr.difficulty + " pts",
+        label: "Next: drive " + plural(n, "state") + " to " + D.states[reach].name + " and run " + tr.name + ", " + tr.difficulty + " points. Shows the route.", tap: reach };
+    }
+    if (far) {
+      var nf = dist[far];
+      return { text: "Next · head for " + D.states[far].name + " · or end turn",
+        label: D.states[far].name + " is " + plural(nf, "drive") + " away, too far to run a trail there this turn. Head that way or end your turn. Shows the route.", tap: far };
+    }
+    return { text: "Tap a glowing state to drive there" };
+  }
+  function mapHint(me) {
+    var box = $("#map-hint"); if (!box) return;
+    var hint = "", nm = null;
+    if (g.phase === "setup") hint = g.players[g.setupOrder[g.setupIndex]].name + (g.players[g.setupOrder[g.setupIndex]].cpu ? " is choosing…" : ": tap a lit state to start");
+    else if (me && !me.cpu && (!ui.online || myTurn())) { nm = nextMove(me); hint = nm ? nm.text : ""; }
+    if (ui.pick) { hint = "Tap up to 3 hidden obstacles, then Fly"; nm = null; }
+    box.textContent = "";
+    if (nm && nm.tap && !ui.guide) {
+      box.append(el("button", { class: "next-pill", type: "button", title: nm.label, "aria-label": nm.label, text: hint + " ›", onclick: function () {
+        if (nm.tap === me.at) { if (document.body.classList.contains("phone")) { clearPending(); ui.tab = "here"; renderSide(); } else tapState(me.at, true); }
+        else tapState(nm.tap);
+      } }));
+    } else box.textContent = hint;
   }
   function terrainFill(t) { return { S: "#ecd391", W: "#a9cbe0", N: "#eef4f7", M: "#9a7051", R: "#b9b2aa", P: "#e9e1d0" }[t]; }
 
@@ -1072,7 +1126,7 @@
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
-        li.append(el("button", { class: "key key-amber", disabled: E.left(g) <= 0 ? "" : null, text: "Run this trail (1 action)",
+        li.append(el("button", { class: "key key-amber", disabled: E.left(g) <= 0 ? "" : null, text: isPhone() ? "Run it · 1 action" : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
           onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }));
       }
       ul.append(li);
@@ -1148,7 +1202,14 @@
     var wide = !landscapeFit && window.matchMedia("(min-width: 900px)").matches;
     var ld = $("#left-dash"); ld.textContent = "";
     if (wide) ld.append(dashCard(p));
-    if (g.attempt) { side.append(window.MSGTray.render(g, p, act)); if (!wide) side.append(dashCard(p)); }
+    if (g.attempt) {
+      side.append(window.MSGTray.render(g, p, act));
+      // phones: the tray's quick rig strip has the same switches, so the full cluster folds away mid-run
+      if (!wide && isPhone() && !ui.fullDash) side.append(el("div", { class: "card dash-card dash-more" }, [
+        el("button", { class: "key key-small", text: "Full dashboard ›", "aria-label": "Show the full dashboard (tire gauge, shifter, switches)", onclick: function () { ui.fullDash = true; renderSide(); } })
+      ]));
+      else if (!wide) side.append(dashCard(p));
+    }
     else { if (!wide) side.append(dashCard(p)); side.append(hereCard(p)); }
     side.append(gearCard(ui.online ? g.players[ui.online.you] || p : p));
     side.append(logCard());
@@ -1222,7 +1283,7 @@
     var d = $("#dock");
     if (!isPhone() || $("#screen-game").hidden || g.phase !== "play") { if (d) d.remove(); side.classList.remove("open"); return; }
     if (g.attempt) { if (!ui.wasRun || !ui.tab) ui.tab = "rig"; } // a run opens on the tray; Gear and Log stay reachable mid-run
-    else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
+    else if (ui.wasRun) { ui.tab = null; ui.fullDash = false; } // the run is over: back to the map
     ui.wasRun = !!g.attempt;
     var tray = side.querySelector(".tray");
     if (tray && g.attempt) { var keys = tray.querySelector(".tray-keys"); if (keys && keys.nextSibling) tray.insertBefore(quickRig(p), keys.nextSibling); else tray.append(quickRig(p)); }
@@ -1286,8 +1347,8 @@
         el("span", { text: " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)") })
       ]));
       if (r.steps.some(function (s) { return s.type === "locker"; })) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
-      var label = ui.online ? "Next: " + A.stepText(r.steps[0]) : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")";
-      box.append(el("button", { class: "key key-small advise-go", text: label, onclick: function () {
+      var label = ui.online ? "Next: " + A.stepText(r.steps[0]) : isPhone() && kind === "trail" ? "Set it up · " + n : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")";
+      box.append(el("button", { class: "key key-small advise-go", text: label, "aria-label": ui.online ? null : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")", onclick: function () {
         if (cpuActive()) return;
         if (ui.online) { act(r.steps[0]); return; }
         for (var i = 0; i < r.steps.length; i++) { var res = act(r.steps[i]); if (!res || !res.ok) return; }

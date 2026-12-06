@@ -758,6 +758,10 @@ body.phone #screen-game.rolling .map-wrap { display: block; }
 .go-go { min-width: 84px; }
 body:not(.phone) .go-bar { display: none; }
 body:has(#go-bar) .map-hint { visibility: hidden; }
+/* the map hint's "Next" move: a tappable pill (previews the drive / opens Here) */
+.next-pill { pointer-events: auto; max-width: 100%; min-height: 36px; padding: 7px 14px; border-radius: 999px; border: 2px solid #5b3f29; background: #fff8ea; color: #2b2118; font: 700 .74rem var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: none; box-shadow: 0 3px 10px rgba(43,33,24,.28); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-pill:active { transform: translateY(1px); box-shadow: 0 1px 4px rgba(43,33,24,.3); }
+.next-pill:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 /* phones: compact rig strip inside the tray */
 .quick-rig { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px; border-radius: 12px; background: #2e241b; border: 2px solid #5b3f29; }
 .qr-grp { display: grid; gap: 4px; min-width: 0; }
@@ -917,3 +921,36 @@ body.phone .turn-pill { display: flex; align-items: center; gap: 6px; position: 
   #screen-setup .setup-foot .target input { width: 56px; }
   #screen-setup #btn-start { flex: 1; min-width: 0; padding: 0 10px; font-size: .8rem; letter-spacing: .04em; white-space: nowrap; }
 }
+
+/* ---------- Batch 12: the drawer on short phones (393x660 and the like) ---------- */
+/* toasts clear the turn pill and Fit on the map (during a run the pill is hidden, so they stay at the top) */
+body.phone:has(.turn-pill):not(:has(#side.open)) .toast { top: calc(102px + env(safe-area-inset-top)); }
+/* mid-run the full dashboard folds behind one key: the quick rig strip has the same switches */
+.dash-more { display: flex; justify-content: center; padding: 8px; }
+.dash-more .key { min-height: 44px; }
+@media (max-height: 740px) {
+  body.phone #screen-game.rolling #side { max-height: calc(100dvh - 128px); }
+  body.phone .tray { gap: 6px; padding: 8px 10px; }
+  body.phone .run-strip { padding-top: 12px; margin-top: 2px; }
+  body.phone .run-strip::before { top: 6px; }
+  body.phone .run-scene { height: 30px; margin-top: 2px; }
+  body.phone .rs-rig { bottom: 2px; width: 44px; height: 21px; }
+  body.phone .meter { padding: 6px 10px; gap: 4px; }
+  body.phone .meter-top { gap: 12px; }
+  body.phone .m-tot b { font-size: 1.45rem; }
+  body.phone .dice { gap: 6px; padding: 0; }
+  body.phone .die, body.phone .die svg { width: 44px; }
+  body.phone .die svg { height: 44px; }
+  /* Reroll, Bump and the commit key share one row */
+  body.phone .tray-keys { flex-wrap: nowrap; gap: 6px; }
+  body.phone .tray-keys .key { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: .8rem; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; }
+  body.phone .quick-rig { gap: 6px 8px; padding: 8px; }
+  body.phone .qr-chip { min-height: 36px; }
+}
+/* Here / obstacle card on phones: the keys come straight after the stage chips, the advice under them */
+body.phone .trail:has(.advise-go) { display: flex; flex-wrap: wrap; gap: 0 8px; }
+body.phone .trail:has(.advise-go) > *, body.phone .trail:has(.advise-go) .advise > * { flex: 1 1 100%; order: 3; }
+body.phone .trail:has(.advise-go) > .trail-head { order: 0; }
+body.phone .trail:has(.advise-go) > .stages, body.phone .trail:has(.advise-go) > ol, body.phone .trail:has(.advise-go) > .chips { order: 1; }
+body.phone .trail:has(.advise-go) .advise { display: contents; }
+body.phone .trail:has(.advise-go) .advise-go, body.phone .trail:has(.advise-go) > .key { order: 2; flex: 1 1 0; min-width: 0; margin: 8px 0; min-height: 44px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
