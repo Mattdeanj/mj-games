@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 await new Promise((r) => server.listen(0, r));
-const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1&nosw=1`;
+const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1&nosw=1&classic=1`; // classic layout; tests/phone.mjs covers phone play
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome" });
 const errors = [];
 let failed = false;

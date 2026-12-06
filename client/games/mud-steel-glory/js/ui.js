@@ -111,6 +111,7 @@
   function show(name) {
     $$(".screen").forEach(function (s) { s.hidden = s.dataset.screen !== name; });
     window.scrollTo(0, 0);
+    if (name !== "game") { document.body.classList.remove("phone"); var dk = document.getElementById("dock"); if (dk) dk.remove(); }
   }
 
   // ---------- home ----------
@@ -225,11 +226,41 @@
   }
 
   // ---------- game ----------
+  // ---------- phone layout: full-screen map, a dock of tabs, panels in a pull-up drawer ----------
+  var CLASSIC = /[?&]classic=1/.test(location.search);
+  function isPhone() { return !CLASSIC && window.matchMedia("(max-width: 699px) and (orientation: portrait)").matches; }
+  function applyPhone() { document.body.classList.toggle("phone", isPhone() && !!g && g.phase === "play" && !$("#screen-game").hidden); }
+  function setTab(t) { ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
+  function tabFor(n) {
+    if (n.classList.contains("tray") || n.classList.contains("dash-card") || n.classList.contains("turn-card")) return "rig";
+    if (n.classList.contains("here-card") || n.classList.contains("recap")) return "here";
+    if (n.classList.contains("gear-card")) return "gear";
+    return "log";
+  }
+  function dock(p) {
+    var d = $("#dock") || el("nav", { id: "dock", class: "dock", "aria-label": "Game panels" });
+    d.textContent = "";
+    var canRun = !p.mustClear && D.states[p.at].kind === "trail" && p.doneHere !== p.at && D.states[p.at].trails.some(function (id) { return g.claimed[id] == null; });
+    var tabs = [["rig", "Rig", ""], ["here", p.mustClear ? "Obstacle" : "Here", (p.mustClear || canRun) ? "!" : ""], ["gear", "Gear", String(p.gear.length)], ["log", "Log", ""]];
+    tabs.forEach(function (t) {
+      d.append(el("button", { class: "dock-tab" + (ui.tab === t[0] ? " on" : ""), "aria-pressed": String(ui.tab === t[0]), "data-tab": t[0], onclick: function () { setTab(t[0]); } }, [
+        el("span", { text: t[1] }), t[2] ? el("i", { class: "dock-dot", text: t[2] === "!" ? "" : t[2] }) : null
+      ]));
+    });
+    var mine = !ui.online || myTurn();
+    d.append(el("button", { class: "key key-amber dock-end", disabled: (!mine || g.attempt || cpuActive()) ? "" : null, text: "End turn", onclick: function () { ui.tab = null; act({ type: "endTurn" }); } }));
+    if (!d.isConnected) document.body.append(d);
+    return d;
+  }
+  window.addEventListener("resize", function () { if (g && !$("#screen-game").hidden) { applyPhone(); refresh(); } });
+
   function enterGame() {
     show("game");
+    applyPhone();
     buildMap();
     ui.lastTurn = null;
     refresh();
+    if (isPhone() && ui.follow) ui.follow();
     if (cpuActive()) runCpu();
     else if (g.phase === "play" && humans() < 2) setTimeout(coach, 500);
   }
@@ -800,6 +831,7 @@
 
   function renderSide() {
     var side = $("#side"); side.textContent = ""; $("#left-dash").textContent = "";
+    if (g.phase !== "play") { var dk = $("#dock"); if (dk) dk.remove(); side.classList.remove("open"); }
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
       side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Everyone starts in New England: tap one of the six lit states. The last driver in turn order picks first." })]));
@@ -837,7 +869,19 @@
     side.append(gearCard(ui.online ? g.players[ui.online.you] || p : p));
     var log = el("ul", { class: "log" });
     g.log.slice(-14).reverse().forEach(function (l) { log.append(el("li", { class: l.kind, text: l.text })); });
-    side.append(el("div", { class: "card" }, [el("h3", { text: "Trail log" }), log]));
+    side.append(el("div", { class: "card log-card" }, [el("h3", { text: "Trail log" }), log]));
+    phoneDrawer(side, p);
+  }
+  function phoneDrawer(side, p) {
+    applyPhone();
+    var d = $("#dock");
+    if (!isPhone() || $("#screen-game").hidden) { if (d) d.remove(); side.classList.remove("open"); return; }
+    if (g.attempt) ui.tab = "rig";
+    Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
+    side.classList.toggle("open", !!ui.tab);
+    side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
+    if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { ui.tab = null; renderSide(); } }));
+    dock(p);
   }
 
   function seg(label, opts, cur, fn) {
@@ -883,9 +927,9 @@
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
     kids.push(el("div", { class: "row", style: "margin-top:10px" }, [
       el("button", { class: "key", disabled: p.damage && E.left(g) > 0 ? null : "", text: "Repair (−4)", onclick: function () { act({ type: "repair" }); } }),
-      el("button", { class: "key key-amber", text: "End turn", onclick: function () { act({ type: "endTurn" }); } })
+      el("button", { class: "key key-amber here-end", text: "End turn", onclick: function () { act({ type: "endTurn" }); } })
     ]));
-    return el("div", { class: "card" }, kids);
+    return el("div", { class: "card here-card" }, kids);
   }
 
   function savePrompt(saves) {
@@ -901,7 +945,7 @@
     else kids.push(el("p", { text: "No gear. The first driver into an obstacle state finds some." }));
     kids.push(el("p", { class: "sub hand-note", text: "Gear is free to use, any time on your turn." }));
     ui.freshGear = 0;
-    return el("div", { class: "card hand-card" }, kids);
+    return el("div", { class: "card hand-card gear-card" }, kids);
   }
   function fxChips() {
     var ids = Object.keys(g.t ? g.t.fx : {}).filter(function (k) { return g.t.fx[k]; });
@@ -1107,6 +1151,10 @@
     }
     $("#screen-game").classList.toggle("rolling", !!g.attempt);
     renderScores(); renderMap(); renderSide();
+    // phones: keep the camera on whoever is driving
+    var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : "";
+    var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone");
+    if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (ui.camPhone) ui.follow(); else if (wasPhone && ui.resetZoom) ui.resetZoom(); }
   }
 
   // ---------- sheets ----------
@@ -1129,16 +1177,19 @@
   function initZoom() {
     var svg = $("#map"), wrap = $("#map-wrap"), fit = $("#map-zoom");
     var view = null, pts = {}, start = null, moved = false, lastTap = 0;
-    function full() { return { x: 0, y: 0, w: M.w, h: M.h }; }
+    // On phones the map fills a tall box, so the view keeps the box's shape (not the map's).
+    function ratio() { return document.body.classList.contains("phone") && wrap.clientWidth ? wrap.clientHeight / wrap.clientWidth : M.h / M.w; }
+    function full() { var r = ratio(), h = M.w * r; return r === M.h / M.w ? { x: 0, y: 0, w: M.w, h: M.h } : { x: 0, y: (M.h - h) / 2, w: M.w, h: h }; }
     function apply() {
-      var v = view || full();
+      var v = view ? clamp(view) : full();
       svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
       var z = !!view && view.w < M.w - 1;
       wrap.classList.toggle("zoomed", z); fit.hidden = !z;
     }
     function clamp(v) {
-      var w = Math.max(M.w / 5, Math.min(M.w, v.w)), h = w * M.h / M.w;
-      return { w: w, h: h, x: Math.max(0, Math.min(M.w - w, v.x)), y: Math.max(0, Math.min(M.h - h, v.y)) };
+      var w = Math.max(M.w / 5, Math.min(M.w, v.w)), h = w * ratio();
+      var y = h >= M.h ? (M.h - h) / 2 : Math.max(0, Math.min(M.h - h, v.y));
+      return { w: w, h: h, x: Math.max(0, Math.min(M.w - w, v.x)), y: y };
     }
     function toMap(cx, cy) { var r = svg.getBoundingClientRect(), v = view || full(); return [v.x + (cx - r.left) / r.width * v.w, v.y + (cy - r.top) / r.height * v.h]; }
     function zoomAt(cx, cy, factor) {
@@ -1181,6 +1232,16 @@
     fit.addEventListener("click", function () { view = null; apply(); });
     fit.textContent = "⤡ Fit";
     ui.resetZoom = function () { view = null; apply(); };
+    // Phones: frame the current driver's part of the country (about 40% of its width).
+    ui.follow = function () {
+      if (!g || !document.body.classList.contains("phone")) { apply(); return; }
+      var p = g.phase === "play" ? E.current(g) : null, st = p && p.at && M.states[p.at];
+      if (!st) { view = null; apply(); return; }
+      var r = ratio(), w = Math.min(M.w * 0.42, M.h * 0.72 / r), h = w * r;
+      view = clamp({ w: w, x: st.x - w / 2, y: st.y - h * 0.5 });
+      apply();
+    };
+    ui.zoomApply = apply;
     apply();
   }
   // First-run tips, one at a time, once per device.
