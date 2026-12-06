@@ -475,6 +475,81 @@
       o += outline(body);
       o += tire(ra, r, { color: "#3a3d41", style: "steel" }, uid) + tire(fa, r, { color: "#3a3d41", style: "steel" }, uid);
       return o;
+    },
+    // AM General HMMWV (4-door hardtop): long wheelbase, sloped slatted nose, flat roof and sloping rear deck, small armoured glass, portal hubs, tan
+    "humvee": function (uid) {
+      var C = "#b9a57a", fa = 246, ra = 88, r = 22, sill = 116, top = 98;
+      var body = "M62 " + sill + trapArch(ra, sill, top, 30, 24) + trapArch(fa, sill, top, 30, 24) + " L283 " + sill + " L283 101 L270 90 L211 86 L204 64 L122 62 L74 84 L63 87 Z";
+      var o = shadowUnder(54, 292);
+      o += paint(body, C, uid) + trapWell(ra, sill, top, 30, 24) + trapWell(fa, sill, top, 30, 24);
+      o += glass([[201, 82], [197, 67], [172, 67], [172, 82]], uid) + glass([[166, 82], [166, 67], [136, 67], [136, 82]], uid) + glass([[118, 66], [130, 66], [130, 82], [84, 82]], uid);
+      o += "<path d='M197 67 L186 67 L190 82 L199 82 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M272 91 L283 101 M268 92.5 L279 102.5 M264 94 L275 104 M260 95.5 L271 105.5", "#2b2618", 1.6, 0.8);
+      o += line("M66 92 H270", "#000", 1, 0.25) + line("M206 88 V114 M169 88 V114 M133 88 V102", "#000", 1.2, 0.55);
+      o += rect(177, 90, 3, 7, "#2b2618", 1) + rect(140, 90, 3, 7, "#2b2618", 1);
+      o += "<path d='M207 84 l-3 -12 h-8 v9 q0 2 2 2 z' fill='#2b2618'/>" + line("M90 62 L87 40", "#2b2618", 1);
+      o += rect(277, 104, 14, 9, "#3b3523", 1.5) + rect(55, 104, 10, 9, "#3b3523", 1.5) + rect(280, 94, 4, 5, "#e8e2c8", 1) + rect(62, 90, 3, 5, "#b33a26", 1);
+      o += outline(body);
+      [ra, fa].forEach(function (x) { o += tire(x, r, { color: "#9a8a62", style: "steel" }, uid) + "<circle cx='" + x + "' cy='" + (GROUND - r) + "' r='4' fill='#6f6446' stroke='#2b2618' stroke-width='1'/>"; });
+      return o;
+    },
+    // GMC Hummer EV pickup: long wheelbase, upright stance, black roof with sky panels, sail panels to a short bed, squared flares, front light bar
+    "gmc-hummer-ev": function (uid) {
+      var C = "#e3e3dc", fa = 252, ra = 87, r = 21, sill = 119, cy = 129, R = 26;
+      var body = "M27 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L292 " + sill + " L292 92 Q291 86 283 85 L218 82 L205 58 L130 56 Q125 56 123 60 L118 82 L30 82 Q27 82 27 86 Z";
+      var o = shadowUnder(18, 300);
+      o += paint(body, C, uid, "<path d='M0 0 H214 V61 H0 Z' fill='#18191b'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += glass([[213, 80], [202, 62], [171, 62], [171, 80]], uid) + glass([[165, 80], [165, 62], [131, 62], [125, 80]], uid);
+      o += rect(140, 57, 26, 3, "#2e3a44", 1) + rect(172, 57, 26, 3, "#2e3a44", 1);
+      o += "<path d='M202 62 L188 62 L196 80 L209 80 Z' fill='url(#rf" + uid + ")'/>";
+      o += rect(28, 81, 90, 3, "#18191b", 1) + line("M30 96 H286", "#000", 1.2, 0.3) + line("M30 97.5 H286", "#fff", 1, 0.5);
+      o += line("M216 83 V117 M168 83 V117 M121 83 V117", "#000", 1, 0.45) + rect(176, 90, 10, 2.4, "#18191b", 1) + rect(132, 90, 10, 2.4, "#18191b", 1);
+      o += "<path d='M216 80 l-2 -8 q0 -2 -2 -2 h-8 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#18191b'/>";
+      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#18191b", 7, sill + 3); });
+      o += rect(120, 118, 100, 5, "#18191b", 2) + rect(286, 106, 9, 14, "#18191b", 2) + rect(21, 106, 9, 13, "#18191b", 2);
+      o += rect(283, 86, 9, 2.4, "#ffffff", 1, " stroke='#18191b' stroke-width='.6'") + rect(286, 90, 5, 6, "#fff6d8", 1) + rect(27, 86, 3, 14, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#2b2e32", spokes: 7, style: "beadlock" }, uid) + tire(fa, r, { color: "#2b2e32", spokes: 7, style: "beadlock" }, uid);
+      return o;
+    },
+    // Rivian R1T: smooth body, steeply raked glass into a short cab, stadium-oval headlamps, gear tunnel door, flush handles
+    "rivian-r1t": function (uid) {
+      var C = "#3a6f97", fa = 250, ra = 84, r = 20, sill = 119, cy = 129, R = 25;
+      var body = "M27 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L292 " + sill + " L292 101 Q292 90 281 88 L223 84 L192 60 Q188 57 181 57 L146 58 Q133 60 129 67 L127 82 L31 82 Q27 82 27 88 Z";
+      var o = shadowUnder(18, 300);
+      o += paint(body, C, uid) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += glass([[215, 82], [191, 62], [168, 61], [168, 82]], uid) + glass([[162, 82], [162, 61], [146, 61], [134, 67], [132, 82]], uid);
+      o += "<path d='M191 62 L178 62 L194 82 L208 82 Z' fill='url(#rf" + uid + ")'/>";
+      o += rect(28, 81, 99, 2.4, shade(C, -0.4), 1) + line("M32 94 H284", "#fff", 1.2, 0.3);
+      o += line("M220 85 V117 M165 85 V117 M128 85 V117 M116 86 V117 M116 86 H127 M116 117 H128", "#000", 1, 0.45);
+      o += rect(172, 90, 12, 2, shade(C, -0.35), 1) + rect(138, 90, 12, 2, shade(C, -0.35), 1);
+      o += "<path d='M218 82 l-3 -6 q-1 -2 -3 -2 h-6 q-2 0 -2 2 v3 q0 2 2 2 z' fill='#18191b'/>";
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#18191b", 3.5, sill + 1); });
+      o += rect(48, 116, 238, 4, "#18191b", 2);
+      o += "<ellipse cx='287' cy='95' rx='3' ry='7' fill='#fff6d8' stroke='#18191b' stroke-width='1.2'/>" + line("M282 89 H292", "#ffffff", 1.6) + rect(27, 84, 3, 8, "#b33a26", 1);
+      o += outline(body);
+      o += tire(ra, r, { color: "#5c6168", spokes: 5 }, uid) + tire(fa, r, { color: "#5c6168", spokes: 5 }, uid);
+      return o;
+    },
+    // Tesla Cybertruck: one stainless wedge from nose to tail, angular cladded arches, light bar, aero wheel covers
+    "cybertruck": function (uid) {
+      var C = "#b9bfc5", fa = 256, ra = 74, r = 21, sill = 117, top = 99;
+      var hexArch = function (x) { return " L" + (x - 31) + " " + sill + " L" + (x - 25) + " " + (top + 7) + " L" + (x - 14) + " " + top + " L" + (x + 14) + " " + top + " L" + (x + 25) + " " + (top + 7) + " L" + (x + 31) + " " + sill; };
+      var body = "M25 " + sill + hexArch(ra) + hexArch(fa) + " L295 " + sill + " L295 101 L292 96 L170 63 L25 82 Z";
+      var o = shadowUnder(18, 302);
+      o += "<linearGradient id='br" + uid + "' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#fff' stop-opacity='0'/><stop offset='.5' stop-color='#fff' stop-opacity='.18'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient>";
+      o += paint(body, C, uid) + "<path d='" + body + "' fill='url(#br" + uid + ")'/>";
+      [ra, fa].forEach(function (x) { o += "<path d='M" + (x - 31) + " " + sill + " L" + (x - 25) + " " + (top + 7) + " L" + (x - 14) + " " + top + " L" + (x + 14) + " " + top + " L" + (x + 25) + " " + (top + 7) + " L" + (x + 31) + " " + sill + " Z' fill='#16130f'/>"; });
+      o += glass([[236, 84], [171, 66], [128, 72], [118, 84]], uid);
+      o += "<path d='M171 66 L160 67.5 L186 84 L200 84 Z' fill='url(#rf" + uid + ")'/>";
+      o += line("M26 86 H248", "#000", 1, 0.35) + line("M168 86 V116 M120 86 V116", "#000", 1, 0.45);
+      [ra, fa].forEach(function (x) { o += "<path d='M" + (x - 35) + " " + (sill + 1) + " L" + (x - 28) + " " + (top + 5) + " L" + (x - 16) + " " + (top - 3) + " L" + (x + 16) + " " + (top - 3) + " L" + (x + 28) + " " + (top + 5) + " L" + (x + 35) + " " + (sill + 1) + "' fill='none' stroke='#2a2c2f' stroke-width='5' stroke-linejoin='miter'/>"; });
+      o += rect(110, 114, 108, 4, "#2a2c2f", 1);
+      o += line("M262 87 L295 96", "#ffffff", 1.8) + line("M25 82 L25 88", "#ff4b3a", 2.4);
+      o += "<path d='M232 82 l-1 -5 h-7 l1 5 z' fill='#2a2c2f'/>";
+      o += outline(body);
+      [ra, fa].forEach(function (x) { var y = GROUND - r; o += tire(x, r, { color: "#3a3d41", spokes: 6 }, uid) + "<polygon points='" + [0, 1, 2, 3, 4, 5].map(function (k) { var a = k / 6 * Math.PI * 2 + 0.5; return (x + Math.cos(a) * r * 0.58).toFixed(1) + "," + (y + Math.sin(a) * r * 0.58).toFixed(1); }).join(" ") + "' fill='#4a4e53' stroke='#202225' stroke-width='1'/>"; });
+      return o;
     }
   };
 

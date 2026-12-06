@@ -80,7 +80,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [x] 31. Rigs, part 1: hand-authored side profiles for Ford Bronco, Jeep Wrangler JL, Toyota FJ40, Mercedes G-Class (real proportions, body lines, glass shapes, lights, grille, mirrors, door handles, hinges, tire tread), shaded with highlights; contact sheet reviewed against the real trucks.
 - [x] 32. Rigs, part 2: Land Rover Defender (classic and new), Willys MB, Chevy K5 Blazer.
 - [x] 33. Rigs, part 3: Toyota Tacoma TRD Pro, Toyota Land Cruiser 80 (older Toyota), Lexus GX, Suzuki Jimny.
-- [ ] 34. Rigs, part 4: Humvee, GMC Hummer EV, Rivian R1T, Cybertruck; then re-tune the home hero and map tokens to the new rigs.
+- [x] 34. Rigs, part 4: Humvee, GMC Hummer EV, Rivian R1T, Cybertruck; then re-tune the home hero and map tokens to the new rigs.
 - [ ] 35. Gear icons and badges re-tinted for the light outdoors theme; final phone review of every screen.
 
 ## Defaults used where the rules were silent (owner can change any)
@@ -91,6 +91,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 34 done: hand-drawn Humvee (long wheelbase, slatted sloped nose, sloping rear deck, armoured glass, portal hubs), Hummer EV (black roof with sky panels, sail panels, squared flares, light bar), Rivian R1T (raked cab, stadium headlamps, gear tunnel door) and Cybertruck (stainless wedge, angular cladded arches, light bar, aero covers). All 16 rigs are now hand-drawn; the old box generator only remains as a fallback. Hero and map tokens checked with the new art.
 - 2026-12-06: chunk 33 done: hand-drawn Tacoma TRD Pro (double cab, short bed, hood scoop, snorkel, TRD PRO bedside), Land Cruiser 80 (burgundy, overfenders, blacked-out pillars, roof rails, rub strip, snorkel), Lexus GX 550 Overtrail (black roof and cladding, thick D-pillar, spindle grille, rack, beadlock-style wheels) and Jimny (kinetic yellow, black roof, drip rails, square flares, steel wheels, rear spare).
 - 2026-12-06: chunk 32 done: hand-drawn classic Defender 110 (white roof, alpine windows, rack, A-pillar snorkel, wolf wheels, galvanised bumpers), new Defender 110 (black floating roof, alpine light, square side panel, cladding), Willys MB (open tub with door cut-out, fold-down screen, seat, wheel, pioneer tools, star and hood number, combat rims) and K5 Blazer (two-tone white top, big rear glass, chrome trim/bumpers, square-cut arches, rally wheels).
 - 2026-12-06: chunk 31 done: Bronco, Wrangler JL, FJ40 and G-Class hand-drawn to real proportions (~48 units/m): real wheelbases, tire sizes and ride heights, wheel wells, signature details (Bronco squared flares, black top, trail sights, rear spare; JL trapezoid flares, exposed hinges, antenna, upright hinged windshield; FJ40 white top with wrap rear glass, fender mirrors, painted steel wheels; G-Class drip rails, fender-top indicators, rub strip, hinges, covered spare), tread-block tires with spoked/beadlock/steel wheels. Remaining 12 rigs still use the old generator until parts 2-4.
