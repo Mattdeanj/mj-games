@@ -175,7 +175,9 @@
     var st = stampFor(events);
     if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null); if (g.turn !== before) return; }
     if (st) stamp(st[0], st[1]);
-    if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) callout(E.current(g)); return; }
+    if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) { ui.recap = recapEl(recapLines(E.current(g))); refresh(); callout(E.current(g)); } else if (g.turn !== before && before === ui.online.you) markSeen(before); return; }
+    if (g.phase === "play" && phaseBefore === "setup") g.players.forEach(function (q) { markSeen(q.id); });
+    else if (g.phase === "play" && g.turn !== before && before != null && g.players[before] && !g.players[before].cpu) markSeen(before);
     if (g.phase === "setup" && cpuActive()) runCpu();
     if (fromCpu) return;
     if (g.phase === "play" && (g.turn !== before || phaseBefore === "setup")) {
@@ -243,18 +245,43 @@
     setTimeout(function () { c.remove(); }, reduced ? 900 : 1700);
     var live = $("#map-hint"); if (live) live.textContent = p.name + "'s turn, round " + g.round;
   }
+  // ---------- recap: what happened since this driver's last turn ----------
+  function logTop() { var l = g.log[g.log.length - 1]; return l ? (l.n || g.log.length) : 0; }
+  function markSeen(pid) { ui.seen = ui.seen || {}; ui.seen[pid] = logTop(); }
+  function recapLines(p) {
+    ui.seen = ui.seen || {};
+    if (ui.seen[p.id] == null) { markSeen(p.id); return []; }
+    var since = ui.seen[p.id], out = [];
+    g.log.forEach(function (l, i) {
+      var n = l.n || i + 1; if (n <= since) return;
+      var m = /^(.*) drove to (.*)\.$/.exec(l.text), last = out[out.length - 1];
+      if (m && last && last.who === m[1] && last.route) { last.route.push(m[2]); return; }
+      if (m) { out.push({ who: m[1], route: [m[2]], kind: "move" }); return; }
+      out.push({ text: l.text, kind: l.kind });
+    });
+    markSeen(p.id);
+    out = out.map(function (o) { return o.route ? { kind: "move", text: o.who + " drove " + (o.route.length > 3 ? o.route.slice(0, 1).concat("…", o.route.slice(-2)).join(" → ") : o.route.join(" → ")) + "." } : o; });
+    return out.slice(-7);
+  }
+  function recapEl(lines) {
+    if (!lines.length) return null;
+    var ul = el("ul", { class: "recap-list" });
+    lines.forEach(function (l, i) { var li = el("li", { class: "k-" + l.kind, text: l.text }); li.style.setProperty("--i", i); ul.append(li); });
+    return el("div", { class: "recap", role: "status" }, [el("h3", { text: "Since your last turn" }), ul]);
+  }
   function humans() { return g.players.filter(function (p) { return !p.cpu; }).length; }
   function maybeHandoff() {
     if (g.phase !== "play") return;
     var p = E.current(g);
     if (p.cpu) { callout(p); runCpu(); return; }
-    if (humans() < 2) { refresh(); callout(p); return; }
+    if (humans() < 2) { ui.recap = recapEl(recapLines(p)); refresh(); callout(p); return; }
     var box = $("#handoff");
     box.textContent = "";
     box.append(el("div", {}, [
       el("img", { src: rig(p.rig).art, alt: "" }),
       el("h2", { text: p.name + ", you're up" }),
       el("p", { text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
+      recapEl(recapLines(p)),
       el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; refresh(); callout(p); coach(); } })
     ]));
     box.hidden = false;
@@ -641,6 +668,11 @@
         lamps
       ])
     ]));
+    if (ui.recap) {
+      var rc = ui.recap; rc.classList.add("card");
+      if (!rc.querySelector(".recap-x")) rc.prepend(el("button", { class: "key key-small recap-x", text: "Got it", onclick: function () { ui.recap = null; rc.remove(); } }));
+      side.append(rc);
+    }
     var wide = window.matchMedia("(min-width: 900px), (orientation: landscape) and (max-height: 520px)").matches;
     var ld = $("#left-dash"); ld.textContent = "";
     if (wide) ld.append(dashCard(p));

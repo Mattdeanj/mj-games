@@ -64,6 +64,13 @@ const missing = await page.evaluate(() => {
 });
 check(missing.length === 0, "Every custom focusable control has a focus-visible style" + (missing.length ? ": " + missing.join(", ") : ""));
 await page.keyboard.press("Escape");
+// recap: after the computer drives, you see what it did
+await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); g.attempt = null; p.mustClear = false; m.act({ type: "endTurn" }); });
+await page.waitForFunction(() => window.__msg.g.round > 1 && window.__msg.g.turn === 0 && !document.body.classList.contains("cpu-turn"), null, { timeout: 60000 });
+const recap = await page.evaluate(() => { const r = document.querySelector("#side .recap"); return r ? r.textContent : ""; });
+check(/Computer/.test(recap), "Side panel recaps the computer's turn (" + recap.slice(0, 80) + ")");
+await page.click("#side .recap-x");
+check(await page.locator("#side .recap").count() === 0, "Recap dismisses");
 const long = await page.evaluate(() => document.getAnimations().filter((a) => { const t = a.effect && a.effect.getTiming(); return t && (t.iterations === Infinity || Number(t.duration) > 400); }).length);
 check(long === 0, `No long or looping animations with reduced motion (${long})`);
 check(errors.length === 0, "No page errors" + (errors.length ? ": " + errors.join(" | ") : ""));

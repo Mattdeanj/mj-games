@@ -474,3 +474,21 @@ body.cpu-turn .side { opacity: .96; }
 
 .map { touch-action: pan-y; }
 .map-wrap.zoomed .map { touch-action: none; cursor: grab; }
+
+/* recap: since your last turn */
+.recap { position: relative; text-align: left; }
+.handoff .recap { margin: 0 auto 18px; max-width: 420px; padding: 12px 14px; border-radius: 10px; background: rgba(244, 236, 219, 0.08); border: 1px solid rgba(244, 236, 219, 0.18); }
+.handoff .recap h3 { margin: 0 0 6px; font-family: var(--serif); font-size: 1rem; color: #f3b54a; }
+.recap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.9rem; }
+.recap-list li { padding-left: 14px; position: relative; animation: recap-in 0.35s ease both; animation-delay: calc(var(--i) * 70ms); }
+.recap-list li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+.recap-list .k-glory { font-weight: 700; color: #8a5a00; }
+.recap-list .k-bad { color: #b23a2a; }
+.recap-list .k-good { color: #3e6b3a; }
+.handoff .recap-list li { color: #f4ecdb; }
+.handoff .recap-list .k-glory { color: #f3b54a; }
+.handoff .recap-list .k-bad { color: #ff9e8a; }
+.handoff .recap-list .k-good { color: #a9d79f; }
+.recap-x { position: absolute; top: 8px; right: 8px; }
+@keyframes recap-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .recap-list li { animation: none; } }

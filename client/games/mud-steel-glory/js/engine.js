@@ -76,7 +76,7 @@
     if (c) p.gear.push(c);
     return c;
   }
-  function log(g, text, kind) { g.log.push({ r: g.round, text: text, kind: kind || "info" }); if (g.log.length > 200) g.log.shift(); }
+  function log(g, text, kind) { g.logN = (g.logN || g.log.length) + 1; g.log.push({ n: g.logN, r: g.round, text: text, kind: kind || "info" }); if (g.log.length > 200) g.log.shift(); }
 
   // ---------- turn bookkeeping ----------
   function cur(g) { return g.players[g.turn]; }
@@ -101,6 +101,7 @@
     if (g.attempt) g.attempt = null;
     g.t.ended = true;
     ev.push({ type: "endTurn", player: g.turn, why: why || "" });
+    var ender = g.players[g.turn]; log(g, ender.name + " parked in " + D.states[ender.at].name + (why && why !== "ended" ? " (" + why + ")" : "") + ".", "end");
     g.turn = (g.turn + 1) % g.players.length;
     if (g.turn === 0) g.round++;
     startTurn(g, ev);
@@ -367,6 +368,7 @@
         if (!free && left(g) <= 0) return "No actions left.";
         var mates = [];
         if (g.tether) { var other = g.tether.a === p.id ? g.tether.b : g.tether.a; if (g.tether.a === p.id || g.tether.b === p.id) mates.push(g.players[other]); }
+        log(g, p.name + " drove to " + D.states[act.to].name + ".", "move");
         enterState(g, p, act.to, ev, false);
         mates.forEach(function (m) { enterState(g, m, act.to, ev, true); log(g, m.name + " was dragged along by the tow strap."); });
         if (free) g.t.freeMoves++; else g.t.used++;

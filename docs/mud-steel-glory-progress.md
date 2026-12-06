@@ -53,7 +53,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - [x] 15. Accessibility and performance audit: keyboard play end to end (map, dashboard, tray), contrast on the dashboard overlays, reduced-motion pass, phone CPU profile of the map filters.
 
 ### Batch 3 (polish)
-- [ ] 16. Turn recap: a short "what happened" strip when a turn passes to you (others' moves, claims, obstacle results), replayable from the log, so pass-and-play and online players don't miss CPU/opponent turns.
+- [x] 16. Turn recap: a short "what happened" strip when a turn passes to you (others' moves, claims, obstacle results), replayable from the log, so pass-and-play and online players don't miss CPU/opponent turns.
 - [ ] 17. End-of-game screen: final scores, badges earned per player, a mini map of everyone's route, rematch with the same rigs.
 - [ ] 18. Trail run feel: per-stage terrain strip above the tray (stage icons lighting up as you clear them, a crack on failure), with sound and haptics, reduced-motion aware.
 - [ ] 19. Rules reference in game: tap any lamp, die or gear card for a one-line explanation (long-press on phone), linked to How to play.
@@ -67,6 +67,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 16 done: "Since your last turn" recap (hand-off screen in pass and play; dismissable side card in solo and online). The log now records moves (routes collapse to A → B → C) and where each turn ended. Covered in tests/a11y.mjs.
 - 2026-12-06: chunk 15 done: new `tests/a11y.mjs` plays keyboard-only (menus, map, sheet, transfer case, gauge, lockers), checks every custom focusable has a focus-visible style (map states and gear cards were missing one; added) and that reduced motion leaves no long/looping animation. Rust darkened to #9a4a28 (4.46 -> 5.28:1 on paper). Refresh+paint ~40 ms at 4x CPU throttle on a phone viewport: fine, no filter change needed. Added batch 3 (16-20).
 - 2026-12-06: chunk 14 done: `docs/mud-steel-glory-rock-proposal.md` proposes ~45 rock stages (per real trail) plus an optional 5 extra mud stages. Waiting on the owner; data unchanged.
 - 2026-12-06: chunk 13 shipped: `sw.js` (built from `sw.src.js` by `tools/msg-offline.mjs`, versioned by a content hash) precaches the page, scripts and all art in the game folder; code is network-first with a 3 s timeout, art cache-first; socket.io never cached. `tests/offline.mjs` loads, goes offline, reloads and checks the page and art. Remember to regenerate sw.js after changing game files.
