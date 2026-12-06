@@ -59,9 +59,9 @@ await ann.click("#sheet .key-amber"); // start
 await bob.waitForFunction(() => window.__msg.g && window.__msg.g.phase === "setup");
 check(true, "game started on both devices");
 // bob (seat 2) picks first
-await bob.click('[data-st="UT"]', { force: true }); await bob.click("#sheet .key-amber");
+await bob.click('[data-st="NH"]', { force: true }); await bob.click("#sheet .key-amber");
 await ann.waitForFunction(() => window.__msg.g.setupIndex === 1);
-await ann.click('[data-st="CO"]', { force: true }); await ann.click("#sheet .key-amber");
+await ann.click('[data-st="NH"]', { force: true }); await ann.click("#sheet .key-amber");
 await bob.waitForFunction(() => window.__msg.g.phase === "play");
 const turn = await ann.evaluate(() => window.__msg.g.turn);
 const mover = turn === 0 ? ann : bob, other = turn === 0 ? bob : ann;

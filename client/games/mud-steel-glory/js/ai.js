@@ -61,6 +61,7 @@
       if (g.claimed[t.id] != null) return;
       var bm = bestMode(g, p, t.stages);
       var d = dist[t.state] || 0;
+      if (t.state === p.at && p.doneHere === p.at) d = 2; // must leave and come back
       var v = t.difficulty * Math.max(0.02, bm.odds) / (1 + d * 0.45);
       // a win right now matters most
       if (p.score + t.difficulty >= g.targetScore) v *= 1.6;
@@ -156,7 +157,7 @@
       if (target) p.ai = { trail: target.t.id, mode: target.mode, since: g.round };
     }
     if (!target) return { type: "endTurn" };
-    if (target.t.state === p.at) {
+    if (target.t.state === p.at && p.doneHere !== p.at) {
       var want2 = fullSetup(target.mode);
       if (level === "weekend") { want2.sway = false; if (target.t.difficulty <= 4) { want2.tc = "4H"; want2.rear = false; } }
       if (target.t.difficulty <= 3) { want2 = { tc: "4H", tire: "M", front: true, mode: target.mode }; }
@@ -187,12 +188,16 @@
   function setupStart(g, level) {
     var taken = {};
     g.players.forEach(function (p) { if (p.at) taken[p.at] = 1; });
-    var opts = Object.keys(D.states).filter(function (k) { return D.states[k].kind === "trail"; }).map(function (k) {
-      var v = D.states[k].trails.reduce(function (a, id) { var t = E.trailById(id); return a + t.difficulty / (t.difficulty >= 9 ? 2.2 : 1); }, 0);
-      D.states[k].adj.forEach(function (n) { D.states[n].trails.forEach(function (id) { v += E.trailById(id).difficulty * 0.25; }); });
-      if (taken[k]) v *= 0.6;
+    // owner, 2026-12-05: starts are New England only. Weigh the way west, the local trail, and scouting gear.
+    var west = distances(g, "UT");
+    var opts = D.START_STATES.map(function (k) {
+      var v = 10 - (west[k] || 0) * 1.2;
+      D.states[k].trails.forEach(function (id) { if (g.claimed[id] == null) v += E.trailById(id).difficulty * 0.5; });
+      var o = g.obstacles[k]; if (o && !o.revealed) v += 1.5;
+      if (o && o.target >= 26) v -= 2;
+      if (taken[k]) v *= 0.85;
       return { k: k, v: v };
-    }).sort(function (a, b) { return b.v - a.v; });
+}).sort(function (a, b) { return b.v - a.v; });
     var choice = level === "weekend" ? pick(g, opts.slice(0, 6)) : opts[0];
     return { type: "chooseStart", state: choice.k };
   }

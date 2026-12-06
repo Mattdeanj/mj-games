@@ -37,7 +37,8 @@ check(await tabTo("#btn-new"), "Tab reaches New game");
 await page.keyboard.press("Enter");
 check(await tabTo("#btn-start"), "Tab reaches Start");
 await page.keyboard.press("Enter");
-for (const st of ["UT", "CO"]) {
+for (const st of ["NH", "NH"]) {
+  if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break;
   check(await tabTo(`[data-st="${st}"]`), `Tab reaches ${st} on the map`);
   await page.keyboard.press("Enter");
   check(await tabTo("#sheet .key-amber"), "Tab reaches the sheet's confirm key");

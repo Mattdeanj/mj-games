@@ -541,3 +541,4 @@ body.cpu-turn .side { opacity: .96; }
   .run-rig { transition: none; }
 }
 .run-stage.done small, .run-stage.failed small, .run-stage.failed b { color: var(--ink); }
+.st.no-start { filter: saturate(0.35) brightness(0.96); cursor: default; }

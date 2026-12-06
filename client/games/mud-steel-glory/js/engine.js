@@ -216,6 +216,7 @@
     g.attempt = null;
     if (g.claimed[tr.id] == null) {
       g.claimed[tr.id] = p.id; p.badges.push(tr.id); p.score += tr.difficulty;
+      p.doneHere = p.at; // owner, 2026-12-05: one trail per visit to a state
       log(g, p.name + " conquered " + tr.name + " (+" + tr.difficulty + ").", "glory");
       ev.push({ type: "claim", player: p.id, trail: tr.id, points: tr.difficulty });
       if (p.score >= g.targetScore) {
@@ -243,7 +244,7 @@
 
   // ---------- movement ----------
   function enterState(g, p, to, ev, dragged) {
-    p.at = to;
+    p.at = to; p.doneHere = null; // a new visit: another trail can be run here
     if (p.path) { p.path.push(to); if (p.path.length > 400) p.path.shift(); }
     ev.push({ type: "move", player: p.id, to: to, dragged: !!dragged });
     var o = g.obstacles[to];
@@ -299,10 +300,23 @@
       if (act.player != null && act.player !== pid) return "Not your pick.";
       var st = D.states[act.state];
       if (!st) return "Unknown state.";
-      if (st.kind !== "trail") return "Start in a state with trails.";
-      g.players[pid].at = act.state; g.players[pid].path = [act.state];
-      log(g, g.players[pid].name + " starts in " + st.name + ".");
+      if (D.START_STATES.indexOf(act.state) < 0) return "Everyone starts in New England.";
+      var sp = g.players[pid];
+      sp.at = act.state; sp.path = [act.state]; sp.doneHere = null;
+      log(g, sp.name + " starts in " + st.name + ".");
       ev.push({ type: "start", player: pid, state: act.state });
+      // starting in an obstacle state counts as arriving there: reveal it (first one in takes gear) and beat it to leave
+      var so = g.obstacles[act.state];
+      if (so) {
+        sp.mustClear = true;
+        if (!so.revealed) {
+          so.revealed = true; so.by = sp.id;
+          var sc = draw(g, sp);
+          ev.push({ type: "reveal", state: act.state, player: sp.id });
+          ev.push({ type: "gear", player: sp.id, card: sc, why: "exploring" });
+          log(g, sp.name + " scouted " + st.name + ": " + D.TERRAIN[so.terrain].name + " " + so.target + ".", "info");
+        }
+      }
       g.setupIndex++;
       if (g.setupIndex >= g.players.length) { g.phase = "play"; startTurn(g, ev); }
       return;
@@ -392,6 +406,7 @@
         var tr = trailById(act.trail);
         if (!tr || tr.state !== p.at) return "That trail isn't here.";
         if (g.claimed[tr.id] != null) return "That trail has already been claimed.";
+        if (p.doneHere === p.at) return "One trail per visit: leave " + D.states[p.at].name + " and come back to run another.";
         if (left(g) <= 0) return "No actions left.";
         g.t.used++;
         g.attempt = { kind: "trail", trailId: tr.id, stage: 0, nextId: 1 };

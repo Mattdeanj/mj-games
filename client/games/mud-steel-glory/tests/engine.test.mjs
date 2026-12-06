@@ -8,8 +8,9 @@ const D = E.data;
 
 function game(opts = {}) {
   const g = E.create({ seed: 42, players: [{ name: "A" }, { name: "B" }], ...opts });
-  E.apply(g, { type: "chooseStart", state: opts.bStart || "UT" }); // B picks first
-  E.apply(g, { type: "chooseStart", state: opts.aStart || "CO" });
+  E.apply(g, { type: "chooseStart", state: "NH" }); // B picks first (New England starts)
+  E.apply(g, { type: "chooseStart", state: "NH" });
+  g.players[1].at = opts.bStart || "UT"; g.players[0].at = opts.aStart || "CO"; // then place them for the test
   return g;
 }
 const ok = (r) => { assert.ok(r.ok, r.error); return r; };
@@ -33,7 +34,11 @@ test("setup: obstacles follow the spec, 3 gear each, reverse pick order", () => 
   for (const t of "NWSM") assert.ok(obs.filter((o) => o.terrain === t && o.target >= 30).length >= 2);
   assert.equal(g.players[0].gear.length, 3);
   assert.equal(g.setupOrder[0], 1);
-  assert.equal(E.apply(g, { type: "chooseStart", state: "IA" }).ok, false); // obstacle state
+  assert.equal(E.apply(g, { type: "chooseStart", state: "IA" }).ok, false); // outside New England
+  assert.equal(E.apply(g, { type: "chooseStart", state: "UT" }).ok, false);
+  assert.ok(E.apply(g, { type: "chooseStart", state: "VT" }).ok); // obstacle state in New England: revealed, must clear
+  assert.equal(g.obstacles.VT.revealed, true);
+  assert.equal(g.players[1].mustClear, true);
 });
 
 test("actions: 2H gives 6, shifting to 4L after 3 actions ends the turn", () => {
@@ -157,4 +162,17 @@ test("reaching the target score wins", () => {
   ok(E.apply(g, { type: "commit" }));
   assert.equal(g.phase, "over");
   assert.equal(g.winner, p.id);
+});
+
+test("one trail per visit: after a claim, leave the state before running another (owner, 2026-12-05)", () => {
+  const g = E.create({ seed: 7, players: [{ name: "A" }, { name: "B" }] });
+  E.apply(g, { type: "chooseStart", state: "NH" });
+  E.apply(g, { type: "chooseStart", state: "NH" });
+  const p = g.players[g.turn];
+  p.at = "UT"; p.mustClear = false; p.doneHere = "UT"; g.t.used = 0;
+  const r = E.apply(g, { type: "attemptTrail", trail: D.states.UT.trails[0] });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /One trail per visit/);
+  E.apply(g, { type: "move", to: "CO" });
+  assert.equal(p.doneHere, null);
 });

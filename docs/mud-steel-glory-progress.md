@@ -67,6 +67,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-05: owner rules: (1) one trail per visit to a state: after claiming a trail you must leave the state and come back to run another (`p.doneHere`, cleared on any move); (2) everyone starts in New England (CT, ME, MA, NH, RI, VT; `D.START_STATES`). Starting in an obstacle state counts as arriving: it's revealed (first one in takes gear) and must be beaten before leaving (my default; owner can change). AI start pick weighs the trip west, NH's trail and scouting gear. Tests updated.
 - 2026-12-06: chunk 18 done: run strip lights up a cleared stage (chime + haptic, rig marker slides on), and a failed trail stage shows a brief cracked-strip overlay (crunch + haptic) before the turn passes. Reduced motion: no shake/slide/crack animation. Tests in a11y.mjs.
 - 2026-12-06: chunk 17 done: finish screen ranks every driver (rig, score bar, claimed badges), draws everyone's route on a mini map (engine now keeps `p.path`), and offers "Rematch, same rigs" (local games). Covered in tests/a11y.mjs.
 - 2026-12-05: owner approved the terrain change: "no plain; every stage and obstacle has a terrain". Applied the rock and mud proposals and gave every remaining plain stage its real-trail terrain (rock 58, sand 27, mud 22, water 10, snow 10). Engine test asserts no plain stage; balance report regenerated (seat-2 edge unchanged at 78%).

@@ -497,7 +497,8 @@
       var grp = map.states[k].grp;
       grp.classList.toggle("reach", !!reach[k]);
       grp.classList.toggle("sel", ui.sel === k);
-      if (g.phase === "setup") grp.classList.toggle("reach", D.states[k].kind === "trail");
+      if (g.phase === "setup") { grp.classList.toggle("reach", D.START_STATES.indexOf(k) >= 0); grp.classList.toggle("no-start", D.START_STATES.indexOf(k) < 0); }
+      else grp.classList.remove("no-start");
       if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
     });
     // pins and tiles
@@ -575,12 +576,16 @@
       if (i >= 0) ui.pick.chosen.splice(i, 1); else if (ui.pick.chosen.length < 3) ui.pick.chosen.push(k);
       refresh(); return;
     }
+    if (g.phase === "setup" && D.START_STATES.indexOf(k) < 0) { toast("Everyone starts in New England."); return; }
     ui.sel = k; renderMap();
     var st = D.states[k], me = g.phase === "play" ? E.current(g) : null;
     var kids = [];
     if (g.phase === "setup") {
-      if (st.kind === "trail") kids.push(el("button", { class: "key key-amber", text: "Start here", onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
-      else kids.push(el("p", { text: "Start in a state with trails. This one hides an obstacle." }));
+      if (D.START_STATES.indexOf(k) >= 0) {
+        if (st.kind !== "trail") kids.push(el("p", { text: "Hides an obstacle. Starting here reveals it (the first driver in takes a gear card), and you'll have to beat it before you can leave." }));
+        kids.push(el("button", { class: "key key-amber", text: "Start here", onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
+      }
+      else kids.push(el("p", { text: "Everyone starts in New England. Pick Maine, New Hampshire, Vermont, Massachusetts, Rhode Island or Connecticut." }));
     } else if (me && me.at !== k && !g.attempt && E.moveOptions(g, me.id).indexOf(k) < 0 && !E.canMove(g, me) && !ui.online) {
       var path = routeTo(me.at, k);
       if (path) {
@@ -628,6 +633,9 @@
         li.append(el("p", { class: "odds", text: "Your setup now: " + (pr === 0 ? "no chance" : pr < 0.01 ? "under 1%" : "about " + Math.round(pr * 100) + "%") + " to run it clean on first rolls." }));
       }
       if (by != null) { /* claimed */ }
+      else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
+        li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
+      }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
         li.append(el("button", { class: "key key-rust", disabled: E.left(g) <= 0 ? "" : null, text: "Run this trail (1 action)",
           onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }));
@@ -651,7 +659,7 @@
     var side = $("#side"); side.textContent = ""; $("#left-dash").textContent = "";
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
-      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Tap a state with trails on the map. The last driver in turn order picks first." })]));
+      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Everyone starts in New England: tap one of the six lit states. The last driver in turn order picks first." })]));
       return;
     }
     if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } })])); return; }

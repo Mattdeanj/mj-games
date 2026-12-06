@@ -165,6 +165,8 @@
     COLORS: ["#e0a33a", "#4fa3c7", "#c75a4f", "#7fb069"],
     TC: { "2H": { actions: 6, rerolls: 0 }, "4H": { actions: 4, rerolls: 1 }, "4L": { actions: 2, rerolls: 2 } },
     TIRE_D4: { H: 1, M: 2, L: 3 },
-    REPAIR: 4
+    REPAIR: 4,
+    // owner, 2026-12-05: everyone starts in New England, then works west toward the big trails
+    START_STATES: ["CT", "ME", "MA", "NH", "RI", "VT"]
   };
 });

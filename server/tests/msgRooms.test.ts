@@ -41,9 +41,9 @@ test('create, join, start, and only the right seat may act', () => {
   assert.equal(st.you, 1);
   assert.equal(st.game.phase, 'setup');
   // seat 1 picks first (reverse order)
-  assert.equal(a.call('act', { code, action: { type: 'chooseStart', state: 'UT' } }).error, "It's not your turn.");
-  assert.ok(b.call('act', { code, action: { type: 'chooseStart', state: 'UT' } }).ok);
-  assert.ok(a.call('act', { code, action: { type: 'chooseStart', state: 'CO' } }).ok);
+  assert.equal(a.call('act', { code, action: { type: 'chooseStart', state: 'NH' } }).error, "It's not your turn.");
+  assert.ok(b.call('act', { code, action: { type: 'chooseStart', state: 'NH' } }).ok);
+  assert.ok(a.call('act', { code, action: { type: 'chooseStart', state: 'NH' } }).ok);
   assert.equal(lastState(a).game.phase, 'play');
 });
 
