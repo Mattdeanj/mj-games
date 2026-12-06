@@ -22,8 +22,8 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, r));
 let failed = false;
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome" });
-for (const vp of [{ n: "land", width: 852, height: 393, isMobile: true, hasTouch: true }, { n: "tabp", width: 820, height: 1180, isMobile: true, hasTouch: true }, { n: "tabl", width: 1180, height: 820, isMobile: true, hasTouch: true }]) {
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch, deviceScaleFactor: 1.5 });
+for (const vp of [{ n: "land", width: 852, height: 393, isMobile: true, hasTouch: true }, { n: "tabp", width: 820, height: 1180, isMobile: true, hasTouch: true }, { n: "tabl", width: 1180, height: 820, isMobile: true, hasTouch: true }, { n: "lap", width: 1280, height: 800 }]) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch, deviceScaleFactor: 1.5 });
   await ctx.addInitScript(() => { localStorage.setItem("msg-tips", "9"); });
   const page = await ctx.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1&nosw=1`);
@@ -31,8 +31,17 @@ for (const vp of [{ n: "land", width: 852, height: 393, isMobile: true, hasTouch
   for (const st of ["NH", "NH"]) { if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break; await page.click(`[data-st="${st}"]`, { force: true }); await page.click("#sheet .key-amber"); }
   if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
   await page.waitForTimeout(1500);
-  const r = await page.evaluate(() => { const d = document.querySelector(".dash").getBoundingClientRect(); return { bottom: d.bottom, h: innerHeight }; });
-  if (vp.n !== "tabp" && r.bottom > r.h + 1) { failed = true; console.error("FAIL:", vp.n, "dashboard runs off screen", r); } else console.log("ok -", vp.n, "dashboard fits");
+  if (vp.n === "land") {
+    const r = await page.evaluate(() => { const d = document.querySelector(".dash").getBoundingClientRect(); return { bottom: d.bottom, h: innerHeight }; });
+    if (r.bottom > r.h + 1) { failed = true; console.error("FAIL:", vp.n, "dashboard runs off screen", r); } else console.log("ok -", vp.n, "dashboard fits");
+  } else {
+    // chunk 73: tablets and laptops show the Here card's next-move key (Run / Attempt) without a scroll,
+    // and the dashboard still fits on screen whole once the column is scrolled to it
+    const k = await page.evaluate(() => { const b = document.querySelector("#side .here-card .trail .key-amber, #side .here-card .obs-go"); const r = b && b.getBoundingClientRect(); return r ? { bottom: r.bottom, h: innerHeight } : null; });
+    if (!k || (vp.n !== "tabp" && k.bottom > k.h + 1)) { failed = true; console.error("FAIL:", vp.n, "Here card's key is below the fold", k); } else console.log("ok -", vp.n, "Here card's key on screen (" + Math.round(k.bottom) + " of " + k.h + ")");
+    const r = await page.evaluate(() => { const d = document.querySelector(".dash"); d.scrollIntoView({ block: "end" }); const b = d.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: innerHeight }; });
+    if (r.bottom > r.h + 1 || r.top < 0) { failed = true; console.error("FAIL:", vp.n, "dashboard doesn't fit on screen", r); } else console.log("ok -", vp.n, "dashboard fits once scrolled to");
+  }
   await ctx.close();
 }
 await browser.close(); server.close();

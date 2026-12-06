@@ -68,7 +68,7 @@ await page.keyboard.press("Escape");
 // recap: after the computer drives, you see what it did
 await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); g.attempt = null; p.mustClear = false; m.act({ type: "endTurn" }); });
 await page.waitForFunction(() => window.__msg.g.round > 1 && window.__msg.g.turn === 0 && !document.body.classList.contains("cpu-turn"), null, { timeout: 60000 });
-const recap = await page.evaluate(() => { const r = document.querySelector("#side .recap"); return r ? r.textContent : ""; });
+const recap = await page.evaluate(() => { const r = document.querySelector("#side .yt-card"); return r ? r.textContent : ""; });
 check(/Computer/.test(recap), "Side panel recaps the computer's turn (" + recap.slice(0, 80) + ")");
 await page.click("#side .recap-x");
 check(await page.locator("#side .recap").count() === 0, "Recap dismisses");

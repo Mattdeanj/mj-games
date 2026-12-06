@@ -343,7 +343,7 @@
   function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
   function tabFor(n) {
     if (n.classList.contains("tray") || n.classList.contains("dash-card") || n.classList.contains("turn-card")) return "rig";
-    if (n.classList.contains("here-card") || n.classList.contains("recap")) return "here";
+    if (n.classList.contains("here-card") || n.classList.contains("yt-card")) return "here";
     if (n.classList.contains("gear-card")) return "gear";
     return "log";
   }
@@ -393,7 +393,7 @@
     var st = stampFor(events);
     if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null); if (g.turn !== before) return; }
     if (st) stamp(st[0], st[1]);
-    if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) { ui.recap = recapEl(recapLines(E.current(g))); refresh(); callout(E.current(g)); } else if (g.turn !== before && before === ui.online.you) markSeen(before); return; }
+    if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) { yourTurn(E.current(g)); refresh(); callout(E.current(g)); } else if (g.turn !== before && before === ui.online.you) markSeen(before); return; }
     if (g.phase === "play" && phaseBefore === "setup") g.players.forEach(function (q) { markSeen(q.id); });
     else if (g.phase === "play" && g.turn !== before && before != null && g.players[before] && !g.players[before].cpu) markSeen(before);
     if (g.phase === "setup" && cpuActive()) runCpu();
@@ -529,7 +529,7 @@
     if (g.phase !== "play") return;
     var p = E.current(g);
     if (p.cpu) { callout(p); runCpu(); return; }
-    if (humans() < 2) { ui.recap = recapEl(recapLines(p)); refresh(); callout(p); return; }
+    if (humans() < 2) { yourTurn(p); refresh(); callout(p); return; }
     var box = $("#handoff");
     box.textContent = "";
     box.append(el("div", {}, [
@@ -558,6 +558,28 @@
       el("p", { class: "ho-meta" }, [lamps, document.createTextNode(bits.join(" · "))]),
       next ? el("p", { class: "ho-next", text: next }) : null
     ]);
+  }
+
+  // Chunk 75: solo and online turns get what the pass-and-play hand-off gives: a dismissable
+  // "Your turn" card (where you are, what this turn holds, the Next suggestion, what happened since).
+  function yourTurn(p) {
+    var lines = recapLines(p);
+    ui.yt = ui.guide && !lines.length ? null : { pid: p.id, round: g.round, lines: lines };
+  }
+  function yourTurnCard(p) {
+    var kids = [
+      el("button", { class: "key key-small recap-x", text: "Got it", "aria-label": "Dismiss the turn summary", onclick: function () { ui.yt = null; renderSide(); } }),
+      el("p", { class: "yt-kicker", text: "Your turn · round " + g.round }),
+      handoffWhere(p)
+    ];
+    var lines = ui.yt.lines, shown = lines.slice(-4);
+    if (shown.length) {
+      var ul = el("ul", { class: "recap-list" });
+      shown.forEach(function (l, i) { var li = el("li", { class: "k-" + l.kind, text: l.text }); li.style.setProperty("--i", i); ul.append(li); });
+      kids.push(el("h4", { class: "yt-since", text: "Since your last turn" }), ul);
+      if (lines.length > shown.length) kids.push(el("p", { class: "yt-more", text: "+" + (lines.length - shown.length) + " earlier in the Trail log" }));
+    }
+    return el("section", { class: "card yt-card", role: "status", "aria-label": "Your turn" }, kids);
   }
 
   // ---------- online (server owns the game) ----------
@@ -1199,7 +1221,11 @@
       if (i >= lim && i >= 6) continue;
       lamps.append(el("i", { class: "lamp" + (i < left ? " on" : "") + (i >= lim ? " gone" : "") }));
     }
-    side.append(el("div", { class: "card turn-card" }, [
+    // Chunk 75: the turn summary stays until dismissed, the turn moves on or a run starts
+    if (ui.yt && (g.phase !== "play" || ui.yt.pid !== g.turn || ui.yt.round !== g.round || g.attempt || (ui.online && !myTurn()))) ui.yt = null;
+    var yt = ui.yt && !p.cpu ? yourTurnCard(p) : null;
+    if (yt) side.append(yt);
+    if (!yt || isPhone()) side.append(el("div", { class: "card turn-card" }, [
       el("img", { src: rig(p.rig).art, alt: rig(p.rig).name }),
       el("div", {}, [
         el("div", { class: "who", text: p.name }),
@@ -1207,11 +1233,6 @@
         lamps
       ])
     ]));
-    if (ui.recap) {
-      var rc = ui.recap; rc.classList.add("card");
-      if (!rc.querySelector(".recap-x")) rc.prepend(el("button", { class: "key key-small recap-x", text: "Got it", onclick: function () { ui.recap = null; rc.remove(); } }));
-      side.append(rc);
-    }
     // Where the dashboard goes: under the map only on big screens tall enough to show both;
     // in landscape (phones, tablets, laptops) it sits at the top of the side column so the
     // switches never need a scroll; in portrait phones it follows the map.
@@ -1229,7 +1250,9 @@
       ]));
       else if (!wide) side.append(dashCard(p));
     }
-    else { if (!wide) side.append(dashCard(p)); side.append(hereCard(p)); }
+    // Chunk 73: the Here card (and its Run / Attempt keys) comes before the dashboard, so on a
+    // laptop the next move is on screen without a scroll; its advisor sets the rig up in one tap.
+    else { side.append(hereCard(p)); if (!wide) side.append(dashCard(p)); }
     side.append(gearCard(ui.online ? g.players[ui.online.you] || p : p));
     side.append(logCard());
     if (g.attempt && !ui.fillRun) side.scrollTop = 0; // a run starts: show the tray, not wherever the column was scrolled
@@ -1405,10 +1428,38 @@
     return el("div", { class: "card here-card" }, kids);
   }
 
+  // Chunk 74: the save prompt says what each card does here and what failing would cost.
+  // Display only: the words follow the engine's commit / failAttempt / passStage rules.
+  function saveWords(p, a) {
+    var obs = a.kind === "obstacle", tr = obs ? null : E.trailById(a.trailId), last = tr && a.stage + 1 >= tr.stages.length;
+    var where = obs ? "the " + D.states[p.at].name + " obstacle" : "stage " + (a.stage + 1) + " of " + tr.stages.length + " on " + tr.name;
+    var winch = obs ? "Pull past the obstacle: it's cleared" + (a.target >= 30 ? " and you draw a gear card" : "") + ". No damage."
+      : last ? "Pull through the last stage and claim " + tr.name + " (+" + tr.difficulty + "). No damage."
+      : "Pull through stage " + (a.stage + 1) + " with no damage; the run goes on to stage " + (a.stage + 2) + ".";
+    var shovel = "Dig out and roll " + (obs ? "the obstacle" : "stage " + (a.stage + 1)) + " again with fresh dice and fresh rerolls. No damage.";
+    var n = D.TIRE_D4[p.tire] + (g.t.fx["beadlock-wheels"] ? 4 : 0), bump = a.bumped ? a.dice.filter(function (d) { return d.src === "bump"; })[0] : null;
+    var dmg = n + "d4" + (bump ? " + " + bump.value + " (bump)" : "");
+    var mitig = [];
+    if (g.t.fx["roll-cage"]) mitig.push("halved by the roll cage");
+    if (g.t.fx["skid-plates"]) mitig.push("skid plates cap the turn at 3");
+    var lost = E.left(g);
+    var fail = "Take " + dmg + " damage" + (mitig.length ? " (" + mitig.join(", ") + ")" : "") + " and your turn ends" + (lost > 0 ? ", with " + lost + " action" + (lost === 1 ? "" : "s") + " unused" : "") + ". " +
+      (obs ? "You can try the obstacle again next turn." : "The run is lost: " + tr.name + " starts again from stage 1 next time.");
+    return { where: where, winch: winch, shovel: shovel, fail: fail };
+  }
   function savePrompt(saves) {
-    openSheet("You're coming up short", "Use recovery gear?", saves.map(function (c) {
-      return el("button", { class: "key key-amber", text: "Use " + D.gear[c].name, onclick: function () { closeSheet(); act({ type: "commit", save: c }); } });
-    }).concat([el("button", { class: "key", text: "No, take the failure", onclick: function () { closeSheet(); act({ type: "commit" }); } })]));
+    var p = E.current(g), a = g.attempt; if (!a) return;
+    var w = saveWords(p, a), gap = a.target - E.total(g, p, a);
+    function opt(cls, label, text, fn) {
+      return el("button", { class: "key save-opt " + cls, "aria-label": label + ". " + text, onclick: fn }, [el("b", { text: label }), el("small", { text: text })]);
+    }
+    var seen = {};
+    var keys = saves.filter(function (c) { if (seen[c]) return false; seen[c] = 1; return true; }).map(function (c) {
+      return opt("key-amber", "Use " + D.gear[c].name, c === "winch" ? w.winch : c === "shovel" ? w.shovel : D.gear[c].text, function () { closeSheet(); act({ type: "commit", save: c }); });
+    });
+    keys.push(opt("save-fail", "Take the failure", w.fail, function () { closeSheet(); act({ type: "commit" }); }));
+    openSheet("You're coming up short", gap + " short on " + w.where + ". Your recovery gear can save it.", keys);
+    $("#sheet").classList.add("save-sheet");
   }
 
   // Gear hand (js/hand.js draws the owner's card frame).
@@ -1754,7 +1805,7 @@
   // ---------- sheets ----------
   var onSheetClose = null;
   function openSheet(title, sub, kids, onClose) {
-    var sh = $("#sheet"); sh.textContent = "";
+    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet");
     sh.append(el("button", { class: "key key-small close", text: "Close", onclick: closeSheet }), el("h2", { text: title }), el("p", { class: "sub", text: sub || "" }));
     var body = el("div", { style: "display:grid;gap:10px" }); kids.forEach(function (k) { if (k != null) body.append(k); }); sh.append(body);
     sh.setAttribute("aria-label", title);

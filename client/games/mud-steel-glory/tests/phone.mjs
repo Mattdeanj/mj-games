@@ -200,5 +200,41 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   check(e2.length === 0, "660 tall: no page errors" + (e2.length ? ": " + e2.join(" | ") : ""));
   await c2.close();
 }
+// Batch 13 (chunks 74-75) on a short phone, solo against the computer.
+{
+  const c3 = await browser.newContext({ viewport: { width: 393, height: 660 }, isMobile: true, hasTouch: true });
+  await c3.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p3 = await c3.newPage(); const e3 = []; p3.on("pageerror", (e) => e3.push(String(e)));
+  await p3.goto(url);
+  await p3.click("#btn-new"); await p3.click("#btn-start");
+  for (let i = 0; i < 6; i++) {
+    if (await p3.evaluate(() => window.__msg.g.phase !== "setup")) break;
+    if (await p3.evaluate(() => window.__msg.E.current(window.__msg.g).cpu)) { await p3.waitForTimeout(700); continue; }
+    await p3.click('[data-st="TN"]', { force: true }); await p3.click("#sheet .key-amber");
+  }
+  await p3.waitForFunction(() => window.__msg.g.phase === "play" && !window.__msg.E.current(window.__msg.g).cpu, null, { timeout: 30000 });
+  // chunk 75: after the computer's turn, the Here tab opens with "Your turn": where, Next and what it did
+  await p3.evaluate(() => { const m = window.__msg; m.act({ type: "endTurn" }); });
+  await p3.waitForFunction(() => window.__msg.g.round > 1 && !window.__msg.E.current(window.__msg.g).cpu && !document.body.classList.contains("cpu-turn"), null, { timeout: 60000 });
+  await p3.waitForTimeout(600);
+  await p3.click('.dock-tab[data-tab="here"]'); await p3.waitForTimeout(400);
+  const yt = await p3.evaluate(() => { const c = document.querySelector("#side .yt-card"); if (!c) return null; const r = c.getBoundingClientRect(); return { at: (c.querySelector(".ho-at") || {}).textContent, next: !!c.querySelector(".ho-next"), recap: c.querySelectorAll(".recap-list li").length, top: r.top, first: c === document.querySelector("#side .tab-on:not(.drawer-grip)") }; });
+  check(yt && /You're in/.test(yt.at) && yt.next && yt.recap > 0 && yt.first, "solo: Your turn card leads the Here tab with where, Next and the computer's moves (" + JSON.stringify(yt) + ")");
+  await p3.click("#side .yt-card .recap-x"); await p3.waitForTimeout(300);
+  check(await p3.locator("#side .yt-card").count() === 0, "Got it dismisses the Your turn card");
+  // chunk 74: coming up short with a Winch and a Shovel: each key says what it does, the failure says what it costs
+  await p3.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); const k = Object.keys(g.obstacles).filter((s) => !g.obstacles[s].revealed)[0]; p.at = k; p.mustClear = true; g.obstacles[k].revealed = true; g.t.obstacleFailed = false; p.gear.push("winch", "shovel"); m.act({ type: "attemptObstacle" }); g.attempt.target = 99; m.refresh(); });
+  await p3.waitForTimeout(500);
+  await p3.locator("#side .tray-keys .key-rust").last().click();
+  await p3.waitForTimeout(400);
+  const sv = await p3.evaluate(() => [...document.querySelectorAll("#sheet .save-opt")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, h: r.height, bottom: r.bottom }; }));
+  check(sv.length === 3 && /Winch.*No damage/.test(sv[0].t) && /Shovel.*again/.test(sv[1].t) && /Take the failure.*d4 damage.*turn ends/.test(sv[2].t), "save prompt says what Winch, Shovel and the failure do (" + sv.map((s) => s.t).join(" | ") + ")");
+  check(sv.length === 3 && sv.every((s) => s.h >= 52 && s.bottom <= 660), "save keys are thumb-sized and on screen at 660");
+  await p3.click("#sheet .save-opt.key-amber");
+  await p3.waitForTimeout(600);
+  check(await p3.evaluate(() => !window.__msg.E.current(window.__msg.g).mustClear && !window.__msg.g.attempt), "Use Winch clears the obstacle");
+  check(e3.length === 0, "batch 13: no page errors" + (e3.length ? ": " + e3.join(" | ") : ""));
+  await c3.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
