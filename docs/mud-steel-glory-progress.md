@@ -100,6 +100,17 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [x] 45. Tokens and obstacle tiles keep a steady size on screen: zoomed in they shrink on the map, sit above the trail badge, and no longer hide small states.
 - [x] 46. Starting picks on phones: full-screen map framed on the states east of the Mississippi, the pick card under it, no dock; the map hint says "tap a lit state".
 
+### Batch 8: product polish (hourly plan, 2026-12-06; after Batch 7. No rule changes)
+- [ ] 42. Guided first game: a short scripted solo game (fixed seed, coach card like Naval Warfare's) that teaches drive, set up, run a trail, gear and claim in about 3 minutes; offered once on the home screen, replayable from How to play.
+- [ ] 43. Sound pass: per-rig engine idle and rev while driving and rolling (WebAudio, no files), terrain sounds on stage results (mud squelch, rock crunch, water splash, sand hiss); respects the sound toggle; one master volume.
+- [ ] 44. Trail run scene: a small side-view strip of your drawn rig crawling the current stage's terrain during the roll (climbs on clear, spins wheels on stuck); static frame under reduced motion.
+- [ ] 45. Settings sheet: sound, haptics, motion, colour-blind-safe player colours (shape markers on tokens), left-handed action bar; grouped, one line of explanation each.
+- [ ] 46. Online polish: "your turn" push reminders through the MJ Games reminder service, quick reactions (5 emotes) on others' turns, rejoin card on the home screen, clear offline/reconnecting state.
+- [ ] 47. Home-screen app: the game's own manifest, icons, splash and status-bar colour for /mud; install hint on iPhone; offline badge.
+- [ ] 48. Performance on a slow phone (CPU throttle 4x at 393x852): 60 fps map pan and token glide, lazy badge painting, no long tasks over 50 ms on a turn change; record before/after.
+- [ ] 49. Full-game regression test: Playwright plays a complete 2-player game (1 human by script + 1 computer) at 393x852 and 1280x800 to the finish screen with no console errors; added to the verify list.
+- [ ] 50. End-of-game replay: scrub through the game turn by turn on the mini map (routes grow, claims pop), share a text summary.
+
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
 - Gear deck: 2 copies of each card, reshuffle discards. No hand limit.

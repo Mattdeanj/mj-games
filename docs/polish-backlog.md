@@ -49,6 +49,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (`22h-board-fit.js` `getPhoneDockTop`); count the folded bar's height while it shows.
 - [3] Desktop (1440x1000): with More open, the End Game key overlaps the top of the unit
   reference panel under the board.
+- [2] Threat overlay (hourly plan, 2026-12-06): a toggle that tints tiles the enemy can hit next
+  turn, computed from the existing range rules (display only, no rule change), so a player on a
+  phone can see danger without tapping every enemy unit.
+- [2] Opponent turn replay (hourly plan): when an online turn passes back to you, a short
+  "their turn" replay of moves and shots with a skip key, like Mud, Steel, and Glory's recap.
+- [2] Full-game regression test (hourly plan): a scripted Playwright game against the CPU at
+  393x852 from lobby to end report, no console errors; add it to CLAUDE.md's verify list.
+- [3] Match history (hourly plan): a "Recent games" list on the profile with result, opponent,
+  map and length, each opening its end-of-game report.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
