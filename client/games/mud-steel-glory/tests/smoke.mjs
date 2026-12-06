@@ -74,6 +74,14 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.waitForTimeout(500);
   await page.locator(".dash").screenshot({ path: `${out}/${vp.name}-dash.png` });
   await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); m.act({ type: "locker", which: "front" }); });
+  // route: tap a state two moves away and drive there
+  await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "CO"; p.tc = "2H"; p.front = p.rear = false; p.mustClear = false; m.g.t.used = 0; m.refresh(); });
+  if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
+  await page.click('[data-st="MO"]', { force: true });
+  check(await page.locator(".route").count() === 1, vp.name + ": route line drawn");
+  await page.click("#sheet .key-amber");
+  await page.waitForFunction(() => window.__msg.E.current(window.__msg.g).at === "MO", null, { timeout: 5000 }).catch(() => {});
+  check(await page.evaluate(() => window.__msg.E.current(window.__msg.g).at) === "MO", vp.name + ": drove the whole route (CO → KS → MO)");
   // drive somewhere: 4H, then move to a neighbour
   const r = await page.evaluate(() => {
     const g = window.__msg.g, p = window.__msg.E.current(g);

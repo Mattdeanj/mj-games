@@ -464,3 +464,9 @@ body.cpu-turn .side { opacity: .96; }
 .medals li::before { content: "★"; position: absolute; left: 12px; top: 9px; color: #b9a27a; }
 .medals li.won { opacity: 1; } .medals li.won::before { color: var(--gold); text-shadow: 0 0 6px rgba(226,191,108,.8); }
 .medals span { font-size: .84rem; color: var(--muted); }
+.token { transition: transform .38s cubic-bezier(.3, .8, .3, 1); }
+.route { fill: none; stroke: var(--rust); stroke-width: 3.5; stroke-dasharray: 2 7; stroke-linecap: round; animation: march 1s linear infinite; pointer-events: none; }
+@keyframes march { to { stroke-dashoffset: -18; } }
+.dust { fill: rgba(150, 110, 70, .5); animation: dust .9s ease-out forwards; pointer-events: none; }
+@keyframes dust { to { opacity: 0; transform: translateY(-6px) scale(1.8); transform-box: fill-box; transform-origin: center; } }
+.route-info { margin: 0; color: var(--ink-soft); }

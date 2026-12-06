@@ -420,6 +420,41 @@
     svg.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, fill: "#e9dcc0" }), fills, wash, hits, labels, marks, toks);
     map.marks = marks; map.toks = toks; map.strap = null;
   }
+  function dust(st0) {
+    if (!st0) return;
+    for (var i = 0; i < 5; i++) {
+      var c = sv("circle", { class: "dust", cx: st0.x + 14 + (Math.random() - 0.5) * 16, cy: st0.y - 10 + (Math.random() - 0.5) * 8, r: 3 + Math.random() * 3 });
+      map.toks.prepend(c);
+      (function (c) { setTimeout(function () { c.remove(); }, 900); })(c);
+    }
+  }
+  // Shortest drive (fewest moves, obstacle states cost more) from a state to another.
+  function routeTo(from, to) {
+    var dist = {}, prev = {}, q = [from]; dist[from] = 0;
+    while (q.length) {
+      q.sort(function (a, b) { return dist[a] - dist[b]; });
+      var cur = q.shift();
+      if (cur === to) break;
+      D.states[cur].adj.forEach(function (n) {
+        var w = 1 + (D.states[n].kind === "obstacle" && n !== to ? 3 : 0);
+        if (dist[n] == null || dist[cur] + w < dist[n]) { dist[n] = dist[cur] + w; prev[n] = cur; q.push(n); }
+      });
+    }
+    if (dist[to] == null) return null;
+    var path = [to]; while (path[0] !== from) path.unshift(prev[path[0]]);
+    return path;
+  }
+  function driveRoute(path) {
+    var i = 1; ui.route = path;
+    (function step() {
+      if (i >= path.length || !g || g.attempt) { ui.route = null; refresh(); return; }
+      var me = E.current(g), turn = g.turn;
+      var r = act({ type: "move", to: path[i] });
+      if (!r.ok || g.turn !== turn || E.current(g).mustClear || ui.online) { ui.route = null; refresh(); return; }
+      i++;
+      setTimeout(step, reduced ? 0 : 380);
+    })();
+  }
   function pulseState(k) {
     var s = map.states[k]; if (!s || reduced) return;
     s.grp.animate([{ filter: "brightness(1.4)" }, { filter: "brightness(1)" }], { duration: 900 });
@@ -457,8 +492,10 @@
         marks.append(tile);
       }
     });
-    // tokens
-    var toks = map.toks; toks.textContent = "";
+    // tokens: one persistent node per driver so moves glide (CSS transition on transform)
+    var toks = map.toks;
+    map.tokNodes = map.tokNodes || {};
+    $$(".strap, .route, .dust-old", toks).forEach(function (n) { n.remove(); });
     var byState = {};
     g.players.forEach(function (p) { if (p.at) (byState[p.at] = byState[p.at] || []).push(p); });
     var pos = {};
@@ -467,15 +504,26 @@
       list.forEach(function (p, i) {
         var dx = (i - (list.length - 1) / 2) * 15, x = s.x + dx + 14, y = s.y - 16;
         pos[p.id] = [x, y];
-        var t = sv("g", { class: "token" + (me && p.id === me.id ? " me" : ""), transform: "translate(" + x + "," + y + ")" });
-        t.append(sv("circle", { r: 8.5, fill: p.color }));
-        var lt = sv("text", {}); lt.textContent = p.name.slice(0, 1).toUpperCase(); t.append(lt);
-        toks.append(t);
+        var t = map.tokNodes[p.id];
+        if (!t || !t.isConnected) {
+          t = sv("g", { class: "token" }); t.append(sv("circle", { r: 8.5, fill: p.color }));
+          var lt = sv("text", {}); lt.textContent = p.name.slice(0, 1).toUpperCase(); t.append(lt);
+          toks.append(t); map.tokNodes[p.id] = t;
+          t.style.transform = "translate(" + x + "px," + y + "px)";
+        }
+        var prev = t.dataset.at;
+        if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
+        t.dataset.at = p.at;
+        t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
+        t.style.transform = "translate(" + x + "px," + y + "px)";
       });
     });
     if (g.tether && pos[g.tether.a] && pos[g.tether.b]) {
       var a = pos[g.tether.a], b = pos[g.tether.b];
       toks.prepend(sv("path", { class: "strap", d: "M" + a[0] + " " + a[1] + " L" + b[0] + " " + b[1] }));
+    }
+    if (ui.route && ui.route.length > 1) {
+      toks.prepend(sv("path", { class: "route", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
     }
     // hint
     var hint = "";
@@ -504,6 +552,15 @@
     if (g.phase === "setup") {
       if (st.kind === "trail") kids.push(el("button", { class: "key key-amber", text: "Start here", onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
       else kids.push(el("p", { text: "Start in a state with trails. This one hides an obstacle." }));
+    } else if (me && me.at !== k && !g.attempt && E.moveOptions(g, me.id).indexOf(k) < 0 && !E.canMove(g, me) && !ui.online) {
+      var path = routeTo(me.at, k);
+      if (path) {
+        ui.route = path; renderMap();
+        var moves = path.length - 1, free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0, can = Math.min(moves, E.left(g) + free);
+        var obs = path.slice(1, -1).filter(function (x) { return D.states[x].kind === "obstacle"; });
+        kids.push(el("p", { class: "route-info", text: moves + " move" + (moves > 1 ? "s" : "") + " away (" + moves + " action" + (moves > 1 ? "s" : "") + "). " + (can < moves ? "You can make " + can + " this turn." : "You can make it this turn.") + (obs.length ? " Passes through " + obs.map(function (x) { return D.states[x].name; }).join(", ") + ": an obstacle stops you there." : "") }));
+        kids.push(el("button", { class: "key key-amber", disabled: can > 0 ? null : "", text: can >= moves ? "Drive there" : "Drive " + can + " of " + moves, onclick: function () { closeSheet(); driveRoute(path.slice(0, can + 1)); } }));
+      }
     } else if (me && me.at !== k && E.moveOptions(g, me.id).indexOf(k) >= 0) {
       var why = E.canMove(g, me);
       var free = g.t.fx["gas-cans"] && g.t.freeMoves < 3;
@@ -520,7 +577,7 @@
       else kids.push(el("p", { text: "A hidden obstacle. The first driver in scouts it and takes a gear card, but must beat it to leave." }));
     }
     var here = g.players.filter(function (p) { return p.at === k; }).map(function (p) { return p.name; });
-    openSheet(st.name, (st.kind === "trail" ? st.trails.length + " trail" + (st.trails.length > 1 ? "s" : "") : "Obstacle state") + (here.length ? " · Here: " + here.join(", ") : ""), kids, function () { ui.sel = null; renderMap(); });
+    openSheet(st.name, (st.kind === "trail" ? st.trails.length + " trail" + (st.trails.length > 1 ? "s" : "") : "Obstacle state") + (here.length ? " · Here: " + here.join(", ") : ""), kids, function () { ui.sel = null; if (!ui.driving) ui.route = null; renderMap(); });
   }
 
   function stageChips(stages) {
