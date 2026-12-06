@@ -123,12 +123,14 @@
     // target + total bar
     var max = Math.max(a.target * 1.35, tot + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
     var meter = document.createElement("div"); meter.className = "meter " + (short ? (gap <= 4 ? "close" : "short") : "made");
-    meter.innerHTML = "<div class='meter-fill'></div><div class='meter-target'><span></span></div><div class='meter-read'><b></b><span></span></div>";
+    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Your roll</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span><span class='m-state'></span></div>" +
+      "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-target'></div></div>";
     meter.querySelector(".meter-fill").style.width = pct + "%";
     meter.querySelector(".meter-target").style.left = tpct + "%";
-    meter.querySelector(".meter-target span").textContent = D.TERRAIN[a.terrain].icon + " " + a.target;
-    meter.querySelector(".meter-read b").textContent = tot;
-    meter.querySelector(".meter-read span").textContent = short ? gap + " short" : (tot - a.target === 0 ? "dead on (2 dmg)" : tot - a.target === 1 ? "by 1 (1 dmg)" : "clear by " + (tot - a.target));
+    meter.querySelector(".m-tgt b").textContent = D.TERRAIN[a.terrain].icon + " " + a.target;
+    meter.querySelector(".m-tot b").textContent = tot;
+    meter.querySelector(".m-state").textContent = short ? gap + " short" : (tot - a.target === 0 ? "Dead on · 2 dmg" : tot - a.target === 1 ? "By 1 · 1 dmg" : "Clear by " + (tot - a.target));
+    meter.setAttribute("aria-label", "Roll " + tot + " against " + a.target);
     box.append(meter);
     var mods = [];
     if (g.t.fx["coilovers"]) mods.push("+4 coilovers");

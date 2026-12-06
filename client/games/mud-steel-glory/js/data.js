@@ -12,7 +12,7 @@
   var TERRAIN = {
     P: { id: "P", name: "Plain", icon: "·" },
     R: { id: "R", name: "Rock", icon: "⛰" },
-    S: { id: "S", name: "Sand", icon: "🌵" },
+    S: { id: "S", name: "Sand", icon: "∴" },
     W: { id: "W", name: "Water", icon: "≈" },
     N: { id: "N", name: "Snow", icon: "❄" },
     M: { id: "M", name: "Mud", icon: "◍" }
