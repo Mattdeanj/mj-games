@@ -158,7 +158,7 @@
     ["defender-new", "Land Rover Defender", "110"], ["rivian-r1t", "Rivian R1T", "Electric"],
     ["gmc-hummer-ev", "GMC Hummer EV", "Electric"], ["cybertruck", "Tesla Cybertruck", "Electric"]
   ];
-  var rigs = RIGS.map(function (r) { return { id: r[0], name: r[1], trim: r[2], art: "assets/rigs/" + r[0] + ".webp" }; });
+  var rigs = RIGS.map(function (r) { return { id: r[0], name: r[1], trim: r[2], art: "assets/rigs/" + r[0] + ".svg" }; });
 
   return {
     TERRAIN: TERRAIN, MODES: MODES, states: states, trails: trails, gear: gear, gearIds: GEAR.map(function (g) { return g[0]; }), rigs: rigs,
