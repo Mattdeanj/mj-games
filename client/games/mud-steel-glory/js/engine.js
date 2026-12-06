@@ -45,7 +45,7 @@
       targetScore: opts.targetScore || (players.length <= 2 ? 30 : 25),
       phase: "setup", // setup -> play -> over
       setupIndex: 0, turn: 0, round: 1,
-      players: [], obstacles: {}, claimed: {}, deck: [], discard: [], tether: null,
+      players: [], obstacles: {}, claimed: {}, claimLog: [], deck: [], discard: [], tether: null,
       attempt: null, t: null, winner: null, log: []
     };
     var obsStates = Object.keys(D.states).filter(function (k) { return D.states[k].kind === "obstacle"; });
@@ -219,6 +219,7 @@
     g.attempt = null;
     if (g.claimed[tr.id] == null) {
       g.claimed[tr.id] = p.id; p.badges.push(tr.id); p.score += tr.difficulty;
+      if (g.claimLog) g.claimLog.push({ trail: tr.id, player: p.id, round: g.round, state: p.at }); // for the end-of-game replay
       p.doneHere = p.at; // owner, 2026-12-05: one trail per visit to a state
       log(g, p.name + " conquered " + tr.name + " (+" + tr.difficulty + ").", "glory");
       ev.push({ type: "claim", player: p.id, trail: tr.id, points: tr.difficulty });
@@ -248,7 +249,7 @@
   // ---------- movement ----------
   function enterState(g, p, to, ev, dragged) {
     p.at = to; p.doneHere = null; // a new visit: another trail can be run here
-    if (p.path) { p.path.push(to); if (p.path.length > 400) p.path.shift(); }
+    if (p.path) { p.path.push(to); if (p.pathR) p.pathR.push(g.round); if (p.path.length > 400) { p.path.shift(); if (p.pathR) p.pathR.shift(); } }
     ev.push({ type: "move", player: p.id, to: to, dragged: !!dragged });
     var o = g.obstacles[to];
     if (!o) return;
@@ -305,7 +306,7 @@
       if (!st) return "Unknown state.";
       if (D.START_STATES.indexOf(act.state) < 0) return "Start in a state east of the Mississippi.";
       var sp = g.players[pid];
-      sp.at = act.state; sp.path = [act.state]; sp.doneHere = null;
+      sp.at = act.state; sp.path = [act.state]; sp.pathR = [0]; sp.doneHere = null;
       log(g, sp.name + " starts in " + st.name + ".");
       ev.push({ type: "start", player: pid, state: act.state });
       // starting in an obstacle state counts as arriving there: reveal it (first one in takes gear) and beat it to leave

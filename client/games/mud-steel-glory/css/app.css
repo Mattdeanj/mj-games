@@ -791,3 +791,13 @@ body.lefty .dock { flex-direction: row-reverse; }
 .install-hint[hidden], .offline-badge[hidden] { display: none; }
 .install-hint .key { flex: none; white-space: nowrap; }
 .offline-badge { white-space: nowrap; position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60; padding: 6px 14px; border-radius: 999px; background: #3b2a1c; color: #f6ecd9; font: 700 .8rem var(--display); letter-spacing: .04em; box-shadow: 0 6px 14px rgba(43,33,24,.3); pointer-events: none; }
+
+/* ---------- end-of-game replay ---------- */
+.replay { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.replay input[type=range] { flex: 1; accent-color: var(--amber); height: 28px; }
+.replay .key { flex: none; white-space: nowrap; }
+.rp-label { display: block; min-height: 1.3em; margin-top: 4px; font-size: .88rem; color: var(--ink-soft, #5a4a3a); }
+.fm-route.still { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
+.fm-claim.fresh { animation: fm-pop .5s cubic-bezier(.3,1.6,.5,1); transform-box: fill-box; transform-origin: center; }
+@keyframes fm-pop { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fm-claim.fresh { animation: none; } }

@@ -66,6 +66,19 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
   await page.waitForTimeout(1200);
   check(await page.locator(".finish-podium").first().isVisible().catch(() => false), name + ": the finish screen shows");
   await page.screenshot({ path: path.join(out, "fullgame-" + name + ".png") });
+  // the replay scrubs: round 0 shows only the starts, mid-game shows fewer claim pins than the end
+  const pins = async () => page.locator("#sheet .fm-claim").count();
+  const endPins = await pins();
+  const rng = page.locator('#sheet input[aria-label="Replay round"]');
+  check(await rng.count() === 1 && endPins > 0, name + ": the replay scrubber shows claim pins (" + endPins + ")");
+  if (await rng.count()) {
+    await rng.fill("0"); await rng.dispatchEvent("input");
+    check(await pins() === 0, name + ": round 0 shows no claims");
+    const mid = await page.evaluate(() => Math.floor(window.__msg.g.round / 2));
+    await rng.fill(String(mid)); await rng.dispatchEvent("input");
+    const mp = await pins(); check(mp <= endPins, name + ": mid-game shows " + mp + " of " + endPins + " claims");
+    await page.screenshot({ path: path.join(out, "fullgame-" + name + "-replay.png") });
+  }
   check(errors.length === 0, name + ": no console errors" + (errors.length ? " (" + errors.slice(0, 3).join(" | ") + ")" : ""));
   await ctx.close();
 }

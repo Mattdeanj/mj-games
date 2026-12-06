@@ -179,3 +179,12 @@ test("one trail per visit: after a claim, leave the state before running another
   E.apply(g, { type: "move", to: "CO" });
   assert.equal(p.doneHere, null);
 });
+
+test("replay data: path rounds line up with the path; claims are logged with their round", () => {
+  const g = E.create({ seed: 7, players: [{ name: "A", cpu: true }, { name: "B", cpu: true }] });
+  const AI = require("../js/ai.js");
+  for (let i = 0; i < 4000 && g.phase !== "over"; i++) E.apply(g, AI.next(g, "boss"));
+  g.players.forEach((p) => assert.equal(p.pathR.length, p.path.length));
+  assert.equal(g.claimLog.length, Object.keys(g.claimed).length);
+  g.claimLog.forEach((c) => { assert.equal(g.claimed[c.trail], c.player); assert.ok(c.round >= 1 && c.round <= g.round); });
+});

@@ -1232,28 +1232,85 @@
     } else show2(localProfile(), "This device · sign in on Naval Warfare to keep it across devices");
   }
 
-  function routeMap(players) {
+  // Everyone's route; with `upto` (a round), only what had happened by the end of that round,
+  // plus a pin for each trail claimed by then (end-of-game replay).
+  function routeMap(players, upto, svg) {
     var M = window.MSGMap, NS = "http://www.w3.org/2000/svg";
-    var svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h); svg.setAttribute("class", "finish-map"); svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Everyone's route across the map");
-    Object.keys(M.states).forEach(function (k) {
-      var pa = document.createElementNS(NS, "path"); pa.setAttribute("d", M.states[k].d);
-      pa.setAttribute("class", "fm-st" + (D.states[k] && D.states[k].kind === "trail" ? " trail" : "")); svg.append(pa);
-    });
+    if (!svg) {
+      svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h); svg.setAttribute("class", "finish-map"); svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", "Everyone's route across the map");
+      Object.keys(M.states).forEach(function (k) {
+        var pa = document.createElementNS(NS, "path"); pa.setAttribute("d", M.states[k].d);
+        pa.setAttribute("class", "fm-st" + (D.states[k] && D.states[k].kind === "trail" ? " trail" : "")); svg.append(pa);
+      });
+      // frame where the game was actually played (keeps the map's shape)
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      players.forEach(function (p) { (p.path && p.path.length ? p.path : [p.at]).forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); });
+      if (x1 >= x0) {
+        var r = M.h / M.w, w = Math.min(M.w, Math.max(M.w * 0.45, x1 - x0 + 160, (y1 - y0 + 160) / r)), h = w * r;
+        var vx = Math.max(0, Math.min(M.w - w, (x0 + x1) / 2 - w / 2)), vy = Math.max(0, Math.min(M.h - h, (y0 + y1) / 2 - h / 2));
+        svg.setAttribute("viewBox", vx + " " + vy + " " + w + " " + h);
+      }
+    }
+    Array.prototype.slice.call(svg.querySelectorAll(".fm-live")).forEach(function (n) { n.remove(); });
+    var live = upto != null;
     players.forEach(function (p, i) {
-      var pts = (p.path && p.path.length ? p.path : [p.at]).filter(function (k) { return M.states[k]; }).map(function (k) {
+      var path = p.path && p.path.length ? p.path : [p.at], rr = p.pathR && p.pathR.length === path.length ? p.pathR : null;
+      if (live && rr) path = path.filter(function (k, j) { return rr[j] <= upto; });
+      var pts = path.filter(function (k) { return M.states[k]; }).map(function (k) {
         var o = (i - (players.length - 1) / 2) * 5; return (M.states[k].x + o) + "," + (M.states[k].y + o);
       });
+      if (!pts.length) return;
       if (pts.length > 1) {
         var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", pts.join(" "));
-        pl.setAttribute("class", "fm-route"); pl.setAttribute("stroke", p.color); pl.style.setProperty("--len", String(pts.length * 120)); svg.append(pl);
+        pl.setAttribute("class", "fm-route fm-live" + (live ? " still" : "")); pl.setAttribute("stroke", p.color); pl.style.setProperty("--len", String(pts.length * 120)); svg.append(pl);
       }
       var end = pts[pts.length - 1].split(",");
       var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", end[0]); c.setAttribute("cy", end[1]); c.setAttribute("r", "9");
-      c.setAttribute("fill", p.color); c.setAttribute("class", "fm-end"); svg.append(c);
+      c.setAttribute("fill", p.color); c.setAttribute("class", "fm-end fm-live"); svg.append(c);
+    });
+    if (live && g && g.claimLog) g.claimLog.forEach(function (cl) {
+      if (cl.round > upto || !M.states[cl.state]) return;
+      var s0 = M.states[cl.state], pl0 = g.players[cl.player];
+      var pin = document.createElementNS(NS, "g"); pin.setAttribute("class", "fm-claim fm-live" + (cl.round === upto ? " fresh" : ""));
+      pin.setAttribute("transform", "translate(" + s0.x + "," + (s0.y - 16) + ") scale(1.5)");
+      var st = document.createElementNS(NS, "path"); st.setAttribute("d", "M0 -11 L3.2 -3.4 L11 -3.4 L4.8 1.6 L7 9 L0 4.6 L-7 9 L-4.8 1.6 L-11 -3.4 L-3.2 -3.4Z");
+      st.setAttribute("fill", pl0 ? pl0.color : "#d9782a"); st.setAttribute("stroke", "#fff8ea"); st.setAttribute("stroke-width", "2");
+      pin.append(st); svg.append(pin);
     });
     return svg;
+  }
+  // The finish screen's replay: scrub or play the game round by round.
+  function replayEl() {
+    var hasRounds = g.claimLog && g.players.every(function (p) { return p.pathR && p.path && p.pathR.length === p.path.length; });
+    if (!hasRounds) return [routeMap(g.players)];
+    var last = g.round, now = last, timer = null;
+    var map = routeMap(g.players, now);
+    var label = el("output", { class: "rp-label", text: "Round " + now + " of " + last });
+    var range = el("input", { type: "range", min: "0", max: String(last), step: "1", value: String(now), "aria-label": "Replay round", oninput: function () { stop(); show(+range.value); } });
+    var play = el("button", { class: "key key-small", text: "▶ Replay", onclick: function () { if (timer) { stop(); return; } if (now >= last) show(0); play.textContent = "❚❚ Pause"; timer = setInterval(function () { if (now >= last) { stop(); return; } show(now + 1); }, reduced ? 900 : 550); } });
+    function stop() { if (timer) clearInterval(timer); timer = null; play.textContent = "▶ Replay"; }
+    function show(r) {
+      now = r; range.value = String(r); routeMap(g.players, r, map);
+      var claims = (g.claimLog || []).filter(function (c) { return c.round === r; }).map(function (c) { return g.players[c.player].name + " claimed " + E.trailById(c.trail).name; });
+      label.textContent = (r === 0 ? "Starting states" : "Round " + r + " of " + last) + (claims.length ? " · " + claims.join(", ") : "");
+    }
+    return [map, el("div", { class: "replay" }, [play, range]), label, function () { stop(); }];
+  }
+  function summaryText() {
+    var ranked = g.players.slice().sort(function (a, b) { return b.score - a.score; }), w = g.players[g.winner];
+    var lines = ["Mud, Steel & Glory: " + w.name + " won in round " + g.round + " (" + rig(w.rig).name + ")."];
+    ranked.forEach(function (p, i) {
+      lines.push((i + 1) + ". " + p.name + " (" + rig(p.rig).name + "): " + p.score + " pts" + (p.badges.length ? ", " + p.badges.map(function (id) { return E.trailById(id).name; }).join(", ") : ""));
+    });
+    return lines.join("\n");
+  }
+  function shareSummary() {
+    var t = summaryText();
+    if (navigator.share) { navigator.share({ title: "Mud, Steel & Glory", text: t }).catch(function () { /* cancelled */ }); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast("Game summary copied."); }, function () { toast(t); });
+    else toast(t);
   }
   function rematch() {
     var ps = g.players, target = g.targetScore;
@@ -1284,15 +1341,17 @@
     var kids = [
       el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero" }),
       podium,
-      el("h3", { class: "finish-h", text: "The routes" }),
-      routeMap(g.players),
-      el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." })
+      el("h3", { class: "finish-h", text: "The routes" })
     ];
+    var rp = replayEl(), stopReplay = typeof rp[rp.length - 1] === "function" ? rp.pop() : null;
+    rp.forEach(function (n) { kids.push(n); });
+    kids.push(el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." }));
+    kids.push(el("button", { class: "key", text: "Share the result", onclick: shareSummary }));
     if (!ui.online) kids.push(el("button", { class: "key key-amber", text: "Rematch, same rigs", onclick: rematch }));
     kids.push(el("button", { class: "key", text: "New game", onclick: function () { closeSheet(); clearSave(); if (ui.online) location.href = location.pathname; else openSetup(); } }));
     openSheet(w.name + " wins!", "First to " + g.targetScore + " points", kids);
     $("#sheet").classList.add("finish");
-    onSheetClose = function () { $("#sheet").classList.remove("finish"); };
+    onSheetClose = function () { $("#sheet").classList.remove("finish"); if (stopReplay) stopReplay(); };
   }
 
   function refresh() {
