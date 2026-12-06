@@ -658,17 +658,26 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var dx = (i - (list.length - 1) / 2) * 15, x = s.x + dx + 14, y = s.y - 16;
+        var dx = (i - (list.length - 1) / 2) * 24, x = s.x + dx + 4, y = s.y - 22;
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
-          t = sv("g", { class: "token" }); t.append(sv("circle", { r: 8.5, fill: p.color }));
-          var lt = sv("text", {}); lt.textContent = p.name.slice(0, 1).toUpperCase(); t.append(lt);
+          // a little plate in the driver's colour with a 4x4 silhouette; it flips to face the way it drove
+          t = sv("g", { class: "token" });
+          t.append(sv("path", { class: "tok-pin", d: "M-4 8 L0 14 L4 8 Z", fill: p.color }));
+          t.append(sv("rect", { class: "tok-plate", x: -15, y: -11, width: 30, height: 20, rx: 6, fill: p.color }));
+          var art = sv("g", { class: "tok-art" });
+          art.append(sv("path", { d: "M-11 2 V-3 L-9 -7 H3 L6 -3 H11 V2 Z", fill: "#0b0d10" }));
+          art.append(sv("circle", { cx: -6, cy: 3, r: 3.4, fill: "#0b0d10", stroke: p.color, "stroke-width": 1.2 }));
+          art.append(sv("circle", { cx: 6, cy: 3, r: 3.4, fill: "#0b0d10", stroke: p.color, "stroke-width": 1.2 }));
+          art.append(sv("rect", { x: -7, y: -6, width: 8, height: 3, rx: 0.8, fill: p.color, opacity: 0.55 }));
+          t.append(art);
           toks.append(t); map.tokNodes[p.id] = t;
           t.style.transform = "translate(" + x + "px," + y + "px)";
         }
         var prev = t.dataset.at;
         if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
+        if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-art"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
         t.dataset.at = p.at;
         t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
         t.style.transform = "translate(" + x + "px," + y + "px)";
@@ -679,7 +688,7 @@
       toks.prepend(sv("path", { class: "strap", d: "M" + a[0] + " " + a[1] + " L" + b[0] + " " + b[1] }));
     }
     if (ui.route && ui.route.length > 1) {
-      toks.prepend(sv("path", { class: "route", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
+      toks.prepend(sv("path", { class: "route", stroke: me ? me.color : "#ffb22e", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
     }
     // hint
     var hint = "";

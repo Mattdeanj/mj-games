@@ -70,7 +70,7 @@ Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (ph
 
 ### Batch 5 (after the redesign)
 - [x] 26. Home hero: a drawn rig drives across a topo horizon (parallax hills, dust, wheel spin), cycling rigs; respects reduced motion.
-- [ ] 27. Map tokens: small drawn rig silhouettes (player colour outline) instead of dots, facing the way they drove; route lines in player colour.
+- [x] 27. Map tokens: small drawn rig silhouettes (player colour outline) instead of dots, facing the way they drove; route lines in player colour.
 - [ ] 28. Sheets and state cards: restyle trail list, state sheet, obstacle sheet, gear sheet, how-to and online lobby to the cluster look (headers, dividers, chips), and check every sheet on phone.
 - [ ] 29. Landscape phone and tablet pass with the new dashboard (fit dashboard beside the map, no scrolling to reach the switches).
 
@@ -82,6 +82,7 @@ Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (ph
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 27 done: map tokens are small plates in the driver's colour with a 4x4 silhouette and a pin; they flip to face the way they last drove, and the planned route is drawn in the driver's colour.
 - 2026-12-06: chunk 26 done: home hero is a parallax topo horizon (two ridge layers, moving road, dust) with a drawn rig driving through; a new rig drives in every ~5 s. Static with reduced motion; paused when the home screen is hidden.
 - 2026-12-06: chunk 25 done: dice tray rebuilt (readout row YOUR ROLL / TARGET / status pill over a scaled bar with a lit target notch), dark machined dice with source-coloured rims and numbers, hazard-framed Bump key, run strip and stage chips on the dark theme, badges in a steel bezel with amber trim (no watercolour filter), ceremony/finish on the dark theme. Sand icon no longer an emoji. Batch 4 complete; added batch 5.
 - 2026-12-06: chunk 24 done: 23 gear icons drawn in one line style (`js/gearart.js`, `node tools/msg-gear.mjs [--sheet f]` writes `assets/gear/<id>.svg`), six groups with their own colour (Dice, Terrain, Recovery, Armour, Drive, Rivals; terrain cards use their terrain's colour), one dark card frame with a group band and when-to-play label. Gear photos removed.

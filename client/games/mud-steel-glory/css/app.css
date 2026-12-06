@@ -146,9 +146,10 @@ button { font: inherit; color: inherit; }
 .tile text { font-family: var(--display); font-size: 10px; font-weight: 800; text-anchor: middle; dominant-baseline: central; fill: #10141a; }
 .tile.peek rect { stroke-dasharray: 3 2; }
 .token { transition: transform 0.45s var(--ease); }
-.token circle { stroke: #0b0d10; stroke-width: 2.4; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }
+.tok-plate { stroke: #0b0d10; stroke-width: 2; filter: drop-shadow(0 2px 3px rgba(0,0,0,.8)); }
+.tok-pin { stroke: #0b0d10; stroke-width: 1.5; }
 .token text { font-family: var(--display); font-size: 9.5px; font-weight: 800; fill: #0b0d10; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.token.me circle { stroke: #fff; stroke-width: 2.6; }
+.token.me .tok-plate { stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 0 6px rgba(255,255,255,.5)); }
 .strap { stroke: var(--amber); stroke-width: 3; stroke-dasharray: 6 4; fill: none; }
 
 /* Side panel */
@@ -500,7 +501,7 @@ body.cpu-turn .side { opacity: .96; }
 .medals li.won { opacity: 1; } .medals li.won::before { color: var(--gold); text-shadow: 0 0 6px rgba(226,191,108,.8); }
 .medals span { font-size: .84rem; color: var(--muted); }
 .token { transition: transform .38s cubic-bezier(.3, .8, .3, 1); }
-.route { fill: none; stroke: var(--rust); stroke-width: 3.5; stroke-dasharray: 2 7; stroke-linecap: round; animation: march 1s linear infinite; pointer-events: none; }
+.route { fill: none; stroke-width: 3.5; stroke-dasharray: 2 7; stroke-linecap: round; animation: march 1s linear infinite; pointer-events: none; }
 @keyframes march { to { stroke-dashoffset: -18; } }
 .dust { fill: rgba(150, 110, 70, .5); animation: dust .9s ease-out forwards; pointer-events: none; }
 @keyframes dust { to { opacity: 0; transform: translateY(-6px) scale(1.8); transform-box: fill-box; transform-origin: center; } }
