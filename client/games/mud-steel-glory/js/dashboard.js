@@ -1,16 +1,16 @@
-/* Mud, Steel & Glory: the rig dashboard. The owner's rig card comes to life: live controls are
-   laid over the painted ones (switch panel, tire gauge, transfer-case gate, terrain strip).
-   Coordinates are in the rig art's own pixels (1179 x ~1031). Sounds are synthesised (WebAudio).
-   MSGDash.create(onAction) -> { el, update(game, player) } */
+/* Mud, Steel & Glory: the rig dashboard, drawn from scratch as one instrument cluster that every
+   rig shares (owner, 2026-12-05: no photos with controls pasted on top). Action LEDs, 4x4/LOW
+   indicators, damage readout, tire-pressure gauge with a draggable needle, transfer-case gate
+   with a grabbable knob, guarded locker/sway toggles, terrain-response keys. Sounds are
+   synthesised (WebAudio). MSGDash.create(onAction) -> { el, update(game, player) } */
 (function (root) {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
-  var W = 1179, H = 1031;
-  var GATE = [[208, 752], [208, 812], [262, 812], [262, 945]];
+  var W = 900, H = 660;
+  var GATE = [[400, 196], [400, 262], [462, 262], [462, 356]];
   var DETENT = { "2H": 0, "4H": 0.3, "4L": 1 }; // position along the gate (0..1 of its length)
-  var SWITCHES = [{ id: "front", x: 476, label: "FRONT" }, { id: "rear", x: 593, label: "REAR" }, { id: "sway", x: 709, label: "SWAY" }];
-  var MODE_X = { auto: 622, slippery: 728, mud: 855, sand: 985, rock: 1110 };
-  var TIRE_ANG = { L: -58, M: 0, H: 58 };
+  var SWITCHES = [{ id: "front", x: 612, label: "FRONT" }, { id: "rear", x: 700, label: "REAR" }, { id: "sway", x: 788, label: "SWAY" }];
+  var TIRE_ANG = { L: -52, M: 0, H: 52 };
   var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- sound ----------
@@ -77,137 +77,192 @@
     var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
     return p.matrixTransform(svg.getScreenCTM().inverse());
   }
+  function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }
+  function arc(cx, cy, r, a0, a1) { var p0 = polar(cx, cy, r, a0), p1 = polar(cx, cy, r, a1); return "M" + p0[0] + " " + p0[1] + " A" + r + " " + r + " 0 " + (a1 - a0 > 180 ? 1 : 0) + " 1 " + p1[0] + " " + p1[1]; }
+  function screw(parent, x, y) { var g = s("g", { class: "screw", transform: "translate(" + x + "," + y + ")" }, parent); s("circle", { r: 7 }, g); s("path", { d: "M-4 -2 L4 2", class: "screw-slot" }, g); return g; }
+
   // gate geometry
   var segLen = [], gateLen = 0;
   for (var i = 1; i < GATE.length; i++) { var l = Math.hypot(GATE[i][0] - GATE[i - 1][0], GATE[i][1] - GATE[i - 1][1]); segLen.push(l); gateLen += l; }
   function gateAt(t) {
     var d = t * gateLen;
     for (var i = 0; i < segLen.length; i++) {
-      if (d <= segLen[i] || i === segLen.length - 1) { var k = Math.min(1, d / segLen[i]); return [GATE[i][0] + (GATE[i + 1][0] - GATE[i][0]) * k, GATE[i][1] + (GATE[i + 1][1] - GATE[i][1]) * k]; }
+      if (d <= segLen[i] || i === segLen.length - 1) {
+        var k = Math.max(0, Math.min(1, d / segLen[i]));
+        return [GATE[i][0] + (GATE[i + 1][0] - GATE[i][0]) * k, GATE[i][1] + (GATE[i + 1][1] - GATE[i][1]) * k];
+      }
       d -= segLen[i];
     }
+    return GATE[GATE.length - 1];
   }
   function gateProject(x, y) {
     var best = 0, bd = 1e9, acc = 0;
     for (var i = 0; i < segLen.length; i++) {
       var ax = GATE[i][0], ay = GATE[i][1], bx = GATE[i + 1][0], by = GATE[i + 1][1];
-      var k = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (segLen[i] * segLen[i]); k = Math.max(0, Math.min(1, k));
-      var px = ax + (bx - ax) * k, py = ay + (by - ay) * k, dd = Math.hypot(x - px, y - py);
+      var dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      var px = ax + dx * k, py = ay + dy * k, dd = Math.hypot(x - px, y - py);
       if (dd < bd) { bd = dd; best = (acc + k * segLen[i]) / gateLen; }
       acc += segLen[i];
     }
     return best;
   }
-  // segment 2 (the 4H->4L leg) is long; place 4H detent at the corner
-  DETENT["4H"] = (segLen[0] + segLen[1]) / gateLen;
+  DETENT["4H"] = (segLen[0] + segLen[1]) / gateLen; // 4H sits at the corner of the dog-leg
   function nearestDetent(t) { var b = "2H", bd = 9; for (var k in DETENT) { var d = Math.abs(DETENT[k] - t); if (d < bd) { bd = d; b = k; } } return b; }
+
+  // terrain icons (line art, 40x40 box centred on 0,0)
+  var ICON = {
+    auto: '<circle r="15" class="ic"/><path d="M-7 8 L0 -9 L7 8 M-4 2 H4" class="ic"/>',
+    slippery: '<path d="M0 -16 V16 M-14 -8 L14 8 M-14 8 L14 -8 M-4 -13 L0 -9 L4 -13 M-4 13 L0 9 L4 13" class="ic"/>',
+    mud: '<path d="M-14 10 Q-7 2 0 10 T14 10 M-10 -2 a4 4 0 1 0 0.1 0 M6 -8 a5 5 0 1 0 0.1 0" class="ic"/>',
+    sand: '<path d="M-16 10 Q-6 -6 4 4 Q10 -4 16 10 Z M-12 -10 a5 5 0 1 0 0.1 0" class="ic"/>',
+    rock: '<path d="M-16 12 L-8 -4 L-2 2 L5 -12 L16 12 Z M-2 2 L2 12" class="ic"/>'
+  };
 
   function create(onAction) {
     var wrap = document.createElement("div");
     wrap.className = "dash";
-    var img = document.createElement("img"); img.className = "dash-art"; img.alt = ""; wrap.appendChild(img);
     var svg = s("svg", { class: "dash-svg", viewBox: "0 0 " + W + " " + H, role: "group", "aria-label": "Rig dashboard" });
     wrap.appendChild(svg);
     var defs = s("defs", {}, svg);
     defs.innerHTML =
-      '<radialGradient id="dg-amber" cx="40%" cy="35%"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#f3b54a"/><stop offset="1" stop-color="#a86a10"/></radialGradient>' +
-      '<radialGradient id="dg-green" cx="40%" cy="35%"><stop offset="0" stop-color="#e5ffd0"/><stop offset=".5" stop-color="#6fdc5a"/><stop offset="1" stop-color="#2c7a1d"/></radialGradient>' +
-      '<radialGradient id="dg-red" cx="40%" cy="35%"><stop offset="0" stop-color="#ffd6cc"/><stop offset=".5" stop-color="#ff5b3c"/><stop offset="1" stop-color="#8f1d0c"/></radialGradient>' +
-      '<radialGradient id="dg-knob" cx="35%" cy="30%"><stop offset="0" stop-color="#9a9a9a"/><stop offset=".45" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0d0d0d"/></radialGradient>' +
-      '<filter id="dg-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>';
+      '<linearGradient id="dg-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3138"/><stop offset=".5" stop-color="#1b1f24"/><stop offset="1" stop-color="#121519"/></linearGradient>' +
+      '<linearGradient id="dg-chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dee3"/><stop offset=".45" stop-color="#6f7780"/><stop offset=".55" stop-color="#3b4249"/><stop offset="1" stop-color="#a9b1b9"/></linearGradient>' +
+      '<radialGradient id="dg-face" cx="50%" cy="40%"><stop offset="0" stop-color="#1d2329"/><stop offset="1" stop-color="#0a0c0f"/></radialGradient>' +
+      '<radialGradient id="dg-amber" cx="40%" cy="35%"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#ffb22e"/><stop offset="1" stop-color="#a86a10"/></radialGradient>' +
+      '<radialGradient id="dg-green" cx="40%" cy="35%"><stop offset="0" stop-color="#e5ffd0"/><stop offset=".5" stop-color="#5fe07c"/><stop offset="1" stop-color="#1f6b2e"/></radialGradient>' +
+      '<radialGradient id="dg-red" cx="40%" cy="35%"><stop offset="0" stop-color="#ffd6cc"/><stop offset=".5" stop-color="#ff5f4d"/><stop offset="1" stop-color="#8f1d0c"/></radialGradient>' +
+      '<radialGradient id="dg-knob" cx="35%" cy="30%"><stop offset="0" stop-color="#b9c0c7"/><stop offset=".35" stop-color="#4a525a"/><stop offset="1" stop-color="#0b0d10"/></radialGradient>' +
+      '<pattern id="dg-brush" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1 H6 M0 4 H6" stroke="rgba(255,255,255,.025)" stroke-width="1"/></pattern>' +
+      '<filter id="dg-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>' +
+      '<filter id="dg-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>';
 
-    // ----- action lamps + damage light (top-left, over the sky) -----
-    var lampBar = s("g", { class: "dash-lamps", transform: "translate(28,22)" }, svg);
-    s("rect", { x: 0, y: 0, width: 360, height: 70, rx: 14, class: "dash-plate" }, lampBar);
-    txt(lampBar, 16, 24, "ACTIONS", "dash-cap");
+    // ----- fascia -----
+    s("rect", { x: 2, y: 2, width: W - 4, height: H - 4, rx: 26, class: "fascia" }, svg);
+    s("rect", { x: 2, y: 2, width: W - 4, height: H - 4, rx: 26, fill: "url(#dg-brush)" }, svg);
+    [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]].forEach(function (p) { screw(svg, p[0], p[1]); });
+
+    // ----- top strip: action LEDs, 4x4 / LOW indicators, damage readout -----
+    var top = s("g", { transform: "translate(44,30)" }, svg);
+    s("rect", { x: 0, y: 0, width: W - 88, height: 74, rx: 14, class: "inset" }, top);
+    txt(top, 18, 26, "ACTIONS", "cap");
+    var lampBar = s("g", { class: "dash-lamps", transform: "translate(18,38)" }, top);
     var lamps = [];
     for (var i = 0; i < 8; i++) {
-      var lg = s("g", { transform: "translate(" + (28 + i * 40) + ",48)" }, lampBar);
-      var glow = s("circle", { r: 16, class: "lamp-glow", filter: "url(#dg-glow)" }, lg);
-      var c = s("circle", { r: 12, class: "lamp-bulb" }, lg);
+      var lg = s("g", { transform: "translate(" + (i * 42) + ",0)" }, lampBar);
+      var glow = s("rect", { x: -2, y: -2, width: 38, height: 26, rx: 6, class: "lamp-glow", filter: "url(#dg-glow)" }, lg);
+      var c = s("rect", { x: 0, y: 0, width: 34, height: 22, rx: 4, class: "lamp-bulb" }, lg);
       lamps.push({ g: lg, glow: glow, bulb: c });
     }
-    var dmg = s("g", { class: "dash-dmg", transform: "translate(28,104)" }, svg);
-    s("rect", { x: 0, y: 0, width: 168, height: 64, rx: 14, class: "dash-plate" }, dmg);
-    var dmgGlow = s("circle", { cx: 36, cy: 32, r: 22, class: "dmg-glow", filter: "url(#dg-glow)" }, dmg);
-    // wrench-ish warning icon
-    s("path", { d: "M24 40 l12 -12 m-3 -7 a8 8 0 1 0 10 10 l-4 -4 z", class: "dmg-icon" }, dmg);
-    var dmgNum = txt(dmg, 74, 44, "0", "dmg-num");
-    txt(dmg, 74, 18, "DAMAGE", "dash-cap");
+    var fourLamp = s("g", { class: "four-lamp", transform: "translate(390,14)" }, top);
+    s("rect", { x: 0, y: 0, width: 74, height: 46, rx: 8, class: "ind" }, fourLamp);
+    s("rect", { x: 4, y: 4, width: 66, height: 38, rx: 6, class: "four-glow", filter: "url(#dg-glow)" }, fourLamp);
+    txt(fourLamp, 37, 31, "4×4", "ind-txt", { "text-anchor": "middle" });
+    var lowLamp = s("g", { class: "low-lamp", transform: "translate(472,14)" }, top);
+    s("rect", { x: 0, y: 0, width: 74, height: 46, rx: 8, class: "ind" }, lowLamp);
+    s("rect", { x: 4, y: 4, width: 66, height: 38, rx: 6, class: "low-glow", filter: "url(#dg-glow)" }, lowLamp);
+    txt(lowLamp, 37, 31, "LOW", "ind-txt", { "text-anchor": "middle" });
+    var dmg = s("g", { class: "dash-dmg", transform: "translate(560,10)" }, top);
+    s("rect", { x: 0, y: 0, width: 148, height: 54, rx: 8, class: "lcd" }, dmg);
+    s("rect", { x: 0, y: 0, width: 148, height: 54, rx: 8, class: "dmg-glow", filter: "url(#dg-glow)" }, dmg);
+    txt(dmg, 12, 22, "DAMAGE", "lcd-cap");
+    var dmgNum = txt(dmg, 136, 46, "0", "lcd-num", { "text-anchor": "end" });
 
-    // ----- switch panel -----
+    // ----- tire pressure gauge (left) -----
+    var GX = 170, GY = 262, GR = 112;
+    var gauge = s("g", { class: "gauge", tabindex: "0", role: "slider", "aria-label": "Tire pressure", "aria-valuemin": "1", "aria-valuemax": "3" }, svg);
+    s("circle", { cx: GX, cy: GY, r: GR + 16, fill: "url(#dg-chrome)", class: "bezel" }, gauge);
+    s("circle", { cx: GX, cy: GY, r: GR + 4, class: "bezel-in" }, gauge);
+    s("circle", { cx: GX, cy: GY, r: GR, fill: "url(#dg-face)" }, gauge);
+    s("path", { d: arc(GX, GY, GR - 18, -70, -35), class: "zone zone-l" }, gauge);
+    s("path", { d: arc(GX, GY, GR - 18, -20, 20), class: "zone zone-m" }, gauge);
+    s("path", { d: arc(GX, GY, GR - 18, 35, 70), class: "zone zone-h" }, gauge);
+    for (var a = -70; a <= 70; a += 7) {
+      var major = a % 35 === 0, p0 = polar(GX, GY, GR - (major ? 30 : 24), a), p1 = polar(GX, GY, GR - 8, a);
+      s("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: major ? "tick major" : "tick" }, gauge);
+    }
+    var tl = { L: polar(GX, GY, GR - 58, -56), M: polar(GX, GY, GR - 56, 0), H: polar(GX, GY, GR - 58, 56) };
+    var tireLbl = {};
+    [["L", "LOW"], ["M", "MED"], ["H", "HIGH"]].forEach(function (d) { tireLbl[d[0]] = txt(gauge, tl[d[0]][0], tl[d[0]][1] + 6, d[1], "g-lbl", { "text-anchor": "middle" }); });
+    txt(gauge, GX, GY + 44, "TIRE PSI", "g-cap", { "text-anchor": "middle" });
+    var d4s = txt(gauge, GX, GY + 74, "1 × d4", "g-read", { "text-anchor": "middle" });
+    var needle = s("g", { class: "needle", style: "transform-origin:" + GX + "px " + GY + "px" }, gauge);
+    s("path", { d: "M" + (GX - 5) + " " + GY + " L" + GX + " " + (GY - GR + 16) + " L" + (GX + 5) + " " + GY + " Z", class: "needle-arm" }, needle);
+    s("path", { d: "M" + GX + " " + (GY - GR + 16) + " L" + GX + " " + (GY - GR + 40), class: "needle-tip", filter: "url(#dg-soft)" }, needle);
+    s("circle", { cx: GX, cy: GY, r: 15, fill: "url(#dg-knob)", class: "needle-hub" }, gauge);
+
+    // ----- transfer case (centre): gate plate + grabbable knob -----
+    var tc = s("g", { class: "tcase" }, svg);
+    s("rect", { x: 330, y: 126, width: 200, height: 298, rx: 18, class: "inset" }, tc);
+    txt(tc, 430, 154, "TRANSFER CASE", "cap", { "text-anchor": "middle" });
+    s("polyline", { points: GATE.map(function (p) { return p.join(","); }).join(" "), class: "tc-slot" }, tc);
+    s("polyline", { points: GATE.map(function (p) { return p.join(","); }).join(" "), class: "tc-slot-in" }, tc);
+    var detentMarks = {}, detentLbl = {};
+    var LBL_POS = { "2H": [56, 9], "4H": [58, 9], "4L": [58, 9] };
+    Object.keys(DETENT).forEach(function (k) {
+      var p = gateAt(DETENT[k]);
+      detentMarks[k] = s("circle", { cx: p[0], cy: p[1], r: 26, class: "tc-detent" }, tc);
+      detentLbl[k] = txt(tc, p[0] + LBL_POS[k][0], p[1] + LBL_POS[k][1], k, "tc-lbl", { "text-anchor": "middle" });
+    });
+    var knob = s("g", { class: "tc-knob", tabindex: "0", role: "slider", "aria-label": "Transfer case" }, tc);
+    s("ellipse", { cx: 6, cy: 10, rx: 34, ry: 30, class: "tc-shadow", filter: "url(#dg-soft)" }, knob);
+    s("circle", { r: 32, fill: "url(#dg-knob)", class: "tc-ball" }, knob);
+    s("ellipse", { cx: -10, cy: -12, rx: 11, ry: 7, class: "tc-shine" }, knob);
+    var knobTxt = txt(knob, 0, 7, "2H", "tc-knob-txt", { "text-anchor": "middle" });
+    var tcRead = txt(tc, 430, 412, "6 ACTIONS · 0 REROLLS", "tc-read", { "text-anchor": "middle" });
+
+    // ----- switch bank (right): guarded toggles with LEDs -----
     var panel = s("g", { class: "dash-switches" }, svg);
+    s("rect", { x: 548, y: 126, width: W - 548 - 44, height: 298, rx: 18, class: "inset" }, panel);
+    txt(panel, (548 + W - 44) / 2, 154, "DIFF LOCKS", "cap", { "text-anchor": "middle" });
     var sw = {};
     SWITCHES.forEach(function (d) {
-      var g = s("g", { class: "sw", tabindex: "0", role: "switch", "aria-label": d.label + (d.id === "sway" ? " sway bar disconnect" : " locker") }, panel);
-      s("rect", { x: d.x - 54, y: 58, width: 108, height: 124, fill: "transparent" }, g);
-      var led = s("circle", { cx: d.x, cy: 74, r: 7, class: "sw-led" }, g);
-      var ledGlow = s("circle", { cx: d.x, cy: 74, r: 16, class: "sw-ledglow", filter: "url(#dg-glow)" }, g);
-      var rock = s("rect", { x: d.x - 48, y: 128, width: 96, height: 48, rx: 6, class: "sw-rocker" }, g);
-      var icon = s("rect", { x: d.x - 30, y: 90, width: 60, height: 28, rx: 5, class: "sw-iconlight" }, g);
-      var guard = s("path", { d: "M" + (d.x - 52) + " 124 h104 v56 h-104 z", class: "sw-guard" }, g);
-      g.addEventListener("click", function () { if (!g.classList.contains("locked")) fire(d.id === "sway" ? { type: "sway" } : { type: "locker", which: d.id }, g); });
+      var g = s("g", { class: "sw", tabindex: "0", role: "switch", "aria-label": d.label + (d.id === "sway" ? " sway bar disconnect" : " locker"), transform: "translate(" + d.x + ",0)" }, panel);
+      s("rect", { x: -32, y: 166, width: 64, height: 246, fill: "transparent" }, g);
+      var ledGlow = s("circle", { cx: 0, cy: 186, r: 13, class: "sw-ledglow", filter: "url(#dg-glow)" }, g);
+      var led = s("circle", { cx: 0, cy: 186, r: 7, class: "sw-led" }, g);
+      s("rect", { x: -24, y: 214, width: 48, height: 130, rx: 10, class: "sw-well" }, g);
+      var lever = s("g", { class: "sw-lever" }, g);
+      s("rect", { x: -9, y: 236, width: 18, height: 52, rx: 9, fill: "url(#dg-chrome)", class: "sw-bat" }, lever);
+      s("circle", { cx: 0, cy: 279, r: 12, class: "sw-pivot" }, g);
+      var guard = s("path", { d: "M-28 212 h56 v136 h-56 z", class: "sw-guard" }, g);
+      txt(g, 0, 372, d.label, "sw-lbl", { "text-anchor": "middle" });
+      var state = txt(g, 0, 398, "OFF", "sw-state", { "text-anchor": "middle" });
+      g.addEventListener("click", function () { if (!g.classList.contains("locked")) fire(d.id === "sway" ? { type: "sway" } : { type: "locker", which: d.id }, g); else { buzz(30); g.animate && !reduced && g.animate([{ transform: "translate(" + (d.x - 4) + "px,0)" }, { transform: "translate(" + (d.x + 4) + "px,0)" }, { transform: "translate(" + d.x + "px,0)" }], { duration: 220 }); } });
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.dispatchEvent(new MouseEvent("click")); } });
-      sw[d.id] = { g: g, led: led, ledGlow: ledGlow, rock: rock, icon: icon, guard: guard };
+      sw[d.id] = { g: g, led: led, ledGlow: ledGlow, lever: lever, guard: guard, state: state };
     });
-    var needs4 = txt(panel, 591, 205, "NEEDS 4WD", "sw-needs");
+    var needs4 = txt(panel, (548 + W - 44) / 2, 446, "SHIFT TO 4H OR 4L TO USE", "sw-needs", { "text-anchor": "middle" });
 
-    // ----- tire gauge: redrawn live over the painted one -----
-    var gauge = s("g", { class: "gauge", tabindex: "0", role: "slider", "aria-label": "Tire pressure", "aria-valuemin": "1", "aria-valuemax": "3" }, svg);
-    s("circle", { cx: 1040, cy: 124, r: 128, class: "gauge-bezel" }, gauge);
-    s("circle", { cx: 1040, cy: 124, r: 108, class: "gauge-face" }, gauge);
-    for (var a = -90; a <= 90; a += 22.5) {
-      var r0 = a % 45 === 0 ? 84 : 92, rad = (a - 90) * Math.PI / 180;
-      s("line", { x1: 1040 + Math.cos(rad) * r0, y1: 124 + Math.sin(rad) * r0, x2: 1040 + Math.cos(rad) * 104, y2: 124 + Math.sin(rad) * 104, class: "gauge-tick" }, gauge);
-    }
-    txt(gauge, 975, 128, "LOW", "gauge-lbl", { "text-anchor": "middle" });
-    txt(gauge, 1040, 66, "MEDIUM", "gauge-lbl", { "text-anchor": "middle" });
-    txt(gauge, 1104, 128, "HIGH", "gauge-lbl", { "text-anchor": "middle" });
-    txt(gauge, 1040, 176, "TIRE", "gauge-cap", { "text-anchor": "middle" });
-    txt(gauge, 1040, 200, "PRESSURE", "gauge-cap", { "text-anchor": "middle" });
-    var needle = s("g", { class: "needle" }, gauge);
-    s("path", { d: "M1036 124 L1040 40 L1044 124 Z", class: "needle-arm" }, needle);
-    s("circle", { cx: 1040, cy: 124, r: 13, class: "needle-hub" }, gauge);
-    var d4s = txt(gauge, 1040, 236, "1 × d4", "gauge-d4", { "text-anchor": "middle" });
-
-    // ----- transfer case -----
-    var tc = s("g", { class: "tcase" }, svg);
-    s("circle", { cx: 215, cy: 840, r: 150, fill: "transparent" }, tc);
-    var slot = s("polyline", { points: GATE.map(function (p) { return p.join(","); }).join(" "), class: "tc-slot" }, tc);
-    var detentMarks = {};
-    Object.keys(DETENT).forEach(function (k) { var p = gateAt(DETENT[k]); detentMarks[k] = s("circle", { cx: p[0], cy: p[1], r: 9, class: "tc-detent" }, tc); });
-    var knob = s("g", { class: "tc-knob", tabindex: "0", role: "slider", "aria-label": "Transfer case" }, tc);
-    s("circle", { r: 34, class: "tc-shadow" }, knob);
-    s("circle", { r: 30, fill: "url(#dg-knob)", class: "tc-ball" }, knob);
-    s("ellipse", { cx: -9, cy: -11, rx: 10, ry: 6, class: "tc-shine" }, knob);
-    var fourLamp = s("g", { class: "four-lamp", transform: "translate(350,690)" }, svg);
-    s("rect", { x: -44, y: -24, width: 88, height: 48, rx: 10, class: "dash-plate" }, fourLamp);
-    var fourGlow = s("rect", { x: -34, y: -16, width: 68, height: 32, rx: 8, class: "four-glow", filter: "url(#dg-glow)" }, fourLamp);
-    var fourTxt = txt(fourLamp, 0, 9, "4x4", "four-txt", { "text-anchor": "middle" });
-    var lowTxt = txt(fourLamp, 0, 44, "LOW", "low-txt", { "text-anchor": "middle" });
-
-    // ----- terrain strip -----
+    // ----- terrain response dial (bottom) -----
     var terr = s("g", { class: "terrain", role: "radiogroup", "aria-label": "Terrain response" }, svg);
-    var ring = s("ellipse", { cx: 622, cy: 990, rx: 50, ry: 9, class: "terr-ring", filter: "url(#dg-glow)" }, terr);
-    var ringCore = s("rect", { x: 592, y: 985, width: 60, height: 6, rx: 3, class: "terr-core" }, terr);
-    var nomatch = txt(terr, 865, 878, "", "terr-note", { "text-anchor": "middle" });
-    var modeHits = {};
-    Object.keys(MODE_X).forEach(function (m) {
-      var h = s("rect", { x: MODE_X[m] - 56, y: 885, width: 112, height: 112, fill: "transparent", class: "terr-hit", tabindex: "0", role: "radio", "aria-label": m + " mode" }, terr);
-      h.addEventListener("click", function () { fire({ type: "mode", to: m }, h); });
-      h.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire({ type: "mode", to: m }, h); } });
-      modeHits[m] = h;
+    s("rect", { x: 44, y: 468, width: W - 88, height: 164, rx: 18, class: "inset" }, terr);
+    txt(terr, 70, 498, "TERRAIN RESPONSE", "cap");
+    var nomatch = txt(terr, W - 70, 498, "", "terr-note", { "text-anchor": "end" });
+    var MODES = ["auto", "slippery", "mud", "sand", "rock"], NAMES = { auto: "AUTO", slippery: "SLIPPERY", mud: "MUD", sand: "SAND", rock: "ROCK" };
+    var modeHits = {}, modeG = {};
+    var span = (W - 88 - 60) / MODES.length;
+    MODES.forEach(function (m, i) {
+      var cx = 44 + 30 + span * (i + 0.5), cy = 566;
+      var g = s("g", { class: "terr-btn", transform: "translate(" + cx + "," + cy + ")" }, terr);
+      var glow = s("rect", { x: -span / 2 + 10, y: -46, width: span - 20, height: 92, rx: 14, class: "terr-glow", filter: "url(#dg-glow)" }, g);
+      s("rect", { x: -span / 2 + 8, y: -48, width: span - 16, height: 96, rx: 14, class: "terr-key" }, g);
+      var ic = s("g", { class: "terr-ic", transform: "translate(0,-10)" }, g); ic.innerHTML = ICON[m];
+      txt(g, 0, 34, NAMES[m], "terr-lbl", { "text-anchor": "middle" });
+      var h = s("rect", { x: -span / 2 + 8, y: -48, width: span - 16, height: 96, rx: 14, fill: "transparent", class: "terr-hit", tabindex: "0", role: "radio", "aria-label": m + " mode" }, g);
+      h.addEventListener("click", function () { fire({ type: "mode", to: m }, g); });
+      h.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire({ type: "mode", to: m }, g); } });
+      modeHits[m] = h; modeG[m] = g;
     });
 
     var cap = document.createElement("div"); cap.className = "dash-pool"; wrap.appendChild(cap);
 
     // ----- state + interactions -----
-    var st = { p: null, g: null, tcT: 0, dragging: false, lastRig: null };
+    var st = { p: null, g: null, tcT: 0, dragging: false };
     var api = { el: wrap, update: update };
 
     function fire(a, node) {
       if (!st.p) return;
-      if (node && !reduced) node.animate([{ transform: "scale(0.96)" }, { transform: "scale(1)" }], { duration: 160, transformOrigin: "center" });
+      if (node && node.animate && !reduced) node.animate([{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }], { duration: 220 });
       var res = onAction(a);
       if (res && res.ok) {
         if (a.type === "locker") sfx.relay(); else if (a.type === "sway") sfx.click();
@@ -219,7 +274,7 @@
 
     function placeKnob(t) { var p = gateAt(t); knob.style.transform = "translate(" + p[0] + "px," + p[1] + "px)"; }
 
-    // drag the shifter through the gate
+    // drag the shifter through the gate (grab anywhere on the plate near the knob)
     knob.addEventListener("pointerdown", function (e) {
       if (!st.p) return;
       st.dragging = true; knob.setPointerCapture(e.pointerId); wrap.classList.add("dragging"); e.preventDefault();
@@ -227,10 +282,11 @@
     knob.addEventListener("pointermove", function (e) {
       if (!st.dragging) return;
       var pt = svgPoint(svg, e), t = gateProject(pt.x, pt.y);
-      // magnetic detents: resist slightly near each slot
-      var k = nearestDetent(t); if (Math.abs(DETENT[k] - t) < 0.06) t = DETENT[k] + (t - DETENT[k]) * 0.35;
+      var k = nearestDetent(t); if (Math.abs(DETENT[k] - t) < 0.06) t = DETENT[k] + (t - DETENT[k]) * 0.35; // detents pull the knob in
+      if (nearestDetent(st.tcT) !== k) sfx.tick();
       st.tcT = t; placeKnob(t);
-      previewShift(nearestDetent(t));
+      knobTxt.textContent = k;
+      previewShift(k);
     });
     function endDrag() {
       if (!st.dragging) return;
@@ -238,11 +294,10 @@
       var to = nearestDetent(st.tcT);
       clearPreview();
       if (to !== st.p.tc) shiftTo(to);
-      else { st.tcT = DETENT[to]; placeKnob(st.tcT); }
+      else { st.tcT = DETENT[to]; placeKnob(st.tcT); knobTxt.textContent = to; }
     }
     knob.addEventListener("pointerup", endDrag);
     knob.addEventListener("pointercancel", endDrag);
-    // tap a slot to shift there
     Object.keys(detentMarks).forEach(function (k) {
       detentMarks[k].addEventListener("click", function () { if (st.p && k !== st.p.tc) shiftTo(k); });
     });
@@ -254,18 +309,19 @@
     function shiftTo(to) {
       var res = onAction({ type: "shift", to: to });
       if (res && res.ok) { sfx.clunk(); buzz(18); }
-      else { st.tcT = DETENT[st.p.tc]; placeKnob(st.tcT); }
+      else { st.tcT = DETENT[st.p.tc]; placeKnob(st.tcT); knobTxt.textContent = st.p.tc; }
     }
     function previewShift(to) {
       var lim = { "2H": 6, "4H": 4, "4L": 2 }[to] + (st.g.t ? st.g.t.bonus : 0);
       var used = st.g.t ? st.g.t.used + (to !== st.p.tc ? 1 : 0) : 0;
       wrap.classList.toggle("warn-end", to !== st.p.tc && used >= lim && !st.g.attempt);
       lamps.forEach(function (l, i) { l.g.classList.toggle("preview-off", i >= lim); });
+      var tcv = window.MSGData.TC[to]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S");
     }
     function clearPreview() { wrap.classList.remove("warn-end"); lamps.forEach(function (l) { l.g.classList.remove("preview-off"); }); }
 
     // tire gauge: drag the needle or tap a label
-    function gaugeAngle(e) { var pt = svgPoint(svg, e); return Math.atan2(pt.x - 1040, 124 - pt.y) * 180 / Math.PI; }
+    function gaugeAngle(e) { var pt = svgPoint(svg, e); return Math.atan2(pt.x - GX, GY - pt.y) * 180 / Math.PI; }
     function nearestTire(a) { var b = "M", bd = 999; for (var k in TIRE_ANG) { var d = Math.abs(TIRE_ANG[k] - a); if (d < bd) { bd = d; b = k; } } return b; }
     var gDrag = false;
     gauge.addEventListener("pointerdown", function (e) { if (!st.p) return; gDrag = true; gauge.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -288,42 +344,37 @@
     function update(game, p) {
       st.g = game; st.p = p;
       var four = p.tc !== "2H";
-      if (st.lastRig !== p.rig) { img.src = "assets/rigs/" + p.rig + ".webp"; st.lastRig = p.rig; }
-      // lamps
-      var lim = game.t ? (window.MSGEngine.limit(game)) : 6, left = game.t ? window.MSGEngine.left(game) : 0;
+      var lim = game.t ? window.MSGEngine.limit(game) : 6, left = game.t ? window.MSGEngine.left(game) : 0;
       lamps.forEach(function (l, i) {
         l.g.style.display = i < Math.max(6, lim) ? "" : "none";
         l.g.classList.toggle("on", i < left);
         l.g.classList.toggle("gone", i >= lim);
       });
       lampBar.setAttribute("aria-label", left + " of " + lim + " actions left");
-      // damage
       dmgNum.textContent = String(p.damage);
       dmg.classList.toggle("hot", p.damage > 0);
-      // switches
       SWITCHES.forEach(function (d) {
         var on = d.id === "sway" ? p.sway : p[d.id], o = sw[d.id];
         o.g.classList.toggle("on", !!on); o.g.classList.toggle("locked", !four);
         o.g.setAttribute("aria-checked", String(!!on)); o.g.setAttribute("aria-disabled", String(!four));
+        o.state.textContent = !four ? "" : on ? (d.id === "sway" ? "DISCONNECTED" : "LOCKED +d20") : "OFF";
       });
       needs4.style.opacity = four ? 0 : 1;
-      // gauge
       if (!gDrag) needle.style.transform = "rotate(" + TIRE_ANG[p.tire] + "deg)";
+      Object.keys(tireLbl).forEach(function (k) { tireLbl[k].classList.toggle("cur", k === p.tire); });
       var n = window.MSGData.TIRE_D4[p.tire]; d4s.textContent = n + " × d4";
       gauge.setAttribute("aria-valuenow", String(n)); gauge.setAttribute("aria-valuetext", { H: "High", M: "Medium", L: "Low" }[p.tire]);
       wrap.dataset.tire = p.tire;
-      // transfer case
-      if (!st.dragging) { st.tcT = DETENT[p.tc]; placeKnob(st.tcT); }
+      if (!st.dragging) { st.tcT = DETENT[p.tc]; placeKnob(st.tcT); knobTxt.textContent = p.tc; }
       knob.setAttribute("aria-valuetext", p.tc);
-      Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); });
-      fourLamp.classList.toggle("on", four); fourLamp.classList.toggle("low", p.tc === "4L");
-      // terrain
-      ring.setAttribute("cx", MODE_X[p.mode]); ringCore.setAttribute("x", MODE_X[p.mode] - 30);
-      Object.keys(modeHits).forEach(function (m) { modeHits[m].setAttribute("aria-checked", String(m === p.mode)); });
+      Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); detentLbl[k].classList.toggle("cur", k === p.tc); });
+      var tcv = window.MSGData.TC[p.tc]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S");
+      fourLamp.classList.toggle("on", four); lowLamp.classList.toggle("on", p.tc === "4L");
+      Object.keys(modeHits).forEach(function (m) { modeHits[m].setAttribute("aria-checked", String(m === p.mode)); modeG[m].classList.toggle("on", m === p.mode); });
       var a = game.attempt, terrain = a ? a.terrain : null;
       var bad = terrain && p.mode !== "auto" && !window.MSGData.MODES.filter(function (m) { return m.id === p.mode; })[0].matches.includes(terrain);
       nomatch.textContent = bad ? "NO BONUS ON " + window.MSGData.TERRAIN[terrain].name.toUpperCase() : "";
-      // dice pool caption
+      terr.classList.toggle("mismatch", !!bad);
       var spec = window.MSGEngine.poolSpec(game, p, terrain || "P");
       var counts = {}; spec.forEach(function (d) { counts[d.sides] = (counts[d.sides] || 0) + 1; });
       var parts = Object.keys(counts).sort(function (x, y) { return y - x; }).map(function (k) { return (counts[k] > 1 ? counts[k] + "×" : "") + "d" + k; });

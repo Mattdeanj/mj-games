@@ -63,7 +63,7 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 Owner: the photo-with-overlays look "feels cheap, cropped out, not uniform"; build it up from the ground up, not necessarily watercolour.
 Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (photos retired from the UI). Rules unchanged.
 - [x] 21. Theme: carbon/steel panels, lit gauges, one type system and colour tokens across home, setup, sheets, side panel, toasts, hand-off; dark topographic map (contours, lit borders, trail pins). Contrast >= 4.5:1, phone first.
-- [ ] 22. Dashboard from scratch (one SVG instrument cluster for every rig): action tach with LEDs, tire-pressure gauge with draggable needle, shifter gate 2H/4H/4L with a grabbable knob, rocker switches with LEDs (front, rear, sway), terrain-mode dial, damage readout. Same actions, same sounds/haptics, keyboard support.
+- [x] 22. Dashboard from scratch (one SVG instrument cluster for every rig): action tach with LEDs, tire-pressure gauge with draggable needle, shifter gate 2H/4H/4L with a grabbable knob, rocker switches with LEDs (front, rear, sway), terrain-mode dial, damage readout. Same actions, same sounds/haptics, keyboard support.
 - [ ] 23. Drawn rigs: 16 SVG side profiles in one style (shared generator, per-rig silhouette), used in setup, turn card, hand-off, finish, garage.
 - [ ] 24. Gear cards: 23 SVG icons in one line style, one card frame with a group colour band, readable rules text; hand fan and gear sheet restyled.
 - [ ] 25. Dice tray, run strip, badges, ceremony and finish screen restyled to match; screenshot review on phone and desktop; republish the standalone copy.
@@ -76,6 +76,7 @@ Chosen: **rugged instrument cluster** look; **drawn rigs + icon gear cards** (ph
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 22 done: dashboard redrawn from scratch as one instrument cluster (no photo): action LED bar, 4x4/LOW indicators, green LCD damage readout, chrome-bezel tire gauge with zones and draggable needle, transfer-case gate plate with a grabbable knob (live ACTIONS/REROLLS readout, tick per detent), guarded toggles with LEDs for front/rear/sway, five backlit terrain keys with line icons. Same actions, sounds, keyboard. Smoke test now drives it by element.
 - 2026-12-06: chunk 21 done: new instrument-cluster theme (carbon/steel panels, machined keys, amber backlight, green/red indicators, condensed display type) across home, setup, game, sheets, hand-off, toasts, overlays; map is now a dark topo sheet (grid, contour rings clipped to land, lit borders, amber trail pins). Photos still on the dashboard/rigs/cards until chunks 22-24.
 - 2026-12-06: chunk 20 done: last 3 local games kept (`msg-games-v1`, migrates the old single save), saved-games sheet (continue/delete), a damaged save shows a notice instead of breaking, and game codes (menu: copy; home: "Open a game code") to move a game between devices. Tests in a11y.mjs.
 - 2026-12-06: chunk 19 done: quick-rules tips. Tap the action lamps or a stage chip; long-press (or right-click) a die to see what it is without toggling it. Each tip links to How to play. Test in a11y.mjs.
