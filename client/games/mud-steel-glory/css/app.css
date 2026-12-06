@@ -542,3 +542,11 @@ body.cpu-turn .side { opacity: .96; }
 }
 .run-stage.done small, .run-stage.failed small, .run-stage.failed b { color: var(--ink); }
 .st.no-start { filter: saturate(0.35) brightness(0.96); cursor: default; }
+
+/* quick rules tips */
+[data-tip]:not(button) { cursor: help; }
+.tip { position: fixed; z-index: 70; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 10px; background: #221a12; color: #f4ecdb; font-size: 0.88rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,.35); animation: tip-in .15s ease both; }
+.tip p { margin: 0 0 6px; }
+.tip-more { background: none; border: 0; padding: 4px 0; min-height: 32px; color: #f3b54a; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .tip { animation: none; } }

@@ -25,9 +25,17 @@
   };
   function srcInfo(src) { if (SRC[src]) return SRC[src]; var id = src.slice(5); return [(root.MSGData.gear[id] || {}).name || "Gear", "src-gear"]; }
 
+  var TIPS = {
+    rig: "Every rig rolls a d10.", tire: "Tire pressure: High rolls 1d4, Medium 2d4, Low 3d4. Fail and you roll the same d4s as damage.",
+    front: "Front locker: +1d20. Needs 4H or 4L, and you can't drive to another state with it on.", rear: "Rear locker: +1d20. Needs 4H or 4L, and you can't drive to another state with it on.",
+    terrain: "Terrain response: Auto rolls a d6. A chosen mode rolls a d12 on matching terrain and nothing otherwise.",
+    bump: "Bump: a d8 for one action. Pass and the d8 becomes damage; fail and you take it plus the failure d4s."
+  };
+  function tipFor(d) { if (TIPS[d.src]) return TIPS[d.src]; var c = root.MSGData.gear[d.src.slice(5)]; return c ? c.name + ": " + c.text : ""; }
   function die(d, p, animate) {
     var E = root.MSGEngine, info = srcInfo(d.src), val = E.dieValue(p, d);
     var b = document.createElement("button");
+    b.dataset.tip = tipFor(d) + (d.src !== "bump" ? " Tap to pick it for a reroll." : "");
     b.className = "die " + info[1] + (held[d.id] ? " held" : "") + (d.src === "bump" ? " locked" : "");
     b.setAttribute("aria-pressed", String(!!held[d.id]));
     b.setAttribute("aria-label", info[0] + " d" + d.sides + ": " + val + (held[d.id] ? ", picked to reroll" : ""));

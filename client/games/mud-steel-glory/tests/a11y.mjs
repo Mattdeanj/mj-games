@@ -72,6 +72,12 @@ const recap = await page.evaluate(() => { const r = document.querySelector("#sid
 check(/Computer/.test(recap), "Side panel recaps the computer's turn (" + recap.slice(0, 80) + ")");
 await page.click("#side .recap-x");
 check(await page.locator("#side .recap").count() === 0, "Recap dismisses");
+// quick rules: tapping the action lamps explains them; the tip links to How to play
+await page.locator("#side .lamps").first().click();
+check(/Actions: 6 in 2H/.test(await page.locator("#tip").textContent().catch(() => "")), "Tapping the action lamps explains actions");
+await page.click("#tip .tip-more");
+check(await page.locator("#sheet h2", { hasText: "How to play" }).count() === 1, "Tip links to How to play");
+await page.keyboard.press("Escape");
 // trail run strip: a failed stage cracks in a brief overlay; a cleared stage lights up
 await page.evaluate(() => window.MSGTray.failFlash("t9", 1));
 await page.waitForTimeout(500); await page.locator(".run-flash").screenshot({ path: "/tmp/msg-shots/run-fail.png" });

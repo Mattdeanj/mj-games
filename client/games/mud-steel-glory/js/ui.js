@@ -60,6 +60,7 @@
     $("#btn-continue").addEventListener("click", function () { g = load(); if (g) enterGame(); });
     $("#btn-howto").addEventListener("click", howTo);
     $("#btn-online").addEventListener("click", onlineMenu);
+    initTips();
     $("#btn-garage").addEventListener("click", garage);
     var m = /[?&]room=([A-Za-z]{4})/.exec(location.search);
     if (m) setTimeout(function () { if (window.MSGOnline.signedIn()) joinRoom(m[1]); else onlineMenu(); }, 50);
@@ -269,6 +270,36 @@
     var ul = el("ul", { class: "recap-list" });
     lines.forEach(function (l, i) { var li = el("li", { class: "k-" + l.kind, text: l.text }); li.style.setProperty("--i", i); ul.append(li); });
     return el("div", { class: "recap", role: "status" }, [el("h3", { text: "Since your last turn" }), ul]);
+  }
+  // ---------- quick rules: tap (or long-press on buttons) anything with data-tip ----------
+  function showTip(node) {
+    var t = node.getAttribute("data-tip"); if (!t) return;
+    var old = $("#tip"); if (old) old.remove();
+    var r = node.getBoundingClientRect();
+    var tip = el("div", { id: "tip", class: "tip", role: "tooltip" }, [el("p", { text: t }),
+      el("button", { class: "tip-more", text: "How to play", onclick: function () { tip.remove(); howTo(); } })]);
+    document.body.append(tip);
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    var y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+    clearTimeout(showTip.t); showTip.t = setTimeout(function () { tip.remove(); }, 6000);
+  }
+  function initTips() {
+    var press = null;
+    document.addEventListener("click", function (e) {
+      var tipEl = $("#tip"); if (tipEl && !tipEl.contains(e.target)) tipEl.remove();
+      if (ui.tipped) { ui.tipped = false; e.preventDefault(); e.stopPropagation(); return; }
+      var n = e.target.closest && e.target.closest("[data-tip]");
+      if (n && !n.closest("button, a, [role=switch], [role=slider]") ) showTip(n);
+    }, true);
+    // long-press (or right-click) shows a button's tip without pressing it
+    document.addEventListener("pointerdown", function (e) {
+      var n = e.target.closest && e.target.closest("button[data-tip]"); if (!n) return;
+      press = setTimeout(function () { ui.tipped = true; showTip(n); }, 520);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { document.addEventListener(t, function () { clearTimeout(press); }, true); });
+    document.addEventListener("contextmenu", function (e) { var n = e.target.closest && e.target.closest("[data-tip]"); if (n) { e.preventDefault(); showTip(n); } });
   }
   function humans() { return g.players.filter(function (p) { return !p.cpu; }).length; }
   function maybeHandoff() {
@@ -616,7 +647,8 @@
 
   function stageChips(stages) {
     return el("div", { class: "stages" }, stages.map(function (s) {
-      return el("span", { class: "stg t-" + s.terrain, title: D.TERRAIN[s.terrain].name }, [s.terrain === "P" ? "" : D.TERRAIN[s.terrain].icon + " ", String(s.target)]);
+      var mode = D.MODES.filter(function (m) { return m.matches.indexOf(s.terrain) >= 0; })[0];
+      return el("span", { class: "stg t-" + s.terrain, title: D.TERRAIN[s.terrain].name, "data-tip": D.TERRAIN[s.terrain].name + " stage: roll " + s.target + " or more. " + (mode ? "The " + mode.name + " terrain mode rolls a d12 here." : "") }, [s.terrain === "P" ? "" : D.TERRAIN[s.terrain].icon + " ", String(s.target)]);
     }));
   }
   function trailList(k, me) {
@@ -664,7 +696,7 @@
     }
     if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } })])); return; }
     var p = E.current(g), lim = E.limit(g), left = E.left(g);
-    var lamps = el("div", { class: "lamps", "aria-label": left + " of " + lim + " actions left" });
+    var lamps = el("div", { class: "lamps", "aria-label": left + " of " + lim + " actions left", "data-tip": "Actions: 6 in 2H, 4 in 4H, 2 in 4L. Moving, shifting, a switch, repair, a bump or a trail run costs one. Obstacle tries and gear cards are free." });
     for (var i = 0; i < 8; i++) {
       if (i >= lim && i >= 6) continue;
       lamps.append(el("i", { class: "lamp" + (i < left ? " on" : "") + (i >= lim ? " gone" : "") }));
