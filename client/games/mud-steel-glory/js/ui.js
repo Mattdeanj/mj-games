@@ -310,6 +310,7 @@
   // ---------- pass & play hand-off ----------
   function callout(p) {
     if (!p) return;
+    $$(".callout").forEach(function (n) { n.remove(); });
     var c = el("div", { class: "callout", "aria-hidden": "true" }, [
       el("i", { style: "background:" + p.color }),
       el("span", { class: "callout-r", text: "Round " + g.round }),

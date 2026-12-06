@@ -134,13 +134,13 @@
       "<defs><linearGradient id='bg" + id + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='" + sc.top + "'/><stop offset='1' stop-color='" + sc.bot + "'/></linearGradient>" +
       "<clipPath id='cl" + id + "'><circle cx='100' cy='100' r='86'/></clipPath><clipPath id='cap" + id + "'><rect y='0' width='200' height='70'/></clipPath>" +
       "<path id='arc" + id + "' d='M30 120 A90 90 0 0 1 210 120'/><path id='arcb" + id + "' d='M23 136 A98 98 0 0 0 217 136'/></defs>" +
-      "<linearGradient id='rim" + id + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#5b646e'/><stop offset='.5' stop-color='#262c32'/><stop offset='1' stop-color='#3d454d'/></linearGradient>" +
-      "<circle cx='120' cy='120' r='117' fill='#050607'/><circle cx='120' cy='120' r='113' fill='url(#rim" + id + ")'/>" +
-      "<circle cx='120' cy='120' r='104' fill='none' stroke='#ffb22e' stroke-opacity='.55' stroke-width='1.5' stroke-dasharray='4 4'/>" +
+      "<linearGradient id='rim" + id + "' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#c8a46a'/><stop offset='.5' stop-color='#7a5530'/><stop offset='1' stop-color='#a5814c'/></linearGradient>" +
+      "<circle cx='120' cy='120' r='117' fill='#3b2a1c'/><circle cx='120' cy='120' r='113' fill='url(#rim" + id + ")'/>" +
+      "<circle cx='120' cy='120' r='104' fill='none' stroke='#f6ecd9' stroke-opacity='.7' stroke-width='1.5' stroke-dasharray='4 4'/>" +
       "<g transform='translate(20,20)' clip-path='url(#cl" + id + ")'>" + sc.sky + sc.body + "</g>" +
-      "<circle cx='120' cy='120' r='86' fill='none' stroke='#050607' stroke-width='4'/><circle cx='120' cy='120' r='89' fill='none' stroke='#ffb22e' stroke-width='1.5' stroke-opacity='.8'/>" +
-      "<text font-family='Avenir Next, Segoe UI, sans-serif' font-weight='800' font-size='" + (name.length > 22 ? 11 : 14) + "' letter-spacing='1' fill='#eceef1'><textPath href='#arc" + id + "' startOffset='50%' text-anchor='middle'>" + name + "</textPath></text>" +
-      "<text font-family='ui-monospace, Menlo, monospace' font-weight='700' font-size='10' letter-spacing='3' fill='#ffb22e'><textPath href='#arcb" + id + "' startOffset='50%' text-anchor='middle'>" + st + " · " + (tr ? tr.difficulty : "") + " PTS</textPath></text>" +
+      "<circle cx='120' cy='120' r='86' fill='none' stroke='#3b2a1c' stroke-width='4'/><circle cx='120' cy='120' r='89' fill='none' stroke='#f6ecd9' stroke-width='1.2' stroke-opacity='.8'/>" +
+      "<text font-family='Avenir Next, Segoe UI, sans-serif' font-weight='800' font-size='" + (name.length > 22 ? 11 : 14) + "' letter-spacing='1' fill='#fff8ea'><textPath href='#arc" + id + "' startOffset='50%' text-anchor='middle'>" + name + "</textPath></text>" +
+      "<text font-family='ui-monospace, Menlo, monospace' font-weight='700' font-size='10' letter-spacing='3' fill='#3b2a1c'><textPath href='#arcb" + id + "' startOffset='50%' text-anchor='middle'>" + st + " · " + (tr ? tr.difficulty : "") + " PTS</textPath></text>" +
       "</svg>";
   }
   root.MSGBadges = { svg: svg, list: Object.keys(T) };

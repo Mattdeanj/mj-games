@@ -81,7 +81,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - [x] 32. Rigs, part 2: Land Rover Defender (classic and new), Willys MB, Chevy K5 Blazer.
 - [x] 33. Rigs, part 3: Toyota Tacoma TRD Pro, Toyota Land Cruiser 80 (older Toyota), Lexus GX, Suzuki Jimny.
 - [x] 34. Rigs, part 4: Humvee, GMC Hummer EV, Rivian R1T, Cybertruck; then re-tune the home hero and map tokens to the new rigs.
-- [ ] 35. Gear icons and badges re-tinted for the light outdoors theme; final phone review of every screen.
+- [x] 35. Gear icons and badges re-tinted for the light outdoors theme; final phone review of every screen.
 
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
@@ -91,6 +91,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 35 done: gear art on warm leather-brown with earthier group colours, badges in a brass bezel with cream lettering. Final phone review fixed the last dark leftovers: claim ceremony (sunrise rays), garage stats and medals, finish rows and the failed-stage overlay are now light; only one turn callout at a time. Batch 6 complete; chunk 29 (landscape/tablet) is next.
 - 2026-12-06: chunk 34 done: hand-drawn Humvee (long wheelbase, slatted sloped nose, sloping rear deck, armoured glass, portal hubs), Hummer EV (black roof with sky panels, sail panels, squared flares, light bar), Rivian R1T (raked cab, stadium headlamps, gear tunnel door) and Cybertruck (stainless wedge, angular cladded arches, light bar, aero covers). All 16 rigs are now hand-drawn; the old box generator only remains as a fallback. Hero and map tokens checked with the new art.
 - 2026-12-06: chunk 33 done: hand-drawn Tacoma TRD Pro (double cab, short bed, hood scoop, snorkel, TRD PRO bedside), Land Cruiser 80 (burgundy, overfenders, blacked-out pillars, roof rails, rub strip, snorkel), Lexus GX 550 Overtrail (black roof and cladding, thick D-pillar, spindle grille, rack, beadlock-style wheels) and Jimny (kinetic yellow, black roof, drip rails, square flares, steel wheels, rear spare).
 - 2026-12-06: chunk 32 done: hand-drawn classic Defender 110 (white roof, alpine windows, rack, A-pillar snorkel, wolf wheels, galvanised bumpers), new Defender 110 (black floating roof, alpine light, square side panel, cladding), Willys MB (open tub with door cut-out, fold-down screen, seat, wheel, pioneer tools, star and hood number, combat rims) and K5 Blazer (two-tone white top, big rear glass, chrome trim/bumpers, square-cut arches, rally wheels).

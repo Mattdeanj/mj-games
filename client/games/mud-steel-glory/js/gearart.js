@@ -8,12 +8,12 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var GROUPS = {
-    dice: { label: "Dice", color: "#ffb22e" },
-    terrain: { label: "Terrain", color: "#5ab8ff" },
-    save: { label: "Recovery", color: "#5fe07c" },
-    damage: { label: "Armour", color: "#ff7a5c" },
-    move: { label: "Drive", color: "#c79bff" },
-    rival: { label: "Rivals", color: "#ff6fae" }
+    dice: { label: "Dice", color: "#f0a24a" },
+    terrain: { label: "Terrain", color: "#6aa9cf" },
+    save: { label: "Recovery", color: "#7fbf6a" },
+    damage: { label: "Armour", color: "#e0714d" },
+    move: { label: "Drive", color: "#5fb8b0" },
+    rival: { label: "Rivals", color: "#d87aa0" }
   };
   // a = accent-filled shape, l = light line work
   function gearRing(cx, cy, r, teeth) {
@@ -55,12 +55,12 @@
     "tow-strap": "<path d='M-20 0 C -8 -14, 8 14, 20 0' class='a-line thick'/><path d='M-30 -8 a8 8 0 1 0 0 16 M30 -8 a8 8 0 1 1 0 16' class='l'/><path d='M-24 -8 v16 M24 -8 v16' class='l'/>"
   };
   function styled(markup, c) {
-    var L = "fill:none;stroke:#e6eaee;stroke-width:3;stroke-linecap:round;stroke-linejoin:round";
+    var L = "fill:none;stroke:#f3e9d6;stroke-width:3;stroke-linecap:round;stroke-linejoin:round";
     var S = {
-      "l thick": L + ";stroke-width:5", "l": L, "a": "fill:" + c + ";stroke:#0b0d10;stroke-width:2",
+      "l thick": L + ";stroke-width:5", "l": L, "a": "fill:" + c + ";stroke:#241a12;stroke-width:2",
       "a-line thick": "fill:none;stroke:" + c + ";stroke-width:5;stroke-linecap:round", "a-line": "fill:none;stroke:" + c + ";stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round",
-      "dot": "fill:#e6eaee", "dark-dot": "fill:#0b0d10", "dark": "fill:none;stroke:#0b0d10;stroke-width:3;stroke-linecap:round",
-      "num dark": "font:800 15px system-ui,sans-serif;fill:#0b0d10;text-anchor:middle", "num": "font:800 15px system-ui,sans-serif;fill:#e6eaee;text-anchor:middle"
+      "dot": "fill:#f3e9d6", "dark-dot": "fill:#241a12", "dark": "fill:none;stroke:#241a12;stroke-width:3;stroke-linecap:round",
+      "num dark": "font:800 15px system-ui,sans-serif;fill:#241a12;text-anchor:middle", "num": "font:800 15px system-ui,sans-serif;fill:#f3e9d6;text-anchor:middle"
     };
     return markup.replace(/class='([^']+)'/g, function (m, k) { return "style='" + (S[k] || "") + "'"; });
   }
@@ -68,11 +68,11 @@
   function svg(id, group, terrain) {
     var g = GROUPS[group] || GROUPS.dice, c = TERRAIN_ACCENT[terrain] || g.color, uid = id.replace(/[^a-z0-9]/g, "");
     return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120' role='img' aria-label='" + id.replace(/-/g, " ") + "'>" +
-      "<defs><radialGradient id='bg" + uid + "' cx='.5' cy='.45' r='.7'><stop offset='0' stop-color='" + c + "' stop-opacity='.28'/><stop offset='.55' stop-color='#15191e' stop-opacity='1'/><stop offset='1' stop-color='#0b0d10'/></radialGradient>" +
+      "<defs><radialGradient id='bg" + uid + "' cx='.5' cy='.45' r='.7'><stop offset='0' stop-color='" + c + "' stop-opacity='.28'/><stop offset='.55' stop-color='#3a2c20' stop-opacity='1'/><stop offset='1' stop-color='#241a12'/></radialGradient>" +
       "<filter id='gl" + uid + "' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='3'/></filter>" +
       "</defs>" +
       "<rect width='160' height='120' fill='url(#bg" + uid + ")'/>" +
-      "<g stroke='rgba(230,234,238,.05)' fill='none'><circle cx='80' cy='60' r='44'/><circle cx='80' cy='60' r='54'/></g>" +
+      "<g stroke='rgba(240,220,180,.10)' fill='none'><circle cx='80' cy='60' r='44'/><circle cx='80' cy='60' r='54'/></g>" +
       "<g transform='translate(80,60) scale(1.25)'><g filter='url(#gl" + uid + ")' opacity='.45'>" + styled(ICONS[id].replace(/class='l( thick)?'/g, "class='a-line'"), c) + "</g>" + styled(ICONS[id], c) + "</g></svg>";
   }
   return { svg: svg, GROUPS: GROUPS, ids: Object.keys(ICONS) };
