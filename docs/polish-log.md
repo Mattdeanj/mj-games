@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-06 UTC: end-of-game keys and the game log's empty states
+- Problem (three backlog items; seen at 393x852, 393x660 and 320x568, isMobile, `?premium=1`):
+  (1) the end-of-game report's Play again / View board / Lobby keys were 23 px tall, wrapped to
+  two uneven rows, Play again looked like the others, and at 320x568 the keys sat below the
+  fold of the scrolling card; the hero said "1 turns". (2) The game log's empty state was a
+  bare "No events yet.", and an empty filter said "Nothing of that kind yet." with no way back.
+  (3) Theme colour: the backlog said `theme-color` (#0d2238) didn't match the app.
+- Change: `22d-premium-progress.js`: "turn"/"turns", Play again gets `pm-end-primary`.
+  `22c-premium-info.js`: `renderLogEmptyState` (quiet-log message; per-filter "No captures
+  yet." with a "Show all N events" key that resets the filter and focuses the All tab).
+  `20-log-and-reference.js`: same quiet-log copy in the base renderer. `11-mechanical.css`:
+  the key row is a sticky footer of 44 px keys (amber primary full width on phones, 3 across
+  above 520 px), tighter keys under 360 px, "By fleet" table cells tightened under 360 px (it ran
+  25 px past the card at 320, before this change too), log empty-state layout. No new animation.
+  Theme colour: measured the page's top edge (#0f2439 in game): the navy meta already matches
+  it, so no change; closed with a note.
+- Verified (client-only mode: no node_modules; `npm ci` timed out without network, so the
+  typecheck and server tests were skipped; they don't cover client/ or docs/). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed."). Scripted at 393x852, 393x660, 320x568
+  (isMobile, touch) and 1440x1000: report for a hotseat game and for a counted win vs CPU
+  (promotion, 3 medals, 5 unlocks); keys 44 px, footer flush with the card bottom when scrolled
+  to the end, no horizontal scroll in the card; View board closes the report, Play again starts
+  a fresh game; log empty, filtered-empty and "Show all" (back to All, focus on the All tab).
+  Before/after screenshots checked; no page errors.
+
 ## 2026-12-05 22:30 UTC: commander profile and progress: medals, cosmetics, promotion
 - Problem (three backlog items plus one found in the profile at 393x852, isMobile,
   `?premium=1`): (1) locked cosmetics were dimmed twice (button opacity on a muted label):

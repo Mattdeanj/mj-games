@@ -4,7 +4,7 @@ function renderLog(state) {
   if (entries.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent = 'No events yet.';
+    empty.textContent = 'The log is quiet. Moves, shots, builds and captures are recorded here as the battle unfolds.';
     logList.replaceChildren(empty);
     return;
   }

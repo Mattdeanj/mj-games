@@ -11898,6 +11898,79 @@
         html body .pm-end-promo::after { animation: none; display: none; }
         html body .pm-end-promo b { animation: none; }
       }
+
+      /* End-of-game report keys: real touch keys, Play again the amber primary. On phones the
+         primary takes the full row with View board and Lobby side by side under it, and the row
+         stays pinned to the bottom of the card while the report scrolls. */
+      html body .pm-end-actions {
+        position: sticky;
+        bottom: -16px; /* the card's bottom padding: sticky offsets count from inside it */
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 14px;
+        padding: 12px 18px 16px;
+        margin-bottom: -16px;
+        background: linear-gradient(180deg, rgba(14, 22, 20, 0.92), #0e1614 40%);
+        border-top: 1px solid rgba(243, 181, 74, 0.18);
+        box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35);
+      }
+      html body .pm-end-actions button {
+        min-width: 0;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 10px;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      html body .pm-end-actions .pm-end-primary {
+        background: var(--mech-amber-face);
+        color: #1b1307;
+        border-color: #ffdd95;
+        text-shadow: none;
+      }
+      html body .pm-end-actions .pm-end-primary:hover:not(:disabled) {
+        background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
+        color: #1b1307;
+      }
+      @media (max-width: 520px) {
+        html body .pm-end-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        html body .pm-end-actions .pm-end-primary { grid-column: 1 / -1; font-size: 15px; }
+      }
+      @media (max-width: 360px) {
+        html body .pm-end-actions { padding: 10px 12px 14px; }
+        html body .pm-end-actions button:not(.pm-end-primary) { padding: 0 6px; font-size: 12px; letter-spacing: 0.04em; }
+        /* "By fleet" ran 25 px past the card at 320 px: tighter cells, smaller column heads. */
+        html body .pm-end-table th, html body .pm-end-table td { padding: 7px 6px; }
+        html body .pm-end-table th { font-size: 10px; letter-spacing: 0.02em; }
+        html body .pm-end-table td:first-child { overflow-wrap: anywhere; }
+      }
+
+      /* Game log empty states: a quiet log explains what will appear; an empty filter offers a way back. */
+      html body .log-list .pm-log-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 18px 16px;
+        text-align: center;
+        color: rgba(217, 228, 220, 0.82);
+        font-family: var(--font-body, inherit);
+        list-style: none;
+      }
+      html body .pm-log-empty b { font-size: 22px; line-height: 1; color: var(--cmd-amber); }
+      html body .pm-log-empty strong {
+        font-family: var(--cmd-mono);
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #7fe0a0;
+      }
+      html body .pm-log-empty span { max-width: 32ch; font-size: 13px; line-height: 1.45; }
+      html body .pm-log-empty button { min-height: 44px; margin-top: 6px; padding: 0 16px; font-size: 12px; }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -38488,7 +38561,7 @@
         if (entries.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'empty-state';
-          empty.textContent = 'No events yet.';
+          empty.textContent = 'The log is quiet. Moves, shots, builds and captures are recorded here as the battle unfolds.';
           logList.replaceChildren(empty);
           return;
         }
@@ -41698,6 +41771,31 @@
         return toolbar;
       }
 
+      /* What an empty log says: the whole log is quiet, or the chosen filter has nothing (with a way back to All). */
+      const LOG_EMPTY_FILTER_TEXT = {
+        battle: 'No battles yet.',
+        capture: 'No captures yet.',
+        build: 'No ships built yet.',
+        move: 'No moves yet.',
+      };
+      function renderLogEmptyState(total) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state pm-log-empty';
+        empty.setAttribute('role', 'status');
+        if (!total) {
+          empty.innerHTML = '<b aria-hidden="true">⚓</b><strong>The log is quiet</strong><span>Moves, shots, builds and captures are recorded here as the battle unfolds.</span>';
+          return empty;
+        }
+        const icon = LOG_CATEGORIES.find((entry) => entry.id === logFilter)?.icon || '•';
+        empty.innerHTML = `<b aria-hidden="true">${icon}</b><strong>${escapeHtml(LOG_EMPTY_FILTER_TEXT[logFilter] || 'Nothing of that kind yet.')}</strong><button type="button" class="secondary-button" data-log-show-all>Show all ${total} event${total === 1 ? '' : 's'}</button>`;
+        empty.querySelector('[data-log-show-all]').addEventListener('click', () => {
+          logFilter = 'all';
+          if (currentGameState) renderLog(currentGameState, { force: true });
+          document.querySelector('#pm-log-filters button[data-log-filter="all"]')?.focus();
+        });
+        return empty;
+      }
+
       let logRenderedKey = '';
       renderLog = function premiumRenderLog(state, options = {}) {
         const raw = state?.log || [];
@@ -41735,10 +41833,7 @@
           items.push(item);
         }
         if (!items.length) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = raw.length ? 'Nothing of that kind yet.' : 'No events yet.';
-          logList.replaceChildren(empty);
+          logList.replaceChildren(renderLogEmptyState(raw.length));
           return;
         }
         logList.replaceChildren(...items);
@@ -42409,7 +42504,7 @@
         endReport.innerHTML = `
           <div class="modal-card pm-end-card ${outcome.counts ? (outcome.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
             <div class="pm-end-hero">
-              <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turns · ${minutes} min</small>
+              <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turn${(state.turn || 1) === 1 ? '' : 's'} · ${minutes} min</small>
               <h2 id="pm-end-title">${escapeHtml(headline)}</h2>
             </div>
             <section><h3>${track.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(track)}</section>
@@ -42423,7 +42518,7 @@
             ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
             ${renderEndXp(outcome, level)}
             <div class="pm-end-actions">
-              <button type="button" data-end="again">Play again</button>
+              <button type="button" class="pm-end-primary" data-end="again">Play again</button>
               <button type="button" class="secondary-button" data-end="board">View board</button>
               <button type="button" class="secondary-button" data-end="lobby">Lobby</button>
             </div>

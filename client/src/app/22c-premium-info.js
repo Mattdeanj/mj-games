@@ -76,6 +76,31 @@ function ensureLogToolbar() {
   return toolbar;
 }
 
+/* What an empty log says: the whole log is quiet, or the chosen filter has nothing (with a way back to All). */
+const LOG_EMPTY_FILTER_TEXT = {
+  battle: 'No battles yet.',
+  capture: 'No captures yet.',
+  build: 'No ships built yet.',
+  move: 'No moves yet.',
+};
+function renderLogEmptyState(total) {
+  const empty = document.createElement('div');
+  empty.className = 'empty-state pm-log-empty';
+  empty.setAttribute('role', 'status');
+  if (!total) {
+    empty.innerHTML = '<b aria-hidden="true">⚓</b><strong>The log is quiet</strong><span>Moves, shots, builds and captures are recorded here as the battle unfolds.</span>';
+    return empty;
+  }
+  const icon = LOG_CATEGORIES.find((entry) => entry.id === logFilter)?.icon || '•';
+  empty.innerHTML = `<b aria-hidden="true">${icon}</b><strong>${escapeHtml(LOG_EMPTY_FILTER_TEXT[logFilter] || 'Nothing of that kind yet.')}</strong><button type="button" class="secondary-button" data-log-show-all>Show all ${total} event${total === 1 ? '' : 's'}</button>`;
+  empty.querySelector('[data-log-show-all]').addEventListener('click', () => {
+    logFilter = 'all';
+    if (currentGameState) renderLog(currentGameState, { force: true });
+    document.querySelector('#pm-log-filters button[data-log-filter="all"]')?.focus();
+  });
+  return empty;
+}
+
 let logRenderedKey = '';
 renderLog = function premiumRenderLog(state, options = {}) {
   const raw = state?.log || [];
@@ -113,10 +138,7 @@ renderLog = function premiumRenderLog(state, options = {}) {
     items.push(item);
   }
   if (!items.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = raw.length ? 'Nothing of that kind yet.' : 'No events yet.';
-    logList.replaceChildren(empty);
+    logList.replaceChildren(renderLogEmptyState(raw.length));
     return;
   }
   logList.replaceChildren(...items);

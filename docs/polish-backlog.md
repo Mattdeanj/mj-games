@@ -22,15 +22,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Haptics: consistent, light vibration on key moments (hit, sink, phase change) behind
   the existing settings, and none when reduced motion / sounds are off.
 - [2] Sound: subtle UI and weapon sounds (off by default or respecting the mute toggle).
-- [2] Empty states and copy: every list has a friendly empty state (lobby rooms / your games
-  done 2026-12-05, incl. load errors; profile Recent battles and Medals done 2026-12-05). Left:
-  the in-game log still says a bare "No events yet." (`20-log-and-reference.js` `renderLog`);
-  button labels and toasts use one consistent voice.
-- [2] End-of-game report keys on phones: Play again / View board / Lobby are short (about 22 px
-  tall) and wrap onto two rows at 393 px; make them 44 px touch keys with Play again as the
-  amber primary (`22d-premium-progress.js` `.pm-end-actions`, `11-mechanical.css`).
-- [3] Theme colour: `<meta name="theme-color">` is navy #0d2238 while the app is gunmetal
-  (#0c1513); the iPhone status bar and Safari chrome don't match the theme (`client/src/index.html`).
+- [2] Empty states and copy: every list has a friendly empty state (lobby rooms, your games,
+  profile lists and the in-game log are done). Left: button labels and toasts use one
+  consistent voice (audit `showToast` calls and key labels, e.g. "Return to Lobby" vs "Lobby").
+- [3] End-of-game report hero: in games that don't count for the viewer (hotseat, all-CPU) the
+  hero is the old navy gradient (`09-premium.css` `.pm-end-hero`); a gunmetal/brass version
+  would sit better with the theme (won = gold and lost = red are fine).
 - [2] Accessibility (part 2): buttons and tiles have meaningful `aria-label`s (icon tiles,
   the board's unit tiles); the other screens behind an open dialog could be `inert` so
   VoiceOver can't wander out. Part 1 (dialogs take focus, trap Tab, close on Escape) is done.
@@ -55,6 +52,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-06: End-of-game report keys: Play again / View board / Lobby are 44 px touch keys
+  (were 23 px), Play again is the amber primary (full row on phones, View board and Lobby side
+  by side under it), and the key row stays pinned to the bottom of the card while the report
+  scrolls, so at 320x568 the keys no longer sit below the fold. "1 turns" now reads "1 turn".
+  The "By fleet" table no longer runs 25 px past the card at 320 px.
+- 2026-12-06: In-game log empty states: a quiet log says what will appear there ("The log is
+  quiet · Moves, shots, builds and captures are recorded here…"); an empty filter says what it
+  is missing ("No captures yet.") with a "Show all N events" key back to All.
+- 2026-12-06: Theme colour checked, no change: the page's top edge is the navy sea glow
+  (#0f2439 in game, measured), which `theme-color` #0d2238 already matches; the gunmetal
+  #0c1513 is only the html background behind it.
 - 2026-12-05: Commander profile and progress: locked cosmetics are readable (the lock line was
   faded twice, about 3.2:1; now about 8.5:1) and say how far off they are ("Reach level 3 · 150
   XP to go"); locked items show a dashed outline and a dimmed swatch, the equipped one says

@@ -374,7 +374,7 @@ function showEndOfGameReport(state, track, outcome) {
   endReport.innerHTML = `
     <div class="modal-card pm-end-card ${outcome.counts ? (outcome.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
       <div class="pm-end-hero">
-        <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turns · ${minutes} min</small>
+        <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turn${(state.turn || 1) === 1 ? '' : 's'} · ${minutes} min</small>
         <h2 id="pm-end-title">${escapeHtml(headline)}</h2>
       </div>
       <section><h3>${track.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(track)}</section>
@@ -388,7 +388,7 @@ function showEndOfGameReport(state, track, outcome) {
       ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
       ${renderEndXp(outcome, level)}
       <div class="pm-end-actions">
-        <button type="button" data-end="again">Play again</button>
+        <button type="button" class="pm-end-primary" data-end="again">Play again</button>
         <button type="button" class="secondary-button" data-end="board">View board</button>
         <button type="button" class="secondary-button" data-end="lobby">Lobby</button>
       </div>
