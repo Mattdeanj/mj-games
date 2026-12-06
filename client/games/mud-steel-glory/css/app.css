@@ -701,9 +701,11 @@ body:has(#go-bar) .map-hint { visibility: hidden; }
 .qr-chip.on { color: #ffd37a; }
 .qr-chip.on i { background: radial-gradient(circle at 40% 35%, #fff1c4, #ffb22e 60%); box-shadow: 0 0 6px #ffb22e; }
 .qr-chip:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.qr-grp:last-child .qr-chip { font-size: .62rem; letter-spacing: 0; } /* five terrain chips: "Slippery" fits on a 393px phone */
 .qr-chip:disabled { opacity: .4; cursor: default; }
 .qr-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-body.phone .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.phone .toast { top: calc(52px + env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -16px); } /* above the drawer's controls, never over them */
+body.phone .toast.show { transform: translate(-50%, 0); }
 body.phone #screen-game.rolling #side { max-height: calc(100vh - 150px); }
 body.phone .tray { gap: 8px; padding: 10px; }
 body.phone .run-name { font-size: 1.05rem; }
