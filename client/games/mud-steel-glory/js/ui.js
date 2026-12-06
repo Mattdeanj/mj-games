@@ -105,6 +105,12 @@
     openSheet("Settings", "Saved on this device.", [
       el("h3", { class: "set-h", text: "Sound and feel" }),
       row("sound", "Sound", "Engine, shifter clunks, dice and chimes.", function () { return !muted(); }, function (v) { try { localStorage.setItem("msg-mute", v ? "0" : "1"); } catch (e) { /* ignore */ } }),
+      (function () {
+        var v = 80; try { var sv0 = localStorage.getItem("msg-vol"); if (sv0 != null && sv0 !== "") v = +sv0; } catch (e) { /* ignore */ }
+        var out = el("output", { text: v + "%" });
+        var r = el("input", { type: "range", min: "0", max: "100", step: "5", value: String(v), "aria-label": "Volume", oninput: function () { out.textContent = r.value + "%"; try { localStorage.setItem("msg-vol", r.value); } catch (e) { /* ignore */ } }, onchange: function () { var d = window.MSGDash; if (d) d.sfx.engine(g ? E.current(g).rig : "jeep-wrangler-jl", 0.6); } });
+        return el("div", { class: "set-row set-vol" }, [el("div", {}, [el("b", { text: "Volume" }), el("small", { text: "One level for every sound." })]), r, out]);
+      })(),
       row("haptics", "Haptics", "Little buzzes on switches and stuck rolls (phones that support it).", function () { return !pref("nobuzz"); }, function (v) { setPref("nobuzz", !v); }),
       row("calm", "Reduce motion", "Skips tumbling dice, gliding rigs and the camera sweep. Your device setting also counts.", function () { return pref("calm"); }, function (v) { setPref("calm", v); }),
       el("h3", { class: "set-h", text: "Seeing and reaching" }),
@@ -325,6 +331,7 @@
     if (ui.online) return actOnline(a);
     if (!fromCpu && cpuActive()) { toast("Wait for the computer to finish its turn."); return { ok: false }; }
     var before = g.turn, phaseBefore = g.phase;
+    ui.lastTerrain = g.attempt ? g.attempt.terrain : null;
     var r = E.apply(g, a);
     if (!r.ok) { toast(r.error); return r; }
     save();
@@ -354,6 +361,9 @@
       if (e.type === "gear" && p && p.id === g.turn) ui.freshGear = (ui.freshGear || 0) + 1;
       if (e.type === "gear") toast((p ? p.name : "") + " found gear: " + D.gear[e.card].name + " (" + e.why + ")");
       if (e.type === "reveal") pulseState(e.state);
+      var sx = window.MSGDash && window.MSGDash.sfx;
+      if (sx && e.type === "move" && p && !ui.skip && Date.now() - (ui.lastEng || 0) > 700) { ui.lastEng = Date.now(); sx.engine(p.rig, ui.fast ? 0.5 : 0.9); }
+      if (sx && (e.type === "pass" || e.type === "fail") && ui.lastTerrain && !ui.skip) sx.terrain(ui.lastTerrain);
       if (e.type === "claim") ui.ceremony = e;
       if (e.type === "damage") toast((p ? p.name : "") + " took " + e.amount + " damage (" + e.why + ")");
       if (e.type === "win") ui.pendingWin = true;

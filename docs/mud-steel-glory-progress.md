@@ -106,7 +106,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 
 ### Batch 10: product polish (renumbered 51-59 so they don't clash with batches 8-9) (hourly plan, 2026-12-06; after Batch 7. No rule changes)
 - [ ] 51. Guided first game: a short scripted solo game (fixed seed, coach card like Naval Warfare's) that teaches drive, set up, run a trail, gear and claim in about 3 minutes; offered once on the home screen, replayable from How to play.
-- [ ] 52. Sound pass: per-rig engine idle and rev while driving and rolling (WebAudio, no files), terrain sounds on stage results (mud squelch, rock crunch, water splash, sand hiss); respects the sound toggle; one master volume.
+- [x] 52. Sound pass: per-rig engine idle and rev while driving and rolling (WebAudio, no files), terrain sounds on stage results (mud squelch, rock crunch, water splash, sand hiss); respects the sound toggle; one master volume.
 - [x] 53. Trail run scene: a small side-view strip of your drawn rig crawling the current stage's terrain during the roll (climbs on clear, spins wheels on stuck); static frame under reduced motion.
 - [x] 54. Settings sheet: sound, haptics, motion, colour-blind-safe player colours (shape markers on tokens), left-handed action bar; grouped, one line of explanation each.
 - [ ] 55. Online polish: "your turn" push reminders through the MJ Games reminder service, quick reactions (5 emotes) on others' turns, rejoin card on the home screen, clear offline/reconnecting state.
@@ -123,6 +123,7 @@ Owner: "I don't like how dark the theme is... a nature looking theme, brown, mud
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 
 ## Log
+- 2026-12-06: chunk 52: sound pass (WebAudio, no files): each drive revs the rig's own engine (electric whine for the Hummer EV, Rivian and Cybertruck; low loping V8 for the K5, Humvee, G-class etc.; higher buzz for the Jimny and Willys), throttled on multi-state drives; stage results play the ground: mud squelch, rock crack, water splash, sand hiss, snow crunch. One master volume (Settings slider, msg-vol). Muted when sound is off; nothing plays during Skip.
 - 2026-12-06: chunk 54: Settings (Menu and home screen): sound, haptics (msg-nobuzz), reduce motion (msg-calm; also honours the device setting, kills CSS animation and JS dice/rig animation live), shape markers ● ■ ▲ ◆ on score chips and map tokens (msg-shapes), left-handed dock (msg-lefty). Mechanical toggle switches, role=switch.
 - 2026-12-06: chunk 53: run scene under the stage strip: each stage's ground drawn in its terrain (rock crags, sand dunes, mud puddles, water, snow), the driver's own rig crawls to the next stage on a clear and shakes in place when stuck (static with reduced motion). Phones and landscape phones get a shorter scene and one-line stage boxes so every key still fits (852x393: keys end at y=364).
 - 2026-12-06: chunk 58: tests/fullgame.mjs plays a full 2-player game (seat 1 scripted through the UI's act(), seat 2 computer with Skip) to the finish podium at 393x852 and 1280x800, failing on console errors or a stall (~15 s each). Add it to the verify list.

@@ -28,10 +28,27 @@
     for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     var s = a.createBufferSource(); s.buffer = b; return s;
   }
+  // one master volume for every sound (Settings slider, msg-vol 0-100)
+  var master = null;
+  function out(a) {
+    if (!master || master.context !== a) { master = a.createGain(); master.connect(a.destination); }
+    var v = 80; try { var s = localStorage.getItem("msg-vol"); if (s != null && s !== "") v = +s; } catch (e) { /* ignore */ }
+    master.gain.value = Math.max(0, Math.min(1, v / 100));
+    return master;
+  }
   function env(a, node, t0, peak, dur) {
     var gn = a.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(peak, t0 + 0.006);
-    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); node.connect(gn); gn.connect(a.destination); return gn;
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); node.connect(gn); gn.connect(out(a)); return gn;
   }
+  // a slower swell for engines and long textures
+  function swell(a, node, t0, peak, rise, dur) {
+    var gn = a.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(peak, t0 + rise);
+    gn.gain.setValueAtTime(peak, t0 + dur * 0.6); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); node.connect(gn); gn.connect(out(a)); return gn;
+  }
+  // engine voices by rig: electric whine, big V8 rumble, small four-cylinder buzz
+  var EV = { "gmc-hummer-ev": 1, "rivian-r1t": 1, "cybertruck": 1 };
+  var BIG = { "chevy-k5": 38, "humvee": 36, "ford-bronco": 44, "toyota-trd-pro": 44, "mercedes-g-class": 42, "lexus-gx": 46, "toyota-older": 40, "defender-new": 46 };
+  var SMALL = { "suzuki-jimny": 78, "willys-mb": 62, "toyota-fj40": 52, "defender-classic": 54, "jeep-wrangler-jl": 50 };
   var sfx = {
     clunk: function () { // transfer case dropping into a detent
       var a = ctx(); if (!a) return; var t = a.currentTime;
@@ -61,6 +78,37 @@
       var a = ctx(); if (!a) return; var t = a.currentTime;
       var o = a.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.25); env(a, o, t, 0.5, 0.3); o.start(t); o.stop(t + 0.32);
       var n = noise(a, 0.35), f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900; n.connect(f); env(a, f, t + 0.02, 0.3, 0.32); n.start(t);
+    },
+    engine: function (rig, dur) { // a drive: the rig revs up and settles
+      var a = ctx(); if (!a) return; var t = a.currentTime, d = dur || 0.9;
+      if (EV[rig]) {
+        var w = a.createOscillator(); w.type = "sine"; w.frequency.setValueAtTime(260, t); w.frequency.exponentialRampToValueAtTime(820, t + d * 0.55); w.frequency.exponentialRampToValueAtTime(520, t + d);
+        swell(a, w, t, 0.07, 0.12, d); w.start(t); w.stop(t + d + 0.05);
+        var hn = noise(a, d), hf = a.createBiquadFilter(); hf.type = "bandpass"; hf.frequency.value = 900; hf.Q.value = 0.7; hn.connect(hf); swell(a, hf, t, 0.05, 0.2, d); hn.start(t);
+        return;
+      }
+      var base = BIG[rig] || SMALL[rig] || 50;
+      var o = a.createOscillator(); o.type = "sawtooth";
+      o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * 2.3, t + d * 0.45); o.frequency.exponentialRampToValueAtTime(base * 1.4, t + d);
+      var lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(380, t); lp.frequency.linearRampToValueAtTime(900, t + d * 0.45); lp.frequency.linearRampToValueAtTime(500, t + d);
+      var lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = base / 2.2; lg.gain.value = base * 0.18; lfo.connect(lg); lg.connect(o.frequency); // cylinder lope
+      o.connect(lp); swell(a, lp, t, BIG[rig] ? 0.22 : 0.16, 0.1, d);
+      o.start(t); lfo.start(t); o.stop(t + d + 0.05); lfo.stop(t + d + 0.05);
+    },
+    terrain: function (code) { // the ground answering a stage: mud squelch, rock crack, splash, sand hiss, snow crunch
+      var a = ctx(); if (!a) return; var t = a.currentTime, n, f, o;
+      if (code === "M") {
+        o = a.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.18); env(a, o, t, 0.3, 0.22); o.start(t); o.stop(t + 0.25);
+        n = noise(a, 0.3); f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(200, t + 0.25); n.connect(f); env(a, f, t + 0.03, 0.25, 0.28); n.start(t);
+      } else if (code === "R") {
+        [0, 0.07, 0.16].forEach(function (dt, i) { var k = noise(a, 0.05), kf = a.createBiquadFilter(); kf.type = "bandpass"; kf.frequency.value = 1400 - i * 300; kf.Q.value = 2; k.connect(kf); env(a, kf, t + dt, 0.4, 0.05); k.start(t + dt); });
+      } else if (code === "W") {
+        n = noise(a, 0.6); f = a.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.6; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.08); f.frequency.exponentialRampToValueAtTime(900, t + 0.5); n.connect(f); swell(a, f, t, 0.3, 0.02, 0.55); n.start(t);
+      } else if (code === "S") {
+        n = noise(a, 0.5); f = a.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 3800; n.connect(f); swell(a, f, t, 0.12, 0.08, 0.5); n.start(t);
+      } else if (code === "N") {
+        [0, 0.09, 0.19, 0.3].forEach(function (dt) { var k = noise(a, 0.07), kf = a.createBiquadFilter(); kf.type = "bandpass"; kf.frequency.value = 2400; kf.Q.value = 1.2; k.connect(kf); env(a, kf, t + dt, 0.18, 0.07); k.start(t + dt); });
+      }
     },
     tick: function () { var a = ctx(); if (!a) return; var t = a.currentTime; var o = a.createOscillator(); o.frequency.value = 1400; env(a, o, t, 0.08, 0.03); o.start(t); o.stop(t + 0.04); }
   };
