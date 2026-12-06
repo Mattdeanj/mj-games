@@ -10,6 +10,19 @@
   var held = {};          // die id -> true
   var heldKey = "";
   var lastRun = null;     // { key, stage } of the run shown last, to animate stage clears
+  // Odds shown in the UI are Monte Carlo runs; the same setup gives the same answer, so remember it
+  // (a run screen used to spend ~40 ms of a slow phone's frame re-sampling 1,200 rolls on every redraw).
+  var oddsMemo = {}, oddsN = 0;
+  function oddsFor(g, pid, target, terrain, n) {
+    var E = root.MSGEngine, key = oddsKey(g, pid, target, terrain, n);
+    if (oddsMemo[key] == null) { if (++oddsN > 400) { oddsMemo = {}; oddsN = 0; } oddsMemo[key] = E.odds(g, pid, target, terrain, n); }
+    return oddsMemo[key];
+  }
+  function oddsKey(g, pid, target, terrain, n) {
+    var E = root.MSGEngine, p = g.players[pid], fx0 = g.t ? g.t.fx : {};
+    return E.poolSpec(g, p, terrain).map(function (d) { return d.sides; }).join(".") + "|" + (p.sway ? 1 : 0) + (fx0["coilovers"] ? 1 : 0) + (fx0["zip-ties"] ? 1 : 0) + "|" + p.damage + "|" + target + "|" + n;
+  }
+  function oddsKnown(g, pid, target, terrain, n) { return oddsMemo[oddsKey(g, pid, target, terrain, n)] != null; }
   function fx(name, ms) { var d = root.MSGDash; if (!d) return; if (d.sfx && d.sfx[name]) d.sfx[name](); if (ms && d.buzz) d.buzz(ms); }
 
   var SHAPES = {
@@ -219,12 +232,15 @@
     sync();
     // odds for a fresh roll of this stage with the current setup
     var odds = document.createElement("p"); odds.className = "tray-odds";
-    odds.textContent = "A fresh roll with this setup clears it " + Math.round(E.odds(g, p.id, a.target, a.terrain, 1200) * 100) + "% of the time.";
+    // the first time a setup is seen, sample after the tray is on screen so a slow phone never stalls on it
+    var oddsText = function () { return "A fresh roll with this setup clears it " + Math.round(oddsFor(g, p.id, a.target, a.terrain, 1200) * 100) + "% of the time."; };
+    if (oddsKnown(g, p.id, a.target, a.terrain, 1200)) odds.textContent = oddsText();
+    else { odds.textContent = "Working out the odds…"; setTimeout(function () { if (odds.isConnected) odds.textContent = oddsText(); }, 30); }
     box.append(odds);
     return box;
   }
 
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
-  root.MSGTray = { failFlash: failFlash, strip: strip, render: render };
+  root.MSGTray = { failFlash: failFlash, strip: strip, render: render, odds: oddsFor };
 })(typeof self !== "undefined" ? self : this);

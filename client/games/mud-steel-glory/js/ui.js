@@ -939,7 +939,7 @@
       ]);
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
       if (by == null && me && g.t) {
-        var pr = t.stages.reduce(function (acc, s) { return acc * E.odds(g, me.id, s.target, s.terrain, 500); }, 1);
+        var pr = t.stages.reduce(function (acc, s) { return acc * window.MSGTray.odds(g, me.id, s.target, s.terrain, 500); }, 1);
         li.append(el("p", { class: "odds", text: "Your setup now: " + (pr === 0 ? "no chance" : pr < 0.01 ? "under 1%" : "about " + Math.round(pr * 100) + "%") + " to run it clean on first rolls." }));
       }
       if (by != null) { /* claimed */ }
@@ -1398,7 +1398,17 @@
     var svg = $("#map"), wrap = $("#map-wrap"), fit = $("#map-zoom");
     var view = null, pts = {}, start = null, moved = false, lastTap = 0;
     // On phones the map fills a tall box, so the view keeps the box's shape (not the map's).
-    function ratio() { var b = document.body.classList; return (b.contains("phone") || b.contains("deskfill")) && wrap.clientWidth ? wrap.clientHeight / wrap.clientWidth : M.h / M.w; }
+    // the box's shape only changes with the window or the layout mode, so measure it once per change
+    // (reading it after every redraw forced a full layout on each tap)
+    var ratioCache = null;
+    window.addEventListener("resize", function () { ratioCache = null; });
+    function ratio() {
+      var b = document.body.classList, mode = b.contains("phone") ? (b.contains("phone-setup") ? "ps" : "p") : b.contains("deskfill") ? (document.getElementById("screen-game").classList.contains("rolling") ? "fr" : "f") : "";
+      if (!mode) return M.h / M.w;
+      if (ratioCache && ratioCache.mode === mode && ratioCache.w) return ratioCache.r;
+      var w = wrap.clientWidth; ratioCache = { mode: mode, w: w, r: w ? wrap.clientHeight / w : M.h / M.w };
+      return ratioCache.r;
+    }
     function full() { var r = ratio(), h = M.w * r; return r === M.h / M.w ? { x: 0, y: 0, w: M.w, h: M.h } : { x: 0, y: (M.h - h) / 2, w: M.w, h: h }; }
     function apply() {
       var v = view ? clamp(view) : full();
