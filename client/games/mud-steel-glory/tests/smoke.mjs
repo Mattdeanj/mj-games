@@ -122,7 +122,7 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   // dice tray: run a trail through the UI
   await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) g.attempt = null; const p = m.E.current(g); p.at = "CA"; p.mustClear = false; p.tc = "4L"; g.t.used = 0; m.refresh(); });
   if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
-  await page.locator(".trail .key-rust").first().click({ timeout: 5000 });
+  await page.locator(".trail .key-amber").first().click({ timeout: 5000 });
   await page.waitForSelector(".tray");
   await page.waitForTimeout(600);
   check(await page.locator(".tray .die").count() >= 3, vp.name + ": dice tray shows the dice");

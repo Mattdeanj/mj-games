@@ -454,7 +454,7 @@ body.cpu-turn .side { opacity: .96; }
   .left-dash .dash-pool { display: none; }
   #screen-game.rolling .map-wrap { display: none; }
 }
-.callout { border: 1px solid var(--edge-hi); position: fixed; left: 50%; top: 26%; z-index: 52; display: grid; justify-items: center; gap: 2px; padding: 14px 28px; border-radius: 14px; transform: translateX(-50%); pointer-events: none; background: rgba(12, 14, 17, .95); color: #eceef1; box-shadow: 0 20px 50px rgba(0,0,0,.35); animation: callout 1.7s var(--ease) forwards; text-align: center; }
+.callout { border: 1px solid var(--edge-hi); position: fixed; left: 50%; top: 26%; z-index: 39; display: grid; justify-items: center; gap: 2px; padding: 14px 28px; border-radius: 14px; transform: translateX(-50%); pointer-events: none; background: rgba(12, 14, 17, .95); color: #eceef1; box-shadow: 0 20px 50px rgba(0,0,0,.35); animation: callout 1.7s var(--ease) forwards; text-align: center; }
 .callout i { width: 14px; height: 14px; border-radius: 50%; }
 .callout-r { font: 700 .72rem var(--mono); letter-spacing: .26em; text-transform: uppercase; color: #e2bf6c; }
 .callout b { font: 800 2rem var(--display); letter-spacing: .03em; text-transform: uppercase; }
@@ -624,3 +624,10 @@ body.cpu-turn .side { opacity: .96; }
 @keyframes hs-dust { from { transform: translate(0, 0) scale(.5); opacity: .9; } to { transform: translate(-60px, -18px) scale(2.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hs-far, .hs-near, .hs-ground, .hs-body, .hs-dust { animation: none !important; } .hs-dust { display: none; } }
 @media (max-width: 720px) { .hero-scene { height: 180px; } }
+
+/* obstacle tile in the state sheet */
+.obs-tile { justify-self: center; display: grid; justify-items: center; gap: 2px; width: 170px; text-align: center; padding: 14px 10px 12px; border-radius: 14px; border: 2px solid rgba(0,0,0,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 22px rgba(0,0,0,.5); transform: rotate(-3deg); }
+.obs-tile b { font: 800 2.6rem/1 var(--display); }
+.obs-tile small { font: 700 .74rem var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.obs-tile.hidden { background: repeating-linear-gradient(45deg, #232a31 0 8px, #1b2026 8px 16px); color: var(--text-soft); }
+.obs-tile.red { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 0 18px rgba(255,95,77,.5), 0 10px 22px rgba(0,0,0,.5); }

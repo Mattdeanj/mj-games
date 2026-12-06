@@ -740,7 +740,12 @@
     }
     if (st.kind === "trail") kids.push(trailList(k, me));
     else {
-      var o = g.obstacles[k], peek = me && me.peeked[k];
+      var o = g.obstacles[k], peek = me && me.peeked[k], seen = o.revealed ? o : peek;
+      // the obstacle tile itself: terrain + number once known, a face-down tile otherwise
+      kids.push(el("div", { class: "obs-tile" + (seen ? " t-" + seen.terrain : " hidden") + (seen && seen.target >= 30 ? " red" : "") }, [
+        el("b", { text: seen ? String(seen.target) : "?" }),
+        el("small", { text: seen ? D.TERRAIN[seen.terrain].icon + " " + D.TERRAIN[seen.terrain].name : "Snow · water · sand · mud" })
+      ]));
       if (o.revealed) kids.push(el("p", { text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + (o.target >= 30 ? ". Red: beat it for a gear card." : ".") }));
       else if (peek) kids.push(el("p", { text: "Your drone saw: " + D.TERRAIN[peek.terrain].name + " " + peek.target + "." }));
       else kids.push(el("p", { text: "A hidden obstacle. The first driver in scouts it and takes a gear card, but must beat it to leave." }));
@@ -773,7 +778,7 @@
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
-        li.append(el("button", { class: "key key-rust", disabled: E.left(g) <= 0 ? "" : null, text: "Run this trail (1 action)",
+        li.append(el("button", { class: "key key-amber", disabled: E.left(g) <= 0 ? "" : null, text: "Run this trail (1 action)",
           onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }));
       }
       ul.append(li);
