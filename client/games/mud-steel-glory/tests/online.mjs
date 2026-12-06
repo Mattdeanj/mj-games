@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
 });
 await new Promise((r) => server.listen(0, r));
-const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1`;
+const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1&nosw=1`;
 let connect;
 rooms.resetMsgRoomsForTests();
 rooms.attachMsgRooms({ use: () => {}, on: (_e, fn) => { connect = fn; } }, () => ({}));

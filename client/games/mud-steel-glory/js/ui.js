@@ -981,6 +981,10 @@
   }
 
   window.MSGUI = { savePrompt: savePrompt };
+  // Offline play: cache the page and its art (online play still needs a connection).
+  if ("serviceWorker" in navigator && location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+    if ("serviceWorker" in navigator && !/[?&]nosw=1/.test(location.search)) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () { /* fine without */ });
+  }
   var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { if (g && !$("#screen-game").hidden) refresh(); }, 200); });
   initHome(); initSetup(); initGame();
   // Test hook (?hook=1), like Naval Warfare's harness.
