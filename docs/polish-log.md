@@ -3,6 +3,35 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 14:40 UTC: the board redraws only what changed; unit cards on the finished board
+- Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
+  (Mud, Steel, and Glory had two at 13:54-13:56 without the trailer). Took the one priority-2 item,
+  performance part 2 (square-by-square board updates), which earlier runs held back until there
+  was a stale-square test, so this run built that test first; plus the finished-board follow-up
+  (tapping a unit did nothing).
+- Change: `renderBoard` still builds each square off-screen, then `patchBoardRows` keeps any square
+  whose markup is unchanged and swaps in only the changed ones; square and unit-key click handlers
+  are bound through `bindBoardClick` so a kept element runs the new handler. World-map boards
+  rebuild whole as before. Fixes found by the new test: `decorateDamagedUnits` (12) appended a
+  second smoke and never removed the damaged look from a repaired ship; `applyLastStand` (12d)
+  never removed its fire; ended wakes/hit flashes on kept squares (`syncBoardEffectLayers` after
+  each redraw). Finished board: `inspectFinishedBoardUnit` shows any unit's card (kind `final`:
+  "Gray · afloat"), a stack cycles through its units, open water closes it. No rule changes.
+- Measured (4-player Hard CPU game, 41 units, 393x852, 4x CPU slowdown, median of 40): board
+  redraw 52-54 -> 29-35 ms; whole-screen redraw 66-77 -> 26-54 ms; select/deselect a ship
+  82-93 -> 56-75 ms. Unthrottled desktop: 9-10 -> 5-6 ms.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; one run with four other browser tests alongside
+  failed the unit-list sheet check mid-animation, passed alone), full-game test at 393x852,
+  393x660 and 852x393 with a new step (tap a unit on the finished board: card shows, result card
+  stays, card doesn't cover the board, open water closes it). New `tests/e2e/board-patch.mjs`:
+  12 games (carrier, 4-player fog and Hard, storm, flag, hill, arctic, harbor, zombie, gauntlet,
+  domination on the strait, world map), about 1,300 redraws in all compared with a full rebuild,
+  real taps on kept squares; it fails on a deliberately broken patch (stale move highlights).
+  One unexplained stale stacked square (Harbor Town, F2) showed once under heavy parallel load
+  and not in 24 runs since; noted in the backlog. Screenshots at 393x852 and 393x660 (select,
+  move, re-tap on the moved ship; finished board with a unit card).
+
 ## 2026-12-07 12:40 UTC: the finished board as an end screen, readable fleet table in the report
 - Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
   (Mud, Steel, and Glory had two at 11:50-11:55 without the trailer). The open list is priority-3

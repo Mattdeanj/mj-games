@@ -17,16 +17,19 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
   you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
   unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
-- [2] Performance (part 2; part 1 shipped 2026-12-07): keep 60 fps with 40+ units and heavy
-  animation. Profiled a 4-player Hard CPU game (30-42 units) at 393x852: what's left is (1) every
-  board redraw still rebuilds every square (`renderBoard` in `19-board-render.js`, about 15 ms
-  per redraw on a desktop, so several times that on a phone); patching only the squares whose
-  units or highlights changed is the next big win; (2) the computer's choice of action takes up
-  to about 200 ms on a desktop in big battles (`chooseCpuAction`, `evaluateAction` and the
-  tactics bonus in `15a-cpu-tactics.js`): caching per-turn reach/threat lookups could cut it
-  without changing any decision (needs a decision-for-decision comparison test first); (3) each
-  redraw forces two style/layout passes (`computeBoardMetrics` before the board is built reads
-  the dock, `syncBoardFit` after); measuring the dock once per frame would drop one.
+- [2] Performance (part 3; square-by-square board updates shipped 2026-12-07 14:40): keep 60 fps
+  with 40+ units. What's left: (1) every redraw still builds every square off-screen and
+  serialises it to compare (`renderBoard` / `patchBoardRows` in `19-board-render.js`); skipping
+  the build for squares whose inputs (units, highlights, effects) didn't change would cut the rest,
+  and the decorators (`renderBoard`'s tail: names, damage, engagement, threat overlay, a11y) still
+  walk every square; (2) the computer's choice of action takes up to about 200 ms on a desktop in
+  big battles (`chooseCpuAction`, `evaluateAction`, `15a-cpu-tactics.js`): caching per-turn
+  reach/threat lookups could cut it without changing any decision (needs a decision-for-decision
+  comparison test first); (3) each redraw forces two style/layout passes (`computeBoardMetrics`
+  reads the dock before the board is built, `syncBoardFit` after). Run `tests/e2e/board-patch.mjs`
+  after any change to the board or its decorators. Seen once (2026-12-07, only with three other
+  browser tests running at once, not reproduced in 24 runs since): a stale stacked square in a
+  Harbor Town game (F2, turn 2 build); the check now prints the differing part of the square.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
 - [3] Their-turn replay follow-ups (order and shooters shipped 2026-12-07): check on a real
@@ -46,11 +49,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
   Close scrolls away with a long history (the tabs stay).
 
-- [3] Finished board follow-ups (result card in the dock shipped 2026-12-07): tapping a unit on the
-  finished board does nothing (selection is off once there's a winner; `17-selection-and-input.js`),
-  though the unit guide strip still says "Tap a unit for details". Letting a tap open the unit's
-  card (no orders) would let players look over the final position. At 320 px the report's fleet
-  names shorten to a few letters ("CPU E…"); the full name is in the cell's title.
+- [3] Finished board follow-ups (unit cards shipped 2026-12-07 14:40): at 320 px the report's fleet
+  names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
+  board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -58,6 +59,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: The board only redraws the squares that changed. Every redraw (a tap, a move, each
+  CPU action) used to throw away and rebuild every square, so the phone re-laid out and repainted
+  the whole board each time (about 52 ms a redraw with 41 units at 4x CPU slowdown). Squares are
+  still built off-screen, but one whose markup is unchanged keeps its element (and its focus and
+  running effects); click handlers move onto the kept element (`patchBoardRows`,
+  `bindBoardClick` in `19-board-render.js`). Two decorators that only ever added (damage smoke
+  could double up, last-stand fire stayed on a repaired ship) now clean up after themselves, and
+  wakes and hit flashes that ended are cleared from kept squares. New `tests/e2e/board-patch.mjs`
+  plays 12 games across modes, maps and weather (four with a human seat tapping units and moving)
+  and compares the board after every redraw with a full rebuild. World-map boards still rebuild
+  whole.
+- 2026-12-07: On the finished board, tapping a unit shows its card (team, afloat, move, range,
+  attack, its reach on the board); tapping a stack shows each unit in turn, open water puts the
+  card away. Before, taps did nothing though the unit guide said "Tap a unit for details"
+  (`inspectFinishedBoardUnit` in `17-selection-and-input.js`, `final` kind in `18a-unit-sheet.js`).
 - 2026-12-07: The finished board is a proper end screen. "Gray wins the battle" with Play again
   and Main menu used to float over the top of the screen: on a phone it covered the player cards
   (portrait) or the top rows of the board (landscape, with the zoom key on top of it), on a

@@ -414,7 +414,25 @@ function closeStackPicker() {
   stackPickerList.replaceChildren();
 }
 
+/**
+ * The finished board: no more orders, but tapping a unit shows its card (and its reach)
+ * so players can look over the final position. Tapping it again puts the card away.
+ */
+function inspectFinishedBoardUnit(unit) {
+  if (!unit) return;
+  selectedUnitId = null;
+  selectedConvoyUnitIds = null;
+  armedAttackTargetId = null;
+  threatPreviewUnitId = threatPreviewUnitId === unit.id ? null : unit.id;
+  focusedTile = threatPreviewUnitId ? { row: unit.row, col: unit.col } : null;
+  renderGame(currentGameState);
+}
+
 function handleUnitClick(unit, options = {}) {
+  if (currentGameState?.winner && unit) {
+    inspectFinishedBoardUnit(unit);
+    return;
+  }
   if (!currentGameState || !canInteract(currentGameState)) {
     return;
   }

@@ -22,7 +22,8 @@ function getUnitSheetSubject(state) {
   if (convoy?.length) return { convoy, kind: 'convoy' };
   const inspectedId = threatPreviewUnitId || hoverThreatUnitId;
   const inspected = inspectedId ? state.units.find((unit) => unit.id === inspectedId) : null;
-  if (inspected) return { unit: inspected, kind: 'enemy' };
+  // After the battle any ship can be looked over (17-selection-and-input.js, inspectFinishedBoardUnit).
+  if (inspected) return { unit: inspected, kind: state.winner ? 'final' : 'enemy' };
   return null;
 }
 
@@ -81,7 +82,7 @@ function renderUnitSheet(state) {
   // Enemies read as a CIC track: number, bearing and range from your ship.
   const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
   const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
-  const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : getUnitStatusLabel(unit)) + radarText;
+  const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
   const scope = kind === 'selected' ? renderRadarScope(unit, state) : '';
   unitSheetSummary.innerHTML = `<div class="sheet-row">
     ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
@@ -94,7 +95,7 @@ function renderUnitSheet(state) {
     <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
   </div>
   <div class="sheet-stats">
-    ${renderUnitSheetStat('Move', kind === 'enemy' ? allowance : `${moveLeft}/${allowance}`)}
+    ${renderUnitSheetStat('Move', kind === 'selected' ? `${moveLeft}/${allowance}` : allowance)}
     ${renderUnitSheetStat('Range', rangeText)}
     ${renderUnitSheetStat('Atk', dice ? `${dice}d${airDice ? `/${airDice}d✈` : ''}${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
     ${renderUnitSheetStat('Ret fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}

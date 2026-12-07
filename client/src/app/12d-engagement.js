@@ -57,7 +57,12 @@ function applyLastStand(state) {
   if (!boardGrid) return;
   const byId = new Map(state.units.map((unit) => [unit.id, unit]));
   boardGrid.querySelectorAll('.unit-chip[data-unit-id]').forEach((chip) => {
-    if (!isLastStandUnit(byId.get(chip.dataset.unitId))) return;
+    if (!isLastStandUnit(byId.get(chip.dataset.unitId))) {
+      // Squares that didn't change keep their elements between redraws (a repaired ship).
+      chip.classList.remove('unit-last-stand');
+      chip.querySelectorAll(':scope > .last-stand-fire').forEach((element) => element.remove());
+      return;
+    }
     chip.classList.add('unit-last-stand');
     if (!chip.querySelector('.last-stand-fire')) {
       const fire = document.createElement('span');

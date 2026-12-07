@@ -312,6 +312,9 @@ function decorateDamagedUnits(state) {
   if (!boardGrid) return;
   const byId = new Map(state.units.map((unit) => [unit.id, unit]));
   boardGrid.querySelectorAll('.unit-chip[data-unit-id], .unit-chip-mini[data-unit-id]').forEach((chip) => {
+    // Squares that didn't change keep their elements between redraws: start clean.
+    chip.querySelectorAll(':scope > .damage-smoke').forEach((element) => element.remove());
+    chip.classList.remove('unit-damaged', 'unit-critical');
     const unit = byId.get(chip.dataset.unitId);
     if (!unit || !unit.maxHp || unit.maxHp <= 1 || unit.hp >= unit.maxHp) return;
     if (['mine', 'iceberg', 'flag_bridge'].includes(unit.type)) return;
@@ -323,7 +326,8 @@ function decorateDamagedUnits(state) {
     smoke.className = 'damage-smoke';
     smoke.setAttribute('aria-hidden', 'true');
     smoke.innerHTML = '<i></i><i></i><i></i>';
-    chip.append(smoke);
+    // Same place as on a fresh square: before the last-stand fire (12d-engagement.js).
+    chip.insertBefore(smoke, chip.querySelector(':scope > .last-stand-fire'));
   });
 }
 

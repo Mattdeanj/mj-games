@@ -114,6 +114,67 @@ function getStackSlots(units, tileSize, buttonSize) {
   return slots;
 }
 
+/*
+ * Square-by-square board updates. Every redraw still builds each square off-screen
+ * (cheap), but a square whose markup is the same as last time keeps the element
+ * that's already on the board: the page then lays out and paints only the squares
+ * that changed, focus stays put, and running effects aren't restarted. The board's
+ * other layers (threat overlay, names, damage, fog ghosts...) redecorate every
+ * square after each redraw, as before. tests/e2e/board-patch.mjs checks, over whole
+ * games, that the patched board matches a full rebuild.
+ */
+let boardPatchingEnabled = true;
+const boardSquareMarkup = new WeakMap();
+
+/** Click handlers on squares and unit keys live on the element, so a kept square can take the new ones. */
+function bindBoardClick(element, handler) {
+  element.boardClickHandler = handler;
+  element.dataset.boardClick = '';
+  element.addEventListener('click', runBoardClick);
+}
+
+function runBoardClick(event) {
+  const handler = event.currentTarget?.boardClickHandler;
+  if (typeof handler === 'function') handler(event);
+}
+
+function getBoardClickTargets(tile) {
+  return [tile, ...tile.querySelectorAll('[data-board-click]')].filter((element) => element.boardClickHandler);
+}
+
+function rememberBoardSquare(tile) {
+  boardSquareMarkup.set(tile, tile.outerHTML);
+}
+
+/** Swaps only changed squares into the board; false when the board must be rebuilt whole. */
+function patchBoardRows(rows) {
+  if (!boardPatchingEnabled || boardGrid.dataset.boardKind !== 'naval') return false;
+  const oldRows = Array.from(boardGrid.children).filter((child) => child.classList.contains('board-row'));
+  if (oldRows.length !== rows.length) return false;
+  if (rows.some((row, index) => row.children.length !== oldRows[index].children.length)) return false;
+  rows.forEach((row, rowIndex) => {
+    const oldRow = oldRows[rowIndex];
+    if (oldRow.className !== row.className) oldRow.className = row.className;
+    if (oldRow.style.cssText !== row.style.cssText) oldRow.style.cssText = row.style.cssText;
+    const oldTiles = Array.from(oldRow.children);
+    Array.from(row.children).forEach((tile, colIndex) => {
+      const oldTile = oldTiles[colIndex];
+      const markup = tile.outerHTML;
+      if (boardSquareMarkup.get(oldTile) === markup) {
+        const from = getBoardClickTargets(tile);
+        const to = getBoardClickTargets(oldTile);
+        if (from.length === to.length) {
+          from.forEach((element, index) => { to[index].boardClickHandler = element.boardClickHandler; });
+          return;
+        }
+      }
+      oldTile.replaceWith(tile);
+      boardSquareMarkup.set(tile, markup);
+    });
+  });
+  return true;
+}
+
 function renderBoard(state) {
   if (!currentMapData || !currentConfig) {
     boardGrid.replaceChildren();
@@ -357,8 +418,24 @@ function renderBoard(state) {
         sailboatElement.append(hull);
         tile.append(sailboatElement);
       });
-      tile.addEventListener('click', (event) => {
+      bindBoardClick(tile, (event) => {
         event.stopPropagation();
+        if (state.winner) {
+          // Finished board: look a unit over (a stack shows each unit in turn, then closes),
+          // or tap open water to put its card away.
+          const looked = tilePickerUnits.length ? tilePickerUnits : tileUnits;
+          if (looked.length > 1) {
+            const next = looked.findIndex((unit) => unit.id === threatPreviewUnitId) + 1;
+            if (next < looked.length) inspectFinishedBoardUnit(looked[next]);
+            else inspectFinishedBoardUnit(looked[next - 1]);
+          } else if (looked[0]) handleUnitClick(looked[0]);
+          else if (threatPreviewUnitId) {
+            threatPreviewUnitId = null;
+            focusedTile = null;
+            renderGame(currentGameState);
+          }
+          return;
+        }
         if (!isMoveTarget && confirmArmedTargetAt(rowIndex, colIndex)) return;
         if (isSealTarget && selectionModel.selectedUnit && sealTargetKeys.size > 0) {
           if (isLocalMode()) {
@@ -632,8 +709,12 @@ function renderBoard(state) {
         unitButton.title = shouldShowUnitHp(unit)
           ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
           : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
-        unitButton.addEventListener('click', (event) => {
+        bindBoardClick(unitButton, (event) => {
           event.stopPropagation();
+          if (state.winner) {
+            tile.boardClickHandler?.(event);
+            return;
+          }
           if (isMoveTarget) {
             handleTileClick(rowIndex, colIndex);
             return;
@@ -784,8 +865,12 @@ function renderBoard(state) {
           unitButton.title = shouldShowUnitHp(unit)
             ? `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
             : `${UNIT_LABELS[unit.type] || unit.type}${unit.carryingFlagOwner ? ` carrying ${getTeamName(unit.carryingFlagOwner)} flag` : ''}${hasSealMarker(unit, state) ? ' carrying a SEAL Team' : ''}${getWeaponStatusText(unit)} • ${getUnitStatusLabel(unit)}`;
-          unitButton.addEventListener('click', (event) => {
+          bindBoardClick(unitButton, (event) => {
             event.stopPropagation();
+            if (state.winner) {
+              tile.boardClickHandler?.(event);
+              return;
+            }
             if (isMoveTarget) {
               handleTileClick(rowIndex, colIndex);
               return;
@@ -828,17 +913,25 @@ function renderBoard(state) {
     return rowElement;
   });
 
-  const nextChildren = isWorldMap
-    ? [createWorldMapTerrainOverlay(state, boardMetrics), createWorldHighlightLayer(state, boardMetrics, selectionModel), ...rows]
-    : rows;
-  // Animation overlays (moving units, shots, trails, effects) live inside the
-  // board; keep them attached so a re-render never cuts an animation short.
-  Array.from(boardGrid.children).forEach((child) => {
-    if (!child.classList?.contains('board-overlay')) {
-      child.remove();
-    }
-  });
-  boardGrid.prepend(...nextChildren);
+  if (!isWorldMap && patchBoardRows(rows)) {
+    // Only the squares that changed were swapped in (see patchBoardRows).
+  } else {
+    const nextChildren = isWorldMap
+      ? [createWorldMapTerrainOverlay(state, boardMetrics), createWorldHighlightLayer(state, boardMetrics, selectionModel), ...rows]
+      : rows;
+    // Animation overlays (moving units, shots, trails, effects) live inside the
+    // board; keep them attached so a re-render never cuts an animation short.
+    Array.from(boardGrid.children).forEach((child) => {
+      if (!child.classList?.contains('board-overlay')) {
+        child.remove();
+      }
+    });
+    boardGrid.prepend(...nextChildren);
+    rows.forEach((row) => Array.from(row.children).forEach(rememberBoardSquare));
+  }
+  boardGrid.dataset.boardKind = isWorldMap ? 'world' : 'naval';
+  // A kept square may still hold a wake or hit flash that has since ended.
+  syncBoardEffectLayers();
   if (!isWorldMap && !boardGrid.querySelector('.water-shimmer')) {
     // One board-wide layer of drifting light on the water (GPU-animated).
     const shimmer = document.createElement('div');

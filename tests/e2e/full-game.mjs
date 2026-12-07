@@ -249,6 +249,45 @@ await step('finished board: the result card replaces the action keys and covers 
   await page.waitForFunction(() => !document.querySelector('.pm-end-report.visible'));
 });
 
+await step('finished board: tapping a unit shows its card, open water puts it away', async () => {
+  const target = await page.evaluate(() => {
+    const s = window.__nw.state;
+    const unit = s.units.find((u) => u.hp > 0 && !u.dockedOnCarrierId && !u.transportedByUnitId
+      && document.querySelector(`.board-grid .tile[data-tile-row="${u.row}"][data-tile-col="${u.col}"] [data-unit-id="${u.id}"]`));
+    return unit && { id: unit.id, label: unit.name || '' };
+  });
+  assert(target, 'no unit left on the finished board');
+  const boardBefore = await page.evaluate(() => JSON.stringify(document.getElementById('board-grid').getBoundingClientRect()));
+  await page.locator(`.board-grid [data-unit-id="${target.id}"]`).first().tap({ force: true });
+  await page.waitForTimeout(400);
+  const shown = await page.evaluate(() => ({
+    subject: document.getElementById('unit-sheet')?.classList.contains('sheet-has-subject'),
+    text: document.getElementById('unit-sheet-summary')?.textContent || '',
+    board: JSON.stringify(document.getElementById('board-grid').getBoundingClientRect()),
+    card: Boolean(document.querySelector('.actions-grid > #winner-box.visible')),
+    sheet: (() => { const r = document.getElementById('unit-sheet')?.getBoundingClientRect(); return r && r.height ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; })(),
+  }));
+  assert(shown.subject, 'tapping a unit on the finished board showed no card');
+  assert(/· afloat/.test(shown.text), `unit card reads "${shown.text.slice(0, 120)}"`);
+  assert(shown.card, 'result card went away when a unit was tapped');
+  const before = JSON.parse(boardBefore);
+  const after = JSON.parse(shown.board);
+  // Like selecting a ship mid-game, the board may make room for the card once (393x660), but never sits under it.
+  assert(after.width >= before.width * 0.8, `the board shrank too far for the unit card: ${before.width} -> ${after.width}`);
+  const sheet = shown.sheet;
+  assert(!sheet || !(sheet.left < after.right - 1 && after.left < sheet.right - 1 && sheet.top < after.bottom - 1 && after.top < sheet.bottom - 1),
+    `the unit card ${JSON.stringify(sheet)} covers the board ${JSON.stringify(after)}`);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/finished-unit-${HEIGHT}.png` });
+  const water = await page.evaluate(() => {
+    const s = window.__nw.state;
+    const tile = [...document.querySelectorAll('.board-grid .tile.water')].find((el) => !el.querySelector('[data-unit-id]'));
+    return tile && [tile.dataset.tileRow, tile.dataset.tileCol];
+  });
+  await page.locator(`.board-grid .tile[data-tile-row="${water[0]}"][data-tile-col="${water[1]}"]`).tap({ force: true });
+  await page.waitForTimeout(300);
+  assert(!await page.evaluate(() => document.getElementById('unit-sheet')?.classList.contains('sheet-has-subject')), 'open water did not put the unit card away');
+});
+
 await step('Main menu leads back to the start screen, and Play Locally to the lobby', async () => {
   // Signed out, leaving a local game lands on the start screen; the keys say "Main menu".
   const back = page.locator('#winner-return-button');

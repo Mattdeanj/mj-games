@@ -27,6 +27,7 @@ npx tsc --noEmit -p .                  # types
 TS_NODE_TRANSPILE_ONLY=1 node -r ./tests/server-test-shim.cjs -r ts-node/register --test server/tests/*.test.ts
 node tests/e2e/ui-smoke.mjs            # phone + desktop UI checks ("All UI checks passed.")
 node tests/e2e/full-game.mjs           # lobby -> game -> end report on a phone ("Full game test passed")
+node tests/e2e/board-patch.mjs         # after changing the board or its decorators ("Board patch check passed.")
 ```
 - The shim stubs `bcrypt` / `better-sqlite3` (native modules) for the server tests.
 - Playwright and Chrome: if `playwright` isn't resolvable, set
