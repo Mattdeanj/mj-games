@@ -1,0 +1,112 @@
+/* ================================================================
+ * Wide screens (tablets held sideways, laptops, desktops): the right-hand
+ * side column (22n-wide-layout.js sets body.wide-side and the --wide-* sizes).
+ * Nothing in the column covers the board.
+ * ================================================================ */
+
+/* The page no longer runs on below the board. */
+body.wide-side[data-screen="game"] .app-shell { padding-bottom: 8px; }
+
+/* The board sits at the planned spot (centred when there is room). */
+body.wide-side[data-screen="game"] .board-wrap:not(.board-zoomed) > .board-grid {
+  margin-left: var(--wide-board-x, auto) !important;
+  margin-right: 0 !important;
+}
+/* Zoomed in, the board scrolls inside a frame that stops at the column. */
+body.wide-side[data-screen="game"] .board-wrap.board-zoomed {
+  width: var(--wide-frame-w, 100%);
+  max-width: var(--wide-frame-w, 100%);
+}
+/* The turn banner and the "Now acting" callout centre on the board, not the window. */
+body.wide-side[data-screen="game"] .board-wrap:not(.board-zoomed) .pm-phase-banner {
+  left: var(--wide-board-center-in-wrap, 50%);
+}
+body.wide-side #nw-turn-callout:not(.over-banner) { left: var(--wide-board-center, 50%); }
+
+/* Players 3 and 4 stack under player 2 instead of hiding behind the turn banner. */
+body.wide-side[data-screen="game"] .bank-slot.player-3,
+body.wide-side[data-screen="game"] .bank-slot.player-4 {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+body.wide-side[data-screen="game"] .bank-slot.player-3 { top: var(--wide-p3-top, 105px); }
+body.wide-side[data-screen="game"] .bank-slot.player-4 { top: var(--wide-p4-top, 210px); }
+
+/* Orders panel and action keys: the column's width, at its foot. */
+body.wide-side[data-screen="game"] .actions-grid {
+  right: 16px;
+  width: var(--wide-side-w, 248px);
+  align-items: stretch;
+}
+body.wide-side[data-screen="game"] .actions-grid > button {
+  min-width: 0;
+  width: 100%;
+}
+body.wide-side .actions-grid .capture-action-list.cmd-console { max-width: none; }
+
+/* Unit guide: fills the column between the player cards and the keys, scrolling on its own. */
+body.wide-side[data-screen="game"] .unit-reference-panel {
+  position: fixed !important;
+  z-index: 13;
+  top: var(--wide-side-top, 120px);
+  right: 16px;
+  bottom: calc(var(--action-bar-height, 142px) + 28px);
+  width: var(--wide-side-w, 248px);
+  margin: 0 !important;
+  padding: 12px 12px 14px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  pointer-events: auto;
+}
+body.wide-side.wide-guide-hidden[data-screen="game"] .unit-reference-panel { display: none !important; }
+/* The narrow column: the guide's tabs and cards stack tighter. */
+body.wide-side[data-screen="game"] .unit-reference-panel .reference-tab-row { gap: 6px; }
+body.wide-side[data-screen="game"] .unit-reference-panel .reference-tab-button {
+  padding: 8px 6px;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+}
+
+/* Shipyard menu (and the Marine Raider panel): in the column, where the guide was. */
+body.wide-side[data-screen="game"] .floating-build-panel {
+  left: auto;
+  right: 16px;
+  top: var(--wide-side-top, 120px);
+  bottom: calc(var(--action-bar-height, 92px) + 28px);
+  width: var(--wide-side-w, 248px);
+  max-height: none;
+  box-sizing: border-box;
+}
+body.wide-side[data-screen="game"] .floating-build-panel.build-collapsed { bottom: auto; }
+body.wide-side[data-screen="game"] .floating-build-panel:not(.hidden) ~ .unit-reference-panel { display: none !important; }
+
+/* First-run tips: in the column just above the keys (the shipyard menu's header and the
+   guide's tabs stay in view); the guided game's coach card: top of the column. Never on the board. */
+body.wide-side[data-screen="game"] .pm-tip {
+  right: 16px;
+  left: auto;
+  top: auto;
+  bottom: calc(var(--action-bar-height, 142px) + 28px);
+  width: var(--wide-side-w, 248px);
+  box-sizing: border-box;
+}
+body.wide-side[data-screen="game"] .tutorial-coach:not(.coach-rail) {
+  left: auto;
+  right: 16px;
+  top: var(--wide-side-top, 120px);
+  width: var(--wide-side-w, 248px);
+  max-width: none;
+  max-height: calc(100vh - var(--wide-side-top, 120px) - var(--action-bar-height, 142px) - 44px);
+  overflow-y: auto;
+  margin: 0;
+}
+body.wide-side[data-screen="game"] .unit-reference-panel > .unit-sheet-title p {
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+/* The narrow column (tablets): the radar switch's captions wrap instead of running out of the key. */
+body.wide-side .actions-grid .cmd-console button.cmd-radar-seg { grid-template-columns: 22px minmax(0, 1fr); padding: 6px; }
+body.wide-side .actions-grid .cmd-console .cmd-radar-seg small { white-space: normal; text-align: left; }

@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 00:40 UTC: a side column on wide screens, the whole board on landscape phones
+- Problem (backlog: iPad / tablet layout, landscape phone layout part 2, the first-run item's
+  desktop coach; seen at 1180x820 and 820x1180 (isMobile, touch), 1280x800, 1366x1024,
+  1440x1000, 1920x1080, 852x393 and 932x430): (1) on every tablet-held-sideways and desktop size,
+  selecting a ship opened its orders panel (560 px wide) over the board's right columns, a third
+  of the board at 1180x820; (2) the unit guide sat below the board and made the page ~6000 px
+  tall; (3) in four-player games the turn banner hid the 3rd and 4th player cards; (4) the
+  shipyard menu, first-run tips and the guided game's coach card also sat on the board's edges;
+  (5) landscape phones drew the board 1.2x the screen height, so its bottom rows needed a scroll.
+- Change: new `22n-wide-layout.js` (width >= 960 and >= height, not phone): plans a right-hand
+  column (248-360 px), moves the board left only as far as needed (still centred when there's
+  room) and narrows it rather than letting the column cover it (`getWideBoardWidthCap`, used by
+  `computeBoardMetrics`); new `13-wide-layout.css` puts the orders panel and keys, the unit
+  guide (its own scrolling box between the player cards and the keys), the shipyard menu,
+  tips and the coach card in the column, stacks players 3 and 4 under player 2, centres the turn
+  banner and "Now acting" callout on the board, and lets the radar switch's captions wrap.
+  `18-hud.js`: landscape phones fit the board to the screen height (minus safe areas);
+  `getSafeAreaInsets` now also reports top/bottom. Two new UI smoke checks (no overlaps and no
+  page scroll at 1180x820 and 1440x1000 with a ship selected; four-player build phase; landscape
+  board fits). Portrait phones and portrait tablets are unchanged. No rule changes.
+- Verified (client-only mode: no node_modules and no network for installs, so the typecheck and
+  server tests were skipped; nothing outside client/, tests/ and docs/ changed). Ran: build,
+  client syntax check, UI smoke ("All UI checks passed.", 18 checks), full-game test (passed).
+  Before/after screenshots at all the sizes above, with a ship selected, in the build phase
+  (2 and 4 players), the guided game and zoomed in; world map at 852x393 and 1180x820.
+  Found and logged, not fixed: portrait tablets (orders panel over the lower rows) and the tall,
+  half-off turn banner when zoomed in on a desktop (both existed before).
+
 ## 2026-12-06 22:40 UTC: the match log in plain words, a paused board while reconnecting
 - Problem (backlog: copy voice, connection states part 3; seen at 393x852 and 393x660, isMobile,
   touch): (1) the match log mixed reworded lines with raw engine text: "Gray (CPU Hard)'s MH-60R

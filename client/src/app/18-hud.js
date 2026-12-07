@@ -308,7 +308,12 @@ safeAreaProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:n
 document.body.appendChild(safeAreaProbe);
 function getSafeAreaInsets() {
   const style = getComputedStyle(safeAreaProbe);
-  return { left: parseFloat(style.paddingLeft) || 0, right: parseFloat(style.paddingRight) || 0 };
+  return {
+    left: parseFloat(style.paddingLeft) || 0,
+    right: parseFloat(style.paddingRight) || 0,
+    top: parseFloat(style.paddingTop) || 0,
+    bottom: parseFloat(style.paddingBottom) || 0,
+  };
 }
 
 /** Width of the landscape control rail: whatever the square board leaves over, within limits. */
@@ -337,18 +342,25 @@ function computeBoardMetrics(gridSize, isWorldMap) {
   const sideMargin = phone ? 8 : 24;
   let available = Math.max(200, (document.documentElement.clientWidth || window.innerWidth) - (sideMargin * 2));
   if (isPhoneLandscape()) {
-    // Use the width beside the control rail, letting the board run up to a
-    // fifth taller than the screen (scroll up/down to see the edges).
+    // Use the width beside the control rail and fit the screen height, so every row
+    // shows without scrolling (tiles end up about the size they are in portrait;
+    // the + key zooms in for bigger ones).
     const insets = getSafeAreaInsets();
     const width = (document.documentElement.clientWidth || window.innerWidth) - getLandscapeRailWidth() - insets.left - insets.right - 20;
     // The world map's wooden frame adds a border around the grid.
-    const height = window.innerHeight - (isWorldMap ? 34 : 12);
-    available = Math.max(160, Math.min(width, Math.round(height * 1.2)));
+    const height = window.innerHeight - (isWorldMap ? 34 : 16) - insets.top - insets.bottom;
+    available = Math.max(160, Math.min(width, height));
   }
   if (!phone) {
     // Tablets and desktops: the whole board fits the window under the player cards
     // and turn banner, so no row hides below the fold (zoom in for bigger tiles).
     available = Math.min(available, Math.max(320, window.innerHeight - (isWorldMap ? 108 : 112)));
+    // Wide screens keep a column free on the right for the orders panel and unit guide
+    // (22n-wide-layout.js), so the board narrows rather than slide under them.
+    if (typeof getWideBoardWidthCap === 'function') {
+      const cap = getWideBoardWidthCap();
+      if (cap) available = Math.min(available, Math.max(320, cap));
+    }
   }
   if (phone && !isPhoneLandscape()) {
     // Portrait phone: also fit the height between the top of the game and the bottom dock.

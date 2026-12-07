@@ -10,10 +10,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
 - [2] First-run follow-ups (the welcome card and guided game exist; phone portrait pass done
-  2026-12-05, landscape phones 2026-12-06, build step in portrait 2026-12-06): on desktop the
-  coach card still sits over the board's top rows (`07a-scenarios.js` `fitTutorialCoach`); a
-  brand-new player starts on the login screen, so the welcome card only appears after Play
-  Locally or sign-in.
+  2026-12-05, landscape phones 2026-12-06, build step in portrait 2026-12-06, wide screens
+  2026-12-07: the coach card sits in the side column): a brand-new player starts on the login
+  screen, so the welcome card only appears after Play Locally or sign-in. Portrait tablets
+  (820x1180) haven't been checked with the coach card (`07a-scenarios.js` `fitTutorialCoach`).
 - [3] Copy voice, last bit: the log's dice lines still read "Gray rolled a 0.93 for a hit." (the
   engine's 0-1 roll shown raw; `formatLogEntries` in `07-session-and-lobby.js`). Maybe "Gray
   rolled 93 (needed 50+): hit", but that needs the hit threshold, so check with the owner how
@@ -22,12 +22,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
   you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
   unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
-- [2] Landscape phone layout (part 2; part 1 done 2026-12-06: coach card, turn callout,
-  welcome card, unit guide tip): the board is sized up to 1.2x the screen height on purpose
-  (`18-hud.js` `computeBoardMetrics`), so its bottom rows sit below the fold at 852x393 and
-  need a scroll; consider fitting it to the height (smaller tiles) or a clear scroll hint.
-  The shipyard menu in the rail is short (about 140 px at 852x393): its unit keys scroll.
-- [2] iPad / tablet layout: use the extra space (side panel for the guide/log).
+- [3] Landscape phone layout (part 3; the board fits the height since 2026-12-07): the shipyard
+  menu in the rail is short (about 140 px at 852x393): its unit keys scroll.
+- [2] Portrait tablets (part 2 of the tablet layout; wide screens done 2026-12-07): at 820x1180
+  a selected ship's orders panel (`.actions-grid` with the command console, 560 px wide and about
+  420 px tall) covers the board's lower right rows, the unit guide runs on for ~6000 px below
+  the board, and in four-player games the turn banner hides the 3rd and 4th player cards. The
+  side column (`22n-wide-layout.js`) needs width >= height; portrait tablets need their own
+  answer (a bottom band under a slightly smaller board, or the phone dock).
+- [3] Zoomed-in board on tablets/desktops: the turn banner turns into a ~250 px tall box pinned
+  half off the left edge (`09-premium.css` "Zoomed in: the phase banner stays put": sticky plus
+  the desktop centring transform), and the minimap sits on it.
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
@@ -51,6 +56,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Wide screens (tablets held sideways, laptops, desktops) get a side column: the board
+  moves left only as far as needed and narrows rather than slide under it; the orders panel and
+  action keys, the unit guide (now a scrolling box instead of ~6000 px of page), the shipyard
+  menu, first-run tips and the guided game's coach card all sit in the column, never on the
+  board (at 1180x820 a selected ship's orders used to cover a third of the board, at every
+  desktop size its right columns). Four-player games stack the 3rd and 4th player cards under
+  the 2nd (the turn banner used to hide them). The turn banner and "Now acting" callout centre
+  on the board. Landscape phones: the board fits the screen height (no scrolling for the
+  bottom rows; tiles about the size they are in portrait). `22n-wide-layout.js`,
+  `13-wide-layout.css`, `18-hud.js` `computeBoardMetrics`.
 - 2026-12-06: Match log in plain words: every engine line is reworded for players. Fleet names
   without the "(CPU Hard)" tag ("Gray's Destroyer", was "Gray (CPU Hard)'s Destroyer" or "Gray
   (CPU Hard) destroyer"), unit names instead of type ids ("from a Northrop B-2 Spirit", was "from

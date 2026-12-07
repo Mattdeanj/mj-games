@@ -395,6 +395,74 @@ await check('online game: the board pauses (dimmed, taps nudge the status line) 
   await page.evaluate(() => window.__nw.run(`gameMode = 'local'; currentRoomId = null; socket = null`));
 }));
 
+/** Rects of the board and the side-column pieces, for overlap checks. */
+async function readWideRects(page) {
+  return page.evaluate(() => {
+    const rect = (selector) => {
+      const element = document.querySelector(selector);
+      if (!element || !element.getClientRects().length || getComputedStyle(element).display === 'none') return null;
+      const r = element.getBoundingClientRect();
+      return r.width && r.height ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+    };
+    return {
+      wide: document.body.classList.contains('wide-side'),
+      board: rect('#board-grid'),
+      actions: rect('body[data-screen="game"] .actions-grid'),
+      guide: rect('#unit-sheet'),
+      build: rect('#build-units-panel'),
+      banner: rect('#pm-phase-banner'),
+      p3: rect('.bank-slot.player-3 .bank-card'),
+      p4: rect('.bank-slot.player-4 .bank-card'),
+      scroll: document.scrollingElement.scrollHeight - window.innerHeight,
+    };
+  });
+}
+const overlaps = (a, b) => Boolean(a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1);
+
+await check('wide screens: orders, keys, guide and shipyard sit beside the board; four-player cards in view', async () => {
+  for (const [width, height, touch] of [[1180, 820, true], [1440, 1000, false]]) {
+    await withPage({ width, height, touch, query: '&premium=1' }, async (page) => {
+      await page.evaluate(() => window.__nw.start({ opponentType: 'cpu', cpuDifficulty: 'easy', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'cpu' } }));
+      await page.waitForTimeout(900);
+      await page.evaluate(() => window.__nw.run(`(() => {
+        const unit = currentGameState.units.find((u) => u.owner === 1 && u.type === 'destroyer');
+        selectedUnitId = unit.id;
+        renderGame(currentGameState);
+      })()`));
+      await page.waitForTimeout(500);
+      const picked = await readWideRects(page);
+      assert(picked.wide, `${width}x${height}: no side column`);
+      assert(picked.actions && picked.actions.bottom - picked.actions.top > 300, `${width}x${height}: orders panel missing`);
+      assert(!overlaps(picked.board, picked.actions), `${width}x${height}: orders panel covers the board ${JSON.stringify(picked)}`);
+      assert(picked.guide && !overlaps(picked.board, picked.guide) && !overlaps(picked.guide, picked.actions), `${width}x${height}: guide misplaced ${JSON.stringify(picked)}`);
+      assert(picked.scroll <= 2, `${width}x${height}: the page scrolls ${picked.scroll}px`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/wide-orders-${width}.png` });
+    });
+  }
+  await withPage({ width: 1180, height: 820, touch: true }, async (page) => {
+    await page.evaluate(() => window.__nw.start({ playerCount: 4, localPlayerCount: 4, seatModes: { 1: 'host', 2: 'host', 3: 'host', 4: 'host' } }));
+    await page.waitForTimeout(900);
+    await page.evaluate(() => window.__nw.endHumanTurn());
+    await page.waitForTimeout(900);
+    const build = await readWideRects(page);
+    assert(build.build && !overlaps(build.board, build.build), `shipyard menu covers the board ${JSON.stringify(build)}`);
+    assert(build.p3 && build.p4, 'player 3 / 4 cards missing');
+    for (const card of [build.p3, build.p4]) {
+      assert(!overlaps(card, build.banner) && !overlaps(card, build.board) && !overlaps(card, build.build), `a player card is covered ${JSON.stringify(build)}`);
+    }
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/wide-build-4p.png` });
+  });
+});
+
+await check('landscape phone: the whole board fits the screen height', () => withPage({ width: 852, height: 393, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(700);
+  const fit = await readWideRects(page);
+  assert(!fit.wide, 'the side column should not apply to phones');
+  assert(fit.board && fit.board.top >= 0 && fit.board.bottom <= 393 + 1, `board runs off the screen: ${JSON.stringify(fit.board)}`);
+  assert(fit.scroll <= 1, `the page scrolls ${fit.scroll}px`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
