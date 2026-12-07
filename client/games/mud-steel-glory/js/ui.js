@@ -1245,7 +1245,8 @@
       var th = best(hereOpen);
       return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
     }
-    if (me.front || me.rear) return { text: "Lockers on: disengage them to drive" };
+    if (me.front && me.rear) return { text: "Both lockers on: switch them off to drive", label: "Both lockers are on. Opens the dashboard to switch them off.", rig: true };
+    if (me.front || me.rear) return { text: (me.front ? "Front" : "Rear") + " locker still on: switch it off to drive", label: "Your " + (me.front ? "front" : "rear") + " locker is still on. Opens the dashboard to switch it off.", rig: true };
     if (L + free <= 0) return { text: "Out of actions: end your turn" };
     // breadth-first over trail states (obstacle states end a drive); among the nearest, the most points
     var dist = {}, q = [me.at], cands = []; dist[me.at] = 0;
@@ -1279,7 +1280,9 @@
     else if (me && !me.cpu && (!ui.online || myTurn())) { nm = nextMove(me); hint = nm ? nm.text : ""; }
     if (ui.pick) { hint = "Tap up to 3 hidden obstacles, then Fly"; nm = null; }
     box.textContent = "";
-    if (nm && nm.tap && !ui.guide) {
+    if (nm && nm.rig) {
+      box.append(el("button", { class: "next-pill", type: "button", title: nm.label, "aria-label": nm.label, text: hint + " ›", onclick: function () { clearPending(); openDashboard(); } }));
+    } else if (nm && nm.tap && !ui.guide) {
       box.append(el("button", { class: "next-pill", type: "button", title: nm.label, "aria-label": nm.label, text: hint + " ›", onclick: function () {
         if (nm.tap === me.at) { if (document.body.classList.contains("phone")) { clearPending(); ui.tab = "here"; renderSide(); } else tapState(me.at, true); }
         else tapState(nm.tap);
@@ -1359,6 +1362,20 @@
     if (!bar.isConnected) document.body.append(bar);
     return true;
   }
+  // The drive sheet when lockers are on: which one, and a key that switches them off (one action each).
+  function lockerFix(me, k) {
+    var on = ["front", "rear"].filter(function (w) { return me[w]; }), n = on.length, L = E.left(g);
+    var box = el("div", { class: "locker-fix" }, [el("p", { class: "sub", text: E.canMove(g, me) })]);
+    if (L - n >= 1) {
+      box.append(el("button", { class: "key", text: (n > 1 ? "Both lockers off" : (on[0] === "front" ? "Front" : "Rear") + " locker off") + " · " + n + " action" + (n > 1 ? "s" : ""), "aria-label": "Switch " + (n > 1 ? "both lockers" : "the " + on[0] + " locker") + " off, " + n + " action" + (n > 1 ? "s" : ""), onclick: function () {
+        for (var i = 0; i < on.length; i++) { var r = act({ type: "locker", which: on[i] }); if (!r || !r.ok) return; }
+        if (ui.online) { closeSheet(); return; }
+        tapState(k, true); // reopen with Drive lit
+      } }));
+      if (me.tc !== "2H" && n > 1) box.append(el("p", { class: "sub", text: "Or shift to 2H on the dashboard: that drops both lockers for one action." }));
+    } else box.append(el("p", { class: "sub", text: "Not enough actions left to switch " + (n > 1 ? "them" : "it") + " off and still drive this turn." }));
+    return box;
+  }
   function clearPending() { ui.pending = null; var b = $("#go-bar"); if (b) b.remove(); if (!ui.driving) ui.route = null; ui.sel = null; }
 
   function tapState(k, full) {
@@ -1381,6 +1398,10 @@
         kids.push(el("button", { class: "key key-amber", text: "Start here", onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
       }
       else kids.push(el("p", { text: "Start east of the Mississippi River: tap one of the lit states." }));
+    } else if (me && !me.cpu && me.at !== k && !g.attempt && !me.mustClear && (me.front || me.rear) && (!ui.online || myTurn())) {
+      // Lockers block every drive: say which one is on and switch it off from here.
+      kids.push(el("button", { class: "key key-amber", disabled: "", text: E.moveOptions(g, me.id).indexOf(k) >= 0 ? (st.kind === "obstacle" ? "Drive in (obstacle!)" : "Drive here") : "Drive there" }));
+      kids.push(lockerFix(me, k));
     } else if (me && me.at !== k && !g.attempt && E.moveOptions(g, me.id).indexOf(k) < 0 && !E.canMove(g, me) && !ui.online) {
       var path = routeTo(me.at, k);
       if (path) {
@@ -2226,7 +2247,7 @@
     { k: "Run the trail", t: "Open Here and tap Run this trail. It costs one action.", done: function () { return !!g.attempt; } },
     { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like (4H or 4L), set terrain response to Rock, or Bump for a d8. Clear it and you move on to the mud stage.", done: function () { return !g.attempt; } },
     { k: "Gear cards", t: "You find gear by exploring new states and finishing trails. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
-    { k: "Drive", t: "Tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
+    { k: "Drive", t: "Lockers have to come off before you drive: flip both switches off on the dashboard (or shift to 2H). Then tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
     { k: "End your turn", t: "Tap End turn (tap again if it asks: you still have actions). The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
     { k: "You've got it", t: "That's the whole loop: set up, run, roll, drive. Keep playing this game, or head home and start your own.", end: true }
   ];

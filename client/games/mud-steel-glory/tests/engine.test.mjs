@@ -58,7 +58,7 @@ test("lockers need 4WD and block moving", () => {
   assert.equal(E.apply(g, { type: "locker", which: "front" }).ok, false);
   ok(E.apply(g, { type: "shift", to: "4H" }));
   ok(E.apply(g, { type: "locker", which: "front" }));
-  assert.match(E.apply(g, { type: "move", to: "KS" }).error, /lockers/i);
+  assert.match(E.apply(g, { type: "move", to: "KS" }).error, /locker/i);
   ok(E.apply(g, { type: "locker", which: "front" }));
   ok(E.apply(g, { type: "move", to: "KS" }));
 });
@@ -200,4 +200,20 @@ test("replay data: path rounds line up with the path; claims are logged with the
   g.players.forEach((p) => assert.equal(p.pathR.length, p.path.length));
   assert.equal(g.claimLog.length, Object.keys(g.claimed).length);
   g.claimLog.forEach((c) => { assert.equal(g.claimed[c.trail], c.player); assert.ok(c.round >= 1 && c.round <= g.round); });
+});
+
+test("lockers: the drive block names the locker still on, and clears once both are off", () => {
+  const g = game();
+  const p = g.players[g.turn]; p.mustClear = false; g.t.bonus = 4; // enough actions for every switch
+  ok(E.apply(g, { type: "shift", to: "4H" }));
+  ok(E.apply(g, { type: "locker", which: "front" }));
+  ok(E.apply(g, { type: "locker", which: "rear" }));
+  assert.match(E.canMove(g, p), /Both lockers/);
+  ok(E.apply(g, { type: "locker", which: "front" }));
+  assert.match(E.canMove(g, p), /rear locker is still on/);
+  const to = D.states[p.at].adj[0];
+  assert.equal(E.apply(g, { type: "move", to }).ok, false);
+  ok(E.apply(g, { type: "locker", which: "rear" }));
+  assert.equal(E.canMove(g, p), null);
+  ok(E.apply(g, { type: "move", to }));
 });

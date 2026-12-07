@@ -1287,3 +1287,6 @@ body.reduce-motion .hp-frame img { transition: none; }
 @media (min-width: 900px) {
   .seats { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+/* drive sheet: which locker is on, and a key to switch it off */
+.sheet .locker-fix .key { width: 100%; margin: 0 0 10px; }

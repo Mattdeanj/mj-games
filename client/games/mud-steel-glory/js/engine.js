@@ -271,7 +271,13 @@
   }
   function canMove(g, p) {
     if (p.mustClear) return "Beat this state's obstacle before you leave.";
-    if (p.front || p.rear) return "Disengage your lockers before you drive on.";
+    if (p.front || p.rear) return lockersOnText(p);
+    return null;
+  }
+  // Names the locker(s) still on, so a player who switched one off sees the other (owner report, 2026-12-07).
+  function lockersOnText(p) {
+    if (p.front && p.rear) return "Both lockers are on: switch the front and rear lockers off to drive.";
+    return "Your " + (p.front ? "front" : "rear") + " locker is still on: switch it off to drive.";
     return null;
   }
   // Probability that the current setup clears a target (Monte Carlo, no rerolls).
