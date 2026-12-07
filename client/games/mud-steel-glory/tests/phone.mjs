@@ -83,6 +83,7 @@ await page.click('.dock-tab[data-tab="gear"]');
 await page.waitForTimeout(300);
 check(await page.locator("#side.open .gear-card").isVisible(), "Gear tab opens during a run");
 check(await page.locator(".gear-card .gcard.ready").count() === 1 && /Saves a failure|Offered if you fall short/.test(await page.locator(".gear-card .gcard.later").innerText()), "playable gear glows, the save says when it works");
+check(await page.evaluate(() => { const h = document.querySelector(".gear-card .hand.roomy"), cs = h ? [...h.querySelectorAll(".gcard")] : []; return cs.length === 2 && cs.every((c) => c.getBoundingClientRect().width >= 140 && getComputedStyle(c.querySelector(".gcard-text")).display !== "none") && Math.abs(cs[0].getBoundingClientRect().top - cs[1].getBoundingClientRect().top) < 2; }), "two cards sit two-up, large, with their text (chunk 102)");
 await page.click('.dock-tab[data-tab="rig"]');
 // chunk 63: score chips stay on one row with name and score / target apart
 const chips = await page.evaluate(() => [...document.querySelectorAll("#scores .score")].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), pts: b.querySelector(".sc-pts").textContent }; }));
@@ -99,11 +100,27 @@ const usedBefore = await page.evaluate(() => window.__msg.g.t.used);
 await page.locator(".advise-go").first().click();
 await page.waitForTimeout(400);
 check(await page.evaluate((u) => { const m = window.__msg, p = m.E.current(m.g); return m.g.t.used === u && p.tc === "2H"; }, usedBefore) && await page.locator("#side.open .dash").isVisible(), "the advice's Dashboard key opens the dashboard and changes nothing itself (the rig is only set there)");
+// chunk 100: the controls the advice names are ringed on the dashboard; a ring goes once its control is set
+{
+  const want = await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); return { tc: p.tc, rings: document.querySelectorAll("#side .dash .goal-ring.on").length, note: (document.querySelector("#side .dash-goalnote") || {}).textContent || "" }; });
+  check(want.rings >= 1 && /ringed/.test(want.note), "the dashboard rings the advised controls (" + want.rings + " ringed, note '" + want.note + "')");
+  const ringedTc = await page.evaluate(() => { const r = [...document.querySelectorAll("#side .tcase .goal-ring")].findIndex((n) => n.classList.contains("on")); return r < 0 ? null : ["2H", "4H", "4L"][r]; });
+  if (ringedTc) {
+    await page.evaluate((to) => { window.__msg.act({ type: "shift", to }); }, ringedTc);
+    await page.waitForTimeout(200);
+    check(await page.evaluate(() => !document.querySelector("#side .tcase .goal-ring.on")), "the transfer case ring goes once it's shifted to " + ringedTc);
+  }
+  // all labels on the dashboard are at least 9 px at 393 px (chunk 99)
+  const small = await page.evaluate(() => { const svg = document.querySelector("#side .dash-svg"), k = svg.getBoundingClientRect().width / 900; return [...svg.querySelectorAll("text")].filter((t) => t.textContent && parseFloat(getComputedStyle(t).fontSize) * k < 9).map((t) => t.textContent); });
+  check(!small.length, "every dashboard label is >= 9px on a phone" + (small.length ? " (" + small.join(", ") + ")" : ""));
+  await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "2H"; p.front = p.rear = p.sway = false; m.refresh(); });
+}
 // chunk 65: the log groups by round; a line naming a state shows it on the map
 await page.click('.dock-tab[data-tab="log"]').catch(() => {});
 await page.waitForTimeout(300);
 check(await page.locator("#side .log-round").count() >= 1, "trail log is grouped by round");
 const seeLine = page.locator("#side button.log-line").first();
+check(await page.evaluate(() => { const b = document.querySelector("#side button.log-line"); return !!b && !/map/i.test(b.innerText) && !!b.querySelector(".log-see svg") && b.getBoundingClientRect().height >= 40; }), "log rows are whole-row buttons with a pin, no 'Map' text (chunk 101)");
 if (await seeLine.count()) {
   await seeLine.click();
   await page.waitForTimeout(300);

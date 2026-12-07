@@ -235,10 +235,10 @@
     s("rect", { x: 4, y: 4, width: 66, height: 38, rx: 6, class: "low-glow", filter: "url(#dg-glow)" }, lowLamp);
     txt(lowLamp, 37, 31, "LOW", "ind-txt", { "text-anchor": "middle" });
     var dmg = s("g", { class: "dash-dmg", transform: "translate(560,10)" }, top);
-    s("rect", { x: 0, y: 0, width: 148, height: 54, rx: 8, class: "lcd" }, dmg);
-    s("rect", { x: 0, y: 0, width: 148, height: 54, rx: 8, class: "dmg-glow", filter: "url(#dg-glow)" }, dmg);
-    txt(dmg, 12, 22, "DAMAGE", "lcd-cap");
-    var dmgNum = txt(dmg, 136, 46, "0", "lcd-num", { "text-anchor": "end" });
+    s("rect", { x: 0, y: 0, width: 214, height: 54, rx: 8, class: "lcd" }, dmg);
+    s("rect", { x: 0, y: 0, width: 214, height: 54, rx: 8, class: "dmg-glow", filter: "url(#dg-glow)" }, dmg);
+    txt(dmg, 10, 24, "DAMAGE", "lcd-cap");
+    var dmgNum = txt(dmg, 202, 46, "0", "lcd-num", { "text-anchor": "end" });
     s("path", { d: "M8 2 H96 L64 52 H8 Q2 52 2 46 V8 Q2 2 8 2 Z", class: "glare lcd-glare" }, dmg);
     [fourLamp, lowLamp].forEach(function (l) { s("path", { d: "M6 3 H58 L44 22 H6 Z", class: "glare" }, l); });
 
@@ -257,9 +257,12 @@
       var major = a % 35 === 0, p0 = polar(GX, GY, GR - (major ? 30 : 24), a), p1 = polar(GX, GY, GR - 8, a);
       s("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: major ? "tick major" : "tick" }, gauge);
     }
-    var tl = { L: polar(GX, GY, GR - 58, -56), M: polar(GX, GY, GR - 56, 0), H: polar(GX, GY, GR - 58, 56) };
+    var tl = { L: polar(GX, GY, GR - 58, -56), M: polar(GX, GY, GR - 48, 0), H: polar(GX, GY, GR - 58, 56) };
     var tireLbl = {};
     [["L", "LOW"], ["M", "MED"], ["H", "HIGH"]].forEach(function (d) { tireLbl[d[0]] = txt(gauge, tl[d[0]][0], tl[d[0]][1] + 6, d[1], "g-lbl", { "text-anchor": "middle" }); });
+    // chunk 100: rings that point at the controls the Here card's advice names (display only)
+    var rings = { tc: {}, tire: {}, sw: {}, mode: {} };
+    Object.keys(tl).forEach(function (k) { rings.tire[k] = s("rect", { x: tl[k][0] - 36, y: tl[k][1] - 17, width: 72, height: 32, rx: 9, class: "goal-ring" }, gauge); });
     txt(gauge, GX, GY + 44, "TIRE PSI", "g-cap", { "text-anchor": "middle" });
     var d4s = txt(gauge, GX, GY + 74, "1 × d4", "g-read", { "text-anchor": "middle" });
     var needle = s("g", { class: "needle", style: "transform-origin:" + GX + "px " + GY + "px" }, gauge);
@@ -272,7 +275,7 @@
     // ----- transfer case (centre): gate plate + grabbable knob -----
     var tc = s("g", { class: "tcase" }, svg);
     inset(tc, 330, 126, 200, 298, 18);
-    txt(tc, 430, 154, "TRANSFER CASE", "cap", { "text-anchor": "middle" });
+    txt(tc, 430, 154, "TRANSFER CASE", "cap cap-tight", { "text-anchor": "middle" });
     s("rect", { x: 358, y: 166, width: 134, height: 222, rx: 14, class: "tc-plate" }, tc);
     s("polyline", { points: GATE.map(function (p) { return p[0] + "," + (p[1] + 2); }).join(" "), class: "tc-chamfer" }, tc);
     s("polyline", { points: GATE.map(function (p) { return p.join(","); }).join(" "), class: "tc-slot" }, tc);
@@ -284,12 +287,13 @@
       detentMarks[k] = s("circle", { cx: p[0], cy: p[1], r: 26, class: "tc-detent" }, tc);
       detentLbl[k] = txt(tc, p[0] + LBL_POS[k][0], p[1] + LBL_POS[k][1], k, "tc-lbl", { "text-anchor": "middle" });
     });
+    Object.keys(DETENT).forEach(function (k) { var p = gateAt(DETENT[k]); rings.tc[k] = s("circle", { cx: p[0], cy: p[1], r: 36, class: "goal-ring" }, tc); });
     var knob = s("g", { class: "tc-knob", tabindex: "0", role: "slider", "aria-label": "Transfer case" }, tc);
     s("ellipse", { cx: 6, cy: 10, rx: 34, ry: 30, class: "tc-shadow", filter: "url(#dg-soft)" }, knob);
     s("circle", { r: 32, fill: "url(#dg-knob)", class: "tc-ball" }, knob);
     s("ellipse", { cx: -10, cy: -12, rx: 11, ry: 7, class: "tc-shine" }, knob);
     var knobTxt = txt(knob, 0, 7, "2H", "tc-knob-txt", { "text-anchor": "middle" });
-    var tcRead = txt(tc, 430, 412, "6 ACTIONS · 0 REROLLS", "tc-read", { "text-anchor": "middle" });
+    // chunk 99: the actions / rerolls note moved to the caption under the dashboard (it was ~5 px on a phone)
 
     // ----- switch bank (right): guarded toggles with LEDs -----
     var panel = s("g", { class: "dash-switches" }, svg);
@@ -309,14 +313,15 @@
       var guard = s("path", { d: "M-28 212 h56 v136 h-56 z", class: "sw-guard" }, g);
       txt(g, 0, 372, d.label, "sw-lbl", { "text-anchor": "middle" });
       var state = txt(g, 0, 398, "OFF", "sw-state", { "text-anchor": "middle" });
+      rings.sw[d.id] = s("rect", { x: -38, y: 168, width: 76, height: 240, rx: 14, class: "goal-ring" }, g);
       g.addEventListener("click", function () { if (!g.classList.contains("locked")) fire(d.id === "sway" ? { type: "sway" } : { type: "locker", which: d.id }, g); else { buzz(30); g.animate && !reduced && g.animate([{ transform: "translate(" + (d.x - 4) + "px,0)" }, { transform: "translate(" + (d.x + 4) + "px,0)" }, { transform: "translate(" + d.x + "px,0)" }], { duration: 220 }); } });
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.dispatchEvent(new MouseEvent("click")); } });
       sw[d.id] = { g: g, led: led, ledGlow: ledGlow, lever: lever, guard: guard, state: state };
     });
     // on a dark plate so it stays readable over the rig painting
     var needs4 = s("g", { class: "sw-needs-g" }, panel);
-    s("rect", { x: 560, y: 428, width: W - 548 - 44 - 24, height: 26, rx: 8, class: "sw-needs-plate" }, needs4);
-    txt(needs4, (548 + W - 44) / 2, 446, "SHIFT TO 4H OR 4L TO USE", "sw-needs", { "text-anchor": "middle" });
+    s("rect", { x: 560, y: 426, width: W - 548 - 44 - 24, height: 34, rx: 8, class: "sw-needs-plate" }, needs4);
+    txt(needs4, (548 + W - 44) / 2, 451, "NEEDS 4H OR 4L", "sw-needs", { "text-anchor": "middle" });
 
     // ----- terrain response dial (bottom) -----
     var terr = s("g", { class: "terrain", role: "radiogroup", "aria-label": "Terrain response" }, svg);
@@ -336,14 +341,18 @@
       var h = s("rect", { x: -span / 2 + 8, y: -48, width: span - 16, height: 96, rx: 14, fill: "transparent", class: "terr-hit", tabindex: "0", role: "radio", "aria-label": m + " mode" }, g);
       h.addEventListener("click", function () { fire({ type: "mode", to: m }, g); });
       h.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire({ type: "mode", to: m }, g); } });
+      rings.mode[m] = s("rect", { x: -span / 2 + 3, y: -53, width: span - 6, height: 106, rx: 17, class: "goal-ring" }, g);
       modeHits[m] = h; modeG[m] = g;
     });
 
     var cap = document.createElement("div"); cap.className = "dash-pool"; wrap.appendChild(cap);
+    var capTc = document.createElement("span"); capTc.className = "dash-tcnote"; cap.appendChild(capTc);
+    var capDice = document.createElement("span"); capDice.className = "dash-dice"; cap.appendChild(capDice);
+    var capGoal = document.createElement("span"); capGoal.className = "dash-goalnote"; cap.prepend(capGoal);
 
     // ----- state + interactions -----
     var st = { p: null, g: null, tcT: 0, dragging: false };
-    var api = { el: wrap, update: update };
+    var api = { el: wrap, update: update, setGoal: function (goal) { st.goal = goal || null; if (st.p) update(st.g, st.p); } };
 
     function fire(a, node) {
       if (!st.p) return;
@@ -401,9 +410,14 @@
       var used = st.g.t ? st.g.t.used + (to !== st.p.tc ? 1 : 0) : 0;
       wrap.classList.toggle("warn-end", to !== st.p.tc && used >= lim && !st.g.attempt);
       lamps.forEach(function (l, i) { l.g.classList.toggle("preview-off", i >= lim); });
-      var tcv = window.MSGData.TC[to]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S") + (tcv.rerolls ? "/STAGE" : "");
+      capTc.textContent = tcNote(to, st.p);
     }
-    function clearPreview() { wrap.classList.remove("warn-end"); lamps.forEach(function (l) { l.g.classList.remove("preview-off"); }); }
+    function clearPreview() { wrap.classList.remove("warn-end"); lamps.forEach(function (l) { l.g.classList.remove("preview-off"); }); if (st.p) capTc.textContent = tcNote(st.p.tc, st.p); }
+    // the caption's first line: what this transfer case gives, and what the switches add (chunk 99)
+    function tcNote(tc, p) {
+      var tcv = window.MSGData.TC[tc], four = tc !== "2H", lk = (four && p.front ? 1 : 0) + (four && p.rear ? 1 : 0);
+      return tc + ": " + tcv.actions + " actions · " + (tcv.rerolls ? tcv.rerolls + " reroll" + (tcv.rerolls === 1 ? "" : "s") + "/stage" : "no rerolls") + (lk ? " · lockers +" + (lk > 1 ? "2×" : "") + "d20" : "") + (four && p.sway ? " · sway free" : "");
+    }
 
     // tire gauge: drag the needle or tap a label
     function gaugeAngle(e) { var pt = svgPoint(svg, e); return Math.atan2(pt.x - GX, GY - pt.y) * 180 / Math.PI; }
@@ -442,7 +456,7 @@
         var on = d.id === "sway" ? p.sway : p[d.id], o = sw[d.id];
         o.g.classList.toggle("on", !!on); o.g.classList.toggle("locked", !four);
         o.g.setAttribute("aria-checked", String(!!on)); o.g.setAttribute("aria-disabled", String(!four));
-        o.state.textContent = !four ? "" : on ? (d.id === "sway" ? "DISCONNECTED" : "LOCKED +d20") : "OFF";
+        o.state.textContent = !four ? "" : on ? (d.id === "sway" ? "FREE" : "LOCKED") : "OFF"; // what each adds is in the caption
       });
       needs4.style.opacity = four ? 0 : 1;
       if (!gDrag) needle.style.transform = "rotate(" + TIRE_ANG[p.tire] + "deg)";
@@ -456,7 +470,6 @@
       if (!st.dragging) { st.tcT = DETENT[p.tc]; placeKnob(st.tcT); knobTxt.textContent = p.tc; }
       knob.setAttribute("aria-valuetext", p.tc);
       Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); detentLbl[k].classList.toggle("cur", k === p.tc); });
-      var tcv = window.MSGData.TC[p.tc]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S") + (tcv.rerolls ? "/STAGE" : "");
       fourLamp.classList.toggle("on", four); lowLamp.classList.toggle("on", p.tc === "4L");
       Object.keys(modeHits).forEach(function (m) { modeHits[m].setAttribute("aria-checked", String(m === p.mode)); modeG[m].classList.toggle("on", m === p.mode); });
       var a = game.attempt, terrain = a ? a.terrain : null;
@@ -467,7 +480,21 @@
       var counts = {}; spec.forEach(function (d) { counts[d.sides] = (counts[d.sides] || 0) + 1; });
       var parts = Object.keys(counts).sort(function (x, y) { return y - x; }).map(function (k) { return (counts[k] > 1 ? counts[k] + "×" : "") + "d" + k; });
       var modeNote = !terrain && p.mode !== "auto" ? " + d12 on " + p.mode + " stages" : "";
-      cap.textContent = "Dice: " + parts.join(" · ") + modeNote + (p.sway ? " · odd rolls +1" : "") + (p.damage ? " · −" + p.damage + " damage" : "");
+      if (!st.dragging) capTc.textContent = tcNote(p.tc, p);
+      showGoal(p, four);
+      capDice.textContent = "Dice: " + parts.join(" · ") + modeNote + (p.sway ? " · odd rolls +1" : "") + (p.damage ? " · −" + p.damage + " damage" : "");
+    }
+    // Ring each control that still differs from the suggested setup; the ring goes once it's set.
+    function showGoal(p, four) {
+      var w = st.goal, left = 0;
+      function on(el, yes) { el.classList.toggle("on", !!yes); if (yes) left++; }
+      Object.keys(rings.tc).forEach(function (k) { on(rings.tc[k], w && w.tc === k && p.tc !== k); });
+      Object.keys(rings.tire).forEach(function (k) { on(rings.tire[k], w && w.tire === k && p.tire !== k); });
+      Object.keys(rings.mode).forEach(function (k) { on(rings.mode[k], w && w.mode === k && p.mode !== k); });
+      SWITCHES.forEach(function (d) { var k = d.id === "sway" ? "sway" : d.id; on(rings.sw[d.id], w && w[k] && !(four && p[k])); });
+      capGoal.textContent = left ? "Advice: set the " + (left > 1 ? left + " ringed controls" : "ringed control") : "";
+      wrap.classList.toggle("has-goal", left > 0);
+      if (w && !left) st.goal = null; // all set: done
     }
     return api;
   }

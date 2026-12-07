@@ -375,7 +375,7 @@
     var d = $("#dock") || el("nav", { id: "dock", class: "dock", "aria-label": "Game panels" });
     d.textContent = "";
     var canRun = canRunAt(p);
-    var tabs = [["rig", "Rig", ""], ["here", p.mustClear ? "Obstacle" : "Here", (p.mustClear || canRun) ? "!" : ""], ["gear", "Gear", String(p.gear.length)], ["log", "Log", ""]];
+    var tabs = [["rig", "Rig", ""], ["here", p.mustClear ? "Obstacle" : "Here", (p.mustClear || canRun) ? "!" : ""], ["gear", "Gear", p.gear.length ? String(p.gear.length) : ""], ["log", "Log", ""]];
     // Green dot: gear that helps this roll (mid-run) or, outside a run, a card that's ready to use (chunk 76)
     var gearHot = g.attempt ? p.gear.some(function (id) { return gearStatus(p, id).ready && D.gear[id].when === "attempt"; }) : readyGear(p).length > 0;
     var hotTitle = g.attempt ? "Gear that helps this roll" : "Gear ready to use";
@@ -1611,8 +1611,12 @@
       var who = logWho(l.text), st = logState(l.text);
       var dot = el("i", { class: "log-dot", "aria-hidden": "true", style: who ? "background:" + who.color : null });
       var kids = [dot, el("span", { text: l.text })];
-      if (st) kids.push(el("span", { class: "log-see", "aria-hidden": "true", text: "Map ›" }));
-      var line = st ? el("button", { class: "log-line", title: "Show " + D.states[st].name + " on the map", onclick: function () { seeOnMap(st); } }, kids) : el("div", { class: "log-line" }, kids);
+      if (st) { // chunk 101: one small pin instead of "Map ›" on every line; the whole row is the button
+        var pin = el("span", { class: "log-see", "aria-hidden": "true" });
+        pin.innerHTML = '<svg viewBox="0 0 16 20" width="13" height="16"><path d="M8 1a6 6 0 0 0-6 6c0 4.4 6 11.5 6 11.5S14 11.4 14 7a6 6 0 0 0-6-6z" fill="currentColor"/><circle cx="8" cy="7" r="2.3" fill="#fbf3df"/></svg>';
+        kids.push(pin);
+      }
+      var line = st ? el("button", { class: "log-line", title: "Show " + D.states[st].name + " on the map", "aria-label": l.text + " Show " + D.states[st].name + " on the map.", onclick: function () { seeOnMap(st); } }, kids) : el("div", { class: "log-line" }, kids);
       ul.append(el("li", { class: l.kind }, [line]));
     });
     if (!lines.length) box.append(el("p", { class: "sub", text: "Nothing yet." }));
@@ -1647,6 +1651,7 @@
   var dash = null;
   function dashCard(p) {
     if (!dash) dash = window.MSGDash.create(function (a) { return act(a); });
+    if (ui.dashGoal && (ui.dashGoal.k !== goalKey() || g.attempt)) { ui.dashGoal = null; dash.setGoal(null); }
     dash.update(g, p);
     var kids = [dash.el, fxChips()];
     return el("div", { class: "dash-card" }, kids);
@@ -1673,7 +1678,7 @@
       ]));
       if (r.steps.some(function (s) { return s.type === "locker"; })) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
       // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      box.append(el("button", { class: "key key-small advise-go", text: isPhone() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes", onclick: function () { openDashboard(); } }));
+      box.append(el("button", { class: "key key-small advise-go", text: isPhone() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there)", onclick: function () { openDashboard(r.best.setup); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {
@@ -1688,7 +1693,11 @@
   }
 
   // Shows the dashboard: the Rig tab on phones, else scrolls it into view and flashes it.
-  function openDashboard() {
+  // Chunk 100: opened from the advice, the controls it names are ringed until each is set (display
+  // only: the player still makes every change on the dashboard). The rings last this turn, not a run.
+  function goalKey() { return g && g.t ? [g.turn, g.round].join("|") : ""; }
+  function openDashboard(goal) {
+    if (goal) { ui.dashGoal = { setup: goal, k: goalKey() }; if (dash) dash.setGoal(goal); }
     if (isPhone()) { ui.tab = "rig"; renderSide(); }
     var d = document.querySelector(".dash-card .dash");
     if (!d) return;

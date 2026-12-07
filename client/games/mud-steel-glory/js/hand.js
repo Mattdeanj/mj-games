@@ -30,11 +30,11 @@
   function hand(ids, opts) {
     var wrap = document.createElement("div");
     var n = ids.length, spread = Math.min(10, 40 / Math.max(1, n));
-    wrap.className = "hand" + (n >= 4 ? " many" : ""); // four or more: rows of whole cards instead of a fan that runs off a phone
+    wrap.className = "hand" + (n >= 4 ? " many" : n <= 2 ? " roomy" : ""); // four or more: rows of whole cards instead of a fan that runs off a phone; one or two: two-up, bigger, with the card text (chunk 102)
     ids.forEach(function (id, i) {
       var off = i - (n - 1) / 2;
       var el = card(id, { button: true, small: true, now: opts.status ? opts.status(id) : null, cls: i >= n - (opts.fresh || 0) ? "fresh" : "", onclick: function () { opts.open(id); } });
-      if (n < 4) {
+      if (n === 3) {
         el.style.setProperty("--rot", (off * spread * 0.5) + "deg");
         el.style.setProperty("--lift", (Math.abs(off) * Math.abs(off) * 2) + "px");
       }

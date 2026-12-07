@@ -266,7 +266,8 @@ body.phone .log { max-height: none; overflow: visible; }
 .screw circle { fill: #4a525b; stroke: #0b0d10; stroke-width: 2; }
 .screw-slot { stroke: #15181c; stroke-width: 2.4; stroke-linecap: round; }
 .inset { fill: #0b0d10; stroke: #2b3239; stroke-width: 2; filter: drop-shadow(0 1px 0 rgba(255,255,255,.05)); }
-.cap { font: 700 17px var(--display); letter-spacing: 3px; fill: #8e98a3; }
+.cap { font: 700 23px var(--display); letter-spacing: 1.5px; fill: #8e98a3; }
+.cap.cap-tight { letter-spacing: 0; }
 /* action LEDs */
 .lamp-bulb { fill: #1d2227; stroke: #000; stroke-width: 1.5; transition: fill .2s ease; }
 .lamp-glow { fill: var(--amber); opacity: 0; transition: opacity .2s ease; }
@@ -279,13 +280,13 @@ body.phone .log { max-height: none; overflow: visible; }
 @keyframes lamp-warn { to { opacity: .45; } }
 /* indicators */
 .ind { fill: #101316; stroke: #2b3239; stroke-width: 2; }
-.ind-txt { font: 800 21px var(--display); letter-spacing: 1px; fill: #3a434c; transition: fill .2s ease; }
+.ind-txt { font: 800 24px var(--display); letter-spacing: 1px; fill: #3a434c; transition: fill .2s ease; }
 .four-glow { fill: var(--green); opacity: 0; transition: opacity .25s ease; }
 .low-glow { fill: var(--amber); opacity: 0; transition: opacity .25s ease; }
 .four-lamp.on .four-glow { opacity: .55; } .four-lamp.on .ind-txt { fill: #eafff0; }
 .low-lamp.on .low-glow { opacity: .55; } .low-lamp.on .ind-txt { fill: #fff6df; }
 .lcd { fill: #0d1a14; stroke: #2b3239; stroke-width: 2; }
-.lcd-cap { font: 700 13px var(--display); letter-spacing: 2px; fill: #5c8a6e; }
+.lcd-cap { font: 700 23px var(--display); letter-spacing: 1px; fill: #5c8a6e; }
 .lcd-num { font: 800 34px var(--mono); fill: #79e39a; }
 .dmg-glow { fill: var(--red); opacity: 0; transition: opacity .3s ease; }
 .dash-dmg.hot .lcd { fill: #220d0a; } .dash-dmg.hot .dmg-glow { opacity: .35; }
@@ -298,10 +299,10 @@ body.phone .log { max-height: none; overflow: visible; }
 .tick.major { stroke: #e9edf1; stroke-width: 4; }
 .zone { fill: none; stroke-width: 10; stroke-linecap: round; opacity: .9; }
 .zone-l { stroke: #2f9d55; } .zone-m { stroke: #c8932a; } .zone-h { stroke: #6f7a85; }
-.g-lbl { font: 800 19px var(--display); letter-spacing: 1px; fill: #7f8a95; transition: fill .2s ease; }
+.g-lbl { font: 800 23px var(--display); letter-spacing: 1px; fill: #7f8a95; transition: fill .2s ease; }
 .g-lbl.cur { fill: var(--amber-hi); }
-.g-cap { font: 700 14px var(--display); letter-spacing: 3px; fill: #8e98a3; }
-.g-read { font: 800 22px var(--mono); fill: var(--amber); }
+.g-cap { font: 700 23px var(--display); letter-spacing: 1.5px; fill: #8e98a3; }
+.g-read { font: 800 26px var(--mono); fill: var(--amber); }
 .needle { transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
 .needle-arm { fill: #ff6a3d; }
 .needle-tip { stroke: #ffb199; stroke-width: 4; opacity: .8; }
@@ -319,9 +320,8 @@ body.phone .log { max-height: none; overflow: visible; }
 .tc-shadow { fill: rgba(0, 0, 0, 0.7); }
 .tc-ball { stroke: #050607; stroke-width: 2; }
 .tc-shine { fill: rgba(255, 255, 255, 0.38); }
-.tc-knob-txt { font: 800 18px var(--display); fill: #e9edf1; pointer-events: none; }
+.tc-knob-txt { font: 800 23px var(--display); fill: #e9edf1; pointer-events: none; }
 .tc-knob:focus-visible .tc-ball { stroke: var(--amber); stroke-width: 5; }
-.tc-read { font: 700 12px var(--display); letter-spacing: .6px; fill: #9aa4ae; }
 /* switches */
 .sw { cursor: pointer; outline: none; }
 .sw-well { fill: #050607; stroke: #2b3239; stroke-width: 2; }
@@ -334,17 +334,17 @@ body.phone .log { max-height: none; overflow: visible; }
 .sw-led { fill: #2a1d12; stroke: #000; stroke-width: 1.5; transition: fill .2s ease; }
 .sw-ledglow { fill: var(--amber); opacity: 0; transition: opacity .25s ease; }
 .sw.on .sw-led { fill: url(#dg-amber); } .sw.on .sw-ledglow { opacity: .9; }
-.sw-lbl { font: 800 19px var(--display); letter-spacing: 2px; fill: #c9d0d7; }
-.sw-state { font: 700 12.5px var(--display); letter-spacing: 1px; fill: #7f8a95; }
+.sw-lbl { font: 800 23px var(--display); letter-spacing: 1px; fill: #c9d0d7; }
+.sw-state { font: 800 23px var(--display); letter-spacing: 1px; fill: #7f8a95; }
 .sw.on .sw-state { fill: var(--amber-hi); }
 .sw.locked { cursor: not-allowed; } .sw.locked .sw-lever, .sw.locked .sw-guard { opacity: .35; }
 .sw:focus-visible .sw-well { stroke: var(--amber); stroke-width: 4; }
-.sw-needs { font: 800 15px var(--display); letter-spacing: 2px; fill: var(--amber-hi); transition: opacity .25s ease; pointer-events: none; }
+.sw-needs { font: 800 23px var(--display); letter-spacing: 1px; fill: var(--amber-hi); transition: opacity .25s ease; pointer-events: none; }
 /* terrain keys */
 .terr-key { fill: #15191e; stroke: #2b3239; stroke-width: 2; transition: fill .2s ease; }
 .terr-glow { fill: var(--amber); opacity: 0; transition: opacity .25s ease; }
 .terr-ic .ic { fill: none; stroke: #7f8a95; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s ease; }
-.terr-lbl { font: 800 15px var(--display); letter-spacing: 1.5px; fill: #8e98a3; }
+.terr-lbl { font: 800 23px var(--display); letter-spacing: .5px; fill: #8e98a3; }
 .terr-btn.on .terr-key { fill: #2a1d07; stroke: var(--amber); }
 .terr-btn.on .terr-glow { opacity: .3; }
 .terr-btn.on .ic { stroke: var(--amber-hi); }
@@ -352,8 +352,17 @@ body.phone .log { max-height: none; overflow: visible; }
 .terrain.mismatch .terr-btn.on .terr-key { stroke: var(--red); }
 .terr-hit { cursor: pointer; outline: none; }
 .terr-hit:focus-visible { stroke: var(--amber); stroke-width: 4; }
-.terr-note { font: 800 15px var(--display); letter-spacing: 1.5px; fill: #ff8f80; }
+.terr-note { font: 800 23px var(--display); letter-spacing: .5px; fill: #ff8f80; }
 .dash-pool { margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: rgba(20, 12, 6, .45); color: #f0e2c6; font: 700 0.86rem var(--display); letter-spacing: 0.06em; }
+.dash-pool span { display: block; }
+.dash-pool .dash-tcnote { color: #f6c46e; font-size: .8rem; margin-bottom: 2px; }
+/* chunk 100: rings on the controls the Here card's advice names */
+.goal-ring { fill: none; stroke: #ffcf6e; stroke-width: 4; stroke-dasharray: 10 7; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.goal-ring.on { opacity: 1; filter: drop-shadow(0 0 5px rgba(255, 178, 46, .8)); animation: goal-march 1s linear infinite; }
+@keyframes goal-march { to { stroke-dashoffset: -17; } }
+.dash-pool .dash-goalnote:empty { display: none; }
+.dash-pool .dash-goalnote { color: #1b1206; background: #ffcf6e; border-radius: 6px; padding: 3px 8px; margin: 0 0 5px; font-size: .8rem; }
+@media (prefers-reduced-motion: reduce) { .goal-ring.on { animation: none; } .goal-ring { transition: none; } }
 .dash-tools { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 
 /* ---------- Dice tray ---------- */
@@ -447,6 +456,14 @@ body.phone .log { max-height: none; overflow: visible; }
 .hand:not(.many) .gcard { margin: 0 -5px; } /* a light fan, so each card's "when" line stays readable */
 .hand.many { flex-wrap: wrap; gap: 10px 8px; overflow: visible; }
 .hand.many .gcard { margin: 0; width: 104px; }
+/* chunk 102: one or two cards sit two-up at a larger size with their rules text showing */
+.hand.roomy { display: grid; grid-template-columns: repeat(2, minmax(0, 168px)); justify-content: center; gap: 12px; padding: 8px 2px 4px; overflow: visible; }
+.hand.roomy .gcard { width: auto; margin: 0; transform: none; }
+.hand.roomy .gcard:hover, .hand.roomy .gcard:focus-visible { transform: translateY(-4px); }
+.hand.roomy .gcard.small .gcard-band { font-size: .64rem; padding: 4px 8px; }
+.hand.roomy .gcard.small .gcard-title { font-size: .8rem; }
+.hand.roomy .gcard.small .gcard-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding: 0 10px 6px; font-size: .84rem; line-height: 1.3; text-align: center; }
+.hand.roomy .gcard-now { font-size: .7rem; padding: 4px 6px; }
 /* chunk 64: cards that help right now glow; the rest say when they will */
 .gcard-now { display: block; align-self: start; margin: 0 6px 6px; padding: 3px 4px; border-radius: 6px; font: 700 .6rem/1.15 var(--display); letter-spacing: .03em; text-align: center; color: var(--muted); background: rgba(91,63,41,.08); }
 .gcard.ready { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 14px rgba(62,125,63,.55), 0 6px 14px rgba(60,40,20,.25); }
@@ -1246,7 +1263,13 @@ body.reduce-motion .hp-frame img { transition: none; }
 .log-round:first-child { margin-top: 0; }
 .log li { border-bottom-color: rgba(150, 116, 58, .25); color: #3a2a18; }
 .log li.good { color: #2f6a30; } .log li.bad { color: #9a2f1e; } .log li.glory { color: #8a4510; }
-.log-see { font-family: var(--display); }
+.log-see { display: inline-flex; align-self: center; color: #a4561b; opacity: .85; }
+.log-see svg { display: block; }
+.log-card button.log-line { min-height: 40px; padding: 6px 6px; margin: 0 -6px; width: calc(100% + 12px); border-radius: 6px; align-items: center; }
+.log-card button.log-line > .log-dot { transform: none; }
+.log-card button.log-line:hover, .log-card button.log-line:active { background: rgba(196, 150, 70, .16); }
+.log-card button.log-line:hover span:nth-child(2), .log-card button.log-line:focus-visible span:nth-child(2) { text-decoration: none; }
+.log-card button.log-line:focus-visible { outline: 2px solid #a4561b; outline-offset: -2px; }
 /* garage: stats and medals as little cards, headings with a rule, badges on cream cards with their names */
 .stats div, .medals li { background: var(--canvas), linear-gradient(180deg, #fffaf0, #f6ead0); border-color: #b59a6c; box-shadow: inset 0 0 0 2px #fffaf0, inset 0 0 0 3px rgba(150, 116, 58, .35); }
 .medals span { font-family: var(--rules); color: #5e4c37; }
