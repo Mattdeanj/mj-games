@@ -1282,3 +1282,8 @@ body.reduce-motion .hp-frame img { transition: none; }
 /* chunk 93: the toast is a small cream card like the chips and cards around it (was dark plastic) */
 .toast { width: max-content; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); border: 1px solid #a88a5c; color: var(--tc-ink); font-weight: 600; box-shadow: 0 0 0 3px rgba(251,243,223,.6), 0 10px 24px rgba(43,33,24,.35); }
 .toast::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--tc-rule); border-radius: 9px; pointer-events: none; }
+
+/* chunk 98: on wide screens the compact seats sit two-up, so four drivers fit without a scroll */
+@media (min-width: 900px) {
+  .seats { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
