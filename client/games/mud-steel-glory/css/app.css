@@ -1259,3 +1259,26 @@ body.reduce-motion .hp-frame img { transition: none; }
 .bcard figcaption { font: 600 .68rem/1.15 var(--rules); text-align: center; color: var(--tc-ink); overflow-wrap: anywhere; }
 .bcard.locked figcaption { color: #5e4c37; }
 .bcard.locked { background: var(--canvas), linear-gradient(180deg, #f6efdd, #ece2c9); }
+
+/* chunk 92: each seat shows its chosen rig as one card; "Change rig" opens that seat's strip */
+.rig-chosen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.rig-chosen .rig-pick { width: 112px; padding: 5px; }
+.rig-chosen .rig-pick span { display: none; } /* the name sits beside the picture */
+.rig-chosen .rig-pick img { height: 60px; }
+.rig-chosen-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rig-chosen-side b { font: 800 .95rem/1.15 var(--display); color: var(--text); overflow-wrap: anywhere; }
+.rig-chosen-side small { font: italic .85rem/1.2 var(--rules); color: var(--text-soft); }
+.rig-change { min-height: 44px; padding: 0 12px; white-space: nowrap; }
+@media (max-width: 520px) {
+  .rig-chosen .rig-pick { width: 92px; padding: 4px; }
+  .rig-chosen .rig-pick img { height: 52px; }
+}
+
+/* chunk 94: two-line phone keys: the verb, then its cost as a caption */
+.key.key-2l { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.05; padding-top: 4px; padding-bottom: 4px; }
+.key-2l .k-verb { font-size: inherit; }
+.key-2l .k-cost { font-size: .68em; font-weight: 700; letter-spacing: .06em; }
+
+/* chunk 93: the toast is a small cream card like the chips and cards around it (was dark plastic) */
+.toast { width: max-content; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); border: 1px solid #a88a5c; color: var(--tc-ink); font-weight: 600; box-shadow: 0 0 0 3px rgba(251,243,223,.6), 0 10px 24px rgba(43,33,24,.35); }
+.toast::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--tc-rule); border-radius: 9px; pointer-events: none; }

@@ -288,12 +288,26 @@
     var box = $("#seats"); box.textContent = "";
     for (var i = 0; i < s.count; i++) (function (i) {
       var seat = s.seats[i];
-      var row = el("div", { class: "rig-row", role: "group", "aria-label": "Rig for driver " + (i + 1) });
-      D.rigs.forEach(function (r) {
-        var b = el("button", { class: "rig-pick", "aria-pressed": String(seat.rig === r.id), onclick: function () { seat.rig = r.id; renderSetup(); } },
-          [el("img", { src: r.art, alt: "", loading: "lazy" }), el("span", { text: r.name })]);
-        row.append(b);
-      });
+      // chunk 92: a seat shows its chosen rig as one card; "Change rig" opens the 16-rig strip for
+      // that seat only (the strips made a 3-4 driver setup a long scroll on a phone)
+      var chosen = D.rigs.filter(function (r) { return r.id === seat.rig; })[0] || D.rigs[0];
+      var opened = s.open === i, row;
+      if (opened) {
+        row = el("div", { class: "rig-row", role: "group", "aria-label": "Rig for driver " + (i + 1) });
+        D.rigs.forEach(function (r) {
+          var b = el("button", { class: "rig-pick", "aria-pressed": String(seat.rig === r.id), onclick: function () { seat.rig = r.id; s.open = null; s.focus = i; renderSetup(); } },
+            [el("img", { src: r.art, alt: "", loading: "lazy" }), el("span", { text: r.name })]);
+          row.append(b);
+        });
+      } else {
+        var openStrip = function () { s.open = i; s.focus = i; renderSetup(); };
+        row = el("div", { class: "rig-chosen" }, [
+          el("button", { class: "rig-pick", "aria-pressed": "true", "aria-label": chosen.name + ", change rig for driver " + (i + 1), onclick: openStrip },
+            [el("img", { src: chosen.art, alt: "" }), el("span", { text: chosen.name })]),
+          el("div", { class: "rig-chosen-side" }, [el("b", { text: chosen.name }), el("small", { text: chosen.trim })]),
+          el("button", { class: "key key-small rig-change", "aria-label": "Change rig for driver " + (i + 1), onclick: openStrip, text: "Change ›" })
+        ]);
+      }
       var input = el("input", { type: "text", value: seat.name, maxlength: "16", "aria-label": "Driver " + (i + 1) + " name", oninput: function (e) { seat.name = e.target.value; } });
       var kinds = el("div", { class: "seat-kind", role: "radiogroup", "aria-label": "Who drives seat " + (i + 1) }, [["human", "Human", "a person"], ["weekend", "Weekend Wheeler", "easy computer"], ["boss", "Trail Boss", "hard computer"]].map(function (k) {
         return el("button", { class: "chip", role: "radio", "aria-checked": String(seat.kind === k[0]), "aria-label": k[1] + ", " + k[2], onclick: function () {
@@ -303,11 +317,15 @@
           renderSetup(); } }, [el("b", { text: k[1] }), el("small", { text: k[2] })]);
       }));
       box.append(el("div", { class: "seat" }, [
-        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), input, el("span", { class: "seat-rig", text: (D.rigs.filter(function (r) { return r.id === seat.rig; })[0] || {}).name || "" })]),
+        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), input, opened ? el("span", { class: "seat-rig", text: chosen.name }) : null]),
         kinds,
         row
       ]));
-      requestAnimationFrame(function () { var on = row.querySelector('[aria-pressed="true"]'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 8; });
+      requestAnimationFrame(function () {
+        var on = row.querySelector('[aria-pressed="true"]');
+        if (opened && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 8;
+        if (s.focus === i && on) { s.focus = null; on.focus({ preventScroll: true }); }
+      });
     })(i);
   }
   function initSetup() {
@@ -443,6 +461,9 @@
     if (kind === "bad") window.MSGDash && window.MSGDash.sfx.clunk();
   }
 
+  // chunk 94: a phone key's verb on top, its cost as a small caption under it ("Run it" / "1 action"),
+  // so the label never fills the key edge to edge
+  function keyLines(verb, cost) { return [el("span", { class: "k-verb", text: verb }), el("small", { class: "k-cost", text: cost })]; }
   function badgeEl(id, size, grey) { var d = el("span", { class: "badge" }); d.innerHTML = window.MSGBadges.svg(id, size, { grey: grey }); return d; }
   // chunk 86: a badge on a small cream card with the trail's name under it (garage, trail guide)
   function badgeCard(id, size, grey, mark) {
@@ -835,7 +856,7 @@
     var grid = sv("g", { class: "map-grid", "pointer-events": "none" });
     for (var gx = 50; gx < M.w; gx += 50) grid.append(sv("line", { x1: gx, y1: 0, x2: gx, y2: M.h }));
     for (var gy = 50; gy < M.h; gy += 50) grid.append(sv("line", { x1: 0, y1: gy, x2: M.w, y2: gy }));
-    var hits = sv("g", {}), labels = sv("g", { "pointer-events": "none" }), marks = sv("g", {}), toks = sv("g", { "pointer-events": "none" });
+    var hits = sv("g", {}), labels = sv("g", { "pointer-events": "none" }), marks = sv("g", {}), toks = sv("g", { "pointer-events": "none" }), lift = sv("g", { class: "marks-lift", "pointer-events": "none" });
     map.states = {};
     Object.keys(M.states).forEach(function (k) {
       var s = M.states[k], kind = D.states[k].kind;
@@ -855,8 +876,8 @@
     var paper = paperLayers(defs);
     var base = sv("g", { class: "map-base" });
     base.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), paper.sea, grid, fills, paper.wash, paper.terrain, contours(svg, "land-clip"), paper.grain);
-    svg.append(defs, base, paper.edges, hits, labels, marks, toks);
-    map.marks = marks; map.toks = toks; map.strap = null;
+    svg.append(defs, base, paper.edges, hits, labels, marks, toks, lift);
+    map.marks = marks; map.toks = toks; map.lift = lift; nudgeMemo = {}; map.strap = null;
     bakeBase(svg, base);
   }
   // Pan and zoom change the viewBox, so every frame repaints the whole map. The painted ground
@@ -1056,12 +1077,12 @@
       if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
     });
     // pins and tiles
-    var marks = map.marks; marks.textContent = "";
+    var marks = map.marks; marks.textContent = ""; if (map.lift) map.lift.textContent = "";
     Object.keys(M.states).forEach(function (k) {
       var s = M.states[k], st = D.states[k];
       if (st.kind === "trail") {
         var open = st.trails.filter(function (t) { return g.claimed[t] == null; }).length;
-        var pin = sv("g", { class: "pin" + (open ? "" : " done"), transform: "translate(" + s.x + "," + (s.y - 2) + ")", "pointer-events": "none" });
+        var pin = sv("g", { class: "pin" + (open ? "" : " done"), "data-k": k, transform: "translate(" + s.x + "," + (s.y - 2) + ")", "pointer-events": "none" });
         pin.append(sv("circle", { class: "o", r: 9 }));
         st.trails.forEach(function (tid, i) { var by = g.claimed[tid]; if (by != null) pin.append(sv("circle", { r: 3.2, cx: -8 + i * 6, cy: 10, fill: g.players[by].color, stroke: "#fffaf0", "stroke-width": 1 })); });
         var tx = sv("text", {}); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
@@ -1070,7 +1091,7 @@
         var o = g.obstacles[k], peek = me && me.peeked[k];
         var shown = o.revealed ? o : peek || null;
         var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "");
-        var tile = sv("g", { class: cls, transform: "translate(" + s.x + "," + (s.y - 2) + ") rotate(-6) scale(" + Math.max(0.75, ui.tokScale || 1) + ")", "pointer-events": "none", "data-x": s.x, "data-y": s.y - 2 });
+        var tile = sv("g", { class: cls, "data-k": k, transform: "translate(" + s.x + "," + (s.y - 2) + ") rotate(-6) scale(" + Math.max(0.75, ui.tokScale || 1) + ")", "pointer-events": "none", "data-x": s.x, "data-y": s.y - 2 });
         tile.append(sv("rect", { x: -13, y: -9, width: 26, height: 18, rx: 3, fill: shown ? terrainFill(shown.terrain) : "#6b5a44" }));
         var t2 = sv("text", {}); t2.textContent = shown ? shown.target : "?"; tile.append(t2);
         marks.append(tile);
@@ -1086,7 +1107,7 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, xy = tokXY(s, off, ts, i), x = xy[0], y = xy[1];
+        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, xy = tokXY(s, off, ts, i, list.length), x = xy[0], y = xy[1];
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
@@ -1111,7 +1132,7 @@
         var prev = t.dataset.at;
         if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
         if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-art"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
-        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.off = off; t.dataset.i = i;
+        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.off = off; t.dataset.i = i; t.dataset.n = list.length;
         var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
         t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
         t.style.transform = "translate(" + x + "px," + y + "px)";
@@ -1127,6 +1148,7 @@
     if (ui.route && ui.route.length > 1) {
       toks.prepend(sv("path", { class: "route", stroke: me ? me.color : "#ffb22e", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
     }
+    liftMarks();
     mapHint(me);
     turnPill(me);
     $("#map-wrap").classList.toggle("picking", !!ui.pick);
@@ -1135,8 +1157,75 @@
   // Where a token sits: drivers sharing a state overlap in a staggered row (every second one a
   // step higher, so each still shows its rig and colour), keeping the group over its own state
   // instead of spreading across the neighbours' names (chunk 88).
-  function tokXY(s, off, ts, i) {
-    return [s.x + off * 36 * ts + 4, s.y - 14 - 22 * ts - (i % 2) * 12 * ts];
+  function tokXY(s, off, ts, i, n) {
+    var nd = stackNudge(s, n || 1, ts);
+    return [s.x + off * 36 * ts + 4 + nd[0], s.y - 14 - 22 * ts - (i % 2) * 12 * ts + nd[1]];
+  }
+  // Chunk 91: a stack must not hide a state's pin or obstacle tile (its own or a neighbour's: at NH
+  // the pair sat on VT's "?"). Boxes in map units: every mark, and the stack's plates and pins. The
+  // stack slides by the smallest step (up first, then sideways, then down) that clears them all.
+  // Memoised per state, size and token scale.
+  var nudgeMemo = {};
+  function markBoxes() {
+    var sc = Math.max(0.75, ui.tokScale || 1), list = [];
+    Object.keys(M.states).forEach(function (k) {
+      var s = M.states[k], cy = s.y - 2;
+      if (D.states[k].kind === "trail") list.push([s.x - 10, cy - 10, s.x + 10, cy + 13.5, k]);
+      else list.push([s.x - 15 * sc, cy - 11 * sc, s.x + 15 * sc, cy + 11 * sc, k]);
+    });
+    return list;
+  }
+  function stackNudge(s, n, ts) {
+    var key = s.x + "," + s.y + "," + n + "," + ts.toFixed(2) + "," + Math.max(0.75, ui.tokScale || 1).toFixed(2);
+    if (nudgeMemo[key]) return nudgeMemo[key];
+    var marks = markBoxes(), boxes = [];
+    for (var i = 0; i < n; i++) {
+      var off = i - (n - 1) / 2, x = s.x + off * 36 * ts + 4, y = s.y - 14 - 22 * ts - (i % 2) * 12 * ts;
+      boxes.push([x - 27 * ts, y - 17 * ts, x + 27 * ts, y + 21 * ts]);
+    }
+    function cover(dx, dy, hit) {
+      var a = 0;
+      boxes.forEach(function (b) {
+        marks.forEach(function (m) {
+          var w = Math.min(b[2] + dx, m[2]) - Math.max(b[0] + dx, m[0]), h = Math.min(b[3] + dy, m[3]) - Math.max(b[1] + dy, m[1]);
+          if (w > 0 && h > 0) { a += w * h; if (hit && hit.indexOf(m[4]) < 0) hit.push(m[4]); }
+        });
+      });
+      return a;
+    }
+    // only a step that clears everything is worth moving for: a far-off "least covered" spot
+    // reads as a different state, so otherwise the stack stays put and the marks are lifted
+    var best = [0, 0], bestA = cover(0, 0);
+    if (bestA > 0) {
+      var cands = [];
+      for (var dy = -36; dy <= 12; dy += 4) for (var dx = -40; dx <= 40; dx += 4) {
+        if (!dx && !dy) continue;
+        // prefer up, then sideways; going down risks covering the state's own pin
+        cands.push([dx, dy, Math.hypot(dx, dy * (dy > 0 ? 2 : 0.8))]);
+      }
+      cands.sort(function (a, b) { return a[2] - b[2]; });
+      for (var c = 0; c < cands.length; c++) {
+        if (!cover(cands[c][0] * ts, cands[c][1] * ts)) { bestA = 0; best = [cands[c][0] * ts, cands[c][1] * ts]; break; }
+      }
+    }
+    // whatever still sits under the stack (crowded corners like RI/CT with four drivers) is drawn
+    // over the tokens instead, so a pin or "?" is never hidden
+    best.hit = [];
+    if (bestA > 0) cover(best[0], best[1], best.hit);
+    nudgeMemo[key] = best;
+    return best;
+  }
+  function liftMarks() {
+    if (!map.lift || !map.toks) return;
+    var hit = {}, seen = {};
+    $$(".token", map.toks).forEach(function (t) {
+      if (t.dataset.sx == null || seen[t.dataset.at]) return;
+      seen[t.dataset.at] = 1;
+      var nd = stackNudge({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.n || 1, ui.tokScale || 1);
+      (nd.hit || []).forEach(function (k) { hit[k] = 1; });
+    });
+    $$("[data-k]", map.marks).forEach(function (m) { if (hit[m.dataset.k]) map.lift.append(m); });
+    $$("[data-k]", map.lift).forEach(function (m) { if (!hit[m.dataset.k]) map.marks.append(m); });
   }
   // The next useful move for the driver whose turn it is (display only; the rules live in the
   // engine). Every obstacle state stops a drive, so the search only passes through trail states.
@@ -1348,8 +1437,8 @@
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
-        li.append(el("button", { class: "key key-amber", disabled: E.left(g) <= 0 ? "" : null, text: isPhone() ? "Run it · 1 action" : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
-          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }));
+        li.append(el("button", { class: "key key-amber" + (isPhone() ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: isPhone() ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
+          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, isPhone() ? keyLines("Run it", "1 action") : null));
       }
       ul.append(li);
     });
@@ -1563,7 +1652,8 @@
       var o = g.obstacles[p.at], ob = el("div", { class: "obs-block" });
       ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free)." }));
       if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle"));
-      ob.append(el("button", { class: "key key-rust obs-go", disabled: g.t.obstacleFailed ? "" : null, text: g.t.obstacleFailed ? "Try again next turn" : isPhone() ? "Attempt · free" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }));
+      var two = isPhone() && !g.t.obstacleFailed;
+      ob.append(el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
       kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
@@ -2027,9 +2117,10 @@
         $$(".token", svg).forEach(function (t) {
           if (t.dataset.sx == null) return;
           var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
-          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.off, ts, +t.dataset.i || 0);
+          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.off, ts, +t.dataset.i || 0, +t.dataset.n || 1);
           t.style.transform = "translate(" + xy[0] + "px," + xy[1] + "px)";
         });
+        liftMarks();
       }
     }
     function clamp(v) {
