@@ -46,12 +46,29 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
   Close scrolls away with a long history (the tabs stay).
 
+- [3] Finished board follow-ups (result card in the dock shipped 2026-12-07): tapping a unit on the
+  finished board does nothing (selection is off once there's a winner; `17-selection-and-input.js`),
+  though the unit guide strip still says "Tap a unit for details". Letting a tap open the unit's
+  card (no orders) would let players look over the final position. At 320 px the report's fleet
+  names shorten to a few letters ("CPU E…"); the full name is in the cell's title.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: The finished board is a proper end screen. "Gray wins the battle" with Play again
+  and Main menu used to float over the top of the screen: on a phone it covered the player cards
+  (portrait) or the top rows of the board (landscape, with the zoom key on top of it), on a
+  desktop it overlapped the unit guide and squeezed "Play again" onto two lines, and a dead
+  greyed "End Phase" and "More" stayed at the bottom. Now the result card (with the battle's
+  length) replaces the action keys in the dock on every layout, the player cards show the final
+  counts, and a new Report key opens the end-of-game report again (`13e-game-over.css`,
+  `#winner-box` moved into `.actions-grid`, `body.game-over`; `syncWinnerReportButton` in
+  `22d-premium-progress.js`). The report's fleet table no longer wraps "Gray (CPU Easy) 🏆" over
+  three lines: the seat name keeps its line with "CPU Easy" small underneath and the trophy beside
+  it (`renderEndTableName`).
 - 2026-12-07: Selecting a ship on a phone no longer shakes the board. The board used to move
   three times for one tap (shrink, jump to the top when the player cards folded away, then grow
   and re-centre half a second later), and deselecting moved it twice; at 393x660 the orders panel

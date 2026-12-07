@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 12:40 UTC: the finished board as an end screen, readable fleet table in the report
+- Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
+  (Mud, Steel, and Glory had two at 11:50-11:55 without the trailer). The open list is priority-3
+  follow-ups plus performance part 2 (still waiting on a stale-square test harness), so this run
+  took problems found on screenshots of a whole game (lobby to report) at 393x852 and 393x660,
+  then checked 852x393, 834x1194, 1024x768 and 1280x800.
+- Problems: (1) after "View board", the win card floated over the top of the screen: it covered
+  the player cards in portrait and the board's top rows in landscape (with the zoom key drawn
+  over it), overlapped the unit guide on a desktop ("Play again" on two lines), and the dock
+  still showed a dead "End Phase" and "More"; there was no way back to the report; (2) the
+  report's fleet table wrapped "Gray (CPU Easy) 🏆" over three lines beside the numbers.
+- Change: `#winner-box` now sits in `.actions-grid` (index.html) and, with `body.game-over` set
+  by `renderGame`, replaces the dock's keys on every layout (`13e-game-over.css`; the old fixed
+  `#winner-box` rules removed from 02/06/08 CSS). The card shows the battle's length and a new
+  Report key (shown once this game's report exists; `syncWinnerReportButton` /
+  `forgetEndOfGameReport` in `22d-premium-progress.js`). Board fit and the unit guide already
+  measure the dock, so the board grows into the freed space. Fleet table: `renderEndTableName`
+  (seat name, bracketed part as a small second line, trophy beside), name column takes the rest
+  of the width and shortens with … . Fade-in respects reduced motion. No rule changes.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."), full-game test at 393x852, 393x660 and 852x393
+  with a new step (result card in the dock, End Phase and More gone, card overlaps neither the
+  board nor a player card, Report reopens the report; fails on the old code). Before/after
+  screenshots at 393x852, 393x660, 852x393, 834x1194, 1024x768 and 1280x800; fleet table at 320
+  and 393 px.
+
 ## 2026-12-07 10:40 UTC: steady board when you select a ship, unit list as a sheet, readable shipyard keys
 - Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
   (Mud, Steel, and Glory had one at 09:51 without the trailer). Took the unit list follow-up from

@@ -147,11 +147,19 @@ function renderGame(state) {
   if (state.winner) {
     winnerText.textContent =
       `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'} the battle.`;
+    const turns = state.turn || 1;
+    const detail = document.getElementById('winner-detail');
+    if (detail) detail.textContent = `Battle over after ${turns} turn${turns === 1 ? '' : 's'}.`;
     winnerBox.classList.add('visible');
+    // The result card takes the place of the action keys (13e-game-over.css).
+    document.body.classList.add('game-over');
+    if (typeof syncWinnerReportButton === 'function') syncWinnerReportButton();
     window.requestAnimationFrame(() => startVictoryCelebration(state));
   } else {
     winnerText.textContent = '';
     winnerBox.classList.remove('visible');
+    document.body.classList.remove('game-over');
+    if (typeof forgetEndOfGameReport === 'function') forgetEndOfGameReport();
     stopVictoryCelebration();
   }
 

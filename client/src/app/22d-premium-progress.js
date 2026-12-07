@@ -424,6 +424,21 @@ function renderStrengthChart(report) {
     <div class="pm-chart-legend">${report.players.map((player) => `<span><i style="background:${safeReportColor(player.color)}"></i>${escapeHtml(player.name)}</span>`).join('')}</div>`;
 }
 
+/**
+ * A fleet's name cell: "Gray (CPU Easy)" used to wrap over three lines beside the numbers on a
+ * phone. The seat name keeps the line (shortened with … if it must), with the bracketed part
+ * ("CPU Easy", "Team 2") as a small second line; the winner's trophy leads, so it never wraps.
+ */
+function renderEndTableName(player) {
+  const name = String(player.name || '');
+  const match = /^(.+?)\s*\(([^()]+)\)$/.exec(name);
+  const main = match ? match[1] : name;
+  const sub = match ? match[2] : '';
+  return `<span class="pm-end-fleet" title="${escapeHtml(name)}"><i style="background:${safeReportColor(player.color)}"></i>`
+    + `<span class="pm-end-fleet-name"><b>${escapeHtml(main)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>`
+    + `${player.winner ? '<em aria-label="winner">🏆</em>' : ''}</span>`;
+}
+
 /** Stored colours go into style attributes: only plain hex colours get through. */
 function safeReportColor(color) {
   return /^#[0-9a-f]{3,8}$/i.test(color || '') ? color : '#9aa3ad';
@@ -435,10 +450,14 @@ endReport.setAttribute('aria-hidden', 'true');
 document.body.append(endReport);
 
 let endReportArchived = false;
+/** The finished game's report, so the Report key on the finished board can open it again. */
+let lastEndOfGameReport = null;
 
 function showEndOfGameReport(state, track, outcome, report = buildEndReportData(state, track, outcome)) {
   if (document.body.dataset.screen !== 'game' || premiumQuiet) return;
   endReportArchived = false;
+  lastEndOfGameReport = { state, track, outcome, report };
+  syncWinnerReportButton();
   endReport.innerHTML = renderEndReportCard(report, {
     xp: renderEndXp(outcome, getProfileLevel()),
     actions: `<button type="button" class="pm-end-primary" data-end="again">Play again</button>
@@ -454,6 +473,28 @@ function showEndOfGameReport(state, track, outcome, report = buildEndReportData(
   const fill = endReport.querySelector('.pm-end-xp .pm-bar i[data-to]');
   if (fill) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { fill.style.width = `${fill.dataset.to}%`; }));
 }
+
+/** Finished board: Report shows only once this game's report exists. */
+function syncWinnerReportButton() {
+  const button = document.getElementById('winner-report-button');
+  if (!button) return;
+  const ready = Boolean(lastEndOfGameReport && currentGameState?.winner);
+  button.classList.toggle('hidden', !ready);
+  button.closest('.winner-actions')?.classList.toggle('has-report', ready);
+}
+
+/** A new game (or a rematch) drops the last one's report. */
+function forgetEndOfGameReport() {
+  if (!lastEndOfGameReport) return;
+  lastEndOfGameReport = null;
+  syncWinnerReportButton();
+}
+
+document.getElementById('winner-report-button')?.addEventListener('click', () => {
+  if (!lastEndOfGameReport || !currentGameState?.winner) return;
+  const { state, track, outcome, report } = lastEndOfGameReport;
+  showEndOfGameReport(state, track, outcome, report);
+});
 
 /** The report card itself, shared by the end of a battle and the profile's history. */
 function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = {}) {
@@ -476,7 +517,7 @@ function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = 
         <div><small>Biggest battle</small><strong>${biggest ? `${biggest.size} units` : '—'}</strong><em>${biggest ? escapeHtml(biggest.text) : 'No large clashes'}</em></div>
       </section>
       <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
-        ${report.players.map((player) => `<tr><td><i style="background:${safeReportColor(player.color)}"></i>${escapeHtml(player.name)}${player.winner ? ' 🏆' : ''}</td><td>${player.kills}</td><td>${player.losses}</td><td>${player.captures}</td></tr>`).join('')}
+        ${report.players.map((player) => `<tr><td>${renderEndTableName(player)}</td><td>${player.kills}</td><td>${player.losses}</td><td>${player.captures}</td></tr>`).join('')}
       </tbody></table></section>
       ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
       ${xp}

@@ -216,6 +216,39 @@ await step('report keys are reachable; View board closes it over the finished bo
   assert(await page.locator('#board-grid').isVisible(), 'board hidden after View board');
 });
 
+await step('finished board: the result card replaces the action keys and covers nothing', async () => {
+  await page.waitForTimeout(400);
+  const layout = await page.evaluate(() => {
+    const box = (el) => { const r = el?.getBoundingClientRect(); return r && r.height > 0 ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
+    const shown = (sel) => { const el = document.querySelector(sel); return Boolean(el && el.getClientRects().length && getComputedStyle(el).display !== 'none'); };
+    const cards = [...document.querySelectorAll('.bank-slot')].map(box).filter(Boolean);
+    return {
+      inDock: Boolean(document.querySelector('.actions-grid > #winner-box.visible')),
+      card: box(document.getElementById('winner-box')),
+      board: box(document.getElementById('board-grid')),
+      cards,
+      endPhase: shown('#end-turn-button'),
+      more: shown('#more-actions-button'),
+      report: shown('#winner-report-button'),
+      text: document.getElementById('winner-text')?.textContent || '',
+    };
+  });
+  assert(layout.inDock && layout.card, 'result card is not in the dock');
+  assert(/wins? the battle/.test(layout.text), `result card reads "${layout.text}"`);
+  assert(!layout.endPhase && !layout.more, 'End Phase / More still showing after the game ended');
+  assert(layout.report, 'no Report key on the finished board');
+  const overlaps = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  assert(!overlaps(layout.card, layout.board), `result card ${JSON.stringify(layout.card)} covers the board ${JSON.stringify(layout.board)}`);
+  layout.cards.forEach((card) => assert(!overlaps(layout.card, card), 'result card covers a player card'));
+  // Report opens the same report again; View board comes back here.
+  await page.locator('#winner-report-button').tap();
+  await page.waitForSelector('.pm-end-report.visible', { timeout: 3000 });
+  assert(/^(Victory|Defeat)$/.test(await page.evaluate(() => document.getElementById('pm-end-title')?.textContent.trim())), 'Report did not reopen the report');
+  await page.locator('[data-end=board]').scrollIntoViewIfNeeded();
+  await page.locator('[data-end=board]').tap();
+  await page.waitForFunction(() => !document.querySelector('.pm-end-report.visible'));
+});
+
 await step('Main menu leads back to the start screen, and Play Locally to the lobby', async () => {
   // Signed out, leaving a local game lands on the start screen; the keys say "Main menu".
   const back = page.locator('#winner-return-button');

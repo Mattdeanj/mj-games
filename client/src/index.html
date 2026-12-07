@@ -640,6 +640,16 @@
           </main>
 
           <div class="actions-grid">
+            <!-- The finished game's result and keys take over the action keys (13e-game-over.css). -->
+            <div id="winner-box" class="winner-box" role="status">
+              <strong id="winner-text"></strong>
+              <span id="winner-detail" class="winner-detail"></span>
+              <div class="winner-actions">
+                <button id="winner-rematch-button" type="button">Play Again</button>
+                <button id="winner-report-button" class="secondary-button hidden" type="button">Report</button>
+                <button id="winner-return-button" class="secondary-button" type="button">Lobby</button>
+              </div>
+            </div>
             <div id="capture-action-list" class="capture-action-list hidden"></div>
             <button id="capture-action-button" type="button" class="hidden">Capture</button>
             <button id="undo-move-button" type="button" class="secondary-button hidden">Undo</button>
@@ -680,14 +690,6 @@
             <button id="cancel-marine-raider-button" class="secondary-button" type="button">
               Cancel Marine Raiders
             </button>
-          </div>
-
-          <div id="winner-box" class="winner-box">
-            <strong id="winner-text"></strong>
-            <div class="winner-actions">
-              <button id="winner-rematch-button" type="button">Play Again</button>
-              <button id="winner-return-button" class="secondary-button" type="button">Lobby</button>
-            </div>
           </div>
 
           <aside class="panel sidebar-panel unit-reference-panel" id="unit-sheet">

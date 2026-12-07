@@ -52,6 +52,7 @@ function showScreen(screenName) {
   }
   if (screenName !== 'game') {
     stopVictoryCelebration();
+    document.body.classList.remove('game-over');
     if (cpuTurnTimer) {
       window.clearTimeout(cpuTurnTimer);
       cpuTurnTimer = null;

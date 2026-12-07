@@ -2769,8 +2769,7 @@ body[data-screen="game"] .status-tag {
 body[data-screen="game"] .game-rules-button,
 body[data-screen="game"] .game-settings-button,
 body[data-screen="game"] .actions-grid,
-body[data-screen="game"] .floating-build-panel,
-body[data-screen="game"] #winner-box {
+body[data-screen="game"] .floating-build-panel {
   position: fixed;
   z-index: 14;
   pointer-events: auto;
@@ -2862,13 +2861,6 @@ body[data-screen="game"] .floating-build-panel .build-grid {
 
 body[data-screen="game"] .floating-build-panel.hidden {
   display: none;
-}
-
-body[data-screen="game"] #winner-box {
-  top: 112px;
-  right: 16px;
-  width: min(320px, calc(100vw - 32px));
-  background: rgba(255, 247, 247, 0.96);
 }
 
 body[data-screen="game"] .board-panel {
@@ -3006,13 +2998,6 @@ body[data-screen="game"] .board-header {
   body[data-screen="game"] .actions-grid button {
     min-width: 0;
     flex: 1;
-  }
-
-  body[data-screen="game"] #winner-box {
-    top: 104px;
-    left: 16px;
-    right: 16px;
-    width: auto;
   }
 }
 
