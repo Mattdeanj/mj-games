@@ -432,9 +432,9 @@
       case "bump": {
         if (!a) return "Nothing to bump.";
         if (a.bumped) return "You already bumped it on this one.";
-        if (left(g) <= 0) return "No actions left to bump it.";
+        // Free: a bump costs no action (owner, 2026-12-07).
         a.dice.forEach(function (d) { d.fresh = false; });
-        newDie(g, a, "bump", 8); a.bumped = true; g.t.used++;
+        newDie(g, a, "bump", 8); a.bumped = true;
         ev.push({ type: "bump" });
         return;
       }

@@ -135,6 +135,19 @@ test("winch saves, shovel rerolls, bump adds a d8 and costs damage", () => {
   assert.equal(p.score, 2);
 });
 
+test("rerolls and the bump cost no action", () => {
+  const g = game({ aStart: "MD" });
+  const p = g.players[g.turn];
+  p.tc = "4L";
+  ok(E.apply(g, { type: "attemptTrail", trail: "t16" }));
+  const before = E.left(g);
+  ok(E.apply(g, { type: "reroll", dice: [g.attempt.dice[0].id] }));
+  ok(E.apply(g, { type: "bump" }));
+  assert.equal(E.left(g), before);
+  assert.ok(g.attempt.bumped);
+  assert.equal(E.apply(g, { type: "bump" }).ok, false, "still once per stage");
+});
+
 test("gear: V8 swap adds 2 actions, gas cans gives free moves, drone peeks privately", () => {
   const g = game();
   const p = g.players[g.turn];

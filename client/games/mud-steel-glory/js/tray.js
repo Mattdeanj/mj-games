@@ -43,7 +43,7 @@
     rig: "Every rig rolls a d10.", tire: "Tire pressure: High rolls 1d4, Medium 2d4, Low 3d4. Fail and you roll the same d4s as damage.",
     front: "Front locker: +1d20. Needs 4H or 4L, and you can't drive to another state with it on.", rear: "Rear locker: +1d20. Needs 4H or 4L, and you can't drive to another state with it on.",
     terrain: "Terrain response: Auto rolls a d6. A chosen mode rolls a d12 on matching terrain and nothing otherwise.",
-    bump: "Bump: a d8 for one action. Pass and the d8 becomes damage; fail and you take it plus the failure d4s."
+    bump: "Bump: a free d8 (no action). Pass and the d8 becomes damage; fail and you take it plus the failure d4s."
   };
   function tipFor(d) { if (TIPS[d.src]) return TIPS[d.src]; var c = root.MSGData.gear[d.src.slice(5)]; return c ? c.name + ": " + c.text : ""; }
   function die(d, p, animate) {
@@ -210,7 +210,7 @@
     box.append(dice);
     var help = document.createElement("p"); help.className = "tray-help";
     var rl = E.rerollsLeft(g);
-    help.textContent = rl > 0 ? "Tap dice to pick them, then reroll. " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
+    help.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
     box.append(help);
     // actions
     var row = document.createElement("div"); row.className = "tray-keys";
@@ -219,7 +219,7 @@
       held = {}; act({ type: "reroll", dice: ids });
     });
     var bump = btn("Bump · d8", "key key-hazard", function () { act({ type: "bump" }); });
-    bump.hidden = !(short && !a.bumped && E.left(g) > 0);
+    bump.hidden = !(short && !a.bumped);
     var go = btn(short ? "Roll for damage" : (a.kind === "trail" ? "Send it" : "Clear it"), "key " + (short ? "key-rust" : "key-amber"), function () {
       held = {};
       var saves = p.gear.filter(function (c) { return D.gear[c].when === "fail"; });

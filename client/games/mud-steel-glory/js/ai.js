@@ -102,7 +102,7 @@
       for (var i = 0; i < useful.length; i++) if (gear.indexOf(useful[i]) >= 0 && !fx[useful[i]]) return { type: "play", card: useful[i] };
     }
     // bump if it can plausibly close the gap
-    if (!a.bumped && left > 0 && gap <= (level === "boss" ? 6 : 8)) return { type: "bump" };
+    if (!a.bumped && gap <= (level === "boss" ? 6 : 8)) return { type: "bump" };
     var save = gear.indexOf("winch") >= 0 && stake >= 4 ? "winch" : gear.indexOf("shovel") >= 0 ? "shovel" : gear.indexOf("winch") >= 0 ? "winch" : null;
     return save ? { type: "commit", save: save } : { type: "commit" };
   }

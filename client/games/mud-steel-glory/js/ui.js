@@ -1216,7 +1216,7 @@
     }
     if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } })])); return; }
     var p = E.current(g), lim = E.limit(g), left = E.left(g);
-    var lamps = el("div", { class: "lamps", "aria-label": left + " of " + lim + " actions left", "data-tip": "Actions: 6 in 2H, 4 in 4H, 2 in 4L. Moving, shifting, a switch, repair, a bump or a trail run costs one. Obstacle tries and gear cards are free." });
+    var lamps = el("div", { class: "lamps", "aria-label": left + " of " + lim + " actions left", "data-tip": "Actions: 6 in 2H, 4 in 4H, 2 in 4L. Moving, shifting, a switch, repair or a trail run costs one. Rerolls, bumps, obstacle tries and gear cards are free." });
     for (var i = 0; i < 8; i++) {
       if (i >= lim && i >= 6) continue;
       lamps.append(el("i", { class: "lamp" + (i < left ? " on" : "") + (i >= lim ? " gone" : "") }));
