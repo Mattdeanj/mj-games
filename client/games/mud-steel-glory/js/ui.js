@@ -444,6 +444,12 @@
   }
 
   function badgeEl(id, size, grey) { var d = el("span", { class: "badge" }); d.innerHTML = window.MSGBadges.svg(id, size, { grey: grey }); return d; }
+  // chunk 86: a badge on a small cream card with the trail's name under it (garage, trail guide)
+  function badgeCard(id, size, grey, mark) {
+    var t = E.trailById(id), b = badgeEl(id, size, grey);
+    if (mark) b.append(mark);
+    return el("figure", { class: "bcard" + (grey ? " locked" : "") }, [b, el("figcaption", { "aria-hidden": "true", text: t ? t.name : id })]);
+  }
   function ceremony(e, then) {
     var p = g.players[e.player], t = E.trailById(e.trail);
     var box = el("div", { class: "ceremony", role: "dialog", "aria-label": "Trail claimed" }, [
@@ -1734,9 +1740,7 @@
     var row = el("div", { class: "shelf guide" });
     D.trails.forEach(function (t) {
       var by = g && g.claimed[t.id];
-      var b = badgeEl(t.id, 92, by != null);
-      if (by != null) b.append(el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }));
-      row.append(b);
+      row.append(badgeCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null));
     });
     openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row]);
   }
@@ -1774,7 +1778,7 @@
   function garage() {
     var show2 = function (pr, where) {
       var rk = rankFor(pr.points), shelf = el("div", { class: "shelf guide" });
-      D.trails.forEach(function (t) { shelf.append(badgeEl(t.id, 72, pr.badges.indexOf(t.id) < 0)); });
+      D.trails.forEach(function (t) { shelf.append(badgeCard(t.id, 64, pr.badges.indexOf(t.id) < 0)); });
       var bar = el("div", { class: "rank-bar" }, [el("b", { style: "width:" + (rk.next ? Math.round((pr.points - rk.base) / (rk.next[0] - rk.base) * 100) : 100) + "%" })]);
       openSheet("Your garage", where, [
         el("div", { class: "rank" }, [el("p", { class: "rank-name", text: rk.name }), bar, el("p", { class: "sub", text: pr.points + " trail points" + (rk.next ? " · " + (rk.next[0] - pr.points) + " to " + rk.next[1] : "") })]),
@@ -1963,7 +1967,9 @@
   var onSheetClose = null;
   function openSheet(title, sub, kids, onClose) {
     var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet");
-    sh.append(el("button", { class: "key key-small close", text: "Close", onclick: closeSheet }), el("h2", { text: title }), el("p", { class: "sub", text: sub || "" }));
+    // chunk 84: the heading sits in the card's tan title bar with Close beside it
+    sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
+    if (sub) sh.append(el("p", { class: "sub", text: sub }));
     var body = el("div", { style: "display:grid;gap:10px" }); kids.forEach(function (k) { if (k != null) body.append(k); }); sh.append(body);
     sh.setAttribute("aria-label", title);
     sh.hidden = false; $("#scrim").hidden = false;
