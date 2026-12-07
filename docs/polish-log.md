@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 04:40 UTC: their-turn replay in order with shooters, enemy reach per ship
+- Run note: even hour (Naval Warfare). The 03:49 Naval commit carries `Hourly-Plan: run` (its
+  trailer sits in its own paragraph, so `%(trailers)` misses it; this run's commits keep the
+  trailer in the attribution block so git parses it).
+- Problem (backlog: replay follow-ups [3], threat overlay follow-ups [3]; both board overlays):
+  (1) the their-turn replay played every move, then every arrival, then every hit, so a ship
+  that fired and then sailed away showed the move before the shot, and a hit showed only on its
+  target, with no hint who fired; (2) the enemy-reach overlay painted every square any visible
+  enemy reached, whatever ship you were thinking of moving: around a submarine the cruiser's
+  anti-air reach showed red; and nothing said how many guns covered your own ships.
+- Change: `22p-turn-replay.js`: snapshots keep the log length; the raw engine lines since then
+  (moves, attacks, torpedo and Tomahawk hits, losses, build phase) order the board-diff steps and
+  name each hit's or loss's shooter, placed where it stood when it fired; a dotted tracer and a
+  ring on the shooter, a spark that travels (not with reduced motion), shot steps 1.4 s.
+  `13c-turn-replay.css`. `22k-threat-overlay.js`: with your ship or convoy selected the counts
+  come from `getMostExposedThreats` (the move badges' rule); key label and toast name the ship;
+  a count on squares your ships sit on. `11-mechanical.css`. Tests: smoke checks the replay's
+  order, shooter text and tracer, and a new check that a submarine sees no cruiser reach while a
+  destroyer does; `ONLY=<text>` runs a subset of the smoke checks. No rule changes.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."), full-game test (393x852). Screenshots at
+  393x852 of the replay's first step (tracer from the frigate's starting square) and its loss
+  step, the overlay for a selected destroyer, and the own-ship count at 393x852 and 393x660.
+
 ## 2026-12-07 03:40 UTC: match history on the profile, a fixed profile header
 - Run note: odd hour (Mud, Steel, and Glory's turn), but that game had a commit at 03:08 without
   the `Hourly-Plan: run` trailer (another session on it), so this run did Naval Warfare.

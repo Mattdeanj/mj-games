@@ -35,6 +35,8 @@ async function withPage({ width = 1440, height = 1000, touch = false, before = n
 }
 
 async function check(name, fn) {
+  // ONLY=<text> runs just the checks whose name contains it.
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const started = Date.now();
   try {
     await fn();
@@ -193,6 +195,32 @@ await check('enemy reach overlay toggles from the board corner and survives a re
   await toggle.click();
   await page.waitForTimeout(150);
   assert(await page.locator('.board-grid .threat-tint').count() === 0, 'tint stayed after turning off');
+}));
+
+await check('enemy reach overlay narrows to the selected ship (a cruiser cannot hit a submarine)', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await setupSkirmish(page, [[1, 'submarine', 2, 2], [1, 'destroyer', 3, 1], [2, 'cruiser', -1, 5]]);
+  await page.locator('.pm-threat-toggle').click();
+  await page.waitForTimeout(150);
+  const all = await page.locator('.board-grid .threat-tint').count();
+  assert(all > 10, `only ${all} tinted squares with nothing selected`);
+  const pick = (type) => page.evaluate((t) => window.__nw.run(`selectedConvoyUnitIds = []; selectedUnitId = currentGameState.units.find((u) => u.owner === 1 && u.type === '${t}').id; renderGame(currentGameState); 1`), type);
+  await pick('submarine');
+  await page.waitForTimeout(150);
+  const sub = await page.evaluate(() => ({
+    tints: document.querySelectorAll('.board-grid .threat-tint').length,
+    forUnit: document.getElementById('board-grid')?.classList.contains('threat-for-unit'),
+    label: document.querySelector('.pm-threat-toggle')?.getAttribute('aria-label') || '',
+  }));
+  assert(sub.forUnit && sub.tints === 0, `the cruiser's reach still shows for a submarine: ${JSON.stringify(sub)}`);
+  assert(/your Submarine/.test(sub.label), `key label does not name the ship: ${sub.label}`);
+  await pick('destroyer');
+  await page.waitForTimeout(150);
+  const destroyer = await page.locator('.board-grid .threat-tint').count();
+  assert(destroyer > 10, `a destroyer should see the cruiser's reach: ${destroyer}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/threat-for-destroyer-393.png` });
+  await page.evaluate(() => window.__nw.run('selectedUnitId = null; renderGame(currentGameState); 1'));
+  await page.waitForTimeout(150);
+  assert(await page.locator('.board-grid .threat-tint').count() === all, 'deselecting did not bring back every enemy gun');
 }));
 
 await check('signed-in boot: lobby lists open rooms and saved games (no error card)', () => withPage({
@@ -433,6 +461,12 @@ await check('online: a turn that passed while you were away replays by itself, t
     const foe = back.units.find((u) => u.owner === 2 && u.type === 'frigate'); foe.col -= 3;
     back.units.find((u) => u.owner === 1 && u.type === 'destroyer').hp -= 1;
     back.units = back.units.filter((u) => !(u.owner === 1 && u.type === 'frigate'));
+    // The log says the order: the frigate fired before it moved, then sank yours.
+    back.log = [...back.log,
+      'Player 2 frigate attacked Player 1 destroyer for 1 damage.',
+      'Player 2 frigate moved from (' + foe.row + ', ' + (foe.col + 3) + ') to (' + foe.row + ', ' + foe.col + ').',
+      'Player 2 frigate attacked Player 1 frigate for 2 damage.',
+      'Player 1 frigate was destroyed.'];
     localStorage.setItem('test-replay-state', JSON.stringify(back)); 1`), pose);
   await page.reload();
   await page.waitForFunction(() => window.__nw);
@@ -447,18 +481,26 @@ await check('online: a turn that passed while you were away replays by itself, t
       kicker: document.querySelector('.nw-replay-kicker')?.textContent || '',
       steps: window.__nw.run('(pendingTurnReplay?.steps || []).map((s) => s.text)'),
       marks: document.querySelectorAll('#board-grid .nw-replay-layer .nw-rp-mark').length,
+      shots: document.querySelectorAll('#board-grid .nw-replay-layer .nw-rp-shot').length,
       briefing: !document.querySelector('.pm-briefing').classList.contains('hidden'),
       bar: r('#nw-replay-bar'),
       board: r('#board-grid'),
     };
   });
   assert(auto.running && /While you were away/.test(auto.kicker), `replay did not start by itself: ${JSON.stringify(auto)}`);
-  assert(auto.steps.some((t) => /Gray's Frigate moved/.test(t)) && auto.steps.some((t) => /Your Destroyer took 1 damage/.test(t))
+  assert(auto.steps.length === 3 && /hit your Destroyer/.test(auto.steps[0]) && /moved/.test(auto.steps[1]) && /sunk by/.test(auto.steps[2]),
+    `replay steps not in the log's order, or no shooter: ${JSON.stringify(auto.steps)}`);
+  assert(auto.shots === 1, `the first step should draw one tracer from the frigate: ${JSON.stringify(auto)}`);
+  assert(auto.steps.some((t) => /Gray's Frigate moved/.test(t)) && auto.steps.some((t) => /hit your Destroyer at \w+: 1 damage/.test(t))
     && auto.steps.some((t) => /Your Frigate was sunk/.test(t)), `steps: ${JSON.stringify(auto.steps)}`);
   assert(auto.marks > 0, 'nothing drawn on the board');
   assert(!auto.briefing, 'the briefing opened on top of the replay');
   assert(auto.bar && auto.board && !overlaps(auto.bar, auto.board), `the replay bar covers the board: ${JSON.stringify(auto)}`);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/turn-replay-auto-393.png` });
+  if (SHOTS) {
+    await page.screenshot({ path: `${SHOTS}/turn-replay-auto-393.png` });
+    await page.waitForTimeout(2000);
+    await page.screenshot({ path: `${SHOTS}/turn-replay-sunk-393.png` });
+  }
   await page.locator('#nw-replay-bar [data-replay=skip]').tap();
   await page.waitForTimeout(800);
   const after = await page.evaluate(() => ({

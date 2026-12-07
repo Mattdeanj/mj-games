@@ -1053,6 +1053,22 @@ html body .pm-zoom-controls .pm-threat-toggle.hidden { display: none; }
   background: repeating-linear-gradient(45deg, rgba(255, 50, 35, 0.44) 0 5px, rgba(255, 50, 35, 0.22) 5px 8px);
   box-shadow: inset 0 0 0 2px rgba(255, 70, 50, 0.8);
 }
+/* How many enemies reach a square one of your ships is on, in its top-left corner (units
+   sit in the middle, their HP tags at the bottom). */
+.board-grid .tile > .threat-tint > .threat-count {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  min-width: 13px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  font: 800 10px/13px var(--font-ui);
+  text-align: center;
+  color: #fff;
+  background: rgba(120, 18, 10, 0.92);
+  box-shadow: 0 0 0 1px rgba(255, 140, 120, 0.7);
+}
 
 /* Desktop / tablet: the unit reference under the board gets inner padding (its intro line sat
    on the panel edge) and stops short of the fixed action-key column on the right, which used

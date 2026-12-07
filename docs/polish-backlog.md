@@ -22,17 +22,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
-- [3] Their-turn replay follow-ups (replay shipped 2026-12-07): steps play grouped (moves, then
-  new arrivals, then hits and losses), not in the order they happened, and a shot shows only as a
-  hit on its target (no line from the shooter). The raw log has the order and the attackers
-  (`buildTurnReplaySteps` in `22p-turn-replay.js` could walk the new log lines when the log
-  wasn't trimmed). Check on a real iPhone that reopening the home-screen app into a waiting
-  online turn starts the replay (it relies on the board snapshot kept in localStorage).
-- [3] Threat overlay follow-ups (overlay shipped 2026-12-06): it counts every visible enemy
-  that could hit a square, whatever your unit type, so a square shows red even where only an
-  anti-air gun reaches it and you sail a submarine. Per-unit-type filtering (e.g. tint only for
-  the selected unit, like the move badges) could come later; also consider a small count on the
-  darkest squares, and showing it on the world map with a lighter tint.
+- [3] Their-turn replay follow-ups (order and shooters shipped 2026-12-07): check on a real
+  iPhone that reopening the home-screen app into a waiting online turn starts the replay (it
+  relies on the board snapshot kept in localStorage). Snapshots stored before 2026-12-07 05:00
+  have no log position, so those turns still replay grouped (moves, then arrivals, then hits);
+  a shooter that moved twice is drawn from where it ended its first leg only approximately.
+- [3] Threat overlay follow-ups (per-ship view shipped 2026-12-07): consider showing it on the
+  world map with a lighter tint (aircraft ranges there cover half the map, so it was left off).
 - [3] Sound and vibration follow-ups (shipped 2026-12-06): check on a real iPhone that the
   silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
   `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step, and a
@@ -49,6 +45,20 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Their-turn replay in the order it happened, with the shooter: the steps used to play
+  grouped (all moves, then new arrivals, then every hit and loss) and a hit showed only on its
+  target. The engine's log lines since your turn ended now set the order (a ship that fired
+  before it moved shows the shot first), and each hit or loss names and draws the ship that
+  fired: "Gray's Frigate hit your Destroyer at F3: 1 damage", "Your Frigate was sunk by Gray's
+  Frigate", with a dotted red tracer line from a small ring on the shooter (where it stood when
+  it fired) and a travelling spark (none with reduced motion). Shooters hidden by fog aren't
+  drawn or named. `parseTurnReplayLog`, `orderTurnReplaySteps` in `22p-turn-replay.js`.
+- 2026-12-07: Enemy reach for the selected ship: with the overlay on and one of your ships (or a
+  convoy) selected, only enemies that could hurt that ship count (a cruiser's reach no longer
+  paints red around your submarine; stealth and submerged rules as the move-square badges), the
+  key's label and toast say so ("for your Submarine"); deselect for every enemy gun. Squares your
+  own ships sit on carry a small count of the enemies that reach them (a count on every dark
+  square was tried: a wall of digits). `22k-threat-overlay.js`.
 - 2026-12-07: Match history: the profile's Career tab lists recent battles newest first with the
   result, mode and map ("Carrier Hunt · Open Ocean"), opponent, length in turns and minutes, and
   date, plus a won/lost tally; six show, "Show all N" opens the rest (up to 40). Each battle is a

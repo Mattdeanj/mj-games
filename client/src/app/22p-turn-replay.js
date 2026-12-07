@@ -67,6 +67,8 @@ function snapshotForTurnReplay(state, seat) {
   return {
     turn: state.turn || 1,
     at: Date.now(),
+    // Where the log stood: the lines after it say in what order things happened.
+    logLength: Array.isArray(state.log) ? state.log.length : null,
     units: state.units.map((unit) => ({
       id: unit.id,
       owner: unit.owner,
@@ -127,6 +129,116 @@ function getTurnReplayColor(owner) {
   return owner === 'pirate' ? '#e0574a' : '#c9d2dc';
 }
 
+/* ---------- Order and shooters, from the log ----------
+ * The board diff says what changed; the engine's log lines since your turn ended
+ * say in what order, and who fired. Lines are the engine's raw text (the match log
+ * rewords them only for display), the same on the client and the server. */
+function parseTurnReplayLog(lines) {
+  const owner = (token) => (/^\d+$/.test(token) ? Number(token) : token);
+  const square = (row, col) => ({ row: Number(row), col: Number(col) });
+  const events = [];
+  lines.forEach((line, index) => {
+    if (typeof line !== 'string') return;
+    let match = /^Player (\S+) (?:(\S+) moved|moved \d+ units) from \((\d+), (\d+)\) to \((\d+), (\d+)\)/.exec(line);
+    if (match) {
+      events.push({ kind: 'move', index, owner: owner(match[1]), type: match[2] || null, from: square(match[3], match[4]), to: square(match[5], match[6]) });
+      return;
+    }
+    match = /^Player (\S+) (\S+) (?:attacked|torpedoed|hit) Player (\S+) (\S+)(?: with a Tomahawk)? for (\d+) damage/.exec(line);
+    if (match) {
+      events.push({ kind: 'attack', index, owner: owner(match[1]), type: match[2], targetOwner: owner(match[3]), targetType: match[4], damage: Number(match[5]) });
+      return;
+    }
+    match = /^Player (\S+) (\S+) was destroyed/.exec(line);
+    if (match) {
+      events.push({ kind: 'destroyed', index, owner: owner(match[1]), type: match[2] });
+      return;
+    }
+    match = /^Player (\S+) entered build phase/.exec(line);
+    if (match) events.push({ kind: 'build', index, owner: owner(match[1]) });
+  });
+  return events;
+}
+
+/** Steps in the order they happened, hits and losses with the ship that fired. */
+function orderTurnReplaySteps(steps, snapshot, state, seat) {
+  const log = Array.isArray(state.log) ? state.log : null;
+  const start = snapshot?.logLength;
+  // Older snapshots (no log position) or a log that was cut: keep the grouped order.
+  if (!log || typeof start !== 'number' || start < 0 || start > log.length) return steps;
+  const events = parseTurnReplayLog(log.slice(start));
+  if (!events.length) return steps;
+  const viewers = getTeamMembersForOwner(state, seat);
+  const isFriendly = (owner) => typeof owner === 'number' && areOwnersAllied(state, owner, seat);
+  const sameSquare = (a, b) => a && b && a.row === b.row && a.col === b.col;
+  const typeMatches = (event, type) => !event.type || event.type === type;
+  const usedDestroyed = new Set();
+
+  steps.forEach((step) => {
+    step.order = null;
+    if (step.kind === 'move') {
+      const own = events.filter((event) => event.kind === 'move' && event.owner === step.owner && typeMatches(event, step.type));
+      const arrived = own.filter((event) => sameSquare(event.to, step.at)).pop();
+      const left = own.find((event) => sameSquare(event.from, step.from));
+      step.order = (arrived || left)?.index ?? null;
+    } else if (step.kind === 'hit') {
+      const attack = events.find((event) => event.kind === 'attack' && event.damage > 0 &&
+        event.targetOwner === step.owner && event.targetType === step.type);
+      if (attack) {
+        step.order = attack.index;
+        step.attack = attack;
+      }
+    } else if (step.kind === 'sunk') {
+      const destroyed = events.find((event) => event.kind === 'destroyed' && !usedDestroyed.has(event.index) &&
+        event.owner === step.owner && event.type === step.type);
+      if (destroyed) {
+        usedDestroyed.add(destroyed.index);
+        step.order = destroyed.index;
+        step.attack = events.filter((event) => event.kind === 'attack' && event.index < destroyed.index &&
+          event.targetOwner === step.owner && event.targetType === step.type).pop() || null;
+      }
+    } else if (step.kind === 'new') {
+      const build = events.filter((event) => event.kind === 'build' && event.owner === step.owner).pop();
+      if (build) step.order = build.index + 0.5;
+    }
+  });
+
+  // Where a shooter stood when it fired: before or after its own move this turn.
+  const moveById = new Map(steps.filter((step) => step.kind === 'move' && step.unitId).map((step) => [step.unitId, step]));
+  steps.forEach((step) => {
+    const attack = step.attack;
+    delete step.attack;
+    if (!attack) return;
+    const candidates = state.units.filter((unit) => unit.owner === attack.owner && unit.type === attack.type &&
+      unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId &&
+      (isFriendly(unit.owner) || isUnitVisibleToPlayers(state, unit, viewers)));
+    let best = null;
+    candidates.forEach((unit) => {
+      const move = moveById.get(unit.id);
+      const at = move && typeof move.order === 'number' && move.order > attack.index ? move.from : { row: unit.row, col: unit.col };
+      const distance = Math.abs(at.row - step.at.row) + Math.abs(at.col - step.at.col);
+      if (!best || distance < best.distance) best = { at, distance };
+    });
+    if (!best) return;
+    const shooterName = getTurnReplayUnitName(attack.owner, attack.type, seat);
+    if (best.distance > 0) step.shooter = { owner: attack.owner, at: best.at };
+    const target = step.name.replace(/^Your /, 'your ');
+    const where = getLogSquare(step.at.row, step.at.col);
+    if (step.kind === 'hit') {
+      step.text = `${shooterName} hit ${target} at ${where}: ${step.amount} damage`;
+    } else {
+      step.text = `${step.name} ${step.verb} by ${shooterName.replace(/^Your /, 'your ')}`;
+    }
+  });
+
+  // Steps the log can't place keep their group's spot: moves first, the rest last.
+  const rank = (step) => (typeof step.order === 'number' ? step.order : (step.kind === 'move' ? -1 : Number.MAX_SAFE_INTEGER));
+  return steps
+    .map((step, position) => ({ step, position }))
+    .sort((a, b) => rank(a.step) - rank(b.step) || a.position - b.position)
+    .map(({ step }) => step);
+}
+
 /** What changed between your last turn's end and now, as replay steps. */
 function buildTurnReplaySteps(snapshot, state, seat) {
   if (!snapshot || !state) return [];
@@ -163,11 +275,11 @@ function buildTurnReplaySteps(snapshot, state, seat) {
     }
     if (unit.owner !== seat && (was.row !== unit.row || was.col !== unit.col)) {
       const from = { row: was.row, col: was.col };
-      moves.push({ kind: 'move', owner: unit.owner, from, at: to, text: `${name} moved ${square(from.row, from.col)} → ${square(to.row, to.col)}` });
+      moves.push({ kind: 'move', owner: unit.owner, type: unit.type, unitId: unit.id, from, at: to, text: `${name} moved ${square(from.row, from.col)} → ${square(to.row, to.col)}` });
     }
     if (was.owner === unit.owner && typeof was.hp === 'number' && typeof unit.hp === 'number' && unit.hp < was.hp) {
       const damage = was.hp - unit.hp;
-      outcomes.push({ kind: 'hit', owner: unit.owner, at: to, amount: damage, text: `${name} took ${damage} damage at ${square(to.row, to.col)}` });
+      outcomes.push({ kind: 'hit', owner: unit.owner, type: unit.type, name, at: to, amount: damage, text: `${name} took ${damage} damage at ${square(to.row, to.col)}` });
     }
   });
   snapshot.units.forEach((was) => {
@@ -176,7 +288,7 @@ function buildTurnReplaySteps(snapshot, state, seat) {
     const name = getTurnReplayUnitName(was.owner, was.type, seat);
     const isAircraft = Boolean(was.air);
     const verb = isAircraft ? 'was shot down' : (TURN_REPLAY_STRUCTURES.has(was.type) ? 'was destroyed' : 'was sunk');
-    outcomes.push({ kind: 'sunk', owner: was.owner, air: isAircraft, at: { row: was.row, col: was.col }, text: `${name} ${verb}` });
+    outcomes.push({ kind: 'sunk', owner: was.owner, type: was.type, name, verb, air: isAircraft, at: { row: was.row, col: was.col }, text: `${name} ${verb}` });
   });
   arrivals.forEach((group) => {
     const where = square(group.at.row, group.at.col);
@@ -187,7 +299,7 @@ function buildTurnReplaySteps(snapshot, state, seat) {
       : `New for ${typeof group.owner === 'number' ? getLogFleetName(group.owner) : 'the enemy'} at ${where}: ${entries.map(([type, n]) => `${n > 1 ? `${n}× ` : ''}${UNIT_LABELS[type] || type}`).join(', ')}`;
     delete group.types;
   });
-  const steps = [...moves, ...arrivals.values(), ...outcomes];
+  const steps = orderTurnReplaySteps([...moves, ...arrivals.values(), ...outcomes], snapshot, state, seat);
   if (steps.length <= TURN_REPLAY_MAX_STEPS) return steps;
   const rest = steps.slice(TURN_REPLAY_MAX_STEPS - 1);
   return [
@@ -336,7 +448,29 @@ function drawTurnReplayStep(step, animate) {
       }
     }
     drawn.push(addTurnReplayMark(layer, 'nw-rp-to', at, color));
-  } else if (step.kind === 'hit') {
+  }
+  // A hit or loss with a known shooter: a tracer from the ship that fired.
+  const shooterAt = (step.kind === 'hit' || step.kind === 'sunk') && step.shooter ? getBoardTileCenter(step.shooter.at.row, step.shooter.at.col) : null;
+  if (shooterAt) {
+    const shot = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    shot.setAttribute('x1', shooterAt.left.toFixed(1));
+    shot.setAttribute('y1', shooterAt.top.toFixed(1));
+    shot.setAttribute('x2', at.left.toFixed(1));
+    shot.setAttribute('y2', at.top.toFixed(1));
+    shot.setAttribute('class', 'nw-rp-shot');
+    svg.append(shot);
+    drawn.push(shot);
+    drawn.push(addTurnReplayMark(layer, 'nw-rp-gun', shooterAt, getTurnReplayColor(step.shooter.owner)));
+    if (animate && !prefersReducedMotion()) {
+      const tracer = addTurnReplayMark(layer, 'nw-rp-tracer', shooterAt, '#ffd27a');
+      tracer.animate(
+        [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${(at.left - shooterAt.left).toFixed(1)}px, ${(at.top - shooterAt.top).toFixed(1)}px)`, opacity: 0.9 }],
+        { duration: 360, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)', fill: 'forwards' },
+      );
+      window.setTimeout(() => tracer.remove(), 420);
+    }
+  }
+  if (step.kind === 'hit') {
     drawn.push(addTurnReplayMark(layer, 'nw-rp-hit', at, '#ff6b57', `−${step.amount}`));
   } else if (step.kind === 'sunk') {
     drawn.push(addTurnReplayMark(layer, 'nw-rp-sunk', at, '#ff6b57', step.air ? 'Down' : 'Sunk'));
@@ -351,6 +485,8 @@ function drawTurnReplayStep(step, animate) {
 
 /* ---------- Playing ---------- */
 const TURN_REPLAY_STEP_MS = 1150;
+// A shot gets a little longer: the tracer, then the hit.
+const TURN_REPLAY_SHOT_MS = 1400;
 
 function showTurnReplayStep(index) {
   const run = turnReplayRun;
@@ -378,7 +514,8 @@ function showTurnReplayStep(index) {
   turnReplayProgress.style.width = `${Math.round(((index + 1) / total) * 100)}%`;
   const focus = step.kind === 'group' ? step.items[0]?.at : step.at;
   if (focus) scrollTileIntoView(focus.row, focus.col);
-  run.timer = window.setTimeout(() => showTurnReplayStep(index + 1), step.kind === 'group' ? TURN_REPLAY_STEP_MS * 1.6 : TURN_REPLAY_STEP_MS);
+  const stepMs = step.kind === 'group' ? TURN_REPLAY_STEP_MS * 1.6 : (step.shooter ? TURN_REPLAY_SHOT_MS : TURN_REPLAY_STEP_MS);
+  run.timer = window.setTimeout(() => showTurnReplayStep(index + 1), stepMs);
 }
 
 function startTurnReplay(options = {}) {

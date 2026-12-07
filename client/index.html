@@ -12139,6 +12139,22 @@
         background: repeating-linear-gradient(45deg, rgba(255, 50, 35, 0.44) 0 5px, rgba(255, 50, 35, 0.22) 5px 8px);
         box-shadow: inset 0 0 0 2px rgba(255, 70, 50, 0.8);
       }
+      /* How many enemies reach a square one of your ships is on, in its top-left corner (units
+         sit in the middle, their HP tags at the bottom). */
+      .board-grid .tile > .threat-tint > .threat-count {
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        min-width: 13px;
+        padding: 0 3px;
+        box-sizing: border-box;
+        border-radius: 4px;
+        font: 800 10px/13px var(--font-ui);
+        text-align: center;
+        color: #fff;
+        background: rgba(120, 18, 10, 0.92);
+        box-shadow: 0 0 0 1px rgba(255, 140, 120, 0.7);
+      }
 
       /* Desktop / tablet: the unit reference under the board gets inner padding (its intro line sat
          on the panel edge) and stops short of the fixed action-key column on the right, which used
@@ -12788,10 +12804,46 @@
         background: rgba(8, 14, 12, 0.92);
         border: 1px solid var(--rp-color, #ffd27a);
       }
+      /* A shot: a red tracer line from the ship that fired, a small ring on the shooter */
+      .nw-rp-shot {
+        stroke: #ff6b57;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-dasharray: 2 5;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+      }
+      .nw-rp-shot.past { opacity: 0.3; }
+      .nw-rp-gun {
+        width: calc(var(--rp-size) * 0.72);
+        height: calc(var(--rp-size) * 0.72);
+        margin: calc(var(--rp-size) * -0.36) 0 0 calc(var(--rp-size) * -0.36);
+        border-width: 2px;
+      }
+      .nw-rp-gun::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin: -3px 0 0 -3px;
+        border-radius: 50%;
+        background: #ffd27a;
+        box-shadow: 0 0 6px 2px rgba(255, 180, 80, 0.8);
+      }
+      .nw-rp-mark.nw-rp-gun.past { opacity: 0.3; }
+      .nw-rp-tracer {
+        width: 10px;
+        height: 10px;
+        margin: -5px 0 0 -5px;
+        border: 0;
+        background: #fff2c8;
+        box-shadow: 0 0 8px 3px rgba(255, 170, 70, 0.9);
+      }
       .nw-rp-mark.past { opacity: 0.5; }
       .nw-rp-mark.nw-rp-from.past { opacity: 0.35; }
       .nw-rp-mark.past .nw-rp-tag { display: none; }
-      .nw-rp-mark.current:not(.nw-rp-from):not(.nw-rp-dot) { animation: nw-rp-pulse 1s ease-out 1; }
+      .nw-rp-mark.current:not(.nw-rp-from):not(.nw-rp-dot):not(.nw-rp-tracer) { animation: nw-rp-pulse 1s ease-out 1; }
       @keyframes nw-rp-pulse {
         0% { transform: scale(1.5); opacity: 0; }
         60% { transform: scale(0.95); opacity: 1; }
@@ -12820,7 +12872,7 @@
 
       @media (prefers-reduced-motion: reduce) {
         .nw-replay-bar.nw-replay-in,
-        .nw-rp-mark.current:not(.nw-rp-from):not(.nw-rp-dot) { animation: none; }
+        .nw-rp-mark.current:not(.nw-rp-from):not(.nw-rp-dot):not(.nw-rp-tracer) { animation: none; }
         .nw-replay-progress i { transition: none; }
       }
     </style>
@@ -45945,6 +45997,7 @@
        * getEnemyThreatZones), so a player on a phone can see danger without
        * tapping every enemy ship. The on/off choice is remembered per device.
        * Not shown on the world map (aircraft ranges there cover half the map).
+       * With one of your ships selected it narrows to the enemies that could hurt that ship.
        * ================================================================ */
       const THREAT_OVERLAY_STORAGE_KEY = 'nw-threat-overlay';
       let threatOverlayOn = false;
@@ -45971,29 +46024,60 @@
           getVisibilityPerspectivePlayers(state).length);
       }
 
-      function syncThreatOverlayButton() {
+      function syncThreatOverlayButton(movers = null) {
         const available = isThreatOverlayAvailable();
         threatOverlayButton.classList.toggle('hidden', !available);
         threatOverlayButton.classList.toggle('on', threatOverlayOn);
         threatOverlayButton.setAttribute('aria-pressed', threatOverlayOn ? 'true' : 'false');
-        const label = threatOverlayOn ? 'Hide enemy reach' : 'Show where enemies can hit next turn';
+        const subject = available && currentGameState ? getThreatOverlaySubject(movers || getThreatOverlayMovers(currentGameState)) : '';
+        const label = threatOverlayOn
+          ? (subject ? `Hide enemy reach (showing where ${subject} could be hit)` : 'Hide enemy reach')
+          : (subject ? `Show where ${subject} could be hit next turn` : 'Show where enemies can hit next turn');
         threatOverlayButton.setAttribute('aria-label', label);
         threatOverlayButton.title = label;
       }
 
-      /** Number of visible enemy units that could hit each square next turn (key -> count). */
-      function getThreatOverlayCounts(state) {
+      /** Your selected ship (or convoy), when there is one: the overlay then shows its danger only. */
+      function getThreatOverlayMovers(state) {
+        if (typeof getDangerMovers !== 'function') return [];
+        const movers = getDangerMovers(state).filter((unit) => unit && !isEnemyOfViewer(state, unit) && unit.hp > 0);
+        return movers.length ? movers : [];
+      }
+
+      /**
+       * Number of visible enemy units that could hit each square next turn (key -> count).
+       * With one of your ships selected, only the enemies that could hurt that ship there
+       * count (a sub isn't threatened by an anti-air gun; a stealthy ship only where it can
+       * be found), the same rule as the danger badges on its move squares.
+       */
+      function getThreatOverlayCounts(state, movers = getThreatOverlayMovers(state)) {
         const counts = new Map();
-        const { zones } = getEnemyThreatZones(state, null);
-        zones.forEach(({ threat }) => {
-          threat.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
+        if (!movers.length) {
+          const { zones } = getEnemyThreatZones(state, null);
+          zones.forEach(({ threat }) => {
+            threat.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
+          });
+          return counts;
+        }
+        const candidates = new Set();
+        movers.forEach((mover) => getEnemyThreatZones(state, mover).zones.forEach(({ threat }) => threat.forEach((key) => candidates.add(key))));
+        candidates.forEach((key) => {
+          const [row, col] = key.split(',').map(Number);
+          const count = getMostExposedThreats(state, movers, row, col).length;
+          if (count) counts.set(key, count);
         });
         return counts;
       }
 
+      function getThreatOverlaySubject(movers) {
+        if (!movers.length) return '';
+        if (movers.length > 1) return 'this convoy';
+        return `your ${UNIT_LABELS[movers[0].type] || 'ship'}`;
+      }
+
       function clearThreatOverlay() {
         boardGrid?.querySelectorAll('.threat-tint').forEach((element) => element.remove());
-        boardGrid?.classList.remove('threat-overlay-on');
+        boardGrid?.classList.remove('threat-overlay-on', 'threat-for-unit');
       }
 
       /** Called after each board render (12d-engagement.js applyEngagementLayers). */
@@ -46001,15 +46085,30 @@
         clearThreatOverlay();
         syncThreatOverlayButton();
         if (!threatOverlayOn || !boardGrid || !isThreatOverlayAvailable(state)) return;
-        const counts = getThreatOverlayCounts(state);
+        const movers = getThreatOverlayMovers(state);
+        const counts = getThreatOverlayCounts(state, movers);
+        boardGrid.classList.toggle('threat-for-unit', movers.length > 0);
+        syncThreatOverlayButton(movers);
         if (!counts.size) return;
         boardGrid.classList.add('threat-overlay-on');
+        const ownSquares = new Set(state.units
+          .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId && !isEnemyOfViewer(state, unit) &&
+            getVisibilityPerspectivePlayers(state).includes(unit.owner) && !getUnitRule(unit)?.isStructure)
+          .map((unit) => `${unit.row},${unit.col}`));
         boardGrid.querySelectorAll('.tile[data-tile-row]').forEach((tile) => {
           const count = counts.get(getTileKey(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)));
           if (!count) return;
           const tint = document.createElement('span');
           tint.className = `threat-tint threat-${Math.min(3, count)}`;
           tint.setAttribute('aria-hidden', 'true');
+          // Squares your own ships sit on say how many enemies reach them (a number on
+          // every red square was a wall of digits). Move squares carry it on their badge.
+          if (ownSquares.has(tile.dataset.tileRow + ',' + tile.dataset.tileCol) && !tile.querySelector('.danger-badge')) {
+            const number = document.createElement('span');
+            number.className = 'threat-count';
+            number.textContent = String(count);
+            tint.append(number);
+          }
           tile.append(tint);
         });
       }
@@ -46029,12 +46128,15 @@
           // Remembering the choice is a convenience only.
         }
         applyThreatOverlay(state);
+        const subject = getThreatOverlaySubject(getThreatOverlayMovers(state));
         if (!threatOverlayOn) {
           showToast('Enemy reach hidden.');
         } else if (!countVisibleThreats(state)) {
           showToast('Enemy reach on · no enemy in sight can fire next turn.');
+        } else if (subject) {
+          showToast(`Enemy reach on · for ${subject}: red squares are where it could be hit next turn. Deselect to see every enemy gun.`);
         } else {
-          showToast('Enemy reach on · red squares can be hit next turn; darker = more enemy guns.');
+          showToast('Enemy reach on · red squares can be hit next turn; darker = more enemy guns. Select a ship to see its own danger.');
         }
       });
 
@@ -46783,6 +46885,8 @@
         return {
           turn: state.turn || 1,
           at: Date.now(),
+          // Where the log stood: the lines after it say in what order things happened.
+          logLength: Array.isArray(state.log) ? state.log.length : null,
           units: state.units.map((unit) => ({
             id: unit.id,
             owner: unit.owner,
@@ -46843,6 +46947,116 @@
         return owner === 'pirate' ? '#e0574a' : '#c9d2dc';
       }
 
+      /* ---------- Order and shooters, from the log ----------
+       * The board diff says what changed; the engine's log lines since your turn ended
+       * say in what order, and who fired. Lines are the engine's raw text (the match log
+       * rewords them only for display), the same on the client and the server. */
+      function parseTurnReplayLog(lines) {
+        const owner = (token) => (/^\d+$/.test(token) ? Number(token) : token);
+        const square = (row, col) => ({ row: Number(row), col: Number(col) });
+        const events = [];
+        lines.forEach((line, index) => {
+          if (typeof line !== 'string') return;
+          let match = /^Player (\S+) (?:(\S+) moved|moved \d+ units) from \((\d+), (\d+)\) to \((\d+), (\d+)\)/.exec(line);
+          if (match) {
+            events.push({ kind: 'move', index, owner: owner(match[1]), type: match[2] || null, from: square(match[3], match[4]), to: square(match[5], match[6]) });
+            return;
+          }
+          match = /^Player (\S+) (\S+) (?:attacked|torpedoed|hit) Player (\S+) (\S+)(?: with a Tomahawk)? for (\d+) damage/.exec(line);
+          if (match) {
+            events.push({ kind: 'attack', index, owner: owner(match[1]), type: match[2], targetOwner: owner(match[3]), targetType: match[4], damage: Number(match[5]) });
+            return;
+          }
+          match = /^Player (\S+) (\S+) was destroyed/.exec(line);
+          if (match) {
+            events.push({ kind: 'destroyed', index, owner: owner(match[1]), type: match[2] });
+            return;
+          }
+          match = /^Player (\S+) entered build phase/.exec(line);
+          if (match) events.push({ kind: 'build', index, owner: owner(match[1]) });
+        });
+        return events;
+      }
+
+      /** Steps in the order they happened, hits and losses with the ship that fired. */
+      function orderTurnReplaySteps(steps, snapshot, state, seat) {
+        const log = Array.isArray(state.log) ? state.log : null;
+        const start = snapshot?.logLength;
+        // Older snapshots (no log position) or a log that was cut: keep the grouped order.
+        if (!log || typeof start !== 'number' || start < 0 || start > log.length) return steps;
+        const events = parseTurnReplayLog(log.slice(start));
+        if (!events.length) return steps;
+        const viewers = getTeamMembersForOwner(state, seat);
+        const isFriendly = (owner) => typeof owner === 'number' && areOwnersAllied(state, owner, seat);
+        const sameSquare = (a, b) => a && b && a.row === b.row && a.col === b.col;
+        const typeMatches = (event, type) => !event.type || event.type === type;
+        const usedDestroyed = new Set();
+
+        steps.forEach((step) => {
+          step.order = null;
+          if (step.kind === 'move') {
+            const own = events.filter((event) => event.kind === 'move' && event.owner === step.owner && typeMatches(event, step.type));
+            const arrived = own.filter((event) => sameSquare(event.to, step.at)).pop();
+            const left = own.find((event) => sameSquare(event.from, step.from));
+            step.order = (arrived || left)?.index ?? null;
+          } else if (step.kind === 'hit') {
+            const attack = events.find((event) => event.kind === 'attack' && event.damage > 0 &&
+              event.targetOwner === step.owner && event.targetType === step.type);
+            if (attack) {
+              step.order = attack.index;
+              step.attack = attack;
+            }
+          } else if (step.kind === 'sunk') {
+            const destroyed = events.find((event) => event.kind === 'destroyed' && !usedDestroyed.has(event.index) &&
+              event.owner === step.owner && event.type === step.type);
+            if (destroyed) {
+              usedDestroyed.add(destroyed.index);
+              step.order = destroyed.index;
+              step.attack = events.filter((event) => event.kind === 'attack' && event.index < destroyed.index &&
+                event.targetOwner === step.owner && event.targetType === step.type).pop() || null;
+            }
+          } else if (step.kind === 'new') {
+            const build = events.filter((event) => event.kind === 'build' && event.owner === step.owner).pop();
+            if (build) step.order = build.index + 0.5;
+          }
+        });
+
+        // Where a shooter stood when it fired: before or after its own move this turn.
+        const moveById = new Map(steps.filter((step) => step.kind === 'move' && step.unitId).map((step) => [step.unitId, step]));
+        steps.forEach((step) => {
+          const attack = step.attack;
+          delete step.attack;
+          if (!attack) return;
+          const candidates = state.units.filter((unit) => unit.owner === attack.owner && unit.type === attack.type &&
+            unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId &&
+            (isFriendly(unit.owner) || isUnitVisibleToPlayers(state, unit, viewers)));
+          let best = null;
+          candidates.forEach((unit) => {
+            const move = moveById.get(unit.id);
+            const at = move && typeof move.order === 'number' && move.order > attack.index ? move.from : { row: unit.row, col: unit.col };
+            const distance = Math.abs(at.row - step.at.row) + Math.abs(at.col - step.at.col);
+            if (!best || distance < best.distance) best = { at, distance };
+          });
+          if (!best) return;
+          const shooterName = getTurnReplayUnitName(attack.owner, attack.type, seat);
+          if (best.distance > 0) step.shooter = { owner: attack.owner, at: best.at };
+          const target = step.name.replace(/^Your /, 'your ');
+          const where = getLogSquare(step.at.row, step.at.col);
+          if (step.kind === 'hit') {
+            step.text = `${shooterName} hit ${target} at ${where}: ${step.amount} damage`;
+          } else {
+            step.text = `${step.name} ${step.verb} by ${shooterName.replace(/^Your /, 'your ')}`;
+          }
+        });
+
+        // Steps the log can't place keep their group's spot: moves first, the rest last.
+        const rank = (step) => (typeof step.order === 'number' ? step.order : (step.kind === 'move' ? -1 : Number.MAX_SAFE_INTEGER));
+        return steps
+          .map((step, position) => ({ step, position }))
+          .sort((a, b) => rank(a.step) - rank(b.step) || a.position - b.position)
+          .map(({ step }) => step);
+      }
+
       /** What changed between your last turn's end and now, as replay steps. */
       function buildTurnReplaySteps(snapshot, state, seat) {
         if (!snapshot || !state) return [];
@@ -46879,11 +47093,11 @@
           }
           if (unit.owner !== seat && (was.row !== unit.row || was.col !== unit.col)) {
             const from = { row: was.row, col: was.col };
-            moves.push({ kind: 'move', owner: unit.owner, from, at: to, text: `${name} moved ${square(from.row, from.col)} → ${square(to.row, to.col)}` });
+            moves.push({ kind: 'move', owner: unit.owner, type: unit.type, unitId: unit.id, from, at: to, text: `${name} moved ${square(from.row, from.col)} → ${square(to.row, to.col)}` });
           }
           if (was.owner === unit.owner && typeof was.hp === 'number' && typeof unit.hp === 'number' && unit.hp < was.hp) {
             const damage = was.hp - unit.hp;
-            outcomes.push({ kind: 'hit', owner: unit.owner, at: to, amount: damage, text: `${name} took ${damage} damage at ${square(to.row, to.col)}` });
+            outcomes.push({ kind: 'hit', owner: unit.owner, type: unit.type, name, at: to, amount: damage, text: `${name} took ${damage} damage at ${square(to.row, to.col)}` });
           }
         });
         snapshot.units.forEach((was) => {
@@ -46892,7 +47106,7 @@
           const name = getTurnReplayUnitName(was.owner, was.type, seat);
           const isAircraft = Boolean(was.air);
           const verb = isAircraft ? 'was shot down' : (TURN_REPLAY_STRUCTURES.has(was.type) ? 'was destroyed' : 'was sunk');
-          outcomes.push({ kind: 'sunk', owner: was.owner, air: isAircraft, at: { row: was.row, col: was.col }, text: `${name} ${verb}` });
+          outcomes.push({ kind: 'sunk', owner: was.owner, type: was.type, name, verb, air: isAircraft, at: { row: was.row, col: was.col }, text: `${name} ${verb}` });
         });
         arrivals.forEach((group) => {
           const where = square(group.at.row, group.at.col);
@@ -46903,7 +47117,7 @@
             : `New for ${typeof group.owner === 'number' ? getLogFleetName(group.owner) : 'the enemy'} at ${where}: ${entries.map(([type, n]) => `${n > 1 ? `${n}× ` : ''}${UNIT_LABELS[type] || type}`).join(', ')}`;
           delete group.types;
         });
-        const steps = [...moves, ...arrivals.values(), ...outcomes];
+        const steps = orderTurnReplaySteps([...moves, ...arrivals.values(), ...outcomes], snapshot, state, seat);
         if (steps.length <= TURN_REPLAY_MAX_STEPS) return steps;
         const rest = steps.slice(TURN_REPLAY_MAX_STEPS - 1);
         return [
@@ -47052,7 +47266,29 @@
             }
           }
           drawn.push(addTurnReplayMark(layer, 'nw-rp-to', at, color));
-        } else if (step.kind === 'hit') {
+        }
+        // A hit or loss with a known shooter: a tracer from the ship that fired.
+        const shooterAt = (step.kind === 'hit' || step.kind === 'sunk') && step.shooter ? getBoardTileCenter(step.shooter.at.row, step.shooter.at.col) : null;
+        if (shooterAt) {
+          const shot = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          shot.setAttribute('x1', shooterAt.left.toFixed(1));
+          shot.setAttribute('y1', shooterAt.top.toFixed(1));
+          shot.setAttribute('x2', at.left.toFixed(1));
+          shot.setAttribute('y2', at.top.toFixed(1));
+          shot.setAttribute('class', 'nw-rp-shot');
+          svg.append(shot);
+          drawn.push(shot);
+          drawn.push(addTurnReplayMark(layer, 'nw-rp-gun', shooterAt, getTurnReplayColor(step.shooter.owner)));
+          if (animate && !prefersReducedMotion()) {
+            const tracer = addTurnReplayMark(layer, 'nw-rp-tracer', shooterAt, '#ffd27a');
+            tracer.animate(
+              [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${(at.left - shooterAt.left).toFixed(1)}px, ${(at.top - shooterAt.top).toFixed(1)}px)`, opacity: 0.9 }],
+              { duration: 360, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)', fill: 'forwards' },
+            );
+            window.setTimeout(() => tracer.remove(), 420);
+          }
+        }
+        if (step.kind === 'hit') {
           drawn.push(addTurnReplayMark(layer, 'nw-rp-hit', at, '#ff6b57', `−${step.amount}`));
         } else if (step.kind === 'sunk') {
           drawn.push(addTurnReplayMark(layer, 'nw-rp-sunk', at, '#ff6b57', step.air ? 'Down' : 'Sunk'));
@@ -47067,6 +47303,8 @@
 
       /* ---------- Playing ---------- */
       const TURN_REPLAY_STEP_MS = 1150;
+      // A shot gets a little longer: the tracer, then the hit.
+      const TURN_REPLAY_SHOT_MS = 1400;
 
       function showTurnReplayStep(index) {
         const run = turnReplayRun;
@@ -47094,7 +47332,8 @@
         turnReplayProgress.style.width = `${Math.round(((index + 1) / total) * 100)}%`;
         const focus = step.kind === 'group' ? step.items[0]?.at : step.at;
         if (focus) scrollTileIntoView(focus.row, focus.col);
-        run.timer = window.setTimeout(() => showTurnReplayStep(index + 1), step.kind === 'group' ? TURN_REPLAY_STEP_MS * 1.6 : TURN_REPLAY_STEP_MS);
+        const stepMs = step.kind === 'group' ? TURN_REPLAY_STEP_MS * 1.6 : (step.shooter ? TURN_REPLAY_SHOT_MS : TURN_REPLAY_STEP_MS);
+        run.timer = window.setTimeout(() => showTurnReplayStep(index + 1), stepMs);
       }
 
       function startTurnReplay(options = {}) {

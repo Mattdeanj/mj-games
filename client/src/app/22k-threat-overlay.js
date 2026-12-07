@@ -6,6 +6,7 @@
  * getEnemyThreatZones), so a player on a phone can see danger without
  * tapping every enemy ship. The on/off choice is remembered per device.
  * Not shown on the world map (aircraft ranges there cover half the map).
+ * With one of your ships selected it narrows to the enemies that could hurt that ship.
  * ================================================================ */
 const THREAT_OVERLAY_STORAGE_KEY = 'nw-threat-overlay';
 let threatOverlayOn = false;
@@ -32,29 +33,60 @@ function isThreatOverlayAvailable(state = currentGameState) {
     getVisibilityPerspectivePlayers(state).length);
 }
 
-function syncThreatOverlayButton() {
+function syncThreatOverlayButton(movers = null) {
   const available = isThreatOverlayAvailable();
   threatOverlayButton.classList.toggle('hidden', !available);
   threatOverlayButton.classList.toggle('on', threatOverlayOn);
   threatOverlayButton.setAttribute('aria-pressed', threatOverlayOn ? 'true' : 'false');
-  const label = threatOverlayOn ? 'Hide enemy reach' : 'Show where enemies can hit next turn';
+  const subject = available && currentGameState ? getThreatOverlaySubject(movers || getThreatOverlayMovers(currentGameState)) : '';
+  const label = threatOverlayOn
+    ? (subject ? `Hide enemy reach (showing where ${subject} could be hit)` : 'Hide enemy reach')
+    : (subject ? `Show where ${subject} could be hit next turn` : 'Show where enemies can hit next turn');
   threatOverlayButton.setAttribute('aria-label', label);
   threatOverlayButton.title = label;
 }
 
-/** Number of visible enemy units that could hit each square next turn (key -> count). */
-function getThreatOverlayCounts(state) {
+/** Your selected ship (or convoy), when there is one: the overlay then shows its danger only. */
+function getThreatOverlayMovers(state) {
+  if (typeof getDangerMovers !== 'function') return [];
+  const movers = getDangerMovers(state).filter((unit) => unit && !isEnemyOfViewer(state, unit) && unit.hp > 0);
+  return movers.length ? movers : [];
+}
+
+/**
+ * Number of visible enemy units that could hit each square next turn (key -> count).
+ * With one of your ships selected, only the enemies that could hurt that ship there
+ * count (a sub isn't threatened by an anti-air gun; a stealthy ship only where it can
+ * be found), the same rule as the danger badges on its move squares.
+ */
+function getThreatOverlayCounts(state, movers = getThreatOverlayMovers(state)) {
   const counts = new Map();
-  const { zones } = getEnemyThreatZones(state, null);
-  zones.forEach(({ threat }) => {
-    threat.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
+  if (!movers.length) {
+    const { zones } = getEnemyThreatZones(state, null);
+    zones.forEach(({ threat }) => {
+      threat.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
+    });
+    return counts;
+  }
+  const candidates = new Set();
+  movers.forEach((mover) => getEnemyThreatZones(state, mover).zones.forEach(({ threat }) => threat.forEach((key) => candidates.add(key))));
+  candidates.forEach((key) => {
+    const [row, col] = key.split(',').map(Number);
+    const count = getMostExposedThreats(state, movers, row, col).length;
+    if (count) counts.set(key, count);
   });
   return counts;
 }
 
+function getThreatOverlaySubject(movers) {
+  if (!movers.length) return '';
+  if (movers.length > 1) return 'this convoy';
+  return `your ${UNIT_LABELS[movers[0].type] || 'ship'}`;
+}
+
 function clearThreatOverlay() {
   boardGrid?.querySelectorAll('.threat-tint').forEach((element) => element.remove());
-  boardGrid?.classList.remove('threat-overlay-on');
+  boardGrid?.classList.remove('threat-overlay-on', 'threat-for-unit');
 }
 
 /** Called after each board render (12d-engagement.js applyEngagementLayers). */
@@ -62,15 +94,30 @@ function applyThreatOverlay(state) {
   clearThreatOverlay();
   syncThreatOverlayButton();
   if (!threatOverlayOn || !boardGrid || !isThreatOverlayAvailable(state)) return;
-  const counts = getThreatOverlayCounts(state);
+  const movers = getThreatOverlayMovers(state);
+  const counts = getThreatOverlayCounts(state, movers);
+  boardGrid.classList.toggle('threat-for-unit', movers.length > 0);
+  syncThreatOverlayButton(movers);
   if (!counts.size) return;
   boardGrid.classList.add('threat-overlay-on');
+  const ownSquares = new Set(state.units
+    .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId && !isEnemyOfViewer(state, unit) &&
+      getVisibilityPerspectivePlayers(state).includes(unit.owner) && !getUnitRule(unit)?.isStructure)
+    .map((unit) => `${unit.row},${unit.col}`));
   boardGrid.querySelectorAll('.tile[data-tile-row]').forEach((tile) => {
     const count = counts.get(getTileKey(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)));
     if (!count) return;
     const tint = document.createElement('span');
     tint.className = `threat-tint threat-${Math.min(3, count)}`;
     tint.setAttribute('aria-hidden', 'true');
+    // Squares your own ships sit on say how many enemies reach them (a number on
+    // every red square was a wall of digits). Move squares carry it on their badge.
+    if (ownSquares.has(tile.dataset.tileRow + ',' + tile.dataset.tileCol) && !tile.querySelector('.danger-badge')) {
+      const number = document.createElement('span');
+      number.className = 'threat-count';
+      number.textContent = String(count);
+      tint.append(number);
+    }
     tile.append(tint);
   });
 }
@@ -90,12 +137,15 @@ threatOverlayButton.addEventListener('click', (event) => {
     // Remembering the choice is a convenience only.
   }
   applyThreatOverlay(state);
+  const subject = getThreatOverlaySubject(getThreatOverlayMovers(state));
   if (!threatOverlayOn) {
     showToast('Enemy reach hidden.');
   } else if (!countVisibleThreats(state)) {
     showToast('Enemy reach on · no enemy in sight can fire next turn.');
+  } else if (subject) {
+    showToast(`Enemy reach on · for ${subject}: red squares are where it could be hit next turn. Deselect to see every enemy gun.`);
   } else {
-    showToast('Enemy reach on · red squares can be hit next turn; darker = more enemy guns.');
+    showToast('Enemy reach on · red squares can be hit next turn; darker = more enemy guns. Select a ship to see its own danger.');
   }
 });
 
