@@ -1290,3 +1290,17 @@ body.reduce-motion .hp-frame img { transition: none; }
 
 /* drive sheet: which locker is on, and a key to switch it off */
 .sheet .locker-fix .key { width: 100%; margin: 0 0 10px; }
+
+/* chunk 96: while the drawer is open on a phone (a run's tray, the Here card, the gear hand) news
+   like "found gear" or "took damage" lands over the dock, not over the map strip, Fit and the
+   tray's title. It covers the dock for its 2.6 s; a tap puts it away early. */
+body.phone:has(#side.open) .toast { top: auto; bottom: calc(5px + env(safe-area-inset-bottom)); left: 6px; right: 6px; width: auto; max-width: none; min-height: 50px; display: flex; align-items: center; justify-content: center; padding: 6px 14px; font-size: .84rem; line-height: 1.2; text-align: center; transform: translateY(12px); pointer-events: auto; cursor: pointer; }
+body.phone:has(#side.open) .toast.show { transform: none; }
+body.phone:has(#side.open) .toast:not(.show) { pointer-events: none; }
+
+/* chunk 97: each seat's driver switch reads on one line (name) over one line (caption) at 393 px:
+   the columns follow the names' lengths instead of three equal thirds */
+.seat-kind { grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr) minmax(0, 1fr); }
+.seat-kind .chip b { font-size: min(.74rem, 3.1vw); }
+@media (min-width: 375px) { .seat-kind .chip b, .seat-kind .chip small { white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) { body.phone:has(#side.open) .toast { transform: none; } }

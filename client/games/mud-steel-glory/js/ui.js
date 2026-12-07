@@ -30,6 +30,8 @@
   function rig(id) { return D.rigs.filter(function (r) { return r.id === id; })[0] || D.rigs[0]; }
   function toast(msg) {
     var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    // over the dock (chunk 96) it can be tapped away; elsewhere it lets taps through
+    if (!t.onclick) t.onclick = function () { clearTimeout(toast.t); t.classList.remove("show"); };
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove("show"); }, 2600);
   }
 
@@ -1107,7 +1109,7 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, xy = tokXY(s, off, ts, i, list.length), x = xy[0], y = xy[1];
+        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, xy = tokXY(s, off, ts, i, list.length, k), x = xy[0], y = xy[1];
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
@@ -1157,14 +1159,16 @@
   // Where a token sits: drivers sharing a state overlap in a staggered row (every second one a
   // step higher, so each still shows its rig and colour), keeping the group over its own state
   // instead of spreading across the neighbours' names (chunk 88).
-  function tokXY(s, off, ts, i, n) {
-    var nd = stackNudge(s, n || 1, ts);
+  function tokXY(s, off, ts, i, n, k) {
+    var nd = (k && stackLayout(ts)[k]) || [0, 0];
     return [s.x + off * 36 * ts + 4 + nd[0], s.y - 14 - 22 * ts - (i % 2) * 12 * ts + nd[1]];
   }
   // Chunk 91: a stack must not hide a state's pin or obstacle tile (its own or a neighbour's: at NH
   // the pair sat on VT's "?"). Boxes in map units: every mark, and the stack's plates and pins. The
   // stack slides by the smallest step (up first, then sideways, then down) that clears them all.
-  // Memoised per state, size and token scale.
+  // Chunk 95: stacks on neighbouring small states (NH/VT, CT/RI/MA) must not cover each other
+  // either, so all stacks are laid out together: biggest first, each one clearing the marks and
+  // the stacks already placed. Memoised per occupancy, size and token scale.
   var nudgeMemo = {};
   function markBoxes() {
     var sc = Math.max(0.75, ui.tokScale || 1), list = [];
@@ -1175,45 +1179,71 @@
     });
     return list;
   }
-  function stackNudge(s, n, ts) {
-    var key = s.x + "," + s.y + "," + n + "," + ts.toFixed(2) + "," + Math.max(0.75, ui.tokScale || 1).toFixed(2);
-    if (nudgeMemo[key]) return nudgeMemo[key];
-    var marks = markBoxes(), boxes = [];
+  function stackBoxes(s, n, ts) {
+    var boxes = [];
     for (var i = 0; i < n; i++) {
       var off = i - (n - 1) / 2, x = s.x + off * 36 * ts + 4, y = s.y - 14 - 22 * ts - (i % 2) * 12 * ts;
       boxes.push([x - 27 * ts, y - 17 * ts, x + 27 * ts, y + 21 * ts]);
     }
-    function cover(dx, dy, hit) {
-      var a = 0;
-      boxes.forEach(function (b) {
-        marks.forEach(function (m) {
-          var w = Math.min(b[2] + dx, m[2]) - Math.max(b[0] + dx, m[0]), h = Math.min(b[3] + dy, m[3]) - Math.max(b[1] + dy, m[1]);
-          if (w > 0 && h > 0) { a += w * h; if (hit && hit.indexOf(m[4]) < 0) hit.push(m[4]); }
-        });
+    return boxes;
+  }
+  function overlapArea(boxes, dx, dy, others, hit) {
+    var a = 0;
+    boxes.forEach(function (b) {
+      others.forEach(function (m) {
+        var w = Math.min(b[2] + dx, m[2]) - Math.max(b[0] + dx, m[0]), h = Math.min(b[3] + dy, m[3]) - Math.max(b[1] + dy, m[1]);
+        if (w > 0 && h > 0) { a += w * h; if (hit && m[4] && hit.indexOf(m[4]) < 0) hit.push(m[4]); }
       });
-      return a;
+    });
+    return a;
+  }
+  var nudgeSteps = (function () {
+    var c = [];
+    for (var dy = -36; dy <= 12; dy += 4) for (var dx = -40; dx <= 40; dx += 4) {
+      if (!dx && !dy) continue;
+      // prefer up, then sideways; going down risks covering the state's own pin
+      c.push([dx, dy, Math.hypot(dx, dy * (dy > 0 ? 2 : 0.8))]);
     }
-    // only a step that clears everything is worth moving for: a far-off "least covered" spot
-    // reads as a different state, so otherwise the stack stays put and the marks are lifted
-    var best = [0, 0], bestA = cover(0, 0);
-    if (bestA > 0) {
-      var cands = [];
-      for (var dy = -36; dy <= 12; dy += 4) for (var dx = -40; dx <= 40; dx += 4) {
-        if (!dx && !dy) continue;
-        // prefer up, then sideways; going down risks covering the state's own pin
-        cands.push([dx, dy, Math.hypot(dx, dy * (dy > 0 ? 2 : 0.8))]);
+    return c.sort(function (a, b) { return a[2] - b[2]; });
+  })();
+  function stackLayout(ts) {
+    var occ = {};
+    if (g) g.players.forEach(function (p) { if (p.at && M.states[p.at]) occ[p.at] = (occ[p.at] || 0) + 1; });
+    var keys = Object.keys(occ).sort(function (a, b) { return occ[b] - occ[a] || (a < b ? -1 : 1); });
+    var key = keys.map(function (k) { return k + occ[k]; }).join(",") + "|" + ts.toFixed(2) + "|" + Math.max(0.75, ui.tokScale || 1).toFixed(2);
+    if (nudgeMemo[key]) return nudgeMemo[key];
+    var marks = markBoxes(), placed = [], out = {}, gap = 3 * ts;
+    keys.forEach(function (k) {
+      var boxes = stackBoxes(M.states[k], occ[k], ts);
+      var markA = function (dx, dy) { return overlapArea(boxes, dx, dy, marks); };
+      var stackA = function (dx, dy) { return overlapArea(boxes, dx, dy, placed); };
+      var best = [0, 0], c, dx, dy;
+      if (markA(0, 0) || stackA(0, 0)) {
+        // only a step that clears everything is worth moving for: a far-off "least covered" spot
+        // reads as a different state...
+        for (c = 0; c < nudgeSteps.length; c++) {
+          dx = nudgeSteps[c][0] * ts; dy = nudgeSteps[c][1] * ts;
+          if (!markA(dx, dy) && !stackA(dx, dy)) { best = [dx, dy]; break; }
+        }
+        // ...except that one driver hidden behind another is worse than a lifted pin: clear the
+        // other stacks and let the marks below be drawn over the tokens
+        // (zoomed in the tokens shrink but the states don't, so this search keeps its full reach)
+        if (!best[0] && !best[1] && stackA(0, 0)) {
+          for (c = 0; c < nudgeSteps.length; c++) {
+            dx = nudgeSteps[c][0] * 1.4; dy = nudgeSteps[c][1] * 1.4;
+            if (!stackA(dx, dy)) { best = [dx, dy]; break; }
+          }
+        }
       }
-      cands.sort(function (a, b) { return a[2] - b[2]; });
-      for (var c = 0; c < cands.length; c++) {
-        if (!cover(cands[c][0] * ts, cands[c][1] * ts)) { bestA = 0; best = [cands[c][0] * ts, cands[c][1] * ts]; break; }
-      }
-    }
-    // whatever still sits under the stack (crowded corners like RI/CT with four drivers) is drawn
-    // over the tokens instead, so a pin or "?" is never hidden
-    best.hit = [];
-    if (bestA > 0) cover(best[0], best[1], best.hit);
-    nudgeMemo[key] = best;
-    return best;
+      // whatever still sits under the stack (crowded corners like RI/CT with four drivers) is drawn
+      // over the tokens instead, so a pin or "?" is never hidden
+      best.hit = [];
+      overlapArea(boxes, best[0], best[1], marks, best.hit);
+      boxes.forEach(function (b) { placed.push([b[0] + best[0] - gap, b[1] + best[1] - gap, b[2] + best[0] + gap, b[3] + best[1] + gap]); });
+      out[k] = best;
+    });
+    nudgeMemo[key] = out;
+    return out;
   }
   function liftMarks() {
     if (!map.lift || !map.toks) return;
@@ -1221,7 +1251,7 @@
     $$(".token", map.toks).forEach(function (t) {
       if (t.dataset.sx == null || seen[t.dataset.at]) return;
       seen[t.dataset.at] = 1;
-      var nd = stackNudge({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.n || 1, ui.tokScale || 1);
+      var nd = stackLayout(ui.tokScale || 1)[t.dataset.at] || {};
       (nd.hit || []).forEach(function (k) { hit[k] = 1; });
     });
     $$("[data-k]", map.marks).forEach(function (m) { if (hit[m.dataset.k]) map.lift.append(m); });
@@ -2138,7 +2168,7 @@
         $$(".token", svg).forEach(function (t) {
           if (t.dataset.sx == null) return;
           var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
-          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.off, ts, +t.dataset.i || 0, +t.dataset.n || 1);
+          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.off, ts, +t.dataset.i || 0, +t.dataset.n || 1, t.dataset.at);
           t.style.transform = "translate(" + xy[0] + "px," + xy[1] + "px)";
         });
         liftMarks();
