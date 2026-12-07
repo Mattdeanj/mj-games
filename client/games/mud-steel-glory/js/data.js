@@ -153,7 +153,7 @@
   };
   var gear = {};
   GEAR.forEach(function (g) {
-    gear[g[0]] = { id: g[0], name: g[1], text: g[2], when: g[3], terrain: TERRAIN_GEAR[g[0]] || null, group: GEAR_GROUP[g[0]], art: "assets/gear/" + g[0] + ".svg" };
+    gear[g[0]] = { id: g[0], name: g[1], text: g[2], when: g[3], terrain: TERRAIN_GEAR[g[0]] || null, group: GEAR_GROUP[g[0]], art: "assets/gear/" + g[0] + ".webp" };
   });
 
   var RIGS = [
@@ -166,7 +166,7 @@
     ["defender-new", "Land Rover Defender", "110"], ["rivian-r1t", "Rivian R1T", "Electric"],
     ["gmc-hummer-ev", "GMC Hummer EV", "Electric"], ["cybertruck", "Tesla Cybertruck", "Electric"]
   ];
-  var rigs = RIGS.map(function (r) { return { id: r[0], name: r[1], trim: r[2], art: "assets/rigs/" + r[0] + ".svg" }; });
+  var rigs = RIGS.map(function (r) { return { id: r[0], name: r[1], trim: r[2], art: "assets/rigs/" + r[0] + ".webp" }; });
 
   return {
     TERRAIN: TERRAIN, MODES: MODES, states: states, trails: trails, gear: gear, gearIds: GEAR.map(function (g) { return g[0]; }), rigs: rigs,
