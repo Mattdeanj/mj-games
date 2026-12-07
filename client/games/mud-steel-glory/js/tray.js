@@ -220,7 +220,7 @@
     });
     var bump = btn("Bump · d8", "key key-hazard", function () { act({ type: "bump" }); });
     bump.hidden = !(short && !a.bumped && E.left(g) > 0);
-    var go = btn(short ? "Go anyway" : (a.kind === "trail" ? "Send it" : "Clear it"), "key " + (short ? "key-rust" : "key-amber"), function () {
+    var go = btn(short ? "Roll for damage" : (a.kind === "trail" ? "Send it" : "Clear it"), "key " + (short ? "key-rust" : "key-amber"), function () {
       held = {};
       var saves = p.gear.filter(function (c) { return D.gear[c].when === "fail"; });
       if (short && saves.length && root.MSGUI) return root.MSGUI.savePrompt(saves);
