@@ -1119,3 +1119,58 @@ html body .pm-pref-row input:disabled { opacity: 0.45; cursor: not-allowed; }
 .pm-feel .pm-feel-sample[hidden] { display: none; }
 /* iPhone haptic tap: a switch control toggled off screen (see buzz()). */
 .feedback-haptic-switch { display: none; }
+
+/* Battle history in the profile: each finished battle is a key that opens its report. */
+html body .pm-recent li.has-report { padding: 0; }
+html body .pm-history-row,
+html body button.pm-history-row {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #e8efe9;
+  text-transform: none;
+  letter-spacing: 0;
+  min-height: 52px;
+}
+html body .pm-history-row span small,
+html body .pm-history-head span,
+html body .pm-history-hint { color: #b7c4bb; }
+html body .pm-recent li.won b { color: #7fd4a1; }
+html body .pm-recent li:not(.won) b { color: #f0928a; }
+html body .pm-history-open { color: #f3b54a; opacity: 1; }
+html body button.pm-history-row:hover { background: rgba(243, 181, 74, 0.08); }
+html body button.pm-history-row:active { background: rgba(243, 181, 74, 0.16); }
+html body button.pm-history-row:focus-visible { outline: 2px solid #f3b54a; outline-offset: -2px; }
+html body .pm-end-where { color: #fff4dc; }
+@media (prefers-reduced-motion: reduce) {
+  html body button.pm-history-row { transition: none; }
+}
+/* A past battle's report: Back to history and Close side by side at every width. */
+html body .pm-end-report.archived .pm-end-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body .pm-end-report.archived .pm-end-actions .pm-end-primary { grid-column: auto; font-size: 13px; }
+/* The hero's small lines sit on the bright top of the Victory gold: a dark casing keeps them readable. */
+html body .pm-end-card.won .pm-end-hero small,
+html body .pm-end-card.won .pm-end-where,
+html body .pm-end-card.lost .pm-end-hero small {
+  opacity: 1;
+  color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+/* Profile: the name, Close and the Career / Medals / Cosmetics tabs stay put while the list
+   under them scrolls (a long battle history used to carry Close off the top of the card).
+   Short landscape screens keep the whole card scrolling: a fixed header would leave no room. */
+@media (min-height: 481px) {
+  html body .pm-profile-card { display: flex; flex-direction: column; overflow: hidden; }
+  html body .pm-profile-card > .modal-top,
+  html body .pm-profile-card > .pm-xp,
+  html body .pm-profile-card > .pm-rule-tabs { flex: none; }
+  html body .pm-profile-card > .pm-rule-tabs { position: static; }
+  html body .pm-profile-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin: 0 -20px -20px;
+    padding: 0 20px 20px;
+  }
+}

@@ -231,6 +231,40 @@ await step('Main menu leads back to the start screen, and Play Locally to the lo
   assert(recorded === 1, `profile recorded ${recorded} battles`);
 });
 
+await step('the profile history lists the battle and opens its report again', async () => {
+  const endTitle = await page.evaluate(() => window.__nw.run('premiumProfile.recordedGames[0].report.headline'));
+  assert(/^(Victory|Defeat)$/.test(endTitle || ''), `stored report headline "${endTitle}"`);
+  await page.locator('.pm-profile-button').first().tap();
+  await page.waitForSelector('.pm-profile.visible');
+  const row = page.locator('.pm-recent [data-history-index]').first();
+  await row.scrollIntoViewIfNeeded();
+  const text = (await row.innerText()).replace(/\s+/g, ' ');
+  assert(/Open Ocean/.test(text), `history row has no map: "${text}"`);
+  assert(/^(Won|Lost) /i.test(text) && /vs /.test(text) && /turns? · \d+ min/.test(text), `history row reads "${text}"`);
+  await row.tap();
+  await page.waitForSelector('.pm-end-report.visible.archived');
+  const report = await page.evaluate(() => {
+    const card = document.querySelector('.pm-end-card');
+    const r = card.getBoundingClientRect();
+    return {
+      title: document.getElementById('pm-end-title')?.textContent.trim(),
+      fleets: card.querySelectorAll('.pm-end-table tbody tr').length,
+      chart: Boolean(card.querySelector('.pm-chart, .pm-chart-empty')),
+      keys: [...card.querySelectorAll('.pm-end-actions button')].map((b) => b.textContent.trim()),
+      left: r.left, right: r.right,
+    };
+  });
+  assert(report.title === endTitle, `archived report says "${report.title}", the battle ended "${endTitle}"`);
+  assert(report.fleets === 2 && report.chart, 'archived report is missing the chart or the fleet table');
+  assert(report.keys.join('|') === '‹ History|Close', `archived report keys: ${report.keys.join(', ')}`);
+  assert(report.left >= 0 && report.right <= WIDTH, `archived report ${report.left}-${report.right} wider than the screen`);
+  await page.locator('[data-end=profile]').tap();
+  await page.waitForSelector('.pm-profile.visible');
+  await page.waitForFunction(() => document.activeElement?.matches?.('[data-history-index]'));
+  assert(!(await page.locator('.pm-end-report.visible').count()), 'report still open after History');
+  await page.locator('[data-profile-close]').tap();
+});
+
 await context.close();
 await browser.close();
 server.close();

@@ -37,8 +37,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
   `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step, and a
   sound toggle on the lobby's settings card so players find it before a game.
-- [3] Match history (hourly plan): a "Recent games" list on the profile with result, opponent,
-  map and length, each opening its end-of-game report.
+- [3] Match history follow-ups (history shipped 2026-12-07): online games list no map (the client
+  doesn't keep the room's layout once the game starts; the server's room settings could be sent
+  with the game state). Battles finished before 2026-12-07 have no stored report, so their rows
+  don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
+  Close scrolls away with a long history (the tabs stay).
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -46,6 +49,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Match history: the profile's Career tab lists recent battles newest first with the
+  result, mode and map ("Carrier Hunt · Open Ocean"), opponent, length in turns and minutes, and
+  date, plus a won/lost tally; six show, "Show all N" opens the rest (up to 40). Each battle is a
+  key that opens its end-of-game report again (chart, MVP, biggest battle, by-fleet table, medals,
+  XP earned) with the date and map in the header and "‹ History" / Close keys; History (or
+  Escape, or a backdrop tap) returns to the list with that row focused. Reports are stored with
+  the game on the device (the 20 most recent keep theirs). `renderBattleHistory`,
+  `buildEndReportData`, `renderEndReportCard`, `showArchivedEndReport` in `22d-premium-progress.js`.
+- 2026-12-07: Profile header stays put: the callsign, Close and the Career / Medals / Cosmetics
+  tabs no longer scroll off the top of the card while the history or medals scroll under them
+  (phones held upright, tablets, desktops). The Victory hero's small lines (winner, turns, date)
+  were white at 85% on bright gold; they get a dark casing now.
 - 2026-12-07: Their-turn replay: when your turn comes back, what the other fleets did since your
   last turn plays on the board one step at a time (a dashed route from where each ship was to
   where it is now, hits with the damage, sinkings, captures, new arrivals grouped per square),

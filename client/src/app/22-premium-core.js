@@ -78,6 +78,8 @@ if (!Array.isArray(premiumProfile.recordedGames)) premiumProfile.recordedGames =
 
 function saveProfile() {
   premiumProfile.recordedGames = premiumProfile.recordedGames.slice(-40);
+  // Full end-of-game reports are kept for the 20 most recent battles (a few KB each).
+  premiumProfile.recordedGames.slice(0, -20).forEach((game) => { if (game && game.report) delete game.report; });
   writeStoredJson(PROFILE_KEY, premiumProfile);
 }
 

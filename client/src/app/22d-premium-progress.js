@@ -284,6 +284,7 @@ function finishGameTrack(state) {
   const xpBefore = premiumProfile.xp;
   const levelBefore = getProfileLevel().level;
   const unlockedBefore = getUnlockedCosmeticKeys();
+  let recordedEntry = null;
   if (counts) {
     const kills = viewers.reduce((sum, p) => sum + (track.kills[p] || 0), 0);
     const losses = viewers.reduce((sum, p) => sum + (track.losses[p] || 0), 0);
@@ -302,11 +303,14 @@ function finishGameTrack(state) {
       premiumProfile.unitKills[unit.type] = (premiumProfile.unitKills[unit.type] || 0) + unit.kills;
     });
     premiumProfile.xp += 50 + (won ? 100 : 0) + (kills * 5) + (captures * 10);
-    premiumProfile.recordedGames.push({
+    recordedEntry = {
       at: Date.now(), won, turns, kills, losses,
       mode: track.world ? 'World map' : (MODE_INFO[state.objectiveMode]?.name || 'Battle'),
+      map: describeReportMap(state),
+      minutes: Math.max(1, Math.round((Date.now() - track.startedAt) / 60000)),
       opponent: opponents.map((p) => getSeatName(p)).join(', '),
-    });
+    };
+    premiumProfile.recordedGames.push(recordedEntry);
     saveProfile();
     if (won) awardMedal('first_victory', true);
     if (won && track.world) awardMedal('world_conqueror', true);
@@ -319,9 +323,69 @@ function finishGameTrack(state) {
     if (premiumProfile.kills >= 100) awardMedal('centurion', true);
   }
   if (getScenarioProgress().has('tutorial')) awardMedal('trainee', true);
-  showEndOfGameReport(state, track, {
+  const outcome = {
     counts, won, xpGained: premiumProfile.xp - xpBefore, xpBefore, levelBefore, newUnlocks: describeNewUnlocks(unlockedBefore),
-  });
+  };
+  const report = buildEndReportData(state, track, outcome);
+  if (recordedEntry) {
+    // Kept with the game so the profile's history can open the same report later.
+    recordedEntry.report = report;
+    saveProfile();
+  }
+  showEndOfGameReport(state, track, outcome, report);
+}
+
+/** "Three Isles", "Harbor Town" or a mission's title, for the history list. */
+function describeReportMap(state) {
+  try {
+    if (WorldMap.isWorldState(state)) return '';
+    // The state doesn't carry its layout: a local game's is the settings it started with.
+    // An online room's isn't kept on the client, so only missions and Harbor Town name theirs.
+    const local = isLocalMode();
+    if (!local && !state.campaignMission && state.objectiveMode !== 'harbor_town') return '';
+    return describeSavedGameKind({ state, boardLayoutMode: local ? gameSetupSettings.boardLayoutMode : undefined }).map || '';
+  } catch (error) {
+    return '';
+  }
+}
+
+/**
+ * Everything the end-of-game report shows, as plain data: drawn right away at the end of a
+ * battle, and stored with the game so the profile's history can draw it again later
+ * (names and colours are copied, since the seats are gone by then).
+ */
+function buildEndReportData(state, track, outcome) {
+  const mvp = Object.values(track.units).sort((a, b) => b.kills - a.kills)[0];
+  const turns = state.turn || 1;
+  return {
+    v: 1,
+    at: Date.now(),
+    counts: Boolean(outcome.counts),
+    won: Boolean(outcome.won),
+    headline: outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`,
+    winnerLabel: getWinningTeamLabel(state, state.winner),
+    turns,
+    minutes: Math.max(1, Math.round((Date.now() - track.startedAt) / 60000)),
+    world: Boolean(track.world),
+    mode: track.world ? 'World map' : (MODE_INFO[state.objectiveMode]?.name || 'Battle'),
+    map: describeReportMap(state),
+    xpGained: outcome.counts ? outcome.xpGained : 0,
+    players: track.players.map((player) => ({
+      seat: player,
+      name: getSeatName(player),
+      color: getSeatColor(player),
+      dashed: getTeamClass(player) === 'team-grey',
+      darkLine: isDarkSeatColor(getSeatColor(player)),
+      kills: track.kills[player] || 0,
+      losses: track.losses[player] || 0,
+      captures: track.captures[player] || 0,
+      winner: Boolean(state.winner && areOwnersAllied(state, state.winner, player)),
+    })),
+    history: track.history.map((point) => ({ turn: point.turn, values: { ...point.values } })),
+    mvp: mvp ? { label: mvp.name || UNIT_LABELS[mvp.type] || mvp.type, owner: getSeatName(mvp.owner), kills: mvp.kills } : null,
+    biggest: track.biggest ? { size: track.biggest.size, text: track.biggest.text } : null,
+    medals: [...track.newMedals],
+  };
 }
 
 /** True for seat colours too dark to read on the dark chart panel without a light casing. */
@@ -333,8 +397,9 @@ function isDarkSeatColor(hex) {
   return luma < 70;
 }
 
-function renderStrengthChart(track) {
-  const points = track.history;
+/** The strength chart from report data (`players` carry their own name and colour). */
+function renderStrengthChart(report) {
+  const points = report.history;
   if (points.length < 2) return '<div class="pm-chart-empty">The battle was too short to chart.</div>';
   const width = 320;
   const height = 140;
@@ -344,19 +409,24 @@ function renderStrengthChart(track) {
   const maxTurn = Math.max(minTurn + 1, points[points.length - 1].turn);
   const x = (turn) => pad.left + ((turn - minTurn) / (maxTurn - minTurn)) * (width - pad.left - pad.right);
   const y = (value) => pad.top + (1 - value / maxValue) * (height - pad.top - pad.bottom);
-  const lines = track.players.map((player) => {
-    const d = points.map((point, index) => `${index ? 'L' : 'M'}${x(point.turn).toFixed(1)} ${y(point.values[player] || 0).toFixed(1)}`).join('');
-    const light = getTeamClass(player) === 'team-grey';
+  const lines = report.players.map((player) => {
+    const d = points.map((point, index) => `${index ? 'L' : 'M'}${x(point.turn).toFixed(1)} ${y(point.values[player.seat] || 0).toFixed(1)}`).join('');
+    const color = safeReportColor(player.color);
     // The chart sits on a dark panel: each line gets a casing so dark seats (Black) stay visible.
-    const casing = isDarkSeatColor(getSeatColor(player)) ? 'pm-chart-casing light' : 'pm-chart-casing';
+    const casing = player.darkLine ? 'pm-chart-casing light' : 'pm-chart-casing';
     return `<path class="${casing}" d="${d}" fill="none" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`
-      + `<path d="${d}" fill="none" stroke="${getSeatColor(player)}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${light ? 'stroke-dasharray="7 4"' : ''}/>`;
+      + `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${player.dashed ? 'stroke-dasharray="7 4"' : ''}/>`;
   }).join('');
   const ticks = [0, Math.round(maxValue / 2), maxValue].map((value) => `<text x="${pad.left - 6}" y="${y(value) + 4}" text-anchor="end">${value}</text><line x1="${pad.left}" x2="${width - pad.right}" y1="${y(value)}" y2="${y(value)}"/>`).join('');
-  return `<svg class="pm-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${track.world ? 'Territories' : 'Fleet strength'} by turn">
+  return `<svg class="pm-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${report.world ? 'Territories' : 'Fleet strength'} by turn">
     <g class="pm-chart-grid">${ticks}</g>${lines}
     <text class="pm-chart-axis" x="${pad.left}" y="${height - 4}">Turn ${minTurn}</text><text class="pm-chart-axis" x="${width - pad.right}" y="${height - 4}" text-anchor="end">Turn ${maxTurn}</text></svg>
-    <div class="pm-chart-legend">${track.players.map((player) => `<span><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}</span>`).join('')}</div>`;
+    <div class="pm-chart-legend">${report.players.map((player) => `<span><i style="background:${safeReportColor(player.color)}"></i>${escapeHtml(player.name)}</span>`).join('')}</div>`;
+}
+
+/** Stored colours go into style attributes: only plain hex colours get through. */
+function safeReportColor(color) {
+  return /^#[0-9a-f]{3,8}$/i.test(color || '') ? color : '#9aa3ad';
 }
 
 const endReport = document.createElement('div');
@@ -364,35 +434,18 @@ endReport.className = 'modal-shell pm-end-report';
 endReport.setAttribute('aria-hidden', 'true');
 document.body.append(endReport);
 
-function showEndOfGameReport(state, track, outcome) {
+let endReportArchived = false;
+
+function showEndOfGameReport(state, track, outcome, report = buildEndReportData(state, track, outcome)) {
   if (document.body.dataset.screen !== 'game' || premiumQuiet) return;
-  const mvp = Object.values(track.units).sort((a, b) => b.kills - a.kills)[0];
-  const level = getProfileLevel();
-  const headline = outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`;
-  const minutes = Math.max(1, Math.round((Date.now() - track.startedAt) / 60000));
-  const medals = track.newMedals.map((id) => MEDALS.find((medal) => medal.id === id)).filter(Boolean);
-  endReport.innerHTML = `
-    <div class="modal-card pm-end-card ${outcome.counts ? (outcome.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
-      <div class="pm-end-hero">
-        <small>${escapeHtml(getWinningTeamLabel(state, state.winner))} · ${state.turn || 1} turn${(state.turn || 1) === 1 ? '' : 's'} · ${minutes} min</small>
-        <h2 id="pm-end-title">${escapeHtml(headline)}</h2>
-      </div>
-      <section><h3>${track.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(track)}</section>
-      <section class="pm-end-highlights">
-        <div><small>MVP</small><strong>${mvp ? `${escapeHtml(mvp.name || UNIT_LABELS[mvp.type] || mvp.type)}` : '—'}</strong><em>${mvp ? `${escapeHtml(getSeatName(mvp.owner))} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}` : 'No unit scored a kill'}</em></div>
-        <div><small>Biggest battle</small><strong>${track.biggest ? `${track.biggest.size} units` : '—'}</strong><em>${track.biggest ? escapeHtml(track.biggest.text) : 'No large clashes'}</em></div>
-      </section>
-      <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
-        ${track.players.map((player) => `<tr><td><i style="background:${getSeatColor(player)}"></i>${escapeHtml(getSeatName(player))}${state.winner && areOwnersAllied(state, state.winner, player) ? ' 🏆' : ''}</td><td>${track.kills[player] || 0}</td><td>${track.losses[player] || 0}</td><td>${track.captures[player] || 0}</td></tr>`).join('')}
-      </tbody></table></section>
-      ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
-      ${renderEndXp(outcome, level)}
-      <div class="pm-end-actions">
-        <button type="button" class="pm-end-primary" data-end="again">Play again</button>
+  endReportArchived = false;
+  endReport.innerHTML = renderEndReportCard(report, {
+    xp: renderEndXp(outcome, getProfileLevel()),
+    actions: `<button type="button" class="pm-end-primary" data-end="again">Play again</button>
         <button type="button" class="secondary-button" data-end="board">View board</button>
-        <button type="button" class="secondary-button" data-end="lobby">${getExitScreen() === 'lobby' ? 'Lobby' : 'Main menu'}</button>
-      </div>
-    </div>`;
+        <button type="button" class="secondary-button" data-end="lobby">${getExitScreen() === 'lobby' ? 'Lobby' : 'Main menu'}</button>`,
+  });
+  endReport.classList.remove('archived');
   endReport.classList.add('visible');
   endReport.setAttribute('aria-hidden', 'false');
   // A first-run tip left open from the last turn would sit over the finished board.
@@ -400,6 +453,65 @@ function showEndOfGameReport(state, track, outcome) {
   // The XP bar fills from where it stood before the battle (CSS skips the motion when reduced).
   const fill = endReport.querySelector('.pm-end-xp .pm-bar i[data-to]');
   if (fill) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { fill.style.width = `${fill.dataset.to}%`; }));
+}
+
+/** The report card itself, shared by the end of a battle and the profile's history. */
+function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = {}) {
+  const medals = (report.medals || []).map((id) => MEDALS.find((medal) => medal.id === id)).filter(Boolean);
+  const turns = report.turns || 1;
+  const where = [report.mode, report.map].filter(Boolean).join(' · ');
+  const mvp = report.mvp;
+  const biggest = report.biggest;
+  return `
+    <div class="modal-card pm-end-card ${report.counts ? (report.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
+      <div class="pm-end-hero">
+        ${dateLine ? `<small class="pm-end-date">${escapeHtml(dateLine)}</small>` : ''}
+        <small>${escapeHtml(report.winnerLabel || '')} · ${turns} turn${turns === 1 ? '' : 's'} · ${report.minutes || 1} min</small>
+        <h2 id="pm-end-title">${escapeHtml(report.headline)}</h2>
+        ${dateLine && where ? `<p class="pm-end-where">${escapeHtml(where)}</p>` : ''}
+      </div>
+      <section><h3>${report.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(report)}</section>
+      <section class="pm-end-highlights">
+        <div><small>MVP</small><strong>${mvp ? escapeHtml(mvp.label) : '—'}</strong><em>${mvp ? `${escapeHtml(mvp.owner)} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}` : 'No unit scored a kill'}</em></div>
+        <div><small>Biggest battle</small><strong>${biggest ? `${biggest.size} units` : '—'}</strong><em>${biggest ? escapeHtml(biggest.text) : 'No large clashes'}</em></div>
+      </section>
+      <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
+        ${report.players.map((player) => `<tr><td><i style="background:${safeReportColor(player.color)}"></i>${escapeHtml(player.name)}${player.winner ? ' 🏆' : ''}</td><td>${player.kills}</td><td>${player.losses}</td><td>${player.captures}</td></tr>`).join('')}
+      </tbody></table></section>
+      ${medals.length ? `<section><h3>Medals earned</h3><div class="pm-end-medals">${medals.map((medal) => `<span title="${escapeHtml(medal.text)}"><b>${medal.icon}</b>${escapeHtml(medal.name)}</span>`).join('')}</div></section>` : ''}
+      ${xp}
+      <div class="pm-end-actions">
+        ${actions}
+      </div>
+    </div>`;
+}
+
+/** A past battle's report from the profile's history (no Play again: Back returns to the list). */
+function showArchivedEndReport(game) {
+  const report = game?.report;
+  if (!report || !Array.isArray(report.players) || !Array.isArray(report.history)) return false;
+  endReportArchived = true;
+  const xp = report.counts && report.xpGained ? `<section class="pm-end-xp"><div><strong>+${Number(report.xpGained) || 0} XP</strong><span>earned this battle</span></div></section>` : '';
+  endReport.innerHTML = renderEndReportCard(report, {
+    xp,
+    dateLine: formatHistoryDate(game.at),
+    actions: `<button type="button" class="pm-end-primary" data-end="profile" aria-label="Back to battle history"><span aria-hidden="true">‹ </span>History</button>
+        <button type="button" class="secondary-button" data-end="close">Close</button>`,
+  });
+  endReport.classList.add('archived', 'visible');
+  endReport.setAttribute('aria-hidden', 'false');
+  endReport.querySelector('.pm-end-card')?.scrollTo?.(0, 0);
+  return true;
+}
+
+/** "Mon 7 Dec, 14:05" (with the year when it isn't this year). */
+function formatHistoryDate(stamp) {
+  const date = new Date(Number(stamp));
+  if (!Number.isFinite(date.getTime()) || Number(stamp) < 1e11) return '';
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleString(undefined, {
+    weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit',
+  });
 }
 
 /** XP earned this battle; a promotion gets its own line with the new rank and anything it unlocked. */
@@ -418,19 +530,22 @@ function renderEndXp(outcome, level) {
 }
 
 function closeEndReport() {
-  endReport.classList.remove('visible');
+  endReport.classList.remove('visible', 'archived');
   endReport.setAttribute('aria-hidden', 'true');
 }
 
 endReport.addEventListener('click', (event) => {
   if (event.target === endReport) {
     closeEndReport();
+    // A past battle's report goes back to the history it was opened from.
+    if (endReportArchived) returnToBattleHistory();
     return;
   }
   const button = event.target instanceof Element ? event.target.closest('button[data-end]') : null;
   if (!button) return;
   closeEndReport();
-  if (button.dataset.end === 'again') winnerRematchButton?.click();
+  if (button.dataset.end === 'profile') returnToBattleHistory();
+  else if (button.dataset.end === 'again') winnerRematchButton?.click();
   else if (button.dataset.end === 'lobby') document.getElementById('winner-return-button')?.click();
 });
 
@@ -461,6 +576,51 @@ function renderMedalsTab(earned) {
   return `${meter}<ul class="pm-medal-grid">${cards}</ul>`;
 }
 
+let profileHistoryAll = false;
+let historyReturnIndex = -1;
+
+/** Back from a past battle's report: the profile again, with that battle's row in view and focused. */
+function returnToBattleHistory() {
+  openProfile('career');
+  const row = profileModal.querySelector(`[data-history-index="${historyReturnIndex}"]`);
+  if (!row) return;
+  window.requestAnimationFrame(() => {
+    row.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+  });
+}
+const PROFILE_HISTORY_SHORT = 6;
+
+/**
+ * Recent battles, newest first: result, mode and map, opponent, length and date. A battle
+ * finished since the history kept reports is a key that opens its end-of-game report.
+ */
+function renderBattleHistory() {
+  const games = premiumProfile.recordedGames;
+  if (!games.length) {
+    return '<h3>Recent battles</h3><div class="empty-state pm-empty"><b aria-hidden="true">⚓</b><span><strong>No battles logged yet</strong>Finish a game against the computer or a friend and it will show here, with its report.</span></div>';
+  }
+  const indexed = games.map((game, index) => ({ game, index })).reverse();
+  const shown = profileHistoryAll ? indexed : indexed.slice(0, PROFILE_HISTORY_SHORT);
+  const rows = shown.map(({ game, index }) => {
+    const turns = Number(game.turns) || 1;
+    const where = [game.mode, game.map].filter(Boolean).join(' · ');
+    const length = `${turns} turn${turns === 1 ? '' : 's'}${game.minutes ? ` · ${game.minutes} min` : ''}`;
+    const date = formatMedalDate(game.at);
+    const result = game.won ? 'Won' : 'Lost';
+    const body = `<b>${result}</b><span><strong>${escapeHtml(where || 'Battle')}</strong><small>vs ${escapeHtml(game.opponent || '—')}</small></span><em>${escapeHtml(length)}${date ? `<br>${escapeHtml(date)}` : ''}</em>`;
+    if (!game.report) return `<li class="${game.won ? 'won' : 'lost'}"><div class="pm-history-row">${body}</div></li>`;
+    const label = `${result}: ${where || 'Battle'} vs ${game.opponent || 'unknown'}, ${length}${date ? `, ${date}` : ''}. Open report`;
+    return `<li class="${game.won ? 'won' : 'lost'} has-report"><button type="button" class="pm-history-row" data-history-index="${index}" aria-label="${escapeHtml(label)}">${body}<i class="pm-history-open" aria-hidden="true">›</i></button></li>`;
+  }).join('');
+  const wins = games.filter((game) => game.won).length;
+  const more = indexed.length > PROFILE_HISTORY_SHORT
+    ? `<button type="button" class="secondary-button pm-history-more" data-history-more>${profileHistoryAll ? 'Show fewer' : `Show all ${indexed.length}`}</button>`
+    : '';
+  const hint = games.some((game) => game.report) ? '<p class="pm-history-hint">Tap a battle for its report.</p>' : '';
+  return `<div class="pm-history-head"><h3>Recent battles</h3><span>${wins} won · ${games.length - wins} lost</span></div>${hint}<ul class="pm-recent">${rows}</ul>${more}`;
+}
+
 function renderProfile() {
   const level = getProfileLevel();
   const progress = Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100);
@@ -475,7 +635,7 @@ function renderProfile() {
   const earned = MEDALS.filter((medal) => hasMedal(medal.id)).length;
   const tabBody = {
     career: `<div class="pm-stat-grid">${stats.map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
-      <h3>Recent battles</h3>${premiumProfile.recordedGames.length ? `<ul class="pm-recent">${premiumProfile.recordedGames.slice(-8).reverse().map((game) => `<li class="${game.won ? 'won' : 'lost'}"><b>${game.won ? 'Won' : 'Lost'}</b><span>${escapeHtml(game.mode)} vs ${escapeHtml(game.opponent || '—')}</span><em>${game.turns} turns · ${game.kills} kills</em></li>`).join('')}</ul>` : '<div class="empty-state pm-empty"><b aria-hidden="true">⚓</b><span><strong>No battles logged yet</strong>Finish a game against the computer or a friend and it will show here, with turns and kills.</span></div>'}`,
+      ${renderBattleHistory()}`,
     medals: renderMedalsTab(earned),
     style: Object.entries(COSMETICS).map(([slot, items]) => `<h3>${{ theme: 'Board theme', flag: 'Capture flag', skin: 'Fleet finish' }[slot]}</h3>
       <div class="pm-cosmetic-row">${items.map((item) => {
@@ -523,6 +683,29 @@ profileModal.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
   if (target.closest('[data-profile-close]')) closeProfile();
+  const historyRow = target.closest('[data-history-index]');
+  if (historyRow) {
+    const game = premiumProfile.recordedGames[Number(historyRow.dataset.historyIndex)];
+    if (game?.report) {
+      closeProfile();
+      historyReturnIndex = Number(historyRow.dataset.historyIndex);
+      showArchivedEndReport(game);
+    }
+    return;
+  }
+  if (target.closest('[data-history-more]')) {
+    profileHistoryAll = !profileHistoryAll;
+    // Whichever box scrolls (the list, or the whole card on short screens) keeps its place.
+    const scrollers = ['.pm-profile-card', '.pm-profile-body'];
+    const tops = scrollers.map((selector) => profileModal.querySelector(selector)?.scrollTop || 0);
+    renderProfile();
+    scrollers.forEach((selector, index) => {
+      const box = profileModal.querySelector(selector);
+      if (box) box.scrollTop = tops[index];
+    });
+    profileModal.querySelector('[data-history-more]')?.focus();
+    return;
+  }
   const tab = target.closest('[data-profile-tab]');
   if (tab) {
     profileTab = tab.dataset.profileTab;

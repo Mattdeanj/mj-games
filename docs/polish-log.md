@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 03:40 UTC: match history on the profile, a fixed profile header
+- Run note: odd hour (Mud, Steel, and Glory's turn), but that game had a commit at 03:08 without
+  the `Hourly-Plan: run` trailer (another session on it), so this run did Naval Warfare.
+- Problem (backlog: match history [3, hourly plan]; found while checking it): (1) the profile's
+  "Recent battles" showed eight plain rows (mode vs opponent, turns, kills): no map, no date, no
+  length in minutes, and a finished battle's report was gone for good once closed; (2) the whole
+  profile card scrolled, so with the history open Close and the callsign went off the top;
+  (3) the Victory hero's small lines were white at 85% opacity on the brightest part of the gold.
+- Change: `22d-premium-progress.js`: the end-of-game report is built from plain data
+  (`buildEndReportData`, names and colours copied) and drawn by `renderEndReportCard`; the data is
+  stored with the recorded game (the 20 most recent keep theirs, `saveProfile` in
+  `22-premium-core.js`), and the history rows (`renderBattleHistory`) open it again
+  (`showArchivedEndReport`, keys "‹ History" and Close, back to the list with the row focused).
+  Map name from the local game's settings (missions and Harbor Town too; online rooms show none).
+  `09-premium.css`, `11-mechanical.css`: row layout, the profile header fixed above a scrolling
+  body (heights over 480 px), the hero casing. Live end-of-game report unchanged otherwise.
+  No rule changes.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."), full-game test at 393x852 and 393x660 (new step:
+  the finished battle shows in the profile history with its map "Open Ocean", opens its report
+  with the same headline, chart and fleet rows, History returns with the row focused).
+  Before/after screenshots of the profile and an archived report at 393x852, 393x660, 852x393 and
+  1280x800, no page errors.
+
 ## 2026-12-07 02:40 UTC: their-turn replay, the welcome card on the start screen
 - Run note: even hour (Naval Warfare). Mud, Steel, and Glory also had commits in the last 90
   minutes without the trailer (another session on it), so no switch was possible anyway.
