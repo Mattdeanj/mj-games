@@ -420,7 +420,7 @@
       }
       case "reroll": {
         if (!a) return "Nothing to reroll.";
-        if (a.rerolls >= rerollAllowance(g, p)) return "No rerolls left (4H gives 1, 4L gives 2).";
+        if (a.rerolls >= rerollAllowance(g, p)) return "No rerolls left on this stage (4H gives 1 per stage, 4L gives 2).";
         var ids = act.dice || [];
         if (!ids.length) return "Pick the dice to reroll.";
         a.dice.forEach(function (d) { d.fresh = false; });

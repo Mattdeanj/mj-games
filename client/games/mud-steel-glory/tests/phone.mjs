@@ -82,7 +82,7 @@ await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.gear
 await page.click('.dock-tab[data-tab="gear"]');
 await page.waitForTimeout(300);
 check(await page.locator("#side.open .gear-card").isVisible(), "Gear tab opens during a run");
-check(await page.locator(".gear-card .gcard.ready").count() === 1 && /Saves a failure/.test(await page.locator(".gear-card .gcard.later").innerText()), "playable gear glows, the save says when it works");
+check(await page.locator(".gear-card .gcard.ready").count() === 1 && /Saves a failure|Offered if you fall short/.test(await page.locator(".gear-card .gcard.later").innerText()), "playable gear glows, the save says when it works");
 await page.click('.dock-tab[data-tab="rig"]');
 // chunk 63: score chips stay on one row with name and score / target apart
 const chips = await page.evaluate(() => [...document.querySelectorAll("#scores .score")].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), pts: b.querySelector(".sc-pts").textContent }; }));
@@ -95,11 +95,10 @@ check(/\d+ left/i.test(await page.locator("#turn-pill").innerText()), "turn pill
 await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.tc = "2H"; p.front = p.rear = p.sway = false; p.tire = "H"; p.mode = "auto"; g.t.used = 0; m.refresh(); });
 await page.click('.dock-tab[data-tab="here"]');
 await page.waitForSelector(".advise-go", { timeout: 5000 });
-const turnBefore = await page.evaluate(() => window.__msg.g.turn);
+const usedBefore = await page.evaluate(() => window.__msg.g.t.used);
 await page.locator(".advise-go").first().click();
-await page.waitForTimeout(300);
-check(await page.evaluate((t) => { const m = window.__msg; return m.g.turn === t && m.E.left(m.g) >= 1 && m.E.current(m.g).tc !== "2H"; }, turnBefore), "Set it up changes the rig and leaves an action to run");
-await page.click('.dock-tab[data-tab="here"]');
+await page.waitForTimeout(400);
+check(await page.evaluate((u) => { const m = window.__msg, p = m.E.current(m.g); return m.g.t.used === u && p.tc === "2H"; }, usedBefore) && await page.locator("#side.open .dash").isVisible(), "the advice's Dashboard key opens the dashboard and changes nothing itself (the rig is only set there)");
 // chunk 65: the log groups by round; a line naming a state shows it on the map
 await page.click('.dock-tab[data-tab="log"]').catch(() => {});
 await page.waitForTimeout(300);
@@ -162,23 +161,22 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p2.waitForTimeout(600);
   const dock2 = await p2.locator("#dock").boundingBox();
   const keys2 = await p2.locator("#side .tray-keys .key").evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().bottom));
-  const qr1 = await p2.locator("#side .quick-rig .qr-grp").first().boundingBox();
-  check(keys2.length >= 2 && Math.max(...keys2) <= dock2.y && qr1 && qr1.y + qr1.height <= dock2.y, "660 tall: roll keys and the quick rig's transfer case show without scrolling");
-  check(await p2.locator("#side .dash-more .key").isVisible().catch(() => false) || await p2.locator("#side .dash-more .key").count() === 1, "mid-run the full dashboard folds behind one key");
-  await p2.locator("#side .dash-more .key").scrollIntoViewIfNeeded(); await p2.click("#side .dash-more .key");
-  await p2.waitForTimeout(300);
-  check(await p2.locator("#side .dash").count() === 1, "Full dashboard opens the cluster mid-run");
+  check(keys2.length >= 2 && Math.max(...keys2) <= dock2.y, "660 tall: roll keys show without scrolling");
+  check(await p2.locator("#side .quick-rig, #rig-panel, .dash-tools").count() === 0 && await p2.locator("#side .dash").count() === 1, "mid-run the dashboard is the one place to change the rig (no second set of switches)");
   // chunk 72: gear that helps the roll shows as one-tap chips under the roll keys
   await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); me.gear = ["re-gear-kit", "v8-swap", "winch"]; m.refresh(); });
   await p2.waitForTimeout(300);
   const chips = await p2.locator("#side .tray .tray-gear .tg-chip").allTextContents();
-  check(chips.length === 1 && /Re-Gear Kit/.test(chips[0]), "mid-run the tray offers only the gear that helps this roll (" + chips.join(", ") + ")");
+  check(chips.length === 3 && /Re-Gear Kit/.test(chips[0]) && chips.some((c) => /Winch/.test(c)) && chips.some((c) => /V8 Swap/.test(c)), "mid-run the tray shows the whole hand, what helps first (" + chips.join(", ") + ")");
+  check(await p2.locator("#side .tray .tg-chip.ready").count() >= 1, "cards that help now are marked");
   const tgb = await p2.locator("#side .tray .tray-gear .tg-chip").first().boundingBox(), kb = await p2.locator("#side .tray-keys").boundingBox();
-  check(tgb && kb && tgb.y >= kb.y + kb.height - 1 && tgb.y + tgb.height <= dock2.y, "the gear chip sits right under the roll keys, on screen");
+  check(tgb && kb && tgb.y >= kb.y + kb.height - 1 && tgb.y + tgb.height <= dock2.y, "the gear sits right under the roll keys, on screen");
   await p2.click("#side .tray .tray-gear .tg-chip");
   await p2.waitForTimeout(300);
-  check(await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); return me.gear.indexOf("re-gear-kit") < 0 && !!m.g.t.fx["re-gear-kit"]; }), "one tap plays it on this roll");
-  check(await p2.locator("#side .tray .tray-gear").count() === 0, "the chip row goes once nothing else helps");
+  await p2.click("#sheet .key-amber");
+  await p2.waitForTimeout(300);
+  check(await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); return me.gear.indexOf("re-gear-kit") < 0 && !!m.g.t.fx["re-gear-kit"] && !!m.g.attempt; }), "tap a card, Use it: it plays on this roll mid-attempt");
+  check((await p2.locator("#side .tray .tray-gear .tg-chip").count()) === 2, "the rest of the hand stays in view");
   await p2.evaluate(() => { const m = window.__msg; if (m.g.attempt) m.act({ type: "commit" }); });
   await p2.waitForTimeout(900);
   await p2.waitForTimeout(1500);

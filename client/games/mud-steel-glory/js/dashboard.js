@@ -366,7 +366,7 @@
       var used = st.g.t ? st.g.t.used + (to !== st.p.tc ? 1 : 0) : 0;
       wrap.classList.toggle("warn-end", to !== st.p.tc && used >= lim && !st.g.attempt);
       lamps.forEach(function (l, i) { l.g.classList.toggle("preview-off", i >= lim); });
-      var tcv = window.MSGData.TC[to]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S");
+      var tcv = window.MSGData.TC[to]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S") + (tcv.rerolls ? "/STAGE" : "");
     }
     function clearPreview() { wrap.classList.remove("warn-end"); lamps.forEach(function (l) { l.g.classList.remove("preview-off"); }); }
 
@@ -418,7 +418,7 @@
       if (!st.dragging) { st.tcT = DETENT[p.tc]; placeKnob(st.tcT); knobTxt.textContent = p.tc; }
       knob.setAttribute("aria-valuetext", p.tc);
       Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); detentLbl[k].classList.toggle("cur", k === p.tc); });
-      var tcv = window.MSGData.TC[p.tc]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S");
+      var tcv = window.MSGData.TC[p.tc]; tcRead.textContent = tcv.actions + " ACTIONS · " + tcv.rerolls + " REROLL" + (tcv.rerolls === 1 ? "" : "S") + (tcv.rerolls ? "/STAGE" : "");
       fourLamp.classList.toggle("on", four); lowLamp.classList.toggle("on", p.tc === "4L");
       Object.keys(modeHits).forEach(function (m) { modeHits[m].setAttribute("aria-checked", String(m === p.mode)); modeG[m].classList.toggle("on", m === p.mode); });
       var a = game.attempt, terrain = a ? a.terrain : null;

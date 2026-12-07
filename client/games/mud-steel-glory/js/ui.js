@@ -258,7 +258,7 @@
       sec("Starting out", "Everyone starts east of the Mississippi. Starting states are picked in reverse turn order. Starting gear also goes by turn order: whoever moves first starts with none and has to earn it, the second driver gets 2, the third 3 and the fourth 4."),
       sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
       sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
-      sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll, 4L gives 2. Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),
+      sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll on every stage, 4L gives 2 (fresh each stage). Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),
       sec("Failing", "Your turn ends and you take damage: one d4 per tire-pressure level. A failed trail starts over from stage 1 next time. Damage comes off every roll until you repair."),
       sec("Obstacles", "States without trails hide an obstacle. Driving in traps you until you beat it (attempts are free). The first explorer takes a gear card; beating a red obstacle (30+) gives another. You can't drive anywhere with a locker on.")
     ]);
@@ -1244,11 +1244,8 @@
       var trayEl = window.MSGTray.render(g, p, act), tg = trayGear(ui.online ? g.players[ui.online.you] || p : p), tk = trayEl.querySelector(".tray-keys");
       if (tg && tk) tk.after(tg);
       side.append(trayEl);
-      // phones: the tray's quick rig strip has the same switches, so the full cluster folds away mid-run
-      if (!wide && isPhone() && !ui.fullDash) side.append(el("div", { class: "card dash-card dash-more" }, [
-        el("button", { class: "key key-small", text: "Full dashboard ›", "aria-label": "Show the full dashboard (tire gauge, shifter, switches)", onclick: function () { ui.fullDash = true; renderSide(); } })
-      ]));
-      else if (!wide) side.append(dashCard(p));
+      // The dashboard is the one place the rig is changed, mid-run too (right under the dice).
+      if (!wide) side.append(dashCard(p));
     }
     // Chunk 73: the Here card (and its Run / Attempt keys) comes before the dashboard, so on a
     // laptop the next move is on screen without a scroll; its advisor sets the rig up in one tap.
@@ -1304,31 +1301,13 @@
     clearTimeout(ui.pingT); ui.pingT = setTimeout(function () { s.grp.classList.remove("ping"); ui.pinged = null; }, 1800);
     pulseState(k);
   }
-  // Phones, mid-run: the rig controls that matter for a roll, as one compact strip in the tray.
-  function quickRig(p) {
-    var four = p.tc !== "2H";
-    function chip(label, on, dis, fn, title) { return el("button", { class: "qr-chip" + (on ? " on" : ""), disabled: dis ? "" : null, "aria-pressed": String(!!on), title: title || label, onclick: fn }, [el("i"), el("span", { text: label })]); }
-    function grp(name, kids) { return el("div", { class: "qr-grp", role: "group", "aria-label": name }, [el("small", { text: name })].concat([el("div", { class: "qr-row" }, kids)])); }
-    return el("div", { class: "quick-rig" }, [
-      grp("Transfer case", ["2H", "4H", "4L"].map(function (t) { return chip(t, p.tc === t, false, function () { if (p.tc !== t) act({ type: "shift", to: t }); }); })),
-      grp("Lockers", [
-        chip("Front", p.front, !four, function () { act({ type: "locker", which: "front" }); }, "Front locker +d20"),
-        chip("Rear", p.rear, !four, function () { act({ type: "locker", which: "rear" }); }, "Rear locker +d20"),
-        chip("Sway", p.sway, !four, function () { act({ type: "sway" }); }, "Sway bar disconnect")
-      ]),
-      grp("Tires", [["H", "High"], ["M", "Med"], ["L", "Low"]].map(function (t) { return chip(t[1], p.tire === t[0], false, function () { if (p.tire !== t[0]) act({ type: "tire", to: t[0] }); }); })),
-      grp("Terrain", D.MODES.map(function (m) { return chip(m.name, p.mode === m.id, false, function () { if (p.mode !== m.id) act({ type: "mode", to: m.id }); }); }))
-    ]);
-  }
   function phoneDrawer(side, p) {
     applyPhone();
     var d = $("#dock");
     if (!isPhone() || $("#screen-game").hidden || g.phase !== "play") { if (d) d.remove(); side.classList.remove("open"); return; }
     if (g.attempt) { if (!ui.wasRun || !ui.tab) ui.tab = "rig"; } // a run opens on the tray; Gear and Log stay reachable mid-run
-    else if (ui.wasRun) { ui.tab = null; ui.fullDash = false; } // the run is over: back to the map
+    else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
     ui.wasRun = !!g.attempt;
-    var tray = side.querySelector(".tray");
-    if (tray && g.attempt) { var keys = tray.querySelector(".tray-gear") || tray.querySelector(".tray-keys"); if (keys && keys.nextSibling) tray.insertBefore(quickRig(p), keys.nextSibling); else tray.append(quickRig(p)); }
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
     side.classList.toggle("open", !!ui.tab);
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
@@ -1336,37 +1315,14 @@
     dock(p);
   }
 
-  function seg(label, opts, cur, fn) {
-    return el("div", { class: "row", role: "group", "aria-label": label }, [el("span", { class: "meta", style: "flex:0 0 100%;font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)", text: label })].concat(
-      opts.map(function (o) { return el("button", { class: "key key-small" + (o[0] === cur ? " key-amber" : ""), "aria-pressed": String(o[0] === cur), text: o[1], onclick: function () { if (o[0] !== cur) fn(o[0]); } }); })));
-  }
   // The live rig dashboard (js/dashboard.js). One instance, moved between renders so its
   // animations survive refreshes.
   var dash = null;
   function dashCard(p) {
     if (!dash) dash = window.MSGDash.create(function (a) { return act(a); });
     dash.update(g, p);
-    var tools = el("div", { class: "dash-tools" }, [
-      el("button", { class: "key key-small", text: "Buttons", title: "Show plain buttons for the rig controls", onclick: function () { ui.plain = !ui.plain; refresh(); } })
-    ]);
-    var kids = [dash.el, fxChips(), tools];
-    if (ui.plain) kids.push(rigPanel(p));
+    var kids = [dash.el, fxChips()];
     return el("div", { class: "dash-card" }, kids);
-  }
-  // Plain buttons for the same controls (accessibility / preference).
-  function rigPanel(p) {
-    var four = p.tc !== "2H";
-    return el("div", { class: "card", id: "rig-panel" }, [
-      el("h3", { text: "Rig" }),
-      seg("Transfer case", [["2H", "2H"], ["4H", "4H"], ["4L", "4L"]], p.tc, function (v) { act({ type: "shift", to: v }); }),
-      seg("Tire pressure", [["H", "High"], ["M", "Med"], ["L", "Low"]], p.tire, function (v) { act({ type: "tire", to: v }); }),
-      el("div", { class: "row", style: "margin-top:6px" }, [
-        el("button", { class: "key key-small" + (p.front ? " key-amber" : ""), disabled: four ? null : "", text: "Front lock", onclick: function () { act({ type: "locker", which: "front" }); } }),
-        el("button", { class: "key key-small" + (p.rear ? " key-amber" : ""), disabled: four ? null : "", text: "Rear lock", onclick: function () { act({ type: "locker", which: "rear" }); } }),
-        el("button", { class: "key key-small" + (p.sway ? " key-amber" : ""), disabled: four ? null : "", text: "Sway bar", onclick: function () { act({ type: "sway" }); } })
-      ]),
-      seg("Terrain response", D.MODES.map(function (m) { return [m.id, m.name]; }), p.mode, function (v) { act({ type: "mode", to: v }); })
-    ]);
   }
 
   // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
@@ -1389,13 +1345,8 @@
         el("span", { text: " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)") })
       ]));
       if (r.steps.some(function (s) { return s.type === "locker"; })) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
-      var label = ui.online ? "Next: " + A.stepText(r.steps[0]) : isPhone() ? "Set it up · " + n : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")";
-      box.append(el("button", { class: "key key-small advise-go", text: label, "aria-label": ui.online ? null : "Set it up (" + n + " action" + (n > 1 ? "s" : "") + ")", onclick: function () {
-        if (cpuActive()) return;
-        if (ui.online) { act(r.steps[0]); return; }
-        for (var i = 0; i < r.steps.length; i++) { var res = act(r.steps[i]); if (!res || !res.ok) return; }
-        toast("Set up: " + A.pct(r.best.odds) + " to clear it.");
-      } }));
+      // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
+      box.append(el("button", { class: "key key-small advise-go", text: isPhone() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes", onclick: function () { openDashboard(); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {
@@ -1409,6 +1360,14 @@
     return box;
   }
 
+  // Shows the dashboard: the Rig tab on phones, else scrolls it into view and flashes it.
+  function openDashboard() {
+    if (isPhone()) { ui.tab = "rig"; renderSide(); }
+    var d = document.querySelector(".dash-card .dash");
+    if (!d) return;
+    d.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+    d.classList.remove("dash-flash"); void d.offsetWidth; d.classList.add("dash-flash");
+  }
   function hereCard(p) {
     var kids = [el("h3", { text: D.states[p.at].name })];
     if (p.mustClear) {
@@ -1476,33 +1435,37 @@
   }
   // Chunk 64: whether a card does something useful right now (it glows), and if not, when it
   // will. Display only: the engine still lets any card but the saves be played on your turn.
-  // Chunk 72: gear that helps the roll in progress, as one-tap chips under the roll keys (no Gear tab trip).
-  var ROLL_GEAR = { "spare-tire": 1, "zip-ties": 1, "roll-cage": 1, "skid-plates": 1, "spotter": 1 };
+  // During an attempt the tray shows your whole hand (owner, 2026-12-07: gear must be easy to see
+  // and usable mid-attempt). Cards that help right now glow; every card opens big on a tap, with
+  // its Use key (the saves say they pop up by themselves when you come up short).
   function trayGear(p) {
-    if (!g.attempt || p.id !== g.turn) return null;
-    var ids = p.gear.filter(function (id, i) {
-      var c = D.gear[id];
-      return p.gear.indexOf(id) === i && (c.when === "attempt" || ROLL_GEAR[id]) && gearStatus(p, id).ready;
-    });
-    if (!ids.length) return null;
-    return el("div", { class: "tray-gear", role: "group", "aria-label": "Gear that helps this roll" }, [el("small", { text: "Gear" })].concat(ids.map(function (id) {
-      var c = D.gear[id], why = gearStatus(p, id).why;
-      return el("button", { class: "tg-chip", type: "button", title: why, "aria-label": "Play " + c.name + ": " + c.text, "data-tip": c.name + ": " + c.text, onclick: function () {
+    if (!g.attempt || p.id !== g.turn || !p.gear.length) return null;
+    var ids = p.gear.filter(function (id, i) { return p.gear.indexOf(id) === i; });
+    ids.sort(function (a, b) { return (gearStatus(p, b).ready ? 1 : 0) - (gearStatus(p, a).ready ? 1 : 0); });
+    return el("div", { class: "tray-gear", role: "group", "aria-label": "Your gear (" + p.gear.length + " cards)" }, [el("small", { text: "Gear · " + p.gear.length })].concat(ids.map(function (id) {
+      var c = D.gear[id], st = gearStatus(p, id), n = p.gear.filter(function (x) { return x === id; }).length;
+      return el("button", { class: "tg-chip" + (st.ready ? " ready" : ""), type: "button", title: st.why, "aria-label": c.name + (n > 1 ? " (" + n + ")" : "") + ": " + st.why + ". " + c.text, onclick: function () {
         if (cpuActive()) return;
-        act({ type: "play", card: id });
-      } }, [el("img", { src: c.art, alt: "" }), el("span", { text: c.name })]);
+        gearSheet(id);
+      } }, [el("img", { src: c.art, alt: "" }), el("span", { class: "tg-text" }, [el("b", { text: c.name + (n > 1 ? " ×" + n : "") }), el("i", { text: st.why })])]);
     })));
   }
   function gearMine(p) { return g.phase === "play" && p.id === g.turn && (!ui.online || myTurn()) && !cpuActive(); }
   function gearStatus(p, id) {
     var c = D.gear[id], a = g.attempt;
     var yes = function (why) { return { ready: true, why: why }; }, no = function (why) { return { ready: false, why: why }; };
-    if (c.when === "fail") return no("Saves a failure");
+    if (c.when === "fail") return no(a ? "Offered if you fall short" : "Saves a failure");
     if (!gearMine(p)) return no("On your turn");
     if (g.t && g.t.fx[id]) return no("Working this turn");
     if (c.terrain) {
       var tn = D.TERRAIN[c.terrain].name.toLowerCase();
-      return a && a.terrain === c.terrain ? yes("Helps this " + tn + " roll") : no("For a " + tn + " roll");
+      if (a && a.terrain === c.terrain) return yes("Helps this " + tn + " roll");
+      // later stages of this run count too: the card lasts the turn
+      if (a && a.kind === "trail") {
+        var later = (D.trails.filter(function (t) { return t.id === a.trailId; })[0] || { stages: [] }).stages.slice(a.stage + 1);
+        for (var k = 0; k < later.length; k++) if (later[k].terrain === c.terrain) return yes("For stage " + (a.stage + 2 + k) + " (" + tn + ")");
+      }
+      return no("For a " + tn + " roll");
     }
     if (c.when === "attempt") return a ? yes("Helps this roll") : no("Play during a roll");
     var risky = a || p.mustClear;
