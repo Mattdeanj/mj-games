@@ -36,7 +36,9 @@ function startLocalGame(restoredGame, settings = gameSetupSettings) {
     currentPlayerNames,
   );
   scrollGameViewToBoard();
-  showToast(restoredGame ? `Restored ${currentRoomId}.` : `Started ${currentRoomId}.`);
+  // The game's name ("SEAL TEAM SIX") in words, not a bare code: "New battle: Seal Team Six".
+  const battleName = String(currentRoomId || '').toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  showToast(restoredGame ? `Back to the battle: ${battleName}.` : `New battle: ${battleName}.`);
   return true;
 }
 

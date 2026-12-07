@@ -953,6 +953,8 @@ function renderBuildButtons(state) {
     if (group.label !== lastGroup) {
       const heading = document.createElement('div');
       heading.className = 'build-group-heading';
+      heading.setAttribute('role', 'heading');
+      heading.setAttribute('aria-level', '3');
       heading.textContent = group.label;
       groupedButtons.push(heading);
       lastGroup = group.label;

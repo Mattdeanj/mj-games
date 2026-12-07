@@ -292,6 +292,12 @@ await check('phone: unit sheet swipes open', () => withPage({ width: 390, height
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(300);
   assert(await page.locator('#unit-sheet.sheet-expanded').count() === 1, 'sheet did not expand');
+  // The zoom / threat keys don't float over the pulled-up guide.
+  assert(!(await page.locator('.pm-zoom-controls button[data-zoom="in"]').isVisible()), 'zoom keys float over the open unit guide');
+  // The guide reads each stat as one line, and says what kind of unit it is.
+  const guide = await page.locator('#unit-reference-list').ariaSnapshot();
+  assert(/heading "Submarine" \[level=4\]/.test(guide) && /Move: \d/.test(guide), `unit guide headings / stats: ${guide.slice(0, 300)}`);
+  assert(!/Surface unit/.test(guide), 'the unit guide still calls a unit a "Surface unit"');
 }));
 
 await check('campaign missions start solo and co-op, tutorial coach appears', () => withPage({}, async (page) => {
@@ -455,6 +461,40 @@ await check('dialogs make the screen behind inert; board squares are named keys'
   const after = await page.evaluate((id) => window.__nw.run(`JSON.stringify(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), mine);
   const [b, a] = [JSON.parse(before), JSON.parse(after)];
   assert(b.row !== a.row || b.col !== a.col, 'Enter on a "move here" square did not move the ship');
+}));
+
+await check('keyboard: arrow keys move between board keys, focus comes back after a move', () => withPage({ width: 1280, height: 800 }, async (page) => {
+  const [mine, other, foe] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [1, 'cruiser', -2, 2], [2, 'battleship', 0, 8]]);
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    const tile = el?.closest?.('.board-grid .tile');
+    return tile ? { unit: el.dataset.unitId || '', row: Number(tile.dataset.tileRow), col: Number(tile.dataset.tileCol), role: el.getAttribute('role') || '' } : null;
+  });
+  await page.locator(`.board-grid button[data-unit-id="${mine}"]`).first().focus();
+  await page.keyboard.press('ArrowUp');
+  let at = await focused();
+  assert(at?.unit === other, `ArrowUp from the destroyer should reach the cruiser: ${JSON.stringify(at)}`);
+  await page.keyboard.press('ArrowRight');
+  at = await focused();
+  assert(at?.unit === foe, `ArrowRight from the cruiser should reach the battleship: ${JSON.stringify(at)}`);
+  await page.keyboard.press('ArrowRight');
+  assert((await focused())?.unit === foe, 'ArrowRight at the edge should stay put');
+  await page.keyboard.press('Home');
+  assert(Boolean(await focused()), 'Home left the board');
+  // Select the destroyer by keyboard, step onto a "move here" square, press it: focus follows.
+  await page.locator(`.board-grid button[data-unit-id="${mine}"]`).first().focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  const start = await focused();
+  await page.keyboard.press('ArrowDown');
+  at = await focused();
+  assert(at?.role === 'button' && at.row > start.row, `ArrowDown should reach a "move here" square: ${JSON.stringify(at)}`);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1200);
+  const moved = await page.evaluate((id) => window.__nw.run(`(() => { const u = currentGameState.units.find((x) => x.id === ${JSON.stringify(id)}); return { row: u.row, col: u.col }; })()`), mine);
+  assert(moved.row === at.row && moved.col === at.col, `the destroyer did not move to the pressed square: ${JSON.stringify(moved)}`);
+  at = await focused();
+  assert(at && at.row === moved.row && at.col === moved.col, `focus did not come back to the square after the redraw: ${JSON.stringify(at)}`);
 }));
 
 await check('phone portrait: a first-run tip never sits on the board', () => withPage({ width: 393, height: 660, touch: true, query: '&premium=1' }, async (page) => {
@@ -831,12 +871,14 @@ await check('phone: board labels stay readable, four fleets share one row of car
       slotTops: slots.map((slot) => Math.round(slot.getBoundingClientRect().top)),
       cardHeights: slots.map((slot) => Math.round(slot.querySelector('.bank-card').getBoundingClientRect().height)),
       above: document.querySelector('.pm-zoom-controls').classList.contains('pm-zoom-above'),
+      beside: document.querySelector('.pm-zoom-controls').classList.contains('pm-zoom-beside'),
+      width: window.innerWidth,
       keys: keys.map(rect),
     };
   });
   const four = { localPlayerCount: 4, seatModes: { 1: 'host', 2: 'cpu', 3: 'cpu', 4: 'cpu' } };
   let shortTile = 0;
-  for (const [height, settings] of [[660, four], [852, four], [852, {}]]) {
+  for (const [height, settings] of [[660, four], [852, four], [852, {}], [660, {}]]) {
     await withPage({ width: 393, height, touch: true }, async (page) => {
       await page.evaluate((s) => window.__nw.start(s), settings);
       await page.waitForTimeout(900);
@@ -853,7 +895,12 @@ await check('phone: board labels stay readable, four fleets share one row of car
       if (view.above) {
         assert(view.keys.every((key) => key.bottom <= view.board.top + 1), `${label}: zoom keys over the board: ${JSON.stringify(view.keys)} / ${view.board.top}`);
       }
+      if (view.beside) {
+        assert(view.keys.every((key) => key.left >= view.board.right && key.right <= view.width), `${label}: zoom keys not beside the board: ${JSON.stringify(view.keys)} / ${view.board.right}`);
+      }
       if (height === 852 && view.slotTops.length === 2) assert(view.above, `${label}: zoom keys should sit in the gap above the board`);
+      // Short phone, two fleets: no gap above, but a margin beside the narrower board.
+      if (height === 660 && view.slotTops.length === 2) assert(view.beside, `${label}: zoom keys should stand beside the board`);
     });
   }
   // Two rows of cards left 20 px squares at 393x660.

@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 17:20 UTC: zoom keys beside the board, arrow keys on the board, unit guide labels
+- Run note: even hour (Naval Warfare). The last Naval commits (15:16, 16:17) carry the
+  `Hourly-Plan: run` trailer; a Mud, Steel, and Glory commit at 15:31 UTC doesn't (another session).
+  Took the board screen: the board-on-a-phone follow-up (zoom keys on the squares of short phones)
+  and accessibility part 3 (arrow keys; shipyard and unit guide for screen readers), plus two
+  problems seen on screenshots (zoom keys floating over the pulled-up unit guide; "Started SEAL TEAM
+  SIX." toast) and one found in the guide's accessibility tree (submarine and infantry listed as
+  "Surface unit").
+- Changes (no rule changes): zoom / threat keys in the right margin at 393x660 and 320x568, hidden
+  while the unit guide is up; arrow keys / Home / End between board keys, focus restored after a
+  redraw (keyboard only, never on touch); guide unit names as headings, "Move: 4" read as one, kinds
+  Surface ship / Submarine / Infantry / Aircraft; shipyard group headings; new-battle toast wording.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; new check: arrow keys reach the cruiser and the
+  battleship, stop at the edge, reach a "move here" square, and focus returns after the move; board
+  labels check now also asserts the keys stand beside the board at 393x660; unit sheet check asserts
+  the keys hide and the guide's headings / "Move: n" / no "Surface unit"), full-game test at 393x852
+  and 393x660, board-patch check. Screenshots at 393x852, 393x660 (with a selected destroyer) and
+  320x568.
+
 ## 2026-12-07 16:15 UTC: readable board labels, one row of player cards for four fleets, zoom keys off the board
 - Run note: odd hour (Mud, Steel, and Glory), but a Mud, Steel, and Glory commit at 15:31 UTC had
   no `Hourly-Plan: run` trailer (another session working on it), so this run did Naval Warfare

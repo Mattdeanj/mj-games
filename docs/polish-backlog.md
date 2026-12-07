@@ -14,9 +14,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   rolled 93 (needed 50+): hit", but that needs the hit threshold, so check with the owner how
   rolls should be shown. Player cards keep "Gray (CPU Easy)": "Computer" names wrap to two
   lines at 320 px (measured 2026-12-06), so the lobby's "Computer" and the cards' "CPU" stay.
-- [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
-  you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
-  unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
+- [3] Accessibility (part 4; arrow keys, guide and shipyard headings shipped 2026-12-07 17:20): still
+  unchecked on a real iPhone with VoiceOver: the shipyard keys (their spoken label now says cost,
+  stats and why a key is greyed out) and the unit guide (unit names are headings, each stat reads as
+  "Move: 4"). Arrow keys only stop on squares that are keys (units, or squares you can act on);
+  empty water is skipped.
 - [2] Performance (part 3; square-by-square board updates shipped 2026-12-07 14:40): keep 60 fps
   with 40+ units. What's left: (1) every redraw still builds every square off-screen and
   serialises it to compare (`renderBoard` / `patchBoardRows` in `19-board-render.js`); skipping
@@ -49,10 +51,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
   Close scrolls away with a long history (the tabs stay).
 
-- [3] Board-on-a-phone follow-ups (shipped 2026-12-07 16:15): on short phones (no gap above the
-  board) the zoom keys still sit on its top-right squares; the island-value pill covers the top
-  left of the island art on 20-26 px squares; check the one-row player cards with long online
-  names on a real iPhone (they shorten with "…"; the full name is in the title).
+- [3] Board-on-a-phone follow-ups (zoom keys beside the board on short phones shipped 2026-12-07
+  17:20): the island-value pill covers the top left of the island art on 20-26 px squares; check the
+  one-row player cards with long online names on a real iPhone (they shorten with "…"; the full
+  name is in the title). The unit guide's ship icons are slim top-down sprites only ~8 px wide on
+  its cards (`createUnitIcon` size 'small' in `renderUnitReference`, `20-log-and-reference.js`).
+
 - [3] Finished board follow-ups (unit cards shipped 2026-12-07 14:40): at 320 px the report's fleet
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
   board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
@@ -63,6 +67,19 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Board keys and the unit guide. (1) Short upright phones (393x660, 320x568) have no gap
+  above the board, so the zoom and threat keys sat on its top-right squares; they now stand in a
+  column in the margin right of the narrower board (`getZoomKeysGapBeside`, `pm-zoom-beside` in
+  `22a-premium-map.js`), and on any phone they hide while the unit guide is pulled up (they used to
+  float on its header; `09-premium.css`). (2) Keyboard: arrow keys move between board keys (units
+  and squares you can act on), straight along the row or column first; Home / End jump to the first
+  / last; after pressing a key redraws the board, focus comes back to that square instead of
+  falling off the page (`22l-board-a11y.js`). (3) The unit guide called submarines and the infantry
+  "Surface unit"; it now says Surface ship / Submarine / Infantry / Aircraft. Unit names are
+  headings and each stat reads "Move: 4" as one stop for VoiceOver; the shipyard's Infantry /
+  Aircraft / Ships labels are headings (`20-log-and-reference.js`, `17-selection-and-input.js`).
+  (4) A new local game said "Started SEAL TEAM SIX." (the game's code name in capitals); it now
+  says "New battle: Seal Team Six." ("Back to the battle: …" when a saved game is resumed).
 - 2026-12-07: The board on a phone. (1) Square labels were 5-6 px ("Black Yard", "I2" in white
   on a see-through pill over sand) on phone-sized boards; island values and yard / flag tags now
   stay 7-8.5 px bold on a dark pill or the owner's colour (the grey pill darkened to about 6:1),

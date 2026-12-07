@@ -301,8 +301,25 @@ function syncZoomControls() {
     zoomControls.style.left = `${Math.round(area.right - zoomControls.offsetWidth)}px`;
     return;
   }
+  // Short upright phones (no gap above) usually leave a margin beside the narrower board:
+  // the keys stand in a column there, just right of its top-right corner.
+  const beside = compact && !above && boardZoomLevel <= 1 && getZoomKeysGapBeside() >= size + 6;
+  zoomControls.classList.toggle('pm-zoom-beside', beside);
+  if (beside) {
+    zoomControls.style.top = `${Math.round(area.top)}px`;
+    zoomControls.style.left = `${Math.round(area.right + 4)}px`;
+    return;
+  }
   zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
   zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
+}
+
+/** Portrait phones: the empty margin right of the board, up to the screen edge less 4 px (0 elsewhere). */
+function getZoomKeysGapBeside() {
+  if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
+  const grid = boardGrid.getBoundingClientRect();
+  if (grid.top < 0 || grid.width <= 0) return 0;
+  return Math.max(0, window.innerWidth - 4 - grid.right);
 }
 
 /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */

@@ -547,9 +547,13 @@ function renderUnitReference() {
       const titleWrap = document.createElement('div');
       titleWrap.className = 'unit-reference-title';
 
+      // A heading per unit, so VoiceOver's rotor (and screen-reader heading keys) can jump between them.
       const title = document.createElement('strong');
+      title.setAttribute('role', 'heading');
+      title.setAttribute('aria-level', '4');
       title.textContent = UNIT_LABELS[unitType] || unitType;
 
+      // What kind of unit it is. Submarines and the infantry used to say "Surface unit".
       const subtitle = document.createElement('span');
       subtitle.textContent = unitType === 'amphibious'
         ? 'Water/Land split'
@@ -557,7 +561,11 @@ function renderUnitReference() {
           ? 'Structure'
           : rule.isAircraft
             ? 'Aircraft'
-            : 'Surface unit';
+            : unitType === 'submarine'
+              ? 'Submarine'
+              : ['marine', 'marine_raider', 'seal'].includes(unitType)
+                ? 'Infantry'
+                : 'Surface ship';
 
       titleWrap.append(title, subtitle);
       top.append(icon, titleWrap);
@@ -581,7 +589,14 @@ function renderUnitReference() {
         const statValue = document.createElement('span');
         statValue.textContent = value;
 
-        stat.append(statLabel, statValue);
+        // Read as one line ("Move: 4"), not two stops ("Move", then "4").
+        statLabel.setAttribute('aria-hidden', 'true');
+        statValue.setAttribute('aria-hidden', 'true');
+        const spoken = document.createElement('span');
+        spoken.className = 'visually-hidden';
+        spoken.textContent = `${label}: ${value}`;
+
+        stat.append(statLabel, statValue, spoken);
         stats.append(stat);
       });
 
