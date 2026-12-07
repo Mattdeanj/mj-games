@@ -816,6 +816,50 @@ await check('landscape phone: the whole board fits the screen height',() => with
   assert(fit.scroll <= 1, `the page scrolls ${fit.scroll}px`);
 }));
 
+await check('phone: board labels stay readable, four fleets share one row of cards, zoom keys clear the board', async () => {
+  const readBoardPhone = (page) => page.evaluate(() => {
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; };
+    const markers = [...document.querySelectorAll('.board-grid .tile .tile-markers .marker')].filter((m) => m.getClientRects().length);
+    const slots = [...document.querySelectorAll('.bank-row > .bank-slot:not(.hidden)')];
+    const keys = [...document.querySelectorAll('.pm-zoom-controls button')].filter((b) => b.getClientRects().length);
+    return {
+      tile: window.__nw.run('currentBoardTileSize'),
+      board: rect(document.querySelector('.board-grid')),
+      fonts: markers.map((m) => Number.parseFloat(getComputedStyle(m).fontSize)),
+      clipped: markers.filter((m) => m.scrollWidth > m.clientWidth + 1).map((m) => m.textContent),
+      yardTexts: markers.filter((m) => m.classList.contains('marker-yard')).map((m) => m.innerText.trim()),
+      slotTops: slots.map((slot) => Math.round(slot.getBoundingClientRect().top)),
+      cardHeights: slots.map((slot) => Math.round(slot.querySelector('.bank-card').getBoundingClientRect().height)),
+      above: document.querySelector('.pm-zoom-controls').classList.contains('pm-zoom-above'),
+      keys: keys.map(rect),
+    };
+  });
+  const four = { localPlayerCount: 4, seatModes: { 1: 'host', 2: 'cpu', 3: 'cpu', 4: 'cpu' } };
+  let shortTile = 0;
+  for (const [height, settings] of [[660, four], [852, four], [852, {}]]) {
+    await withPage({ width: 393, height, touch: true }, async (page) => {
+      await page.evaluate((s) => window.__nw.start(s), settings);
+      await page.waitForTimeout(900);
+      const view = await readBoardPhone(page);
+      const label = `${height} px, ${view.slotTops.length} fleets`;
+      assert(view.fonts.length >= 4 && Math.min(...view.fonts) >= 7, `${label}: square labels too small: ${view.fonts.join(', ')}`);
+      assert(!view.clipped.length, `${label}: labels cut off: ${view.clipped.join(', ')}`);
+      if (view.tile < 36) assert(view.yardTexts.every((text) => text === 'Yard'), `${label}: small squares should say just "Yard": ${view.yardTexts}`);
+      if (view.slotTops.length === 4) {
+        assert(new Set(view.slotTops).size === 1, `${label}: player cards not in one row: ${view.slotTops}`);
+        assert(new Set(view.cardHeights).size === 1, `${label}: player cards differ in height: ${view.cardHeights}`);
+        if (height === 660) shortTile = view.tile;
+      }
+      if (view.above) {
+        assert(view.keys.every((key) => key.bottom <= view.board.top + 1), `${label}: zoom keys over the board: ${JSON.stringify(view.keys)} / ${view.board.top}`);
+      }
+      if (height === 852 && view.slotTops.length === 2) assert(view.above, `${label}: zoom keys should sit in the gap above the board`);
+    });
+  }
+  // Two rows of cards left 20 px squares at 393x660.
+  assert(shortTile >= 23, `four fleets at 393x660: squares only ${shortTile} px`);
+});
+
 await browser.close();
 server.close();
 if (failures.length) {

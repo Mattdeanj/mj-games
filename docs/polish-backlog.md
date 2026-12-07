@@ -49,6 +49,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
   Close scrolls away with a long history (the tabs stay).
 
+- [3] Board-on-a-phone follow-ups (shipped 2026-12-07 16:15): on short phones (no gap above the
+  board) the zoom keys still sit on its top-right squares; the island-value pill covers the top
+  left of the island art on 20-26 px squares; check the one-row player cards with long online
+  names on a real iPhone (they shorten with "…"; the full name is in the title).
 - [3] Finished board follow-ups (unit cards shipped 2026-12-07 14:40): at 320 px the report's fleet
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
   board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
@@ -59,6 +63,22 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: The board on a phone. (1) Square labels were 5-6 px ("Black Yard", "I2" in white
+  on a see-through pill over sand) on phone-sized boards; island values and yard / flag tags now
+  stay 7-8.5 px bold on a dark pill or the owner's colour (the grey pill darkened to about 6:1),
+  and small squares say just "Yard" / "Flag" (team name hidden, kept in the title;
+  `appendMarkerText` in `19-board-render.js`, `05-board-units.css`, new `board-micro` class under
+  26 px). (2) Three or four fleets on an upright phone: the player cards took two rows (~150 px)
+  and a 393x660 board shrank to 20 px squares; the cards now share one row (name, the "(CPU Hard)"
+  part on a short second line, bank), phase lights left out there (the turn banner shows the
+  phase), Log under the first card: 24 px squares (`setBankCardName` and `bank-row-many` in
+  `21-render-game-and-boot.js`, `06-phone.css`). (3) The zoom and threat keys sat on the board's
+  top-right squares; when the board is centred below a gap (most upright phones), they sit in a
+  row in that gap instead (`getZoomKeysGapAbove` in `22a-premium-map.js`). Also fixed: after
+  "View board" the finished board sometimes kept its earlier size with its bottom rows under the
+  unit guide at 393x660 (it doesn't resize under an open dialog and nothing redrew it after;
+  `closeEndReport` now refits it), and a kept square could list a damaged veteran's smoke and
+  pennant in the wrong order (`decorateDamagedUnits`; the board-patch check caught it).
 - 2026-12-07: The board only redraws the squares that changed. Every redraw (a tap, a move, each
   CPU action) used to throw away and rebuild every square, so the phone re-laid out and repainted
   the whole board each time (about 52 ms a redraw with 41 units at 4x CPU slowdown). Squares are

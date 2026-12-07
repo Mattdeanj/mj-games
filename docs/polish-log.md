@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 16:15 UTC: readable board labels, one row of player cards for four fleets, zoom keys off the board
+- Run note: odd hour (Mud, Steel, and Glory), but a Mud, Steel, and Glory commit at 15:31 UTC had
+  no `Hourly-Plan: run` trailer (another session working on it), so this run did Naval Warfare
+  (its last commit, 15:16, carries the trailer). The open list is priority-3 follow-ups and
+  performance part 3; a profile of a 40-unit redraw (4x CPU slowdown: ~25 ms board, of which
+  ~7 ms is the forced layout in `computeBoardMetrics` and ~11 ms building squares) didn't show a
+  safe big win for one run, so this run took problems seen on screenshots at 393x852 and 393x660.
+- Problems and changes (no rule changes): (1) square labels 5-6 px and low contrast on phone
+  boards -> 7-8.5 px bold on a dark or team pill, "Yard"/"Flag" alone on small squares;
+  (2) four fleets at 393x660: two rows of player cards left 20 px squares -> one row of cards,
+  24 px squares (board ~245 -> ~285 px); (3) zoom / threat keys on the board's top-right squares
+  -> in a row in the gap above the board when there is one; (4) found by the full-game test (also
+  failing on main, 2 of 8 runs): after "View board" the finished board could stay oversized
+  under the unit guide at 393x660 -> refit when the report closes; (5) board-patch check found a
+  kept square ordering a damaged veteran's smoke after its pennant -> fixed.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed.", with a new check: label sizes and clipping at
+  393x660 and 393x852, four cards in one row of equal height, zoom keys clear of the board, 4-fleet
+  squares >= 23 px at 393x660), full-game test at 393x852, 852x393 and 393x660 (8 of 8 passes at
+  393x660 after the fix, against 6 of 8 on main; new assertion: the finished board ends above
+  the unit guide), board-patch check (one failure on the smoke/pennant order before the fix,
+  passing twice after). Before/after screenshots at 393x852 and 393x660 (2 and 4 fleets, a
+  selected destroyer) and 852x393.
+
 ## 2026-12-07 14:40 UTC: the board redraws only what changed; unit cards on the finished board
 - Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
   (Mud, Steel, and Glory had two at 13:54-13:56 without the trailer). Took the one priority-2 item,

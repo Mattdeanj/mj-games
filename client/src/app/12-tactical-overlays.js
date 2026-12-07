@@ -326,8 +326,9 @@ function decorateDamagedUnits(state) {
     smoke.className = 'damage-smoke';
     smoke.setAttribute('aria-hidden', 'true');
     smoke.innerHTML = '<i></i><i></i><i></i>';
-    // Same place as on a fresh square: before the last-stand fire (12d-engagement.js).
-    chip.insertBefore(smoke, chip.querySelector(':scope > .last-stand-fire'));
+    // Same place as on a fresh square: before the veteran pennant and the last-stand fire
+    // (12d-engagement.js), which a kept square may already carry.
+    chip.insertBefore(smoke, chip.querySelector(':scope > .vet-pennant, :scope > .last-stand-fire'));
   });
 }
 

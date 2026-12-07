@@ -654,3 +654,61 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
 
 /* Portrait phone: board centred between the top of the game and the bottom dock. 22h-board-fit.js
    sets the board's margin-top itself (a custom property here restyled every square on each shift). */
+
+/* ---------- Three or four fleets on an upright phone: one row of player cards ----------
+   Two rows of cards (each with its phase lights) took ~150 px, so on a short phone
+   (393x660) the board shrank to 20 px squares. The cards now share one row: name on top
+   (the "(CPU Hard)" part on a short second line), bank below. The phase lights are
+   left out here: the turn banner under the cards already shows the active fleet's phase,
+   and the active card is lit. The Log key stays under the first card. */
+@media (max-width: 720px) and (orientation: portrait) {
+  body[data-screen="game"] .bank-row.bank-row-many {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  body[data-screen="game"] .bank-row.bank-row-many > .bank-slot {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 3px;
+  }
+  body[data-screen="game"] .bank-row.bank-row-many > .bank-slot.hidden {
+    display: none;
+  }
+  body[data-screen="game"] .bank-row.bank-row-many .bank-phase-row {
+    display: none;
+  }
+  html body[data-screen="game"] .bank-row.bank-row-many .bank-card {
+    padding: 4px 4px 4px 8px;
+    text-align: left;
+    min-width: 0;
+  }
+  html body[data-screen="game"] .bank-row.bank-row-many .bank-card strong {
+    display: block;
+    font-size: 0.56rem;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+    min-width: 0;
+  }
+  body[data-screen="game"] .bank-row.bank-row-many .bank-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  body[data-screen="game"] .bank-row.bank-row-many .bank-tag {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-height: 1.25em;
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
+  }
+  html body[data-screen="game"] .bank-row.bank-row-many .bank-card > span[id$="-bank-label"] {
+    display: block;
+    font-size: 0.95rem;
+    line-height: 1.15;
+  }
+}

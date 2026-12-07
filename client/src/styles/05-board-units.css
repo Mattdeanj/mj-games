@@ -201,6 +201,69 @@
   padding: 0 1px;
 }
 
+/* Square labels on phone-sized boards: they used to shrink to 5-6 px ("Black Yard",
+   "I2" in white on a see-through pill over sand), unreadable at arm's length. Now an
+   island's value and the yard / flag tags stay 7.5-8.5 px bold on a dark pill (or the
+   owner's colour); tiny squares drop the team name ("Yard", "Flag"), since the tag is
+   already in the team's colour. The world map keeps its own labels. */
+.board-grid.board-compact:not(.world-map-board) .tile .tile-top {
+  top: 1px;
+  left: 1px;
+  right: 1px;
+}
+
+.board-grid.board-compact:not(.world-map-board) .tile .tile-markers {
+  gap: 1px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.board-grid.board-compact:not(.world-map-board) .tile .tile-markers .marker {
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0;
+  padding: 0 3px;
+  border-radius: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.board-grid.board-tiny:not(.world-map-board) .tile .tile-top {
+  left: 0;
+  right: 0;
+}
+
+.board-grid.board-tiny:not(.world-map-board) .tile .tile-markers .marker {
+  font-size: 7.5px;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+/* Squares under about 26 px (four fleets on a short phone): "Yard" still has to fit. */
+.board-grid.board-micro:not(.world-map-board) .tile .tile-markers .marker {
+  font-size: 7px;
+  letter-spacing: -0.02em;
+  padding: 0 1px;
+}
+
+/* Neutral markers (an island nobody holds, ICE, Hill): dark pill, light text (about 12:1). */
+.board-grid.board-compact:not(.world-map-board) .tile .tile-markers .marker:not([class*="team-"]) {
+  background: rgba(8, 20, 34, 0.86);
+  color: #f3ead2;
+}
+
+.board-grid.board-compact:not(.world-map-board) .tile .tile-markers .marker.team-grey {
+  background: rgba(84, 96, 110, 0.94); /* white text about 6:1 (the 0.78 grey was under 4:1) */
+}
+
+.board-grid.board-tiny:not(.world-map-board) .tile .marker .marker-team,
+.board-grid.board-tiny:not(.world-map-board) .tile .marker .marker-extra {
+  display: none;
+}
+
 .board-grid.board-compact {
   border-radius: 12px;
 }

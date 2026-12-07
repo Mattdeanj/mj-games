@@ -199,7 +199,7 @@ html body .bank-card {
   border-radius: 6px;
 }
 html body .bank-card strong { letter-spacing: 0.12em; opacity: 0.8; }
-html body .bank-card span { color: var(--cmd-amber); text-shadow: 0 0 8px rgba(243, 181, 74, 0.35); }
+html body .bank-card > span { color: var(--cmd-amber); text-shadow: 0 0 8px rgba(243, 181, 74, 0.35); }
 html body .bank-slot .bank-card.active {
   background: linear-gradient(180deg, #2a3a2f, #17231d);
   color: #e8f7ec;

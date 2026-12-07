@@ -885,7 +885,7 @@
         opacity: 0.85;
       }
 
-      .bank-card span {
+      .bank-card > span {
         font-size: 1rem;
         font-weight: 700;
       }
@@ -5113,6 +5113,69 @@
         padding: 0 1px;
       }
 
+      /* Square labels on phone-sized boards: they used to shrink to 5-6 px ("Black Yard",
+         "I2" in white on a see-through pill over sand), unreadable at arm's length. Now an
+         island's value and the yard / flag tags stay 7.5-8.5 px bold on a dark pill (or the
+         owner's colour); tiny squares drop the team name ("Yard", "Flag"), since the tag is
+         already in the team's colour. The world map keeps its own labels. */
+      .board-grid.board-compact:not(.world-map-board) .tile .tile-top {
+        top: 1px;
+        left: 1px;
+        right: 1px;
+      }
+
+      .board-grid.board-compact:not(.world-map-board) .tile .tile-markers {
+        gap: 1px;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .board-grid.board-compact:not(.world-map-board) .tile .tile-markers .marker {
+        font-size: 8.5px;
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: 0;
+        padding: 0 3px;
+        border-radius: 4px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: clip;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+      }
+
+      .board-grid.board-tiny:not(.world-map-board) .tile .tile-top {
+        left: 0;
+        right: 0;
+      }
+
+      .board-grid.board-tiny:not(.world-map-board) .tile .tile-markers .marker {
+        font-size: 7.5px;
+        padding: 0 2px;
+        border-radius: 3px;
+      }
+
+      /* Squares under about 26 px (four fleets on a short phone): "Yard" still has to fit. */
+      .board-grid.board-micro:not(.world-map-board) .tile .tile-markers .marker {
+        font-size: 7px;
+        letter-spacing: -0.02em;
+        padding: 0 1px;
+      }
+
+      /* Neutral markers (an island nobody holds, ICE, Hill): dark pill, light text (about 12:1). */
+      .board-grid.board-compact:not(.world-map-board) .tile .tile-markers .marker:not([class*="team-"]) {
+        background: rgba(8, 20, 34, 0.86);
+        color: #f3ead2;
+      }
+
+      .board-grid.board-compact:not(.world-map-board) .tile .tile-markers .marker.team-grey {
+        background: rgba(84, 96, 110, 0.94); /* white text about 6:1 (the 0.78 grey was under 4:1) */
+      }
+
+      .board-grid.board-tiny:not(.world-map-board) .tile .marker .marker-team,
+      .board-grid.board-tiny:not(.world-map-board) .tile .marker .marker-extra {
+        display: none;
+      }
+
       .board-grid.board-compact {
         border-radius: 12px;
       }
@@ -5845,6 +5908,64 @@
 
       /* Portrait phone: board centred between the top of the game and the bottom dock. 22h-board-fit.js
          sets the board's margin-top itself (a custom property here restyled every square on each shift). */
+
+      /* ---------- Three or four fleets on an upright phone: one row of player cards ----------
+         Two rows of cards (each with its phase lights) took ~150 px, so on a short phone
+         (393x660) the board shrank to 20 px squares. The cards now share one row: name on top
+         (the "(CPU Hard)" part on a short second line), bank below. The phase lights are
+         left out here: the turn banner under the cards already shows the active fleet's phase,
+         and the active card is lit. The Log key stays under the first card. */
+      @media (max-width: 720px) and (orientation: portrait) {
+        body[data-screen="game"] .bank-row.bank-row-many {
+          flex-wrap: nowrap;
+          gap: 4px;
+        }
+        body[data-screen="game"] .bank-row.bank-row-many > .bank-slot {
+          flex: 1 1 0;
+          width: auto;
+          min-width: 0;
+          justify-content: flex-start;
+          gap: 3px;
+        }
+        body[data-screen="game"] .bank-row.bank-row-many > .bank-slot.hidden {
+          display: none;
+        }
+        body[data-screen="game"] .bank-row.bank-row-many .bank-phase-row {
+          display: none;
+        }
+        html body[data-screen="game"] .bank-row.bank-row-many .bank-card {
+          padding: 4px 4px 4px 8px;
+          text-align: left;
+          min-width: 0;
+        }
+        html body[data-screen="game"] .bank-row.bank-row-many .bank-card strong {
+          display: block;
+          font-size: 0.56rem;
+          letter-spacing: 0.06em;
+          line-height: 1.25;
+          min-width: 0;
+        }
+        body[data-screen="game"] .bank-row.bank-row-many .bank-name {
+          display: block;
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        body[data-screen="game"] .bank-row.bank-row-many .bank-tag {
+          display: block;
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          min-height: 1.25em;
+          font-size: 0.5rem;
+          letter-spacing: 0.02em;
+        }
+        html body[data-screen="game"] .bank-row.bank-row-many .bank-card > span[id$="-bank-label"] {
+          display: block;
+          font-size: 0.95rem;
+          line-height: 1.15;
+        }
+      }
       /* ================================================================
        * Build menu: a header with the bank and a Hide/Show key, and a body that
        * scrolls under it. On a phone the menu is shorter and folds down to its
@@ -9760,6 +9881,8 @@
       .pm-zoom-controls.compact { gap: 4px; }
       .pm-zoom-controls.compact button { width: 28px; height: 28px; border-radius: 8px; font-size: 17px; opacity: 0.85; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
       .pm-zoom-controls button.hidden { display: none; }
+      /* Upright phones with room above the board: one row in that gap (22a-premium-map.js). */
+      .pm-zoom-controls.pm-zoom-above { flex-direction: row; }
 
       .pm-minimap {
         position: fixed;
@@ -11284,7 +11407,7 @@
         border-radius: 6px;
       }
       html body .bank-card strong { letter-spacing: 0.12em; opacity: 0.8; }
-      html body .bank-card span { color: var(--cmd-amber); text-shadow: 0 0 8px rgba(243, 181, 74, 0.35); }
+      html body .bank-card > span { color: var(--cmd-amber); text-shadow: 0 0 8px rgba(243, 181, 74, 0.35); }
       html body .bank-slot .bank-card.active {
         background: linear-gradient(180deg, #2a3a2f, #17231d);
         color: #e8f7ec;
@@ -24654,8 +24777,9 @@
           smoke.className = 'damage-smoke';
           smoke.setAttribute('aria-hidden', 'true');
           smoke.innerHTML = '<i></i><i></i><i></i>';
-          // Same place as on a fresh square: before the last-stand fire (12d-engagement.js).
-          chip.insertBefore(smoke, chip.querySelector(':scope > .last-stand-fire'));
+          // Same place as on a fresh square: before the veteran pennant and the last-stand fire
+          // (12d-engagement.js), which a kept square may already carry.
+          chip.insertBefore(smoke, chip.querySelector(':scope > .vet-pennant, :scope > .last-stand-fire'));
         });
       }
 
@@ -39692,6 +39816,25 @@
         return true;
       }
 
+      /**
+       * Square markers ("Black Yard", "Gray Flag Onboard"): on small squares (board-tiny) the
+       * team name and the extra word are hidden by CSS, leaving a readable "Yard" / "Flag" in the
+       * team's colour. The whole text stays in the marker's title for a long press / hover.
+       */
+      function appendMarkerText(marker, team, word, extra = '') {
+        const teamPart = document.createElement('span');
+        teamPart.className = 'marker-team';
+        teamPart.textContent = `${team} `;
+        marker.append(teamPart, word);
+        if (extra) {
+          const extraPart = document.createElement('span');
+          extraPart.className = 'marker-extra';
+          extraPart.textContent = ` ${extra}`;
+          marker.append(extraPart);
+        }
+        marker.title = marker.textContent;
+      }
+
       function renderBoard(state) {
         if (!currentMapData || !currentConfig) {
           boardGrid.replaceChildren();
@@ -39750,6 +39893,7 @@
         boardGrid.style.setProperty('--board-gap', `${boardMetrics.gap}px`);
         boardGrid.classList.toggle('board-compact', boardMetrics.tileSize < 46);
         boardGrid.classList.toggle('board-tiny', boardMetrics.tileSize < 36);
+        boardGrid.classList.toggle('board-micro', boardMetrics.tileSize < 26);
         boardGrid.style.gap = `${boardMetrics.gap}px`;
         boardGrid.style.padding = `${boardMetrics.padding}px`;
         boardGrid.style.background = isWorldMap ? '#6ea6c9' : 'rgba(255, 255, 255, 0.32)';
@@ -39999,8 +40143,9 @@
 
             if (shipyardOwner) {
               const marker = document.createElement('span');
-              marker.className = 'marker';
-              marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+              marker.className = 'marker marker-yard';
+              // Small squares drop the team name (the marker is already in the team's colour).
+              appendMarkerText(marker, getTeamName(shipyardOwner), 'Yard');
               marker.classList.add(getTeamClass(shipyardOwner));
               markers.append(marker);
             }
@@ -40015,10 +40160,8 @@
               );
             if (canShowFlagMarker) {
               const flagMarker = document.createElement('span');
-              flagMarker.className = 'marker';
-              flagMarker.textContent = flag.carriedByUnitId
-                ? `${getTeamName(flag.owner)} Flag Onboard`
-                : `${getTeamName(flag.owner)} Flag`;
+              flagMarker.className = 'marker marker-flag';
+              appendMarkerText(flagMarker, getTeamName(flag.owner), 'Flag', flag.carriedByUnitId ? 'Onboard' : '');
               flagMarker.classList.add(getTeamClass(flag.owner));
               markers.append(flagMarker);
             }
@@ -40043,7 +40186,7 @@
                 !island.isHarborTown;
               if (shouldShowTerritoryMarker) {
                 const islandMarker = document.createElement('span');
-                islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
+                islandMarker.className = isWorldMap ? 'marker marker-world-territory' : 'marker marker-island';
                 islandMarker.textContent = isWorldMap
                   ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
                   : island.isRocky
@@ -41146,6 +41289,25 @@
         renderWeaponReference();
       }
 
+      /**
+       * A player card's name: "Green (CPU Hard)" keeps its bracketed part in its own span, so
+       * the one-row cards of a three- or four-fleet game can put it on a short second line.
+       * Reads the same everywhere else (the text is unchanged).
+       */
+      function setBankCardName(strong, fullName) {
+        if (!strong || strong.textContent === fullName) return;
+        const match = /^(.+?)(\s*\([^()]+\))$/.exec(fullName);
+        const name = document.createElement('span');
+        name.className = 'bank-name';
+        name.textContent = match ? match[1] : fullName;
+        // Always present (empty when there's no bracketed part) so the one-row cards line up.
+        const tag = document.createElement('span');
+        tag.className = 'bank-tag';
+        tag.textContent = match ? match[2] : '';
+        strong.replaceChildren(name, tag);
+        strong.title = fullName;
+      }
+
       function renderGame(state) {
         const scrollPosition = captureGameScrollPosition();
         const interactionEnabled = canInteract(state);
@@ -41163,10 +41325,13 @@
             return;
           }
           view.label.textContent = `${state.players[playerNumber].bank}`;
-          view.card.querySelector('strong').textContent = currentPlayerNames[playerNumber] || getTeamName(playerNumber);
+          setBankCardName(view.card.querySelector('strong'), currentPlayerNames[playerNumber] || getTeamName(playerNumber));
           view.card.classList.toggle('active', state.activePlayer === playerNumber);
         });
         syncPhaseBadges(state);
+        // Three or four fleets on an upright phone: the player cards share one row (06-phone.css).
+        const bankRow = player1BankCard?.closest('.bank-row');
+        if (bankRow) bankRow.classList.toggle('bank-row-many', [1, 2, 3, 4].filter((n) => state.players?.[n]).length >= 3);
         if (isKingOfTheHillMode(state) && state.hill) {
           const controller = getHillController(state);
           hillStatusPanel.classList.add('visible');
@@ -42738,13 +42903,29 @@
         const inset = compact ? 3 : 8;
         const size = compact ? 28 : 36;
         zoomControls.classList.toggle('compact', compact);
-        zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
-        zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
         const max = getMaxBoardZoomLevel();
         zoomControls.querySelector('[data-zoom="in"]').disabled = boardZoomLevel >= max - 0.01;
         // Zoomed all the way out there is nothing to zoom out of: show just "+".
         zoomControls.querySelector('[data-zoom="out"]').classList.toggle('hidden', boardZoomLevel <= 1);
         zoomControls.querySelector('[data-zoom="fit"]').classList.toggle('hidden', boardZoomLevel <= 1);
+        // Upright phone with the board centred below a gap: the keys sit in a row in that gap,
+        // over the board's right edge, instead of on its top-right squares.
+        const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
+        zoomControls.classList.toggle('pm-zoom-above', above);
+        if (above) {
+          zoomControls.style.top = `${Math.round(area.top - size - 4)}px`;
+          zoomControls.style.left = `${Math.round(area.right - zoomControls.offsetWidth)}px`;
+          return;
+        }
+        zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
+        zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
+      }
+
+      /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */
+      function getZoomKeysGapAbove() {
+        if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
+        const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
+        return boardGrid.getBoundingClientRect().top < 0 ? 0 : offset;
       }
 
       /** The part of the screen where the board shows (beside the landscape rail, inside the scroller). */
@@ -44749,6 +44930,13 @@
       function closeEndReport() {
         endReport.classList.remove('visible', 'archived');
         endReport.setAttribute('aria-hidden', 'true');
+        // The board doesn't resize under an open dialog (syncBoardFit), and the finished board
+        // may not redraw again: fit it now that the report is gone. It sometimes stayed at the
+        // size it had before the result card took the dock, with its bottom rows under the
+        // unit guide (393x660).
+        window.requestAnimationFrame(() => {
+          if (document.body.dataset.screen === 'game' && currentGameState && typeof syncBoardFit === 'function') syncBoardFit();
+        });
       }
 
       endReport.addEventListener('click', (event) => {

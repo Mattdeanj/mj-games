@@ -287,13 +287,29 @@ function syncZoomControls() {
   const inset = compact ? 3 : 8;
   const size = compact ? 28 : 36;
   zoomControls.classList.toggle('compact', compact);
-  zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
-  zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
   const max = getMaxBoardZoomLevel();
   zoomControls.querySelector('[data-zoom="in"]').disabled = boardZoomLevel >= max - 0.01;
   // Zoomed all the way out there is nothing to zoom out of: show just "+".
   zoomControls.querySelector('[data-zoom="out"]').classList.toggle('hidden', boardZoomLevel <= 1);
   zoomControls.querySelector('[data-zoom="fit"]').classList.toggle('hidden', boardZoomLevel <= 1);
+  // Upright phone with the board centred below a gap: the keys sit in a row in that gap,
+  // over the board's right edge, instead of on its top-right squares.
+  const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
+  zoomControls.classList.toggle('pm-zoom-above', above);
+  if (above) {
+    zoomControls.style.top = `${Math.round(area.top - size - 4)}px`;
+    zoomControls.style.left = `${Math.round(area.right - zoomControls.offsetWidth)}px`;
+    return;
+  }
+  zoomControls.style.top = `${Math.min(area.top + inset, window.innerHeight - 140)}px`;
+  zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
+}
+
+/** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */
+function getZoomKeysGapAbove() {
+  if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
+  const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
+  return boardGrid.getBoundingClientRect().top < 0 ? 0 : offset;
 }
 
 /** The part of the screen where the board shows (beside the landscape rail, inside the scroller). */

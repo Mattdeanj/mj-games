@@ -1,3 +1,22 @@
+/**
+ * A player card's name: "Green (CPU Hard)" keeps its bracketed part in its own span, so
+ * the one-row cards of a three- or four-fleet game can put it on a short second line.
+ * Reads the same everywhere else (the text is unchanged).
+ */
+function setBankCardName(strong, fullName) {
+  if (!strong || strong.textContent === fullName) return;
+  const match = /^(.+?)(\s*\([^()]+\))$/.exec(fullName);
+  const name = document.createElement('span');
+  name.className = 'bank-name';
+  name.textContent = match ? match[1] : fullName;
+  // Always present (empty when there's no bracketed part) so the one-row cards line up.
+  const tag = document.createElement('span');
+  tag.className = 'bank-tag';
+  tag.textContent = match ? match[2] : '';
+  strong.replaceChildren(name, tag);
+  strong.title = fullName;
+}
+
 function renderGame(state) {
   const scrollPosition = captureGameScrollPosition();
   const interactionEnabled = canInteract(state);
@@ -15,10 +34,13 @@ function renderGame(state) {
       return;
     }
     view.label.textContent = `${state.players[playerNumber].bank}`;
-    view.card.querySelector('strong').textContent = currentPlayerNames[playerNumber] || getTeamName(playerNumber);
+    setBankCardName(view.card.querySelector('strong'), currentPlayerNames[playerNumber] || getTeamName(playerNumber));
     view.card.classList.toggle('active', state.activePlayer === playerNumber);
   });
   syncPhaseBadges(state);
+  // Three or four fleets on an upright phone: the player cards share one row (06-phone.css).
+  const bankRow = player1BankCard?.closest('.bank-row');
+  if (bankRow) bankRow.classList.toggle('bank-row-many', [1, 2, 3, 4].filter((n) => state.players?.[n]).length >= 3);
   if (isKingOfTheHillMode(state) && state.hill) {
     const controller = getHillController(state);
     hillStatusPanel.classList.add('visible');

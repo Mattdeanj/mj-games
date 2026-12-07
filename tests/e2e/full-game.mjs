@@ -257,6 +257,13 @@ await step('finished board: tapping a unit shows its card, open water puts it aw
     return unit && { id: unit.id, label: unit.name || '' };
   });
   assert(target, 'no unit left on the finished board');
+  // After "View board" the board fits above the unit guide (it sometimes kept its pre-result
+  // size, bottom rows under the guide, until something redrew it).
+  const fit = await page.evaluate(() => {
+    const guide = document.getElementById('unit-sheet')?.getBoundingClientRect();
+    return { board: document.getElementById('board-grid').getBoundingClientRect().bottom, guide: guide && guide.height ? guide.top : Infinity };
+  });
+  if (HEIGHT > WIDTH) assert(fit.board <= fit.guide + 1, `the finished board runs under the unit guide (${Math.round(fit.board)} > ${Math.round(fit.guide)})`);
   const boardBefore = await page.evaluate(() => JSON.stringify(document.getElementById('board-grid').getBoundingClientRect()));
   await page.locator(`.board-grid [data-unit-id="${target.id}"]`).first().tap({ force: true });
   await page.waitForTimeout(400);

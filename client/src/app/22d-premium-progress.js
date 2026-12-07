@@ -573,6 +573,13 @@ function renderEndXp(outcome, level) {
 function closeEndReport() {
   endReport.classList.remove('visible', 'archived');
   endReport.setAttribute('aria-hidden', 'true');
+  // The board doesn't resize under an open dialog (syncBoardFit), and the finished board
+  // may not redraw again: fit it now that the report is gone. It sometimes stayed at the
+  // size it had before the result card took the dock, with its bottom rows under the
+  // unit guide (393x660).
+  window.requestAnimationFrame(() => {
+    if (document.body.dataset.screen === 'game' && currentGameState && typeof syncBoardFit === 'function') syncBoardFit();
+  });
 }
 
 endReport.addEventListener('click', (event) => {

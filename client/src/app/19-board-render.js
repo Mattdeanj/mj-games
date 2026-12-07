@@ -175,6 +175,25 @@ function patchBoardRows(rows) {
   return true;
 }
 
+/**
+ * Square markers ("Black Yard", "Gray Flag Onboard"): on small squares (board-tiny) the
+ * team name and the extra word are hidden by CSS, leaving a readable "Yard" / "Flag" in the
+ * team's colour. The whole text stays in the marker's title for a long press / hover.
+ */
+function appendMarkerText(marker, team, word, extra = '') {
+  const teamPart = document.createElement('span');
+  teamPart.className = 'marker-team';
+  teamPart.textContent = `${team} `;
+  marker.append(teamPart, word);
+  if (extra) {
+    const extraPart = document.createElement('span');
+    extraPart.className = 'marker-extra';
+    extraPart.textContent = ` ${extra}`;
+    marker.append(extraPart);
+  }
+  marker.title = marker.textContent;
+}
+
 function renderBoard(state) {
   if (!currentMapData || !currentConfig) {
     boardGrid.replaceChildren();
@@ -233,6 +252,7 @@ function renderBoard(state) {
   boardGrid.style.setProperty('--board-gap', `${boardMetrics.gap}px`);
   boardGrid.classList.toggle('board-compact', boardMetrics.tileSize < 46);
   boardGrid.classList.toggle('board-tiny', boardMetrics.tileSize < 36);
+  boardGrid.classList.toggle('board-micro', boardMetrics.tileSize < 26);
   boardGrid.style.gap = `${boardMetrics.gap}px`;
   boardGrid.style.padding = `${boardMetrics.padding}px`;
   boardGrid.style.background = isWorldMap ? '#6ea6c9' : 'rgba(255, 255, 255, 0.32)';
@@ -482,8 +502,9 @@ function renderBoard(state) {
 
       if (shipyardOwner) {
         const marker = document.createElement('span');
-        marker.className = 'marker';
-        marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+        marker.className = 'marker marker-yard';
+        // Small squares drop the team name (the marker is already in the team's colour).
+        appendMarkerText(marker, getTeamName(shipyardOwner), 'Yard');
         marker.classList.add(getTeamClass(shipyardOwner));
         markers.append(marker);
       }
@@ -498,10 +519,8 @@ function renderBoard(state) {
         );
       if (canShowFlagMarker) {
         const flagMarker = document.createElement('span');
-        flagMarker.className = 'marker';
-        flagMarker.textContent = flag.carriedByUnitId
-          ? `${getTeamName(flag.owner)} Flag Onboard`
-          : `${getTeamName(flag.owner)} Flag`;
+        flagMarker.className = 'marker marker-flag';
+        appendMarkerText(flagMarker, getTeamName(flag.owner), 'Flag', flag.carriedByUnitId ? 'Onboard' : '');
         flagMarker.classList.add(getTeamClass(flag.owner));
         markers.append(flagMarker);
       }
@@ -526,7 +545,7 @@ function renderBoard(state) {
           !island.isHarborTown;
         if (shouldShowTerritoryMarker) {
           const islandMarker = document.createElement('span');
-          islandMarker.className = `marker ${isWorldMap ? 'marker-world-territory' : ''}`;
+          islandMarker.className = isWorldMap ? 'marker marker-world-territory' : 'marker marker-island';
           islandMarker.textContent = isWorldMap
             ? (island.territoryAbbr || island.territoryName || `I${island.value}`)
             : island.isRocky

@@ -307,6 +307,8 @@
 .pm-zoom-controls.compact { gap: 4px; }
 .pm-zoom-controls.compact button { width: 28px; height: 28px; border-radius: 8px; font-size: 17px; opacity: 0.85; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
 .pm-zoom-controls button.hidden { display: none; }
+/* Upright phones with room above the board: one row in that gap (22a-premium-map.js). */
+.pm-zoom-controls.pm-zoom-above { flex-direction: row; }
 
 .pm-minimap {
   position: fixed;

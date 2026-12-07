@@ -368,7 +368,7 @@
   opacity: 0.85;
 }
 
-.bank-card span {
+.bank-card > span {
   font-size: 1rem;
   font-weight: 700;
 }
