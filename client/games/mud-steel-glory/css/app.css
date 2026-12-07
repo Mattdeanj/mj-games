@@ -121,6 +121,8 @@ button { font: inherit; color: inherit; }
 .scores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .score { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 10px 4px 6px; border-radius: 17px; background: var(--panel); border: 1px solid var(--edge); font-family: var(--display); font-size: 0.86rem; font-weight: 700; letter-spacing: .04em; color: var(--text); }
 .score i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+/* chunk 87: the colour dot became the driver's painted rig in a ring of their colour */
+.score i.sc-rig { width: 26px; height: 26px; margin: -2px 0; background-size: 250% auto; background-position: 47% 62%; background-repeat: no-repeat; border: 2.5px solid; box-shadow: 0 0 0 1.5px #fff8ea, 0 1px 3px rgba(40,25,10,.35); }
 .score.on { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
 /* chunk 63: name over score / target, so names and numbers never run together */
 .sc-txt { display: grid; min-width: 0; line-height: 1.05; text-align: left; }
@@ -729,6 +731,7 @@ body.phone .scores { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 5px; }
 body.phone .score { flex: 0 1 auto; min-width: 0; gap: 5px; padding: 3px 8px 3px 6px; }
 body.phone .scores.many .score { flex: 1 1 0; max-width: 33%; }
 body.phone .scores.many .score i { width: 11px; height: 11px; }
+body.phone .scores.many .score i.sc-rig { width: 22px; height: 22px; }
 body.phone .score.lead { padding-right: 12px; }
 body.phone .game-grid { flex: 1; min-height: 0; display: block; }
 body.phone .left-col { height: 100%; position: static; }

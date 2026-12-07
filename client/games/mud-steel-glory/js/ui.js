@@ -828,6 +828,9 @@
     if (ui.resetZoom) ui.resetZoom();
     var fills = sv("g", {});
     var defs = sv("defs", {}), clip = sv("clipPath", { id: "land-clip" }); defs.append(clip);
+    // map tokens show the painted rig through this window (token coordinates, so one clip serves all)
+    var tclip = sv("clipPath", { id: "tok-clip" }); defs.append(tclip);
+    tclip.append(sv("rect", { x: -24.5, y: -15, width: 49, height: 27, rx: 6 }));
     Object.keys(M.states).forEach(function (k) { clip.append(sv("path", { d: M.states[k].d })); });
     var grid = sv("g", { class: "map-grid", "pointer-events": "none" });
     for (var gx = 50; gx < M.w; gx += 50) grid.append(sv("line", { x1: gx, y1: 0, x2: gx, y2: M.h }));
@@ -1083,7 +1086,7 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, x = s.x + off * 50 * ts + 4, y = s.y - 14 - 22 * ts;
+        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, xy = tokXY(s, off, ts, i), x = xy[0], y = xy[1];
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
@@ -1093,9 +1096,9 @@
           t.append(sv("path", { class: "tok-pin", d: "M-5 13 L0 21 L5 13 Z", fill: p.color }));
           t.append(sv("rect", { class: "tok-plate", x: -27, y: -17, width: 54, height: 31, rx: 8, fill: "#fff8ea", stroke: p.color }));
           var art = sv("g", { class: "tok-art" });
-          var mini = sv("svg", { x: -25, y: -16, width: 50, height: 28, viewBox: "18 40 290 120", preserveAspectRatio: "xMidYMid meet" });
-          if (window.MSGRigs) mini.innerHTML = window.MSGRigs.svg(p.rig, { bare: true }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-          art.append(mini);
+          // the painted rig, cropped in on the truck (the paintings centre it a little low)
+          var pic = sv("image", { href: rig(p.rig).art, x: -33, y: -25.5, width: 70, height: 39.4, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tok-clip)" });
+          art.append(pic);
           t.append(art);
           var sh = sv("g", { class: "tok-shape" });
           sh.append(sv("circle", { cx: 24, cy: -15, r: 7.5, fill: p.color, stroke: "#fff8ea", "stroke-width": 1.5 }));
@@ -1108,12 +1111,15 @@
         var prev = t.dataset.at;
         if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
         if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-art"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
-        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.off = off;
+        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.off = off; t.dataset.i = i;
         var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
         t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
         t.style.transform = "translate(" + x + "px," + y + "px)";
       });
     });
+    // the driver whose turn it is sits on top of a shared state's stack
+    var cur = g.phase === "play" && map.tokNodes[g.turn];
+    if (cur && cur.isConnected && cur !== toks.lastChild) toks.append(cur);
     if (g.tether && pos[g.tether.a] && pos[g.tether.b]) {
       var a = pos[g.tether.a], b = pos[g.tether.b];
       toks.prepend(sv("path", { class: "strap", d: "M" + a[0] + " " + a[1] + " L" + b[0] + " " + b[1] }));
@@ -1125,6 +1131,12 @@
     turnPill(me);
     $("#map-wrap").classList.toggle("picking", !!ui.pick);
     pickBar();
+  }
+  // Where a token sits: drivers sharing a state overlap in a staggered row (every second one a
+  // step higher, so each still shows its rig and colour), keeping the group over its own state
+  // instead of spreading across the neighbours' names (chunk 88).
+  function tokXY(s, off, ts, i) {
+    return [s.x + off * 36 * ts + 4, s.y - 14 - 22 * ts - (i % 2) * 12 * ts];
   }
   // The next useful move for the driver whose turn it is (display only; the rules live in the
   // engine). Every obstacle state stops a drive, so the search only passes through trail states.
@@ -1362,7 +1374,8 @@
       var on = g.phase === "play" && p.id === g.turn, isLead = p.id === lead;
       var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
       var sc = el("button", { class: "score" + (on ? " on" : "") + (isLead ? " lead" : ""), title: said, "aria-label": said, onclick: function () { shelf(p); } }, [
-        el("i", { style: "background:" + p.color }),
+        // the driver's painted rig in a ring of their colour, the same picture as their map token
+        el("i", { class: "sc-rig", style: "background-color:" + p.color + ";border-color:" + p.color + ";background-image:url(" + rig(p.rig).art + ")" }),
         el("span", { class: "shape", "aria-hidden": "true", text: SHAPES[p.id % 4] }),
         el("span", { class: "sc-txt", "aria-hidden": "true" }, [
           el("span", { class: "sc-name", text: p.name }),
@@ -2011,7 +2024,8 @@
         $$(".token", svg).forEach(function (t) {
           if (t.dataset.sx == null) return;
           var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
-          t.style.transform = "translate(" + (+t.dataset.sx + t.dataset.off * 50 * ts + 4) + "px," + (t.dataset.sy - 14 - 22 * ts) + "px)";
+          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.off, ts, +t.dataset.i || 0);
+          t.style.transform = "translate(" + xy[0] + "px," + xy[1] + "px)";
         });
       }
     }
