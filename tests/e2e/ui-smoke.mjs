@@ -419,6 +419,68 @@ async function readWideRects(page) {
 }
 const overlaps = (a, b) => Boolean(a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1);
 
+await check('online: a turn that passed while you were away replays by itself, then the briefing offers it again', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
+  const pose = `gameMode = 'online'; currentRoomId = 'REPLAY01'; localControlledPlayerNumbers = [1]; localCpuPlayerNumbers = []; localPlayerNumber = 1;
+    socket = { connected: true, emit() {}, on() {}, io: { on() {} }, disconnect() {} };`;
+  await setupSkirmish(page, [[1, 'destroyer', 0, 2], [1, 'frigate', 2, 2], [2, 'frigate', 0, 7], [2, 'submarine', -2, 7]]);
+  // Your turn 2 ends (the board as you left it is kept on the device), then theirs is played while the app is closed.
+  await page.evaluate((code) => window.__nw.run(`${code}
+    const mine = cloneGameState(currentGameState); mine.turn = 2; mine.activePlayer = 1; mine.phase = 'action';
+    applyGameState(mine);
+    const theirs = cloneGameState(currentGameState); theirs.activePlayer = 2;
+    applyGameState(theirs);
+    const back = cloneGameState(theirs); back.turn = 3; back.activePlayer = 1;
+    const foe = back.units.find((u) => u.owner === 2 && u.type === 'frigate'); foe.col -= 3;
+    back.units.find((u) => u.owner === 1 && u.type === 'destroyer').hp -= 1;
+    back.units = back.units.filter((u) => !(u.owner === 1 && u.type === 'frigate'));
+    localStorage.setItem('test-replay-state', JSON.stringify(back)); 1`), pose);
+  await page.reload();
+  await page.waitForFunction(() => window.__nw);
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(500);
+  await page.evaluate((code) => window.__nw.run(`${code} currentGameState = null; applyGameState(JSON.parse(localStorage.getItem('test-replay-state'))); 1`), pose);
+  await page.waitForTimeout(900);
+  const auto = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+    return {
+      running: window.__nw.run('isTurnReplayShowing()'),
+      kicker: document.querySelector('.nw-replay-kicker')?.textContent || '',
+      steps: window.__nw.run('(pendingTurnReplay?.steps || []).map((s) => s.text)'),
+      marks: document.querySelectorAll('#board-grid .nw-replay-layer .nw-rp-mark').length,
+      briefing: !document.querySelector('.pm-briefing').classList.contains('hidden'),
+      bar: r('#nw-replay-bar'),
+      board: r('#board-grid'),
+    };
+  });
+  assert(auto.running && /While you were away/.test(auto.kicker), `replay did not start by itself: ${JSON.stringify(auto)}`);
+  assert(auto.steps.some((t) => /Gray's Frigate moved/.test(t)) && auto.steps.some((t) => /Your Destroyer took 1 damage/.test(t))
+    && auto.steps.some((t) => /Your Frigate was sunk/.test(t)), `steps: ${JSON.stringify(auto.steps)}`);
+  assert(auto.marks > 0, 'nothing drawn on the board');
+  assert(!auto.briefing, 'the briefing opened on top of the replay');
+  assert(auto.bar && auto.board && !overlaps(auto.bar, auto.board), `the replay bar covers the board: ${JSON.stringify(auto)}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/turn-replay-auto-393.png` });
+  await page.locator('#nw-replay-bar [data-replay=skip]').tap();
+  await page.waitForTimeout(800);
+  const after = await page.evaluate(() => ({
+    bar: !document.getElementById('nw-replay-bar').classList.contains('hidden'),
+    marks: document.querySelectorAll('#board-grid .nw-replay-layer').length,
+    briefingReplay: Boolean(document.querySelector('.pm-briefing:not(.hidden) [data-brief=replay]')),
+  }));
+  assert(!after.bar && !after.marks, `Skip left the replay up: ${JSON.stringify(after)}`);
+  assert(after.briefingReplay, 'the briefing did not follow with a Replay key');
+  await page.locator('.pm-briefing [data-brief=replay]').tap();
+  await page.waitForTimeout(300);
+  assert(/^Replay/.test(await page.locator('.nw-replay-kicker').textContent()), 'Replay key did not start the replay');
+  await page.locator('#board-grid .tile').nth(5).tap({ force: true });
+  await page.waitForTimeout(200);
+  assert(!(await page.evaluate(() => window.__nw.run('isTurnReplayShowing()'))), 'tapping the board did not end the replay');
+  await page.evaluate(() => window.__nw.run('openSettingsModal()'));
+  await page.waitForTimeout(200);
+  const logKey = await page.evaluate(() => { const k = document.querySelector('.nw-replay-log-key'); return k && !k.classList.contains('hidden') ? k.textContent : null; });
+  assert(logKey && /Replay their turn · 3 events/.test(logKey), `log key: ${logKey}`);
+  await page.evaluate(() => window.__nw.run(`closeSettingsModal(); gameMode = 'local'; currentRoomId = null; socket = null`));
+}));
+
 await check('wide screens: orders, keys, guide and shipyard sit beside the board; four-player cards in view', async () => {
   for (const [width, height, touch] of [[1180, 820, true], [1440, 1000, false]]) {
     await withPage({ width, height, touch, query: '&premium=1' }, async (page) => {

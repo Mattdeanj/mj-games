@@ -9,11 +9,6 @@ Move finished items to "Done" with the date and commit.
 Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
-- [2] First-run follow-ups (the welcome card and guided game exist; phone portrait pass done
-  2026-12-05, landscape phones 2026-12-06, build step in portrait 2026-12-06, wide screens
-  2026-12-07: the coach card sits in the side column): a brand-new player starts on the login
-  screen, so the welcome card only appears after Play Locally or sign-in. (Portrait tablets
-  checked 2026-12-07: the coach card sits in the band under the board.)
 - [3] Copy voice, last bit: the log's dice lines still read "Gray rolled a 0.93 for a hit." (the
   engine's 0-1 roll shown raw; `formatLogEntries` in `07-session-and-lobby.js`). Maybe "Gray
   rolled 93 (needed 50+): hit", but that needs the hit threshold, so check with the owner how
@@ -27,8 +22,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
-- [2] Opponent turn replay (hourly plan): when an online turn passes back to you, a short
-  "their turn" replay of moves and shots with a skip key, like Mud, Steel, and Glory's recap.
+- [3] Their-turn replay follow-ups (replay shipped 2026-12-07): steps play grouped (moves, then
+  new arrivals, then hits and losses), not in the order they happened, and a shot shows only as a
+  hit on its target (no line from the shooter). The raw log has the order and the attackers
+  (`buildTurnReplaySteps` in `22p-turn-replay.js` could walk the new log lines when the log
+  wasn't trimmed). Check on a real iPhone that reopening the home-screen app into a waiting
+  online turn starts the replay (it relies on the board snapshot kept in localStorage).
 - [3] Threat overlay follow-ups (overlay shipped 2026-12-06): it counts every visible enemy
   that could hit a square, whatever your unit type, so a square shows red even where only an
   anti-air gun reaches it and you sail a submarine. Per-unit-type filtering (e.g. tint only for
@@ -47,6 +46,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Their-turn replay: when your turn comes back, what the other fleets did since your
+  last turn plays on the board one step at a time (a dashed route from where each ship was to
+  where it is now, hits with the damage, sinkings, captures, new arrivals grouped per square),
+  with a bar over the turn banner (never on the board) saying each step ("Gray's Frigate moved
+  F8 → F5", "Your Destroyer took 1 damage at F3"), a progress line and Skip; at the end a summary
+  ("2 moves · 1 hit · 1 loss") with Again and Done. Online, if the turn happened while the app was
+  closed or in the background, it plays by itself before the turn briefing ("While you were
+  away"); otherwise the briefing has a "Replay their turn · N events" key, and so does the match
+  log. Only what you can see (fog respected). A board snapshot is kept per game on the device so
+  reopening the app works. Tapping the board, Escape, a dialog or a new move ends it; reduced
+  motion drops the travelling marker and pulses. `22p-turn-replay.js`, `13c-turn-replay.css`.
+- 2026-12-07: First-run welcome on the start screen: a brand-new player now meets the welcome card
+  (guided game, How to play, I know the ropes) on the sign-in screen, before choosing Play Locally
+  or signing in; it only came up in the lobby before. The guided game and the rules open straight
+  from there (`maybeShowWelcome` in `22b-premium-turn.js`).
 - 2026-12-07: Portrait tablets (and any tablet/desktop window taller than wide) get a band under
   the board: the board shrinks a little (centred, under the player cards and turn banner) and the
   band holds the orders panel and action keys (right, keys two to a row) and the unit guide in

@@ -80,17 +80,20 @@ const inView = (selector) => page.evaluate((sel) => {
 await page.goto(`${url}/?hook=1&premium=1`);
 await page.waitForFunction(() => window.__nw);
 
-await step('login screen offers Play Locally', async () => {
-  assert(await page.locator('#login-screen').isVisible(), 'login screen not shown');
-  await page.locator('#play-local-login-button').tap();
-  await page.waitForFunction(() => document.body.dataset.screen === 'lobby');
-});
-
-await step('first visit shows the welcome card; "I know the ropes" closes it', async () => {
+await step('first visit shows the welcome card on the start screen; "I know the ropes" closes it', async () => {
   await page.waitForSelector('.pm-welcome.visible', { timeout: 5000 });
+  assert(await page.evaluate(() => document.body.dataset.screen === 'login'), 'welcome did not open on the start screen');
   assert(await inView('.pm-welcome [data-welcome=skip]'), 'skip key is off screen');
   await page.locator('.pm-welcome [data-welcome=skip]').tap();
   await page.waitForFunction(() => !document.querySelector('.pm-welcome.visible'));
+});
+
+await step('login screen offers Play Locally (no second welcome in the lobby)', async () => {
+  assert(await page.locator('#login-screen').isVisible(), 'login screen not shown');
+  await page.locator('#play-local-login-button').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'lobby');
+  await page.waitForTimeout(600);
+  assert(!(await page.locator('.pm-welcome.visible').count()), 'welcome card showed again in the lobby');
 });
 
 await step('lobby: pick Open Ocean and an easy computer, then Start', async () => {

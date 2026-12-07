@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 02:40 UTC: their-turn replay, the welcome card on the start screen
+- Run note: even hour (Naval Warfare). Mud, Steel, and Glory also had commits in the last 90
+  minutes without the trailer (another session on it), so no switch was possible anyway.
+- Problem (backlog: opponent turn replay [2], first-run follow-ups [2]): (1) when an online turn
+  came back to you, the board simply showed the new positions: nothing said which enemy ships had
+  moved, from where, or what hit your fleet beyond the briefing's "Lost 1: Frigate", and after
+  reopening the app the briefing couldn't even say that (it only remembered within one visit);
+  vs the computer, its moves flash by and can't be watched again; (2) a brand-new player landed on
+  the sign-in screen with no welcome until they found Play Locally.
+- Change: new `22p-turn-replay.js` snapshots the board (as you could see it) when each of your
+  turns ends, kept per game in localStorage, diffs it against the board when your turn returns
+  and plays the steps on a board overlay with a bar over the turn banner (Skip, then Again/Done).
+  Online turns you didn't watch replay by themselves before the briefing (`deferUntilTurnReplayEnds`
+  holds the briefing; tips and the "Now acting" callout wait); the briefing and the match log get
+  a Replay key otherwise. New `13c-turn-replay.css`. `22b-premium-turn.js`: the welcome card also
+  shows on the login screen. No rule changes.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed.", 21 checks; new: an online turn played while away
+  replays by itself after a reload, the bar doesn't touch the board, Skip hands over to the
+  briefing's Replay key, a board tap ends it, the log key counts 3 events), full-game test at
+  393x852 and 393x660 (now starts with the welcome card on the start screen). Screenshots of the
+  replay at 393x852, 393x660, 852x393, 932x430, 820x1180 and 1280x800 (reduced motion too) and of
+  the welcome on the login screen at 393x852, 393x660 and 852x393.
+
 ## 2026-12-07 01:40 UTC: a band under the board on portrait tablets, a short zoomed-in banner
 - Run note: odd hour (Mud, Steel, and Glory's turn), but that game had two commits in the last
   90 minutes without the `Hourly-Plan: run` trailer (another session working on it), so this run

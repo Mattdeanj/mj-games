@@ -271,6 +271,8 @@ function getOpeningGoal(state) {
 function showTurnBriefing(state, seat) {
   const lines = buildBriefingLines(state, seat);
   const passAndPlay = getViewerPlayers(state).length > 1;
+  const replay = getAvailableTurnReplay(seat);
+  const replayEvents = replay ? getTurnReplayEventCount(replay.steps) : 0;
   briefingCard.style.setProperty('--pm-color', getSeatColor(seat));
   briefingCard.innerHTML = `
     <div class="pm-brief-head">
@@ -278,6 +280,7 @@ function showTurnBriefing(state, seat) {
       <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : ((state.turn || 1) > 1 ? 'Situation report' : 'Opening orders')}</strong>
     </div>
     <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
+    ${replayEvents ? `<button type="button" class="secondary-button pm-brief-replay" data-brief="replay"><span aria-hidden="true">▶</span> Replay their turn <small>${replayEvents} ${replayEvents === 1 ? 'event' : 'events'}</small></button>` : ''}
     <div class="pm-brief-actions">
       <button type="button" class="secondary-button" data-brief="off">Don't show</button>
       <button type="button" data-brief="go">To battle</button>
@@ -304,6 +307,11 @@ function hideTurnBriefing() {
 briefingCard.addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('button[data-brief]') : null;
   if (!button) return;
+  if (button.dataset.brief === 'replay') {
+    briefingCard.classList.add('hidden');
+    startTurnReplay();
+    return;
+  }
   if (button.dataset.brief === 'off') {
     setPremiumPref('briefing', false);
     showToast('Turn briefings off. Turn them back on in Settings.');
@@ -330,7 +338,14 @@ onPremiumStateChange((before, after) => {
   if (!premiumPrefs.briefing || premiumQuiet || activeScenario?.tutorial || document.body.dataset.screen !== 'game') return;
   window.setTimeout(() => {
     if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
-    if (currentGameState === after || (currentGameState?.activePlayer === seat && currentGameState?.turn === after.turn)) showTurnBriefing(currentGameState, seat);
+    if (currentGameState === after || (currentGameState?.activePlayer === seat && currentGameState?.turn === after.turn)) {
+      // A replay of their turn playing by itself comes first; the briefing follows it.
+      deferUntilTurnReplayEnds(() => {
+        if (currentGameState && !currentGameState.winner && currentGameState.activePlayer === seat && currentGameState.turn === after.turn && canInteract(currentGameState)) {
+          showTurnBriefing(currentGameState, seat);
+        }
+      });
+    }
   }, 450);
 });
 
@@ -444,7 +459,8 @@ function queueTip(id) {
 }
 
 function isBriefingOpen() {
-  return !briefingCard.classList.contains('hidden');
+  // The their-turn replay counts too: tips wait for it.
+  return !briefingCard.classList.contains('hidden') || isTurnReplayBusy();
 }
 
 function showNextTip() {
@@ -653,8 +669,14 @@ welcomeCard.addEventListener('click', (event) => {
   else if (choice === 'rules' && typeof openPremiumRules === 'function') openPremiumRules('basics');
 });
 
+/* A brand-new player meets the welcome on the start (sign-in) screen, before choosing
+ * Play Locally or signing in; it comes up in the lobby for anyone who skipped past it there. */
+function isWelcomeScreen() {
+  return document.body.dataset.screen === 'lobby' || document.body.dataset.screen === 'login';
+}
+
 function maybeShowWelcome() {
-  if (premiumQuiet || premiumProfile.welcomed || document.body.dataset.screen !== 'lobby') return;
+  if (premiumQuiet || premiumProfile.welcomed || !isWelcomeScreen()) return;
   if (getScenarioProgress().has('tutorial')) {
     premiumProfile.welcomed = true;
     saveProfile();
@@ -665,7 +687,7 @@ function maybeShowWelcome() {
 }
 
 new MutationObserver(() => {
-  if (document.body.dataset.screen === 'lobby') window.setTimeout(maybeShowWelcome, 400);
+  if (isWelcomeScreen()) window.setTimeout(maybeShowWelcome, 400);
   else {
     welcomeCard.classList.remove('visible');
     welcomeCard.setAttribute('aria-hidden', 'true');
@@ -677,4 +699,4 @@ new MutationObserver(() => {
     cancelAutoAdvance();
   }
 }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
-if (document.body.dataset.screen === 'lobby') window.setTimeout(maybeShowWelcome, 400);
+if (isWelcomeScreen()) window.setTimeout(maybeShowWelcome, 400);

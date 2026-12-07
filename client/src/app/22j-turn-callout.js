@@ -86,7 +86,7 @@ function hideTurnCallout() {
 }
 
 function showTurnCallout(card) {
-  if (shouldHoldTurnCallout() || !card.classList.contains('active')) return;
+  if (shouldHoldTurnCallout() || !card.classList.contains('active') || isTurnReplayBusy()) return;
   const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
   const phase = getTurnCalloutPhase(card);
   turnCalloutTitle.textContent = `${name} fleet`;
