@@ -90,7 +90,7 @@ check(chips.length >= 2 && chips.every((c) => c.top === chips[0].top) && chips.e
 await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) { g.attempt = null; m.refresh(); } });
 // turn pill: actions left + transfer case on the map, opens the Rig panel
 check(await page.locator("#turn-pill").isVisible(), "turn pill shows actions left on the map");
-check(/\d+ left/i.test(await page.locator("#turn-pill").innerText()), "turn pill reads '" + (await page.locator("#turn-pill").innerText()).replace(/\s+/g, " ") + "'");
+check(/\d+ actions?/i.test(await page.locator("#turn-pill").innerText()), "turn pill reads '" + (await page.locator("#turn-pill").innerText()).replace(/\s+/g, " ") + "'");
 // setup advisor on the Here card: best setup that fits this turn, one key to make it
 await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.tc = "2H"; p.front = p.rear = p.sway = false; p.tire = "H"; p.mode = "auto"; g.t.used = 0; m.refresh(); });
 await page.click('.dock-tab[data-tab="here"]');
@@ -237,6 +237,13 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
     p.at = k; p.mustClear = false; p.doneHere = null; p.damage = 5; p.gear = ["roll-cage", "spare-tire", "coilovers"]; m.refresh(); });
   await p3.waitForTimeout(400);
   check(await p3.locator("#turn-pill .tp-gear").count() === 1 && /2 gear cards ready/.test(await p3.getAttribute("#turn-pill", "aria-label")), "turn pill marks ready gear");
+  // chunk 90: the longest pill (gear ready, 4L locked) still clears the Fit key
+  await p3.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "4L"; p.front = true; m.refresh(); });
+  await p3.waitForTimeout(300);
+  const pf = await p3.evaluate(() => { const a = document.querySelector("#turn-pill").getBoundingClientRect(), f = document.querySelector("#map-zoom"); const b = f && !f.hidden && f.offsetParent ? f.getBoundingClientRect() : null; return { r: Math.round(a.right), fit: b ? Math.round(b.left) : null, w: innerWidth, t: document.querySelector("#turn-pill").innerText.replace(/\s+/g, " ") }; });
+  check(pf.r <= pf.w - 8 && (pf.fit == null || pf.r <= pf.fit - 4), "longest turn pill fits beside Fit ('" + pf.t + "', right " + pf.r + ", Fit at " + pf.fit + ")");
+  await p3.screenshot({ path: out + "/phone660-pill.png", clip: { x: 0, y: 0, width: 393, height: 160 } });
+  await p3.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "2H"; p.front = false; m.refresh(); });
   check(await p3.locator('.dock-tab.hot[data-tab="gear"]').count() === 1, "dock Gear dot is green with gear ready outside a run");
   await p3.click('.dock-tab[data-tab="here"]'); await p3.waitForTimeout(400);
   const hg = await p3.evaluate(() => [...document.querySelectorAll("#side .here-gear .tg-chip")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, h: r.height }; }));

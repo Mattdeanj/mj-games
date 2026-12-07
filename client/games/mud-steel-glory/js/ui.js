@@ -1218,7 +1218,7 @@
     pill.textContent = "";
     var rg = readyGear(me).length;
     pill.setAttribute("aria-label", left + " of " + lim + " actions left, " + me.tc + (rg ? ", " + rg + " gear card" + (rg === 1 ? "" : "s") + " ready" : "") + ". Open the rig controls.");
-    pill.append(lamps, el("b", { text: left + " left" }), el("span", { class: "tp-tc", text: me.tc + (me.front || me.rear ? " · LOCKED" : "") }));
+    pill.append(lamps, el("b", { text: left + (left === 1 ? " action" : " actions") }), el("span", { class: "tp-tc", text: me.tc + (me.front || me.rear ? " · LOCKED" : "") }));
     if (rg) pill.append(el("span", { class: "tp-gear", title: "Gear ready to use", "aria-hidden": "true" }, [el("i"), document.createTextNode("Gear")]));
   }
   // End turn with actions to spare takes a second tap (a stray tap next to Log used to end turns).
@@ -1358,10 +1358,13 @@
 
   // ---------- side panel ----------
   // Phones with 3-4 drivers: ~7 characters per chip, keeping a trailing seat number ("Compu… 2").
+  // Chips with 3-4 drivers on a phone have room for about five letters: keep a seat number at the
+  // end ("Dri 1", "Com 3") so two "Driver"/"Computer" seats can still be told apart (chunk 89).
   function shortName(n) {
-    if (n.length <= 8) return n;
-    var m = /\s\d+$/.exec(n);
-    return m ? n.slice(0, Math.max(2, 7 - m[0].length)).trim() + "…" + m[0] : n.slice(0, 7).trim() + "…";
+    n = String(n || "").trim();
+    if (n.length <= 5) return n;
+    var m = /\s*(\d+)$/.exec(n);
+    return m ? n.slice(0, Math.max(2, 4 - m[1].length)).trim() + "\u2009" + m[1] : n.slice(0, 4).trim() + "…";
   }
   function renderScores() {
     var box = $("#scores"); box.textContent = "";
