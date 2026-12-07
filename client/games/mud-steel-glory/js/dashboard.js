@@ -129,7 +129,13 @@
   }
   function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }
   function arc(cx, cy, r, a0, a1) { var p0 = polar(cx, cy, r, a0), p1 = polar(cx, cy, r, a1); return "M" + p0[0] + " " + p0[1] + " A" + r + " " + r + " 0 " + (a1 - a0 > 180 ? 1 : 0) + " 1 " + p1[0] + " " + p1[1]; }
-  function screw(parent, x, y) { var g = s("g", { class: "screw", transform: "translate(" + x + "," + y + ")" }, parent); s("circle", { r: 7 }, g); s("path", { d: "M-4 -2 L4 2", class: "screw-slot" }, g); return g; }
+  function screw(parent, x, y) { var g = s("g", { class: "screw", transform: "translate(" + x + "," + y + ")" }, parent); s("circle", { r: 8, class: "screw-seat" }, g); s("circle", { r: 7, fill: "url(#dg-screw)" }, g); s("path", { d: "M-4 -2 L4 2", class: "screw-slot" }, g); return g; }
+  // a recessed panel: dark inset, a shadow under its top lip and a machined highlight on the bottom edge
+  function inset(parent, x, y, w, h, rx) {
+    var r = s("rect", { x: x, y: y, width: w, height: h, rx: rx, class: "inset" }, parent);
+    s("rect", { x: x, y: y, width: w, height: h, rx: rx, fill: "url(#dg-shade)", class: "inset-shade" }, parent);
+    return r;
+  }
 
   // gate geometry
   var segLen = [], gateLen = 0;
@@ -178,22 +184,39 @@
       '<linearGradient id="dg-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3138"/><stop offset=".5" stop-color="#1b1f24"/><stop offset="1" stop-color="#121519"/></linearGradient>' +
       '<linearGradient id="dg-chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dee3"/><stop offset=".45" stop-color="#6f7780"/><stop offset=".55" stop-color="#3b4249"/><stop offset="1" stop-color="#a9b1b9"/></linearGradient>' +
       '<radialGradient id="dg-face" cx="50%" cy="40%"><stop offset="0" stop-color="#1d2329"/><stop offset="1" stop-color="#0a0c0f"/></radialGradient>' +
-      '<radialGradient id="dg-amber" cx="40%" cy="35%"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#ffb22e"/><stop offset="1" stop-color="#a86a10"/></radialGradient>' +
+      '<radialGradient id="dg-amber" cx="40%" cy="35%"><stop offset="0" stop-color="#fff3cf"/><stop offset=".45" stop-color="#ffaa33"/><stop offset="1" stop-color="#9a4e0c"/></radialGradient>' +
       '<radialGradient id="dg-green" cx="40%" cy="35%"><stop offset="0" stop-color="#e5ffd0"/><stop offset=".5" stop-color="#5fe07c"/><stop offset="1" stop-color="#1f6b2e"/></radialGradient>' +
       '<radialGradient id="dg-red" cx="40%" cy="35%"><stop offset="0" stop-color="#ffd6cc"/><stop offset=".5" stop-color="#ff5f4d"/><stop offset="1" stop-color="#8f1d0c"/></radialGradient>' +
       '<radialGradient id="dg-knob" cx="35%" cy="30%"><stop offset="0" stop-color="#b9c0c7"/><stop offset=".35" stop-color="#4a525a"/><stop offset="1" stop-color="#0b0d10"/></radialGradient>' +
       '<pattern id="dg-brush" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1 H6 M0 4 H6" stroke="rgba(255,255,255,.025)" stroke-width="1"/></pattern>' +
       '<filter id="dg-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>' +
-      '<filter id="dg-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>';
+      '<filter id="dg-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>' +
+      // chunk 77: hardware finish. Brushed bezel ring lit from above, glass glare, recessed wells,
+      // domed screws, a soft top light across the fascia.
+      '<linearGradient id="dg-bezel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".22" stop-color="#b9c0c7"/><stop offset=".5" stop-color="#59616a"/><stop offset=".78" stop-color="#2c3238"/><stop offset="1" stop-color="#9aa2aa"/></linearGradient>' +
+      '<linearGradient id="dg-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="dg-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".12" stop-color="#000" stop-opacity="0"/><stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient>' +
+      '<linearGradient id="dg-well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".3" stop-color="#07090b"/><stop offset="1" stop-color="#15191d"/></linearGradient>' +
+      '<radialGradient id="dg-screw" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#c9cfd5"/><stop offset=".5" stop-color="#5d656e"/><stop offset="1" stop-color="#1a1e22"/></radialGradient>' +
+      '<radialGradient id="dg-toplight" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="dg-artfade" cx="50%" cy="45%" r="62%"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
+      '<mask id="dg-artmask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#dg-artfade)"/></mask>' +
+      '<clipPath id="dg-fclip"><rect x="2" y="2" width="' + (W - 4) + '" height="' + (H - 4) + '" rx="26"/></clipPath>';
 
     // ----- fascia -----
+    s("rect", { x: 2, y: 2, width: W - 4, height: H - 4, rx: 26, class: "fascia-base" }, svg);
+    // chunk 78: the driver's painted rig, faded behind the cluster like the owner's rig cards
+    // (the readings all sit on opaque panels, so their contrast doesn't change)
+    var artG = s("g", { class: "dash-art", "clip-path": "url(#dg-fclip)", "aria-hidden": "true" }, svg);
+    var artImg = s("image", { x: -40, y: 0, width: W + 80, height: H, preserveAspectRatio: "xMidYMid slice", mask: "url(#dg-artmask)" }, artG);
     s("rect", { x: 2, y: 2, width: W - 4, height: H - 4, rx: 26, class: "fascia" }, svg);
     s("rect", { x: 2, y: 2, width: W - 4, height: H - 4, rx: 26, fill: "url(#dg-brush)" }, svg);
+    s("rect", { x: 2, y: 2, width: W - 4, height: H - 4, rx: 26, fill: "url(#dg-toplight)", class: "fascia-light" }, svg);
     [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]].forEach(function (p) { screw(svg, p[0], p[1]); });
 
     // ----- top strip: action LEDs, 4x4 / LOW indicators, damage readout -----
     var top = s("g", { transform: "translate(44,30)" }, svg);
-    s("rect", { x: 0, y: 0, width: W - 88, height: 74, rx: 14, class: "inset" }, top);
+    inset(top, 0, 0, W - 88, 74, 14);
     txt(top, 18, 26, "ACTIONS", "cap");
     var lampBar = s("g", { class: "dash-lamps", transform: "translate(18,38)" }, top);
     var lamps = [];
@@ -216,11 +239,15 @@
     s("rect", { x: 0, y: 0, width: 148, height: 54, rx: 8, class: "dmg-glow", filter: "url(#dg-glow)" }, dmg);
     txt(dmg, 12, 22, "DAMAGE", "lcd-cap");
     var dmgNum = txt(dmg, 136, 46, "0", "lcd-num", { "text-anchor": "end" });
+    s("path", { d: "M8 2 H96 L64 52 H8 Q2 52 2 46 V8 Q2 2 8 2 Z", class: "glare lcd-glare" }, dmg);
+    [fourLamp, lowLamp].forEach(function (l) { s("path", { d: "M6 3 H58 L44 22 H6 Z", class: "glare" }, l); });
 
     // ----- tire pressure gauge (left) -----
     var GX = 170, GY = 262, GR = 112;
     var gauge = s("g", { class: "gauge", tabindex: "0", role: "slider", "aria-label": "Tire pressure", "aria-valuemin": "1", "aria-valuemax": "3" }, svg);
-    s("circle", { cx: GX, cy: GY, r: GR + 16, fill: "url(#dg-chrome)", class: "bezel" }, gauge);
+    s("circle", { cx: GX + 2, cy: GY + 6, r: GR + 18, class: "bezel-drop", filter: "url(#dg-soft)" }, gauge);
+    s("circle", { cx: GX, cy: GY, r: GR + 16, fill: "url(#dg-bezel)", class: "bezel" }, gauge);
+    s("circle", { cx: GX, cy: GY, r: GR + 10, fill: "none", class: "bezel-ring" }, gauge);
     s("circle", { cx: GX, cy: GY, r: GR + 4, class: "bezel-in" }, gauge);
     s("circle", { cx: GX, cy: GY, r: GR, fill: "url(#dg-face)" }, gauge);
     s("path", { d: arc(GX, GY, GR - 18, -70, -35), class: "zone zone-l" }, gauge);
@@ -239,11 +266,15 @@
     s("path", { d: "M" + (GX - 5) + " " + GY + " L" + GX + " " + (GY - GR + 16) + " L" + (GX + 5) + " " + GY + " Z", class: "needle-arm" }, needle);
     s("path", { d: "M" + GX + " " + (GY - GR + 16) + " L" + GX + " " + (GY - GR + 40), class: "needle-tip", filter: "url(#dg-soft)" }, needle);
     s("circle", { cx: GX, cy: GY, r: 15, fill: "url(#dg-knob)", class: "needle-hub" }, gauge);
+    // glass: a soft glare across the top of the face (no pointer events, drag still works)
+    s("path", { d: "M" + (GX - GR + 10) + " " + (GY - 10) + " A" + (GR - 10) + " " + (GR - 10) + " 0 0 1 " + (GX + GR - 10) + " " + (GY - 10) + " Q" + GX + " " + (GY - 44) + " " + (GX - GR + 10) + " " + (GY - 10) + " Z", fill: "url(#dg-glass)", class: "glare" }, gauge);
 
     // ----- transfer case (centre): gate plate + grabbable knob -----
     var tc = s("g", { class: "tcase" }, svg);
-    s("rect", { x: 330, y: 126, width: 200, height: 298, rx: 18, class: "inset" }, tc);
+    inset(tc, 330, 126, 200, 298, 18);
     txt(tc, 430, 154, "TRANSFER CASE", "cap", { "text-anchor": "middle" });
+    s("rect", { x: 358, y: 166, width: 134, height: 222, rx: 14, class: "tc-plate" }, tc);
+    s("polyline", { points: GATE.map(function (p) { return p[0] + "," + (p[1] + 2); }).join(" "), class: "tc-chamfer" }, tc);
     s("polyline", { points: GATE.map(function (p) { return p.join(","); }).join(" "), class: "tc-slot" }, tc);
     s("polyline", { points: GATE.map(function (p) { return p.join(","); }).join(" "), class: "tc-slot-in" }, tc);
     var detentMarks = {}, detentLbl = {};
@@ -262,7 +293,7 @@
 
     // ----- switch bank (right): guarded toggles with LEDs -----
     var panel = s("g", { class: "dash-switches" }, svg);
-    s("rect", { x: 548, y: 126, width: W - 548 - 44, height: 298, rx: 18, class: "inset" }, panel);
+    inset(panel, 548, 126, W - 548 - 44, 298, 18);
     txt(panel, (548 + W - 44) / 2, 154, "DIFF LOCKS", "cap", { "text-anchor": "middle" });
     var sw = {};
     SWITCHES.forEach(function (d) {
@@ -270,7 +301,8 @@
       s("rect", { x: -32, y: 166, width: 64, height: 246, fill: "transparent" }, g);
       var ledGlow = s("circle", { cx: 0, cy: 186, r: 13, class: "sw-ledglow", filter: "url(#dg-glow)" }, g);
       var led = s("circle", { cx: 0, cy: 186, r: 7, class: "sw-led" }, g);
-      s("rect", { x: -24, y: 214, width: 48, height: 130, rx: 10, class: "sw-well" }, g);
+      s("rect", { x: -27, y: 211, width: 54, height: 136, rx: 12, class: "sw-rim", filter: "url(#dg-soft)" }, g);
+      s("rect", { x: -24, y: 214, width: 48, height: 130, rx: 10, fill: "url(#dg-well)", class: "sw-well" }, g);
       var lever = s("g", { class: "sw-lever" }, g);
       s("rect", { x: -9, y: 236, width: 18, height: 52, rx: 9, fill: "url(#dg-chrome)", class: "sw-bat" }, lever);
       s("circle", { cx: 0, cy: 279, r: 12, class: "sw-pivot" }, g);
@@ -281,11 +313,14 @@
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.dispatchEvent(new MouseEvent("click")); } });
       sw[d.id] = { g: g, led: led, ledGlow: ledGlow, lever: lever, guard: guard, state: state };
     });
-    var needs4 = txt(panel, (548 + W - 44) / 2, 446, "SHIFT TO 4H OR 4L TO USE", "sw-needs", { "text-anchor": "middle" });
+    // on a dark plate so it stays readable over the rig painting
+    var needs4 = s("g", { class: "sw-needs-g" }, panel);
+    s("rect", { x: 560, y: 428, width: W - 548 - 44 - 24, height: 26, rx: 8, class: "sw-needs-plate" }, needs4);
+    txt(needs4, (548 + W - 44) / 2, 446, "SHIFT TO 4H OR 4L TO USE", "sw-needs", { "text-anchor": "middle" });
 
     // ----- terrain response dial (bottom) -----
     var terr = s("g", { class: "terrain", role: "radiogroup", "aria-label": "Terrain response" }, svg);
-    s("rect", { x: 44, y: 468, width: W - 88, height: 164, rx: 18, class: "inset" }, terr);
+    inset(terr, 44, 468, W - 88, 164, 18);
     txt(terr, 70, 498, "TERRAIN RESPONSE", "cap");
     var nomatch = txt(terr, W - 70, 498, "", "terr-note", { "text-anchor": "end" });
     var MODES = ["auto", "slippery", "mud", "sand", "rock"], NAMES = { auto: "AUTO", slippery: "SLIPPERY", mud: "MUD", sand: "SAND", rock: "ROCK" };
@@ -415,6 +450,9 @@
       var n = window.MSGData.TIRE_D4[p.tire]; d4s.textContent = n + " × d4";
       gauge.setAttribute("aria-valuenow", String(n)); gauge.setAttribute("aria-valuetext", { H: "High", M: "Medium", L: "Low" }[p.tire]);
       wrap.dataset.tire = p.tire;
+      var rg = window.MSGData.rigs.filter(function (r) { return r.id === p.rig; })[0];
+      var href = rg ? rg.art : "";
+      if (artImg.getAttribute("href") !== href) { if (href) artImg.setAttribute("href", href); else artImg.removeAttribute("href"); }
       if (!st.dragging) { st.tcT = DETENT[p.tc]; placeKnob(st.tcT); knobTxt.textContent = p.tc; }
       knob.setAttribute("aria-valuetext", p.tc);
       Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); detentLbl[k].classList.toggle("cur", k === p.tc); });

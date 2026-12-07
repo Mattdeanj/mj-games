@@ -231,6 +231,21 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p3.click("#sheet .save-opt.key-amber");
   await p3.waitForTimeout(600);
   check(await p3.evaluate(() => !window.__msg.E.current(window.__msg.g).mustClear && !window.__msg.g.attempt), "Use Winch clears the obstacle");
+  // chunk 76: outside a run, a ready non-roll card marks the pill and the dock; the Here card offers the run's guards
+  await p3.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g), D = m.D;
+    const k = Object.keys(D.states).filter((s) => D.states[s].kind === "trail" && D.states[s].trails.some((t) => g.claimed[t] == null))[0];
+    p.at = k; p.mustClear = false; p.doneHere = null; p.damage = 5; p.gear = ["roll-cage", "spare-tire", "coilovers"]; m.refresh(); });
+  await p3.waitForTimeout(400);
+  check(await p3.locator("#turn-pill .tp-gear").count() === 1 && /2 gear cards ready/.test(await p3.getAttribute("#turn-pill", "aria-label")), "turn pill marks ready gear");
+  check(await p3.locator('.dock-tab.hot[data-tab="gear"]').count() === 1, "dock Gear dot is green with gear ready outside a run");
+  await p3.click('.dock-tab[data-tab="here"]'); await p3.waitForTimeout(400);
+  const hg = await p3.evaluate(() => [...document.querySelectorAll("#side .here-gear .tg-chip")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, h: r.height }; }));
+  check(hg.length === 2 && /Roll Cage.*Guards this run/.test(hg.map((x) => x.t).join("|")) && /Spare Tire.*Fixes 5/.test(hg.map((x) => x.t).join("|")) && hg.every((x) => x.h >= 40), "Here card offers Roll Cage and Spare Tire for the run, not the roll card (" + hg.map((x) => x.t).join(" | ") + ")");
+  await p3.screenshot({ path: out + "/phone660-here-gear.png" });
+  await p3.locator("#side .here-gear .tg-chip").first().click(); await p3.waitForTimeout(400);
+  check(await p3.locator("#sheet .key-amber").filter({ hasText: "Use it this turn" }).count() === 1, "a Here gear chip opens the card with its Use key");
+  await p3.click("#sheet .key-amber"); await p3.waitForTimeout(400);
+  check(await p3.evaluate(() => window.__msg.E.current(window.__msg.g).gear.length === 2), "using it from the Here card plays the card");
   check(e3.length === 0, "batch 13: no page errors" + (e3.length ? ": " + e3.join(" | ") : ""));
   await c3.close();
 }

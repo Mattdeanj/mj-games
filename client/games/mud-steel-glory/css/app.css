@@ -311,7 +311,7 @@ body.phone .log { max-height: none; overflow: visible; }
 .tc-shine { fill: rgba(255, 255, 255, 0.38); }
 .tc-knob-txt { font: 800 18px var(--display); fill: #e9edf1; pointer-events: none; }
 .tc-knob:focus-visible .tc-ball { stroke: var(--amber); stroke-width: 5; }
-.tc-read { font: 700 14px var(--display); letter-spacing: 1.5px; fill: #8e98a3; }
+.tc-read { font: 700 12px var(--display); letter-spacing: .6px; fill: #9aa4ae; }
 /* switches */
 .sw { cursor: pointer; outline: none; }
 .sw-well { fill: #050607; stroke: #2b3239; stroke-width: 2; }
@@ -1024,3 +1024,54 @@ body.phone #side .yt-card .yt-kicker { margin-bottom: 4px; }
 .dash.dash-flash { animation: dash-flash 1.2s ease-out; border-radius: 16px; }
 @keyframes dash-flash { 0%, 40% { box-shadow: 0 0 0 4px rgba(255, 178, 46, 0.8); } 100% { box-shadow: 0 0 0 4px rgba(255, 178, 46, 0); } }
 @media (prefers-reduced-motion: reduce) { .dash.dash-flash { animation: none; box-shadow: 0 0 0 3px rgba(255, 178, 46, 0.8); } }
+
+/* ---------- Batch 13: chunk 76 ---------- */
+/* Gear that helps the run or obstacle, one tap from the Here card; a "Gear" marker on the turn pill
+   when a card is ready outside a run (the dock's Gear dot turns green for the same reason). */
+.here-gear { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.here-gear > small { grid-column: 1 / -1; font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.here-gear .tg-chip { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; padding: 4px 8px 4px 4px; border-radius: 10px; text-align: left; white-space: normal; }
+.here-gear .tg-chip img { flex: 0 0 auto; width: 34px; height: 34px; }
+.here-gear .tg-text i { color: #2f6a2b; }
+.here-gear { margin: 0 0 10px; }
+body.phone .here-gear { display: flex; flex-wrap: nowrap; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 2px 3px 4px; margin: -2px -3px 8px; }
+body.phone .here-gear::-webkit-scrollbar { display: none; }
+body.phone .here-gear > small { flex: 0 0 auto; }
+body.phone .here-gear .tg-chip { flex: 0 0 auto; min-height: 44px; max-width: 190px; }
+.tp-gear { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; padding-left: 7px; border-left: 1px solid rgba(246,236,216,.3); color: #b8eaa8; }
+.tp-gear i { width: 8px; height: 8px; border-radius: 50%; background: #7fd16f; box-shadow: 0 0 0 2px rgba(127,209,111,.35); }
+
+/* ---------- Batch 14: chunks 77-78 ---------- */
+/* 77: the cluster as hardware: brushed bezel lit from above, glass glare, recessed wells with a
+   lit rim when on, a machined transfer-case slot, warmer lamps with a faint bloom. Sizes and hit
+   areas unchanged; no glow animation (the only animation left is the end-of-turn warning, off
+   under reduced motion). */
+.fascia-base { fill: #101316; }
+.fascia { fill: url(#dg-steel); fill-opacity: .68; stroke: #4a535c; stroke-width: 2; }
+.fascia-light { pointer-events: none; }
+.dash-art { pointer-events: none; }
+.dash-art image { opacity: .75; filter: saturate(.9); }
+.screw-seat { fill: #07090b; }
+.screw circle:not(.screw-seat) { stroke: #0b0d10; stroke-width: 1; }
+.inset { fill: #0b0d10; stroke: #2b3239; stroke-width: 2; filter: none; }
+.inset-shade { pointer-events: none; stroke: rgba(255,255,255,.06); stroke-width: 1; }
+.glare { fill: rgba(255,255,255,.07); pointer-events: none; }
+.lcd-glare { fill: rgba(255,255,255,.06); }
+.bezel-drop { fill: rgba(0,0,0,.55); }
+.bezel { stroke: #1a1e22; stroke-width: 1.5; }
+.bezel-ring { stroke: rgba(0,0,0,.45); stroke-width: 2; }
+.lamp-glow { fill: #ff9f2e; }
+.dash-lamps g.on .lamp-glow { opacity: .6; }
+.dash-lamps g.on .lamp-bulb { stroke: #5a2c04; }
+.tc-plate { fill: #14181c; stroke: #3a424b; stroke-width: 1.5; }
+.tc-chamfer { fill: none; stroke: #4b545e; stroke-width: 38; stroke-linecap: round; stroke-linejoin: round; }
+.tc-slot-in { stroke: #101418; }
+.tc-shadow { fill: rgba(0, 0, 0, 0.8); }
+.sw-rim { fill: none; stroke: #2b3239; stroke-width: 3; transition: stroke .2s ease; }
+.sw-well { fill: url(#dg-well); stroke: #000; stroke-width: 2; }
+.sw.on .sw-rim { stroke: #ffaa33; }
+.sw.on .sw-well { stroke: #8a4d0e; }
+@media (prefers-reduced-motion: reduce) { .sw-rim { transition: none; } }
+.sw-needs-g { transition: opacity .25s ease; pointer-events: none; }
+.sw-needs-plate { fill: rgba(8, 10, 12, .88); }
+@media (prefers-reduced-motion: reduce) { .sw-needs-g { transition: none; } }

@@ -350,11 +350,13 @@
   function dock(p) {
     var d = $("#dock") || el("nav", { id: "dock", class: "dock", "aria-label": "Game panels" });
     d.textContent = "";
-    var canRun = !p.mustClear && D.states[p.at].kind === "trail" && p.doneHere !== p.at && D.states[p.at].trails.some(function (id) { return g.claimed[id] == null; });
+    var canRun = canRunAt(p);
     var tabs = [["rig", "Rig", ""], ["here", p.mustClear ? "Obstacle" : "Here", (p.mustClear || canRun) ? "!" : ""], ["gear", "Gear", String(p.gear.length)], ["log", "Log", ""]];
-    var gearHot = p.gear.some(function (id) { return gearStatus(p, id).ready && D.gear[id].when === "attempt"; }) && !!g.attempt;
+    // Green dot: gear that helps this roll (mid-run) or, outside a run, a card that's ready to use (chunk 76)
+    var gearHot = g.attempt ? p.gear.some(function (id) { return gearStatus(p, id).ready && D.gear[id].when === "attempt"; }) : readyGear(p).length > 0;
+    var hotTitle = g.attempt ? "Gear that helps this roll" : "Gear ready to use";
     tabs.forEach(function (t) {
-      d.append(el("button", { class: "dock-tab" + (ui.tab === t[0] ? " on" : "") + (t[0] === "gear" && gearHot ? " hot" : ""), title: t[0] === "gear" && gearHot ? "Gear that helps this roll" : null, "aria-pressed": String(ui.tab === t[0]), "data-tab": t[0], onclick: function () { setTab(t[0]); } }, [
+      d.append(el("button", { class: "dock-tab" + (ui.tab === t[0] ? " on" : "") + (t[0] === "gear" && gearHot ? " hot" : ""), title: t[0] === "gear" && gearHot ? hotTitle : null, "aria-label": t[0] === "gear" ? "Gear, " + p.gear.length + " card" + (p.gear.length === 1 ? "" : "s") + (gearHot ? ", " + hotTitle.toLowerCase() : "") : null, "aria-pressed": String(ui.tab === t[0]), "data-tab": t[0], onclick: function () { setTab(t[0]); } }, [
         el("span", { text: t[1] }), t[2] ? el("i", { class: "dock-dot", text: t[2] === "!" ? "" : t[2] }) : null
       ]));
     });
@@ -1027,6 +1029,13 @@
 
   // Phones: actions left and the transfer case at a glance on the map (the dashboard lives in a
   // drawer there); tap it to open the Rig panel.
+  // A trail here you could still run this visit
+  function canRunAt(p) { return !p.mustClear && D.states[p.at].kind === "trail" && p.doneHere !== p.at && D.states[p.at].trails.some(function (id) { return g.claimed[id] == null; }); }
+  // Chunk 76: non-roll cards that are ready to use right now (outside a run), distinct ids
+  function readyGear(p) {
+    if (!p || g.attempt || !gearMine(p)) return [];
+    return p.gear.filter(function (id, i) { return p.gear.indexOf(id) === i && D.gear[id].when === "any" && gearStatus(p, id).ready; });
+  }
   function turnPill(me) {
     var pill = $("#turn-pill");
     var show = me && g.phase === "play" && !me.cpu && (!ui.online || myTurn()) && !g.attempt && g.t;
@@ -1035,8 +1044,10 @@
     var lim = E.limit(g), left = E.left(g), lamps = el("span", { class: "tp-lamps", "aria-hidden": "true" });
     for (var i = 0; i < lim; i++) lamps.append(el("i", { class: i < left ? "on" : "" }));
     pill.textContent = "";
-    pill.setAttribute("aria-label", left + " of " + lim + " actions left, " + me.tc + ". Open the rig controls.");
+    var rg = readyGear(me).length;
+    pill.setAttribute("aria-label", left + " of " + lim + " actions left, " + me.tc + (rg ? ", " + rg + " gear card" + (rg === 1 ? "" : "s") + " ready" : "") + ". Open the rig controls.");
     pill.append(lamps, el("b", { text: left + " left" }), el("span", { class: "tp-tc", text: me.tc + (me.front || me.rear ? " · LOCKED" : "") }));
+    if (rg) pill.append(el("span", { class: "tp-gear", title: "Gear ready to use", "aria-hidden": "true" }, [el("i"), document.createTextNode("Gear")]));
   }
   // End turn with actions to spare takes a second tap (a stray tap next to Log used to end turns).
   function endTurnTap() {
@@ -1369,7 +1380,7 @@
     d.classList.remove("dash-flash"); void d.offsetWidth; d.classList.add("dash-flash");
   }
   function hereCard(p) {
-    var kids = [el("h3", { text: D.states[p.at].name })];
+    var kids = [el("h3", { text: D.states[p.at].name }), hereGear(p)];
     if (p.mustClear) {
       // Chunk 70: one block like a trail's (obstacle line, then Set it up + Attempt side by side
       // on phones via the Batch 12 CSS, the advice under them).
@@ -1385,6 +1396,28 @@
     var end = isPhone() ? null : el("button", { class: "key key-amber here-end" + (endLabel() !== "End turn" ? " armed" : ""), text: endLabel(), onclick: endTurnTap });
     if (repair || end) kids.push(el("div", { class: "row", style: "margin-top:10px" }, [repair, end]));
     return el("div", { class: "card here-card" }, kids);
+  }
+
+  // Chunk 76: cards in hand that help the move this card is about (a run or the obstacle), one tap
+  // away: guards before a risky run, damage fixes, a V8 Swap when actions are short. Roll cards
+  // stay in the tray (they show there during the roll). Display only: tapping opens the card.
+  function hereGear(p) {
+    if (g.attempt || !gearMine(p) || p.cpu) return null;
+    var move = (p.mustClear && !g.t.obstacleFailed) || canRunAt(p);
+    if (!move) return null;
+    var why = {};
+    readyGear(p).forEach(function (id) {
+      if (id === "roll-cage" || id === "skid-plates" || id === "spotter") why[id] = "Guards this " + (p.mustClear ? "attempt" : "run");
+      else if (id === "spare-tire" || id === "zip-ties") why[id] = gearStatus(p, id).why;
+      else if (id === "v8-swap" && E.left(g) <= 2) why[id] = "+2 actions";
+    });
+    var ids = Object.keys(why);
+    if (!ids.length) return null;
+    return el("div", { class: "here-gear", role: "group", "aria-label": "Gear for this " + (p.mustClear ? "obstacle" : "run") }, [el("small", { text: isPhone() ? "Gear" : "Gear for this " + (p.mustClear ? "obstacle" : "run") })].concat(ids.map(function (id) {
+      var c = D.gear[id], n = p.gear.filter(function (x) { return x === id; }).length;
+      return el("button", { class: "tg-chip ready", type: "button", title: c.text, "aria-label": c.name + (n > 1 ? " (" + n + ")" : "") + ": " + why[id] + ". " + c.text, onclick: function () { gearSheet(id); } },
+        [el("img", { src: c.art, alt: "" }), el("span", { class: "tg-text" }, [el("b", { text: c.name + (n > 1 ? " ×" + n : "") }), el("i", { text: why[id] })])]);
+    })));
   }
 
   // Chunk 74: the save prompt says what each card does here and what failing would cost.
@@ -1468,7 +1501,7 @@
       return no("For a " + tn + " roll");
     }
     if (c.when === "attempt") return a ? yes("Helps this roll") : no("Play during a roll");
-    var risky = a || p.mustClear;
+    var risky = a || p.mustClear || canRunAt(p);
     switch (id) {
       case "spare-tire": return p.damage ? yes("Fixes " + Math.min(10, p.damage) + " damage") : no("No damage to fix");
       case "zip-ties": return p.damage ? yes("Damage won't hurt rolls") : no("No damage yet");
