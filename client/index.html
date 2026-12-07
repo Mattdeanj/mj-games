@@ -12973,6 +12973,175 @@
         .nw-rp-mark.current:not(.nw-rp-from):not(.nw-rp-dot):not(.nw-rp-tracer) { animation: none; }
         .nw-replay-progress i { transition: none; }
       }
+      /* ---------- Unit list as an edge sheet on portrait phones (17b-picker-sheet.js) ---------- */
+      .pm-picker-spot,
+      .pm-picker-handle { display: none; }
+
+      html body #stack-picker-modal.pm-picker-sheet {
+        padding: 0;
+        background: transparent;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      html body #stack-picker-modal.pm-picker-sheet[data-edge="top"] { align-items: flex-start; }
+
+      /* The tapped square stays lit; everything else dims around it. */
+      html body #stack-picker-modal.pm-picker-sheet .pm-picker-spot {
+        display: block;
+        position: fixed;
+        border-radius: 7px;
+        pointer-events: none;
+        box-shadow:
+          0 0 0 2px #f3b54a,
+          0 0 14px 4px rgba(243, 181, 74, 0.55),
+          0 0 0 200vmax rgba(5, 12, 22, 0.5);
+        animation: pm-picker-spot-pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes pm-picker-spot-pulse {
+        50% { box-shadow: 0 0 0 3px #ffd37a, 0 0 20px 6px rgba(243, 181, 74, 0.7), 0 0 0 200vmax rgba(5, 12, 22, 0.5); }
+      }
+
+      html body #stack-picker-modal.pm-picker-sheet .modal-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 560px;
+        margin: 0;
+        padding: 8px 14px calc(12px + env(safe-area-inset-bottom));
+        border-radius: 18px 18px 0 0;
+        border-bottom: 0;
+        box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+        transition: transform 0.18s ease-out;
+      }
+      html body #stack-picker-modal.pm-picker-sheet[data-edge="top"] .modal-card {
+        padding: calc(10px + env(safe-area-inset-top)) 14px 8px;
+        border-radius: 0 0 18px 18px;
+        border-top: 0;
+        border-bottom: 1px solid var(--panel-border, rgba(255, 255, 255, 0.16));
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+      html body #stack-picker-modal.pm-picker-sheet .modal-card.pm-picker-dragging { transition: none; }
+
+      /* Grab handle: a short bar, with a taller invisible strip to catch the thumb. */
+      html body #stack-picker-modal.pm-picker-sheet .pm-picker-handle {
+        display: block;
+        position: relative;
+        flex: none;
+        width: 44px;
+        height: 5px;
+        margin: 0 auto 8px;
+        border-radius: 3px;
+        background: rgba(232, 239, 233, 0.45);
+        touch-action: none;
+        cursor: grab;
+      }
+      html body #stack-picker-modal.pm-picker-sheet .pm-picker-handle::before {
+        content: "";
+        position: absolute;
+        inset: -10px -60px;
+      }
+      html body #stack-picker-modal.pm-picker-sheet[data-edge="top"] .pm-picker-handle {
+        order: 3;
+        margin: 8px auto 0;
+      }
+      html body #stack-picker-modal.pm-picker-sheet .modal-top {
+        flex: none;
+        align-items: center;
+        touch-action: none;
+      }
+      html body #stack-picker-modal.pm-picker-sheet .modal-top h2 { font-size: 1.05rem; }
+      html body #stack-picker-modal.pm-picker-sheet .modal-top .hint { margin: 2px 0 0; }
+      html body #stack-picker-modal.pm-picker-sheet .stack-picker-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        margin-top: 10px;
+        overscroll-behavior: contain;
+      }
+
+      /* Slide in from its edge. */
+      html body #stack-picker-modal.pm-picker-sheet .modal-card.pm-picker-enter { animation: pm-picker-rise 0.22s ease-out; }
+      html body #stack-picker-modal.pm-picker-sheet[data-edge="top"] .modal-card.pm-picker-enter { animation-name: pm-picker-drop; }
+      @keyframes pm-picker-rise { from { transform: translateY(40%); opacity: 0.4; } }
+      @keyframes pm-picker-drop { from { transform: translateY(-40%); opacity: 0.4; } }
+
+      @media (prefers-reduced-motion: reduce) {
+        html body #stack-picker-modal.pm-picker-sheet .pm-picker-spot,
+        html body #stack-picker-modal.pm-picker-sheet .modal-card.pm-picker-enter { animation: none; }
+        html body #stack-picker-modal.pm-picker-sheet .modal-card { transition: none; }
+      }
+
+      /* ---------- Shipyard menu unit keys (17c-build-keys.js) ---------- */
+      html body #build-unit-list button.build-unit-key {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        align-items: center;
+        column-gap: 9px;
+        padding: 7px 8px 7px 6px;
+        text-align: left;
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      html body #build-unit-list .build-key-icon {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border-radius: 7px;
+        background: radial-gradient(circle, rgba(221, 231, 223, 0.3), rgba(221, 231, 223, 0.07) 70%);
+      }
+      html body #build-unit-list .build-key-icon .unit-icon {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        background: none;
+        opacity: 1;
+        filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
+      }
+      html body #build-unit-list .build-key-text { display: grid; gap: 3px; min-width: 0; }
+      html body #build-unit-list .build-key-name {
+        font: 700 0.84rem/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        letter-spacing: 0;
+        text-transform: none;
+        color: #ffffff;
+        overflow-wrap: break-word;
+      }
+      html body #build-unit-list .build-key-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 6px;
+        font: 500 0.7rem/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        letter-spacing: 0;
+        text-transform: none;
+        color: #b9cbbf;
+      }
+      html body #build-unit-list .build-key-cost {
+        position: absolute;
+        right: -5px;
+        bottom: -5px;
+        min-width: 20px;
+        padding: 1px 4px;
+        text-align: center;
+        font: 800 0.78rem/1.2 var(--cmd-mono, ui-monospace, Menlo, monospace);
+        border-radius: 4px;
+        background: #2a210f;
+        border: 1px solid rgba(243, 181, 74, 0.7);
+        color: #f3b54a;
+      }
+      html body #build-unit-list .build-key-reason { color: #ffc48a; }
+      /* Greyed out keys stay legible: the reason is the point. */
+      html body #build-unit-list button.build-unit-key:disabled { opacity: 1; }
+      html body #build-unit-list button.build-unit-key:disabled .build-key-name { color: rgba(232, 239, 233, 0.6); }
+      html body #build-unit-list button.build-unit-key:disabled .build-key-icon .unit-icon { opacity: 0.55; }
+      html body #build-unit-list button.build-unit-key:disabled .build-key-cost { color: rgba(243, 181, 74, 0.75); border-color: rgba(243, 181, 74, 0.3); }
+      /* Phones held sideways: the menu lives in the narrow right-hand rail, where two keys a row
+         left ~100 px for the name ("Seaha / wk"): one key a row there. */
+      @media (orientation: landscape) and (max-height: 500px) {
+        html body[data-screen="game"] #build-unit-list { grid-template-columns: minmax(0, 1fr); }
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -17940,7 +18109,14 @@
         const inGame = document.body.dataset.screen === 'game';
         const live = liveStatusStack.classList.contains('nw-live');
         const phase = document.getElementById('pm-phase-banner');
-        const rect = inGame && live && phase && !phase.classList.contains('hidden') ? phase.getBoundingClientRect() : null;
+        let rect = inGame && live && phase && !phase.classList.contains('hidden') ? phase.getBoundingClientRect() : null;
+        // Battle dock (phones, a unit selected): the phase banner folds away and the board takes
+        // the top of the screen, so the lines sit over the unit guide strip on the dock instead.
+        if (inGame && live && document.body.classList.contains('battle-dock')) {
+          const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+          const box = guide ? guide.getBoundingClientRect() : null;
+          if (box && box.height > 0) rect = box;
+        }
         const over = Boolean(rect && rect.height > 0 && rect.bottom > 0);
         liveStatusStack.classList.toggle('over-phase', over);
         liveStatusStack.style.top = over ? `${Math.round(rect.top)}px` : '';
@@ -17965,6 +18141,18 @@
       window.addEventListener('resize', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack());
       window.addEventListener('scroll', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack(), { passive: true, capture: true });
       new MutationObserver(() => { syncLiveStatusStack(); syncLinkDownBoard(); }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+      // The battle dock folding in or out moves the slot the lines sit in.
+      let liveStatusDocked = document.body.classList.contains('battle-dock');
+      new MutationObserver(() => {
+        const docked = document.body.classList.contains('battle-dock');
+        if (docked === liveStatusDocked) return;
+        liveStatusDocked = docked;
+        if (liveStatusStack?.classList.contains('nw-live')) {
+          placeLiveStatusStack();
+          // The strip grows into its unit card height just after.
+          window.setTimeout(placeLiveStatusStack, 320);
+        }
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
       function startLocalGame(restoredGame, settings = gameSetupSettings) {
         resetGameSessionState();
         const requestedSettings = normalizeGameSetupSettings(restoredGame?.settings || settings);
@@ -36940,35 +37128,7 @@
           button.dataset.sortCost = String(cost);
           button.dataset.sortLabel = UNIT_LABELS[unitType] || unitType;
 
-          button.style.display = 'flex';
-          button.style.alignItems = 'center';
-          button.style.gap = '10px';
-          button.style.textAlign = 'left';
-
-          const unitIcon = createUnitIcon({
-            type: unitType,
-            owner: localPlayerNumber || 1,
-            size: 'small',
-            alt: `${UNIT_LABELS[unitType] || unitType}`
-          });
-
-          const textWrap = document.createElement('div');
-          textWrap.style.display = 'flex';
-          textWrap.style.flexDirection = 'column';
-          textWrap.style.gap = '2px';
-
-          const primaryText = document.createElement('span');
-          primaryText.style.fontWeight = '700';
-          primaryText.style.fontSize = '0.8rem';
-          primaryText.textContent = `${UNIT_LABELS[unitType] || unitType}`;
-
-          const secondaryText = document.createElement('span');
-          secondaryText.style.fontSize = '0.7rem';
-          secondaryText.style.opacity = '0.9';
-          secondaryText.textContent = blockedByShipyardCapacity ? `Cost: ${cost} (yard full)` : `Cost: ${cost}`;
-
-          textWrap.append(primaryText, secondaryText);
-          button.append(unitIcon, textWrap);
+          fillBuildUnitKey(button, unitType, { cost, bank, yardFull: blockedByShipyardCapacity, ownerNumber: localPlayerNumber });
 
           button.addEventListener('click', () => {
             buildUnit(unitType);
@@ -37711,6 +37871,224 @@
         if (!member || !captureActionList.contains(member)) return;
         selectUnitFromConsole([member.dataset.convoyMember]);
       });
+      /* The unit list ("Choose piece") as a sheet on phones held upright.
+       * It used to be a centred dialog over the board, so the square you tapped was hidden while
+       * you chose. On a portrait phone it now slides in from the screen edge away from that square
+       * (bottom, or top when the square sits low on the board), sized so the square stays in view,
+       * and the square is lit with an amber ring while the rest of the screen dims. A drag on the
+       * sheet's handle toward its edge closes it. Every opener (unit stacks, world-map troops,
+       * fortify counts) goes through `stackPickerModal`, so this watches its `visible` class.
+       * Tablets, desktops and landscape phones keep the centred dialog. */
+      const PICKER_SHEET_GAP = 10; // px between the square and the sheet
+      const PICKER_SHEET_MIN = 240; // px; never squeeze the list below this
+      const PICKER_SHEET_CLOSE_DRAG = 70; // px dragged toward the edge that closes it
+
+      let pickerSheetSpot = null;
+      let pickerSheetHandle = null;
+      let pickerSheetFrame = 0;
+      let pickerSheetDrag = null;
+
+      function getPickerSheetTile() {
+        if (!focusedTile || !boardGrid) return null;
+        return boardGrid.querySelector(`[data-tile-row="${focusedTile.row}"][data-tile-col="${focusedTile.col}"]`);
+      }
+
+      function ensurePickerSheetParts() {
+        const card = stackPickerModal?.querySelector('.modal-card');
+        if (!card) return null;
+        if (!pickerSheetSpot) {
+          pickerSheetSpot = document.createElement('div');
+          pickerSheetSpot.className = 'pm-picker-spot';
+          pickerSheetSpot.setAttribute('aria-hidden', 'true');
+          stackPickerModal.prepend(pickerSheetSpot);
+        }
+        if (!pickerSheetHandle) {
+          pickerSheetHandle = document.createElement('div');
+          pickerSheetHandle.className = 'pm-picker-handle';
+          pickerSheetHandle.setAttribute('aria-hidden', 'true');
+          card.prepend(pickerSheetHandle);
+          bindPickerSheetDrag(card);
+        }
+        return card;
+      }
+
+      /** Puts the sheet on the side of the screen away from the tapped square. */
+      function placeStackPickerSheet() {
+        if (!stackPickerModal?.classList.contains('visible')) return;
+        const tile = getPickerSheetTile();
+        const usable = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame() && tile;
+        const card = ensurePickerSheetParts();
+        if (!usable || !card) {
+          clearStackPickerSheet();
+          return;
+        }
+        const rect = tile.getBoundingClientRect();
+        const viewHeight = window.innerHeight;
+        const below = Math.floor(viewHeight - rect.bottom - PICKER_SHEET_GAP);
+        const above = Math.floor(rect.top - PICKER_SHEET_GAP);
+        // Prefer the bottom (thumb reach); go to the top only when the square sits low.
+        const edge = below >= PICKER_SHEET_MIN || below >= above ? 'bottom' : 'top';
+        const room = Math.max(PICKER_SHEET_MIN, edge === 'bottom' ? below : above);
+        const wasSheet = stackPickerModal.classList.contains('pm-picker-sheet');
+        stackPickerModal.classList.add('pm-picker-sheet');
+        stackPickerModal.dataset.edge = edge;
+        card.style.maxHeight = `${Math.min(room, Math.round(viewHeight * 0.72))}px`;
+        card.style.transform = '';
+        pickerSheetSpot.style.left = `${Math.round(rect.left) - 3}px`;
+        pickerSheetSpot.style.top = `${Math.round(rect.top) - 3}px`;
+        pickerSheetSpot.style.width = `${Math.round(rect.width) + 6}px`;
+        pickerSheetSpot.style.height = `${Math.round(rect.height) + 6}px`;
+        if (!wasSheet) {
+          card.classList.remove('pm-picker-enter');
+          // Restart the slide-in (the CSS drops it under reduced motion).
+          void card.offsetWidth;
+          card.classList.add('pm-picker-enter');
+        }
+      }
+
+      function clearStackPickerSheet() {
+        if (!stackPickerModal) return;
+        stackPickerModal.classList.remove('pm-picker-sheet');
+        delete stackPickerModal.dataset.edge;
+        const card = stackPickerModal.querySelector('.modal-card');
+        if (card) {
+          card.style.maxHeight = '';
+          card.style.transform = '';
+          card.classList.remove('pm-picker-enter', 'pm-picker-dragging');
+        }
+        pickerSheetDrag = null;
+      }
+
+      function schedulePickerSheetPlacement() {
+        if (pickerSheetFrame) return;
+        pickerSheetFrame = window.requestAnimationFrame(() => {
+          pickerSheetFrame = 0;
+          placeStackPickerSheet();
+          watchPickerSheetTile();
+        });
+      }
+
+      /* The board can still settle after the list opens (a deferred re-fit, the turn banner
+       * swapping): while it's open, follow the square if it moves. One rect read per frame. */
+      let pickerSheetWatch = 0;
+      let pickerSheetTileKey = '';
+      function watchPickerSheetTile() {
+        if (pickerSheetWatch) return;
+        const step = () => {
+          pickerSheetWatch = 0;
+          if (!stackPickerModal.classList.contains('pm-picker-sheet')) {
+            pickerSheetTileKey = '';
+            return;
+          }
+          const rect = getPickerSheetTile()?.getBoundingClientRect();
+          const key = rect ? `${Math.round(rect.left)},${Math.round(rect.top)},${Math.round(rect.width)}` : '';
+          if (pickerSheetTileKey && key !== pickerSheetTileKey && !pickerSheetDrag) placeStackPickerSheet();
+          pickerSheetTileKey = key;
+          pickerSheetWatch = window.requestAnimationFrame(step);
+        };
+        pickerSheetWatch = window.requestAnimationFrame(step);
+      }
+
+      /* Drag the handle (or the title row) toward the sheet's edge to close it. */
+      function bindPickerSheetDrag(card) {
+        const isGrip = (target) => target instanceof Element
+          && (target.closest('.pm-picker-handle') || (target.closest('.modal-top') && !target.closest('button')));
+        card.addEventListener('pointerdown', (event) => {
+          if (!stackPickerModal.classList.contains('pm-picker-sheet') || !isGrip(event.target)) return;
+          if (event.pointerType === 'mouse' && event.button !== 0) return;
+          pickerSheetDrag = { id: event.pointerId, startY: event.clientY, offset: 0 };
+          card.classList.add('pm-picker-dragging');
+          try { card.setPointerCapture(event.pointerId); } catch (error) { /* already released */ }
+        });
+        card.addEventListener('pointermove', (event) => {
+          if (!pickerSheetDrag || event.pointerId !== pickerSheetDrag.id) return;
+          const sign = stackPickerModal.dataset.edge === 'top' ? -1 : 1;
+          // Toward the edge follows the finger; away from it only gives a little.
+          const raw = (event.clientY - pickerSheetDrag.startY) * sign;
+          const offset = raw > 0 ? raw : raw / 6;
+          pickerSheetDrag.offset = offset;
+          card.style.transform = `translateY(${Math.round(offset * sign)}px)`;
+        });
+        const finish = (event) => {
+          if (!pickerSheetDrag || event.pointerId !== pickerSheetDrag.id) return;
+          const { offset } = pickerSheetDrag;
+          pickerSheetDrag = null;
+          card.classList.remove('pm-picker-dragging');
+          if (event.type === 'pointerup' && offset >= PICKER_SHEET_CLOSE_DRAG) {
+            closeStackPicker();
+            return;
+          }
+          card.style.transform = '';
+        };
+        card.addEventListener('pointerup', finish);
+        card.addEventListener('pointercancel', finish);
+      }
+
+      if (stackPickerModal) {
+        // Only the open/closed change matters (the sheet's own class edits fire this too).
+        let pickerSheetOpen = false;
+        new MutationObserver(() => {
+          const open = stackPickerModal.classList.contains('visible');
+          if (open === pickerSheetOpen) return;
+          pickerSheetOpen = open;
+          if (open) schedulePickerSheetPlacement();
+          else clearStackPickerSheet();
+        }).observe(stackPickerModal, { attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('resize', schedulePickerSheetPlacement);
+        window.visualViewport?.addEventListener('resize', schedulePickerSheetPlacement);
+      }
+      /* Shipyard menu unit keys (renderBuildButtons in 17-selection-and-input.js).
+       * The keys used to be a dim, small icon beside an uppercase name and "COST: 4", with no
+       * stats (you had to open the unit guide to compare a Frigate with a Destroyer) and, when
+       * greyed out, no reason. Each key now shows a brightly backed icon, the name in mixed case,
+       * the cost as an amber figure, the unit's move / range / HP from the rules, and when it
+       * can't be bought, why ("Need 2 more", "Yard full"). */
+
+      function describeBuildKeyStats(rule) {
+        if (!rule) return '';
+        const parts = [];
+        if (Number.isFinite(rule.move)) parts.push(`Move ${rule.move}`);
+        if (Number.isFinite(rule.range) && rule.range > 0) parts.push(`Range ${rule.range}`);
+        if (Number.isFinite(rule.hp)) parts.push(`HP ${rule.hp}`);
+        return parts.join(' · ');
+      }
+
+      function fillBuildUnitKey(button, unitType, { cost, bank, yardFull, ownerNumber }) {
+        const label = UNIT_LABELS[unitType] || unitType;
+        const rule = currentUnitRules?.[unitType];
+        button.classList.add('build-unit-key');
+
+        const iconBox = document.createElement('span');
+        iconBox.className = 'build-key-icon';
+        iconBox.append(createUnitIcon({ type: unitType, owner: ownerNumber || 1, size: 'small', alt: '' }));
+
+        const text = document.createElement('span');
+        text.className = 'build-key-text';
+        const name = document.createElement('span');
+        name.className = 'build-key-name';
+        name.textContent = label;
+        const meta = document.createElement('span');
+        meta.className = 'build-key-meta';
+        const costChip = document.createElement('b');
+        costChip.className = 'build-key-cost';
+        costChip.textContent = String(cost);
+        const short = Math.max(0, cost - (Number(bank) || 0));
+        let reason = '';
+        if (yardFull) reason = 'Yard full';
+        else if (short > 0) reason = `Need ${short} more`;
+        const detail = document.createElement('span');
+        detail.className = reason ? 'build-key-reason' : 'build-key-stats';
+        detail.textContent = reason || describeBuildKeyStats(rule);
+        meta.append(detail);
+        text.append(name, meta);
+
+        // The cost sits on the icon's corner, so name and stats get the key's full width.
+        iconBox.append(costChip);
+        button.append(iconBox, text);
+        const stats = describeBuildKeyStats(rule);
+        button.setAttribute('aria-label', `Build ${label}, costs ${cost}${stats ? `. ${stats}` : ''}${reason ? `. ${reason}` : ''}`);
+        button.title = `${label} · cost ${cost}${stats ? ` · ${stats}` : ''}`;
+      }
       function renderCaptureActions(state) {
         const selectedUnit = getSelectedUnit(state);
         const capturableIslands = getCapturableIslandsForUnit(selectedUnit, state);
@@ -38910,8 +39288,14 @@
 
       let battleDockWasOpen = false;
 
-      function syncBattleDock() {
-        const open = isBattleDockLayout() && isBattleMenuOpen();
+      /**
+       * Folds the HUD away (or brings it back) to match the selection. renderGame calls this
+       * before it draws the board, so the board is sized and placed for the dock in the same
+       * frame: it used to be drawn for the open HUD first, then jump to the top when the HUD
+       * folded and grow half a second later (three moves for one tap on a ship).
+       */
+      function applyBattleDockMode(state = currentGameState) {
+        const open = isBattleDockLayout() && isBattleMenuOpen(state);
         const changed = document.body.classList.contains('battle-dock') !== open;
         document.body.classList.toggle('battle-dock', open);
         syncBattleDockKeyRows(open);
@@ -38922,6 +39306,11 @@
             if (currentGameState && typeof syncNextReadyButton === 'function') syncNextReadyButton(currentGameState);
           });
         }
+        return open;
+      }
+
+      function syncBattleDock() {
+        const open = applyBattleDockMode();
         if (!open) {
           document.body.style.removeProperty('--battle-console-max');
           battleDockWasOpen = false;
@@ -40674,6 +41063,8 @@
         }
         renderCaptureActions(state);
         renderBuildButtons(state);
+        // Phones: fold the HUD for a selected unit before the board is sized (18d-battle-dock.js).
+        applyBattleDockMode(state);
         renderBoard(state);
         renderLog(state);
         renderUnitReference();
@@ -45789,9 +46180,18 @@
       function getPhoneDockTop({ worstCase = true } = {}) {
         let top = window.innerHeight;
         const bar = document.querySelector('body[data-screen="game"] .actions-grid');
+        // The unit guide strip sits 6 px above the keys (06-phone.css), but follows them a frame
+        // or more late (--action-bar-height is set from a ResizeObserver), so it's placed from
+        // where the keys are: the board no longer draws for the strip's old spot and then
+        // resizes once it lands (selecting or deselecting a ship).
+        let dockGuideBottom = null;
         if (bar) {
           const rect = bar.getBoundingClientRect();
-          if (rect.height > 0) top = Math.min(top, rect.top);
+          if (rect.height > 0) {
+            const barTop = document.body.classList.contains('battle-dock') ? getBattleDockBarTop(bar, rect) : rect.top;
+            dockGuideBottom = barTop - 6;
+            top = Math.min(top, barTop);
+          }
         }
         // Build phase: the menu's folded "Shipyard · Show" bar sits on the dock. Budget for it
         // while the menu shows at all (open or folded), so folding it never covers the bottom
@@ -45811,11 +46211,32 @@
           // Always budget for the taller strip it shows once a unit is tapped, so the
           // board doesn't change size every time you look at something.
           if (rect.height > 0) {
-            const shown = guide.classList.contains('sheet-expanded') ? (guide.classList.contains('sheet-has-subject') ? 112 : 68) : rect.height;
-            top = Math.min(top, rect.bottom - (worstCase ? Math.max(112, shown) : Math.min(shown, rect.height)));
+            const cap = guide.classList.contains('sheet-has-subject') ? 112 : 68;
+            // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
+            // height it's heading for, not one frame of the transition.
+            const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
+            const shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+            top = Math.min(top, (dockGuideBottom ?? rect.bottom) - (worstCase ? Math.max(112, shown) : shown));
           }
         }
         return top;
+      }
+
+      /* Battle dock (18d-battle-dock.js): the orders panel scrolls in whatever room the board
+       * leaves (--battle-console-max), so its rendered height follows the board's. Budgeting the
+       * board against that height fed back on itself: a smaller board gave the panel more room,
+       * the panel grew, the board shrank again, every few hundred ms, down to the smallest
+       * squares (393x660). The board budgets for the panel's own content instead, up to a cap,
+       * which doesn't depend on the board. */
+      const BATTLE_CONSOLE_RESERVE_MIN = 150;
+
+      function getBattleDockBarTop(bar, rect) {
+        const list = document.getElementById('capture-action-list');
+        const inBar = list && bar.contains(list) && list.getClientRects().length > 0;
+        const shown = inBar ? list.getBoundingClientRect().height : 0;
+        const natural = inBar ? list.scrollHeight : 0;
+        const cap = Math.max(BATTLE_CONSOLE_RESERVE_MIN, Math.round(window.innerHeight * 0.3));
+        return rect.bottom - (rect.height - shown) - Math.min(natural, cap);
       }
 
       /** Page y where the board would start with no centring offset. */
@@ -45874,7 +46295,10 @@
         // Centre against the dock as it looks now (the size already allows for the taller strip).
         const baseTop = getBoardBaseTop();
         const spaceTop = getBoardSpaceTop();
-        const space = Math.floor(getPhoneDockTop({ worstCase: false }) - spaceTop - BOARD_FIT_MARGIN * 2);
+        // Battle dock: centre against the strip's full unit-card height straight away (it grows
+        // into it a moment later), so the board doesn't settle twice after a tap on a ship.
+        const settledDock = document.body.classList.contains('battle-dock');
+        const space = Math.floor(getPhoneDockTop({ worstCase: settledDock }) - spaceTop - BOARD_FIT_MARGIN * 2);
         const boardHeight = boardGrid.getBoundingClientRect().height;
         // Below the coach strip, even when zoomed in.
         const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
@@ -46164,7 +46588,10 @@
 
       /** True when a callout would be wrong or in the way right now. */
       function shouldHoldTurnCallout() {
-        return !isTurnCalloutGameVisible() || Boolean(currentGameState?.winner) || Boolean(getTopModalShell());
+        return !isTurnCalloutGameVisible() || Boolean(currentGameState?.winner) || Boolean(getTopModalShell())
+          // Phones with a unit selected: the banner it stands in for is folded away and the
+          // board has the top of the screen (18d-battle-dock.js).
+          || document.body.classList.contains('battle-dock');
       }
 
       function getTurnCalloutPhase(card) {
@@ -46271,6 +46698,8 @@
         turnCalloutModalObserver.observe(shell, { attributes: true, attributeFilter: ['class'] });
       }
       document.querySelectorAll('.modal-shell').forEach(watchTurnCalloutModal);
+      // So does selecting a unit on a phone (the battle dock folds the banner away).
+      new MutationObserver(syncTurnCallout).observe(document.body, { attributes: true, attributeFilter: ['class'] });
       // So does the win banner, which shows as soon as the game has a winner.
       if (winnerBox) watchTurnCalloutModal(winnerBox);
       new MutationObserver((records) => {

@@ -17,8 +17,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Accessibility (part 3): the board is now reachable by keyboard/VoiceOver for moves (squares
   you can act on are keys), but there is no arrow-key movement around the grid, and the shipyard
   unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
-- [3] Landscape phone layout (part 3; the board fits the height since 2026-12-07): the shipyard
-  menu in the rail is short (about 140 px at 852x393): its unit keys scroll.
 - [2] Performance (part 2; part 1 shipped 2026-12-07): keep 60 fps with 40+ units and heavy
   animation. Profiled a 4-player Hard CPU game (30-42 units) at 393x852: what's left is (1) every
   board redraw still rebuilds every square (`renderBoard` in `19-board-render.js`, about 15 ms
@@ -48,17 +46,33 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
   Close scrolls away with a long history (the tabs stay).
 
-- [3] Unit list follow-ups (rows and convoy panel shipped 2026-12-07): the list is a centred dialog
-  that covers the board, so the square you tapped is hidden while you choose; a bottom sheet that
-  leaves that square in view (or a highlight on it) would keep the context. With five or more units
-  (carrier plus parked jets) it still scrolls at 393x852. `#stack-picker-modal`, `openStackPicker`.
-
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Selecting a ship on a phone no longer shakes the board. The board used to move
+  three times for one tap (shrink, jump to the top when the player cards folded away, then grow
+  and re-centre half a second later), and deselecting moved it twice; at 393x660 the orders panel
+  and the board fed back on each other (a smaller board gave the panel more room, the panel grew,
+  the board shrank again) until the squares hit their smallest size. Now the HUD folds before the
+  board is sized (`applyBattleDockMode` in `18d-battle-dock.js`, called from `renderGame`), the
+  board budgets for the panel's own content rather than its current height, and for where the
+  unit guide strip is heading rather than where it is mid-slide (`getPhoneDockTop`,
+  `getBattleDockBarTop` in `22h-board-fit.js`): one move each way, and a bigger board at 393x660
+  (255 px, was 244). With a ship selected, the "Now acting" card goes away and toasts sit over the
+  unit guide strip instead of on the board (they used to land on its top rows).
+- 2026-12-07: The unit list (tap a square with several units) is a sheet on phones held upright:
+  it slides in from the bottom, or from the top when the square sits low, and stops short of the
+  square, which stays lit with an amber ring while the rest dims; drag the handle toward the edge
+  to close it (`17b-picker-sheet.js`, `13d-picker-sheet.css`). Tablets, desktops and landscape
+  phones keep the centred dialog. It still scrolls with five or more units.
+- 2026-12-07: Shipyard keys you can read: each unit key has a bright icon with its cost on the
+  corner, the name in mixed case, and Move / Range / HP from the rules; a greyed-out key says why
+  ("Need 2 more", "Yard full"), and the key's spoken label says all of it. On phones held
+  sideways the menu (in the narrow rail, now about 330 px tall) shows one key a row: two a row
+  broke names mid-word. `17c-build-keys.js`.
 - 2026-12-07: Stacks and convoys in plain words. The unit list (tap a square with several units)
   had small icons and long uppercase names wrapping over two or three lines, group keys in jargon
   ("Move as Convoy (3 surface + 0 air)") and, when a group key was greyed out, the reason only in a

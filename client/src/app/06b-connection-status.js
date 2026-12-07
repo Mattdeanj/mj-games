@@ -244,7 +244,14 @@ function placeLiveStatusStack() {
   const inGame = document.body.dataset.screen === 'game';
   const live = liveStatusStack.classList.contains('nw-live');
   const phase = document.getElementById('pm-phase-banner');
-  const rect = inGame && live && phase && !phase.classList.contains('hidden') ? phase.getBoundingClientRect() : null;
+  let rect = inGame && live && phase && !phase.classList.contains('hidden') ? phase.getBoundingClientRect() : null;
+  // Battle dock (phones, a unit selected): the phase banner folds away and the board takes
+  // the top of the screen, so the lines sit over the unit guide strip on the dock instead.
+  if (inGame && live && document.body.classList.contains('battle-dock')) {
+    const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+    const box = guide ? guide.getBoundingClientRect() : null;
+    if (box && box.height > 0) rect = box;
+  }
   const over = Boolean(rect && rect.height > 0 && rect.bottom > 0);
   liveStatusStack.classList.toggle('over-phase', over);
   liveStatusStack.style.top = over ? `${Math.round(rect.top)}px` : '';
@@ -269,3 +276,15 @@ function syncLiveStatusStack() {
 window.addEventListener('resize', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack());
 window.addEventListener('scroll', () => liveStatusStack?.classList.contains('nw-live') && placeLiveStatusStack(), { passive: true, capture: true });
 new MutationObserver(() => { syncLiveStatusStack(); syncLinkDownBoard(); }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+// The battle dock folding in or out moves the slot the lines sit in.
+let liveStatusDocked = document.body.classList.contains('battle-dock');
+new MutationObserver(() => {
+  const docked = document.body.classList.contains('battle-dock');
+  if (docked === liveStatusDocked) return;
+  liveStatusDocked = docked;
+  if (liveStatusStack?.classList.contains('nw-live')) {
+    placeLiveStatusStack();
+    // The strip grows into its unit card height just after.
+    window.setTimeout(placeLiveStatusStack, 320);
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });

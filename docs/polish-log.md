@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 10:40 UTC: steady board when you select a ship, unit list as a sheet, readable shipyard keys
+- Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
+  (Mud, Steel, and Glory had one at 09:51 without the trailer). Took the unit list follow-up from
+  the backlog, plus two problems found on screenshots at 393x852 and 393x660.
+- Problems: (1) tapping a ship moved the board three times in ~0.7 s (shrink, jump up as the
+  player cards folded, grow and re-centre), deselecting twice; at 393x660 the orders panel and the
+  board fed back on each other every ~300 ms down to the smallest squares; in the first seconds
+  of a turn the "Now acting" card and any toast lay over the board once it moved up; (2) the unit
+  list covered the square you tapped; (3) shipyard keys: dim icon, "COST: 4", no stats, no reason
+  when greyed out; in the landscape rail two keys a row broke names mid-word.
+- Change: `applyBattleDockMode` (18d) runs in `renderGame` before the board is drawn;
+  `getPhoneDockTop` (22h) budgets the battle dock's orders panel by its content (capped at 30% of
+  the screen, min 150 px) and places the unit guide strip from the keys, and the strip's settled
+  height; battle-dock centring uses the full strip height; toasts sit over the unit guide strip in
+  the battle dock (06b); the turn callout holds while it's open (22j). New `17b-picker-sheet.js`
+  (sheet placement, spotlight, drag to close, follows the square if the board settles) and
+  `17c-build-keys.js` (key contents); CSS in new `13d-picker-sheet.css`. No rule changes.
+- Measured (frame-by-frame board position after a tap, 2-player local game): select 3 moves ->
+  1 (852 and 660), deselect 2 -> 1; board at 393x660 with a ship selected 244 -> 255 px.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; new checks: the sheet stops short of a high and a
+  low square, the spotlight sits on it, a drag closes it, picking still works, desktop keeps the
+  dialog; select/deselect move the board once and a toast and the callout stay off it (both fail
+  on the old code); shipyard keys show cost, stats and "Need N more"), full-game test (393x852).
+  Before/after screenshots at 393x852, 393x660, 852x393 and 1280x800.
+
 ## 2026-12-07 08:40 UTC: stacks and convoys in plain words (unit list, convoy card and orders)
 - Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
   (Mud, Steel, and Glory had one at 07:58 without the trailer). The open list is priority-3

@@ -28,7 +28,10 @@ function isTurnCalloutGameVisible() {
 
 /** True when a callout would be wrong or in the way right now. */
 function shouldHoldTurnCallout() {
-  return !isTurnCalloutGameVisible() || Boolean(currentGameState?.winner) || Boolean(getTopModalShell());
+  return !isTurnCalloutGameVisible() || Boolean(currentGameState?.winner) || Boolean(getTopModalShell())
+    // Phones with a unit selected: the banner it stands in for is folded away and the
+    // board has the top of the screen (18d-battle-dock.js).
+    || document.body.classList.contains('battle-dock');
 }
 
 function getTurnCalloutPhase(card) {
@@ -135,6 +138,8 @@ function watchTurnCalloutModal(shell) {
   turnCalloutModalObserver.observe(shell, { attributes: true, attributeFilter: ['class'] });
 }
 document.querySelectorAll('.modal-shell').forEach(watchTurnCalloutModal);
+// So does selecting a unit on a phone (the battle dock folds the banner away).
+new MutationObserver(syncTurnCallout).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 // So does the win banner, which shows as soon as the game has a winner.
 if (winnerBox) watchTurnCalloutModal(winnerBox);
 new MutationObserver((records) => {

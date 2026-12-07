@@ -138,6 +138,8 @@ function renderGame(state) {
   }
   renderCaptureActions(state);
   renderBuildButtons(state);
+  // Phones: fold the HUD for a selected unit before the board is sized (18d-battle-dock.js).
+  applyBattleDockMode(state);
   renderBoard(state);
   renderLog(state);
   renderUnitReference();

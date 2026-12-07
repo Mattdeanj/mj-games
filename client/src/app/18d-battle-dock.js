@@ -24,8 +24,14 @@ function isBattleMenuOpen(state = currentGameState) {
 
 let battleDockWasOpen = false;
 
-function syncBattleDock() {
-  const open = isBattleDockLayout() && isBattleMenuOpen();
+/**
+ * Folds the HUD away (or brings it back) to match the selection. renderGame calls this
+ * before it draws the board, so the board is sized and placed for the dock in the same
+ * frame: it used to be drawn for the open HUD first, then jump to the top when the HUD
+ * folded and grow half a second later (three moves for one tap on a ship).
+ */
+function applyBattleDockMode(state = currentGameState) {
+  const open = isBattleDockLayout() && isBattleMenuOpen(state);
   const changed = document.body.classList.contains('battle-dock') !== open;
   document.body.classList.toggle('battle-dock', open);
   syncBattleDockKeyRows(open);
@@ -36,6 +42,11 @@ function syncBattleDock() {
       if (currentGameState && typeof syncNextReadyButton === 'function') syncNextReadyButton(currentGameState);
     });
   }
+  return open;
+}
+
+function syncBattleDock() {
+  const open = applyBattleDockMode();
   if (!open) {
     document.body.style.removeProperty('--battle-console-max');
     battleDockWasOpen = false;

@@ -919,35 +919,7 @@ function renderBuildButtons(state) {
     button.dataset.sortCost = String(cost);
     button.dataset.sortLabel = UNIT_LABELS[unitType] || unitType;
 
-    button.style.display = 'flex';
-    button.style.alignItems = 'center';
-    button.style.gap = '10px';
-    button.style.textAlign = 'left';
-
-    const unitIcon = createUnitIcon({
-      type: unitType,
-      owner: localPlayerNumber || 1,
-      size: 'small',
-      alt: `${UNIT_LABELS[unitType] || unitType}`
-    });
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `${UNIT_LABELS[unitType] || unitType}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = blockedByShipyardCapacity ? `Cost: ${cost} (yard full)` : `Cost: ${cost}`;
-
-    textWrap.append(primaryText, secondaryText);
-    button.append(unitIcon, textWrap);
+    fillBuildUnitKey(button, unitType, { cost, bank, yardFull: blockedByShipyardCapacity, ownerNumber: localPlayerNumber });
 
     button.addEventListener('click', () => {
       buildUnit(unitType);

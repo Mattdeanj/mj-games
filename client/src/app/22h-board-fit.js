@@ -28,9 +28,18 @@ function isPortraitPhoneGame() {
 function getPhoneDockTop({ worstCase = true } = {}) {
   let top = window.innerHeight;
   const bar = document.querySelector('body[data-screen="game"] .actions-grid');
+  // The unit guide strip sits 6 px above the keys (06-phone.css), but follows them a frame
+  // or more late (--action-bar-height is set from a ResizeObserver), so it's placed from
+  // where the keys are: the board no longer draws for the strip's old spot and then
+  // resizes once it lands (selecting or deselecting a ship).
+  let dockGuideBottom = null;
   if (bar) {
     const rect = bar.getBoundingClientRect();
-    if (rect.height > 0) top = Math.min(top, rect.top);
+    if (rect.height > 0) {
+      const barTop = document.body.classList.contains('battle-dock') ? getBattleDockBarTop(bar, rect) : rect.top;
+      dockGuideBottom = barTop - 6;
+      top = Math.min(top, barTop);
+    }
   }
   // Build phase: the menu's folded "Shipyard · Show" bar sits on the dock. Budget for it
   // while the menu shows at all (open or folded), so folding it never covers the bottom
@@ -50,11 +59,32 @@ function getPhoneDockTop({ worstCase = true } = {}) {
     // Always budget for the taller strip it shows once a unit is tapped, so the
     // board doesn't change size every time you look at something.
     if (rect.height > 0) {
-      const shown = guide.classList.contains('sheet-expanded') ? (guide.classList.contains('sheet-has-subject') ? 112 : 68) : rect.height;
-      top = Math.min(top, rect.bottom - (worstCase ? Math.max(112, shown) : Math.min(shown, rect.height)));
+      const cap = guide.classList.contains('sheet-has-subject') ? 112 : 68;
+      // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
+      // height it's heading for, not one frame of the transition.
+      const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
+      const shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+      top = Math.min(top, (dockGuideBottom ?? rect.bottom) - (worstCase ? Math.max(112, shown) : shown));
     }
   }
   return top;
+}
+
+/* Battle dock (18d-battle-dock.js): the orders panel scrolls in whatever room the board
+ * leaves (--battle-console-max), so its rendered height follows the board's. Budgeting the
+ * board against that height fed back on itself: a smaller board gave the panel more room,
+ * the panel grew, the board shrank again, every few hundred ms, down to the smallest
+ * squares (393x660). The board budgets for the panel's own content instead, up to a cap,
+ * which doesn't depend on the board. */
+const BATTLE_CONSOLE_RESERVE_MIN = 150;
+
+function getBattleDockBarTop(bar, rect) {
+  const list = document.getElementById('capture-action-list');
+  const inBar = list && bar.contains(list) && list.getClientRects().length > 0;
+  const shown = inBar ? list.getBoundingClientRect().height : 0;
+  const natural = inBar ? list.scrollHeight : 0;
+  const cap = Math.max(BATTLE_CONSOLE_RESERVE_MIN, Math.round(window.innerHeight * 0.3));
+  return rect.bottom - (rect.height - shown) - Math.min(natural, cap);
 }
 
 /** Page y where the board would start with no centring offset. */
@@ -113,7 +143,10 @@ function syncBoardFit() {
   // Centre against the dock as it looks now (the size already allows for the taller strip).
   const baseTop = getBoardBaseTop();
   const spaceTop = getBoardSpaceTop();
-  const space = Math.floor(getPhoneDockTop({ worstCase: false }) - spaceTop - BOARD_FIT_MARGIN * 2);
+  // Battle dock: centre against the strip's full unit-card height straight away (it grows
+  // into it a moment later), so the board doesn't settle twice after a tap on a ship.
+  const settledDock = document.body.classList.contains('battle-dock');
+  const space = Math.floor(getPhoneDockTop({ worstCase: settledDock }) - spaceTop - BOARD_FIT_MARGIN * 2);
   const boardHeight = boardGrid.getBoundingClientRect().height;
   // Below the coach strip, even when zoomed in.
   const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));

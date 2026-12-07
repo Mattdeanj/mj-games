@@ -150,7 +150,117 @@ await check('phone: the unit list explains group orders and a convoy lists its s
   assert(/already acted/i.test(reason), `reason reads "${reason}"`);
 }));
 
-await check('phone: pinch zooms the board', () => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
+await check('phone: the unit list is a sheet that leaves the tapped square in view, and drags closed', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const ids = await setupSkirmish(page, [[1, 'destroyer', -4, 2], [1, 'carrier', -4, 2], [1, 'frigate', -4, 2], [1, 'destroyer', 4, 6], [1, 'frigate', 4, 6]]);
+  const openOn = async (id) => {
+    await page.locator(`[data-unit-id="${id}"]`).first().tap({ force: true });
+    await page.waitForTimeout(400);
+  };
+  const measure = (id) => page.evaluate((unitId) => {
+    const modal = document.getElementById('stack-picker-modal');
+    const tile = document.querySelector(`[data-unit-id="${unitId}"]`).closest('[data-tile-row]');
+    const t = tile.getBoundingClientRect();
+    const c = modal.querySelector('.modal-card').getBoundingClientRect();
+    const s = modal.querySelector('.pm-picker-spot').getBoundingClientRect();
+    return { sheet: modal.classList.contains('pm-picker-sheet'), edge: modal.dataset.edge, tile: [t.top, t.bottom], card: [c.top, c.bottom],
+      spot: Math.abs(s.top - t.top) < 6 && Math.abs(s.left - t.left) < 6, vh: innerHeight };
+  }, id);
+  // A square high on the board: the sheet rises from the bottom and stops below it.
+  await openOn(ids[0]);
+  let m = await measure(ids[0]);
+  assert(m.sheet && m.edge === 'bottom', `high square: ${JSON.stringify(m)}`);
+  assert(m.card[0] >= m.tile[1] && Math.abs(m.card[1] - m.vh) < 2 && m.spot, `sheet covers the square: ${JSON.stringify(m)}`);
+  // Dragging the handle down closes it.
+  const handle = await page.locator('#stack-picker-modal .pm-picker-handle').boundingBox();
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.evaluate(({ x, y }) => {
+    const card = document.querySelector('#stack-picker-modal .modal-card');
+    const fire = (type, cy) => document.elementFromPoint(x, y).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: cy, isPrimary: true }));
+    fire('pointerdown', y);
+    for (let step = 1; step <= 5; step += 1) card.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y + step * 25 }));
+    card.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y + 125 }));
+  }, { x, y });
+  await page.waitForTimeout(200);
+  assert(!(await page.evaluate(() => document.getElementById('stack-picker-modal').classList.contains('visible'))), 'drag did not close the list');
+  // A square low on the board: the sheet drops from the top and stops above it.
+  await openOn(ids[3]);
+  m = await measure(ids[3]);
+  assert(m.sheet && m.edge === 'top' && m.card[1] <= m.tile[0] && m.spot, `low square: ${JSON.stringify(m)}`);
+  // Picking a ship still works from the sheet.
+  await page.locator('#stack-picker-list .picker-unit-button', { hasText: 'Frigate' }).first().tap();
+  await page.waitForTimeout(200);
+  const picked = await page.evaluate(() => window.__nw.run('selectedUnitId'));
+  assert(picked === ids[4], `picked ${picked}`);
+  assert(!(await page.evaluate(() => document.getElementById('stack-picker-modal').classList.contains('pm-picker-sheet'))), 'sheet class left behind');
+}));
+
+await check('phone: selecting and deselecting a ship moves the board once, and toasts stay off it', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const [me] = await setupSkirmish(page, [[1, 'destroyer', 3, 4], [2, 'frigate', 3, 6], [2, 'submarine', -2, 6]]);
+  await page.waitForTimeout(1800);
+  const watch = () => page.evaluate(() => {
+    window.__boardMoves = [];
+    const t0 = performance.now();
+    const step = () => {
+      const r = document.getElementById('board-grid').getBoundingClientRect();
+      const key = `${Math.round(r.top)},${Math.round(r.width)}`;
+      if (window.__boardMoves[window.__boardMoves.length - 1] !== key) window.__boardMoves.push(key);
+      if (performance.now() - t0 < 1400) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  await watch();
+  await page.evaluate(() => window.__nw.run('showToast("Testing the toast slot.")'));
+  await page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true });
+  await page.waitForTimeout(1500);
+  let moves = await page.evaluate(() => window.__boardMoves);
+  assert(moves.length <= 2, `select: board moved ${moves.length - 1} times (${moves.join(' > ')})`);
+  const overlap = await page.evaluate(() => {
+    const board = document.getElementById('board-grid').getBoundingClientRect();
+    const hits = (el) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.height > 0 && r.top < board.bottom - 1 && r.bottom > board.top + 1 && r.left < board.right && r.right > board.left;
+    };
+    return { dock: document.body.classList.contains('battle-dock'), toast: hits(document.querySelector('.banner-stack.nw-live')),
+      callout: document.getElementById('nw-turn-callout')?.classList.contains('is-showing') };
+  });
+  assert(overlap.dock && !overlap.toast && !overlap.callout, `with a ship selected: ${JSON.stringify(overlap)}`);
+  await watch();
+  await page.locator('#deselect-unit-button').tap();
+  await page.waitForTimeout(1500);
+  moves = await page.evaluate(() => window.__boardMoves);
+  assert(moves.length <= 2, `deselect: board moved ${moves.length - 1} times (${moves.join(' > ')})`);
+}));
+
+await check('phone: shipyard keys show cost, stats and why a key is greyed out', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const keys = await page.evaluate(() => window.__nw.run(`(() => {
+    currentGameState.phase = 'build'; currentGameState.players[1].bank = 3; renderGame(currentGameState);
+    return [...document.querySelectorAll('#build-unit-list button.build-unit-key')].map((b) => ({
+      name: b.querySelector('.build-key-name')?.textContent, cost: Number(b.querySelector('.build-key-cost')?.textContent),
+      meta: b.querySelector('.build-key-meta')?.textContent, disabled: b.disabled, label: b.getAttribute('aria-label') }));
+  })()`));
+  assert(keys.length > 5, `only ${keys.length} shipyard keys`);
+  const cheap = keys.find((k) => k.cost <= 3 && !k.disabled);
+  assert(cheap && /Move \d/.test(cheap.meta) && /^Build /.test(cheap.label), `affordable key: ${JSON.stringify(cheap)}`);
+  const dear = keys.find((k) => k.cost > 3 && !/Yard full/.test(k.meta));
+  assert(dear && dear.disabled && dear.meta === `Need ${dear.cost - 3} more`, `unaffordable key: ${JSON.stringify(dear)}`);
+}));
+
+await check('desktop: the unit list stays a centred dialog', () => withPage({ width: 1280, height: 800 }, async (page) => {
+  const ids = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [1, 'frigate', 0, 2]]);
+  await page.locator(`[data-unit-id="${ids[0]}"]`).first().click({ force: true });
+  await page.waitForTimeout(300);
+  const state = await page.evaluate(() => {
+    const modal = document.getElementById('stack-picker-modal');
+    return { open: modal.classList.contains('visible'), sheet: modal.classList.contains('pm-picker-sheet') };
+  });
+  assert(state.open && !state.sheet, JSON.stringify(state));
+}));
+
+await check('phone: pinch zooms the board',() => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(600);
   const before = await page.evaluate(() => window.__nw.run('currentBoardTileSize'));
