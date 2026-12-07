@@ -17,6 +17,8 @@ const BOARD_FIT_MARGIN = 8;
 /** Room the folded build menu takes above the action keys (measured while folded). */
 let foldedBuildBarReserve = 62;
 let boardFitRerenderPending = false;
+/** Whether the board's margin-top is this file's centring offset (portrait phones only). */
+let boardFitOffsetApplied = false;
 
 function isPortraitPhoneGame() {
   return document.body.dataset.screen === 'game' && isPhoneLayout() && !isPhoneLandscape();
@@ -58,8 +60,7 @@ function getPhoneDockTop({ worstCase = true } = {}) {
 /** Page y where the board would start with no centring offset. */
 function getBoardBaseTop() {
   if (!boardGrid) return 0;
-  const wrap = boardGrid.closest('.board-wrap');
-  const offset = Number.parseFloat(wrap?.style.getPropertyValue('--board-fit-offset')) || 0;
+  const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
   return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
 }
 
@@ -87,7 +88,9 @@ function syncBoardFit() {
   // The coach card picks full or folded from the space it sees now (07a-scenarios.js).
   if (typeof fitTutorialCoach === 'function' && !tutorialCoach.classList.contains('hidden')) fitTutorialCoach();
   if (!isPortraitPhoneGame()) {
-    wrap.style.removeProperty('--board-fit-offset');
+    // Tablets and desktops use the same margin for the turn banner (22b-premium-turn.js).
+    if (boardFitOffsetApplied) boardGrid.style.removeProperty('margin-top');
+    boardFitOffsetApplied = false;
     fitBuildPanelToShipyard();
     return;
   }
@@ -117,8 +120,12 @@ function syncBoardFit() {
   // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.
   const centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
   const offset = floorShift + centre;
-  if (wrap.style.getPropertyValue('--board-fit-offset') !== `${offset}px`) {
-    wrap.style.setProperty('--board-fit-offset', `${offset}px`);
+  // Set on the board itself: a custom property on its frame used to be inherited by every
+  // square, so each shift (the turn banner swapping for the "Now acting" card) restyled
+  // the whole board (about 20x the work of moving one margin).
+  boardFitOffsetApplied = true;
+  if (boardGrid.style.marginTop !== `${offset}px`) {
+    boardGrid.style.marginTop = `${offset}px`;
     // The zoom keys sit in the board's corner: follow it.
     if (typeof syncZoomControls === 'function') syncZoomControls();
   }

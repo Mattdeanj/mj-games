@@ -117,7 +117,8 @@ function positionPhaseBannerInRail() {
     const overlap = reach ? reach + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
     const push = Math.max(0, Math.round(overlap));
     if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
-  } else if (boardGrid.style.marginTop) {
+  } else if (boardGrid.style.marginTop && !isPortraitPhoneGame()) {
+    // Portrait phones: the margin is the board's centring offset (22h-board-fit.js).
     boardGrid.style.marginTop = '';
   }
   if (!isPhoneLandscape() || !bankRowElement) {

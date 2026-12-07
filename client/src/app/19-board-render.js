@@ -328,12 +328,7 @@ function renderBoard(state) {
       }
       const activeMoveTrailEffect = activeMoveTrailEffects.get(tileKey);
       if (activeMoveTrailEffect) {
-        const moveEffect = document.createElement('div');
-        moveEffect.className = activeMoveTrailEffect.type === 'smoke'
-          ? 'tile-smoke-effect'
-          : 'tile-wake-effect';
-        moveEffect.style.setProperty('--unit-facing-angle', `${activeMoveTrailEffect.facingDegrees}deg`);
-        tile.append(moveEffect);
+        tile.append(createTileMoveEffect(activeMoveTrailEffect));
       }
       if (island?.isFortified) {
         const fortDetail = document.createElement('div');
@@ -347,29 +342,7 @@ function renderBoard(state) {
       }
       const activeHitEffect = activeHitEffects.get(tileKey);
       if (activeHitEffect) {
-        const hitEffect = document.createElement('div');
-        if (activeHitEffect === 'destroy') {
-          hitEffect.className = 'tile-destroy-effect';
-          const flames = document.createElement('div');
-          flames.className = 'tile-destroy-flames';
-          hitEffect.append(flames);
-        } else if (activeHitEffect === 'hooyah') {
-          hitEffect.className = 'tile-hooyah-effect';
-        } else if (activeHitEffect === 'flare') {
-          hitEffect.className = 'tile-flare-effect';
-          ['left', 'center', 'right'].forEach((position) => {
-            const burst = document.createElement('div');
-            burst.className = `tile-flare-burst ${position}`;
-            hitEffect.append(burst);
-          });
-        } else if (activeHitEffect === 'miss') {
-          hitEffect.className = state.grid[rowIndex][colIndex] === 1
-            ? 'tile-miss-land-effect'
-            : 'tile-miss-water-effect';
-        } else {
-          hitEffect.className = 'tile-hit-effect';
-        }
-        tile.append(hitEffect);
+        tile.append(createTileHitEffect(activeHitEffect, state.grid[rowIndex][colIndex] === 1));
       }
       const tileSailboats = decorativeSailboatsByTile.get(tileKey) || [];
       tileSailboats.forEach((sailboat, index) => {
@@ -637,9 +610,7 @@ function renderBoard(state) {
               iconWrap.append(createTargetCrosshairIcon());
             }
             if (activeJetFlareUnitIds.has(unit.id)) {
-              const jetFlare = document.createElement('div');
-              jetFlare.className = 'jet-engine-flare';
-              iconWrap.append(jetFlare);
+              iconWrap.append(createJetFlare(unit.id));
             }
           }
 
@@ -795,9 +766,7 @@ function renderBoard(state) {
             if (unitIcon) {
               unitVisualWrap.append(unitIcon);
               if (activeJetFlareUnitIds.has(unit.id)) {
-                const jetFlare = document.createElement('div');
-                jetFlare.className = 'jet-engine-flare';
-                unitVisualWrap.append(jetFlare);
+                unitVisualWrap.append(createJetFlare(unit.id));
               }
               unitButton.append(unitVisualWrap, hpBadge);
             } else {
@@ -807,9 +776,7 @@ function renderBoard(state) {
             if (unitIcon) {
               unitVisualWrap.append(unitIcon);
               if (activeJetFlareUnitIds.has(unit.id)) {
-                const jetFlare = document.createElement('div');
-                jetFlare.className = 'jet-engine-flare';
-                unitVisualWrap.append(jetFlare);
+                unitVisualWrap.append(createJetFlare(unit.id));
               }
               unitButton.append(unitVisualWrap);
             }

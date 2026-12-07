@@ -287,8 +287,12 @@ renderGame = function premiumRenderGame(state) {
 /* ---------- Haptics-free "pulse" helper for buttons and tiles ---------- */
 function pulseElement(element, className = 'pm-pulse', ms = 1200) {
   if (!element) return;
-  element.classList.remove(className);
-  void element.offsetWidth;
+  // Restarting a pulse that is still playing needs a reflow in between; a fresh one
+  // doesn't (that forced reflow came at the start of every turn, mid board redraw).
+  if (element.classList.contains(className)) {
+    element.classList.remove(className);
+    void element.offsetWidth;
+  }
   element.classList.add(className);
   window.setTimeout(() => element.classList.remove(className), ms);
 }

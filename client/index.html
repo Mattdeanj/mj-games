@@ -5865,12 +5865,8 @@
         body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
       }
 
-      /* Portrait phone: board centred between the top of the game and the bottom dock (22h-board-fit.js). */
-      @media (max-width: 720px) {
-        body[data-screen="game"] .board-wrap > .board-grid {
-          margin-top: var(--board-fit-offset, 0px);
-        }
-      }
+      /* Portrait phone: board centred between the top of the game and the bottom dock. 22h-board-fit.js
+         sets the board's margin-top itself (a custom property here restyled every square on each shift). */
       /* ================================================================
        * Build menu: a header with the bank and a Hide/Show key, and a body that
        * scrolls under it. On a phone the menu is shorter and folds down to its
@@ -23136,16 +23132,108 @@
       }
 
       /*
-       * Hit flashes, move trails and jet flares each used to redraw the whole board,
-       * once when they started and again when they ended: three or four full renders
-       * per move in a big battle. They now share one redraw on the next frame.
+       * Hit flashes, move trails and jet flares come and go on a few squares at a time.
+       * They used to redraw the whole board when they started and again when they ended
+       * (about half of all board redraws during a computer turn, each one rebuilding
+       * every square). Now the next frame adds or removes just those effect layers in
+       * place, and an effect that's still playing keeps its animation running.
        */
       let effectRenderFrame = 0;
       function requestEffectRender() {
         if (effectRenderFrame) return;
         effectRenderFrame = window.requestAnimationFrame(() => {
           effectRenderFrame = 0;
-          if (currentGameState) renderGame(currentGameState);
+          if (currentGameState) syncBoardEffectLayers();
+        });
+      }
+
+      function createTileMoveEffect(effect) {
+        const element = document.createElement('div');
+        element.className = effect.type === 'smoke' ? 'tile-smoke-effect' : 'tile-wake-effect';
+        element.style.setProperty('--unit-facing-angle', `${effect.facingDegrees}deg`);
+        element.dataset.boardFx = 'move';
+        element.dataset.boardFxKind = `${effect.type}:${effect.facingDegrees}`;
+        return element;
+      }
+
+      function createTileHitEffect(effectType, onLand) {
+        const element = document.createElement('div');
+        if (effectType === 'destroy') {
+          element.className = 'tile-destroy-effect';
+          const flames = document.createElement('div');
+          flames.className = 'tile-destroy-flames';
+          element.append(flames);
+        } else if (effectType === 'hooyah') {
+          element.className = 'tile-hooyah-effect';
+        } else if (effectType === 'flare') {
+          element.className = 'tile-flare-effect';
+          ['left', 'center', 'right'].forEach((position) => {
+            const burst = document.createElement('div');
+            burst.className = `tile-flare-burst ${position}`;
+            element.append(burst);
+          });
+        } else if (effectType === 'miss') {
+          element.className = onLand ? 'tile-miss-land-effect' : 'tile-miss-water-effect';
+        } else {
+          element.className = 'tile-hit-effect';
+        }
+        element.dataset.boardFx = 'hit';
+        element.dataset.boardFxKind = effectType;
+        return element;
+      }
+
+      function createJetFlare(unitId) {
+        const element = document.createElement('div');
+        element.className = 'jet-engine-flare';
+        element.dataset.boardFx = 'flare';
+        element.dataset.boardFxUnit = String(unitId);
+        return element;
+      }
+
+      /** Bring the board's effect layers in line with the active effects, touching only those squares. */
+      function syncBoardEffectLayers() {
+        if (!boardGrid?.isConnected) return;
+        const state = currentGameState;
+        const tileAt = (tileKey) => {
+          const [row, col] = tileKey.split(',');
+          return boardGrid.querySelector(`.tile[data-tile-row="${row}"][data-tile-col="${col}"]`);
+        };
+        // Remove layers whose effect has ended (or changed kind).
+        boardGrid.querySelectorAll('[data-board-fx]').forEach((element) => {
+          const kind = element.dataset.boardFx;
+          if (kind === 'flare') {
+            if (!activeJetFlareUnitIds.has(Number(element.dataset.boardFxUnit)) && !activeJetFlareUnitIds.has(element.dataset.boardFxUnit)) element.remove();
+            return;
+          }
+          const tile = element.parentElement;
+          const tileKey = tile ? `${tile.dataset.tileRow},${tile.dataset.tileCol}` : '';
+          if (kind === 'move') {
+            const effect = activeMoveTrailEffects.get(tileKey);
+            if (!effect || element.dataset.boardFxKind !== `${effect.type}:${effect.facingDegrees}`) element.remove();
+          } else if (kind === 'hit') {
+            if (activeHitEffects.get(tileKey) !== element.dataset.boardFxKind) element.remove();
+          }
+        });
+        // Add the ones that have started. Same order as a full redraw: wake first, the hit flash
+        // after the fort and harbour details, both under the square's labels and units.
+        activeMoveTrailEffects.forEach((effect, tileKey) => {
+          const tile = tileAt(tileKey);
+          if (!tile || tile.querySelector(':scope > [data-board-fx="move"]')) return;
+          tile.prepend(createTileMoveEffect(effect));
+        });
+        activeHitEffects.forEach((effectType, tileKey) => {
+          const tile = tileAt(tileKey);
+          if (!tile || tile.querySelector(':scope > [data-board-fx="hit"]')) return;
+          const [row, col] = tileKey.split(',').map(Number);
+          const anchor = [...tile.children].find((child) => !child.matches('[data-board-fx="move"], .harbor-fort-detail, .harbor-town-detail'));
+          tile.insertBefore(createTileHitEffect(effectType, state?.grid?.[row]?.[col] === 1), anchor || null);
+        });
+        activeJetFlareUnitIds.forEach((unitId) => {
+          const button = boardGrid.querySelector(`[data-unit-id="${unitId}"]`);
+          const icon = button?.querySelector('.unit-icon');
+          const wrap = icon?.parentElement;
+          if (!wrap || wrap.querySelector(':scope > [data-board-fx="flare"]')) return;
+          wrap.append(createJetFlare(unitId));
         });
       }
 
@@ -39016,12 +39104,7 @@
             }
             const activeMoveTrailEffect = activeMoveTrailEffects.get(tileKey);
             if (activeMoveTrailEffect) {
-              const moveEffect = document.createElement('div');
-              moveEffect.className = activeMoveTrailEffect.type === 'smoke'
-                ? 'tile-smoke-effect'
-                : 'tile-wake-effect';
-              moveEffect.style.setProperty('--unit-facing-angle', `${activeMoveTrailEffect.facingDegrees}deg`);
-              tile.append(moveEffect);
+              tile.append(createTileMoveEffect(activeMoveTrailEffect));
             }
             if (island?.isFortified) {
               const fortDetail = document.createElement('div');
@@ -39035,29 +39118,7 @@
             }
             const activeHitEffect = activeHitEffects.get(tileKey);
             if (activeHitEffect) {
-              const hitEffect = document.createElement('div');
-              if (activeHitEffect === 'destroy') {
-                hitEffect.className = 'tile-destroy-effect';
-                const flames = document.createElement('div');
-                flames.className = 'tile-destroy-flames';
-                hitEffect.append(flames);
-              } else if (activeHitEffect === 'hooyah') {
-                hitEffect.className = 'tile-hooyah-effect';
-              } else if (activeHitEffect === 'flare') {
-                hitEffect.className = 'tile-flare-effect';
-                ['left', 'center', 'right'].forEach((position) => {
-                  const burst = document.createElement('div');
-                  burst.className = `tile-flare-burst ${position}`;
-                  hitEffect.append(burst);
-                });
-              } else if (activeHitEffect === 'miss') {
-                hitEffect.className = state.grid[rowIndex][colIndex] === 1
-                  ? 'tile-miss-land-effect'
-                  : 'tile-miss-water-effect';
-              } else {
-                hitEffect.className = 'tile-hit-effect';
-              }
-              tile.append(hitEffect);
+              tile.append(createTileHitEffect(activeHitEffect, state.grid[rowIndex][colIndex] === 1));
             }
             const tileSailboats = decorativeSailboatsByTile.get(tileKey) || [];
             tileSailboats.forEach((sailboat, index) => {
@@ -39325,9 +39386,7 @@
                     iconWrap.append(createTargetCrosshairIcon());
                   }
                   if (activeJetFlareUnitIds.has(unit.id)) {
-                    const jetFlare = document.createElement('div');
-                    jetFlare.className = 'jet-engine-flare';
-                    iconWrap.append(jetFlare);
+                    iconWrap.append(createJetFlare(unit.id));
                   }
                 }
 
@@ -39483,9 +39542,7 @@
                   if (unitIcon) {
                     unitVisualWrap.append(unitIcon);
                     if (activeJetFlareUnitIds.has(unit.id)) {
-                      const jetFlare = document.createElement('div');
-                      jetFlare.className = 'jet-engine-flare';
-                      unitVisualWrap.append(jetFlare);
+                      unitVisualWrap.append(createJetFlare(unit.id));
                     }
                     unitButton.append(unitVisualWrap, hpBadge);
                   } else {
@@ -39495,9 +39552,7 @@
                   if (unitIcon) {
                     unitVisualWrap.append(unitIcon);
                     if (activeJetFlareUnitIds.has(unit.id)) {
-                      const jetFlare = document.createElement('div');
-                      jetFlare.className = 'jet-engine-flare';
-                      unitVisualWrap.append(jetFlare);
+                      unitVisualWrap.append(createJetFlare(unit.id));
                     }
                     unitButton.append(unitVisualWrap);
                   }
@@ -41532,8 +41587,12 @@
       /* ---------- Haptics-free "pulse" helper for buttons and tiles ---------- */
       function pulseElement(element, className = 'pm-pulse', ms = 1200) {
         if (!element) return;
-        element.classList.remove(className);
-        void element.offsetWidth;
+        // Restarting a pulse that is still playing needs a reflow in between; a fresh one
+        // doesn't (that forced reflow came at the start of every turn, mid board redraw).
+        if (element.classList.contains(className)) {
+          element.classList.remove(className);
+          void element.offsetWidth;
+        }
         element.classList.add(className);
         window.setTimeout(() => element.classList.remove(className), ms);
       }
@@ -42249,7 +42308,8 @@
           const overlap = reach ? reach + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
           const push = Math.max(0, Math.round(overlap));
           if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
-        } else if (boardGrid.style.marginTop) {
+        } else if (boardGrid.style.marginTop && !isPortraitPhoneGame()) {
+          // Portrait phones: the margin is the board's centring offset (22h-board-fit.js).
           boardGrid.style.marginTop = '';
         }
         if (!isPhoneLandscape() || !bankRowElement) {
@@ -45496,6 +45556,8 @@
       /** Room the folded build menu takes above the action keys (measured while folded). */
       let foldedBuildBarReserve = 62;
       let boardFitRerenderPending = false;
+      /** Whether the board's margin-top is this file's centring offset (portrait phones only). */
+      let boardFitOffsetApplied = false;
 
       function isPortraitPhoneGame() {
         return document.body.dataset.screen === 'game' && isPhoneLayout() && !isPhoneLandscape();
@@ -45537,8 +45599,7 @@
       /** Page y where the board would start with no centring offset. */
       function getBoardBaseTop() {
         if (!boardGrid) return 0;
-        const wrap = boardGrid.closest('.board-wrap');
-        const offset = Number.parseFloat(wrap?.style.getPropertyValue('--board-fit-offset')) || 0;
+        const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
         return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
       }
 
@@ -45566,7 +45627,9 @@
         // The coach card picks full or folded from the space it sees now (07a-scenarios.js).
         if (typeof fitTutorialCoach === 'function' && !tutorialCoach.classList.contains('hidden')) fitTutorialCoach();
         if (!isPortraitPhoneGame()) {
-          wrap.style.removeProperty('--board-fit-offset');
+          // Tablets and desktops use the same margin for the turn banner (22b-premium-turn.js).
+          if (boardFitOffsetApplied) boardGrid.style.removeProperty('margin-top');
+          boardFitOffsetApplied = false;
           fitBuildPanelToShipyard();
           return;
         }
@@ -45596,8 +45659,12 @@
         // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.
         const centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
         const offset = floorShift + centre;
-        if (wrap.style.getPropertyValue('--board-fit-offset') !== `${offset}px`) {
-          wrap.style.setProperty('--board-fit-offset', `${offset}px`);
+        // Set on the board itself: a custom property on its frame used to be inherited by every
+        // square, so each shift (the turn banner swapping for the "Now acting" card) restyled
+        // the whole board (about 20x the work of moving one margin).
+        boardFitOffsetApplied = true;
+        if (boardGrid.style.marginTop !== `${offset}px`) {
+          boardGrid.style.marginTop = `${offset}px`;
           // The zoom keys sit in the board's corner: follow it.
           if (typeof syncZoomControls === 'function') syncZoomControls();
         }

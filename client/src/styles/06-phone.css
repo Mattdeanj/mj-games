@@ -659,9 +659,5 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
   body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
 }
 
-/* Portrait phone: board centred between the top of the game and the bottom dock (22h-board-fit.js). */
-@media (max-width: 720px) {
-  body[data-screen="game"] .board-wrap > .board-grid {
-    margin-top: var(--board-fit-offset, 0px);
-  }
-}
+/* Portrait phone: board centred between the top of the game and the bottom dock. 22h-board-fit.js
+   sets the board's margin-top itself (a custom property here restyled every square on each shift). */

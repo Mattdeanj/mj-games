@@ -19,7 +19,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   unit keys and the unit sheet's stat rows haven't been checked with VoiceOver on a real iPhone.
 - [3] Landscape phone layout (part 3; the board fits the height since 2026-12-07): the shipyard
   menu in the rail is short (about 140 px at 852x393): its unit keys scroll.
-- [2] Performance: keep 60 fps with 40+ units and heavy animation; profile long CPU turns.
+- [2] Performance (part 2; part 1 shipped 2026-12-07): keep 60 fps with 40+ units and heavy
+  animation. Profiled a 4-player Hard CPU game (30-42 units) at 393x852: what's left is (1) every
+  board redraw still rebuilds every square (`renderBoard` in `19-board-render.js`, about 15 ms
+  per redraw on a desktop, so several times that on a phone); patching only the squares whose
+  units or highlights changed is the next big win; (2) the computer's choice of action takes up
+  to about 200 ms on a desktop in big battles (`chooseCpuAction`, `evaluateAction` and the
+  tactics bonus in `15a-cpu-tactics.js`): caching per-turn reach/threat lookups could cut it
+  without changing any decision (needs a decision-for-decision comparison test first); (3) each
+  redraw forces two style/layout passes (`computeBoardMetrics` before the board is built reads
+  the dock, `syncBoardFit` after); measuring the dock once per frame would drop one.
 - [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
 - [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
 - [3] Their-turn replay follow-ups (order and shooters shipped 2026-12-07): check on a real
@@ -45,6 +54,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Smoother big battles (performance part 1): hit flashes, wake trails and jet flares
+  used to redraw the whole board when they started and again when they ended, about half of all
+  board redraws during a computer turn. They're now added and removed in place on just their
+  squares (`syncBoardEffectLayers` in `11-board-effects.js`), so a flash that's still playing
+  keeps its animation instead of restarting. Measured over 15 s of a 4-player Hard CPU game at
+  393x852: 297 board redraws down to about 150. The board's centring offset on portrait phones
+  is now its own margin rather than a custom property every square inherited, so the board
+  shifting when the turn banner swaps for the "Now acting" card restyles one element, not all of
+  them (the forced restyle there went from about 6.5 ms to 1.5 ms on a desktop). A first pulse
+  on the turn banner no longer forces a reflow.
 - 2026-12-07: Their-turn replay in the order it happened, with the shooter: the steps used to play
   grouped (all moves, then new arrivals, then every hit and loss) and a hit showed only on its
   target. The engine's log lines since your turn ended now set the order (a ship that fired

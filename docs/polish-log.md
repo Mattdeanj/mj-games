@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 06:40 UTC: smoother big battles (fewer board redraws, cheaper board shifts)
+- Run note: even hour (Naval Warfare); no other session's commits on it in the last 90 minutes.
+  The open list is mostly priority-3 follow-ups, so this run took the one priority-2 item.
+- Problem (backlog: performance [2]): profiled a 4-player Hard CPU game (30-42 units, 393x852,
+  Chrome tracing and a sampling profile): (1) half of all full board redraws during a computer
+  turn (164 of about 310 in 20 s) re-drew the same state just to add or remove a hit flash, wake
+  trail or jet flare, and every one rebuilt all the squares and restarted any flash still
+  playing; (2) the board's portrait centring offset was a custom property on its frame, which
+  every square inherits, so each shift of the board (the turn banner swapping for the "Now
+  acting" card, about twice a turn per fleet) restyled the whole board; (3) every phase banner
+  pulse forced a reflow mid-redraw.
+- Change: `11-board-effects.js`: `requestEffectRender` now runs `syncBoardEffectLayers` on the
+  next frame (adds and removes the effect layers on just their squares and units; same stacking
+  as a full redraw), with `createTileMoveEffect`, `createTileHitEffect`, `createJetFlare` shared
+  with `19-board-render.js`. `22h-board-fit.js`: the offset is the board's own margin-top (the
+  CSS var rule in `06-phone.css` removed); `22b-premium-turn.js` leaves that margin alone on
+  portrait phones (it uses the same margin for the desktop banner push). `22-premium-core.js`:
+  `pulseElement` reflows only to restart a pulse that's still playing. No rule changes.
+- Measured (15 s traces, desktop Chrome, same game setup): board redraws 297 -> about 150; the
+  restyle after a board shift about 6.5 ms -> 1.5 ms. Left for part 2 (in the backlog):
+  square-by-square board patching, CPU decision time, one fewer forced layout per redraw.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; new check: wake trails and hit flashes appear and
+  clear with no board redraw, survive a full redraw, sit under the square labels, and the board
+  stays centred with the offset on the board), full-game test (393x852). Before/after
+  screenshots at 393x852 and 393x660 with a wake, a hit and a sinking flash playing: identical,
+  board position unchanged.
+
 ## 2026-12-07 04:40 UTC: their-turn replay in order with shooters, enemy reach per ship
 - Run note: even hour (Naval Warfare). The 03:49 Naval commit carries `Hourly-Plan: run` (its
   trailer sits in its own paragraph, so `%(trailers)` misses it; this run's commits keep the

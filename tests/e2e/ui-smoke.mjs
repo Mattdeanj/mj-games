@@ -181,7 +181,48 @@ await check('threat zone paints when hovering an enemy', () => withPage({}, asyn
   assert(marks > 10, `only ${marks} threat tiles`);
 }));
 
-await check('enemy reach overlay toggles from the board corner and survives a re-render', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+await check('wake trails and hit flashes come and go without redrawing the board', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 6]]);
+  const read = () => page.evaluate(() => window.__nw.run(`(() => {
+    const mid = Math.floor(currentGameState.grid.length / 2);
+    const tile = (c) => boardGrid.querySelector('.tile[data-tile-row="' + mid + '"][data-tile-col="' + c + '"]');
+    return { renders: window.__fxRenders, sameBoard: tile(0) === window.__fxFirstTile,
+      wake: Boolean(tile(2)?.querySelector(':scope > .tile-wake-effect')), hit: Boolean(tile(6)?.querySelector(':scope > .tile-hit-effect')),
+      hitBeforeLabels: tile(6)?.querySelector(':scope > .tile-hit-effect')?.nextElementSibling?.classList.contains('tile-top') ?? null };
+  })()`));
+  await page.evaluate(() => window.__nw.run(`(() => {
+    const mid = Math.floor(currentGameState.grid.length / 2);
+    window.__fxRenders = 0;
+    const base = renderGame; renderGame = function (...a) { window.__fxRenders += 1; return base.apply(this, a); };
+    window.__fxFirstTile = boardGrid.querySelector('.tile[data-tile-row="' + mid + '"][data-tile-col="0"]');
+    triggerMoveEffects([{ effectType: 'wake', unitId: 'fx-test', path: [[mid, 1], [mid, 2], [mid, 3]] }]);
+    triggerHitEffects([{ tileKey: mid + ',6', effectType: 'hit' }]);
+  })()`));
+  await page.waitForTimeout(120);
+  const during = await read();
+  assert(during.wake && during.hit, `effects missing while playing: ${JSON.stringify(during)}`);
+  assert(during.hitBeforeLabels, 'hit flash should sit under the square label');
+  await page.waitForTimeout(1100);
+  const after = await read();
+  assert(!after.wake && !after.hit, `effects stayed after ending: ${JSON.stringify(after)}`);
+  assert(after.renders === 0 && after.sameBoard, `board was redrawn for effects: ${JSON.stringify(after)}`);
+  // A full redraw while an effect plays still draws it.
+  await page.evaluate(() => window.__nw.run(`triggerHitEffects([{ tileKey: Math.floor(currentGameState.grid.length / 2) + ',6', effectType: 'hit' }]); renderGame(currentGameState)`));
+  assert((await read()).hit, 'hit flash lost on a full redraw');
+  // The centring offset is the board's own margin (not a custom property every square inherits),
+  // and the board sits centred between the top of the game and the dock.
+  const fit = await page.evaluate(() => window.__nw.run(`(() => {
+    const wrap = boardGrid.closest('.board-wrap');
+    const space = getPhoneDockTop({ worstCase: false }) - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2;
+    const rect = boardGrid.getBoundingClientRect();
+    return { margin: boardGrid.style.marginTop, inherited: wrap.style.getPropertyValue('--board-fit-offset'),
+      above: rect.top + scrollY - getBoardSpaceTop(), below: space - (rect.top + scrollY - getBoardSpaceTop()) - rect.height };
+  })()`));
+  assert(/px$/.test(fit.margin) && !fit.inherited, `board offset not on the board: ${JSON.stringify(fit)}`);
+  assert(Math.abs(fit.above - fit.below) <= 2, `board not centred: ${JSON.stringify(fit)}`);
+}));
+
+await check('enemy reach overlay toggles from the board corner and survives a re-render',() => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   await setupSkirmish(page, [[1, 'destroyer', 2, 1], [2, 'battleship', -2, 6]]);
   const toggle = page.locator('.pm-threat-toggle');
   assert(await toggle.isVisible(), 'threat key not visible');
