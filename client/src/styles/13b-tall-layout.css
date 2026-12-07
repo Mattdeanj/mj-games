@@ -1,0 +1,135 @@
+/* ================================================================
+ * Portrait tablets: the band under the board (22o-tall-layout.js sets
+ * body.tall-band and the --tall-* sizes). Orders and keys on the right,
+ * the unit guide / shipyard menu / tip / coach card on the left.
+ * Nothing in the band covers the board.
+ * ================================================================ */
+
+/* The page no longer runs on below the board. */
+body.tall-band[data-screen="game"] .app-shell { padding-bottom: 8px; }
+
+/* The board is centred above the band. */
+body.tall-band[data-screen="game"] .board-wrap:not(.board-zoomed) > .board-grid {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+/* Zoomed in, the board scrolls inside a frame that stops at the band. */
+body.tall-band[data-screen="game"] .board-wrap.board-zoomed {
+  max-height: calc(100vh - var(--tall-band-h, 360px) - 24px);
+}
+
+/* The first player's column stays short (the board clears it): the room label and the
+   Log key share a row under the phase chips. */
+body.tall-band[data-screen="game"] .bank-slot.player-1 {
+  grid-template-columns: auto auto;
+  justify-items: start;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 6px;
+}
+body.tall-band[data-screen="game"] .bank-slot.player-1 > .bank-card,
+body.tall-band[data-screen="game"] .bank-slot.player-1 > .bank-phase-row { grid-column: 1 / -1; justify-self: start; }
+body.tall-band[data-screen="game"] .bank-slot.player-1 > .bank-room-label { grid-row: 3; grid-column: 1; min-width: 0; }
+body.tall-band[data-screen="game"] .bank-slot.player-1 > .gauntlet-enemy-counter { grid-row: 4; grid-column: 1 / -1; }
+body.tall-band[data-screen="game"] .bank-slot.player-1 > .report-banner { grid-row: 3; grid-column: 2; margin-top: 0; }
+
+/* Three or four fleets: the four cards are spaced evenly (at 768 px their phase chips
+   overlapped), and the turn banner sits under them. */
+body.tall-band[data-screen="game"] .bank-slot.player-3,
+body.tall-band[data-screen="game"] .bank-slot.player-4 { transform: none; }
+body.tall-band[data-screen="game"] .bank-slot.player-3 { left: calc((100% - 160px) / 3); }
+body.tall-band[data-screen="game"] .bank-slot.player-4 { left: calc((100% - 160px) * 2 / 3); }
+body.tall-band.tall-band-crowded[data-screen="game"] .board-wrap:not(.board-zoomed) .pm-phase-banner {
+  top: var(--tall-banner-top, 100px);
+  left: var(--tall-banner-left, 190px);
+  transform: none;
+  width: min(560px, calc(100% - var(--tall-banner-left, 190px) - 16px));
+}
+
+/* Orders panel and action keys: the right of the band, the keys two to a row. */
+body.tall-band[data-screen="game"] .actions-grid {
+  left: auto;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: var(--tall-side-w, 340px);
+  max-height: calc(var(--tall-band-h, 360px) - 20px);
+  box-sizing: border-box;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  align-items: stretch;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body.tall-band[data-screen="game"] .actions-grid > button {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 0;
+  width: auto;
+}
+body.tall-band .actions-grid .capture-action-list.cmd-console { max-width: none; flex: 1 1 100%; }
+/* The narrow band: the radar switch's captions wrap instead of running out of the key. */
+body.tall-band .actions-grid .cmd-console button.cmd-radar-seg { grid-template-columns: 22px minmax(0, 1fr); padding: 6px; }
+body.tall-band .actions-grid .cmd-console .cmd-radar-seg small { white-space: normal; text-align: left; }
+
+/* Unit guide: the left of the band, scrolling on its own. */
+body.tall-band[data-screen="game"] .unit-reference-panel {
+  position: fixed !important;
+  z-index: 13;
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  height: calc(var(--tall-band-h, 360px) - 20px);
+  width: var(--tall-left-w, 400px);
+  max-width: none;
+  margin: 0 !important;
+  padding: 12px 12px 14px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  pointer-events: auto;
+}
+body.tall-band.tall-guide-hidden[data-screen="game"] .unit-reference-panel { display: none !important; }
+body.tall-band[data-screen="game"] .unit-reference-panel .reference-tab-row { gap: 6px; }
+body.tall-band[data-screen="game"] .unit-reference-panel > .unit-sheet-title p {
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+/* Shipyard menu (and the Marine Raider panel): where the guide was. */
+body.tall-band[data-screen="game"] .floating-build-panel {
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: var(--tall-left-w, 400px);
+  max-height: calc(var(--tall-band-h, 360px) - 20px);
+  box-sizing: border-box;
+}
+body.tall-band[data-screen="game"] .floating-build-panel:not(.hidden) ~ .unit-reference-panel { display: none !important; }
+
+/* First-run tips: the foot of the band's left side (the shipyard menu's header and the
+   guide's tabs stay in view); the guided game's coach card: the whole left side. */
+body.tall-band[data-screen="game"] .pm-tip {
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: var(--tall-left-w, 400px);
+  max-height: calc(var(--tall-band-h, 360px) - 20px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+body.tall-band[data-screen="game"] .tutorial-coach:not(.coach-rail) {
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: var(--tall-left-w, 400px);
+  max-width: none;
+  max-height: calc(var(--tall-band-h, 360px) - 20px);
+  overflow-y: auto;
+  margin: 0;
+}

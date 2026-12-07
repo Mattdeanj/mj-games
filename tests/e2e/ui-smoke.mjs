@@ -454,7 +454,70 @@ await check('wide screens: orders, keys, guide and shipyard sit beside the board
   });
 });
 
-await check('landscape phone: the whole board fits the screen height', () => withPage({ width: 852, height: 393, touch: true }, async (page) => {
+await check('portrait tablets: orders, guide, shipyard and coach sit in a band under the board; cards in view', async () => {
+  await withPage({ width: 820, height: 1180, touch: true, query: '&premium=1' }, async (page) => {
+    await page.evaluate(() => window.__nw.start({ opponentType: 'cpu', cpuDifficulty: 'easy', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'cpu' } }));
+    await page.waitForTimeout(900);
+    await page.evaluate(() => window.__nw.run(`(() => {
+      const unit = currentGameState.units.find((u) => u.owner === 1 && u.type === 'destroyer');
+      selectedUnitId = unit.id;
+      renderGame(currentGameState);
+    })()`));
+    await page.waitForTimeout(500);
+    const picked = await readWideRects(page);
+    const extra = await page.evaluate(() => {
+      const box = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+      return { band: document.body.classList.contains('tall-band'), log: box('#report-banner'), p1: box('.bank-slot.player-1') };
+    });
+    assert(extra.band, 'no band layout at 820x1180');
+    assert(picked.actions && !overlaps(picked.board, picked.actions), `orders panel covers the board ${JSON.stringify(picked)}`);
+    assert(picked.guide && !overlaps(picked.board, picked.guide) && !overlaps(picked.guide, picked.actions), `guide misplaced ${JSON.stringify(picked)}`);
+    assert(!overlaps(picked.board, extra.log) && !overlaps(picked.board, extra.p1), `the first player's column runs into the board ${JSON.stringify(extra)}`);
+    assert(picked.banner && picked.banner.bottom - picked.banner.top < 130, `turn banner too tall ${JSON.stringify(picked.banner)}`);
+    assert(picked.scroll <= 2, `the page scrolls ${picked.scroll}px`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/tall-orders-820.png` });
+  });
+  await withPage({ width: 768, height: 1024, touch: true }, async (page) => {
+    await page.evaluate(() => window.__nw.start({ playerCount: 4, localPlayerCount: 4, seatModes: { 1: 'host', 2: 'host', 3: 'host', 4: 'host' } }));
+    await page.waitForTimeout(900);
+    await page.evaluate(() => window.__nw.endHumanTurn());
+    await page.waitForTimeout(900);
+    const build = await readWideRects(page);
+    const slots = await page.evaluate(() => [1, 2, 3, 4].map((n) => {
+      const r = document.querySelector(`.bank-slot.player-${n} .bank-phase-row`).getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }));
+    assert(build.build && !overlaps(build.board, build.build), `shipyard menu covers the board ${JSON.stringify(build)}`);
+    assert(build.p3 && build.p4, 'player 3 / 4 cards missing');
+    for (const card of [build.p3, build.p4]) {
+      assert(!overlaps(card, build.banner) && !overlaps(card, build.board), `a player card is covered ${JSON.stringify(build)}`);
+    }
+    for (let i = 0; i < 4; i += 1) for (let j = i + 1; j < 4; j += 1) assert(!overlaps(slots[i], slots[j]), `phase chips overlap ${JSON.stringify(slots)}`);
+    assert(!overlaps(build.banner, build.board), 'turn banner on the board');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/tall-build-4p.png` });
+  });
+});
+
+await check('zoomed in on tablets and desktops: the turn banner stays a short line on screen', async () => {
+  for (const [width, height, touch] of [[1180, 820, true], [820, 1180, true]]) {
+    await withPage({ width, height, touch }, async (page) => {
+      await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
+      await page.waitForTimeout(700);
+      await page.evaluate(() => window.__nw.run(`zoomBoardAroundScreenCenter(2)`));
+      await page.waitForTimeout(500);
+      const zoomed = await page.evaluate(() => {
+        const box = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+        return { banner: box('#pm-phase-banner'), map: box('.pm-minimap'), zoomed: Boolean(document.querySelector('.board-wrap.board-zoomed')) };
+      });
+      assert(zoomed.zoomed, `${width}x${height}: did not zoom`);
+      const b = zoomed.banner;
+      assert(b && b.left >= 0 && b.right <= width && b.bottom - b.top < 130, `${width}x${height}: banner ${JSON.stringify(b)}`);
+      assert(!overlaps(b, zoomed.map), `${width}x${height}: the overview map sits on the banner ${JSON.stringify(zoomed)}`);
+    });
+  }
+});
+
+await check('landscape phone: the whole board fits the screen height',() => withPage({ width: 852, height: 393, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(700);
   const fit = await readWideRects(page);

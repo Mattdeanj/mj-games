@@ -109,7 +109,12 @@ function positionPhaseBannerInRail() {
   if (!isPhoneLayout() && document.body.dataset.screen === 'game') {
     const current = parseFloat(boardGrid.style.marginTop) || 0;
     const visible = !phaseBanner.classList.contains('hidden');
-    const overlap = visible ? phaseBanner.getBoundingClientRect().bottom + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
+    let reach = visible ? phaseBanner.getBoundingClientRect().bottom : 0;
+    // Upright tablets (22o-tall-layout.js): the board is narrower than the window, so it also
+    // clears the first player's column (phase chips, room label, Log key) on its left.
+    const firstSlot = document.body.classList.contains('tall-band') ? bankRowElement?.querySelector('.bank-slot.player-1') : null;
+    if (firstSlot?.getClientRects().length) reach = Math.max(reach, firstSlot.getBoundingClientRect().bottom);
+    const overlap = reach ? reach + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
     const push = Math.max(0, Math.round(overlap));
     if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
   } else if (boardGrid.style.marginTop) {

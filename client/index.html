@@ -10383,6 +10383,19 @@
         body[data-screen="game"] .pm-pb-top, body[data-screen="game"] .pm-pb-goal-detail { grid-column: 1 / -1; }
         body[data-screen="game"] .pm-pb-goal { width: auto; max-width: 270px; margin: 3px 0 0; padding: 3px 8px; }
         body[data-screen="game"] .pm-phase-banner.theirs .pm-pb-goal { grid-column: 1 / -1; justify-self: start; }
+        /* Zoomed in, the banner takes its own line above the board and sticks to the frame's
+           top as the board scrolls: no centring shift, no shrinking beside the board (it used
+           to hang half off the screen, 300 px wide and ~250 px tall, under the overview map). */
+        body[data-screen="game"] .board-wrap.board-zoomed { flex-wrap: wrap; }
+        body[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner {
+          transform: none;
+          flex: none;
+          /* Beside the overview map in the frame's top left corner, not under it. */
+          left: 132px;
+          margin-left: 132px;
+          width: min(720px, calc(100% - 204px)); /* and clear of the zoom keys on the right */
+          min-width: 0;
+        }
         /* Zoomed in, the board scrolls inside its own frame. */
         body[data-screen="game"] .board-wrap.board-zoomed {
           width: 100%;
@@ -10397,6 +10410,12 @@
       }
       @media (min-width: 721px) and (min-height: 501px) {
         .pm-tip { right: 16px; bottom: auto; top: 120px; }
+      }
+      /* Narrow tablets (the banner is under ~520 px between the player cards): the goal takes its
+         own row. Side by side, the hint's column shrank to ~40 px and the banner grew ~220 px tall. */
+      @media (min-width: 721px) and (max-width: 1000px) and (min-height: 501px) {
+        body[data-screen="game"] .pm-phase-banner { grid-template-columns: minmax(0, 1fr); }
+        body[data-screen="game"] .pm-pb-goal { max-width: none; }
       }
 
       @media (orientation: landscape) and (max-height: 500px) {
@@ -12394,6 +12413,141 @@
       /* The narrow column (tablets): the radar switch's captions wrap instead of running out of the key. */
       body.wide-side .actions-grid .cmd-console button.cmd-radar-seg { grid-template-columns: 22px minmax(0, 1fr); padding: 6px; }
       body.wide-side .actions-grid .cmd-console .cmd-radar-seg small { white-space: normal; text-align: left; }
+      /* ================================================================
+       * Portrait tablets: the band under the board (22o-tall-layout.js sets
+       * body.tall-band and the --tall-* sizes). Orders and keys on the right,
+       * the unit guide / shipyard menu / tip / coach card on the left.
+       * Nothing in the band covers the board.
+       * ================================================================ */
+
+      /* The page no longer runs on below the board. */
+      body.tall-band[data-screen="game"] .app-shell { padding-bottom: 8px; }
+
+      /* The board is centred above the band. */
+      body.tall-band[data-screen="game"] .board-wrap:not(.board-zoomed) > .board-grid {
+        margin-left: auto !important;
+        margin-right: auto !important;
+      }
+      /* Zoomed in, the board scrolls inside a frame that stops at the band. */
+      body.tall-band[data-screen="game"] .board-wrap.board-zoomed {
+        max-height: calc(100vh - var(--tall-band-h, 360px) - 24px);
+      }
+
+      /* The first player's column stays short (the board clears it): the room label and the
+         Log key share a row under the phase chips. */
+      body.tall-band[data-screen="game"] .bank-slot.player-1 {
+        grid-template-columns: auto auto;
+        justify-items: start;
+        align-items: center;
+        column-gap: 8px;
+        row-gap: 6px;
+      }
+      body.tall-band[data-screen="game"] .bank-slot.player-1 > .bank-card,
+      body.tall-band[data-screen="game"] .bank-slot.player-1 > .bank-phase-row { grid-column: 1 / -1; justify-self: start; }
+      body.tall-band[data-screen="game"] .bank-slot.player-1 > .bank-room-label { grid-row: 3; grid-column: 1; min-width: 0; }
+      body.tall-band[data-screen="game"] .bank-slot.player-1 > .gauntlet-enemy-counter { grid-row: 4; grid-column: 1 / -1; }
+      body.tall-band[data-screen="game"] .bank-slot.player-1 > .report-banner { grid-row: 3; grid-column: 2; margin-top: 0; }
+
+      /* Three or four fleets: the four cards are spaced evenly (at 768 px their phase chips
+         overlapped), and the turn banner sits under them. */
+      body.tall-band[data-screen="game"] .bank-slot.player-3,
+      body.tall-band[data-screen="game"] .bank-slot.player-4 { transform: none; }
+      body.tall-band[data-screen="game"] .bank-slot.player-3 { left: calc((100% - 160px) / 3); }
+      body.tall-band[data-screen="game"] .bank-slot.player-4 { left: calc((100% - 160px) * 2 / 3); }
+      body.tall-band.tall-band-crowded[data-screen="game"] .board-wrap:not(.board-zoomed) .pm-phase-banner {
+        top: var(--tall-banner-top, 100px);
+        left: var(--tall-banner-left, 190px);
+        transform: none;
+        width: min(560px, calc(100% - var(--tall-banner-left, 190px) - 16px));
+      }
+
+      /* Orders panel and action keys: the right of the band, the keys two to a row. */
+      body.tall-band[data-screen="game"] .actions-grid {
+        left: auto;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        width: var(--tall-side-w, 340px);
+        max-height: calc(var(--tall-band-h, 360px) - 20px);
+        box-sizing: border-box;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-content: flex-end;
+        align-items: stretch;
+        gap: 8px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      body.tall-band[data-screen="game"] .actions-grid > button {
+        flex: 1 1 calc(50% - 4px);
+        min-width: 0;
+        width: auto;
+      }
+      body.tall-band .actions-grid .capture-action-list.cmd-console { max-width: none; flex: 1 1 100%; }
+      /* The narrow band: the radar switch's captions wrap instead of running out of the key. */
+      body.tall-band .actions-grid .cmd-console button.cmd-radar-seg { grid-template-columns: 22px minmax(0, 1fr); padding: 6px; }
+      body.tall-band .actions-grid .cmd-console .cmd-radar-seg small { white-space: normal; text-align: left; }
+
+      /* Unit guide: the left of the band, scrolling on its own. */
+      body.tall-band[data-screen="game"] .unit-reference-panel {
+        position: fixed !important;
+        z-index: 13;
+        left: 16px;
+        right: auto;
+        top: auto;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        height: calc(var(--tall-band-h, 360px) - 20px);
+        width: var(--tall-left-w, 400px);
+        max-width: none;
+        margin: 0 !important;
+        padding: 12px 12px 14px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        align-content: start;
+        pointer-events: auto;
+      }
+      body.tall-band.tall-guide-hidden[data-screen="game"] .unit-reference-panel { display: none !important; }
+      body.tall-band[data-screen="game"] .unit-reference-panel .reference-tab-row { gap: 6px; }
+      body.tall-band[data-screen="game"] .unit-reference-panel > .unit-sheet-title p {
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
+
+      /* Shipyard menu (and the Marine Raider panel): where the guide was. */
+      body.tall-band[data-screen="game"] .floating-build-panel {
+        left: 16px;
+        right: auto;
+        top: auto;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        width: var(--tall-left-w, 400px);
+        max-height: calc(var(--tall-band-h, 360px) - 20px);
+        box-sizing: border-box;
+      }
+      body.tall-band[data-screen="game"] .floating-build-panel:not(.hidden) ~ .unit-reference-panel { display: none !important; }
+
+      /* First-run tips: the foot of the band's left side (the shipyard menu's header and the
+         guide's tabs stay in view); the guided game's coach card: the whole left side. */
+      body.tall-band[data-screen="game"] .pm-tip {
+        left: 16px;
+        right: auto;
+        top: auto;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        width: var(--tall-left-w, 400px);
+        max-height: calc(var(--tall-band-h, 360px) - 20px);
+        overflow-y: auto;
+        box-sizing: border-box;
+      }
+      body.tall-band[data-screen="game"] .tutorial-coach:not(.coach-rail) {
+        left: 16px;
+        right: auto;
+        top: auto;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        width: var(--tall-left-w, 400px);
+        max-width: none;
+        max-height: calc(var(--tall-band-h, 360px) - 20px);
+        overflow-y: auto;
+        margin: 0;
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -37299,6 +37453,12 @@
             const cap = getWideBoardWidthCap();
             if (cap) available = Math.min(available, Math.max(320, cap));
           }
+          // Upright tablets keep a band under the board for the orders panel and unit guide
+          // (22o-tall-layout.js).
+          if (typeof getTallBoardHeightCap === 'function') {
+            const cap = getTallBoardHeightCap();
+            if (cap) available = Math.min(available, Math.max(320, cap));
+          }
         }
         if (phone && !isPhoneLandscape()) {
           // Portrait phone: also fit the height between the top of the game and the bottom dock.
@@ -41752,7 +41912,12 @@
         if (!isPhoneLayout() && document.body.dataset.screen === 'game') {
           const current = parseFloat(boardGrid.style.marginTop) || 0;
           const visible = !phaseBanner.classList.contains('hidden');
-          const overlap = visible ? phaseBanner.getBoundingClientRect().bottom + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
+          let reach = visible ? phaseBanner.getBoundingClientRect().bottom : 0;
+          // Upright tablets (22o-tall-layout.js): the board is narrower than the window, so it also
+          // clears the first player's column (phase chips, room label, Log key) on its left.
+          const firstSlot = document.body.classList.contains('tall-band') ? bankRowElement?.querySelector('.bank-slot.player-1') : null;
+          if (firstSlot?.getClientRects().length) reach = Math.max(reach, firstSlot.getBoundingClientRect().bottom);
+          const overlap = reach ? reach + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
           const push = Math.max(0, Math.round(overlap));
           if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
         } else if (boardGrid.style.marginTop) {
@@ -45944,6 +46109,129 @@
           if (document.body.classList.contains('wide-side')) syncWideLayout();
         }).observe(wideActionBar);
       }
+      /* ================================================================
+       * Portrait tablets (and any tablet/desktop window taller than it is wide):
+       * a band under the board.
+       *
+       * Wide screens get a side column (22n-wide-layout.js), phones a bottom dock.
+       * Upright tablets had neither: at 820x1180 a selected ship's orders panel
+       * (560 x 420 px) covered the board's lower right rows, the shipyard menu and
+       * first-run tips sat on its left and right edges, the unit guide ran on for
+       * ~6000 px below the board, and in four-player games the turn banner hid the
+       * third and fourth player cards.
+       *
+       * Now the board shrinks a little (centred, under the player cards and banner)
+       * so a band fits under it: the orders panel and action keys on the right, and
+       * on the left the unit guide in its own scrolling box (or the shipyard menu,
+       * a first-run tip or the guided game's coach card). Nothing in the band covers
+       * the board. With three or four fleets the turn banner moves under the row of
+       * player cards. Styles: 13b-tall-layout.css.
+       * ================================================================ */
+      const TALL_GAP = 12;
+      const TALL_EDGE = 16;
+      /** Board top (page y, at zoom 1) last measured; used by computeBoardMetrics. */
+      let tallBoardTop = 124;
+      let tallBoardTopUsed = null;
+
+      function isTallBandLayout() {
+        if (document.body.dataset.screen !== 'game' || isPhoneLayout()) return false;
+        if (typeof isWideSideLayout === 'function' && isWideSideLayout()) return false;
+        const width = document.documentElement.clientWidth || window.innerWidth;
+        return window.innerHeight > width;
+      }
+
+      /** Height of the band under the board: about a third of the screen. */
+      function getTallBandHeight() {
+        return Math.round(Math.max(300, Math.min(400, window.innerHeight * 0.3)));
+      }
+
+      /** Tallest the board may be so the band fits under it (null when not in this layout). */
+      function getTallBoardHeightCap() {
+        if (!isTallBandLayout()) return null;
+        tallBoardTopUsed = tallBoardTop;
+        // The board's own border and the margin between it and the band.
+        return Math.floor(window.innerHeight - tallBoardTop - getTallBandHeight() - TALL_GAP - 4);
+      }
+
+      function clearTallLayout() {
+        if (!document.body.classList.contains('tall-band')) return;
+        document.body.classList.remove('tall-band', 'tall-band-crowded', 'tall-guide-hidden');
+        ['--tall-band-h', '--tall-side-w', '--tall-left-w', '--tall-banner-top', '--tall-banner-left']
+          .forEach((name) => document.body.style.removeProperty(name));
+      }
+
+      let tallLayoutMoved = false;
+      function setTallVar(name, value) {
+        if (document.body.style.getPropertyValue(name) === value) return;
+        document.body.style.setProperty(name, value);
+        tallLayoutMoved = true;
+      }
+
+      let tallRerenderPending = false;
+      function syncTallLayout() {
+        const wrap = boardGrid?.closest('.board-wrap');
+        if (!wrap || !currentGameState || !isTallBandLayout()) {
+          clearTallLayout();
+          return;
+        }
+        tallLayoutMoved = !document.body.classList.contains('tall-band');
+        document.body.classList.add('tall-band');
+        const width = document.documentElement.clientWidth || window.innerWidth;
+        const band = getTallBandHeight();
+        // Orders and keys on the right; the guide (or shipyard, tip, coach) takes the rest.
+        const side = Math.round(Math.max(300, Math.min(380, width * 0.44)));
+        setTallVar('--tall-band-h', `${band}px`);
+        setTallVar('--tall-side-w', `${side}px`);
+        setTallVar('--tall-left-w', `${Math.max(240, width - TALL_EDGE * 2 - TALL_GAP - side)}px`);
+
+        // Three or four fleets: the banner moves under the row of player cards (it used to
+        // hide the 3rd and 4th), beside the first player's column (its log key and pills).
+        const slot = (n) => document.querySelector(`body[data-screen="game"] .bank-slot.player-${n}`);
+        const visible = (element) => Boolean(element && element.getClientRects().length && getComputedStyle(element).display !== 'none');
+        const crowded = visible(slot(3)) || visible(slot(4));
+        document.body.classList.toggle('tall-band-crowded', crowded);
+        if (crowded) {
+          const wrapRect = wrap.getBoundingClientRect();
+          let cardsBottom = 0;
+          [2, 3, 4].forEach((n) => {
+            const element = slot(n);
+            if (visible(element)) cardsBottom = Math.max(cardsBottom, element.getBoundingClientRect().bottom);
+          });
+          const p1 = slot(1)?.getBoundingClientRect();
+          setTallVar('--tall-banner-top', `${Math.max(60, Math.round(cardsBottom - wrapRect.top + 8))}px`);
+          setTallVar('--tall-banner-left', `${Math.round((p1?.width ? p1.right : 170) - wrapRect.left + TALL_GAP)}px`);
+        }
+
+        // The guide needs room for its tabs and a card; a short band leaves it out of the way.
+        document.body.classList.toggle('tall-guide-hidden', band < 200);
+
+        // The board's top depends on the banner's height (it pushes the board down): when it
+        // moved since the board was sized, size it again so the band never covers a row.
+        if (!document.querySelector('.board-wrap.board-zoomed')) {
+          const top = Math.round(boardGrid.getBoundingClientRect().top + window.scrollY);
+          if (top > 0 && Math.abs(top - tallBoardTop) > 2) {
+            tallBoardTop = top;
+            if (tallBoardTopUsed !== null && Math.abs(tallBoardTopUsed - top) > 2 && !tallRerenderPending) {
+              tallRerenderPending = true;
+              window.requestAnimationFrame(() => {
+                tallRerenderPending = false;
+                if (currentGameState && isTallBandLayout()) renderGame(currentGameState);
+              });
+            }
+          }
+        }
+        if (tallLayoutMoved && typeof syncZoomControls === 'function') syncZoomControls();
+      }
+
+      onPremiumRender(() => syncTallLayout());
+      let tallLayoutTimer = null;
+      window.addEventListener('resize', () => {
+        window.clearTimeout(tallLayoutTimer);
+        tallLayoutTimer = window.setTimeout(() => {
+          syncTallLayout();
+          if (typeof syncZoomControls === 'function') syncZoomControls();
+        }, 200);
+      });
     </script>
   </body>
 </html>

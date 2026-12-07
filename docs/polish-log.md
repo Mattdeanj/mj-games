@@ -3,6 +3,35 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 01:40 UTC: a band under the board on portrait tablets, a short zoomed-in banner
+- Run note: odd hour (Mud, Steel, and Glory's turn), but that game had two commits in the last
+  90 minutes without the `Hourly-Plan: run` trailer (another session working on it), so this run
+  did Naval Warfare.
+- Problem (backlog: portrait tablets part 2, zoomed-in board on tablets/desktops, the first-run
+  item's portrait-tablet coach check; seen at 820x1180, 768x1024 and 1024x1366 (isMobile, touch),
+  1180x820 and 1440x1000): (1) on upright tablets a selected ship's orders panel (560x420) covered
+  the board's lower right rows, the shipyard menu and first-run tips sat on its edges, and the
+  unit guide made the page ~7000 px tall; (2) the turn banner between the player cards was ~220 px
+  tall (its goal column squeezed the hint to ~40 px) and in four-player games hid the 3rd and 4th
+  cards, whose phase chips also overlapped at 768 px; (3) zoomed in on any tablet or desktop the
+  banner shrank to 300 px beside the board, ~250 px tall, half off the left edge, under the
+  overview map.
+- Change: new `22o-tall-layout.js` (not phone, not the wide side column, taller than wide): a band
+  about 30% of the screen under the board (`getTallBoardHeightCap`, used by `computeBoardMetrics`;
+  re-sizes once if the banner moves the board); new `13b-tall-layout.css` puts the orders panel and
+  keys on the band's right and the guide, shipyard menu, tips and coach card on its left, compacts
+  the first player's column (room label and Log on one row; `positionPhaseBannerInRail` makes the
+  board clear it), spaces four player cards evenly and moves the banner under them.
+  `09-premium.css`: the banner's goal takes its own row at 721-1000 px; zoomed in, the frame wraps
+  so the banner gets its own line (no transform, no shrinking) between the overview map and the
+  zoom keys. Phones and the wide side column are unchanged. No rule changes.
+- Verified (packages installed this run, so the full list ran): build, client syntax check,
+  typecheck, server tests (217 pass), UI smoke ("All UI checks passed.", 20 checks; two new:
+  portrait-tablet band at 820x1180 and 768x1024 four players, zoomed banner at 1180x820 and
+  820x1180), full-game test (passed). Before/after screenshots at 820x1180, 768x1024 and
+  1024x1366 (ship selected, four-player build phase, guided game) and zoomed at 820x1180,
+  1180x820 and 1440x1000; phones at 393x852 and 393x660 measured identical before and after.
+
 ## 2026-12-07 00:40 UTC: a side column on wide screens, the whole board on landscape phones
 - Problem (backlog: iPad / tablet layout, landscape phone layout part 2, the first-run item's
   desktop coach; seen at 1180x820 and 820x1180 (isMobile, touch), 1280x800, 1366x1024,

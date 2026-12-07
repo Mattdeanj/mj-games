@@ -361,6 +361,12 @@ function computeBoardMetrics(gridSize, isWorldMap) {
       const cap = getWideBoardWidthCap();
       if (cap) available = Math.min(available, Math.max(320, cap));
     }
+    // Upright tablets keep a band under the board for the orders panel and unit guide
+    // (22o-tall-layout.js).
+    if (typeof getTallBoardHeightCap === 'function') {
+      const cap = getTallBoardHeightCap();
+      if (cap) available = Math.min(available, Math.max(320, cap));
+    }
   }
   if (phone && !isPhoneLandscape()) {
     // Portrait phone: also fit the height between the top of the game and the bottom dock.
