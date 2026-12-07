@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 08:40 UTC: stacks and convoys in plain words (unit list, convoy card and orders)
+- Run note: even hour (Naval Warfare); no other session's Naval commits in the last 90 minutes
+  (Mud, Steel, and Glory had one at 07:58 without the trailer). The open list is priority-3
+  follow-ups plus performance part 2 (square-by-square board patching: about a dozen decorators
+  rework the squares after each redraw, too risky to ship unattended without a stale-square test
+  harness first). So this run took problems found on screenshots at 393x852 and 393x660 on the
+  first screen of every game: the shipyard square's unit list and the convoy it offers.
+- Problems: (1) unit list rows: 28 px icons, "FORD-CLASS AIRCRAFT CARRIER · USS FRANKLIN D.
+  ROOSEVELT" wrapped over three uppercase lines; at 393x660 only two and a half units fit;
+  (2) group keys in jargon ("Move as Convoy (3 surface + 0 air)"), nothing about how far the group
+  goes, and a disabled key's reason only in a `title` (invisible on a phone: the tap did nothing);
+  (3) a selected convoy got a card reading "Convoy · 3 units · 10 HP total" over ~60 px of empty
+  space, and no orders panel: nothing said it moves at the slowest ship's pace or what's in it.
+- Change: new `17a-stack-groups.js` (group wording and pace from `getMovementAllowance`, the
+  rule `findReachableTiles` already uses; picker rows; `renderConvoyConsole`). `openStackPicker`
+  uses them (same orders, same enable rules, reasons now on the key). `renderUnitSheet` convoy
+  branch: Move / HP / In reach / Units stats. `renderCommandConsole` shows the convoy panel when a
+  group is selected; tapping a member selects it alone (`selectUnitFromConsole`). CSS in
+  `11-mechanical.css` and `07b-command-console.css`. No rule changes.
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; new check: the group key's pace line, three rows,
+  the convoy panel lists three ships under the board, a member tap selects that ship alone, a
+  blocked key shows its reason), full-game test (393x852). Before/after screenshots of the unit
+  list and the convoy at 393x852 and 393x660, plus 1280x800 and a 852x393 landscape phone.
+
 ## 2026-12-07 06:40 UTC: smoother big battles (fewer board redraws, cheaper board shifts)
 - Run note: even hour (Naval Warfare); no other session's commits on it in the last 90 minutes.
   The open list is mostly priority-3 follow-ups, so this run took the one priority-2 item.

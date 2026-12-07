@@ -45,9 +45,19 @@ function renderUnitSheet(state) {
       const src = getUnitIconPath(unit.type, unit.owner);
       return src ? `<img class="${getVeteranIconClass(unit).trim()}" src="${src}" alt="" />` : '';
     }).join('');
+    const maxHp = units.reduce((sum, unit) => sum + (unit.maxHp || unit.hp), 0);
+    const allAircraft = units.every((unit) => unit.isAircraft);
+    const { move, slowest } = getStackGroupPace(units);
+    const inReach = getSelectionModel(state).attackableTargetIds.size;
     unitSheetSummary.innerHTML = `<div class="sheet-row">
       <div class="sheet-icons">${icons}</div>
-      <div class="sheet-name"><strong>Convoy · ${units.length} units</strong><span>${totalHp} HP total</span></div>
+      <div class="sheet-name"><strong>${allAircraft ? 'Flight' : 'Convoy'} <em>${describeStackGroup(units)}</em></strong><span>Moves and fires together${slowest ? ' · slowest sets the pace' : ''}</span></div>
+    </div>
+    <div class="sheet-stats">
+      ${renderUnitSheetStat('Move', move)}
+      ${renderUnitSheetStat('HP', `${totalHp}/${maxHp}`)}
+      ${renderUnitSheetStat('In reach', inReach || '—')}
+      ${renderUnitSheetStat(allAircraft ? 'Aircraft' : 'Units', units.length)}
     </div>`;
     return;
   }

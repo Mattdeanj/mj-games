@@ -287,7 +287,6 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
     return;
   }
   focusedTile = { row, col };
-  stackPickerSubtitle.textContent = `${formatBoardCoordinateLabel(row, col)}: pick a unit, or move them together.`;
   const stackActions = [];
   const pickerUnits = tileUnits.filter(
     (unit) => unit.type !== 'flag_bridge' || unit.owner !== localPlayerNumber || selectionModel.attackableTargetIds.has(unit.id),
@@ -309,83 +308,70 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
     canInteract(currentGameState) &&
     currentGameState?.phase === 'action' &&
     ownUnits.length > 1;
+  const pickGroup = (unitIds) => {
+    selectedUnitId = null;
+    selectedConvoyUnitIds = unitIds;
+    closeStackPicker();
+    renderGame(currentGameState);
+  };
 
   launchableCarriers.forEach((carrier) => {
     const dockedAircraft = getDockedAircraftForCarrier(currentGameState, carrier.id).filter(
       (aircraft) => !aircraft.hasActed,
     );
-    const launchButton = document.createElement('button');
-    launchButton.type = 'button';
-    launchButton.className = 'secondary-button';
-    launchButton.textContent = `Launch All Aircraft (${dockedAircraft.length})`;
-    launchButton.addEventListener('click', () => {
-      selectedUnitId = null;
-      selectedConvoyUnitIds = dockedAircraft.map((aircraft) => aircraft.id);
-      closeStackPicker();
-      renderGame(currentGameState);
-    });
-    stackActions.push(launchButton);
+    stackActions.push(createStackGroupButton({
+      label: `Launch all ${dockedAircraft.length} aircraft`,
+      detail: `From ${carrier.name ? NavalExtras.formatShipName(carrier) : 'the carrier'}: ${describeStackGroupPace(dockedAircraft)}`,
+      onPick: () => pickGroup(dockedAircraft.map((aircraft) => aircraft.id)),
+    }));
   });
 
   if (airborneAircraft.length > 1 && surfaceUnits.length > 0) {
-    const moveAircraftButton = document.createElement('button');
-    moveAircraftButton.type = 'button';
-    moveAircraftButton.className = 'secondary-button';
-    moveAircraftButton.textContent = `Move All Aircraft (${airborneAircraft.length})`;
     const someAircraftSpent = airborneAircraft.some((aircraft) => aircraft.hasActed);
-    moveAircraftButton.disabled = someAircraftSpent;
-    if (someAircraftSpent) {
-      moveAircraftButton.title = 'All airborne aircraft must still be able to move.';
-    }
-    moveAircraftButton.addEventListener('click', () => {
-      if (moveAircraftButton.disabled) {
-        return;
-      }
-      selectedUnitId = null;
-      selectedConvoyUnitIds = airborneAircraft.map((aircraft) => aircraft.id);
-      closeStackPicker();
-      renderGame(currentGameState);
-    });
-    stackActions.push(moveAircraftButton);
+    stackActions.push(createStackGroupButton({
+      label: `Fly all ${airborneAircraft.length} aircraft`,
+      detail: `The ships stay: ${describeStackGroupPace(airborneAircraft)}`,
+      reason: someAircraftSpent ? 'One of them has already acted this turn' : '',
+      onPick: () => pickGroup(airborneAircraft.map((aircraft) => aircraft.id)),
+    }));
   }
 
   if (canOfferConvoy && typeof currentConfig?.maxUnitsPerTile === 'number') {
     const maxUnitsPerTile = currentConfig?.maxUnitsPerTile;
-    const convoyButton = document.createElement('button');
-    convoyButton.type = 'button';
-    convoyButton.className = 'secondary-button';
-    convoyButton.textContent = `Move as Convoy (${surfaceUnits.length} surface + ${airborneAircraft.length} air)`;
     const exceedsLimit = surfaceUnits.length > maxUnitsPerTile;
     const someSpent = ownUnits.some((unit) => isUnitFullySpent(unit));
     const hasFlagCarrier = ownUnits.some(
       (unit) => unit.carryingFlagOwner || (hasSealMarker(unit, currentGameState) && unit.type !== 'swcc'),
     );
-    convoyButton.disabled = exceedsLimit || someSpent || hasFlagCarrier;
+    let reason = '';
     if (exceedsLimit) {
-      convoyButton.title = `Convoys can include at most ${maxUnitsPerTile} ships or infantry. Aircraft do not count toward this limit.`;
+      reason = `A convoy takes at most ${maxUnitsPerTile} ships or troops (aircraft don't count)`;
     } else if (someSpent) {
-      convoyButton.title = 'All convoy units must still be able to move.';
+      reason = 'One of them has already acted this turn';
     } else if (hasFlagCarrier) {
-      convoyButton.title = 'Units carrying a flag or SEAL Team must move alone.';
+      reason = 'A ship carrying a flag or SEAL Team moves alone';
     }
-    convoyButton.addEventListener('click', () => {
-      if (convoyButton.disabled) {
-        return;
-      }
-
-      selectedUnitId = null;
-      selectedConvoyUnitIds = ownUnits.map((unit) => unit.id);
-      closeStackPicker();
-      renderGame(currentGameState);
-    });
-    stackActions.push(convoyButton);
+    stackActions.push(createStackGroupButton({
+      label: `Move all ${ownUnits.length} together`,
+      detail: `${describeStackGroup(ownUnits)}: ${describeStackGroupPace(ownUnits)}`,
+      reason,
+      onPick: () => pickGroup(ownUnits.map((unit) => unit.id)),
+    }));
   }
 
+  const square = formatBoardCoordinateLabel(row, col);
+  const hasEnemyTarget = pickerUnits.some((unit) => selectionModel.attackableTargetIds.has(unit.id));
+  stackPickerSubtitle.textContent = stackActions.length
+    ? `${square}: pick one, or move them together.`
+    : hasEnemyTarget
+      ? `${square}: pick a target.`
+      : `${square}: pick one.`;
+
+  const targetedEnemyIds = pruneAutoAttackTargets(currentGameState, localPlayerNumber);
   const buttons = pickerUnits.map((unit) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `picker-unit-button ${getTeamClass(unit.owner)}`;
-    const targetedEnemyIds = pruneAutoAttackTargets(currentGameState, localPlayerNumber);
     const canToggleEnemyTarget =
       !selectionModel.selectedUnit &&
       !selectionModel.selectedConvoyUnits &&
@@ -407,55 +393,7 @@ function openStackPicker(row, col, tileUnits, selectionModel) {
     const canChooseOwn = isOwnUnit(unit) && unit.type !== 'flag_bridge';
     button.disabled = !canChooseEnemy && !canChooseOwn && !canToggleEnemyTarget;
 
-    // Create icon + text layout
-    const iconWrap = document.createElement('div');
-    iconWrap.style.display = 'flex';
-    iconWrap.style.alignItems = 'center';
-    iconWrap.style.gap = '10px';
-    iconWrap.style.width = '100%';
-
-    const unitIcon = createUnitIcon({
-      type: unit.type,
-      owner: unit.owner,
-      size: 'small',
-      alt: `${UNIT_LABELS[unit.type] || unit.type}`
-    });
-    const veteranClass = getVeteranIconClass(unit).trim();
-    if (veteranClass) unitIcon.classList.add(...veteranClass.split(' '));
-    const pickerWeaponIcons = createWeaponMarkerIcons(unit, 'normal');
-    if (pickerWeaponIcons) {
-      pickerWeaponIcons.style.marginLeft = '6px';
-      pickerWeaponIcons.style.flexShrink = '0';
-    }
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `${UNIT_LABELS[unit.type] || unit.type}${unit.name ? ` · ${NavalExtras.formatShipName(unit)}` : ''}${unit.kills ? ` ${unit.kills > 5 ? `★×${unit.kills}` : '★'.repeat(unit.kills)}` : ''}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = shouldShowUnitHp(unit)
-      ? `HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
-      : getUnitStatusLabel(unit);
-
-    textWrap.append(primaryText, secondaryText);
-    iconWrap.append(unitIcon);
-    if (pickerWeaponIcons) {
-      iconWrap.append(pickerWeaponIcons);
-    }
-    iconWrap.append(textWrap);
-    button.append(iconWrap);
-
-    button.title = shouldShowUnitHp(unit)
-      ? `${UNIT_LABELS[unit.type] || unit.type} • HP ${unit.hp}/${unit.maxHp} • ${getUnitStatusLabel(unit)}`
-      : `${UNIT_LABELS[unit.type] || unit.type} • ${getUnitStatusLabel(unit)}`;
+    fillStackPickerUnitButton(button, unit, { inReach: canChooseEnemy && !isOwnUnit(unit) });
     button.addEventListener('click', () => {
       // Picking a unit always closes the list; picking an enemy opens the attack card.
       closeStackPicker();

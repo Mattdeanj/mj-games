@@ -378,3 +378,33 @@ body .actions-grid .cmd-console button.cmd-radar-seg.dark.on {
 }
 body .actions-grid .cmd-console button.cmd-tile:disabled { opacity: 0.45; }
 body .actions-grid .cmd-console button.cmd-tile:disabled .cmd-range { color: rgba(243, 181, 74, 0.8); }
+
+/* Convoy or flight selected: its pace, what it can hit, and each member as a key. */
+.cmd-console .cmd-convoy-notes {
+  display: grid;
+  gap: 2px;
+  font: 500 0.72rem/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #c9d6cd;
+}
+.cmd-console .cmd-convoy-notes b { color: #ffffff; font-weight: 700; }
+body .actions-grid .cmd-console button.cmd-tile.cmd-member { grid-template-columns: 30px 1fr; padding-right: 54px; }
+.cmd-console .cmd-member-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: radial-gradient(circle, rgba(221, 231, 223, 0.26), rgba(221, 231, 223, 0.05) 70%);
+}
+.cmd-console .cmd-member-icon img { width: 28px; height: 28px; object-fit: contain; }
+.cmd-console .cmd-member .cmd-text b {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmd-console .cmd-member .cmd-text small { color: rgba(217, 228, 220, 0.72); }
+.cmd-console .cmd-member.cmd-member-slowest .cmd-status { color: #ffc48a; }
+.cmd-console .cmd-member .cmd-status { top: 50%; transform: translateY(-50%); }
+.cmd-console.cmd-convoy .cmd-tiles { grid-template-columns: 1fr; }

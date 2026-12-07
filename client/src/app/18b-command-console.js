@@ -216,6 +216,12 @@ function getConsoleArmedText(unit) {
 function renderCommandConsole(unit, actionOptions, state) {
   const host = captureActionList;
   if (!host) return;
+  host.classList.remove('cmd-convoy');
+  if (!unit) {
+    // A selected convoy or flight gets its own panel: pace, reach, and each member.
+    const convoy = state ? getSelectedConvoyUnits(state) : null;
+    if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) return;
+  }
   if (!unit || !actionOptions.length) {
     host.replaceChildren();
     host.classList.add('hidden');

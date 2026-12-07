@@ -115,6 +115,41 @@ await check('phone: tapping a stacked enemy with nothing selected closes the lis
   assert(rows === 2, `expected both destroyers listed, saw ${rows}`);
 }));
 
+await check('phone: the unit list explains group orders and a convoy lists its ships', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const ids = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [1, 'carrier', 0, 2], [1, 'frigate', 0, 2], [2, 'frigate', 0, 9]]);
+  const openList = async () => {
+    await page.locator(`[data-unit-id="${ids[0]}"]`).first().tap({ force: true });
+    await page.waitForTimeout(200);
+  };
+  await openList();
+  const together = page.locator('#stack-picker-list .picker-group-button', { hasText: 'Move all 3 together' });
+  assert(await together.isVisible(), 'no "Move all 3 together" key');
+  const detail = await together.locator('small').innerText();
+  assert(/3 ships: moves 2 squares \(the .*Carrier's pace\)/i.test(detail), `pace line reads "${detail}"`);
+  const names = await page.locator('#stack-picker-list .picker-unit-name').count();
+  assert(names === 3, `expected 3 unit rows, saw ${names}`);
+  await together.tap();
+  await page.waitForTimeout(250);
+  const members = page.locator('#capture-action-list.cmd-convoy [data-convoy-member]');
+  assert(await members.count() === 3, `convoy panel lists ${await members.count()} ships`);
+  const notes = await page.locator('#capture-action-list .cmd-convoy-notes').innerText();
+  assert(/Moves 2/.test(notes) && /Carrier/i.test(notes), `convoy notes read "${notes}"`);
+  const board = await page.locator('#board-grid').boundingBox();
+  const panel = await page.locator('#capture-action-list').boundingBox();
+  assert(panel.y >= board.y + board.height - 1, 'convoy panel covers the board');
+  await members.nth(0).tap();
+  await page.waitForTimeout(250);
+  const picked = await page.evaluate(() => window.__nw.run('({ id: selectedUnitId, convoy: selectedConvoyUnitIds })'));
+  assert(picked.id === ids[0] && !picked.convoy, `tapping a member selected ${JSON.stringify(picked)}`);
+  // One ship has acted: the group key stays visible but says why it can't be used.
+  await page.evaluate((id) => window.__nw.run(`(() => { selectedUnitId = null; const u = currentGameState.units.find((x) => x.id === '${id}'); u.hasActed = true; renderGame(currentGameState); })()`), ids[2]);
+  await openList();
+  const blocked = page.locator('#stack-picker-list .picker-group-button', { hasText: 'Move all 3 together' });
+  assert(await blocked.isDisabled(), 'group key should be disabled');
+  const reason = await blocked.locator('.picker-group-reason').innerText();
+  assert(/already acted/i.test(reason), `reason reads "${reason}"`);
+}));
+
 await check('phone: pinch zooms the board', () => withPage({ width: 390, height: 844, touch: true }, async (page, context) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(600);

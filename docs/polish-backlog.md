@@ -48,12 +48,31 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
   Close scrolls away with a long history (the tabs stay).
 
+- [3] Unit list follow-ups (rows and convoy panel shipped 2026-12-07): the list is a centred dialog
+  that covers the board, so the square you tapped is hidden while you choose; a bottom sheet that
+  leaves that square in view (or a highlight on it) would keep the context. With five or more units
+  (carrier plus parked jets) it still scrolls at 393x852. `#stack-picker-modal`, `openStackPicker`.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Stacks and convoys in plain words. The unit list (tap a square with several units)
+  had small icons and long uppercase names wrapping over two or three lines, group keys in jargon
+  ("Move as Convoy (3 surface + 0 air)") and, when a group key was greyed out, the reason only in a
+  hover title phones never show. Now each row is a 40 px icon, the ship's name in readable mixed
+  case, and "Destroyer · HP 2/2 · Ready" under it (enemies add their fleet and an "In reach" chip);
+  group keys say what they do and how far ("Move all 3 together · 3 ships: moves 2 squares (the
+  Aircraft Carrier's pace)", "Launch all 3 aircraft · From USS Franklin: moves 7 squares"), and a
+  blocked one says why on the key ("One of them has already acted this turn"). The subtitle only
+  offers "or move them together" when it can. A selected convoy or flight used to get a near-empty
+  card ("Convoy · 3 units · 10 HP total"): the card now shows Move, HP, enemies in reach and count,
+  and the orders panel lists the pace ("Moves 2 · as far as the slowest, the Aircraft Carrier"),
+  what it can hit, and every member as a key (name, type, HP, move, "Slowest") that commands that
+  ship alone. `17a-stack-groups.js`, `openStackPicker` in `17-selection-and-input.js`,
+  `renderUnitSheet` in `18a-unit-sheet.js`, `renderCommandConsole` in `18b-command-console.js`.
 - 2026-12-07: Smoother big battles (performance part 1): hit flashes, wake trails and jet flares
   used to redraw the whole board when they started and again when they ended, about half of all
   board redraws during a computer turn. They're now added and removed in place on just their
