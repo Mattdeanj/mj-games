@@ -32,8 +32,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   after any change to the board or its decorators. Seen once (2026-12-07, only with three other
   browser tests running at once, not reproduced in 24 runs since): a stale stacked square in a
   Harbor Town game (F2, turn 2 build); the check now prints the differing part of the square.
-- [3] Home-screen app polish: splash screen, app icon sizes, status-bar colour, offline badge.
-- [3] Micro-interactions: pressed states on every key, smooth sheet drags, toast stacking.
+- [3] Home-screen app polish (launch screens shipped 2026-12-07 18:40; the lobby already has an
+  offline notice): check on a real iPhone that the launch screen shows instead of white when the
+  home-screen app opens (needs the app re-added to the home screen). Status bar stays "black": the
+  page's navy top meets a black strip; "black-translucent" would blend but puts the page under the
+  clock, so it needs `viewport-fit=cover` and safe-area padding checked on a device. The maskable
+  icon is the full-bleed art (`icon-512.png`); Android may crop its edges.
+- [3] Micro-interactions follow-ups (pressed keys, sheet drags and toast stacking shipped
+  2026-12-07 18:40): check on a real iPhone that keys now visibly press (the passive touchstart
+  listener in `22q-key-press.js` is what lets Safari apply :active) and that the unit guide follows
+  the finger smoothly with 40+ units on the board. The guide's contents vanish at once when it
+  folds (visibility switches before the slide ends).
 - [3] Their-turn replay follow-ups (order and shooters shipped 2026-12-07): check on a real
   iPhone that reopening the home-screen app into a waiting online turn starts the replay (it
   relies on the board snapshot kept in localStorage). Snapshots stored before 2026-12-07 05:00
@@ -67,6 +76,22 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-07: Keys, toasts and sheets feel right on a phone. (1) On an iPhone keys rarely looked
+  pressed: Safari only applies :active while a touch listener exists, and a quick tap lifts before
+  the next frame. Touching any key now marks it pressed (styled like :active) for at least 110 ms,
+  letting go at once when the finger scrolls away; the MJ Games tabs and the unit guide's peek bar
+  (handle lights amber) got pressed looks; board squares are left alone (`22q-key-press.js`).
+  (2) Two quick toasts (a hit, then "sunk") used to replace each other, so the first was never read;
+  the replaced message now stays a moment as a dimmer one-line note under the new one, and goes if
+  it wouldn't fit over the phase banner (`keepEarlierToast` in `06b-connection-status.js`).
+  (3) The unit guide jumped open or shut only after the finger lifted; it now follows the finger
+  and settles by flick direction or once dragged a fifth of the way (at most 80 px); the board
+  doesn't resize while it moves (`settleUnitSheet` in `18a-unit-sheet.js`). The stack picker
+  sheet also closes on a quick flick (`17b-picker-sheet.js`). The guide's slide is off under
+  reduced motion. (4) Launch screens for the home-screen app on 12 iPhone sizes (dark navy, icon,
+  "MJ GAMES") instead of a white screen while it loads (`tools/build_splash.mjs`, ~35 KB each,
+  left out of the offline copy). Also fixed (found by the board-patch check): a ship on its last
+  hit point that then earned a veteran pennant ordered the pennant after its fire on a kept square.
 - 2026-12-07: Board keys and the unit guide. (1) Short upright phones (393x660, 320x568) have no gap
   above the board, so the zoom and threat keys sat on its top-right squares; they now stand in a
   column in the margin right of the narrower board (`getZoomKeysGapBeside`, `pm-zoom-beside` in

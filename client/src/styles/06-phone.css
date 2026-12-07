@@ -395,8 +395,20 @@
     padding-bottom: 12px;
   }
 
-  body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded) > :not(.unit-sheet-peek) {
+  body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded):not(.sheet-dragging) > :not(.unit-sheet-peek) {
     visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body[data-screen="game"] .unit-reference-panel {
+      transition: none;
+    }
+  }
+
+  /* Following the finger (18a-unit-sheet.js sets the height): no slide, the guide shows. */
+  body[data-screen="game"] .unit-reference-panel.sheet-dragging {
+    transition: none;
+    overflow: hidden;
   }
 
   body[data-screen="game"] .unit-sheet-peek {

@@ -107,6 +107,12 @@ body[data-screen="game"] .unit-reference-panel::before {
   border: 2px solid var(--cmd-amber, #f3b54a); border-right: 0; border-bottom: 0; border-top-left-radius: 18px; pointer-events: none;
 }
 .unit-sheet-handle { background: rgba(243, 181, 74, 0.45) !important; }
+/* Touching the peek bar (or dragging the sheet) lights the handle: the bar is a key. */
+.unit-sheet-handle { transition: width 0.15s ease, background-color 0.15s ease; }
+.unit-sheet-peek:active .unit-sheet-handle,
+.unit-sheet-peek.nw-pressed .unit-sheet-handle,
+.unit-reference-panel.sheet-dragging .unit-sheet-handle { width: 56px; background: #f3b54a !important; }
+@media (prefers-reduced-motion: reduce) { .unit-sheet-handle { transition: none; } }
 .unit-sheet-summary { color: #d9e4dc; }
 .unit-sheet-summary .sheet-name strong {
   font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); font-size: 13px; letter-spacing: 0.06em;

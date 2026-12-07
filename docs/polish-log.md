@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-07 18:40 UTC: pressed keys on iPhone, two-line toasts, a unit guide that follows the finger, launch screens
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes without the
+  `Hourly-Plan: run` trailer. Took the micro-interactions item whole (pressed states, sheet
+  drags, toast stacking) and the home-screen item's launch screens, plus a stale-square ordering
+  bug the board-patch check turned up (2 of 4 runs failed on it before the fix).
+- Found: a key-press audit (forcing :active through DevTools on every visible key) showed all
+  buttons have a pressed look but the MJ Games tabs and the unit guide's peek bar don't; on iOS
+  none of it shows without a touch listener. Three toasts in a row left only the last on screen.
+- Changes (no rule changes): `22q-key-press.js` (passive touchstart listener, `.nw-pressed` held
+  >= 110 ms, released on scroll-away / cancel), `.nw-pressed` added beside every `:active` rule;
+  toast "earlier" line (`06b-connection-status.js`, `06c-connection-status.css`); unit guide drag
+  that follows the finger with flick detection (`18a-unit-sheet.js`, `06-phone.css`), picker sheet
+  flick; `tools/build_splash.mjs` + 12 launch screens + links in `index.html`, excluded from the
+  offline bundle (`server/index.ts`); vet pennant inserted before last-stand fire (`12d`).
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; new check at 393x660: End Phase presses under a
+  touch and lets go on cancel, a quick tap on More stays pressed briefly then clears, two toasts
+  show both lines without reaching the board, the guide follows a 160 px drag and settles open,
+  a flick down folds it), full-game test, board-patch check (3 passes after the fix). Screenshots
+  at 393x852 and 393x660: two-line toast, pressed End Phase, guide mid-drag, the launch screen.
+
 ## 2026-12-07 17:20 UTC: zoom keys beside the board, arrow keys on the board, unit guide labels
 - Run note: even hour (Naval Warfare). The last Naval commits (15:16, 16:17) carry the
   `Hourly-Plan: run` trailer; a Mud, Steel, and Glory commit at 15:31 UTC doesn't (another session).

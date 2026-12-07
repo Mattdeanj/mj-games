@@ -9,6 +9,7 @@
 const PICKER_SHEET_GAP = 10; // px between the square and the sheet
 const PICKER_SHEET_MIN = 240; // px; never squeeze the list below this
 const PICKER_SHEET_CLOSE_DRAG = 70; // px dragged toward the edge that closes it
+const PICKER_SHEET_FLICK = 0.45; // px per ms toward the edge: a flick closes it from 16 px
 
 let pickerSheetSpot = null;
 let pickerSheetHandle = null;
@@ -123,7 +124,7 @@ function bindPickerSheetDrag(card) {
   card.addEventListener('pointerdown', (event) => {
     if (!stackPickerModal.classList.contains('pm-picker-sheet') || !isGrip(event.target)) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    pickerSheetDrag = { id: event.pointerId, startY: event.clientY, offset: 0 };
+    pickerSheetDrag = { id: event.pointerId, startY: event.clientY, offset: 0, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 };
     card.classList.add('pm-picker-dragging');
     try { card.setPointerCapture(event.pointerId); } catch (error) { /* already released */ }
   });
@@ -134,14 +135,22 @@ function bindPickerSheetDrag(card) {
     const raw = (event.clientY - pickerSheetDrag.startY) * sign;
     const offset = raw > 0 ? raw : raw / 6;
     pickerSheetDrag.offset = offset;
+    const dt = event.timeStamp - pickerSheetDrag.lastT;
+    if (dt > 0) {
+      const instant = ((event.clientY - pickerSheetDrag.lastY) * sign) / dt;
+      pickerSheetDrag.velocity = pickerSheetDrag.velocity * 0.35 + instant * 0.65;
+      pickerSheetDrag.lastY = event.clientY;
+      pickerSheetDrag.lastT = event.timeStamp;
+    }
     card.style.transform = `translateY(${Math.round(offset * sign)}px)`;
   });
   const finish = (event) => {
     if (!pickerSheetDrag || event.pointerId !== pickerSheetDrag.id) return;
-    const { offset } = pickerSheetDrag;
+    const { offset, lastT } = pickerSheetDrag;
+    const flick = event.timeStamp - lastT < 90 && pickerSheetDrag.velocity >= PICKER_SHEET_FLICK && offset >= 16;
     pickerSheetDrag = null;
     card.classList.remove('pm-picker-dragging');
-    if (event.type === 'pointerup' && offset >= PICKER_SHEET_CLOSE_DRAG) {
+    if (event.type === 'pointerup' && (offset >= PICKER_SHEET_CLOSE_DRAG || flick)) {
       closeStackPicker();
       return;
     }

@@ -128,6 +128,27 @@ body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible {
   from { transform: scale(1.35); }
 }
 
+/* The message a newer toast replaced stays a moment underneath, dimmer and on one line. */
+#toast-banner .toast-earlier {
+  display: none;
+}
+
+body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible .toast-earlier {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: #b4c1ce;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: nw-toast-earlier 0.22s ease-out;
+}
+
+@keyframes nw-toast-earlier {
+  from { opacity: 0.4; transform: translateY(-4px); }
+}
+
 body[data-screen="game"] .banner-stack.nw-live .banner-title {
   color: #f2c65b;
   font-size: 0.8rem;
@@ -168,7 +189,8 @@ body[data-screen="game"] .banner-stack.nw-live .banner[data-tone="ok"] .banner-d
   body[data-screen="game"] .banner-stack.nw-live,
   body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in,
   body[data-screen="game"] .banner-stack.nw-live .banner-dot,
-  #toast-banner .toast-count {
+  #toast-banner .toast-count,
+  body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible .toast-earlier {
     animation: none;
   }
 }

@@ -64,7 +64,8 @@ button:hover:not(:disabled) {
   box-shadow: var(--mech-key-shadow);
   transform: none;
 }
-button:active:not(:disabled) {
+button:active:not(:disabled),
+button.nw-pressed:not(:disabled) {
   transform: translateY(1px);
   box-shadow: var(--mech-key-pressed);
 }
@@ -631,7 +632,8 @@ html body .combat-preview .cp-actions .cp-saturate {
 }
 html body .combat-preview .cp-saturate b { font-size: 0.86rem; color: #ffb4a0; }
 html body .combat-preview .cp-saturate small { font-size: 0.68rem; color: #f0c2b4; letter-spacing: 0.04em; }
-html body .combat-preview .cp-saturate:active { box-shadow: var(--mech-key-pressed); transform: translateY(1px); }
+html body .combat-preview .cp-saturate:active,
+html body .combat-preview .cp-saturate.nw-pressed { box-shadow: var(--mech-key-pressed); transform: translateY(1px); }
 html body .combat-preview .cp-actions .cp-saturate b,
 html body .combat-preview .cp-actions .cp-saturate small { white-space: nowrap; }
 html body .combat-preview .cp-actions .cp-saturate b { font-size: 0.8rem; }
@@ -1155,7 +1157,8 @@ html body .pm-recent li.won b { color: #7fd4a1; }
 html body .pm-recent li:not(.won) b { color: #f0928a; }
 html body .pm-history-open { color: #f3b54a; opacity: 1; }
 html body button.pm-history-row:hover { background: rgba(243, 181, 74, 0.08); }
-html body button.pm-history-row:active { background: rgba(243, 181, 74, 0.16); }
+html body button.pm-history-row:active,
+html body button.pm-history-row.nw-pressed { background: rgba(243, 181, 74, 0.16); }
 html body button.pm-history-row:focus-visible { outline: 2px solid #f3b54a; outline-offset: -2px; }
 html body .pm-end-where { color: #fff4dc; }
 @media (prefers-reduced-motion: reduce) {

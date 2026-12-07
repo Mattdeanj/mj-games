@@ -189,6 +189,8 @@ function getOfflineBundle(): { version: string; files: string[] } {
   sources.forEach(([dir, prefix]) => {
     listFiles(dir, prefix)
       .filter((file) => prefix !== '/shared/' || file.endsWith('.js'))
+      // iOS reads the home-screen launch screens itself, once; no need to keep a copy offline.
+      .filter((file) => !file.startsWith('/client/assets/app-icon/splash/'))
       .forEach((file) => {
         const diskPath = path.join(dir, file.slice(prefix.length));
         const stats = statSync(diskPath);

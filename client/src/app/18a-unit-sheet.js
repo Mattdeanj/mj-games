@@ -102,31 +102,99 @@ function renderUnitSheet(state) {
   </div>`;
 }
 
-// Swipe (or tap) the peek bar to open and close the sheet.
+// Swipe (or tap) the peek bar to open and close the sheet. The sheet follows the finger,
+// then settles open or folded: a flick decides by its direction, a slow drag once it has
+// gone a fifth of the way (at most 80 px).
+const UNIT_SHEET_FLICK = 0.35; // px per ms
 let unitSheetDrag = null;
+
+/** The sheet's folded and open heights, measured without the slide. */
+function measureUnitSheetHeights() {
+  const sheet = unitSheetElement;
+  const wasOpen = sheet.classList.contains('sheet-expanded');
+  sheet.style.transition = 'none';
+  sheet.classList.add('sheet-expanded');
+  const open = sheet.getBoundingClientRect().height;
+  sheet.classList.remove('sheet-expanded');
+  const folded = sheet.getBoundingClientRect().height;
+  sheet.classList.toggle('sheet-expanded', wasOpen);
+  void sheet.offsetHeight;
+  sheet.style.transition = '';
+  return { open: Math.max(open, folded), folded };
+}
+
+function startUnitSheetFollow(drag) {
+  const { open, folded } = measureUnitSheetHeights();
+  Object.assign(drag, { open, folded, from: unitSheetElement.getBoundingClientRect().height, following: true });
+  unitSheetElement.classList.add('sheet-dragging');
+}
+
+function followUnitSheet(drag, clientY) {
+  const wanted = drag.from - (clientY - drag.y);
+  // Past either end it only gives a little.
+  const height = wanted > drag.open ? drag.open + (wanted - drag.open) / 4
+    : wanted < drag.folded ? drag.folded - (drag.folded - wanted) / 4 : wanted;
+  drag.height = height;
+  unitSheetElement.style.maxHeight = `${Math.round(height)}px`;
+}
+
+function settleUnitSheet(drag) {
+  const travel = Math.max(1, drag.open - drag.folded);
+  const moved = drag.height - drag.from; // + up (opening), - down
+  const velocity = drag.velocity || 0; // px per ms, + down
+  const threshold = Math.min(80, travel * 0.2);
+  let open = unitSheetExpanded;
+  if (velocity <= -UNIT_SHEET_FLICK) open = true;
+  else if (velocity >= UNIT_SHEET_FLICK) open = false;
+  else if (moved > threshold) open = true;
+  else if (moved < -threshold) open = false;
+  // Same frame: the slide (re-enabled) runs from where the finger left it.
+  unitSheetElement.classList.remove('sheet-dragging');
+  unitSheetElement.style.maxHeight = '';
+  setUnitSheetExpanded(open);
+}
+
 unitSheetPeek?.addEventListener('pointerdown', (event) => {
-  unitSheetDrag = { y: event.clientY, moved: false, id: event.pointerId };
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  unitSheetDrag = { y: event.clientY, moved: false, id: event.pointerId, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 };
   try { unitSheetPeek.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
 });
 unitSheetPeek?.addEventListener('pointermove', (event) => {
-  if (!unitSheetDrag || unitSheetDrag.id !== event.pointerId) return;
-  if (Math.abs(event.clientY - unitSheetDrag.y) > 8) unitSheetDrag.moved = true;
+  const drag = unitSheetDrag;
+  if (!drag || drag.id !== event.pointerId) return;
+  if (!drag.moved && Math.abs(event.clientY - drag.y) > 8) {
+    drag.moved = true;
+    startUnitSheetFollow(drag);
+  }
+  const dt = event.timeStamp - drag.lastT;
+  if (dt > 0) {
+    // Smoothed, so one jittery sample doesn't decide a flick.
+    const instant = (event.clientY - drag.lastY) / dt;
+    drag.velocity = drag.velocity * 0.35 + instant * 0.65;
+    drag.lastY = event.clientY;
+    drag.lastT = event.timeStamp;
+  }
+  if (drag.following) followUnitSheet(drag, event.clientY);
 });
 unitSheetPeek?.addEventListener('pointerup', (event) => {
-  if (!unitSheetDrag) return;
-  const dy = event.clientY - unitSheetDrag.y;
   const drag = unitSheetDrag;
+  if (!drag || drag.id !== event.pointerId) return;
   unitSheetDrag = null;
   if (!drag.moved) {
     setUnitSheetExpanded(!unitSheetExpanded);
-  } else if (dy < -24) {
-    setUnitSheetExpanded(true);
-  } else if (dy > 24) {
-    setUnitSheetExpanded(false);
+    return;
   }
+  // A finger that stopped before lifting isn't a flick.
+  if (event.timeStamp - drag.lastT > 90) drag.velocity = 0;
+  if (drag.following) settleUnitSheet(drag);
 });
 unitSheetPeek?.addEventListener('pointercancel', () => {
+  const drag = unitSheetDrag;
   unitSheetDrag = null;
+  if (drag?.following) {
+    unitSheetElement.classList.remove('sheet-dragging');
+    unitSheetElement.style.maxHeight = '';
+  }
 });
 unitSheetPeek?.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
@@ -159,7 +227,7 @@ function getBoardDockTop() {
   const tops = [unitSheetActionBar, document.getElementById('unit-sheet')]
     .filter((element) => element && element.getClientRects().length > 0 && getComputedStyle(element).position === 'fixed')
     // An expanded sheet is a temporary overlay; count only its folded height.
-    .map((element) => (element.id === 'unit-sheet' && unitSheetExpanded
+    .map((element) => (element.id === 'unit-sheet' && (unitSheetExpanded || element.classList.contains('sheet-dragging'))
       ? unitSheetActionBar.getBoundingClientRect().top - 72
       : element.getBoundingClientRect().top));
   return tops.length ? Math.min(...tops) : window.innerHeight;

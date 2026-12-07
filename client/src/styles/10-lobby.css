@@ -128,7 +128,8 @@
 @media (hover: hover) {
   .layout-option.pm-mode-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(9, 22, 37, 0.16); }
 }
-.layout-option.pm-mode-card:active { transform: scale(0.985); }
+.layout-option.pm-mode-card:active,
+.layout-option.pm-mode-card.nw-pressed { transform: scale(0.985); }
 .layout-option.pm-mode-card > input {
   position: absolute;
   opacity: 0;

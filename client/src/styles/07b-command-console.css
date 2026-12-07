@@ -130,7 +130,8 @@ body .actions-grid .cmd-console button.cmd-tile {
   border: 1px solid rgba(243, 181, 74, 0.26);
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
 }
-body .actions-grid .cmd-console button.cmd-tile:active {
+body .actions-grid .cmd-console button.cmd-tile:active,
+body .actions-grid .cmd-console button.cmd-tile.nw-pressed {
   background: rgba(243, 181, 74, 0.18);
 }
 .cmd-console .cmd-glyph {

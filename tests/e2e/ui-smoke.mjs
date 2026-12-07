@@ -907,6 +907,71 @@ await check('phone: board labels stay readable, four fleets share one row of car
   assert(shortTile >= 23, `four fleets at 393x660: squares only ${shortTile} px`);
 });
 
+await check('phone: keys press under a finger, two quick toasts both show, the unit guide follows a drag', () => withPage({ width: 393, height: 660, touch: true }, async (page, context) => {
+  await page.evaluate(() => window.__nw.start({ opponentType: 'cpu', cpuDifficulty: 'easy', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(900);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
+  // Pressed look: on at the touch, held for a quick tap, gone after; a scroll-away lets go at once.
+  const key = await page.locator('#end-turn-button').boundingBox();
+  await touch('touchStart', key.x + 20, key.y + 10);
+  assert(await page.evaluate(() => document.getElementById('end-turn-button').classList.contains('nw-pressed')), 'End Phase not pressed under the finger');
+  await touch('touchCancel');
+  await page.waitForTimeout(60);
+  assert(await page.evaluate(() => !document.querySelector('.nw-pressed')), 'pressed look stuck after the touch was cancelled');
+  const more = await page.locator('#more-actions-button').boundingBox();
+  await touch('touchStart', more.x + 10, more.y + 10);
+  await touch('touchEnd');
+  assert(await page.evaluate(() => Boolean(document.querySelector('.nw-pressed'))), 'a quick tap should stay pressed for a moment');
+  await page.waitForTimeout(250);
+  assert(await page.evaluate(() => !document.querySelector('.nw-pressed')), 'pressed look stuck after a tap');
+  // That tap opened the More keys; close them again.
+  if (await page.evaluate(() => document.getElementById('more-actions-button').getAttribute('aria-expanded') === 'true')) {
+    await page.locator('#more-actions-button').tap();
+  }
+  await page.waitForTimeout(200);
+  // Toasts: a second message keeps the first as a dimmer line, inside the slot, off the board.
+  await page.evaluate(() => window.__nw.run(`showToast('Destroyer hit the Gray frigate.'); showToast('Gray frigate sunk.')`));
+  await page.waitForTimeout(700);
+  const toast = await page.evaluate(() => {
+    const stack = document.querySelector('.banner-stack.nw-live').getBoundingClientRect();
+    const board = document.getElementById('board-grid').getBoundingClientRect();
+    const earlier = document.querySelector('#toast-banner .toast-earlier');
+    return { main: document.getElementById('toast-banner').dataset.message, earlier: earlier?.textContent, shown: earlier ? earlier.getBoundingClientRect().height > 0 : false, clear: stack.bottom <= board.top + 1 };
+  });
+  assert(toast.main === 'Gray frigate sunk.' && toast.earlier === 'Destroyer hit the Gray frigate.' && toast.shown, `toasts: ${JSON.stringify(toast)}`);
+  assert(toast.clear, 'two toast lines reached the board');
+  await page.evaluate(() => window.__nw.run('hideToast()'));
+  // The unit guide follows the finger, then settles open after a long enough drag.
+  const peek = await page.locator('#unit-sheet-peek').boundingBox();
+  const folded = peek.height;
+  const x = peek.x + peek.width / 2;
+  const y = peek.y + 20;
+  await touch('touchStart', x, y);
+  for (let step = 1; step <= 8; step += 1) {
+    await touch('touchMove', x, y - step * 20);
+    await page.waitForTimeout(20);
+  }
+  const mid = await page.evaluate(() => {
+    const sheet = document.getElementById('unit-sheet');
+    return { height: sheet.getBoundingClientRect().height, dragging: sheet.classList.contains('sheet-dragging') };
+  });
+  assert(mid.dragging && mid.height > folded + 120, `guide should follow a 160 px drag: ${JSON.stringify(mid)}`);
+  await page.waitForTimeout(150);
+  await touch('touchEnd');
+  await page.waitForTimeout(450);
+  assert(await page.evaluate(() => document.getElementById('unit-sheet').classList.contains('sheet-expanded') && !document.getElementById('unit-sheet').style.maxHeight),
+    'guide should settle open after a 160 px drag');
+  // A fast flick down closes it.
+  const open = await page.locator('#unit-sheet-peek').boundingBox();
+  await touch('touchStart', x, open.y + 20);
+  await touch('touchMove', x, open.y + 60);
+  await touch('touchMove', x, open.y + 110);
+  await touch('touchEnd');
+  await page.waitForTimeout(450);
+  assert(await page.evaluate(() => !document.getElementById('unit-sheet').classList.contains('sheet-expanded')), 'a flick down should fold the guide');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

@@ -34,7 +34,9 @@ function decorateVeterans(state) {
       const pennant = document.createElement('span');
       pennant.className = 'vet-pennant';
       pennant.setAttribute('aria-hidden', 'true');
-      chip.append(pennant);
+      // Before any last-stand fire, as a full redraw orders them (a ship on its last hit
+      // point that then wins its promotion keeps its square between redraws).
+      chip.insertBefore(pennant, chip.querySelector(':scope > .last-stand-fire'));
     }
   });
 }

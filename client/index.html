@@ -3600,7 +3600,8 @@
         transform: translateY(-1px);
       }
 
-      button:active:not(:disabled) {
+      button:active:not(:disabled),
+      button.nw-pressed:not(:disabled) {
         transform: translateY(0);
         box-shadow: 0 3px 8px rgba(5, 20, 36, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.18);
       }
@@ -5664,8 +5665,20 @@
           padding-bottom: 12px;
         }
 
-        body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded) > :not(.unit-sheet-peek) {
+        body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded):not(.sheet-dragging) > :not(.unit-sheet-peek) {
           visibility: hidden;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          body[data-screen="game"] .unit-reference-panel {
+            transition: none;
+          }
+        }
+
+        /* Following the finger (18a-unit-sheet.js sets the height): no slide, the guide shows. */
+        body[data-screen="game"] .unit-reference-panel.sheet-dragging {
+          transition: none;
+          overflow: hidden;
         }
 
         body[data-screen="game"] .unit-sheet-peek {
@@ -6212,6 +6225,27 @@
         from { transform: scale(1.35); }
       }
 
+      /* The message a newer toast replaced stays a moment underneath, dimmer and on one line. */
+      #toast-banner .toast-earlier {
+        display: none;
+      }
+
+      body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible .toast-earlier {
+        display: block;
+        margin-top: 2px;
+        overflow: hidden;
+        color: #b4c1ce;
+        font-size: 0.78rem;
+        font-weight: 500;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        animation: nw-toast-earlier 0.22s ease-out;
+      }
+
+      @keyframes nw-toast-earlier {
+        from { opacity: 0.4; transform: translateY(-4px); }
+      }
+
       body[data-screen="game"] .banner-stack.nw-live .banner-title {
         color: #f2c65b;
         font-size: 0.8rem;
@@ -6252,7 +6286,8 @@
         body[data-screen="game"] .banner-stack.nw-live,
         body[data-screen="game"] .banner-stack.nw-live #toast-banner.nw-toast-in,
         body[data-screen="game"] .banner-stack.nw-live .banner-dot,
-        #toast-banner .toast-count {
+        #toast-banner .toast-count,
+        body[data-screen="game"] .banner-stack.nw-live #toast-banner.visible .toast-earlier {
           animation: none;
         }
       }
@@ -8944,7 +8979,8 @@
         border: 1px solid rgba(243, 181, 74, 0.26);
         clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
       }
-      body .actions-grid .cmd-console button.cmd-tile:active {
+      body .actions-grid .cmd-console button.cmd-tile:active,
+      body .actions-grid .cmd-console button.cmd-tile.nw-pressed {
         background: rgba(243, 181, 74, 0.18);
       }
       .cmd-console .cmd-glyph {
@@ -9331,6 +9367,12 @@
         border: 2px solid var(--cmd-amber, #f3b54a); border-right: 0; border-bottom: 0; border-top-left-radius: 18px; pointer-events: none;
       }
       .unit-sheet-handle { background: rgba(243, 181, 74, 0.45) !important; }
+      /* Touching the peek bar (or dragging the sheet) lights the handle: the bar is a key. */
+      .unit-sheet-handle { transition: width 0.15s ease, background-color 0.15s ease; }
+      .unit-sheet-peek:active .unit-sheet-handle,
+      .unit-sheet-peek.nw-pressed .unit-sheet-handle,
+      .unit-reference-panel.sheet-dragging .unit-sheet-handle { width: 56px; background: #f3b54a !important; }
+      @media (prefers-reduced-motion: reduce) { .unit-sheet-handle { transition: none; } }
       .unit-sheet-summary { color: #d9e4dc; }
       .unit-sheet-summary .sheet-name strong {
         font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); font-size: 13px; letter-spacing: 0.06em;
@@ -10738,7 +10780,8 @@
       @media (hover: hover) {
         .layout-option.pm-mode-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(9, 22, 37, 0.16); }
       }
-      .layout-option.pm-mode-card:active { transform: scale(0.985); }
+      .layout-option.pm-mode-card:active,
+      .layout-option.pm-mode-card.nw-pressed { transform: scale(0.985); }
       .layout-option.pm-mode-card > input {
         position: absolute;
         opacity: 0;
@@ -11289,7 +11332,8 @@
         box-shadow: var(--mech-key-shadow);
         transform: none;
       }
-      button:active:not(:disabled) {
+      button:active:not(:disabled),
+      button.nw-pressed:not(:disabled) {
         transform: translateY(1px);
         box-shadow: var(--mech-key-pressed);
       }
@@ -11856,7 +11900,8 @@
       }
       html body .combat-preview .cp-saturate b { font-size: 0.86rem; color: #ffb4a0; }
       html body .combat-preview .cp-saturate small { font-size: 0.68rem; color: #f0c2b4; letter-spacing: 0.04em; }
-      html body .combat-preview .cp-saturate:active { box-shadow: var(--mech-key-pressed); transform: translateY(1px); }
+      html body .combat-preview .cp-saturate:active,
+      html body .combat-preview .cp-saturate.nw-pressed { box-shadow: var(--mech-key-pressed); transform: translateY(1px); }
       html body .combat-preview .cp-actions .cp-saturate b,
       html body .combat-preview .cp-actions .cp-saturate small { white-space: nowrap; }
       html body .combat-preview .cp-actions .cp-saturate b { font-size: 0.8rem; }
@@ -12380,7 +12425,8 @@
       html body .pm-recent li:not(.won) b { color: #f0928a; }
       html body .pm-history-open { color: #f3b54a; opacity: 1; }
       html body button.pm-history-row:hover { background: rgba(243, 181, 74, 0.08); }
-      html body button.pm-history-row:active { background: rgba(243, 181, 74, 0.16); }
+      html body button.pm-history-row:active,
+      html body button.pm-history-row.nw-pressed { background: rgba(243, 181, 74, 0.16); }
       html body button.pm-history-row:focus-visible { outline: 2px solid #f3b54a; outline-offset: -2px; }
       html body .pm-end-where { color: #fff4dc; }
       @media (prefers-reduced-motion: reduce) {
@@ -12539,6 +12585,13 @@
 
       .mj-tab:hover {
         background: rgba(243, 181, 74, 0.1);
+        color: #ffffff;
+      }
+
+      .mj-tab:active,
+      .mj-tab.nw-pressed {
+        background: rgba(243, 181, 74, 0.2);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
         color: #ffffff;
       }
 
@@ -13385,6 +13438,19 @@
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="__APP_BASE_PATH__/client/assets/app-icon/apple-touch-icon.png" />
+    <!-- Launch screens for the home-screen app (tools/build_splash.mjs). -->
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-640x1136.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-750x1334.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1242x2208.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1284x2778.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1290x2796.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1206x2622.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="__APP_BASE_PATH__/client/assets/app-icon/splash/splash-1320x2868.png" />
     <link rel="manifest" href="__APP_BASE_PATH__/client/assets/app-icon/manifest.webmanifest" />
     <meta name="theme-color" content="#0d2238" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18301,7 +18367,11 @@
        */
       function fillToast(message) {
         const text = String(message ?? '');
-        const repeat = toastBanner.classList.contains('visible') && toastBanner.dataset.message === text;
+        const showing = toastBanner.classList.contains('visible') && toastBanner.dataset.message;
+        const repeat = Boolean(showing) && toastBanner.dataset.message === text;
+        // A different message while one is still up: the one being replaced stays a moment as a
+        // dimmer line underneath, so two quick messages (a hit, then "Ship sunk") are both read.
+        if (showing && !repeat) keepEarlierToast(toastBanner.dataset.message);
         toastRepeatCount = repeat ? toastRepeatCount + 1 : 1;
         toastBanner.dataset.message = text;
         toastBanner.textContent = text;
@@ -18312,7 +18382,56 @@
           count.textContent = `×${toastRepeatCount}`;
           toastBanner.append(' ', count);
         }
+        renderEarlierToast();
         return repeat;
+      }
+
+      /* ---------- The line a new toast replaced ---------- */
+      const TOAST_EARLIER_MIN_MS = 1800;
+      let toastEarlier = null; // { text, timer }
+
+      function keepEarlierToast(text) {
+        if (!text || text === toastEarlier?.text) return;
+        clearEarlierToast();
+        // It stays for what was left of its own reading time, but long enough to finish reading.
+        const left = Math.max(TOAST_EARLIER_MIN_MS, toastHideAt - Date.now());
+        toastEarlier = { text, timer: window.setTimeout(dropEarlierToast, left) };
+      }
+
+      function clearEarlierToast() {
+        if (toastEarlier) window.clearTimeout(toastEarlier.timer);
+        toastEarlier = null;
+      }
+
+      function dropEarlierToast() {
+        clearEarlierToast();
+        toastBanner.querySelector('.toast-earlier')?.remove();
+        if (toastBanner.classList.contains('visible')) syncLiveStatusStack();
+      }
+
+      /** Adds the earlier line under the new message (already announced, so screen readers skip it). */
+      function renderEarlierToast() {
+        toastBanner.querySelector('.toast-earlier')?.remove();
+        if (!toastEarlier || toastEarlier.text === toastBanner.dataset.message) return;
+        const line = document.createElement('span');
+        line.className = 'toast-earlier';
+        line.setAttribute('aria-hidden', 'true');
+        line.textContent = toastEarlier.text;
+        toastBanner.append(line);
+      }
+
+      /**
+       * In a game the lines sit over the phase banner (or the unit guide strip) and must not
+       * grow past it onto the board: if the earlier line doesn't fit there, it goes.
+       */
+      function fitEarlierToast() {
+        const line = toastBanner.querySelector('.toast-earlier');
+        if (!line || !liveStatusStack.classList.contains('over-phase')) return;
+        const room = Number.parseFloat(liveStatusStack.style.minHeight) || 0;
+        if (room > 0 && liveStatusStack.getBoundingClientRect().height > room + 1) {
+          clearEarlierToast();
+          line.remove();
+        }
       }
 
       /** A repeat was already read: keep it up a little longer, not the full reading time again. */
@@ -18327,6 +18446,7 @@
         window.clearTimeout(toastTimer);
         toastTimer = null;
         toastRepeatCount = 0;
+        clearEarlierToast();
         toastBanner.classList.remove('visible', 'nw-toast-in');
         toastBanner.textContent = '';
         delete toastBanner.dataset.message;
@@ -18365,6 +18485,7 @@
         liveStatusStack.style.left = over ? `${Math.round(rect.left)}px` : '';
         liveStatusStack.style.width = over ? `${Math.round(rect.width)}px` : '';
         liveStatusStack.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
+        fitEarlierToast();
       }
 
       function syncLiveStatusStack() {
@@ -27021,7 +27142,9 @@
             const pennant = document.createElement('span');
             pennant.className = 'vet-pennant';
             pennant.setAttribute('aria-hidden', 'true');
-            chip.append(pennant);
+            // Before any last-stand fire, as a full redraw orders them (a ship on its last hit
+            // point that then wins its promotion keeps its square between redraws).
+            chip.insertBefore(pennant, chip.querySelector(':scope > .last-stand-fire'));
           }
         });
       }
@@ -38156,6 +38279,7 @@
       const PICKER_SHEET_GAP = 10; // px between the square and the sheet
       const PICKER_SHEET_MIN = 240; // px; never squeeze the list below this
       const PICKER_SHEET_CLOSE_DRAG = 70; // px dragged toward the edge that closes it
+      const PICKER_SHEET_FLICK = 0.45; // px per ms toward the edge: a flick closes it from 16 px
 
       let pickerSheetSpot = null;
       let pickerSheetHandle = null;
@@ -38270,7 +38394,7 @@
         card.addEventListener('pointerdown', (event) => {
           if (!stackPickerModal.classList.contains('pm-picker-sheet') || !isGrip(event.target)) return;
           if (event.pointerType === 'mouse' && event.button !== 0) return;
-          pickerSheetDrag = { id: event.pointerId, startY: event.clientY, offset: 0 };
+          pickerSheetDrag = { id: event.pointerId, startY: event.clientY, offset: 0, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 };
           card.classList.add('pm-picker-dragging');
           try { card.setPointerCapture(event.pointerId); } catch (error) { /* already released */ }
         });
@@ -38281,14 +38405,22 @@
           const raw = (event.clientY - pickerSheetDrag.startY) * sign;
           const offset = raw > 0 ? raw : raw / 6;
           pickerSheetDrag.offset = offset;
+          const dt = event.timeStamp - pickerSheetDrag.lastT;
+          if (dt > 0) {
+            const instant = ((event.clientY - pickerSheetDrag.lastY) * sign) / dt;
+            pickerSheetDrag.velocity = pickerSheetDrag.velocity * 0.35 + instant * 0.65;
+            pickerSheetDrag.lastY = event.clientY;
+            pickerSheetDrag.lastT = event.timeStamp;
+          }
           card.style.transform = `translateY(${Math.round(offset * sign)}px)`;
         });
         const finish = (event) => {
           if (!pickerSheetDrag || event.pointerId !== pickerSheetDrag.id) return;
-          const { offset } = pickerSheetDrag;
+          const { offset, lastT } = pickerSheetDrag;
+          const flick = event.timeStamp - lastT < 90 && pickerSheetDrag.velocity >= PICKER_SHEET_FLICK && offset >= 16;
           pickerSheetDrag = null;
           card.classList.remove('pm-picker-dragging');
-          if (event.type === 'pointerup' && offset >= PICKER_SHEET_CLOSE_DRAG) {
+          if (event.type === 'pointerup' && (offset >= PICKER_SHEET_CLOSE_DRAG || flick)) {
             closeStackPicker();
             return;
           }
@@ -38862,31 +38994,99 @@
         </div>`;
       }
 
-      // Swipe (or tap) the peek bar to open and close the sheet.
+      // Swipe (or tap) the peek bar to open and close the sheet. The sheet follows the finger,
+      // then settles open or folded: a flick decides by its direction, a slow drag once it has
+      // gone a fifth of the way (at most 80 px).
+      const UNIT_SHEET_FLICK = 0.35; // px per ms
       let unitSheetDrag = null;
+
+      /** The sheet's folded and open heights, measured without the slide. */
+      function measureUnitSheetHeights() {
+        const sheet = unitSheetElement;
+        const wasOpen = sheet.classList.contains('sheet-expanded');
+        sheet.style.transition = 'none';
+        sheet.classList.add('sheet-expanded');
+        const open = sheet.getBoundingClientRect().height;
+        sheet.classList.remove('sheet-expanded');
+        const folded = sheet.getBoundingClientRect().height;
+        sheet.classList.toggle('sheet-expanded', wasOpen);
+        void sheet.offsetHeight;
+        sheet.style.transition = '';
+        return { open: Math.max(open, folded), folded };
+      }
+
+      function startUnitSheetFollow(drag) {
+        const { open, folded } = measureUnitSheetHeights();
+        Object.assign(drag, { open, folded, from: unitSheetElement.getBoundingClientRect().height, following: true });
+        unitSheetElement.classList.add('sheet-dragging');
+      }
+
+      function followUnitSheet(drag, clientY) {
+        const wanted = drag.from - (clientY - drag.y);
+        // Past either end it only gives a little.
+        const height = wanted > drag.open ? drag.open + (wanted - drag.open) / 4
+          : wanted < drag.folded ? drag.folded - (drag.folded - wanted) / 4 : wanted;
+        drag.height = height;
+        unitSheetElement.style.maxHeight = `${Math.round(height)}px`;
+      }
+
+      function settleUnitSheet(drag) {
+        const travel = Math.max(1, drag.open - drag.folded);
+        const moved = drag.height - drag.from; // + up (opening), - down
+        const velocity = drag.velocity || 0; // px per ms, + down
+        const threshold = Math.min(80, travel * 0.2);
+        let open = unitSheetExpanded;
+        if (velocity <= -UNIT_SHEET_FLICK) open = true;
+        else if (velocity >= UNIT_SHEET_FLICK) open = false;
+        else if (moved > threshold) open = true;
+        else if (moved < -threshold) open = false;
+        // Same frame: the slide (re-enabled) runs from where the finger left it.
+        unitSheetElement.classList.remove('sheet-dragging');
+        unitSheetElement.style.maxHeight = '';
+        setUnitSheetExpanded(open);
+      }
+
       unitSheetPeek?.addEventListener('pointerdown', (event) => {
-        unitSheetDrag = { y: event.clientY, moved: false, id: event.pointerId };
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        unitSheetDrag = { y: event.clientY, moved: false, id: event.pointerId, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 };
         try { unitSheetPeek.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
       });
       unitSheetPeek?.addEventListener('pointermove', (event) => {
-        if (!unitSheetDrag || unitSheetDrag.id !== event.pointerId) return;
-        if (Math.abs(event.clientY - unitSheetDrag.y) > 8) unitSheetDrag.moved = true;
+        const drag = unitSheetDrag;
+        if (!drag || drag.id !== event.pointerId) return;
+        if (!drag.moved && Math.abs(event.clientY - drag.y) > 8) {
+          drag.moved = true;
+          startUnitSheetFollow(drag);
+        }
+        const dt = event.timeStamp - drag.lastT;
+        if (dt > 0) {
+          // Smoothed, so one jittery sample doesn't decide a flick.
+          const instant = (event.clientY - drag.lastY) / dt;
+          drag.velocity = drag.velocity * 0.35 + instant * 0.65;
+          drag.lastY = event.clientY;
+          drag.lastT = event.timeStamp;
+        }
+        if (drag.following) followUnitSheet(drag, event.clientY);
       });
       unitSheetPeek?.addEventListener('pointerup', (event) => {
-        if (!unitSheetDrag) return;
-        const dy = event.clientY - unitSheetDrag.y;
         const drag = unitSheetDrag;
+        if (!drag || drag.id !== event.pointerId) return;
         unitSheetDrag = null;
         if (!drag.moved) {
           setUnitSheetExpanded(!unitSheetExpanded);
-        } else if (dy < -24) {
-          setUnitSheetExpanded(true);
-        } else if (dy > 24) {
-          setUnitSheetExpanded(false);
+          return;
         }
+        // A finger that stopped before lifting isn't a flick.
+        if (event.timeStamp - drag.lastT > 90) drag.velocity = 0;
+        if (drag.following) settleUnitSheet(drag);
       });
       unitSheetPeek?.addEventListener('pointercancel', () => {
+        const drag = unitSheetDrag;
         unitSheetDrag = null;
+        if (drag?.following) {
+          unitSheetElement.classList.remove('sheet-dragging');
+          unitSheetElement.style.maxHeight = '';
+        }
       });
       unitSheetPeek?.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -38919,7 +39119,7 @@
         const tops = [unitSheetActionBar, document.getElementById('unit-sheet')]
           .filter((element) => element && element.getClientRects().length > 0 && getComputedStyle(element).position === 'fixed')
           // An expanded sheet is a temporary overlay; count only its folded height.
-          .map((element) => (element.id === 'unit-sheet' && unitSheetExpanded
+          .map((element) => (element.id === 'unit-sheet' && (unitSheetExpanded || element.classList.contains('sheet-dragging'))
             ? unitSheetActionBar.getBoundingClientRect().top - 72
             : element.getBoundingClientRect().top));
         return tops.length ? Math.min(...tops) : window.innerHeight;
@@ -48859,6 +49059,58 @@
       if (settingsModalForReplay) {
         new MutationObserver(syncTurnReplayLogKey).observe(settingsModalForReplay, { attributes: true, attributeFilter: ['class'] });
       }
+      /* ---------- Keys that press under your finger ----------
+       * Every key has a pressed look (`:active`), but on an iPhone it rarely showed:
+       * Safari only applies :active while a touch listener exists on the page, and a quick
+       * tap lifts before the next frame paints. So touching any key also marks it
+       * `.nw-pressed` (styled like :active) for at least PRESS_MIN_MS; a finger that moves
+       * off to scroll lets go at once. Board squares and unit chips are left alone (the
+       * square's own highlight answers a tap there). Display only. */
+      const PRESS_MIN_MS = 110;
+      const PRESSABLE_SELECTOR = 'button, [role="button"], .mj-tab, .unit-sheet-peek';
+      let pressedKey = null;
+      let pressedSince = 0;
+      let pressReleaseTimer = 0;
+
+      // Without any touch listener iOS Safari never shows :active (passive: costs no scrolling).
+      document.addEventListener('touchstart', () => {}, { passive: true });
+
+      function releasePressedKey(immediately = false) {
+        window.clearTimeout(pressReleaseTimer);
+        pressReleaseTimer = 0;
+        const key = pressedKey;
+        if (!key) return;
+        const left = immediately ? 0 : PRESS_MIN_MS - (performance.now() - pressedSince);
+        const lift = () => {
+          key.classList.remove('nw-pressed');
+          if (pressedKey === key) pressedKey = null;
+        };
+        if (left > 0) pressReleaseTimer = window.setTimeout(lift, left);
+        else lift();
+      }
+
+      document.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        const key = event.target instanceof Element ? event.target.closest(PRESSABLE_SELECTOR) : null;
+        if (!key || key.disabled || key.getAttribute('aria-disabled') === 'true' || key.closest('.board-grid')) return;
+        releasePressedKey(true);
+        pressedKey = key;
+        pressedSince = performance.now();
+        key.classList.add('nw-pressed');
+      }, { capture: true, passive: true });
+
+      document.addEventListener('pointerup', () => releasePressedKey(), { capture: true, passive: true });
+      document.addEventListener('pointercancel', () => releasePressedKey(true), { capture: true, passive: true });
+      // A drag that leaves the key (scrolling a list, sliding off a key to cancel) lets it up.
+      document.addEventListener('pointermove', (event) => {
+        if (!pressedKey || pressReleaseTimer) return;
+        const rect = pressedKey.getBoundingClientRect();
+        const slack = 12;
+        if (event.clientX < rect.left - slack || event.clientX > rect.right + slack
+          || event.clientY < rect.top - slack || event.clientY > rect.bottom + slack) releasePressedKey(true);
+      }, { capture: true, passive: true });
+      window.addEventListener('blur', () => releasePressedKey(true));
+      document.addEventListener('visibilitychange', () => releasePressedKey(true));
     </script>
   </body>
 </html>

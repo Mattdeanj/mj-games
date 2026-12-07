@@ -194,7 +194,11 @@ let toastHideAt = 0;
  */
 function fillToast(message) {
   const text = String(message ?? '');
-  const repeat = toastBanner.classList.contains('visible') && toastBanner.dataset.message === text;
+  const showing = toastBanner.classList.contains('visible') && toastBanner.dataset.message;
+  const repeat = Boolean(showing) && toastBanner.dataset.message === text;
+  // A different message while one is still up: the one being replaced stays a moment as a
+  // dimmer line underneath, so two quick messages (a hit, then "Ship sunk") are both read.
+  if (showing && !repeat) keepEarlierToast(toastBanner.dataset.message);
   toastRepeatCount = repeat ? toastRepeatCount + 1 : 1;
   toastBanner.dataset.message = text;
   toastBanner.textContent = text;
@@ -205,7 +209,56 @@ function fillToast(message) {
     count.textContent = `×${toastRepeatCount}`;
     toastBanner.append(' ', count);
   }
+  renderEarlierToast();
   return repeat;
+}
+
+/* ---------- The line a new toast replaced ---------- */
+const TOAST_EARLIER_MIN_MS = 1800;
+let toastEarlier = null; // { text, timer }
+
+function keepEarlierToast(text) {
+  if (!text || text === toastEarlier?.text) return;
+  clearEarlierToast();
+  // It stays for what was left of its own reading time, but long enough to finish reading.
+  const left = Math.max(TOAST_EARLIER_MIN_MS, toastHideAt - Date.now());
+  toastEarlier = { text, timer: window.setTimeout(dropEarlierToast, left) };
+}
+
+function clearEarlierToast() {
+  if (toastEarlier) window.clearTimeout(toastEarlier.timer);
+  toastEarlier = null;
+}
+
+function dropEarlierToast() {
+  clearEarlierToast();
+  toastBanner.querySelector('.toast-earlier')?.remove();
+  if (toastBanner.classList.contains('visible')) syncLiveStatusStack();
+}
+
+/** Adds the earlier line under the new message (already announced, so screen readers skip it). */
+function renderEarlierToast() {
+  toastBanner.querySelector('.toast-earlier')?.remove();
+  if (!toastEarlier || toastEarlier.text === toastBanner.dataset.message) return;
+  const line = document.createElement('span');
+  line.className = 'toast-earlier';
+  line.setAttribute('aria-hidden', 'true');
+  line.textContent = toastEarlier.text;
+  toastBanner.append(line);
+}
+
+/**
+ * In a game the lines sit over the phase banner (or the unit guide strip) and must not
+ * grow past it onto the board: if the earlier line doesn't fit there, it goes.
+ */
+function fitEarlierToast() {
+  const line = toastBanner.querySelector('.toast-earlier');
+  if (!line || !liveStatusStack.classList.contains('over-phase')) return;
+  const room = Number.parseFloat(liveStatusStack.style.minHeight) || 0;
+  if (room > 0 && liveStatusStack.getBoundingClientRect().height > room + 1) {
+    clearEarlierToast();
+    line.remove();
+  }
 }
 
 /** A repeat was already read: keep it up a little longer, not the full reading time again. */
@@ -220,6 +273,7 @@ function hideToast() {
   window.clearTimeout(toastTimer);
   toastTimer = null;
   toastRepeatCount = 0;
+  clearEarlierToast();
   toastBanner.classList.remove('visible', 'nw-toast-in');
   toastBanner.textContent = '';
   delete toastBanner.dataset.message;
@@ -258,6 +312,7 @@ function placeLiveStatusStack() {
   liveStatusStack.style.left = over ? `${Math.round(rect.left)}px` : '';
   liveStatusStack.style.width = over ? `${Math.round(rect.width)}px` : '';
   liveStatusStack.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
+  fitEarlierToast();
 }
 
 function syncLiveStatusStack() {
