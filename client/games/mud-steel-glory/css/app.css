@@ -142,7 +142,15 @@ body.phone .scores.many .sc-short { display: block; font-size: .66rem; letter-sp
 
 /* Map pieces: daylight relief map */
 .st { cursor: pointer; transition: filter 0.2s ease; }
-.st path.fill { stroke: rgba(70, 50, 30, 0.5); stroke-width: 1; stroke-linejoin: round; }
+/* chunk 79: the ink border is drawn by hand in .map-edges; the hit path only carries highlights */
+.st path.fill { stroke: rgba(70, 50, 30, 0.14); stroke-width: 1; stroke-linejoin: round; }
+.wash-edge { fill: none; stroke-width: 7; stroke-opacity: 0.32; stroke-linejoin: round; }
+.map-terrain .tx { opacity: 0.24; }
+.map-terrain .tx-N { opacity: 0.75; }
+.map-terrain .tx-S { opacity: 0.4; }
+.map-terrain .tx-M { opacity: 0.2; }
+.ink-edge { fill: none; stroke: #4a3422; stroke-opacity: 0.62; stroke-width: 1.05; stroke-linejoin: round; stroke-linecap: round; }
+.map-grain { opacity: 0.85; }
 .st.reach path.fill { stroke: var(--amber); stroke-width: 2.6; }
 .st.reach { animation: reach 1.6s ease-in-out infinite; }
 @keyframes reach { 50% { filter: brightness(1.12) saturate(1.2); } }
@@ -1075,3 +1083,92 @@ body.phone .here-gear .tg-chip { flex: 0 0 auto; min-height: 44px; max-width: 19
 .sw-needs-g { transition: opacity .25s ease; pointer-events: none; }
 .sw-needs-plate { fill: rgba(8, 10, 12, .88); }
 @media (prefers-reduced-motion: reduce) { .sw-needs-g { transition: none; } }
+
+/* ---------- Batch 14, chunk 80: the owner's card style ----------
+   Cream card, a rounded rule inset from the edge, a gold/tan title bar with dark bold caps,
+   serif rules text, and a torn (deckle) edge on the painted art. */
+:root {
+  --rules: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --tc-cream: #f8efd9;
+  --tc-rule: rgba(150, 116, 58, 0.75);
+  --tc-bar: linear-gradient(180deg, #efd79f, #d7b169);
+  --tc-bar-edge: #9a7a3f;
+  --tc-ink: #2b1d0c;
+  --deckle: polygon(0% 0.0%,4% 0.6%,8% 0.4%,12% 0.1%,16% 1.2%,20% 0.6%,24% 0.7%,28% 0.7%,32% 0.7%,36% 0.4%,40% 0.3%,44% 1.0%,48% 0.2%,52% 0.5%,56% 0.8%,60% 1.2%,64% 0.5%,68% 0.1%,72% 0.3%,76% 1.0%,80% 0.8%,84% 0.8%,88% 0.7%,92% 0.3%,96% 0.4%,98.9% 0%,100% 5%,99.7% 10%,99.2% 15%,99% 20%,100% 25%,99.5% 30%,98.8% 35%,99.3% 40%,99.9% 45%,99.1% 50%,98.7% 55%,99.6% 60%,98.7% 65%,100% 70%,99% 75%,98.9% 80%,98.7% 85%,99.6% 90%,99.8% 95%,100% 98.9%,96% 98.7%,92% 99%,88% 98.6%,84% 98.9%,80% 99.4%,76% 99.6%,72% 99.1%,68% 100%,64% 98.7%,60% 98.8%,56% 99.5%,52% 98.8%,48% 100%,44% 99.1%,40% 98.7%,36% 99.2%,32% 99%,28% 99.3%,24% 98.8%,20% 99.4%,16% 98.7%,12% 98.6%,8% 99.4%,4% 98.9%,0.7% 100%,0.3% 95%,0.1% 90%,0.1% 85%,1.2% 80%,0.2% 75%,0.5% 70%,0.8% 65%,0.5% 60%,0.7% 55%,0.1% 50%,0.5% 45%,0.2% 40%,0.8% 35%,0.8% 30%,1.3% 25%,0.1% 20%,1.4% 15%,1.4% 10%,1.1% 5%);
+}
+.deckle, .gcard-art img, .rig-pick img { clip-path: var(--deckle); }
+.tc-titlebar, .gcard-title, .here-card > h3, .handoff .ho-card h2, .rig-pick span {
+  background: var(--tc-bar); color: var(--tc-ink); border: 1px solid var(--tc-bar-edge); border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 249, 230, .7), 0 1px 0 rgba(90, 60, 20, .15);
+  font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .05em;
+}
+/* gear cards */
+.gcard { position: relative; background: var(--canvas), linear-gradient(180deg, #fbf3df, #f1e3c4); border-color: #8d7656; }
+.gcard::after { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--tc-rule); border-radius: 10px; pointer-events: none; }
+.gcard-band { position: relative; z-index: 1; }
+.gcard-art { margin: 7px 9px 0; border-radius: 4px; background: transparent; box-shadow: none; overflow: visible; }
+.gcard-art img { border-radius: 0; }
+.gcard-title { margin: 7px 9px 0; padding: 5px 8px 4px; font-size: 1.05rem; color: var(--tc-ink); }
+.gcard-text { padding: 7px 14px 14px; font-family: var(--rules); font-size: 1.02rem; color: #3a2a18; }
+.gcard.small::after { inset: 3px; border-radius: 8px; border-width: 1px; }
+.gcard.small .gcard-art { margin: 5px 6px 0; }
+.gcard.small .gcard-title { margin: 5px 5px 5px; padding: 3px 3px; font-size: .64rem; letter-spacing: .03em; }
+.gcard-now { position: relative; z-index: 1; }
+.gcard.ready::after { border-color: rgba(62, 125, 63, .7); }
+/* the Here card */
+.here-card { position: relative; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); border-color: #a88a5c; }
+.here-card::after { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--tc-rule); border-radius: 9px; pointer-events: none; }
+.here-card > h3 { margin: 0 0 8px; padding: 5px 10px 4px; font-size: 1.05rem; color: var(--tc-ink); }
+.here-card .obs-line, .here-card .odds, .here-card .advise-best, .here-card .advise-note, .here-card .advise-none, .here-card > p { font-family: var(--rules); }
+.here-card .odds { font-size: .86rem; color: #5e4c37; }
+.here-card .trail { background: #fffaf0; border-color: #c9b18a; }
+/* the pass-and-play hand-off: a cream card on the dark table */
+.handoff .ho-card { position: relative; max-width: 380px; margin: 0 auto 16px; padding: 12px 12px 10px; border-radius: 16px; border: 1px solid #6e5532;
+  background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); color: var(--text); box-shadow: 0 14px 36px rgba(0, 0, 0, .45); }
+.handoff .ho-card::after { content: ""; position: absolute; inset: 5px; border: 1.5px solid var(--tc-rule); border-radius: 11px; pointer-events: none; }
+.handoff .ho-card img { display: block; width: 100%; max-width: none; border-radius: 0; }
+.handoff .ho-card h2 { margin: 10px 0 6px; padding: 6px 10px 5px; font-size: 1.55rem; line-height: 1.1; }
+.handoff .ho-card .ho-pass { margin: 0 0 10px; font-family: var(--rules); font-size: .98rem; color: #4a3a26; }
+.handoff .ho-card .ho-where { margin: 0 0 8px; max-width: none; background: #fffaf0; border: 1px solid #c9b18a; }
+.handoff .ho-card .ho-where p { color: var(--text); }
+.handoff .ho-card .ho-where .ho-at { color: var(--mud); font-weight: 700; }
+.handoff .ho-card .ho-where .ho-meta { color: var(--text-soft); font-family: var(--rules); }
+.handoff .ho-card .ho-where .ho-next { color: var(--forest); }
+.handoff .ho-card .ho-lamps i { background: var(--amber); box-shadow: 0 0 0 1px var(--amber-lo); }
+.handoff .ho-card .recap { margin: 0 0 6px; max-width: none; background: #fffaf0; border: 1px solid #c9b18a; }
+.handoff .ho-card .recap h3 { color: var(--amber-lo); font-family: var(--display); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; }
+.handoff .ho-card .recap-list li { color: var(--text); font-family: var(--rules); }
+.handoff .ho-card .recap-list .k-glory { color: var(--amber-lo); }
+.handoff .ho-card .recap-list .k-good { color: #2f6a30; }
+.handoff .ho-card .recap-list .k-bad { color: #9a2f1e; }
+@media (max-height: 740px) {
+  .handoff .ho-card { max-width: 340px; padding: 9px 9px 8px; margin-bottom: 12px; }
+  .handoff .ho-card img { width: 72%; margin: 0 auto; }
+  .handoff .ho-card h2 { font-size: 1.3rem; margin: 8px 0 4px; }
+  .handoff .ho-card .ho-pass { margin-bottom: 8px; }
+}
+/* rig picker tiles in New game */
+.rig-pick { position: relative; display: flex; flex-direction: column; padding: 7px 7px 8px; border-color: #a88a5c; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); }
+.rig-pick::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--tc-rule); border-radius: 8px; pointer-events: none; }
+.rig-pick img { border-radius: 0; }
+.rig-pick span { flex: 1; display: flex; align-items: center; justify-content: center; margin-top: 6px; padding: 3px 5px 2px; font-size: .68rem; line-height: 1.2; letter-spacing: .03em; color: var(--tc-ink); text-align: center; }
+.rig-pick[aria-pressed="true"]::after { border-color: var(--amber); }
+/* ---------- chunk 81: painted rigs on the home hero and the finish screen ---------- */
+.hero-paint { height: auto; margin: 18px auto 12px; max-width: 640px; }
+.hp-frame { position: relative; aspect-ratio: 16 / 9; padding: 8px; border-radius: 16px; border: 1px solid #a88a5c;
+  background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); box-shadow: var(--shadow); overflow: hidden; }
+.hp-frame::after { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--tc-rule); border-radius: 12px; pointer-events: none; }
+.hp-frame img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: cover; opacity: 0; transition: opacity 1.8s ease; }
+.hp-frame img.on { opacity: 1; }
+.hp-name { position: absolute; left: 16px; bottom: 14px; z-index: 1; padding: 4px 10px 3px; border-radius: 6px; border: 1px solid var(--tc-bar-edge); background: var(--tc-bar); color: var(--tc-ink);
+  font: 800 .78rem var(--display); letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 2px 6px rgba(40, 25, 10, .35); }
+@media (prefers-reduced-motion: reduce) { .hp-frame img { transition: none; } }
+body.reduce-motion .hp-frame img { transition: none; }
+.finish-fig { position: relative; margin: 0 0 12px; padding: 8px 8px 10px; border-radius: 14px; border: 1px solid #a88a5c; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); box-shadow: var(--shadow); }
+.finish-fig::after { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--tc-rule); border-radius: 10px; pointer-events: none; }
+.finish-fig .finish-hero { display: block; width: 100%; border-radius: 0; box-shadow: none; }
+.finish-fig figcaption { margin-top: 8px; padding: 5px 10px 4px; text-align: center; font-size: 1rem; }
+/* chunk 82: the finish map on the same painted paper */
+.finish-map.paper { background: #a9c6cc; }
+.finish-map.paper .fm-st, .finish-map.paper .fm-st.trail { fill: transparent; stroke: none; }
+.finish-map .ink-edge { stroke-width: 1.3; }

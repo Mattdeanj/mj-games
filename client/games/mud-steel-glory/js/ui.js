@@ -198,18 +198,22 @@
 
   // ---------- home ----------
   function initHome() {
-    // Hero: a drawn rig drives across a topo horizon; the rig changes every few seconds.
-    var box = $("#home-rigs"), picks = D.rigs.map(function (r) { return r.id; }), i = Math.floor(Math.random() * picks.length);
-    box.className = "home-rigs hero-scene";
-    box.innerHTML = "<div class='hs-far'></div><div class='hs-near'></div><div class='hs-ground'></div><div class='hs-rig'><div class='hs-body'></div><i class='hs-dust'></i><i class='hs-dust d2'></i><i class='hs-dust d3'></i></div>";
-    var rigEl = box.querySelector(".hs-rig"), bodyEl = box.querySelector(".hs-body");
-    function show(id) { bodyEl.innerHTML = window.MSGRigs ? window.MSGRigs.svg(id, { bare: true }) : ""; rigEl.setAttribute("aria-label", rig(id).name); }
-    show(picks[i]);
-    if (!reduced) setInterval(function () {
-      if (document.hidden || $("#screen-home").hidden) return;
-      rigEl.classList.add("out");
-      setTimeout(function () { i = (i + 1) % picks.length; show(picks[i]); rigEl.classList.remove("out"); rigEl.classList.add("in"); void rigEl.offsetWidth; rigEl.classList.remove("in"); }, 900);
-    }, 5200);
+    // Hero (chunk 81): the painted rigs, a slow crossfade through a few of them on a cream card.
+    // Reduced motion: one painting, no fade.
+    var box = $("#home-rigs"), picks = D.rigs.slice();
+    for (var k = picks.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), tmp = picks[k]; picks[k] = picks[j]; picks[j] = tmp; }
+    picks = picks.slice(0, reduced ? 1 : 5);
+    box.className = "home-rigs hero-paint";
+    box.textContent = "";
+    var frame = el("div", { class: "hp-frame" }), plate = el("span", { class: "hp-name" });
+    var imgs = picks.map(function (r, n) { var im = el("img", { src: r.art, alt: "", class: "deckle" + (n ? "" : " on"), loading: n ? "lazy" : "eager", decoding: "async" }); frame.append(im); return im; });
+    frame.append(plate); box.append(frame);
+    var cur = 0; plate.textContent = picks[0].name;
+    if (picks.length > 1) setInterval(function () {
+      if (document.hidden || $("#screen-home").hidden || reduced) return;
+      imgs[cur].classList.remove("on"); cur = (cur + 1) % imgs.length; imgs[cur].classList.add("on");
+      plate.textContent = picks[cur].name;
+    }, 6500);
     $("#btn-new").addEventListener("click", function () { openSetup(); });
     $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
@@ -535,11 +539,13 @@
     var box = $("#handoff");
     box.textContent = "";
     box.append(el("div", {}, [
-      el("img", { src: rig(p.rig).art, alt: "" }),
-      el("h2", { text: p.name + ", you're up" }),
-      el("p", { text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
-      handoffWhere(p),
-      recapEl(recapLines(p)),
+      el("div", { class: "ho-card" }, [ // chunk 80: the owner's card style (cream, inner rule, tan title bar)
+        el("img", { src: rig(p.rig).art, alt: "", class: "deckle" }),
+        el("h2", { text: p.name + ", you're up" }),
+        el("p", { class: "ho-pass", text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
+        handoffWhere(p),
+        recapEl(recapLines(p))
+      ]),
       el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; refresh(); callout(p); coach(); } })
     ]));
     box.hidden = false;
@@ -837,8 +843,156 @@
         t.textContent = k; labels.append(t);
       }
     });
-    svg.append(defs, sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), grid, fills, contours(svg, "land-clip"), hits, labels, marks, toks);
+    var paper = paperLayers(defs);
+    var base = sv("g", { class: "map-base" });
+    base.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), paper.sea, grid, fills, paper.wash, paper.terrain, contours(svg, "land-clip"), paper.grain);
+    svg.append(defs, base, paper.edges, hits, labels, marks, toks);
     map.marks = marks; map.toks = toks; map.strap = null;
+    bakeBase(svg, base);
+  }
+  // Pan and zoom change the viewBox, so every frame repaints the whole map. The painted ground
+  // (sea, fills, washes, terrain, contours, grain) never changes, so it's flattened once into one
+  // picture; the ink borders, highlights, labels, pins and tokens stay vector and crisp on top.
+  function bakeBase(svg, base) {
+    map.baseNode = base;
+    function use(url) {
+      base = map.baseNode;
+      if (!base || !base.isConnected) return;
+      var im = sv("image", { x: 0, y: 0, width: M.w, height: M.h, href: url, preserveAspectRatio: "none", class: "map-base-img", "pointer-events": "none" });
+      base.replaceWith(im);
+    }
+    if (map.baseUrl) { use(map.baseUrl); return; }
+    if (map.baking) return;
+    try {
+      var props = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "opacity", "stroke-linejoin"];
+      var clone = base.cloneNode(true), live = [base].concat([].slice.call(base.querySelectorAll("*"))), copy = [clone].concat([].slice.call(clone.querySelectorAll("*")));
+      live.forEach(function (n, i) {
+        var cs = getComputedStyle(n), st = "";
+        props.forEach(function (p) { var v = cs.getPropertyValue(p); if (v) st += p + ":" + v + ";"; });
+        copy[i].setAttribute("style", st); copy[i].removeAttribute("class");
+      });
+      var S = 2, xml = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + M.w + " " + M.h + '" width="' + M.w * S + '" height="' + M.h * S + '">' +
+        new XMLSerializer().serializeToString(svg.querySelector("defs")) + new XMLSerializer().serializeToString(clone) + "</svg>";
+      var img = new Image(), src = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml" }));
+      map.baking = true;
+      img.onload = function () {
+        try {
+          var c = document.createElement("canvas"); c.width = M.w * S; c.height = M.h * S;
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(src);
+          c.toBlob(function (b) { map.baking = false; c.width = c.height = 0; if (!b) return; map.baseUrl = URL.createObjectURL(b); use(map.baseUrl); }, "image/png");
+        } catch (e) { map.baking = false; } // a tainted canvas: keep the vector ground
+      };
+      img.onerror = function () { map.baking = false; URL.revokeObjectURL(src); };
+      img.src = src;
+    } catch (e) { map.baking = false; }
+  }
+
+  // ---- chunk 79: the map as a watercolour on paper ----
+  // Everything here is static geometry built once per map (no SVG filters), so pan and zoom cost
+  // about what they did before: a few gradient washes, five small terrain patterns, one hand-drawn
+  // border path and one tiled paper grain image.
+  function wobble(x, y) { // a smooth displacement field: shared borders move together
+    return [0.9 * Math.sin(x * 0.31 + y * 0.17) + 0.45 * Math.sin(x * 0.07 - y * 0.23 + 1.3),
+            0.9 * Math.sin(y * 0.29 - x * 0.13 + 0.7) + 0.45 * Math.sin(y * 0.09 + x * 0.21)];
+  }
+  function sketchPath(d) {
+    var re = /([ML])\s*(-?[\d.]+)[ ,](-?[\d.]+)|Z/g, m, rings = [], cur = null;
+    while ((m = re.exec(d))) {
+      if (m[0] === "Z") { if (cur) { rings.push(cur); cur = null; } continue; }
+      if (m[1] === "M" || !cur) { if (cur) rings.push(cur); cur = []; }
+      cur.push([+m[2], +m[3]]);
+    }
+    if (cur) rings.push(cur);
+    return rings.map(function (ring) {
+      var out = [];
+      ring.forEach(function (a, i) {
+        var b = ring[(i + 1) % ring.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 7));
+        for (var j = 0; j < n; j++) {
+          var x = a[0] + (b[0] - a[0]) * j / n, y = a[1] + (b[1] - a[1]) * j / n, w = wobble(x, y);
+          out.push((x + w[0]).toFixed(1) + " " + (y + w[1]).toFixed(1));
+        }
+      });
+      return "M" + out.join("L") + "Z";
+    }).join("");
+  }
+  function inkD() { return map.inkD || (map.inkD = Object.keys(M.states).map(function (k) { return sketchPath(M.states[k].d); }).join("")); }
+  function grainUrl() {
+    if (map.grainUrl) return map.grainUrl;
+    try {
+      var c = document.createElement("canvas"); c.width = c.height = 96;
+      var x = c.getContext("2d"), img = x.createImageData(96, 96), seed = 7;
+      for (var i = 0; i < img.data.length; i += 4) {
+        seed = (seed * 16807) % 2147483647; var v = seed % 256;
+        img.data[i] = 90; img.data[i + 1] = 64; img.data[i + 2] = 40; img.data[i + 3] = v < 150 ? 0 : (v - 150) * 0.32;
+      }
+      x.putImageData(img, 0, 0);
+      map.grainUrl = c.toDataURL("image/png");
+    } catch (e) { map.grainUrl = ""; }
+    return map.grainUrl;
+  }
+  // The terrain a trail state is known for: the most common stage terrain across its trails.
+  function stateTerrain(k) {
+    var n = {}, best = null;
+    (D.states[k].trails || []).forEach(function (id) {
+      E.trailById(id).stages.forEach(function (s) { if (s.terrain !== "P") n[s.terrain] = (n[s.terrain] || 0) + 1; });
+    });
+    Object.keys(n).forEach(function (t) { if (!best || n[t] > n[best]) best = t; });
+    return best;
+  }
+  function paperLayers(defs) {
+    var NSX = "http://www.w3.org/1999/xlink";
+    // region washes: big soft blooms of colour, the way a painter lays in the ground first
+    var blooms = [
+      ["w-desert", 210, 400, 230, "#d9925a"], ["w-rockies", 290, 200, 200, "#9d8f86"], ["w-north", 130, 90, 170, "#8fa7b4"],
+      ["w-plains", 470, 270, 220, "#d8b25e"], ["w-south", 700, 470, 230, "#8fae6e"], ["w-east", 840, 210, 190, "#7f9f86"],
+      ["w-gulf", 560, 470, 150, "#c99a6b"]
+    ];
+    var wash = sv("g", { class: "map-wash", "clip-path": "url(#land-clip)", "pointer-events": "none" });
+    blooms.forEach(function (b) {
+      var gr = sv("radialGradient", { id: b[0] });
+      gr.append(sv("stop", { offset: "0", "stop-color": b[4], "stop-opacity": "0.26" }), sv("stop", { offset: "0.6", "stop-color": b[4], "stop-opacity": "0.1" }), sv("stop", { offset: "1", "stop-color": b[4], "stop-opacity": "0" }));
+      defs.append(gr);
+      wash.append(sv("ellipse", { cx: b[1], cy: b[2], rx: b[3] * 1.25, ry: b[3], fill: "url(#" + b[0] + ")" }));
+    });
+    // pigment pools at each state's edge: a wide, soft stroke of a darker shade, kept off the sea
+    Object.keys(M.states).forEach(function (k) {
+      var h = hueFor(k, D.states[k].kind).replace(/(\d+)%\)$/, function (_, l) { return Math.max(30, +l - 22) + "%)"; });
+      wash.append(sv("path", { class: "wash-edge", d: M.states[k].d, stroke: h }));
+    });
+    // terrain hints on trail states: rock, sand, snow, water, mud as light texture
+    var pats = {
+      R: ["tx-R", 26, '<path d="M2 12 L6 6 L9 11 M10 15 L14 9 L17 15" fill="none" stroke="#5a4b3e" stroke-width="1"/>'],
+      S: ["tx-S", 16, '<circle cx="2" cy="3" r=".8" fill="#8a6430"/><circle cx="8" cy="5" r=".7" fill="#8a6430"/><circle cx="5" cy="9" r=".8" fill="#8a6430"/><circle cx="11" cy="11" r=".6" fill="#8a6430"/>'],
+      N: ["tx-N", 22, '<path d="M4 2 V8 M1 5 H7 M2 3 L6 7 M6 3 L2 7" stroke="#fff" stroke-width="1.1"/><circle cx="12" cy="12" r="1.2" fill="#fff"/>'],
+      W: ["tx-W", 22, '<path d="M1 6 Q5 3 9 6 T17 6 M1 14 Q5 11 9 14 T17 14" fill="none" stroke="#2f6d8c" stroke-width="1"/>'],
+      M: ["tx-M", 24, '<ellipse cx="5" cy="5" rx="3.2" ry="1.6" fill="#5b3f29"/><ellipse cx="12" cy="12" rx="2.4" ry="1.2" fill="#5b3f29"/>']
+    };
+    Object.keys(pats).forEach(function (t) {
+      var p = pats[t], pat = sv("pattern", { id: p[0], width: p[1], height: p[1], patternUnits: "userSpaceOnUse", patternTransform: "rotate(-8)" });
+      pat.innerHTML = p[2]; defs.append(pat);
+    });
+    var byT = {};
+    Object.keys(M.states).forEach(function (k) { if (D.states[k].kind !== "trail") return; var t = stateTerrain(k); if (t && pats[t]) (byT[t] = byT[t] || []).push(M.states[k].d); });
+    var terrain = sv("g", { class: "map-terrain", "pointer-events": "none" });
+    Object.keys(byT).forEach(function (t) { terrain.append(sv("path", { class: "tx tx-" + t, d: byT[t].join(" "), fill: "url(#" + pats[t][0] + ")" })); });
+    // one hand-drawn ink line for every border
+    var edges = sv("g", { class: "map-edges", "pointer-events": "none" });
+    edges.append(sv("path", { class: "ink-edge", d: inkD() }));
+    // paper grain over land and sea, and a darker deckle at the sea's edge of the sheet
+    var grain = sv("g", { class: "map-grain", "pointer-events": "none" });
+    var url = grainUrl();
+    if (url) {
+      var gp = sv("pattern", { id: "paper-grain", width: 96, height: 96, patternUnits: "userSpaceOnUse" });
+      var im = sv("image", { width: 96, height: 96, href: url }); im.setAttributeNS(NSX, "xlink:href", url);
+      gp.append(im); defs.append(gp);
+      grain.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, fill: "url(#paper-grain)" }));
+    }
+    var seaGr = sv("radialGradient", { id: "sea-wash", cx: "0.5", cy: "0.45", r: "0.75" });
+    seaGr.append(sv("stop", { offset: "0.55", "stop-color": "#ffffff", "stop-opacity": "0.18" }), sv("stop", { offset: "1", "stop-color": "#2f5f6b", "stop-opacity": "0.22" }));
+    defs.append(seaGr);
+    var sea = sv("rect", { x: 0, y: 0, width: M.w, height: M.h, fill: "url(#sea-wash)", "pointer-events": "none" });
+    return { wash: wash, terrain: terrain, edges: edges, grain: grain, sea: sea };
   }
   function dust(st0) {
     if (!st0) return;
@@ -1648,10 +1802,14 @@
       svg = document.createElementNS(NS, "svg");
       svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h); svg.setAttribute("class", "finish-map"); svg.setAttribute("role", "img");
       svg.setAttribute("aria-label", "Everyone's route across the map");
+      // chunk 82: the same painted paper as the play map (its baked picture), with the hand-drawn borders
+      var paper = !!map.baseUrl;
+      if (paper) { svg.classList.add("paper"); svg.append(sv("image", { x: 0, y: 0, width: M.w, height: M.h, href: map.baseUrl, preserveAspectRatio: "none" })); }
       Object.keys(M.states).forEach(function (k) {
         var pa = document.createElementNS(NS, "path"); pa.setAttribute("d", M.states[k].d);
         pa.setAttribute("class", "fm-st" + (D.states[k] && D.states[k].kind === "trail" ? " trail" : "")); svg.append(pa);
       });
+      if (paper) svg.append(sv("path", { class: "ink-edge", d: inkD() }));
       // frame where the game was actually played (keeps the map's shape)
       var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       players.forEach(function (p) { (p.path && p.path.length ? p.path : [p.at]).forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); });
@@ -1747,7 +1905,10 @@
       return row;
     }));
     var kids = [
-      el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero" }),
+      el("figure", { class: "finish-fig" }, [ // chunk 81: the winner's painted rig, full width, in the card style
+        el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero deckle" }),
+        el("figcaption", { class: "tc-titlebar", text: w.name + " · " + rig(w.rig).name })
+      ]),
       podium,
       el("h3", { class: "finish-h", text: "The routes" })
     ];
@@ -1807,7 +1968,7 @@
     sh.setAttribute("aria-label", title);
     sh.hidden = false; $("#scrim").hidden = false;
     onSheetClose = onClose || null;
-    var f = sh.querySelector(".key-amber, .key-rust") || sh.querySelector(".close"); if (f) f.focus();
+    var f = sh.querySelector(".key-amber, .key-rust") || sh.querySelector(".close"); if (f) f.focus({ preventScroll: true }); // the sheet opens at its top (the finish sheet used to open scrolled to Rematch)
   }
   function closeSheet() {
     $("#sheet").hidden = true; $("#scrim").hidden = true;
