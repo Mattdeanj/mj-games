@@ -262,9 +262,23 @@
     // A tap on a plate sets that pressure; the gauge itself stays the slider for keys and drags.
     var tl = { L: [GX - 92, 428], M: [GX, 428], H: [GX + 92, 428] };
     var tireLbl = {}, tirePlate = {}, tireRow = s("g", { class: "g-row", "aria-hidden": "true" }, svg);
+    // chunk 109: each plate is ~35x17 px on a 393 px phone, so it gets an invisible hit area that
+    // fills the space around it: up to its neighbours, down to the terrain panel (y 466) and up to
+    // a ring just outside the gauge's bezel (r 132), so the gauge keeps its own drag. LOW and HIGH
+    // also take the corners beside the gauge; HIGH stops short of the transfer case (x 330).
+    var HR = GR + 20, HB = 466;
+    function hitX(y) { return Math.sqrt(Math.max(0, HR * HR - (y - GY) * (y - GY))); }
+    function hitY(x) { return GY + Math.sqrt(Math.max(0, HR * HR - (x - GX) * (x - GX))); }
+    var mid = (tl.L[0] + tl.M[0]) / 2, mid2 = (tl.M[0] + tl.H[0]) / 2, hTop = 356, hArc = " A" + HR + " " + HR + " 0 0 0 ";
+    var HIT = {
+      L: "M" + (GX - 140) + " " + hTop + " H" + (GX - hitX(hTop)) + hArc + mid + " " + hitY(mid) + " V" + HB + " H" + (GX - 140) + " Z",
+      M: "M" + mid + " " + HB + " V" + hitY(mid) + hArc + mid2 + " " + hitY(mid2) + " V" + HB + " Z",
+      H: "M" + mid2 + " " + HB + " V" + hitY(mid2) + hArc + (GX + hitX(hTop)) + " " + hTop + " H" + (GX + 156) + " V" + HB + " Z"
+    };
     [["L", "LOW", "zone-l"], ["M", "MED", "zone-m"], ["H", "HIGH", "zone-h"]].forEach(function (d) {
       var k = d[0], pg = s("g", { class: "g-plate", "data-tire": k }, tireRow);
       tirePlate[k] = pg;
+      s("path", { d: HIT[k], class: "g-hit" }, pg);
       s("rect", { x: tl[k][0] - 42, y: tl[k][1] - 21, width: 84, height: 42, rx: 9, class: "g-plate-bg" }, pg);
       s("path", { d: "M" + (tl[k][0] - 24) + " " + (tl[k][1] - 15) + " H" + (tl[k][0] + 24), class: "zone g-plate-zone " + d[2] }, pg);
       tireLbl[k] = txt(pg, tl[k][0], tl[k][1] + 12, d[1], "g-lbl", { "text-anchor": "middle" });

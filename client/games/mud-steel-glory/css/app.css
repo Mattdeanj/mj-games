@@ -308,6 +308,7 @@ body.phone .log { max-height: none; overflow: visible; }
 .g-lbl { font: 800 23px var(--display); letter-spacing: 1px; fill: #7f8a95; transition: fill .2s ease; }
 .g-lbl.cur { fill: var(--amber-hi); }
 .g-plate { cursor: pointer; }
+.g-hit { fill: transparent; stroke: none; pointer-events: all; } /* chunk 109: the plate's larger tap area */
 .g-plate-bg { fill: #101316; stroke: #2b3239; stroke-width: 2; transition: stroke .2s ease; }
 .g-plate.cur .g-plate-bg { stroke: var(--amber); }
 .g-plate-zone { stroke-width: 6; opacity: .75; }
@@ -913,6 +914,7 @@ body:has(#sheet:not([hidden])) .cpu-bar { visibility: hidden; }
 
 /* Setup advisor (js/advisor.js): best setup that fits this turn, one key to make it */
 .advise { margin: 0 0 8px; }
+.advise:empty { display: none; } /* chunk 107: a phone trail card with nothing to add under its Run it key */
 .advise .odds { margin-bottom: 4px; }
 .advise-best { margin: 0 0 6px; font-size: .86rem; line-height: 1.35; color: var(--text); }
 .advise-best b { color: var(--forest); }
@@ -1341,3 +1343,34 @@ body.phone:has(#side.open) .toast:not(.show) { pointer-events: none; }
 .seat-kind .chip b { font-size: min(.74rem, 3.1vw); }
 @media (min-width: 375px) { .seat-kind .chip b, .seat-kind .chip small { white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { body.phone:has(#side.open) .toast { transform: none; } }
+
+/* chunk 108: landscape phones mid-run: the whole tray (title, stages, meter, dice, keys and the odds
+   line) and the whole dashboard with its caption fit the side column without a scroll */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill #screen-game.rolling .side { gap: 8px; }
+  body.deskfill .tray { gap: 4px; padding: 6px 10px; }
+  body.deskfill .run-head { padding: 2px 6px 2px 8px; }
+  body.deskfill .run-name { font-size: .92rem; }
+  body.deskfill .run-head .diff { padding-top: 1px; padding-bottom: 1px; font-size: .78rem; }
+  body.deskfill .run-strip { padding-top: 10px; margin-top: 2px; gap: 4px; }
+  body.deskfill .run-scene { height: 30px; margin-top: 2px; }
+  body.deskfill .rs-rig { bottom: 3px; width: 38px; height: 18px; }
+  body.deskfill .meter { padding: 4px 10px 6px; gap: 3px; }
+  body.deskfill .meter-top { gap: 12px; }
+  body.deskfill .meter-top small { font-size: .62rem; }
+  body.deskfill .m-tot b { font-size: 1.3rem; }
+  body.deskfill .die, body.deskfill .die svg { width: 38px; }
+  body.deskfill .die svg { height: 38px; }
+  body.deskfill .tray .key { min-height: 38px; }
+  body.deskfill .tray-odds { font-size: .74rem; line-height: 1.25; }
+  /* the dashboard keeps its shape and shrinks to the column's height, leaving room for its caption */
+  body.deskfill #screen-game.rolling .dash-svg { width: min(100%, calc((100dvh - var(--fill-top, 134px) - 48px) * 900 / 660)); margin: 0 auto; }
+}
+/* smaller landscape phones (about 360 px tall): a little less scene, and room for a two-line caption */
+@media (orientation: landscape) and (max-height: 380px) {
+  body.deskfill .run-scene { height: 24px; }
+  body.deskfill .rs-rig { width: 32px; height: 15px; bottom: 2px; }
+  body.deskfill .run-strip { padding-top: 8px; }
+  body.deskfill .meter { gap: 2px; }
+  body.deskfill #screen-game.rolling .dash-svg { width: min(100%, calc((100dvh - var(--fill-top, 134px) - 64px) * 900 / 660)); }
+}

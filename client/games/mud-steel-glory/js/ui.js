@@ -1499,8 +1499,11 @@
       function gotOdds(o) { oddsNow = o; if (runKey) runKeyOdds(runKey, o); }
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
       var canRunHere = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k && g.phase === "play" && (!ui.online || myTurn()) && !me.cpu;
-      if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds));
-      else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." })); }
+      // chunk 107: on phones the Run it key's caption carries the odds, so a trail with that key
+      // drops the "Your setup now" line (and "No better setup fits…") and keeps only "Best this turn".
+      var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && isPhone();
+      if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds, terse));
+      else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." })); }
       if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
@@ -1680,16 +1683,16 @@
   // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
   // fits the actions left this turn, and one key that makes those changes (one step at a time online).
   var advMemo = {};
-  function advisorEl(p, stages, kind, onOdds) {
+  function advisorEl(p, stages, kind, onOdds, terse) {
     var A = window.MSGAdvisor, box = el("div", { class: "advise", "aria-live": "polite" });
     function keyNow() { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
     var key = keyNow();
     function fill(r) {
       box.textContent = "";
       if (onOdds) onOdds(r.now.odds);
-      box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
+      if (!terse) box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
       if (!r.better) {
-        if (r.now.odds < 0.6) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
+        if (r.now.odds < 0.6 && !terse) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
         return;
       }
       var n = r.steps.length, leftAfter = D.TC[r.best.setup.tc].actions + (g.t.bonus || 0) - g.t.used - n;
@@ -1703,7 +1706,7 @@
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {
-      box.append(el("p", { class: "odds", text: "Working out your best setup…" }));
+      if (!terse) box.append(el("p", { class: "odds", text: "Working out your best setup…" }));
       setTimeout(function () {
         if (!g || !g.t || keyNow() !== key) return; // the game moved on; a newer card has its own
         if (!advMemo[key]) { if (Object.keys(advMemo).length > 40) advMemo = {}; advMemo[key] = A.plan(g, p.id, stages); }

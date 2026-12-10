@@ -34,6 +34,11 @@ for (const vp of [{ n: "land", width: 852, height: 393, isMobile: true, hasTouch
   if (vp.n === "land") {
     const r = await page.evaluate(() => { const d = document.querySelector(".dash").getBoundingClientRect(); return { bottom: d.bottom, h: innerHeight }; });
     if (r.bottom > r.h + 1) { failed = true; console.error("FAIL:", vp.n, "dashboard runs off screen", r); } else console.log("ok -", vp.n, "dashboard fits");
+    // chunk 108: mid-run the whole tray (down to its odds line) and the dashboard with its caption fit the column
+    await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; g.t.used = 0; m.refresh(); m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); });
+    await page.waitForTimeout(2500);
+    const f = await page.evaluate(() => { const s = document.querySelector(".side").getBoundingClientRect().bottom, b = (q) => { const e = document.querySelector(q); return e ? Math.round(e.getBoundingClientRect().bottom) : null; }; return { side: Math.round(s), tray: b(".side > .tray"), dash: b(".side > .dash-card") }; });
+    if (!f.tray || f.tray > f.side + 1 || f.dash > f.side + 1) { failed = true; console.error("FAIL:", vp.n, "run tray or dashboard needs a scroll", f); } else console.log("ok -", vp.n, "run tray and dashboard fit without a scroll");
   } else {
     // chunk 73: tablets and laptops show the Here card's next-move key (Run / Attempt) without a scroll,
     // and the dashboard still fits on screen whole once the column is scrolled to it
