@@ -257,12 +257,22 @@
       var major = a % 35 === 0, p0 = polar(GX, GY, GR - (major ? 30 : 24), a), p1 = polar(GX, GY, GR - 8, a);
       s("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: major ? "tick major" : "tick" }, gauge);
     }
-    var tl = { L: polar(GX, GY, GR - 58, -56), M: polar(GX, GY, GR - 48, 0), H: polar(GX, GY, GR - 58, 56) };
-    var tireLbl = {};
-    [["L", "LOW"], ["M", "MED"], ["H", "HIGH"]].forEach(function (d) { tireLbl[d[0]] = txt(gauge, tl[d[0]][0], tl[d[0]][1] + 6, d[1], "g-lbl", { "text-anchor": "middle" }); });
+    // chunk 105: LOW / MED / HIGH sat inside the face, where the needle covered the current one;
+    // they are now three plates under the gauge (each with its zone's colour), the current one amber.
+    // A tap on a plate sets that pressure; the gauge itself stays the slider for keys and drags.
+    var tl = { L: [GX - 92, 428], M: [GX, 428], H: [GX + 92, 428] };
+    var tireLbl = {}, tirePlate = {}, tireRow = s("g", { class: "g-row", "aria-hidden": "true" }, svg);
+    [["L", "LOW", "zone-l"], ["M", "MED", "zone-m"], ["H", "HIGH", "zone-h"]].forEach(function (d) {
+      var k = d[0], pg = s("g", { class: "g-plate", "data-tire": k }, tireRow);
+      tirePlate[k] = pg;
+      s("rect", { x: tl[k][0] - 42, y: tl[k][1] - 21, width: 84, height: 42, rx: 9, class: "g-plate-bg" }, pg);
+      s("path", { d: "M" + (tl[k][0] - 24) + " " + (tl[k][1] - 15) + " H" + (tl[k][0] + 24), class: "zone g-plate-zone " + d[2] }, pg);
+      tireLbl[k] = txt(pg, tl[k][0], tl[k][1] + 12, d[1], "g-lbl", { "text-anchor": "middle" });
+      pg.addEventListener("click", function () { if (st.p && st.p.tire !== k) fire({ type: "tire", to: k }, pg); });
+    });
     // chunk 100: rings that point at the controls the Here card's advice names (display only)
     var rings = { tc: {}, tire: {}, sw: {}, mode: {} };
-    Object.keys(tl).forEach(function (k) { rings.tire[k] = s("rect", { x: tl[k][0] - 36, y: tl[k][1] - 17, width: 72, height: 32, rx: 9, class: "goal-ring" }, gauge); });
+    Object.keys(tl).forEach(function (k) { rings.tire[k] = s("rect", { x: tl[k][0] - 47, y: tl[k][1] - 26, width: 94, height: 52, rx: 12, class: "goal-ring" }, tireRow); });
     txt(gauge, GX, GY + 44, "TIRE PSI", "g-cap", { "text-anchor": "middle" });
     var d4s = txt(gauge, GX, GY + 74, "1 × d4", "g-read", { "text-anchor": "middle" });
     var needle = s("g", { class: "needle", style: "transform-origin:" + GX + "px " + GY + "px" }, gauge);
@@ -460,7 +470,7 @@
       });
       needs4.style.opacity = four ? 0 : 1;
       if (!gDrag) needle.style.transform = "rotate(" + TIRE_ANG[p.tire] + "deg)";
-      Object.keys(tireLbl).forEach(function (k) { tireLbl[k].classList.toggle("cur", k === p.tire); });
+      Object.keys(tireLbl).forEach(function (k) { tirePlate[k].classList.toggle("cur", k === p.tire); tireLbl[k].classList.toggle("cur", k === p.tire); });
       var n = window.MSGData.TIRE_D4[p.tire]; d4s.textContent = n + " × d4";
       gauge.setAttribute("aria-valuenow", String(n)); gauge.setAttribute("aria-valuetext", { H: "High", M: "Medium", L: "Low" }[p.tire]);
       wrap.dataset.tire = p.tire;

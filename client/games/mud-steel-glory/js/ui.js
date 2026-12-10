@@ -1465,11 +1465,27 @@
     openSheet(st.name, (st.kind === "trail" ? st.trails.length + " trail" + (st.trails.length > 1 ? "s" : "") : "Obstacle state") + (here.length ? " · Here: " + here.join(", ") : ""), kids, function () { ui.sel = null; if (!ui.driving) ui.route = null; renderMap(); });
   }
 
-  function stageChips(stages) {
-    return el("div", { class: "stages" }, stages.map(function (s) {
-      var mode = D.MODES.filter(function (m) { return m.matches.indexOf(s.terrain) >= 0; })[0];
-      return el("span", { class: "stg t-" + s.terrain, title: D.TERRAIN[s.terrain].name, "data-tip": D.TERRAIN[s.terrain].name + " stage: roll " + s.target + " or more. " + (mode ? "The " + mode.name + " terrain mode rolls a d12 here." : "") }, [s.terrain === "P" ? "" : D.TERRAIN[s.terrain].icon + " ", String(s.target)]);
+  // Chunk 104: each chip names its terrain ("∴ Sand 33"), not just a glyph; during a run on this
+  // trail the stage being rolled is marked (now = its index) and the cleared ones are ticked.
+  function stageChips(stages, now) {
+    return el("div", { class: "stages" }, stages.map(function (s, i) {
+      var mode = D.MODES.filter(function (m) { return m.matches.indexOf(s.terrain) >= 0; })[0], T = D.TERRAIN[s.terrain];
+      var cls = now == null ? "" : i === now ? " now" : i < now ? " done" : "";
+      return el("span", { class: "stg t-" + s.terrain + cls, title: T.name, "aria-current": i === now ? "step" : null,
+        "data-tip": T.name + " stage: roll " + s.target + " or more. " + (mode ? "The " + mode.name + " terrain mode rolls a d12 here." : "") },
+        [s.terrain === "P" ? "" : el("i", { "aria-hidden": "true", text: T.icon }), el("span", { class: "stg-name", text: T.name }), el("b", { text: String(s.target) })]);
     }));
+  }
+  // Chunk 103: the run key carries the current odds ("1 action · 37% now"); a run with no chance
+  // gets a warning tint. Display only: the run is still allowed.
+  function shortPct(o) { return o <= 0 ? "0%" : o < 0.01 ? "<1%" : o > 0.99 && o < 1 ? ">99%" : Math.round(o * 100) + "%"; }
+  function runKeyOdds(key, o) {
+    var none = o < 0.005, cap = key.querySelector(".k-cost");
+    key.classList.toggle("key-nochance", none); // overrides key-amber (kept for the tests and the layout)
+    if (cap) cap.textContent = "1 action · " + shortPct(o) + " now";
+    else key.textContent = "Run this trail (1 action · " + shortPct(o) + " now)";
+    key.setAttribute("aria-label", "Run this trail (1 action). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
+    key.title = none ? "Your setup now has " + (o <= 0 ? "no" : "almost no") + " chance to clear it. The run is allowed, but set up first." : "";
   }
   function trailList(k, me) {
     var ul = el("ul", { class: "trail-list" });
@@ -1477,19 +1493,23 @@
       var t = E.trailById(id), by = g.claimed[id];
       var li = el("li", { class: "trail" + (by != null ? " is-claimed" : "") }, [
         el("div", { class: "trail-head" }, [badgeEl(t.id, 54, by != null), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" })]),
-        stageChips(t.stages)
+        stageChips(t.stages, g.attempt && g.attempt.kind !== "obstacle" && g.attempt.trailId === id ? g.attempt.stage : null)
       ]);
+      var runKey = null, oddsNow = null;
+      function gotOdds(o) { oddsNow = o; if (runKey) runKeyOdds(runKey, o); }
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
       var canRunHere = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k && g.phase === "play" && (!ui.online || myTurn()) && !me.cpu;
-      if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail"));
-      else if (by == null && me && g.t) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds) + " to clear it (counting rerolls)." }));
+      if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds));
+      else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." })); }
       if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
-        li.append(el("button", { class: "key key-amber" + (isPhone() ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: isPhone() ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
-          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, isPhone() ? keyLines("Run it", "1 action") : null));
+        runKey = el("button", { class: "key key-amber run-key" + (isPhone() ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: isPhone() ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
+          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, isPhone() ? keyLines("Run it", "1 action") : null);
+        if (oddsNow != null) runKeyOdds(runKey, oddsNow);
+        li.append(runKey);
       }
       ul.append(li);
     });
@@ -1660,12 +1680,13 @@
   // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
   // fits the actions left this turn, and one key that makes those changes (one step at a time online).
   var advMemo = {};
-  function advisorEl(p, stages, kind) {
+  function advisorEl(p, stages, kind, onOdds) {
     var A = window.MSGAdvisor, box = el("div", { class: "advise", "aria-live": "polite" });
     function keyNow() { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
     var key = keyNow();
     function fill(r) {
       box.textContent = "";
+      if (onOdds) onOdds(r.now.odds);
       box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
       if (!r.better) {
         if (r.now.odds < 0.6) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
