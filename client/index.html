@@ -13434,6 +13434,60 @@
         html body .pm-end-table td:first-child { padding-left: 6px; padding-right: 2px; }
         html body .pm-end-table th { font-size: 9px; letter-spacing: 0; }
       }
+      /* ---------- Unit pictures on cards (unit guide, shipyard keys) ----------
+         Hull sprites are slim top-down drawings; upright in a small square they were a sliver
+         ~5 px wide. On cards they lie on their side, bow to the right (createCardUnitIcon in
+         00-core.js). Ships keep their relative scale: the carrier is the longest. */
+      html body .unit-reference-icon {
+        position: relative;
+        flex: none;
+        width: 58px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        border-radius: 7px;
+        background: radial-gradient(circle, rgba(221, 231, 223, 0.3), rgba(221, 231, 223, 0.07) 70%);
+      }
+      html body .unit-reference-icon > .unit-icon.unit-icon-small {
+        width: 36px;
+        height: 36px;
+        object-fit: contain;
+        background: none;
+        opacity: 1;
+        filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
+      }
+      html body .unit-reference-icon > .unit-icon-fallback { font-size: 0.72rem; }
+      html body .unit-card-icon-hull > .unit-icon { transform: rotate(90deg); }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small { width: 40px; height: 40px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-carrier { width: 56px; height: 56px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-battleship { width: 50px; height: 50px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-amphibious { width: 48px; height: 48px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-cruiser { width: 44px; height: 44px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-destroyer { width: 42px; height: 42px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-frigate { width: 40px; height: 40px; }
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-submarine { width: 36px; height: 36px; }
+      /* Shipyard keys: the 40 px picture box is shared by every key; hulls lie across it. */
+      html body #build-unit-list .build-key-icon.unit-card-icon-hull { overflow: visible; }
+      html body #build-unit-list .build-key-icon.unit-card-icon-hull .unit-icon.unit-icon-small { width: 38px; height: 38px; }
+
+      /* ---------- Phone unit guide: open and fold ----------
+         (1) The peek bar is sticky at the top of the open guide but was see-through (07c-cic.css),
+         so cards scrolled up (or sliding down as it folds) showed through "Unit guide". It is opaque.
+         (2) Folding hid the guide's contents at once, so the slide down showed an empty panel:
+         they now stay until the slide (260 ms, 06-phone.css) ends. Opening shows them at once. */
+      @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
+        html body[data-screen="game"] .unit-reference-panel .unit-sheet-peek {
+          background: linear-gradient(180deg, #16231f, #131f1b) !important;
+        }
+        html body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded):not(.sheet-dragging) > :not(.unit-sheet-peek) {
+          transition: visibility 0s linear 260ms;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded):not(.sheet-dragging) > :not(.unit-sheet-peek) {
+          transition: none;
+        }
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -14449,6 +14503,20 @@
             ? 1
             : owner;
         return UNIT_ICON_PATHS[ownerKey]?.[type] || UNIT_ICON_PATHS[1]?.[type] || null;
+      }
+
+      /**
+       * Hull sprites are slim top-down drawings (about 1:4). In a small square on a card they
+       * shrank to a sliver a few pixels wide, so cards (unit guide, shipyard keys) lay them on
+       * their side, bow to the right, at a readable length. The board keeps them upright.
+       */
+      const LONG_HULL_TYPES = new Set(['carrier', 'battleship', 'amphibious', 'cruiser', 'destroyer', 'frigate', 'submarine']);
+
+      function createCardUnitIcon(type, owner, alt = '') {
+        const box = document.createElement('span');
+        box.className = `unit-card-icon${LONG_HULL_TYPES.has(type) ? ' unit-card-icon-hull' : ''}`;
+        box.append(createUnitIcon({ type, owner, size: 'small', alt }));
+        return box;
       }
 
       function createUnitIcon(options) {
@@ -38465,7 +38533,7 @@
         button.classList.add('build-unit-key');
 
         const iconBox = document.createElement('span');
-        iconBox.className = 'build-key-icon';
+        iconBox.className = `build-key-icon${LONG_HULL_TYPES.has(unitType) ? ' unit-card-icon-hull' : ''}`;
         iconBox.append(createUnitIcon({ type: unitType, owner: ownerNumber || 1, size: 'small', alt: '' }));
 
         const text = document.createElement('span');
@@ -41383,12 +41451,8 @@
             const top = document.createElement('div');
             top.className = 'unit-reference-top';
 
-            const icon = createUnitIcon({
-              type: unitType,
-              owner: unitType === 'pirate' ? 3 : 1,
-              size: 'small',
-              alt: `${UNIT_LABELS[unitType] || unitType}`,
-            });
+            const icon = createCardUnitIcon(unitType, unitType === 'pirate' ? 3 : 1, `${UNIT_LABELS[unitType] || unitType}`);
+            icon.classList.add('unit-reference-icon');
 
             const titleWrap = document.createElement('div');
             titleWrap.className = 'unit-reference-title';

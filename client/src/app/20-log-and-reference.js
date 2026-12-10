@@ -537,12 +537,8 @@ function renderUnitReference() {
       const top = document.createElement('div');
       top.className = 'unit-reference-top';
 
-      const icon = createUnitIcon({
-        type: unitType,
-        owner: unitType === 'pirate' ? 3 : 1,
-        size: 'small',
-        alt: `${UNIT_LABELS[unitType] || unitType}`,
-      });
+      const icon = createCardUnitIcon(unitType, unitType === 'pirate' ? 3 : 1, `${UNIT_LABELS[unitType] || unitType}`);
+      icon.classList.add('unit-reference-icon');
 
       const titleWrap = document.createElement('div');
       titleWrap.className = 'unit-reference-title';

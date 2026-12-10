@@ -247,6 +247,11 @@ await check('phone: shipyard keys show cost, stats and why a key is greyed out',
   assert(cheap && /Move \d/.test(cheap.meta) && /^Build /.test(cheap.label), `affordable key: ${JSON.stringify(cheap)}`);
   const dear = keys.find((k) => k.cost > 3 && !/Yard full/.test(k.meta));
   assert(dear && dear.disabled && dear.meta === `Need ${dear.cost - 3} more`, `unaffordable key: ${JSON.stringify(dear)}`);
+  const hull = await page.evaluate(() => {
+    const img = document.querySelector('#build-unit-list .build-key-icon.unit-card-icon-hull .unit-type-destroyer');
+    return img && { lying: getComputedStyle(img).transform !== 'none', w: Math.round(img.getBoundingClientRect().width) };
+  });
+  assert(hull?.lying && hull.w >= 34, `shipyard destroyer picture should lie flat at a readable length: ${JSON.stringify(hull)}`);
 }));
 
 await check('desktop: the unit list stays a centred dialog', () => withPage({ width: 1280, height: 800 }, async (page) => {
@@ -298,6 +303,25 @@ await check('phone: unit sheet swipes open', () => withPage({ width: 390, height
   const guide = await page.locator('#unit-reference-list').ariaSnapshot();
   assert(/heading "Submarine" \[level=4\]/.test(guide) && /Move: \d/.test(guide), `unit guide headings / stats: ${guide.slice(0, 300)}`);
   assert(!/Surface unit/.test(guide), 'the unit guide still calls a unit a "Surface unit"');
+  // Hull pictures lie on their side at a readable length (they were ~5 px slivers), aircraft stay upright.
+  const pictures = await page.evaluate(() => Object.fromEntries(['frigate', 'carrier', 'f35'].map((type) => {
+    const img = document.querySelector(`#unit-reference-list .unit-reference-icon .unit-type-${type}`);
+    const box = img?.getBoundingClientRect();
+    return [type, img ? { lying: getComputedStyle(img).transform !== 'none', w: Math.round(box.width), h: Math.round(box.height) } : null];
+  })));
+  assert(pictures.frigate?.lying && pictures.carrier?.lying && !pictures.f35?.lying && pictures.frigate.w >= 36 && pictures.carrier.w > pictures.frigate.w,
+    `guide pictures: ${JSON.stringify(pictures)}`);
+  // The sticky peek bar hides cards scrolled under it, and folding keeps the cards until the slide ends.
+  const peekBg = await page.evaluate(() => {
+    document.getElementById('unit-sheet').scrollTop = 600;
+    return getComputedStyle(document.getElementById('unit-sheet-peek')).backgroundImage;
+  });
+  assert(/gradient/.test(peekBg), `peek bar is see-through over scrolled cards: ${peekBg}`);
+  await page.locator('#unit-sheet-peek').click();
+  const folding = await page.evaluate(() => getComputedStyle(document.getElementById('unit-reference-list')).visibility);
+  await page.waitForTimeout(450);
+  const folded = await page.evaluate(() => getComputedStyle(document.getElementById('unit-reference-list')).visibility);
+  assert(folding === 'visible' && folded === 'hidden', `guide cards while folding / folded: ${folding} / ${folded}`);
 }));
 
 await check('campaign missions start solo and co-op, tutorial coach appears', () => withPage({}, async (page) => {

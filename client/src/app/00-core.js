@@ -192,6 +192,20 @@ function getUnitIconPath(type, owner) {
   return UNIT_ICON_PATHS[ownerKey]?.[type] || UNIT_ICON_PATHS[1]?.[type] || null;
 }
 
+/**
+ * Hull sprites are slim top-down drawings (about 1:4). In a small square on a card they
+ * shrank to a sliver a few pixels wide, so cards (unit guide, shipyard keys) lay them on
+ * their side, bow to the right, at a readable length. The board keeps them upright.
+ */
+const LONG_HULL_TYPES = new Set(['carrier', 'battleship', 'amphibious', 'cruiser', 'destroyer', 'frigate', 'submarine']);
+
+function createCardUnitIcon(type, owner, alt = '') {
+  const box = document.createElement('span');
+  box.className = `unit-card-icon${LONG_HULL_TYPES.has(type) ? ' unit-card-icon-hull' : ''}`;
+  box.append(createUnitIcon({ type, owner, size: 'small', alt }));
+  return box;
+}
+
 function createUnitIcon(options) {
   const { type, owner, size = 'normal', alt = '' } = options;
   const iconPath = getUnitIconPath(type, owner);

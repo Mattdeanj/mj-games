@@ -3,6 +3,23 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-10 22:05 UTC: ship pictures lie flat on cards, opaque guide header, guide folds with its cards
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  mostly real-iPhone checks and priority-3 follow-ups, so this run took the unit guide / shipyard
+  card items (ship icons ~8 px wide; guide contents vanish when it folds) plus one problem found on
+  a 393x660 screenshot (cards scrolled under the open guide's sticky header showed through it).
+- Changes (no rule changes): `createCardUnitIcon` / `LONG_HULL_TYPES` (`00-core.js`), used by the
+  guide (`20-log-and-reference.js`) and shipyard keys (`17c-build-keys.js`); new
+  `13f-card-icons.css` (hull pictures rotated 90 degrees, sized by ship; opaque peek bar on phones;
+  `visibility` delayed 260 ms on fold, no delay with reduced motion).
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; the unit sheet check now asserts frigate and carrier
+  pictures lie flat, frigate >= 36 px long, carrier longer, F-35 upright, the peek bar is opaque
+  over scrolled cards, cards visible right after a fold starts and hidden after; the shipyard check
+  asserts the destroyer key's picture lies flat >= 34 px), full-game test, board-patch check.
+  Screenshots at 393x852 (shipyard ships), 393x660 (guide open, scrolled, mid-fold, folded) and
+  852x393 landscape (guide scrolled under its header).
+
 ## 2026-12-07 18:40 UTC: pressed keys on iPhone, two-line toasts, a unit guide that follows the finger, launch screens
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes without the
   `Hourly-Plan: run` trailer. Took the micro-interactions item whole (pressed states, sheet

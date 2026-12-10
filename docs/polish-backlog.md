@@ -41,8 +41,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Micro-interactions follow-ups (pressed keys, sheet drags and toast stacking shipped
   2026-12-07 18:40): check on a real iPhone that keys now visibly press (the passive touchstart
   listener in `22q-key-press.js` is what lets Safari apply :active) and that the unit guide follows
-  the finger smoothly with 40+ units on the board. The guide's contents vanish at once when it
-  folds (visibility switches before the slide ends).
+  the finger smoothly with 40+ units on the board. (Guide contents now stay while it folds,
+  2026-12-10 22:00.)
 - [3] Their-turn replay follow-ups (order and shooters shipped 2026-12-07): check on a real
   iPhone that reopening the home-screen app into a waiting online turn starts the replay (it
   relies on the board snapshot kept in localStorage). Snapshots stored before 2026-12-07 05:00
@@ -63,8 +63,7 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Board-on-a-phone follow-ups (zoom keys beside the board on short phones shipped 2026-12-07
   17:20): the island-value pill covers the top left of the island art on 20-26 px squares; check the
   one-row player cards with long online names on a real iPhone (they shorten with "…"; the full
-  name is in the title). The unit guide's ship icons are slim top-down sprites only ~8 px wide on
-  its cards (`createUnitIcon` size 'small' in `renderUnitReference`, `20-log-and-reference.js`).
+  name is in the title). (Unit guide ship pictures fixed 2026-12-10 22:00.)
 
 - [3] Finished board follow-ups (unit cards shipped 2026-12-07 14:40): at 320 px the report's fleet
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
@@ -76,6 +75,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-10: Ship pictures you can see, and a unit guide that folds cleanly. (1) Hull sprites are
+  slim top-down drawings (about 1:4); in the unit guide's and the shipyard's small squares a frigate
+  was a sliver ~5 px wide. On cards they now lie on their side, bow to the right, 36-56 px long by
+  ship size (`createCardUnitIcon`, `LONG_HULL_TYPES` in `00-core.js`, `13f-card-icons.css`); the
+  guide's pictures sit in a 58x42 box like the shipyard keys'. The board keeps them upright.
+  (2) The open guide's sticky "Unit guide" bar was see-through, so scrolled cards showed through its
+  text: it is opaque now. (3) Folding hid the cards at once and slid an empty panel down; they now
+  stay until the 260 ms slide ends (none with reduced motion).
 - 2026-12-07: Keys, toasts and sheets feel right on a phone. (1) On an iPhone keys rarely looked
   pressed: Safari only applies :active while a touch listener exists, and a quick tap lifts before
   the next frame. Touching any key now marks it pressed (styled like :active) for at least 110 ms,

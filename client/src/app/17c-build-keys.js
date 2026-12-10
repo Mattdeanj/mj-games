@@ -20,7 +20,7 @@ function fillBuildUnitKey(button, unitType, { cost, bank, yardFull, ownerNumber 
   button.classList.add('build-unit-key');
 
   const iconBox = document.createElement('span');
-  iconBox.className = 'build-key-icon';
+  iconBox.className = `build-key-icon${LONG_HULL_TYPES.has(unitType) ? ' unit-card-icon-hull' : ''}`;
   iconBox.append(createUnitIcon({ type: unitType, owner: ownerNumber || 1, size: 'small', alt: '' }));
 
   const text = document.createElement('span');
