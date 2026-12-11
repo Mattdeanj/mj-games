@@ -1549,7 +1549,8 @@
       // drops the "Your setup now" line (and "No better setup fits…") and keeps only "Best this turn".
       var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && isPhone();
       if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds, terse));
-      else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." })); }
+      else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." }));
+        else if (oddsNow < 0.05) li.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." })); }
       if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
@@ -1742,6 +1743,8 @@
       if (!terse) box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
       if (!r.better) {
         if (r.now.odds < 0.6 && !terse) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
+        // Chunk 126: a "0% now" key with nothing under it gave no reason; near-hopeless runs keep one short line.
+        else if (terse && r.now.odds < 0.05) box.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." }));
         return;
       }
       var n = r.steps.length, leftAfter = D.TC[r.best.setup.tc].actions + (g.t.bonus || 0) - g.t.used - n;

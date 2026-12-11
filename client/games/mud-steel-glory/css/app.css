@@ -1456,3 +1456,20 @@ body.phone .stages:is(.n2, .n3, .n4, .n5) .stg { padding: 2px 5px; gap: 2px; whi
 body.phone .stages.wrap { flex-wrap: wrap; }
 .stages.tight .stg:not(.t-P) .stg-name { display: none; }
 .stages.tight .stg { gap: 4px; }
+/* 125: landscape phones: the hand-off card lays the rig picture beside its words, so the card and
+   "Start my turn" fit a 393 px tall screen (it was 440 px of card, centred, top cut off) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .handoff { padding: 10px 16px; }
+  .handoff > div { max-width: 720px; }
+  .handoff .ho-card { max-width: 720px; margin-bottom: 8px; padding: 9px; display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); column-gap: 12px; align-items: start; text-align: left; }
+  .handoff .ho-card img { grid-column: 1; grid-row: 1 / span 4; width: 100%; margin: 0; align-self: center; }
+  .handoff .ho-card > :not(img) { grid-column: 2; }
+  .handoff .ho-card h2 { margin: 0 0 4px; font-size: 1.2rem; text-align: center; }
+  .handoff .ho-card .ho-pass { margin: 0 0 6px; font-size: .9rem; text-align: center; }
+  .handoff .ho-card .ho-where { padding: 6px 10px; margin-bottom: 6px; }
+  .handoff .ho-where .ho-at { font-size: 1rem; }
+  .handoff .ho-card .recap { padding: 6px 10px; margin: 0; }
+  .handoff .ho-card .recap h3 { margin-bottom: 3px; }
+  .handoff .recap-list { gap: 2px; font-size: .85rem; }
+  .handoff > div > .key { min-height: 44px; }
+}

@@ -442,5 +442,30 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
   check(e8.length === 0, "batch 25 (" + w + "x" + h + "): no page errors" + (e8.length ? ": " + e8.join(" | ") : ""));
   await c8.close();
 }
+// Batch 26 (chunks 125-127): the hand-off fits landscape phones, 0% trails say why, the recap says how the turn ended
+for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
+  const c9 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await c9.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p9 = await c9.newPage(); const e9 = []; p9.on("pageerror", (e) => e9.push(String(e)));
+  await p9.goto(url);
+  await p9.click("#btn-new"); await p9.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p9.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p9.evaluate(() => window.__msg.g.phase !== "setup")) break; await p9.click('[data-st="NH"]', { force: true }); await p9.click("#sheet .key-amber"); }
+  if (await p9.isVisible("#handoff")) await p9.click("#handoff .key-amber");
+  await p9.waitForTimeout(800);
+  await p9.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; g.t.used = 0; m.refresh(); });
+  if (w < h) {
+    await p9.click('.dock-tab[data-tab="here"]'); await p9.waitForTimeout(2000);
+    const z = await p9.evaluate(() => [...document.querySelectorAll("#side .here-card .trail")].filter((t) => /\b0% now/i.test(t.querySelector(".run-key")?.innerText || "")).map((t) => !!t.querySelector(".advise-best, .advise-none")));
+    check(z.length >= 1 && z.every(Boolean), w + "x" + h + ": every 0% trail says why or how to do better (" + JSON.stringify(z) + ")");
+  }
+  // a failed run ends driver 1's turn: the hand-off's recap says so in words
+  await p9.evaluate(() => { const m = window.__msg, g = m.g; g.t.used = 0; const t = m.D.trails.filter((x) => x.state === "UT").pop() || m.D.trails[0]; let n = 0; while (m.E.current(g).id === 0 && n++ < 40) { if (!g.attempt) m.act({ type: "attemptTrail", trail: t.id }); else m.act({ type: "commit" }); } });
+  await p9.waitForFunction(() => !document.querySelector("#handoff").hidden, null, { timeout: 8000 }).catch(() => {}); await p9.waitForTimeout(400);
+  const ho = await p9.evaluate(() => { const b = document.querySelector("#handoff"); if (!b || b.hidden) return null; const c = b.querySelector(".ho-card").getBoundingClientRect(), k = b.querySelector(".key-amber").getBoundingClientRect(); return { top: Math.round(c.top), keyBot: Math.round(k.bottom), vh: innerHeight, recap: b.querySelector(".recap")?.innerText || "" }; });
+  check(ho && ho.top >= 0 && ho.keyBot <= ho.vh, w + "x" + h + ": the hand-off card and its key fit the screen (" + JSON.stringify(ho && { top: ho.top, keyBot: ho.keyBot, vh: ho.vh }) + ")");
+  check(ho && !/parked in [^.]*\(failed\)/.test(ho.recap), w + "x" + h + ": the recap doesn't say 'parked in … (failed)' (" + (ho && ho.recap.replace(/\n/g, " / ")) + ")");
+  check(e9.length === 0, "batch 26 (" + w + "x" + h + "): no page errors" + (e9.length ? ": " + e9.join(" | ") : ""));
+  await c9.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

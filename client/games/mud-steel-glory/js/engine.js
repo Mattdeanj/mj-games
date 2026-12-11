@@ -104,7 +104,11 @@
     if (g.attempt) g.attempt = null;
     g.t.ended = true;
     ev.push({ type: "endTurn", player: g.turn, why: why || "" });
-    var ender = g.players[g.turn]; log(g, ender.name + " parked in " + D.states[ender.at].name + (why && why !== "ended" ? " (" + why + ")" : "") + ".", "end");
+    // Chunk 127: say how the turn ended ("parked in Utah (failed)" read as if parking failed). Log text only.
+    var ender = g.players[g.turn], where = D.states[ender.at].name;
+    log(g, why === "failed" ? ender.name + "'s turn ended in " + where + " after " + (g.t.obstacleFailed ? "getting stuck" : "a failed run") + "."
+      : why === "out of actions" ? ender.name + " ran out of actions in " + where + "."
+      : ender.name + " parked in " + where + (why && why !== "ended" ? " (" + why + ")" : "") + ".", "end");
     g.turn = (g.turn + 1) % g.players.length;
     if (g.turn === 0) g.round++;
     startTurn(g, ev);
