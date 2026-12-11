@@ -546,8 +546,8 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   const adv = await pC.evaluate(() => [...document.querySelectorAll(".here-card .advise-best")].map((b) => { const sh = b.querySelector(".adv-short"), lg = b.querySelector(".adv-long"), r = b.getBoundingClientRect();
     return { h: Math.round(r.height), lh: parseFloat(getComputedStyle(b).lineHeight) || 16, cut: b.scrollWidth > b.clientWidth + 1, short: getComputedStyle(sh).display !== "none" && sh.getBoundingClientRect().width > 0, text: (getComputedStyle(sh).display !== "none" ? sh : lg).textContent, label: b.closest(".advise, .trail").querySelector(".advise-go")?.getAttribute("aria-label") || "" }; }));
   check(adv.length > 0, w + "x" + h + ": Utah's trails give advice (" + adv.length + ")");
-  if (w > h) check(adv.every((a) => a.short && !a.cut && a.h <= a.lh * 1.5 && /^Best: \S+ · \d actions?: .+ · \d+ left to run$/.test(a.text) && /: .+(shift|air|lock|mode|sway)/.test(a.label)), w + "x" + h + ": each trail's advice is one uncut line, the full steps in the key's label (" + JSON.stringify(adv.map((a) => a.text + " / " + a.h)) + ")");
-  else check(adv.every((a) => !a.short && /^Best this turn: /.test(a.text)), w + "x" + h + ": portrait keeps the full advice (" + adv[0].text + ")");
+  if (w > h) check(adv.every((a) => a.short && !a.cut && a.h <= a.lh * 1.5 && (/^Best: \S+ · \d actions?: .+ · \d+ left to run$/.test(a.text) || /^Best: only \S+ · needs more actions$/.test(a.text)) && /: .+(shift|air|lock|mode|sway)/.test(a.label)), w + "x" + h + ": each trail's advice is one uncut line, the full steps in the key's label (" + JSON.stringify(adv.map((a) => a.text + " / " + a.h)) + ")");
+  else check(adv.every((a) => !a.short && /^Best this turn(:| is only) /.test(a.text)), w + "x" + h + ": portrait keeps the full advice (" + adv[0].text + ")");
   // 134: the fresh-roll odds don't depend on the game's dice
   const steady = await pC.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g), T = window.MSGTray, out = [];
     for (const [rng, tgt] of [[12345, 31], [987654, 32], [5, 33]]) { g.rng = rng; const seeded = Object.create(g); seeded.rng = 0x2f6b9c1d; out.push(T.odds(g, me.id, tgt, "R", 1200) === m.E.odds(seeded, me.id, tgt, "R", 1200)); }
@@ -570,6 +570,50 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   }
   check(eC.length === 0, "batch 29 (" + w + "x" + h + "): no page errors" + (eC.length ? ": " + eC.join(" | ") : ""));
   await cC.close();
+}
+// Batch 30 (chunks 137-139): the turn callout over the map, plain words for near-hopeless trails, tap for the full reroll line
+for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
+  const cD = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cD.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pD = await cD.newPage(); const eD = []; pD.on("pageerror", (e) => eD.push(String(e)));
+  await pD.goto(url);
+  await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.click('[data-st="NH"]', { force: true }); await pD.click("#sheet .key-amber"); }
+  if (await pD.isVisible("#handoff")) await pD.click("#handoff .key-amber");
+  await pD.waitForTimeout(2000);
+  // 137: the callout stays off the side column on landscape phones (and clear of the screen's edges)
+  const co = await pD.evaluate(() => { const m = window.__msg; m.callout(m.E.current(m.g)); const c = document.querySelector(".callout").getBoundingClientRect(), s = document.querySelector("#side, .side").getBoundingClientRect();
+    return { l: Math.round(c.left), r: Math.round(c.right), t: Math.round(c.top), b: Math.round(c.bottom), sideL: Math.round(s.left), sideW: Math.round(s.width), vw: innerWidth, map: document.querySelector(".callout").classList.contains("callout-map") }; });
+  if (w > h) check(co.map && co.r <= co.sideL && co.l >= 0 && co.b <= h, w + "x" + h + ": the turn callout sits over the map, clear of the side column (" + JSON.stringify(co) + ")");
+  else check(!co.map && co.l >= 0 && co.r <= co.vw, w + "x" + h + ": portrait keeps the centred callout (" + JSON.stringify(co) + ")");
+  await pD.waitForTimeout(1900);
+  // 138: in Utah in 2H, a best under 5% says so plainly, never as a recommendation
+  await pD.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
+  if (w < h) { await pD.click('.dock-tab[data-tab="here"]'); }
+  await pD.waitForTimeout(900);
+  const adv = await pD.evaluate(() => [...document.querySelectorAll(".here-card .advise-best")].map((b) => { const sh = b.querySelector(".adv-short"), lg = b.querySelector(".adv-long"), shown = getComputedStyle(sh).display !== "none" ? sh : lg, m = /(\d+)%/.exec(lg.textContent);
+    return { poor: b.classList.contains("advise-poor"), pct: m ? +m[1] : 0, text: shown.textContent, long: lg.textContent, cut: b.scrollWidth > b.clientWidth + 1, label: b.closest(".advise, .trail").querySelector(".advise-go")?.getAttribute("aria-label") || "" }; }));
+  check(adv.some((a) => a.poor), w + "x" + h + ": at least one Utah trail is near hopeless in 2H (" + JSON.stringify(adv.map((a) => a.text)) + ")");
+  check(adv.every((a) => a.poor === (a.pct < 5)) && adv.filter((a) => a.poor).every((a) => /only/.test(a.text) && /needs more actions|more actions than you have/.test(a.text) && /^Best this turn is only/.test(a.long) && /dashboard/.test(a.label) && !a.cut), w + "x" + h + ": a best under 5% reads plainly, the steps kept in the key's label (" + JSON.stringify(adv.filter((a) => a.poor).map((a) => a.text)) + ")");
+  // 139: mid-run in 4L, short: on landscape phones a tap shows the full sentence in place, then it goes back
+  await pD.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.tc = "4L"; me.front = true; me.gear = Object.keys(m.D.gear).slice(0, 2); m.refresh(); const t = m.D.trails.filter((x) => x.state === "UT")[0]; m.act({ type: "attemptTrail", trail: t.id }); });
+  await pD.waitForTimeout(500);
+  await pD.evaluate(() => { const m = window.__msg, a = m.g.attempt; a.dice.forEach((d) => d.value = Math.max(1, Math.round(d.sides * (d.sides === 20 ? 0.8 : 0.35)))); m.refresh(); });
+  await pD.waitForTimeout(200);
+  if (w > h) {
+    const st = () => pD.evaluate(() => { const r = document.querySelector(".tray-reach"), lg = r.querySelector(".tr-long"), lr = lg.getBoundingClientRect();
+      return { full: r.classList.contains("tr-full"), longVis: lr.width > 20 && lr.height > 8, shortVis: getComputedStyle(r.querySelector(".tr-short")).display !== "none", text: lg.textContent, bot: Math.round(r.getBoundingClientRect().bottom), vh: innerHeight }; });
+    const before = await st();
+    await pD.locator(".tray-reach").click(); await pD.waitForTimeout(200);
+    const open = await st();
+    check(!before.longVis && before.shortVis && open.full && open.longVis && !open.shortVis && /with both|with 2/.test(open.text) && open.bot <= open.vh, w + "x" + h + ": a tap on the reroll line shows the full sentence in its place (" + JSON.stringify(open) + ")");
+    await pD.waitForTimeout(6300);
+    const back = await st();
+    check(!back.full && back.shortVis && !back.longVis, w + "x" + h + ": after a few seconds the short form is back");
+    await pD.screenshot({ path: out + "/batch30-tray-" + w + "x" + h + ".png" });
+  }
+  check(eD.length === 0, "batch 30 (" + w + "x" + h + "): no page errors" + (eD.length ? ": " + eD.join(" | ") : ""));
+  await cD.close();
 }
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

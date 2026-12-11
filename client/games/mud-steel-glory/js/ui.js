@@ -503,6 +503,10 @@
       el("b", { text: p.name }),
       el("span", { class: "callout-s", text: p.score + " / " + g.targetScore + " · " + D.states[p.at].name })
     ]);
+    // landscape phones: the side column's first trail and Run it sit in the screen's middle, so the
+    // callout centres over the map instead (chunk 137)
+    var mw = isShortLand() && $(".map-wrap"), mr = mw && mw.getBoundingClientRect();
+    if (mr && mr.width > 200) { c.classList.add("callout-map"); c.style.left = Math.round(mr.left + mr.width / 2) + "px"; c.style.top = Math.round(Math.max(mr.top, 0) + 12) + "px"; c.style.maxWidth = Math.round(mr.width - 16) + "px"; }
     document.body.append(c);
     setTimeout(function () { c.remove(); }, reduced ? 900 : 1700);
     var live = $("#map-hint"); if (live) live.textContent = p.name + "'s turn, round " + g.round;
@@ -1792,16 +1796,25 @@
       // Chunk 136: landscape phones get a one-line short form ("Best: 50% · 3 actions: 4H, both
       // lockers · 1 left to run"); the full words stay for screen readers and in the key's label.
       var shortTxt = "Best: " + shortPct(r.best.odds) + " · " + n + " action" + (n > 1 ? "s" : "") + ": " + shortSteps(r.steps) + " · " + (kind === "trail" ? leftAfter + " left to run" : "attempt free");
-      box.append(el("p", { class: "advise-best" }, [
+      // Chunk 138: a best under 5% read like a recommendation ("Best: 3% · 3 actions: 4H, both
+      // lockers"); say plainly that it's near hopeless. The steps stay in the Dashboard key's label.
+      var poor = r.best.odds < 0.05;
+      if (poor) {
+        var why = kind === "trail" ? ": it needs more actions than you have." : ".";
+        box.append(el("p", { class: "advise-best advise-poor" }, [
+          el("span", { class: "adv-long" }, [el("b", { text: "Best this turn is only " + A.pct(r.best.odds) }), el("span", { text: why })]),
+          el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: "Best: only " + shortPct(r.best.odds) }), el("span", { text: kind === "trail" ? " · needs more actions" : "" })])
+        ]));
+      } else box.append(el("p", { class: "advise-best" }, [
         el("span", { class: "adv-long" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), el("span", { text: longTail })]),
         el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: shortTxt.split(" · ")[0] }), el("span", { text: shortTxt.slice(shortTxt.indexOf(" · ")) })])
       ]));
       // Chunk 118: on short phones the lockers reminder moves behind the Dashboard key (the
       // dashboard's advice line says it) so the next trail's name shows above the dock.
-      var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && terse && window.innerHeight < 760;
+      var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && (poor || (terse && window.innerHeight < 760));
       if (lockers && !tuck) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
       // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      box.append(el("button", { class: "key key-small advise-go", text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there): " + r.steps.map(A.stepText).join(", ") + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
+      box.append(el("button", { class: "key key-small advise-go", text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": (poor ? "Best this turn is only " + A.pct(r.best.odds) + ". " : "") + "Open the dashboard to make these changes (they are ringed there): " + r.steps.map(A.stepText).join(", ") + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {
@@ -2510,5 +2523,5 @@
   initHome(); initSetup(); initGame();
   resumeAfterReload();
   // Test hook (?hook=1), like Naval Warfare's harness.
-  if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh, winScreen: winScreen };
+  if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh, winScreen: winScreen, callout: callout };
 })();

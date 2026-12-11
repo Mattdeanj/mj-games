@@ -1539,3 +1539,19 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
   body.deskfill .tray .tg-chip { min-height: 32px; }
   body.deskfill .tray .tg-chip img { width: 22px; height: 22px; }
 }
+/* chunk 137: on landscape phones the turn callout centres over the map (left/top set in callout()),
+   smaller so it stays clear of the side column */
+.callout.callout-map { padding: 8px 18px; gap: 0; box-sizing: border-box; }
+.callout.callout-map b { font-size: 1.45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.callout.callout-map .callout-s { font-size: .8rem; }
+/* chunk 138: a near-hopeless best (under 5%) isn't shown in the "go" green */
+.advise-best.advise-poor b { color: inherit; }
+/* chunk 139: on landscape phones a tap on the reroll line's short form shows the full sentence there
+   for a few seconds (tr-full, set in js/tray.js) */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill .tray-reach .tr-short { text-decoration: underline dotted rgba(47, 90, 48, .55); text-underline-offset: 3px; cursor: pointer; }
+  body.deskfill .tray-reach.hopeless .tr-short { text-decoration-color: rgba(143, 44, 28, .55); }
+  body.deskfill .tray .tray-reach.tr-full { white-space: normal; overflow: visible; cursor: pointer; }
+  body.deskfill .tray .tray-reach.tr-full .tr-long { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
+  body.deskfill .tray .tray-reach.tr-full .tr-short { display: none; }
+}

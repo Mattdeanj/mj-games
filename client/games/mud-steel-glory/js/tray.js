@@ -270,6 +270,14 @@
     // still get there and which dice give the best chance (gear listed under the keys can't push it off)
     var reach = document.createElement("p"); reach.className = "tray-reach"; reach.setAttribute("aria-live", "polite");
     if (short && rl > 0) box.append(reach);
+    // chunk 139: landscape phones show the short form; a tap shows the full sentence (the dice by
+    // name, the chance with both rerolls) in its place for a few seconds
+    var fullT = null;
+    reach.addEventListener("click", function () {
+      var on = !reach.classList.contains("tr-full");
+      reach.classList.toggle("tr-full", on); clearTimeout(fullT);
+      if (on) fullT = setTimeout(function () { reach.classList.remove("tr-full"); }, 6000);
+    });
     box.append(row);
     function sync() {
       var n = Object.keys(held).filter(function (k) { return held[k]; }).length, where = a.kind === "trail" ? "stage" : "obstacle";
