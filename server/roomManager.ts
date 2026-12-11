@@ -817,6 +817,7 @@ export function getRematchSettings(state: GameState): GameSetupSettings {
     objectiveMode: state.objectiveMode,
     weatherMode: state.weatherMode,
     cpuDifficulty: state.cpuDifficulty,
+    cpuLevels: state.cpuLevels,
     gauntletStyle: state.gauntletStyle,
     gauntletDifficulty: state.gauntletDifficulty,
     localPlayerCount: players.length >= 3 ? (players.length as 3 | 4) : 2,
@@ -944,7 +945,9 @@ function getRoomPlayerNames(players: RoomPlayers, state?: GameState): RoomPlayer
   ([1, 2, 3, 4] as PlayerNumber[]).forEach((playerNumber) => {
     const seatMode = state ? getSeatModeForPlayer(state, playerNumber) : 'online';
     if (seatMode === 'cpu') {
-      names[playerNumber] = 'CPU';
+      // A seat with its own skill level shows it: "CPU Brutal".
+      const levelName = CPU_LEVEL_NAMES[Number(state?.cpuLevels?.[playerNumber])];
+      names[playerNumber] = levelName ? `CPU ${levelName}` : 'CPU';
       return;
     }
 
@@ -1022,6 +1025,20 @@ function createUnitFromRules(
     specialCharges: navalExtras.getSpecialWeaponCharges(type), // cruiser SM-6s, F/A-18 Harpoon, B-2 JASSM, F-35 sensor link
     flareLoaded: Boolean(rule.startsWithFlare), // B-2: comes with one set of flares
   };
+}
+
+/** Names of the computer skill levels (the client's CPU_LEVEL_NAMES). */
+const CPU_LEVEL_NAMES: Record<number, string | undefined> = { 1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Brutal', 5: 'Merciless' };
+
+/** Computer skill per seat: whole numbers 1 to 5, anything else dropped. */
+export function normalizeCpuLevels(levels: unknown): Partial<Record<PlayerNumber, number>> {
+  const normalized: Partial<Record<PlayerNumber, number>> = {};
+  if (!levels || typeof levels !== 'object') return normalized;
+  ([1, 2, 3, 4] as PlayerNumber[]).forEach((playerNumber) => {
+    const level = Number((levels as Record<number, unknown>)[playerNumber]);
+    if (Number.isInteger(level) && level >= 1 && level <= 5) normalized[playerNumber] = level;
+  });
+  return normalized;
 }
 
 export function normalizeGameSetupSettings(
@@ -1107,6 +1124,7 @@ export function normalizeGameSetupSettings(
     islandDensity,
     openOceanStartingResources,
     customIslandCells,
+    cpuLevels: normalizeCpuLevels(settings?.cpuLevels),
     localPlayerCount,
     localTeamMode,
     seatModes,
@@ -1725,6 +1743,7 @@ export function createInitialGameState(settings?: Partial<GameSetupSettings>): G
     weatherMode: normalizedSettings.weatherMode || 'clear',
     objectiveMode: normalizedSettings.objectiveMode,
     cpuDifficulty: normalizedSettings.cpuDifficulty,
+    cpuLevels: normalizedSettings.cpuLevels,
     gauntletRound: isWaveObjective ? (normalizedSettings.objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
     gauntletDifficulty: normalizedSettings.gauntletDifficulty,
     gauntletStyle: normalizedSettings.gauntletStyle,

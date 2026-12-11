@@ -4,6 +4,7 @@
  * with time compressed, and flags stalls (no state change for STALL_MS) and
  * page errors.
  *   ONLY='carrier|gauntlet' CONC=4 RUN_MS=45000 node tests/e2e/soak.mjs
+ *   LEVELS='5,4,5,4' node tests/e2e/soak.mjs   (the look-ahead computers in every mode)
  */
 import { writeFileSync } from 'node:fs';
 import { startTestServer, launchBrowser, timeCompressionScript } from './harness.mjs';
@@ -13,7 +14,11 @@ const RUN_MS = Number(process.env.RUN_MS || 45000);
 const STALL_MS = Number(process.env.STALL_MS || 6000);
 const CONC = Number(process.env.CONC || 4);
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
-const BASE = { cpuDifficulty: 'medium' };
+// LEVELS='5,4,5,4' gives seats 1 to 4 their own computer level (1 to 5) in every scenario.
+const LEVELS = process.env.LEVELS
+  ? Object.fromEntries(process.env.LEVELS.split(',').map((level, index) => [index + 1, Number(level)]))
+  : null;
+const BASE = { cpuDifficulty: 'medium', ...(LEVELS ? { cpuLevels: LEVELS } : {}) };
 const cpuSeats = (n, humans = [1]) => Object.fromEntries([1, 2, 3, 4].slice(0, n).map((p) => [p, humans.includes(p) ? 'host' : 'cpu']));
 const scenarios = [
   ['carrier-2p', { objectiveMode: 'carrier_elimination' }, { allCpu: true }],

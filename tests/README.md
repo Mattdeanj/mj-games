@@ -8,6 +8,7 @@
 | `npm run test:odds` | Attack-card odds vs thousands of simulated attacks through the real rules | Playwright |
 | `npm run soak` | CPU-vs-CPU games across every mode, looking for stalls and page errors | Playwright |
 | `npm run bench:cpu` | Hard CPU with the tactics layer vs without it | Playwright |
+| `npm run bench:levels` | One computer level against another (`LEVELS=5,4 GAMES=50`); prints who came out ahead | Playwright |
 | `npm run balance` | Per-unit stats from CPU-vs-CPU games (see `BALANCE.md`) | Playwright |
 
 ## Browser tests

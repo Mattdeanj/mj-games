@@ -158,6 +158,8 @@ export interface GameState {
   weatherMode?: 'clear' | 'foggy' | 'stormy';
   objectiveMode?: 'carrier_elimination' | 'domination' | 'capture_flag' | 'king_of_hill' | 'smear_engineer' | 'pirate_killer' | 'zombie' | 'gauntlet' | 'harbor_town';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
+  /** Computer skill per seat, 1 (Easy) to 5 (Merciless). A seat without one uses cpuDifficulty. */
+  cpuLevels?: Partial<Record<PlayerNumber, number>>;
   /** 2: the world map plays the chosen mode, and holding every territory also wins. Missing on older games. */
   winRules?: 2;
   /** Who moved first; the turn number goes up each time play comes back round to them. Older games: player 1. */
@@ -294,6 +296,8 @@ export interface GameSetupSettings {
   customIslandCells?: Array<{ row: number; col: number }>;
   opponentType?: 'human' | 'cpu';
   cpuDifficulty?: 'easy' | 'medium' | 'hard';
+  /** Computer skill per seat, 1 (Easy) to 5 (Merciless). A seat without one uses cpuDifficulty. */
+  cpuLevels?: Partial<Record<PlayerNumber, number>>;
   localPlayerCount?: 2 | 3 | 4;
   localTeamMode?: string;
   seatModes?: Partial<Record<PlayerNumber, SeatMode>>;

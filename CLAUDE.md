@@ -13,6 +13,11 @@ live site, so `main` must always work.
   the client, `navalExtras` on the server; its types are declared in `server/gameEngine.ts`).
 - `server/gameEngine.ts` mirrors the client engine (`client/src/app/14-local-engine.js`):
   a rule change must land in both.
+- The computer opponents: `client/src/app/15*.js`. Each computer fleet has its own level, 1 to 5
+  (`settings.cpuLevels` / `state.cpuLevels` by seat; a seat without one uses the game-wide
+  `cpuDifficulty`). 1 to 3 are Easy, Medium and Hard; 4 and 5 add the look-ahead in
+  `15e-cpu-elite.js`. Measure a change with `node tests/e2e/level-bench.mjs` (`LEVELS=5,3 GAMES=50`):
+  results swing about 6 games per 100, so don't judge on fewer.
 - `rules/units.json`: unit stats. `client/src/styles/11-mechanical.css` is the current
   theme (dark "hardware key" look); `12-mj-games.css` (the MJ Games game switcher) loads after it.
 - The site is **MJ Games** and hosts a second game, Mud, Steel, and Glory, at

@@ -149,14 +149,26 @@ function getChosenLabel(name) {
   return input?.closest('.layout-option')?.querySelector('.layout-option-copy strong')?.textContent.trim() || '';
 }
 
+/** "level 3", or "levels 2 · 5 · 5" when the computer fleets differ. */
+function getCpuLevelSummary() {
+  const seatModes = getEffectiveLocalSeatModes(gameSetupSettings);
+  const levels = getLocalPlayerNumbers(gameSetupSettings)
+    .filter((seat) => seatModes[seat] === 'cpu')
+    .map((seat) => getCpuLevelForSeat(gameSetupSettings, seat));
+  if (!levels.length) return 'level 2';
+  return levels.every((level) => level === levels[0]) ? `level ${levels[0]}` : `levels ${levels.join(' · ')}`;
+}
+
 function syncStartBar() {
   const mode = getChosenLabel('objective-mode');
   const map = gameSetupSettings.objectiveMode === 'harbor_town' ? 'Harbor Town map' : getChosenLabel('board-layout-mode');
   const fleets = getNormalizedLocalPlayerCount(gameSetupSettings);
   const opponents = getOpponentChoice();
+  const seatModes = getEffectiveLocalSeatModes(gameSetupSettings);
+  const hasCpuSeat = getLocalPlayerNumbers(gameSetupSettings).some((seat) => seatModes[seat] === 'cpu');
   const who = opponents === 'cpu'
-    ? `vs Computer (${getChosenLabel('cpu-difficulty') || 'Medium'})`
-    : opponents === 'host' ? 'Pass & play' : opponents === 'online' ? 'Online' : 'Mixed seats';
+    ? `vs Computer (${getCpuLevelSummary()})`
+    : opponents === 'host' ? 'Pass & play' : opponents === 'online' ? 'Online' : `Mixed seats${hasCpuSeat ? ` (CPU ${getCpuLevelSummary()})` : ''}`;
   const weather = getChosenLabel('weather-mode');
   startBar.querySelector('strong').textContent = mode;
   startBar.querySelector('span').textContent = `${map} · ${fleets} fleets · ${who}${weather && weather !== 'Clear' ? ` · ${weather}` : ''}`;
@@ -189,7 +201,9 @@ function arrangeLobby() {
   if (weather.divider) conditions.append(weather.divider, weather.list);
   lobbyChoiceBlock.append(players, conditions);
 
-  [fleets.list, weather.list, skill.list, teams.list, randomDensityControls, arcticDensityControls].forEach(makeSegmented);
+  [fleets.list, weather.list, teams.list, randomDensityControls, arcticDensityControls].forEach(makeSegmented);
+  // Computer skill: one row of five keys per computer fleet.
+  skill.list?.querySelectorAll('.cpu-level-row > .layout-option-list').forEach(makeSegmented);
   teams.divider?.classList.add('pm-teams-divider');
   skill.divider?.classList.add('pm-skill-divider');
 
@@ -253,7 +267,6 @@ function syncLobbyExtras() {
   skillDivider?.classList.toggle('hidden', !hasCpu);
   const skillList = skillDivider?.nextElementSibling;
   skillList?.classList.toggle('hidden', !hasCpu);
-  skillList?.nextElementSibling?.classList.toggle('hidden', !hasCpu);
   [randomDensityControls, arcticDensityControls].forEach((list) => {
     const hint = list?.nextElementSibling;
     if (hint?.classList.contains('pm-seg-hint')) hint.style.display = list.style.display === 'none' ? 'none' : '';

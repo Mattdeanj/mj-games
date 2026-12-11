@@ -590,37 +590,16 @@ localTeamModeRadios.forEach((radio) => {
   });
 });
 
-cpuDifficultyEasyRadio.addEventListener('change', () => {
-  if (cpuDifficultyEasyRadio.checked) {
-    gameSetupSettings = normalizeGameSetupSettings({
-      ...gameSetupSettings,
-      cpuDifficulty: 'easy',
-    });
-    persistLobbySettings();
-    syncLobbySettingsForm();
-  }
-});
-
-cpuDifficultyMediumRadio.addEventListener('change', () => {
-  if (cpuDifficultyMediumRadio.checked) {
-    gameSetupSettings = normalizeGameSetupSettings({
-      ...gameSetupSettings,
-      cpuDifficulty: 'medium',
-    });
-    persistLobbySettings();
-    syncLobbySettingsForm();
-  }
-});
-
-cpuDifficultyHardRadio.addEventListener('change', () => {
-  if (cpuDifficultyHardRadio.checked) {
-    gameSetupSettings = normalizeGameSetupSettings({
-      ...gameSetupSettings,
-      cpuDifficulty: 'hard',
-    });
-    persistLobbySettings();
-    syncLobbySettingsForm();
-  }
+cpuLevelControls?.addEventListener('change', (event) => {
+  const input = event.target;
+  const seat = Number(input?.dataset?.cpuLevelSeat);
+  if (!seat || !input.checked) return;
+  gameSetupSettings = normalizeGameSetupSettings({
+    ...gameSetupSettings,
+    cpuLevels: { ...(gameSetupSettings.cpuLevels || {}), [seat]: Number(input.value) },
+  });
+  persistLobbySettings();
+  syncLobbySettingsForm();
 });
 
 editCustomBoardButton.addEventListener('click', () => {

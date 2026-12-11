@@ -96,11 +96,11 @@ await step('login screen offers Play Locally (no second welcome in the lobby)', 
   assert(!(await page.locator('.pm-welcome.visible').count()), 'welcome card showed again in the lobby');
 });
 
-await step('lobby: pick Open Ocean and an easy computer, then Start', async () => {
+await step('lobby: pick Open Ocean and a level 1 computer, then Start', async () => {
   await page.locator('label[for=board-layout-open-ocean]').tap();
-  await page.locator('label[for=cpu-difficulty-easy]').tap();
+  await page.locator('label[for=cpu-level-2-1]').tap();
   const summary = await page.locator('.pm-start-summary').innerText();
-  assert(/Open Ocean/.test(summary) && /Computer \(Easy\)/.test(summary), `start bar reads "${summary.replace(/\s+/g, ' ')}"`);
+  assert(/Open Ocean/.test(summary) && /Computer \(level 1\)/.test(summary), `start bar reads "${summary.replace(/\s+/g, ' ')}"`);
   assert(await inView('#start-game-button'), 'Start key is off screen');
   await page.locator('#start-game-button').tap();
   await page.waitForFunction(() => document.body.dataset.screen === 'game' && window.__nw.state);

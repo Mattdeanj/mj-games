@@ -74,6 +74,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
   board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
 
+- [2] Computer levels 4 and 5, follow-ups (shipped 2026-12-10, `15e-cpu-elite.js`): (1) on the
+  world map and as the zombie fleet they play as Hard: the look-ahead doesn't model Risk battles
+  or infection; (2) thinking time is only measured on a desktop (10 to 20 ms a choice, 250 ms at worst):
+  check a long level 5 turn on a real iPhone; (3) open-ocean games between the top levels often
+  run out the 40 turns with both fleets holding back: a way to break a stand-off that doesn't lose
+  games is still to be found (pressing when ahead lost them); (4) the next step up would be
+  planning a massed strike over two turns, which Hard's one-action scoring can't see.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
@@ -122,6 +130,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2) The open guide's sticky "Unit guide" bar was see-through, so scrolled cards showed through its
   text: it is opaque now. (3) Folding hid the cards at once and slid an empty panel down; they now
   stay until the 260 ms slide ends (none with reduced motion).
+- 2026-12-10: Computer skill levels 1 to 5, set for each computer fleet (the owner's request). Easy,
+  Medium and Hard are levels 1 to 3, unchanged; levels 4 (Brutal) and 5 (Merciless) play each
+  candidate out and weigh the enemy's best reply. Over 100 to 200 games each: 5 beat 4 by 75 to 51,
+  4 beat 3 by 35 to 25, 5 beat 3 by 35 to 23. Lobby: a row of five keys per computer fleet. Works
+  in local and online games; older saved games and rooms keep their difficulty.
 - 2026-12-07: Keys, toasts and sheets feel right on a phone. (1) On an iPhone keys rarely looked
   pressed: Safari only applies :active while a touch listener exists, and a quick tap lifts before
   the next frame. Touching any key now marks it pressed (styled like :active) for at least 110 ms,

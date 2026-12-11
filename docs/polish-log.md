@@ -89,6 +89,41 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   Screenshots at 393x852 (shipyard ships), 393x660 (guide open, scrolled, mid-fold, folded) and
   852x393 landscape (guide scrolled under its header).
 
+## 2026-12-10 19:50 UTC: computer skill levels 1 to 5, one per computer fleet (owner's request, not an hourly run)
+- Asked for by Matt in a live session: levels 1 to 5 chosen for each computer fleet, the old Easy,
+  Medium and Hard becoming 1, 2 and 3 unchanged, and two new levels above them, 5 stronger than 4.
+  CPU strategy is normally the owner's call; this change is that call.
+- Changes: `settings.cpuLevels` / `state.cpuLevels` by seat (client `02-game-settings.js`,
+  `03-maps.js`, `06-game-state.js`; server `roomManager.ts`, `shared/types.ts`); a seat without a
+  level uses the game-wide `cpuDifficulty`, so saved games, missions and rooms from before load as
+  they were. The lobby's three "Computer skill" pills became a row of five keys for each computer
+  fleet (`04-modes-and-storage.js`, `22f-lobby.js`, `10-lobby.css`); the start bar reads "vs Computer
+  (levels 1 · 4 · 5)"; names read "Gray (CPU Brutal)" / "(CPU Merciless)", online seats "CPU Brutal".
+  The Tactician medal needs every computer fleet at level 3 or above.
+- Levels 4 and 5 (`15e-cpu-elite.js`): start from the Hard CPU's score, play the best candidates
+  out on a copy of the board, and judge what is left afloat and the best volley the enemy could
+  fire back next turn (each enemy unit taking the target that hurts most, escorts respected). Level
+  5 plays out many more candidates, its own Tomahawks, torpedoes and Harpoons, and counts the
+  enemy's loaded missiles; level 4 uses a lighter version with a little randomness. Same fleets as
+  Hard, no extra resources, and nothing a player couldn't see. World map and zombie fleets: Hard's play.
+- Measured with the new `tests/e2e/level-bench.mjs` (Carrier Hunt, Island Chain and Open Ocean,
+  seats alternating, 40-turn cap; a game with no winner counts for whoever holds more). Final
+  settings: level 5 v 4, 200 games: 75 wins, 51 losses, ahead in 124. Level 4 v 3, 100 games: 35
+  wins, 25 losses. Level 5 v 3, 100 games: 35 wins, 23 losses (earlier runs of near-identical
+  settings: 43-21, 46-21, 44-23). Results swing about 6 games per 100; the first 16-game runs
+  were misleading (10-1, then 2-5 for the same code).
+- Tried and dropped, each over 100 games: assuming the enemy focuses all fire on one ship (56
+  ahead v 65 without); valuing this turn's remaining shots (50 v 64); pressing when ahead (37-22
+  and 30-26 v 43-21); holding fire on losing trades (25-37 against level 4); closing the range
+  before firing (28-27 against level 4); buying more planes, submarines, helicopters or torpedoes
+  than Hard does (all level or worse). Hard's fleet mix is already well tuned.
+- Thinking time on a desktop: 10 to 20 ms a choice on average for level 5, 250 ms at worst.
+- Verified: build, client syntax check, typecheck, server tests (221 pass; new
+  `cpu-levels.test.ts`), UI smoke ("All UI checks passed."; new check at 393x852: a row of five
+  keys only for computer fleets, taps set each level, the game plays each seat at its level, old
+  games map to 1, 2, 3), full-game test (now taps the level 1 key), board-patch check, and the soak
+  with `LEVELS=5,4,5,4` across all 48 scenarios ("No stalls or errors.").
+
 ## 2026-12-07 18:40 UTC: pressed keys on iPhone, two-line toasts, a unit guide that follows the finger, launch screens
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes without the
   `Hourly-Plan: run` trailer. Took the micro-interactions item whole (pressed states, sheet

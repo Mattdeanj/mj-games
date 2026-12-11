@@ -324,9 +324,7 @@ const onlineSeatModeSelects = Array.from(document.querySelectorAll('[data-seat-m
 const playerStartingResourceInputs = Array.from(document.querySelectorAll('[data-player-starting-resources]'));
 const localTeamModeControls = document.getElementById('local-team-mode-controls');
 const localTeamModeRadios = Array.from(document.querySelectorAll('input[name="local-team-mode"]'));
-const cpuDifficultyEasyRadio = document.getElementById('cpu-difficulty-easy');
-const cpuDifficultyMediumRadio = document.getElementById('cpu-difficulty-medium');
-const cpuDifficultyHardRadio = document.getElementById('cpu-difficulty-hard');
+const cpuLevelControls = document.getElementById('cpu-level-controls');
 const customLayoutControls = document.getElementById('custom-layout-controls');
 const customLayoutStatus = document.getElementById('custom-layout-status');
 const editCustomBoardButton = document.getElementById('edit-custom-board-button');
@@ -509,11 +507,6 @@ const LOCAL_PLAYER_NAMES = {
   3: 'Green',
   4: 'Red',
 };
-const LOCAL_CPU_PLAYER_NAMES = {
-  easy: { 1: 'Black', 2: 'Gray (CPU Easy)', 3: 'Green', 4: 'Red' },
-  medium: { 1: 'Black', 2: 'Gray (CPU Medium)', 3: 'Green', 4: 'Red' },
-  hard: { 1: 'Black', 2: 'Gray (CPU Hard)', 3: 'Green', 4: 'Red' },
-};
 const LOCAL_TEAM_MODES_BY_PLAYER_COUNT = {
   2: ['ffa'],
   3: ['ffa', 'p12_vs_p3', 'p13_vs_p2', 'p23_vs_p1'],
@@ -546,6 +539,7 @@ const DEFAULT_GAME_SETUP_SETTINGS = Object.freeze({
   customIslandCells: [],
   opponentType: 'human',
   cpuDifficulty: 'medium',
+  cpuLevels: {},
   localPlayerCount: 2,
   localTeamMode: 'ffa',
   seatModes: { 1: 'host', 2: 'online' },

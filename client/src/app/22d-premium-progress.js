@@ -169,7 +169,7 @@ function startGameTrack(state) {
     biggest: null,
     newMedals: [],
     finished: false,
-    cpuHard: localCpuDifficulty === 'hard' && isLocalMode() && localCpuPlayerNumbers.length > 0,
+    cpuHard: isLocalMode() && localCpuPlayerNumbers.length > 0 && localCpuPlayerNumbers.every((seat) => getCpuLevelForPlayer(seat, state) >= 3),
   };
   recordStrength(state);
 }

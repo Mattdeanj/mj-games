@@ -68,6 +68,7 @@ function normalizeGameSetupSettings(settings) {
     customIslandCells,
     opponentType: localPlayerCount > 2 ? 'human' : opponentType,
     cpuDifficulty,
+    cpuLevels: getNormalizedCpuLevels(settings),
     localPlayerCount,
     localTeamMode,
     seatModes,

@@ -57,7 +57,7 @@ export function startTestServer(port = Number(process.env.PORT || 3200)) {
     const url = new URL(req.url, 'http://local');
     const pathname = decodeURIComponent(url.pathname);
     if (pathname === '/' || pathname === '/index.html') {
-      let html = readFileSync(path.join(ROOT, 'client/index.html'), 'utf8').replaceAll('__APP_BASE_PATH__', '');
+      let html = readFileSync(process.env.CLIENT_HTML || path.join(ROOT, 'client/index.html'), 'utf8').replaceAll('__APP_BASE_PATH__', '');
       if (url.searchParams.has('hook')) {
         const anchor = '      hydrateLobbySettings();\n      hydratePersistedAuth();';
         const index = html.lastIndexOf(anchor);

@@ -433,6 +433,46 @@ function createPlayerScoreRecord(playerNumbers, source = {}) {
   return record;
 }
 
+/* ---------- Computer skill levels ----------
+ * Levels 1 to 5, set per computer fleet (settings.cpuLevels / state.cpuLevels,
+ * keyed by seat). 1 to 3 are the Easy, Medium and Hard CPUs; 4 and 5 are the
+ * look-ahead CPUs (15e-cpu-elite.js). A seat without its own level uses the
+ * game-wide cpuDifficulty, which is how games saved before levels existed load. */
+const CPU_LEVEL_NAMES = { 1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Brutal', 5: 'Merciless' };
+
+function getCpuLevelFromDifficulty(difficulty) {
+  return difficulty === 'easy' ? 1 : difficulty === 'hard' ? 3 : 2;
+}
+
+function getCpuDifficultyForLevel(level) {
+  return level <= 1 ? 'easy' : level === 2 ? 'medium' : 'hard';
+}
+
+function isValidCpuLevel(level) {
+  return Number.isInteger(level) && level >= 1 && level <= 5;
+}
+
+/** Only the seats that were given a level of their own. */
+function getNormalizedCpuLevels(settings) {
+  const levels = {};
+  [1, 2, 3, 4].forEach((playerNumber) => {
+    const level = Number(settings?.cpuLevels?.[playerNumber]);
+    if (isValidCpuLevel(level)) levels[playerNumber] = level;
+  });
+  return levels;
+}
+
+function getCpuLevelForSeat(settings, playerNumber) {
+  const level = Number(settings?.cpuLevels?.[playerNumber]);
+  return isValidCpuLevel(level) ? level : getCpuLevelFromDifficulty(settings?.cpuDifficulty);
+}
+
+function getCpuLevelForPlayer(playerNumber, state = currentGameState) {
+  const level = Number(state?.cpuLevels?.[playerNumber]);
+  if (isValidCpuLevel(level)) return level;
+  return getCpuLevelFromDifficulty(state?.cpuDifficulty || localCpuDifficulty);
+}
+
 function getLocalPlayerNamesForSettings(
   opponentType = localOpponentType,
   difficulty = localCpuDifficulty,
@@ -441,13 +481,13 @@ function getLocalPlayerNamesForSettings(
   const seatModes = getEffectiveLocalSeatModes(settings);
   const playerCount = getNormalizedLocalPlayerCount(settings);
   if (opponentType === 'cpu' && playerCount === 2 && seatModes[2] !== 'cpu') {
-    return { ...(LOCAL_CPU_PLAYER_NAMES[difficulty] || LOCAL_CPU_PLAYER_NAMES.medium) };
+    return { ...LOCAL_PLAYER_NAMES, 2: `${getTeamName(2)} (CPU ${CPU_LEVEL_NAMES[getCpuLevelForSeat({ ...settings, cpuDifficulty: difficulty }, 2)]})` };
   }
 
   const playerNames = {};
   getLocalPlayerNumbers(settings).forEach((playerNumber) => {
     if (seatModes[playerNumber] === 'cpu') {
-      const level = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }[difficulty] || 'Medium';
+      const level = CPU_LEVEL_NAMES[getCpuLevelForSeat({ ...settings, cpuDifficulty: difficulty }, playerNumber)];
       playerNames[playerNumber] = `${getTeamName(playerNumber)} (CPU ${level})`;
     } else {
       playerNames[playerNumber] = LOCAL_PLAYER_NAMES[playerNumber];

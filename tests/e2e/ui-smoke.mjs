@@ -1032,6 +1032,58 @@ await check('phone: keys press under a finger, two quick toasts both show, the u
   assert(await page.evaluate(() => !document.getElementById('unit-sheet').classList.contains('sheet-expanded')), 'a flick down should fold the guide');
 }));
 
+await check('computer skill: each computer fleet has its own level, 1 to 5, and plays at it', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.run(`gameSetupSettings = normalizeGameSetupSettings({ ...gameSetupSettings, cpuDifficulty: 'hard', cpuLevels: {},
+    localPlayerCount: 4, seatModes: { 1: 'host', 2: 'cpu', 3: 'host', 4: 'cpu' } }); showScreen('lobby'); syncLobbySettingsForm(); 1`));
+  await page.waitForTimeout(300);
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('[data-cpu-level-row]')].map((row) => ({
+    seat: Number(row.dataset.cpuLevelRow), shown: !row.hidden && row.getBoundingClientRect().height > 0,
+    level: Number(row.querySelector('input:checked')?.value || 0), keys: row.querySelectorAll('input[type="radio"]').length,
+    hint: row.querySelector('.pm-seg-hint')?.textContent || '',
+  })));
+  let state = await rows();
+  assert(state.length === 3 && state.every((row) => row.keys === 5), `expected three rows of five keys: ${JSON.stringify(state)}`);
+  assert(state.find((row) => row.seat === 2).shown && !state.find((row) => row.seat === 3).shown && state.find((row) => row.seat === 4).shown,
+    `only computer fleets get a row: ${JSON.stringify(state)}`);
+  // A seat without its own level starts from the old game-wide setting (Hard is level 3).
+  assert(state.find((row) => row.seat === 2).level === 3 && state.find((row) => row.seat === 4).level === 3, `Hard should read as level 3: ${JSON.stringify(state)}`);
+  await page.locator('label[for="cpu-level-2-1"]').tap();
+  await page.locator('label[for="cpu-level-4-5"]').tap();
+  await page.waitForTimeout(200);
+  state = await rows();
+  assert(state.find((row) => row.seat === 2).level === 1 && state.find((row) => row.seat === 4).level === 5, `taps did not set the levels: ${JSON.stringify(state)}`);
+  assert(/^Easy\./.test(state.find((row) => row.seat === 2).hint) && /^Merciless\./.test(state.find((row) => row.seat === 4).hint), `hints: ${JSON.stringify(state)}`);
+  const box = await page.locator('label[for="cpu-level-4-5"]').boundingBox();
+  assert(box.height >= 40 && box.width >= 40, `level key too small to tap: ${JSON.stringify(box)}`);
+  const summary = await page.locator('.pm-start-summary').innerText();
+  assert(/levels 1 · 5/.test(summary), `start bar reads "${summary.replace(/\s+/g, ' ')}"`);
+  if (SHOTS) {
+    await page.locator('.pm-skill-divider').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/cpu-levels-393.png` });
+  }
+  await page.locator('#start-game-button').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'game' && window.__nw.state);
+  const game = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    const turnOf = (seat) => ({ ...cloneGameState(s), activePlayer: seat, phase: 'action' });
+    const before = localCpuDifficulty;
+    const pick = (seat) => { const action = chooseCpuAction(turnOf(seat)); return Boolean(action && action.type); };
+    return {
+      levels: s.cpuLevels, names: currentPlayerNames,
+      seat2: getCpuLevelForPlayer(2), seat4: getCpuLevelForPlayer(4),
+      elite2: usesCpuElite(s, 2), elite4: usesCpuElite(s, 4),
+      picks: pick(2) && pick(4), kept: localCpuDifficulty === before,
+    };
+  })()`));
+  assert(game.seat2 === 1 && game.seat4 === 5, `game levels: ${JSON.stringify(game)}`);
+  assert(!game.elite2 && game.elite4, `only level 4 and 5 look ahead: ${JSON.stringify(game)}`);
+  assert(/CPU Easy/.test(game.names[2]) && /CPU Merciless/.test(game.names[4]), `names: ${JSON.stringify(game.names)}`);
+  assert(game.picks && game.kept, `each level should choose an action: ${JSON.stringify(game)}`);
+  // Games saved before levels existed: the game-wide difficulty still decides.
+  const old = await page.evaluate(() => window.__nw.run(`[getCpuLevelForPlayer(2, { cpuDifficulty: 'easy' }), getCpuLevelForPlayer(2, { cpuDifficulty: 'medium' }), getCpuLevelForPlayer(2, { cpuDifficulty: 'hard' })]`));
+  assert(old.join() === '1,2,3', `old games map to levels 1, 2, 3: ${old}`);
+}));
+
 await check('lobby: a Sound effects switch in step with Settings; the MJ Games tab no longer says Soon', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   await page.getByText('Play locally').first().click();
   const row = page.locator('#lobby-screen .pm-lobby-sound');

@@ -157,6 +157,7 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
     objectiveMode: normalizeGameSetupSettings(settings).objectiveMode,
     winRules: 2,
     cpuDifficulty: normalizeGameSetupSettings(settings).cpuDifficulty,
+    cpuLevels: normalizeGameSetupSettings(settings).cpuLevels,
     gauntletRound: isWaveObjective ? (normalizeGameSetupSettings(settings).objectiveMode === 'harbor_town' ? 4 : 1) : undefined,
     gauntletDifficulty: normalizeGameSetupSettings(settings).gauntletDifficulty,
     gauntletStyle: normalizeGameSetupSettings(settings).gauntletStyle,

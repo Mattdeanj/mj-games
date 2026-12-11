@@ -61,6 +61,47 @@ function persistLobbySettings() {
   );
 }
 
+/* ---------- Computer skill: one row of five keys per computer fleet ---------- */
+const CPU_LEVEL_BLURBS = {
+  1: 'Easy. Learning the ropes: makes plenty of mistakes.',
+  2: 'Medium. A fair fight: plays sensibly, sometimes slips.',
+  3: 'Hard. A real admiral: focuses fire, protects its carriers, masses its armies.',
+  4: 'Brutal. Looks a move ahead and keeps its ships out of your best reply.',
+  5: 'Merciless. Plays out every shot and missile against your best reply before it commits.',
+};
+
+function buildCpuLevelControls() {
+  if (!cpuLevelControls || cpuLevelControls.childElementCount) return;
+  cpuLevelControls.innerHTML = [2, 3, 4].map((seat) => `
+    <div class="cpu-level-row" data-cpu-level-row="${seat}">
+      <span class="cpu-level-seat">${getTeamName(seat)}</span>
+      <div class="layout-option-list" role="radiogroup" aria-label="${getTeamName(seat)} computer level">
+        ${[1, 2, 3, 4, 5].map((level) => `
+          <label class="layout-option" for="cpu-level-${seat}-${level}">
+            <input id="cpu-level-${seat}-${level}" type="radio" name="cpu-level-${seat}" value="${level}" data-cpu-level-seat="${seat}" aria-label="Level ${level}, ${CPU_LEVEL_NAMES[level]}" />
+            <span class="layout-option-copy"><strong>${level}</strong><small>${CPU_LEVEL_BLURBS[level]}</small></span>
+          </label>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function syncCpuLevelControls() {
+  if (!cpuLevelControls) return;
+  buildCpuLevelControls();
+  const seatModes = getEffectiveLocalSeatModes(gameSetupSettings);
+  const seats = getLocalPlayerNumbers(gameSetupSettings);
+  cpuLevelControls.querySelectorAll('[data-cpu-level-row]').forEach((row) => {
+    const seat = Number(row.dataset.cpuLevelRow);
+    const shown = seats.includes(seat) && seatModes[seat] === 'cpu';
+    row.hidden = !shown;
+    const level = getCpuLevelForSeat(gameSetupSettings, seat);
+    row.querySelectorAll('input[type="radio"]').forEach((input) => {
+      input.checked = Number(input.value) === level;
+      input.disabled = !shown;
+    });
+  });
+}
+
 function syncLobbySettingsForm() {
   if (boardLayoutDefaultRadio) {
     boardLayoutDefaultRadio.checked = gameSetupSettings.boardLayoutMode === 'default';
@@ -217,20 +258,7 @@ function syncLobbySettingsForm() {
       option.style.display = validTeamModes.has(radio.value) && showTeamModeControls ? '' : 'none';
     }
   });
-  cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
-  cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
-  cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
-  const seatModesForDifficulty = getEffectiveLocalSeatModes(gameSetupSettings);
-  const hasConfiguredCpuSeat = getLocalPlayerNumbers(gameSetupSettings).some(
-    (playerNumber) => seatModesForDifficulty[playerNumber] === 'cpu',
-  );
-  const cpuDifficultyEnabled = hasConfiguredCpuSeat;
-  cpuDifficultyEasyRadio.disabled = !cpuDifficultyEnabled;
-  cpuDifficultyMediumRadio.disabled = !cpuDifficultyEnabled;
-  cpuDifficultyHardRadio.disabled = !cpuDifficultyEnabled;
-  cpuDifficultyEasyRadio.checked = gameSetupSettings.cpuDifficulty === 'easy';
-  cpuDifficultyMediumRadio.checked = gameSetupSettings.cpuDifficulty === 'medium';
-  cpuDifficultyHardRadio.checked = gameSetupSettings.cpuDifficulty === 'hard';
+  syncCpuLevelControls();
 
   const requiredIslands = currentMapData?.islands?.length ?? 0;
   const selectedCount = gameSetupSettings.customIslandCells?.length ?? 0;
