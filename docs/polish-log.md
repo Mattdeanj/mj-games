@@ -26,6 +26,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
   the goal line at 393 and 320 px (2 and 4 fleets), finished boards and the Victory report.
 - Left for later (in the backlog): Arctic's ICE tag on every ice square; the 393x660 board's spare room.
+- Offline copy republished (version 1797006595-32fb, with Mud, Steel, and Glory chunks 128-133).
 
 ## 2026-12-11 14:04 UTC: small sideways phones fit the attack card, the ship's status and toasts
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the priority-3
