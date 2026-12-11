@@ -132,7 +132,9 @@ function showToast(message) {
   syncLiveStatusStack();
   if (!repeat) replayToastEntrance();
 
-  const duration = toastDuration(message, repeat);
+  // A turn callout standing over the panel (phones, a new turn) hides it for a moment:
+  // the toast's reading time starts once the callout has gone (22j-turn-callout.js).
+  const duration = toastDuration(message, repeat) + getTurnCalloutCoverMs();
   toastHideAt = Date.now() + duration;
   toastTimer = window.setTimeout(hideToast, duration);
 }

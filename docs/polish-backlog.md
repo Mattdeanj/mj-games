@@ -80,10 +80,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
   board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
 
-- [3] Sideways phone follow-ups (rail dock shipped 2026-12-11 12:04): on the smallest phones
-  (667x375) the rail stays 250 px, so the zoom keys still sit on the board's top-right corner, the
-  unit card shortens the ship's name ("USS HIGG...", the radar scope takes ~90 px) and the attack card's
-  weapon keys are tight. Hiding the scope on a narrow card would give the name its room.
+- [3] Sideways phone follow-ups (rail dock shipped 2026-12-11 12:04; attack card fit and the
+  unit card's name room 2026-12-11 14:04): on the smallest phones (667x375) the rail stays 250 px,
+  so the zoom keys still sit on the board's top-right corner. An attack card with several notes or
+  a return-fire line still scrolls a little there (Cancel / Fire stay pinned at its foot).
 
 - [2] Computer levels 4 and 5, follow-ups (shipped 2026-12-10, `15e-cpu-elite.js`): (1) on the
   world map and as the zombie fleet they play as Hard: the look-ahead doesn't model Risk battles
@@ -99,6 +99,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Small sideways phones and status messages. (1) At 667x375 the docked attack card
+  fits without scrolling: its weapon keys no longer slide under Cancel / Fire and the "No return
+  fire" note shows (odds two to a row, tighter weapon keys; the track number and "or tap the target
+  again" hint step aside). (2) A narrow unit card (250 px rail) drops the radar scope picture so the
+  status reads "Ready · radar on", not "Ready · ra…". (3) Toast lines no longer run past their panel
+  in the rail. (4) A toast that the "Now acting" card covers (the new battle's name, ~1.5 s of its
+  3 s) gets its reading time after the card leaves.
 - 2026-12-11: Phone held sideways with a ship selected. (1) The control rail takes the width the
   board leaves (250-400 px, was 250-280 with ~200 px empty beside the board), and the zoom keys stand
   in the margin beside the board instead of on its top-right squares. (2) While a unit or target is

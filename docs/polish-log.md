@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 14:04 UTC: small sideways phones fit the attack card, the ship's status and toasts
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the priority-3
+  sideways follow-up plus what a screenshot audit at 667x375, 852x393, 393x852, 393x660 and 320x568
+  turned up on the same screens.
+- Found and fixed (no rule changes): (1) at 667x375 the docked attack card needed ~70 px more than
+  it had, so it scrolled with its weapon keys sliding under the sticky Cancel / Fire row (the
+  Tomahawk key's caption hidden, "No return fire" out of view). Short landscape now lays the odds two
+  to a row with label and value side by side, tightens the weapon keys and hides the track number
+  and the "or tap the target again" hint (`08-landscape.css`). (2) The 250 px rail's unit card read
+  "Ready · ra…" next to the ~90 px radar scope; a card row under 260 px drops the scope (container
+  query, `08-landscape.css`). (3) The status panel's dimmer earlier line ("Tip: pinch the board…")
+  ran past the 250 px panel's edge: its grid column grew to fit the unbroken line
+  (`06c-connection-status.css`, `minmax(0, 1fr)`). (4) On phones the "Now acting" card sits exactly
+  over the status panel, so the new battle's name toast spent ~1.5 s of its 3 s hidden under it
+  (upright the card is opaque); a toast now waits out the card (`getTurnCalloutCoverMs` /
+  `deferToastBy`, `22j-turn-callout.js`, `06b-connection-status.js`, `showToast`).
+- New UI smoke checks: the landscape rail check also asserts the attack card doesn't scroll and the
+  ship's status line isn't cut; "phone: a new battle's toast waits out the Now acting card and stays
+  inside its panel" (393x852, 667x375). Both fail on the previous build.
+- Verified (packages installed with `npm ci`, full list): build, client syntax check, typecheck,
+  server tests (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check.
+  Screenshots before/after at 667x375 (selected ship, attack card, start-of-game toast), 393x852,
+  393x660 and 320x568 (portrait unchanged).
+
 ## 2026-12-11 12:04 UTC: sideways phone keeps a selected ship's card on screen, wider rail, whole stat values
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   real-iPhone checks plus small nits, so this run audited phones in play: 393x852, 393x660 (2 and 4

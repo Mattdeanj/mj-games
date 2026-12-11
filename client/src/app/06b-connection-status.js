@@ -261,6 +261,19 @@ function fitEarlierToast() {
   }
 }
 
+/**
+ * The turn callout (22j-turn-callout.js) has just covered the status panel for `ms`: a toast
+ * that is up keeps the reading time it had left, counted from when the callout goes.
+ * ("New battle: Seal Team Six." used to spend half its three seconds under "Now acting".)
+ */
+function deferToastBy(ms) {
+  if (!toastTimer || !toastBanner.classList.contains('visible') || !(ms > 0)) return;
+  const left = Math.max(0, toastHideAt - Date.now());
+  window.clearTimeout(toastTimer);
+  toastHideAt = Date.now() + ms + left;
+  toastTimer = window.setTimeout(hideToast, ms + left);
+}
+
 /** A repeat was already read: keep it up a little longer, not the full reading time again. */
 function toastDuration(message, repeat) {
   const full = toastReadingTime(message);

@@ -21,6 +21,22 @@ const turnCalloutSub = turnCallout.querySelector('.nw-turn-sub');
 const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)');
 let turnCalloutHideTimer = null;
 let turnCalloutCard = null;
+// How long the callout stays up, and its fade out (06-phone.css).
+const TURN_CALLOUT_MS = 1500;
+
+/**
+ * Milliseconds the callout will still cover the status panel (toasts, connection lines):
+ * on phones both sit exactly over the phase banner, the callout on top. 0 otherwise.
+ * Reads the page only (no bindings of this file), so a toast shown while the app is still
+ * starting up can ask before this file has run.
+ */
+function getTurnCalloutCoverMs() {
+  const callout = document.getElementById('nw-turn-callout');
+  if (!callout?.classList.contains('is-showing') || !callout.classList.contains('over-banner')) return 0;
+  if (!document.querySelector('.banner-stack')?.classList.contains('over-phase')) return 0;
+  const fadeMs = 280;
+  return Math.max(0, (Number(callout.dataset.hideAt) || 0) - Date.now()) + fadeMs;
+}
 
 function isTurnCalloutGameVisible() {
   return Boolean(document.getElementById('game-screen')?.classList.contains('visible'));
@@ -84,6 +100,7 @@ function isTurnCalloutOverCoach() {
 
 function hideTurnCallout() {
   clearTimeout(turnCalloutHideTimer);
+  delete turnCallout.dataset.hideAt;
   turnCallout.classList.remove('is-showing');
   turnCalloutCard = null;
 }
@@ -101,7 +118,11 @@ function showTurnCallout(card) {
   turnCallout.classList.add('is-showing');
   turnCalloutCard = card;
   clearTimeout(turnCalloutHideTimer);
-  turnCalloutHideTimer = setTimeout(hideTurnCallout, 1500);
+  turnCallout.dataset.hideAt = String(Date.now() + TURN_CALLOUT_MS);
+  turnCalloutHideTimer = setTimeout(hideTurnCallout, TURN_CALLOUT_MS);
+  // A toast already up (the new battle's name, a hit) waits out the callout instead of
+  // spending its reading time under it.
+  deferToastBy(getTurnCalloutCoverMs());
 }
 
 // While the callout is up: the game ended or a dialog opened, so let it go now;

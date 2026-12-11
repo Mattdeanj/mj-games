@@ -221,3 +221,81 @@
   }
   body.rail-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
 }
+
+/* Sideways phones: the docked attack card fits between the top of the screen and the keys
+   without scrolling. At 375 px tall it needed ~70 px more, so its weapon keys slid under the
+   sticky Cancel / Fire row and the "No return fire" note was out of view. The odds go two to a
+   row with label and value side by side, the weapon keys tighten, and the track number and
+   the "or tap the target again" hint (both also on the board) step aside. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html body .combat-preview.cp-armed .cp-track,
+  html body .combat-preview.cp-armed .cp-hint {
+    display: none;
+  }
+
+  html body .combat-preview.cp-armed .cp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  html body .combat-preview.cp-armed .cp-stats div {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 6px;
+    min-width: 0;
+    padding: 2px 7px;
+  }
+
+  html body .combat-preview.cp-armed .cp-stats span {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 9px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  html body .combat-preview.cp-armed .cp-stats b {
+    flex: none;
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  html body .combat-preview.cp-armed .cp-stats .cp-return small {
+    flex: 1 1 100%;
+    margin-top: 0;
+    text-align: right;
+  }
+
+  html body .combat-preview.cp-armed .cp-weapon-toggle {
+    margin-top: 5px;
+  }
+
+  html body .combat-preview.cp-armed .cp-weapon-opt {
+    gap: 4px;
+    min-height: 36px;
+    padding: 3px 4px;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+
+  html body .combat-preview.cp-armed .cp-weapon-opt small {
+    padding: 0 5px;
+    letter-spacing: 0;
+  }
+
+  html body .combat-preview.cp-armed .cp-actions {
+    margin-top: 2px;
+    padding-top: 6px;
+  }
+}
+
+/* A narrow selected-ship card (the 250 px rail of a small sideways phone) gives the radar
+   scope's ~90 px to the ship's name and status ("Ready · ra…"); the scope is a picture only,
+   and the orders below still say whether the radar is on. */
+.unit-sheet-summary .sheet-row { container-type: inline-size; }
+@container (max-width: 260px) {
+  .unit-sheet-summary .cic-scope { display: none; }
+}

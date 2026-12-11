@@ -33,6 +33,9 @@ body[data-screen="game"] .banner-stack.nw-live {
   top: calc(8px + env(safe-area-inset-top));
   left: 50%;
   display: grid;
+  /* One column no wider than the panel: the dimmer earlier line is one unbroken line, and an
+     auto column grew to fit it, running the text past the panel's edge (the 250 px rail). */
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   gap: 4px;
   box-sizing: border-box;

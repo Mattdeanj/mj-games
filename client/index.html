@@ -6130,6 +6130,9 @@
         top: calc(8px + env(safe-area-inset-top));
         left: 50%;
         display: grid;
+        /* One column no wider than the panel: the dimmer earlier line is one unbroken line, and an
+           auto column grew to fit it, running the text past the panel's edge (the 250 px rail). */
+        grid-template-columns: minmax(0, 1fr);
         align-content: center;
         gap: 4px;
         box-sizing: border-box;
@@ -9671,6 +9674,84 @@
           flex: 1 1 26% !important;
         }
         body.rail-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
+      }
+
+      /* Sideways phones: the docked attack card fits between the top of the screen and the keys
+         without scrolling. At 375 px tall it needed ~70 px more, so its weapon keys slid under the
+         sticky Cancel / Fire row and the "No return fire" note was out of view. The odds go two to a
+         row with label and value side by side, the weapon keys tighten, and the track number and
+         the "or tap the target again" hint (both also on the board) step aside. */
+      @media (orientation: landscape) and (max-height: 500px) {
+        html body .combat-preview.cp-armed .cp-track,
+        html body .combat-preview.cp-armed .cp-hint {
+          display: none;
+        }
+
+        html body .combat-preview.cp-armed .cp-stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 4px;
+        }
+
+        html body .combat-preview.cp-armed .cp-stats div {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: baseline;
+          justify-content: space-between;
+          column-gap: 6px;
+          min-width: 0;
+          padding: 2px 7px;
+        }
+
+        html body .combat-preview.cp-armed .cp-stats span {
+          min-width: 0;
+          overflow: hidden;
+          font-size: 9px;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+
+        html body .combat-preview.cp-armed .cp-stats b {
+          flex: none;
+          font-size: 13px;
+          line-height: 1.25;
+          white-space: nowrap;
+        }
+
+        html body .combat-preview.cp-armed .cp-stats .cp-return small {
+          flex: 1 1 100%;
+          margin-top: 0;
+          text-align: right;
+        }
+
+        html body .combat-preview.cp-armed .cp-weapon-toggle {
+          margin-top: 5px;
+        }
+
+        html body .combat-preview.cp-armed .cp-weapon-opt {
+          gap: 4px;
+          min-height: 36px;
+          padding: 3px 4px;
+          font-size: 12px;
+          letter-spacing: 0.03em;
+        }
+
+        html body .combat-preview.cp-armed .cp-weapon-opt small {
+          padding: 0 5px;
+          letter-spacing: 0;
+        }
+
+        html body .combat-preview.cp-armed .cp-actions {
+          margin-top: 2px;
+          padding-top: 6px;
+        }
+      }
+
+      /* A narrow selected-ship card (the 250 px rail of a small sideways phone) gives the radar
+         scope's ~90 px to the ship's name and status ("Ready · ra…"); the scope is a picture only,
+         and the orders below still say whether the radar is on. */
+      .unit-sheet-summary .sheet-row { container-type: inline-size; }
+      @container (max-width: 260px) {
+        .unit-sheet-summary .cic-scope { display: none; }
       }
       /* ================================================================
        * Premium layer: board moments, turn flow, info sheets, progress,
@@ -18639,6 +18720,19 @@
         }
       }
 
+      /**
+       * The turn callout (22j-turn-callout.js) has just covered the status panel for `ms`: a toast
+       * that is up keeps the reading time it had left, counted from when the callout goes.
+       * ("New battle: Seal Team Six." used to spend half its three seconds under "Now acting".)
+       */
+      function deferToastBy(ms) {
+        if (!toastTimer || !toastBanner.classList.contains('visible') || !(ms > 0)) return;
+        const left = Math.max(0, toastHideAt - Date.now());
+        window.clearTimeout(toastTimer);
+        toastHideAt = Date.now() + ms + left;
+        toastTimer = window.setTimeout(hideToast, ms + left);
+      }
+
       /** A repeat was already read: keep it up a little longer, not the full reading time again. */
       function toastDuration(message, repeat) {
         const full = toastReadingTime(message);
@@ -18855,7 +18949,9 @@
         syncLiveStatusStack();
         if (!repeat) replayToastEntrance();
 
-        const duration = toastDuration(message, repeat);
+        // A turn callout standing over the panel (phones, a new turn) hides it for a moment:
+        // the toast's reading time starts once the callout has gone (22j-turn-callout.js).
+        const duration = toastDuration(message, repeat) + getTurnCalloutCoverMs();
         toastHideAt = Date.now() + duration;
         toastTimer = window.setTimeout(hideToast, duration);
       }
@@ -48308,6 +48404,22 @@
       const turnCalloutPhoneQuery = window.matchMedia('(max-width: 720px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)');
       let turnCalloutHideTimer = null;
       let turnCalloutCard = null;
+      // How long the callout stays up, and its fade out (06-phone.css).
+      const TURN_CALLOUT_MS = 1500;
+
+      /**
+       * Milliseconds the callout will still cover the status panel (toasts, connection lines):
+       * on phones both sit exactly over the phase banner, the callout on top. 0 otherwise.
+       * Reads the page only (no bindings of this file), so a toast shown while the app is still
+       * starting up can ask before this file has run.
+       */
+      function getTurnCalloutCoverMs() {
+        const callout = document.getElementById('nw-turn-callout');
+        if (!callout?.classList.contains('is-showing') || !callout.classList.contains('over-banner')) return 0;
+        if (!document.querySelector('.banner-stack')?.classList.contains('over-phase')) return 0;
+        const fadeMs = 280;
+        return Math.max(0, (Number(callout.dataset.hideAt) || 0) - Date.now()) + fadeMs;
+      }
 
       function isTurnCalloutGameVisible() {
         return Boolean(document.getElementById('game-screen')?.classList.contains('visible'));
@@ -48371,6 +48483,7 @@
 
       function hideTurnCallout() {
         clearTimeout(turnCalloutHideTimer);
+        delete turnCallout.dataset.hideAt;
         turnCallout.classList.remove('is-showing');
         turnCalloutCard = null;
       }
@@ -48388,7 +48501,11 @@
         turnCallout.classList.add('is-showing');
         turnCalloutCard = card;
         clearTimeout(turnCalloutHideTimer);
-        turnCalloutHideTimer = setTimeout(hideTurnCallout, 1500);
+        turnCallout.dataset.hideAt = String(Date.now() + TURN_CALLOUT_MS);
+        turnCalloutHideTimer = setTimeout(hideTurnCallout, TURN_CALLOUT_MS);
+        // A toast already up (the new battle's name, a hit) waits out the callout instead of
+        // spending its reading time under it.
+        deferToastBy(getTurnCalloutCoverMs());
       }
 
       // While the callout is up: the game ended or a dialog opened, so let it go now;

@@ -947,6 +947,9 @@ await check('landscape phone: a selected ship\'s card, orders and attack card st
       assert(sel.railDock, `${label}: selecting a ship should fold the rail's player cards away`);
       assert(!sel.cards, `${label}: player cards still showing under the unit card`);
       assert(sel.panel && sel.panel.top >= 0 && sel.name && sel.name.top >= 0, `${label}: the unit card runs off the top: ${JSON.stringify(sel.panel)}`);
+      const status = await page.evaluate(() => document.querySelector('.unit-sheet-summary .sheet-name span')?.textContent || '');
+      const statusCut = await page.evaluate(() => { const el = document.querySelector('.unit-sheet-summary .sheet-name span'); return el ? el.scrollWidth > el.clientWidth + 1 : false; });
+      assert(!statusCut, `${label}: the ship's status line is cut: ${status}`);
       assert(sel.panel.bottom <= sel.actions.top + 1, `${label}: the unit card overlaps the orders: ${JSON.stringify([sel.panel, sel.actions])}`);
       assert(!sel.cutStats.length, `${label}: stat values cut off: ${sel.cutStats.join(', ')}`);
       assert(!sel.cutKeys.length, `${label}: key labels cut off: ${sel.cutKeys.join(', ')}`);
@@ -957,7 +960,41 @@ await check('landscape phone: a selected ship\'s card, orders and attack card st
       await page.waitForTimeout(400);
       const atk = await readRail(page);
       assert(atk.card && atk.card.top >= 0 && atk.card.bottom <= atk.height + 1, `${label}: attack card off screen: ${JSON.stringify(atk.card)}`);
+      // The card fits without scrolling, so its weapon keys never slide under Cancel / Fire.
+      const fit = await page.evaluate(() => {
+        const card = document.querySelector('.combat-preview.cp-armed');
+        const keys = [...card.querySelectorAll('.cp-weapon-opt')].map((key) => key.getBoundingClientRect().bottom);
+        const fire = card.querySelector('.cp-actions').getBoundingClientRect().top;
+        return { over: card.scrollHeight - card.clientHeight, keysBottom: Math.max(0, ...keys), fire };
+      });
+      assert(fit.over <= 1 && fit.keysBottom <= fit.fire + 1, `${label}: attack card scrolls / weapon keys under Fire: ${JSON.stringify(fit)}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/smoke-landscape-rail-${width}.png` });
+    });
+  }
+});
+
+await check('phone: a new battle\'s toast waits out the "Now acting" card and stays inside its panel', async () => {
+  for (const [width, height] of [[393, 852], [667, 375]]) {
+    await withPage({ width, height, touch: true }, async (page) => {
+      await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+      await page.waitForFunction(() => document.getElementById('nw-turn-callout')?.classList.contains('is-showing')
+        && document.getElementById('toast-banner').classList.contains('visible'), null, { timeout: 4000 });
+      const label = `${width}x${height}`;
+      const read = () => page.evaluate(() => {
+        const stack = document.querySelector('.banner-stack').getBoundingClientRect();
+        const lines = [...document.querySelectorAll('#toast-banner, #toast-banner .toast-earlier')].filter((el) => el.getClientRects().length);
+        return {
+          toast: document.getElementById('toast-banner').classList.contains('visible'),
+          callout: document.getElementById('nw-turn-callout').classList.contains('is-showing'),
+          spill: lines.filter((el) => el.getBoundingClientRect().right > stack.right + 1).map((el) => el.className || el.id),
+        };
+      });
+      const first = await read();
+      assert(!first.spill.length, `${label}: toast text runs past its panel: ${first.spill.join(', ')}`);
+      await page.waitForFunction(() => !document.getElementById('nw-turn-callout').classList.contains('is-showing'), null, { timeout: 4000 });
+      await page.waitForTimeout(2200);
+      const after = await read();
+      assert(after.toast, `${label}: the toast was gone ~2 s after the "Now acting" card left (it spent its time under it)`);
     });
   }
 });
