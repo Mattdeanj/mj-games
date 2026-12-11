@@ -260,9 +260,18 @@
       act({ type: "commit" });
     });
     row.append(rr, bump, go);
+    // chunk 129: while short with rerolls left, one line over the keys says whether rerolling can
+    // still get there and which dice give the best chance (gear listed under the keys can't push it off)
+    var reach = document.createElement("p"); reach.className = "tray-reach"; reach.setAttribute("aria-live", "polite");
+    if (short && rl > 0) box.append(reach);
     box.append(row);
     function sync() {
       var n = Object.keys(held).filter(function (k) { return held[k]; }).length, where = a.kind === "trail" ? "stage" : "obstacle";
+      if (short && rl > 0) {
+        var rt = reachText(p, a, tot, held); reach.classList.toggle("hopeless", !rt.can);
+        reach.innerHTML = "<span class='tr-long'></span><span class='tr-short' aria-hidden='true'></span>";
+        reach.firstChild.textContent = rt.text; reach.lastChild.textContent = rt.brief;
+      }
       rr.disabled = !(rl > 0 && n > 0);
       rr.classList.toggle("rr-wait", rl > 0 && n === 0);
       rrCap.textContent = rl <= 0 ? (p.tc === "2H" ? "none in 2H" : "none left") : (n ? n + (n > 1 ? " dice" : " die") : "pick dice") + " · " + rl + " left";
@@ -288,6 +297,67 @@
     return box;
   }
 
+  // Chunk 129: what rerolling can still do from the dice in hand (display only). Bump dice stay.
+  // The best pick is the set of dice whose one reroll clears the target most often (searched in
+  // full up to 9 dice, otherwise the dice furthest below their average), named by size.
+  function faces(p, d) { var f = []; for (var v = 1; v <= d.sides; v++) f.push(v + (p.sway && v % 2 === 1 ? 1 : 0)); return f; }
+  function chanceAtLeast(p, dice, need) {
+    var dist = [1], i, v, s;
+    for (i = 0; i < dice.length; i++) {
+      var f = faces(p, dice[i]), nx = [];
+      for (s = 0; s < dist.length; s++) if (dist[s]) for (v = 0; v < f.length; v++) nx[s + f[v]] = (nx[s + f[v]] || 0) + dist[s] / f.length;
+      dist = nx;
+    }
+    var pr = 0; for (s = Math.max(0, need); s < dist.length; s++) pr += dist[s] || 0;
+    return need <= 0 ? 1 : pr;
+  }
+  var reachMemo = {};
+  function bestPick(p, a, tot, rr) {
+    var key = a.target + ":" + tot + ":" + (p.sway ? 1 : 0) + ":" + rr.map(function (d) { return d.sides + "/" + d.value; }).join(",");
+    if (reachMemo[key]) return reachMemo[key];
+    var cand = [];
+    if (rr.length <= 9) { for (var m = 1; m < (1 << rr.length); m++) cand.push(rr.filter(function (d, i) { return m & (1 << i); })); }
+    else {
+      var byGain = rr.slice().sort(function (x, y) { return ((y.sides + 1) / 2 - y.value) - ((x.sides + 1) / 2 - x.value); });
+      for (var k = 1; k <= byGain.length; k++) cand.push(byGain.slice(0, k));
+    }
+    var best = null;
+    cand.forEach(function (set) {
+      var keep = tot; set.forEach(function (d) { keep -= root.MSGEngine.dieValue ? root.MSGEngine.dieValue(p, d) : d.value; });
+      var pr = chanceAtLeast(p, set, a.target - keep);
+      if (!best || pr > best.pr + 1e-9 || (Math.abs(pr - best.pr) <= 1e-9 && set.length < best.set.length)) best = { set: set, pr: pr };
+    });
+    if (Object.keys(reachMemo).length > 60) reachMemo = {};
+    return (reachMemo[key] = best);
+  }
+  function diceNames(set) {
+    var by = {}, order = [];
+    set.slice().sort(function (x, y) { return y.sides - x.sides; }).forEach(function (d) { if (!by[d.sides]) { by[d.sides] = 0; order.push(d.sides); } by[d.sides]++; });
+    var words = ["", "", "two", "three", "four", "five", "six"];
+    var bits = order.map(function (s) { var c = by[s]; return c === 1 ? "d" + s : (words[c] || c) + " d" + s + "s"; });
+    return "the " + (bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0]);
+  }
+  function pct(x) { var v = Math.round(x * 100); return v === 0 && x > 0 ? "under 1%" : v === 100 && x < 1 ? "over 99%" : v + "%"; }
+  function reachText(p, a, tot, held) {
+    var E = root.MSGEngine, val = function (d) { return E.dieValue ? E.dieValue(p, d) : d.value; };
+    var rr = a.dice.filter(function (d) { return d.src !== "bump"; });
+    var top = tot; rr.forEach(function (d) { top += Math.max.apply(null, faces(p, d)) - val(d); });
+    var all = rr.length === 1 ? "the " + "d" + rr[0].sides : "all " + rr.length + " dice";
+    if (top < a.target) return { can: false, brief: "Rerolls top out at " + top + ": " + (a.target - top) + " short" + (!a.bumped && top + 8 >= a.target ? " · a bump could close it" : ""),
+      text: "Rerolling " + all + " can reach at most " + top + ": still " + (a.target - top) + " short." + (!a.bumped && top + 8 >= a.target ? " A bump (d8) could still close it." : "") };
+    var b = bestPick(p, a, tot, rr), pick = rr.filter(function (d) { return held[d.id]; });
+    var bestName = b.set.length === rr.length && rr.length > 1 ? all : diceNames(b.set);
+    var t = "Rerolling " + bestName + " can make it: " + pct(b.pr) + " in one reroll.";
+    var short = "Best reroll: " + (b.set.length === rr.length && rr.length > 1 ? "all " + rr.length : b.set.map(function (d) { return "d" + d.sides; }).sort(function (x, y) { return y.slice(1) - x.slice(1); }).join(" · ")) + ", " + pct(b.pr), brief = short;
+    if (pick.length) {
+      var keep = tot, most = tot; pick.forEach(function (d) { keep -= val(d); most += Math.max.apply(null, faces(p, d)) - val(d); });
+      var mine = chanceAtLeast(p, pick, a.target - keep), same = pick.length === b.set.length && pick.every(function (d) { return b.set.indexOf(d) >= 0; });
+      if (most < a.target) { t = "Your pick tops out at " + most + ": pick more. Best: " + bestName + ", " + pct(b.pr) + "."; brief = "Pick tops out at " + most + " · " + short.toLowerCase(); }
+      else if (!same) { t = "Your pick: " + pct(mine) + " in one reroll. Best: " + bestName + ", " + pct(b.pr) + "."; brief = "Your pick " + pct(mine) + " · " + short.toLowerCase(); }
+      else { t = "Your pick is the best one: " + pct(b.pr) + " in one reroll."; brief = "Your pick is the best: " + pct(b.pr); }
+    }
+    return { can: true, text: t, brief: brief };
+  }
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
   root.MSGTray = { failFlash: failFlash, strip: strip, render: render, odds: oddsFor };

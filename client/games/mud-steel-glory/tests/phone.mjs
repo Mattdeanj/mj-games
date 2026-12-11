@@ -467,5 +467,36 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   check(e9.length === 0, "batch 26 (" + w + "x" + h + "): no page errors" + (e9.length ? ": " + e9.join(" | ") : ""));
   await c9.close();
 }
+// Batch 27 (chunks 128-130): long recaps on landscape phones, what a reroll can still do, the landscape Here card
+for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
+  const cA = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cA.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pA = await cA.newPage(); const eA = []; pA.on("pageerror", (e) => eA.push(String(e)));
+  await pA.goto(url);
+  await pA.click("#btn-new"); await pA.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pA.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pA.evaluate(() => window.__msg.g.phase !== "setup")) break; await pA.click('[data-st="NH"]', { force: true }); await pA.click("#sheet .key-amber"); }
+  if (await pA.isVisible("#handoff")) await pA.click("#handoff .key-amber");
+  await pA.waitForTimeout(600);
+  if (w > h) { // 130: the turn opens with the Here card's first trail in the column, not the dashboard
+    const s = await pA.evaluate(() => { const sd = document.querySelector("#side"), r = sd.getBoundingClientRect(), t = sd.querySelector(".here-card .trail, .here-card .obs-block").getBoundingClientRect(); return { top: Math.round(t.top), colTop: Math.round(r.top), colBot: Math.round(r.bottom), scroll: sd.scrollTop }; });
+    check(s.scroll > 0 && s.top >= s.colTop && s.top < s.colBot - 60, w + "x" + h + ": the turn opens on the Here card's first trail (" + JSON.stringify(s) + ")");
+  }
+  // 128: a long recap on a landscape phone shows the last 4 lines and how many are in the log
+  await pA.evaluate(() => { const m = window.__msg, g = m.g; for (let i = 0; i < 8; i++) g.log.push({ text: "Driver 1 used gear number " + i + " for a while here.", kind: "good", n: 9000 + i }); m.act({ type: "endTurn" }); });
+  await pA.waitForFunction(() => !document.querySelector("#handoff").hidden, null, { timeout: 8000 }).catch(() => {}); await pA.waitForTimeout(400);
+  const ho = await pA.evaluate(() => { const b = document.querySelector("#handoff"); if (!b || b.hidden) return null; const k = b.querySelector(".key-amber").getBoundingClientRect(), c = b.querySelector(".ho-card").getBoundingClientRect(); return { top: Math.round(c.top), keyBot: Math.round(k.bottom), vh: innerHeight, shown: [...b.querySelectorAll(".recap-list li")].filter((l) => l.offsetParent).length, more: [...b.querySelectorAll(".recap-more")].filter((l) => l.offsetParent).map((l) => l.innerText).join("") }; });
+  if (w > h) check(ho && ho.shown === 4 && /^\+\d+ earlier in the Trail log$/.test(ho.more) && ho.top >= 0 && ho.keyBot <= ho.vh, w + "x" + h + ": a long recap shows 4 lines and '+N earlier', the key on screen (" + JSON.stringify(ho) + ")");
+  else check(ho && ho.shown === 7 && !ho.more, w + "x" + h + ": portrait keeps the whole recap (" + JSON.stringify(ho) + ")");
+  if (ho) await pA.click("#handoff .key-amber");
+  await pA.waitForTimeout(300);
+  // 129: short with rerolls left: one line says what rerolling can do
+  await pA.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "4L"; me.front = true; me.rear = false; me.damage = 0; g.t.used = 0; m.refresh(); const t = m.D.trails.filter((x) => x.state === "UT")[0]; m.act({ type: "attemptTrail", trail: t.id }); });
+  await pA.waitForTimeout(500);
+  const rc = await pA.evaluate(() => { const m = window.__msg, g = m.g, a = g.attempt; const tg = a.target; a.target = 99; m.refresh(); const out = { low: document.querySelector(".tray-reach")?.innerText || "" }; a.target = tg; a.dice.forEach((d) => d.value = Math.max(1, Math.round(d.sides * (d.sides === 20 ? 0.8 : 0.35)))); m.refresh(); out.can = document.querySelector(".tray-reach")?.innerText || ""; const tr = document.querySelector(".tray-reach").getBoundingClientRect(); out.bot = Math.round(tr.bottom); out.vh = innerHeight; return out; });
+  check(/at most \d+|top out at \d+/.test(rc.low) && /can make it: \d+%|Best reroll: .*\d+%/.test(rc.can), w + "x" + h + ": the reroll line says hopeless / which dice (" + rc.low + " | " + rc.can + ")");
+  if (w > h) check(rc.bot <= rc.vh, w + "x" + h + ": the reroll line is on screen (" + rc.bot + " of " + rc.vh + ")");
+  check(eA.length === 0, "batch 27 (" + w + "x" + h + "): no page errors" + (eA.length ? ": " + eA.join(" | ") : ""));
+  await cA.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

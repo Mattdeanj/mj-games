@@ -1472,4 +1472,35 @@ body.phone .stages.wrap { flex-wrap: wrap; }
   .handoff .ho-card .recap h3 { margin-bottom: 3px; }
   .handoff .recap-list { gap: 2px; font-size: .85rem; }
   .handoff > div > .key { min-height: 44px; }
+  /* 128: a computer driver's whole turn (up to 7 lines) pushed "Start my turn" off the screen */
+  .handoff .recap-list .recap-early { display: none; }
+  .handoff .recap .recap-more { display: block; }
+  /* "+3 earlier" shares the heading's row, so the 4 lines cost no extra height */
+  .handoff .ho-card .recap:has(.recap-more) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
+  .handoff .ho-card .recap:has(.recap-more) h3 { grid-row: 1; grid-column: 1; }
+  .handoff .ho-card .recap .recap-more { grid-row: 1; grid-column: 2; margin: 0; text-align: right; font-size: .76rem; }
+  .handoff .ho-card .recap .recap-list { grid-column: 1 / -1; }
+}
+.recap-more { display: none; }
+.recap-more, .handoff .ho-card .recap-more { margin: 3px 0 0; font-size: .8rem; font-style: italic; color: var(--text-soft); }
+/* 129: mid-run, short with rerolls left: can rerolling still get there, and which dice */
+.tray-reach { margin: 0; font-family: var(--rules); font-size: .86rem; font-weight: 600; color: #2f5a30; }
+.tray-reach.hopeless { color: #8f2c1c; }
+body.phone .tray-reach { font-size: .8rem; }
+body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
+/* the smallest landscape phones (about 360 px tall): the reroll line stands in for the fresh-roll odds */
+.tray-reach .tr-short { display: none; }
+@media (orientation: landscape) and (max-height: 380px) {
+  body.deskfill .tray:has(.tray-reach) .tray-odds { display: none; }
+  body.deskfill .tray-reach { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.deskfill .tray-reach .tr-long { display: none; }
+  body.deskfill .tray-reach .tr-short { display: inline; }
+  /* 128: the hand-off with a 4-line recap, a little tighter so "Start my turn" clears the foot */
+  .handoff { padding-top: 6px; padding-bottom: 6px; }
+  .handoff .ho-card { margin-bottom: 6px; padding: 7px 9px; }
+  .handoff .ho-card h2 { font-size: 1.1rem; margin-bottom: 2px; }
+  .handoff .ho-card .ho-pass { margin-bottom: 4px; }
+  .handoff .ho-card .ho-where { padding: 4px 10px; margin-bottom: 4px; }
+  .handoff .ho-card .recap { padding: 4px 10px; }
+  .handoff .recap-list { gap: 1px; font-size: .82rem; }
 }

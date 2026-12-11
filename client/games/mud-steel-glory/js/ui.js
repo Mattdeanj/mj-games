@@ -525,9 +525,11 @@
   }
   function recapEl(lines) {
     if (!lines.length) return null;
-    var ul = el("ul", { class: "recap-list" });
-    lines.forEach(function (l, i) { var li = el("li", { class: "k-" + l.kind, text: l.text }); li.style.setProperty("--i", i); ul.append(li); });
-    return el("div", { class: "recap", role: "status" }, [el("h3", { text: "Since your last turn" }), ul]);
+    var ul = el("ul", { class: "recap-list" }), early = lines.length - 4;
+    // chunk 128: on short landscape screens (CSS) only the last 4 lines show, with "+3 earlier" under them
+    lines.forEach(function (l, i) { var li = el("li", { class: "k-" + l.kind + (i < early ? " recap-early" : ""), text: l.text }); li.style.setProperty("--i", i); ul.append(li); });
+    return el("div", { class: "recap", role: "status" }, [el("h3", { text: "Since your last turn" }), ul,
+      early > 0 ? el("p", { class: "recap-more", "aria-hidden": "true", text: "+" + early + " earlier in the Trail log" }) : null]);
   }
   // ---------- quick rules: tap (or long-press on buttons) anything with data-tip ----------
   function showTip(node) {
@@ -1655,6 +1657,25 @@
     if (g.attempt && !ui.fillRun) side.scrollTop = 0; // a run starts: show the tray, not wherever the column was scrolled
     ui.fillRun = !!g.attempt;
     phoneDrawer(side, p);
+    startTurnScroll(side, p);
+  }
+  // Chunk 130: on landscape phones the dashboard heads the side column, so the Here card (trails,
+  // odds, Run it) began below the screen's foot. Once per turn, before a run and unless the advice
+  // has ringed controls on the dashboard, scroll the column to the turn summary / Here card.
+  function startTurnScroll(side, p) {
+    var k = g.round + ":" + g.turn;
+    if (ui.sideTurn === k || g.attempt || p.cpu || (ui.online && !myTurn())) return;
+    if (!document.body.classList.contains("deskfill") || !window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
+    if (!$("#handoff").hidden) return; // the hand-off is up: wait for "Start my turn"
+    ui.sideTurn = k;
+    if (ui.dashGoal && ui.dashGoal.k === goalKey()) return;
+    var here = side.querySelector(".here-card"), yt = side.querySelector(".yt-card"); if (!here) return;
+    var top0 = side.getBoundingClientRect().top - side.scrollTop, room = side.clientHeight;
+    var y = function (n) { return n.getBoundingClientRect().top - top0; };
+    var tr = here.querySelector(".trail, .obs-block") || here, aim = y(here);
+    // the summary too, when it fits above the first trail's name and Run it
+    if (yt && y(tr) + Math.min(tr.offsetHeight, 150) - y(yt) <= room) aim = y(yt);
+    side.scrollTop = Math.max(0, aim - 4);
   }
   // Chunk 65: the trail log, newest first, grouped by round. Each line carries the colour dot
   // of the driver it starts with; a line that names a state is a button that shows it on the map.
