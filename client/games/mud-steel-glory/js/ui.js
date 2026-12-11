@@ -2241,17 +2241,21 @@
         el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero deckle" }),
         el("figcaption", { class: "tc-titlebar", text: w.name + " · " + rig(w.rig).name })
       ]),
-      podium,
-      el("h3", { class: "finish-h", text: "The routes" })
+      podium
     ];
+    // chunk 145: Rematch and New game straight under the standings (they were under the routes map, two screens down on a phone)
+    var next = [];
+    if (!ui.online) next.push(el("button", { class: "key key-amber", text: "Rematch, same rigs", onclick: rematch }));
+    next.push(el("button", { class: "key", text: "New game", onclick: function () { closeSheet(); clearSave(); if (ui.online) location.href = location.pathname; else openSetup(); } }));
+    kids.push(el("div", { class: "finish-keys" }, next));
+    kids.push(el("h3", { class: "finish-h", text: "The routes" }));
     var rp = replayEl(), stopReplay = typeof rp[rp.length - 1] === "function" ? rp.pop() : null;
     rp.forEach(function (n) { kids.push(n); });
     kids.push(el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." }));
     kids.push(el("button", { class: "key", text: "Share the result", onclick: shareSummary }));
-    if (!ui.online) kids.push(el("button", { class: "key key-amber", text: "Rematch, same rigs", onclick: rematch }));
-    kids.push(el("button", { class: "key", text: "New game", onclick: function () { closeSheet(); clearSave(); if (ui.online) location.href = location.pathname; else openSetup(); } }));
     openSheet(w.name + " wins!", "First to " + g.targetScore + " points", kids);
     $("#sheet").classList.add("finish");
+    $("#sheet").lastElementChild.classList.add("finish-body"); // chunk 147: laid out side by side on landscape phones
     onSheetClose = function () { $("#sheet").classList.remove("finish"); if (stopReplay) stopReplay(); };
   }
 

@@ -677,5 +677,31 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   check(eF.length === 0, "batch 32 (" + w + "x" + h + "): no page errors" + (eF.length ? ": " + eF.join(" | ") : ""));
   await cF.close();
 }
+// Batch 33 (chunks 145-147): the finish keys under the standings, a cropped winner picture on portrait,
+// side-by-side finish sheet and home screen on landscape phones
+for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
+  const cG = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cG.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pG = await cG.newPage(); const eG = []; pG.on("pageerror", (e) => eG.push(String(e)));
+  await pG.goto(url);
+  const nb = await pG.locator("#btn-new").boundingBox(), hb = await pG.locator("#btn-howto").boundingBox();
+  check(nb && nb.y + nb.height <= h && (w < h || hb.y + hb.height <= h), w + "x" + h + ": the home screen's keys are in view (New game ends " + Math.round(nb.y + nb.height) + ", How to play " + Math.round(hb.y + hb.height) + ")");
+  check(await pG.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + "x" + h + ": the home screen doesn't scroll sideways");
+  if (w > h) await pG.screenshot({ path: out + "/batch33-home-" + w + "x" + h + ".png" });
+  await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.click('[data-st="NH"]', { force: true }); await pG.click("#sheet .key-amber"); if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber"); }
+  await pG.evaluate(() => { const m = window.__msg, g = m.g; g.players[0].path = ["NH", "VT", "NY"]; g.phase = "over"; g.winner = g.players[0].id; g.players[0].score = 31; g.players[0].badges = ["t9"]; m.winScreen(); });
+  await pG.waitForTimeout(1200);
+  const f = await pG.evaluate(() => { const r = (s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); }; const k = r(".finish-keys"), p = r(".finish-podium"), fig = r(".finish-fig"), map = r(".finish-map");
+    return { keysTop: Math.round(k.top), keysBottom: Math.round(k.bottom), podBottom: Math.round(p.bottom), figR: Math.round(fig.right), podL: Math.round(p.left), figB: Math.round(fig.bottom), mapTop: map ? Math.round(map.top) : null,
+      keys: [...document.querySelectorAll(".finish-keys .key")].map((b) => b.textContent), scrollTop: document.querySelector("#sheet").scrollTop }; });
+  check(f.keys.join("|") === "Rematch, same rigs|New game" && f.keysTop >= f.podBottom && (f.mapTop === null || f.mapTop > f.keysBottom), w + "x" + h + ": Rematch and New game sit under the standings, above the routes (" + JSON.stringify(f) + ")");
+  check(f.scrollTop === 0 && f.keysBottom <= h, w + "x" + h + ": the finish keys are in view when the sheet opens (end at " + f.keysBottom + ")");
+  if (w > h) check(f.podL >= f.figR, w + "x" + h + ": the winner's picture sits beside the standings");
+  else check(f.figB - 0 < h * 0.6, w + "x" + h + ": the winner's picture leaves room for the standings (ends at " + f.figB + ")");
+  await pG.screenshot({ path: out + "/batch33-finish-" + w + "x" + h + ".png" });
+  check(eG.length === 0, "batch 33 (" + w + "x" + h + "): no page errors" + (eG.length ? ": " + eG.join(" | ") : ""));
+  await cG.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

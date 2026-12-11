@@ -1593,3 +1593,37 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
   body.deskfill .advise-best { font-size: .82rem; }
   body.deskfill .advise-best .adv-torun { display: none; }
 }
+
+/* ---------- Batch 33: the finish screen and the home screen on phones ---------- */
+/* chunk 145: Rematch and New game side by side straight under the standings */
+.finish-keys { display: flex; gap: 10px; margin: 2px 0 4px; }
+.finish-keys .key { flex: 1 1 0; min-width: 0; padding: 0 10px; line-height: 1.1; letter-spacing: .05em; }
+.finish-keys .key-amber { flex-grow: 1.45; }
+/* chunk 146: portrait phones crop the winner's picture so it, the standings and the keys open together */
+@media (max-width: 560px) and (orientation: portrait) {
+  .finish-fig { margin-bottom: 10px; padding: 6px 6px 8px; }
+  .finish-fig .finish-hero { height: min(150px, 20vh); object-fit: cover; object-position: 50% 62%; }
+  .finish-fig figcaption { margin-top: 6px; font-size: .9rem; }
+}
+/* chunk 147: landscape phones lay the finish sheet and the home screen out side by side */
+@media (orientation: landscape) and (max-height: 520px) {
+  #sheet.finish { width: min(860px, 100%); max-height: 94vh; max-height: 94dvh; }
+  #sheet.finish .finish-body { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); column-gap: 14px; align-content: start; }
+  #sheet.finish .finish-body > * { grid-column: 1 / -1; }
+  #sheet.finish .finish-body > .finish-fig { grid-column: 1; grid-row: 1 / span 2; align-self: start; margin: 0; }
+  #sheet.finish .finish-body > .finish-podium, #sheet.finish .finish-body > .finish-keys { grid-column: 2; }
+  #sheet.finish .finish-body > .finish-keys { margin: 0; align-self: start; }
+  #sheet.finish .fp-row { padding: 6px 8px; }
+  #sheet.finish .fp-row img { height: 46px; }
+
+  #screen-home:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: 24px; align-items: start; max-width: 900px; margin: 0 auto; }
+  #screen-home > * { grid-column: 1 / -1; }
+  #screen-home > .home-rigs { grid-column: 1; grid-row: 1 / span 3; align-self: center; width: 100%; margin: 4px 0; }
+  #screen-home > .hero { grid-column: 2; grid-row: 1; padding: 4px 0 8px; }
+  #screen-home > .rejoin, #screen-home > .home-actions { grid-column: 2; }
+  #screen-home > .home-actions { width: 100%; gap: 8px; }
+  #screen-home .home-actions .key { min-height: 42px; }
+  #screen-home .hero h1 { font-size: clamp(1.9rem, 4.6vw, 2.6rem); margin: 4px 0 6px; }
+  #screen-home .kicker { font-size: .72rem; letter-spacing: .22em; }
+  #screen-home .lede { font-size: .86rem; line-height: 1.35; }
+}
