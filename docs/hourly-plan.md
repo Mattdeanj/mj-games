@@ -44,3 +44,24 @@ a live Mud, Steel, and Glory build) draw on the same allowance.
   fixed in the run: drop that item, ship the rest.
 - Commit messages end with the `Hourly-Plan: run` trailer, then the session's attribution lines.
 - Tick finished items and add a log line in the game's doc.
+
+## Offline copy (claude.ai artifact): republish after shipping
+The owner can't always reach the live server, so both games are also published as one
+claude.ai artifact, **MJ Games (offline copy)**: https://claude.ai/artifact/ECNXJnbpNA8mNahmqneVvU
+(slug `6add3f6e-7820-4ec9-9170-7e8532c3cfa5`, asked 2026-12-11). Naval Warfare opens in its local
+lobby; the MJ Games tabs switch to Mud, Steel, and Glory. Vs computer and pass & play only: no
+sign-in, online rooms, server-saved games, turn reminders or service worker.
+
+At the end of a run that pushed to `main`:
+1. Skip if `published` in `docs/offline-copy-manifest.json` is under 2 hours ago (each new
+   version reloads the page for anyone playing it; on 2026-12-06 that kicked the owner out
+   mid-game). The next run picks the changes up.
+2. `node tools/artifact-build.mjs` builds `../mj-artifact` (beside the repo; publish_files won't
+   attach files under /tmp) and writes `../mj-artifact-files.json`: only the files that changed
+   since the last publish, ready to pass as `files`. It also prints any removed files.
+3. `get_artifact` for the live version, then `publish_files` with `slug`, `base_version`, that
+   `files` list (and `remove` if any) and a short `label`. Leave `title` and `icon` out.
+4. `node tools/artifact-build.mjs --record` and commit `docs/offline-copy-manifest.json` with
+   the run's log entry.
+If the build throws ("couldn't find ..."), a page change moved a string the build swaps: fix
+`tools/artifact-build.mjs` (it never touches the live site) or skip publishing and log why.

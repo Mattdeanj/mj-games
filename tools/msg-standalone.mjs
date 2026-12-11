@@ -15,7 +15,14 @@ let html = fs.readFileSync(path.join(src, "index.html"), "utf8");
 const cut = (re, what) => { if (!re.test(html)) throw new Error("standalone: couldn't find " + what); html = html.replace(re, ""); };
 cut(/\s*<link rel="apple-touch-icon"[^>]*>/, "apple-touch-icon");
 cut(/\s*<link rel="manifest"[^>]*>/, "manifest");
-cut(/\s*<div class="mj-tabs">[\s\S]*?<\/div>/, "MJ Games tabs");
+// MSG_TABS_HOME=<href>: keep the MJ Games tabs, with Naval Warfare's tab pointing there
+// (tools/artifact-build.mjs puts both games in one offline copy). Otherwise drop the tabs.
+const tabsHome = process.env.MSG_TABS_HOME;
+if (tabsHome) {
+  if (!html.includes('href="../../../"')) throw new Error("standalone: couldn't find the Naval Warfare tab");
+  html = html.replaceAll('href="../../../"', `href="${tabsHome}"`);
+  html = html.replace('<a class="mj-tab" href="./"', '<a class="mj-tab" href="index.html"');
+} else cut(/\s*<div class="mj-tabs">[\s\S]*?<\/div>/, "MJ Games tabs");
 cut(/\s*<button class="key" id="btn-online">Play online<\/button>/, "online button");
 // ui.js wires the online button; give it a hidden stand-in, and never register the service worker.
 html = html.replace("<script src=\"js/ui.js\"></script>",
