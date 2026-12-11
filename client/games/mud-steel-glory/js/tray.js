@@ -87,9 +87,13 @@
       var cls = i < stage ? " done" : i === stage ? (opts.failed ? " failed" : " now") : "";
       if (opts.justDone === i) cls += " just-done";
       li.className = "run-stage t-" + st.terrain + cls;
-      li.innerHTML = "<b></b><small></small>";
+      // chunk 113: icon and word in their own spans, so a chip too narrow for the word (five stages
+      // on a phone) drops it and keeps icon + target; the word stays in the chip's label and tooltip.
+      li.innerHTML = "<b></b><small><span class='rs-ic'></span> <span class='rs-word'></span></small>";
       li.firstChild.textContent = i < stage ? "✓" : st.target;
-      li.lastChild.textContent = D.TERRAIN[st.terrain].icon + " " + D.TERRAIN[st.terrain].name;
+      li.querySelector(".rs-ic").textContent = D.TERRAIN[st.terrain].icon;
+      li.querySelector(".rs-word").textContent = D.TERRAIN[st.terrain].name;
+      li.title = "Stage " + (i + 1) + ": " + D.TERRAIN[st.terrain].name + ", target " + st.target + (i < stage ? " (cleared)" : i === stage ? (opts.failed ? " (stuck)" : " (now)") : "");
       if (i === stage && opts.failed) { var c = document.createElement("i"); c.className = "crack"; li.append(c); }
       ol.append(li);
     });
@@ -227,7 +231,14 @@
     box.append(dice);
     var help = document.createElement("p"); help.className = "tray-help";
     var rl = E.rerollsLeft(g);
-    help.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
+    // chunk 114: on phones only what the Reroll key's caption doesn't say, in one short line
+    var where = g.attempt.kind === "trail" ? "stage" : "obstacle";
+    var shortHelp = rl > 0 ? "Rerolls are free: no action." + (where === "stage" ? " Each stage gets fresh ones." : "")
+      : p.tc === "2H" ? "Shift to 4H or 4L for rerolls." : where === "stage" ? "The next stage gets fresh rerolls." : "";
+    if (!shortHelp) help.classList.add("no-short");
+    help.innerHTML = "<span class='th-long'></span><span class='th-short'></span>";
+    help.lastChild.textContent = shortHelp;
+    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
     box.append(help);
     // actions
     var row = document.createElement("div"); row.className = "tray-keys";

@@ -1490,6 +1490,7 @@
     key.setAttribute("aria-label", "Run this trail (1 action). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
     key.title = none ? "Your setup now has " + (o <= 0 ? "no" : "almost no") + " chance to clear it. The run is allowed, but set up first." : "";
   }
+  var claimOpen = {}; // chunk 115: folded claimed trails the player opened
   function trailList(k, me) {
     var ul = el("ul", { class: "trail-list" }), items = [], phone = isPhone();
     // chunk 111: display order only. Trails you can run now come first (best odds this turn first,
@@ -1506,10 +1507,19 @@
       // claimer's colour dot with their seat shape); its stages and "Claimed by" line go.
       if (by != null && phone) {
         var cp = g.players[by];
-        item.li = el("li", { class: "trail is-claimed is-folded", "aria-label": t.name + ", " + t.difficulty + " points, claimed by " + cp.name }, [
-          el("div", { class: "trail-head" }, [badgeEl(t.id, 30, true), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" }),
-            el("span", { class: "claim-dot", title: "Claimed by " + cp.name, "aria-hidden": "true", style: "background:" + cp.color, text: SHAPES[cp.id % 4] })])
-        ]);
+        // chunk 115: the folded row is a key that opens a short note from the claim log (who, which
+        // round, the points); the open/closed choice survives the card's redraws.
+        var cl = (g.claimLog || []).filter(function (c) { return c.trail === id; })[0];
+        var note = el("p", { class: "claim-note", id: "claim-note-" + id, text: "Claimed by " + cp.name + (cl ? " in round " + cl.round : "") + " for " + t.difficulty + " points." });
+        var ck = id + ":" + by + ":" + (cl ? cl.round : ""), open = !!claimOpen[ck]; note.hidden = !open;
+        var head = el("button", { type: "button", class: "trail-head fold-key", "aria-expanded": String(open), "aria-controls": "claim-note-" + id,
+          "aria-label": t.name + ", " + t.difficulty + " points, claimed by " + cp.name + ". Show the claim" }, [
+          badgeEl(t.id, 30, true), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" }),
+          el("span", { class: "claim-dot", title: "Claimed by " + cp.name, "aria-hidden": "true", style: "background:" + cp.color, text: SHAPES[cp.id % 4] })]);
+        head.addEventListener("click", function () {
+          var on = note.hidden; note.hidden = !on; claimOpen[ck] = on; head.setAttribute("aria-expanded", String(on));
+        });
+        item.li = el("li", { class: "trail is-claimed is-folded" }, [head, note]);
         items.push(item); return;
       }
       var li = el("li", { class: "trail" + (by != null ? " is-claimed" : "") }, [

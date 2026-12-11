@@ -302,5 +302,38 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   check(e4.length === 0, "batch 21: no page errors" + (e4.length ? ": " + e4.join(" | ") : ""));
   await c4.close();
 }
+// Batch 22 (393x852): folded claimed trails open a claim note; five-stage chips keep icon + target;
+// the phone's tray help line is one short line
+{
+  const c5 = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  await c5.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p5 = await c5.newPage(); const e5 = []; p5.on("pageerror", (e) => e5.push(String(e)));
+  await p5.goto(url);
+  await p5.click("#btn-new"); await p5.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p5.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p5.evaluate(() => window.__msg.g.phase !== "setup")) break; await p5.click('[data-st="NH"]', { force: true }); await p5.click("#sheet .key-amber"); }
+  if (await p5.isVisible("#handoff")) await p5.click("#handoff .key-amber");
+  await p5.waitForTimeout(800);
+  await p5.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; const ts = m.D.states.UT.trails; g.claimed[ts[0]] = 1; g.claimLog.push({ trail: ts[0], player: 1, round: 1, state: "UT" }); m.refresh(); });
+  await p5.click('.dock-tab[data-tab="here"]'); await p5.waitForTimeout(1200);
+  const fk = p5.locator("#side .here-card .trail.is-folded .fold-key").first();
+  check(await fk.getAttribute("aria-expanded") === "false" && await p5.locator("#side .claim-note").first().isHidden(), "a folded claimed trail starts closed");
+  await fk.click(); await p5.waitForTimeout(200);
+  const note = await p5.evaluate(() => { const n = document.querySelector("#side .claim-note"); return n && !n.hidden ? n.textContent : ""; });
+  check(/^Claimed by .+ in round 1 for \d+ points\.$/.test(note) && await fk.getAttribute("aria-expanded") === "true", "tapping it opens the claim note ('" + note + "')");
+  const kh = await fk.boundingBox();
+  check(kh && kh.height >= 32, "the folded row is a comfortable tap (" + (kh ? Math.round(kh.height) : 0) + " px)");
+  await p5.screenshot({ path: out + "/phone-b22-here.png" });
+  await p5.evaluate(() => { window.__msg.refresh(); }); await p5.waitForTimeout(300);
+  check(await p5.evaluate(() => { const n = document.querySelector("#side .claim-note"); return !!n && !n.hidden; }), "the note stays open through a redraw");
+  await p5.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "4H"; m.refresh(); m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[1] }); });
+  await p5.waitForTimeout(1200);
+  const chips = await p5.evaluate(() => [...document.querySelectorAll("#side .tray .run-stage")].map((li) => { const s = li.querySelector("small"); return { cut: s.scrollWidth > s.clientWidth + 1, ic: li.querySelector(".rs-ic").offsetWidth > 0, word: li.querySelector(".rs-word").offsetWidth > 0, title: li.title }; }));
+  check(chips.length >= 5 && chips.every((c) => !c.cut && c.ic && /target \d+/.test(c.title)), "five stage chips: no cut-off words, icon always shown, word in the tooltip (" + chips.map((c) => (c.word ? "W" : "i")).join("") + ")");
+  const hl = await p5.evaluate(() => { const h = document.querySelector("#side .tray .tray-help"); return { t: h.innerText.trim(), h: h.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(h).lineHeight) || 16 }; });
+  check(!/Tap dice/.test(hl.t) && /free/.test(hl.t) && hl.h <= hl.lh * 1.5, "phone help line is one short line ('" + hl.t + "', " + Math.round(hl.h) + " px)");
+  await p5.screenshot({ path: out + "/phone-b22-tray.png" });
+  check(e5.length === 0, "batch 22: no page errors" + (e5.length ? ": " + e5.join(" | ") : ""));
+  await c5.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
