@@ -26,6 +26,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (unchanged, keeps its "Match log" heading).
 - Left for later (in the backlog): moves of an aircraft's move-fire-move still sit as separate
   cards around its battle card; world-map battles and missile / mine lines aren't grouped.
+- Offline copy not republished: the last publish (19:14) was under 2 hours ago; the next run picks this up.
 
 ## 2026-12-11 18:04 UTC: campaign missions on phones: a briefing off the board, Next mission, a real Retry
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
