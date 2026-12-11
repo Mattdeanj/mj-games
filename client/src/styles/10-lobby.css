@@ -66,6 +66,15 @@
   color: var(--muted);
 }
 .pm-tile.pm-tile-on .pm-tile-state { background: #2f8a5a; color: #fff; }
+/* Sound effects switch above the sign-in link (22m-feedback.js). */
+.pm-lobby-sound {
+  margin: 14px 0 0;
+  padding: 10px 2px;
+  border-top: 1px solid rgba(221, 231, 223, 0.08);
+  border-bottom: 0 !important;
+}
+.pm-lobby-sound strong { font-size: 14px; }
+.pm-lobby-sound input { flex: none; }
 .pm-signout {
   display: block;
   width: auto;

@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 02:00 UTC: profile Close on landscape phones, a lobby sound switch, no more "Soon" tab
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  real-iPhone checks, priority-3 follow-ups and performance part 4. Looked at part 4's first idea
+  (skip building unchanged squares): each square's click handlers close over that redraw's state,
+  so it needs a handler rework for ~2-3 ms a redraw on a real phone; left it, with a note in the
+  backlog. A phone screenshot audit (lobby, local setup, training, game at 393x852 / 393x660,
+  build phase, rules, More, a 3-fleet landscape game, finished board) turned up the stale "Soon"
+  chip; with it, two lobby / profile follow-ups from the backlog.
+- Changes (no rule changes): `22d-premium-progress.js` (tabs and a second Close in one bar, shown
+  once the header scrolls away; its own `data-profile-close-bar` so the header Close stays the one
+  Escape and the tests find), `11-mechanical.css` (bar sticky and opaque at height <= 480 px),
+  `22m-feedback.js` + `10-lobby.css` (lobby Sound effects switch, synced both ways with Settings),
+  `index.html` + `12-mj-games.css` + `tools/artifact-build.mjs` (Soon chip removed).
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; two new checks: the lobby switch sits above the
+  sign-in link, starts off, turns sound on everywhere and follows Settings back off, no tab says
+  Soon; at 852x393 the profile bar's Close is hidden with the header in view, shows and stays in
+  the card after scrolling a 14-battle history, the bar covers the rows, Close closes), full-game
+  test (failed once on the duplicate Close selector, fixed with the separate attribute), board-patch
+  check. Screenshots: profile at 852x393 and 667x375 (top and scrolled), lobby switch at 393x852,
+  320x568 and 852x393.
+
 ## 2026-12-11 00:25 UTC: faster redraws in big battles (performance part 3)
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes without the
   trailer. The open list is mostly real-iPhone checks and priority-3 follow-ups; the one priority-2

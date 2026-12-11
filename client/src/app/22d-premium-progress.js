@@ -705,10 +705,25 @@ function renderProfile() {
         <button type="button" class="secondary-button" data-profile-close>Close</button>
       </div>
       <div class="pm-xp"><span class="pm-bar big"><i style="width:${progress}%"></i></span><small>${level.next - premiumProfile.xp} XP to level ${level.level + 1}</small></div>
-      <div class="pm-rule-tabs" role="tablist">${['career', 'medals', 'style'].map((tab) => `<button type="button" data-profile-tab="${tab}" class="${tab === profileTab ? 'active' : ''}">${{ career: 'Career', medals: 'Medals', style: 'Cosmetics' }[tab]}</button>`).join('')}</div>
+      <div class="pm-profile-tabbar">
+        <div class="pm-rule-tabs" role="tablist">${['career', 'medals', 'style'].map((tab) => `<button type="button" data-profile-tab="${tab}" class="${tab === profileTab ? 'active' : ''}">${{ career: 'Career', medals: 'Medals', style: 'Cosmetics' }[tab]}</button>`).join('')}</div>
+        <button type="button" class="secondary-button pm-tabbar-close" data-profile-close-bar aria-label="Close profile">Close</button>
+      </div>
       <div class="pm-profile-body">${tabBody}</div>
     </div>`;
 }
+
+/* Short landscape screens scroll the whole card: once its header (and Close) has scrolled
+ * away, the sticky tab bar shows a Close of its own (11-mechanical.css). */
+function syncProfileTabbar() {
+  const card = profileModal.querySelector('.pm-profile-card');
+  const bar = card?.querySelector('.pm-profile-tabbar');
+  const top = card?.querySelector('.modal-top');
+  if (!bar || !top) return;
+  const stuck = card.scrollTop > 0 && top.getBoundingClientRect().bottom <= card.getBoundingClientRect().top + 4;
+  bar.classList.toggle('pm-tabbar-stuck', stuck);
+}
+profileModal.addEventListener('scroll', syncProfileTabbar, { capture: true, passive: true });
 
 function openProfile(tab = profileTab) {
   profileTab = tab;
@@ -730,7 +745,7 @@ profileModal.addEventListener('click', (event) => {
   }
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
-  if (target.closest('[data-profile-close]')) closeProfile();
+  if (target.closest('[data-profile-close], [data-profile-close-bar]')) closeProfile();
   const historyRow = target.closest('[data-history-index]');
   if (historyRow) {
     const game = premiumProfile.recordedGames[Number(historyRow.dataset.historyIndex)];
@@ -751,6 +766,7 @@ profileModal.addEventListener('click', (event) => {
       const box = profileModal.querySelector(selector);
       if (box) box.scrollTop = tops[index];
     });
+    syncProfileTabbar();
     profileModal.querySelector('[data-history-more]')?.focus();
     return;
   }

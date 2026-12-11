@@ -24,7 +24,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a ship ~224 -> ~167 ms, a redraw with nothing selected ~65 -> ~44 ms. What's left: (1) every
   redraw still builds every square off-screen and serialises it to compare (`renderBoard` /
   `patchBoardRows` in `19-board-render.js`, ~8-12 ms); skipping the build for squares whose inputs
-  didn't change would cut the rest, and the decorators (`applyEngagementLayers` ~8 ms,
+  didn't change would cut the rest (looked at 2026-12-11 02:00: each square's click handlers
+  close over that redraw's state and selection, so skipping the build first needs handlers that
+  look those up when tapped; a big, risky change for ~2-3 ms a redraw on a real phone), and the decorators (`applyEngagementLayers` ~8 ms,
   `applyDangerPreview`, `renderBuildButtons`) still walk everything; (2) the computer's choice of
   action takes up to about 200 ms on a desktop in big battles (`chooseCpuAction`, `evaluateAction`,
   `15a-cpu-tactics.js`): caching per-turn reach/threat lookups could cut it without changing any
@@ -54,13 +56,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   world map with a lighter tint (aircraft ranges there cover half the map, so it was left off).
 - [3] Sound and vibration follow-ups (shipped 2026-12-06): check on a real iPhone that the
   silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
-  `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step, and a
-  sound toggle on the lobby's settings card so players find it before a game.
+  `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step. (A Sound
+  effects switch on the lobby's New battle card shipped 2026-12-11 02:00.)
 - [3] Match history follow-ups (history shipped 2026-12-07): online games list no map (the client
   doesn't keep the room's layout once the game starts; the server's room settings could be sent
   with the game state). Battles finished before 2026-12-07 have no stored report, so their rows
-  don't open. On landscape phones (height <= 480 px) the profile still scrolls as one card, so
-  Close scrolls away with a long history (the tabs stay).
+  don't open. (Landscape phones: Close stays in view, 2026-12-11 02:00.)
 
 - [3] Board-on-a-phone follow-ups (zoom keys beside the board on short phones shipped 2026-12-07
   17:20): the island-value pill covers the top left of the island art on 20-26 px squares; check the
@@ -77,6 +78,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Lobby and profile fixes found on a phone. (1) The profile on a landscape phone
+  (height <= 480 px) scrolls as one card, so with a long battle history Close scrolled off the top
+  and the rows showed through the see-through tabs. The tabs now sit in an opaque bar that sticks
+  to the top of the card, and once the header has scrolled away the bar shows its own Close
+  (`syncProfileTabbar` in `22d-premium-progress.js`, `.pm-profile-tabbar` in `11-mechanical.css`).
+  (2) Sound starts off and its switch was only in the in-game Settings sheet: the lobby's New
+  battle card now has a Sound effects switch above the sign-in link, kept in step with Settings
+  (`lobbySoundRow` in `22m-feedback.js`). (3) The MJ Games tab still called Mud, Steel & Glory
+  "Soon" though it is playable; the chip is gone (`index.html`, `12-mj-games.css`, and the
+  offline build no longer strips it).
 - 2026-12-11: Faster redraws in big battles (performance part 3). Profiling a 42-unit game on a
   phone (4x CPU slowdown) showed three costs: (1) every tap on a ship moved `--battle-dock-top` on
   `<body>`, a custom property every element inherits, so the page restyled ~1,500 elements (50-90 ms)

@@ -72,14 +72,6 @@
   pointer-events: none;
 }
 
-.mj-tab small {
-  padding: 1px 5px;
-  border-radius: 3px;
-  border: 1px solid rgba(243, 181, 74, 0.45);
-  font-size: 0.6rem;
-  letter-spacing: 0.08em;
-  color: #ffd27a;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .mj-tab { transition: none; }
@@ -101,10 +93,6 @@
   }
 }
 
-/* Small phones (320 px): drop the "Soon" chip so both names fit. */
-@media (max-width: 360px) {
-  .mj-tab small { display: none; }
-}
 
 /* Landscape phones hide the lobby title to save height; keep just the switcher. */
 @media (orientation: landscape) and (max-height: 500px) {

@@ -1032,6 +1032,52 @@ await check('phone: keys press under a finger, two quick toasts both show, the u
   assert(await page.evaluate(() => !document.getElementById('unit-sheet').classList.contains('sheet-expanded')), 'a flick down should fold the guide');
 }));
 
+await check('lobby: a Sound effects switch in step with Settings; the MJ Games tab no longer says Soon', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.getByText('Play locally').first().click();
+  const row = page.locator('#lobby-screen .pm-lobby-sound');
+  await row.scrollIntoViewIfNeeded();
+  assert(await row.isVisible(), 'lobby sound switch missing');
+  const signout = await page.locator('#lobby-screen .pm-signout').boundingBox();
+  const box = await row.boundingBox();
+  assert(box.y + box.height <= signout.y + 1, 'sound switch should sit above the sign-in link');
+  const read = () => page.evaluate(() => window.__nw.run(`({ pref: Boolean(premiumPrefs.sound), feel: feelPanel.querySelector('[data-feel=sound]').checked, lobby: lobbySoundInput.checked })`));
+  let r = await read();
+  assert(!r.pref && !r.lobby && !r.feel, `sound should start off: ${JSON.stringify(r)}`);
+  await row.locator('input').tap();
+  r = await read();
+  assert(r.pref && r.lobby && r.feel, `lobby switch should turn sound on everywhere: ${JSON.stringify(r)}`);
+  await page.evaluate(() => window.__nw.run(`(() => { const input = feelPanel.querySelector('[data-feel=sound]'); input.checked = false; input.dispatchEvent(new Event('change', { bubbles: true })); })()`));
+  r = await read();
+  assert(!r.pref && !r.lobby, `Settings switch should turn the lobby one off: ${JSON.stringify(r)}`);
+  const tabs = await page.locator('.mj-tab').allInnerTexts();
+  assert(!tabs.some((text) => /soon/i.test(text)), `tab still says Soon: ${tabs.join(' | ')}`);
+}));
+
+await check('landscape phone: the profile keeps a Close key in view over a long battle history', () => withPage({ width: 852, height: 393, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.run(`for (let i = 0; i < 14; i++) premiumProfile.recordedGames.push({ at: Date.now() - i * 3600e3, won: i % 2 === 0, turns: 10 + i, kills: 3, losses: 2, mode: 'Carrier Hunt', map: 'Island Chain', minutes: 12, opponent: 'Gray (CPU Medium)' }); openProfile('career');`));
+  await page.waitForTimeout(300);
+  const barClose = page.locator('.pm-profile-tabbar .pm-tabbar-close');
+  assert(!(await barClose.isVisible()), 'the tab bar Close should stay hidden while the header shows');
+  await page.evaluate(() => { document.querySelector('.pm-profile-card').scrollTop = 99999; });
+  await page.waitForTimeout(300);
+  assert(await barClose.isVisible(), 'the tab bar Close should show once the header scrolls away');
+  const geo = await page.evaluate(() => {
+    const card = document.querySelector('.pm-profile-card').getBoundingClientRect();
+    const bar = document.querySelector('.pm-profile-tabbar');
+    const close = bar.querySelector('.pm-tabbar-close').getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.pm-profile-body [data-history-index]')].map((row) => row.getBoundingClientRect());
+    const barBox = bar.getBoundingClientRect();
+    // A row scrolled under the bar must be hidden by it (the bar is on top there).
+    const under = rows.find((row) => row.top < barBox.bottom && row.bottom > barBox.bottom);
+    const onTop = under ? bar.contains(document.elementFromPoint(barBox.left + barBox.width / 2, barBox.bottom - 3)) : true;
+    return { inCard: close.top >= card.top - 1 && close.bottom <= card.bottom, onTop, bg: getComputedStyle(bar).backgroundImage };
+  });
+  assert(geo.inCard, 'Close should be inside the card');
+  assert(geo.onTop && /gradient/.test(geo.bg), 'the tab bar should be opaque over the rows');
+  await barClose.tap();
+  assert(!(await page.evaluate(() => document.querySelector('.pm-profile').classList.contains('visible'))), 'Close should close the profile');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

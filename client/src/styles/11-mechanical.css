@@ -1182,8 +1182,8 @@ html body .pm-end-card.lost .pm-end-hero small {
   html body .pm-profile-card { display: flex; flex-direction: column; overflow: hidden; }
   html body .pm-profile-card > .modal-top,
   html body .pm-profile-card > .pm-xp,
-  html body .pm-profile-card > .pm-rule-tabs { flex: none; }
-  html body .pm-profile-card > .pm-rule-tabs { position: static; }
+  html body .pm-profile-card > .pm-profile-tabbar { flex: none; }
+  html body .pm-profile-card .pm-profile-tabbar > .pm-rule-tabs { position: static; }
   html body .pm-profile-body {
     flex: 1 1 auto;
     min-height: 0;
@@ -1192,6 +1192,28 @@ html body .pm-end-card.lost .pm-end-hero small {
     margin: 0 -20px -20px;
     padding: 0 20px 20px;
   }
+}
+
+/* The tabs and a second Close share one bar. Tall screens: the bar sits under the header and
+   its Close stays hidden (the header's shows). Short landscape screens (<= 480 px) scroll the
+   whole card, so the bar sticks to the top, opaque, with its own Close: a long battle history
+   used to carry Close off the card and show the rows through the tabs. */
+html body .pm-profile-tabbar { display: flex; align-items: stretch; gap: 6px; }
+html body .pm-profile-tabbar > .pm-rule-tabs { flex: 1 1 auto; min-width: 0; }
+html body .pm-profile-tabbar > .pm-tabbar-close { display: none; }
+@media (max-height: 480px) {
+  html body .pm-profile-tabbar {
+    position: sticky;
+    top: -20px;
+    z-index: 2;
+    margin: 0 -20px;
+    padding: 8px 20px 6px;
+    background: linear-gradient(180deg, #16231f, #131f1b);
+    box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.7);
+  }
+  html body .pm-profile-tabbar > .pm-rule-tabs { position: static; padding-bottom: 0; }
+  /* Only once the header has scrolled away (pm-tabbar-stuck, 22d-premium-progress.js). */
+  html body .pm-profile-tabbar.pm-tabbar-stuck > .pm-tabbar-close { display: block; flex: none; min-height: 36px; padding: 0 14px; font-size: 12px; }
 }
 
 /* ---------- Unit picker rows and group orders (17a-stack-groups.js) ---------- */

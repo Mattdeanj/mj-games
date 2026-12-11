@@ -38,7 +38,6 @@ html = swap(html, /\s*<link rel="manifest"[^>]*>/, "", "manifest");
 html = swap(html, 'href="__APP_BASE_PATH__/client/games/mud-steel-glory/"',
   'href="client/games/mud-steel-glory/index.html"', "Mud, Steel & Glory tab");
 html = swap(html, 'class="mj-tab" href="__APP_BASE_PATH__/"', 'class="mj-tab" href="index.html"', "Naval Warfare tab");
-html = html.replace(/Mud, Steel &amp; Glory<small>Soon<\/small>/, "Mud, Steel &amp; Glory");
 html = html.replaceAll("__APP_BASE_PATH__", ".");
 // No Socket.IO server: a socket that never connects.
 html = swap(html, '<script src="./socket.io/socket.io.js"></script>', `<script>

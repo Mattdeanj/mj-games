@@ -10718,6 +10718,15 @@
         color: var(--muted);
       }
       .pm-tile.pm-tile-on .pm-tile-state { background: #2f8a5a; color: #fff; }
+      /* Sound effects switch above the sign-in link (22m-feedback.js). */
+      .pm-lobby-sound {
+        margin: 14px 0 0;
+        padding: 10px 2px;
+        border-top: 1px solid rgba(221, 231, 223, 0.08);
+        border-bottom: 0 !important;
+      }
+      .pm-lobby-sound strong { font-size: 14px; }
+      .pm-lobby-sound input { flex: none; }
       .pm-signout {
         display: block;
         width: auto;
@@ -12450,8 +12459,8 @@
         html body .pm-profile-card { display: flex; flex-direction: column; overflow: hidden; }
         html body .pm-profile-card > .modal-top,
         html body .pm-profile-card > .pm-xp,
-        html body .pm-profile-card > .pm-rule-tabs { flex: none; }
-        html body .pm-profile-card > .pm-rule-tabs { position: static; }
+        html body .pm-profile-card > .pm-profile-tabbar { flex: none; }
+        html body .pm-profile-card .pm-profile-tabbar > .pm-rule-tabs { position: static; }
         html body .pm-profile-body {
           flex: 1 1 auto;
           min-height: 0;
@@ -12460,6 +12469,28 @@
           margin: 0 -20px -20px;
           padding: 0 20px 20px;
         }
+      }
+
+      /* The tabs and a second Close share one bar. Tall screens: the bar sits under the header and
+         its Close stays hidden (the header's shows). Short landscape screens (<= 480 px) scroll the
+         whole card, so the bar sticks to the top, opaque, with its own Close: a long battle history
+         used to carry Close off the card and show the rows through the tabs. */
+      html body .pm-profile-tabbar { display: flex; align-items: stretch; gap: 6px; }
+      html body .pm-profile-tabbar > .pm-rule-tabs { flex: 1 1 auto; min-width: 0; }
+      html body .pm-profile-tabbar > .pm-tabbar-close { display: none; }
+      @media (max-height: 480px) {
+        html body .pm-profile-tabbar {
+          position: sticky;
+          top: -20px;
+          z-index: 2;
+          margin: 0 -20px;
+          padding: 8px 20px 6px;
+          background: linear-gradient(180deg, #16231f, #131f1b);
+          box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.7);
+        }
+        html body .pm-profile-tabbar > .pm-rule-tabs { position: static; padding-bottom: 0; }
+        /* Only once the header has scrolled away (pm-tabbar-stuck, 22d-premium-progress.js). */
+        html body .pm-profile-tabbar.pm-tabbar-stuck > .pm-tabbar-close { display: block; flex: none; min-height: 36px; padding: 0 14px; font-size: 12px; }
       }
 
       /* ---------- Unit picker rows and group orders (17a-stack-groups.js) ---------- */
@@ -12607,14 +12638,6 @@
         pointer-events: none;
       }
 
-      .mj-tab small {
-        padding: 1px 5px;
-        border-radius: 3px;
-        border: 1px solid rgba(243, 181, 74, 0.45);
-        font-size: 0.6rem;
-        letter-spacing: 0.08em;
-        color: #ffd27a;
-      }
 
       @media (prefers-reduced-motion: reduce) {
         .mj-tab { transition: none; }
@@ -12636,10 +12659,6 @@
         }
       }
 
-      /* Small phones (320 px): drop the "Soon" chip so both names fit. */
-      @media (max-width: 360px) {
-        .mj-tab small { display: none; }
-      }
 
       /* Landscape phones hide the lobby title to save height; keep just the switcher. */
       @media (orientation: landscape) and (max-height: 500px) {
@@ -13520,7 +13539,7 @@
             <span class="mj-mark">MJ Games</span>
             <div class="mj-tabs">
               <a class="mj-tab" href="__APP_BASE_PATH__/" aria-current="page">Naval Warfare</a>
-              <a class="mj-tab" href="__APP_BASE_PATH__/client/games/mud-steel-glory/">Mud, Steel &amp; Glory<small>Soon</small></a>
+              <a class="mj-tab" href="__APP_BASE_PATH__/client/games/mud-steel-glory/">Mud, Steel &amp; Glory</a>
             </div>
           </nav>
           <h1>Naval Warfare: Strike Groups</h1>
@@ -45472,10 +45491,25 @@
               <button type="button" class="secondary-button" data-profile-close>Close</button>
             </div>
             <div class="pm-xp"><span class="pm-bar big"><i style="width:${progress}%"></i></span><small>${level.next - premiumProfile.xp} XP to level ${level.level + 1}</small></div>
-            <div class="pm-rule-tabs" role="tablist">${['career', 'medals', 'style'].map((tab) => `<button type="button" data-profile-tab="${tab}" class="${tab === profileTab ? 'active' : ''}">${{ career: 'Career', medals: 'Medals', style: 'Cosmetics' }[tab]}</button>`).join('')}</div>
+            <div class="pm-profile-tabbar">
+              <div class="pm-rule-tabs" role="tablist">${['career', 'medals', 'style'].map((tab) => `<button type="button" data-profile-tab="${tab}" class="${tab === profileTab ? 'active' : ''}">${{ career: 'Career', medals: 'Medals', style: 'Cosmetics' }[tab]}</button>`).join('')}</div>
+              <button type="button" class="secondary-button pm-tabbar-close" data-profile-close-bar aria-label="Close profile">Close</button>
+            </div>
             <div class="pm-profile-body">${tabBody}</div>
           </div>`;
       }
+
+      /* Short landscape screens scroll the whole card: once its header (and Close) has scrolled
+       * away, the sticky tab bar shows a Close of its own (11-mechanical.css). */
+      function syncProfileTabbar() {
+        const card = profileModal.querySelector('.pm-profile-card');
+        const bar = card?.querySelector('.pm-profile-tabbar');
+        const top = card?.querySelector('.modal-top');
+        if (!bar || !top) return;
+        const stuck = card.scrollTop > 0 && top.getBoundingClientRect().bottom <= card.getBoundingClientRect().top + 4;
+        bar.classList.toggle('pm-tabbar-stuck', stuck);
+      }
+      profileModal.addEventListener('scroll', syncProfileTabbar, { capture: true, passive: true });
 
       function openProfile(tab = profileTab) {
         profileTab = tab;
@@ -45497,7 +45531,7 @@
         }
         const target = event.target instanceof Element ? event.target : null;
         if (!target) return;
-        if (target.closest('[data-profile-close]')) closeProfile();
+        if (target.closest('[data-profile-close], [data-profile-close-bar]')) closeProfile();
         const historyRow = target.closest('[data-history-index]');
         if (historyRow) {
           const game = premiumProfile.recordedGames[Number(historyRow.dataset.historyIndex)];
@@ -45518,6 +45552,7 @@
             const box = profileModal.querySelector(selector);
             if (box) box.scrollTop = tops[index];
           });
+          syncProfileTabbar();
           profileModal.querySelector('[data-history-more]')?.focus();
           return;
         }
@@ -48215,6 +48250,7 @@
         if (!input?.dataset.feel) return;
         setPremiumPref(input.dataset.feel, input.checked);
         if (input.dataset.feel === 'sound') {
+          syncLobbySoundSwitch();
           feelPanel.querySelector('[data-feel-sample]').hidden = !input.checked;
           if (input.checked) {
             wakeFeedbackAudio();
@@ -48230,6 +48266,37 @@
           feedbackLastPlayed.delete('sample');
           playSound('sample');
           buzz(30);
+        }
+      });
+
+      /* ---------- Lobby: the same Sound effects switch ----------
+       * Sound starts off and its switch lived only in the in-game Settings sheet, so most players
+       * never found it before a battle. The lobby's New battle card has it too, just above the
+       * sign-in link; both switches read and write premiumPrefs.sound. */
+      const lobbySoundRow = document.createElement('label');
+      lobbySoundRow.className = 'pm-pref-row pm-lobby-sound';
+      lobbySoundRow.innerHTML = `<span><strong>Sound effects</strong><small>Gunfire, splashes and a chime on your turn. Follows your silent switch.</small></span>
+        <input type="checkbox" role="switch" data-lobby-sound/>`;
+      const lobbySoundInput = lobbySoundRow.querySelector('input');
+
+      function syncLobbySoundSwitch() {
+        lobbySoundInput.checked = Boolean(premiumPrefs.sound);
+      }
+
+      (function placeLobbySoundRow() {
+        const signout = document.querySelector('#lobby-screen .pm-signout');
+        const card = document.querySelector('#lobby-screen .lobby-settings-card');
+        if (signout) signout.before(lobbySoundRow);
+        else card?.after(lobbySoundRow);
+        syncLobbySoundSwitch();
+      })();
+
+      lobbySoundInput.addEventListener('change', () => {
+        setPremiumPref('sound', lobbySoundInput.checked);
+        renderFeelPanel();
+        if (lobbySoundInput.checked) {
+          wakeFeedbackAudio();
+          playSound('phase');
         }
       });
 

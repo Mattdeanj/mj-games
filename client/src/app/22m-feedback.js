@@ -305,6 +305,7 @@ feelPanel.addEventListener('change', (event) => {
   if (!input?.dataset.feel) return;
   setPremiumPref(input.dataset.feel, input.checked);
   if (input.dataset.feel === 'sound') {
+    syncLobbySoundSwitch();
     feelPanel.querySelector('[data-feel-sample]').hidden = !input.checked;
     if (input.checked) {
       wakeFeedbackAudio();
@@ -320,6 +321,37 @@ feelPanel.addEventListener('click', (event) => {
     feedbackLastPlayed.delete('sample');
     playSound('sample');
     buzz(30);
+  }
+});
+
+/* ---------- Lobby: the same Sound effects switch ----------
+ * Sound starts off and its switch lived only in the in-game Settings sheet, so most players
+ * never found it before a battle. The lobby's New battle card has it too, just above the
+ * sign-in link; both switches read and write premiumPrefs.sound. */
+const lobbySoundRow = document.createElement('label');
+lobbySoundRow.className = 'pm-pref-row pm-lobby-sound';
+lobbySoundRow.innerHTML = `<span><strong>Sound effects</strong><small>Gunfire, splashes and a chime on your turn. Follows your silent switch.</small></span>
+  <input type="checkbox" role="switch" data-lobby-sound/>`;
+const lobbySoundInput = lobbySoundRow.querySelector('input');
+
+function syncLobbySoundSwitch() {
+  lobbySoundInput.checked = Boolean(premiumPrefs.sound);
+}
+
+(function placeLobbySoundRow() {
+  const signout = document.querySelector('#lobby-screen .pm-signout');
+  const card = document.querySelector('#lobby-screen .lobby-settings-card');
+  if (signout) signout.before(lobbySoundRow);
+  else card?.after(lobbySoundRow);
+  syncLobbySoundSwitch();
+})();
+
+lobbySoundInput.addEventListener('change', () => {
+  setPremiumPref('sound', lobbySoundInput.checked);
+  renderFeelPanel();
+  if (lobbySoundInput.checked) {
+    wakeFeedbackAudio();
+    playSound('phase');
   }
 });
 
