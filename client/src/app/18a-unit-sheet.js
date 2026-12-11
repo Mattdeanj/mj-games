@@ -211,7 +211,7 @@ boardGrid?.addEventListener('pointerdown', () => {
 const unitSheetActionBar = document.querySelector('.actions-grid');
 if (unitSheetActionBar && 'ResizeObserver' in window) {
   new ResizeObserver(() => {
-    document.body.style.setProperty('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
+    setBodyStyleVar('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
     syncBoardDockClearance();
   }).observe(unitSheetActionBar);
   const sheetElement = document.getElementById('unit-sheet');
@@ -235,12 +235,17 @@ function getBoardDockTop() {
 
 function syncBoardDockClearance() {
   if (document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) {
-    document.body.style.removeProperty('--dock-clearance');
+    if (document.body.style.getPropertyValue('--dock-clearance')) document.body.style.removeProperty('--dock-clearance');
     return;
   }
   // Room for the dock plus a little more, so a bottom-row unit's squares also clear it.
   const clearance = Math.max(0, Math.round(window.innerHeight - getBoardDockTop() + Math.max(40, currentBoardTileSize * 1.7)));
-  document.body.style.setProperty('--dock-clearance', `${clearance}px`);
+  setBodyStyleVar('--dock-clearance', `${clearance}px`);
+}
+
+/** Custom properties on <body> reach every element: write one only when its value changes. */
+function setBodyStyleVar(name, value) {
+  if (document.body.style.getPropertyValue(name) !== value) document.body.style.setProperty(name, value);
 }
 
 /** Scroll the page so a tile (and a row of room around it) sits clear of the dock. */

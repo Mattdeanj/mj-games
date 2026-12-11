@@ -212,7 +212,19 @@ function isEnemyOfViewer(state, unit) {
 function applyTacticalOverlays(state) {
   if (!boardGrid || !state) return;
   boardGrid.querySelectorAll('.zone-mark').forEach((element) => element.remove());
-  boardGrid.classList.remove('showing-threat', 'showing-range');
+  // Set the board's class once, at the end: taking it off and putting it back in the same
+  // redraw made the page restyle every square on the board.
+  let showing = null;
+  try {
+    showing = paintTacticalOverlays(state);
+  } finally {
+    boardGrid.classList.toggle('showing-threat', showing === 'threat');
+    boardGrid.classList.toggle('showing-range', showing === 'range');
+  }
+}
+
+/** Paints the threat or range zone; returns which one it painted (or null). */
+function paintTacticalOverlays(state) {
   const tileLookup = getBoardTileLookup();
   const viewers = getVisibilityPerspectivePlayers(state);
 
@@ -227,8 +239,7 @@ function applyTacticalOverlays(state) {
     const { reach, threat } = getUnitThreatZone(threatUnit, state, against);
     if (threat.size > 0) {
       paintZone(tileLookup, threat, 'zone-threat', reach);
-      boardGrid.classList.add('showing-threat');
-      return;
+      return 'threat';
     }
   }
 
@@ -237,9 +248,10 @@ function applyTacticalOverlays(state) {
     const keys = getUnitRangeKeys(selected, state);
     if (keys.size > 0) {
       paintZone(tileLookup, keys, 'zone-range');
-      boardGrid.classList.add('showing-range');
+      return 'range';
     }
   }
+  return null;
 }
 
 function setHoverThreatUnit(unitId) {

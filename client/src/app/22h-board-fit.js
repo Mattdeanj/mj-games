@@ -126,7 +126,11 @@ function syncBoardFit() {
   }
   // Did the space change after the board was drawn (player cards tucked away, a console row appeared)?
   const gridSize = currentGameState?.grid?.length || 0;
-  const wanted = gridSize ? computeBoardMetrics(gridSize, isWorldMapState(currentGameState)).tileSize : currentBoardTileSize;
+  const isWorld = isWorldMapState(currentGameState);
+  const metrics = gridSize ? computeBoardMetrics(gridSize, isWorld) : null;
+  const wanted = metrics ? metrics.tileSize : currentBoardTileSize;
+  // The next redraw reuses this size while the page around the board stays the same (18-hud.js).
+  if (metrics) rememberBoardMetrics(gridSize, isWorld, metrics);
   if (boardZoomLevel <= 1 && wanted !== currentBoardTileSize) {
     // Never resize under an open list, dialog or a shot in flight; the next render picks it up.
     const busy = document.querySelector('.modal-shell.visible, #stack-picker-modal.visible, .combat-preview:not(.hidden)') ||

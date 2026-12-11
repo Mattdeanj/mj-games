@@ -33,9 +33,32 @@ function hasUnitBeenUsedThisTurn(unit) {
 }
 
 /** Units you haven't touched yet this action phase that could still do something, shooters first. */
+/* Each redraw asks for the ready list up to three times (Next ready key, its count, the
+ * phase banner), and each answer works out every idle ship's moves and targets: the
+ * biggest piece of game logic in a busy board's redraw. The answer only changes with the
+ * game itself, so it is kept until the game state (compared as text, which costs far less
+ * than the path search) or the skipped list changes. */
+let readyUnitsMemo = { key: null, ids: [] };
+
 function getReadyUnits(state) {
   if (!state || state.phase !== 'action' || state.winner || !canInteract(state)) return [];
   syncTurnStartPositions(state);
+  let key = null;
+  try {
+    key = `${localPlayerNumber}|${turnStartPositions.key}|${[...skippedReadyIds].join(',')}|${JSON.stringify(state)}`;
+  } catch (error) {
+    key = null;
+  }
+  if (key && readyUnitsMemo.key === key) {
+    const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+    return readyUnitsMemo.ids.map((id) => byId.get(id)).filter(Boolean);
+  }
+  const result = computeReadyUnits(state);
+  readyUnitsMemo = { key, ids: result.map((unit) => unit.id) };
+  return result;
+}
+
+function computeReadyUnits(state) {
   const ready = [];
   state.units.forEach((unit) => {
     if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || hasUnitBeenUsedThisTurn(unit)) return;

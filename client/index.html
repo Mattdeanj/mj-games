@@ -24871,7 +24871,19 @@
       function applyTacticalOverlays(state) {
         if (!boardGrid || !state) return;
         boardGrid.querySelectorAll('.zone-mark').forEach((element) => element.remove());
-        boardGrid.classList.remove('showing-threat', 'showing-range');
+        // Set the board's class once, at the end: taking it off and putting it back in the same
+        // redraw made the page restyle every square on the board.
+        let showing = null;
+        try {
+          showing = paintTacticalOverlays(state);
+        } finally {
+          boardGrid.classList.toggle('showing-threat', showing === 'threat');
+          boardGrid.classList.toggle('showing-range', showing === 'range');
+        }
+      }
+
+      /** Paints the threat or range zone; returns which one it painted (or null). */
+      function paintTacticalOverlays(state) {
         const tileLookup = getBoardTileLookup();
         const viewers = getVisibilityPerspectivePlayers(state);
 
@@ -24886,8 +24898,7 @@
           const { reach, threat } = getUnitThreatZone(threatUnit, state, against);
           if (threat.size > 0) {
             paintZone(tileLookup, threat, 'zone-threat', reach);
-            boardGrid.classList.add('showing-threat');
-            return;
+            return 'threat';
           }
         }
 
@@ -24896,9 +24907,10 @@
           const keys = getUnitRangeKeys(selected, state);
           if (keys.size > 0) {
             paintZone(tileLookup, keys, 'zone-range');
-            boardGrid.classList.add('showing-range');
+            return 'range';
           }
         }
+        return null;
       }
 
       function setHoverThreatUnit(unitId) {
@@ -26078,7 +26090,7 @@
           // and console), down to the buttons, so the whole board stays in view.
           syncBattleDock();
           const dock = getPhoneCardDock();
-          const dockTop = parseFloat(getComputedStyle(document.body).getPropertyValue('--battle-dock-top')) || 0;
+          const dockTop = getBattleDockTopPx();
           const buttons = [...document.querySelectorAll('.actions-grid > button')].filter((button) => button.getClientRects().length);
           const buttonsTop = buttons.length ? Math.min(...buttons.map((button) => button.getBoundingClientRect().top)) : window.innerHeight;
           const room = Math.max(160, buttonsTop - dockTop - 8);
@@ -26526,9 +26538,32 @@
       }
 
       /** Units you haven't touched yet this action phase that could still do something, shooters first. */
+      /* Each redraw asks for the ready list up to three times (Next ready key, its count, the
+       * phase banner), and each answer works out every idle ship's moves and targets: the
+       * biggest piece of game logic in a busy board's redraw. The answer only changes with the
+       * game itself, so it is kept until the game state (compared as text, which costs far less
+       * than the path search) or the skipped list changes. */
+      let readyUnitsMemo = { key: null, ids: [] };
+
       function getReadyUnits(state) {
         if (!state || state.phase !== 'action' || state.winner || !canInteract(state)) return [];
         syncTurnStartPositions(state);
+        let key = null;
+        try {
+          key = `${localPlayerNumber}|${turnStartPositions.key}|${[...skippedReadyIds].join(',')}|${JSON.stringify(state)}`;
+        } catch (error) {
+          key = null;
+        }
+        if (key && readyUnitsMemo.key === key) {
+          const byId = new Map(state.units.map((unit) => [unit.id, unit]));
+          return readyUnitsMemo.ids.map((id) => byId.get(id)).filter(Boolean);
+        }
+        const result = computeReadyUnits(state);
+        readyUnitsMemo = { key, ids: result.map((unit) => unit.id) };
+        return result;
+      }
+
+      function computeReadyUnits(state) {
         const ready = [];
         state.units.forEach((unit) => {
           if (!isOwnUnit(unit) || unit.owner !== state.activePlayer || unit.hp <= 0 || hasUnitBeenUsedThisTurn(unit)) return;
@@ -38899,6 +38934,49 @@
       }
       updateLandscapeRail();
 
+      /* Upright phones: the board's size depends on where the dock starts, and reading that
+       * needs a fresh layout. Every redraw used to force one before the board was patched (on
+       * a page whose board was about to change anyway), and syncBoardFit (22h-board-fit.js)
+       * forced the real one after. Now the size syncBoardFit measured after the last redraw
+       * is reused while nothing that moves the dock or the board's top has changed: class
+       * names and the orders list's length, none of which need a layout (reading the window's
+       * size would force one, so a resize clears the memo instead).
+       * If the guess still turns out wrong, syncBoardFit re-fits before the next paint. */
+      let boardMetricsMemo = null;
+
+      function getBoardMetricsMemoKey(gridSize, isWorldMap) {
+        if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || boardZoomLevel > 1) return null;
+        const className = (selector) => document.querySelector(selector)?.className ?? '-';
+        return [
+          gridSize, isWorldMap ? 'w' : 'n',
+          document.body.className,
+          className('body[data-screen="game"] .actions-grid'),
+          document.getElementById('capture-action-list')?.childElementCount ?? '-',
+          className('#build-units-panel'),
+          className('body[data-screen="game"] .unit-reference-panel'),
+          className('.bank-row'),
+          typeof tutorialCoach === 'object' ? tutorialCoach.className : '-',
+          typeof tutorialCoachReserveBottom === 'number' ? tutorialCoachReserveBottom : 0,
+        ].join('|');
+      }
+
+      /** Called by syncBoardFit with the size it just measured from the settled page. */
+      function rememberBoardMetrics(gridSize, isWorldMap, metrics) {
+        const key = getBoardMetricsMemoKey(gridSize, isWorldMap);
+        boardMetricsMemo = key ? { key, metrics: { ...metrics } } : null;
+      }
+
+      /** computeBoardMetrics for a redraw: the remembered size when it still holds. */
+      function getRenderBoardMetrics(gridSize, isWorldMap) {
+        const key = boardMetricsMemo && getBoardMetricsMemoKey(gridSize, isWorldMap);
+        if (key && key === boardMetricsMemo.key) {
+          return { ...boardMetricsMemo.metrics };
+        }
+        return computeBoardMetrics(gridSize, isWorldMap);
+      }
+      window.addEventListener('resize', () => { boardMetricsMemo = null; });
+      window.addEventListener('orientationchange', () => { boardMetricsMemo = null; });
+
       /** Tile size, gap and padding that fit the board to the screen. */
       function computeBoardMetrics(gridSize, isWorldMap) {
         const phone = isPhoneLayout();
@@ -39171,7 +39249,7 @@
       const unitSheetActionBar = document.querySelector('.actions-grid');
       if (unitSheetActionBar && 'ResizeObserver' in window) {
         new ResizeObserver(() => {
-          document.body.style.setProperty('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
+          setBodyStyleVar('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
           syncBoardDockClearance();
         }).observe(unitSheetActionBar);
         const sheetElement = document.getElementById('unit-sheet');
@@ -39195,12 +39273,17 @@
 
       function syncBoardDockClearance() {
         if (document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) {
-          document.body.style.removeProperty('--dock-clearance');
+          if (document.body.style.getPropertyValue('--dock-clearance')) document.body.style.removeProperty('--dock-clearance');
           return;
         }
         // Room for the dock plus a little more, so a bottom-row unit's squares also clear it.
         const clearance = Math.max(0, Math.round(window.innerHeight - getBoardDockTop() + Math.max(40, currentBoardTileSize * 1.7)));
-        document.body.style.setProperty('--dock-clearance', `${clearance}px`);
+        setBodyStyleVar('--dock-clearance', `${clearance}px`);
+      }
+
+      /** Custom properties on <body> reach every element: write one only when its value changes. */
+      function setBodyStyleVar(name, value) {
+        if (document.body.style.getPropertyValue(name) !== value) document.body.style.setProperty(name, value);
       }
 
       /** Scroll the page so a tile (and a row of room around it) sits clear of the dock. */
@@ -39854,8 +39937,9 @@
 
       function syncBattleDock() {
         const open = applyBattleDockMode();
+        const consoleList = document.getElementById('capture-action-list');
         if (!open) {
-          document.body.style.removeProperty('--battle-console-max');
+          consoleList?.style.removeProperty('--battle-console-max');
           battleDockWasOpen = false;
           return;
         }
@@ -39868,15 +39952,23 @@
         const frame = boardGrid.closest('.board-wrap')?.getBoundingClientRect() || board;
         const boardBottom = Math.min(window.innerHeight * 0.62, Math.max(board.bottom, frame.bottom));
         const actions = document.querySelector('.actions-grid');
-        const consoleList = document.getElementById('capture-action-list');
         const sheet = document.getElementById('unit-sheet');
         const sheetHeight = sheet && sheet.getClientRects().length ? sheet.getBoundingClientRect().height : 0;
         const consoleHeight = consoleList ? consoleList.getBoundingClientRect().height : 0;
         const buttonsHeight = actions ? actions.getBoundingClientRect().height - consoleHeight : 60;
         const safeBottom = window.innerHeight - (actions ? actions.getBoundingClientRect().bottom : window.innerHeight);
         const room = window.innerHeight - boardBottom - safeBottom - sheetHeight - buttonsHeight - 18;
-        document.body.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
-        document.body.style.setProperty('--battle-dock-top', `${Math.round(boardBottom + 6)}px`);
+        // Both used to be custom properties on <body>, which every element inherits: each change
+        // (the board's bottom moves with every ship you tap) restyled the whole page. The
+        // console's cap now sits on the console itself, and the dock's top is kept here.
+        consoleList?.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
+        battleDockTopPx = Math.round(boardBottom + 6);
+      }
+
+      /** Viewport y where the battle dock starts under the board (0 before it first opens). */
+      let battleDockTopPx = 0;
+      function getBattleDockTopPx() {
+        return battleDockTopPx;
       }
 
       /**
@@ -39889,8 +39981,9 @@
       function syncBattleDockKeyRows(open) {
         const actions = document.querySelector('.actions-grid');
         if (!actions) return;
+        // Computed display needs only styles, not a layout of the whole page before the board redraws.
         const keys = open
-          ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && el.getClientRects().length).length
+          ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && getComputedStyle(el).display !== 'none').length
           : 0;
         actions.classList.toggle('dock-two-rows', keys >= 5);
       }
@@ -39910,7 +40003,7 @@
         const ra = a.getBoundingClientRect();
         const rb = b.getBoundingClientRect();
         const view = wrap.getBoundingClientRect();
-        const visibleBottom = isBattleDockLayout() ? Math.min(view.bottom, parseFloat(getComputedStyle(document.body).getPropertyValue('--battle-dock-top')) || view.bottom) : view.bottom;
+        const visibleBottom = isBattleDockLayout() ? Math.min(view.bottom, getBattleDockTopPx() || view.bottom) : view.bottom;
         const inView = (r) => r.left >= view.left - 1 && r.right <= view.right + 1 && r.top >= view.top - 1 && r.bottom <= visibleBottom + 1;
         if (inView(ra) && inView(rb)) return;
         const midX = (ra.left + ra.right + rb.left + rb.right) / 4;
@@ -40176,7 +40269,7 @@
         }, new Map());
 
         // Size tiles to the screen: full size on desktop, fitted (or zoomed) on phones.
-        const boardMetrics = computeBoardMetrics(gridSize, isWorldMap);
+        const boardMetrics = getRenderBoardMetrics(gridSize, isWorldMap);
         currentBoardTileSize = boardMetrics.tileSize;
         boardGrid.style.setProperty('--tile-size', `${boardMetrics.tileSize}px`);
         boardGrid.style.setProperty('--board-gap', `${boardMetrics.gap}px`);
@@ -47055,7 +47148,11 @@
         }
         // Did the space change after the board was drawn (player cards tucked away, a console row appeared)?
         const gridSize = currentGameState?.grid?.length || 0;
-        const wanted = gridSize ? computeBoardMetrics(gridSize, isWorldMapState(currentGameState)).tileSize : currentBoardTileSize;
+        const isWorld = isWorldMapState(currentGameState);
+        const metrics = gridSize ? computeBoardMetrics(gridSize, isWorld) : null;
+        const wanted = metrics ? metrics.tileSize : currentBoardTileSize;
+        // The next redraw reuses this size while the page around the board stays the same (18-hud.js).
+        if (metrics) rememberBoardMetrics(gridSize, isWorld, metrics);
         if (boardZoomLevel <= 1 && wanted !== currentBoardTileSize) {
           // Never resize under an open list, dialog or a shot in flight; the next render picks it up.
           const busy = document.querySelector('.modal-shell.visible, #stack-picker-modal.visible, .combat-preview:not(.hidden)') ||

@@ -246,7 +246,7 @@ function renderBoard(state) {
   }, new Map());
 
   // Size tiles to the screen: full size on desktop, fitted (or zoomed) on phones.
-  const boardMetrics = computeBoardMetrics(gridSize, isWorldMap);
+  const boardMetrics = getRenderBoardMetrics(gridSize, isWorldMap);
   currentBoardTileSize = boardMetrics.tileSize;
   boardGrid.style.setProperty('--tile-size', `${boardMetrics.tileSize}px`);
   boardGrid.style.setProperty('--board-gap', `${boardMetrics.gap}px`);

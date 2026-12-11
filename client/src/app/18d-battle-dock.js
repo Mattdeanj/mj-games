@@ -47,8 +47,9 @@ function applyBattleDockMode(state = currentGameState) {
 
 function syncBattleDock() {
   const open = applyBattleDockMode();
+  const consoleList = document.getElementById('capture-action-list');
   if (!open) {
-    document.body.style.removeProperty('--battle-console-max');
+    consoleList?.style.removeProperty('--battle-console-max');
     battleDockWasOpen = false;
     return;
   }
@@ -61,15 +62,23 @@ function syncBattleDock() {
   const frame = boardGrid.closest('.board-wrap')?.getBoundingClientRect() || board;
   const boardBottom = Math.min(window.innerHeight * 0.62, Math.max(board.bottom, frame.bottom));
   const actions = document.querySelector('.actions-grid');
-  const consoleList = document.getElementById('capture-action-list');
   const sheet = document.getElementById('unit-sheet');
   const sheetHeight = sheet && sheet.getClientRects().length ? sheet.getBoundingClientRect().height : 0;
   const consoleHeight = consoleList ? consoleList.getBoundingClientRect().height : 0;
   const buttonsHeight = actions ? actions.getBoundingClientRect().height - consoleHeight : 60;
   const safeBottom = window.innerHeight - (actions ? actions.getBoundingClientRect().bottom : window.innerHeight);
   const room = window.innerHeight - boardBottom - safeBottom - sheetHeight - buttonsHeight - 18;
-  document.body.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
-  document.body.style.setProperty('--battle-dock-top', `${Math.round(boardBottom + 6)}px`);
+  // Both used to be custom properties on <body>, which every element inherits: each change
+  // (the board's bottom moves with every ship you tap) restyled the whole page. The
+  // console's cap now sits on the console itself, and the dock's top is kept here.
+  consoleList?.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
+  battleDockTopPx = Math.round(boardBottom + 6);
+}
+
+/** Viewport y where the battle dock starts under the board (0 before it first opens). */
+let battleDockTopPx = 0;
+function getBattleDockTopPx() {
+  return battleDockTopPx;
 }
 
 /**
@@ -82,8 +91,9 @@ function syncBattleDock() {
 function syncBattleDockKeyRows(open) {
   const actions = document.querySelector('.actions-grid');
   if (!actions) return;
+  // Computed display needs only styles, not a layout of the whole page before the board redraws.
   const keys = open
-    ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && el.getClientRects().length).length
+    ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && getComputedStyle(el).display !== 'none').length
     : 0;
   actions.classList.toggle('dock-two-rows', keys >= 5);
 }
@@ -103,7 +113,7 @@ function centerBattlePair(attacker, target) {
   const ra = a.getBoundingClientRect();
   const rb = b.getBoundingClientRect();
   const view = wrap.getBoundingClientRect();
-  const visibleBottom = isBattleDockLayout() ? Math.min(view.bottom, parseFloat(getComputedStyle(document.body).getPropertyValue('--battle-dock-top')) || view.bottom) : view.bottom;
+  const visibleBottom = isBattleDockLayout() ? Math.min(view.bottom, getBattleDockTopPx() || view.bottom) : view.bottom;
   const inView = (r) => r.left >= view.left - 1 && r.right <= view.right + 1 && r.top >= view.top - 1 && r.bottom <= visibleBottom + 1;
   if (inView(ra) && inView(rb)) return;
   const midX = (ra.left + ra.right + rb.left + rb.right) / 4;

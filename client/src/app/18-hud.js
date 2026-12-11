@@ -334,6 +334,49 @@ function updateLandscapeRail() {
 }
 updateLandscapeRail();
 
+/* Upright phones: the board's size depends on where the dock starts, and reading that
+ * needs a fresh layout. Every redraw used to force one before the board was patched (on
+ * a page whose board was about to change anyway), and syncBoardFit (22h-board-fit.js)
+ * forced the real one after. Now the size syncBoardFit measured after the last redraw
+ * is reused while nothing that moves the dock or the board's top has changed: class
+ * names and the orders list's length, none of which need a layout (reading the window's
+ * size would force one, so a resize clears the memo instead).
+ * If the guess still turns out wrong, syncBoardFit re-fits before the next paint. */
+let boardMetricsMemo = null;
+
+function getBoardMetricsMemoKey(gridSize, isWorldMap) {
+  if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || boardZoomLevel > 1) return null;
+  const className = (selector) => document.querySelector(selector)?.className ?? '-';
+  return [
+    gridSize, isWorldMap ? 'w' : 'n',
+    document.body.className,
+    className('body[data-screen="game"] .actions-grid'),
+    document.getElementById('capture-action-list')?.childElementCount ?? '-',
+    className('#build-units-panel'),
+    className('body[data-screen="game"] .unit-reference-panel'),
+    className('.bank-row'),
+    typeof tutorialCoach === 'object' ? tutorialCoach.className : '-',
+    typeof tutorialCoachReserveBottom === 'number' ? tutorialCoachReserveBottom : 0,
+  ].join('|');
+}
+
+/** Called by syncBoardFit with the size it just measured from the settled page. */
+function rememberBoardMetrics(gridSize, isWorldMap, metrics) {
+  const key = getBoardMetricsMemoKey(gridSize, isWorldMap);
+  boardMetricsMemo = key ? { key, metrics: { ...metrics } } : null;
+}
+
+/** computeBoardMetrics for a redraw: the remembered size when it still holds. */
+function getRenderBoardMetrics(gridSize, isWorldMap) {
+  const key = boardMetricsMemo && getBoardMetricsMemoKey(gridSize, isWorldMap);
+  if (key && key === boardMetricsMemo.key) {
+    return { ...boardMetricsMemo.metrics };
+  }
+  return computeBoardMetrics(gridSize, isWorldMap);
+}
+window.addEventListener('resize', () => { boardMetricsMemo = null; });
+window.addEventListener('orientationchange', () => { boardMetricsMemo = null; });
+
 /** Tile size, gap and padding that fit the board to the screen. */
 function computeBoardMetrics(gridSize, isWorldMap) {
   const phone = isPhoneLayout();

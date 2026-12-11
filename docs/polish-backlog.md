@@ -19,19 +19,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   stats and why a key is greyed out) and the unit guide (unit names are headings, each stat reads as
   "Move: 4"). Arrow keys only stop on squares that are keys (units, or squares you can act on);
   empty water is skipped.
-- [2] Performance (part 3; square-by-square board updates shipped 2026-12-07 14:40): keep 60 fps
-  with 40+ units. What's left: (1) every redraw still builds every square off-screen and
-  serialises it to compare (`renderBoard` / `patchBoardRows` in `19-board-render.js`); skipping
-  the build for squares whose inputs (units, highlights, effects) didn't change would cut the rest,
-  and the decorators (`renderBoard`'s tail: names, damage, engagement, threat overlay, a11y) still
-  walk every square; (2) the computer's choice of action takes up to about 200 ms on a desktop in
-  big battles (`chooseCpuAction`, `evaluateAction`, `15a-cpu-tactics.js`): caching per-turn
-  reach/threat lookups could cut it without changing any decision (needs a decision-for-decision
-  comparison test first); (3) each redraw forces two style/layout passes (`computeBoardMetrics`
-  reads the dock before the board is built, `syncBoardFit` after). Run `tests/e2e/board-patch.mjs`
-  after any change to the board or its decorators. Seen once (2026-12-07, only with three other
-  browser tests running at once, not reproduced in 24 runs since): a stale stacked square in a
-  Harbor Town game (F2, turn 2 build); the check now prints the differing part of the square.
+- [2] Performance (part 4; tapping ships and plain redraws sped up 2026-12-11 00:25): keep 60 fps
+  with 40+ units. Measured on a 393x852 phone with 4x CPU slowdown, 42 units: a redraw after tapping
+  a ship ~224 -> ~167 ms, a redraw with nothing selected ~65 -> ~44 ms. What's left: (1) every
+  redraw still builds every square off-screen and serialises it to compare (`renderBoard` /
+  `patchBoardRows` in `19-board-render.js`, ~8-12 ms); skipping the build for squares whose inputs
+  didn't change would cut the rest, and the decorators (`applyEngagementLayers` ~8 ms,
+  `applyDangerPreview`, `renderBuildButtons`) still walk everything; (2) the computer's choice of
+  action takes up to about 200 ms on a desktop in big battles (`chooseCpuAction`, `evaluateAction`,
+  `15a-cpu-tactics.js`): caching per-turn reach/threat lookups could cut it without changing any
+  decision (needs a decision-for-decision comparison test first); (3) selecting or deselecting
+  still toggles `battle-dock` on `<body>`, which restyles the whole page once (unavoidable while
+  the dock's CSS hangs off that class). Run `tests/e2e/board-patch.mjs` after any change to the
+  board or its decorators. Seen once (2026-12-07): a stale stacked square in a Harbor Town game.
+  How to measure: wrap the functions in `__nw.run` and time `handleUnitClick` + `renderGame`
+  under `Emulation.setCPUThrottlingRate` 4 (see the 2026-12-11 00:25 log entry).
 - [3] Home-screen app polish (launch screens shipped 2026-12-07 18:40; the lobby already has an
   offline notice): check on a real iPhone that the launch screen shows instead of white when the
   home-screen app opens (needs the app re-added to the home screen). Status bar stays "black": the
@@ -75,6 +77,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Faster redraws in big battles (performance part 3). Profiling a 42-unit game on a
+  phone (4x CPU slowdown) showed three costs: (1) every tap on a ship moved `--battle-dock-top` on
+  `<body>`, a custom property every element inherits, so the page restyled ~1,500 elements (50-90 ms)
+  each time; it is now a JS value (`getBattleDockTopPx`, nothing in CSS used it) and the orders
+  panel's cap sits on the panel; body variables are written only when they change
+  (`setBodyStyleVar`); the board's `showing-range` class is set once per redraw instead of off
+  and back on (`applyTacticalOverlays`). (2) The board measured the page before patching itself;
+  it now reuses the size `syncBoardFit` measured after the last redraw while nothing around the
+  board changed (`getRenderBoardMetrics`, `18-hud.js`). (3) The ready-ship list (Next ready key,
+  its count, the phase banner: up to three path searches per ship per redraw) is kept until the
+  game state changes (`getReadyUnits`, `12b-battle-feel.js`). Tapping ships ~224 -> ~167 ms,
+  idle redraws ~65 -> ~44 ms. No rule changes; board sizes identical before and after.
 - 2026-12-10: Ship pictures you can see, and a unit guide that folds cleanly. (1) Hull sprites are
   slim top-down drawings (about 1:4); in the unit guide's and the shipyard's small squares a frigate
   was a sliver ~5 px wide. On cards they now lie on their side, bow to the right, 36-56 px long by

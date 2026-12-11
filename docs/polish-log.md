@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 00:25 UTC: faster redraws in big battles (performance part 3)
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes without the
+  trailer. The open list is mostly real-iPhone checks and priority-3 follow-ups; the one priority-2
+  item is performance, so this run took it as one substantial item.
+- Found (CDP trace + sampling profile, 393x852 phone, 4x CPU slowdown, 4-fleet game with 42 units,
+  redrawing after tapping ships one after another): each tap restyled ~1,500 elements (50-90 ms),
+  because `syncBattleDock` moved `--battle-dock-top` on `<body>` (inherited by everything; no CSS
+  used it); the board was measured (forced layout) before it was patched and again after;
+  `getReadyUnits` ran a path search per idle ship up to three times per redraw (~18 ms); the
+  threat overlay took `showing-range` off the board and put it back in every redraw.
+- Changes (no rule changes): `18d-battle-dock.js` (dock top kept in JS, console cap set on the
+  console, key-row count from computed style), `12a-combat-preview.js` (reads the JS value),
+  `18a-unit-sheet.js` (`setBodyStyleVar` writes body variables only on change),
+  `12-tactical-overlays.js` (board class set once), `18-hud.js` + `19-board-render.js` +
+  `22h-board-fit.js` (redraws reuse the size `syncBoardFit` last measured, keyed on class names,
+  the orders list's length, grid size and world map; a resize clears it; upright phones only),
+  `12b-battle-feel.js` (ready list kept until the game state, the skipped list or the seat changes).
+- Measured, same script before/after: redraw after tapping a ship ~224 -> ~167 ms; plain redraw
+  ~65 -> ~44 ms; select/deselect toggling ~134 -> ~123 ms (the `battle-dock` body class still
+  restyles the page once). Forced style passes per tap: 3 (one of ~1,500 elements) -> 2 (~300 each).
+- Verified (packages installed, full list): build, client syntax check, typecheck, server tests
+  (217 pass), UI smoke ("All UI checks passed."; new check at 393x660: after selecting, switching,
+  moving and deselecting, the board is drawn at the size a live measure gives, its bottom stays
+  above the dock, a plain redraw doesn't measure the page, and the kept ready list equals a fresh
+  one), full-game test, board-patch check (all 12 scenarios). Ad-hoc: drawn vs live tile size over
+  16 steps at 393x852 and 393x660 identical to the old build; before/after screenshots of the
+  battle dock and attack card at both sizes match apart from the water animation.
+
 ## 2026-12-10 22:05 UTC: ship pictures lie flat on cards, opaque guide header, guide folds with its cards
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   mostly real-iPhone checks and priority-3 follow-ups, so this run took the unit guide / shipyard

@@ -233,6 +233,42 @@ await check('phone: selecting and deselecting a ship moves the board once, and t
   assert(moves.length <= 2, `deselect: board moved ${moves.length - 1} times (${moves.join(' > ')})`);
 }));
 
+await check('phone: redraws reuse the measured board size and ready list, and both stay right', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(900);
+  const step = (code) => page.evaluate((c) => window.__nw.run('(() => { const s = currentGameState; ' +
+    'const mine = s.units.filter((u) => u.owner === localPlayerNumber && u.hp > 0 && !u.dockedOnCarrierId && !u.transportedByUnitId); ' +
+    c + ' })()'), code);
+  const measure = () => page.evaluate(() => window.__nw.run(`(() => {
+    const live = computeBoardMetrics(currentGameState.grid.length, false).tileSize;
+    // A redraw with nothing changed must not measure the page before patching the board.
+    let measured = 0;
+    const real = computeBoardMetrics;
+    computeBoardMetrics = function (...args) { measured += 1; return real.apply(this, args); };
+    try { renderBoard(currentGameState); } finally { computeBoardMetrics = real; }
+    const ready = getReadyUnits(currentGameState).map((u) => u.id).join();
+    const fresh = currentGameState.phase === 'action' && canInteract(currentGameState) ? computeReadyUnits(currentGameState).map((u) => u.id).join() : ready;
+    return { drawn: currentBoardTileSize, live, measured, ready: ready === fresh,
+      bottom: boardGrid.getBoundingClientRect().bottom, dockTop: getPhoneDockTop({ worstCase: false }) };
+  })()`));
+  const steps = [
+    ['select a ship', 'handleUnitClick(mine[0]);'],
+    ['select another', 'handleUnitClick(mine[1] || mine[0]);'],
+    ['move it', `const u = getSelectedUnit(s); const m = [...getSelectionModel(s).validMoveKeys].find((k) => k !== u.row + ',' + u.col);
+      if (m) { const [r, c] = m.split(',').map(Number); handleTileClick(r, c); }`],
+    ['deselect', 'clearSelectionState(); renderGame(s);'],
+  ];
+  for (const [name, code] of steps) {
+    await step(code);
+    await page.waitForTimeout(700);
+    const r = await measure();
+    assert(r.drawn === r.live, `${name}: board drawn at ${r.drawn} px squares, the page fits ${r.live}`);
+    assert(r.bottom <= r.dockTop + 1, `${name}: board bottom ${r.bottom} under the dock at ${r.dockTop}`);
+    assert(r.measured === 0, `${name}: a plain redraw measured the page ${r.measured} times`);
+    assert(r.ready, `${name}: the kept ready list differs from a fresh one`);
+  }
+}));
+
 await check('phone: shipyard keys show cost, stats and why a key is greyed out', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(600);

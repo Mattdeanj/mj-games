@@ -864,7 +864,7 @@ function positionCombatPreview(target) {
     // and console), down to the buttons, so the whole board stays in view.
     syncBattleDock();
     const dock = getPhoneCardDock();
-    const dockTop = parseFloat(getComputedStyle(document.body).getPropertyValue('--battle-dock-top')) || 0;
+    const dockTop = getBattleDockTopPx();
     const buttons = [...document.querySelectorAll('.actions-grid > button')].filter((button) => button.getClientRects().length);
     const buttonsTop = buttons.length ? Math.min(...buttons.map((button) => button.getBoundingClientRect().top)) : window.innerHeight;
     const room = Math.max(160, buttonsTop - dockTop - 8);
