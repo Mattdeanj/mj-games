@@ -1471,13 +1471,20 @@
   // Chunk 104: each chip names its terrain ("∴ Sand 33"), not just a glyph; during a run on this
   // trail the stage being rolled is marked (now = its index) and the cleared ones are ticked.
   function stageChips(stages, now) {
-    return el("div", { class: "stages" }, stages.map(function (s, i) {
+    // chunk 119: "n4" etc. lets phones fit up to four chips on one row (css/app.css)
+    var row = el("div", { class: "stages n" + stages.length }, stages.map(function (s, i) {
       var mode = D.MODES.filter(function (m) { return m.matches.indexOf(s.terrain) >= 0; })[0], T = D.TERRAIN[s.terrain];
       var cls = now == null ? "" : i === now ? " now" : i < now ? " done" : "";
       return el("span", { class: "stg t-" + s.terrain + cls, title: T.name, "aria-current": i === now ? "step" : null,
         "data-tip": T.name + " stage: roll " + s.target + " or more. " + (mode ? "The " + mode.name + " terrain mode rolls a d12 here." : "") },
         [s.terrain === "P" ? "" : el("i", { "aria-hidden": "true", text: T.icon }), el("span", { class: "stg-name", text: T.name }), el("b", { text: String(s.target) })]);
     }));
+    // chunk 119: a phone row of up to four chips that still doesn't fit drops the terrain words
+    // (icon and target stay; the word is in each chip's tooltip)
+    if (stages.length <= 4 && isPhone()) requestAnimationFrame(function () {
+      if (row.isConnected && row.scrollWidth > row.clientWidth + 1) row.classList.add("tight");
+    });
+    return row;
   }
   // Chunk 103: the run key carries the current odds ("1 action · 37% now"); a run with no chance
   // gets a warning tint. Display only: the run is still allowed.
@@ -1767,7 +1774,12 @@
     if (isPhone()) { ui.tab = "rig"; renderSide(); }
     var d = document.querySelector(".dash-card .dash");
     if (!d) return;
-    d.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+    // chunk 120: a dashboard taller than its scrolling column (landscape phones, with the advice's
+    // caption) lines up its top, bezel and screws included, instead of its foot ("nearest" did)
+    var sc = d.parentElement;
+    while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    var room = sc && sc !== document.body ? sc.clientHeight : window.innerHeight;
+    d.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: d.offsetHeight > room - 2 ? "start" : "nearest" });
     d.classList.remove("dash-flash"); void d.offsetWidth; d.classList.add("dash-flash");
   }
   function hereCard(p) {

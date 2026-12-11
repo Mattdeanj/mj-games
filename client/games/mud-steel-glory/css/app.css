@@ -1166,6 +1166,9 @@ body.phone .here-gear .tg-chip { flex: 0 0 auto; min-height: 44px; max-width: 19
 .hand:not(.roomy) .gcard-now .gn-full { display: none; }
 .hand:not(.roomy) .gcard-now .gn-short { display: inline; }
 .gcard.ready::after { border-color: rgba(62, 125, 63, .7); }
+/* chunk 121: the reason line sits at the card's foot (the grid's last, stretching row), so a card
+   whose name wraps to two lines ("Limited Slip Differential") keeps it in line with its neighbours */
+.gcard-now { align-self: end; }
 /* the Here card */
 .here-card { position: relative; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); border-color: #a88a5c; }
 .here-card::after { content: ""; position: absolute; inset: 4px; border: 1.5px solid var(--tc-rule); border-radius: 9px; pointer-events: none; }
@@ -1437,3 +1440,11 @@ body.deskfill .m-dmg b { font-size: 1.1rem; }
 body.phone .tray-help .th-long { display: none; }
 body.phone .tray-help .th-short { display: inline; }
 body.phone .tray-help.no-short { display: none; }
+/* chunk 119: on phones up to four stage chips sit on one row on the Here card: tighter chips, and
+   a row that still doesn't fit ("tight", set in stageChips) shows icon and target only (the word
+   stays in the tooltip); five may wrap. Plain chips have no icon, so they keep their word. */
+body.phone .stages:is(.n2, .n3, .n4) { flex-wrap: nowrap; gap: 3px; min-width: 0; }
+body.phone .trail-list > .trail { min-width: 0; }
+body.phone .stages:is(.n2, .n3, .n4) .stg { padding: 2px 5px; gap: 2px; white-space: nowrap; flex: none; }
+.stages.tight .stg:not(.t-P) .stg-name { display: none; }
+.stages.tight .stg { gap: 4px; }

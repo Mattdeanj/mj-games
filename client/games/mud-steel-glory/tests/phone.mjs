@@ -377,5 +377,38 @@ for (const [w, h] of [[393, 852], [393, 660]]) {
   check(e6.length === 0, "batch 23 (" + w + "x" + h + "): no page errors" + (e6.length ? ": " + e6.join(" | ") : ""));
   await c6.close();
 }
+// Batch 24 (chunks 119-121): four stage chips on one row, the gear fan's reasons line up, and the
+// landscape Dashboard key shows the dashboard's top
+for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
+  const c7 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await c7.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p7 = await c7.newPage(); const e7 = []; p7.on("pageerror", (e) => e7.push(String(e)));
+  await p7.goto(url);
+  await p7.click("#btn-new"); await p7.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p7.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p7.evaluate(() => window.__msg.g.phase !== "setup")) break; await p7.click('[data-st="NH"]', { force: true }); await p7.click("#sheet .key-amber"); }
+  if (await p7.isVisible("#handoff")) await p7.click("#handoff .key-amber");
+  await p7.waitForTimeout(800);
+  await p7.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; g.t.used = 0; m.refresh(); });
+  if (w < h) {
+    await p7.click('.dock-tab[data-tab="here"]'); await p7.waitForTimeout(1200);
+    const rows = await p7.evaluate(() => [...document.querySelectorAll("#side .here-card .stages.n4")].map((s) => ({ rows: new Set([...s.children].map((c) => Math.round(c.getBoundingClientRect().top))).size, fits: s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= s.closest(".trail").getBoundingClientRect().right, tight: s.classList.contains("tight") })));
+    check(rows.length >= 2 && rows.every((r) => r.rows === 1 && r.fits), w + "x" + h + ": four-stage trails keep their chips on one row inside the card (" + JSON.stringify(rows) + ")");
+    if (w === 393) check(rows.every((r) => !r.tight), "393 px: the chips keep their terrain words");
+    if (w === 393) {
+      await p7.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); me.gear = ["winch", "limited-slip-differential", "snorkel"]; m.refresh(); });
+      await p7.click('.dock-tab[data-tab="gear"]'); await p7.waitForTimeout(800);
+      const feet = await p7.evaluate(() => [...document.querySelectorAll("#side .hand .gcard")].map((c) => { const n = c.querySelector(".gcard-now"); return n ? c.offsetHeight - (n.offsetTop + n.offsetHeight) : null; }));
+      check(feet.length === 3 && feet.every((f) => f !== null && Math.abs(f - feet[0]) <= 1), "the gear fan's reason lines sit at the same height (" + feet.join(", ") + ")");
+    }
+  } else {
+    await p7.waitForTimeout(1200);
+    await p7.evaluate(() => { document.querySelector(".side").scrollTop = 9999; });
+    await p7.locator(".here-card .advise-go").first().click(); await p7.waitForTimeout(1200);
+    const r = await p7.evaluate(() => { const d = document.querySelector(".dash").getBoundingClientRect(), s = document.querySelector(".side").getBoundingClientRect(); return { dash: Math.round(d.top), side: Math.round(s.top) }; });
+    check(r.dash >= r.side - 1, "landscape: the Dashboard key shows the dashboard's top (" + JSON.stringify(r) + ")");
+  }
+  check(e7.length === 0, "batch 24 (" + w + "x" + h + "): no page errors" + (e7.length ? ": " + e7.join(" | ") : ""));
+  await c7.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
