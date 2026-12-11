@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 10:04 UTC: rules sheet tabs all in view, unit guide shorthand explained, readable phase chips
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  real-iPhone checks plus the thinly spread performance item (two runs in a row went to it), so
+  this run audited screens at 393x852, 393x660 and 320x568 (login, lobby, How to play / Rules,
+  in-game More, a finished game) with a contrast scan of every visible text element.
+- Found and fixed (no rule changes): (1) the Rules sheet's five section tabs overflowed a phone's
+  sheet: Units sat fully off the right edge and Modes was cut, with nothing hinting the row scrolls.
+  The tabs now share the row (one row at 393 px, two at 320 px) and the unit filters stretch to fill
+  their rows instead of leaving Structures alone on a second one (`11-mechanical.css`). (2) The unit
+  guide showed the battleship's attack as "3*" and the landing ship's as "W2 / L1" with no key; their
+  cards now say what the shorthand means (`unitGuideStatNote` in `22c-premium-info.js`). (3) The
+  waiting Action / Build chips under the fleet cards were 3.8:1 on their dark face; now 5.3:1, still
+  dimmer than the lit chip (`11-mechanical.css`).
+- New UI smoke check: "rules sheet on a phone" (tabs and filters in view at 393 and 320 px, the
+  shorthand notes present, waiting chips not too dim).
+- Verified (packages installed with `npm ci`, full list): build, client syntax check, typecheck,
+  server tests (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check.
+  Screenshots before/after: Rules > Units at 393 and 320 px, a game at 393x660.
+
 ## 2026-12-11 08:04 UTC: faster targeting checks for computer turns (performance part 4)
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the
   priority-2 performance item. The backlog pointed at `getCpuTacticalContext`, but a sampling

@@ -1188,6 +1188,37 @@ await check('enemy reach overlay on the world map: a red line round the reach, n
   assert(await page.evaluate(() => !document.querySelector('.world-map-board .threat-tint')), 'the key should turn the outline off');
 }));
 
+await check('rules sheet on a phone: every section tab in view, the unit guide explains its shorthand, waiting phase chips readable', async () => {
+  for (const width of [393, 320]) {
+    await withPage({ width, height: 852, touch: true }, async (page) => {
+      await page.getByText('Play locally').first().click();
+      await page.getByText('How to play').first().click();
+      await page.waitForSelector('.pm-rules .pm-rule-tabs [data-rule-tab]');
+      const tabs = await page.evaluate(() => {
+        const list = document.querySelector('.pm-rules');
+        const box = list.getBoundingClientRect();
+        return [...list.querySelectorAll('.pm-rule-tabs [data-rule-tab]')]
+          .filter((tab) => { const r = tab.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1 || tab.scrollWidth > tab.clientWidth + 1; })
+          .map((tab) => tab.textContent.trim());
+      });
+      assert(tabs.length === 0, `${width} px: rule tabs cut off or out of view: ${tabs.join(', ')}`);
+      await page.locator('[data-rule-tab=units]').click();
+      const notes = await page.evaluate(() => [...document.querySelectorAll('.pm-unit-card .pm-unit-note')].map((note) => note.textContent));
+      assert(notes.some((note) => /railgun/.test(note)) && notes.some((note) => /^W: /.test(note)), `unit guide should explain 3* and W / L (${notes.join(' | ')})`);
+      const filters = await page.evaluate(() => [...document.querySelectorAll('.pm-unit-filters button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent));
+      assert(filters.length === 0, `${width} px: unit filters cut off: ${filters.join(', ')}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/rules-units-${width}.png` });
+    });
+  }
+  await withPage({ width: 393, height: 852, touch: true }, async (page) => {
+    await page.evaluate(() => window.__nw.start({ opponentType: 'cpu' }));
+    await page.waitForTimeout(500);
+    const color = await page.evaluate(() => getComputedStyle(document.querySelector('.phase-chip:not(.current)')).color);
+    const alpha = Number((color.match(/rgba\([^)]*,\s*([\d.]+)\)/) || [0, 1])[1]);
+    assert(alpha >= 0.55, `waiting phase chips too dim (${color})`);
+  });
+});
+
 await browser.close();
 server.close();
 if (failures.length) {

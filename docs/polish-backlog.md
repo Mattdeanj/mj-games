@@ -94,6 +94,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Rules sheet on a phone. (1) All five section tabs in view (Units had been off the
+  sheet's right edge, Modes cut); the unit filters fill their rows. (2) The unit guide explains the
+  battleship's "3*" (railgun dice spread) and the landing ship's "W / L". (3) Waiting phase chips
+  3.8:1 -> 5.3:1 contrast.
 - 2026-12-11: Faster targeting checks for computer turns (performance part 4): `canTargetUnit`
   skips the drone-coverage walk unless a sub or stealthy target needs it, and `getAttackableTargets`
   tests range first (same scores for every action; seeded phone runs 3-9% faster in total, slowest

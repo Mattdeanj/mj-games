@@ -11503,7 +11503,8 @@
       html body .bank-card.active + .bank-phase-row .phase-chip {
         background: #0b1210;
         border: 1px solid rgba(221, 231, 223, 0.14);
-        color: rgba(221, 231, 223, 0.45);
+        /* 0.56 keeps the waiting chips dim but readable (5.3:1 on #0b1210; 0.45 was 3.8:1). */
+        color: rgba(221, 231, 223, 0.56);
         border-radius: 3px;
         box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
         font-family: var(--cmd-mono);
@@ -11678,6 +11679,13 @@
         box-shadow: var(--mech-key-shadow);
         text-shadow: none;
       }
+      /* Rules sheet: every section tab in view (five tabs overflowed a phone's sheet, hiding Units
+         and cutting Modes). The tabs share the row and wrap to a second one on narrow phones; the
+         unit filters stretch to fill their rows instead of leaving one key alone on the second. */
+      html body .pm-rules > .pm-rule-tabs { flex-wrap: wrap; overflow-x: visible; }
+      html body .pm-rules > .pm-rule-tabs button,
+      html body .pm-rules .pm-unit-filters button { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 5px; font-size: 11px; letter-spacing: 0.02em; }
+      html body .pm-unit-card .pm-unit-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
       html body .pm-log-filters button.active,
       html body .pm-unit-filters button.active,
       html body .pm-rule-tabs button.active {
@@ -45319,6 +45327,17 @@
       }
       /* Decorated once the lobby art (22e) is loaded: see 22f. */
 
+      /** Says what the guide's shorthand means where a card uses it (the battleship's "3*", the landing ship's "W / L"). */
+      function unitGuideStatNote(type, rule) {
+        if (type === 'battleship') {
+          return `<p class="pm-unit-note">* ${rule.attackDice ?? 0} railgun dice: before firing, choose one target, a row, a column or a convoy to spread them over.</p>`;
+        }
+        if (type === 'amphibious') {
+          return '<p class="pm-unit-note">W: against ships at sea. L: against targets on land.</p>';
+        }
+        return '';
+      }
+
       function renderUnitGuide(filter = 'all') {
         const rules = currentUnitRules || {};
         const order = ['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'f22', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
@@ -45347,6 +45366,7 @@
               <div><dt>Attack</dt><dd>${bar(attack, 4)}<b>${formatUnitAttack(type, rule)}</b></dd></div>
             </dl>
             ${special ? `<p>${escapeHtml(special)}</p>` : ''}
+            ${unitGuideStatNote(type, rule)}
           </article>`;
         }).join('');
         return `<div class="pm-unit-filters">${chips}</div><div class="pm-unit-grid">${cards || '<div class="empty-state">Unit stats load when you start a game.</div>'}</div>`;

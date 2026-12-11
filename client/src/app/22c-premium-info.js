@@ -333,6 +333,17 @@ function decorateModePicker() {
 }
 /* Decorated once the lobby art (22e) is loaded: see 22f. */
 
+/** Says what the guide's shorthand means where a card uses it (the battleship's "3*", the landing ship's "W / L"). */
+function unitGuideStatNote(type, rule) {
+  if (type === 'battleship') {
+    return `<p class="pm-unit-note">* ${rule.attackDice ?? 0} railgun dice: before firing, choose one target, a row, a column or a convoy to spread them over.</p>`;
+  }
+  if (type === 'amphibious') {
+    return '<p class="pm-unit-note">W: against ships at sea. L: against targets on land.</p>';
+  }
+  return '';
+}
+
 function renderUnitGuide(filter = 'all') {
   const rules = currentUnitRules || {};
   const order = ['carrier', 'battleship', 'cruiser', 'destroyer', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'f35', 'f22', 'helicopter', 'drone', 'stealth_bomber', 'marine', 'marine_raider', 'seal', 'dock', 'tower'];
@@ -361,6 +372,7 @@ function renderUnitGuide(filter = 'all') {
         <div><dt>Attack</dt><dd>${bar(attack, 4)}<b>${formatUnitAttack(type, rule)}</b></dd></div>
       </dl>
       ${special ? `<p>${escapeHtml(special)}</p>` : ''}
+      ${unitGuideStatNote(type, rule)}
     </article>`;
   }).join('');
   return `<div class="pm-unit-filters">${chips}</div><div class="pm-unit-grid">${cards || '<div class="empty-state">Unit stats load when you start a game.</div>'}</div>`;
