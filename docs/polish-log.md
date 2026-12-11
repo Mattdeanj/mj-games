@@ -25,6 +25,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots at
   393x852 and 393x660 (briefing folded, More open, the end report and finished board after a win and
   a loss, Wolfpack started from Next mission), 852x393 and 1280x800 (briefing in full, unchanged).
+- Offline copy not republished: the last publish (16:30) was under 2 hours ago; the next run picks this up.
 
 ## 2026-12-11 16:04 UTC: how a battle was won, scores that fit the goal line, a quiet finished board
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
