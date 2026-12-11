@@ -1339,9 +1339,12 @@
     for (var i = 0; i < lim; i++) lamps.append(el("i", { class: i < left ? "on" : "" }));
     pill.textContent = "";
     var rg = readyGear(me).length;
-    pill.setAttribute("aria-label", left + " of " + lim + " actions left, " + me.tc + (rg ? ", " + rg + " gear card" + (rg === 1 ? "" : "s") + " ready" : "") + ". Open the rig controls.");
+    pill.setAttribute("aria-label", left + " of " + lim + " actions left, " + me.tc + (me.damage > 0 ? ", " + me.damage + " damage off every roll" : "") + (rg ? ", " + rg + " gear card" + (rg === 1 ? "" : "s") + " ready" : "") + ". Open the rig controls.");
     pill.append(lamps, el("b", { text: left + (left === 1 ? " action" : " actions") }), el("span", { class: "tp-tc", text: me.tc + (me.front || me.rear ? " · LOCKED" : "") }));
-    if (rg) pill.append(el("span", { class: "tp-gear", title: "Gear ready to use", "aria-hidden": "true" }, [el("i"), document.createTextNode("Gear")]));
+    // a crowded pill (locked, gear ready and damage) trims words so it still clears the Fit key
+    var locked = me.front || me.rear, dm = me.damage > 0;
+    if (dm) pill.append(el("span", { class: "tp-dmg", title: me.damage + " damage comes off every roll", text: "\u2212" + me.damage + (locked || rg ? "" : " dmg") }));
+    if (rg) pill.append(el("span", { class: "tp-gear", title: "Gear ready to use", "aria-hidden": "true" }, [el("i"), (dm && locked) ? null : document.createTextNode("Gear")]));
   }
   // End turn with actions to spare takes a second tap (a stray tap next to Log used to end turns).
   function endTurnTap() {
@@ -1563,7 +1566,7 @@
     box.classList.toggle("many", g.players.length >= 3);
     g.players.forEach(function (p) {
       var on = g.phase === "play" && p.id === g.turn, isLead = p.id === lead;
-      var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
+      var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (p.damage > 0 ? ", " + p.damage + " damage" : "") + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
       var sc = el("button", { class: "score" + (on ? " on" : "") + (isLead ? " lead" : ""), title: said, "aria-label": said, onclick: function () { shelf(p); } }, [
         // the driver's painted rig in a ring of their colour, the same picture as their map token
         el("i", { class: "sc-rig", style: "background-color:" + p.color + ";border-color:" + p.color + ";background-image:url(" + rig(p.rig).art + ")" }),
@@ -1573,6 +1576,7 @@
           el("span", { class: "sc-name sc-short", text: shortName(p.name) }),
           el("span", { class: "sc-pts" }, [el("b", { text: String(p.score) }), el("small", { text: "/" + g.targetScore })])
         ]),
+        p.damage > 0 ? el("span", { class: "sc-dmg", title: p.damage + " damage: it comes off every roll", "aria-hidden": "true", text: "\u2212" + p.damage }) : null,
         isLead ? el("span", { class: "sc-lead", "aria-hidden": "true", text: "★" }) : null
       ]);
       var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, p.score / g.targetScore * 100) + "%"; bar.style.background = p.color; sc.append(bar);

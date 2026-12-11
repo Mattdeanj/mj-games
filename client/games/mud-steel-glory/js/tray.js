@@ -182,23 +182,40 @@
       oh.lastChild.textContent = a.target >= 30 ? "red: gear" : "obstacle";
       box.append(oh);
     }
-    // target + total bar
-    var max = Math.max(a.target * 1.35, tot + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
+    // target + total bar. Damage comes straight off the total, so the meter shows it as its own
+    // readout ("Damage −7") and as a red stretch of bar: the ground the damage cost this roll.
+    var dmgOn = p.damage > 0 && !g.t.fx["zip-ties"], dmgOff = p.damage > 0 && !dmgOn, lost = dmgOn ? p.damage : 0;
+    var raw = tot + lost - (g.t.fx["coilovers"] ? 4 : 0);
+    var max = Math.max(a.target * 1.35, tot + lost + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
+    var lpct = Math.max(0, Math.min(100, (tot + lost) / max * 100)) - pct;
     var meter = document.createElement("div"); meter.className = "meter " + (short ? (gap <= 4 ? "close" : "short") : "made");
-    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Your roll</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span><span class='m-state'></span></div>" +
-      "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-target'></div></div>";
+    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Your roll</small><b></b></span><span class='m-dmg' hidden><small>Damage</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span><span class='m-state'></span></div>" +
+      "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-lost'></div><div class='meter-target'></div></div>";
     meter.querySelector(".meter-fill").style.width = pct + "%";
+    var lostBar = meter.querySelector(".meter-lost"); lostBar.style.left = pct + "%"; lostBar.style.width = lpct + "%"; lostBar.hidden = !lost;
     meter.querySelector(".meter-target").style.left = tpct + "%";
     meter.querySelector(".m-tgt b").textContent = D.TERRAIN[a.terrain].icon + " " + a.target;
     meter.querySelector(".m-tot b").textContent = tot;
+    if (p.damage > 0) {
+      var md = meter.querySelector(".m-dmg"); md.hidden = false; md.classList.toggle("off", dmgOff);
+      md.querySelector("b").textContent = "\u2212" + p.damage; // struck through when zip ties cancel it
+      if (dmgOff) md.querySelector("small").textContent = "Zip ties";
+    }
     meter.querySelector(".m-state").textContent = short ? gap + " short" : (tot - a.target === 0 ? "Dead on · 2 dmg" : tot - a.target === 1 ? "By 1 · 1 dmg" : "Clear by " + (tot - a.target));
-    meter.setAttribute("aria-label", "Roll " + tot + " against " + a.target);
+    meter.setAttribute("aria-label", "Roll " + tot + (dmgOn ? " (dice " + raw + ", minus " + p.damage + " damage)" : "") + " against " + a.target);
     box.append(meter);
-    var mods = [];
-    if (g.t.fx["coilovers"]) mods.push("+4 coilovers");
-    if (p.damage && !g.t.fx["zip-ties"]) mods.push("−" + p.damage + " damage");
-    if (p.damage && g.t.fx["zip-ties"]) mods.push("damage ignored (zip ties)");
-    if (mods.length) { var m = document.createElement("p"); m.className = "tray-mods"; m.textContent = mods.join(" · "); box.append(m); }
+    // the sum spelled out whenever anything but the dice counts: "Dice 12 − 7 damage = 5"
+    if (dmgOn || dmgOff || g.t.fx["coilovers"]) {
+      var m = document.createElement("p"); m.className = "tray-mods";
+      var bits = [["Dice " + raw, ""]];
+      if (g.t.fx["coilovers"]) bits.push(["+ 4 coilovers", "plus"]);
+      if (dmgOn) bits.push(["− " + p.damage + " damage", "minus"]);
+      bits.push(["= " + tot, "eq"]);
+      bits.forEach(function (b) { var s = document.createElement("span"); if (b[1]) s.className = "tm-" + b[1]; s.textContent = b[0]; m.append(s, " "); });
+      if (dmgOff) { var z = document.createElement("span"); z.className = "tm-note"; z.textContent = "(zip ties: your " + p.damage + " damage doesn't count this turn)"; m.append(z); }
+      else if (dmgOn && short && tot + lost >= a.target) { var r = document.createElement("span"); r.className = "tm-note tm-hot"; r.textContent = "Your damage is the difference: without it you'd clear this."; m.append(r); }
+      box.append(m);
+    }
     // dice
     var dice = document.createElement("div"); dice.className = "dice";
     a.dice.forEach(function (d) {
@@ -246,7 +263,14 @@
     // odds for a fresh roll of this stage with the current setup
     var odds = document.createElement("p"); odds.className = "tray-odds";
     // the first time a setup is seen, sample after the tray is on screen so a slow phone never stalls on it
-    var oddsText = function () { return "A fresh roll with this setup clears it " + Math.round(oddsFor(g, p.id, a.target, a.terrain, 1200) * 100) + "% of the time."; };
+    var oddsText = function () {
+      var t = "A fresh roll with this setup clears it " + Math.round(oddsFor(g, p.id, a.target, a.terrain, 1200) * 100) + "% of the time";
+      if (!dmgOn) return t + ".";
+      // the same roll with a clean rig, so the cost of the damage reads as odds too
+      var keep = p.damage; p.damage = 0;
+      try { var clean = Math.round(oddsFor(g, p.id, a.target, a.terrain, 1200) * 100); } finally { p.damage = keep; }
+      return t + " (" + clean + "% with no damage).";
+    };
     if (oddsKnown(g, p.id, a.target, a.terrain, 1200)) odds.textContent = oddsText();
     else { odds.textContent = "Working out the odds…"; setTimeout(function () { if (odds.isConnected) odds.textContent = oddsText(); }, 30); }
     box.append(odds);

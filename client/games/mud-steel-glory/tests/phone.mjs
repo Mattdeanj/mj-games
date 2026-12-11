@@ -255,12 +255,12 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p3.waitForTimeout(400);
   check(await p3.locator("#turn-pill .tp-gear").count() === 1 && /2 gear cards ready/.test(await p3.getAttribute("#turn-pill", "aria-label")), "turn pill marks ready gear");
   // chunk 90: the longest pill (gear ready, 4L locked) still clears the Fit key
-  await p3.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "4L"; p.front = true; m.refresh(); });
+  await p3.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "4L"; p.front = true; p.dmg0 = p.damage; p.damage = 12; m.refresh(); });
   await p3.waitForTimeout(300);
   const pf = await p3.evaluate(() => { const a = document.querySelector("#turn-pill").getBoundingClientRect(), f = document.querySelector("#map-zoom"); const b = f && !f.hidden && f.offsetParent ? f.getBoundingClientRect() : null; return { r: Math.round(a.right), fit: b ? Math.round(b.left) : null, w: innerWidth, t: document.querySelector("#turn-pill").innerText.replace(/\s+/g, " ") }; });
   check(pf.r <= pf.w - 8 && (pf.fit == null || pf.r <= pf.fit - 4), "longest turn pill fits beside Fit ('" + pf.t + "', right " + pf.r + ", Fit at " + pf.fit + ")");
   await p3.screenshot({ path: out + "/phone660-pill.png", clip: { x: 0, y: 0, width: 393, height: 160 } });
-  await p3.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "2H"; p.front = false; m.refresh(); });
+  await p3.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "2H"; p.front = false; p.damage = p.dmg0; delete p.dmg0; m.refresh(); });
   check(await p3.locator('.dock-tab.hot[data-tab="gear"]').count() === 1, "dock Gear dot is green with gear ready outside a run");
   await p3.click('.dock-tab[data-tab="here"]'); await p3.waitForTimeout(400);
   const hg = await p3.evaluate(() => [...document.querySelectorAll("#side .here-gear .tg-chip")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, h: r.height }; }));
