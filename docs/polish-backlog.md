@@ -32,8 +32,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   action takes up to about 200 ms on a desktop in big battles (`chooseCpuAction`, `evaluateAction`,
   `15a-cpu-tactics.js`): caching per-turn reach/threat lookups could cut it without changing any
   decision (the comparison check exists now: `tests/e2e/cpu-same-scores.mjs`; the firing-position
-  check was sped up 2026-12-11 06:05, choice median ~16 -> ~12 ms on a phone profile; next biggest:
-  `getCpuTacticalContext` rebuilding every enemy's threat zone for each new state, ~1.3 s of ~5 s); (3) selecting or deselecting
+  check was sped up 2026-12-11 06:05, choice median ~16 -> ~12 ms on a phone profile; targeting
+  checks 2026-12-11 08:04, total -3 to -9%, slowest 5% of choices -14%. What's left is spread thin:
+  `getCpuTacticalContext` rebuilding every enemy's threat zone once per choice (~7% of choice time;
+  caching it across states needs every input of `findReachableTiles`), team / square lookups called
+  very often, and the level 4-5 look-ahead); (3) selecting or deselecting
   still toggles `battle-dock` on `<body>`, which restyles the whole page once (unavoidable while
   the dock's CSS hangs off that class). Run `tests/e2e/board-patch.mjs` after any change to the
   board or its decorators. Seen once (2026-12-07): a stale stacked square in a Harbor Town game.
@@ -91,6 +94,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Faster targeting checks for computer turns (performance part 4): `canTargetUnit`
+  skips the drone-coverage walk unless a sub or stealthy target needs it, and `getAttackableTargets`
+  tests range first (same scores for every action; seeded phone runs 3-9% faster in total, slowest
+  5% of choices ~14% faster).
 - 2026-12-11: Faster computer turns in big battles (performance part 4): the computer's
   firing-position check runs its cheap range test first (same scores for every action, checked by
   the new `tests/e2e/cpu-same-scores.mjs`; choice median ~16 -> ~12 ms on a phone profile), battle

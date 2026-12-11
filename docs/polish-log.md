@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 08:04 UTC: faster targeting checks for computer turns (performance part 4)
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the
+  priority-2 performance item. The backlog pointed at `getCpuTacticalContext`, but a sampling
+  profile of a 4-fleet computer game on a 393x852 phone put it at about 7% of choice time; the
+  bigger cost was the targeting rules (`canTargetUnit`, via `getAttackableTargets` for every square
+  each plane could reach), which walked every unit for drone coverage before the cheap tests.
+- Changes (no rule or decision changes): `09-movement-and-attack-rules.js` (`canTargetUnit` asks
+  for drone coverage and the stealth exemption only when a submerged sub or stealthy target needs
+  them), `16-pathfinding.js` (`getAttackableTargets` tests range, then dice, then the targeting
+  rules; all read-only). `tests/e2e/cpu-same-scores.mjs` now swaps in the old copies of all three
+  sped-up functions.
+- Measured (same seeded games, 300 choices each, phone viewport): 4 fleets total 3.35 -> 3.23 s,
+  slowest 5% 26.4 -> 22.8 ms; open ocean Hard vs 5 total 5.61 -> 5.12 s, slowest 5% 44.9 -> 37.5 ms.
+  Same scores for all ~126,000 actions scored. A modest gain: the rest is spread thin (team and
+  square lookups called very often, the level 4-5 look-ahead).
+- Verified (packages installed with `npm ci`, full list): build, client syntax check, typecheck,
+  server tests (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check,
+  same-scores check. No screen changed, so no screenshot audit this run (time went to profiling).
+
 ## 2026-12-11 06:05 UTC: faster computer turns in big battles (performance part 4)
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. A phone
   screenshot audit (lobby, local setup, 4-fleet computer game mid-game and finished, build phase,

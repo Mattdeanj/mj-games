@@ -392,19 +392,19 @@ function getResolvedMoveDestination(selectedMover, state, row, col) {
       return [];
     }
 
+  // The same read-only tests as always, cheapest first: the computer asks this for every
+  // square each plane could reach, and most units are simply out of range, so the targeting
+  // rules (the slowest test) run only for ones in reach.
   return state.units.filter((candidate) => {
     if (areOwnersAllied(state, candidate.owner, unit.owner)) {
       return false;
     }
 
-      if (!canAttackTarget(unit, candidate, state)) {
-        return false;
-      }
-
       const distance = Math.abs(candidate.row - unit.row) + Math.abs(candidate.col - unit.col);
       return (
+        distance <= getUnitAttackRange(unit, candidate, state) &&
         getUnitAttackDice(unit, candidate, state) > 0 &&
-        distance <= getUnitAttackRange(unit, candidate, state)
+        canAttackTarget(unit, candidate, state)
       );
     });
   }

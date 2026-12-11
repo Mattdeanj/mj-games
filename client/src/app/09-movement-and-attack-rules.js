@@ -598,7 +598,15 @@ function canTargetUnit(attacker, target, state = currentGameState) {
   const rule = currentUnitRules?.[attacker.type];
   const targetRule = currentUnitRules?.[target.type];
   const targetDistance = Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col);
-  const droneCoverage = hasAlliedSeaGuardianCoverageAtTile(state, attacker.owner, target.row, target.col);
+  // Read-only and the costliest test here (it walks every unit), so it runs only when a
+  // submerged sub or a stealthy target makes it matter.
+  let droneCoverageMemo;
+  const droneCoverage = () => {
+    if (droneCoverageMemo === undefined) {
+      droneCoverageMemo = hasAlliedSeaGuardianCoverageAtTile(state, attacker.owner, target.row, target.col);
+    }
+    return droneCoverageMemo;
+  };
 
   if (isUnitEmbarkedOnSubmergedSubmarine(state, attacker)) {
     return false;
@@ -613,7 +621,7 @@ function canTargetUnit(attacker, target, state = currentGameState) {
   }
 
   if (target.type === 'submarine' && target.submerged) {
-    if (!droneCoverage) {
+    if (!droneCoverage()) {
       return false;
     }
     if (rule?.canAttackSub === false) {
@@ -640,12 +648,12 @@ function canTargetUnit(attacker, target, state = currentGameState) {
     return false;
   }
 
-  const ignoreStealthRestriction =
-    (droneCoverage &&
+  const ignoreStealthRestriction = () =>
+    (droneCoverage() &&
     ((target.type !== 'submarine') || !target.submerged)) ||
     isAircraftUnderCruiserRadar(state, attacker.owner, target);
 
-  if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction) {
+  if (targetRule?.stealthAdjacentOnly && !ignoreStealthRestriction()) {
     if (target.type !== 'flag_bridge' && rule?.canAttackSub === false) {
       return false;
     }
