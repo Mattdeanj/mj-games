@@ -316,12 +316,22 @@ function getSafeAreaInsets() {
   };
 }
 
+/** The zoom keys' size on phones (22a-premium-map.js), kept clear of the board in landscape. */
+const LANDSCAPE_ZOOM_KEY_SIZE = 28;
+
 /** Width of the landscape control rail: whatever the square board leaves over, within limits. */
 function getLandscapeRailWidth() {
   const insets = getSafeAreaInsets();
   const width = document.documentElement.clientWidth || window.innerWidth;
-  // A compact rail leaves the board as much of the width as possible.
-  return Math.round(Math.min(280, Math.max(250, (width - insets.left - insets.right) * 0.3)));
+  // The board is fitted to the screen height, so on most phones it leaves width over: the
+  // rail used to stay 250-280 px regardless, squeezing a selected ship's card and orders
+  // ("RET F… 1…", the Tomahawk key's caption over its range) while ~200 px sat empty
+  // beside the board. It now takes what the board leaves, less a margin each side of the
+  // board for the zoom keys (see getZoomKeysGapBeside), within 250-400 px.
+  const boardSide = window.innerHeight - 16 - insets.top - insets.bottom;
+  const keysRoom = 2 * (LANDSCAPE_ZOOM_KEY_SIZE + 8);
+  const spare = width - insets.left - insets.right - boardSide - 22 - keysRoom;
+  return Math.round(Math.min(400, Math.max(250, spare)));
 }
 
 function updateLandscapeRail() {

@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 12:04 UTC: sideways phone keeps a selected ship's card on screen, wider rail, whole stat values
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  real-iPhone checks plus small nits, so this run audited phones in play: 393x852, 393x660 (2 and 4
+  fleets), 320x568 and sideways at 852x393, 667x375 and 932x430, with a ship selected and an attack
+  card open.
+- Found and fixed (no rule changes): (1) sideways, a selected ship's rail stacked player cards, unit
+  card, orders and keys (~510 px) in a 393 px screen: the unit card sat 60 px off the top with its
+  name and HP hidden, over the player cards, while ~200 px beside the board stayed empty, and the
+  orders' Tomahawk key had its range over its caption. New "rail dock" (`18d-battle-dock.js`,
+  `08-landscape.css`): with a unit or target worked the rail's player cards and banner fold away and
+  the orders scroll in the room left; keys share one row when the rail is 330 px or more. (2) The rail
+  takes the width the board leaves, 250-400 px (`getLandscapeRailWidth`, `18-hud.js`), keeping a
+  margin for the zoom keys beside the board (`getZoomKeysGapBeside`, `22a-premium-map.js`). (3) The
+  docked attack card covers the orders down to the keys (`getPhoneCardDock`, `12a-combat-preview.js`):
+  at ~160 px its Fire row hid the odds. (4) Unit card stats: the value no longer shrinks ("RET FI… 1…"
+  at 320 px); "Ret fire" drops "fire" on a card under 300 px (container query; screen readers still
+  hear the full label) (`18a-unit-sheet.js`, `07c-cic.css`).
+- New UI smoke check: "landscape phone: a selected ship's card, orders and attack card stay on
+  screen, keys clear the board" (852x393, 667x375, 932x430).
+- Verified (packages installed with `npm ci`, full list): build, client syntax check, typecheck,
+  server tests (221 pass), UI smoke ("All UI checks passed.", 39 checks), full-game test, board-patch
+  check. Screenshots before/after at 852x393, 667x375, 320x568 and 393x852 (portrait unchanged).
+- Left for later (in the backlog): the 667x375 rail stays 250 px (keys still on the board's corner,
+  ship names shortened).
+
 ## 2026-12-11 10:04 UTC: rules sheet tabs all in view, unit guide shorthand explained, readable phase chips
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   real-iPhone checks plus the thinly spread performance item (two runs in a row went to it), so

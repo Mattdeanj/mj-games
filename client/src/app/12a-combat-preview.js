@@ -852,6 +852,14 @@ function getPhoneCardDock() {
   const bar = document.querySelector('.actions-grid')?.getBoundingClientRect();
   const barTop = bar?.top || window.innerHeight;
   if (isPhoneLandscape() && bar) {
+    if (document.body.classList.contains('rail-dock')) {
+      // Rail dock (18d-battle-dock.js): the card covers the unit card and orders down to
+      // the keys, as it does upright; above the whole key block it had ~160 px and its
+      // Fire row sat over the odds.
+      const buttons = [...document.querySelectorAll('.actions-grid > button')].filter((button) => button.getClientRects().length);
+      const keysTop = buttons.length ? Math.min(...buttons.map((button) => button.getBoundingClientRect().top)) : barTop;
+      return { left: bar.left, width: bar.width, barTop: keysTop };
+    }
     return { left: bar.left, width: bar.width, barTop };
   }
   const width = Math.min(420, window.innerWidth - 16);

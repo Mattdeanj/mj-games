@@ -180,4 +180,12 @@ body[data-screen="game"] .unit-reference-panel::before {
 }
 .unit-sheet-summary .sheet-stat { min-width: 0; white-space: nowrap; overflow: hidden; }
 .unit-sheet-summary .sheet-stat small, .unit-sheet-summary .sheet-stat b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The value never shrinks (it was cut to "1…" at 320 px); the label gives way first. */
+.unit-sheet-summary .sheet-stat b { flex: none; overflow: visible; }
+.unit-sheet-summary .sheet-stat small { flex: 0 1 auto; min-width: 0; }
+/* A narrow card (320 px phones, the 250 px landscape rail) shortens "Ret fire" to "Ret". */
+.unit-sheet-summary .sheet-stats { container-type: inline-size; }
+@container (max-width: 300px) {
+  .unit-sheet-summary .sheet-stat .sheet-stat-more { display: none; }
+}
 .unit-sheet-summary .sheet-stat b .vet-bonus { display: none; }

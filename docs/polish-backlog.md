@@ -80,6 +80,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
   board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
 
+- [3] Sideways phone follow-ups (rail dock shipped 2026-12-11 12:04): on the smallest phones
+  (667x375) the rail stays 250 px, so the zoom keys still sit on the board's top-right corner, the
+  unit card shortens the ship's name ("USS HIGG...", the radar scope takes ~90 px) and the attack card's
+  weapon keys are tight. Hiding the scope on a narrow card would give the name its room.
+
 - [2] Computer levels 4 and 5, follow-ups (shipped 2026-12-10, `15e-cpu-elite.js`): (1) on the
   world map and as the zombie fleet they play as Hard: the look-ahead doesn't model Risk battles
   or infection; (2) thinking time is only measured on a desktop (10 to 20 ms a choice, 250 ms at worst):
@@ -94,6 +99,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Phone held sideways with a ship selected. (1) The control rail takes the width the
+  board leaves (250-400 px, was 250-280 with ~200 px empty beside the board), and the zoom keys stand
+  in the margin beside the board instead of on its top-right squares. (2) While a unit or target is
+  worked the rail's player cards and turn banner fold away (as upright) and the orders scroll between
+  the unit card and the keys: the unit card had been pushed ~60 px off the top (name and HP hidden)
+  over the player cards. Keys share one row where the rail is wide enough. (3) The attack card takes
+  the rail down to the keys (it had ~160 px, its Fire row over the odds). (4) Unit card stat values
+  never cut off ("RET FI... 1..." at 320 px): the label gives way, "Ret fire" reads "Ret" on narrow cards.
 - 2026-12-11: Rules sheet on a phone. (1) All five section tabs in view (Units had been off the
   sheet's right edge, Modes cut); the unit filters fill their rows. (2) The unit guide explains the
   battleship's "3*" (railgun dice spread) and the landing ship's "W / L". (3) Waiting phase chips

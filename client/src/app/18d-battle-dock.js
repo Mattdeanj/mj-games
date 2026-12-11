@@ -31,10 +31,12 @@ let battleDockWasOpen = false;
  * folded and grow half a second later (three moves for one tap on a ship).
  */
 function applyBattleDockMode(state = currentGameState) {
-  const open = isBattleDockLayout() && isBattleMenuOpen(state);
+  const menuOpen = isBattleMenuOpen(state);
+  const open = isBattleDockLayout() && menuOpen;
+  const railOpen = applyRailDockMode(menuOpen);
   const changed = document.body.classList.contains('battle-dock') !== open;
   document.body.classList.toggle('battle-dock', open);
-  syncBattleDockKeyRows(open);
+  syncBattleDockKeyRows(open || railOpen);
   if (changed) {
     // The HUD above the board just appeared or folded away: re-place what hangs off the board.
     window.requestAnimationFrame(() => {
@@ -45,9 +47,48 @@ function applyBattleDockMode(state = currentGameState) {
   return open;
 }
 
+/*
+ * Rail dock (phones held sideways): the same idea for the control rail on the right.
+ * Player cards, turn banner, unit card, orders and keys used to stack there with a
+ * ship selected: ~510 px of panels in a 393 px tall rail, so the unit card was pushed
+ * off the top of the screen (its name and HP hidden) and covered the player cards.
+ * While a unit or target is being worked the cards and banner fold away (as they do
+ * upright), and the orders scroll inside the room left between the unit card and keys.
+ */
+function isRailDockLayout() {
+  return document.body.dataset.screen === 'game' && isPhoneLayout() && isPhoneLandscape();
+}
+
+function applyRailDockMode(menuOpen) {
+  const open = isRailDockLayout() && menuOpen;
+  if (document.body.classList.contains('rail-dock') !== open) document.body.classList.toggle('rail-dock', open);
+  return open;
+}
+
+/** Caps the orders console so the unit card above it stays on screen (rail dock only). */
+function syncRailDockConsole(consoleList) {
+  if (!consoleList) return;
+  const actions = document.querySelector('.actions-grid');
+  const panel = document.querySelector('.unit-reference-panel');
+  if (!actions) return;
+  const insets = getSafeAreaInsets();
+  const consoleHeight = consoleList.getBoundingClientRect().height;
+  const keysHeight = actions.getBoundingClientRect().height - consoleHeight;
+  // The folded unit card is capped at 104 px in the rail (08-landscape.css); it sits 12 px
+  // above the keys' block, and 6 px stays clear at the top and bottom of the screen.
+  const panelHeight = panel && panel.getClientRects().length ? Math.min(104, panel.getBoundingClientRect().height) : 0;
+  const room = window.innerHeight - insets.top - insets.bottom - 12 - panelHeight - 12 - keysHeight - 6;
+  consoleList.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
+}
+
 function syncBattleDock() {
   const open = applyBattleDockMode();
   const consoleList = document.getElementById('capture-action-list');
+  if (document.body.classList.contains('rail-dock')) {
+    syncRailDockConsole(consoleList);
+    battleDockWasOpen = false;
+    return;
+  }
   if (!open) {
     consoleList?.style.removeProperty('--battle-console-max');
     battleDockWasOpen = false;

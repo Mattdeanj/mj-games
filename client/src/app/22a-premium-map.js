@@ -314,8 +314,17 @@ function syncZoomControls() {
   zoomControls.style.left = `${area.right - size - inset - (compact ? 0 : 2)}px`;
 }
 
-/** Portrait phones: the empty margin right of the board, up to the screen edge less 4 px (0 elsewhere). */
+/** The empty margin right of the board: up to the screen edge less 4 px on upright phones, up
+ * to the control rail on sideways ones (0 elsewhere). */
 function getZoomKeysGapBeside() {
+  if (isPhoneLayout() && isPhoneLandscape()) {
+    // Sideways phone: the margin between the board and the control rail (18-hud.js sizes
+    // the rail to leave one), so the keys no longer sit on the board's top-right squares.
+    const grid = boardGrid.getBoundingClientRect();
+    const rail = document.querySelector('.actions-grid')?.getBoundingClientRect();
+    if (!rail || grid.width <= 0) return 0;
+    return Math.max(0, rail.left - 4 - grid.right);
+  }
   if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
   const grid = boardGrid.getBoundingClientRect();
   if (grid.top < 0 || grid.width <= 0) return 0;

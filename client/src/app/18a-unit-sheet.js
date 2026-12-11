@@ -27,8 +27,15 @@ function getUnitSheetSubject(state) {
   return null;
 }
 
+// Narrow phones (320 px) showed "RET FI… 1…": the value was cut off with the label. The
+// value never shrinks now (07c-cic.css), and a two-word label drops its second word there
+// ("Ret", "In"), keeping the whole label for screen readers.
 function renderUnitSheetStat(label, value, extraClass = '') {
-  return `<span class="sheet-stat ${extraClass}"><small>${label}</small><b>${value}</b></span>`;
+  const space = label.indexOf(' ');
+  const shown = space > 0
+    ? `<span aria-hidden="true">${label.slice(0, space)}<span class="sheet-stat-more">${label.slice(space)}</span></span><span class="visually-hidden">${label}</span>`
+    : label;
+  return `<span class="sheet-stat ${extraClass}"><small>${shown}</small><b>${value}</b></span>`;
 }
 
 function renderUnitSheet(state) {

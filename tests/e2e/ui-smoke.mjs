@@ -916,6 +916,52 @@ await check('landscape phone: the whole board fits the screen height',() => with
   assert(fit.scroll <= 1, `the page scrolls ${fit.scroll}px`);
 }));
 
+await check('landscape phone: a selected ship\'s card, orders and attack card stay on screen, keys clear the board', async () => {
+  const readRail = (page) => page.evaluate(() => {
+    const rect = (el) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
+    const stats = [...document.querySelectorAll('.unit-sheet-summary .sheet-stat b')];
+    return {
+      railDock: document.body.classList.contains('rail-dock'),
+      board: rect(document.querySelector('.board-grid')),
+      panel: rect(document.querySelector('.unit-reference-panel')),
+      name: rect(document.querySelector('.unit-sheet-summary .sheet-name')),
+      cards: rect(document.querySelector('.bank-row')),
+      keys: [...document.querySelectorAll('.pm-zoom-controls button')].map(rect).filter(Boolean),
+      actions: rect(document.querySelector('.actions-grid')),
+      card: rect(document.querySelector('.combat-preview.cp-armed')),
+      cutStats: stats.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent),
+      cutKeys: [...document.querySelectorAll('.actions-grid > button')].filter((b) => b.getClientRects().length && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim()),
+      height: window.innerHeight,
+    };
+  });
+  for (const [width, height] of [[852, 393], [667, 375], [932, 430]]) {
+    await withPage({ width, height, touch: true }, async (page) => {
+      const [me, foe] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [2, 'frigate', 0, 4]]);
+      await page.waitForTimeout(300);
+      const label = `${width}x${height}`;
+      const idle = await readRail(page);
+      assert(!idle.railDock && idle.cards, `${label}: player cards should show with nothing selected`);
+      await page.locator(`[data-unit-id="${me}"]`).first().tap();
+      await page.waitForTimeout(500);
+      const sel = await readRail(page);
+      assert(sel.railDock, `${label}: selecting a ship should fold the rail's player cards away`);
+      assert(!sel.cards, `${label}: player cards still showing under the unit card`);
+      assert(sel.panel && sel.panel.top >= 0 && sel.name && sel.name.top >= 0, `${label}: the unit card runs off the top: ${JSON.stringify(sel.panel)}`);
+      assert(sel.panel.bottom <= sel.actions.top + 1, `${label}: the unit card overlaps the orders: ${JSON.stringify([sel.panel, sel.actions])}`);
+      assert(!sel.cutStats.length, `${label}: stat values cut off: ${sel.cutStats.join(', ')}`);
+      assert(!sel.cutKeys.length, `${label}: key labels cut off: ${sel.cutKeys.join(', ')}`);
+      if (width >= 852) {
+        assert(sel.keys.every((key) => key.left >= sel.board.right && key.right <= sel.actions.left), `${label}: zoom keys over the board: ${JSON.stringify(sel.keys)} / ${sel.board.right}`);
+      }
+      await page.locator(`[data-unit-id="${foe}"]`).first().tap();
+      await page.waitForTimeout(400);
+      const atk = await readRail(page);
+      assert(atk.card && atk.card.top >= 0 && atk.card.bottom <= atk.height + 1, `${label}: attack card off screen: ${JSON.stringify(atk.card)}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/smoke-landscape-rail-${width}.png` });
+    });
+  }
+});
+
 await check('phone: board labels stay readable, four fleets share one row of cards, zoom keys clear the board', async () => {
   const readBoardPhone = (page) => page.evaluate(() => {
     const rect = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; };
