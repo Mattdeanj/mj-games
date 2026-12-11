@@ -1374,3 +1374,20 @@ body.phone:has(#side.open) .toast:not(.show) { pointer-events: none; }
   body.deskfill .meter { gap: 2px; }
   body.deskfill #screen-game.rolling .dash-svg { width: min(100%, calc((100dvh - var(--fill-top, 134px) - 64px) * 900 / 660)); }
 }
+
+/* ---------- Batch 21 ---------- */
+/* chunk 110: the Reroll key carries its hint as a caption ("Pick dice · 2 left"). While it waits for
+   dice to be picked it is not faded out (the caption must stay readable): a flat, dashed tan key. */
+.tray-keys .rr-key > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray-keys .rr-key .k-cost { text-transform: none; letter-spacing: .02em; font-size: .78em; }
+.tray-keys .key.rr-wait:disabled { opacity: 1; border: 1px dashed #7a5a3a; background: #eadbc0; box-shadow: inset 0 1px 0 rgba(255,255,255,.5); color: #4a3220; }
+/* a trail of five stages no longer pushes the tray past a 393 px phone's edge: the drawer's single
+   column is capped at its width (the run strip's chips then shrink and cut their terrain word) */
+.side, .tray { grid-template-columns: minmax(0, 1fr); }
+.run-stage { min-width: 0; }
+/* chunk 112: a claimed trail on a phone is one short row */
+.trail.is-folded { padding: 6px 10px; }
+.trail.is-folded .trail-name { font-size: .92rem; color: #5e4c37; }
+.trail.is-folded .diff { opacity: .8; }
+.claim-dot { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fffaf0; box-shadow: 0 0 0 1px #5e4c37; color: #fff; font-size: 11px; line-height: 1; text-shadow: 0 0 2px rgba(0,0,0,.8); }
+.trail.is-folded.is-claimed { opacity: 1; background: #f3ead8; }

@@ -273,5 +273,34 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   check(e3.length === 0, "batch 13: no page errors" + (e3.length ? ": " + e3.join(" | ") : ""));
   await c3.close();
 }
+// Batch 21 (393x852): Here card order, folded claimed trails, the Reroll key's caption, a 5-stage run fits
+{
+  const c4 = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  await c4.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p4 = await c4.newPage(); const e4 = []; p4.on("pageerror", (e) => e4.push(String(e)));
+  await p4.goto(url);
+  await p4.click("#btn-new"); await p4.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p4.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p4.evaluate(() => window.__msg.g.phase !== "setup")) break; await p4.click('[data-st="NH"]', { force: true }); await p4.click("#sheet .key-amber"); }
+  if (await p4.isVisible("#handoff")) await p4.click("#handoff .key-amber");
+  await p4.waitForTimeout(800);
+  await p4.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; const ts = m.D.states.UT.trails; g.claimed[ts[0]] = 1; g.claimed[ts[2]] = 1; m.refresh(); });
+  await p4.click('.dock-tab[data-tab="here"]'); await p4.waitForTimeout(1500);
+  const rows = await p4.evaluate(() => [...document.querySelectorAll("#side .here-card .trail")].map((li) => ({ claimed: li.classList.contains("is-claimed"), run: !!li.querySelector(".run-key"), h: li.getBoundingClientRect().height, dot: !!li.querySelector(".claim-dot") })));
+  const firstClaimed = rows.findIndex((r) => r.claimed);
+  check(rows.length === 5 && firstClaimed === 3 && rows.slice(0, 3).every((r) => r.run), "Here card: runnable trails first, claimed ones last (" + rows.map((r) => (r.claimed ? "C" : r.run ? "R" : "o")).join("") + ")");
+  check(rows.filter((r) => r.claimed).every((r) => r.h <= 52 && r.dot), "claimed trails fold to one row with the claimer's dot (" + rows.filter((r) => r.claimed).map((r) => Math.round(r.h)).join(", ") + " px)");
+  await p4.screenshot({ path: out + "/phone-b21-here.png" });
+  await p4.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "4H"; m.refresh(); m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[1] }); });
+  await p4.waitForTimeout(1200);
+  const rr = await p4.evaluate(() => { const b = document.querySelector(".tray-keys .rr-key"); return { cap: b.querySelector(".k-cost").textContent, dis: b.disabled, op: getComputedStyle(b).opacity, over: document.querySelector("#side .tray").getBoundingClientRect().right - innerWidth }; });
+  check(/^pick dice · \d left$/.test(rr.cap) && rr.dis && rr.op === "1", "Reroll key waits with a readable hint ('" + rr.cap + "')");
+  check(rr.over <= 0, "a five-stage run's tray fits the phone's width (" + Math.round(rr.over) + " px over)");
+  await p4.locator(".dice .die").first().click(); await p4.waitForTimeout(200);
+  const rr2 = await p4.evaluate(() => { const b = document.querySelector(".tray-keys .rr-key"); return { cap: b.querySelector(".k-cost").textContent, dis: b.disabled }; });
+  check(/^1 die · \d left$/.test(rr2.cap) && !rr2.dis, "picking a die arms Reroll ('" + rr2.cap + "')");
+  await p4.screenshot({ path: out + "/phone-b21-tray.png" });
+  check(e4.length === 0, "batch 21: no page errors" + (e4.length ? ": " + e4.join(" | ") : ""));
+  await c4.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

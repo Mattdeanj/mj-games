@@ -1488,15 +1488,38 @@
     key.title = none ? "Your setup now has " + (o <= 0 ? "no" : "almost no") + " chance to clear it. The run is allowed, but set up first." : "";
   }
   function trailList(k, me) {
-    var ul = el("ul", { class: "trail-list" });
-    D.states[k].trails.forEach(function (id) {
-      var t = E.trailById(id), by = g.claimed[id];
+    var ul = el("ul", { class: "trail-list" }), items = [], phone = isPhone();
+    // chunk 111: display order only. Trails you can run now come first (best odds this turn first,
+    // once the advice has them), then the other open ones, claimed ones last; data order otherwise.
+    function resort() {
+      var sorted = items.slice().sort(function (a, b) {
+        return a.group - b.group || (a.group === 0 ? (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) : 0) || a.idx - b.idx;
+      });
+      if (sorted.some(function (it, i) { return ul.children[i] !== it.li; })) sorted.forEach(function (it) { ul.append(it.li); });
+    }
+    D.states[k].trails.forEach(function (id, idx) {
+      var t = E.trailById(id), by = g.claimed[id], item = { idx: idx, group: by != null ? 2 : 1, score: null };
+      // chunk 112: on phones a claimed trail folds to one row (small badge, name, points, the
+      // claimer's colour dot with their seat shape); its stages and "Claimed by" line go.
+      if (by != null && phone) {
+        var cp = g.players[by];
+        item.li = el("li", { class: "trail is-claimed is-folded", "aria-label": t.name + ", " + t.difficulty + " points, claimed by " + cp.name }, [
+          el("div", { class: "trail-head" }, [badgeEl(t.id, 30, true), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" }),
+            el("span", { class: "claim-dot", title: "Claimed by " + cp.name, "aria-hidden": "true", style: "background:" + cp.color, text: SHAPES[cp.id % 4] })])
+        ]);
+        items.push(item); return;
+      }
       var li = el("li", { class: "trail" + (by != null ? " is-claimed" : "") }, [
         el("div", { class: "trail-head" }, [badgeEl(t.id, 54, by != null), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" })]),
         stageChips(t.stages, g.attempt && g.attempt.kind !== "obstacle" && g.attempt.trailId === id ? g.attempt.stage : null)
       ]);
+      item.li = li; items.push(item);
       var runKey = null, oddsNow = null;
-      function gotOdds(o) { oddsNow = o; if (runKey) runKeyOdds(runKey, o); }
+      function gotOdds(o, r) {
+        oddsNow = o; if (runKey) runKeyOdds(runKey, o);
+        item.score = r && r.better ? r.best.odds : o;
+        if (item.group === 0 && ul.children.length) resort();
+      }
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
       var canRunHere = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k && g.phase === "play" && (!ui.online || myTurn()) && !me.cpu;
       // chunk 107: on phones the Run it key's caption carries the odds, so a trail with that key
@@ -1513,9 +1536,11 @@
           onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, isPhone() ? keyLines("Run it", "1 action") : null);
         if (oddsNow != null) runKeyOdds(runKey, oddsNow);
         li.append(runKey);
+        if (E.left(g) > 0) item.group = 0;
       }
-      ul.append(li);
     });
+    items.forEach(function (it) { ul.append(it.li); });
+    resort();
     return ul;
   }
 
@@ -1689,7 +1714,7 @@
     var key = keyNow();
     function fill(r) {
       box.textContent = "";
-      if (onOdds) onOdds(r.now.odds);
+      if (onOdds) onOdds(r.now.odds, r);
       if (!terse) box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
       if (!r.better) {
         if (r.now.odds < 0.6 && !terse) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));

@@ -214,10 +214,15 @@
     box.append(help);
     // actions
     var row = document.createElement("div"); row.className = "tray-keys";
-    var rr = btn("Reroll", "key", function () {
+    // chunk 110: the Reroll key says what it's waiting for ("Pick dice · 2 left"), so the hint is
+    // there even where the help line above is hidden (landscape phones mid-run).
+    var rr = btn("", "key key-2l rr-key", function () {
       var ids = Object.keys(held).filter(function (k) { return held[k]; }).map(Number);
       held = {}; act({ type: "reroll", dice: ids });
     });
+    var rrVerb = document.createElement("span"); rrVerb.className = "k-verb"; rrVerb.textContent = "Reroll";
+    var rrCap = document.createElement("small"); rrCap.className = "k-cost";
+    rr.append(rrVerb, rrCap);
     var bump = btn("Bump · d8", "key key-hazard", function () { act({ type: "bump" }); });
     bump.hidden = !(short && !a.bumped);
     var go = btn(short ? "Roll for damage" : (a.kind === "trail" ? "Send it" : "Clear it"), "key " + (short ? "key-rust" : "key-amber"), function () {
@@ -228,7 +233,15 @@
     });
     row.append(rr, bump, go);
     box.append(row);
-    function sync() { rr.disabled = !(rl > 0 && Object.keys(held).some(function (k) { return held[k]; })); }
+    function sync() {
+      var n = Object.keys(held).filter(function (k) { return held[k]; }).length, where = a.kind === "trail" ? "stage" : "obstacle";
+      rr.disabled = !(rl > 0 && n > 0);
+      rr.classList.toggle("rr-wait", rl > 0 && n === 0);
+      rrCap.textContent = rl <= 0 ? (p.tc === "2H" ? "none in 2H" : "none left") : (n ? n + (n > 1 ? " dice" : " die") : "pick dice") + " · " + rl + " left";
+      rr.setAttribute("aria-label", rl <= 0 ? (p.tc === "2H" ? "Reroll: no rerolls in 2H" : "Reroll: none left on this " + where)
+        : n ? "Reroll " + n + (n > 1 ? " dice" : " die") + " (" + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + where + ")"
+        : "Reroll: tap dice to pick them first (" + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + where + ")");
+    }
     sync();
     // odds for a fresh roll of this stage with the current setup
     var odds = document.createElement("p"); odds.className = "tray-odds";
