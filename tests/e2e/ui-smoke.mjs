@@ -679,6 +679,59 @@ await check('match log reads in plain words: fleet names, unit names, board squa
   want.forEach((line, index) => assert(out[index] === line, `line ${index}: ${JSON.stringify(out[index])}`));
 }));
 
+await check('phone: the game log shows one card per battle in order, turn dividers, filters on one row', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.log = [
+      'Player 1 destroyer moved from (3, 4) to (3, 6).',
+      'Player 1 attacks Player 2 frigate with 1 die.',
+      'Attack roll 1: hit (0.81).',
+      'Player 1 destroyer attacked Player 2 frigate for 1 damage.',
+      'Player 2 frigate was destroyed.',
+      'Counterattack: defender destroyed.',
+      'Player 1 entered build phase.',
+      'Player 1 ended their turn.',
+      ...Array.from({ length: 12 }, (_, i) => 'Player 2 destroyer moved from (' + (i % 9) + ', 2) to (' + (i % 9) + ', 3).'),
+    ];
+    s.turn = 1; s.activePlayer = 2; s.firstPlayer = 1;
+    formattedLogEntries = [];
+    openSettingsModal('log');
+    renderLog(s, { force: true });
+  })()`));
+  await page.waitForTimeout(250);
+  const read = await page.evaluate(() => ({
+    rows: [...document.querySelectorAll('#log-list > li')].map((li) => li.className.includes('pm-log-turn') ? `# ${li.textContent.trim()}` : li.querySelector('.pm-log-text')?.textContent.trim() || ''),
+    battle: [...document.querySelectorAll('#log-list .pm-log-battle .pm-log-details > *')].map((el) => el.textContent.trim()),
+    filterTops: [...document.querySelectorAll('#pm-log-filters button')].map((b) => Math.round(b.getBoundingClientRect().top)),
+    subtitle: getComputedStyle(document.getElementById('settings-subtitle')).display,
+  }));
+  assert(read.rows[0] === '# Turn 1 · Graynow', `first row: ${read.rows[0]}`);
+  const black = read.rows.indexOf('# Turn 1 · Black');
+  assert(black === 13, `Black's divider at ${black}: ${JSON.stringify(read.rows)}`);
+  const battleRows = read.rows.filter((row) => /Frigate/.test(row));
+  assert(battleRows.length === 1 && read.rows[black + 1].startsWith("Black's Destroyer hit Gray's Frigate for 1 damage."), `battle rows: ${JSON.stringify(battleRows)}`);
+  assert(JSON.stringify(read.battle) === JSON.stringify(["Black attacked Gray's Frigate with 1 die.", 'Black rolled a 0.81 for a hit.', "Gray's Frigate was destroyed.", 'No return fire: the target went down.']),
+    `battle details: ${JSON.stringify(read.battle)}`);
+  assert(!read.rows.some((row) => /ended their turn|entered build phase/.test(row)), 'turn lines still listed as cards');
+  assert(new Set(read.filterTops).size === 1, `filters wrap: ${read.filterTops}`);
+  assert(read.subtitle === 'none', 'log sheet still shows the subtitle');
+  // The filters stay in view while the list scrolls.
+  await page.evaluate(() => { document.querySelector('#settings-modal .settings-modal-card').scrollTop = 400; });
+  await page.waitForTimeout(100);
+  const stuck = await page.evaluate(() => {
+    const card = document.querySelector('#settings-modal .settings-modal-card').getBoundingClientRect();
+    const bar = document.getElementById('pm-log-filters').getBoundingClientRect();
+    return bar.top >= card.top - 1 && bar.bottom <= card.bottom;
+  });
+  assert(stuck, 'filters scrolled out of view');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/log-sheet-393x660.png` });
+  await page.locator('#pm-log-filters button[data-log-filter="battle"]').tap();
+  const battleOnly = await page.evaluate(() => [...document.querySelectorAll('#log-list > li')].map((li) => li.className));
+  assert(battleOnly.length === 2 && /pm-log-turn/.test(battleOnly[0]) && /pm-log-battle/.test(battleOnly[1]), `battle filter: ${JSON.stringify(battleOnly)}`);
+}));
+
 await check('online game: the board pauses (dimmed, taps nudge the status line) while reconnecting', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 2], [2, 'frigate', 0, 6]]);
   // Pose as seat 1 of an online room with a live socket.

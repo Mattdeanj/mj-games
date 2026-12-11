@@ -102,12 +102,27 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   mission key (the device doesn't know how it was started) and the training coach doesn't come
   back on resume. On phones the "New battle: ..." toast is tall at 393x660 right under the strip.
 
+- [3] Game log follow-ups (one card per battle shipped 2026-12-11 20:04): a mid-move attack (an
+  aircraft that moves, fires, moves on) shows its moves as separate cards around the battle card;
+  Risk battles on the world map and Tomahawk / mine lines aren't grouped yet; the dice still read
+  "rolled a 0.81" (owner question above).
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: The game log on phones. (1) One attack was 4-6 separate cards and, read newest first,
+  ran backwards ("Counterattack: none" above the shot it answered, the roll below it). Each attack is
+  now one card: the outcome as its headline, then the shot, rolls, missiles shot down, a sinking
+  (highlighted) and the return fire in the order they happened (`buildLogDisplayGroups`,
+  `22c-premium-info.js`). (2) No sense of whose turn a line belonged to: dividers "Turn 4 · Black"
+  (fleet colour, "now" on the current turn) replace the "ended their turn" / "entered build phase"
+  cards; turn numbers count back the way the engine counts. (3) The sheet's top spent ~150 px on a
+  title, a subtitle and a second "Match log" heading, and the filters wrapped to two rows: the log
+  sheet now has one title, the filters fit one row and stay in view while the list scrolls
+  (`11-mechanical.css`). The Settings sheet keeps its "Match log" heading.
 - 2026-12-11: Campaign missions on phones. (1) A mission's briefing stayed full over the board while
   you played: once a ship was tapped (the board rises for its card) it hid most of the board at
   393x660. It now folds to the coach's strip (title, the mission's one-line goal, More) and the

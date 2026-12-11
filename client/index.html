@@ -12006,6 +12006,37 @@
       html body .log-list .pm-log-capture { background: rgba(66, 52, 18, 0.88); }
       html body .log-list .pm-log-build { background: rgba(26, 58, 40, 0.85); }
       html body .pm-log-go { color: #f3b54a; }
+      /* One card per battle: the outcome, then the shot, rolls and return fire in smaller type. */
+      html body .log-list .pm-log-details strong { color: #ffd9a0; font-weight: 700; }
+      html body .log-list .pm-log-details { display: grid; gap: 1px; margin-top: 4px; font-size: 12px; line-height: 1.35; color: #c9d4cc; }
+      /* Turn dividers ("Turn 4 · Black"), coloured by fleet. */
+      html body .log-list .pm-log-turn {
+        display: flex; align-items: center; gap: 8px;
+        margin: 10px 0 0; padding: 0 2px;
+        list-style: none; background: none; border: 0; border-radius: 0; box-shadow: none;
+        font: 700 11px var(--cmd-mono); letter-spacing: 0.1em; text-transform: uppercase;
+        color: #dfe8e1;
+      }
+      html body .log-list .pm-log-turn:first-child { margin-top: 0; }
+      html body .log-list .pm-log-turn::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--pm-color); flex: none; }
+      html body .log-list .pm-log-turn::after { content: ""; flex: 1; height: 1px; background: rgba(221, 231, 223, 0.18); }
+      html body .log-list .pm-log-turn small { order: 2; font: inherit; color: var(--cmd-amber); }
+      /* The game log sheet: one title (no second "Match log" heading or subtitle), the filters on one
+         row that stays in view while the list scrolls under it. */
+      #settings-modal.log-only #settings-subtitle,
+      #settings-modal.log-only .settings-log-group > h3 { display: none; }
+      #settings-modal.log-only .modal-top { align-items: center; margin-bottom: 8px; }
+      html body #settings-modal .pm-log-filters {
+        position: sticky; top: -1px; z-index: 2;
+        flex-wrap: nowrap; gap: 5px;
+        margin: 0 0 8px; padding: 6px 0;
+        background: #14201c;
+      }
+      html body #settings-modal .pm-log-filters button {
+        flex: 1 1 auto; min-width: 0; min-height: 36px;
+        padding: 0 4px; font-size: 11px; letter-spacing: 0.02em; white-space: nowrap;
+      }
+      html body #settings-modal .pm-log-filters button span { margin-right: 3px; }
 
       /* Mode tags ("Classic") */
       html body .pm-mode-tag { background: rgba(243, 181, 74, 0.16); color: #f3c36a; }
@@ -45511,6 +45542,115 @@
         return empty;
       }
 
+      /* One battle, one card: the engine logs an attack as several lines (the shot, each roll, missiles
+         shot down, the damage, the return fire). Read newest first they ran backwards ("Counterattack:
+         none" above the shot it answered). They now fold into one card: the outcome as its headline,
+         the rest beneath in the order it happened. Turns get a divider ("Turn 4 · Black") in place of
+         the "ended their turn" / "entered build phase" lines. */
+      const LOG_ATTACK_START = /^(?:Player \S+(?: \S+)? attacks Player [1-4] \S+ with \d+ (?:dice|die)|Tower \S+ attacks Player [1-4] \S+ with \d+ (?:dice|die))\.$/;
+      const LOG_ATTACK_PART = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|Player [1-4] \S+ (?:attacked|hit) Player [1-4] \S+ for \d+ damage|Player [1-4] \S+ was destroyed|Player [1-4] \S+ infected Player)/;
+      const LOG_ATTACK_RESULT = /^Player [1-4] \S+ (?:attacked|hit) Player [1-4] \S+ for \d+ damage\.$/;
+      const LOG_TURN_END = /^Player ([1-4]) ended their turn\.$/;
+      const LOG_PHASE_LINE = /^Player [1-4] entered (?:build|action) phase\.$/;
+      const LOG_COUNTER_NONE = {
+        'Counterattack: none (attacker out of range).': 'No return fire: out of range.',
+        'Counterattack: none.': 'No return fire.',
+        'Counterattack: defender destroyed.': 'No return fire: the target went down.',
+        'Counterattack: miss.': 'Return fire missed.',
+      };
+
+      function makeLogEntry(raw, text, details = []) {
+        const jumpLine = [raw, ...details.map((part) => part.raw)].reverse().find((line) => getLogEntryJump(line));
+        return {
+          category: categorizeLogEntry(raw),
+          player: Number(raw.match(/Player ([1-4])/)?.[1]) || null,
+          jump: jumpLine ? getLogEntryJump(jumpLine) : null,
+          text,
+          details: details.map((part) => ({ text: part.text, key: / was destroyed\b/.test(part.raw) })),
+        };
+      }
+
+      function buildLogDisplayGroups(state, raw, formatted) {
+        const groups = [{ player: null, entries: [] }];
+        let current = groups[0];
+        for (let index = 0; index < raw.length; index += 1) {
+          const line = String(raw[index] ?? '');
+          const ended = line.match(LOG_TURN_END);
+          if (ended) {
+            current.player = Number(ended[1]);
+            current = { player: null, entries: [] };
+            groups.push(current);
+            continue;
+          }
+          if (LOG_PHASE_LINE.test(line)) continue;
+          if (!LOG_ATTACK_START.test(line)) {
+            current.entries.push(makeLogEntry(line, formatted[index] || line));
+            continue;
+          }
+          // Gather the attack's lines; the damage line becomes the headline.
+          const parts = [];
+          let next = index + 1;
+          while (next < raw.length && LOG_ATTACK_PART.test(String(raw[next] ?? '')) && !LOG_ATTACK_START.test(String(raw[next]))) {
+            parts.push({ raw: String(raw[next]), text: LOG_COUNTER_NONE[raw[next]] || formatted[next] || String(raw[next]) });
+            next += 1;
+          }
+          const resultIndex = parts.findIndex((part) => LOG_ATTACK_RESULT.test(part.raw));
+          const headline = resultIndex >= 0 ? parts.splice(resultIndex, 1)[0].text : (formatted[index] || line);
+          const details = resultIndex >= 0 ? [{ raw: line, text: formatted[index] || line }, ...parts] : parts;
+          const entry = makeLogEntry(line, headline, details);
+          entry.category = 'battle';
+          current.entries.push(entry);
+          index = next - 1;
+        }
+        current.player = Number(state?.activePlayer) || null;
+        numberLogTurns(state, groups);
+        return groups;
+      }
+
+      /* Turn numbers, counted back from the current one the way the engine counts: a new turn
+         starts when play comes round to whoever moved first. */
+      function numberLogTurns(state, groups) {
+        const seats = getPlayerNumbersFromState(state);
+        const first = state?.firstPlayer || seats[0];
+        const order = (seat) => (seats.indexOf(seat) - seats.indexOf(first) + seats.length) % seats.length;
+        let turn = Number(state?.turn) || 0;
+        let later = null;
+        for (let g = groups.length - 1; g >= 0; g -= 1) {
+          const group = groups[g];
+          if (!group.player) continue;
+          if (later && seats.includes(group.player) && seats.includes(later.player) && order(later.player) <= order(group.player)) turn -= 1;
+          group.turn = turn > 0 && seats.includes(group.player) ? turn : null;
+          later = group;
+        }
+      }
+
+      function renderLogTurnDivider(group, isCurrent) {
+        const item = document.createElement('li');
+        item.className = 'pm-log-turn';
+        item.style.setProperty('--pm-color', getSeatColor(group.player));
+        const name = getLogFleetName(group.player);
+        item.innerHTML = `<span>${group.turn ? `Turn ${group.turn} · ` : ''}${escapeHtml(name)}</span>${isCurrent ? '<small>now</small>' : ''}`;
+        return item;
+      }
+
+      function renderLogEntryItem(entry) {
+        const item = document.createElement('li');
+        item.className = `pm-log-entry pm-log-${entry.category}${entry.jump ? ' pm-log-jump' : ''}`;
+        item.style.setProperty('--pm-color', entry.player ? getSeatColor(entry.player) : 'transparent');
+        if (entry.jump) {
+          item.dataset.row = entry.jump.row;
+          item.dataset.col = entry.jump.col;
+          item.tabIndex = 0;
+          item.setAttribute('role', 'button');
+        }
+        const icon = LOG_CATEGORIES.find((category) => category.id === entry.category)?.icon || '•';
+        const details = entry.details.length
+          ? `<span class="pm-log-details">${entry.details.map((line) => (line.key ? `<strong>${escapeHtml(line.text)}</strong>` : `<span>${escapeHtml(line.text)}</span>`)).join('')}</span>`
+          : '';
+        item.innerHTML = `<span class="pm-log-icon" aria-hidden="true">${icon}</span><span class="pm-log-text">${escapeHtml(entry.text)}${details}</span>${entry.jump ? '<span class="pm-log-go">View</span>' : ''}`;
+        return item;
+      }
+
       let logRenderedKey = '';
       renderLog = function premiumRenderLog(state, options = {}) {
         const raw = state?.log || [];
@@ -45529,23 +45669,18 @@
           button.setAttribute('aria-selected', String(on));
         });
         const items = [];
-        for (let index = raw.length - 1; index >= 0 && items.length < 300; index -= 1) {
-          const category = categorizeLogEntry(raw[index]);
-          if (logFilter !== 'all' && category !== logFilter) continue;
-          const player = Number(raw[index].match(/Player ([1-4])/)?.[1]) || null;
-          const jump = getLogEntryJump(raw[index]);
-          const item = document.createElement('li');
-          item.className = `pm-log-entry pm-log-${category}${jump ? ' pm-log-jump' : ''}`;
-          item.style.setProperty('--pm-color', player ? getSeatColor(player) : 'transparent');
-          if (jump) {
-            item.dataset.row = jump.row;
-            item.dataset.col = jump.col;
-            item.tabIndex = 0;
-            item.setAttribute('role', 'button');
+        const groups = buildLogDisplayGroups(state, raw, formatted);
+        for (let g = groups.length - 1; g >= 0 && items.length < 300; g -= 1) {
+          const group = groups[g];
+          const shown = [];
+          for (let e = group.entries.length - 1; e >= 0 && items.length + shown.length < 300; e -= 1) {
+            const entry = group.entries[e];
+            if (logFilter !== 'all' && entry.category !== logFilter) continue;
+            shown.push(renderLogEntryItem(entry));
           }
-          const icon = LOG_CATEGORIES.find((entry) => entry.id === category)?.icon || '•';
-          item.innerHTML = `<span class="pm-log-icon">${icon}</span><span class="pm-log-text">${escapeHtml(formatted[index] || raw[index])}</span>${jump ? '<span class="pm-log-go">View</span>' : ''}`;
-          items.push(item);
+          if (!shown.length) continue;
+          if (group.player) items.push(renderLogTurnDivider(group, g === groups.length - 1 && !state?.winner));
+          items.push(...shown);
         }
         if (!items.length) {
           logList.replaceChildren(renderLogEmptyState(raw.length));

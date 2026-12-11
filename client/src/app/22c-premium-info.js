@@ -104,6 +104,115 @@ function renderLogEmptyState(total) {
   return empty;
 }
 
+/* One battle, one card: the engine logs an attack as several lines (the shot, each roll, missiles
+   shot down, the damage, the return fire). Read newest first they ran backwards ("Counterattack:
+   none" above the shot it answered). They now fold into one card: the outcome as its headline,
+   the rest beneath in the order it happened. Turns get a divider ("Turn 4 · Black") in place of
+   the "ended their turn" / "entered build phase" lines. */
+const LOG_ATTACK_START = /^(?:Player \S+(?: \S+)? attacks Player [1-4] \S+ with \d+ (?:dice|die)|Tower \S+ attacks Player [1-4] \S+ with \d+ (?:dice|die))\.$/;
+const LOG_ATTACK_PART = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|Player [1-4] \S+ (?:attacked|hit) Player [1-4] \S+ for \d+ damage|Player [1-4] \S+ was destroyed|Player [1-4] \S+ infected Player)/;
+const LOG_ATTACK_RESULT = /^Player [1-4] \S+ (?:attacked|hit) Player [1-4] \S+ for \d+ damage\.$/;
+const LOG_TURN_END = /^Player ([1-4]) ended their turn\.$/;
+const LOG_PHASE_LINE = /^Player [1-4] entered (?:build|action) phase\.$/;
+const LOG_COUNTER_NONE = {
+  'Counterattack: none (attacker out of range).': 'No return fire: out of range.',
+  'Counterattack: none.': 'No return fire.',
+  'Counterattack: defender destroyed.': 'No return fire: the target went down.',
+  'Counterattack: miss.': 'Return fire missed.',
+};
+
+function makeLogEntry(raw, text, details = []) {
+  const jumpLine = [raw, ...details.map((part) => part.raw)].reverse().find((line) => getLogEntryJump(line));
+  return {
+    category: categorizeLogEntry(raw),
+    player: Number(raw.match(/Player ([1-4])/)?.[1]) || null,
+    jump: jumpLine ? getLogEntryJump(jumpLine) : null,
+    text,
+    details: details.map((part) => ({ text: part.text, key: / was destroyed\b/.test(part.raw) })),
+  };
+}
+
+function buildLogDisplayGroups(state, raw, formatted) {
+  const groups = [{ player: null, entries: [] }];
+  let current = groups[0];
+  for (let index = 0; index < raw.length; index += 1) {
+    const line = String(raw[index] ?? '');
+    const ended = line.match(LOG_TURN_END);
+    if (ended) {
+      current.player = Number(ended[1]);
+      current = { player: null, entries: [] };
+      groups.push(current);
+      continue;
+    }
+    if (LOG_PHASE_LINE.test(line)) continue;
+    if (!LOG_ATTACK_START.test(line)) {
+      current.entries.push(makeLogEntry(line, formatted[index] || line));
+      continue;
+    }
+    // Gather the attack's lines; the damage line becomes the headline.
+    const parts = [];
+    let next = index + 1;
+    while (next < raw.length && LOG_ATTACK_PART.test(String(raw[next] ?? '')) && !LOG_ATTACK_START.test(String(raw[next]))) {
+      parts.push({ raw: String(raw[next]), text: LOG_COUNTER_NONE[raw[next]] || formatted[next] || String(raw[next]) });
+      next += 1;
+    }
+    const resultIndex = parts.findIndex((part) => LOG_ATTACK_RESULT.test(part.raw));
+    const headline = resultIndex >= 0 ? parts.splice(resultIndex, 1)[0].text : (formatted[index] || line);
+    const details = resultIndex >= 0 ? [{ raw: line, text: formatted[index] || line }, ...parts] : parts;
+    const entry = makeLogEntry(line, headline, details);
+    entry.category = 'battle';
+    current.entries.push(entry);
+    index = next - 1;
+  }
+  current.player = Number(state?.activePlayer) || null;
+  numberLogTurns(state, groups);
+  return groups;
+}
+
+/* Turn numbers, counted back from the current one the way the engine counts: a new turn
+   starts when play comes round to whoever moved first. */
+function numberLogTurns(state, groups) {
+  const seats = getPlayerNumbersFromState(state);
+  const first = state?.firstPlayer || seats[0];
+  const order = (seat) => (seats.indexOf(seat) - seats.indexOf(first) + seats.length) % seats.length;
+  let turn = Number(state?.turn) || 0;
+  let later = null;
+  for (let g = groups.length - 1; g >= 0; g -= 1) {
+    const group = groups[g];
+    if (!group.player) continue;
+    if (later && seats.includes(group.player) && seats.includes(later.player) && order(later.player) <= order(group.player)) turn -= 1;
+    group.turn = turn > 0 && seats.includes(group.player) ? turn : null;
+    later = group;
+  }
+}
+
+function renderLogTurnDivider(group, isCurrent) {
+  const item = document.createElement('li');
+  item.className = 'pm-log-turn';
+  item.style.setProperty('--pm-color', getSeatColor(group.player));
+  const name = getLogFleetName(group.player);
+  item.innerHTML = `<span>${group.turn ? `Turn ${group.turn} · ` : ''}${escapeHtml(name)}</span>${isCurrent ? '<small>now</small>' : ''}`;
+  return item;
+}
+
+function renderLogEntryItem(entry) {
+  const item = document.createElement('li');
+  item.className = `pm-log-entry pm-log-${entry.category}${entry.jump ? ' pm-log-jump' : ''}`;
+  item.style.setProperty('--pm-color', entry.player ? getSeatColor(entry.player) : 'transparent');
+  if (entry.jump) {
+    item.dataset.row = entry.jump.row;
+    item.dataset.col = entry.jump.col;
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+  }
+  const icon = LOG_CATEGORIES.find((category) => category.id === entry.category)?.icon || '•';
+  const details = entry.details.length
+    ? `<span class="pm-log-details">${entry.details.map((line) => (line.key ? `<strong>${escapeHtml(line.text)}</strong>` : `<span>${escapeHtml(line.text)}</span>`)).join('')}</span>`
+    : '';
+  item.innerHTML = `<span class="pm-log-icon" aria-hidden="true">${icon}</span><span class="pm-log-text">${escapeHtml(entry.text)}${details}</span>${entry.jump ? '<span class="pm-log-go">View</span>' : ''}`;
+  return item;
+}
+
 let logRenderedKey = '';
 renderLog = function premiumRenderLog(state, options = {}) {
   const raw = state?.log || [];
@@ -122,23 +231,18 @@ renderLog = function premiumRenderLog(state, options = {}) {
     button.setAttribute('aria-selected', String(on));
   });
   const items = [];
-  for (let index = raw.length - 1; index >= 0 && items.length < 300; index -= 1) {
-    const category = categorizeLogEntry(raw[index]);
-    if (logFilter !== 'all' && category !== logFilter) continue;
-    const player = Number(raw[index].match(/Player ([1-4])/)?.[1]) || null;
-    const jump = getLogEntryJump(raw[index]);
-    const item = document.createElement('li');
-    item.className = `pm-log-entry pm-log-${category}${jump ? ' pm-log-jump' : ''}`;
-    item.style.setProperty('--pm-color', player ? getSeatColor(player) : 'transparent');
-    if (jump) {
-      item.dataset.row = jump.row;
-      item.dataset.col = jump.col;
-      item.tabIndex = 0;
-      item.setAttribute('role', 'button');
+  const groups = buildLogDisplayGroups(state, raw, formatted);
+  for (let g = groups.length - 1; g >= 0 && items.length < 300; g -= 1) {
+    const group = groups[g];
+    const shown = [];
+    for (let e = group.entries.length - 1; e >= 0 && items.length + shown.length < 300; e -= 1) {
+      const entry = group.entries[e];
+      if (logFilter !== 'all' && entry.category !== logFilter) continue;
+      shown.push(renderLogEntryItem(entry));
     }
-    const icon = LOG_CATEGORIES.find((entry) => entry.id === category)?.icon || '•';
-    item.innerHTML = `<span class="pm-log-icon">${icon}</span><span class="pm-log-text">${escapeHtml(formatted[index] || raw[index])}</span>${jump ? '<span class="pm-log-go">View</span>' : ''}`;
-    items.push(item);
+    if (!shown.length) continue;
+    if (group.player) items.push(renderLogTurnDivider(group, g === groups.length - 1 && !state?.winner));
+    items.push(...shown);
   }
   if (!items.length) {
     logList.replaceChildren(renderLogEmptyState(raw.length));

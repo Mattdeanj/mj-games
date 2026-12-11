@@ -589,6 +589,37 @@ html body .log-list .pm-log-battle { background: rgba(70, 30, 26, 0.85); }
 html body .log-list .pm-log-capture { background: rgba(66, 52, 18, 0.88); }
 html body .log-list .pm-log-build { background: rgba(26, 58, 40, 0.85); }
 html body .pm-log-go { color: #f3b54a; }
+/* One card per battle: the outcome, then the shot, rolls and return fire in smaller type. */
+html body .log-list .pm-log-details strong { color: #ffd9a0; font-weight: 700; }
+html body .log-list .pm-log-details { display: grid; gap: 1px; margin-top: 4px; font-size: 12px; line-height: 1.35; color: #c9d4cc; }
+/* Turn dividers ("Turn 4 · Black"), coloured by fleet. */
+html body .log-list .pm-log-turn {
+  display: flex; align-items: center; gap: 8px;
+  margin: 10px 0 0; padding: 0 2px;
+  list-style: none; background: none; border: 0; border-radius: 0; box-shadow: none;
+  font: 700 11px var(--cmd-mono); letter-spacing: 0.1em; text-transform: uppercase;
+  color: #dfe8e1;
+}
+html body .log-list .pm-log-turn:first-child { margin-top: 0; }
+html body .log-list .pm-log-turn::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--pm-color); flex: none; }
+html body .log-list .pm-log-turn::after { content: ""; flex: 1; height: 1px; background: rgba(221, 231, 223, 0.18); }
+html body .log-list .pm-log-turn small { order: 2; font: inherit; color: var(--cmd-amber); }
+/* The game log sheet: one title (no second "Match log" heading or subtitle), the filters on one
+   row that stays in view while the list scrolls under it. */
+#settings-modal.log-only #settings-subtitle,
+#settings-modal.log-only .settings-log-group > h3 { display: none; }
+#settings-modal.log-only .modal-top { align-items: center; margin-bottom: 8px; }
+html body #settings-modal .pm-log-filters {
+  position: sticky; top: -1px; z-index: 2;
+  flex-wrap: nowrap; gap: 5px;
+  margin: 0 0 8px; padding: 6px 0;
+  background: #14201c;
+}
+html body #settings-modal .pm-log-filters button {
+  flex: 1 1 auto; min-width: 0; min-height: 36px;
+  padding: 0 4px; font-size: 11px; letter-spacing: 0.02em; white-space: nowrap;
+}
+html body #settings-modal .pm-log-filters button span { margin-right: 3px; }
 
 /* Mode tags ("Classic") */
 html body .pm-mode-tag { background: rgba(243, 181, 74, 0.16); color: #f3c36a; }

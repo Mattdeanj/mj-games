@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 20:04 UTC: the game log: one card per battle, turn dividers, a compact sheet
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  real-iPhone checks plus nits, so this run audited the in-game sheets the last runs hadn't (More,
+  the goal line, the game log, End game) at 393x852 and 393x660 after a few all-computer turns.
+- Found and fixed (no rule changes): (1) the game log listed one attack as 4-6 cards that read
+  backwards newest first ("Counterattack: none (attacker out of range)." above "...fired on...",
+  the roll at the bottom). Each attack is now one card: the outcome as headline, the shot, rolls,
+  missiles shot down, a sinking (highlighted) and the return fire beneath in order; "Counterattack:
+  none (attacker out of range)" reads "No return fire: out of range" (`buildLogDisplayGroups`,
+  `renderLogEntryItem`, `22c-premium-info.js`). (2) Turn dividers ("Turn 3 · Gray", fleet colour,
+  "now" on the current one) replace the "ended their turn" / "entered build phase" cards; filters
+  keep a turn's divider only when it has matching lines. (3) The log sheet's top lost ~90 px: no
+  subtitle or second "Match log" heading, the five filters on one row (they wrapped to two) that
+  stays in view while the list scrolls. At 393x660 the first screen now shows a whole battle and
+  the turn before it instead of four fragments.
+- New UI smoke check: "phone: the game log shows one card per battle in order, turn dividers,
+  filters on one row" (393x660). Fails on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
+  the log at 393x852 and 393x660 mid-game and after a win, and the Settings sheet at 1280x800
+  (unchanged, keeps its "Match log" heading).
+- Left for later (in the backlog): moves of an aircraft's move-fire-move still sit as separate
+  cards around its battle card; world-map battles and missile / mine lines aren't grouped.
+
 ## 2026-12-11 18:04 UTC: campaign missions on phones: a briefing off the board, Next mission, a real Retry
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   real-iPhone checks plus nits, so this run audited screens the last runs hadn't: the lobby, the
