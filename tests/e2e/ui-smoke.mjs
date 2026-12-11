@@ -1302,6 +1302,45 @@ await check('rules sheet on a phone: every section tab in view, the unit guide e
   });
 });
 
+await check('phone: the goal line keeps every fleet\'s score whole; a finished battle says how it was won and no one is acting', async () => {
+  for (const width of [393, 320]) {
+    for (const [mode, players] of [['king_of_hill', 2], ['pirate_killer', 4], ['carrier_elimination', 2], ['zombie', 2]]) {
+      await withPage({ width, height: 852, touch: true }, async (page) => {
+        const seats = players === 4 ? { 1: 'host', 2: 'cpu', 3: 'cpu', 4: 'cpu' } : { 1: 'host', 2: 'cpu' };
+        await page.evaluate(([m, n, s]) => window.__nw.start({ opponentType: 'cpu', cpuDifficulty: 'easy', playerCount: n, localPlayerCount: n, seatModes: s, objectiveMode: m, zombiePlayers: m === 'zombie' ? [2] : [] }), [mode, players, seats]);
+        await page.waitForTimeout(400);
+        await page.evaluate(() => window.__nw.run(`(() => { const s = currentGameState; for (const k of ['hillPoints', 'piratePoints']) if (s[k]) { s[k][1] = 3; s[k][2] = 1; } renderGame(s); })()`));
+        await page.waitForTimeout(200);
+        const goal = await page.evaluate(() => {
+          const button = document.querySelector('.pm-pb-goal');
+          const score = button?.querySelector('.pm-goal-score');
+          if (!button) return null;
+          const box = button.getBoundingClientRect();
+          const r = score?.getBoundingClientRect();
+          return { text: score?.textContent.replace(/\s+/g, ' ').trim() || '', label: score?.getAttribute('aria-label') || '', inside: !r || (r.left >= box.left - 1 && r.right <= box.right + 1), clipped: score ? score.scrollWidth > score.clientWidth + 1 : false };
+        });
+        if (mode !== 'zombie') {
+          assert(goal && goal.inside && !goal.clipped && goal.text, `${mode} ${width} px: the goal's score is cut or missing (${JSON.stringify(goal)})`);
+          if (mode === 'king_of_hill') assert(/3 ?1 ?\/5/.test(goal.text) && /Black 3, Gray 1, first to 5/.test(goal.label), `hill score reads "${goal.text}" / "${goal.label}"`);
+          if (mode === 'pirate_killer') assert(/\/10$/.test(goal.text) && goal.label.split(',').length === 5, `pirate score reads "${goal.text}" / "${goal.label}"`);
+          if (mode === 'carrier_elimination') assert(goal.text === '1 left', `carrier goal reads "${goal.text}"`);
+        }
+        await page.evaluate((winner) => window.__nw.run(`(() => { const s = currentGameState; s.winner = ${winner}; renderGame(s); })()`), mode === 'zombie' ? 2 : 1);
+        await page.waitForTimeout(300);
+        const end = await page.evaluate(() => ({
+          title: document.getElementById('winner-text')?.textContent || document.querySelector('#winner-box')?.innerText || '',
+          detail: document.getElementById('winner-detail')?.textContent || '',
+          lit: [...document.querySelectorAll('.phase-chip.current, .bank-card.active')].filter((el) => el.getClientRects().length).length,
+        }));
+        const reasons = { king_of_hill: /First to 5 points on the Hill/, pirate_killer: /First to 10 pirate kills/, carrier_elimination: /Sank every enemy aircraft carrier/, zombie: /infected or sunk/ };
+        assert(reasons[mode].test(end.detail), `${mode}: the finished card should say how it was won (${end.detail})`);
+        assert(!/\([^()]*\(/.test(end.title), `winner line has brackets inside brackets: ${end.title}`);
+        assert(end.lit === 0, `${mode}: ${end.lit} player card(s) or phase chip(s) still lit on the finished board`);
+      });
+    }
+  }
+});
+
 await browser.close();
 server.close();
 if (failures.length) {

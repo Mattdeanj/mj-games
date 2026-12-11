@@ -400,6 +400,11 @@ body.pm-dragging .board-grid { cursor: grabbing; }
 .pm-goal-mark { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #f2c65b; box-shadow: inset 0 0 0 2px rgba(4, 12, 22, 0.6), inset 0 0 0 4px #f2c65b; }
 .pm-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-goal-more { flex: none; color: rgba(242, 198, 91, 0.8); font-size: 10px; }
+/* Points modes: each fleet's dot and score; it never shrinks, the mode's name does. */
+.pm-goal-score { flex: none; display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; color: #fff4dc; }
+.pm-goal-score b { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; }
+.pm-goal-score i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 244, 220, 0.75); }
+.pm-goal-score small { margin-left: -3px; font-size: 11px; font-weight: 700; color: rgba(246, 231, 189, 0.8); }
 .pm-pb-goal-detail { margin-top: 4px; font-size: 11.5px; line-height: 1.35; color: rgba(248, 243, 228, 0.82); }
 /* The goal lives in the banner, which always sits beside the board; the old panel
    would otherwise cover the board on phones held sideways and on tablets. */
@@ -763,6 +768,8 @@ button.pm-history-row { grid-template-columns: 46px minmax(0, 1fr) auto 14px; cu
 .pm-history-more { display: block; width: 100%; margin-top: 8px; min-height: 44px; }
 .pm-end-hero .pm-end-date { display: block; margin-bottom: 2px; letter-spacing: 0.06em; }
 .pm-end-where { margin: 6px 0 0; font-size: 14px; font-weight: 600; }
+/* How the battle was won (describeBattleWin, 02-game-settings.js). */
+.pm-end-reason { margin: 6px 0 0; font-size: 14px; font-weight: 600; line-height: 1.3; }
 .pm-medal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .pm-medal { display: grid; justify-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; text-align: center; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); }
 .pm-medal b { font-size: 30px; line-height: 1.1; }

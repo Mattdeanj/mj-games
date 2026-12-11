@@ -93,12 +93,25 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   games is still to be found (pressing when ahead lost them); (4) the next step up would be
   planning a massed strike over two turns, which Hard's one-action scoring can't see.
 
+- [3] Game modes on phones, follow-ups (audit 2026-12-11 16:04): at 393x660 the board leaves ~40 px empty under it (budgeted for a tapped unit's
+  taller card, by design) and ~30 px over it. Arctic's "ICE" tag on every ice square adds clutter
+  the white art already says.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: How a battle ended, in every mode. (1) The finished board's card and the end report
+  say how the battle was won ("First to 5 points on the Hill.", "Sank every enemy aircraft
+  carrier.", "Every survivor ship was infected or sunk.", ...; `describeBattleWin`,
+  `02-game-settings.js`); it used to say only "Battle over after 4 turns." (2) Points modes (King
+  of the Hill, Pirate Killer, Smear the Engineer) show each fleet's score as a coloured dot and
+  points beside the goal ("● 3 ● 1 /5"), which never shortens; on a phone the line read "King of the
+  Hill (Black 2 • Gray (CPU Me…" with Gray's points cut off. "Sink the carriers" keeps "1 left"
+  whole at 320 px. (3) A finished board no longer lights the last mover's player card and phase
+  chip, and the zombie winner reads "Zombie Fleet (Gray, CPU Easy)", not brackets in brackets.
 - 2026-12-11: Small sideways phones and status messages. (1) At 667x375 the docked attack card
   fits without scrolling: its weapon keys no longer slide under Cancel / Fire and the "No return
   fire" note shows (odds two to a row, tighter weapon keys; the track number and "or tap the target

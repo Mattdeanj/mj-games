@@ -24,7 +24,7 @@ function renderGame(state) {
   if (!interactionEnabled && stackPickerModal.classList.contains('visible')) closeStackPicker();
   const playerNumbers = getPlayerNumbersFromState(state);
   const scoreLine = (scoreRecord) =>
-    playerNumbers.map((playerNumber) => `${currentPlayerNames[playerNumber] || getTeamName(playerNumber)} ${scoreRecord?.[playerNumber] ?? 0}`).join(' • ');
+    playerNumbers.map((playerNumber) => `${String(currentPlayerNames[playerNumber] || getTeamName(playerNumber)).replace(/\s*\([^()]*\)$/, '')} ${scoreRecord?.[playerNumber] ?? 0}`).join(' • ');
 
   Object.entries(playerBankViews).forEach(([playerKey, view]) => {
     const playerNumber = Number(playerKey);
@@ -35,7 +35,7 @@ function renderGame(state) {
     }
     view.label.textContent = `${state.players[playerNumber].bank}`;
     setBankCardName(view.card.querySelector('strong'), currentPlayerNames[playerNumber] || getTeamName(playerNumber));
-    view.card.classList.toggle('active', state.activePlayer === playerNumber);
+    view.card.classList.toggle('active', state.activePlayer === playerNumber && !state.winner);
   });
   syncPhaseBadges(state);
   // Three or four fleets on an upright phone: the player cards share one row (06-phone.css).
@@ -171,7 +171,7 @@ function renderGame(state) {
       `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'} the battle.`;
     const turns = state.turn || 1;
     const detail = document.getElementById('winner-detail');
-    if (detail) detail.textContent = `Battle over after ${turns} turn${turns === 1 ? '' : 's'}.`;
+    if (detail) detail.textContent = [describeBattleWin(state), `Battle over after ${turns} turn${turns === 1 ? '' : 's'}.`].filter(Boolean).join(' ');
     winnerBox.classList.add('visible');
     // The result card takes the place of the action keys (13e-game-over.css).
     document.body.classList.add('game-over');

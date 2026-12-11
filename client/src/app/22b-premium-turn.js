@@ -37,6 +37,10 @@ function getPhaseHint(state) {
 let phaseGoalOpen = false;
 function getObjectiveGoal(state) {
   if (hillStatusPanel.classList.contains('visible')) {
+    const race = getObjectiveScoreRace(state);
+    // Scored modes: the mode's name may shorten, the score beside it never does (on a phone the
+    // line read "King of the Hill (Black 2 • Gray (CPU Me…" with Gray's points cut off).
+    if (race) return { title: race.name, scores: race.scores, target: race.target, detail: hillStatusLabel.textContent.trim() };
     return { title: hillStatusTitle.textContent.trim(), detail: hillStatusLabel.textContent.trim() };
   }
   const viewer = getViewerSeat?.(state) || state.activePlayer;
@@ -47,7 +51,10 @@ function getObjectiveGoal(state) {
     const carriers = (state.units || []).filter((unit) => unit.type === 'carrier' && unit.hp > 0 &&
       isHumanPlayerOwner(unit.owner) && !areOwnersAllied(state, unit.owner, viewer)).length;
     return {
-      title: `Sink the carriers · ${carriers} enemy carrier${carriers === 1 ? '' : 's'} left`,
+      title: 'Sink the carriers',
+      // Kept whole beside the title (it shortened to "… 1 ENEMY CARRIER L…" on a 320 px phone).
+      badge: `${carriers} left`,
+      spoken: `${carriers} enemy carrier${carriers === 1 ? '' : 's'} left`,
       detail: 'Sink every enemy aircraft carrier to win. Their other ships can keep fighting, but a fleet without a carrier is beaten.',
     };
   }
@@ -65,11 +72,38 @@ phaseBanner.addEventListener('click', (event) => {
   }
 });
 
+/** Points modes: each fleet's score and the target, or null for modes that aren't a race to points. */
+function getObjectiveScoreRace(state) {
+  let race = null;
+  if (isKingOfTheHillMode(state) && state.hill) race = { name: 'King of the Hill', record: state.hillPoints, target: state.hill.pointsToWin ?? 5 };
+  else if (isPirateKillerMode(state)) race = { name: 'Pirate Killer', record: state.piratePoints, target: 10 };
+  else if (isSmearEngineerMode(state)) race = { name: 'Smear the Engineer', record: state.flagPoints, target: 5 };
+  if (!race) return null;
+  const scores = getPlayerNumbersFromState(state).map((seat) => ({ seat, points: Number(race.record?.[seat]) || 0 }));
+  return { name: race.name, scores, target: race.target };
+}
+
+/** The score as a coloured dot and points per fleet ("● 2 ● 0 /5"); names go to screen readers and the title. */
+function renderGoalScore(goal) {
+  if (!goal.scores?.length) return '';
+  const spoken = goal.scores.map(({ seat, points }) => `${getShortSeatName(seat)} ${points}`).join(', ');
+  return `<span class="pm-goal-score" aria-label="${escapeHtml(`${spoken}, first to ${goal.target}`)}">` +
+    goal.scores.map(({ seat, points }) => `<b aria-hidden="true"><i style="background:${getSeatColor(seat)}"></i>${points}</b>`).join('') +
+    `<small aria-hidden="true">/${goal.target}</small></span>`;
+}
+
+/** A seat's name without its bracketed part: "Gray (CPU Medium)" -> "Gray". */
+function getShortSeatName(seat) {
+  return String(getSeatName(seat) || '').replace(/\s*\([^()]*\)$/, '') || getTeamName(seat);
+}
+
 function renderPhaseGoal(state) {
   const goal = getObjectiveGoal(state);
   if (!goal || !goal.title) return '';
-  return `<button type="button" class="pm-pb-goal" aria-expanded="${phaseGoalOpen}" title="${escapeHtml(goal.detail || '')}">` +
-    `<span class="pm-goal-mark" aria-hidden="true"></span><span class="pm-goal-text">${escapeHtml(goal.title)}</span>` +
+  const tip = goal.scores ? `${goal.scores.map(({ seat, points }) => `${getShortSeatName(seat)} ${points}`).join(' · ')} (first to ${goal.target}). ${goal.detail || ''}` : (goal.detail || '');
+  return `<button type="button" class="pm-pb-goal" aria-expanded="${phaseGoalOpen}" title="${escapeHtml(tip.trim())}">` +
+    `<span class="pm-goal-mark" aria-hidden="true"></span><span class="pm-goal-text">${escapeHtml(goal.title)}</span>${renderGoalScore(goal)}` +
+    (goal.badge ? `<span class="pm-goal-score" aria-label="${escapeHtml(goal.spoken || goal.badge)}"><span aria-hidden="true">${escapeHtml(goal.badge)}</span></span>` : '') +
     `<span class="pm-goal-more" aria-hidden="true">${phaseGoalOpen ? '▴' : '▾'}</span></button>` +
     (phaseGoalOpen && goal.detail ? `<div class="pm-pb-goal-detail">${escapeHtml(goal.detail)}</div>` : '');
 }

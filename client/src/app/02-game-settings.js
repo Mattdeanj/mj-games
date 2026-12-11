@@ -415,14 +415,59 @@ function getWinningTeamLabel(state, owner) {
   const members = getTeamMembersForOwner(state, owner);
   if (isZombieMode(state)) {
     const zombiePlayers = getZombiePlayersFromState(state);
-    return zombiePlayers.includes(owner)
-      ? `Zombie Fleet (${members.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')})`
-      : `Survivors (${members.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ')})`;
+    // "Gray (CPU Medium)" inside the side's brackets read "Zombie Fleet (Gray (CPU Medium))".
+    const names = members.map((playerNumber) => String(currentPlayerNames[playerNumber] || getTeamName(playerNumber))
+      .replace(/\s*\(([^()]+)\)$/, ', $1')).join(' & ');
+    return zombiePlayers.includes(owner) ? `Zombie Fleet (${names})` : `Survivors (${names})`;
   }
   if (members.length <= 1) {
     return currentPlayerNames[owner] || getTeamName(owner);
   }
   return members.map((playerNumber) => currentPlayerNames[playerNumber] || getTeamName(playerNumber)).join(' & ');
+}
+
+/**
+ * How the finished battle was won, as one short sentence about the winning side, read from
+ * the final state (each mode's win check is in updateWinner, 10-npc-factions.js). The rules
+ * aren't changed here; this only names which one ended the game. '' when it can't tell.
+ */
+function describeBattleWin(state) {
+  const winner = state?.winner;
+  if (!winner) return '';
+  const playerNumbers = getPlayerNumbersFromState(state);
+  const won = (player) => player === winner || areOwnersAllied(state, player, winner);
+  if (typeof WorldMap !== 'undefined' && WorldMap.isWorldState(state)) {
+    if (WorldMap.usesLegacyWorldRules(state)) return 'Took the map: every territory, or every rival wiped out.';
+    if (WorldMap.getTerritoryWinner(state, playerNumbers)) return 'Held every territory on the map.';
+  }
+  const target = (fallback, value) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : fallback);
+  switch (state.objectiveMode) {
+    case 'domination':
+      return 'Wiped out every enemy unit.';
+    case 'gauntlet':
+    case 'harbor_town': {
+      const friendly = state.gauntletFriendlyPlayers || [1];
+      if (!friendly.some(won)) return 'Every allied combat unit was lost.';
+      return isHarborTownMode(state) ? 'Held Harbor Town through the final round.' : 'Survived all 10 rounds of the Gauntlet.';
+    }
+    case 'pirate_killer':
+      return 'First to 10 pirate kills.';
+    case 'king_of_hill':
+      return `First to ${target(5, state.hill?.pointsToWin)} points on the Hill.`;
+    case 'smear_engineer':
+      return 'First to 5 points carrying the engineer flag.';
+    case 'capture_flag':
+      return 'Brought the enemy flag home to their shipyard.';
+    case 'zombie': {
+      const zombies = getZombiePlayersFromState(state);
+      if (!zombies.length) break;
+      return zombies.includes(winner) ? 'Every survivor ship was infected or sunk.' : 'The zombie fleet was sunk.';
+    }
+    default:
+      break;
+  }
+  if (!state.objectiveMode || state.objectiveMode === 'carrier_elimination') return 'Sank every enemy aircraft carrier.';
+  return '';
 }
 
 function createPlayerScoreRecord(playerNumbers, source = {}) {

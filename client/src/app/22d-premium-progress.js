@@ -364,6 +364,7 @@ function buildEndReportData(state, track, outcome) {
     won: Boolean(outcome.won),
     headline: outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`,
     winnerLabel: getWinningTeamLabel(state, state.winner),
+    reason: describeBattleWin(state),
     turns,
     minutes: Math.max(1, Math.round((Date.now() - track.startedAt) / 60000)),
     world: Boolean(track.world),
@@ -509,6 +510,7 @@ function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = 
         ${dateLine ? `<small class="pm-end-date">${escapeHtml(dateLine)}</small>` : ''}
         <small>${escapeHtml(report.winnerLabel || '')} · ${turns} turn${turns === 1 ? '' : 's'} · ${report.minutes || 1} min</small>
         <h2 id="pm-end-title">${escapeHtml(report.headline)}</h2>
+        ${report.reason ? `<p class="pm-end-reason">${escapeHtml(report.reason)}</p>` : ''}
         ${dateLine && where ? `<p class="pm-end-where">${escapeHtml(where)}</p>` : ''}
       </div>
       <section><h3>${report.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(report)}</section>

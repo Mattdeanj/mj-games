@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 16:04 UTC: how a battle was won, scores that fit the goal line, a quiet finished board
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  real-iPhone checks plus nits, so this run audited the modes the last runs hadn't: Harbor Town,
+  Gauntlet, Zombie, Capture the Flag, King of the Hill, Pirate Killer, Smear the Engineer, Arctic and
+  Domination, at 393x852 and 393x660 (start), and all-computer games to the end at 393x852.
+- Found and fixed (no rule changes): (1) every finished battle said only "Battle over after N turns":
+  a Harbor Town loss after 4 turns gave no reason. The finished card and the end report now say how
+  it was won, read from the final state per mode (`describeBattleWin`, `02-game-settings.js`;
+  `21-render-game-and-boot.js`, `22d-premium-progress.js`, `.pm-end-reason`). (2) The goal line of
+  the points modes read "King of the Hill (Black 2 • Gray (CPU Me…" on a phone, Gray's score cut off:
+  the score is now a dot and points per fleet beside the mode's name, which shortens instead
+  (`getObjectiveScoreRace` / `renderGoalScore`, `22b-premium-turn.js`, `.pm-goal-score`; screen
+  readers hear "Black 3, Gray 1, first to 5"). "Sink the carriers" keeps "1 left" whole at 320 px.
+  The objective panel's title drops "(CPU Medium)" from names. (3) The finished board kept the last
+  mover's card and phase chip lit as if the game went on (`syncPhaseBadges`); the zombie winner read
+  "Zombie Fleet (Gray (CPU Medium))" and now reads "Zombie Fleet (Gray, CPU Medium)".
+- New UI smoke check: "phone: the goal line keeps every fleet's score whole; a finished battle says
+  how it was won and no one is acting" (393 and 320 px; Hill, Pirate Killer with 4 fleets, carriers,
+  zombie). Fails on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
+  the goal line at 393 and 320 px (2 and 4 fleets), finished boards and the Victory report.
+- Left for later (in the backlog): Arctic's ICE tag on every ice square; the 393x660 board's spare room.
+
 ## 2026-12-11 14:04 UTC: small sideways phones fit the attack card, the ship's status and toasts
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the priority-3
   sideways follow-up plus what a screenshot audit at 667x375, 852x393, 393x852, 393x660 and 320x568
