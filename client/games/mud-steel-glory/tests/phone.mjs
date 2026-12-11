@@ -498,5 +498,36 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   check(eA.length === 0, "batch 27 (" + w + "x" + h + "): no page errors" + (eA.length ? ": " + eA.join(" | ") : ""));
   await cA.close();
 }
+// Batch 28 (chunks 131-133): the landscape Here card's Run it, gear under the tray's keys, a second reroll
+for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
+  const cB = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cB.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pB = await cB.newPage(); const eB = []; pB.on("pageerror", (e) => eB.push(String(e)));
+  await pB.goto(url);
+  await pB.click("#btn-new"); await pB.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pB.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pB.evaluate(() => window.__msg.g.phase !== "setup")) break; await pB.click('[data-st="NH"]', { force: true }); await pB.click("#sheet .key-amber"); }
+  if (await pB.isVisible("#handoff")) await pB.click("#handoff .key-amber");
+  await pB.waitForTimeout(500);
+  // 131: in Utah in 2H with no lockers set, the first trail's name, chips and Run it fit in the column
+  await pB.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = false; me.rear = false; me.damage = 0; g.t.used = 0; m.refresh(); });
+  await pB.waitForTimeout(800);
+  if (w > h) {
+    const hc = await pB.evaluate(() => { const sd = document.querySelector("#side"), t = sd.querySelector(".here-card .trail"); sd.scrollTop += t.getBoundingClientRect().top - sd.getBoundingClientRect().top - 4;
+      const k = t.querySelector(".run-key").getBoundingClientRect(); return { h: Math.round(k.bottom - t.getBoundingClientRect().top), room: Math.round(sd.clientHeight), setupNow: /Your setup now/.test(t.innerText), lockers: /Lockers have to come off/.test(t.innerText), two: t.querySelector(".run-key .k-cost")?.innerText || "" }; });
+    check(hc.h <= hc.room - 4 && !hc.setupNow && !hc.lockers && /1 action · .+ now/i.test(hc.two), w + "x" + h + ": the first trail's Run it fits the column with the short advice (" + JSON.stringify(hc) + ")");
+  }
+  // 132 + 133: mid-run in 4L with two gear cards and a roll that's short
+  await pB.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.tc = "4L"; me.front = true; me.gear = Object.keys(m.D.gear).slice(0, 2); m.refresh(); const t = m.D.trails.filter((x) => x.state === "UT")[0]; m.act({ type: "attemptTrail", trail: t.id }); });
+  await pB.waitForTimeout(500);
+  const tr = await pB.evaluate(() => { const m = window.__msg, a = m.g.attempt; a.dice.forEach((d) => d.value = Math.max(1, Math.round(d.sides * (d.sides === 20 ? 0.8 : 0.35)))); m.refresh();
+    const t = document.querySelector(".tray"), chips = [...t.querySelectorAll(".tg-chip")].map((c) => c.getBoundingClientRect());
+    return { bot: Math.round(t.getBoundingClientRect().bottom), vh: innerHeight, rows: new Set(chips.map((r) => Math.round(r.top))).size, chipH: Math.max(...chips.map((r) => Math.round(r.height))), reach: document.querySelector(".tray-reach")?.innerText || "" }; });
+  check(/with both|with 2\)/.test(tr.reach), w + "x" + h + ": with 2 rerolls left the reroll line gives the chance with both (" + tr.reach + ")");
+  if (w > h) check(tr.bot <= tr.vh && tr.rows === 1 && tr.chipH <= 36, w + "x" + h + ": the tray with two gear cards fits, gear in one row of small chips (" + JSON.stringify(tr) + ")");
+  await pB.locator(".tray .tg-chip").first().click(); await pB.waitForTimeout(300);
+  check(await pB.evaluate(() => !!document.querySelector("#sheet:not([hidden]), .sheet.open, [role=dialog]:not([hidden])")), w + "x" + h + ": a gear chip in the tray opens its card");
+  check(eB.length === 0, "batch 28 (" + w + "x" + h + "): no page errors" + (eB.length ? ": " + eB.join(" | ") : ""));
+  await cB.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

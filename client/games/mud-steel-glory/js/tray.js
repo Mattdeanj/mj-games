@@ -268,7 +268,7 @@
     function sync() {
       var n = Object.keys(held).filter(function (k) { return held[k]; }).length, where = a.kind === "trail" ? "stage" : "obstacle";
       if (short && rl > 0) {
-        var rt = reachText(p, a, tot, held); reach.classList.toggle("hopeless", !rt.can);
+        var rt = reachText(p, a, tot, held, rl); reach.classList.toggle("hopeless", !rt.can);
         reach.innerHTML = "<span class='tr-long'></span><span class='tr-short' aria-hidden='true'></span>";
         reach.firstChild.textContent = rt.text; reach.lastChild.textContent = rt.brief;
       }
@@ -330,6 +330,48 @@
     if (Object.keys(reachMemo).length > 60) reachMemo = {};
     return (reachMemo[key] = best);
   }
+  // Chunk 133: with 2 rerolls left (4L), the chance with both: the best pick now, then the best
+  // pick on what that leaves. Exact over every outcome of the first reroll when there are few,
+  // otherwise sampled with a fixed seed so the number doesn't move between redraws. Display only.
+  var twoMemo = {}, TWO_SEED = 0x2f6b9c1d;
+  function bestOnce(p, target, dice) {
+    var tot = 0, best = 0; dice.forEach(function (d) { tot += d.val; });
+    if (tot >= target) return 1;
+    var n = dice.length, m, cands = [];
+    if (n <= 9) for (m = 1; m < (1 << n); m++) cands.push(dice.filter(function (d, i) { return m & (1 << i); }));
+    else { var byGain = dice.slice().sort(function (x, y) { return ((y.sides + 1) / 2 - y.val) - ((x.sides + 1) / 2 - x.val); }); for (m = 1; m <= n; m++) cands.push(byGain.slice(0, m)); }
+    cands.forEach(function (set) { var keep = tot; set.forEach(function (d) { keep -= d.val; }); var pr = chanceAtLeast(p, set, target - keep); if (pr > best) best = pr; });
+    return best;
+  }
+  function twoRerolls(p, a, tot, rr, b) {
+    var E = root.MSGEngine, val = function (d) { return E.dieValue ? E.dieValue(p, d) : d.value; };
+    var key = a.target + ":" + tot + ":" + (p.sway ? 1 : 0) + ":" + rr.map(function (d) { return d.sides + "/" + d.value; }).join(",");
+    if (twoMemo[key] != null) return twoMemo[key];
+    var stay = [], other = 0; // what the first reroll doesn't touch: kept dice plus bump and modifiers
+    rr.forEach(function (d) { if (b.set.indexOf(d) < 0) stay.push({ sides: d.sides, val: val(d) }); });
+    var rolledNow = 0; b.set.forEach(function (d) { rolledNow += val(d); });
+    stay.forEach(function (d) { other += d.val; });
+    var fixed = tot - rolledNow - other; // bump dice, coilovers, damage
+    var fs = b.set.map(function (d) { return faces(p, d); }), outcomes = 1; fs.forEach(function (f) { outcomes *= f.length; });
+    var inner = {}, sum = 0, count = 0;
+    function score(vals) {
+      var k = vals.join(".");
+      if (inner[k] == null) inner[k] = bestOnce(p, a.target - fixed, stay.concat(b.set.map(function (d, i) { return { sides: d.sides, val: vals[i] }; })));
+      return inner[k];
+    }
+    if (outcomes <= 1500) {
+      (function walk(i, vals) {
+        if (i === fs.length) { sum += score(vals); count++; return; }
+        for (var v = 0; v < fs[i].length; v++) walk(i + 1, vals.concat(fs[i][v]));
+      })(0, []);
+    } else {
+      var r = TWO_SEED; function rnd() { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return r / 4294967296; }
+      var draws = Math.max(150, Math.round(600 * 31 / ((1 << Math.min(rr.length, 12)) - 1))); // ~the same work for big pools
+      for (var s = 0; s < draws; s++) { sum += score(fs.map(function (f) { return f[Math.floor(rnd() * f.length)]; })); count++; }
+    }
+    if (Object.keys(twoMemo).length > 60) twoMemo = {};
+    return (twoMemo[key] = sum / count);
+  }
   function diceNames(set) {
     var by = {}, order = [];
     set.slice().sort(function (x, y) { return y.sides - x.sides; }).forEach(function (d) { if (!by[d.sides]) { by[d.sides] = 0; order.push(d.sides); } by[d.sides]++; });
@@ -338,7 +380,7 @@
     return "the " + (bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0]);
   }
   function pct(x) { var v = Math.round(x * 100); return v === 0 && x > 0 ? "under 1%" : v === 100 && x < 1 ? "over 99%" : v + "%"; }
-  function reachText(p, a, tot, held) {
+  function reachText(p, a, tot, held, rl) {
     var E = root.MSGEngine, val = function (d) { return E.dieValue ? E.dieValue(p, d) : d.value; };
     var rr = a.dice.filter(function (d) { return d.src !== "bump"; });
     var top = tot; rr.forEach(function (d) { top += Math.max.apply(null, faces(p, d)) - val(d); });
@@ -347,18 +389,22 @@
       text: "Rerolling " + all + " can reach at most " + top + ": still " + (a.target - top) + " short." + (!a.bumped && top + 8 >= a.target ? " A bump (d8) could still close it." : "") };
     var b = bestPick(p, a, tot, rr), pick = rr.filter(function (d) { return held[d.id]; });
     var bestName = b.set.length === rr.length && rr.length > 1 ? all : diceNames(b.set);
-    var t = "Rerolling " + bestName + " can make it: " + pct(b.pr) + " in one reroll.";
-    var short = "Best reroll: " + (b.set.length === rr.length && rr.length > 1 ? "all " + rr.length : b.set.map(function (d) { return "d" + d.sides; }).sort(function (x, y) { return y.slice(1) - x.slice(1); }).join(" · ")) + ", " + pct(b.pr), brief = short;
+    var both = rl >= 2 && b.pr < 1 ? twoRerolls(p, a, tot, rr, b) : null;
+    if (both != null && pct(both) === pct(b.pr)) both = null; // a second reroll adds nothing worth saying
+    var bothTxt = both != null ? ", about " + pct(both) + " with both" : "";
+    var t = "Rerolling " + bestName + " can make it: " + pct(b.pr) + " in one reroll" + bothTxt + ".";
+    var short = "Best reroll: " + (b.set.length === rr.length && rr.length > 1 ? "all " + rr.length : b.set.map(function (d) { return "d" + d.sides; }).sort(function (x, y) { return y.slice(1) - x.slice(1); }).join(" · ")) + ", " + pct(b.pr) + (both != null ? " (" + pct(both) + " with 2)" : ""), brief = short;
+    var bestTail = pct(b.pr) + (both != null ? " (about " + pct(both) + " with both)" : "");
     if (pick.length) {
       var keep = tot, most = tot; pick.forEach(function (d) { keep -= val(d); most += Math.max.apply(null, faces(p, d)) - val(d); });
       var mine = chanceAtLeast(p, pick, a.target - keep), same = pick.length === b.set.length && pick.every(function (d) { return b.set.indexOf(d) >= 0; });
-      if (most < a.target) { t = "Your pick tops out at " + most + ": pick more. Best: " + bestName + ", " + pct(b.pr) + "."; brief = "Pick tops out at " + most + " · " + short.toLowerCase(); }
-      else if (!same) { t = "Your pick: " + pct(mine) + " in one reroll. Best: " + bestName + ", " + pct(b.pr) + "."; brief = "Your pick " + pct(mine) + " · " + short.toLowerCase(); }
-      else { t = "Your pick is the best one: " + pct(b.pr) + " in one reroll."; brief = "Your pick is the best: " + pct(b.pr); }
+      if (most < a.target) { t = "Your pick tops out at " + most + ": pick more. Best: " + bestName + ", " + bestTail + "."; brief = "Pick tops out at " + most + " · " + short.toLowerCase(); }
+      else if (!same) { t = "Your pick: " + pct(mine) + " in one reroll. Best: " + bestName + ", " + bestTail + "."; brief = "Your pick " + pct(mine) + " · " + short.toLowerCase(); }
+      else { t = "Your pick is the best one: " + pct(b.pr) + " in one reroll" + bothTxt + "."; brief = "Your pick is the best: " + pct(b.pr) + (both != null ? " (" + pct(both) + " with 2)" : ""); }
     }
     return { can: true, text: t, brief: brief };
   }
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
-  root.MSGTray = { failFlash: failFlash, strip: strip, render: render, odds: oddsFor };
+  root.MSGTray = { failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
 })(typeof self !== "undefined" ? self : this);

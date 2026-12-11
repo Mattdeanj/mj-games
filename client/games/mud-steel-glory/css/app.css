@@ -1504,3 +1504,31 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
   .handoff .ho-card .recap { padding: 4px 10px; }
   .handoff .recap-list { gap: 1px; font-size: .82rem; }
 }
+
+/* Chunk 132: on landscape phones the tray's gear is one row of small chips (art, name, the short
+   "why" word) so the odds line and the tray's foot stay on a 393 px screen; tap opens the card. */
+.tg-text .tg-why-s { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill .tray .tray-gear { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 3px 3px; margin: 0 -3px; }
+  body.deskfill .tray .tray-gear::-webkit-scrollbar { display: none; }
+  body.deskfill .tray .tray-gear > small { flex: 0 0 auto; }
+  body.deskfill .tray .tg-chip { flex: 0 0 auto; max-width: 132px; min-height: 36px; gap: 5px; padding: 2px 7px 2px 3px; border-radius: 8px; }
+  body.deskfill .tray .tg-chip img { width: 26px; height: 26px; }
+  body.deskfill .tray .tg-text b { font-size: .72rem; }
+  body.deskfill .tray .tg-text i { font-size: .64rem; }
+  body.deskfill .tray .tg-text .tg-why { display: none; }
+  body.deskfill .tray .tg-text .tg-why-s { display: block; }
+  /* the chips' row is paid for by the trail scene (the stage strip still marks the stage) and, while
+     the reroll line shows, by its short form standing in for the fresh-roll odds (as at 360 px) */
+  body.deskfill .tray.has-gear .run-scene { display: none; }
+  body.deskfill .tray.has-gear:has(.tray-reach) .tray-odds { display: none; }
+  body.deskfill .tray.has-gear .tray-reach { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.deskfill .tray.has-gear .tray-reach .tr-long { display: none; }
+  body.deskfill .tray.has-gear .tray-reach .tr-short { display: inline; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  body.deskfill .tray .tray-gear { padding-top: 0; padding-bottom: 1px; }
+  body.deskfill .tray.has-gear { padding-bottom: 3px; row-gap: 3px; }
+  body.deskfill .tray .tg-chip { min-height: 32px; }
+  body.deskfill .tray .tg-chip img { width: 22px; height: 22px; }
+}

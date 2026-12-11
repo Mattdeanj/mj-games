@@ -355,6 +355,10 @@
   // ---------- phone layout: full-screen map, a dock of tabs, panels in a pull-up drawer ----------
   var CLASSIC = /[?&]classic=1/.test(location.search);
   function isPhone() { return !CLASSIC && window.matchMedia("(max-width: 699px) and (orientation: portrait)").matches; }
+  // chunk 131: landscape phones (the side column under a 520 px tall screen) take the phone's short
+  // advice and two-line Run it key, so a trail's name, chips and key fit in the column
+  function isShortLand() { return !CLASSIC && document.body.classList.contains("deskfill") && window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches; }
+  function compactHere() { return isPhone() || isShortLand(); }
   function applyPhone() {
     var on = isPhone() && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden;
     document.body.classList.toggle("phone", on);
@@ -577,7 +581,7 @@
         handoffWhere(p),
         recapEl(recapLines(p))
       ]),
-      el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; refresh(); callout(p); coach(); } })
+      el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; ui.sideTurn = null; refresh(); callout(p); coach(); } })
     ]));
     box.hidden = false;
     var b = box.querySelector("button"); if (b) b.focus();
@@ -1549,7 +1553,7 @@
       var canRunHere = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k && g.phase === "play" && (!ui.online || myTurn()) && !me.cpu;
       // chunk 107: on phones the Run it key's caption carries the odds, so a trail with that key
       // drops the "Your setup now" line (and "No better setup fits…") and keeps only "Best this turn".
-      var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && isPhone();
+      var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && compactHere();
       if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds, terse));
       else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." }));
         else if (oddsNow < 0.05) li.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." })); }
@@ -1558,8 +1562,9 @@
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
       else if (me && me.at === k && !me.mustClear && !g.attempt) {
-        runKey = el("button", { class: "key key-amber run-key" + (isPhone() ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: isPhone() ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
-          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, isPhone() ? keyLines("Run it", "1 action") : null);
+        var two = compactHere();
+        runKey = el("button", { class: "key key-amber run-key" + (two ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: two ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
+          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, two ? keyLines("Run it", "1 action") : null);
         if (oddsNow != null) runKeyOdds(runKey, oddsNow);
         li.append(runKey);
         if (E.left(g) > 0) item.group = 0;
@@ -1644,7 +1649,7 @@
     if (wide) ld.append(dashCard(p));
     if (g.attempt) {
       var trayEl = window.MSGTray.render(g, p, act), tg = trayGear(ui.online ? g.players[ui.online.you] || p : p), tk = trayEl.querySelector(".tray-keys");
-      if (tg && tk) tk.after(tg);
+      if (tg && tk) { tk.after(tg); trayEl.classList.add("has-gear"); }
       side.append(trayEl);
       // The dashboard is the one place the rig is changed, mid-run too (right under the dice).
       if (!wide) side.append(dashCard(p));
@@ -1778,7 +1783,7 @@
       var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && terse && window.innerHeight < 760;
       if (lockers && !tuck) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
       // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      box.append(el("button", { class: "key key-small advise-go", text: isPhone() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there)" + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
+      box.append(el("button", { class: "key key-small advise-go", text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there)" + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {
@@ -1911,7 +1916,7 @@
       return el("button", { class: "tg-chip" + (st.ready ? " ready" : ""), type: "button", title: st.why, "aria-label": c.name + (n > 1 ? " (" + n + ")" : "") + ": " + st.why + ". " + c.text, onclick: function () {
         if (cpuActive()) return;
         gearSheet(id);
-      } }, [el("img", { src: c.art, alt: "" }), el("span", { class: "tg-text" }, [el("b", { text: c.name + (n > 1 ? " ×" + n : "") }), el("i", { text: st.why })])]);
+      } }, [el("img", { src: c.art, alt: "" }), el("span", { class: "tg-text" }, [el("b", { text: c.name + (n > 1 ? " ×" + n : "") }), el("i", { class: "tg-why", text: st.why }), el("i", { class: "tg-why-s", "aria-hidden": "true", text: st.short })])]);
     })));
   }
   function gearMine(p) { return g.phase === "play" && p.id === g.turn && (!ui.online || myTurn()) && !cpuActive(); }
