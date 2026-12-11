@@ -410,5 +410,37 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
   check(e7.length === 0, "batch 24 (" + w + "x" + h + "): no page errors" + (e7.length ? ": " + e7.join(" | ") : ""));
   await c7.close();
 }
+// Batch 25 (chunks 122-124): steady advice odds, five-stage chips on one row, and the landscape
+// dashboard's caption fits its column
+for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
+  const c8 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await c8.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p8 = await c8.newPage(); const e8 = []; p8.on("pageerror", (e) => e8.push(String(e)));
+  await p8.goto(url);
+  await p8.click("#btn-new"); await p8.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p8.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p8.evaluate(() => window.__msg.g.phase !== "setup")) break; await p8.click('[data-st="NH"]', { force: true }); await p8.click("#sheet .key-amber"); }
+  if (await p8.isVisible("#handoff")) await p8.click("#handoff .key-amber");
+  await p8.waitForTimeout(800);
+  await p8.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; g.t.used = 0; m.refresh(); });
+  if (w < h) {
+    await p8.click('.dock-tab[data-tab="here"]'); await p8.waitForTimeout(1200);
+    const seen = new Set();
+    for (let i = 0; i < 3; i++) {
+      seen.add(await p8.evaluate(() => [...document.querySelectorAll("#side .here-card .advise-best b")].map((b) => b.textContent).join(" | ")));
+      await p8.evaluate(() => { const m = window.__msg; m.g.rng = (m.g.rng * 31 + 7) | 0; m.refresh(); }); await p8.waitForTimeout(600);
+    }
+    check(seen.size === 1, w + "x" + h + ": the advice's odds stay the same when the card redraws (" + [...seen].join(" / ") + ")");
+    const rows = await p8.evaluate(() => [...document.querySelectorAll("#side .here-card .stages.n5")].map((s) => ({ rows: new Set([...s.children].map((c) => Math.round(c.getBoundingClientRect().top))).size, fits: s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= s.closest(".trail").getBoundingClientRect().right })));
+    check(rows.length >= 1 && rows.every((r) => r.rows === 1 && r.fits), w + "x" + h + ": five-stage trails keep their chips on one row inside the card (" + JSON.stringify(rows) + ")");
+  } else {
+    await p8.waitForTimeout(1200);
+    await p8.evaluate(() => { document.querySelector(".side").scrollTop = 9999; });
+    await p8.locator(".here-card .advise-go").first().click(); await p8.waitForTimeout(1200);
+    const r = await p8.evaluate(() => { const s = document.querySelector(".side").getBoundingClientRect(), cap = document.querySelector(".dash-pool").getBoundingClientRect(), gn = document.querySelector(".dash-goalnote"); return { cap: Math.round(cap.bottom), side: Math.round(s.bottom), vh: innerHeight, lines: Math.round(gn.getBoundingClientRect().height / parseFloat(getComputedStyle(gn).lineHeight || 14)), text: gn.innerText }; });
+    check(r.cap <= Math.min(r.side, r.vh) + 1 && /ringed/.test(r.text), "landscape: the dashboard's caption ends inside its column (" + JSON.stringify(r) + ")");
+  }
+  check(e8.length === 0, "batch 25 (" + w + "x" + h + "): no page errors" + (e8.length ? ": " + e8.join(" | ") : ""));
+  await c8.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

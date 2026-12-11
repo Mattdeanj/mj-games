@@ -517,7 +517,16 @@
       Object.keys(rings.mode).forEach(function (k) { on(rings.mode[k], w && w.mode === k && p.mode !== k); });
       SWITCHES.forEach(function (d) { var k = d.id === "sway" ? "sway" : d.id; on(rings.sw[d.id], w && w[k] && !(four && p[k])); });
       var lockGoal = w && ((w.front && !(four && p.front)) || (w.rear && !(four && p.rear))); // chunk 118: the reminder the short-phone Here card leaves out
-      capGoal.textContent = left ? "Advice: set the " + (left > 1 ? left + " ringed controls" : "ringed control") + (lockGoal ? " · lockers come off before you drive" : "") : "";
+      capGoal.textContent = "";
+      if (left) {
+        // chunk 124: landscape phones show the short form, so the caption is one line and the
+        // dashboard's foot stays on screen (css/app.css picks one)
+        var long = document.createElement("span"), short = document.createElement("span");
+        long.className = "gn-long"; short.className = "gn-short";
+        long.textContent = "Advice: set the " + (left > 1 ? left + " ringed controls" : "ringed control") + (lockGoal ? " · lockers come off before you drive" : "");
+        short.textContent = "Advice: set " + (left > 1 ? "the " + left + " ringed" : "the ringed one") + (lockGoal ? " · lockers off to drive" : "");
+        capGoal.append(long, short);
+      }
       wrap.classList.toggle("has-goal", left > 0);
       if (w && !left) st.goal = null; // all set: done
     }

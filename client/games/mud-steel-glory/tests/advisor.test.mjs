@@ -46,3 +46,16 @@ test("advisor: nothing suggested when no actions are spare", () => {
   assert.equal(r.steps.length, 0);
   assert.equal(r.better, false);
 });
+
+test("advisor: the same rig on the same trail shows the same odds whatever the dice did (chunk 122)", () => {
+  const t = E.trailById(D.states.UT.trails[0]);
+  const { g, p } = game("UT");
+  const seen = new Set();
+  for (const rng of [1, 99, -12345, 0x7fffffff, 2024]) {
+    g.rng = rng;
+    const r = A.plan(g, p.id, t.stages);
+    seen.add(A.pct(r.best.odds) + "/" + A.pct(r.now.odds));
+  }
+  assert.equal(seen.size, 1, [...seen].join(", "));
+  assert.equal(g.rng, 2024, "the advisor leaves the game's dice alone");
+});

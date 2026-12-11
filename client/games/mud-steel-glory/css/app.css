@@ -373,6 +373,7 @@ body.phone .log { max-height: none; overflow: visible; }
 .goal-ring.on { opacity: 1; filter: drop-shadow(0 0 5px rgba(255, 178, 46, .8)); animation: goal-march 1s linear infinite; }
 @keyframes goal-march { to { stroke-dashoffset: -17; } }
 .dash-pool .dash-goalnote:empty { display: none; }
+.dash-goalnote .gn-short { display: none; }
 .dash-pool .dash-goalnote { color: #1b1206; background: #ffcf6e; border-radius: 6px; padding: 3px 8px; margin: 0 0 5px; font-size: .8rem; }
 @media (prefers-reduced-motion: reduce) { .goal-ring.on { animation: none; } .goal-ring { transition: none; } }
 .dash-tools { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
@@ -570,9 +571,13 @@ body.deskfill .side { max-height: calc(100vh - var(--fill-top, 134px)); max-heig
   .game-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
   .left-col { position: sticky; top: 6px; }
   /* chunk 106: the caption (actions / rerolls, dice, the advice's ringed-controls line) stays, as one compact row */
-  .dash-pool { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 4px; padding: 5px 10px; font-size: .78rem; }
+  .dash-pool { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 2px; padding: 4px 10px; font-size: .78rem; }
   .dash-pool span { display: inline; }
   .dash-pool .dash-tcnote, .dash-pool .dash-goalnote { margin: 0; font-size: .76rem; }
+  /* chunk 124: the advice line in its short form, on one line, so the caption's last line isn't cut off */
+  .dash-pool .dash-goalnote .gn-long { display: none; }
+  .dash-pool .dash-goalnote .gn-short { display: inline; }
+  .dash-pool .dash-goalnote { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   #screen-game.rolling .map-wrap { display: none; }
 }
 .callout { border: 1px solid var(--edge-hi); position: fixed; left: 50%; top: 26%; z-index: 39; display: grid; justify-items: center; gap: 2px; padding: 14px 28px; border-radius: 14px; transform: translateX(-50%); pointer-events: none; background: rgba(12, 14, 17, .95); color: #eceef1; box-shadow: 0 20px 50px rgba(0,0,0,.35); animation: callout 1.7s var(--ease) forwards; text-align: center; }
@@ -1442,9 +1447,12 @@ body.phone .tray-help .th-short { display: inline; }
 body.phone .tray-help.no-short { display: none; }
 /* chunk 119: on phones up to four stage chips sit on one row on the Here card: tighter chips, and
    a row that still doesn't fit ("tight", set in stageChips) shows icon and target only (the word
-   stays in the tooltip); five may wrap. Plain chips have no icon, so they keep their word. */
-body.phone .stages:is(.n2, .n3, .n4) { flex-wrap: nowrap; gap: 3px; min-width: 0; }
+   stays in the tooltip). Plain chips have no icon, so they keep their word.
+   chunk 123: five-stage rows too, so every trail is one chip row; "wrap" is the fallback when even
+   the icon-and-target form doesn't fit. */
+body.phone .stages:is(.n2, .n3, .n4, .n5) { flex-wrap: nowrap; gap: 3px; min-width: 0; }
 body.phone .trail-list > .trail { min-width: 0; }
-body.phone .stages:is(.n2, .n3, .n4) .stg { padding: 2px 5px; gap: 2px; white-space: nowrap; flex: none; }
+body.phone .stages:is(.n2, .n3, .n4, .n5) .stg { padding: 2px 5px; gap: 2px; white-space: nowrap; flex: none; }
+body.phone .stages.wrap { flex-wrap: wrap; }
 .stages.tight .stg:not(.t-P) .stg-name { display: none; }
 .stages.tight .stg { gap: 4px; }

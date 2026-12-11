@@ -1479,10 +1479,13 @@
         "data-tip": T.name + " stage: roll " + s.target + " or more. " + (mode ? "The " + mode.name + " terrain mode rolls a d12 here." : "") },
         [s.terrain === "P" ? "" : el("i", { "aria-hidden": "true", text: T.icon }), el("span", { class: "stg-name", text: T.name }), el("b", { text: String(s.target) })]);
     }));
-    // chunk 119: a phone row of up to four chips that still doesn't fit drops the terrain words
-    // (icon and target stay; the word is in each chip's tooltip)
-    if (stages.length <= 4 && isPhone()) requestAnimationFrame(function () {
-      if (row.isConnected && row.scrollWidth > row.clientWidth + 1) row.classList.add("tight");
+    // chunk 119: a phone row of chips that doesn't fit drops the terrain words (icon and target
+    // stay; the word is in each chip's tooltip). Chunk 123: five-stage rows too; a row that still
+    // overflows in that form (a very narrow card) is allowed to wrap rather than spill.
+    if (isPhone()) requestAnimationFrame(function () {
+      if (!row.isConnected || row.scrollWidth <= row.clientWidth + 1) return;
+      row.classList.add("tight");
+      if (row.scrollWidth > row.clientWidth + 1) row.classList.add("wrap");
     });
     return row;
   }

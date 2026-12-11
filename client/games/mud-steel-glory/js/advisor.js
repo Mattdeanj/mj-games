@@ -14,11 +14,19 @@
 
   // Odds of one stage: a fresh roll, then rerolling everything while short (a floor on what
   // rerolls give you; picking dice to keep does a little better).
+  // Chunk 122: the sampling uses a fixed seed, not the game's dice, so the same rig on the same
+  // trail always shows the same odds (before, every roll anywhere moved them by several points).
+  // The advisor is display only; the computer drivers call E.odds themselves.
+  var SEED = 0x2f6b9c1d;
   var memo = {}, memoN = 0;
   function stageOdds(g, p, s, n) {
     var fx = g.t ? g.t.fx : {};
-    var key = E.poolSpec(g, p, s.terrain).map(function (d) { return d.sides; }).join(".") + "|" + (p.sway ? 1 : 0) + (fx["coilovers"] ? 1 : 0) + (fx["zip-ties"] ? 1 : 0) + "|" + p.damage + "|" + s.target + "|" + n + "|" + g.rng;
-    if (memo[key] == null) { if (++memoN > 3000) { memo = {}; memoN = 0; } memo[key] = E.odds(g, p.id, s.target, s.terrain, n); }
+    var key = E.poolSpec(g, p, s.terrain).map(function (d) { return d.sides; }).join(".") + "|" + (p.sway ? 1 : 0) + (fx["coilovers"] ? 1 : 0) + (fx["zip-ties"] ? 1 : 0) + "|" + p.damage + "|" + s.target + "|" + n;
+    if (memo[key] == null) {
+      if (++memoN > 3000) { memo = {}; memoN = 0; }
+      var fixed = Object.create(g); fixed.rng = SEED;
+      memo[key] = E.odds(fixed, p.id, s.target, s.terrain, n);
+    }
     return memo[key];
   }
   function rerolls(g, tc) { var r = D.TC[tc].rerolls; return g.t && g.t.fx["re-gear-kit"] ? Math.max(r, 2) : r; }
