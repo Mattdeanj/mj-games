@@ -1739,9 +1739,12 @@
         el("b", { text: "Best this turn: " + A.pct(r.best.odds) }),
         el("span", { text: " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)") })
       ]));
-      if (r.steps.some(function (s) { return s.type === "locker"; })) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
+      // Chunk 118: on short phones the lockers reminder moves behind the Dashboard key (the
+      // dashboard's advice line says it) so the next trail's name shows above the dock.
+      var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && terse && window.innerHeight < 760;
+      if (lockers && !tuck) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
       // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      box.append(el("button", { class: "key key-small advise-go", text: isPhone() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there)", onclick: function () { openDashboard(r.best.setup); } }));
+      box.append(el("button", { class: "key key-small advise-go", text: isPhone() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there)" + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {
@@ -1873,7 +1876,22 @@
     })));
   }
   function gearMine(p) { return g.phase === "play" && p.id === g.turn && (!ui.online || myTurn()) && !cpuActive(); }
+  // Chunk 117: the small cards (fan and rows) show a one-line form of the reason; the card's
+  // label, the tray and the Here card keep the full words.
+  var SHORT_WHY = { "Offered if you fall short": "If you're short", "Working this turn": "Working now", "Play during a roll": "During a roll",
+    "No damage to fix": "No damage", "Damage won't hurt rolls": "Ignores damage", "Before a risky run": "Before a run", "Before you drive": "Before driving",
+    "Scout 3 obstacles": "Scouts 3", "Nothing hidden left": "None hidden", "Trade with a rival": "Trade gear", "Rivals have no gear": "Rivals: no gear",
+    "Strap on a rival": "Strap a rival", "Nobody else here": "Nobody here" };
+  function shortWhy(why) {
+    if (SHORT_WHY[why]) return SHORT_WHY[why];
+    if (/^Helps this \w+ roll$/.test(why)) return "Helps this roll";
+    var m = /^For stage (\d+) \(/.exec(why); if (m) return "For stage " + m[1];
+    return why;
+  }
   function gearStatus(p, id) {
+    var st = gearStatusFull(p, id); st.short = shortWhy(st.why); return st;
+  }
+  function gearStatusFull(p, id) {
     var c = D.gear[id], a = g.attempt;
     var yes = function (why) { return { ready: true, why: why }; }, no = function (why) { return { ready: false, why: why }; };
     if (c.when === "fail") return no(a ? "Offered if you fall short" : "Saves a failure");
@@ -2121,6 +2139,8 @@
   }
   function winScreen() {
     recordFinish();
+    // A failure flash from the last stage must not sit over the standings.
+    document.querySelectorAll(".run-flash").forEach(function (f) { f.remove(); });
     var w = g.players[g.winner];
     var ranked = g.players.slice().sort(function (a, b) { return b.score - a.score; });
     var podium = el("ol", { class: "finish-podium" }, ranked.map(function (p, i) {

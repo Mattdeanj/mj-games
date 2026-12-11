@@ -335,5 +335,47 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   check(e5.length === 0, "batch 22: no page errors" + (e5.length ? ": " + e5.join(" | ") : ""));
   await c5.close();
 }
+// Batch 23: no failure flash over the finish screen (393x852); one-line, readable reasons in the
+// three-card fan (393x852); the lockers reminder moves to the dashboard on short phones (393x660)
+for (const [w, h] of [[393, 852], [393, 660]]) {
+  const c6 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await c6.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const p6 = await c6.newPage(); const e6 = []; p6.on("pageerror", (e) => e6.push(String(e)));
+  await p6.goto(url);
+  await p6.click("#btn-new"); await p6.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p6.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await p6.evaluate(() => window.__msg.g.phase !== "setup")) break; await p6.click('[data-st="NH"]', { force: true }); await p6.click("#sheet .key-amber"); }
+  if (await p6.isVisible("#handoff")) await p6.click("#handoff .key-amber");
+  await p6.waitForTimeout(800);
+  if (h === 852) {
+    await p6.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.gear = ["rooftop-tent", "winch", "spare-tire"]; g.players.forEach((o) => { if (o !== me) o.gear = []; }); me.damage = 0; m.refresh(); });
+    await p6.click('.dock-tab[data-tab="gear"]'); await p6.waitForTimeout(800);
+    const why = await p6.evaluate(() => {
+      const lum = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map((x) => { x = x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      return [...document.querySelectorAll("#side .hand .gcard.later .gcard-now")].map((n) => {
+        const cs = getComputedStyle(n), a = parseFloat((cs.backgroundColor.match(/[\d.]+/g) || [])[3] || 0), bg = (cs.backgroundColor.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+        const card = [239, 227, 196], mix = card.map((c, i) => Math.round(c * (1 - a) + bg[i] * a)); // the card's darkest cream under the tint
+        const l1 = lum(cs.color), l2 = lum("rgb(" + mix.join(",") + ")");
+        return { t: n.innerText.trim(), cr: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05), one: n.scrollWidth <= n.clientWidth + 1 && n.clientHeight <= parseFloat(cs.lineHeight) * 1.5 + 8 };
+      });
+    });
+    check(why.length === 3 && why.every((x) => x.cr >= 4.5 && x.one), "fan reasons are one line and >= 4.5:1 (" + why.map((x) => x.t + " " + x.cr.toFixed(1)).join(", ") + ")");
+    const lbl = await p6.locator("#side .hand .gcard").first().getAttribute("aria-label");
+    check(/Rivals have no gear/.test(lbl), "the card's label keeps the full reason");
+    await p6.screenshot({ path: out + "/phone-b23-fan.png" });
+    await p6.evaluate(() => { const m = window.__msg, g = m.g; window.MSGTray.failFlash(m.D.states.UT.trails[0], 1, m.E.current(g).rig); g.winner = g.players[0].id; g.phase = "over"; m.winScreen(); });
+    await p6.waitForTimeout(300);
+    check(await p6.evaluate(() => !document.querySelector(".run-flash")), "the finish screen clears a failure flash");
+  } else {
+    await p6.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; m.refresh(); });
+    await p6.click('.dock-tab[data-tab="here"]'); await p6.waitForTimeout(1500);
+    const st = await p6.evaluate(() => { const go = document.querySelector("#side .here-card .advise-go"); return { note: !!document.querySelector("#side .here-card .advise-note"), lockers: /lock the/.test((document.querySelector("#side .here-card .advise-best") || {}).textContent || ""), label: go ? go.getAttribute("aria-label") : "" }; });
+    check(st.lockers && !st.note && /Lockers have to come off/.test(st.label), "393x660: the lockers reminder left the Here card for the Dashboard key");
+    await p6.locator("#side .here-card .advise-go").first().click(); await p6.waitForTimeout(600);
+    const goal = await p6.evaluate(() => (document.querySelector(".dash-goalnote") || {}).textContent || "");
+    check(/lockers come off before you drive/.test(goal), "the dashboard's advice line says it ('" + goal + "')");
+  }
+  check(e6.length === 0, "batch 23 (" + w + "x" + h + "): no page errors" + (e6.length ? ": " + e6.join(" | ") : ""));
+  await c6.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

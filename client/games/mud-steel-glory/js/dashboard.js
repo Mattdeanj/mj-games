@@ -516,7 +516,8 @@
       Object.keys(rings.tire).forEach(function (k) { on(rings.tire[k], w && w.tire === k && p.tire !== k); });
       Object.keys(rings.mode).forEach(function (k) { on(rings.mode[k], w && w.mode === k && p.mode !== k); });
       SWITCHES.forEach(function (d) { var k = d.id === "sway" ? "sway" : d.id; on(rings.sw[d.id], w && w[k] && !(four && p[k])); });
-      capGoal.textContent = left ? "Advice: set the " + (left > 1 ? left + " ringed controls" : "ringed control") : "";
+      var lockGoal = w && ((w.front && !(four && p.front)) || (w.rear && !(four && p.rear))); // chunk 118: the reminder the short-phone Here card leaves out
+      capGoal.textContent = left ? "Advice: set the " + (left > 1 ? left + " ringed controls" : "ringed control") + (lockGoal ? " · lockers come off before you drive" : "") : "";
       wrap.classList.toggle("has-goal", left > 0);
       if (w && !left) st.goal = null; // all set: done
     }

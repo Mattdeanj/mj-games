@@ -19,7 +19,10 @@
     b.querySelector(".gcard-text").textContent = c.text;
     if (opts.now) { // chunk 64: can it do anything right now, and if not, when?
       var nw = document.createElement("span");
-      nw.className = "gcard-now"; nw.textContent = opts.now.why;
+      nw.className = "gcard-now";
+      var full = document.createElement("span"); full.className = "gn-full"; full.textContent = opts.now.why;
+      var sh = document.createElement("span"); sh.className = "gn-short"; sh.textContent = opts.now.short || opts.now.why; sh.setAttribute("aria-hidden", "true");
+      nw.append(full, sh);
       b.append(nw);
       b.classList.add(opts.now.ready ? "ready" : "later");
     }

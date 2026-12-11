@@ -1158,6 +1158,13 @@ body.phone .here-gear .tg-chip { flex: 0 0 auto; min-height: 44px; max-width: 19
 .gcard.small .gcard-art { margin: 5px 6px 0; }
 .gcard.small .gcard-title { margin: 5px 5px 5px; padding: 3px 3px; font-size: .64rem; letter-spacing: .03em; }
 .gcard-now { position: relative; z-index: 1; }
+/* chunk 117: a card that can't be played now says why in dark ink (was #6a5944 on tan, under 4.5:1),
+   one line in the fan and the rows (a short form; the full reason stays in the card's label) */
+.gcard-now { color: #3f2f1c; background: rgba(91,63,41,.1); }
+.gcard-now .gn-short { display: none; }
+.hand:not(.roomy) .gcard-now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; padding-left: 3px; padding-right: 3px; }
+.hand:not(.roomy) .gcard-now .gn-full { display: none; }
+.hand:not(.roomy) .gcard-now .gn-short { display: inline; }
 .gcard.ready::after { border-color: rgba(62, 125, 63, .7); }
 /* the Here card */
 .here-card { position: relative; background: var(--canvas), linear-gradient(180deg, #fbf3df, var(--tc-cream)); border-color: #a88a5c; }
