@@ -509,7 +509,8 @@
     if (mr && mr.width > 200) { c.classList.add("callout-map"); c.style.left = Math.round(mr.left + mr.width / 2) + "px"; c.style.top = Math.round(Math.max(mr.top, 0) + 12) + "px"; c.style.maxWidth = Math.round(mr.width - 16) + "px"; }
     document.body.append(c);
     setTimeout(function () { c.remove(); }, reduced ? 900 : 1700);
-    var live = $("#map-hint"); if (live) live.textContent = p.name + "'s turn, round " + g.round;
+    // Chunk 141: the turn line gets the same pill as the "Next · …" line, so it reads over busy states
+    var live = $("#map-hint"); if (live) { live.textContent = ""; live.append(el("span", { class: "map-turn-line", text: p.name + "'s turn, round " + g.round })); }
     // then back to the next-move hint (the line is a live region, so screen readers hear both)
     setTimeout(function () { if (g && g.phase === "play" && !$("#screen-game").hidden) mapHint(E.current(g)); }, reduced ? 900 : 1700);
   }
@@ -1492,7 +1493,8 @@
     // chunk 119: a phone row of chips that doesn't fit drops the terrain words (icon and target
     // stay; the word is in each chip's tooltip). Chunk 123: five-stage rows too; a row that still
     // overflows in that form (a very narrow card) is allowed to wrap rather than spill.
-    if (isPhone()) requestAnimationFrame(function () {
+    // Chunk 144: landscape phones' side column too.
+    if (compactHere()) requestAnimationFrame(function () {
       if (!row.isConnected || row.scrollWidth <= row.clientWidth + 1) return;
       row.classList.add("tight");
       if (row.scrollWidth > row.clientWidth + 1) row.classList.add("wrap");
@@ -1807,14 +1809,16 @@
         ]));
       } else box.append(el("p", { class: "advise-best" }, [
         el("span", { class: "adv-long" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), el("span", { text: longTail })]),
-        el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: shortTxt.split(" · ")[0] }), el("span", { text: shortTxt.slice(shortTxt.indexOf(" · ")) })])
+        el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: shortTxt.split(" · ")[0] }), el("span", { text: shortTxt.slice(shortTxt.indexOf(" · ")).replace(/ to run$/, "") }), / to run$/.test(shortTxt) ? el("span", { class: "adv-torun", text: " to run" }) : null])
       ]));
       // Chunk 118: on short phones the lockers reminder moves behind the Dashboard key (the
       // dashboard's advice line says it) so the next trail's name shows above the dock.
       var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && (poor || (terse && window.innerHeight < 760));
       if (lockers && !tuck) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
       // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      box.append(el("button", { class: "key key-small advise-go", text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": (poor ? "Best this turn is only " + A.pct(r.best.odds) + ". " : "") + "Open the dashboard to make these changes (they are ringed there): " + r.steps.map(A.stepText).join(", ") + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
+      // Chunk 140: on a near-hopeless trail the key is a quiet text key (same action and label), so
+      // the keys that stand out are the ones worth pressing.
+      box.append(el("button", { class: "key key-small advise-go" + (poor ? " advise-quiet" : ""), text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": (poor ? "Best this turn is only " + A.pct(r.best.odds) + ". " : "") + "Open the dashboard to make these changes (they are ringed there): " + r.steps.map(A.stepText).join(", ") + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {

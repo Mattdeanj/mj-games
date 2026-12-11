@@ -615,5 +615,67 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   check(eD.length === 0, "batch 30 (" + w + "x" + h + "): no page errors" + (eD.length ? ": " + eD.join(" | ") : ""));
   await cD.close();
 }
+// Batch 31 (chunks 140-141): quiet keys for near-hopeless trails, the turn line in a pill
+for (const [w, h] of [[393, 852], [393, 660], [852, 393]]) {
+  const cE = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cE.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pE = await cE.newPage(); const eE = []; pE.on("pageerror", (e) => eE.push(String(e)));
+  await pE.goto(url);
+  await pE.click("#btn-new"); await pE.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pE.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.click('[data-st="NH"]', { force: true }); await pE.click("#sheet .key-amber"); }
+  if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber");
+  await pE.waitForTimeout(2000);
+  // 141: while the callout shows, the map's bottom line is a pill (solid cream, dark ink), then the Next line returns
+  const tl = await pE.evaluate(() => { const m = window.__msg; m.callout(m.E.current(m.g)); const s = document.querySelector("#map-hint .map-turn-line"); if (!s) return null; const cs = getComputedStyle(s), r = s.getBoundingClientRect();
+    return { text: s.textContent, bg: cs.backgroundColor, color: cs.color, l: Math.round(r.left), r: Math.round(r.right), b: Math.round(r.bottom), vw: innerWidth, vh: innerHeight }; });
+  check(tl && /turn, round/.test(tl.text) && tl.bg === "rgb(255, 248, 234)" && tl.color === "rgb(43, 33, 24)" && tl.l >= 0 && tl.r <= tl.vw && tl.b <= tl.vh, w + "x" + h + ": the turn line sits in a pill (" + JSON.stringify(tl) + ")");
+  await pE.waitForTimeout(400);
+  await pE.screenshot({ path: out + "/batch31-turnline-" + w + "x" + h + ".png" });
+  await pE.waitForTimeout(1600);
+  check(await pE.evaluate(() => !document.querySelector("#map-hint .map-turn-line")), w + "x" + h + ": the turn line gives way to the Next line");
+  // 140: in Utah in 2H, near-hopeless trails get a quiet Dashboard key; trails worth setting up keep the dark key
+  await pE.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
+  if (w < h) { await pE.click('.dock-tab[data-tab="here"]'); }
+  await pE.waitForTimeout(900);
+  const keys = await pE.evaluate(() => [...document.querySelectorAll(".here-card .advise-go")].map((k) => { const b = k.closest(".trail, .obs-block").querySelector(".advise-best"), cs = getComputedStyle(k), r = k.getBoundingClientRect();
+    return { poor: b ? b.classList.contains("advise-poor") : false, quiet: k.classList.contains("advise-quiet"), bg: cs.backgroundImage + " " + cs.backgroundColor, color: cs.color, h: Math.round(r.height), label: k.getAttribute("aria-label") || "" }; }));
+  check(keys.some((k) => k.poor) && keys.some((k) => !k.poor), w + "x" + h + ": Utah in 2H has both kinds of trail (" + keys.map((k) => k.poor).join(",") + ")");
+  check(keys.every((k) => k.quiet === k.poor), w + "x" + h + ": only near-hopeless trails get the quiet key");
+  check(keys.filter((k) => k.quiet).every((k) => /none/.test(k.bg) && /rgba\(0, 0, 0, 0\)/.test(k.bg) && k.color === "rgb(74, 50, 32)" && k.h >= 44 && /dashboard/.test(k.label)), w + "x" + h + ": the quiet key has no fill, dark ink, 44 px and the same label (" + JSON.stringify(keys.filter((k) => k.quiet)) + ")");
+  check(keys.filter((k) => !k.quiet).every((k) => /gradient/.test(k.bg)), w + "x" + h + ": the other trails keep the dark key");
+  const first = await pE.locator(".here-card .advise-quiet").first();
+  await first.scrollIntoViewIfNeeded(); await pE.waitForTimeout(200);
+  await pE.screenshot({ path: out + "/batch31-here-" + w + "x" + h + ".png" });
+  check(eE.length === 0, "batch 31 (" + w + "x" + h + "): no page errors" + (eE.length ? ": " + eE.join(" | ") : ""));
+  await cE.close();
+}
+// Batch 32 (chunks 142-144): the callout sized to its words, the landscape Here card's key row and one-row chips
+for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
+  const cF = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cF.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pF = await cF.newPage(); const eF = []; pF.on("pageerror", (e) => eF.push(String(e)));
+  await pF.goto(url);
+  await pF.click("#btn-new"); await pF.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pF.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break; await pF.click('[data-st="NH"]', { force: true }); await pF.click("#sheet .key-amber"); }
+  if (await pF.isVisible("#handoff")) await pF.click("#handoff .key-amber");
+  await pF.waitForTimeout(2000);
+  // 142: the driver's name is one line and the callout stays on screen
+  const co = await pF.evaluate(() => { const m = window.__msg; m.callout(m.E.current(m.g)); const c = document.querySelector(".callout"), b = c.querySelector("b"), s = c.querySelector(".callout-s"), r = c.getBoundingClientRect();
+    return { nameH: Math.round(b.getBoundingClientRect().height), lineH: parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.3, subH: Math.round(s.getBoundingClientRect().height), subFs: parseFloat(getComputedStyle(s).fontSize), l: Math.round(r.left), r: Math.round(r.right), vw: innerWidth }; });
+  check(co.nameH < co.lineH * 1.6 && co.subH < co.subFs * 2.2 && co.l >= 0 && co.r <= co.vw, w + "x" + h + ": the callout's name and line don't wrap (" + JSON.stringify(co) + ")");
+  await pF.waitForTimeout(1900);
+  if (w > h) {
+    await pF.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
+    await pF.waitForTimeout(900);
+    const cards = await pF.evaluate(() => [...document.querySelectorAll(".here-card .trail")].filter((t) => t.querySelector(".advise-go")).map((t) => { const a = t.querySelector(".advise-go").getBoundingClientRect(), k = [...t.querySelectorAll(":scope > .key")].pop(), kr = k && k.getBoundingClientRect(), best = t.querySelector(".advise-best");
+      const chips = [...t.querySelectorAll(".stages .stg")].map((c) => Math.round(c.getBoundingClientRect().top)), sr = t.querySelector(".stages"), tr = t.getBoundingClientRect();
+      return { name: t.querySelector(".trail-head")?.textContent.trim().slice(0, 24), sameRow: !!kr && Math.abs(kr.top - a.top) < 2, adviceUnder: !best || best.getBoundingClientRect().top >= a.bottom - 1, oneRow: new Set(chips).size === 1, n: chips.length, inCard: sr.getBoundingClientRect().right <= tr.right + 1 }; }));
+    check(cards.length > 0 && cards.every((c) => c.sameRow && c.adviceUnder), w + "x" + h + ": Dashboard and Run it sit side by side, the advice under them (" + JSON.stringify(cards) + ")");
+    check(cards.filter((c) => c.n <= 4).every((c) => c.oneRow) && cards.every((c) => c.inCard), w + "x" + h + ": up to four stage chips sit on one row, inside the card");
+    await pF.screenshot({ path: out + "/batch32-here-" + w + "x" + h + ".png" });
+  }
+  check(eF.length === 0, "batch 32 (" + w + "x" + h + "): no page errors" + (eF.length ? ": " + eF.join(" | ") : ""));
+  await cF.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

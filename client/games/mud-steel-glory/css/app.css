@@ -810,6 +810,8 @@ body:has(#go-bar) .map-hint { visibility: hidden; }
 .next-pill { pointer-events: auto; max-width: 100%; min-height: 36px; padding: 7px 14px; border-radius: 999px; border: 2px solid #5b3f29; background: #fff8ea; color: #2b2118; font: 700 .74rem var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: none; box-shadow: 0 3px 10px rgba(43,33,24,.28); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next-pill:active { transform: translateY(1px); box-shadow: 0 1px 4px rgba(43,33,24,.3); }
 .next-pill:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+/* Chunk 141: the turn line at each turn start: the Next pill's look, not a key */
+.map-turn-line { display: inline-block; max-width: 100%; padding: 7px 14px; border-radius: 999px; border: 2px solid #5b3f29; background: #fff8ea; color: #2b2118; font: 700 .74rem var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: none; box-shadow: 0 3px 10px rgba(43,33,24,.28); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 /* phones: compact rig strip inside the tray */
 body.phone .toast { top: calc(52px + env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -16px); } /* above the drawer's controls, never over them */
 body.phone .toast.show { transform: translate(-50%, 0); }
@@ -932,6 +934,9 @@ body:has(#sheet:not([hidden])) .cpu-bar { visibility: hidden; }
 }
 .advise-none, .advise-note { margin: 0 0 6px; font-size: .78rem; color: var(--text-soft); }
 .advise-go { min-height: 44px; margin-bottom: 8px; }
+/* Chunk 140: a near-hopeless trail's Dashboard key: a quiet text key, still 44 px to tap */
+.key.advise-quiet, body.phone .trail:has(.advise-go) .key.advise-quiet, body.phone .obs-block:has(.advise-go) .key.advise-quiet { min-height: 44px; border-color: transparent; background: transparent; box-shadow: none; color: #4a3220; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.key.advise-quiet:active { transform: none; background: rgba(74,50,32,.08); box-shadow: none; }
 
 /* Turn pill on the phone map: actions left + transfer case, opens the Rig panel */
 .turn-pill { display: none; }
@@ -1554,4 +1559,37 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
   body.deskfill .tray .tray-reach.tr-full { white-space: normal; overflow: visible; cursor: pointer; }
   body.deskfill .tray .tray-reach.tr-full .tr-long { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
   body.deskfill .tray .tray-reach.tr-full .tr-short { display: none; }
+}
+
+/* ---------- Batch 32, chunks 142-144 ---------- */
+/* 142: the turn callout is as wide as its words (up to the screen less a margin), so "Driver 1" and
+   "0 / 30 · New Hampshire" no longer wrap in a 196 px box on portrait phones */
+.callout { width: max-content; max-width: calc(100vw - 32px); }
+.callout b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* 143 + 144: landscape phones' side column gets the portrait Here card's order (keys straight after
+   the chips, side by side, the advice under) and its one-row stage chips (`tight` / `wrap` set in
+   stageChips) */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill .trail:has(.advise-go) { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  body.deskfill .trail:has(.advise-go) > *, body.deskfill .trail:has(.advise-go) .advise > * { flex: 1 1 100%; order: 3; }
+  body.deskfill .trail:has(.advise-go) > .trail-head { order: 0; }
+  body.deskfill .trail:has(.advise-go) > .stages, body.deskfill .trail:has(.advise-go) > ol, body.deskfill .trail:has(.advise-go) > .chips { order: 1; }
+  body.deskfill .trail:has(.advise-go) .advise { display: contents; }
+  body.deskfill .trail:has(.advise-go) .advise-go, body.deskfill .trail:has(.advise-go) > .key { order: 2; flex: 1 1 0; min-width: 0; margin: 8px 0 4px; min-height: 44px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.deskfill .obs-block:has(.advise-go) { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  body.deskfill .obs-block:has(.advise-go) > *, body.deskfill .obs-block:has(.advise-go) .advise > * { flex: 1 1 100%; order: 3; }
+  body.deskfill .obs-block:has(.advise-go) > .obs-line { order: 0; margin-bottom: 0; }
+  body.deskfill .obs-block:has(.advise-go) .advise { display: contents; }
+  body.deskfill .obs-block:has(.advise-go) .advise-go, body.deskfill .obs-block:has(.advise-go) > .key { order: 2; flex: 1 1 0; min-width: 0; margin: 8px 0 4px; min-height: 44px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.deskfill .stages:is(.n2, .n3, .n4, .n5) { flex-wrap: nowrap; gap: 3px; min-width: 0; }
+  body.deskfill .trail-list > .trail { min-width: 0; }
+  body.deskfill .stages:is(.n2, .n3, .n4, .n5) .stg { padding: 2px 5px; gap: 2px; white-space: nowrap; flex: none; }
+  body.deskfill .stages.wrap { flex-wrap: wrap; }
+}
+/* 144 also stopped the Here card spilling 26 px past the side column at 740x360 (the chip row's
+   min width had held it open; the advice's end was hidden under the column's edge). In the column's
+   true 274 px the one-line advice gets a little smaller and drops "to run" ("· 1 left"). */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+  body.deskfill .advise-best { font-size: .82rem; }
+  body.deskfill .advise-best .adv-torun { display: none; }
 }
