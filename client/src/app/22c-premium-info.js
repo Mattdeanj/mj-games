@@ -109,13 +109,24 @@ function renderLogEmptyState(total) {
    none" above the shot it answered). They now fold into one card: the outcome as its headline,
    the rest beneath in the order it happened. Turns get a divider ("Turn 4 · Black") in place of
    the "ended their turn" / "entered build phase" lines. */
-const LOG_ATTACK_START = /^(?:Player \S+(?: \S+)? attacks Player [1-4] \S+ with \d+ (?:dice|die)|Tower \S+ attacks Player [1-4] \S+ with \d+ (?:dice|die))\.$/;
-const LOG_ATTACK_PART = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|Player [1-4] \S+ (?:attacked|hit) Player [1-4] \S+ for \d+ damage|Player [1-4] \S+ was destroyed|Player [1-4] \S+ infected Player)/;
-const LOG_ATTACK_RESULT = /^Player [1-4] \S+ (?:attacked|hit) Player [1-4] \S+ for \d+ damage\.$/;
+const LOG_ATTACK_START = /^(?:Player \S+(?: \S+)? attacks Player [1-4] \S+ with \d+ (?:dice|die)|Tower \S+ attacks Player [1-4] \S+ with \d+ (?:dice|die)|Player [1-4] fired an? .+ from \S+ at Player [1-4] \S+|Player [1-4] used .+ (?:targeting|bombing) with \S+)\.$/;
+const LOG_ATTACK_PART = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|(?!Attack |Counterattack )\S+ roll \d+: (?:hit|miss)|\S+: automatic hit\.|Player [1-4] \S+ (?:attacked|hit|torpedoed) Player [1-4] \S+ (?:for|with a Tomahawk for) \d+ damage|Player [1-4] \S+ was destroyed|Player [1-4] (?:\S+ )?infected Player|Player [1-4] \S+ burned flares and escaped)/;
+const LOG_ATTACK_RESULT = /^Player ([1-4]) (\S+) (?:(?:(?:attacked|hit|torpedoed) Player [1-4] \S+|hit Player [1-4] \S+ with a Tomahawk) for \d+ damage|infected Player [1-4] \S+ with an? (?:torpedo|Tomahawk) strike)\.$|^Player [1-4] \S+ burned flares and escaped/;
+const LOG_INTERCEPT = /^Intercept: /;
+const LOG_FIRE_START = /^Player [1-4] fired an? /;
+const LOG_INTERCEPT_DOWN = /^Intercept: .+ shot down /;
+const LOG_RAM = /^Player [1-4] \S+(?: \([^)]*\))? rammed /;
+const LOG_DESTROYED = /^Player [1-4] \S+ was destroyed/;
+const LOG_MINE = /^A mine at \((\d+), ?(\d+)\) exploded under Player ([1-4]) (\S+) /;
+const LOG_MOVE = /^Player ([1-4]) (\S+) moved from \((\d+), ?(\d+)\) to \((\d+), ?(\d+)\)\.$/;
+const LOG_RISK_ROUND = /^Battle for (.+?): /;
+const LOG_RISK_END = /^.+ (?:won|broke off) the battle for (.+?) \(/;
+const LOG_RISK_TAKE = /^.+'s troops took /;
 const LOG_TURN_END = /^Player ([1-4]) ended their turn\.$/;
 const LOG_PHASE_LINE = /^Player [1-4] entered (?:build|action) phase\.$/;
 const LOG_COUNTER_NONE = {
   'Counterattack: none (attacker out of range).': 'No return fire: out of range.',
+  'Counterattack: none (stand-off weapon).': 'No return fire: a stand-off weapon.',
   'Counterattack: none.': 'No return fire.',
   'Counterattack: defender destroyed.': 'No return fire: the target went down.',
   'Counterattack: miss.': 'Return fire missed.',
@@ -123,20 +134,34 @@ const LOG_COUNTER_NONE = {
 
 function makeLogEntry(raw, text, details = []) {
   const jumpLine = [raw, ...details.map((part) => part.raw)].reverse().find((line) => getLogEntryJump(line));
+  const move = raw.match(LOG_MOVE);
   return {
+    raw,
     category: categorizeLogEntry(raw),
     player: Number(raw.match(/Player ([1-4])/)?.[1]) || null,
     jump: jumpLine ? getLogEntryJump(jumpLine) : null,
     text,
-    details: details.map((part) => ({ text: part.text, key: / was destroyed\b/.test(part.raw) })),
+    details: details.map((part) => ({ text: part.text, raw: part.raw, key: part.key || / was destroyed\b/.test(part.raw) })),
+    move: move && !details.length ? { unit: `${move[1]} ${move[2]}`, from: `${move[3]},${move[4]}`, to: `${move[5]},${move[6]}` } : null,
   };
+}
+
+/* A world-map round, "Battle for Peru: Black rolled 6-4, Gray rolled 5 (attacker lost 0, defender lost 1)."
+   reads as "Round 1: Black 6-4 vs Gray 5. Gray lost 1." under its battle's outcome. */
+function formatRiskRound(text, round) {
+  const m = String(text).match(/^Battle for .+?: (.+) rolled ([\d-]+), (.+) rolled ([\d-]+) \(attacker lost (\d+), defender lost (\d+)\)\.$/);
+  if (!m) return text;
+  const losses = [[m[1], Number(m[5])], [m[3], Number(m[6])]].filter(([, lost]) => lost > 0).map(([who, lost]) => `${who} lost ${lost}`);
+  return `Round ${round}: ${m[1]} ${m[2]} vs ${m[3]} ${m[4]}.${losses.length ? ` ${losses.join(', ')}.` : ''}`;
 }
 
 function buildLogDisplayGroups(state, raw, formatted) {
   const groups = [{ player: null, entries: [] }];
   let current = groups[0];
+  const lineAt = (at) => String(raw[at] ?? '');
+  const part = (at, extra = {}) => ({ raw: lineAt(at), text: LOG_COUNTER_NONE[raw[at]] || formatted[at] || lineAt(at), ...extra });
   for (let index = 0; index < raw.length; index += 1) {
-    const line = String(raw[index] ?? '');
+    const line = lineAt(index);
     const ended = line.match(LOG_TURN_END);
     if (ended) {
       current.player = Number(ended[1]);
@@ -145,21 +170,103 @@ function buildLogDisplayGroups(state, raw, formatted) {
       continue;
     }
     if (LOG_PHASE_LINE.test(line)) continue;
-    if (!LOG_ATTACK_START.test(line)) {
+
+    // A world-map battle: its rounds, the land it took, and how it ended.
+    const risk = line.match(LOG_RISK_ROUND);
+    if (risk) {
+      const parts = [];
+      let next = index;
+      let end = null;
+      while (next < raw.length) {
+        const candidate = lineAt(next);
+        if (candidate.match(LOG_RISK_ROUND)?.[1] === risk[1]) parts.push(part(next, { text: formatRiskRound(formatted[next] || candidate, parts.filter((p) => LOG_RISK_ROUND.test(p.raw)).length + 1) }));
+        else if (LOG_RISK_TAKE.test(candidate)) parts.push(part(next, { key: true }));
+        else if (candidate.match(LOG_RISK_END)?.[1] === risk[1]) { end = part(next); next += 1; break; }
+        else break;
+        next += 1;
+      }
+      const headline = end || parts.pop();
+      const entry = makeLogEntry(headline.raw, headline.text, parts);
+      entry.category = 'battle';
+      if (parts.some((p) => LOG_RISK_TAKE.test(p.raw))) entry.alsoIn = 'capture';
+      current.entries.push(entry);
+      index = next - 1;
+      continue;
+    }
+
+    // Air defence fires before the strike lands: its lines open the attack that follows, or
+    // stand as their own card when every attacker was shot down.
+    const intercepts = [];
+    let at = index;
+    while (at < raw.length && LOG_INTERCEPT.test(lineAt(at))) {
+      intercepts.push(part(at));
+      at += 1;
+    }
+    // (Only aircraft are intercepted; a torpedo or missile shot that follows is a new action.)
+    if (intercepts.length && (!LOG_ATTACK_START.test(lineAt(at)) || LOG_FIRE_START.test(lineAt(at)))) {
+      const downIndex = intercepts.findIndex((p) => LOG_INTERCEPT_DOWN.test(p.raw));
+      const headline = intercepts.splice(downIndex >= 0 ? downIndex : intercepts.length - 1, 1)[0];
+      const entry = makeLogEntry(headline.raw, headline.text, intercepts);
+      entry.category = 'battle';
+      current.entries.push(entry);
+      index = at - 1;
+      continue;
+    }
+    const opener = lineAt(at);
+
+    if (LOG_RAM.test(opener)) {
+      const parts = [];
+      let next = at + 1;
+      while (next < raw.length && LOG_DESTROYED.test(lineAt(next))) { parts.push(part(next)); next += 1; }
+      const entry = makeLogEntry(opener, formatted[at] || opener, parts);
+      entry.category = 'battle';
+      current.entries.push(entry);
+      index = next - 1;
+      continue;
+    }
+
+    // A mine that went off under a ship that just moved: one card, the blast as its headline.
+    const mine = opener.match(LOG_MINE);
+    const before = current.entries[current.entries.length - 1];
+    if (mine && before?.move && before.move.unit === `${mine[3]} ${mine[4]}` && before.move.to === `${mine[1]},${mine[2]}`) {
+      current.entries.pop();
+      const entry = makeLogEntry(opener, formatted[at] || opener, [{ raw: before.raw, text: before.text }]);
+      entry.category = 'battle';
+      current.entries.push(entry);
+      continue;
+    }
+
+    if (!LOG_ATTACK_START.test(opener)) {
       current.entries.push(makeLogEntry(line, formatted[index] || line));
       continue;
     }
-    // Gather the attack's lines; the damage line becomes the headline.
+    // Gather the attack's lines; a single damage line becomes the headline.
     const parts = [];
-    let next = index + 1;
-    while (next < raw.length && LOG_ATTACK_PART.test(String(raw[next] ?? '')) && !LOG_ATTACK_START.test(String(raw[next]))) {
-      parts.push({ raw: String(raw[next]), text: LOG_COUNTER_NONE[raw[next]] || formatted[next] || String(raw[next]) });
+    let next = at + 1;
+    while (next < raw.length && LOG_ATTACK_PART.test(lineAt(next)) && !LOG_ATTACK_START.test(lineAt(next))) {
+      parts.push(part(next));
       next += 1;
     }
-    const resultIndex = parts.findIndex((part) => LOG_ATTACK_RESULT.test(part.raw));
-    const headline = resultIndex >= 0 ? parts.splice(resultIndex, 1)[0].text : (formatted[index] || line);
-    const details = resultIndex >= 0 ? [{ raw: line, text: formatted[index] || line }, ...parts] : parts;
-    const entry = makeLogEntry(line, headline, details);
+    const results = parts.filter((p) => LOG_ATTACK_RESULT.test(p.raw));
+    let headline;
+    let details;
+    if (results.length === 1) {
+      headline = results[0].text;
+      details = [...intercepts, part(at), ...parts.filter((p) => p !== results[0])];
+    } else {
+      headline = formatted[at] || opener;
+      details = [...intercepts, ...parts];
+    }
+    // An aircraft that moved, struck and moved on: its two legs join the battle card.
+    const shooter = results[0]?.raw.match(LOG_ATTACK_RESULT);
+    const after = lineAt(next).match(LOG_MOVE);
+    if (shooter && before?.move && before.move.unit === `${shooter[1]} ${shooter[2]}`
+      && after && `${after[1]} ${after[2]}` === before.move.unit && `${after[3]},${after[4]}` === before.move.to) {
+      current.entries.pop();
+      details = [{ raw: before.raw, text: before.text }, ...details, part(next)];
+      next += 1;
+    }
+    const entry = makeLogEntry(opener, headline, details);
     entry.category = 'battle';
     current.entries.push(entry);
     index = next - 1;
@@ -237,7 +344,7 @@ renderLog = function premiumRenderLog(state, options = {}) {
     const shown = [];
     for (let e = group.entries.length - 1; e >= 0 && items.length + shown.length < 300; e -= 1) {
       const entry = group.entries[e];
-      if (logFilter !== 'all' && entry.category !== logFilter) continue;
+      if (logFilter !== 'all' && entry.category !== logFilter && entry.alsoIn !== logFilter) continue;
       shown.push(renderLogEntryItem(entry));
     }
     if (!shown.length) continue;

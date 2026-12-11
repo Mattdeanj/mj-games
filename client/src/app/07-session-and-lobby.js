@@ -54,7 +54,7 @@ function restoreLocalGame(roomId) {
     return false;
   }
 
-  return Boolean(startLocalGame({
+  const started = Boolean(startLocalGame({
     id: savedGame.id,
     state: savedGame.state,
     settings: savedGame.settings,
@@ -64,6 +64,8 @@ function restoreLocalGame(roomId) {
     localOpponentType: savedGame.localOpponentType,
     localCpuDifficulty: savedGame.localCpuDifficulty,
   }));
+  if (started) restoreSavedMission(savedGame);
+  return started;
 }
 
 function setAccountPill() {
@@ -246,6 +248,15 @@ function formatLogEntries(entries) {
     [/^Attack roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/, (m) => (attackContext
       ? `${getLogFleetName(attackContext.attacker)} rolled a ${m[3]}${m[2] === 'hit' ? ' for a hit.' : '.'}`
       : null)],
+    // A stand-off weapon's shot ("fired a Harpoon from ... at ...") names who rolls its dice.
+    [new RegExp(`^Player ${P} fired an? .+ from \\S+ at Player ${P} \\S+\\.$`), (m) => {
+      attackContext = { attacker: m[1], defender: m[2] };
+      return null;
+    }],
+    [/^(?!Attack |Counterattack )(\S+) roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/, (m) => (attackContext
+      ? `${getLogFleetName(attackContext.attacker)} rolled a ${m[4]}${m[3] === 'hit' ? ' for a hit.' : '.'}`
+      : null)],
+    [/^(\S+): automatic hit\.$/, (m) => `The ${m[1]} hit automatically.`],
     [new RegExp(`^(Counterattack: )?Player ${P} ${U} (?:attacked|hit) Player ${P} ${U} for (\\d+) damage\\.$`), (m) => {
       const damage = Number(m[6]);
       const line = damage > 0

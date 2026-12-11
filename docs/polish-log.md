@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 22:04 UTC: every kind of battle one card in the game log; saved missions keep their coach
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the game log
+  follow-ups left by the 20:04 run (same sheet) and the campaign follow-up about resumed missions.
+- Found and fixed (no rule changes): (1) fed every attack the engines log (torpedo, Tomahawk,
+  SM-6, Harpoon, ram, mine, broadside, intercepts, world-map battles) into the log sheet at 393x852:
+  only gun attacks were grouped; the rest were 2-5 loose cards each, some reading backwards. Each is
+  now one card, outcome first; intercepts join the strike they met, a mine joins the move that set
+  it off, world-map dice rounds read "Round 1: Black 6-4-2 vs Gray 5-3. Gray lost 2." under the
+  battle's result (also listed under Captures when it took land). (2) An aircraft's move, strike,
+  move on is one card. (3) Weapon rolls read like gun rolls. (4) A saved mission reopened from the
+  lobby had no training coach and no Next mission key: the save keeps the mission's mode and the
+  coach's step; older saves are read from their seats.
+- New UI smoke checks: "phone: the game log folds torpedo, missile, ram, mine, intercept and
+  world-map battles into one card each" (393x660) and "phone: a saved mission picked up again keeps
+  its coach and its Next mission key" (393x852, reloads the page). Both fail on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
+  the log sheet at 393x852 and 393x660 with every battle kind.
+- Offline copy not republished: the last publish (21:19) was under 2 hours ago; the next run picks this up.
+
 ## 2026-12-11 20:04 UTC: the game log: one card per battle, turn dividers, a compact sheet
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   real-iPhone checks plus nits, so this run audited the in-game sheets the last runs hadn't (More,

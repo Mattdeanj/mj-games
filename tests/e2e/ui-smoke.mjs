@@ -1443,6 +1443,93 @@ await check('phone: a mission briefing folds off the board; a finished mission o
   assert(coach.mode === 'tutorial' && !coach.hidden && coach.title === 'Select a ship', `Play again on the training game should restart its coach (${JSON.stringify(coach)})`);
 }));
 
+await check('phone: the game log folds torpedo, missile, ram, mine, intercept and world-map battles into one card each', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const read = async (lines, world) => {
+    await page.evaluate(([l, w]) => window.__nw.run(`(() => {
+      const s = currentGameState;
+      s.log = ${JSON.stringify(l)};
+      s.turn = 2; s.activePlayer = 2; s.firstPlayer = 1;
+      formattedLogEntries = [];
+      openSettingsModal('log');
+      renderLog(s, { force: true });
+    })()`), [lines, world]);
+    await page.waitForTimeout(200);
+    return page.evaluate(() => [...document.querySelectorAll('#log-list > li.pm-log-entry')].map((li) => ({
+      head: li.querySelector('.pm-log-text').firstChild.textContent.trim(),
+      cat: li.className.match(/pm-log-(battle|move|build|capture|other)/)?.[1],
+      details: [...li.querySelectorAll('.pm-log-details > *')].map((d) => d.textContent.trim()),
+    })).reverse());
+  };
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  const cards = await read([
+    'Player 1 plane moved from (2, 2) to (4, 4).',
+    'Intercept: Player 2 cruiser fired at the incoming Player 1 plane and missed.',
+    'Player 1 attacks Player 2 frigate with 1 die.',
+    'Attack roll 1: hit (0.81).',
+    'Player 1 plane attacked Player 2 frigate for 1 damage.',
+    'Counterattack: none (attacker out of range).',
+    'Player 1 plane moved from (4, 4) to (6, 6).',
+    'Intercept: Player 2 cruiser shot down Player 1 f35 before it could strike.',
+    'Player 1 fired a torpedo from submarine at Player 2 destroyer.',
+    'Player 1 submarine torpedoed Player 2 destroyer for 2 damage.',
+    'Player 2 destroyer was destroyed.',
+    'Counterattack: defender destroyed.',
+    'Player 1 fired an SM-6 from cruiser at Player 2 plane.',
+    'SM-6 roll 1: hit (0.77).',
+    'Player 1 cruiser hit Player 2 plane for 1 damage.',
+    'Counterattack: none (stand-off weapon).',
+    'Player 1 swcc rammed Player 2 frigate for 2 damage.',
+    'Player 1 swcc was destroyed.',
+    'Player 1 ended their turn.',
+    'Player 2 destroyer moved from (5, 4) to (5, 5).',
+    'A mine at (5, 5) exploded under Player 2 destroyer for 3 damage.',
+  ]);
+  const heads = cards.map((c) => c.head);
+  assert(cards.length === 6 && cards.every((c) => c.cat === 'battle'), `one battle card per action: ${JSON.stringify(cards)}`);
+  assert(/Super Hornet hit Gray's Frigate/.test(heads[0]) && /moved from C3 to E5/.test(cards[0].details[0]) && /missed/.test(cards[0].details[1])
+    && /moved from E5 to G7/.test(cards[0].details.at(-1)), `move-strike-move card: ${JSON.stringify(cards[0])}`);
+  assert(/^Intercept: .*shot down/.test(heads[1]), `shot-down card: ${heads[1]}`);
+  assert(/torpedoed Gray's Destroyer for 2 damage/.test(heads[2]) && cards[2].details.length === 3, `torpedo card: ${JSON.stringify(cards[2])}`);
+  assert(cards[3].details.includes('Black rolled a 0.77 for a hit.') && cards[3].details.includes('No return fire: a stand-off weapon.'), `SM-6 card: ${JSON.stringify(cards[3])}`);
+  assert(/rammed/.test(heads[4]) && cards[4].details.length === 1, `ram card: ${JSON.stringify(cards[4])}`);
+  assert(/^A mine at F6 exploded/.test(heads[5]) && /moved from F5 to F6/.test(cards[5].details[0]), `mine card: ${JSON.stringify(cards[5])}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/log-sheet-kinds-393x660.png` });
+  const world = await read([
+    'Battle for Venezuela: Player 1 rolled 6-4-2, Player 2 rolled 5-3 (attacker lost 0, defender lost 2).',
+    'Battle for Venezuela: Player 1 rolled 5, Player 2 rolled 2 (attacker lost 0, defender lost 1).',
+    "Player 1's troops took Venezuela.",
+    'Player 1 won the battle for Venezuela (lost 0, destroyed 3); 2 moved in.',
+  ]);
+  assert(world.length === 1 && /won the battle for Venezuela/.test(world[0].head)
+    && world[0].details[0] === 'Round 1: Black 6-4-2 vs Gray 5-3. Gray lost 2.' && world[0].details.length === 3, `world battle card: ${JSON.stringify(world)}`);
+  await page.locator('#pm-log-filters button[data-log-filter="capture"]').tap();
+  assert(await page.evaluate(() => document.querySelectorAll('#log-list > li.pm-log-entry').length === 1), 'a battle that took land should show under Captures');
+}));
+
+await check('phone: a saved mission picked up again keeps its coach and its Next mission key', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
+  const resume = async () => {
+    const id = await page.evaluate(() => window.__nw.run(`(() => { flushLocalGameSave(); persistLocalGameNow(); return currentRoomId; })()`));
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.__nw));
+    await page.waitForTimeout(500);
+    await page.evaluate((room) => window.__nw.run(`(() => { document.querySelectorAll('.modal-shell.visible').forEach((m) => m.classList.remove('visible')); restoreLocalGame(${JSON.stringify(room)}); })()`), id);
+    await page.waitForTimeout(500);
+  };
+  await page.evaluate(() => window.__nw.run(`(() => { document.querySelectorAll('.modal-shell.visible').forEach((m) => m.classList.remove('visible')); startScenario('tutorial', 'solo'); })()`));
+  await page.waitForTimeout(500);
+  await resume();
+  const coach = await page.evaluate(() => ({ mode: document.querySelector('.tutorial-coach').dataset.mode, hidden: document.querySelector('.tutorial-coach').classList.contains('hidden') }));
+  assert(coach.mode === 'tutorial' && !coach.hidden, `the training coach should come back on resume (${JSON.stringify(coach)})`);
+  await page.evaluate(() => window.__nw.run(`(() => { document.querySelectorAll('.modal-shell.visible').forEach((m) => m.classList.remove('visible')); startScenario('c1-shakedown', 'solo'); })()`));
+  await page.waitForTimeout(500);
+  await resume();
+  await page.evaluate(() => window.__nw.run(`(() => { currentGameState.winner = 1; renderGame(currentGameState); })()`));
+  await page.waitForTimeout(400);
+  const keys = await page.evaluate(() => [...document.querySelectorAll('#winner-box .winner-actions button')].filter((b) => !b.classList.contains('hidden')).map((b) => b.textContent.trim()));
+  assert(keys[0] === 'Next mission', `resumed mission board keys: ${JSON.stringify(keys)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

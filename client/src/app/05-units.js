@@ -81,6 +81,7 @@ function persistLocalGameUnsafe() {
       localExitScreen,
       localOpponentType,
       localCpuDifficulty,
+      scenario: getSavedMissionRecord(currentGameState),
       updatedAt: new Date().toISOString(),
     });
   setSavedLocalGames(localGames);

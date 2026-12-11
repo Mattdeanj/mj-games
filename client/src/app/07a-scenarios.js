@@ -291,6 +291,34 @@ function getFinishedMissionFollowUp(state = currentGameState) {
   return { mission, mode: lastScenarioLaunch.mode, won, next };
 }
 
+/* A saved mission picked up again from the lobby: the device forgot how it was started, so
+   the finished board had no Next mission key and the training coach never came back. The
+   save now keeps the mission's way of playing and the coach's step; older saves are read
+   from their seats (a second seat on this device is co-op). */
+function getSavedMissionRecord(state) {
+  if (!state?.campaignMission) return undefined;
+  return {
+    mode: lastScenarioLaunch?.id === state.campaignMission ? lastScenarioLaunch.mode : undefined,
+    coach: activeScenario?.id === state.campaignMission ? { tutorial: Boolean(activeScenario.tutorial), step: activeScenario.step || 0 } : undefined,
+  };
+}
+
+function restoreSavedMission(saved) {
+  const state = currentGameState;
+  const mission = state?.campaignMission ? getMission(state.campaignMission) : null;
+  if (!mission) return;
+  const record = saved?.scenario || {};
+  const mode = record.mode || (mission.coop && saved?.settings?.seatModes?.[2] === 'host' ? 'coop-local' : 'solo');
+  lastScenarioLaunch = { id: mission.id, mode };
+  activeScenario = {
+    id: mission.id,
+    tutorial: record.coach ? Boolean(record.coach.tutorial) : Boolean(mission.tutorial),
+    step: Math.max(0, Number(record.coach?.step) || 0),
+    done: false,
+  };
+  updateScenarioOverlay(state);
+}
+
 /** Play again on a finished mission: the same mission and mode, coach and briefing included. */
 function restartFinishedMission() {
   const followUp = getFinishedMissionFollowUp();

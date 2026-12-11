@@ -99,13 +99,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [3] Campaign follow-ups (2026-12-11 18:04): online co-op missions still end with a plain Play
   again (the next chapter would need a new room and invite). A resumed saved mission has no Next
-  mission key (the device doesn't know how it was started) and the training coach doesn't come
-  back on resume. On phones the "New battle: ..." toast is tall at 393x660 right under the strip.
+  mission key and no coach: fixed 2026-12-11 22:04 (the save keeps the mission's mode and the
+  coach's step). On phones the "New battle: ..." toast is tall at 393x660 right under the strip.
 
-- [3] Game log follow-ups (one card per battle shipped 2026-12-11 20:04): a mid-move attack (an
-  aircraft that moves, fires, moves on) shows its moves as separate cards around the battle card;
-  Risk battles on the world map and Tomahawk / mine lines aren't grouped yet; the dice still read
-  "rolled a 0.81" (owner question above).
+- [3] Game log follow-ups (one card per battle 2026-12-11 20:04; every other kind of battle and
+  move-strike-move 22:04): the dice still read "rolled a 0.81" (owner question above). A mine that
+  sinks the ship logs no "was destroyed" line (engine text, left alone). Pirate, zombie and NPC
+  faction attacks use the same lines and should group, but weren't checked with real games.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -113,6 +113,19 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11 22:04: The game log, the rest of the battles, and saved missions. (1) Only plain gun
+  attacks were one card: torpedoes, Tomahawks, SM-6 / Harpoon / JASSM shots, broadside and convoy
+  modes, rams and mines were still 2-5 loose cards each ("SM-6 roll 1: hit (0.77)." alone as a
+  card), and world-map battles listed each dice round as its own card. Each is now one card with
+  the outcome as headline; air-defence intercepts join the strike they met (or stand alone when
+  they shot every attacker down); a mine joins the move that set it off; world-map rounds read
+  "Round 1: Black 6-4-2 vs Gray 5-3. Gray lost 2." under "won the battle for ...", and a battle
+  that took land also shows under Captures. (2) An aircraft's move, strike and move on is one card
+  (both legs in its details). (3) Weapon rolls read "Black rolled a 0.77 for a hit." like gun rolls;
+  "Harpoon: automatic hit." reads "The Harpoon hit automatically." (`buildLogDisplayGroups`,
+  `22c-premium-info.js`; `formatLogEntries`, `07-session-and-lobby.js`). (4) A saved mission or the
+  training game opened again from the lobby lost its coach and its Next mission key; the save now
+  keeps both (`getSavedMissionRecord`, `restoreSavedMission`, `07a-scenarios.js`).
 - 2026-12-11: The game log on phones. (1) One attack was 4-6 separate cards and, read newest first,
   ran backwards ("Counterattack: none" above the shot it answered, the roll below it). Each attack is
   now one card: the outcome as its headline, then the shot, rolls, missiles shot down, a sinking
