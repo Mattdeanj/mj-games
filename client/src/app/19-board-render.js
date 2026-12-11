@@ -195,6 +195,7 @@ function appendMarkerText(marker, team, word, extra = '') {
 }
 
 function renderBoard(state) {
+  clearBoardTileCenterCache();
   if (!currentMapData || !currentConfig) {
     boardGrid.replaceChildren();
     closeStackPicker();

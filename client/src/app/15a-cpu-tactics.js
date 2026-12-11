@@ -33,10 +33,13 @@ function getCpuReadyAttackers(state, player) {
     canUnitInitiateManualAttack(unit));
 }
 
+/* The same three tests as always, cheapest first: the computer asks this for every square a
+ * ship could move to against every enemy, and most enemies are simply out of range, so the
+ * targeting rules (the slowest check) now run only for ones in reach. All three only read. */
 function canCpuUnitHitTargetNow(unit, target, state) {
-  return canAttackTarget(unit, target, state) &&
+  return getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state) &&
     getUnitAttackDice(unit, target, state) > 0 &&
-    getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
+    canAttackTarget(unit, target, state);
 }
 
 const CPU_LIT_SHIP = { type: 'destroyer', radarOn: true };

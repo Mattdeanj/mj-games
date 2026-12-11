@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 06:05 UTC: faster computer turns in big battles (performance part 4)
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. A phone
+  screenshot audit (lobby, local setup, 4-fleet computer game mid-game and finished, build phase,
+  More, at 393x852 and 393x660) found nothing new, so this run took the one priority-2 item.
+- Found (CDP sampling profile, 393x852 phone, 4 computer fleets with ~42 units, Math.random
+  seeded so runs repeat): the computer's choice of action took ~15-17 ms (median) and about a
+  quarter of the busy time; inside it, the "step into a firing position" check ran the full
+  targeting rules for every square a ship could reach against every enemy, before the cheap
+  range test. Also: a showing tip re-measured the page mid-render on every redraw; battle effects
+  measured squares one by one with sprites added in between (a fresh layout each); the board-fit
+  memo missed on every kill shot (the letterbox's `killcam-on` body class).
+- Changes (no rule or decision changes): `15a-cpu-tactics.js` (`canCpuUnitHitTargetNow` runs the
+  same three read-only tests cheapest first), `11-board-effects.js` (tile centres cached until the
+  next frame or board redraw; `19-board-render.js` clears it), `22b-premium-turn.js` (tip placed in
+  the next frame only), `18-hud.js` (paint-only body classes left out of the fit memo key). New
+  check `tests/e2e/cpu-same-scores.mjs`: scores every legal action before every computer choice
+  with the current code and the old function, over a 4-fleet game (levels 2-5), open ocean
+  (Hard vs 5) and the world map; fails on any difference (checked it does, with a broken copy).
+- Measured (same seeded game, two runs each): choice median 14.5-17.6 -> 11.3-12.3 ms, total
+  6.0-7.1 -> 4.7-5.0 s over ~410 choices, page busy time 25.0-26.2 -> 21.5-22.0 s; forced layouts
+  from measuring 3.0 -> 1.5 s. Same scores for every one of ~110,000 actions scored.
+- Verified (packages installed with `npm ci`, full list): build, client syntax check, typecheck,
+  server tests (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check,
+  the new same-scores check. Screenshots: 393x852 and 393x660 mid-game with a tip up and the
+  finished report, unchanged.
+
 ## 2026-12-11 03:05 UTC: zoom keys off the board on short phones, enemy reach on the world map
 - Run note: odd hour (Mud, Steel, and Glory), but that game is busy: PR #19 touched it at 02:32
   without the `Hourly-Plan: run` trailer. Switched to Naval Warfare (its last commit, 02:19, is an

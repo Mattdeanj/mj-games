@@ -566,8 +566,9 @@ onPremiumRender((state) => {
     tipBubble.classList.add('hidden');
     if (activeTipId !== 'waiting') activeTipId = null;
   }
-  placeTipBubble();
-  // The board settles after the render (fit, centring, the player cards tucking away).
+  // Placed in the next frame, before it paints: measuring here, mid-render, forced the
+  // page's layout on every redraw (computer turns included) while a tip showed. The board
+  // also settles after the render (fit, centring, the player cards tucking away).
   schedulePlaceTipBubble();
   if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
   const mine = canInteract(state);

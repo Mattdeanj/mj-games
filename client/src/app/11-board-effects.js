@@ -414,7 +414,26 @@ function triggerMoveEffects(moveEffects) {
   }
 }
 
+/* Tile centres in board coordinates, kept until the next frame or board redraw. Effects
+ * look up many squares in a row and add their sprites in between, so each lookup used to
+ * force a fresh layout (a volley, an explosion and its debris, a convoy's travel). The
+ * answer can't change within a frame unless the board is redrawn, and a camera zoom or
+ * pan doesn't move it (the board's own scale is taken out). */
+const boardTileCenterCache = new Map();
+let boardTileCenterCacheFrame = 0;
+
+function clearBoardTileCenterCache() {
+  boardTileCenterCache.clear();
+  if (boardTileCenterCacheFrame) {
+    window.cancelAnimationFrame(boardTileCenterCacheFrame);
+    boardTileCenterCacheFrame = 0;
+  }
+}
+
 function getBoardTileCenter(row, col) {
+  const key = `${row},${col}`;
+  const cached = boardTileCenterCache.get(key);
+  if (cached) return { ...cached };
   const tile = boardGrid?.querySelector(`[data-tile-row="${row}"][data-tile-col="${col}"]`);
   if (!tile || !boardGrid) {
     return null;
@@ -423,10 +442,19 @@ function getBoardTileCenter(row, col) {
   const gridRect = boardGrid.getBoundingClientRect();
   // Undo any camera zoom on the board so effects land in board coordinates.
   const scale = boardGrid.offsetWidth ? gridRect.width / boardGrid.offsetWidth : 1;
-  return {
+  const center = {
     left: ((tileRect.left - gridRect.left) + (tileRect.width / 2)) / scale,
     top: ((tileRect.top - gridRect.top) + (tileRect.height / 2)) / scale,
   };
+  if (!tileRect.width) return center;
+  boardTileCenterCache.set(key, center);
+  if (!boardTileCenterCacheFrame) {
+    boardTileCenterCacheFrame = window.requestAnimationFrame(() => {
+      boardTileCenterCacheFrame = 0;
+      boardTileCenterCache.clear();
+    });
+  }
+  return { ...center };
 }
 
 // Units whose travel sprite is still moving; their destination icon stays hidden

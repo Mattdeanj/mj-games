@@ -344,12 +344,22 @@ updateLandscapeRail();
  * If the guess still turns out wrong, syncBoardFit re-fits before the next paint. */
 let boardMetricsMemo = null;
 
+/* Body classes that only paint (no box moves), so they don't change the board's fit:
+ * the battle letterbox (fixed bars) comes and goes with every kill shot. */
+const BOARD_FIT_PAINT_ONLY_BODY_CLASSES = ['killcam-on'];
+
+function getBoardFitBodyClassKey() {
+  const list = document.body.classList;
+  if (!BOARD_FIT_PAINT_ONLY_BODY_CLASSES.some((name) => list.contains(name))) return document.body.className;
+  return Array.from(list).filter((name) => !BOARD_FIT_PAINT_ONLY_BODY_CLASSES.includes(name)).join(' ');
+}
+
 function getBoardMetricsMemoKey(gridSize, isWorldMap) {
   if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || boardZoomLevel > 1) return null;
   const className = (selector) => document.querySelector(selector)?.className ?? '-';
   return [
     gridSize, isWorldMap ? 'w' : 'n',
-    document.body.className,
+    getBoardFitBodyClassKey(),
     className('body[data-screen="game"] .actions-grid'),
     document.getElementById('capture-action-list')?.childElementCount ?? '-',
     className('#build-units-panel'),

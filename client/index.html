@@ -24356,7 +24356,26 @@
         }
       }
 
+      /* Tile centres in board coordinates, kept until the next frame or board redraw. Effects
+       * look up many squares in a row and add their sprites in between, so each lookup used to
+       * force a fresh layout (a volley, an explosion and its debris, a convoy's travel). The
+       * answer can't change within a frame unless the board is redrawn, and a camera zoom or
+       * pan doesn't move it (the board's own scale is taken out). */
+      const boardTileCenterCache = new Map();
+      let boardTileCenterCacheFrame = 0;
+
+      function clearBoardTileCenterCache() {
+        boardTileCenterCache.clear();
+        if (boardTileCenterCacheFrame) {
+          window.cancelAnimationFrame(boardTileCenterCacheFrame);
+          boardTileCenterCacheFrame = 0;
+        }
+      }
+
       function getBoardTileCenter(row, col) {
+        const key = `${row},${col}`;
+        const cached = boardTileCenterCache.get(key);
+        if (cached) return { ...cached };
         const tile = boardGrid?.querySelector(`[data-tile-row="${row}"][data-tile-col="${col}"]`);
         if (!tile || !boardGrid) {
           return null;
@@ -24365,10 +24384,19 @@
         const gridRect = boardGrid.getBoundingClientRect();
         // Undo any camera zoom on the board so effects land in board coordinates.
         const scale = boardGrid.offsetWidth ? gridRect.width / boardGrid.offsetWidth : 1;
-        return {
+        const center = {
           left: ((tileRect.left - gridRect.left) + (tileRect.width / 2)) / scale,
           top: ((tileRect.top - gridRect.top) + (tileRect.height / 2)) / scale,
         };
+        if (!tileRect.width) return center;
+        boardTileCenterCache.set(key, center);
+        if (!boardTileCenterCacheFrame) {
+          boardTileCenterCacheFrame = window.requestAnimationFrame(() => {
+            boardTileCenterCacheFrame = 0;
+            boardTileCenterCache.clear();
+          });
+        }
+        return { ...center };
       }
 
       // Units whose travel sprite is still moving; their destination icon stays hidden
@@ -35296,10 +35324,13 @@
           canUnitInitiateManualAttack(unit));
       }
 
+      /* The same three tests as always, cheapest first: the computer asks this for every square a
+       * ship could move to against every enemy, and most enemies are simply out of range, so the
+       * targeting rules (the slowest check) now run only for ones in reach. All three only read. */
       function canCpuUnitHitTargetNow(unit, target, state) {
-        return canAttackTarget(unit, target, state) &&
+        return getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state) &&
           getUnitAttackDice(unit, target, state) > 0 &&
-          getDistance(unit.row, unit.col, target.row, target.col) <= getUnitAttackRange(unit, target, state);
+          canAttackTarget(unit, target, state);
       }
 
       const CPU_LIT_SHIP = { type: 'destroyer', radarOn: true };
@@ -39571,12 +39602,22 @@
        * If the guess still turns out wrong, syncBoardFit re-fits before the next paint. */
       let boardMetricsMemo = null;
 
+      /* Body classes that only paint (no box moves), so they don't change the board's fit:
+       * the battle letterbox (fixed bars) comes and goes with every kill shot. */
+      const BOARD_FIT_PAINT_ONLY_BODY_CLASSES = ['killcam-on'];
+
+      function getBoardFitBodyClassKey() {
+        const list = document.body.classList;
+        if (!BOARD_FIT_PAINT_ONLY_BODY_CLASSES.some((name) => list.contains(name))) return document.body.className;
+        return Array.from(list).filter((name) => !BOARD_FIT_PAINT_ONLY_BODY_CLASSES.includes(name)).join(' ');
+      }
+
       function getBoardMetricsMemoKey(gridSize, isWorldMap) {
         if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || boardZoomLevel > 1) return null;
         const className = (selector) => document.querySelector(selector)?.className ?? '-';
         return [
           gridSize, isWorldMap ? 'w' : 'n',
-          document.body.className,
+          getBoardFitBodyClassKey(),
           className('body[data-screen="game"] .actions-grid'),
           document.getElementById('capture-action-list')?.childElementCount ?? '-',
           className('#build-units-panel'),
@@ -40845,6 +40886,7 @@
       }
 
       function renderBoard(state) {
+        clearBoardTileCenterCache();
         if (!currentMapData || !currentConfig) {
           boardGrid.replaceChildren();
           closeStackPicker();
@@ -44798,8 +44840,9 @@
           tipBubble.classList.add('hidden');
           if (activeTipId !== 'waiting') activeTipId = null;
         }
-        placeTipBubble();
-        // The board settles after the render (fit, centring, the player cards tucking away).
+        // Placed in the next frame, before it paints: measuring here, mid-render, forced the
+        // page's layout on every redraw (computer turns included) while a tip showed. The board
+        // also settles after the render (fit, centring, the player cards tucking away).
         schedulePlaceTipBubble();
         if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
         const mine = canInteract(state);

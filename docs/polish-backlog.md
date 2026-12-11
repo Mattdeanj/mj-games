@@ -19,7 +19,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   stats and why a key is greyed out) and the unit guide (unit names are headings, each stat reads as
   "Move: 4"). Arrow keys only stop on squares that are keys (units, or squares you can act on);
   empty water is skipped.
-- [2] Performance (part 4; tapping ships and plain redraws sped up 2026-12-11 00:25): keep 60 fps
+- [2] Performance (part 4; tapping ships and plain redraws sped up 2026-12-11 00:25, computer
+  turns 2026-12-11 06:05): keep 60 fps
   with 40+ units. Measured on a 393x852 phone with 4x CPU slowdown, 42 units: a redraw after tapping
   a ship ~224 -> ~167 ms, a redraw with nothing selected ~65 -> ~44 ms. What's left: (1) every
   redraw still builds every square off-screen and serialises it to compare (`renderBoard` /
@@ -30,7 +31,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `applyDangerPreview`, `renderBuildButtons`) still walk everything; (2) the computer's choice of
   action takes up to about 200 ms on a desktop in big battles (`chooseCpuAction`, `evaluateAction`,
   `15a-cpu-tactics.js`): caching per-turn reach/threat lookups could cut it without changing any
-  decision (needs a decision-for-decision comparison test first); (3) selecting or deselecting
+  decision (the comparison check exists now: `tests/e2e/cpu-same-scores.mjs`; the firing-position
+  check was sped up 2026-12-11 06:05, choice median ~16 -> ~12 ms on a phone profile; next biggest:
+  `getCpuTacticalContext` rebuilding every enemy's threat zone for each new state, ~1.3 s of ~5 s); (3) selecting or deselecting
   still toggles `battle-dock` on `<body>`, which restyles the whole page once (unavoidable while
   the dock's CSS hangs off that class). Run `tests/e2e/board-patch.mjs` after any change to the
   board or its decorators. Seen once (2026-12-07): a stale stacked square in a Harbor Town game.
@@ -88,6 +91,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Faster computer turns in big battles (performance part 4): the computer's
+  firing-position check runs its cheap range test first (same scores for every action, checked by
+  the new `tests/e2e/cpu-same-scores.mjs`; choice median ~16 -> ~12 ms on a phone profile), battle
+  effects measure each square once a frame, a showing tip no longer re-measures the page mid-render,
+  and kill shots no longer miss the board-fit memo.
 - 2026-12-11: Zoom keys off the board on short phones, enemy reach on the world map. (1) On an
   upright phone the zoom keys go in a row in the gap above the board, or in a column in the margin
   beside it; with room for neither they sat on the board's top-right squares. Measured over 28
