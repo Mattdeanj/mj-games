@@ -1759,6 +1759,20 @@
   // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
   // fits the actions left this turn, and one key that makes those changes (one step at a time online).
   var advMemo = {};
+  // chunk 136: the advice's steps in a few words each, for the one-line form on landscape phones
+  function shortPct(x) { return x <= 0 ? "0%" : x < 0.01 ? "<1%" : x > 0.99 && x < 1 ? ">99%" : Math.round(x * 100) + "%"; }
+  function shortSteps(steps) {
+    var lk = steps.filter(function (s) { return s.type === "locker"; }).length, out = [];
+    steps.forEach(function (s) {
+      if (s.type === "shift") out.push(s.to);
+      else if (s.type === "tire") out.push("air " + (s.to === "L" ? "low" : "med"));
+      else if (s.type === "mode") out.push((D.MODES.filter(function (m) { return m.id === s.to; })[0] || { name: s.to }).name.toLowerCase() + " mode");
+      else if (s.type === "locker") { if (lk === 1) out.push(s.which + " locker"); else if (out.indexOf("both lockers") < 0) out.push("both lockers"); }
+      else if (s.type === "sway") out.push("sway off");
+      else out.push(s.type);
+    });
+    return out.join(", ");
+  }
   function advisorEl(p, stages, kind, onOdds, terse) {
     var A = window.MSGAdvisor, box = el("div", { class: "advise", "aria-live": "polite" });
     function keyNow() { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
@@ -1774,16 +1788,20 @@
         return;
       }
       var n = r.steps.length, leftAfter = D.TC[r.best.setup.tc].actions + (g.t.bonus || 0) - g.t.used - n;
+      var longTail = " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)");
+      // Chunk 136: landscape phones get a one-line short form ("Best: 50% · 3 actions: 4H, both
+      // lockers · 1 left to run"); the full words stay for screen readers and in the key's label.
+      var shortTxt = "Best: " + shortPct(r.best.odds) + " · " + n + " action" + (n > 1 ? "s" : "") + ": " + shortSteps(r.steps) + " · " + (kind === "trail" ? leftAfter + " left to run" : "attempt free");
       box.append(el("p", { class: "advise-best" }, [
-        el("b", { text: "Best this turn: " + A.pct(r.best.odds) }),
-        el("span", { text: " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)") })
+        el("span", { class: "adv-long" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), el("span", { text: longTail })]),
+        el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: shortTxt.split(" · ")[0] }), el("span", { text: shortTxt.slice(shortTxt.indexOf(" · ")) })])
       ]));
       // Chunk 118: on short phones the lockers reminder moves behind the Dashboard key (the
       // dashboard's advice line says it) so the next trail's name shows above the dock.
       var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && terse && window.innerHeight < 760;
       if (lockers && !tuck) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
       // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      box.append(el("button", { class: "key key-small advise-go", text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there)" + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
+      box.append(el("button", { class: "key key-small advise-go", text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": "Open the dashboard to make these changes (they are ringed there): " + r.steps.map(A.stepText).join(", ") + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
     }
     if (advMemo[key]) fill(advMemo[key]);
     else {

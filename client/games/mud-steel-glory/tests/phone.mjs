@@ -529,5 +529,47 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   check(eB.length === 0, "batch 28 (" + w + "x" + h + "): no page errors" + (eB.length ? ": " + eB.join(" | ") : ""));
   await cB.close();
 }
+// Batch 29 (chunks 134-136): steady tray odds, a short reroll line once dice are picked, one-line advice on landscape
+for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
+  const cC = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cC.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pC = await cC.newPage(); const eC = []; pC.on("pageerror", (e) => eC.push(String(e)));
+  await pC.goto(url);
+  await pC.click("#btn-new"); await pC.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pC.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pC.evaluate(() => window.__msg.g.phase !== "setup")) break; await pC.click('[data-st="NH"]', { force: true }); await pC.click("#sheet .key-amber"); }
+  if (await pC.isVisible("#handoff")) await pC.click("#handoff .key-amber");
+  await pC.waitForTimeout(500);
+  // 136: Utah in 2H: "Best this turn" is one line on landscape phones, the full words on portrait
+  await pC.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
+  if (w < h) { await pC.click('.dock-tab[data-tab="here"]'); }
+  await pC.waitForTimeout(900);
+  const adv = await pC.evaluate(() => [...document.querySelectorAll(".here-card .advise-best")].map((b) => { const sh = b.querySelector(".adv-short"), lg = b.querySelector(".adv-long"), r = b.getBoundingClientRect();
+    return { h: Math.round(r.height), lh: parseFloat(getComputedStyle(b).lineHeight) || 16, cut: b.scrollWidth > b.clientWidth + 1, short: getComputedStyle(sh).display !== "none" && sh.getBoundingClientRect().width > 0, text: (getComputedStyle(sh).display !== "none" ? sh : lg).textContent, label: b.closest(".advise, .trail").querySelector(".advise-go")?.getAttribute("aria-label") || "" }; }));
+  check(adv.length > 0, w + "x" + h + ": Utah's trails give advice (" + adv.length + ")");
+  if (w > h) check(adv.every((a) => a.short && !a.cut && a.h <= a.lh * 1.5 && /^Best: \S+ · \d actions?: .+ · \d+ left to run$/.test(a.text) && /: .+(shift|air|lock|mode|sway)/.test(a.label)), w + "x" + h + ": each trail's advice is one uncut line, the full steps in the key's label (" + JSON.stringify(adv.map((a) => a.text + " / " + a.h)) + ")");
+  else check(adv.every((a) => !a.short && /^Best this turn: /.test(a.text)), w + "x" + h + ": portrait keeps the full advice (" + adv[0].text + ")");
+  // 134: the fresh-roll odds don't depend on the game's dice
+  const steady = await pC.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g), T = window.MSGTray, out = [];
+    for (const [rng, tgt] of [[12345, 31], [987654, 32], [5, 33]]) { g.rng = rng; const seeded = Object.create(g); seeded.rng = 0x2f6b9c1d; out.push(T.odds(g, me.id, tgt, "R", 1200) === m.E.odds(seeded, me.id, tgt, "R", 1200)); }
+    return out; });
+  check(steady.every(Boolean), w + "x" + h + ": the tray's fresh-roll odds use a fixed seed (" + steady + ")");
+  // 135: mid-run in 4L, short, one die picked: the short form leads with the pick and isn't cut
+  await pC.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.tc = "4L"; me.front = true; me.gear = Object.keys(m.D.gear).slice(0, 2); m.refresh(); const t = m.D.trails.filter((x) => x.state === "UT")[0]; m.act({ type: "attemptTrail", trail: t.id }); });
+  await pC.waitForTimeout(500);
+  await pC.evaluate(() => { const m = window.__msg, a = m.g.attempt; a.dice.forEach((d) => d.value = Math.max(1, Math.round(d.sides * (d.sides === 20 ? 0.8 : 0.35)))); m.refresh(); });
+  await pC.waitForTimeout(200);
+  for (const which of ["small", "all"]) {
+    const dice = pC.locator(".tray .die:not(.locked)");
+    if (which === "small") await dice.last().click(); else { const n = await dice.count(); for (let i = 0; i < n - 1; i++) await dice.nth(i).click(); }
+    await pC.waitForTimeout(250);
+    const rc = await pC.evaluate(() => { const r = document.querySelector(".tray-reach"); if (!r) return null; const s = r.querySelector(".tr-short"), shortOn = getComputedStyle(s).display !== "none";
+      return { shortOn, cut: r.scrollWidth > r.clientWidth + 1, brief: s.textContent, long: r.querySelector(".tr-long").textContent }; });
+    if (!rc) { check(false, w + "x" + h + ": the reroll line shows"); break; }
+    check(/^Your pick/.test(rc.brief) && /%/.test(rc.brief) && /^Your pick/.test(rc.long), w + "x" + h + " (" + which + "): with dice picked the line leads with the pick (" + rc.brief + " / " + rc.long + ")");
+    if (w > h) check(rc.shortOn && !rc.cut, w + "x" + h + " (" + which + "): the picked short form fits without an ellipsis (" + rc.brief + ")");
+  }
+  check(eC.length === 0, "batch 29 (" + w + "x" + h + "): no page errors" + (eC.length ? ": " + eC.join(" | ") : ""));
+  await cC.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

@@ -12,10 +12,16 @@
   var lastRun = null;     // { key, stage } of the run shown last, to animate stage clears
   // Odds shown in the UI are Monte Carlo runs; the same setup gives the same answer, so remember it
   // (a run screen used to spend ~40 ms of a slow phone's frame re-sampling 1,200 rolls on every redraw).
-  var oddsMemo = {}, oddsN = 0;
+  // Chunk 134: sampled with a fixed seed (as the advisor does, chunk 122), not the game's dice, so
+  // the number only changes when the setup does (it read 5-8% for the same rig and stage before).
+  var oddsMemo = {}, oddsN = 0, ODDS_SEED = 0x2f6b9c1d;
   function oddsFor(g, pid, target, terrain, n) {
     var E = root.MSGEngine, key = oddsKey(g, pid, target, terrain, n);
-    if (oddsMemo[key] == null) { if (++oddsN > 400) { oddsMemo = {}; oddsN = 0; } oddsMemo[key] = E.odds(g, pid, target, terrain, n); }
+    if (oddsMemo[key] == null) {
+      if (++oddsN > 400) { oddsMemo = {}; oddsN = 0; }
+      var fixed = Object.create(g); fixed.rng = ODDS_SEED;
+      oddsMemo[key] = E.odds(fixed, pid, target, terrain, n);
+    }
     return oddsMemo[key];
   }
   function oddsKey(g, pid, target, terrain, n) {
@@ -393,13 +399,17 @@
     if (both != null && pct(both) === pct(b.pr)) both = null; // a second reroll adds nothing worth saying
     var bothTxt = both != null ? ", about " + pct(both) + " with both" : "";
     var t = "Rerolling " + bestName + " can make it: " + pct(b.pr) + " in one reroll" + bothTxt + ".";
-    var short = "Best reroll: " + (b.set.length === rr.length && rr.length > 1 ? "all " + rr.length : b.set.map(function (d) { return "d" + d.sides; }).sort(function (x, y) { return y.slice(1) - x.slice(1); }).join(" · ")) + ", " + pct(b.pr) + (both != null ? " (" + pct(both) + " with 2)" : ""), brief = short;
+    var bestDice = b.set.length === rr.length && rr.length > 1 ? "all " + rr.length : b.set.map(function (d) { return "d" + d.sides; }).sort(function (x, y) { return y.slice(1) - x.slice(1); }).join(" · ");
+    var short = "Best reroll: " + bestDice + ", " + pct(b.pr) + (both != null ? " (" + pct(both) + " with 2)" : ""), brief = short;
+    // chunk 135: once dice are picked the short form (landscape phones) leads with the pick and keeps
+    // only the best pick's one-reroll chance, so it fits on one line; the long line has the rest
+    var bestBrief = "best: " + bestDice + ", " + pct(b.pr);
     var bestTail = pct(b.pr) + (both != null ? " (about " + pct(both) + " with both)" : "");
     if (pick.length) {
       var keep = tot, most = tot; pick.forEach(function (d) { keep -= val(d); most += Math.max.apply(null, faces(p, d)) - val(d); });
       var mine = chanceAtLeast(p, pick, a.target - keep), same = pick.length === b.set.length && pick.every(function (d) { return b.set.indexOf(d) >= 0; });
-      if (most < a.target) { t = "Your pick tops out at " + most + ": pick more. Best: " + bestName + ", " + bestTail + "."; brief = "Pick tops out at " + most + " · " + short.toLowerCase(); }
-      else if (!same) { t = "Your pick: " + pct(mine) + " in one reroll. Best: " + bestName + ", " + bestTail + "."; brief = "Your pick " + pct(mine) + " · " + short.toLowerCase(); }
+      if (most < a.target) { t = "Your pick tops out at " + most + ": pick more. Best: " + bestName + ", " + bestTail + "."; brief = "Your pick: max " + most + " · " + bestBrief; }
+      else if (!same) { t = "Your pick: " + pct(mine) + " in one reroll. Best: " + bestName + ", " + bestTail + "."; brief = "Your pick " + pct(mine) + " · " + bestBrief; }
       else { t = "Your pick is the best one: " + pct(b.pr) + " in one reroll" + bothTxt + "."; brief = "Your pick is the best: " + pct(b.pr) + (both != null ? " (" + pct(both) + " with 2)" : ""); }
     }
     return { can: true, text: t, brief: brief };
