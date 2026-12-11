@@ -12332,6 +12332,22 @@
         background: repeating-linear-gradient(45deg, rgba(255, 50, 35, 0.44) 0 5px, rgba(255, 50, 35, 0.22) 5px 8px);
         box-shadow: inset 0 0 0 2px rgba(255, 70, 50, 0.8);
       }
+      /* World map: squares of a few pixels and no gaps, where enemy aircraft reach across whole
+         oceans. Just a red line round the reach: a fill of any strength split the map into a grid
+         of seams (the squares sit at fractional pixels) and hid who holds the land. */
+      .board-grid.world-map-board .tile > .threat-tint,
+      .board-grid.world-map-board .tile > .threat-tint.threat-2,
+      .board-grid.world-map-board .tile > .threat-tint.threat-3 {
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        border: 0 solid rgba(255, 70, 45, 0.95);
+      }
+      .board-grid.world-map-board .tile > .threat-tint.threat-edge-n { border-top-width: 2px; }
+      .board-grid.world-map-board .tile > .threat-tint.threat-edge-s { border-bottom-width: 2px; }
+      .board-grid.world-map-board .tile > .threat-tint.threat-edge-w { border-left-width: 2px; }
+      .board-grid.world-map-board .tile > .threat-tint.threat-edge-e { border-right-width: 2px; }
+      .board-grid.world-map-board .tile > .threat-tint > .threat-count { display: none; }
       /* How many enemies reach a square one of your ships is on, in its top-left corner (units
          sit in the middle, their HP tags at the bottom). */
       .board-grid .tile > .threat-tint > .threat-count {
@@ -39033,7 +39049,7 @@
         if (phone && !isPhoneLandscape()) {
           // Portrait phone: also fit the height between the top of the game and the bottom dock.
           const budget = typeof getPhoneBoardHeightBudget === 'function' ? getPhoneBoardHeightBudget() : null;
-          if (budget) available = Math.min(available, budget);
+          if (budget) available = typeof fitBoardForZoomKeys === 'function' ? fitBoardForZoomKeys(available, budget) : Math.min(available, budget);
         }
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
@@ -47168,6 +47184,31 @@
         return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
       }
 
+      /* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above the
+       * board, or in a column in the margin beside it; with room for neither they fell back to the
+       * board's top-right squares and covered them (393x700-780 mid-game, 393x660 once the battle
+       * ended). The board now gives up just enough size for one of the two. */
+      const ZOOM_KEYS_ROOM = 34; // a compact key (28 px) and its 6 px of breathing room
+
+      /** Portrait phones: the board's size (px) given the screen width it may use and its height budget. */
+      function fitBoardForZoomKeys(width, budget) {
+        const size = Math.min(width, budget);
+        const screen = document.documentElement.clientWidth || window.innerWidth;
+        // Centred, the board leaves (screen - size) / 2 each side; the keys sit 4 px off its edge
+        // and 4 px inside the screen's.
+        const besideCap = screen - 2 * (ZOOM_KEYS_ROOM + 4);
+        if (size <= besideCap) return size;
+        // Room left above it (syncBoardFit puts that slack above the board, not split in two).
+        if (budget - size >= ZOOM_KEYS_ROOM) return size;
+        return Math.max(besideCap, Math.min(width, budget - ZOOM_KEYS_ROOM));
+      }
+
+      /** Whether the zoom keys need the gap above the board: no room for them beside it. */
+      function zoomKeysNeedGapAbove() {
+        const grid = boardGrid.getBoundingClientRect();
+        return grid.width > 0 && window.innerWidth - 4 - grid.right < ZOOM_KEYS_ROOM;
+      }
+
       /** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */
       function syncBoardFit() {
         const wrap = boardGrid?.closest('.board-wrap');
@@ -47212,7 +47253,11 @@
         // Below the coach strip, even when zoomed in.
         const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
         // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.
-        const centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+        let centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+        // No margin beside the board for the zoom keys: keep a row's worth of the slack above it.
+        if (boardZoomLevel <= 1 && centre < ZOOM_KEYS_ROOM && zoomKeysNeedGapAbove()) {
+          centre = Math.max(centre, Math.min(Math.max(0, Math.floor(space - boardHeight)), ZOOM_KEYS_ROOM));
+        }
         const offset = floorShift + centre;
         // Set on the board itself: a custom property on its frame used to be inherited by every
         // square, so each shift (the turn banner swapping for the "Now acting" card) restyled
@@ -47623,7 +47668,8 @@
        * reach + gun range the per-square danger badges use (12d-engagement.js
        * getEnemyThreatZones), so a player on a phone can see danger without
        * tapping every enemy ship. The on/off choice is remembered per device.
-       * Not shown on the world map (aircraft ranges there cover half the map).
+       * On the world map it's only a red line round the reach, with no counts (aircraft ranges
+       * there cover whole oceans, and the squares are a few pixels wide until you zoom in).
        * With one of your ships selected it narrows to the enemies that could hurt that ship.
        * ================================================================ */
       const THREAT_OVERLAY_STORAGE_KEY = 'nw-threat-overlay';
@@ -47647,7 +47693,7 @@
       zoomControls.append(threatOverlayButton);
 
       function isThreatOverlayAvailable(state = currentGameState) {
-        return Boolean(state && document.body.dataset.screen === 'game' && !state.winner && !isWorldMapState(state) &&
+        return Boolean(state && document.body.dataset.screen === 'game' && !state.winner &&
           getVisibilityPerspectivePlayers(state).length);
       }
 
@@ -47722,11 +47768,20 @@
           .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId && !isEnemyOfViewer(state, unit) &&
             getVisibilityPerspectivePlayers(state).includes(unit.owner) && !getUnitRule(unit)?.isStructure)
           .map((unit) => `${unit.row},${unit.col}`));
+        const isWorld = isWorldMapState(state);
         boardGrid.querySelectorAll('.tile[data-tile-row]').forEach((tile) => {
           const count = counts.get(getTileKey(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)));
           if (!count) return;
           const tint = document.createElement('span');
           tint.className = `threat-tint threat-${Math.min(3, count)}`;
+          // World map: only a red line round the reach (a tint there was a pink half-map).
+          if (isWorld) {
+            const row = Number(tile.dataset.tileRow);
+            const col = Number(tile.dataset.tileCol);
+            [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]].forEach(([side, dr, dc]) => {
+              if (!counts.has(getTileKey(row + dr, col + dc))) tint.classList.add(`threat-edge-${side}`);
+            });
+          }
           tint.setAttribute('aria-hidden', 'true');
           // Squares your own ships sit on say how many enemies reach them (a number on
           // every red square was a wall of digits). Move squares carry it on their badge.

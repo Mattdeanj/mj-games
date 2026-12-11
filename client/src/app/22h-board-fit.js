@@ -111,6 +111,31 @@ function getPhoneBoardHeightBudget() {
   return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
 }
 
+/* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above the
+ * board, or in a column in the margin beside it; with room for neither they fell back to the
+ * board's top-right squares and covered them (393x700-780 mid-game, 393x660 once the battle
+ * ended). The board now gives up just enough size for one of the two. */
+const ZOOM_KEYS_ROOM = 34; // a compact key (28 px) and its 6 px of breathing room
+
+/** Portrait phones: the board's size (px) given the screen width it may use and its height budget. */
+function fitBoardForZoomKeys(width, budget) {
+  const size = Math.min(width, budget);
+  const screen = document.documentElement.clientWidth || window.innerWidth;
+  // Centred, the board leaves (screen - size) / 2 each side; the keys sit 4 px off its edge
+  // and 4 px inside the screen's.
+  const besideCap = screen - 2 * (ZOOM_KEYS_ROOM + 4);
+  if (size <= besideCap) return size;
+  // Room left above it (syncBoardFit puts that slack above the board, not split in two).
+  if (budget - size >= ZOOM_KEYS_ROOM) return size;
+  return Math.max(besideCap, Math.min(width, budget - ZOOM_KEYS_ROOM));
+}
+
+/** Whether the zoom keys need the gap above the board: no room for them beside it. */
+function zoomKeysNeedGapAbove() {
+  const grid = boardGrid.getBoundingClientRect();
+  return grid.width > 0 && window.innerWidth - 4 - grid.right < ZOOM_KEYS_ROOM;
+}
+
 /** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */
 function syncBoardFit() {
   const wrap = boardGrid?.closest('.board-wrap');
@@ -155,7 +180,11 @@ function syncBoardFit() {
   // Below the coach strip, even when zoomed in.
   const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
   // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.
-  const centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+  let centre = boardZoomLevel > 1 || isBuildPanelShown() ? 0 : Math.max(0, Math.floor((space - boardHeight) / 2));
+  // No margin beside the board for the zoom keys: keep a row's worth of the slack above it.
+  if (boardZoomLevel <= 1 && centre < ZOOM_KEYS_ROOM && zoomKeysNeedGapAbove()) {
+    centre = Math.max(centre, Math.min(Math.max(0, Math.floor(space - boardHeight)), ZOOM_KEYS_ROOM));
+  }
   const offset = floorShift + centre;
   // Set on the board itself: a custom property on its frame used to be inherited by every
   // square, so each shift (the turn banner swapping for the "Now acting" card) restyled

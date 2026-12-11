@@ -52,8 +52,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   relies on the board snapshot kept in localStorage). Snapshots stored before 2026-12-07 05:00
   have no log position, so those turns still replay grouped (moves, then arrivals, then hits);
   a shooter that moved twice is drawn from where it ended its first leg only approximately.
-- [3] Threat overlay follow-ups (per-ship view shipped 2026-12-07): consider showing it on the
-  world map with a lighter tint (aircraft ranges there cover half the map, so it was left off).
+- [3] Threat overlay follow-ups (per-ship view shipped 2026-12-07; world map shipped 2026-12-11
+  03:00 as a red line round the reach, no fill or counts): the line breaks for a square or two
+  where land art or a marker sits over the tile edge (seen near Europe); with nothing selected it
+  still rings most of a continent once enemy aircraft are up, so selecting a ship is the useful view.
 - [3] Sound and vibration follow-ups (shipped 2026-12-06): check on a real iPhone that the
   silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
   `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step. (A Sound
@@ -78,6 +80,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Zoom keys off the board on short phones, enemy reach on the world map. (1) On an
+  upright phone the zoom keys go in a row in the gap above the board, or in a column in the margin
+  beside it; with room for neither they sat on the board's top-right squares. Measured over 28
+  phone sizes, that was 393x700-780 mid-game, 375x700-740, 430x780, 320x660-700, and 393x660 /
+  375x660 once the battle ended (the board grows when the action keys go). The board now gives up
+  just enough size for one of the two (`fitBoardForZoomKeys` in `22h-board-fit.js`, called from
+  `computeBoardMetrics`), and when the keys need the gap above, the board's slack goes above it
+  instead of being split (`syncBoardFit`). Cost: a step smaller board at those sizes (393x780
+  376 -> 365 px, 393x740 354 -> 321 px). (2) The enemy reach key now works on the world map: a red
+  line round the squares enemies could hit next turn, no fill (any fill split the map into a grid
+  of seams and hid who holds the land) and no counts (`22k-threat-overlay.js`,
+  `11-mechanical.css`).
 - 2026-12-11: Lobby and profile fixes found on a phone. (1) The profile on a landscape phone
   (height <= 480 px) scrolls as one card, so with a long battle history Close scrolled off the top
   and the rows showed through the see-through tabs. The tabs now sit in an opaque bar that sticks

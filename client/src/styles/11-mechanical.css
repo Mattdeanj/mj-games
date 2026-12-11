@@ -1055,6 +1055,22 @@ html body .pm-zoom-controls .pm-threat-toggle.hidden { display: none; }
   background: repeating-linear-gradient(45deg, rgba(255, 50, 35, 0.44) 0 5px, rgba(255, 50, 35, 0.22) 5px 8px);
   box-shadow: inset 0 0 0 2px rgba(255, 70, 50, 0.8);
 }
+/* World map: squares of a few pixels and no gaps, where enemy aircraft reach across whole
+   oceans. Just a red line round the reach: a fill of any strength split the map into a grid
+   of seams (the squares sit at fractional pixels) and hid who holds the land. */
+.board-grid.world-map-board .tile > .threat-tint,
+.board-grid.world-map-board .tile > .threat-tint.threat-2,
+.board-grid.world-map-board .tile > .threat-tint.threat-3 {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border: 0 solid rgba(255, 70, 45, 0.95);
+}
+.board-grid.world-map-board .tile > .threat-tint.threat-edge-n { border-top-width: 2px; }
+.board-grid.world-map-board .tile > .threat-tint.threat-edge-s { border-bottom-width: 2px; }
+.board-grid.world-map-board .tile > .threat-tint.threat-edge-w { border-left-width: 2px; }
+.board-grid.world-map-board .tile > .threat-tint.threat-edge-e { border-right-width: 2px; }
+.board-grid.world-map-board .tile > .threat-tint > .threat-count { display: none; }
 /* How many enemies reach a square one of your ships is on, in its top-left corner (units
    sit in the middle, their HP tags at the bottom). */
 .board-grid .tile > .threat-tint > .threat-count {

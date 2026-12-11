@@ -414,7 +414,7 @@ function computeBoardMetrics(gridSize, isWorldMap) {
   if (phone && !isPhoneLandscape()) {
     // Portrait phone: also fit the height between the top of the game and the bottom dock.
     const budget = typeof getPhoneBoardHeightBudget === 'function' ? getPhoneBoardHeightBudget() : null;
-    if (budget) available = Math.min(available, budget);
+    if (budget) available = typeof fitBoardForZoomKeys === 'function' ? fitBoardForZoomKeys(available, budget) : Math.min(available, budget);
   }
   const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
   // The world map fits the whole board on a phone (pinch to zoom in on a theatre).

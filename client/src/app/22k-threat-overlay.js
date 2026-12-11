@@ -5,7 +5,8 @@
  * reach + gun range the per-square danger badges use (12d-engagement.js
  * getEnemyThreatZones), so a player on a phone can see danger without
  * tapping every enemy ship. The on/off choice is remembered per device.
- * Not shown on the world map (aircraft ranges there cover half the map).
+ * On the world map it's only a red line round the reach, with no counts (aircraft ranges
+ * there cover whole oceans, and the squares are a few pixels wide until you zoom in).
  * With one of your ships selected it narrows to the enemies that could hurt that ship.
  * ================================================================ */
 const THREAT_OVERLAY_STORAGE_KEY = 'nw-threat-overlay';
@@ -29,7 +30,7 @@ threatOverlayButton.innerHTML = `
 zoomControls.append(threatOverlayButton);
 
 function isThreatOverlayAvailable(state = currentGameState) {
-  return Boolean(state && document.body.dataset.screen === 'game' && !state.winner && !isWorldMapState(state) &&
+  return Boolean(state && document.body.dataset.screen === 'game' && !state.winner &&
     getVisibilityPerspectivePlayers(state).length);
 }
 
@@ -104,11 +105,20 @@ function applyThreatOverlay(state) {
     .filter((unit) => unit.hp > 0 && !unit.dockedOnCarrierId && !unit.transportedByUnitId && !isEnemyOfViewer(state, unit) &&
       getVisibilityPerspectivePlayers(state).includes(unit.owner) && !getUnitRule(unit)?.isStructure)
     .map((unit) => `${unit.row},${unit.col}`));
+  const isWorld = isWorldMapState(state);
   boardGrid.querySelectorAll('.tile[data-tile-row]').forEach((tile) => {
     const count = counts.get(getTileKey(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)));
     if (!count) return;
     const tint = document.createElement('span');
     tint.className = `threat-tint threat-${Math.min(3, count)}`;
+    // World map: only a red line round the reach (a tint there was a pink half-map).
+    if (isWorld) {
+      const row = Number(tile.dataset.tileRow);
+      const col = Number(tile.dataset.tileCol);
+      [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]].forEach(([side, dr, dc]) => {
+        if (!counts.has(getTileKey(row + dr, col + dc))) tint.classList.add(`threat-edge-${side}`);
+      });
+    }
     tint.setAttribute('aria-hidden', 'true');
     // Squares your own ships sit on say how many enemies reach them (a number on
     // every red square was a wall of digits). Move squares carry it on their badge.

@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 03:05 UTC: zoom keys off the board on short phones, enemy reach on the world map
+- Run note: odd hour (Mud, Steel, and Glory), but that game is busy: PR #19 touched it at 02:32
+  without the `Hourly-Plan: run` trailer. Switched to Naval Warfare (its last commit, 02:19, is an
+  hourly run). The open list is mostly real-iPhone checks; a phone screenshot audit (393x852,
+  393x660, 320x568, 3-fleet and world-map games, finished boards) found the zoom keys sitting on
+  the board's top-right squares, and the world-map reach overlay is a backlog follow-up on the
+  same corner keys.
+- Changes (no rule changes): `22h-board-fit.js` (`fitBoardForZoomKeys`, `zoomKeysNeedGapAbove`,
+  slack above the board when the keys need it), `18-hud.js` (portrait budget goes through it),
+  `22k-threat-overlay.js` (available on the world map; edge classes there), `11-mechanical.css`
+  (world-map reach: outline only, no counts).
+- Verified (packages installed with `npm ci`, full list): build, client syntax check, typecheck,
+  server tests (217 pass), UI smoke ("All UI checks passed."; two new checks: at 393x660/700/740/780
+  no zoom key overlaps the board mid-game or after the battle ends; on the world map the reach key
+  shows, the reach has edge lines, no fill and no counts, and the key turns it off), full-game test,
+  board-patch check. Probe over 28 sizes (320-430 wide, 568-932 tall): 13 overlaps before, 0 after.
+  Screenshots: 393x740 mid-game and 393x660 finished board before/after, world map with the reach
+  on and off at 393x852. World-map overlay cost about 1 ms a redraw (20x20 map, 31 units).
+
 ## 2026-12-11 02:00 UTC: profile Close on landscape phones, a lobby sound switch, no more "Soon" tab
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   real-iPhone checks, priority-3 follow-ups and performance part 4. Looked at part 4's first idea

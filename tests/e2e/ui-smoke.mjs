@@ -1078,6 +1078,64 @@ await check('landscape phone: the profile keeps a Close key in view over a long 
   assert(!(await page.evaluate(() => document.querySelector('.pm-profile').classList.contains('visible'))), 'Close should close the profile');
 }));
 
+await check('phone: the zoom keys stand beside or above the board, never on its squares (mid-game and once it ends)', async () => {
+  for (const height of [660, 700, 740, 780]) {
+    await withPage({ width: 393, height, touch: true }, async (page) => {
+      await page.evaluate(() => window.__nw.start({ opponentType: 'cpu', cpuDifficulty: 'easy', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'cpu' } }));
+      await page.waitForTimeout(700);
+      const overlap = () => page.evaluate(() => {
+        const grid = document.querySelector('.board-grid').getBoundingClientRect();
+        const keys = [...document.querySelectorAll('.pm-zoom-controls button')].filter((key) => key.offsetWidth).map((key) => key.getBoundingClientRect());
+        if (!keys.length) return 'no zoom keys showing';
+        const hit = keys.find((key) => key.left < grid.right - 1 && key.right > grid.left + 1 && key.top < grid.bottom - 1 && key.bottom > grid.top + 1);
+        const off = keys.find((key) => key.left < 0 || key.right > window.innerWidth);
+        return hit ? `a key at ${Math.round(hit.left)},${Math.round(hit.top)} covers the board (${Math.round(grid.left)}-${Math.round(grid.right)}, top ${Math.round(grid.top)})` : (off ? 'a key is off the screen' : '');
+      });
+      const live = await overlap();
+      assert(!live, `393x${height} mid-game: ${live}`);
+      // The finished board has more room (no action keys): it grows, and the keys must still fit.
+      await page.evaluate(() => window.__nw.run('currentGameState = { ...currentGameState, winner: 2 }; renderGame(currentGameState)'));
+      await page.waitForTimeout(700);
+      const ended = await overlap();
+      assert(!ended, `393x${height} after the battle: ${ended}`);
+    });
+  }
+});
+
+await check('enemy reach overlay on the world map: a red line round the reach, no fill or counts', () => withPage({ width: 393, height: 852, touch: true, before: (page) => page.addInitScript(() => localStorage.setItem('nw-threat-overlay', '1')) }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'world_map', opponentType: 'human', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(500);
+  // Put an enemy destroyer next to one of ours, in the open sea, so something can reach.
+  const placed = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    const mine = s.units.find((u) => u.owner === s.activePlayer && u.type === 'destroyer');
+    const theirs = s.units.find((u) => u.owner !== s.activePlayer && u.type === 'destroyer');
+    if (!mine || !theirs) return false;
+    for (let dc = 2; dc <= 4; dc += 1) {
+      const col = mine.col + dc;
+      if (s.grid[mine.row]?.[col] === 0 && !s.units.some((u) => u.row === mine.row && u.col === col)) {
+        theirs.row = mine.row; theirs.col = col; renderGame(s); return true;
+      }
+    }
+    return false;
+  })()`));
+  assert(placed, 'could not place an enemy destroyer near ours on the world map');
+  await page.waitForTimeout(300);
+  const info = await page.evaluate(() => ({
+    key: !document.querySelector('.pm-threat-toggle').classList.contains('hidden'),
+    tints: document.querySelectorAll('.world-map-board .threat-tint').length,
+    edges: document.querySelectorAll('.world-map-board .threat-tint[class*="threat-edge-"]').length,
+    fill: (() => { const tint = document.querySelector('.world-map-board .threat-tint'); return tint ? getComputedStyle(tint).backgroundImage + ' ' + getComputedStyle(tint).backgroundColor : ''; })(),
+    counts: [...document.querySelectorAll('.world-map-board .threat-count')].filter((count) => count.offsetWidth).length,
+  }));
+  assert(info.key, 'the enemy reach key should show on the world map');
+  assert(info.tints > 0 && info.edges > 0, `expected reach squares with edges, saw ${info.tints} squares, ${info.edges} with edges`);
+  assert(/none/.test(info.fill) && /rgba\(0, 0, 0, 0\)/.test(info.fill), `world-map reach squares should have no fill (${info.fill})`);
+  assert(info.counts === 0, 'no enemy counts on world-map squares');
+  await page.locator('.pm-threat-toggle').tap();
+  assert(await page.evaluate(() => !document.querySelector('.world-map-board .threat-tint')), 'the key should turn the outline off');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
