@@ -270,8 +270,61 @@ function startScenario(id, mode = 'solo') {
   const started = startLocalGame(undefined, settings);
   if (!started) return;
   activeScenario = { id: mission.id, tutorial: Boolean(mission.tutorial), step: 0, done: false };
+  lastScenarioLaunch = { id: mission.id, mode };
   if (currentGameState) renderGame(currentGameState);
 }
+
+/* ---------- After a mission: retry it, or go on to the next ---------- */
+/* Play again used to start a plain rematch of the mission's settings: the training coach
+   didn't come back, and a won mission only said "Next up: Wolfpack" in a toast, so the next
+   chapter meant Lobby, Training, then finding it in the list. */
+let lastScenarioLaunch = null; // { id, mode }: the mission last started on this device
+
+/** The finished local mission's follow-ups: { mission, mode, won, next }, or null. */
+function getFinishedMissionFollowUp(state = currentGameState) {
+  if (!state?.winner || !state.campaignMission || !isLocalMode()) return null;
+  if (!lastScenarioLaunch || lastScenarioLaunch.id !== state.campaignMission) return null;
+  const mission = getMission(state.campaignMission);
+  if (!mission) return null;
+  const won = didViewerWin(state);
+  const next = won ? CAMPAIGN_MISSIONS.find((entry) => entry.chapter === (mission.chapter || 0) + 1) || null : null;
+  return { mission, mode: lastScenarioLaunch.mode, won, next };
+}
+
+/** Play again on a finished mission: the same mission and mode, coach and briefing included. */
+function restartFinishedMission() {
+  const followUp = getFinishedMissionFollowUp();
+  if (!followUp) return false;
+  startScenario(followUp.mission.id, followUp.mode);
+  return true;
+}
+
+/** Next mission: the next chapter, played the same way (solo or co-op on this device). */
+function startNextMission() {
+  const followUp = getFinishedMissionFollowUp();
+  if (!followUp?.next) return false;
+  markScenarioComplete(followUp.mission.id);
+  startScenario(followUp.next.id, followUp.next.coop ? followUp.mode : 'solo');
+  return true;
+}
+
+/** The finished board's keys: Next mission after a win, Retry mission after a loss. */
+function syncWinnerMissionKeys(state) {
+  const nextButton = document.getElementById('winner-next-button');
+  const followUp = getFinishedMissionFollowUp(state);
+  const next = followUp?.next || null;
+  if (nextButton) {
+    nextButton.classList.toggle('hidden', !next);
+    nextButton.textContent = 'Next mission';
+    nextButton.setAttribute('aria-label', next ? `Next mission: ${next.title}` : 'Next mission');
+  }
+  nextButton?.closest('.winner-actions')?.classList.toggle('has-next', Boolean(next));
+  if (winnerRematchButton && isLocalMode()) {
+    winnerRematchButton.classList.toggle('secondary-button', Boolean(next));
+    winnerRematchButton.textContent = followUp && !followUp.won ? 'Retry mission' : 'Play Again';
+  }
+}
+document.getElementById('winner-next-button')?.addEventListener('click', () => startNextMission());
 
 /* ---------- Mission picker ---------- */
 const scenarioModal = document.getElementById('scenario-modal');
@@ -406,10 +459,12 @@ let tutorialCoachReserveBottom = 0; // viewport y the board stays below, or 0
 
 function fitTutorialCoach() {
   const portrait = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
-  const tutorialStep = tutorialCoach.dataset.mode === 'tutorial';
+  // A mission briefing folds the same way: it used to stay full over the board, and once a
+  // ship was tapped (the board rises for its card) it hid most of the board at 393x660.
+  const tutorialStep = tutorialCoach.dataset.mode === 'tutorial' || tutorialCoach.dataset.mode === 'briefing';
   const shown = !tutorialCoach.classList.contains('hidden') && Boolean(boardGrid?.isConnected);
   if (shown && isLandscapeRailGame()) {
-    fitTutorialCoachInRail(tutorialStep);
+    fitTutorialCoachInRail(tutorialCoach.dataset.mode === 'tutorial');
     return;
   }
   clearTutorialCoachRail();
@@ -542,12 +597,13 @@ function didViewerWin(state) {
 tutorialCoach.addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('button') : null;
   if (!button) return;
-  if (button.dataset.coach === 'brief') {
+  if (button.dataset.coach === 'toggle') {
+    tutorialCoachExpanded = !tutorialCoachExpanded;
+  } else if (button.dataset.coach === 'brief') {
     if (currentGameState?.campaignMission) briefedMissionGames.add(getMissionGameKey(currentGameState));
+    tutorialCoachExpanded = false;
   } else if (!activeScenario) {
     return;
-  } else if (button.dataset.coach === 'toggle') {
-    tutorialCoachExpanded = !tutorialCoachExpanded;
   } else if (button.dataset.coach === 'next') {
     activeScenario.step += 1;
   } else if (button.dataset.coach === 'close') {
@@ -559,6 +615,7 @@ tutorialCoach.addEventListener('click', (event) => {
 });
 
 function updateScenarioOverlay(state) {
+  syncWinnerMissionKeys(state);
   document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
   const mission = state?.campaignMission ? getMission(state.campaignMission) : null;
   if (document.body.dataset.screen !== 'game' || (!activeScenario && !mission)) {
@@ -584,13 +641,24 @@ function updateScenarioOverlay(state) {
     const coopNote = !isLocalMode() && getOpenOnlineSeats(state).length
       ? '<p class="coach-note">Waiting for your wingman: use <b>Invite a friend</b> to send them the link.</p>'
       : '';
+    if (tutorialCoachShownStep !== `brief:${mission.id}`) {
+      tutorialCoachShownStep = `brief:${mission.id}`;
+      tutorialCoachExpanded = false;
+    }
     tutorialCoach.dataset.mode = 'briefing';
+    // Folded on a phone (fitTutorialCoach): the title, the mission's one-line goal and More.
     setTutorialCoachMarkup(`
-      <div class="coach-progress">${mission.chapter ? `${CAMPAIGN_NAME} · ${mission.tag}` : mission.tag}</div>
-      <strong>${mission.title}</strong>
-      <p>${mission.briefing}</p>
+      <div class="coach-head">
+        <div class="coach-title">
+          <div class="coach-progress">${mission.chapter ? `${CAMPAIGN_NAME} · ${mission.tag}` : mission.tag}</div>
+          <strong>${mission.title}</strong>
+        </div>
+        <button type="button" class="secondary-button coach-toggle" data-coach="toggle" aria-expanded="${tutorialCoachExpanded}">${tutorialCoachExpanded ? 'Less' : 'More'}</button>
+      </div>
+      <p class="coach-hint">${mission.blurb}</p>
+      <p class="coach-text">${mission.briefing}</p>
       ${coopNote}
-      <div class="coach-actions"><button type="button" class="secondary-button" data-coach="brief">Begin mission</button></div>`);
+      <div class="coach-actions"><button type="button" class="coach-primary" data-coach="brief">Begin mission</button></div>`);
     tutorialCoach.classList.remove('hidden');
     fitTutorialCoach();
     return;

@@ -100,6 +100,8 @@ select:focus-visible {
 #login-button,
 #start-game-button,
 #winner-rematch-button,
+#winner-next-button,
+html body .tutorial-coach .coach-primary,
 #place-reinforcements-button {
   background: var(--mech-amber-face);
   color: #1b1307;
@@ -110,6 +112,8 @@ select:focus-visible {
 #login-button:hover:not(:disabled),
 #start-game-button:hover:not(:disabled),
 #winner-rematch-button:hover:not(:disabled),
+#winner-next-button:hover:not(:disabled),
+html body .tutorial-coach .coach-primary:hover:not(:disabled),
 #place-reinforcements-button:hover:not(:disabled) {
   background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
   color: #1b1307;
@@ -1313,4 +1317,12 @@ html body #stack-picker-list .picker-unit-button .picker-unit-reach {
   text-transform: uppercase;
   color: #ffb0a6;
   white-space: nowrap;
+}
+
+/* A mission briefing folded to the strip: the co-op note waits for More too. */
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-note { display: none; }
+html body .tutorial-coach.coach-compact:not(.coach-open) .coach-progress {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

@@ -849,6 +849,8 @@ winnerRematchButton?.addEventListener('click', () => {
     return;
   }
   if (isLocalMode()) {
+    // A mission or the training game starts over as itself (07a-scenarios.js).
+    if (restartFinishedMission()) return;
     startFreshLocalGame(gameSetupSettings);
     return;
   }

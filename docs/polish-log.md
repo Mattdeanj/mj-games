@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-11 18:04 UTC: campaign missions on phones: a briefing off the board, Next mission, a real Retry
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  real-iPhone checks plus nits, so this run audited screens the last runs hadn't: the lobby, the
+  Training & Scenarios sheet, the training game and campaign missions at 393x852 and 393x660.
+- Found and fixed (no rule changes): (1) a mission's briefing card stayed full over the board while
+  play went on; with a ship tapped it covered all but the bottom rows at 393x660 (card bottom 182,
+  board top 8). It now folds like the training coach (title, the mission's one-line goal, More;
+  Begin mission is amber) and the board fits below it; sideways and on desktop it shows in full
+  as before (`07a-scenarios.js`, `11-mechanical.css`). (2) Winning a mission only toasted "Next up";
+  the finished board and the report now lead with Next mission (same way of playing), and a lost
+  mission with Retry mission; beside Next mission the report's keys read Replay / View board / Main
+  menu so none is cut at 393 px (`getFinishedMissionFollowUp`, `syncWinnerMissionKeys`,
+  `22d-premium-progress.js`, `13e-game-over.css`). (3) Play again after the training game started a
+  plain rematch with no coach; missions and the training game now restart as themselves
+  (`restartFinishedMission`, `21-render-game-and-boot.js`). Long chapter tags shorten with "…" in
+  the folded strip.
+- New UI smoke check: "phone: a mission briefing folds off the board; a finished mission offers Next
+  mission or Retry, and Play again restarts the coach" (393x660). Fails on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots at
+  393x852 and 393x660 (briefing folded, More open, the end report and finished board after a win and
+  a loss, Wolfpack started from Next mission), 852x393 and 1280x800 (briefing in full, unchanged).
+
 ## 2026-12-11 16:04 UTC: how a battle was won, scores that fit the goal line, a quiet finished board
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   real-iPhone checks plus nits, so this run audited the modes the last runs hadn't: Harbor Town,

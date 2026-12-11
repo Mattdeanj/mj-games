@@ -124,3 +124,29 @@ html body .pm-end-fleet > i { flex: none; margin: 0; }
   html body .pm-end-table td:first-child { padding-left: 6px; padding-right: 2px; }
   html body .pm-end-table th { font-size: 9px; letter-spacing: 0; }
 }
+
+/* ---------- A finished mission: Next mission leads ---------- */
+/* After a won mission Next mission takes the first row (amber) and Play again steps down
+   beside Report and the menu key (07a-scenarios.js syncWinnerMissionKeys). */
+html body.game-over[data-screen="game"] .actions-grid #winner-box .winner-actions.has-next #winner-next-button {
+  flex: 1 1 100%;
+}
+html body.game-over[data-screen="game"] .actions-grid #winner-box .winner-actions.has-next #winner-rematch-button {
+  flex: 1 1 0;
+}
+/* The report's keys: Next mission over a row of three. */
+@media (max-width: 520px) {
+  html body .pm-end-actions.has-next { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html body .pm-end-actions.has-next button:not(.pm-end-primary) { padding: 0 4px; font-size: 12px; letter-spacing: 0.02em; }
+}
+/* Play again steps down to a dark key while Next mission is the amber one. */
+html body #winner-rematch-button.secondary-button {
+  background: var(--mech-face);
+  color: #cfd9d1;
+  border-color: rgba(221, 231, 223, 0.18);
+}
+html body #winner-rematch-button.secondary-button:hover:not(:disabled) {
+  background: var(--mech-face-hi);
+  color: var(--cmd-amber);
+  border-color: rgba(243, 181, 74, 0.45);
+}

@@ -11517,6 +11517,8 @@
       #login-button,
       #start-game-button,
       #winner-rematch-button,
+      #winner-next-button,
+      html body .tutorial-coach .coach-primary,
       #place-reinforcements-button {
         background: var(--mech-amber-face);
         color: #1b1307;
@@ -11527,6 +11529,8 @@
       #login-button:hover:not(:disabled),
       #start-game-button:hover:not(:disabled),
       #winner-rematch-button:hover:not(:disabled),
+      #winner-next-button:hover:not(:disabled),
+      html body .tutorial-coach .coach-primary:hover:not(:disabled),
       #place-reinforcements-button:hover:not(:disabled) {
         background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
         color: #1b1307;
@@ -12731,6 +12735,14 @@
         color: #ffb0a6;
         white-space: nowrap;
       }
+
+      /* A mission briefing folded to the strip: the co-op note waits for More too. */
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-note { display: none; }
+      html body .tutorial-coach.coach-compact:not(.coach-open) .coach-progress {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -13620,6 +13632,32 @@
         html body .pm-end-table td:first-child { padding-left: 6px; padding-right: 2px; }
         html body .pm-end-table th { font-size: 9px; letter-spacing: 0; }
       }
+
+      /* ---------- A finished mission: Next mission leads ---------- */
+      /* After a won mission Next mission takes the first row (amber) and Play again steps down
+         beside Report and the menu key (07a-scenarios.js syncWinnerMissionKeys). */
+      html body.game-over[data-screen="game"] .actions-grid #winner-box .winner-actions.has-next #winner-next-button {
+        flex: 1 1 100%;
+      }
+      html body.game-over[data-screen="game"] .actions-grid #winner-box .winner-actions.has-next #winner-rematch-button {
+        flex: 1 1 0;
+      }
+      /* The report's keys: Next mission over a row of three. */
+      @media (max-width: 520px) {
+        html body .pm-end-actions.has-next { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        html body .pm-end-actions.has-next button:not(.pm-end-primary) { padding: 0 4px; font-size: 12px; letter-spacing: 0.02em; }
+      }
+      /* Play again steps down to a dark key while Next mission is the amber one. */
+      html body #winner-rematch-button.secondary-button {
+        background: var(--mech-face);
+        color: #cfd9d1;
+        border-color: rgba(221, 231, 223, 0.18);
+      }
+      html body #winner-rematch-button.secondary-button:hover:not(:disabled) {
+        background: var(--mech-face-hi);
+        color: var(--cmd-amber);
+        border-color: rgba(243, 181, 74, 0.45);
+      }
       /* ---------- Unit pictures on cards (unit guide, shipyard keys) ----------
          Hull sprites are slim top-down drawings; upright in a small square they were a sliver
          ~5 px wide. On cards they lie on their side, bow to the right (createCardUnitIcon in
@@ -14303,6 +14341,7 @@
               <strong id="winner-text"></strong>
               <span id="winner-detail" class="winner-detail"></span>
               <div class="winner-actions">
+                <button id="winner-next-button" type="button" class="hidden">Next mission</button>
                 <button id="winner-rematch-button" type="button">Play Again</button>
                 <button id="winner-report-button" class="secondary-button hidden" type="button">Report</button>
                 <button id="winner-return-button" class="secondary-button" type="button">Lobby</button>
@@ -20534,8 +20573,61 @@
         const started = startLocalGame(undefined, settings);
         if (!started) return;
         activeScenario = { id: mission.id, tutorial: Boolean(mission.tutorial), step: 0, done: false };
+        lastScenarioLaunch = { id: mission.id, mode };
         if (currentGameState) renderGame(currentGameState);
       }
+
+      /* ---------- After a mission: retry it, or go on to the next ---------- */
+      /* Play again used to start a plain rematch of the mission's settings: the training coach
+         didn't come back, and a won mission only said "Next up: Wolfpack" in a toast, so the next
+         chapter meant Lobby, Training, then finding it in the list. */
+      let lastScenarioLaunch = null; // { id, mode }: the mission last started on this device
+
+      /** The finished local mission's follow-ups: { mission, mode, won, next }, or null. */
+      function getFinishedMissionFollowUp(state = currentGameState) {
+        if (!state?.winner || !state.campaignMission || !isLocalMode()) return null;
+        if (!lastScenarioLaunch || lastScenarioLaunch.id !== state.campaignMission) return null;
+        const mission = getMission(state.campaignMission);
+        if (!mission) return null;
+        const won = didViewerWin(state);
+        const next = won ? CAMPAIGN_MISSIONS.find((entry) => entry.chapter === (mission.chapter || 0) + 1) || null : null;
+        return { mission, mode: lastScenarioLaunch.mode, won, next };
+      }
+
+      /** Play again on a finished mission: the same mission and mode, coach and briefing included. */
+      function restartFinishedMission() {
+        const followUp = getFinishedMissionFollowUp();
+        if (!followUp) return false;
+        startScenario(followUp.mission.id, followUp.mode);
+        return true;
+      }
+
+      /** Next mission: the next chapter, played the same way (solo or co-op on this device). */
+      function startNextMission() {
+        const followUp = getFinishedMissionFollowUp();
+        if (!followUp?.next) return false;
+        markScenarioComplete(followUp.mission.id);
+        startScenario(followUp.next.id, followUp.next.coop ? followUp.mode : 'solo');
+        return true;
+      }
+
+      /** The finished board's keys: Next mission after a win, Retry mission after a loss. */
+      function syncWinnerMissionKeys(state) {
+        const nextButton = document.getElementById('winner-next-button');
+        const followUp = getFinishedMissionFollowUp(state);
+        const next = followUp?.next || null;
+        if (nextButton) {
+          nextButton.classList.toggle('hidden', !next);
+          nextButton.textContent = 'Next mission';
+          nextButton.setAttribute('aria-label', next ? `Next mission: ${next.title}` : 'Next mission');
+        }
+        nextButton?.closest('.winner-actions')?.classList.toggle('has-next', Boolean(next));
+        if (winnerRematchButton && isLocalMode()) {
+          winnerRematchButton.classList.toggle('secondary-button', Boolean(next));
+          winnerRematchButton.textContent = followUp && !followUp.won ? 'Retry mission' : 'Play Again';
+        }
+      }
+      document.getElementById('winner-next-button')?.addEventListener('click', () => startNextMission());
 
       /* ---------- Mission picker ---------- */
       const scenarioModal = document.getElementById('scenario-modal');
@@ -20670,10 +20762,12 @@
 
       function fitTutorialCoach() {
         const portrait = typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
-        const tutorialStep = tutorialCoach.dataset.mode === 'tutorial';
+        // A mission briefing folds the same way: it used to stay full over the board, and once a
+        // ship was tapped (the board rises for its card) it hid most of the board at 393x660.
+        const tutorialStep = tutorialCoach.dataset.mode === 'tutorial' || tutorialCoach.dataset.mode === 'briefing';
         const shown = !tutorialCoach.classList.contains('hidden') && Boolean(boardGrid?.isConnected);
         if (shown && isLandscapeRailGame()) {
-          fitTutorialCoachInRail(tutorialStep);
+          fitTutorialCoachInRail(tutorialCoach.dataset.mode === 'tutorial');
           return;
         }
         clearTutorialCoachRail();
@@ -20806,12 +20900,13 @@
       tutorialCoach.addEventListener('click', (event) => {
         const button = event.target instanceof Element ? event.target.closest('button') : null;
         if (!button) return;
-        if (button.dataset.coach === 'brief') {
+        if (button.dataset.coach === 'toggle') {
+          tutorialCoachExpanded = !tutorialCoachExpanded;
+        } else if (button.dataset.coach === 'brief') {
           if (currentGameState?.campaignMission) briefedMissionGames.add(getMissionGameKey(currentGameState));
+          tutorialCoachExpanded = false;
         } else if (!activeScenario) {
           return;
-        } else if (button.dataset.coach === 'toggle') {
-          tutorialCoachExpanded = !tutorialCoachExpanded;
         } else if (button.dataset.coach === 'next') {
           activeScenario.step += 1;
         } else if (button.dataset.coach === 'close') {
@@ -20823,6 +20918,7 @@
       });
 
       function updateScenarioOverlay(state) {
+        syncWinnerMissionKeys(state);
         document.querySelectorAll('.tutorial-pulse').forEach((element) => element.classList.remove('tutorial-pulse'));
         const mission = state?.campaignMission ? getMission(state.campaignMission) : null;
         if (document.body.dataset.screen !== 'game' || (!activeScenario && !mission)) {
@@ -20848,13 +20944,24 @@
           const coopNote = !isLocalMode() && getOpenOnlineSeats(state).length
             ? '<p class="coach-note">Waiting for your wingman: use <b>Invite a friend</b> to send them the link.</p>'
             : '';
+          if (tutorialCoachShownStep !== `brief:${mission.id}`) {
+            tutorialCoachShownStep = `brief:${mission.id}`;
+            tutorialCoachExpanded = false;
+          }
           tutorialCoach.dataset.mode = 'briefing';
+          // Folded on a phone (fitTutorialCoach): the title, the mission's one-line goal and More.
           setTutorialCoachMarkup(`
-            <div class="coach-progress">${mission.chapter ? `${CAMPAIGN_NAME} · ${mission.tag}` : mission.tag}</div>
-            <strong>${mission.title}</strong>
-            <p>${mission.briefing}</p>
+            <div class="coach-head">
+              <div class="coach-title">
+                <div class="coach-progress">${mission.chapter ? `${CAMPAIGN_NAME} · ${mission.tag}` : mission.tag}</div>
+                <strong>${mission.title}</strong>
+              </div>
+              <button type="button" class="secondary-button coach-toggle" data-coach="toggle" aria-expanded="${tutorialCoachExpanded}">${tutorialCoachExpanded ? 'Less' : 'More'}</button>
+            </div>
+            <p class="coach-hint">${mission.blurb}</p>
+            <p class="coach-text">${mission.briefing}</p>
             ${coopNote}
-            <div class="coach-actions"><button type="button" class="secondary-button" data-coach="brief">Begin mission</button></div>`);
+            <div class="coach-actions"><button type="button" class="coach-primary" data-coach="brief">Begin mission</button></div>`);
           tutorialCoach.classList.remove('hidden');
           fitTutorialCoach();
           return;
@@ -43479,6 +43586,8 @@
           return;
         }
         if (isLocalMode()) {
+          // A mission or the training game starts over as itself (07a-scenarios.js).
+          if (restartFinishedMission()) return;
           startFreshLocalGame(gameSetupSettings);
           return;
         }
@@ -46207,12 +46316,18 @@
         endReportArchived = false;
         lastEndOfGameReport = { state, track, outcome, report };
         syncWinnerReportButton();
+        // A finished mission offers the next chapter after a win, a retry after a loss.
+        const mission = typeof getFinishedMissionFollowUp === 'function' ? getFinishedMissionFollowUp(state) : null;
+        const next = mission?.next ? `<button type="button" class="pm-end-primary" data-end="next" aria-label="Next mission: ${escapeHtml(mission.next.title)}">Next mission</button>` : '';
+        // Beside Next mission the three smaller keys share a row: "Replay" keeps whole there.
+        const againLabel = mission && !mission.won ? 'Retry mission' : next ? 'Replay' : 'Play again';
         endReport.innerHTML = renderEndReportCard(report, {
           xp: renderEndXp(outcome, getProfileLevel()),
-          actions: `<button type="button" class="pm-end-primary" data-end="again">Play again</button>
+          actions: `${next}<button type="button" class="${next ? 'secondary-button' : 'pm-end-primary'}" data-end="again">${againLabel}</button>
               <button type="button" class="secondary-button" data-end="board">View board</button>
               <button type="button" class="secondary-button" data-end="lobby">${getExitScreen() === 'lobby' ? 'Lobby' : 'Main menu'}</button>`,
         });
+        endReport.querySelector('.pm-end-actions')?.classList.toggle('has-next', Boolean(next));
         endReport.classList.remove('archived');
         endReport.classList.add('visible');
         endReport.setAttribute('aria-hidden', 'false');
@@ -46344,6 +46459,7 @@
         closeEndReport();
         if (button.dataset.end === 'profile') returnToBattleHistory();
         else if (button.dataset.end === 'again') winnerRematchButton?.click();
+        else if (button.dataset.end === 'next') startNextMission();
         else if (button.dataset.end === 'lobby') document.getElementById('winner-return-button')?.click();
       });
 

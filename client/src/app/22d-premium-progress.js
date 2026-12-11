@@ -459,12 +459,18 @@ function showEndOfGameReport(state, track, outcome, report = buildEndReportData(
   endReportArchived = false;
   lastEndOfGameReport = { state, track, outcome, report };
   syncWinnerReportButton();
+  // A finished mission offers the next chapter after a win, a retry after a loss.
+  const mission = typeof getFinishedMissionFollowUp === 'function' ? getFinishedMissionFollowUp(state) : null;
+  const next = mission?.next ? `<button type="button" class="pm-end-primary" data-end="next" aria-label="Next mission: ${escapeHtml(mission.next.title)}">Next mission</button>` : '';
+  // Beside Next mission the three smaller keys share a row: "Replay" keeps whole there.
+  const againLabel = mission && !mission.won ? 'Retry mission' : next ? 'Replay' : 'Play again';
   endReport.innerHTML = renderEndReportCard(report, {
     xp: renderEndXp(outcome, getProfileLevel()),
-    actions: `<button type="button" class="pm-end-primary" data-end="again">Play again</button>
+    actions: `${next}<button type="button" class="${next ? 'secondary-button' : 'pm-end-primary'}" data-end="again">${againLabel}</button>
         <button type="button" class="secondary-button" data-end="board">View board</button>
         <button type="button" class="secondary-button" data-end="lobby">${getExitScreen() === 'lobby' ? 'Lobby' : 'Main menu'}</button>`,
   });
+  endReport.querySelector('.pm-end-actions')?.classList.toggle('has-next', Boolean(next));
   endReport.classList.remove('archived');
   endReport.classList.add('visible');
   endReport.setAttribute('aria-hidden', 'false');
@@ -596,6 +602,7 @@ endReport.addEventListener('click', (event) => {
   closeEndReport();
   if (button.dataset.end === 'profile') returnToBattleHistory();
   else if (button.dataset.end === 'again') winnerRematchButton?.click();
+  else if (button.dataset.end === 'next') startNextMission();
   else if (button.dataset.end === 'lobby') document.getElementById('winner-return-button')?.click();
 });
 

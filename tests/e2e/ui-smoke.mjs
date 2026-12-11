@@ -1341,6 +1341,55 @@ await check('phone: the goal line keeps every fleet\'s score whole; a finished b
   }
 });
 
+await check('phone: a mission briefing folds off the board; a finished mission offers Next mission or Retry, and Play again restarts the coach', () => withPage({ width: 393, height: 660, touch: true, query: '&premium=1' }, async (page) => {
+  await page.evaluate(() => window.__nw.run(`(() => { document.querySelectorAll('.modal-shell.visible').forEach((m) => m.classList.remove('visible')); localStorage.removeItem('nw-briefed-missions'); startScenario('c1-shakedown', 'solo'); })()`));
+  await page.waitForTimeout(600);
+  // Tap a ship: the board rises for its card, and the briefing must still leave it clear.
+  await page.evaluate(() => window.__nw.run(`(() => { const u = currentGameState.units.find((x) => x.owner === 1 && x.type === 'destroyer'); handleUnitClick(u); })()`)).catch(() => {});
+  await page.waitForTimeout(600);
+  const fold = await page.evaluate(() => {
+    const coach = document.querySelector('.tutorial-coach');
+    const board = document.getElementById('board-grid') || document.querySelector('.board-grid');
+    return { cls: coach.className, mode: coach.dataset.mode, coachBottom: coach.getBoundingClientRect().bottom, boardTop: board.getBoundingClientRect().top, primary: getComputedStyle(coach.querySelector('[data-coach="brief"]')).backgroundImage };
+  });
+  assert(fold.mode === 'briefing' && /coach-compact/.test(fold.cls), `briefing should fold to the strip on a 393x660 phone (${JSON.stringify(fold)})`);
+  assert(fold.coachBottom <= fold.boardTop + 1, `briefing covers the board: card ends at ${fold.coachBottom}, board starts at ${fold.boardTop}`);
+  assert(/gradient/.test(fold.primary), 'Begin mission should be the amber key');
+  const finish = (seat) => page.evaluate((s) => window.__nw.run(`(() => { currentGameState.winner = ${s}; renderGame(currentGameState); gameTrack.finished = true; finishGameTrack(currentGameState); })()`), seat);
+  const keys = () => page.evaluate(() => ({
+    report: [...document.querySelectorAll('.pm-end-report.visible .pm-end-actions button')].map((b) => ({ text: b.textContent.trim(), primary: b.classList.contains('pm-end-primary'), cut: b.scrollWidth > b.clientWidth + 1 })),
+    board: [...document.querySelectorAll('#winner-box .winner-actions button')].filter((b) => !b.classList.contains('hidden')).map((b) => b.textContent.trim()),
+  }));
+  // Lost: Retry mission leads, and no Next mission.
+  await finish(await page.evaluate(() => window.__nw.debug.cpu[0]));
+  await page.waitForTimeout(400);
+  let k = await keys();
+  assert(k.report[0]?.text === 'Retry mission' && k.report[0].primary && !k.report.some((b) => b.text === 'Next mission'), `lost mission keys: ${JSON.stringify(k)}`);
+  assert(k.board[0] === 'Retry mission' && !k.board.includes('Next mission'), `lost mission board keys: ${JSON.stringify(k.board)}`);
+  await page.locator('.pm-end-report.visible [data-end="board"]').click();
+  await page.locator('#winner-rematch-button').click();
+  await page.waitForTimeout(500);
+  assert(await page.evaluate(() => window.__nw.state.campaignMission === 'c1-shakedown' && !window.__nw.state.winner), 'Retry mission should start Shakedown Cruise again');
+  // Won: Next mission leads, the three smaller keys stay whole.
+  await finish(1);
+  await page.waitForTimeout(400);
+  k = await keys();
+  assert(k.report[0]?.text === 'Next mission' && k.report[0].primary && k.report.every((b) => !b.cut), `won mission keys: ${JSON.stringify(k)}`);
+  assert(k.board[0] === 'Next mission', `won mission board keys: ${JSON.stringify(k.board)}`);
+  await page.locator('.pm-end-report.visible [data-end="next"]').click();
+  await page.waitForTimeout(500);
+  assert(await page.evaluate(() => window.__nw.state.campaignMission === 'c2-wolfpack'), 'Next mission should start Wolfpack');
+  // The training game: Play again brings its coach back.
+  await page.evaluate(() => window.__nw.run(`startScenario('tutorial', 'solo')`));
+  await page.waitForTimeout(400);
+  await finish(1);
+  await page.waitForTimeout(400);
+  await page.locator('.pm-end-report.visible [data-end="again"]').click();
+  await page.waitForTimeout(500);
+  const coach = await page.evaluate(() => ({ mode: document.querySelector('.tutorial-coach').dataset.mode, hidden: document.querySelector('.tutorial-coach').classList.contains('hidden'), title: document.querySelector('.tutorial-coach strong')?.textContent }));
+  assert(coach.mode === 'tutorial' && !coach.hidden && coach.title === 'Select a ship', `Play again on the training game should restart its coach (${JSON.stringify(coach)})`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

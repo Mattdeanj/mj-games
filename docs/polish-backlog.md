@@ -97,12 +97,25 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   taller card, by design) and ~30 px over it. Arctic's "ICE" tag on every ice square adds clutter
   the white art already says.
 
+- [3] Campaign follow-ups (2026-12-11 18:04): online co-op missions still end with a plain Play
+  again (the next chapter would need a new room and invite). A resumed saved mission has no Next
+  mission key (the device doesn't know how it was started) and the training coach doesn't come
+  back on resume. On phones the "New battle: ..." toast is tall at 393x660 right under the strip.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-11: Campaign missions on phones. (1) A mission's briefing stayed full over the board while
+  you played: once a ship was tapped (the board rises for its card) it hid most of the board at
+  393x660. It now folds to the coach's strip (title, the mission's one-line goal, More) and the
+  board fits below it; Begin mission is the amber key (`fitTutorialCoach`, `07a-scenarios.js`).
+  (2) A won mission said "Next up: Wolfpack" only in a toast; the finished board and the report now
+  lead with Next mission (same solo / co-op on this device), and a lost one with Retry mission
+  (`getFinishedMissionFollowUp`, `syncWinnerMissionKeys`). (3) Play again on the training game
+  started a plain rematch without the coach; a mission or the training game now restarts as itself.
 - 2026-12-11: How a battle ended, in every mode. (1) The finished board's card and the end report
   say how the battle was won ("First to 5 points on the Hill.", "Sank every enemy aircraft
   carrier.", "Every survivor ship was infected or sunk.", ...; `describeBattleWin`,
