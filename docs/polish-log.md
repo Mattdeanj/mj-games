@@ -24,6 +24,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test at 393x852 and 393x660, board-patch
   check. Screenshots of the attack card at both sizes before and after.
+- Offline copy not republished: the last publish (02:19) was under 2 hours ago; the next run picks this up.
 
 ## 2026-12-12 02:04 UTC: the battle camera leaves the board's surroundings alone, no ICE tags on Arctic
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
