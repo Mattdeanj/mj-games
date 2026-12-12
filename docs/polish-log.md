@@ -24,6 +24,9 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
   before and after at 393x660, 393x852, 320x568 and 1280x800 (fresh and played profiles).
+- Offline copy not republished: the last publish (13:26) is under 2 hours old; the next run picks
+  this up.
+- Next: the campaign's tall "New battle" toast at 393x660, or the Medals follow-ups in the backlog.
 
 ## 2026-12-12 12:04 UTC: the profile shows the campaign and keeps the battle history in view on phones
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the mission
