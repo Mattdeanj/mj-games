@@ -24,6 +24,10 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
   before and after at 393x660 and 393x852 (shipyard, mission start), keys at 2x.
+- Offline copy not republished: the last publish (18:26) is under 2 hours old; the next run picks
+  this up.
+- Next: the briefing card covering the player cards at a mission's start, or an audit of another
+  screen (the owner questions and real-iPhone checks fill the rest of the open list).
 
 ## 2026-12-12 16:04 UTC: shipyard upgrades as compact keys with a reason, and a header key that jumps to them
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
