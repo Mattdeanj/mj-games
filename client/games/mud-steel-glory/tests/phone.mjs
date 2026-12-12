@@ -778,5 +778,45 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   check(eG.length === 0, "batch 35 (" + w + "x" + h + "): no page errors" + (eG.length ? ": " + eG.join(" | ") : ""));
   await cG.close();
 }
+// Batch 36 (chunks 154-156): what damage cost in the log and recap, Repair under the state's name, uncut gear reasons in the tray
+for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
+  const cD = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cD.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pD = await cD.newPage(); const eD = []; pD.on("pageerror", (e) => eD.push(String(e)));
+  await pD.goto(url);
+  await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.click('[data-st="NH"]', { force: true }); await pD.click("#sheet .key-amber"); }
+  if (await pD.isVisible("#handoff")) await pD.click("#handoff .key-amber");
+  await pD.waitForTimeout(1900);
+  await pD.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.damage = 7; p.gear = ["spare-tire", "winch", "coilovers"]; p.at = "UT"; p.mustClear = false; p.doneHere = null; m.g.t.used = 0; m.refresh(); });
+  if (w < h) await pD.click('.dock-tab[data-tab="here"]');
+  await pD.waitForTimeout(400);
+  const rp = await pD.evaluate(() => { const k = document.querySelector("#side .here-card .here-repair"), h3 = document.querySelector("#side .here-card h3"), t = document.querySelector("#side .here-card .trail-list"); if (!k) return null; const r = k.getBoundingClientRect(); return { label: k.innerText.replace(/\s+/g, " "), line: document.querySelector("#side .here-dmg-line").textContent, belowTitle: r.top >= h3.getBoundingClientRect().bottom - 1, aboveTrails: !t || r.bottom <= t.getBoundingClientRect().top, h: Math.round(r.height) }; });
+  check(rp && /REPAIR −4/i.test(rp.label) && /leaves 3/i.test(rp.label) && /−7 damage comes off every roll/.test(rp.line) && rp.belowTitle && rp.aboveTrails && rp.h >= 44, w + "x" + h + ": Repair sits under the state's name, above the trails (" + JSON.stringify(rp) + ")");
+  await pD.screenshot({ path: out + "/batch36-here-" + w + "x" + h + ".png" });
+  const before = await pD.evaluate(() => window.__msg.g.t.used);
+  await pD.locator("#side .here-repair").click();
+  check(await pD.evaluate((u) => { const m = window.__msg, p = m.E.current(m.g); return p.damage === 3 && m.g.t.used === u + 1; }, before), w + "x" + h + ": the key repairs 4 damage for 1 action");
+  await pD.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); });
+  await pD.waitForTimeout(900);
+  if (w < h) {
+    const cut = await pD.evaluate(() => [...document.querySelectorAll("#side .tray .tg-chip .tg-text i")].filter((i) => getComputedStyle(i).display !== "none").map((i) => ({ t: i.textContent, cut: i.scrollWidth > i.clientWidth + 1 })));
+    check(cut.length === 3 && cut.every((c) => !c.cut), w + "x" + h + ": the tray's gear reasons aren't cut off (" + cut.map((c) => c.t).join(", ") + ")");
+    await pD.screenshot({ path: out + "/batch36-tray-" + w + "x" + h + ".png" });
+  }
+  // fail the run: the log line names the damage, and the recap drops the repeated "turn ended" line
+  await pD.evaluate(() => { const m = window.__msg; m.g.attempt.dice.forEach((d) => { d.value = 1; }); const p = m.E.current(m.g); p.gear = []; m.act({ type: "commit" }); });
+  await pD.waitForTimeout(500);
+  const lg = await pD.evaluate(() => window.__msg.g.log.map((l) => l.text));
+  check(lg.some((t) => /^Driver 1 failed stage 1 of .+ and took \d+ damage\.$/.test(t)), w + "x" + h + ": the failure line says what it cost (" + lg.filter((t) => /failed stage/.test(t)).join(" | ") + ")");
+  if (await pD.waitForSelector("#handoff", { state: "visible", timeout: 6000 }).then(() => true, () => false)) {
+    await pD.waitForTimeout(1200);
+    const rc = await pD.evaluate(() => [...document.querySelectorAll("#handoff .recap-list li")].map((l) => l.textContent));
+    check(rc.some((t) => /took \d+ damage/.test(t)) && !rc.some((t) => /turn ended in .* after a failed run/.test(t)), w + "x" + h + ": the hand-off recap shows the damage, once (" + rc.join(" | ") + ")");
+    await pD.screenshot({ path: out + "/batch36-handoff-" + w + "x" + h + ".png" });
+  } else check(false, w + "x" + h + ": the hand-off shows after a failed run");
+  check(eD.length === 0, "batch 36 (" + w + "x" + h + "): no page errors" + (eD.length ? ": " + eD.join(" | ") : ""));
+  await cD.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

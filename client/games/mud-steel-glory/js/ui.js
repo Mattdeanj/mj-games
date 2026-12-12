@@ -528,6 +528,9 @@
       var m = /^(.*) drove to (.*)\.$/.exec(l.text), last = out[out.length - 1];
       if (m && last && last.who === m[1] && last.route) { last.route.push(m[2]); return; }
       if (m) { out.push({ who: m[1], route: [m[2]], kind: "move" }); return; }
+      // chunk 154: "…'s turn ended in Utah after a failed run." repeats the failure line just above it
+      var te = /^(.*)'s turn ended in .* after (a failed run|getting stuck)\.$/.exec(l.text);
+      if (te && last && last.kind === "bad" && last.text && last.text.indexOf(te[1] + " ") === 0) return;
       out.push({ text: l.text, kind: l.kind });
     });
     markSeen(p.id);
@@ -1853,7 +1856,7 @@
     d.classList.remove("dash-flash"); void d.offsetWidth; d.classList.add("dash-flash");
   }
   function hereCard(p) {
-    var kids = [el("h3", { text: D.states[p.at].name }), hereGear(p)];
+    var kids = [el("h3", { text: D.states[p.at].name }), hereRepair(p), hereGear(p)];
     if (p.mustClear) {
       // Chunk 70: one block like a trail's (obstacle line, then Set it up + Attempt side by side
       // on phones via the Batch 12 CSS, the advice under them).
@@ -1865,11 +1868,21 @@
       kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
-    // Repair only shows when there's damage to fix (it used to sit there disabled, a full-width row on phones)
-    var repair = p.damage ? el("button", { class: "key here-repair", disabled: E.left(g) > 0 ? null : "", text: "Repair (−4)", title: E.left(g) > 0 ? "Fix 4 damage for 1 action" : "No actions left to repair", onclick: function () { act({ type: "repair" }); } }) : null;
     var end = isPhone() ? null : el("button", { class: "key key-amber here-end" + (endLabel() !== "End turn" ? " armed" : ""), text: endLabel(), onclick: endTurnTap });
-    if (repair || end) kids.push(el("div", { class: "row", style: "margin-top:10px" }, [repair, end]));
+    if (end) kids.push(el("div", { class: "row", style: "margin-top:10px" }, [end]));
     return el("div", { class: "card here-card" }, kids);
+  }
+  // Chunk 155: damage and Repair sit under the state's name (they were at the card's foot, below
+  // every trail), saying what the damage costs each roll and what a repair leaves.
+  function hereRepair(p) {
+    if (!p.damage || p.cpu || g.attempt || p.id !== g.turn || (ui.online && !myTurn())) return null;
+    var can = E.left(g) > 0, fix = Math.min(4, p.damage), after = p.damage - fix;
+    return el("div", { class: "here-dmg" }, [
+      el("p", { class: "here-dmg-line" }, [el("b", { text: "\u2212" + p.damage + " damage" }), document.createTextNode(" comes off every roll.")]),
+      el("button", { class: "key key-2l here-repair", type: "button", disabled: can ? null : "", title: can ? "Fix " + fix + " damage for 1 action" : "No actions left to repair",
+        "aria-label": can ? "Repair: fix " + fix + " damage for 1 action" + (after ? ", " + after + " left" : "") : "Repair: no actions left", onclick: function () { act({ type: "repair" }); } },
+        keyLines("Repair \u2212" + fix, can ? "1 action" + (after ? " · leaves " + after : "") : "no actions"))
+    ]);
   }
 
   // Chunk 76: cards in hand that help the move this card is about (a run or the obstacle), one tap

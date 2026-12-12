@@ -195,12 +195,15 @@
   function passStage(g, p, a, ev, margin, viaWinch) {
     // close calls and bump damage (Spotter cancels these)
     if (!viaWinch && !g.t.fx["spotter"]) {
-      if (margin === 0) takeDamage(g, p, 2, ev, "dead-on");
-      else if (margin === 1) takeDamage(g, p, 1, ev, "close call");
+      // chunk 154: the log says what a pass cost, so the Trail log and the hand-off recap show it
+      var hurt = 0, whys = [];
+      if (margin === 0) { hurt += takeDamage(g, p, 2, ev, "dead-on"); whys.push("dead on"); }
+      else if (margin === 1) { hurt += takeDamage(g, p, 1, ev, "close call"); whys.push("close call"); }
       if (a.bumped) {
         var bd = a.dice.filter(function (d) { return d.src === "bump"; })[0];
-        if (bd) takeDamage(g, p, bd.value, ev, "bump");
+        if (bd) { var bh = takeDamage(g, p, bd.value, ev, "bump"); if (bh) { hurt += bh; whys.push("bump"); } }
       }
+      if (hurt) log(g, p.name + " took " + hurt + " damage on " + (a.kind === "obstacle" ? "the obstacle" : "stage " + (a.stage + 1) + " of " + trailById(a.trailId).name) + " (" + whys.join(", ") + ").", "bad");
     }
     ev.push({ type: "pass", kind: a.kind, stage: a.stage, margin: margin, winch: !!viaWinch });
     if (a.kind === "obstacle") {
@@ -242,10 +245,10 @@
     for (var i = 0; i < n; i++) { var r = roll(g, 4); rolls.push(r); dmg += r; }
     if (a.bumped) { var bd = a.dice.filter(function (d) { return d.src === "bump"; })[0]; if (bd) dmg += bd.value; }
     if (g.t.fx["roll-cage"]) dmg = Math.ceil(dmg / 2 + (dmg % 2 ? 0.5 : 0)) ;
-    takeDamage(g, p, dmg, ev, "failed");
+    var took = takeDamage(g, p, dmg, ev, "failed"), cost = took ? " and took " + took + " damage" : "";
     ev.push({ type: "fail", kind: a.kind, stage: a.stage, trail: a.trailId || null, rolls: rolls });
-    if (a.kind === "obstacle") { g.t.obstacleFailed = true; log(g, p.name + " got stuck in " + D.states[p.at].name + ".", "bad"); }
-    else log(g, p.name + " failed stage " + (a.stage + 1) + " of " + trailById(a.trailId).name + ".", "bad");
+    if (a.kind === "obstacle") { g.t.obstacleFailed = true; log(g, p.name + " got stuck in " + D.states[p.at].name + cost + ".", "bad"); }
+    else log(g, p.name + " failed stage " + (a.stage + 1) + " of " + trailById(a.trailId).name + cost + ".", "bad");
     g.attempt = null;
     endTurn(g, ev, "failed");
   }
