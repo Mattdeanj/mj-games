@@ -109,7 +109,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [3] Campaign follow-ups (2026-12-11 18:04): online co-op missions still end with a plain Play
   again (the next chapter would need a new room and invite). A resumed saved mission has no Next
   mission key and no coach: fixed 2026-12-11 22:04 (the save keeps the mission's mode and the
-  coach's step). On phones the "New battle: ..." toast is tall at 393x660 right under the strip.
+  coach's step). The "New battle: ..." toast no longer stacks under a new mission's briefing
+  (2026-12-12 20:04); the briefing still covers the player cards at the top until Begin mission.
 
 - [3] Game log follow-ups (one card per battle 2026-12-11 20:04; every other kind of battle and
   move-strike-move 22:04): the dice still read "rolled a 0.81" (owner question above). A mine that
@@ -120,14 +121,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [3] Profile follow-ups (medal rows, cosmetics grid and new-profile welcome shipped 2026-12-12
   14:04): only Veteran and Centurion show progress on their medal rows; others (Island Hopper, Ace,
-  Marathon) are per-battle feats with nothing to count between games. Cosmetic keys in a row can
-  differ in height when one's lock line wraps to three lines (393 px).
+  Marathon) are per-battle feats with nothing to count between games. (Cosmetic keys in one row
+  share a height: measured 2026-12-12 20:04, the grid stretches them; rows differ, which is fine.)
 
-- [3] Shipyard follow-ups (upgrade keys and the Upgrades jump shipped 2026-12-12 16:04): four
-  aircraft at the yard still mean four "Flares" keys ("F/A-18 Super Hornet 1/2/3"); the numbers
-  don't say which aircraft is which on the board. One key per kind that loads the next aircraft,
-  or the aircraft's HP on its key, would read better. The Repair carrier key's carrier picture is
-  faint at 34 px.
+- [3] Shipyard follow-ups (upgrade keys and the Upgrades jump shipped 2026-12-12 16:04; one key per
+  kind of ship and ship pictures lying flat 2026-12-12 20:04): with the menu open at 393x660 the board
+  shows only its top ~180 px (Hide folds the menu; by design so far). A key for a group ("F/A-18 Super
+  Hornet ×3") loads the first plane in the group; they're interchangeable (same type, HP and kit) so
+  this doesn't lose a choice, but ships that differ show their HP on separate keys.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -135,6 +136,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 20:04: Shipyard upgrades one key per kind of ship: four aircraft at the yard meant
+  "Flares: F/A-18 Super Hornet 1 / 2 / 3" plus "MH-60R Seahawk 4" (numbered across every aircraft,
+  and no way to tell planes apart on a shared square). Alike ships share one key ("F/A-18 Super
+  Hornet ×3"; spoken "one of 3"); ships that differ in HP or kit keep their own key with "HP 2/3".
+  Torpedo, mine, Tomahawk, reload and Admiral keys group the same way. Ship pictures on these keys
+  lie on their side like the unit keys (the upright carrier on Repair carrier was a dark sliver).
+  A new campaign mission no longer shows "New battle: <name>" under its briefing card.
 - 2026-12-12 16:04: Shipyard upgrades on phones: torpedoes, flares, mines, Tomahawks, reloads,
   carrier repair, the Admiral and island docks / towers / harbors were 160-210 px cards in stencil
   capitals ("LOAD FLARES ON F/A-18 SUPER HORNET 1 / COST: 2 • ONE LETHAL HIT ...") that gave no

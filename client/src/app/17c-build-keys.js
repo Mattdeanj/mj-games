@@ -57,10 +57,14 @@ function fillBuildUnitKey(button, unitType, { cost, bank, yardFull, ownerNumber 
  * them. They now share the unit keys' look: an icon with the cost on its corner, a short
  * name ("Flares"), what it goes on ("F/A-18 Super Hornet 2"), and what it does or, when
  * greyed out, why ("Need 3 more", "Already repaired this turn"). */
-function fillBuildExtraKey(button, { icon, name, target = '', effect = '', cost, bank, blockedReason = '' }) {
+function fillBuildExtraKey(button, { icon, name, target = '', spokenTarget = '', effect = '', cost, bank, blockedReason = '' }) {
   button.classList.add('build-unit-key', 'build-extra-key');
   const iconBox = document.createElement('span');
   iconBox.className = 'build-key-icon';
+  // A ship's picture lies on its side as on the unit keys (an upright carrier was a dark
+  // sliver a few pixels wide on "Repair carrier").
+  const hull = [...LONG_HULL_TYPES].find((type) => icon?.classList?.contains(`unit-type-${type}`));
+  if (hull) iconBox.classList.add('unit-card-icon-hull');
   iconBox.append(icon);
   const costChip = document.createElement('b');
   costChip.className = 'build-key-cost';
@@ -91,7 +95,7 @@ function fillBuildExtraKey(button, { icon, name, target = '', effect = '', cost,
     text.append(meta);
   }
   button.append(iconBox, text);
-  const spoken = [`${name}${target ? ` for ${target}` : ''}, costs ${cost}`, effect, reason].filter(Boolean).join('. ');
+  const spoken = [`${name}${(spokenTarget || target) ? ` for ${spokenTarget || target}` : ''}, costs ${cost}`, effect, reason].filter(Boolean).join('. ');
   button.setAttribute('aria-label', spoken);
   button.title = [`${name}${target ? ` · ${target}` : ''} · cost ${cost}`, effect].filter(Boolean).join(' · ');
 }

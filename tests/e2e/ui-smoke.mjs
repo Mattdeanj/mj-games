@@ -1877,6 +1877,22 @@ await check('phone: the profile\'s medals are compact rows, cosmetics three to a
   assert(/7 \/ 10 battles/.test(read.gunmetal), `Gunmetal's lock reads "${read.gunmetal}"`);
 }));
 
+await check('phone: a new mission opens on its briefing without a second "New battle" banner', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => { localStorage.setItem('nw-pinch-hint', '1'); window.__nw.run(`startScenario('c1-shakedown', 'solo')`); });
+  await page.waitForTimeout(500);
+  const read = await page.evaluate(() => ({
+    coach: Boolean(document.querySelector('.tutorial-coach:not(.hidden)')),
+    toast: document.querySelector('#toast-banner.visible')?.textContent || '',
+  }));
+  assert(read.coach, 'the mission briefing shows');
+  assert(!/New battle/.test(read.toast), `a "New battle" toast stacks under the briefing: "${read.toast}"`);
+  // A plain battle still names itself.
+  await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' } }, {}));
+  await page.waitForTimeout(300);
+  const plain = await page.evaluate(() => document.querySelector('#toast-banner')?.textContent || '');
+  assert(/New battle/.test(plain), `a plain battle's toast reads "${plain}"`);
+}));
+
 await check('phone: shipyard upgrades are compact keys with a reason, and a header key jumps to them and back', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' } }, {}));
   await page.waitForTimeout(600);
@@ -1911,6 +1927,9 @@ await check('phone: shipyard upgrades are compact keys with a reason, and a head
   assert(first.headings.join('|') === 'Weapons and repairs|Island works', `headings: ${first.headings.join('|')}`);
   assert(first.tallest <= 110 && first.caps === 0, `an upgrade key is ${first.tallest} px tall; ${first.caps} in capitals`);
   assert(first.flares.length >= 2 && /killing hit/.test(first.flares[0]) && !/killing hit/.test(first.flares[1]), `flares keys: ${JSON.stringify(first.flares)}`);
+  // One key per kind of aircraft ("F/A-18 Super Hornet ×3"), not one per plane numbered 1, 2, 3.
+  assert(first.flares.some((text) => /Super Hornet ×3/.test(text)) && !first.flares.some((text) => /\s\d+( \/|$)/.test(text.replace(/^2 \/ /, ''))),
+    `flares keys group alike aircraft: ${JSON.stringify(first.flares)}`);
   assert(/Need 3 more/.test(first.admiral), `the Admiral key says why it's greyed out: "${first.admiral}"`);
   assert(/^Upgrades \d+$/.test(first.jump), `header key reads "${first.jump}"`);
   await page.locator('#build-panel-jump').tap();

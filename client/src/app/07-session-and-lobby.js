@@ -38,7 +38,11 @@ function startLocalGame(restoredGame, settings = gameSetupSettings) {
   scrollGameViewToBoard();
   // The game's name ("SEAL TEAM SIX") in words, not a bare code: "New battle: Seal Team Six".
   const battleName = String(currentRoomId || '').toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-  showToast(restoredGame ? `Back to the battle: ${battleName}.` : `New battle: ${battleName}.`);
+  // A new mission opens on its briefing card, which already names it: the game's code name
+  // in a toast under that card only stacked a second banner over the board's top on a phone.
+  if (restoredGame || !currentGameState?.campaignMission) {
+    showToast(restoredGame ? `Back to the battle: ${battleName}.` : `New battle: ${battleName}.`);
+  }
   return true;
 }
 

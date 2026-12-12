@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 20:04 UTC: shipyard upgrades one key per kind of ship; no second banner on a new mission
+- Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes. Took the shipyard and
+  campaign follow-ups from the backlog and audited the lobby, More menu and pass & play at 393x660.
+- Found and fixed (no rule changes): (1) four aircraft at the yard meant four Flares keys numbered
+  across every aircraft ("F/A-18 Super Hornet 1/2/3", "MH-60R Seahawk 4"), names that point at
+  nothing on the board (they share the yard square). `upgradeGroups` in `renderBuildButtons`
+  (`17-selection-and-input.js`) gives one key per kind of ship with the same HP and kit: "F/A-18 Super
+  Hornet ×3" (spoken "F/A-18 Super Hornet (one of 3)"); ships that differ keep their own key with
+  "HP 2/3". Torpedo, mine, Tomahawk, special reloads and Admiral group the same way; the menu at
+  393x660 shows 2 Flares keys instead of 4. (2) Ship pictures on these keys (Repair carrier, cruiser
+  reloads, Harbor's assault ship) stood upright, a dark sliver; they lie on their side as on the
+  unit keys (`fillBuildExtraKey`, `17c-build-keys.js`; `13f-card-icons.css`). (3) A new campaign
+  mission showed "New battle: Seal Team Six." in a toast under its briefing card, two banners over
+  the board's top at 393x660; the briefing names the mission, so the toast is skipped there
+  (`startLocalGame`, `07-session-and-lobby.js`). Resumed games and plain battles keep theirs.
+- Looked at and left: cosmetic keys in a row already share a height (the grid stretches them).
+- New UI smoke check: "phone: a new mission opens on its briefing without a second "New battle"
+  banner"; the shipyard upgrades check now asserts the grouped Flares key.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660 and 393x852 (shipyard, mission start), keys at 2x.
+
 ## 2026-12-12 16:04 UTC: shipyard upgrades as compact keys with a reason, and a header key that jumps to them
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   mostly real-iPhone checks and owner questions, so this run audited the build phase on phones

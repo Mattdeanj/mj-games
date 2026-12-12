@@ -31,8 +31,8 @@ html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.
 html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-frigate { width: 40px; height: 40px; }
 html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-submarine { width: 36px; height: 36px; }
 /* Shipyard keys: the 40 px picture box is shared by every key; hulls lie across it. */
-html body #build-unit-list .build-key-icon.unit-card-icon-hull { overflow: visible; }
-html body #build-unit-list .build-key-icon.unit-card-icon-hull .unit-icon.unit-icon-small { width: 38px; height: 38px; }
+html body :is(#build-unit-list, #build-structure-list) .build-key-icon.unit-card-icon-hull { overflow: visible; }
+html body :is(#build-unit-list, #build-structure-list) .build-key-icon.unit-card-icon-hull .unit-icon.unit-icon-small { width: 38px; height: 38px; }
 
 /* ---------- Phone unit guide: open and fold ----------
    (1) The peek bar is sticky at the top of the open guide but was see-through (07c-cic.css),

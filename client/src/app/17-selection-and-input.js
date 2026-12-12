@@ -972,7 +972,6 @@ function renderBuildButtons(state) {
   const worksButtons = [];
   const canSpend = interactionEnabled && inBuildPhase;
   const unitName = (unit) => UNIT_LABELS[unit.type] || unit.type;
-  const numbered = (unit, list, index) => `${unitName(unit)}${list.length > 1 ? ` ${index + 1}` : ''}`;
   const addKey = (list, { cost, sortLabel, onClick, blocked = false, ...key }) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -988,6 +987,30 @@ function renderBuildButtons(state) {
   const unitIcon = (type, alt) => createUnitIcon({ type, owner: localPlayerNumber || 1, size: 'small', alt });
   const atShipyard = (unit) => Boolean(shipyard) && unit.owner === localPlayerNumber && unit.row === shipyard.row && unit.col === shipyard.col;
   const isTorpedoHull = (unit) => ['destroyer', 'submarine', 'frigate', 'battleship'].includes(unit.type);
+  // One key per kind of ship, not one per ship: everything at the yard shares a square, so
+  // "Flares: F/A-18 Super Hornet 1 / 2 / 3" named planes nobody could tell apart on the board.
+  // Ships that differ (HP, what they already carry) keep keys of their own.
+  const upgradeGroups = (units) => {
+    const groups = new Map();
+    units.forEach((unit) => {
+      const kit = [unit.hp, unit.maxHp, unit.torpedoLoaded, unit.mineLoaded, unit.flareLoaded, unit.admiralLoaded,
+        unit.tomahawkCharges || 0, unit.specialCharges || 0].join('|');
+      const key = `${unit.type}|${kit}`;
+      if (!groups.has(key)) groups.set(key, { unit, count: 0 });
+      groups.get(key).count += 1;
+    });
+    const list = [...groups.values()];
+    return list.map((group) => {
+      const name = unitName(group.unit);
+      const split = list.filter((other) => other.unit.type === group.unit.type).length > 1;
+      const hp = split ? ` · HP ${group.unit.hp}/${group.unit.maxHp}` : '';
+      return {
+        ...group,
+        target: `${name}${group.count > 1 ? ` ×${group.count}` : ''}${hp}`,
+        spokenTarget: `${name}${group.count > 1 ? ` (one of ${group.count})` : ''}${hp ? `, HP ${group.unit.hp} of ${group.unit.maxHp}` : ''}`,
+      };
+    });
+  };
 
   if (repairableCarrier) {
     const repaired = Boolean(repairableCarrier.repairedThisTurn);
@@ -1004,95 +1027,100 @@ function renderBuildButtons(state) {
     });
   }
 
-  const torpedoEligibleUnits = state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) && !unit.torpedoLoaded);
-  torpedoEligibleUnits.forEach((unit, index) => {
-    const button = addKey(refitButtons, {
-      cost: 2,
-      sortLabel: `Load Torpedo on ${numbered(unit, torpedoEligibleUnits, index)}`,
-      icon: weaponIcon('torpedo', 'T', ''),
-      name: 'Torpedo',
-      target: numbered(unit, torpedoEligibleUnits, index),
-      effect: 'One-use 2-damage shot, any direction',
-      onClick: () => buyTorpedo(unit.id),
+  upgradeGroups(state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) && !unit.torpedoLoaded))
+    .forEach(({ unit, target, spokenTarget }) => {
+      const button = addKey(refitButtons, {
+        cost: 2,
+        sortLabel: `Load Torpedo on ${target}`,
+        icon: weaponIcon('torpedo', 'T', ''),
+        name: 'Torpedo',
+        target,
+        spokenTarget,
+        effect: 'One-use 2-damage shot, any direction',
+        onClick: () => buyTorpedo(unit.id),
+      });
+      // Weapons the ship already carries, so you can see what you'd be adding to.
+      const carried = createWeaponMarkerIcons(unit, 'normal');
+      if (carried) button.querySelector('.build-key-target')?.append(carried);
     });
-    // Weapons the ship already carries, so you can see what you'd be adding to.
-    const carried = createWeaponMarkerIcons(unit, 'normal');
-    if (carried) button.querySelector('.build-key-target')?.append(carried);
-  });
 
   // Special-weapon reloads: cruisers, F-22s, F-35s and B-2s at the shipyard.
-  state.units.filter((unit) => {
+  upgradeGroups(state.units.filter((unit) => {
     const weapon = NavalExtras.getSpecialWeapon(unit);
     return weapon && atShipyard(unit) && (unit.specialCharges || 0) < weapon.charges;
-  }).forEach((unit) => {
+  })).forEach(({ unit, target, spokenTarget }) => {
     const weapon = NavalExtras.getSpecialWeapon(unit);
     addKey(refitButtons, {
       cost: weapon.reloadCost,
-      sortLabel: `Reload ${weapon.label}`,
+      sortLabel: `Reload ${weapon.label} ${target}`,
       icon: unitIcon(unit.type, ''),
       name: `Reload ${weapon.label}`,
-      target: unitName(unit),
+      target,
+      spokenTarget,
       effect: weapon.summary,
       onClick: () => applyLocalBuySpecial(unit.id),
     });
   });
 
-  const tomahawkEligibleUnits = state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) &&
-    (unit.tomahawkCharges || 0) < (unit.type === 'battleship' ? 2 : 1));
-  tomahawkEligibleUnits.forEach((unit, index) => {
-    addKey(refitButtons, {
-      cost: 5,
-      sortLabel: `Load Tomahawk on ${numbered(unit, tomahawkEligibleUnits, index)}`,
-      icon: weaponIcon('tomahawk', 'M', ''),
-      name: 'Tomahawk',
-      target: numbered(unit, tomahawkEligibleUnits, index),
-      effect: unit.type === 'battleship'
-        ? `Reload: ${unit.tomahawkCharges || 0} of 2 aboard`
-        : 'One-use 2-damage long-range strike',
-      onClick: () => buyTomahawk(unit.id),
+  upgradeGroups(state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) &&
+    (unit.tomahawkCharges || 0) < (unit.type === 'battleship' ? 2 : 1)))
+    .forEach(({ unit, target, spokenTarget }) => {
+      addKey(refitButtons, {
+        cost: 5,
+        sortLabel: `Load Tomahawk on ${target}`,
+        icon: weaponIcon('tomahawk', 'M', ''),
+        name: 'Tomahawk',
+        target,
+        spokenTarget,
+        effect: unit.type === 'battleship'
+          ? `Reload: ${unit.tomahawkCharges || 0} of 2 aboard`
+          : 'One-use 2-damage long-range strike',
+        onClick: () => buyTomahawk(unit.id),
+      });
     });
-  });
 
-  const mineEligibleUnits = state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) && !unit.mineLoaded);
-  mineEligibleUnits.forEach((unit, index) => {
-    addKey(refitButtons, {
-      cost: 3,
-      sortLabel: `Load Mine on ${numbered(unit, mineEligibleUnits, index)}`,
-      icon: weaponIcon('mine', 'N', ''),
-      name: 'Mine',
-      target: numbered(unit, mineEligibleUnits, index),
-      effect: 'One-use mine beside the ship, 3 instant damage',
-      onClick: () => buyMine(unit.id),
+  upgradeGroups(state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) && !unit.mineLoaded))
+    .forEach(({ unit, target, spokenTarget }) => {
+      addKey(refitButtons, {
+        cost: 3,
+        sortLabel: `Load Mine on ${target}`,
+        icon: weaponIcon('mine', 'N', ''),
+        name: 'Mine',
+        target,
+        spokenTarget,
+        effect: 'One-use mine beside the ship, 3 instant damage',
+        onClick: () => buyMine(unit.id),
+      });
     });
-  });
 
-  const flareEligibleUnits = state.units.filter((unit) => atShipyard(unit) && unit.isAircraft && !unit.flareLoaded);
-  flareEligibleUnits.forEach((unit, index) => {
-    addKey(refitButtons, {
-      cost: 2,
-      sortLabel: `Load Flares on ${numbered(unit, flareEligibleUnits, index)}`,
-      icon: weaponIcon('flare', 'F', ''),
-      name: 'Flares',
-      target: numbered(unit, flareEligibleUnits, index),
-      effect: 'Saves the aircraft from one killing hit',
-      onClick: () => buyFlare(unit.id),
+  upgradeGroups(state.units.filter((unit) => atShipyard(unit) && unit.isAircraft && !unit.flareLoaded))
+    .forEach(({ unit, target, spokenTarget }) => {
+      addKey(refitButtons, {
+        cost: 2,
+        sortLabel: `Load Flares on ${target}`,
+        icon: weaponIcon('flare', 'F', ''),
+        name: 'Flares',
+        target,
+        spokenTarget,
+        effect: 'Saves the aircraft from one killing hit',
+        onClick: () => buyFlare(unit.id),
+      });
     });
-  });
 
-  const admiralEligibleCarriers = state.units.filter((unit) => atShipyard(unit) &&
-    (unit.type === 'carrier' || unit.type === 'battleship') && !unit.admiralLoaded);
-  admiralEligibleCarriers.forEach((unit, index) => {
-    const icon = createSpecialWeaponButtonIcon(ADMIRAL_ICON_PATH, 'A', '');
-    addKey(refitButtons, {
-      cost: 9,
-      sortLabel: `Load Admiral on ${numbered(unit, admiralEligibleCarriers, index)}`,
-      icon,
-      name: 'Admiral',
-      target: numbered(unit, admiralEligibleCarriers, index),
-      effect: 'Flagship upgrade',
-      onClick: () => buyAdmiral(unit.id),
+  upgradeGroups(state.units.filter((unit) => atShipyard(unit) &&
+    (unit.type === 'carrier' || unit.type === 'battleship') && !unit.admiralLoaded))
+    .forEach(({ unit, target, spokenTarget }) => {
+      addKey(refitButtons, {
+        cost: 9,
+        sortLabel: `Load Admiral on ${target}`,
+        icon: createSpecialWeaponButtonIcon(ADMIRAL_ICON_PATH, 'A', ''),
+        name: 'Admiral',
+        target,
+        spokenTarget,
+        effect: 'Flagship upgrade',
+        onClick: () => buyAdmiral(unit.id),
+      });
     });
-  });
 
   ownedIslands.forEach((island) => {
     const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
