@@ -23,6 +23,9 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   before and after at 393x660, 393x852 and 320x568 (fresh, mid-campaign, campaign won), and the
   picker opened from the profile.
 - Next: Medals tab density on phones (noted in the backlog).
+- Offline copy not republished: the built page is a 2.3 MB file (plus two changed Mud, Steel, and
+  Glory files) that this run couldn't read through in full before publishing, and publishing needs
+  that. The offline copy still shows the 09:26 build.
 
 ## 2026-12-12 10:04 UTC: the mission picker in the hardware look, opening on the next mission; campaign progress on the lobby tile
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
