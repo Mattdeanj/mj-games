@@ -1477,6 +1477,7 @@
     }
     var here = g.players.filter(function (p) { return p.at === k; }).map(function (p) { return p.name; });
     openSheet(st.name, (st.kind === "trail" ? st.trails.length + " trail" + (st.trails.length > 1 ? "s" : "") : "Obstacle state") + (here.length ? " · Here: " + here.join(", ") : ""), kids, function () { ui.sel = null; if (!ui.driving) ui.route = null; renderMap(); });
+    if (st.kind !== "trail") $("#sheet").classList.add("obs-sheet"); // chunk 149: landscape phones put the tile beside the words
   }
 
   // Chunk 104: each chip names its terrain ("∴ Sand 33"), not just a glyph; during a run on this
@@ -1930,10 +1931,11 @@
     var kids = [el("h3", { text: "Gear in hand (" + p.gear.length + ")" })];
     var ready = p.gear.filter(function (id) { return gearStatus(p, id).ready; }).length;
     if (p.gear.length) kids.push(window.MSGHand.hand(p.gear, { fresh: ui.freshGear || 0, open: gearSheet, status: function (id) { return gearStatus(p, id); } }));
-    else kids.push(el("p", { text: "No gear. The first driver into an obstacle state finds some." }));
-    var note = !p.gear.length || !gearMine(p) ? "Gear is free to use, any time on your turn." :
+    // chunk 150: an empty hand is one left-aligned paragraph (the centred note under it looked indented)
+    else kids.push(el("p", { class: "hand-empty", text: "No gear yet. The first driver into an obstacle state finds some, and gear is free to use, any time on your turn." }));
+    var note = !p.gear.length ? null : !gearMine(p) ? "Gear is free to use, any time on your turn." :
       ready ? "Gear is free to use. " + (ready === 1 ? "The glowing card helps" : ready + " glowing cards help") + " right now." : "Nothing here helps right now: each card says when it will.";
-    kids.push(el("p", { class: "sub hand-note", text: note }));
+    if (note) kids.push(el("p", { class: "sub hand-note", text: note }));
     ui.freshGear = 0;
     return el("div", { class: "card hand-card gear-card" }, kids);
   }
@@ -2298,7 +2300,7 @@
   // ---------- sheets ----------
   var onSheetClose = null;
   function openSheet(title, sub, kids, onClose) {
-    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet");
+    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "obs-sheet");
     // chunk 84: the heading sits in the card's tan title bar with Close beside it
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
     if (sub) sh.append(el("p", { class: "sub", text: sub }));
@@ -2516,7 +2518,7 @@
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
         el("button", { class: "key", text: "Settings", onclick: function () { closeSheet(); settingsSheet(); } }),
         el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !hasSaves(); show("home"); rejoinCard(); } }),
-        ui.online ? null : el("button", { class: "key", text: "Game code (play on another device)", onclick: exportSheet }),
+        ui.online ? null : el("button", { class: "key key-two", "aria-label": "Game code (play on another device)", onclick: exportSheet }, [el("span", { text: "Game code" }), el("small", { text: "Play this game on another device" })]),
         ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })
       ]);
     });

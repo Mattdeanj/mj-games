@@ -703,5 +703,47 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   check(eG.length === 0, "batch 33 (" + w + "x" + h + "): no page errors" + (eG.length ? ": " + eG.join(" | ") : ""));
   await cG.close();
 }
+// Batch 34 (chunks 148-150): two-up seats on landscape phones, the obstacle sheet's tile beside its words,
+// the menu's game-code key and the empty hand
+for (const [w, h] of [[852, 393], [740, 360], [393, 660]]) {
+  const cH = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cH.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pH = await cH.newPage(); const eH = []; pH.on("pageerror", (e) => eH.push(String(e)));
+  await pH.goto(url);
+  await pH.click("#btn-new"); await pH.click('[data-count="4"]');
+  await pH.waitForTimeout(300);
+  const seats = await pH.evaluate(() => [...document.querySelectorAll(".seat")].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.bottom)]; }));
+  if (w > h) {
+    check(seats.length === 4 && seats[0][1] === seats[1][1] && seats[1][0] > seats[0][0], w + "x" + h + ": the seats sit two-up on landscape phones (" + JSON.stringify(seats) + ")");
+    check(seats[3][2] - seats[0][1] < 2 * h - 40, w + "x" + h + ": four seats take under two screens (" + (seats[3][2] - seats[0][1]) + " px)");
+    await pH.screenshot({ path: out + "/batch34-setup-" + w + "x" + h + ".png" });
+  } else check(seats[1][1] > seats[0][2], w + "x" + h + ": portrait seats stay stacked");
+  await pH.goto(url);
+  await pH.click("#btn-new"); await pH.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pH.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pH.evaluate(() => window.__msg.g.phase !== "setup")) break; await pH.click('[data-st="NH"]', { force: true }); await pH.click("#sheet .key-amber"); if (await pH.isVisible("#handoff")) await pH.click("#handoff .key-amber"); }
+  await pH.waitForTimeout(1900);
+  await pH.locator('[data-st="NY"] path.fill').click({ force: true }); await pH.waitForTimeout(300);
+  if (await pH.isVisible("#go-bar")) { await pH.click("#go-bar >> text=Info"); await pH.waitForTimeout(400); }
+  const o = await pH.evaluate(() => { const r = (s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); }; const t = r("#sheet .obs-tile"), k = r("#sheet .key-amber"), sh = r("#sheet"), ps = [...document.querySelectorAll("#sheet > div:last-child > p")].map((p) => p.getBoundingClientRect());
+    return { obs: document.querySelector("#sheet").classList.contains("obs-sheet"), tileL: Math.round(t.left), tileB: Math.round(t.bottom), keyR: Math.round(k.right), keyB: Math.round(k.bottom), lastP: Math.round(Math.max(...ps.map((p) => p.bottom))), sheetTop: Math.round(sh.top) }; });
+  if (w > h) {
+    check(o.obs && o.tileL >= o.keyR && o.tileB <= h && o.lastP <= h, w + "x" + h + ": the obstacle sheet's tile sits beside its words and key, all in view (" + JSON.stringify(o) + ")");
+    await pH.screenshot({ path: out + "/batch34-obstacle-" + w + "x" + h + ".png" });
+  } else check(o.obs && o.tileL < o.keyR, w + "x" + h + ": the portrait obstacle sheet keeps the tile under the key");
+  await pH.keyboard.press("Escape"); await pH.waitForTimeout(200);
+  if (w < h) {
+    await pH.click("#btn-menu"); await pH.waitForTimeout(300);
+    const kb = await pH.locator("#sheet .key-two").boundingBox();
+    const other = await pH.locator("#sheet >> text=Settings").boundingBox();
+    check(kb && kb.height <= other.height + 16 && await pH.locator("#sheet .key-two small").isVisible(), w + "x" + h + ": the menu's game-code key reads Game code with a caption (" + (kb && Math.round(kb.height)) + " px tall)");
+    await pH.screenshot({ path: out + "/batch34-menu-" + w + "x" + h + ".png" });
+    await pH.keyboard.press("Escape"); await pH.waitForTimeout(200);
+    await pH.click('.dock-tab[data-tab="gear"]'); await pH.waitForTimeout(400);
+    check(await pH.evaluate(() => !document.querySelector("#side .hand-note") && /No gear yet/.test(document.querySelector("#side .hand-empty").textContent)), w + "x" + h + ": the empty hand is one paragraph");
+    await pH.screenshot({ path: out + "/batch34-gear-" + w + "x" + h + ".png" });
+  }
+  check(eH.length === 0, "batch 34 (" + w + "x" + h + "): no page errors" + (eH.length ? ": " + eH.join(" | ") : ""));
+  await cH.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

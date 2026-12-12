@@ -98,7 +98,7 @@ check(after.phase === "setup" && after.rigs === rigs0, "Rematch starts a new gam
 // saves: game code export/import, and a damaged save doesn't break the home screen
 if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
 await page.click("#btn-menu");
-await page.click("#sheet >> text=Game code (play on another device)");
+await page.click('#sheet >> role=button[name="Game code (play on another device)"]');
 const code = await page.locator("#sheet .code-box").inputValue();
 check(code.startsWith("MSG1."), "Menu shows a game code");
 await page.evaluate(() => localStorage.setItem("msg-games-v1", "{broken"));

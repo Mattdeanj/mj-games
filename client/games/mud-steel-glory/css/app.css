@@ -1627,3 +1627,29 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
   #screen-home .kicker { font-size: .72rem; letter-spacing: .22em; }
   #screen-home .lede { font-size: .86rem; line-height: 1.35; }
 }
+
+/* Batch 34 (chunks 148-150): setup, obstacle sheets and small print on phones */
+/* chunk 148: on landscape phones the seats sit two-up (they took a whole screen each), a little tighter */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
+  .seats { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; }
+  .seat { padding: 8px; }
+  .seat-top { margin-bottom: 6px; }
+  .seat-top input[type="text"] { min-height: 40px; }
+  .seat-kind { margin-bottom: 6px; }
+  .seat-kind .chip { min-height: 40px; padding: 2px 4px; }
+  .seat-kind .chip b { font-size: .7rem; }
+  .seat-kind .chip small { font-size: .62rem; }
+}
+/* chunk 149: an obstacle state's sheet on landscape phones: the tile beside the words and key, all in view */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet.obs-sheet { width: min(680px, 94vw); }
+  .sheet.obs-sheet > div:last-child { grid-template-columns: minmax(0, 1fr) auto; column-gap: 18px; grid-auto-flow: row dense; align-items: start; }
+  .sheet.obs-sheet > div:last-child > :not(.obs-tile) { grid-column: 1; }
+  .sheet.obs-sheet .obs-tile { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: 150px; padding: 10px 8px; }
+  .sheet.obs-sheet .obs-tile b { font-size: 2.2rem; }
+  .sheet.obs-sheet > div:last-child > p { margin: 0; }
+}
+/* chunk 150: the menu's game-code key on one line with its caption under it; the empty hand's words */
+.key.key-two { flex-direction: column; gap: 1px; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
+.key.key-two small { font-family: var(--body, inherit); font-size: .7rem; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: .85; }
+.hand-empty { margin: 0; }
