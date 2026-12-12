@@ -240,10 +240,12 @@ function formatLogEntries(entries) {
   const patterns = [
     [new RegExp(`^Player ${P} ${U} moved from ${SQ} to ${SQ}\\.$`), (m) =>
       `${getLogUnitRef(m[1], m[2])} moved from ${getLogSquare(m[3], m[4])} to ${getLogSquare(m[5], m[6])}.`],
-    [new RegExp(`^Player ${P} attacks Player ${P} ${U} with (\\d+) (?:dice|dies|die)\\.$`), (m) => {
-      attackContext = { attacker: m[1], defender: m[2] };
-      const dice = Number(m[4]);
-      return `${getLogFleetName(m[1])} attacked ${getLogUnitRef(m[2], m[3])} with ${dice} ${dice === 1 ? 'die' : 'dice'}.`;
+    // A pirate's attack names its ship too ("Player pirate pirate attacks ..."), so its rolls are the pirates'.
+    [new RegExp(`^Player ${P}(?: ${U})? attacks Player ${P} ${U} with (\\d+) (?:dice|dies|die)\\.$`), (m) => {
+      attackContext = { attacker: m[1], defender: m[3] };
+      const dice = Number(m[5]);
+      const who = m[2] ? getLogUnitRef(m[1], m[2]) : getLogFleetName(m[1]);
+      return `${who} attacked ${getLogUnitRef(m[3], m[4])} with ${dice} ${dice === 1 ? 'die' : 'dice'}.`;
     }],
     [/^Attack roll (\d+): (hit|miss) \((0?\.\d+)\)\.$/, (m) => (attackContext
       ? `${getLogFleetName(attackContext.attacker)} rolled a ${m[3]}${m[2] === 'hit' ? ' for a hit.' : '.'}`

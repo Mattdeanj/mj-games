@@ -604,6 +604,7 @@ html body .log-list .pm-log-turn:first-child { margin-top: 0; }
 html body .log-list .pm-log-turn::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--pm-color); flex: none; }
 html body .log-list .pm-log-turn::after { content: ""; flex: 1; height: 1px; background: rgba(221, 231, 223, 0.18); }
 html body .log-list .pm-log-turn small { order: 2; font: inherit; color: var(--cmd-amber); }
+html body .log-list .pm-log-turn .pm-log-income { font: inherit; font-style: normal; letter-spacing: 0.06em; color: #b9c6bd; }
 /* The game log sheet: one title (no second "Match log" heading or subtitle), the filters on one
    row that stays in view while the list scrolls under it. */
 #settings-modal.log-only #settings-subtitle,

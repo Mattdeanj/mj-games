@@ -1507,6 +1507,76 @@ await check('phone: the game log folds torpedo, missile, ram, mine, intercept an
   assert(await page.evaluate(() => document.querySelectorAll('#log-list > li.pm-log-entry').length === 1), 'a battle that took land should show under Captures');
 }));
 
+await check('phone: pirate and zombie battles fold into one card each, the pirates roll their own dice', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  const cards = await page.evaluate((lines) => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.log = ${JSON.stringify(lines)};
+    s.turn = 2; s.activePlayer = 2; s.firstPlayer = 1;
+    formattedLogEntries = [];
+    openSettingsModal('log');
+    renderLog(s, { force: true });
+    window.__dividers = [...document.querySelectorAll('#log-list > li.pm-log-turn')].map((li) => li.textContent.trim());
+    return [...document.querySelectorAll('#log-list > li.pm-log-entry')].map((li) => ({
+      head: li.querySelector('.pm-log-text').firstChild.textContent.trim(),
+      cat: li.className.match(/pm-log-(battle|move|build|capture|other)/)?.[1],
+      details: [...li.querySelectorAll('.pm-log-details > *')].map((d) => ({ text: d.textContent.trim(), key: d.classList.contains('pm-log-key') || /key/.test(d.className) })),
+    })).reverse();
+  })()`), [
+    'Player pirate pirate attacks Player 1 drone with 2 dice.',
+    'Attack roll 1: miss (0.10).',
+    'Attack roll 2: hit (0.64).',
+    'Player pirate pirate attacked Player 1 drone for 1 damage.',
+    'Player 1 drone was destroyed.',
+    'Counterattack: defender destroyed.',
+    'Player 1 attacks Player pirate pirate with 2 dice.',
+    'Attack roll 1: hit (0.62).',
+    'Player 1 submarine attacked Player pirate pirate for 1 damage.',
+    'Player pirate pirate was destroyed.',
+    'Player 1 destroyed a pirate ship and earned 1 Pirate Point (3/10).',
+    'Counterattack: defender destroyed.',
+    'Player pirate pirate attacks Player 1 stealth_bomber with 2 dice.',
+    'Attack roll 1: hit (0.87).',
+    'Player 1 stealth_bomber deployed flares and avoided destruction.',
+    'Player pirate pirate attacked Player 1 stealth_bomber for 0 damage.',
+    'Counterattack: none.',
+    'Player 1 ended their turn.',
+    'Player 2 gained 1 shipyard income.',
+    'Player 2 attacks Player 1 amphibious with 1 die.',
+    'Attack roll 1: hit (0.73).',
+    'Player 2 submarine attacked Player 1 amphibious for 2 damage.',
+    'Player 1 amphibious was destroyed.',
+    "Player 1's Marine Squad was lost at sea when its transport sank.",
+    'Counterattack: defender destroyed.',
+    'Player 2 attacks Player 1 submarine with 2 dice.',
+    'Attack roll 1: hit (0.87).',
+    'Player 2 submarine infected Player 1 submarine.',
+    'Counterattack: none.',
+  ]);
+  assert(cards.length === 5 && cards.every((c) => c.cat === 'battle'), `one battle card per attack: ${JSON.stringify(cards)}`);
+  assert(/^The Pirate Raider hit Black's .+ for 1 damage\.$/.test(cards[0].head) && cards[0].details.some((d) => d.text === 'The pirates rolled a 0.64 for a hit.'),
+    `pirate attack card: ${JSON.stringify(cards[0])}`);
+  assert(/Pirate Point/.test(cards[1].details.map((d) => d.text).join(' ')), `pirate points join the kill: ${JSON.stringify(cards[1])}`);
+  assert(/no damage/.test(cards[2].head) && cards[2].details.some((d) => /flares/.test(d.text)), `flares card: ${JSON.stringify(cards[2])}`);
+  assert(cards[3].details.some((d) => /lost at sea/.test(d.text)), `marines lost at sea join the sinking: ${JSON.stringify(cards[3])}`);
+  assert(/infected Black's Submarine\.$/.test(cards[4].head), `infection is the zombie card's headline: ${JSON.stringify(cards[4])}`);
+  // The pirates' moves get their own divider; shipyard income sits on the fleet's divider, not a card.
+  const dividers = await page.evaluate(() => window.__dividers);
+  assert(JSON.stringify(dividers) === JSON.stringify(['Turn 2 · Gray+1 incomenow', 'Turn 2 · Black', 'Pirates']), `dividers: ${JSON.stringify(dividers)}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/log-sheet-factions-393x852.png` });
+  // A log holding only a phase line has nothing to show under All: no "Show all" key that leads nowhere.
+  const quiet = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.log = ['Player 1 entered build phase.'];
+    formattedLogEntries = [];
+    renderLog(s, { force: true });
+    const empty = document.querySelector('#log-list .pm-log-empty');
+    return { text: empty?.textContent || '', key: Boolean(empty?.querySelector('[data-log-show-all]')) };
+  })()`));
+  assert(/The log is quiet/.test(quiet.text) && !quiet.key, `quiet log under All: ${JSON.stringify(quiet)}`);
+}));
+
 await check('phone: a saved mission picked up again keeps its coach and its Next mission key', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
   const resume = async () => {
     const id = await page.evaluate(() => window.__nw.run(`(() => { flushLocalGameSave(); persistLocalGameNow(); return currentRoomId; })()`));

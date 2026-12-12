@@ -104,8 +104,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [3] Game log follow-ups (one card per battle 2026-12-11 20:04; every other kind of battle and
   move-strike-move 22:04): the dice still read "rolled a 0.81" (owner question above). A mine that
-  sinks the ship logs no "was destroyed" line (engine text, left alone). Pirate, zombie and NPC
-  faction attacks use the same lines and should group, but weren't checked with real games.
+  sinks the ship logs no "was destroyed" line (engine text, left alone). Pirate and zombie battles
+  checked with real all-computer games and grouped 2026-12-12 00:04. Still loose: a "shot down
+  before it could strike" intercept stands alone by design; the first line of a trimmed log (300
+  kept) can be a stray "No return fire." with its attack cut off.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -113,6 +115,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 00:04: The game log in pirate and zombie games. Checked with real all-computer games
+  at 393x852: every pirate battle was 3-6 loose cards ("Counterattack: defender destroyed." and
+  "Attack roll 1: miss (0.10)." as cards of their own) because the grouping only knew fleets 1-4,
+  and the pirates' dice read "Gray rolled a 0.30" (whoever attacked last). Pirate battles are now
+  one card each, the pirates roll their own dice, a Pirate Point joins the kill that earned it,
+  flares and marines lost with their transport join their battle, and a zombie infection is its
+  card's headline. The pirates' turn has its own "Pirates" divider instead of opening the next
+  fleet's turn, and "Black gained 1 shipyard income." (a card every turn) is "+1 income" on the
+  fleet's turn divider. Under All, a log with only a phase line no longer shows "Nothing of that
+  kind yet. Show all 1 event".
 - 2026-12-11 22:04: The game log, the rest of the battles, and saved missions. (1) Only plain gun
   attacks were one card: torpedoes, Tomahawks, SM-6 / Harpoon / JASSM shots, broadside and convoy
   modes, rams and mines were still 2-5 loose cards each ("SM-6 roll 1: hit (0.77)." alone as a

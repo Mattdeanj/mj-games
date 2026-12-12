@@ -90,7 +90,8 @@ function renderLogEmptyState(total) {
   const empty = document.createElement('div');
   empty.className = 'empty-state pm-log-empty';
   empty.setAttribute('role', 'status');
-  if (!total) {
+  // Under All, a log of only hidden lines (a phase change at the start of a game) is quiet too.
+  if (!total || logFilter === 'all') {
     empty.innerHTML = '<b aria-hidden="true">⚓</b><strong>The log is quiet</strong><span>Moves, shots, builds and captures are recorded here as the battle unfolds.</span>';
     return empty;
   }
@@ -109,16 +110,16 @@ function renderLogEmptyState(total) {
    none" above the shot it answered). They now fold into one card: the outcome as its headline,
    the rest beneath in the order it happened. Turns get a divider ("Turn 4 · Black") in place of
    the "ended their turn" / "entered build phase" lines. */
-const LOG_ATTACK_START = /^(?:Player \S+(?: \S+)? attacks Player [1-4] \S+ with \d+ (?:dice|die)|Tower \S+ attacks Player [1-4] \S+ with \d+ (?:dice|die)|Player [1-4] fired an? .+ from \S+ at Player [1-4] \S+|Player [1-4] used .+ (?:targeting|bombing) with \S+)\.$/;
-const LOG_ATTACK_PART = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|(?!Attack |Counterattack )\S+ roll \d+: (?:hit|miss)|\S+: automatic hit\.|Player [1-4] \S+ (?:attacked|hit|torpedoed) Player [1-4] \S+ (?:for|with a Tomahawk for) \d+ damage|Player [1-4] \S+ was destroyed|Player [1-4] (?:\S+ )?infected Player|Player [1-4] \S+ burned flares and escaped)/;
-const LOG_ATTACK_RESULT = /^Player ([1-4]) (\S+) (?:(?:(?:attacked|hit|torpedoed) Player [1-4] \S+|hit Player [1-4] \S+ with a Tomahawk) for \d+ damage|infected Player [1-4] \S+ with an? (?:torpedo|Tomahawk) strike)\.$|^Player [1-4] \S+ burned flares and escaped/;
+const LOG_ATTACK_START = /^(?:Player \S+(?: \S+)? attacks Player (?:[1-4]|pirate|engineer) \S+ with \d+ (?:dice|die)|Tower \S+ attacks Player (?:[1-4]|pirate|engineer) \S+ with \d+ (?:dice|die)|Player (?:[1-4]|pirate|engineer) fired an? .+ from \S+ at Player (?:[1-4]|pirate|engineer) \S+|Player (?:[1-4]|pirate|engineer) used .+ (?:targeting|bombing) with \S+)\.$/;
+const LOG_ATTACK_PART = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|(?!Attack |Counterattack )\S+ roll \d+: (?:hit|miss)|\S+: automatic hit\.|Player (?:[1-4]|pirate|engineer) \S+ (?:attacked|hit|torpedoed) Player (?:[1-4]|pirate|engineer) \S+ (?:for|with a Tomahawk for) \d+ damage|Player (?:[1-4]|pirate|engineer) \S+ was destroyed|Player (?:[1-4]|pirate|engineer) (?:\S+ )?infected Player|Player (?:[1-4]|pirate|engineer) \S+ burned flares and escaped|Player [1-4] destroyed a pirate ship and earned |Player (?:[1-4]|pirate|engineer) \S+ deployed flares and avoided destruction|Player [1-4]'s .+ was lost at sea when its transport sank)/;
+const LOG_ATTACK_RESULT = /^Player ([1-4]|pirate|engineer) (\S+) (?:(?:(?:attacked|hit|torpedoed) Player (?:[1-4]|pirate|engineer) \S+|hit Player (?:[1-4]|pirate|engineer) \S+ with a Tomahawk) for \d+ damage|infected Player (?:[1-4]|pirate|engineer) \S+(?: with an? (?:torpedo|Tomahawk) strike)?)\.$|^Player (?:[1-4]|pirate|engineer) \S+ burned flares and escaped/;
 const LOG_INTERCEPT = /^Intercept: /;
-const LOG_FIRE_START = /^Player [1-4] fired an? /;
+const LOG_FIRE_START = /^Player (?:[1-4]|pirate|engineer) fired an? /;
 const LOG_INTERCEPT_DOWN = /^Intercept: .+ shot down /;
-const LOG_RAM = /^Player [1-4] \S+(?: \([^)]*\))? rammed /;
-const LOG_DESTROYED = /^Player [1-4] \S+ was destroyed/;
-const LOG_MINE = /^A mine at \((\d+), ?(\d+)\) exploded under Player ([1-4]) (\S+) /;
-const LOG_MOVE = /^Player ([1-4]) (\S+) moved from \((\d+), ?(\d+)\) to \((\d+), ?(\d+)\)\.$/;
+const LOG_RAM = /^Player (?:[1-4]|pirate|engineer) \S+(?: \([^)]*\))? rammed /;
+const LOG_DESTROYED = /^Player (?:[1-4]|pirate|engineer) \S+ was destroyed/;
+const LOG_MINE = /^A mine at \((\d+), ?(\d+)\) exploded under Player ([1-4]|pirate|engineer) (\S+) /;
+const LOG_MOVE = /^Player ([1-4]|pirate|engineer) (\S+) moved from \((\d+), ?(\d+)\) to \((\d+), ?(\d+)\)\.$/;
 const LOG_RISK_ROUND = /^Battle for (.+?): /;
 const LOG_RISK_END = /^.+ (?:won|broke off) the battle for (.+?) \(/;
 const LOG_RISK_TAKE = /^.+'s troops took /;
@@ -141,7 +142,7 @@ function makeLogEntry(raw, text, details = []) {
     player: Number(raw.match(/Player ([1-4])/)?.[1]) || null,
     jump: jumpLine ? getLogEntryJump(jumpLine) : null,
     text,
-    details: details.map((part) => ({ text: part.text, raw: part.raw, key: part.key || / was destroyed\b/.test(part.raw) })),
+    details: details.map((part) => ({ text: part.text, raw: part.raw, key: part.key || / was destroyed\b| earned \d+ Pirate Point| avoided destruction| was lost at sea /.test(part.raw) })),
     move: move && !details.length ? { unit: `${move[1]} ${move[2]}`, from: `${move[3]},${move[4]}`, to: `${move[5]},${move[6]}` } : null,
   };
 }
@@ -272,8 +273,31 @@ function buildLogDisplayGroups(state, raw, formatted) {
     index = next - 1;
   }
   current.player = Number(state?.activePlayer) || null;
-  numberLogTurns(state, groups);
-  return groups;
+  const split = splitLogTurnGroups(groups);
+  numberLogTurns(state, split);
+  return split;
+}
+
+/* The pirates move and fire between two fleets' turns: their lines get a "Pirates" divider of their
+   own instead of opening the next fleet's turn. A fleet's shipyard income ("Black gained 1 shipyard
+   income.", one card every turn) becomes "+1 income" on its turn divider. */
+const LOG_PIRATE_LINE = /^(?:A pirate ship appeared at |Player pirate )/;
+const LOG_INCOME = /^Player ([1-4]) gained (\d+) shipyard income\.$/;
+function splitLogTurnGroups(groups) {
+  const split = [];
+  groups.forEach((group) => {
+    let lead = 0;
+    while (lead < group.entries.length && LOG_PIRATE_LINE.test(group.entries[lead].raw)) lead += 1;
+    if (lead) split.push({ player: 'pirate', entries: group.entries.slice(0, lead) });
+    const rest = { ...group, entries: [], income: 0 };
+    group.entries.slice(lead).forEach((entry) => {
+      const income = entry.raw.match(LOG_INCOME);
+      if (income && group.player && Number(income[1]) === group.player) rest.income += Number(income[2]);
+      else rest.entries.push(entry);
+    });
+    split.push(rest);
+  });
+  return split;
 }
 
 /* Turn numbers, counted back from the current one the way the engine counts: a new turn
@@ -286,7 +310,7 @@ function numberLogTurns(state, groups) {
   let later = null;
   for (let g = groups.length - 1; g >= 0; g -= 1) {
     const group = groups[g];
-    if (!group.player) continue;
+    if (!seats.includes(group.player)) { group.turn = null; continue; }
     if (later && seats.includes(group.player) && seats.includes(later.player) && order(later.player) <= order(group.player)) turn -= 1;
     group.turn = turn > 0 && seats.includes(group.player) ? turn : null;
     later = group;
@@ -296,9 +320,11 @@ function numberLogTurns(state, groups) {
 function renderLogTurnDivider(group, isCurrent) {
   const item = document.createElement('li');
   item.className = 'pm-log-turn';
-  item.style.setProperty('--pm-color', getSeatColor(group.player));
-  const name = getLogFleetName(group.player);
-  item.innerHTML = `<span>${group.turn ? `Turn ${group.turn} · ` : ''}${escapeHtml(name)}</span>${isCurrent ? '<small>now</small>' : ''}`;
+  const pirates = group.player === 'pirate';
+  item.style.setProperty('--pm-color', pirates ? '#b8473d' : getSeatColor(group.player));
+  const name = pirates ? 'Pirates' : getLogFleetName(group.player);
+  const income = group.income ? `<em class="pm-log-income">+${group.income} income</em>` : '';
+  item.innerHTML = `<span>${group.turn ? `Turn ${group.turn} · ` : ''}${escapeHtml(name)}</span>${income}${isCurrent ? '<small>now</small>' : ''}`;
   return item;
 }
 
@@ -347,7 +373,7 @@ renderLog = function premiumRenderLog(state, options = {}) {
       if (logFilter !== 'all' && entry.category !== logFilter && entry.alsoIn !== logFilter) continue;
       shown.push(renderLogEntryItem(entry));
     }
-    if (!shown.length) continue;
+    if (!shown.length && !(group.income && logFilter === 'all')) continue;
     if (group.player) items.push(renderLogTurnDivider(group, g === groups.length - 1 && !state?.winner));
     items.push(...shown);
   }

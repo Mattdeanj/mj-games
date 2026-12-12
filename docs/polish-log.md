@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 00:04 UTC: pirate and zombie battles one card in the game log, income on the turn divider
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the open game
+  log follow-up (pirate, zombie and NPC battles never checked with real games) and audited the log
+  sheet in all-computer Pirate Killer and Zombie games at 393x852 and 393x660.
+- Found and fixed (no rule changes, `22c-premium-info.js`, `07-session-and-lobby.js`): (1) the
+  grouping only knew fleets 1-4, so every pirate battle was 3-6 loose cards; a real Pirate Killer
+  game's log went from 202 battle cards to about 70. Pirate battles are one card; a Pirate Point,
+  flares ("deployed flares and avoided destruction") and marines lost with their transport join
+  their battle; a zombie infection is the card's headline. (2) The pirates' dice read "Gray rolled
+  a 0.30" (the last fleet to attack): "Player pirate pirate attacks ..." names its ship, which the
+  roll formatter didn't expect; they now read "The pirates rolled a 0.30". (3) The pirates' moves
+  and shots get a "Pirates" divider instead of opening the next fleet's turn; turn numbers skip it.
+  (4) "Black gained 1 shipyard income." (one card every turn) is "+1 income" on the turn divider.
+  (5) Under All, a log holding only a phase line said "Nothing of that kind yet" with a "Show all 1
+  event" key that led nowhere; it now says the log is quiet.
+- New UI smoke check: "phone: pirate and zombie battles fold into one card each, the pirates roll
+  their own dice" (393x852; also the dividers and the quiet log). Fails on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
+  the log sheet in real pirate games at 393x852 and 393x660.
+- Offline copy not republished: the last publish (23:31) was under 2 hours ago; the next run picks this up.
+
 ## 2026-12-11 22:04 UTC: every kind of battle one card in the game log; saved missions keep their coach
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the game log
   follow-ups left by the 20:04 run (same sheet) and the campaign follow-up about resumed missions.
