@@ -24,6 +24,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
   camera shots in all-computer games at 393x852 and 393x660 before and after.
+- Offline copy republished (02:19): this run's fixes plus Mud, Steel, and Glory chunks 148-150.
 
 ## 2026-12-12 00:04 UTC: pirate and zombie battles one card in the game log, income on the turn divider
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the open game

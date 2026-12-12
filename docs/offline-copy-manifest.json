@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-11T23:31:24.539Z",
+ "published": "2026-12-12T02:19:46.596Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -189,7 +189,7 @@
   "client/games/mud-steel-glory/assets/rigs/toyota-trd-pro.webp": "56866b91883552cb030e1e7d28f036b2f370762c7ccc3fbaa56881e01795f6a7",
   "client/games/mud-steel-glory/assets/rigs/willys-mb.svg": "38c98e32ed436d1306745e07073a33fe8be028f86fbb228444e77369182ee54e",
   "client/games/mud-steel-glory/assets/rigs/willys-mb.webp": "9ec0123539aa1a0761945c6487ff7276417d900e8d3ee1ddfc81abdb441dbd5e",
-  "client/games/mud-steel-glory/css/app.css": "d756613658c18f55c235a9d123e0d8d3c3cb49c3a21627bbcaafe12d056e8409",
+  "client/games/mud-steel-glory/css/app.css": "4469e9b4d4efd08dc07a4d7ccbac5ca1c5226d9663884448691d0630d74b110c",
   "client/games/mud-steel-glory/index.html": "bf5b43b40ef2d60a7072f453bd19ef1c51dfc89c19234e0b8a93195619988f3c",
   "client/games/mud-steel-glory/js/advisor.js": "63ef393bfd960bf532783e587fec2af0f268bd3da756f8daf4b46eb1f3976db7",
   "client/games/mud-steel-glory/js/ai.js": "784f1da45c5e6cf9aafcd65b358252f0bc9c3cbae86dd83d9d2926355e038f71",
@@ -203,8 +203,8 @@
   "client/games/mud-steel-glory/js/online.js": "911ab576716ab1e3a65d8eb394b3ab5d80676bad09b7adadcf97700521d9131d",
   "client/games/mud-steel-glory/js/rigs.js": "21bf69143915bb2a948a0143e13b2dcb9e1991888535c17949f24d480d7e0f28",
   "client/games/mud-steel-glory/js/tray.js": "440d23e3ff6a0171fdea94d74bbc353ac2bdb899df1dc3b1160b702857821d5f",
-  "client/games/mud-steel-glory/js/ui.js": "fedce49d430217591ca2f6e390e274d509fc8bda56409c87bed4696b5c2884a0",
-  "index.html": "4993458026d0eebfce84a6afdeb268c3acf8af25e5eecf60b1311eb6e7bcce34",
+  "client/games/mud-steel-glory/js/ui.js": "338b5e6ed19a35355c7038494a261ba61b8522493cc081e4b35f6f36a00b577f",
+  "index.html": "4bad53f0c36104c76f3652bda3a067f1579926bab0a60fa0acb197e8d0d838d8",
   "rules/config.json": "57e39fd7105f5de32a097b1135d9d4c62159d8007c84db5ff165820f4f03dd69",
   "rules/map.json": "2bc5f066ec5df82a351f8a0528c5b41a03f730b1ab0144228e489974e7cd4db1",
   "rules/units.json": "73a26a39bd8c37c0409b977e5d511efb12c0a286fbb12bf6eedb27683283fab2",
