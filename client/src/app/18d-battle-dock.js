@@ -99,7 +99,7 @@ function syncBattleDock() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   battleDockWasOpen = true;
-  const board = boardGrid.getBoundingClientRect();
+  const board = getBoardLayoutRect();
   const frame = boardGrid.closest('.board-wrap')?.getBoundingClientRect() || board;
   const boardBottom = Math.min(window.innerHeight * 0.62, Math.max(board.bottom, frame.bottom));
   const actions = document.querySelector('.actions-grid');

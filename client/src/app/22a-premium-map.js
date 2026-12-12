@@ -320,13 +320,13 @@ function getZoomKeysGapBeside() {
   if (isPhoneLayout() && isPhoneLandscape()) {
     // Sideways phone: the margin between the board and the control rail (18-hud.js sizes
     // the rail to leave one), so the keys no longer sit on the board's top-right squares.
-    const grid = boardGrid.getBoundingClientRect();
+    const grid = getBoardLayoutRect();
     const rail = document.querySelector('.actions-grid')?.getBoundingClientRect();
     if (!rail || grid.width <= 0) return 0;
     return Math.max(0, rail.left - 4 - grid.right);
   }
   if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
-  const grid = boardGrid.getBoundingClientRect();
+  const grid = getBoardLayoutRect();
   if (grid.top < 0 || grid.width <= 0) return 0;
   return Math.max(0, window.innerWidth - 4 - grid.right);
 }
@@ -335,12 +335,12 @@ function getZoomKeysGapBeside() {
 function getZoomKeysGapAbove() {
   if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
   const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
-  return boardGrid.getBoundingClientRect().top < 0 ? 0 : offset;
+  return getBoardLayoutRect().top < 0 ? 0 : offset;
 }
 
 /** The part of the screen where the board shows (beside the landscape rail, inside the scroller). */
 function getVisibleBoardArea() {
-  const grid = boardGrid.getBoundingClientRect();
+  const grid = getBoardLayoutRect();
   const wrap = boardWrapForCamera?.getBoundingClientRect() || grid;
   const railLeft = isPhoneLandscape() ? window.innerWidth - getLandscapeRailWidth() - 12 : window.innerWidth;
   return {
@@ -434,7 +434,7 @@ function syncMinimap() {
     minimapKey = key;
     drawMinimap(state);
   }
-  const grid = boardGrid.getBoundingClientRect();
+  const grid = getBoardLayoutRect();
   const visible = getVisibleBoardArea();
   minimap.style.left = `${visible.left + 8}px`;
   minimap.style.top = `${Math.min(visible.top + 8, window.innerHeight - 130)}px`;
@@ -451,7 +451,7 @@ function panBoardToMinimapPoint(clientX, clientY) {
   const box = minimap.getBoundingClientRect();
   const fx = (clientX - box.left) / box.width;
   const fy = (clientY - box.top) / box.height;
-  const grid = boardGrid.getBoundingClientRect();
+  const grid = getBoardLayoutRect();
   const targetX = grid.left + (fx * grid.width);
   const targetY = grid.top + (fy * grid.height);
   const area = getVisibleBoardArea();

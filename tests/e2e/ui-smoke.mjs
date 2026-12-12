@@ -1600,6 +1600,44 @@ await check('phone: a saved mission picked up again keeps its coach and its Next
   assert(keys[0] === 'Next mission', `resumed mission board keys: ${JSON.stringify(keys)}`);
 }));
 
+await check('phone: the battle camera leaves the zoom keys, dice tray, board fit and phase chips where they were; no ICE tags', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'arctic', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(700);
+  const tags = await page.evaluate(() => [...document.querySelectorAll('.board-grid .marker-island')].map((m) => m.textContent.trim()));
+  assert(!tags.includes('ICE'), `ice floes should carry no ICE tag (${JSON.stringify(tags)})`);
+  const measure = () => page.evaluate(() => window.__nw.run(`(() => {
+    syncZoomControls();
+    diceTray.classList.remove('hidden');
+    positionDiceTray();
+    syncBoardFit();
+    const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
+    const chip = document.querySelector('.bank-slot.player-1 .phase-chip');
+    const c = chip.getBoundingClientRect();
+    const hit = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
+    const layout = getBoardLayoutRect();
+    return { keys: box(document.querySelector('.pm-zoom-controls')), tray: box(diceTray), margin: boardGrid.style.marginTop,
+      layout: [Math.round(layout.left), Math.round(layout.top), Math.round(layout.width)], chipOnTop: Boolean(hit && hit.closest('.bank-row')),
+      shown: Math.round(boardGrid.getBoundingClientRect().width) };
+  })()`));
+  const before = await measure();
+  // The camera's push-in, held at its closest: a scale on the board towards a corner square.
+  await page.evaluate(() => window.__nw.run(`(() => {
+    document.body.classList.add('killcam-on');
+    window.__cam = boardGrid.animate([{ transform: 'scale(1)', transformOrigin: '30px 40px' }, { transform: 'scale(2)', transformOrigin: '30px 40px' }], { duration: 1000, fill: 'forwards' });
+    window.__cam.pause();
+    window.__cam.currentTime = 1000;
+  })()`));
+  await page.waitForTimeout(100);
+  const during = await measure();
+  assert(during.shown > before.shown * 1.8, `the test camera should scale the board (${before.shown} -> ${during.shown})`);
+  assert(JSON.stringify(during.layout) === JSON.stringify(before.layout), `the board's laid-out box moved under the camera: ${JSON.stringify(before.layout)} -> ${JSON.stringify(during.layout)}`);
+  assert(JSON.stringify(during.keys) === JSON.stringify(before.keys), `the zoom keys moved under the camera: ${JSON.stringify(before.keys)} -> ${JSON.stringify(during.keys)}`);
+  assert(JSON.stringify(during.tray) === JSON.stringify(before.tray), `the dice tray moved under the camera: ${JSON.stringify(before.tray)} -> ${JSON.stringify(during.tray)}`);
+  assert(during.margin === before.margin, `the board re-centred under the camera: ${before.margin} -> ${during.margin}`);
+  assert(during.chipOnTop, 'the phase chips should stay over the zoomed board');
+  await page.evaluate(() => window.__nw.run(`(() => { window.__cam.cancel(); document.body.classList.remove('killcam-on'); diceTray.classList.add('hidden'); })()`));
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

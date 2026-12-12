@@ -68,6 +68,17 @@
     pointer-events: auto;
   }
 
+  /* The battle camera pushes in on a shot by scaling the board (12b, 13a), and the
+     zoomed board used to paint over the scores' phase chips (ACTION / BUILD): the
+     player cards and their chips stay on top while it plays. */
+  body.killcam-on[data-screen="game"] .board-wrap > .bank-row {
+    z-index: 3;
+  }
+
+  body.killcam-on[data-screen="game"] .board-wrap:not(.board-zoomed) > .bank-row {
+    position: relative;
+  }
+
   body[data-screen="game"] .bank-slot {
     position: static !important;
     transform: none !important;

@@ -187,7 +187,7 @@ function showDiceTray(previousState, nextState) {
 }
 
 function positionDiceTray() {
-  const rect = boardGrid?.getBoundingClientRect();
+  const rect = (boardGrid ? getBoardLayoutRect() : null);
   const shellRect = boardGrid?.parentElement?.getBoundingClientRect();
   const width = diceTray.getBoundingClientRect().width;
   if (!rect) return;

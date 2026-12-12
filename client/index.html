@@ -5338,6 +5338,17 @@
           pointer-events: auto;
         }
 
+        /* The battle camera pushes in on a shot by scaling the board (12b, 13a), and the
+           zoomed board used to paint over the scores' phase chips (ACTION / BUILD): the
+           player cards and their chips stay on top while it plays. */
+        body.killcam-on[data-screen="game"] .board-wrap > .bank-row {
+          z-index: 3;
+        }
+
+        body.killcam-on[data-screen="game"] .board-wrap:not(.board-zoomed) > .bank-row {
+          position: relative;
+        }
+
         body[data-screen="game"] .bank-slot {
           position: static !important;
           transform: none !important;
@@ -27911,7 +27922,7 @@
       }
 
       function positionDiceTray() {
-        const rect = boardGrid?.getBoundingClientRect();
+        const rect = (boardGrid ? getBoardLayoutRect() : null);
         const shellRect = boardGrid?.parentElement?.getBoundingClientRect();
         const width = diceTray.getBoundingClientRect().width;
         if (!rect) return;
@@ -41074,7 +41085,7 @@
           window.scrollTo({ top: 0, behavior: 'auto' });
         }
         battleDockWasOpen = true;
-        const board = boardGrid.getBoundingClientRect();
+        const board = getBoardLayoutRect();
         const frame = boardGrid.closest('.board-wrap')?.getBoundingClientRect() || board;
         const boardBottom = Math.min(window.innerHeight * 0.62, Math.max(board.bottom, frame.bottom));
         const actions = document.querySelector('.actions-grid');
@@ -41692,7 +41703,10 @@
                 !isWorldMap &&
                 !island.isRocky &&
                 !island.isFortified &&
-                !island.isHarborTown;
+                !island.isHarborTown &&
+                // Ice floes can't be taken and their white art already says ice: an "ICE" tag on
+                // every one (a dozen on an Arctic board) only crowded the unit labels sitting on them.
+                !(island.isFrozen && !isArcticHillIsland(state, island));
               if (shouldShowTerritoryMarker) {
                 const islandMarker = document.createElement('span');
                 islandMarker.className = isWorldMap ? 'marker marker-world-territory' : 'marker marker-island';
@@ -41704,7 +41718,7 @@
                       ? 'HARBOR'
                       : island.isFortified
                         ? 'FORT'
-                      : ((island.isFrozen && !isArcticHillIsland(state, island)) ? 'ICE' : `I${island.value}`);
+                      : `I${island.value}`;
                 if (island.owner) {
                   islandMarker.classList.add(getTeamClass(island.owner));
                 }
@@ -43992,6 +44006,28 @@
         return island.territoryId || island.id || `${index}`;
       }
 
+      /**
+       * The board's box on screen as laid out, without the battle camera's push-in (12b, 13a,
+       * 12c scale the board with a transform for a second or two, and a pinch scales it live).
+       * Things placed around the board (zoom keys, dice tray, its centring, the minimap) used
+       * to measure the zoomed box mid-shot: the zoom keys landed on a player card or mid-board
+       * and stayed there, the dice tray sat over the scores, and the board re-centred wrongly.
+       * Effects that follow the picture (shots, the killcam itself) still want the zoomed box.
+       */
+      function getBoardLayoutRect() {
+        const rect = boardGrid.getBoundingClientRect();
+        const style = getComputedStyle(boardGrid);
+        if (!style.transform || style.transform === 'none' || typeof DOMMatrixReadOnly !== 'function') return rect;
+        const matrix = new DOMMatrixReadOnly(style.transform);
+        // Only a plain scale and shift (what the camera and a shake use) can be undone this way.
+        if (Math.abs(matrix.b) > 1e-6 || Math.abs(matrix.c) > 1e-6 || !matrix.a || !matrix.d) return rect;
+        const [originX = 0, originY = 0] = style.transformOrigin.split(' ').map((value) => Number.parseFloat(value) || 0);
+        // A point p of the box shows at origin + scale * (p - origin) + shift.
+        const left = rect.left - originX * (1 - matrix.a) - matrix.e;
+        const top = rect.top - originY * (1 - matrix.d) - matrix.f;
+        return DOMRect.fromRect({ x: left, y: top, width: rect.width / matrix.a, height: rect.height / matrix.d });
+      }
+
       /** Board pixel point → screen point (for fixed-position overlays). */
       function boardPointToScreen(point) {
         if (!point || !boardGrid) return null;
@@ -44437,13 +44473,13 @@
         if (isPhoneLayout() && isPhoneLandscape()) {
           // Sideways phone: the margin between the board and the control rail (18-hud.js sizes
           // the rail to leave one), so the keys no longer sit on the board's top-right squares.
-          const grid = boardGrid.getBoundingClientRect();
+          const grid = getBoardLayoutRect();
           const rail = document.querySelector('.actions-grid')?.getBoundingClientRect();
           if (!rail || grid.width <= 0) return 0;
           return Math.max(0, rail.left - 4 - grid.right);
         }
         if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
-        const grid = boardGrid.getBoundingClientRect();
+        const grid = getBoardLayoutRect();
         if (grid.top < 0 || grid.width <= 0) return 0;
         return Math.max(0, window.innerWidth - 4 - grid.right);
       }
@@ -44452,12 +44488,12 @@
       function getZoomKeysGapAbove() {
         if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
         const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
-        return boardGrid.getBoundingClientRect().top < 0 ? 0 : offset;
+        return getBoardLayoutRect().top < 0 ? 0 : offset;
       }
 
       /** The part of the screen where the board shows (beside the landscape rail, inside the scroller). */
       function getVisibleBoardArea() {
-        const grid = boardGrid.getBoundingClientRect();
+        const grid = getBoardLayoutRect();
         const wrap = boardWrapForCamera?.getBoundingClientRect() || grid;
         const railLeft = isPhoneLandscape() ? window.innerWidth - getLandscapeRailWidth() - 12 : window.innerWidth;
         return {
@@ -44551,7 +44587,7 @@
           minimapKey = key;
           drawMinimap(state);
         }
-        const grid = boardGrid.getBoundingClientRect();
+        const grid = getBoardLayoutRect();
         const visible = getVisibleBoardArea();
         minimap.style.left = `${visible.left + 8}px`;
         minimap.style.top = `${Math.min(visible.top + 8, window.innerHeight - 130)}px`;
@@ -44568,7 +44604,7 @@
         const box = minimap.getBoundingClientRect();
         const fx = (clientX - box.left) / box.width;
         const fy = (clientY - box.top) / box.height;
-        const grid = boardGrid.getBoundingClientRect();
+        const grid = getBoardLayoutRect();
         const targetX = grid.left + (fx * grid.width);
         const targetY = grid.top + (fy * grid.height);
         const area = getVisibleBoardArea();
@@ -44891,7 +44927,7 @@
           // clears the first player's column (phase chips, room label, Log key) on its left.
           const firstSlot = document.body.classList.contains('tall-band') ? bankRowElement?.querySelector('.bank-slot.player-1') : null;
           if (firstSlot?.getClientRects().length) reach = Math.max(reach, firstSlot.getBoundingClientRect().bottom);
-          const overlap = reach ? reach + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
+          const overlap = reach ? reach + 6 - (getBoardLayoutRect().top - current) : 0;
           const push = Math.max(0, Math.round(overlap));
           if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
         } else if (boardGrid.style.marginTop && !isPortraitPhoneGame()) {
@@ -45286,7 +45322,7 @@
       function placeTipBubble() {
         const shown = !tipBubble.classList.contains('hidden');
         const portrait = shown && typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
-        const boardRect = portrait && boardGrid?.isConnected ? boardGrid.getBoundingClientRect() : null;
+        const boardRect = portrait && boardGrid?.isConnected ? getBoardLayoutRect() : null;
         if (!portrait || !boardRect?.height) {
           tipBubble.classList.remove('pm-tip-top', 'pm-tip-compact');
           return;
@@ -48552,7 +48588,7 @@
       function getBoardBaseTop() {
         if (!boardGrid) return 0;
         const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
-        return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
+        return getBoardLayoutRect().top + window.scrollY - offset;
       }
 
       /** Page y the board must start below: the guided game's coach strip (07a-scenarios.js), else 0. */
@@ -48593,7 +48629,7 @@
 
       /** Whether the zoom keys need the gap above the board: no room for them beside it. */
       function zoomKeysNeedGapAbove() {
-        const grid = boardGrid.getBoundingClientRect();
+        const grid = getBoardLayoutRect();
         return grid.width > 0 && window.innerWidth - 4 - grid.right < ZOOM_KEYS_ROOM;
       }
 
@@ -48637,7 +48673,7 @@
         // into it a moment later), so the board doesn't settle twice after a tap on a ship.
         const settledDock = document.body.classList.contains('battle-dock');
         const space = Math.floor(getPhoneDockTop({ worstCase: settledDock }) - spaceTop - BOARD_FIT_MARGIN * 2);
-        const boardHeight = boardGrid.getBoundingClientRect().height;
+        const boardHeight = getBoardLayoutRect().height;
         // Below the coach strip, even when zoomed in.
         const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
         // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.
@@ -50022,7 +50058,7 @@
         // The board's top depends on the banner's height (it pushes the board down): when it
         // moved since the board was sized, size it again so the band never covers a row.
         if (!document.querySelector('.board-wrap.board-zoomed')) {
-          const top = Math.round(boardGrid.getBoundingClientRect().top + window.scrollY);
+          const top = Math.round(getBoardLayoutRect().top + window.scrollY);
           if (top > 0 && Math.abs(top - tallBoardTop) > 2) {
             tallBoardTop = top;
             if (tallBoardTopUsed !== null && Math.abs(tallBoardTopUsed - top) > 2 && !tallRerenderPending) {

@@ -148,7 +148,7 @@ function positionPhaseBannerInRail() {
     // clears the first player's column (phase chips, room label, Log key) on its left.
     const firstSlot = document.body.classList.contains('tall-band') ? bankRowElement?.querySelector('.bank-slot.player-1') : null;
     if (firstSlot?.getClientRects().length) reach = Math.max(reach, firstSlot.getBoundingClientRect().bottom);
-    const overlap = reach ? reach + 6 - (boardGrid.getBoundingClientRect().top - current) : 0;
+    const overlap = reach ? reach + 6 - (getBoardLayoutRect().top - current) : 0;
     const push = Math.max(0, Math.round(overlap));
     if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
   } else if (boardGrid.style.marginTop && !isPortraitPhoneGame()) {
@@ -543,7 +543,7 @@ function getTipBoardOverlap(boardRect) {
 function placeTipBubble() {
   const shown = !tipBubble.classList.contains('hidden');
   const portrait = shown && typeof isPortraitPhoneGame === 'function' && isPortraitPhoneGame();
-  const boardRect = portrait && boardGrid?.isConnected ? boardGrid.getBoundingClientRect() : null;
+  const boardRect = portrait && boardGrid?.isConnected ? getBoardLayoutRect() : null;
   if (!portrait || !boardRect?.height) {
     tipBubble.classList.remove('pm-tip-top', 'pm-tip-compact');
     return;

@@ -91,7 +91,7 @@ function getBattleDockBarTop(bar, rect) {
 function getBoardBaseTop() {
   if (!boardGrid) return 0;
   const offset = Number.parseFloat(boardGrid.style.marginTop) || 0;
-  return boardGrid.getBoundingClientRect().top + window.scrollY - offset;
+  return getBoardLayoutRect().top + window.scrollY - offset;
 }
 
 /** Page y the board must start below: the guided game's coach strip (07a-scenarios.js), else 0. */
@@ -132,7 +132,7 @@ function fitBoardForZoomKeys(width, budget) {
 
 /** Whether the zoom keys need the gap above the board: no room for them beside it. */
 function zoomKeysNeedGapAbove() {
-  const grid = boardGrid.getBoundingClientRect();
+  const grid = getBoardLayoutRect();
   return grid.width > 0 && window.innerWidth - 4 - grid.right < ZOOM_KEYS_ROOM;
 }
 
@@ -176,7 +176,7 @@ function syncBoardFit() {
   // into it a moment later), so the board doesn't settle twice after a tap on a ship.
   const settledDock = document.body.classList.contains('battle-dock');
   const space = Math.floor(getPhoneDockTop({ worstCase: settledDock }) - spaceTop - BOARD_FIT_MARGIN * 2);
-  const boardHeight = boardGrid.getBoundingClientRect().height;
+  const boardHeight = getBoardLayoutRect().height;
   // Below the coach strip, even when zoomed in.
   const floorShift = Math.max(0, Math.ceil(spaceTop - baseTop));
   // Build phase: keep the board at the top, so it doesn't jump when the menu folds or opens.

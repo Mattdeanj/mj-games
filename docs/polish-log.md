@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 02:04 UTC: the battle camera leaves the board's surroundings alone, no ICE tags on Arctic
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  mostly real-iPhone checks and nits, so this run audited real all-computer games (Arctic, 2 fleets;
+  Island Chain, 4 fleets) at 393x852 and 393x660, frame by frame through computer turns.
+- Found and fixed (no rule changes): (1) the battle camera (torpedo / missile / killcam push-in,
+  `12b`, `13a`, `12c`) scales the board with a transform, and the zoom keys, dice tray, board fit,
+  minimap, turn banner, battle dock and tall layout all measured that zoomed box. On a 393x852
+  phone the zoom keys landed on the Gray player card (or mid-board) and stayed there after the
+  shot, the dice tray covered the scores, and the board's centring was worked out from a 2x
+  height. `getBoardLayoutRect()` (`22-premium-core.js`) undoes a plain scale/shift for those
+  layout measurements; the shot effects still follow the zoomed picture. (2) The zoomed board
+  painted over Black's phase chips: under `killcam-on` the player-card row stays on top
+  (`06-phone.css`). (3) Arctic: every ice floe carried an "ICE" tag (13 on a board) that sat under
+  the unit labels on it; ice floes can't be taken and the white art says ice, so the tag is gone
+  (`19-board-render.js`). The island-value pill on 23 px squares looked at 2x: fine.
+- New UI smoke check: "phone: the battle camera leaves the zoom keys, dice tray, board fit and phase
+  chips where they were; no ICE tags" (393x852, a held 2x camera). Fails on the previous build
+  (ICE tags; zoom keys [325,220] -> [362,146]).
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots of
+  camera shots in all-computer games at 393x852 and 393x660 before and after.
+
 ## 2026-12-12 00:04 UTC: pirate and zombie battles one card in the game log, income on the turn divider
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the open game
   log follow-up (pirate, zombie and NPC battles never checked with real games) and audited the log

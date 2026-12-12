@@ -72,13 +72,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   don't open. (Landscape phones: Close stays in view, 2026-12-11 02:00.)
 
 - [3] Board-on-a-phone follow-ups (zoom keys beside the board on short phones shipped 2026-12-07
-  17:20): the island-value pill covers the top left of the island art on 20-26 px squares; check the
+  17:20): the island-value pill covers the top left of the island art on 20-26 px squares (looked at
+  2026-12-12 on 23 px squares at 2x: a 7 px tag on the sand's corner, the island still reads); check the
   one-row player cards with long online names on a real iPhone (they shorten with "…"; the full
   name is in the title). (Unit guide ship pictures fixed 2026-12-10 22:00.)
 
 - [3] Finished board follow-ups (unit cards shipped 2026-12-07 14:40): at 320 px the report's fleet
   names shorten to a few letters ("CPU E…"); the full name is in the cell's title. At 393x660 the
   board shrinks once (321 -> 277 px) to make room for a tapped unit's card, as it does mid-game.
+
+- [3] Battle camera follow-ups (zoom keys, dice tray, board fit and phase chips fixed 2026-12-12
+  02:04): on a 393x852 phone the push-in scales the board up to 2.1x, so for a second it reaches
+  under the guide strip and over the turn banner's sides; a camera clipped to the board's own frame
+  would keep the screen calmer, but the owner may like the full-screen push-in (ask before changing).
+  Other overlays that measure the board mid-shot (`12a-combat-preview.js` 901, `11-board-effects.js`
+  442) follow the zoomed picture on purpose.
 
 - [3] Sideways phone follow-ups (rail dock shipped 2026-12-11 12:04; attack card fit and the
   unit card's name room 2026-12-11 14:04): on the smallest phones (667x375) the rail stays 250 px,
@@ -94,8 +102,7 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   planning a massed strike over two turns, which Hard's one-action scoring can't see.
 
 - [3] Game modes on phones, follow-ups (audit 2026-12-11 16:04): at 393x660 the board leaves ~40 px empty under it (budgeted for a tapped unit's
-  taller card, by design) and ~30 px over it. Arctic's "ICE" tag on every ice square adds clutter
-  the white art already says.
+  taller card, by design) and ~30 px over it. (Arctic's "ICE" tags removed 2026-12-12 02:04.)
 
 - [3] Campaign follow-ups (2026-12-11 18:04): online co-op missions still end with a plain Play
   again (the next chapter would need a new room and invite). A resumed saved mission has no Next
@@ -115,6 +122,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 02:04: The battle camera on phones. Its push-in scales the board for a second or two,
+  and everything placed around the board measured the zoomed box: the zoom keys jumped onto the
+  Gray player card or mid-board and stayed there after the shot, the dice tray sat over the scores,
+  the board re-centred wrongly once the shot ended, and the zoomed board painted over the phase
+  chips (ACTION / BUILD). A new `getBoardLayoutRect()` (`22-premium-core.js`) undoes the camera's
+  scale for those measurements; the player cards and chips stay on top while it plays. Arctic ice
+  floes lost their "ICE" tag (a dozen per board, crowding the unit labels on them). New UI smoke
+  check (fails on the previous build).
 - 2026-12-12 00:04: The game log in pirate and zombie games. Checked with real all-computer games
   at 393x852: every pirate battle was 3-6 loose cards ("Counterattack: defender destroyed." and
   "Attack roll 1: miss (0.10)." as cards of their own) because the grouping only knew fleets 1-4,

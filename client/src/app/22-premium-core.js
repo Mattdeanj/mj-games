@@ -182,6 +182,28 @@ function getIslandKey(island, index) {
   return island.territoryId || island.id || `${index}`;
 }
 
+/**
+ * The board's box on screen as laid out, without the battle camera's push-in (12b, 13a,
+ * 12c scale the board with a transform for a second or two, and a pinch scales it live).
+ * Things placed around the board (zoom keys, dice tray, its centring, the minimap) used
+ * to measure the zoomed box mid-shot: the zoom keys landed on a player card or mid-board
+ * and stayed there, the dice tray sat over the scores, and the board re-centred wrongly.
+ * Effects that follow the picture (shots, the killcam itself) still want the zoomed box.
+ */
+function getBoardLayoutRect() {
+  const rect = boardGrid.getBoundingClientRect();
+  const style = getComputedStyle(boardGrid);
+  if (!style.transform || style.transform === 'none' || typeof DOMMatrixReadOnly !== 'function') return rect;
+  const matrix = new DOMMatrixReadOnly(style.transform);
+  // Only a plain scale and shift (what the camera and a shake use) can be undone this way.
+  if (Math.abs(matrix.b) > 1e-6 || Math.abs(matrix.c) > 1e-6 || !matrix.a || !matrix.d) return rect;
+  const [originX = 0, originY = 0] = style.transformOrigin.split(' ').map((value) => Number.parseFloat(value) || 0);
+  // A point p of the box shows at origin + scale * (p - origin) + shift.
+  const left = rect.left - originX * (1 - matrix.a) - matrix.e;
+  const top = rect.top - originY * (1 - matrix.d) - matrix.f;
+  return DOMRect.fromRect({ x: left, y: top, width: rect.width / matrix.a, height: rect.height / matrix.d });
+}
+
 /** Board pixel point → screen point (for fixed-position overlays). */
 function boardPointToScreen(point) {
   if (!point || !boardGrid) return null;

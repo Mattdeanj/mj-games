@@ -97,7 +97,7 @@ function syncTallLayout() {
   // The board's top depends on the banner's height (it pushes the board down): when it
   // moved since the board was sized, size it again so the band never covers a row.
   if (!document.querySelector('.board-wrap.board-zoomed')) {
-    const top = Math.round(boardGrid.getBoundingClientRect().top + window.scrollY);
+    const top = Math.round(getBoardLayoutRect().top + window.scrollY);
     if (top > 0 && Math.abs(top - tallBoardTop) > 2) {
       tallBoardTop = top;
       if (tallBoardTopUsed !== null && Math.abs(tallBoardTopUsed - top) > 2 && !tallRerenderPending) {

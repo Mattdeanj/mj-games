@@ -543,7 +543,10 @@ function renderBoard(state) {
           !isWorldMap &&
           !island.isRocky &&
           !island.isFortified &&
-          !island.isHarborTown;
+          !island.isHarborTown &&
+          // Ice floes can't be taken and their white art already says ice: an "ICE" tag on
+          // every one (a dozen on an Arctic board) only crowded the unit labels sitting on them.
+          !(island.isFrozen && !isArcticHillIsland(state, island));
         if (shouldShowTerritoryMarker) {
           const islandMarker = document.createElement('span');
           islandMarker.className = isWorldMap ? 'marker marker-world-territory' : 'marker marker-island';
@@ -555,7 +558,7 @@ function renderBoard(state) {
                 ? 'HARBOR'
                 : island.isFortified
                   ? 'FORT'
-                : ((island.isFrozen && !isArcticHillIsland(state, island)) ? 'ICE' : `I${island.value}`);
+                : `I${island.value}`;
           if (island.owner) {
             islandMarker.classList.add(getTeamClass(island.owner));
           }
