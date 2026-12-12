@@ -1016,5 +1016,50 @@ for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
   check(eW.length === 0, "batch 41 (" + w + "x" + h + "): no page errors" + (eW.length ? ": " + eW.join(" | ") : ""));
   await cW.close();
 }
+// Batch 42 (chunks 172-175): the claim screen on landscape phones, a computer's claim, the landscape column's aim, whose starting pick
+for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  await pX.click("#btn-new"); await pX.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); await pX.click("#btn-start");
+  let sawPick = false;
+  for (let i = 0; i < 40; i++) {
+    const ph = await pX.evaluate(() => { const g = window.__msg.g; return g.phase !== "setup" ? "play" : g.players[g.setupOrder[g.setupIndex]].cpu ? "cpu" : "me"; });
+    if (ph === "play") break;
+    if (ph === "me") {
+      await pX.click('[data-st="NH"]', { force: true });
+      // 175: the pick sheet names whose pick it is
+      const pk = await pX.evaluate(() => ({ who: (document.querySelector("#sheet .pick-who") || {}).textContent, key: document.querySelector("#sheet .key-amber").textContent }));
+      check(/^Driver 1 is picking a starting state \(pick \d of 2\)\.$/.test(pk.who || "") && pk.key === "Driver 1 starts here", w + "x" + h + ": the pick sheet names the picker (" + JSON.stringify(pk) + ")");
+      sawPick = true;
+      await pX.click("#sheet .key-amber");
+    }
+    await pX.waitForTimeout(250);
+  }
+  check(sawPick, w + "x" + h + ": a starting pick was made");
+  await pX.waitForFunction(() => { const m = window.__msg; return m.g.phase === "play" && !m.E.current(m.g).cpu; }, null, { timeout: 30000 });
+  await pX.waitForTimeout(1900);
+  // 174: on landscape phones the column's aim holds once the turn settles: no cut sliver of the summary at its top
+  if (w > h) {
+    const aim = await pX.evaluate(() => { const s = document.querySelector("#side"), t0 = s.getBoundingClientRect().top, r = (q) => { const n = s.querySelector(q); return n ? Math.round(n.getBoundingClientRect().top - t0) : null; }; return { here: r(".here-card"), yt: r(".yt-card") }; });
+    check(aim.here !== null && (Math.abs(aim.here - 4) <= 3 || Math.abs(aim.yt - 4) <= 3), w + "x" + h + ": the side column opens on the summary or the Here card (" + JSON.stringify(aim) + ")");
+  }
+  // 172 / 173: the claim screen fits and says whose claim it is
+  const tid = await pX.evaluate(() => { const t = window.__msg.D.states.UT.trails[0]; return t.id || t; });
+  for (const who of [1, 0]) {
+    await pX.evaluate(([who, tid]) => { const m = window.__msg; window.__cerDone = false; m.ceremony({ player: who, trail: tid, points: 6 }, function () { window.__cerDone = true; }); }, [who, tid]);
+    await pX.waitForTimeout(1000);
+    const c = await pX.evaluate(() => { const b = document.querySelector(".ceremony"), r = (q) => b.querySelector(q).getBoundingClientRect(); const bd = r(".badge"), k = r("button"); return { kick: b.querySelector(".cer-kicker").textContent, key: b.querySelector("button").textContent, auto: b.querySelector("button").classList.contains("cer-auto"), top: Math.round(bd.top), bot: Math.round(k.bottom) }; });
+    check(c.top >= 0 && c.bot <= h, w + "x" + h + ": the claim screen fits (medallion top " + c.top + ", key foot " + c.bot + ")");
+    if (who === 1) check(c.kick === "Computer 1 claimed a trail" && c.key === "Continue" && c.auto, w + "x" + h + ": a computer's claim reads as theirs (" + JSON.stringify(c) + ")");
+    else check(c.kick === "Trail claimed" && c.key === "Keep driving" && !c.auto, w + "x" + h + ": your own claim is unchanged (" + JSON.stringify(c) + ")");
+    await pX.screenshot({ path: out + "/batch42-claim" + who + "-" + w + "x" + h + ".png" });
+    if (who === 1) { await pX.waitForFunction(() => window.__cerDone, null, { timeout: 5000 }).catch(() => {}); check(await pX.evaluate(() => window.__cerDone && !document.querySelector(".ceremony")), w + "x" + h + ": a computer's claim goes on by itself"); }
+    else await pX.click(".ceremony button");
+  }
+  check(eX.length === 0, "batch 42 (" + w + "x" + h + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

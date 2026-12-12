@@ -483,18 +483,21 @@
   }
   function ceremony(e, then) {
     var p = g.players[e.player], t = E.trailById(e.trail);
-    var box = el("div", { class: "ceremony", role: "dialog", "aria-label": "Trail claimed" }, [
+    // chunk 173: a computer's (or an online rival's) claim is theirs: "Computer 1 claimed a trail",
+    // "Continue" not "Keep driving", and a computer's key fills as it counts down to going on by itself
+    var rival = !!p.cpu || (!!ui.online && p.id !== ui.online.you), auto = !!p.cpu && g.phase !== "over", wait = ui.fast ? 600 : 2600;
+    var box = el("div", { class: "ceremony" + (rival ? " cer-rival" : ""), role: "dialog", "aria-label": "Trail claimed" }, [
       el("div", { class: "cer-rays", "aria-hidden": "true" }),
       badgeEl(t.id, 220),
-      el("p", { class: "cer-kicker", text: "Trail claimed" }),
+      el("p", { class: "cer-kicker", text: rival ? p.name + " claimed a trail" : "Trail claimed" }),
       el("h2", { text: t.name }),
-      el("p", { class: "cer-pts", text: "+" + e.points + " · " + p.name + " now has " + p.score + " / " + g.targetScore }),
-      el("button", { class: "key key-amber", text: g.phase === "over" ? "See the finish" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
+      el("p", { class: "cer-pts", text: "+" + e.points + " · " + p.name + " now has " + p.score + " / " + g.targetScore + (rival && t.state && D.states[t.state] ? " · in " + D.states[t.state].name : "") }),
+      el("button", { class: "key key-amber" + (auto ? " cer-auto" : ""), style: auto ? "--cer-wait:" + wait + "ms" : null, text: g.phase === "over" ? "See the finish" : rival ? "Continue" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
     ]);
     document.body.append(box);
     if (window.MSGDash) { window.MSGDash.sfx.clunk(); setTimeout(window.MSGDash.sfx.tick, 160); setTimeout(window.MSGDash.sfx.tick, 300); }
     box.querySelector("button").focus();
-    if (p.cpu && g.phase !== "over") setTimeout(function () { if (box.isConnected) box.querySelector("button").click(); }, ui.fast ? 600 : 2600);
+    if (auto) setTimeout(function () { if (box.isConnected) box.querySelector("button").click(); }, wait);
   }
 
   // ---------- pass & play hand-off ----------
@@ -1496,8 +1499,11 @@
     var kids = [];
     if (g.phase === "setup") {
       if (D.START_STATES.indexOf(k) >= 0) {
+        // chunk 175: say whose pick it is (every driver's pick opened the same "Start here" sheet)
+        var picker = g.players[g.setupOrder[g.setupIndex]];
+        kids.push(el("p", { class: "pick-who", text: picker.name + " is picking a starting state (pick " + (g.setupIndex + 1) + " of " + g.setupOrder.length + ")." }));
         if (st.kind !== "trail") kids.push(el("p", { text: "Hides an obstacle. Starting here reveals it (the first driver in takes a gear card), and you'll have to beat it before you can leave." }));
-        kids.push(el("button", { class: "key key-amber", text: "Start here", onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
+        kids.push(el("button", { class: "key key-amber", text: picker.name + " starts here", "aria-label": picker.name + " starts in " + st.name, onclick: function () { closeSheet(); act({ type: "chooseStart", state: k }); } }));
       }
       else kids.push(el("p", { text: "Start east of the Mississippi River: tap one of the lit states." }));
     } else if (me && !me.cpu && me.at !== k && !g.attempt && !me.mustClear && (me.front || me.rear) && (!ui.online || myTurn())) {
@@ -1758,18 +1764,39 @@
   // has ringed controls on the dashboard, scroll the column to the turn summary / Here card.
   function startTurnScroll(side, p) {
     var k = g.round + ":" + g.turn;
-    if (ui.sideTurn === k || g.attempt || p.cpu || (ui.online && !myTurn())) return;
+    if (g.attempt || p.cpu || (ui.online && !myTurn())) return;
     if (!document.body.classList.contains("deskfill") || !window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
     if (!$("#handoff").hidden) return; // the hand-off is up: wait for "Start my turn"
-    ui.sideTurn = k;
+    // chunk 174: the turn's later redraws (the turn line, the summary's recap, the dashboard's
+    // drawing) changed the column's heights after the scroll, so the Here card slid down and a
+    // cut sliver of the summary sat at the column's top. Keep the aim until the player scrolls.
+    if (!side._msgAim) {
+      side._msgAim = true;
+      var mine = function () { if (ui.sideAnchor) ui.sideAnchor.user = true; };
+      ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (t) { side.addEventListener(t, mine, { passive: true }); });
+    }
+    if (ui.sideTurn === k) {
+      var an = ui.sideAnchor;
+      if (an && an.k === k && !an.user) aimSide(side, an);
+      return;
+    }
+    ui.sideTurn = k; ui.sideAnchor = null;
     if (ui.dashGoal && ui.dashGoal.k === goalKey()) return;
+    var here = side.querySelector(".here-card"); if (!here) return;
+    ui.sideAnchor = { k: k, user: false };
+    aimSide(side, ui.sideAnchor);
+    // and once more after the column settles (fonts, the dashboard's art, the turn line)
+    [120, 600].forEach(function (ms) { setTimeout(function () { var an = ui.sideAnchor; if (an && an.k === k && !an.user && g && !g.attempt && side.isConnected) aimSide(side, an); }, ms); });
+  }
+  function aimSide(side, an) {
     var here = side.querySelector(".here-card"), yt = side.querySelector(".yt-card"); if (!here) return;
     var top0 = side.getBoundingClientRect().top - side.scrollTop, room = side.clientHeight;
     var y = function (n) { return n.getBoundingClientRect().top - top0; };
     var tr = here.querySelector(".trail, .obs-block") || here, aim = y(here);
     // the summary too, when it fits above the first trail's name and Run it
     if (yt && y(tr) + Math.min(tr.offsetHeight, 150) - y(yt) <= room) aim = y(yt);
-    side.scrollTop = Math.max(0, aim - 4);
+    var to = Math.max(0, Math.round(aim - 4));
+    if (Math.abs(side.scrollTop - to) > 1) side.scrollTop = to;
   }
   // Chunk 65: the trail log, newest first, grouped by round. Each line carries the colour dot
   // of the driver it starts with; a line that names a state is a button that shows it on the map.
@@ -2678,5 +2705,5 @@
   initHome(); initSetup(); initGame();
   resumeAfterReload();
   // Test hook (?hook=1), like Naval Warfare's harness.
-  if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh, winScreen: winScreen, callout: callout };
+  if (/[?&]hook=1/.test(location.search)) window.__msg = { get g() { return g; }, act: act, E: E, D: D, refresh: refresh, winScreen: winScreen, callout: callout, ceremony: ceremony };
 })();
