@@ -1877,6 +1877,52 @@ await check('phone: the profile\'s medals are compact rows, cosmetics three to a
   assert(/7 \/ 10 battles/.test(read.gunmetal), `Gunmetal's lock reads "${read.gunmetal}"`);
 }));
 
+await check('phone: shipyard upgrades are compact keys with a reason, and a header key jumps to them and back', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' } }, {}));
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.players[1].bank = 6;
+    s.islands.filter((i) => !i.isRocky && !i.isHarborTown).slice(0, 2).forEach((i) => { i.owner = 1; });
+    s.phase = 'build';
+    renderGame(s);
+  })()`));
+  await page.waitForTimeout(500);
+  const read = () => page.evaluate(() => {
+    const list = document.getElementById('build-structure-list');
+    const keys = [...list.querySelectorAll('button')];
+    const jump = document.getElementById('build-panel-jump');
+    const body = document.getElementById('build-panel-body');
+    return {
+      headings: [...list.querySelectorAll('.build-group-heading')].map((h) => h.textContent),
+      keys: keys.length,
+      plain: keys.filter((k) => k.classList.contains('build-unit-key')).length,
+      tallest: Math.max(...keys.map((k) => k.getBoundingClientRect().height)),
+      caps: keys.filter((k) => getComputedStyle(k.querySelector('.build-key-name') || k).textTransform === 'uppercase').length,
+      flares: keys.filter((k) => k.querySelector('.build-key-name')?.textContent === 'Flares').map((k) => k.innerText.replace(/\n/g, ' / ')),
+      admiral: keys.find((k) => k.querySelector('.build-key-name')?.textContent === 'Admiral')?.innerText.replace(/\n/g, ' / ') || '',
+      jump: jump.classList.contains('hidden') ? '' : jump.textContent,
+      scroll: body.scrollTop,
+      labelTop: document.getElementById('build-structure-label').getBoundingClientRect().top - body.getBoundingClientRect().top,
+    };
+  });
+  const first = await read();
+  assert(first.keys >= 6 && first.plain === first.keys, `${first.plain} of ${first.keys} upgrade keys use the compact key`);
+  assert(first.headings.join('|') === 'Weapons and repairs|Island works', `headings: ${first.headings.join('|')}`);
+  assert(first.tallest <= 110 && first.caps === 0, `an upgrade key is ${first.tallest} px tall; ${first.caps} in capitals`);
+  assert(first.flares.length >= 2 && /killing hit/.test(first.flares[0]) && !/killing hit/.test(first.flares[1]), `flares keys: ${JSON.stringify(first.flares)}`);
+  assert(/Need 3 more/.test(first.admiral), `the Admiral key says why it's greyed out: "${first.admiral}"`);
+  assert(/^Upgrades \d+$/.test(first.jump), `header key reads "${first.jump}"`);
+  await page.locator('#build-panel-jump').tap();
+  await page.waitForFunction(() => document.getElementById('build-panel-jump').textContent === 'Units', null, { timeout: 3000 });
+  const there = await read();
+  assert(there.scroll > 300 && Math.abs(there.labelTop) < 40, `the jump left the upgrades label ${there.labelTop} px from the menu top`);
+  await page.locator('#build-panel-jump').tap();
+  await page.waitForFunction(() => document.getElementById('build-panel-body').scrollTop < 2 && /^Upgrades/.test(document.getElementById('build-panel-jump').textContent), null, { timeout: 3000 });
+  await page.locator('#build-panel-toggle').tap();
+  assert(!(await read()).jump, 'the jump key stays on a folded menu');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

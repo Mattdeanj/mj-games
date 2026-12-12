@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 16:04 UTC: shipyard upgrades as compact keys with a reason, and a header key that jumps to them
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  mostly real-iPhone checks and owner questions, so this run audited the build phase on phones
+  (393x660 / 393x852), a screen not looked at lately.
+- Found and fixed (no rule changes): (1) the shipyard's second list (torpedo, flares, mine,
+  Tomahawk, special-weapon reloads, carrier repair, Admiral, docks, towers, harbors) was still the
+  old card: stencil capitals over 5-9 lines, 160-210 px tall each, and a greyed key gave no reason.
+  Every key now uses the unit keys' look (`fillBuildExtraKey` in `17c-build-keys.js`; the ten
+  hand-built blocks in `renderBuildButtons`, `17-selection-and-input.js`, went from ~450 lines to
+  ~190): icon with the cost on its corner, a short name, what it goes on, what it does or why it
+  can't be bought ("Need 3 more", "Already repaired this turn"). Keys are 56-96 px. They sit under
+  "Weapons and repairs" and "Island works" (the section is "Upgrades and structures", it was "Build
+  Structures" over torpedoes). A second key of the same kind skips the repeated sentence (still in
+  its spoken label and hover title). The Admiral line no longer says "carrier only" (battleships
+  can take it too). (2) That list started ~800 px (393x660) to ~1600 px (393x852) down the menu,
+  under all 18 unit keys: an "Upgrades 7" key in the menu's header jumps there and turns into
+  "Units" to come back; it hides when the menu is folded or doesn't scroll, and jumps without
+  the smooth scroll under reduced motion. Applies on phones, sideways phones and desktop.
+- New UI smoke check: "phone: shipyard upgrades are compact keys with a reason, and a header key
+  jumps to them and back" (393x660).
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660, 393x852, 320x568, 852x393 and 1280x800.
+- Offline copy not republished: the built page is a 2.3 MB file that has to be read through in
+  full before publishing, which this run can't do; the offline copy still shows the 13:26 build.
+- Next: the shipyard follow-ups in the backlog (one Flares key per kind), or the campaign's tall
+  "New battle" toast at 393x660.
+
 ## 2026-12-12 14:04 UTC: the profile's Medals and Cosmetics fit a phone; a new profile opens without nine zeros
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the profile
   follow-ups from the last run and audited all three profile tabs at 393x660 / 393x852 / 320x568

@@ -883,6 +883,7 @@ function syncBuildPanelCollapse(state, bank) {
 
 document.getElementById('build-panel-toggle')?.addEventListener('click', () => {
   setBuildPanelCollapsed(!buildPanelCollapsed);
+  syncBuildPanelJump();
   // Phones: the board re-centres (or rises above the menu) and the coach card refits.
   if (typeof syncBoardFit === 'function') syncBoardFit();
 });
@@ -952,12 +953,7 @@ function renderBuildButtons(state) {
   buildableUnitTypes.forEach((unitType, index) => {
     const group = getBuildMenuGroup(unitType);
     if (group.label !== lastGroup) {
-      const heading = document.createElement('div');
-      heading.className = 'build-group-heading';
-      heading.setAttribute('role', 'heading');
-      heading.setAttribute('aria-level', '3');
-      heading.textContent = group.label;
-      groupedButtons.push(heading);
+      groupedButtons.push(createBuildGroupHeading(group.label));
       lastGroup = group.label;
     }
     groupedButtons.push(unitButtons[index]);
@@ -971,448 +967,154 @@ function renderBuildButtons(state) {
       !island.isHarborTown &&
       !(island.isFrozen && !isArcticHillIsland(state, island)),
   );
-  const structureButtons = [];
+  // Weapons and repairs for ships at the shipyard, then works on your islands.
+  const refitButtons = [];
+  const worksButtons = [];
+  const canSpend = interactionEnabled && inBuildPhase;
+  const unitName = (unit) => UNIT_LABELS[unit.type] || unit.type;
+  const numbered = (unit, list, index) => `${unitName(unit)}${list.length > 1 ? ` ${index + 1}` : ''}`;
+  const addKey = (list, { cost, sortLabel, onClick, blocked = false, ...key }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.disabled = !canSpend || bank < cost || blocked;
+    button.dataset.sortCost = String(cost);
+    button.dataset.sortLabel = sortLabel;
+    fillBuildExtraKey(button, { ...key, cost, bank });
+    button.addEventListener('click', onClick);
+    list.push(button);
+    return button;
+  };
+  const weaponIcon = (key, fallback, alt) => createSpecialWeaponButtonIcon(SPECIAL_WEAPON_ICON_PATHS[key], fallback, alt);
+  const unitIcon = (type, alt) => createUnitIcon({ type, owner: localPlayerNumber || 1, size: 'small', alt });
+  const atShipyard = (unit) => Boolean(shipyard) && unit.owner === localPlayerNumber && unit.row === shipyard.row && unit.col === shipyard.col;
+  const isTorpedoHull = (unit) => ['destroyer', 'submarine', 'frigate', 'battleship'].includes(unit.type);
 
   if (repairableCarrier) {
-    const repairButton = document.createElement('button');
-    repairButton.type = 'button';
-    repairButton.disabled =
-      !interactionEnabled ||
-      !inBuildPhase ||
-      bank < repairCost ||
-      Boolean(repairableCarrier.repairedThisTurn);
-    repairButton.dataset.sortCost = String(repairCost);
-    repairButton.dataset.sortLabel = 'Repair Carrier';
-
-    repairButton.style.display = 'flex';
-    repairButton.style.alignItems = 'center';
-    repairButton.style.gap = '10px';
-    repairButton.style.textAlign = 'left';
-
-    const carrierIcon = createUnitIcon({
-      type: 'carrier',
-      owner: localPlayerNumber || 1,
-      size: 'small',
-      alt: 'Carrier',
+    const repaired = Boolean(repairableCarrier.repairedThisTurn);
+    addKey(refitButtons, {
+      cost: repairCost,
+      sortLabel: 'Repair Carrier',
+      blocked: repaired,
+      blockedReason: repaired ? 'Already repaired this turn' : '',
+      icon: unitIcon('carrier', ''),
+      name: 'Repair carrier',
+      target: `HP ${repairableCarrier.hp} / ${repairableCarrier.maxHp}`,
+      effect: '+1 HP at the shipyard',
+      onClick: () => repairCarrier(),
     });
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Repair Carrier (${repairableCarrier.hp}/${repairableCarrier.maxHp})`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = repairableCarrier.repairedThisTurn
-      ? 'Already repaired this turn'
-      : `Cost: ${repairCost} for +1 HP at shipyard`;
-
-    textWrap.append(primaryText, secondaryText);
-    repairButton.append(carrierIcon, textWrap);
-    repairButton.addEventListener('click', () => {
-      repairCarrier();
-    });
-    structureButtons.push(repairButton);
   }
 
-  const torpedoEligibleUnits = shipyard
-    ? state.units.filter(
-        (unit) =>
-          unit.owner === localPlayerNumber &&
-          (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
-          unit.row === shipyard.row &&
-          unit.col === shipyard.col &&
-          !unit.torpedoLoaded,
-      )
-    : [];
-
+  const torpedoEligibleUnits = state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) && !unit.torpedoLoaded);
   torpedoEligibleUnits.forEach((unit, index) => {
-    const torpedoButton = document.createElement('button');
-    torpedoButton.type = 'button';
-    torpedoButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
-    torpedoButton.dataset.sortCost = '2';
-    torpedoButton.dataset.sortLabel = `Load Torpedo on ${UNIT_LABELS[unit.type] || unit.type}${torpedoEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    torpedoButton.style.display = 'flex';
-    torpedoButton.style.alignItems = 'center';
-    torpedoButton.style.gap = '10px';
-    torpedoButton.style.textAlign = 'left';
-
-    const weaponIcon = createSpecialWeaponButtonIcon(
-      SPECIAL_WEAPON_ICON_PATHS.torpedo,
-      'T',
-      'Torpedo',
-    );
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Load Torpedo on ${UNIT_LABELS[unit.type] || unit.type}${torpedoEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = 'Cost: 2 • One-use 2-damage shot, any direction';
-
-    secondaryText.style.display = 'inline-flex';
-    secondaryText.style.alignItems = 'center';
-    secondaryText.style.gap = '4px';
-    const pickerWeaponIcons = createWeaponMarkerIcons(unit, 'normal');
-    if (pickerWeaponIcons) {
-      secondaryText.append(pickerWeaponIcons);
-    }
-
-    textWrap.append(primaryText, secondaryText);
-    torpedoButton.append(weaponIcon, textWrap);
-    torpedoButton.addEventListener('click', () => {
-      buyTorpedo(unit.id);
+    const button = addKey(refitButtons, {
+      cost: 2,
+      sortLabel: `Load Torpedo on ${numbered(unit, torpedoEligibleUnits, index)}`,
+      icon: weaponIcon('torpedo', 'T', ''),
+      name: 'Torpedo',
+      target: numbered(unit, torpedoEligibleUnits, index),
+      effect: 'One-use 2-damage shot, any direction',
+      onClick: () => buyTorpedo(unit.id),
     });
-    structureButtons.push(torpedoButton);
+    // Weapons the ship already carries, so you can see what you'd be adding to.
+    const carried = createWeaponMarkerIcons(unit, 'normal');
+    if (carried) button.querySelector('.build-key-target')?.append(carried);
   });
 
   // Special-weapon reloads: cruisers, F-22s, F-35s and B-2s at the shipyard.
-  (shipyard ? state.units.filter((unit) => {
+  state.units.filter((unit) => {
     const weapon = NavalExtras.getSpecialWeapon(unit);
-    return weapon && unit.owner === localPlayerNumber && unit.row === shipyard.row && unit.col === shipyard.col &&
-      (unit.specialCharges || 0) < weapon.charges;
-  }) : []).forEach((unit) => {
+    return weapon && atShipyard(unit) && (unit.specialCharges || 0) < weapon.charges;
+  }).forEach((unit) => {
     const weapon = NavalExtras.getSpecialWeapon(unit);
-    const reloadButton = document.createElement('button');
-    reloadButton.type = 'button';
-    reloadButton.disabled = !interactionEnabled || !inBuildPhase || bank < weapon.reloadCost;
-    reloadButton.dataset.sortCost = String(weapon.reloadCost);
-    reloadButton.dataset.sortLabel = `Reload ${weapon.label}`;
-    reloadButton.style.display = 'flex';
-    reloadButton.style.alignItems = 'center';
-    reloadButton.style.gap = '10px';
-    reloadButton.style.textAlign = 'left';
-    const icon = createUnitIcon({ type: unit.type, owner: localPlayerNumber || 1, size: 'small', alt: UNIT_LABELS[unit.type] || unit.type });
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Reload ${weapon.label} on ${UNIT_LABELS[unit.type] || unit.type}`;
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = `Cost: ${weapon.reloadCost} • ${weapon.summary}`;
-    textWrap.append(primaryText, secondaryText);
-    reloadButton.append(icon, textWrap);
-    reloadButton.addEventListener('click', () => applyLocalBuySpecial(unit.id));
-    structureButtons.push(reloadButton);
+    addKey(refitButtons, {
+      cost: weapon.reloadCost,
+      sortLabel: `Reload ${weapon.label}`,
+      icon: unitIcon(unit.type, ''),
+      name: `Reload ${weapon.label}`,
+      target: unitName(unit),
+      effect: weapon.summary,
+      onClick: () => applyLocalBuySpecial(unit.id),
+    });
   });
 
-  const tomahawkEligibleUnits = shipyard
-    ? state.units.filter(
-        (unit) =>
-          unit.owner === localPlayerNumber &&
-          (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
-          unit.row === shipyard.row &&
-          unit.col === shipyard.col &&
-          (unit.tomahawkCharges || 0) < (unit.type === 'battleship' ? 2 : 1),
-      )
-    : [];
-
+  const tomahawkEligibleUnits = state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) &&
+    (unit.tomahawkCharges || 0) < (unit.type === 'battleship' ? 2 : 1));
   tomahawkEligibleUnits.forEach((unit, index) => {
-    const tomahawkButton = document.createElement('button');
-    tomahawkButton.type = 'button';
-    tomahawkButton.disabled = !interactionEnabled || !inBuildPhase || bank < 5;
-    tomahawkButton.dataset.sortCost = '5';
-    tomahawkButton.dataset.sortLabel = `Load Tomahawk on ${UNIT_LABELS[unit.type] || unit.type}${tomahawkEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    tomahawkButton.style.display = 'flex';
-    tomahawkButton.style.alignItems = 'center';
-    tomahawkButton.style.gap = '10px';
-    tomahawkButton.style.textAlign = 'left';
-
-    const weaponIcon = createSpecialWeaponButtonIcon(
-      SPECIAL_WEAPON_ICON_PATHS.tomahawk,
-      'M',
-      'Tomahawk Missile',
-    );
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Load Tomahawk on ${UNIT_LABELS[unit.type] || unit.type}${tomahawkEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = unit.type === 'battleship'
-      ? `Cost: 5 • Reload Tomahawk (${unit.tomahawkCharges || 0}/2)`
-      : 'Cost: 5 • One-use 2-damage long-range strike';
-
-    textWrap.append(primaryText, secondaryText);
-    tomahawkButton.append(weaponIcon, textWrap);
-    tomahawkButton.addEventListener('click', () => {
-      buyTomahawk(unit.id);
+    addKey(refitButtons, {
+      cost: 5,
+      sortLabel: `Load Tomahawk on ${numbered(unit, tomahawkEligibleUnits, index)}`,
+      icon: weaponIcon('tomahawk', 'M', ''),
+      name: 'Tomahawk',
+      target: numbered(unit, tomahawkEligibleUnits, index),
+      effect: unit.type === 'battleship'
+        ? `Reload: ${unit.tomahawkCharges || 0} of 2 aboard`
+        : 'One-use 2-damage long-range strike',
+      onClick: () => buyTomahawk(unit.id),
     });
-    structureButtons.push(tomahawkButton);
   });
 
-  const mineEligibleUnits = shipyard
-    ? state.units.filter(
-        (unit) =>
-          unit.owner === localPlayerNumber &&
-          (unit.type === 'destroyer' || unit.type === 'submarine' || unit.type === 'frigate' || unit.type === 'battleship') &&
-          unit.row === shipyard.row &&
-          unit.col === shipyard.col &&
-          !unit.mineLoaded,
-      )
-    : [];
-
+  const mineEligibleUnits = state.units.filter((unit) => atShipyard(unit) && isTorpedoHull(unit) && !unit.mineLoaded);
   mineEligibleUnits.forEach((unit, index) => {
-    const mineButton = document.createElement('button');
-    mineButton.type = 'button';
-    mineButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
-    mineButton.dataset.sortCost = '3';
-    mineButton.dataset.sortLabel = `Load Mine on ${UNIT_LABELS[unit.type] || unit.type}${mineEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    mineButton.style.display = 'flex';
-    mineButton.style.alignItems = 'center';
-    mineButton.style.gap = '10px';
-    mineButton.style.textAlign = 'left';
-
-    const weaponIcon = createSpecialWeaponButtonIcon(
-      SPECIAL_WEAPON_ICON_PATHS.mine,
-      'N',
-      'Mine',
-    );
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Load Mine on ${UNIT_LABELS[unit.type] || unit.type}${mineEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = 'Cost: 3 • One-use adjacent mine • 3 instant damage';
-
-    textWrap.append(primaryText, secondaryText);
-    mineButton.append(weaponIcon, textWrap);
-    mineButton.addEventListener('click', () => {
-      buyMine(unit.id);
+    addKey(refitButtons, {
+      cost: 3,
+      sortLabel: `Load Mine on ${numbered(unit, mineEligibleUnits, index)}`,
+      icon: weaponIcon('mine', 'N', ''),
+      name: 'Mine',
+      target: numbered(unit, mineEligibleUnits, index),
+      effect: 'One-use mine beside the ship, 3 instant damage',
+      onClick: () => buyMine(unit.id),
     });
-    structureButtons.push(mineButton);
   });
 
-  const flareEligibleUnits = shipyard
-    ? state.units.filter(
-        (unit) =>
-          unit.owner === localPlayerNumber &&
-          unit.isAircraft &&
-          unit.row === shipyard.row &&
-          unit.col === shipyard.col &&
-          !unit.flareLoaded,
-      )
-    : [];
-
+  const flareEligibleUnits = state.units.filter((unit) => atShipyard(unit) && unit.isAircraft && !unit.flareLoaded);
   flareEligibleUnits.forEach((unit, index) => {
-    const flareButton = document.createElement('button');
-    flareButton.type = 'button';
-    flareButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
-    flareButton.dataset.sortCost = '2';
-    flareButton.dataset.sortLabel = `Load Flares on ${UNIT_LABELS[unit.type] || unit.type}${flareEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    flareButton.style.display = 'flex';
-    flareButton.style.alignItems = 'center';
-    flareButton.style.gap = '10px';
-    flareButton.style.textAlign = 'left';
-
-    const weaponIcon = createSpecialWeaponButtonIcon(
-      SPECIAL_WEAPON_ICON_PATHS.flare,
-      'F',
-      'Flares',
-    );
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Load Flares on ${UNIT_LABELS[unit.type] || unit.type}${flareEligibleUnits.length > 1 ? ` ${index + 1}` : ''}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = 'Cost: 2 • One lethal hit becomes a flare save instead of a kill';
-
-    textWrap.append(primaryText, secondaryText);
-    flareButton.append(weaponIcon, textWrap);
-    flareButton.addEventListener('click', () => {
-      buyFlare(unit.id);
+    addKey(refitButtons, {
+      cost: 2,
+      sortLabel: `Load Flares on ${numbered(unit, flareEligibleUnits, index)}`,
+      icon: weaponIcon('flare', 'F', ''),
+      name: 'Flares',
+      target: numbered(unit, flareEligibleUnits, index),
+      effect: 'Saves the aircraft from one killing hit',
+      onClick: () => buyFlare(unit.id),
     });
-    structureButtons.push(flareButton);
   });
 
-  const admiralEligibleCarriers = shipyard
-    ? state.units.filter(
-        (unit) =>
-          unit.owner === localPlayerNumber &&
-          (unit.type === 'carrier' || unit.type === 'battleship') &&
-          unit.row === shipyard.row &&
-          unit.col === shipyard.col &&
-          !unit.admiralLoaded,
-      )
-    : [];
-
+  const admiralEligibleCarriers = state.units.filter((unit) => atShipyard(unit) &&
+    (unit.type === 'carrier' || unit.type === 'battleship') && !unit.admiralLoaded);
   admiralEligibleCarriers.forEach((unit, index) => {
-    const admiralButton = document.createElement('button');
-    admiralButton.type = 'button';
-    admiralButton.disabled = !interactionEnabled || !inBuildPhase || bank < 9;
-    admiralButton.dataset.sortCost = '9';
-    admiralButton.dataset.sortLabel = `Load Admiral on ${UNIT_LABELS[unit.type] || unit.type}${admiralEligibleCarriers.length > 1 ? ` ${index + 1}` : ''}`;
-
-    admiralButton.style.display = 'flex';
-    admiralButton.style.alignItems = 'center';
-    admiralButton.style.gap = '10px';
-    admiralButton.style.textAlign = 'left';
-
-    const admiralIcon = createSpecialWeaponButtonIcon(
-      ADMIRAL_ICON_PATH,
-      'A',
-      'Admiral',
-    );
-
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Load Admiral on ${UNIT_LABELS[unit.type] || unit.type}${admiralEligibleCarriers.length > 1 ? ` ${index + 1}` : ''}`;
-
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = 'Cost: 9 • Flagship upgrade • carrier only';
-
-    textWrap.append(primaryText, secondaryText);
-    admiralButton.append(admiralIcon, textWrap);
-    admiralButton.addEventListener('click', () => {
-      buyAdmiral(unit.id);
+    const icon = createSpecialWeaponButtonIcon(ADMIRAL_ICON_PATH, 'A', '');
+    addKey(refitButtons, {
+      cost: 9,
+      sortLabel: `Load Admiral on ${numbered(unit, admiralEligibleCarriers, index)}`,
+      icon,
+      name: 'Admiral',
+      target: numbered(unit, admiralEligibleCarriers, index),
+      effect: 'Flagship upgrade',
+      onClick: () => buyAdmiral(unit.id),
     });
-    structureButtons.push(admiralButton);
   });
 
   ownedIslands.forEach((island) => {
     const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
-
     if (!island.hasDock) {
-      const dockButton = document.createElement('button');
-      dockButton.type = 'button';
-      dockButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
-      dockButton.dataset.sortCost = '2';
-      dockButton.dataset.sortLabel = `Dock ${islandLabel}`;
-
-      dockButton.style.display = 'flex';
-      dockButton.style.alignItems = 'center';
-      dockButton.style.gap = '10px';
-      dockButton.style.textAlign = 'left';
-
-      const dockIcon = createUnitIcon({
-        type: 'dock',
-        owner: localPlayerNumber || 1,
-        size: 'small',
-        alt: 'Dock'
+      addKey(worksButtons, {
+        cost: 2,
+        sortLabel: `Dock ${islandLabel}`,
+        icon: unitIcon('dock', ''),
+        name: 'Dock',
+        target: islandLabel,
+        onClick: () => buildStructure('dock', island.row, island.col),
       });
-
-      const textWrap = document.createElement('div');
-      textWrap.style.display = 'flex';
-      textWrap.style.flexDirection = 'column';
-      textWrap.style.gap = '2px';
-
-      const primaryText = document.createElement('span');
-      primaryText.style.fontWeight = '700';
-      primaryText.style.fontSize = '0.8rem';
-      primaryText.textContent = `Dock ${islandLabel}`;
-
-      const secondaryText = document.createElement('span');
-      secondaryText.style.fontSize = '0.7rem';
-      secondaryText.style.opacity = '0.9';
-      secondaryText.textContent = `Cost: 2`;
-
-      textWrap.append(primaryText, secondaryText);
-      dockButton.append(dockIcon, textWrap);
-
-      dockButton.addEventListener('click', () => {
-        buildStructure('dock', island.row, island.col);
-      });
-      structureButtons.push(dockButton);
     }
-
     if (!island.hasTower) {
-      const towerButton = document.createElement('button');
-      towerButton.type = 'button';
-      towerButton.disabled = !interactionEnabled || !inBuildPhase || bank < 3;
-      towerButton.dataset.sortCost = '3';
-      towerButton.dataset.sortLabel = `Tower ${islandLabel}`;
-
-      towerButton.style.display = 'flex';
-      towerButton.style.alignItems = 'center';
-      towerButton.style.gap = '10px';
-      towerButton.style.textAlign = 'left';
-
-      const towerIcon = createUnitIcon({
-        type: 'tower',
-        owner: localPlayerNumber || 1,
-        size: 'small',
-        alt: 'Tower'
+      addKey(worksButtons, {
+        cost: 3,
+        sortLabel: `Tower ${islandLabel}`,
+        icon: unitIcon('tower', ''),
+        name: 'Tower',
+        target: islandLabel,
+        onClick: () => buildStructure('tower', island.row, island.col),
       });
-
-      const textWrap = document.createElement('div');
-      textWrap.style.display = 'flex';
-      textWrap.style.flexDirection = 'column';
-      textWrap.style.gap = '2px';
-
-      const primaryText = document.createElement('span');
-      primaryText.style.fontWeight = '700';
-      primaryText.style.fontSize = '0.8rem';
-      primaryText.textContent = `Tower ${islandLabel}`;
-
-      const secondaryText = document.createElement('span');
-      secondaryText.style.fontSize = '0.7rem';
-      secondaryText.style.opacity = '0.9';
-      secondaryText.textContent = `Cost: 3`;
-
-      textWrap.append(primaryText, secondaryText);
-      towerButton.append(towerIcon, textWrap);
-
-      towerButton.addEventListener('click', () => {
-        buildStructure('tower', island.row, island.col);
-      });
-      structureButtons.push(towerButton);
     }
   });
 
@@ -1426,48 +1128,41 @@ function renderBuildButtons(state) {
     });
   harborSites.forEach((island) => {
     const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
-    const harborButton = document.createElement('button');
-    harborButton.type = 'button';
-    harborButton.disabled = !interactionEnabled || !inBuildPhase || bank < 2;
-    harborButton.dataset.sortCost = '2';
-    harborButton.dataset.sortLabel = `Harbor ${islandLabel}`;
-    harborButton.style.display = 'flex';
-    harborButton.style.alignItems = 'center';
-    harborButton.style.gap = '10px';
-    harborButton.style.textAlign = 'left';
-    const harborIcon = createUnitIcon({ type: 'amphibious', owner: localPlayerNumber || 1, size: 'small', alt: 'Assault ship' });
-    const textWrap = document.createElement('div');
-    textWrap.style.display = 'flex';
-    textWrap.style.flexDirection = 'column';
-    textWrap.style.gap = '2px';
-    const primaryText = document.createElement('span');
-    primaryText.style.fontWeight = '700';
-    primaryText.style.fontSize = '0.8rem';
-    primaryText.textContent = `Harbor ${islandLabel}`;
-    const secondaryText = document.createElement('span');
-    secondaryText.style.fontSize = '0.7rem';
-    secondaryText.style.opacity = '0.9';
-    secondaryText.textContent = 'Cost: 2 • built by your assault ship • claims the island';
-    textWrap.append(primaryText, secondaryText);
-    harborButton.append(harborIcon, textWrap);
-    harborButton.addEventListener('click', () => captureSelectedIsland(island.row, island.col));
-    structureButtons.push(harborButton);
+    addKey(worksButtons, {
+      cost: 2,
+      sortLabel: `Harbor ${islandLabel}`,
+      icon: unitIcon('amphibious', ''),
+      name: 'Harbor',
+      target: islandLabel,
+      effect: 'Built by your assault ship; claims the island',
+      onClick: () => captureSelectedIsland(island.row, island.col),
+    });
   });
 
+  const byCostThenName = (a, b) => (Number(a.dataset.sortCost || '0') - Number(b.dataset.sortCost || '0'))
+    || (a.dataset.sortLabel || '').localeCompare(b.dataset.sortLabel || '');
+  refitButtons.sort(byCostThenName);
+  worksButtons.sort(byCostThenName);
+  // Four "Flares" keys don't each need the same sentence: only the first of a kind says
+  // what it does (every key still speaks it and shows it on hover).
+  const explained = new Set();
+  [...refitButtons, ...worksButtons].forEach((button) => {
+    const kind = button.querySelector('.build-key-name')?.textContent;
+    const effect = button.querySelector('.build-key-stats');
+    if (effect && explained.has(kind)) effect.closest('.build-key-meta').remove();
+    explained.add(kind);
+  });
+  const structureButtons = [...refitButtons, ...worksButtons];
   if (structureButtons.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent = 'No available structure builds right now.';
+    empty.textContent = 'Nothing to refit or build on your islands right now.';
     buildStructureList.replaceChildren(empty);
   } else {
-    structureButtons.sort((a, b) => {
-      const costDelta = Number(a.dataset.sortCost || '0') - Number(b.dataset.sortCost || '0');
-      if (costDelta !== 0) {
-        return costDelta;
-      }
-      return (a.dataset.sortLabel || '').localeCompare(b.dataset.sortLabel || '');
-    });
-    buildStructureList.replaceChildren(...structureButtons);
+    buildStructureList.replaceChildren(
+      ...(refitButtons.length ? [createBuildGroupHeading('Weapons and repairs'), ...refitButtons] : []),
+      ...(worksButtons.length ? [createBuildGroupHeading('Island works'), ...worksButtons] : []),
+    );
   }
 
   const hasAnyBuildOptions = unitButtons.length > 0 || structureButtons.length > 0;
@@ -1476,6 +1171,7 @@ function renderBuildButtons(state) {
     !interactionEnabled || !inBuildPhase || !hasAnyBuildOptions || marineRaiderDeploymentActive || isRegrouping(state),
   );
   syncBuildPanelCollapse(state, bank);
+  syncBuildPanelJump();
 
   marineRaiderDeploymentPanel.classList.toggle(
     'hidden',

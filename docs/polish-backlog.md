@@ -123,12 +123,25 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   Marathon) are per-battle feats with nothing to count between games. Cosmetic keys in a row can
   differ in height when one's lock line wraps to three lines (393 px).
 
+- [3] Shipyard follow-ups (upgrade keys and the Upgrades jump shipped 2026-12-12 16:04): four
+  aircraft at the yard still mean four "Flares" keys ("F/A-18 Super Hornet 1/2/3"); the numbers
+  don't say which aircraft is which on the board. One key per kind that loads the next aircraft,
+  or the aircraft's HP on its key, would read better. The Repair carrier key's carrier picture is
+  faint at 34 px.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 16:04: Shipyard upgrades on phones: torpedoes, flares, mines, Tomahawks, reloads,
+  carrier repair, the Admiral and island docks / towers / harbors were 160-210 px cards in stencil
+  capitals ("LOAD FLARES ON F/A-18 SUPER HORNET 1 / COST: 2 • ONE LETHAL HIT ...") that gave no
+  reason when greyed out. They're the unit keys' compact look now (icon with the cost on its corner,
+  "Flares", "F/A-18 Super Hornet 2", what it does or "Need 3 more"), 56-96 px, under "Weapons and
+  repairs" and "Island works"; repeated kinds say what they do once. The list sat ~800-1600 px below
+  the unit keys: an "Upgrades 7" key in the menu's header jumps there and back ("Units").
 - 2026-12-12 14:04: Profile Medals and Cosmetics on phones: medals are compact rows (icon, name,
   how to earn, date or XP) under "Earned" and "Still to earn", so 7-8 show on a 660 px screen
   (was 4) and the tab is a third shorter at 320 px; a locked medal names the cosmetic it unlocks,

@@ -666,12 +666,15 @@
           <div id="build-units-panel" class="floating-build-panel hidden">
             <div class="build-panel-head">
               <span class="build-panel-title">Shipyard <b id="build-panel-bank"></b></span>
-              <button id="build-panel-toggle" class="build-panel-toggle" type="button" aria-expanded="true" aria-controls="build-panel-body">Hide</button>
+              <span class="build-panel-keys">
+                <button id="build-panel-jump" class="build-panel-toggle build-panel-jump hidden" type="button" aria-controls="build-panel-body">Upgrades</button>
+                <button id="build-panel-toggle" class="build-panel-toggle" type="button" aria-expanded="true" aria-controls="build-panel-body">Hide</button>
+              </span>
             </div>
             <div id="build-panel-body" class="build-panel-body">
               <div class="section-label">Build Units</div>
               <div id="build-unit-list" class="build-grid"></div>
-              <div class="section-label">Build Structures</div>
+              <div id="build-structure-label" class="section-label">Upgrades and structures</div>
               <div id="build-structure-list" class="build-grid"></div>
             </div>
           </div>

@@ -229,6 +229,8 @@ function fitBuildPanelToShipyard() {
   const rect = panel.getBoundingClientRect();
   const room = Math.floor(rect.bottom - tile.getBoundingClientRect().bottom - BOARD_FIT_MARGIN);
   if (room < rect.height) panel.style.maxHeight = `${Math.max(BUILD_PANEL_MIN_HEIGHT, room)}px`;
+  // A shorter menu may now scroll: its header's Upgrades key follows (17c-build-keys.js).
+  if (typeof syncBuildPanelJump === 'function') syncBuildPanelJump();
 }
 
 // The size is worked out while the board renders; if the dock changes size

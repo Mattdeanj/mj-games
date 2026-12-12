@@ -52,6 +52,22 @@ html body[data-screen="game"] #build-units-panel .build-panel-toggle {
   text-transform: uppercase;
 }
 
+body[data-screen="game"] #build-units-panel .build-panel-keys {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+/* Jumps between the unit keys and the upgrades below them (17c-build-keys.js). */
+html body[data-screen="game"] #build-units-panel .build-panel-jump {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+body[data-screen="game"] #build-units-panel .build-panel-jump.hidden {
+  display: none;
+}
+
 body[data-screen="game"] #build-units-panel .build-panel-body {
   flex: 1 1 auto;
   min-height: 0;
