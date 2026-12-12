@@ -205,7 +205,7 @@ const CAMPAIGN_MISSIONS = [
     id: 'c6-trident',
     chapter: 6,
     title: 'Operation Trident',
-    tag: 'Finale · Hard CPU',
+    tag: 'Chapter 6 · Finale',
     blurb: 'Their best admiral, a reinforced fleet, and fog over the whole theatre.',
     briefing: 'This is it. Their flagship group is reinforced with a battleship and they fight smart: focus fire, stand-off shots, carrier kept out of reach. Do the same.',
     settings: { objectiveMode: 'carrier_elimination', boardLayoutMode: 'random', cpuDifficulty: 'hard', weatherMode: 'foggy' },

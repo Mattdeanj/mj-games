@@ -118,9 +118,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   before it could strike" intercept stands alone by design. (A trimmed log's stray opening dice /
   "No return fire." lines are dropped since 2026-12-12 08:04.)
 
-- [3] Mission picker follow-ups (2026-12-12 10:04): the finale's tag still reads "Finale · Hard
-  CPU" (mission text in `07a-scenarios.js`; its card's facts already say "Computer 3 · Hard"). The
-  profile's Career tab doesn't show campaign progress yet.
+- [3] Profile follow-ups (2026-12-12 12:04): the Medals tab's two-column tiles are tall at
+  393x660 (18 medals, about five screens of scrolling); a three-column or list view would show
+  more at once. A brand-new profile shows nine zero stats; they could wait until the first battle.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -128,6 +128,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 12:04: Profile on phones: the Career tab opens with the campaign's progress (chapter
+  lights, "2 / 6", what's next) and a Continue / Start training / Replay a mission key that opens
+  the mission picker; the nine stats sit three to a row in smaller tiles so the battle history
+  starts on a 660 px screen; the dark strip under the Career / Medals / Cosmetics keys is gone.
+  The finale's tag reads "Chapter 6 · Finale" (was "Finale · Hard CPU").
 - 2026-12-12 10:04: Training & Scenarios picker in the hardware look: 44 px mission keys (amber
   Solo, two co-op keys), locked chapters say which mission unlocks them instead of three faded dead
   keys, each campaign card lists its map, opponent level and weather, the next mission is lit and

@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 12:04 UTC: the profile shows the campaign and keeps the battle history in view on phones
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the mission
+  picker follow-ups and audited the profile (Career, Medals, Cosmetics) at 393x660 / 393x852 / 320x568.
+- Found and fixed (no rule changes): (1) the profile's Career tab didn't show the campaign: it now
+  opens with a campaign panel (chapter lights, "2 / 6", "Next up: chapter 3, Storm Front.") and an
+  amber 44 px key (Start training / Continue / Replay a mission) that closes the profile and opens
+  the mission picker on the next mission (`renderCampaignProgress`, `22d-premium-progress.js`; on
+  320 px the key drops under the text). (2) Nine stats in two columns of 64 px tiles pushed "Recent
+  battles" off a 393x660 screen; they're three to a row in smaller tiles now (four on wide screens),
+  so the history starts in view. (3) The Career / Medals / Cosmetics keys sat in a dark box with a
+  10 px strip hanging under them; the box is gone. (4) The finale's tag read "Finale · Hard CPU";
+  it's "Chapter 6 · Finale" (its card's facts already say "Computer 3 · Hard").
+- New UI smoke check: "phone: the profile shows campaign progress and keeps the battle history in
+  view" (393x660: "2 / 6" and Storm Front, Continue >= 44 px, no strip under the tabs, Recent
+  battles in view, no "CPU" in the finale's tag, the key opens the picker).
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660, 393x852 and 320x568 (fresh, mid-campaign, campaign won), and the
+  picker opened from the profile.
+- Next: Medals tab density on phones (noted in the backlog).
+
 ## 2026-12-12 10:04 UTC: the mission picker in the hardware look, opening on the next mission; campaign progress on the lobby tile
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   mostly real-iPhone checks and nits, so this run audited screens not looked at lately on phones

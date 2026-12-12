@@ -678,6 +678,40 @@ function renderBattleHistory() {
   return `<div class="pm-history-head"><h3>Recent battles</h3><span>${wins} won · ${games.length - wins} lost</span></div>${hint}<ul class="pm-recent">${rows}</ul>${more}`;
 }
 
+/**
+ * Career tab: where the campaign stands (chapter lights, missions done, what's next) with a key
+ * that opens the mission picker, which itself opens on the next mission.
+ */
+function renderCampaignProgress() {
+  if (typeof CAMPAIGN_MISSIONS === 'undefined' || !CAMPAIGN_MISSIONS.length) return '';
+  const done = getScenarioProgress();
+  const total = CAMPAIGN_MISSIONS.length;
+  const completed = CAMPAIGN_MISSIONS.filter((mission) => done.has(mission.id)).length;
+  const next = getNextCampaignMission(done);
+  const lights = CAMPAIGN_MISSIONS.map((mission) => {
+    const state = done.has(mission.id) ? 'done' : mission === next ? 'next' : isMissionUnlocked(mission, done) ? 'open' : 'locked';
+    return `<i class="scenario-light scenario-light-${state}"></i>`;
+  }).join('');
+  let line;
+  let key;
+  if (completed === total) {
+    line = 'Campaign won. Replay any chapter.';
+    key = 'Replay a mission';
+  } else if (!completed && !done.has(TUTORIAL_MISSION.id)) {
+    line = 'Begin with the guided first battle, then chapter 1.';
+    key = 'Start training';
+  } else {
+    line = next ? `Next up: chapter ${next.chapter}, ${next.title}.` : 'Pick a mission to play.';
+    key = completed ? 'Continue' : 'Start the campaign';
+  }
+  const spoken = `${completed} of ${total} missions complete`;
+  return `<section class="pm-campaign${completed === total ? ' won' : ''}" aria-label="Campaign progress">
+    <div class="pm-campaign-head"><h3>Campaign: ${escapeHtml(CAMPAIGN_NAME)}</h3><span><span class="scenario-lights" aria-hidden="true">${lights}</span><b role="img" aria-label="${spoken}">${completed} / ${total}</b></span></div>
+    <p>${escapeHtml(line)}</p>
+    <button type="button" class="pm-campaign-key" data-profile-campaign>${escapeHtml(key)}</button>
+  </section>`;
+}
+
 function renderProfile() {
   const level = getProfileLevel();
   const progress = Math.round(((premiumProfile.xp - level.floor) / (level.next - level.floor)) * 100);
@@ -691,7 +725,7 @@ function renderProfile() {
   ];
   const earned = MEDALS.filter((medal) => hasMedal(medal.id)).length;
   const tabBody = {
-    career: `<div class="pm-stat-grid">${stats.map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+    career: `${renderCampaignProgress()}<div class="pm-stat-grid">${stats.map(([label, value]) => `<div${label === 'Favourite unit' ? ' class="pm-stat-text"' : ''}><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
       ${renderBattleHistory()}`,
     medals: renderMedalsTab(earned),
     style: Object.entries(COSMETICS).map(([slot, items]) => `<h3>${{ theme: 'Board theme', flag: 'Capture flag', skin: 'Fleet finish' }[slot]}</h3>
@@ -755,6 +789,11 @@ profileModal.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
   if (target.closest('[data-profile-close], [data-profile-close-bar]')) closeProfile();
+  if (target.closest('[data-profile-campaign]')) {
+    closeProfile();
+    openScenarioModal();
+    return;
+  }
   const historyRow = target.closest('[data-history-index]');
   if (historyRow) {
     const game = premiumProfile.recordedGames[Number(historyRow.dataset.historyIndex)];

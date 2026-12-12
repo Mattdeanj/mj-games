@@ -1800,6 +1800,41 @@ await check('phone: the mission picker opens on the next mission, with real keys
   assert(read.tile === '2 / 6', `the lobby's Training tile reads "${read.tile}"`);
 }));
 
+await check('phone: the profile shows campaign progress and keeps the battle history in view', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const read = await page.evaluate(() => {
+    localStorage.setItem('nw-scenarios-complete', JSON.stringify(['tutorial', 'c1-shakedown', 'c2-wolfpack']));
+    return window.__nw.run(`(() => {
+      openProfile('career');
+      const card = document.querySelector('.pm-profile-card');
+      const body = card.querySelector('.pm-profile-body');
+      const campaign = body.querySelector('.pm-campaign');
+      const key = campaign?.querySelector('[data-profile-campaign]');
+      const tabs = card.querySelector('.pm-profile-tabbar > .pm-rule-tabs');
+      const tab = tabs.querySelector('button');
+      const history = [...body.querySelectorAll('h3')].find((h) => /Recent battles/i.test(h.textContent));
+      const out = {
+        text: campaign?.textContent.replace(/\\s+/g, ' ') || '',
+        key: key?.textContent || '',
+        keyHeight: key?.getBoundingClientRect().height || 0,
+        tabStrip: tabs.getBoundingClientRect().height - tab.getBoundingClientRect().height,
+        historyTop: history?.getBoundingClientRect().top ?? 9999,
+        bodyBottom: body.getBoundingClientRect().bottom,
+        finale: CAMPAIGN_MISSIONS[CAMPAIGN_MISSIONS.length - 1].tag,
+      };
+      key?.click();
+      out.pickerOpen = document.getElementById('scenario-modal')?.classList.contains('visible') || false;
+      out.profileOpen = card.closest('.pm-profile').classList.contains('visible');
+      return out;
+    })()`);
+  });
+  assert(/2 \/ 6/.test(read.text) && /Storm Front/.test(read.text), `campaign progress reads "${read.text}"`);
+  assert(read.key === 'Continue' && read.keyHeight >= 44, `campaign key "${read.key}" ${read.keyHeight} px`);
+  assert(read.tabStrip <= 1, `a ${read.tabStrip} px strip hangs under the profile tabs`);
+  assert(read.historyTop < read.bodyBottom - 20, `"Recent battles" starts at ${read.historyTop}, below the list's foot ${read.bodyBottom}`);
+  assert(!/CPU/.test(read.finale), `the finale's tag still says "${read.finale}"`);
+  assert(read.pickerOpen && !read.profileOpen, 'the campaign key does not open the mission picker');
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
