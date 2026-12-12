@@ -1627,9 +1627,10 @@
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
       else if (me && me.at === k && !me.mustClear && !g.attempt && !watching) {
-        var two = compactHere();
-        runKey = el("button", { class: "key key-amber run-key" + (two ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: two ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
-          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, two ? keyLines("Run it", "1 action") : null);
+        // Chunk 167: every screen gets the two-line key; on desktop "Run this trail (1 action · 0% now)"
+        // broke mid-bracket over two lines. Phones keep the short verb.
+        runKey = el("button", { class: "key key-amber run-key key-2l" + (compactHere() ? "" : " run-wide"), disabled: E.left(g) <= 0 ? "" : null, "aria-label": "Run this trail (1 action)",
+          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, keyLines(compactHere() ? "Run it" : "Run this trail", "1 action"));
         if (oddsNow != null) runKeyOdds(runKey, oddsNow);
         li.append(runKey);
         if (E.left(g) > 0) item.group = 0;

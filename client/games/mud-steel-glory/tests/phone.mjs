@@ -947,5 +947,35 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   check(eG.length === 0, "batch 39 (" + w + "x" + h + "): no page errors" + (eG.length ? ": " + eG.join(" | ") : ""));
   await cG.close();
 }
+// Batch 40 (chunks 166-168): no cut terrain words in the run strip, a two-line Run key on desktop, gear four to a row
+for (const [w, h] of [[393, 660], [360, 640], [852, 393], [1280, 800]]) {
+  const desk = w >= 1000;
+  const cK = await browser.newContext({ viewport: { width: w, height: h }, isMobile: !desk, hasTouch: !desk });
+  await cK.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pK = await cK.newPage(); const eK = []; pK.on("pageerror", (e) => eK.push(String(e)));
+  await pK.goto(url);
+  await pK.click("#btn-new"); await pK.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pK.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pK.evaluate(() => window.__msg.g.phase !== "setup")) break; await pK.click('[data-st="NH"]', { force: true }); await pK.click("#sheet .key-amber"); }
+  if (await pK.isVisible("#handoff")) await pK.click("#handoff .key-amber");
+  await pK.waitForTimeout(1900);
+  // 168: four gear cards sit in one row
+  await pK.evaluate(() => { const m = window.__msg, q = m.E.current(m.g); q.gear = ["re-gear-kit", "mud-tires", "rooftop-tent", "snorkel"]; m.refresh(); });
+  if (await pK.locator('.dock-tab[data-tab="gear"]').count()) { await pK.click('.dock-tab[data-tab="gear"]'); await pK.waitForTimeout(500); }
+  const gr = await pK.evaluate(() => { const cs = [...document.querySelectorAll("#side .hand .gcard")].map((c) => Math.round(c.getBoundingClientRect().top)), n = document.querySelector("#side .hand-note"), d = document.querySelector("#dock"); return { rows: new Set(cs).size, n: cs.length, noteOk: !d || !n || n.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1 }; });
+  check(gr.n === 4 && gr.rows === 1 && gr.noteOk, w + "x" + h + ": four gear cards sit in one row, the note above the dock (" + JSON.stringify(gr) + ")");
+  // 167: the Run key is two lines, full width off phones
+  await pK.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.gear = []; p.at = "UT"; p.mustClear = false; p.doneHere = null; g.t.used = 0; m.refresh(); });
+  if (await pK.locator('.dock-tab[data-tab="here"]').count()) { await pK.click('.dock-tab[data-tab="here"]'); await pK.waitForTimeout(400); }
+  await pK.waitForFunction(() => /% now/.test(document.querySelector("#side .run-key .k-cost")?.textContent || ""), null, { timeout: 4000 }).catch(() => {});
+  const rk = await pK.evaluate(() => { const k = document.querySelector("#side .run-key"), t = k.closest(".trail"); return { verb: k.querySelector(".k-verb")?.textContent, cost: k.querySelector(".k-cost")?.textContent, h: Math.round(k.getBoundingClientRect().height), w: Math.round(k.getBoundingClientRect().width), tw: Math.round(t.getBoundingClientRect().width) }; });
+  check(/% now/.test(rk.cost || "") && (desk ? rk.verb === "Run this trail" && rk.w >= rk.tw - 40 && rk.h <= 60 : rk.verb === "Run it"), w + "x" + h + ": the Run key reads \"" + rk.verb + "\" over \"" + rk.cost + "\" (" + JSON.stringify(rk) + ")");
+  // 166: in a run, no stage chip shows a cut word
+  await pK.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[1] }); }); await pK.waitForTimeout(900);
+  const cut = await pK.evaluate(() => [...document.querySelectorAll(".run-strip .run-stage small")].filter((s) => s.offsetParent && s.scrollWidth > s.clientWidth + 1).length);
+  check(cut === 0, w + "x" + h + ": no stage chip in the run strip cuts its word (" + cut + " cut)");
+  await pK.screenshot({ path: out + "/batch40-run-" + w + "x" + h + ".png" });
+  check(eK.length === 0, "batch 40 (" + w + "x" + h + "): no page errors" + (eK.length ? ": " + eK.join(" | ") : ""));
+  await cK.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

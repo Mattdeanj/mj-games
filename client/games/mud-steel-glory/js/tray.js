@@ -103,6 +103,13 @@
       if (i === stage && opts.failed) { var c = document.createElement("i"); c.className = "crack"; li.append(c); }
       ol.append(li);
     });
+    // Chunk 166: words that don't fit whole ("50 ▲ RO…" on landscape phones) go from every chip,
+    // leaving icon and target as narrower screens show them; the word stays in each chip's tooltip.
+    requestAnimationFrame(function () {
+      if (!ol.isConnected) return;
+      var cut = [].some.call(ol.querySelectorAll(".rs-word"), function (w) { var s = w.parentNode; return w.offsetParent && s.scrollWidth > s.clientWidth + 1; });
+      if (cut) ol.classList.add("no-words");
+    });
     var dot = document.createElement("i"); dot.className = "run-rig";
     var pos = function (k) { return "calc(" + ((k + 0.5) / tr.stages.length * 100) + "% - 9px)"; };
     dot.style.left = pos(opts.from != null ? opts.from : stage);

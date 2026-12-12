@@ -1740,3 +1740,13 @@ body.phone .scores.many .sc-txt { min-width: 0; }
   .menu-sheet .menu-abandon, .menu-sheet .key-two { grid-column: 1 / -1; }
   .menu-sheet .menu-abandon { margin-top: 4px; }
 }
+
+/* Chunk 166: a run strip whose terrain words would be cut drops them in every chip (tray.js measures) */
+.run-strip.no-words .rs-word { display: none; }
+/* Chunk 168: four or more gear cards sit in rows of up to four on phones and the side column
+   (104 px cards wrapped three-and-one, the drawer covered the map and its note slid under the dock) */
+.hand.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 6px; padding: 8px 0 4px; }
+.hand.many .gcard { width: auto; max-width: 112px; justify-self: center; }
+.hand.many .gcard-now { white-space: normal; text-overflow: clip; }
+/* Chunk 167: off phones the two-line Run key keeps the full width the one-line key had */
+.key-2l.run-wide { display: flex; width: 100%; }
