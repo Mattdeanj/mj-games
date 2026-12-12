@@ -1767,6 +1767,39 @@ await check('phone: a trimmed game log does not open with a stray "No return fir
   assert(heads.length === 2, `expected the move and the attack only: ${JSON.stringify(heads)}`);
 }));
 
+await check('phone: the mission picker opens on the next mission, with real keys and readable locked chapters', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const read = await page.evaluate(() => {
+    localStorage.setItem('nw-scenarios-complete', JSON.stringify(['tutorial', 'c1-shakedown', 'c2-wolfpack']));
+    return window.__nw.run(`(() => {
+      openScenarioModal();
+      const list = document.getElementById('scenario-list');
+      const lr = list.getBoundingClientRect();
+      const next = list.querySelector('.scenario-card.scenario-next');
+      const nr = next?.getBoundingClientRect();
+      const locked = [...list.querySelectorAll('.scenario-card.scenario-locked')];
+      const keys = [...list.querySelectorAll('.scenario-card:not(.scenario-locked) button[data-scenario-id]')].map((b) => b.getBoundingClientRect().height);
+      return {
+        next: next?.dataset.missionCard,
+        nextInView: Boolean(nr) && nr.top >= lr.top - 1 && nr.top < lr.bottom - 120,
+        lockedKeys: locked.reduce((n, card) => n + card.querySelectorAll('button').length, 0),
+        lockNote: locked[0]?.querySelector('.scenario-lock-note')?.textContent || '',
+        lockedOpacity: locked.map((card) => Number(getComputedStyle(card).opacity)),
+        minKey: Math.min(...keys),
+        facts: list.querySelectorAll('.scenario-card[data-mission-card="c3-storm-front"] .scenario-facts li').length,
+        tile: (refreshMissionsTile(), document.querySelector('#lobby-screen .pm-missions-tile .pm-tile-state')?.textContent || ''),
+      };
+    })()`);
+  });
+  assert(read.next === 'c3-storm-front', `next mission: ${read.next}`);
+  assert(read.nextInView, 'the picker does not open on the next mission');
+  assert(read.lockedKeys === 0, `locked chapters show ${read.lockedKeys} dead keys`);
+  assert(/Storm Front/.test(read.lockNote), `chapter 4 doesn't say what unlocks it: ${read.lockNote}`);
+  assert(read.lockedOpacity.every((o) => o === 1), `locked cards are faded: ${read.lockedOpacity}`);
+  assert(read.minKey >= 44, `mission keys only ${read.minKey} px tall`);
+  assert(read.facts === 3, `Storm Front lists ${read.facts} facts`);
+  assert(read.tile === '2 / 6', `the lobby's Training tile reads "${read.tile}"`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

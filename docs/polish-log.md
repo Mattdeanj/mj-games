@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 10:04 UTC: the mission picker in the hardware look, opening on the next mission; campaign progress on the lobby tile
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  mostly real-iPhone checks and nits, so this run audited screens not looked at lately on phones
+  (lobby, Training & Scenarios, How to play, the profile) at 393x660 / 393x852.
+- Found and fixed (no rule changes): (1) the Training & Scenarios picker still wore the old blue
+  theme: 26 px pill keys, and locked chapters faded to 60% opacity with grayscale (body text under
+  4.5:1) showing three dead keys each. Cards are now dark hardware panels with 44 px keys (amber
+  Solo / Replay, Co-op "this device" and "online"; signed out the online key says "log in first"),
+  and a locked chapter shows readable text naming the mission that unlocks it, with no keys.
+  (2) A card didn't say what you'd face: each campaign card lists its map, the computer's level
+  (or "Enemy waves") and the weather, read from the mission's settings. (3) With progress, the
+  picker opened on the tutorial and you scrolled to find your place: the next mission is marked
+  "Next up", lit, and scrolled into view; six chapter lights show progress. (4) The header took
+  three lines at 393x660; it's one title line and a shorter two-line note. (5) The lobby's
+  Training tile hid the campaign: it now reads "Start here", chapters done ("2 / 6"), or "Won"
+  (`refreshMissionsTile`, `22f-lobby.js`; updated when a mission is won).
+  Code: `renderMissionCard` / `openScenarioModal` in `07a-scenarios.js`, styles at the end of
+  `11-mechanical.css`.
+- New UI smoke check: "phone: the mission picker opens on the next mission, with real keys and
+  readable locked chapters" (393x660: next mission in view, no keys on locked cards, no fading,
+  keys >= 44 px, three facts, tile "2 / 6").
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660 and 393x852 (fresh, mid-campaign, campaign won) and 1280x800.
+- Offline copy not republished this run.
+
 ## 2026-12-12 08:04 UTC: small sideways phones keep the zoom keys off the board; a trimmed log opens cleanly
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the sideways
   phone and game log follow-ups, and audited sideways phones (667x375, 640x360, 568x320, 844x390)

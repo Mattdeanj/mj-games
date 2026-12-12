@@ -222,13 +222,36 @@ function makeTile(button, icon, label, state = '') {
   button.innerHTML = `<span class="pm-tile-icon" aria-hidden="true">${icon}</span><span class="pm-tile-label">${label}</span>${state ? `<small class="pm-tile-state">${state}</small>` : ''}`;
 }
 
+/* The Training tile also carries the campaign: "Start here" before the first
+ * mission, then chapters done ("2 / 6"), then "Won" (07a-scenarios.js). */
+function refreshMissionsTile() {
+  const tile = document.querySelector('#lobby-screen .pm-missions-tile');
+  if (!tile) return;
+  const done = getScenarioProgress();
+  const total = CAMPAIGN_MISSIONS.length;
+  const completed = CAMPAIGN_MISSIONS.filter((mission) => done.has(mission.id)).length;
+  let state = `${completed} / ${total}`;
+  let spoken = `Training and campaign: ${completed} of ${total} missions complete`;
+  if (!completed && !done.has(TUTORIAL_MISSION.id)) {
+    state = 'Start here';
+    spoken = 'Training and campaign: start with the guided first battle';
+  } else if (completed === total) {
+    state = 'Won';
+    spoken = 'Training and campaign: campaign won';
+  }
+  makeTile(tile, '🎯', 'Training', state);
+  tile.setAttribute('aria-label', spoken);
+  tile.classList.toggle('pm-tile-on', completed === total);
+}
+
 function arrangeLobbyHeader() {
   const row = document.querySelector('#lobby-screen .lobby-panel .button-row');
   if (!row || row.dataset.arranged) return;
   row.dataset.arranged = '1';
   row.classList.add('pm-lobby-actions');
   const training = row.querySelector('[data-open-scenarios]');
-  if (training) makeTile(training, '🎯', 'Training');
+  if (training) training.classList.add('pm-missions-tile');
+  refreshMissionsTile();
   const rules = document.createElement('button');
   rules.type = 'button';
   rules.className = 'secondary-button';

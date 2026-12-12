@@ -118,12 +118,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   before it could strike" intercept stands alone by design. (A trimmed log's stray opening dice /
   "No return fire." lines are dropped since 2026-12-12 08:04.)
 
+- [3] Mission picker follow-ups (2026-12-12 10:04): the finale's tag still reads "Finale · Hard
+  CPU" (mission text in `07a-scenarios.js`; its card's facts already say "Computer 3 · Hard"). The
+  profile's Career tab doesn't show campaign progress yet.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 10:04: Training & Scenarios picker in the hardware look: 44 px mission keys (amber
+  Solo, two co-op keys), locked chapters say which mission unlocks them instead of three faded dead
+  keys, each campaign card lists its map, opponent level and weather, the next mission is lit and
+  the picker opens on it, chapter lights for progress. The lobby's Training tile shows "Start
+  here", chapters done ("2 / 6") or "Won".
 - 2026-12-12 08:04: sideways small phones: zoom keys beside the board at 667x375 / 640x360, the
   More row keeps "Main menu" whole on the computer's turn, the report's strength chart fits its
   drawing; a trimmed game log no longer opens with stray dice / "No return fire." cards.

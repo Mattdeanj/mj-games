@@ -12851,6 +12851,159 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+
+      /* ---------- Training & scenarios: mission cards in the hardware look ----------
+         Mission keys are real keys (44 px), locked chapters say what unlocks them in
+         readable text (no faded card), the next mission is lit, and each campaign card
+         lists its map, opponent and weather (07a-scenarios.js renderMissionCard). */
+      html body .scenario-modal-card .modal-top { margin-bottom: 12px; }
+      html body .scenario-modal-card .modal-top .hint { margin: 4px 0 0; }
+      html body .scenario-list .scenario-section-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+      }
+      html body .scenario-list .scenario-section-head strong { color: var(--text); font-size: 15px; }
+      html body .scenario-list .scenario-section-head > span { opacity: 1; color: var(--muted); font-size: 12px; }
+      html body .scenario-progress {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font: 700 11px/1.2 var(--cmd-mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #cfd9d1 !important;
+      }
+      html body .scenario-lights { display: inline-flex; gap: 4px; }
+      html body .scenario-light {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        background: #0b1210;
+        border: 1px solid rgba(221, 231, 223, 0.22);
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+      }
+      html body .scenario-light-done { background: var(--cmd-green); border-color: var(--cmd-green); box-shadow: 0 0 6px rgba(127, 224, 160, 0.45); }
+      html body .scenario-light-next { background: var(--cmd-amber); border-color: var(--cmd-amber); box-shadow: 0 0 6px rgba(243, 181, 74, 0.5); }
+      html body .scenario-light-open { border-color: rgba(243, 181, 74, 0.6); }
+
+      html body .scenario-list .scenario-card {
+        gap: 5px;
+        min-height: 0;
+        padding: 12px 14px 14px;
+        border-radius: 8px;
+        color: var(--text);
+        background: linear-gradient(180deg, #1b2824 0%, #131c19 100%);
+        border: 1px solid rgba(221, 231, 223, 0.14);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 0 rgba(0, 0, 0, 0.45);
+        filter: none;
+        opacity: 1;
+      }
+      html body .scenario-list .scenario-card.scenario-tutorial {
+        background: linear-gradient(180deg, #33291a 0%, #1c1710 100%);
+        border-color: rgba(243, 181, 74, 0.4);
+      }
+      html body .scenario-list .scenario-card.scenario-next {
+        border-color: var(--cmd-amber);
+        box-shadow: 0 0 0 1px rgba(243, 181, 74, 0.35), 0 0 16px rgba(243, 181, 74, 0.18), 0 2px 0 rgba(0, 0, 0, 0.45);
+      }
+      html body .scenario-list .scenario-card.scenario-complete { border-color: rgba(127, 224, 160, 0.45); }
+      html body .scenario-list .scenario-card.scenario-locked { background: #0f1614; border-style: dashed; }
+      html body .scenario-list .scenario-card.scenario-locked strong { color: #b9c5bc; }
+      html body .scenario-list .scenario-card strong { font-size: 17px; color: #f1f6f2; }
+      html body .scenario-card-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 8px;
+        width: 100%;
+      }
+      html body .scenario-list .scenario-tag { color: var(--cmd-amber); font-family: var(--cmd-mono); }
+      html body .scenario-status {
+        padding: 2px 6px;
+        border-radius: 3px;
+        font: 800 10px/1.3 var(--cmd-mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        background: #0b1210;
+        border: 1px solid currentColor;
+      }
+      html body .scenario-status-done { color: var(--cmd-green); }
+      html body .scenario-status-next { color: var(--cmd-amber); }
+      html body .scenario-status-locked { color: #b9c5bc; border-color: rgba(221, 231, 223, 0.3); }
+      html body .scenario-list .scenario-blurb { color: #c3cfc6; font-size: 13px; }
+      html body .scenario-list .scenario-locked .scenario-blurb { color: #a9b6ad; }
+      html body .scenario-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin: 2px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      html body .scenario-facts li {
+        padding: 3px 6px;
+        border-radius: 3px;
+        background: #0b1210;
+        border: 1px solid rgba(221, 231, 223, 0.14);
+        font: 700 10.5px/1.25 var(--cmd-mono);
+        letter-spacing: 0.04em;
+        color: #b9c9be;
+      }
+      html body .scenario-lock-note {
+        margin: 6px 0 0;
+        font: 600 12.5px/1.35 var(--font-ui, inherit);
+        color: #e0bf7a !important;
+      }
+      html body .scenario-list .scenario-modes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+        width: 100%;
+        gap: 6px;
+        padding-top: 8px;
+      }
+      html body .scenario-list .scenario-modes .scenario-key {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        min-height: 44px;
+        margin: 0;
+        padding: 5px 6px;
+        border-radius: 5px;
+        font: 800 12px/1.15 var(--cmd-mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #dde7df;
+        background: var(--mech-face);
+        border: 1px solid rgba(221, 231, 223, 0.2);
+        box-shadow: var(--mech-key-shadow);
+        cursor: pointer;
+      }
+      html body .scenario-list .scenario-modes .scenario-key small {
+        font: 700 9.5px/1.15 var(--cmd-mono);
+        letter-spacing: 0.06em;
+        color: #b3c0b7;
+      }
+      html body .scenario-list .scenario-modes .scenario-key-primary {
+        color: #1a1206;
+        background: var(--mech-amber-face);
+        border-color: #c98d2a;
+      }
+      html body .scenario-list .scenario-modes .scenario-key-primary small { color: #3a2808; }
+      html body .scenario-list .scenario-modes .scenario-key:active { box-shadow: var(--mech-key-pressed); transform: translateY(1px); }
+      html body .scenario-list .scenario-modes .scenario-key:focus-visible { outline: 2px solid var(--cmd-amber); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        html body .scenario-list .scenario-modes .scenario-key:active { transform: none; }
+      }
+      /* Short phones: a tighter header leaves the list more room. */
+      @media (max-width: 520px) and (max-height: 720px) {
+        html body .scenario-modal-card .modal-top h2#scenario-title { font-size: 17px; line-height: 1.25; }
+        html body .scenario-modal-card .modal-top .hint { font-size: 12.5px; line-height: 1.3; }
+      }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -14571,7 +14724,7 @@
           <div class="modal-top">
             <div>
               <h2 id="scenario-title">Training &amp; Scenarios</h2>
-              <p class="hint">Start with the guided battle, then take on hand-made missions against the CPU.</p>
+              <p class="hint">A guided first battle, then six hand-made missions against the computer.</p>
             </div>
             <button id="close-scenario-button" class="secondary-button" type="button">Close</button>
           </div>
@@ -20425,7 +20578,7 @@
 
       /* ================================================================
        * Training & scenarios: a guided first match and a set of hand-made
-       * missions, each a local game against the CPU with a custom fleet.
+       * missions, each a local game against the computer with a custom fleet.
        * ================================================================ */
       const SCENARIO_PROGRESS_KEY = 'nw-scenarios-complete';
 
@@ -20445,6 +20598,7 @@
         } catch (error) {
           // Storage may be unavailable (private mode); progress just isn't kept.
         }
+        if (typeof refreshMissionsTile === 'function') refreshMissionsTile();
       }
 
       /** Water tiles nearest the player's shipyard that nothing occupies yet. */
@@ -20783,20 +20937,64 @@
       const scenarioModal = document.getElementById('scenario-modal');
       const scenarioList = document.getElementById('scenario-list');
 
-      function renderMissionCard(mission, done) {
+      /** The map's name as the lobby shows it ("Island Chain"), for a mission's facts line. */
+      function getMissionMapName(settings) {
+        if (settings.objectiveMode === 'harbor_town') return 'Harbor Town';
+        const key = settings.boardLayoutMode || 'default';
+        const label = document.querySelector(`input[name="board-layout-mode"][value="${key}"]`)?.closest('label');
+        return label?.querySelector('.layout-option-copy strong')?.firstChild?.textContent?.trim()
+          || { default: 'Classic', world_map: 'World Map', three_isles: 'Three Isles', open_ocean: 'Open Ocean' }[key]
+          || key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+
+      /** What a mission is fought with, in short chips: map, who you face, weather. */
+      function getMissionFacts(mission) {
+        const settings = mission.solo.settings;
+        const facts = [getMissionMapName(settings)];
+        if (['gauntlet', 'harbor_town'].includes(settings.objectiveMode)) {
+          facts.push('Enemy waves');
+        } else {
+          const level = getCpuLevelFromDifficulty(settings.cpuDifficulty);
+          facts.push(`Computer ${level} · ${CPU_LEVEL_NAMES[level]}`);
+        }
+        facts.push({ foggy: 'Fog', stormy: 'Storm' }[settings.weatherMode] || 'Clear skies');
+        return facts;
+      }
+
+      /** The first campaign mission that is open and not finished yet. */
+      function getNextCampaignMission(done = getScenarioProgress()) {
+        return CAMPAIGN_MISSIONS.find((mission) => !done.has(mission.id) && isMissionUnlocked(mission, done)) || null;
+      }
+
+      function renderMissionCard(mission, done, nextId = null) {
         const unlocked = isMissionUnlocked(mission, done);
         const complete = done.has(mission.id);
-        const modes = mission.coop
-          ? `<div class="scenario-modes">
-              <button type="button" data-scenario-id="${mission.id}" data-mode="solo"${unlocked ? '' : ' disabled'}>Solo</button>
-              <button type="button" data-scenario-id="${mission.id}" data-mode="coop-local"${unlocked ? '' : ' disabled'} title="Two players taking turns on this device">Co-op · this device</button>
-              <button type="button" data-scenario-id="${mission.id}" data-mode="coop-online"${unlocked ? '' : ' disabled'} title="Creates an online room and an invite link for your wingman">Co-op · online</button>
-            </div>`
-          : `<div class="scenario-modes"><button type="button" data-scenario-id="${mission.id}" data-mode="solo">Start</button></div>`;
-        return `<div class="scenario-card${mission.tutorial ? ' scenario-tutorial' : ''}${unlocked ? '' : ' scenario-locked'}${complete ? ' scenario-complete' : ''}">
-          <span class="scenario-tag">${mission.tag}${complete ? ' · ✓ Complete' : unlocked ? '' : ' · 🔒 Locked'}</span>
+        const isNext = mission.id === nextId;
+        const previous = mission.chapter ? CAMPAIGN_MISSIONS.find((entry) => entry.chapter === mission.chapter - 1) : null;
+        const key = (mode, label, sub, extra = '') => `<button type="button" class="scenario-key${mode === 'solo' ? ' scenario-key-primary' : ''}" data-scenario-id="${mission.id}" data-mode="${mode}"${extra}><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+        let modes;
+        if (!unlocked) {
+          modes = `<p class="scenario-lock-note">Finish chapter ${previous?.chapter ?? ''}, ${previous?.title ?? 'the previous mission'}, to unlock.</p>`;
+        } else if (mission.coop) {
+          modes = `<div class="scenario-modes">
+              ${key('solo', complete ? 'Replay' : 'Solo', complete ? 'solo' : '', ` aria-label="${complete ? 'Replay' : 'Play'} ${mission.title} solo"`)}
+              ${key('coop-local', 'Co-op', 'this device', ` title="Two players taking turns on this device" aria-label="Play ${mission.title} co-op on this device"`)}
+              ${key('coop-online', authToken ? 'Co-op' : 'Online', authToken ? 'online' : 'log in first', ` title="Creates an online room and an invite link for your wingman" aria-label="Play ${mission.title} co-op online${authToken ? '' : ' (log in first)'}"`)}
+            </div>`;
+        } else {
+          modes = `<div class="scenario-modes">${key('solo', complete ? 'Play again' : 'Start', '', ` aria-label="${complete ? 'Play again' : 'Start'}: ${mission.title}"`)}</div>`;
+        }
+        const status = complete ? '<span class="scenario-status scenario-status-done">✓ Complete</span>'
+          : isNext ? '<span class="scenario-status scenario-status-next">Next up</span>'
+            : unlocked ? '' : '<span class="scenario-status scenario-status-locked">🔒 Locked</span>';
+        const facts = mission.chapter
+          ? `<ul class="scenario-facts" aria-label="Mission details">${getMissionFacts(mission).map((fact) => `<li>${fact}</li>`).join('')}</ul>`
+          : '';
+        return `<div class="scenario-card${mission.tutorial ? ' scenario-tutorial' : ''}${unlocked ? '' : ' scenario-locked'}${complete ? ' scenario-complete' : ''}${isNext ? ' scenario-next' : ''}" data-mission-card="${mission.id}">
+          <div class="scenario-card-head"><span class="scenario-tag">${mission.tag}</span>${status}</div>
           <strong>${mission.title}</strong>
           <span class="scenario-blurb">${mission.blurb}</span>
+          ${facts}
           ${modes}
         </div>`;
       }
@@ -20805,17 +21003,30 @@
         if (!scenarioModal || !scenarioList) return;
         const done = getScenarioProgress();
         const completed = CAMPAIGN_MISSIONS.filter((mission) => done.has(mission.id)).length;
+        const next = getNextCampaignMission(done);
+        const lights = CAMPAIGN_MISSIONS.map((mission) => {
+          const state = done.has(mission.id) ? 'done' : mission === next ? 'next' : isMissionUnlocked(mission, done) ? 'open' : 'locked';
+          return `<i class="scenario-light scenario-light-${state}" title="Chapter ${mission.chapter}: ${mission.title}"></i>`;
+        }).join('');
         scenarioList.innerHTML = `
           <div class="scenario-section">
             <div class="scenario-section-head"><strong>Training</strong></div>
             <div class="scenario-grid">${renderMissionCard(TUTORIAL_MISSION, done)}</div>
           </div>
           <div class="scenario-section">
-            <div class="scenario-section-head"><strong>Campaign: ${CAMPAIGN_NAME}</strong><span>${completed} / ${CAMPAIGN_MISSIONS.length} complete · play solo or co-op with a friend</span></div>
-            <div class="scenario-grid">${CAMPAIGN_MISSIONS.map((mission) => renderMissionCard(mission, done)).join('')}</div>
+            <div class="scenario-section-head"><strong>Campaign: ${CAMPAIGN_NAME}</strong>
+              <span class="scenario-progress"><span class="scenario-lights" aria-hidden="true">${lights}</span>${completed} of ${CAMPAIGN_MISSIONS.length} complete${completed === CAMPAIGN_MISSIONS.length ? ': campaign won' : ''}</span>
+              <span class="scenario-section-note">Play each mission solo, or co-op with a friend.</span></div>
+            <div class="scenario-grid">${CAMPAIGN_MISSIONS.map((mission) => renderMissionCard(mission, done, next?.id)).join('')}</div>
           </div>`;
         scenarioModal.classList.add('visible');
         scenarioModal.setAttribute('aria-hidden', 'false');
+        // Once the campaign is under way, open on the mission that's next rather than the tutorial.
+        scenarioList.scrollTop = 0;
+        if (next && completed > 0) {
+          const card = scenarioList.querySelector(`[data-mission-card="${next.id}"]`);
+          if (card) scenarioList.scrollTop = Math.max(0, card.getBoundingClientRect().top - scenarioList.getBoundingClientRect().top - 8);
+        }
       }
 
       function closeScenarioModal() {
@@ -48311,13 +48522,36 @@
         button.innerHTML = `<span class="pm-tile-icon" aria-hidden="true">${icon}</span><span class="pm-tile-label">${label}</span>${state ? `<small class="pm-tile-state">${state}</small>` : ''}`;
       }
 
+      /* The Training tile also carries the campaign: "Start here" before the first
+       * mission, then chapters done ("2 / 6"), then "Won" (07a-scenarios.js). */
+      function refreshMissionsTile() {
+        const tile = document.querySelector('#lobby-screen .pm-missions-tile');
+        if (!tile) return;
+        const done = getScenarioProgress();
+        const total = CAMPAIGN_MISSIONS.length;
+        const completed = CAMPAIGN_MISSIONS.filter((mission) => done.has(mission.id)).length;
+        let state = `${completed} / ${total}`;
+        let spoken = `Training and campaign: ${completed} of ${total} missions complete`;
+        if (!completed && !done.has(TUTORIAL_MISSION.id)) {
+          state = 'Start here';
+          spoken = 'Training and campaign: start with the guided first battle';
+        } else if (completed === total) {
+          state = 'Won';
+          spoken = 'Training and campaign: campaign won';
+        }
+        makeTile(tile, '🎯', 'Training', state);
+        tile.setAttribute('aria-label', spoken);
+        tile.classList.toggle('pm-tile-on', completed === total);
+      }
+
       function arrangeLobbyHeader() {
         const row = document.querySelector('#lobby-screen .lobby-panel .button-row');
         if (!row || row.dataset.arranged) return;
         row.dataset.arranged = '1';
         row.classList.add('pm-lobby-actions');
         const training = row.querySelector('[data-open-scenarios]');
-        if (training) makeTile(training, '🎯', 'Training');
+        if (training) training.classList.add('pm-missions-tile');
+        refreshMissionsTile();
         const rules = document.createElement('button');
         rules.type = 'button';
         rules.className = 'secondary-button';

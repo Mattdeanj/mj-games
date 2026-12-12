@@ -1,6 +1,6 @@
 /* ================================================================
  * Training & scenarios: a guided first match and a set of hand-made
- * missions, each a local game against the CPU with a custom fleet.
+ * missions, each a local game against the computer with a custom fleet.
  * ================================================================ */
 const SCENARIO_PROGRESS_KEY = 'nw-scenarios-complete';
 
@@ -20,6 +20,7 @@ function markScenarioComplete(id) {
   } catch (error) {
     // Storage may be unavailable (private mode); progress just isn't kept.
   }
+  if (typeof refreshMissionsTile === 'function') refreshMissionsTile();
 }
 
 /** Water tiles nearest the player's shipyard that nothing occupies yet. */
@@ -358,20 +359,64 @@ document.getElementById('winner-next-button')?.addEventListener('click', () => s
 const scenarioModal = document.getElementById('scenario-modal');
 const scenarioList = document.getElementById('scenario-list');
 
-function renderMissionCard(mission, done) {
+/** The map's name as the lobby shows it ("Island Chain"), for a mission's facts line. */
+function getMissionMapName(settings) {
+  if (settings.objectiveMode === 'harbor_town') return 'Harbor Town';
+  const key = settings.boardLayoutMode || 'default';
+  const label = document.querySelector(`input[name="board-layout-mode"][value="${key}"]`)?.closest('label');
+  return label?.querySelector('.layout-option-copy strong')?.firstChild?.textContent?.trim()
+    || { default: 'Classic', world_map: 'World Map', three_isles: 'Three Isles', open_ocean: 'Open Ocean' }[key]
+    || key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** What a mission is fought with, in short chips: map, who you face, weather. */
+function getMissionFacts(mission) {
+  const settings = mission.solo.settings;
+  const facts = [getMissionMapName(settings)];
+  if (['gauntlet', 'harbor_town'].includes(settings.objectiveMode)) {
+    facts.push('Enemy waves');
+  } else {
+    const level = getCpuLevelFromDifficulty(settings.cpuDifficulty);
+    facts.push(`Computer ${level} · ${CPU_LEVEL_NAMES[level]}`);
+  }
+  facts.push({ foggy: 'Fog', stormy: 'Storm' }[settings.weatherMode] || 'Clear skies');
+  return facts;
+}
+
+/** The first campaign mission that is open and not finished yet. */
+function getNextCampaignMission(done = getScenarioProgress()) {
+  return CAMPAIGN_MISSIONS.find((mission) => !done.has(mission.id) && isMissionUnlocked(mission, done)) || null;
+}
+
+function renderMissionCard(mission, done, nextId = null) {
   const unlocked = isMissionUnlocked(mission, done);
   const complete = done.has(mission.id);
-  const modes = mission.coop
-    ? `<div class="scenario-modes">
-        <button type="button" data-scenario-id="${mission.id}" data-mode="solo"${unlocked ? '' : ' disabled'}>Solo</button>
-        <button type="button" data-scenario-id="${mission.id}" data-mode="coop-local"${unlocked ? '' : ' disabled'} title="Two players taking turns on this device">Co-op · this device</button>
-        <button type="button" data-scenario-id="${mission.id}" data-mode="coop-online"${unlocked ? '' : ' disabled'} title="Creates an online room and an invite link for your wingman">Co-op · online</button>
-      </div>`
-    : `<div class="scenario-modes"><button type="button" data-scenario-id="${mission.id}" data-mode="solo">Start</button></div>`;
-  return `<div class="scenario-card${mission.tutorial ? ' scenario-tutorial' : ''}${unlocked ? '' : ' scenario-locked'}${complete ? ' scenario-complete' : ''}">
-    <span class="scenario-tag">${mission.tag}${complete ? ' · ✓ Complete' : unlocked ? '' : ' · 🔒 Locked'}</span>
+  const isNext = mission.id === nextId;
+  const previous = mission.chapter ? CAMPAIGN_MISSIONS.find((entry) => entry.chapter === mission.chapter - 1) : null;
+  const key = (mode, label, sub, extra = '') => `<button type="button" class="scenario-key${mode === 'solo' ? ' scenario-key-primary' : ''}" data-scenario-id="${mission.id}" data-mode="${mode}"${extra}><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  let modes;
+  if (!unlocked) {
+    modes = `<p class="scenario-lock-note">Finish chapter ${previous?.chapter ?? ''}, ${previous?.title ?? 'the previous mission'}, to unlock.</p>`;
+  } else if (mission.coop) {
+    modes = `<div class="scenario-modes">
+        ${key('solo', complete ? 'Replay' : 'Solo', complete ? 'solo' : '', ` aria-label="${complete ? 'Replay' : 'Play'} ${mission.title} solo"`)}
+        ${key('coop-local', 'Co-op', 'this device', ` title="Two players taking turns on this device" aria-label="Play ${mission.title} co-op on this device"`)}
+        ${key('coop-online', authToken ? 'Co-op' : 'Online', authToken ? 'online' : 'log in first', ` title="Creates an online room and an invite link for your wingman" aria-label="Play ${mission.title} co-op online${authToken ? '' : ' (log in first)'}"`)}
+      </div>`;
+  } else {
+    modes = `<div class="scenario-modes">${key('solo', complete ? 'Play again' : 'Start', '', ` aria-label="${complete ? 'Play again' : 'Start'}: ${mission.title}"`)}</div>`;
+  }
+  const status = complete ? '<span class="scenario-status scenario-status-done">✓ Complete</span>'
+    : isNext ? '<span class="scenario-status scenario-status-next">Next up</span>'
+      : unlocked ? '' : '<span class="scenario-status scenario-status-locked">🔒 Locked</span>';
+  const facts = mission.chapter
+    ? `<ul class="scenario-facts" aria-label="Mission details">${getMissionFacts(mission).map((fact) => `<li>${fact}</li>`).join('')}</ul>`
+    : '';
+  return `<div class="scenario-card${mission.tutorial ? ' scenario-tutorial' : ''}${unlocked ? '' : ' scenario-locked'}${complete ? ' scenario-complete' : ''}${isNext ? ' scenario-next' : ''}" data-mission-card="${mission.id}">
+    <div class="scenario-card-head"><span class="scenario-tag">${mission.tag}</span>${status}</div>
     <strong>${mission.title}</strong>
     <span class="scenario-blurb">${mission.blurb}</span>
+    ${facts}
     ${modes}
   </div>`;
 }
@@ -380,17 +425,30 @@ function openScenarioModal() {
   if (!scenarioModal || !scenarioList) return;
   const done = getScenarioProgress();
   const completed = CAMPAIGN_MISSIONS.filter((mission) => done.has(mission.id)).length;
+  const next = getNextCampaignMission(done);
+  const lights = CAMPAIGN_MISSIONS.map((mission) => {
+    const state = done.has(mission.id) ? 'done' : mission === next ? 'next' : isMissionUnlocked(mission, done) ? 'open' : 'locked';
+    return `<i class="scenario-light scenario-light-${state}" title="Chapter ${mission.chapter}: ${mission.title}"></i>`;
+  }).join('');
   scenarioList.innerHTML = `
     <div class="scenario-section">
       <div class="scenario-section-head"><strong>Training</strong></div>
       <div class="scenario-grid">${renderMissionCard(TUTORIAL_MISSION, done)}</div>
     </div>
     <div class="scenario-section">
-      <div class="scenario-section-head"><strong>Campaign: ${CAMPAIGN_NAME}</strong><span>${completed} / ${CAMPAIGN_MISSIONS.length} complete · play solo or co-op with a friend</span></div>
-      <div class="scenario-grid">${CAMPAIGN_MISSIONS.map((mission) => renderMissionCard(mission, done)).join('')}</div>
+      <div class="scenario-section-head"><strong>Campaign: ${CAMPAIGN_NAME}</strong>
+        <span class="scenario-progress"><span class="scenario-lights" aria-hidden="true">${lights}</span>${completed} of ${CAMPAIGN_MISSIONS.length} complete${completed === CAMPAIGN_MISSIONS.length ? ': campaign won' : ''}</span>
+        <span class="scenario-section-note">Play each mission solo, or co-op with a friend.</span></div>
+      <div class="scenario-grid">${CAMPAIGN_MISSIONS.map((mission) => renderMissionCard(mission, done, next?.id)).join('')}</div>
     </div>`;
   scenarioModal.classList.add('visible');
   scenarioModal.setAttribute('aria-hidden', 'false');
+  // Once the campaign is under way, open on the mission that's next rather than the tutorial.
+  scenarioList.scrollTop = 0;
+  if (next && completed > 0) {
+    const card = scenarioList.querySelector(`[data-mission-card="${next.id}"]`);
+    if (card) scenarioList.scrollTop = Math.max(0, card.getBoundingClientRect().top - scenarioList.getBoundingClientRect().top - 8);
+  }
 }
 
 function closeScenarioModal() {
