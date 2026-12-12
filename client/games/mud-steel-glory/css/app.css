@@ -1445,6 +1445,11 @@ body.deskfill .m-dmg b { font-size: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .meter-lost { transition: none; } }
 /* outside a roll: damage on each driver's score pill and on the phone's action pill */
 .sc-dmg { flex: none; padding: 1px 5px; border-radius: 6px; background: var(--red); color: #fff4ec; font: 800 .72rem/1.3 var(--mono); letter-spacing: 0; }
+/* Chunk 157: three or four drivers on a phone: the damage pill sat on top of the score ("22" hidden
+   under "-7") and "/25" was cut at the chip's edge. The pill sits on the foot of the rig's ring
+   instead, and the target goes (the bar under each chip shows the way to it; the label says it). */
+body.phone .scores.many .sc-pts small { display: none; }
+body.phone .scores.many .sc-dmg { position: absolute; left: 1px; bottom: 3px; z-index: 1; padding: 0 3px; border-radius: 5px; font-size: .58rem; line-height: 1.25; box-shadow: 0 0 0 1.5px #fff8ea; }
 .turn-pill .tp-dmg { padding: 1px 6px; border-radius: 6px; background: var(--red); color: #fff4ec; font-weight: 800; }
 .m-tgt b, .m-dmg b { white-space: nowrap; }
 /* chunk 113: a stage chip too narrow for its terrain word (five stages on a phone) shows the
@@ -1696,3 +1701,14 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
   body.phone .tray .tg-text .tg-why { display: none; }
   body.phone .tray .tg-text .tg-why-s { display: block; }
 }
+
+/* Chunk 158: a driver's sheet (tap a score chip): rig picture beside where they are and how they stand */
+.who-head { display: flex; gap: 12px; align-items: center; }
+.who-art { flex: none; width: 84px; height: 60px; object-fit: cover; border-radius: 10px; border: 3px solid; box-shadow: 0 1px 4px rgba(40,25,10,.3); }
+.who-info { display: grid; gap: 3px; min-width: 0; }
+.who-info p { margin: 0; line-height: 1.3; color: #3f2f1c; }
+.who-now { color: #6b4a12; font-weight: 700; }
+.who-dmg { color: #8f2b1a; }
+.who-last { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(120,90,50,.08); color: #3f2f1c; line-height: 1.35; }
+.who-last small { font-weight: 700; color: #5e4c37; }
+.sheet .who-see { justify-self: start; min-height: 44px; }

@@ -1518,6 +1518,11 @@
     key.setAttribute("aria-label", "Run this trail (1 action). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
     key.title = none ? "Your setup now has " + (o <= 0 ? "no" : "almost no") + " chance to clear it. The run is allowed, but set up first." : "";
   }
+  function obsKeyOdds(key, o) {
+    var cap = key.querySelector(".k-cost");
+    if (cap) cap.textContent = "free · " + shortPct(o) + " now";
+    key.setAttribute("aria-label", "Attempt the obstacle (free). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
+  }
   var claimOpen = {}; // chunk 115: folded claimed trails the player opened
   function trailList(k, me) {
     var ul = el("ul", { class: "trail-list" }), items = [], phone = isPhone();
@@ -1803,7 +1808,7 @@
       var longTail = " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)");
       // Chunk 136: landscape phones get a one-line short form ("Best: 50% · 3 actions: 4H, both
       // lockers · 1 left to run"); the full words stay for screen readers and in the key's label.
-      var shortTxt = "Best: " + shortPct(r.best.odds) + " · " + n + " action" + (n > 1 ? "s" : "") + ": " + shortSteps(r.steps) + " · " + (kind === "trail" ? leftAfter + " left to run" : "attempt free");
+      var shortTxt = "Best: " + shortPct(r.best.odds) + " · " + n + " action" + (n > 1 ? "s" : "") + ": " + shortSteps(r.steps) + (kind === "trail" ? " · " + leftAfter + " left to run" : ""); // chunk 159: the Attempt key says "free"
       // Chunk 138: a best under 5% read like a recommendation ("Best: 3% · 3 actions: 4H, both
       // lockers"); say plainly that it's near hopeless. The steps stay in the Dashboard key's label.
       var poor = r.best.odds < 0.05;
@@ -1862,9 +1867,15 @@
       // on phones via the Batch 12 CSS, the advice under them).
       var o = g.obstacles[p.at], ob = el("div", { class: "obs-block" });
       ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free)." }));
-      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle"));
-      var two = isPhone() && !g.t.obstacleFailed;
-      ob.append(el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
+      // Chunk 159: on phones the obstacle reads like a trail (chunk 107): the Attempt key's caption
+      // carries the odds ("free · 20% now") and the advice is the short "Best this turn" line.
+      // (landscape phones too: there "Attempt the obstacle" was cut to "TEMPT THE OBSTAC" beside Dashboard)
+      var two = compactHere() && !g.t.obstacleFailed, obsKey = null, obsOdds = null;
+      var terseObs = two;
+      function setObsOdds(o) { obsOdds = o; if (obsKey) obsKeyOdds(obsKey, o); }
+      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle", terseObs ? setObsOdds : null, terseObs));
+      ob.append(obsKey = el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
+      if (terseObs && obsOdds != null) obsKeyOdds(obsKey, obsOdds);
       kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
@@ -2072,12 +2083,27 @@
       } }));
   }
 
+  // Chunk 158: a driver's chip opens who they are and how they stand: where they are (stuck at an
+  // obstacle or not), points to win, damage and gear, the last thing they did, a "Show on map" key,
+  // then their badges. Display only.
   function shelf(p) {
-    var kids = [el("p", { text: p.score + " of " + g.targetScore + " points · damage " + p.damage + " · " + p.gear.length + " gear" })];
+    var toWin = Math.max(0, g.targetScore - p.score), on = g.phase === "play" && p.id === g.turn;
+    var where = p.at ? (p.mustClear ? "Stuck at " + D.states[p.at].name + "'s obstacle" : "In " + D.states[p.at].name) : "Not on the map yet";
+    var last = null;
+    for (var i = g.log.length - 1; i >= 0 && !last; i--) { var w = logWho(g.log[i].text); if (w && w.id === p.id && !/ starts in /.test(g.log[i].text)) last = g.log[i]; }
+    var info = el("div", { class: "who-info" }, [
+      el("p", { class: "who-where" }, [el("b", { text: where }), on ? el("span", { class: "who-now", text: " · driving now" }) : null]),
+      el("p", { class: "who-pts" }, [el("b", { text: p.score + " of " + g.targetScore + " points" }), document.createTextNode(g.phase === "over" ? (g.winner === p.id ? " · won" : "") : " · " + toWin + " to win")]),
+      el("p", { class: "who-rig" }, [p.damage > 0 ? el("b", { class: "who-dmg", text: "\u2212" + p.damage + " damage" }) : document.createTextNode("No damage"), document.createTextNode(" · " + p.gear.length + " gear card" + (p.gear.length === 1 ? "" : "s"))])
+    ]);
+    var kids = [el("div", { class: "who-head" }, [el("img", { class: "who-art", src: rig(p.rig).art, alt: "", style: "border-color:" + p.color }), info])];
+    if (last) kids.push(el("p", { class: "who-last" }, [el("small", { text: "Last: " }), document.createTextNode(last.text)]));
+    if (p.at) kids.push(el("button", { class: "key key-small who-see", type: "button", text: "Show on map", onclick: function () { closeSheet(); seeOnMap(p.at); } }));
+    kids.push(el("h4", { class: "shelf-h", text: "Badges · " + p.badges.length }));
     var row = el("div", { class: "shelf" });
     p.badges.forEach(function (id) { row.append(badgeEl(id, 96)); });
     kids.push(p.badges.length ? row : el("p", { class: "sub", text: "No trails claimed yet." }));
-    openSheet(p.name + "'s badges", rig(p.rig).name, kids);
+    openSheet(p.name, rig(p.rig).name, kids);
   }
   function trailGuide() {
     var row = el("div", { class: "shelf guide" });

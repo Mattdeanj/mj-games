@@ -818,5 +818,43 @@ for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
   check(eD.length === 0, "batch 36 (" + w + "x" + h + "): no page errors" + (eD.length ? ": " + eD.join(" | ") : ""));
   await cD.close();
 }
+// Batch 37 (chunks 157-159): four drivers' chips on phones, a driver's sheet, the obstacle card's odds on the Attempt key
+for (const [w, h] of [[393, 660], [360, 640], [393, 852], [852, 393]]) {
+  const cE = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cE.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pE = await cE.newPage(); const eE = []; pE.on("pageerror", (e) => eE.push(String(e)));
+  await pE.goto(url);
+  await pE.click("#btn-new"); await pE.click('.setup-count .chip[data-count="4"]');
+  for (let s = 1; s < 4; s++) await pE.locator(".seat").nth(s).locator(".seat-kind .chip").first().click();
+  await pE.click("#btn-start");
+  for (let i = 0; i < 4; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.click('[data-st="NH"]', { force: true }); await pE.click("#sheet .key-amber"); if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber"); }
+  if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber");
+  await pE.waitForTimeout(1900);
+  // 157: scores stay readable with damage pills on three or four chips
+  const chips = await pE.evaluate(() => { const m = window.__msg; m.g.players.forEach((p, i) => { p.score = [24, 22, 18, 9][i]; p.damage = [0, 7, 0, 12][i]; }); m.refresh();
+    return [...document.querySelectorAll("#scores .score")].map((s) => { const b = s.querySelector(".sc-pts b").getBoundingClientRect(), sr = s.getBoundingClientRect(), d = s.querySelector(".sc-dmg"), dr = d && d.getBoundingClientRect();
+      return { pts: s.querySelector(".sc-pts b").textContent, inChip: b.right <= sr.right - 1 && b.width > 6, overlap: !!dr && dr.right > b.left && dr.left < b.right && dr.bottom > b.top && dr.top < b.bottom }; }); });
+  check(chips.length === 4 && chips.every((c) => c.inChip && !c.overlap), w + "x" + h + ": four drivers' scores are whole and clear of the damage pills (" + JSON.stringify(chips) + ")");
+  if (w === 393 && h === 660) await pE.screenshot({ path: out + "/batch37-chips-" + w + "x" + h + ".png", clip: { x: 0, y: 0, width: w, height: 60 } });
+  // 158: a rival's chip opens where they are and how they stand, with Show on map
+  await pE.evaluate(() => { const m = window.__msg; m.g.log.push({ n: 999, r: m.g.round, text: "Driver 2 drove to Maine.", kind: "info" }); m.refresh(); });
+  await pE.locator("#scores .score").nth(1).click(); await pE.waitForTimeout(400);
+  const who = await pE.evaluate(() => { const sh = document.querySelector("#sheet"); return { h: sh.querySelector("h2").textContent, t: sh.innerText.replace(/\s+/g, " ") }; });
+  check(who.h === "Driver 2" && /In New Hampshire/.test(who.t) && /22 of 25 points · 3 to win/.test(who.t) && /−7 damage/.test(who.t) && /Last: Driver 2 drove to Maine\./.test(who.t) && /BADGES · 0/i.test(who.t), w + "x" + h + ": a driver's sheet says where they are and how they stand (" + who.t.slice(0, 160) + ")");
+  const seeBox = await pE.locator("#sheet .who-see").boundingBox();
+  check(seeBox && seeBox.y + seeBox.height <= h && seeBox.height >= 44, w + "x" + h + ": Show on map is in view, 44 px tall");
+  await pE.screenshot({ path: out + "/batch37-who-" + w + "x" + h + ".png" });
+  await pE.click("#sheet .who-see"); await pE.waitForTimeout(500);
+  check(await pE.evaluate(() => document.querySelector("#sheet").hidden && !!document.querySelector('[data-st="NH"].ping')), w + "x" + h + ": Show on map closes the sheet and marks their state");
+  // 159: in an obstacle state the Attempt key carries the odds on phones
+  await pE.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "VT"; p.mustClear = true; m.g.t.used = 0; m.g.t.obstacleFailed = false; m.g.obstacles.VT.revealed = true; m.refresh(); });
+  if (w < h) await pE.click('.dock-tab[data-tab="here"]');
+  await pE.waitForTimeout(700);
+  const ob = await pE.evaluate(() => { const k = document.querySelector("#side .obs-go"), c = document.querySelector("#side .obs-block"); return { key: k && k.innerText.replace(/\s+/g, " "), label: k && k.getAttribute("aria-label"), setupNow: /Your setup now/.test(c.innerText) }; });
+  check(ob.key && /free · (\d+|<1|>99)% now/i.test(ob.key) && /Your setup now: .* to clear it/.test(ob.label) && !ob.setupNow, w + "x" + h + ": the Attempt key shows the odds, no separate \"Your setup now\" line (" + JSON.stringify(ob) + ")");
+  await pE.screenshot({ path: out + "/batch37-obstacle-" + w + "x" + h + ".png" });
+  check(eE.length === 0, "batch 37 (" + w + "x" + h + "): no page errors" + (eE.length ? ": " + eE.join(" | ") : ""));
+  await cE.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
