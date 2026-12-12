@@ -89,8 +89,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   442) follow the zoomed picture on purpose.
 
 - [3] Sideways phone follow-ups (rail dock shipped 2026-12-11 12:04; attack card fit and the
-  unit card's name room 2026-12-11 14:04): on the smallest phones (667x375) the rail stays 250 px,
-  so the zoom keys still sit on the board's top-right corner. (Upright phones: the attack card
+  unit card's name room 2026-12-11 14:04): at 667x375 and 640x360 the board now keeps to the left
+  so the zoom keys fit beside it (2026-12-12 08:04); only 568x320 (first iPhone SE) still has them on
+  the board's corner (moving them off would shrink the board ~12%). (Upright phones: the attack card
   takes the action keys' place since 2026-12-12 04:04; a list of 5+ ships still scrolls inside it.) An attack card with several notes or
   a return-fire line still scrolls a little there (Cancel / Fire stay pinned at its foot).
 
@@ -114,8 +115,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   move-strike-move 22:04): the dice still read "rolled a 0.81" (owner question above). A mine that
   sinks the ship logs no "was destroyed" line (engine text, left alone). Pirate and zombie battles
   checked with real all-computer games and grouped 2026-12-12 00:04. Still loose: a "shot down
-  before it could strike" intercept stands alone by design; the first line of a trimmed log (300
-  kept) can be a stray "No return fire." with its attack cut off.
+  before it could strike" intercept stands alone by design. (A trimmed log's stray opening dice /
+  "No return fire." lines are dropped since 2026-12-12 08:04.)
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -123,6 +124,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 08:04: sideways small phones: zoom keys beside the board at 667x375 / 640x360, the
+  More row keeps "Main menu" whole on the computer's turn, the report's strength chart fits its
+  drawing; a trimmed game log no longer opens with stray dice / "No return fire." cards.
 - 2026-12-12 04:04: The attack card on upright phones takes the action keys' place, so its volley
   list shows 3+ ships at 393x852 and 2 at 393x660 (was 1 and 0); tighter odds boxes; a ship's
   "sunk" risk no longer cut off. First-run tips step aside when the phase moves on.

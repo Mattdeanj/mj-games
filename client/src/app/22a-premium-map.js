@@ -303,7 +303,9 @@ function syncZoomControls() {
   }
   // Short upright phones (no gap above) usually leave a margin beside the narrower board:
   // the keys stand in a column there, just right of its top-right corner.
-  const beside = compact && !above && boardZoomLevel <= 1 && getZoomKeysGapBeside() >= size + 6;
+  // (Sideways, the gap already leaves 4 px before the rail, so 4 more beside the board will do.)
+  const besideRoom = isPhoneLandscape() ? size + 4 : size + 6;
+  const beside = compact && !above && boardZoomLevel <= 1 && getZoomKeysGapBeside() >= besideRoom;
   zoomControls.classList.toggle('pm-zoom-beside', beside);
   if (beside) {
     zoomControls.style.top = `${Math.round(area.top)}px`;

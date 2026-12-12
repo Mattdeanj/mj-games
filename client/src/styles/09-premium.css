@@ -882,7 +882,9 @@ body[data-skin="ghost"][data-my-team="team-red"] .board-grid .team-red img { fil
   body[data-screen="game"] .pm-pb-steps b { padding: 2px 7px; font-size: 10px; }
   .pm-brief-actions button { min-height: 32px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
   .pm-rule-art svg, .pm-rule-card > .pm-mode-art { max-height: 84px; }
-  .pm-chart { max-height: 150px; }
+  /* The chart box follows the drawing's own shape: at full width it was a wide empty panel
+     with the plot shrunk into its middle and the axis numbers floating beside it. */
+  .pm-chart { max-height: 150px; width: auto; max-width: 100%; aspect-ratio: 320 / 140; margin: 0 auto; }
   .pm-briefing { left: auto; right: calc(var(--rail-right, 8px)); bottom: 8px; width: min(var(--rail-w, 260px), 300px); transform: none; max-height: calc(100vh - 20px); overflow: auto; padding: 10px 12px; }
   .pm-briefing.pm-brief-in { animation: none; }
   .pm-briefing.out { transform: translateY(20px); }

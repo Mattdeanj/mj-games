@@ -334,12 +334,27 @@ function getLandscapeRailWidth() {
   return Math.round(Math.min(400, Math.max(250, spare)));
 }
 
+/* The smallest sideways phones (667x375) leave less than the keys' room each side of the
+ * centred board once the rail is at its 250 px floor, so the zoom keys sat on the board's
+ * top-right squares. There the board moves to the left edge instead, which puts all the
+ * slack in one margin beside the rail, wide enough for the keys. */
+function isLandscapeRailTight() {
+  const insets = getSafeAreaInsets();
+  const width = document.documentElement.clientWidth || window.innerWidth;
+  const boardSide = window.innerHeight - 16 - insets.top - insets.bottom;
+  const spare = width - insets.left - insets.right - boardSide - 22 - 250;
+  // Centred, each side gets half the slack; the keys need their own size plus 8 px.
+  return spare / 2 < LANDSCAPE_ZOOM_KEY_SIZE + 8;
+}
+
 function updateLandscapeRail() {
   const root = document.documentElement;
   if (isPhoneLandscape()) {
     root.style.setProperty('--landscape-rail', `${getLandscapeRailWidth()}px`);
+    root.classList.toggle('pm-rail-tight', isLandscapeRailTight());
   } else {
     root.style.removeProperty('--landscape-rail');
+    root.classList.remove('pm-rail-tight');
   }
 }
 updateLandscapeRail();

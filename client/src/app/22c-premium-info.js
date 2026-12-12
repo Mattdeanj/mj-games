@@ -125,6 +125,8 @@ const LOG_RISK_END = /^.+ (?:won|broke off) the battle for (.+?) \(/;
 const LOG_RISK_TAKE = /^.+'s troops took /;
 const LOG_TURN_END = /^Player ([1-4]) ended their turn\.$/;
 const LOG_PHASE_LINE = /^Player [1-4] entered (?:build|action) phase\.$/;
+/** Lines that only explain an attack (dice, return fire): meaningless once their attack is gone. */
+const LOG_ORPHAN_DETAIL = /^(?:Attack roll|Counterattack|Defensive fire|Escort rule|(?!Attack |Counterattack )\S+ roll \d+: (?:hit|miss)|\S+: automatic hit\.)/;
 const LOG_COUNTER_NONE = {
   'Counterattack: none (attacker out of range).': 'No return fire: out of range.',
   'Counterattack: none (stand-off weapon).': 'No return fire: a stand-off weapon.',
@@ -161,7 +163,12 @@ function buildLogDisplayGroups(state, raw, formatted) {
   let current = groups[0];
   const lineAt = (at) => String(raw[at] ?? '');
   const part = (at, extra = {}) => ({ raw: lineAt(at), text: LOG_COUNTER_NONE[raw[at]] || formatted[at] || lineAt(at), ...extra });
-  for (let index = 0; index < raw.length; index += 1) {
+  // Long games trim the log to its latest lines (shared/naval-extras.js), so it can open
+  // part-way through a battle: a stray "No return fire." or "Attack roll ..." whose attack
+  // was cut off. Those say nothing on their own.
+  let first = 0;
+  while (first < raw.length && LOG_ORPHAN_DETAIL.test(lineAt(first))) first += 1;
+  for (let index = first; index < raw.length; index += 1) {
     const line = lineAt(index);
     const ended = line.match(LOG_TURN_END);
     if (ended) {

@@ -1006,7 +1006,8 @@ await check('landscape phone: a selected ship\'s card, orders and attack card st
       assert(sel.panel.bottom <= sel.actions.top + 1, `${label}: the unit card overlaps the orders: ${JSON.stringify([sel.panel, sel.actions])}`);
       assert(!sel.cutStats.length, `${label}: stat values cut off: ${sel.cutStats.join(', ')}`);
       assert(!sel.cutKeys.length, `${label}: key labels cut off: ${sel.cutKeys.join(', ')}`);
-      if (width >= 852) {
+      // 667x375 too: the board keeps to the left there so the margin beside the rail fits them.
+      {
         assert(sel.keys.every((key) => key.left >= sel.board.right && key.right <= sel.actions.left), `${label}: zoom keys over the board: ${JSON.stringify(sel.keys)} / ${sel.board.right}`);
       }
       await page.locator(`[data-unit-id="${foe}"]`).first().tap();
@@ -1698,6 +1699,72 @@ await check('phone portrait: the Undo tip steps aside at End Phase for the Build
   const after = await page.evaluate(() => [...document.querySelectorAll('.pm-tip:not(.hidden) strong')].map((el) => el.textContent));
   assert(!after.includes('Changed your mind?'), 'the Undo tip stayed up in the build phase');
   assert(after.includes('Build phase'), `the Build phase tip did not take its place: ${JSON.stringify(after)}`);
+}));
+
+await check('landscape phone: small screens keep the zoom keys, the More row and the report chart clear', async () => {
+  for (const [width, height] of [[667, 375], [640, 360], [852, 393]]) {
+    await withPage({ width, height, touch: true }, async (page) => {
+      const label = `${width}x${height}`;
+      await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+      await page.waitForTimeout(700);
+      const fit = await page.evaluate(() => {
+        const board = document.querySelector('.board-grid').getBoundingClientRect();
+        const rail = document.querySelector('.actions-grid').getBoundingClientRect();
+        const keys = [...document.querySelectorAll('.pm-zoom-controls button')].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect());
+        return { board: { left: board.left, right: board.right }, rail: rail.left, keys: keys.map((k) => ({ left: k.left, right: k.right })) };
+      });
+      assert(fit.keys.length && fit.keys.every((k) => k.left >= fit.board.right && k.right <= fit.rail), `${label}: zoom keys over the board or the rail: ${JSON.stringify(fit)}`);
+      // More open on the computer's turn (Next hidden): Main menu, Rules and End Game share the
+      // second row, every label whole.
+      await page.locator('#more-actions-button').tap();
+      await page.evaluate(() => window.__nw.run(`document.getElementById('next-ready-button').classList.add('hidden')`));
+      await page.waitForTimeout(150);
+      const more = await page.evaluate(() => {
+        const keys = [...document.querySelectorAll('.actions-grid > button')].filter((b) => b.getClientRects().length);
+        const top = (id) => Math.round(document.getElementById(id).getBoundingClientRect().top);
+        return {
+          cut: keys.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim()),
+          endPhase: top('end-turn-button'), menu: top('return-lobby-button'), rules: top('more-rules-button'), endGame: top('end-game-button'),
+        };
+      });
+      assert(!more.cut.length, `${label}: More row labels cut off: ${more.cut.join(', ')}`);
+      assert(more.menu > more.endPhase && more.menu === more.rules && more.rules === more.endGame, `${label}: Main menu left the second row: ${JSON.stringify(more)}`);
+      // The report's strength chart: its box follows the drawing instead of a wide empty panel.
+      const chart = await page.evaluate(() => window.__nw.run(`(() => {
+        const host = document.createElement('div');
+        host.style.cssText = 'position:fixed;left:0;top:0;width:560px;';
+        host.innerHTML = renderStrengthChart({ world: false, players: [{ seat: 1, name: 'Black', color: '#222222' }], history: [{ turn: 1, values: { 1: 40 } }, { turn: 5, values: { 1: 20 } }] });
+        document.body.appendChild(host);
+        const r = host.querySelector('.pm-chart').getBoundingClientRect();
+        host.remove();
+        return { width: r.width, height: r.height };
+      })()`));
+      assert(Math.abs(chart.width / chart.height - 320 / 140) < 0.05, `${label}: the chart box doesn't follow its drawing: ${JSON.stringify(chart)}`);
+    });
+  }
+});
+
+await check('phone: a trimmed game log does not open with a stray "No return fire."', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  const heads = await page.evaluate((lines) => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.log = ${JSON.stringify(lines)};
+    s.logTrimmed = 200;
+    formattedLogEntries = [];
+    openSettingsModal('log');
+    renderLog(s, { force: true });
+    return [...document.querySelectorAll('#log-list > li.pm-log-entry')].map((li) => li.querySelector('.pm-log-text').firstChild.textContent.trim()).reverse();
+  })()`), [
+    'Attack roll 2: miss (0.31).',
+    'Counterattack: none.',
+    'Player 1 destroyer moved from (2, 3) to (2, 5).',
+    'Player 1 attacks Player 2 frigate with 1 die.',
+    'Attack roll 1: miss (0.20).',
+    'Counterattack: none.',
+  ]);
+  assert(!/return fire|roll/i.test(heads[0] || ''), `the log opens with a stray line: ${JSON.stringify(heads)}`);
+  assert(heads.length === 2, `expected the move and the attack only: ${JSON.stringify(heads)}`);
 }));
 
 await browser.close();

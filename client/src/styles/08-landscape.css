@@ -28,6 +28,12 @@
     justify-content: flex-start;
   }
 
+  /* Smallest sideways phones: the board keeps to the left edge so the margin beside the
+     rail is wide enough for the zoom keys (18-hud.js isLandscapeRailTight). */
+  .pm-rail-tight body[data-screen="game"] .board-wrap:not(.board-zoomed) > .board-grid {
+    margin-left: 0;
+  }
+
   /* Rail, top: player cards. */
   body[data-screen="game"] .bank-row,
   body[data-screen="game"] .board-wrap.board-zoomed .bank-row {
@@ -83,6 +89,18 @@
     padding: 9px 4px;
     font-size: 0.74rem;
     border-radius: 10px;
+  }
+
+  /* More open: leaving, Rules and ending the game always share the second row. On the
+     computer's turn (Next hidden) "Main menu" used to climb into the first row beside a
+     wider End Phase and lose its end ("MAIN ME…"). A zero-height break item (its negative
+     margin cancels the extra row gap) keeps the rows the same on every turn. */
+  body[data-screen="game"] .actions-grid.show-more::after {
+    content: "";
+    order: 9;
+    flex: 0 0 100%;
+    height: 0;
+    margin-top: -5px;
   }
 
   /* Rail, middle: the unit card, opening upward over the player cards. */

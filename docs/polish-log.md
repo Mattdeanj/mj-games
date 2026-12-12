@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 08:04 UTC: small sideways phones keep the zoom keys off the board; a trimmed log opens cleanly
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the sideways
+  phone and game log follow-ups, and audited sideways phones (667x375, 640x360, 568x320, 844x390)
+  through a game, the More row and the end report, plus a campaign start at 393x660 / 393x852.
+- Found and fixed (no rule changes): (1) at 667x375 and 640x360 the rail stays at its 250 px floor
+  and the centred board left ~25 px each side, so the zoom keys sat on its top-right squares. When
+  the rail is that tight the board keeps to the left edge (`isLandscapeRailTight` in `18-hud.js`,
+  `08-landscape.css`), which puts the slack in one margin beside the rail, and the keys stand there
+  (`22a-premium-map.js`). 568x320 still leaves too little without shrinking the board: noted.
+  (2) More open on the computer's turn (Next ready hidden): "Main menu" climbed into the first row
+  beside a wider End Phase and read "MAIN ME…"; a zero-height row break keeps Main menu, Rules and
+  End Game on the second row on every turn (same height). (3) The end report's strength chart was a
+  550 px wide panel with the plot shrunk into its middle and the axis numbers floating beside it;
+  sideways, its box now follows the drawing. (4) A trimmed game log (long games keep the latest
+  400 lines) could open with stray "Attack roll ..." / "No return fire." cards whose attack was cut
+  off; those leading lines are dropped (`buildLogDisplayGroups`, `22c-premium-info.js`).
+- Looked at and left: the campaign briefing strip sits over the player cards at the very start (by
+  design since 2026-12-11 18:04, gone after Begin mission); the "New battle" toast at 393x660 waits
+  for the "Now acting" card and sits in its place, not on the board.
+- New UI smoke checks: "landscape phone: small screens keep the zoom keys, the More row and the
+  report chart clear" (667x375, 640x360, 852x393) and "phone: a trimmed game log does not open with
+  a stray "No return fire."". The existing sideways rail check now also checks the zoom keys at
+  667x375. All fail on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test at 393x852 and 393x660, board-patch
+  check. Screenshots before and after at 667x375 (board, More row on the computer's turn, report).
+- Offline copy not republished: the last publish (07:23) was under 2 hours ago; the next run picks this up.
+
 ## 2026-12-12 04:04 UTC: the attack card shows its volley on upright phones; tips step aside when the phase moves on
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   mostly real-iPhone checks and nits, so this run audited a human player's turn (lobby, first
