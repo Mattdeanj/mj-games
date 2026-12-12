@@ -120,7 +120,7 @@
       row("lefty", "Left-handed dock", "Puts End turn on the left of the bottom bar on phones.", function () { return pref("lefty"); }, function (v) { setPref("lefty", v); }),
       el("h3", { class: "set-h", text: "Online" }),
       reminderRow()
-    ]);
+    ], null, "settings-sheet");
   }
   // "Your turn" reminders through the MJ Games push service (one setting for both games).
   var REMIND_TEXT = { on: "On", off: "Off", signin: "Sign in first", ios: "Add to Home Screen first", unsupported: "Not on this browser", denied: "Blocked in settings" };
@@ -267,7 +267,7 @@
       sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll on every stage, 4L gives 2 (fresh each stage). Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),
       sec("Failing", "Your turn ends and you take damage: one d4 per tire-pressure level. A failed trail starts over from stage 1 next time. Damage comes off every roll until you repair."),
       sec("Obstacles", "States without trails hide an obstacle. Driving in traps you until you beat it (attempts are free). The first explorer takes a gear card; beating a red obstacle (30+) gives another. You can't drive anywhere with a locker on.")
-    ]);
+    ], null, "howto-sheet");
   }
 
   // ---------- setup ----------
@@ -472,10 +472,12 @@
   function keyLines(verb, cost) { return [el("span", { class: "k-verb", text: verb }), el("small", { class: "k-cost", text: cost })]; }
   function badgeEl(id, size, grey) { var d = el("span", { class: "badge" }); d.innerHTML = window.MSGBadges.svg(id, size, { grey: grey }); return d; }
   // chunk 86: a badge on a small cream card with the trail's name under it (garage, trail guide)
-  function badgeCard(id, size, grey, mark) {
+  function badgeCard(id, size, grey, mark, where) {
     var t = E.trailById(id), b = badgeEl(id, size, grey);
     if (mark) b.append(mark);
-    return el("figure", { class: "bcard" + (grey ? " locked" : "") }, [b, el("figcaption", { "aria-hidden": "true", text: t ? t.name : id })]);
+    var cap = el("figcaption", { "aria-hidden": "true", text: t ? t.name : id });
+    if (where && t) cap.append(el("small", { text: t.state + " · " + t.difficulty + " pts" }));
+    return el("figure", { class: "bcard" + (grey ? " locked" : "") }, [b, cap]);
   }
   function ceremony(e, then) {
     var p = g.players[e.player], t = E.trailById(e.trail);
@@ -2068,9 +2070,9 @@
     var row = el("div", { class: "shelf guide" });
     D.trails.forEach(function (t) {
       var by = g && g.claimed[t.id];
-      row.append(badgeCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null));
+      row.append(badgeCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null, true));
     });
-    openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row]);
+    openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row], null, "guide-sheet");
   }
 
   // ---------- garage: lifetime stats, badge collection, medals ----------
@@ -2079,14 +2081,17 @@
   function medals(pr) {
     var has = function (id) { return pr.badges.indexOf(id) >= 0; }, inState = function (st) { return pr.badges.some(function (b) { return E.trailById(b).state === st; }); };
     var east = ["NC", "VA", "PA", "NH", "MD", "WV", "SC", "GA", "FL"].some(inState), west = ["CA", "OR", "NV", "UT", "AZ"].some(inState);
+    // chunk 151: each medal carries how far along it is ([have, need]), shown as "2 / 5" until it's earned
+    var n = pr.badges.length, utah = ["t33", "t34", "t35", "t36", "t37"].filter(has).length;
+    var tens = pr.badges.some(function (b) { return E.trailById(b).difficulty === 10; }) ? 1 : 0;
     return [
-      ["First claim", "Claim your first trail", pr.badges.length >= 1],
-      ["Ten-pointer", "Claim a difficulty-10 trail", pr.badges.some(function (b) { return E.trailById(b).difficulty === 10; })],
-      ["Moab regular", "Claim all five Utah trails", ["t33", "t34", "t35", "t36", "t37"].every(has)],
-      ["Coast to coast", "Badges from both the West and the East Coast", east && west],
-      ["Collector", "10 different badges", pr.badges.length >= 10],
-      ["Every trail", "All 40 badges", pr.badges.length >= 40],
-      ["Champion", "Win 5 games", pr.wins >= 5]
+      ["First claim", "Claim your first trail", n >= 1, [Math.min(n, 1), 1]],
+      ["Ten-pointer", "Claim a difficulty-10 trail", !!tens, [tens, 1]],
+      ["Moab regular", "Claim all five Utah trails", utah === 5, [utah, 5]],
+      ["Coast to coast", "Badges from both the West and the East Coast", east && west, [(east ? 1 : 0) + (west ? 1 : 0), 2], west ? "West ✓ · East to go" : east ? "East ✓ · West to go" : null],
+      ["Collector", "10 different badges", n >= 10, [Math.min(n, 10), 10]],
+      ["Every trail", "All 40 badges", n >= 40, [n, 40]],
+      ["Champion", "Win 5 games", pr.wins >= 5, [Math.min(pr.wins, 5), 5]]
     ];
   }
   function localProfile() { try { return JSON.parse(localStorage.getItem("msg-profile") || "null") || { games: 0, wins: 0, points: 0, badges: [], recorded: [] }; } catch (e) { return { games: 0, wins: 0, points: 0, badges: [], recorded: [] }; } }
@@ -2105,16 +2110,25 @@
   }
   function garage() {
     var show2 = function (pr, where) {
-      var rk = rankFor(pr.points), shelf = el("div", { class: "shelf guide" });
-      D.trails.forEach(function (t) { shelf.append(badgeCard(t.id, 64, pr.badges.indexOf(t.id) < 0)); });
+      var rk = rankFor(pr.points), shelf = el("div", { class: "shelf guide" }), ms = medals(pr);
+      // chunk 152: claimed badges first, then the rest; each card says where the trail is and what it's worth
+      var got = D.trails.filter(function (t) { return pr.badges.indexOf(t.id) >= 0; }), left = D.trails.filter(function (t) { return pr.badges.indexOf(t.id) < 0; });
+      var grp = function (txt) { return el("h4", { class: "shelf-h", text: txt }); };
+      if (got.length) { shelf.append(grp("Claimed · " + got.length)); got.forEach(function (t) { shelf.append(badgeCard(t.id, 64, false, null, true)); }); }
+      if (left.length) { shelf.append(grp(got.length ? "Still to claim · " + left.length : "All " + left.length + " still to claim")); left.forEach(function (t) { shelf.append(badgeCard(t.id, 64, true, null, true)); }); }
       var bar = el("div", { class: "rank-bar" }, [el("b", { style: "width:" + (rk.next ? Math.round((pr.points - rk.base) / (rk.next[0] - rk.base) * 100) : 100) + "%" })]);
       openSheet("Your garage", where, [
         el("div", { class: "rank" }, [el("p", { class: "rank-name", text: rk.name }), bar, el("p", { class: "sub", text: pr.points + " trail points" + (rk.next ? " · " + (rk.next[0] - pr.points) + " to " + rk.next[1] : "") })]),
         el("div", { class: "stats" }, [["Games", pr.games], ["Wins", pr.wins], ["Badges", pr.badges.length + " / 40"]].map(function (x) { return el("div", {}, [el("b", { text: String(x[1]) }), el("span", { text: x[0] })]); })),
-        el("h3", { text: "Medals" }),
-        el("ul", { class: "medals" }, medals(pr).map(function (m) { return el("li", { class: m[2] ? "won" : "" }, [el("b", { text: m[0] }), el("span", { text: m[1] })]); })),
-        el("h3", { text: "Badge collection" }), shelf
-      ]);
+        el("h3", { text: "Medals · " + ms.filter(function (m) { return m[2]; }).length + " of " + ms.length + " earned" }),
+        el("ul", { class: "medals" }, ms.map(function (m) {
+          var pg = m[3], tag = m[2] ? "Earned" : pg[1] > 1 ? pg[0] + " / " + pg[1] : "Not yet";
+          var li = el("li", { class: m[2] ? "won" : "" }, [el("b", { text: m[0] }), el("span", { text: m[4] && !m[2] ? m[1] + " · " + m[4] : m[1] }), el("em", { class: "medal-tag", text: tag })]);
+          if (!m[2] && pg[1] > 1) li.append(el("i", { class: "medal-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.round(pg[0] / pg[1] * 100) + "%" })]));
+          return li;
+        })),
+        el("h3", { text: "Badge collection · " + pr.badges.length + " of " + D.trails.length }), shelf
+      ], null, "garage-sheet");
     };
     if (window.MSGOnline.signedIn()) {
       goOnline().then(function () { return window.MSGOnline.call("profile"); }).then(function (r) {
@@ -2299,8 +2313,9 @@
 
   // ---------- sheets ----------
   var onSheetClose = null;
-  function openSheet(title, sub, kids, onClose) {
-    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "obs-sheet");
+  function openSheet(title, sub, kids, onClose, kind) {
+    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "obs-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
+    if (kind) sh.classList.add("read-sheet", kind);
     // chunk 84: the heading sits in the card's tan title bar with Close beside it
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
     if (sub) sh.append(el("p", { class: "sub", text: sub }));

@@ -745,5 +745,38 @@ for (const [w, h] of [[852, 393], [740, 360], [393, 660]]) {
   check(eH.length === 0, "batch 34 (" + w + "x" + h + "): no page errors" + (eH.length ? ": " + eH.join(" | ") : ""));
   await cH.close();
 }
+// Batch 35 (chunks 151-153): the garage's medal progress and claimed-first badges, reading sheets on landscape phones
+for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
+  const cG = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cG.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); localStorage.setItem("msg-profile", JSON.stringify({ games: 4, wins: 2, points: 41, badges: ["t33", "t34", "t1"], recorded: [] })); });
+  const pG = await cG.newPage(); const eG = []; pG.on("pageerror", (e) => eG.push(String(e)));
+  await pG.goto(url); await pG.click("#btn-garage"); await pG.waitForTimeout(400);
+  const gm = await pG.evaluate(() => ({
+    tags: [...document.querySelectorAll("#sheet .medals li")].map((li) => li.querySelector(".medal-tag").textContent),
+    groups: [...document.querySelectorAll("#sheet .shelf-h")].map((e) => e.textContent),
+    first: [...document.querySelectorAll("#sheet .shelf .bcard")].slice(0, 3).map((b) => b.classList.contains("locked")),
+    cap: document.querySelector("#sheet .shelf .bcard figcaption small").textContent,
+    badges: document.querySelectorAll("#sheet .badge").length
+  }));
+  check(gm.tags[0] === "Earned" && gm.tags[2] === "2 / 5" && gm.tags[6] === "2 / 5", w + "x" + h + ": medals show their progress (" + gm.tags.join(", ") + ")");
+  check(gm.groups[0] === "Claimed · 3" && gm.groups[1] === "Still to claim · 37" && gm.first.every((x) => !x) && gm.badges === 40, w + "x" + h + ": claimed badges come first (" + gm.groups.join(" / ") + ")");
+  check(/^[A-Z]{2} · \d+ pts$/.test(gm.cap), w + "x" + h + ": a badge card names its state and points (" + gm.cap + ")");
+  await pG.screenshot({ path: out + "/batch35-garage-" + w + "x" + h + ".png" });
+  if (w > h) {
+    const box = await pG.evaluate(() => { const r = document.querySelector("#sheet").getBoundingClientRect(), s = document.querySelector("#sheet .stats").getBoundingClientRect(), k = document.querySelector("#sheet .rank").getBoundingClientRect(); return { top: Math.round(r.top), w: Math.round(r.width), statsBeside: s.left > k.right - 2 && Math.abs(s.top - k.top) < 40, medalCols: getComputedStyle(document.querySelector("#sheet .medals")).gridTemplateColumns.split(" ").length }; });
+    check(box.top <= 0.06 * h + 2 && box.w > 600 && box.statsBeside && box.medalCols === 2, w + "x" + h + ": the garage uses the landscape screen (" + JSON.stringify(box) + ")");
+    for (const b of ["btn-howto", "btn-settings"]) {
+      await pG.goto(url); await pG.click("#" + b); await pG.waitForTimeout(400);
+      const two = await pG.evaluate(() => { const r = [...document.querySelectorAll("#sheet .howto-sec, #sheet .set-row")].slice(0, 2).map((e) => e.getBoundingClientRect()); return { side: r[1].left > r[0].right - 2 && Math.abs(r[1].top - r[0].top) < 4, top: Math.round(document.querySelector("#sheet").getBoundingClientRect().top) }; });
+      check(two.side && two.top <= 0.06 * h + 2, w + "x" + h + ": " + b + " reads in two columns, sheet near the top (" + JSON.stringify(two) + ")");
+      await pG.screenshot({ path: out + "/batch35-" + b + "-" + w + "x" + h + ".png" });
+    }
+  } else {
+    const cols = await pG.evaluate(() => getComputedStyle(document.querySelector("#sheet .medals")).gridTemplateColumns.split(" ").length);
+    check(cols === 1, w + "x" + h + ": portrait medals stay one column");
+  }
+  check(eG.length === 0, "batch 35 (" + w + "x" + h + "): no page errors" + (eG.length ? ": " + eG.join(" | ") : ""));
+  await cG.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

@@ -1653,3 +1653,34 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
 .key.key-two { flex-direction: column; gap: 1px; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
 .key.key-two small { font-family: var(--body, inherit); font-size: .7rem; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: .85; }
 .hand-empty { margin: 0; }
+
+/* Batch 35 (chunks 151-153): the garage's medals and badges, reading sheets on landscape phones */
+/* chunk 151: each medal says how far along it is */
+.medals li { padding-right: 84px; }
+.medals .medal-tag { position: absolute; right: 10px; top: 9px; font: 700 .8rem var(--mono); font-style: normal; color: #5e4c37; }
+.medals li.won .medal-tag { color: #2f6b2a; }
+.medals .medal-bar { display: block; height: 4px; margin: 5px -74px 0 0; border-radius: 2px; background: rgba(150, 116, 58, .22); overflow: hidden; }
+.medals .medal-bar b { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--gold), var(--rust)); }
+@media (min-width: 540px) { .garage-sheet .medals { grid-template-columns: 1fr 1fr; } }
+/* chunk 152: claimed badges first, each card with its state and points */
+.sheet .shelf-h { grid-column: 1 / -1; margin: 4px 0 -2px; font: 700 .8rem var(--display); letter-spacing: .06em; text-transform: uppercase; color: #5e4c37; }
+.bcard figcaption small { display: block; margin-top: 2px; font: 600 .64rem var(--mono); letter-spacing: .02em; color: #5e4c37; }
+/* chunk 153: on landscape phones the reading sheets (garage, how to play, settings, trail guide) use the
+   screen: wider and taller, a slimmer title bar, and their content in two columns */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet.read-sheet { width: min(820px, 96vw); max-height: 96vh; max-height: 96dvh; padding-top: 10px; }
+  .sheet.read-sheet::before { margin: -4px auto 6px; }
+  .read-sheet .sheet-head { margin-bottom: 4px; }
+  .read-sheet .sheet-head h2 { font-size: 1.1rem; padding: 5px 10px 4px; }
+  .read-sheet .sheet-head .close { min-height: 40px; }
+  .sheet.read-sheet .sub { margin: 0 0 6px; }
+  .read-sheet > div:last-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  .read-sheet > div:last-child > * { grid-column: 1 / -1; }
+  .howto-sheet > div:last-child > .howto-sec { grid-column: auto; }
+  .howto-sheet .howto-sec p { margin: 4px 0 0; }
+  .settings-sheet > div:last-child > .set-row { grid-column: auto; }
+  .garage-sheet > div:last-child > .rank { grid-column: 1; align-self: center; }
+  .garage-sheet > div:last-child > .stats { grid-column: 2; }
+  .garage-sheet .rank-name { font-size: 1.3rem; }
+  .garage-sheet .medals { grid-template-columns: 1fr 1fr; }
+}
