@@ -1804,6 +1804,8 @@ await check('phone: the profile shows campaign progress and keeps the battle his
   const read = await page.evaluate(() => {
     localStorage.setItem('nw-scenarios-complete', JSON.stringify(['tutorial', 'c1-shakedown', 'c2-wolfpack']));
     return window.__nw.run(`(() => {
+      // A played profile (a brand-new one shows a single welcome line instead of stats and history).
+      premiumProfile.games = 3;
       openProfile('career');
       const card = document.querySelector('.pm-profile-card');
       const body = card.querySelector('.pm-profile-body');
@@ -1833,6 +1835,46 @@ await check('phone: the profile shows campaign progress and keeps the battle his
   assert(read.historyTop < read.bodyBottom - 20, `"Recent battles" starts at ${read.historyTop}, below the list's foot ${read.bodyBottom}`);
   assert(!/CPU/.test(read.finale), `the finale's tag still says "${read.finale}"`);
   assert(read.pickerOpen && !read.profileOpen, 'the campaign key does not open the mission picker');
+}));
+
+await check('phone: the profile\'s medals are compact rows, cosmetics three to a row, a new profile has no zero stats', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const read = await page.evaluate(() => window.__nw.run(`(() => {
+    const out = {};
+    openProfile('career');
+    const body = () => document.querySelector('.pm-profile-body');
+    out.freshStats = body().querySelectorAll('.pm-stat-grid').length;
+    out.freshEmpty = body().querySelector('.pm-career-empty')?.textContent || '';
+    Object.assign(premiumProfile, { games: 7, wins: 4, kills: 31, xp: 640, medals: { first_blood: Date.now() - 5e8, hat_trick: Date.now() - 1e8 } });
+    openProfile('career');
+    out.playedStats = body().querySelectorAll('.pm-stat-grid div').length;
+    openProfile('medals');
+    const groups = [...body().querySelectorAll('.pm-medal-group')].map((h) => h.textContent.replace(/\\s+/g, ' ').trim());
+    out.groups = groups;
+    const rows = [...body().querySelectorAll('.pm-medal')];
+    out.rows = rows.length;
+    out.firstEarned = rows[0]?.textContent.includes('Hat Trick');
+    out.tallest = Math.max(...rows.map((row) => row.getBoundingClientRect().height));
+    out.inView = rows.filter((row) => row.getBoundingClientRect().bottom <= body().getBoundingClientRect().bottom).length;
+    const veteran = rows.find((row) => /Veteran/.test(row.textContent));
+    out.veteran = veteran?.textContent.replace(/\\s+/g, ' ') || '';
+    out.veteranBar = veteran?.querySelector('.pm-medal-progress .pm-bar')?.getBoundingClientRect().width || 0;
+    openProfile('style');
+    const row = body().querySelector('.pm-cosmetic-row');
+    out.perRow = new Set([...row.querySelectorAll('.pm-cosmetic')].map((key) => Math.round(key.getBoundingClientRect().top))).size;
+    out.cosmetics = row.querySelectorAll('.pm-cosmetic').length;
+    out.gunmetal = [...row.querySelectorAll('.pm-cosmetic')].find((key) => /Gunmetal/.test(key.textContent))?.textContent.replace(/\\s+/g, ' ') || '';
+    closeProfile();
+    return out;
+  })()`));
+  assert(read.freshStats === 0 && /first battle/i.test(read.freshEmpty), `a new profile shows ${read.freshStats} stat grids ("${read.freshEmpty}")`);
+  assert(read.playedStats === 9, `a played profile shows ${read.playedStats} stats`);
+  assert(read.groups[0] === 'Earned 2' && read.groups[1] === 'Still to earn 16', `medal groups read ${JSON.stringify(read.groups)}`);
+  assert(read.rows === 18 && read.firstEarned, `${read.rows} medal rows, newest earned first: ${read.firstEarned}`);
+  assert(read.tallest <= 90, `a medal row is ${read.tallest} px tall`);
+  assert(read.inView >= 5, `only ${read.inView} medals in view at 393x660`);
+  assert(/7 \/ 10 battles/.test(read.veteran) && /Unlocks Gunmetal theme/.test(read.veteran) && read.veteranBar > 40, `Veteran row reads "${read.veteran}" (bar ${read.veteranBar} px)`);
+  assert(read.cosmetics === 6 && read.perRow === 2, `six board themes take ${read.perRow} rows`);
+  assert(/7 \/ 10 battles/.test(read.gunmetal), `Gunmetal's lock reads "${read.gunmetal}"`);
 }));
 
 await browser.close();

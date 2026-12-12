@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 14:04 UTC: the profile's Medals and Cosmetics fit a phone; a new profile opens without nine zeros
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the profile
+  follow-ups from the last run and audited all three profile tabs at 393x660 / 393x852 / 320x568
+  (fresh and played profiles) and 1280x800.
+- Found and fixed (no rule changes): (1) Medals were 18 two-column tiles, four in view at 393x660
+  and one column of tall cards at 320 px. They're compact rows now (icon, name, how to earn, date
+  or "+40 XP") under "Earned 5" and "Still to earn 13" (`renderMedalsTab` / `renderMedalRow`,
+  `22d-premium-progress.js`); 7-8 in view at 393x660, and the tab is 2178 -> 1426 px tall at 320.
+  Two columns of rows on wide screens. (2) A locked medal didn't say what it's worth: it names
+  the cosmetic it unlocks ("Unlocks Gunmetal theme."), and the two counted medals show progress
+  ("7 / 10 battles", "31 / 100 kills") with a bar; under way ones sort first, then smallest reward.
+  Gunmetal's lock reads "Earn Veteran · 7 / 10 battles". (3) Cosmetics: two columns of 90 px keys
+  (one column at 320 px) with lock lines in stencil capitals over three lines; now three to a row
+  (two at 320) with a slimmer swatch and plain-type lock lines. (4) A brand-new profile showed nine
+  zero / dash stats and an empty history card; it shows the campaign panel and one line ("Your
+  record starts with your first battle") until the first battle.
+- New UI smoke check: "phone: the profile's medals are compact rows, cosmetics three to a row, a
+  new profile has no zero stats" (393x660). The campaign check now seeds a played profile.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660, 393x852, 320x568 and 1280x800 (fresh and played profiles).
+
 ## 2026-12-12 12:04 UTC: the profile shows the campaign and keeps the battle history in view on phones
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. Took the mission
   picker follow-ups and audited the profile (Career, Medals, Cosmetics) at 393x660 / 393x852 / 320x568.

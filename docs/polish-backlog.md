@@ -118,9 +118,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   before it could strike" intercept stands alone by design. (A trimmed log's stray opening dice /
   "No return fire." lines are dropped since 2026-12-12 08:04.)
 
-- [3] Profile follow-ups (2026-12-12 12:04): the Medals tab's two-column tiles are tall at
-  393x660 (18 medals, about five screens of scrolling); a three-column or list view would show
-  more at once. A brand-new profile shows nine zero stats; they could wait until the first battle.
+- [3] Profile follow-ups (medal rows, cosmetics grid and new-profile welcome shipped 2026-12-12
+  14:04): only Veteran and Centurion show progress on their medal rows; others (Island Hopper, Ace,
+  Marathon) are per-battle feats with nothing to count between games. Cosmetic keys in a row can
+  differ in height when one's lock line wraps to three lines (393 px).
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -128,6 +129,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 14:04: Profile Medals and Cosmetics on phones: medals are compact rows (icon, name,
+  how to earn, date or XP) under "Earned" and "Still to earn", so 7-8 show on a 660 px screen
+  (was 4) and the tab is a third shorter at 320 px; a locked medal names the cosmetic it unlocks,
+  and Veteran / Centurion show "7 / 10 battles" with a bar (also on Gunmetal's lock). Cosmetics
+  sit three to a row (two at 320 px) with plain-type lock lines. A brand-new profile shows one
+  "Your record starts with your first battle" line instead of nine zero stats and an empty history.
 - 2026-12-12 12:04: Profile on phones: the Career tab opens with the campaign's progress (chapter
   lights, "2 / 6", what's next) and a Continue / Start training / Replay a mission key that opens
   the mission picker; the nine stats sit three to a row in smaller tiles so the battle history

@@ -112,6 +112,10 @@ function describeUnlock(item) {
 /** The lock line under a locked cosmetic: what unlocks it, plus how far off it is for level unlocks. */
 function describeUnlockProgress(item) {
   const base = describeUnlock(item);
+  if (item.unlock?.medal && !hasMedal(item.unlock.medal)) {
+    const progress = getMedalProgress(item.unlock.medal);
+    return progress ? `${base} · ${Math.min(progress.have, progress.need)} / ${progress.need} ${progress.unit}` : base;
+  }
   if (!item.unlock?.level) return base;
   // XP needed to reach the start of the target level (levels need 100, 200, 300, ... XP each).
   let floor = 0;
@@ -618,19 +622,57 @@ function getFavoriteUnit() {
   return entries[0] ? `${UNIT_LABELS[entries[0][0]] || entries[0][0]} (${entries[0][1]} kills)` : '—';
 }
 
-/** Medals tab: a progress meter, then earned medals (newest first) ahead of the locked ones. */
+/** Cosmetics a medal unlocks ("Red Sunset theme"), named on its row so a locked medal says what it's worth. */
+function getMedalUnlockNames(medalId) {
+  return Object.entries(COSMETICS).flatMap(([slot, items]) => items
+    .filter((item) => item.unlock?.medal === medalId)
+    .map((item) => `${item.name} ${COSMETIC_SLOT_NAMES[slot]}`));
+}
+
+/** Medals that count up across battles show how far along they are ("7 / 10 battles"). */
+function getMedalProgress(medalId) {
+  if (medalId === 'veteran') return { have: Number(premiumProfile.games) || 0, need: 10, unit: 'battles' };
+  if (medalId === 'centurion') return { have: Number(premiumProfile.kills) || 0, need: 100, unit: 'kills' };
+  return null;
+}
+
+function renderMedalRow(medal) {
+  const got = hasMedal(medal.id);
+  const date = got ? formatMedalDate(premiumProfile.medals[medal.id]) : '';
+  // What a medal unlocks matters while it's still to earn; an earned one's unlock is already in Cosmetics.
+  const unlocks = got ? [] : getMedalUnlockNames(medal.id);
+  const unlockText = unlocks.length ? ` Unlocks ${unlocks.join(' and ')}.` : '';
+  const progress = got ? null : getMedalProgress(medal.id);
+  const progressText = progress ? `${Math.min(progress.have, progress.need)} / ${progress.need} ${progress.unit}` : '';
+  const percent = progress ? Math.round((Math.min(progress.have, progress.need) / progress.need) * 100) : 0;
+  const status = got ? `✓ ${date || 'Earned'}` : `+${medal.xp} XP`;
+  const spoken = `${medal.name}, ${got ? `earned${date ? ` ${date}` : ''}` : 'not earned yet'}. ${medal.text}${progressText ? ` ${progressText}.` : ''}${unlockText} ${medal.xp} XP.`;
+  return `<li class="pm-medal ${got ? 'earned' : 'locked'}" aria-label="${escapeHtml(spoken)}">
+    <b aria-hidden="true">${medal.icon}</b>
+    <span aria-hidden="true"><strong>${escapeHtml(medal.name)}</strong><small>${escapeHtml(medal.text)}${unlocks.length ? ` <i>Unlocks ${escapeHtml(unlocks.join(' and '))}.</i>` : ''}</small>${progress ? `<span class="pm-medal-progress"><span class="pm-bar"><i style="width:${percent}%"></i></span><small>${escapeHtml(progressText)}</small></span>` : ''}</span>
+    <em aria-hidden="true">${escapeHtml(status)}</em></li>`;
+}
+
+/**
+ * Medals tab: a progress meter, then the earned medals (newest first) and the ones still to earn,
+ * as compact rows (18 two-column tiles were about five screens on a 660 px phone).
+ */
 function renderMedalsTab(earned) {
   const percent = Math.round((earned / MEDALS.length) * 100);
-  const sorted = [...MEDALS].sort((a, b) => (Number(premiumProfile.medals[b.id]) || 0) - (Number(premiumProfile.medals[a.id]) || 0));
+  const won = [...MEDALS].filter((medal) => hasMedal(medal.id))
+    .sort((a, b) => (Number(premiumProfile.medals[b.id]) || 0) - (Number(premiumProfile.medals[a.id]) || 0));
+  // Still to earn: the ones already under way first, then by reward, smallest first (the nearer goals).
+  const open = MEDALS.filter((medal) => !hasMedal(medal.id)).sort((a, b) => {
+    const pa = getMedalProgress(a.id);
+    const pb = getMedalProgress(b.id);
+    const ra = pa && pa.have > 0 ? 0 : 1;
+    const rb = pb && pb.have > 0 ? 0 : 1;
+    return ra - rb || a.xp - b.xp;
+  });
   const meter = `<div class="pm-medal-meter"><div><strong>${earned} of ${MEDALS.length} earned</strong><span>${earned ? `${MEDALS.length - earned} to go` : 'Play a battle to earn your first'}</span></div>
     <span class="pm-bar big" role="progressbar" aria-label="Medals earned" aria-valuemin="0" aria-valuemax="${MEDALS.length}" aria-valuenow="${earned}"><i style="width:${percent}%"></i></span></div>`;
-  const cards = sorted.map((medal) => {
-    const got = hasMedal(medal.id);
-    const date = got ? formatMedalDate(premiumProfile.medals[medal.id]) : '';
-    const status = got ? `✓ Earned${date ? ` ${date}` : ''}` : `🔒 +${medal.xp} XP`;
-    return `<li class="pm-medal ${got ? 'earned' : 'locked'}" aria-label="${escapeHtml(`${medal.name}, ${got ? 'earned' : 'not earned yet'}. ${medal.text} ${medal.xp} XP.`)}"><b aria-hidden="true">${medal.icon}</b><strong aria-hidden="true">${escapeHtml(medal.name)}</strong><small aria-hidden="true">${escapeHtml(medal.text)}</small><em aria-hidden="true">${escapeHtml(status)}</em></li>`;
-  }).join('');
-  return `${meter}<ul class="pm-medal-grid">${cards}</ul>`;
+  const group = (title, list) => (list.length ? `<h3 class="pm-medal-group">${title} <span>${list.length}</span></h3><ul class="pm-medal-grid pm-medal-list">${list.map(renderMedalRow).join('')}</ul>` : '');
+  return `${meter}${group('Earned', won)}${group('Still to earn', open)}`;
 }
 
 let profileHistoryAll = false;
@@ -725,7 +767,10 @@ function renderProfile() {
   ];
   const earned = MEDALS.filter((medal) => hasMedal(medal.id)).length;
   const tabBody = {
-    career: `${renderCampaignProgress()}<div class="pm-stat-grid">${stats.map(([label, value]) => `<div${label === 'Favourite unit' ? ' class="pm-stat-text"' : ''}><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+    // A brand-new commander gets one line about what will collect here, not nine zeros and dashes.
+    career: !premiumProfile.games && !premiumProfile.recordedGames.length
+      ? `${renderCampaignProgress()}<div class="empty-state pm-empty pm-career-empty"><b aria-hidden="true">⚓</b><span><strong>Your record starts with your first battle</strong>Finish a game against the computer or a friend: your wins, kills, fastest win and each battle's report collect here.</span></div>`
+      : `${renderCampaignProgress()}<div class="pm-stat-grid">${stats.map(([label, value]) => `<div${label === 'Favourite unit' ? ' class="pm-stat-text"' : ''}><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
       ${renderBattleHistory()}`,
     medals: renderMedalsTab(earned),
     style: Object.entries(COSMETICS).map(([slot, items]) => `<h3>${{ theme: 'Board theme', flag: 'Capture flag', skin: 'Fleet finish' }[slot]}</h3>
