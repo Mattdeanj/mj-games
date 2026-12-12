@@ -368,7 +368,7 @@
     document.body.classList.toggle("deskfill", fill);
     if (fill) { var gg = $(".game-grid"); if (gg) document.body.style.setProperty("--fill-top", Math.round(gg.getBoundingClientRect().top + window.scrollY + 8) + "px"); }
   }
-  function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } }
+  function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } placeCpuBar(); }
   function tabFor(n) {
     if (n.classList.contains("tray") || n.classList.contains("dash-card") || n.classList.contains("turn-card")) return "rig";
     if (n.classList.contains("here-card") || n.classList.contains("yt-card")) return "here";
@@ -818,11 +818,29 @@
   function showCpuBar(p) {
     var bar = $("#cpu-bar") || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
     bar.textContent = ""; delete bar.dataset.label; bar.classList.remove("with-react");
-    bar.append(el("i", { style: "background:" + p.color }), el("span", { text: p.name + " is driving…" }),
+    bar.append(el("i", { style: "background:" + p.color }), el("span", { class: "cpu-who", text: p.name + " is driving…" }),
       el("button", { class: "key key-small", text: ui.fast ? "Normal" : "Faster", onclick: function () { ui.fast = !ui.fast; showCpuBar(p); } }),
       el("button", { class: "key key-small key-amber", text: "Skip", onclick: function () { ui.skip = true; } }));
     document.body.append(bar);
     document.body.classList.add("cpu-turn");
+    placeCpuBar();
+  }
+  // Chunk 160: off portrait phones the "is driving…" bar sat at the screen's top centre, over the
+  // drivers' chips (on a landscape phone it hid Driver 1's chip). It now sits at the foot of the map,
+  // centred on it and no wider than it; portrait phones keep it over the dock (CSS).
+  function placeCpuBar() {
+    var bar = $("#cpu-bar"), wrap = $("#map-wrap"); if (!bar) return;
+    var st = bar.style;
+    if (isPhone() || !wrap || !wrap.offsetWidth) {
+      st.left = st.top = st.maxWidth = ""; bar.classList.remove("on-map");
+      // portrait: with a drawer open the bar sits on the map just above it, not over its first lines
+      var sd = $("#side"), open = isPhone() && sd && sd.classList.contains("open");
+      st.bottom = open ? Math.round((parseFloat(getComputedStyle(sd).bottom) || 0) + sd.offsetHeight + 8) + "px" : "";
+      return;
+    }
+    var r = wrap.getBoundingClientRect();
+    st.left = Math.round(r.left + r.width / 2) + "px"; st.top = "auto"; st.bottom = Math.max(8, Math.round(innerHeight - r.bottom + 10)) + "px"; st.maxWidth = Math.round(r.width - 20) + "px";
+    bar.classList.add("on-map");
   }
   function hideCpuBar() { var b = $("#cpu-bar"); if (b) b.remove(); document.body.classList.remove("cpu-turn"); }
 
@@ -1534,6 +1552,9 @@
       });
       if (sorted.some(function (it, i) { return ul.children[i] !== it.li; })) sorted.forEach(function (it) { ul.append(it.li); });
     }
+    // chunk 161: on a computer's turn (or a rival's online) there are no odds, advice or Run it keys
+    // to show: they were the computer's own ("No better setup fits this turn", "Run it · 0% now").
+    var watching = !!me && watchingTurn(me);
     D.states[k].trails.forEach(function (id, idx) {
       var t = E.trailById(id), by = g.claimed[id], item = { idx: idx, group: by != null ? 2 : 1, score: null };
       // chunk 112: on phones a claimed trail folds to one row (small badge, name, points, the
@@ -1572,13 +1593,13 @@
       // drops the "Your setup now" line (and "No better setup fits…") and keeps only "Best this turn".
       var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && compactHere();
       if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds, terse));
-      else if (by == null && me && g.t) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." }));
+      else if (by == null && me && g.t && !watching) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." }));
         else if (oddsNow < 0.05) li.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." })); }
       if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
-      else if (me && me.at === k && !me.mustClear && !g.attempt) {
+      else if (me && me.at === k && !me.mustClear && !g.attempt && !watching) {
         var two = compactHere();
         runKey = el("button", { class: "key key-amber run-key" + (two ? " key-2l" : ""), disabled: E.left(g) <= 0 ? "" : null, text: two ? null : "Run this trail (1 action)", "aria-label": "Run this trail (1 action)",
           onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, two ? keyLines("Run it", "1 action") : null);
@@ -1626,6 +1647,19 @@
       ]);
       var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, p.score / g.targetScore * 100) + "%"; bar.style.background = p.color; sc.append(bar);
       box.append(sc);
+    });
+    fitChipNames(box);
+  }
+  // Chunk 162: with three or four drivers on a phone the chips showed "Dri 1", "Com 2" even where
+  // "Driver 1" fits. Each chip now tries the whole name and falls back to the short one (chunk 89)
+  // only when it would be cut.
+  function fitChipNames(box) {
+    if (!box.classList.contains("many")) return;
+    box.querySelectorAll(".score").forEach(function (sc) {
+      var s = sc.querySelector(".sc-short"), full = sc.querySelector(".sc-name:not(.sc-short)");
+      if (!s || !full || !s.offsetWidth) return;
+      var short = s.textContent; s.textContent = full.textContent;
+      if (s.scrollWidth > s.clientWidth + 1 || sc.scrollWidth > sc.clientWidth + 1) s.textContent = short;
     });
   }
 
@@ -1860,8 +1894,13 @@
     d.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: d.offsetHeight > room - 2 ? "start" : "nearest" });
     d.classList.remove("dash-flash"); void d.offsetWidth; d.classList.add("dash-flash");
   }
+  // chunk 161: whose turn the card is showing when it isn't yours to play
+  function watchingTurn(p) { return g.phase === "play" && p.id === g.turn && (!!p.cpu && !ui.online || !!ui.online && !myTurn()); }
   function hereCard(p) {
-    var kids = [el("h3", { text: D.states[p.at].name }), hereRepair(p), hereGear(p)];
+    var watch = watchingTurn(p);
+    var kids = [el("h3", { text: D.states[p.at].name }),
+      watch ? el("p", { class: "here-watch" }, [el("i", { "aria-hidden": "true", style: "background:" + p.color }), document.createTextNode(p.name + (p.cpu ? " is driving: its runs show here as it makes them." : "'s turn: their runs show here as they make them."))]) : null,
+      hereRepair(p), hereGear(p)];
     if (p.mustClear) {
       // Chunk 70: one block like a trail's (obstacle line, then Set it up + Attempt side by side
       // on phones via the Batch 12 CSS, the advice under them).
@@ -1874,8 +1913,8 @@
       var terseObs = two;
       function setObsOdds(o) { obsOdds = o; if (obsKey) obsKeyOdds(obsKey, o); }
       if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle", terseObs ? setObsOdds : null, terseObs));
-      ob.append(obsKey = el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
-      if (terseObs && obsOdds != null) obsKeyOdds(obsKey, obsOdds);
+      if (!watch) ob.append(obsKey = el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
+      if (obsKey && terseObs && obsOdds != null) obsKeyOdds(obsKey, obsOdds);
       kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
@@ -2340,7 +2379,7 @@
       } else if (bar) bar.remove();
     }
     $("#screen-game").classList.toggle("rolling", !!g.attempt);
-    renderScores(); renderMap(); renderSide();
+    renderScores(); renderMap(); renderSide(); placeCpuBar();
     // phones: keep the camera on whoever is driving
     var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : g.phase === "setup" ? "setup" : "";
     var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone") ? "phone" : document.body.classList.contains("deskfill") ? "fill" : "";

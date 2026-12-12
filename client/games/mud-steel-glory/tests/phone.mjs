@@ -856,5 +856,52 @@ for (const [w, h] of [[393, 660], [360, 640], [393, 852], [852, 393]]) {
   check(eE.length === 0, "batch 37 (" + w + "x" + h + "): no page errors" + (eE.length ? ": " + eE.join(" | ") : ""));
   await cE.close();
 }
+// Batch 38 (chunks 160-162): watching a computer's turn, drivers' names on the chips
+for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
+  const cF = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cF.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pF = await cF.newPage(); const eF = []; pF.on("pageerror", (e) => eF.push(String(e)));
+  await pF.goto(url);
+  await pF.click("#btn-new"); await pF.click('.setup-count .chip[data-count="3"]');
+  await pF.locator(".seat").nth(1).locator(".seat-kind .chip").first().click();
+  await pF.locator(".seat").nth(2).locator(".seat-kind .chip").nth(2).click();
+  await pF.click("#btn-start");
+  for (let i = 0; i < 12; i++) {
+    await pF.waitForTimeout(300);
+    if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break;
+    if (await pF.isVisible("#handoff")) { await pF.click("#handoff .key-amber"); continue; }
+    if (await pF.evaluate(() => { const g = window.__msg.g; return !!g.players[g.setupOrder[g.setupIndex]].cpu; })) { await pF.waitForTimeout(1200); continue; }
+    await pF.click('[data-st="NH"]', { force: true }); await pF.click("#sheet .key-amber");
+  }
+  if (await pF.isVisible("#handoff")) await pF.click("#handoff .key-amber");
+  await pF.waitForTimeout(1900);
+  // 162: three drivers on a phone keep their whole names when they fit
+  if (w < h) {
+    const names = await pF.evaluate(() => [...document.querySelectorAll("#scores .sc-short")].map((s) => ({ t: s.textContent, cut: s.scrollWidth > s.clientWidth + 1 })));
+    check(names.length === 3 && names[0].t === "Driver 1" && names[1].t === "Driver 2" && names.every((n) => !n.cut), w + "x" + h + ": three drivers' chips show whole names, none cut (" + JSON.stringify(names) + ")");
+  }
+  // hand the turn to the computer in Utah, then watch it
+  await pF.evaluate(() => { const m = window.__msg; m.g.players[2].at = "UT"; m.g.players[2].mustClear = false; m.g.players[2].doneHere = null; });
+  for (let i = 0; i < 3; i++) {
+    if (await pF.isVisible("#handoff")) await pF.click("#handoff .key-amber");
+    if (await pF.evaluate(() => { const m = window.__msg; return !!m.E.current(m.g).cpu; })) break;
+    await pF.evaluate(() => window.__msg.act({ type: "endTurn" })); await pF.waitForTimeout(150);
+  }
+  if (w < h) await pF.evaluate(() => document.querySelector('.dock-tab[data-tab="here"]').click()); // checked at once: the computer's turn can be short
+  const cpu = await pF.evaluate(() => {
+    const b = document.querySelector("#cpu-bar"); if (!b) return null;
+    const r = b.getBoundingClientRect(), m = document.querySelector("#map-wrap").getBoundingClientRect();
+    const over = [...document.querySelectorAll("#scores .score")].some((s) => { const q = s.getBoundingClientRect(); return q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom; });
+    const sd = document.querySelector("#side"), sr = sd.getBoundingClientRect(), drawerClear = !document.body.classList.contains("phone") || !sd.classList.contains("open") || r.bottom <= sr.top + 1;
+    return { over, drawerClear, inMap: r.left >= m.left - 1 && r.right <= m.right + 1 && r.bottom <= m.bottom + 1, mono: /mono|courier/i.test(getComputedStyle(b).fontFamily),
+      keys: document.querySelectorAll("#side .run-key, #side .obs-go").length, setupNow: /Your setup now|No better setup/.test(document.querySelector("#side").innerText),
+      watch: (document.querySelector("#side .here-watch") || {}).textContent || "", dots: [...document.querySelectorAll(".dock-dot")].filter((d) => getComputedStyle(d).visibility !== "hidden").length };
+  });
+  check(cpu && !cpu.over && !cpu.mono && cpu.drawerClear && (w < h || cpu.inMap), w + "x" + h + ": the driving bar is clear of the chips" + (w < h ? " and the open drawer" : ", on the map") + " (" + JSON.stringify(cpu) + ")");
+  check(cpu && cpu.keys === 0 && !cpu.setupNow && /Computer 2 is driving/.test(cpu.watch) && cpu.dots === 0, w + "x" + h + ": the computer's turn shows no Run it keys or advice, says who is driving, no dock dots");
+  await pF.screenshot({ path: out + "/batch38-cpu-" + w + "x" + h + ".png" });
+  check(eF.length === 0, "batch 38 (" + w + "x" + h + "): no page errors" + (eF.length ? ": " + eF.join(" | ") : ""));
+  await cF.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

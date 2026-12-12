@@ -1712,3 +1712,18 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
 .who-last { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(120,90,50,.08); color: #3f2f1c; line-height: 1.35; }
 .who-last small { font-weight: 700; color: #5e4c37; }
 .sheet .who-see { justify-self: start; min-height: 44px; }
+
+/* Batch 38 (chunk 160): the "is driving…" bar off portrait phones sits at the foot of the map
+   (placed by placeCpuBar in js/ui.js) in the game's display face, not over the drivers' chips */
+.cpu-bar { font-family: var(--display); }
+.cpu-bar.on-map { z-index: 30; }
+.cpu-bar .cpu-who, .cpu-bar .cpu-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cpu-bar i { flex: none; }
+.cpu-bar .key { flex: none; }
+
+/* Batch 38 (chunk 161): watching a computer's turn (or a rival's online) */
+.here-watch { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; padding: 8px 10px; border-radius: 10px; background: #efe3cc; color: #3f2f1c; font-size: .86rem; line-height: 1.3; }
+.here-watch i { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px #fff8ea; }
+body.cpu-turn .dock-dot { visibility: hidden; }
+/* chunk 162: the chip's name box can shrink so a cut name is measurable */
+body.phone .scores.many .sc-txt { min-width: 0; }
