@@ -486,6 +486,21 @@ const FIRST_TIPS = {
   enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
 };
 
+/* Tips about one moment of play step aside when the game moves past it: the Undo tip
+   left up after End Phase covered the score and phase cards through the build phase, with
+   the Build phase tip (the one that mattered then) waiting behind it. A tip that goes stale
+   while queued is dropped; it comes back the next time it fits. */
+const TIP_FITS = {
+  select: (state) => canInteract(state) && state.phase !== 'build',
+  undo: (state) => canInteract(state) && state.phase !== 'build',
+  build: (state) => canInteract(state) && state.phase === 'build',
+  enemy: (state) => !canInteract(state),
+};
+
+function doesTipFit(id, state = currentGameState) {
+  return !state || state.winner ? false : !TIP_FITS[id] || TIP_FITS[id](state);
+}
+
 function queueTip(id) {
   if (!premiumPrefs.tips || premiumQuiet || premiumProfile.tipsSeen[id] || tipQueue.includes(id) || activeTipId === id) return;
   if (activeScenario?.tutorial) return;
@@ -508,7 +523,8 @@ function showNextTip() {
     }, 900);
     return;
   }
-  const id = tipQueue.shift();
+  let id = tipQueue.shift();
+  while (id && !doesTipFit(id)) id = tipQueue.shift();
   if (!id) {
     activeTipId = null;
     tipBubble.classList.add('hidden');
@@ -603,6 +619,12 @@ onPremiumRender((state) => {
   // Placed in the next frame, before it paints: measuring here, mid-render, forced the
   // page's layout on every redraw (computer turns included) while a tip showed. The board
   // also settles after the render (fit, centring, the player cards tucking away).
+  if (state && !state.winner && TIP_FITS[activeTipId] && !tipBubble.classList.contains('hidden') && !doesTipFit(activeTipId, state)) {
+    tipBubble.classList.add('hidden');
+    activeTipId = null;
+    // The tip for the new moment is usually queued just below, which shows it at once.
+    window.setTimeout(() => { if (!activeTipId && tipQueue.length) showNextTip(); }, 250);
+  }
   schedulePlaceTipBubble();
   if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
   const mine = canInteract(state);

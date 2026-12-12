@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-12 04:04 UTC: the attack card shows its volley on upright phones; tips step aside when the phase moves on
+- Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
+  mostly real-iPhone checks and nits, so this run audited a human player's turn (lobby, first
+  move, shipyard, attack card, briefing) at 393x852 and 393x660.
+- Found and fixed (no rule changes): (1) the attack card's volley list (which ships fire, tap to
+  hold one back) showed one row at 393x852 and none at 393x660, tucked under Cancel / Fire; the
+  card had 525 px of content in 352 / 293 px. On upright phones a card with its own Cancel now
+  also takes the action keys' place (they hide while it is open and come back on Cancel;
+  `positionCombatPreview` in `12a-combat-preview.js`, `06-phone.css`), the odds boxes give the
+  return-fire column room (79 -> 55 px tall) and a weapon key keeps its range on the same line.
+  3+ ships show at 393x852, 2 at 393x660. (2) A ship's line in the list cut off its risk
+  ("fires 23% · SUN…"); it wraps now. (3) The first-run Undo tip left up at End Phase covered the
+  score and phase cards through the build phase, with the Build phase tip waiting behind it; tips
+  about one moment (select, undo, build, enemy turn) now step aside when the game moves past it
+  (`22b-premium-turn.js`).
+- New UI smoke checks: "phone portrait: the attack card takes the action keys' place, so the volley
+  list shows its ships" (393x852 and 393x660) and "phone portrait: the Undo tip steps aside at End
+  Phase for the Build phase tip". Both fail on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test at 393x852 and 393x660, board-patch
+  check. Screenshots of the attack card at both sizes before and after.
+
 ## 2026-12-12 02:04 UTC: the battle camera leaves the board's surroundings alone, no ICE tags on Arctic
 - Run note: even hour (Naval Warfare); no Naval commits in the last 90 minutes. The open list is
   mostly real-iPhone checks and nits, so this run audited real all-computer games (Arctic, 2 fleets;

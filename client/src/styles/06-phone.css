@@ -735,3 +735,48 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
     line-height: 1.15;
   }
 }
+
+/* Upright phones: an open attack card (or any card with its own Cancel) takes the action
+   keys' place as well as the dock above them (`positionCombatPreview`), so the volley list
+   shows its ships instead of one row tucked under Cancel / Fire. The keys can't be used
+   mid-attack, so they step out of sight (and out of VoiceOver) until the card closes. */
+body.battle-dock[data-screen="game"]:has(.combat-preview.cp-armed:not(.hidden) .cp-cancel) .actions-grid > button {
+  visibility: hidden;
+}
+
+/* The same card, a little tighter: the return-fire column gets the room its label and
+   "3% lose Frigate" need (they wrapped to four lines and made every odds box 79 px tall), and
+   a weapon key keeps its range on its own line only when the label doesn't leave room. */
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.85fr) minmax(0, 1.45fr);
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-stats span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-stats b,
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-stats .cp-return small {
+  white-space: nowrap;
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-stats .cp-return small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-weapon-opt {
+  min-height: 36px;
+  column-gap: 6px;
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-weapon-opt .cp-weapon-range {
+  flex: 0 0 auto;
+}
+/* A ship's line in the volley list wraps rather than cutting off its risk: "57 mm gun · 4th ·
+   fires 23% · sunk 3%" ended in "SUN…" at 393 px, hiding the one number that says it may be lost. */
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-att {
+  flex-shrink: 0;
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-att-name small {
+  white-space: normal;
+  overflow: visible;
+}
+html body.battle-dock[data-screen="game"] .combat-preview.cp-armed .cp-risk-sunk { white-space: nowrap; }

@@ -874,7 +874,15 @@ function positionCombatPreview(target) {
     const dock = getPhoneCardDock();
     const dockTop = getBattleDockTopPx();
     const buttons = [...document.querySelectorAll('.actions-grid > button')].filter((button) => button.getClientRects().length);
-    const buttonsTop = buttons.length ? Math.min(...buttons.map((button) => button.getBoundingClientRect().top)) : window.innerHeight;
+    // A card with its own Cancel takes the action keys' place too (CSS hides them while it is
+    // open): End Phase, Next and More can't be used mid-attack anyway, and the ~90 px they
+    // take let the volley list show its ships instead of one row over Cancel / Fire.
+    const coversKeys = buttons.length && combatPreviewCard.querySelector('.cp-cancel');
+    const buttonsTop = !buttons.length
+      ? window.innerHeight
+      : coversKeys
+        ? Math.max(...buttons.map((button) => button.getBoundingClientRect().bottom)) + 8
+        : Math.min(...buttons.map((button) => button.getBoundingClientRect().top));
     const room = Math.max(160, buttonsTop - dockTop - 8);
     combatPreviewCard.style.width = `${dock.width}px`;
     combatPreviewCard.style.maxHeight = `${room}px`;

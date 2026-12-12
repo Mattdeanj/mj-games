@@ -90,7 +90,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [3] Sideways phone follow-ups (rail dock shipped 2026-12-11 12:04; attack card fit and the
   unit card's name room 2026-12-11 14:04): on the smallest phones (667x375) the rail stays 250 px,
-  so the zoom keys still sit on the board's top-right corner. An attack card with several notes or
+  so the zoom keys still sit on the board's top-right corner. (Upright phones: the attack card
+  takes the action keys' place since 2026-12-12 04:04; a list of 5+ ships still scrolls inside it.) An attack card with several notes or
   a return-fire line still scrolls a little there (Cancel / Fire stay pinned at its foot).
 
 - [2] Computer levels 4 and 5, follow-ups (shipped 2026-12-10, `15e-cpu-elite.js`): (1) on the
@@ -122,6 +123,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-12 04:04: The attack card on upright phones takes the action keys' place, so its volley
+  list shows 3+ ships at 393x852 and 2 at 393x660 (was 1 and 0); tighter odds boxes; a ship's
+  "sunk" risk no longer cut off. First-run tips step aside when the phase moves on.
 - 2026-12-12 02:04: The battle camera on phones. Its push-in scales the board for a second or two,
   and everything placed around the board measured the zoomed box: the zoom keys jumped onto the
   Gray player card or mid-board and stayed there after the shot, the dice tray sat over the scores,

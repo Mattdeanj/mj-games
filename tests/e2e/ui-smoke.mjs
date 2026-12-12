@@ -1638,6 +1638,68 @@ await check('phone: the battle camera leaves the zoom keys, dice tray, board fit
   await page.evaluate(() => window.__nw.run(`(() => { window.__cam.cancel(); document.body.classList.remove('killcam-on'); diceTray.classList.add('hidden'); })()`));
 }));
 
+await check('phone portrait: the attack card takes the action keys\' place, so the volley list shows its ships', async () => {
+  for (const height of [852, 660]) {
+    await withPage({ width: 393, height, touch: true }, async (page) => {
+      const ids = await setupSkirmish(page, [
+        [1, 'destroyer', 0, 3], [1, 'frigate', 1, 5], [1, 'battleship', -2, 5], [1, 'submarine', 2, 4], [2, 'amphibious', 0, 5],
+      ]);
+      await page.locator(`[data-unit-id="${ids[0]}"]`).first().tap({ force: true });
+      await page.waitForTimeout(500);
+      await page.locator(`[data-unit-id="${ids[4]}"]`).first().tap({ force: true });
+      await page.waitForSelector('.combat-preview.cp-armed:not(.hidden)');
+      await page.waitForTimeout(500);
+      const read = () => page.evaluate(() => {
+        const card = document.querySelector('.combat-preview').getBoundingClientRect();
+        const actions = document.querySelector('.combat-preview .cp-actions').getBoundingClientRect();
+        const rows = [...document.querySelectorAll('.combat-preview .cp-att')].map((row) => row.getBoundingClientRect());
+        const keys = [...document.querySelectorAll('.actions-grid > button')].filter((key) => key.getClientRects().length);
+        const clipped = [...document.querySelectorAll('.combat-preview .cp-att-name small')].filter((line) => line.scrollWidth > line.clientWidth + 1 || line.scrollHeight > line.parentElement.parentElement.clientHeight);
+        const stats = document.querySelector('.combat-preview .cp-stats').getBoundingClientRect();
+        return {
+          rowsInView: rows.filter((row) => row.top >= card.top && row.bottom <= actions.top + 1).length,
+          rowsOverlap: rows.some((row, index) => index && row.top < rows[index - 1].bottom - 1),
+          keysShown: keys.filter((key) => getComputedStyle(key).visibility !== 'hidden').length,
+          keyCount: keys.length,
+          cardBottom: Math.round(card.bottom), height: window.innerHeight,
+          board: Math.round(document.getElementById('board-grid').getBoundingClientRect().bottom), cardTop: Math.round(card.top),
+          clipped: clipped.length, stats: Math.round(stats.height),
+        };
+      });
+      const open = await read();
+      assert(open.rowsInView >= (height >= 800 ? 3 : 2), `${height}: only ${open.rowsInView} volley row(s) above Cancel / Fire`);
+      assert(!open.rowsOverlap && !open.clipped, `${height}: a volley row's line is cut off or runs into the next row`);
+      assert(open.keyCount && open.keysShown === 0, `${height}: ${open.keysShown} action key(s) still showing under the card`);
+      assert(open.cardBottom <= open.height && open.cardTop >= open.board - 1, `${height}: the card leaves the screen or covers the board: ${JSON.stringify(open)}`);
+      assert(open.stats <= 60, `${height}: the odds boxes are ${open.stats}px tall`);
+      await page.locator('.combat-preview .cp-cancel').tap();
+      await page.waitForTimeout(400);
+      const closed = await read().catch(() => null);
+      const keysBack = await page.evaluate(() => [...document.querySelectorAll('.actions-grid > button')].filter((key) => key.getClientRects().length && getComputedStyle(key).visibility !== 'hidden').length);
+      assert(keysBack > 0 && !(await page.locator('.combat-preview.cp-armed:not(.hidden)').count()), `${height}: the keys did not come back after Cancel (${keysBack}, ${JSON.stringify(closed)})`);
+    });
+  }
+});
+
+await check('phone portrait: the Undo tip steps aside at End Phase for the Build phase tip', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
+  await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 8]]);
+  await page.evaluate(() => window.__nw.run(`(() => {
+    premiumPrefs.tips = true;
+    delete premiumProfile.tipsSeen.undo; delete premiumProfile.tipsSeen.build;
+    tipQueue.length = 0; activeTipId = null; showNextTip();
+    queueTip('undo');
+  })()`));
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() => document.querySelector('.pm-tip:not(.hidden) strong')?.textContent);
+  assert(before === 'Changed your mind?', `the Undo tip did not show (${before})`);
+  await page.locator('#end-turn-button').tap();
+  await page.waitForFunction(() => window.__nw.state.phase === 'build', null, { timeout: 8000 });
+  await page.waitForTimeout(700);
+  const after = await page.evaluate(() => [...document.querySelectorAll('.pm-tip:not(.hidden) strong')].map((el) => el.textContent));
+  assert(!after.includes('Changed your mind?'), 'the Undo tip stayed up in the build phase');
+  assert(after.includes('Build phase'), `the Build phase tip did not take its place: ${JSON.stringify(after)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
