@@ -804,7 +804,7 @@ body.phone #screen-game.rolling .map-wrap { display: block; }
 .go-txt b { font: 800 1.1rem var(--display); letter-spacing: .03em; text-transform: uppercase; }
 .go-txt span { font-size: .84rem; color: #e2d3b8; }
 .go-go { min-width: 84px; }
-body:not(.phone) .go-bar { display: none; }
+body:not(.phone) .go-bar:not(.on-map) { display: none; }
 body:has(#go-bar) .map-hint { visibility: hidden; }
 /* the map hint's "Next" move: a tappable pill (previews the drive / opens Here) */
 .next-pill { pointer-events: auto; max-width: 100%; min-height: 36px; padding: 7px 14px; border-radius: 999px; border: 2px solid #5b3f29; background: #fff8ea; color: #2b2118; font: 700 .74rem var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: none; box-shadow: 0 3px 10px rgba(43,33,24,.28); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1727,3 +1727,16 @@ body.deskfill .tray-reach { font-size: .76rem; line-height: 1.25; }
 body.cpu-turn .dock-dot { visibility: hidden; }
 /* chunk 162: the chip's name box can shrink so a cut name is measurable */
 body.phone .scores.many .sc-txt { min-width: 0; }
+
+/* Batch 39 (chunks 163-165) */
+/* 163: landscape phones and desktop's fill layout preview a drive in the Go bar at the map's foot */
+.go-bar.on-map { z-index: 30; }
+/* 164: Abandon sits apart from the menu's other keys and asks first */
+.menu-sheet .menu-abandon { margin-top: 10px; }
+.confirm-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .menu-sheet > div:last-child { grid-template-columns: 1fr 1fr; gap: 8px !important; }
+  .menu-sheet .key { min-height: 44px; }
+  .menu-sheet .menu-abandon, .menu-sheet .key-two { grid-column: 1 / -1; }
+  .menu-sheet .menu-abandon { margin-top: 4px; }
+}

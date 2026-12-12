@@ -903,5 +903,49 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   check(eF.length === 0, "batch 38 (" + w + "x" + h + "): no page errors" + (eF.length ? ": " + eF.join(" | ") : ""));
   await cF.close();
 }
+// Batch 39 (chunks 163-165): the Go bar on landscape phones and what it says, Abandon asks first
+for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
+  const cG = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cG.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pG = await cG.newPage(); const eG = []; pG.on("pageerror", (e) => eG.push(String(e)));
+  await pG.goto(url);
+  await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.click('[data-st="NH"]', { force: true }); await pG.click("#sheet .key-amber"); }
+  if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber");
+  await pG.waitForTimeout(1900);
+  await pG.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "UT"; p.mustClear = false; m.refresh(); });
+  await pG.waitForTimeout(300);
+  // 163: a tap on a neighbour previews the drive in the Go bar (on the map off portrait), no sheet
+  await pG.locator('[data-st="CO"] path.fill').click({ force: true }); await pG.waitForTimeout(300);
+  const gb = await pG.evaluate(() => { const b = document.querySelector("#go-bar"), m = document.querySelector("#map-wrap"); if (!b) return null; const r = b.getBoundingClientRect(), q = m.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", inMap: r.left >= q.left - 1 && r.right <= q.right + 1 && r.bottom <= q.bottom + 1, sheet: !document.querySelector("#sheet").hidden, txt: b.innerText.replace(/\s+/g, " ") }; });
+  check(gb && gb.shown && !gb.sheet && (w < h || gb.inMap), w + "x" + h + ": a tap on Colorado shows the Go bar" + (w < h ? "" : " on the map") + ", no sheet (" + JSON.stringify(gb) + ")");
+  // 165: what's there
+  check(gb && /2 trails · up to \d+ pts/.test(gb.txt), w + "x" + h + ": the Go bar gives the trails' points (" + (gb && gb.txt) + ")");
+  await pG.locator('[data-st="WY"] path.fill').click({ force: true }); await pG.waitForTimeout(300);
+  const wy = await pG.evaluate(() => document.querySelector("#go-bar") && document.querySelector("#go-bar").innerText);
+  check(/hidden obstacle/.test(wy || ""), w + "x" + h + ": an unseen obstacle state reads \"hidden obstacle\" (" + wy + ")");
+  await pG.screenshot({ path: out + "/batch39-go-" + w + "x" + h + ".png" });
+  await pG.click("#go-bar .go-go"); await pG.waitForTimeout(500);
+  check(await pG.evaluate(() => window.__msg.E.current(window.__msg.g).at === "WY" && !document.querySelector("#go-bar")), w + "x" + h + ": Go drives there and the bar goes");
+  // a run started from the side column clears a pending drive
+  await pG.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "UT"; p.mustClear = false; p.doneHere = null; m.g.t.used = 0; m.refresh(); });
+  await pG.locator('[data-st="NV"] path.fill').click({ force: true }); await pG.waitForTimeout(200);
+  await pG.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); }); await pG.waitForTimeout(300);
+  check(await pG.evaluate(() => !document.querySelector("#go-bar")), w + "x" + h + ": starting a run clears the Go bar");
+  await pG.evaluate(() => { const m = window.__msg; m.g.attempt = null; m.refresh(); });
+  // 164: Abandon asks first, Keep playing is lit; landscape menus fit
+  await pG.click("#btn-menu"); await pG.waitForTimeout(200);
+  const ab = await pG.evaluate(() => Math.round(document.querySelector(".menu-abandon").getBoundingClientRect().bottom));
+  check(ab <= h, w + "x" + h + ": the menu's Abandon key is on screen (ends at " + ab + ")");
+  await pG.click(".menu-abandon"); await pG.waitForTimeout(200);
+  const cf = await pG.evaluate(() => ({ title: document.querySelector("#sheet h2").textContent, focus: document.activeElement.textContent, game: !!window.__msg.g }));
+  check(cf.title === "Abandon this game?" && cf.focus === "Keep playing" && cf.game, w + "x" + h + ": Abandon asks first with Keep playing focused (" + JSON.stringify(cf) + ")");
+  await pG.click("#sheet .key-amber");
+  check(await pG.evaluate(() => !!window.__msg.g && document.querySelector("#sheet").hidden && !document.querySelector("#screen-game").hidden), w + "x" + h + ": Keep playing goes back to the game");
+  await pG.click("#btn-menu"); await pG.click(".menu-abandon"); await pG.click("#sheet .key-rust");
+  check(await pG.evaluate(() => !window.__msg.g && !document.querySelector("#screen-home").hidden), w + "x" + h + ": Abandon then ends the game");
+  check(eG.length === 0, "batch 39 (" + w + "x" + h + "): no page errors" + (eG.length ? ": " + eG.join(" | ") : ""));
+  await cG.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

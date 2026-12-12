@@ -359,6 +359,8 @@
   // advice and two-line Run it key, so a trail's name, chips and key fit in the column
   function isShortLand() { return !CLASSIC && document.body.classList.contains("deskfill") && window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches; }
   function compactHere() { return isPhone() || isShortLand(); }
+  // Chunk 163: landscape phones preview a drive with the Go bar too (a tap used to open a sheet over the map)
+  function quickMap() { return document.body.classList.contains("phone") || isShortLand(); }
   function applyPhone() {
     var on = isPhone() && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden;
     document.body.classList.toggle("phone", on);
@@ -1394,7 +1396,7 @@
 
   // Phones: a tap near a reachable state counts as that state (small Northeast states).
   function snapTap(k, e) {
-    if (!document.body.classList.contains("phone") || g.phase !== "play" || !e || e.clientX == null) return k;
+    if (!quickMap() || g.phase !== "play" || !e || e.clientX == null) return k;
     var me = E.current(g); if (!me || g.attempt || E.canMove(g, me)) return k;
     var opts = E.moveOptions(g, me.id); if (k && (opts.indexOf(k) >= 0 || k === me.at)) return k;
     var svg = $("#map"), ctm = svg.getScreenCTM(); if (!ctm) return k;
@@ -1408,7 +1410,7 @@
   // Phones: first tap previews the drive (route + a Go bar above the dock), second tap or Go drives.
   function quickDrive(k) {
     var me = E.current(g);
-    if (k === me.at) { clearPending(); ui.tab = "here"; renderSide(); return true; }
+    if (k === me.at) { if (!isPhone()) return false; clearPending(); ui.tab = "here"; renderSide(); return true; }
     if (g.attempt || ui.online && !myTurn()) return false;
     var direct = E.moveOptions(g, me.id).indexOf(k) >= 0 && !E.canMove(g, me);
     var path = direct ? [me.at, k] : (!E.canMove(g, me) ? routeTo(me.at, k) : null);
@@ -1416,18 +1418,43 @@
     var moves = path.length - 1, free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0, can = Math.min(moves, E.left(g) + free);
     if (can <= 0) return false;
     if (ui.pending && ui.pending.to === k) { var go = ui.pending; clearPending(); if (moves === 1) act({ type: "move", to: k }); else driveRoute(go.path.slice(0, go.can + 1)); return true; }
-    ui.pending = { to: k, path: path, can: can }; ui.route = path; ui.sel = k; ui.tab = null; renderMap(); renderSide();
+    ui.pending = { to: k, path: path, can: can }; ui.route = path; ui.sel = k; ui.tab = null; renderMap(); if (isPhone()) renderSide(); // landscape: the side column keeps its place
     if (ui.frameRoute) ui.frameRoute(path);
     var obs = path.slice(1, can + 1).filter(function (x) { return D.states[x].kind === "obstacle"; });
     var bar = $("#go-bar") || el("div", { id: "go-bar", class: "go-bar", role: "status" });
     bar.textContent = "";
     bar.append(
-      el("div", { class: "go-txt" }, [el("b", { text: D.states[k].name }), el("span", { text: (can < moves ? "Drive " + can + " of " + moves + " moves" : moves + " move" + (moves > 1 ? "s" : "")) + (obs.length ? (obs[0] === k ? " · obstacle state" : " · stops at the obstacle in " + D.states[obs[0]].name) : D.states[k].kind === "trail" ? " · " + D.states[k].trails.length + " trail" + (D.states[k].trails.length > 1 ? "s" : "") : "") })]),
+      el("div", { class: "go-txt" }, [el("b", { text: D.states[k].name }), el("span", { text: (can < moves ? "Drive " + can + " of " + moves + " moves" : moves + " move" + (moves > 1 ? "s" : "")) + (obs.length ? (obs[0] === k ? " · " + obsWhat(k, me) : " · stops at the obstacle in " + D.states[obs[0]].name) : D.states[k].kind === "trail" ? " · " + trailsWhat(k) : "") })]),
       el("button", { class: "key key-small go-info", text: "Info", onclick: function () { var kk = k; clearPending(); tapState(kk, true); } }),
       el("button", { class: "key key-amber go-go", text: "Go", onclick: function () { quickDrive(k); } })
     );
     if (!bar.isConnected) document.body.append(bar);
+    placeGoBar();
     return true;
+  }
+  // Chunk 165: the Go bar says what's there: "2 trails · up to 8 pts", "1 trail · 6 pts · claimed",
+  // "obstacle: Sand 28" once it's known (revealed, or your drone saw it). Display only.
+  function trailsWhat(k) {
+    var ts = D.states[k].trails, open = ts.filter(function (id) { return g.claimed[id] == null; });
+    var best = Math.max.apply(null, open.map(function (id) { return E.trailById(id).difficulty; }).concat([0]));
+    var txt = ts.length + " trail" + (ts.length > 1 ? "s" : "");
+    if (!open.length) return txt + " · all claimed";
+    return txt + " · " + (open.length > 1 ? "up to " : "") + best + " pts" + (open.length < ts.length ? " · " + (ts.length - open.length) + " claimed" : "");
+  }
+  function obsWhat(k, me) {
+    var o = g.obstacles[k], seen = o && (o.revealed ? o : me.peeked[k]);
+    return seen ? "obstacle: " + D.TERRAIN[seen.terrain].name + " " + seen.target : "hidden obstacle";
+  }
+  // Chunk 163: off portrait the Go bar sits at the foot of the map, centred on it and no wider than it
+  function placeGoBar() {
+    var bar = $("#go-bar"), wrap = $("#map-wrap"); if (!bar) return;
+    if (!g || g.phase !== "play" || g.attempt || !quickMap()) { clearPending(); if (g) renderMap(); return; } // a run started, the game ended, or the layout changed
+    var st = bar.style;
+    if (isPhone() || !wrap || !wrap.offsetWidth) { st.left = st.right = st.bottom = st.width = ""; bar.classList.remove("on-map"); return; }
+    var r = wrap.getBoundingClientRect(), w = Math.min(r.width - 20, 480);
+    st.left = Math.round(r.left + (r.width - w) / 2) + "px"; st.right = "auto"; st.width = Math.round(w) + "px";
+    st.bottom = Math.max(8, Math.round(innerHeight - r.bottom + 10)) + "px";
+    bar.classList.add("on-map");
   }
   // The drive sheet when lockers are on: which one, and a key that switches them off (one action each).
   function lockerFix(me, k) {
@@ -1446,7 +1473,7 @@
   function clearPending() { ui.pending = null; var b = $("#go-bar"); if (b) b.remove(); if (!ui.driving) ui.route = null; ui.sel = null; }
 
   function tapState(k, full) {
-    if (!full && !ui.pick && g.phase === "play" && document.body.classList.contains("phone") && quickDrive(k)) return;
+    if (!full && !ui.pick && g.phase === "play" && quickMap() && quickDrive(k)) return;
     if (ui.pending) clearPending();
     if (ui.pick) {
       var o = g.obstacles[k], me0 = E.current(g);
@@ -2379,7 +2406,7 @@
       } else if (bar) bar.remove();
     }
     $("#screen-game").classList.toggle("rolling", !!g.attempt);
-    renderScores(); renderMap(); renderSide(); placeCpuBar();
+    renderScores(); renderMap(); renderSide(); placeCpuBar(); placeGoBar();
     // phones: keep the camera on whoever is driving
     var cam = g.phase === "play" ? g.round + ":" + g.turn + ":" + E.current(g).at : g.phase === "setup" ? "setup" : "";
     var wasPhone = ui.camPhone; ui.camPhone = document.body.classList.contains("phone") ? "phone" : document.body.classList.contains("deskfill") ? "fill" : "";
@@ -2392,7 +2419,7 @@
   // ---------- sheets ----------
   var onSheetClose = null;
   function openSheet(title, sub, kids, onClose, kind) {
-    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "obs-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
+    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "menu-sheet", "obs-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
     if (kind) sh.classList.add("read-sheet", kind);
     // chunk 84: the heading sits in the card's tan title bar with Close beside it
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
@@ -2612,9 +2639,23 @@
         el("button", { class: "key", text: "Settings", onclick: function () { closeSheet(); settingsSheet(); } }),
         el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } $("#btn-continue").hidden = !hasSaves(); show("home"); rejoinCard(); } }),
         ui.online ? null : el("button", { class: "key key-two", "aria-label": "Game code (play on another device)", onclick: exportSheet }, [el("span", { text: "Game code" }), el("small", { text: "Play this game on another device" })]),
-        ui.online ? null : el("button", { class: "key key-rust", text: "Abandon this game", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })
+        ui.online ? null : el("button", { class: "key key-rust menu-abandon", text: "Abandon this game", onclick: abandonSheet })
       ]);
+      $("#sheet").classList.add("menu-sheet");
     });
+  }
+  // Chunk 164: Abandon deleted the saved game in one tap, right under Game code. It now asks first,
+  // with Keep playing as the lit key.
+  function abandonSheet() {
+    var who = g.players.map(function (p) { return p.name; }).join(", "), lead = g.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
+    var round = g.phase === "play" && g.round ? "round " + g.round : "starting picks";
+    openSheet("Abandon this game?", who + " · " + round + (lead && lead.score ? " · " + lead.name + " leads with " + lead.score : ""), [
+      el("p", { text: "The saved game is deleted. This can't be undone." }),
+      el("div", { class: "confirm-keys" }, [
+        el("button", { class: "key key-amber", text: "Keep playing", onclick: closeSheet }),
+        el("button", { class: "key key-rust", text: "Abandon", onclick: function () { closeSheet(); clearSave(); g = null; $("#btn-continue").hidden = !hasSaves(); show("home"); } })
+      ])
+    ]);
   }
 
   window.MSGUI = { savePrompt: savePrompt };
