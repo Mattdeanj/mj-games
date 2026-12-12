@@ -581,7 +581,7 @@
   function maybeHandoff() {
     if (g.phase !== "play") return;
     var p = E.current(g);
-    if (p.cpu) { callout(p); runCpu(); return; }
+    if (p.cpu) { callout(p); runCpu(reduced ? 900 : ui.fast ? 700 : 1500); return; }
     if (humans() < 2) { yourTurn(p); refresh(); callout(p); return; }
     var box = $("#handoff");
     box.textContent = "";
@@ -621,13 +621,19 @@
     var lines = recapLines(p);
     ui.yt = ui.guide && !lines.length ? null : { pid: p.id, round: g.round, lines: lines };
   }
+  // Chunk 171: on short portrait phones (up to 700 px tall) the summary took about 190 px of the
+  // Here drawer and pushed the first trail's Run it to the dock: there it drops a "Next" line that
+  // only points at the Here card under it, and shows the last 2 lines since your last turn.
+  function shortPhone() { return isPhone() && window.innerHeight <= 700; }
   function yourTurnCard(p) {
+    var tight = shortPhone(), where = handoffWhere(p);
+    if (tight && where) { var nx = where.querySelector(".ho-next"), nm = nextMove(p); if (nx && nm && nm.tap === p.at) nx.remove(); }
     var kids = [
       el("button", { class: "key key-small recap-x", text: "Got it", "aria-label": "Dismiss the turn summary", onclick: function () { ui.yt = null; renderSide(); } }),
       el("p", { class: "yt-kicker", text: "Your turn · round " + g.round }),
-      handoffWhere(p)
+      where
     ];
-    var lines = ui.yt.lines, shown = lines.slice(-4);
+    var lines = ui.yt.lines, shown = lines.slice(tight ? -2 : -4);
     if (shown.length) {
       var ul = el("ul", { class: "recap-list" });
       shown.forEach(function (l, i) { var li = el("li", { class: "k-" + l.kind, text: l.text }); li.style.setProperty("--i", i); ul.append(li); });
@@ -793,12 +799,13 @@
   // ---------- computer drivers ----------
   var cpuTimer = null;
   function cpuActive() { return g && !ui.online && (g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]].cpu : g.phase === "play" && E.current(g).cpu); }
-  function runCpu() {
+  // chunk 170: delay (ms) lets the turn callout finish before the computer's first move
+  function runCpu(delay) {
     if (cpuTimer || !cpuActive()) return;
     var who = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : E.current(g);
     showCpuBar(who);
     var steps = 0;
-    (function step() {
+    function step() {
       cpuTimer = null;
       if (!cpuActive() || $("#sheet").hidden === false && document.querySelector(".ceremony")) { if (cpuActive()) cpuTimer = setTimeout(step, 600); else hideCpuBar(); return; }
       if (document.querySelector(".ceremony")) { cpuTimer = setTimeout(step, 600); return; }
@@ -815,7 +822,8 @@
       if (ui.skip && (!cpuActive() || cur !== who)) ui.skip = false;
       if (cpuActive()) cpuTimer = setTimeout(step, ui.fast ? 60 : (a.type === "move" ? 520 : a.type === "commit" ? 900 : 420));
       else { hideCpuBar(); if (g.phase === "play") maybeHandoff(); }
-    })();
+    }
+    if (delay > 0) cpuTimer = setTimeout(step, delay); else step();
   }
   function showCpuBar(p) {
     var bar = $("#cpu-bar") || el("div", { id: "cpu-bar", class: "cpu-bar", role: "status" });
@@ -1727,7 +1735,9 @@
     var ld = $("#left-dash"); ld.textContent = "";
     if (wide) ld.append(dashCard(p));
     if (g.attempt) {
-      var trayEl = window.MSGTray.render(g, p, act), tg = trayGear(ui.online ? g.players[ui.online.you] || p : p), tk = trayEl.querySelector(".tray-keys");
+      // chunk 169: a computer's (or a rival's) run is watched: no keys or gear chips in its tray
+      var watching = cpuActive() || (ui.online && !myTurn());
+      var trayEl = window.MSGTray.render(g, p, act, { watch: watching }), tg = watching ? null : trayGear(ui.online ? g.players[ui.online.you] || p : p), tk = trayEl.querySelector(".tray-keys");
       if (tg && tk) { tk.after(tg); trayEl.classList.add("has-gear"); }
       side.append(trayEl);
       // The dashboard is the one place the rig is changed, mid-run too (right under the dice).

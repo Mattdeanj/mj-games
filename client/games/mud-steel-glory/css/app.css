@@ -1750,3 +1750,8 @@ body.phone .scores.many .sc-txt { min-width: 0; }
 .hand.many .gcard-now { white-space: normal; text-overflow: clip; }
 /* Chunk 167: off phones the two-line Run key keeps the full width the one-line key had */
 .key-2l.run-wide { display: flex; width: 100%; }
+/* chunk 169: someone else's run is watched: the dice can't be picked, and one line stands where the keys were */
+.tray-watch .die { cursor: default; }
+.tray-watch .die:hover { transform: none; }
+.tray-watching { margin: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 12px; border: 1px dashed rgba(74,50,32,.45); border-radius: 10px; background: rgba(255,250,240,.55); font: 700 .92rem/1.3 var(--display); letter-spacing: .02em; color: var(--text); }
+body.phone .tray-watching { font-size: .86rem; }

@@ -52,10 +52,10 @@
     bump: "Bump: a free d8 (no action). Pass and the d8 becomes damage; fail and you take it plus the failure d4s."
   };
   function tipFor(d) { if (TIPS[d.src]) return TIPS[d.src]; var c = root.MSGData.gear[d.src.slice(5)]; return c ? c.name + ": " + c.text : ""; }
-  function die(d, p, animate) {
+  function die(d, p, animate, watch) {
     var E = root.MSGEngine, info = srcInfo(d.src), val = E.dieValue(p, d);
     var b = document.createElement("button");
-    b.dataset.tip = tipFor(d) + (d.src !== "bump" ? " Tap to pick it for a reroll." : "");
+    b.dataset.tip = tipFor(d) + (d.src !== "bump" && !watch ? " Tap to pick it for a reroll." : "");
     b.className = "die " + info[1] + (held[d.id] ? " held" : "") + (d.src === "bump" ? " locked" : "");
     b.setAttribute("aria-pressed", String(!!held[d.id]));
     b.setAttribute("aria-label", info[0] + " d" + d.sides + ": " + val + (held[d.id] ? ", picked to reroll" : ""));
@@ -185,12 +185,14 @@
     setTimeout(function () { box.classList.add("out"); setTimeout(function () { box.remove(); }, 400); }, reduced ? 1400 : 2000);
   }
 
-  function render(g, p, act) {
-    var D = root.MSGData, E = root.MSGEngine, a = g.attempt;
+  // Chunk 169: opts.watch = someone else's run (a computer, or a rival online): the dice and meter
+  // show, but no keys, reroll line or pickable dice (every tap only said "wait for the computer")
+  function render(g, p, act, opts) {
+    var D = root.MSGData, E = root.MSGEngine, a = g.attempt, watch = !!(opts && opts.watch);
     var key = (a.kind === "trail" ? a.trailId : "obs") + ":" + a.stage + ":" + g.round + ":" + g.turn;
     if (key !== heldKey) { held = {}; heldKey = key; }
     var tot = E.total(g, p, a), short = tot < a.target, gap = a.target - tot;
-    var box = document.createElement("section"); box.className = "tray card"; box.setAttribute("aria-label", "Dice tray");
+    var box = document.createElement("section"); box.className = "tray card" + (watch ? " tray-watch" : ""); box.setAttribute("aria-label", watch ? p.name + "'s dice" : "Dice tray");
     if (a.kind === "trail") box.append(stageStrip(g, a, p.rig));
     else {
       var oh = document.createElement("div"); oh.className = "run-head";
@@ -213,6 +215,7 @@
     meter.querySelector(".meter-target").style.left = tpct + "%";
     meter.querySelector(".m-tgt b").textContent = D.TERRAIN[a.terrain].icon + " " + a.target;
     meter.querySelector(".m-tot b").textContent = tot;
+    if (watch) meter.querySelector(".m-tot small").textContent = "Roll";
     if (p.damage > 0) {
       var md = meter.querySelector(".m-dmg"); md.hidden = false; md.classList.toggle("off", dmgOff);
       md.querySelector("b").textContent = "\u2212" + p.damage; // struck through when zip ties cancel it
@@ -237,11 +240,18 @@
     var dice = document.createElement("div"); dice.className = "dice";
     a.dice.forEach(function (d) {
       var k = key + ":" + d.id + ":" + d.value, animate = d.fresh && !seen[k]; seen[k] = 1;
-      var b = die(d, p, animate);
-      if (d.src !== "bump") b.addEventListener("click", function () { held[d.id] = !held[d.id]; b.classList.toggle("held", !!held[d.id]); b.setAttribute("aria-pressed", String(!!held[d.id])); sync(); });
+      var b = die(d, p, animate, watch);
+      if (watch) { b.tabIndex = -1; b.setAttribute("aria-disabled", "true"); }
+      else if (d.src !== "bump") b.addEventListener("click", function () { held[d.id] = !held[d.id]; b.classList.toggle("held", !!held[d.id]); b.setAttribute("aria-pressed", String(!!held[d.id])); sync(); });
       dice.append(b);
     });
     box.append(dice);
+    if (watch) {
+      var wl = document.createElement("p"); wl.className = "tray-watching"; wl.setAttribute("role", "status");
+      wl.textContent = p.name + (a.kind === "trail" ? " is running stage " + (a.stage + 1) + " of " + root.MSGEngine.trailById(a.trailId).stages.length : " is trying the obstacle") + ": " + (p.cpu ? "its" : "their") + " rolls show here.";
+      box.append(wl);
+      return box;
+    }
     var help = document.createElement("p"); help.className = "tray-help";
     var rl = E.rerollsLeft(g);
     // chunk 114: on phones only what the Reroll key's caption doesn't say, in one short line

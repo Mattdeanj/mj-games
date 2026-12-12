@@ -233,7 +233,8 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p3.waitForFunction(() => window.__msg.g.round > 1 && !window.__msg.E.current(window.__msg.g).cpu && !document.body.classList.contains("cpu-turn"), null, { timeout: 60000 });
   await p3.waitForTimeout(600);
   await p3.click('.dock-tab[data-tab="here"]'); await p3.waitForTimeout(400);
-  const yt = await p3.evaluate(() => { const c = document.querySelector("#side .yt-card"); if (!c) return null; const r = c.getBoundingClientRect(); return { at: (c.querySelector(".ho-at") || {}).textContent, next: !!c.querySelector(".ho-next"), recap: c.querySelectorAll(".recap-list li").length, top: r.top, first: c === document.querySelector("#side .tab-on:not(.drawer-grip)") }; });
+  // chunk 171: on this 660 px tall phone a Next line that only points at the Here card is dropped
+  const yt = await p3.evaluate(() => { const c = document.querySelector("#side .yt-card"); if (!c) return null; const r = c.getBoundingClientRect(); return { at: (c.querySelector(".ho-at") || {}).textContent, next: !!c.querySelector(".ho-next") || !!document.querySelector("#side .here-card .run-key"), recap: c.querySelectorAll(".recap-list li").length, top: r.top, first: c === document.querySelector("#side .tab-on:not(.drawer-grip)") }; });
   check(yt && /You're in/.test(yt.at) && yt.next && yt.recap > 0 && yt.first, "solo: Your turn card leads the Here tab with where, Next and the computer's moves (" + JSON.stringify(yt) + ")");
   await p3.click("#side .yt-card .recap-x"); await p3.waitForTimeout(300);
   check(await p3.locator("#side .yt-card").count() === 0, "Got it dismisses the Your turn card");
@@ -976,6 +977,44 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393], [1280, 800]]) {
   await pK.screenshot({ path: out + "/batch40-run-" + w + "x" + h + ".png" });
   check(eK.length === 0, "batch 40 (" + w + "x" + h + "): no page errors" + (eK.length ? ": " + eK.join(" | ") : ""));
   await cK.close();
+}
+// Batch 41 (chunks 169-171): a computer's run is watched, the computer waits for the callout, a tighter turn summary on short phones
+for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
+  const cW = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cW.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pW = await cW.newPage(); const eW = []; pW.on("pageerror", (e) => eW.push(String(e)));
+  await pW.goto(url);
+  await pW.click("#btn-new"); await pW.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); await pW.click("#btn-start");
+  for (let i = 0; i < 40; i++) {
+    const ph = await pW.evaluate(() => { const g = window.__msg.g; return g.phase !== "setup" ? "play" : g.players[g.setupOrder[g.setupIndex]].cpu ? "cpu" : "me"; });
+    if (ph === "play") break;
+    if (ph === "me") { await pW.click('[data-st="NH"]', { force: true }); await pW.click("#sheet .key-amber"); }
+    await pW.waitForTimeout(250);
+  }
+  await pW.waitForFunction(() => { const m = window.__msg; return m.g.phase === "play" && !m.E.current(m.g).cpu; }, null, { timeout: 30000 });
+  await pW.waitForTimeout(1900);
+  // 171: the turn summary drops a Next line that points at the Here card on short phones
+  await pW.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; g.t.used = 0; m.refresh(); });
+  if (await pW.locator('.dock-tab[data-tab="here"]').count()) { await pW.click('.dock-tab[data-tab="here"]'); await pW.waitForTimeout(400); }
+  const yt = await pW.evaluate(() => { const c = document.querySelector("#side .yt-card"); return c && { next: !!c.querySelector(".ho-next"), lines: c.querySelectorAll(".recap-list li").length }; });
+  if (yt) check(w === 393 && h <= 700 ? !yt.next && yt.lines <= 2 : yt.next, w + "x" + h + ": the turn summary's Next line " + (h <= 700 && w === 393 ? "goes" : "stays") + " (" + JSON.stringify(yt) + ")");
+  else check(w > h, w + "x" + h + ": the turn summary shows");
+  // 169: a computer's run shows no keys, reroll line or gear, and the dice can't be picked
+  await pW.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.gear = ["re-gear-kit", "winch"]; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); p.cpu = true; m.refresh(); });
+  await pW.waitForTimeout(400);
+  const wt = await pW.evaluate(() => { const t = document.querySelector("#side .tray"); return { keys: !!t.querySelector(".tray-keys"), reach: !!t.querySelector(".tray-reach"), gear: !!document.querySelector("#side .tray-gear, #side .tray .gchip"), line: (t.querySelector(".tray-watching") || {}).textContent, dice: [...t.querySelectorAll(".die")].every((d) => d.getAttribute("aria-disabled") === "true"), roll: t.querySelector(".m-tot small").textContent }; });
+  check(!wt.keys && !wt.reach && !wt.gear && wt.dice && /is running stage 1 of \d: its rolls show here/.test(wt.line || "") && wt.roll === "Roll", w + "x" + h + ": a computer's run is watched (" + JSON.stringify(wt) + ")");
+  await pW.screenshot({ path: out + "/batch41-watch-" + w + "x" + h + ".png" });
+  // 170: the computer's first move waits for the turn callout
+  await pW.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.cpu = false; p.gear = []; g.attempt = null; m.refresh(); });
+  const n0 = await pW.evaluate(() => { const m = window.__msg; m.act({ type: "endTurn" }); return m.g.log.length; });
+  await pW.waitForTimeout(800);
+  const early = await pW.evaluate(() => ({ n: window.__msg.g.log.length, cpu: window.__msg.E.current(window.__msg.g).cpu, callout: !!document.querySelector(".callout") }));
+  check(early.cpu && early.n === n0 && early.callout, w + "x" + h + ": the computer waits under its callout (" + JSON.stringify(early) + ", log " + n0 + ")");
+  await pW.waitForFunction((n) => window.__msg.g.log.length > n || !window.__msg.E.current(window.__msg.g).cpu, n0, { timeout: 8000 }).catch(() => {});
+  check(await pW.evaluate((n) => window.__msg.g.log.length > n, n0), w + "x" + h + ": then the computer drives");
+  check(eW.length === 0, "batch 41 (" + w + "x" + h + "): no page errors" + (eW.length ? ": " + eW.join(" | ") : ""));
+  await cW.close();
 }
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
