@@ -1232,5 +1232,44 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   check(eX.length === 0, "batch 46 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
+// Batch 47 (chunks 188-191): the trail guide as a route planner, tap to see a trail, readable game codes, badge ids
+for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  await pX.click("#btn-new"); await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
+  await pX.waitForTimeout(1900);
+  const tag = w + "x" + h;
+  await pX.evaluate(() => { const m = window.__msg, g = m.g; g.claimed.t1 = 1; g.claimed.t9 = 0; m.refresh(); });
+  await pX.click("#btn-menu"); await pX.waitForTimeout(350);
+  await pX.locator("#sheet button", { hasText: /Trail guide/i }).first().click(); await pX.waitForTimeout(450);
+  // 188: your state's trails first, the open ones nearest first with their distance, claimed ones last
+  const gd = await pX.evaluate(() => { const hs = [...document.querySelectorAll("#sheet .shelf-h")].map((x) => x.textContent);
+    const aw = [...document.querySelectorAll("#sheet .bcard-key .bcard-away")].map((x) => x.textContent === "here" ? 0 : parseInt(x.textContent, 10));
+    return { hs, first: aw[0], sorted: aw.every((v, i) => i === 0 || v >= aw[i - 1]), n: aw.length }; });
+  check(/Here in New Hampshire/.test(gd.hs[0]) && /Open · nearest first · 38/.test(gd.hs[1]) && /Claimed · 2/.test(gd.hs[2]) && gd.first === 0 && gd.sorted && gd.n === 38, tag + ": the trail guide lists your state's trails, then the open ones nearest first, claimed last (" + JSON.stringify(gd) + ")");
+  // 191: a badge already drawn elsewhere (the Here card's medallion) still draws in the guide: no shared ids
+  const dup = await pX.evaluate(() => { const ids = [...document.querySelectorAll("svg.badge-svg [id]")].map((x) => x.id); return ids.length - new Set(ids).size; });
+  check(dup === 0, tag + ": every badge drawing has its own ids (" + dup + " repeated)");
+  await pX.screenshot({ path: out + "/batch47-guide-" + tag + ".png" });
+  // 189: tapping an open trail closes the guide and shows its state on the map
+  const k = pX.locator("#sheet .bcard-key").nth(2); const lbl = await k.getAttribute("aria-label");
+  const st = await pX.evaluate((l) => { const m = window.__msg; const t = m.D.trails.find((x) => l.startsWith(x.name + ",")); return t && t.state; }, lbl);
+  await k.click(); await pX.waitForTimeout(300);
+  const pinged = await pX.evaluate((s) => !!document.querySelector('[data-st="' + s + '"].ping'), st);
+  check(await pX.isHidden("#sheet") && pinged && / away\. Show on map\.$/.test(lbl), tag + ": tapping a trail shows its state on the map (" + lbl + ", " + st + ")");
+  // 190: the game code reads as dark ink on paper
+  await pX.click("#btn-menu"); await pX.waitForTimeout(350);
+  await pX.locator("#sheet button", { hasText: /Game code/i }).first().click(); await pX.waitForTimeout(350);
+  const cr = await pX.evaluate(() => { const b = document.querySelector("#sheet .code-box"), cs = getComputedStyle(b); const L = (c) => { const v = c.match(/\d+(\.\d+)?/g).slice(0, 3).map((x) => { x = +x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const a = L(cs.color), bg = L(cs.backgroundColor); return Math.round((Math.max(a, bg) + 0.05) / (Math.min(a, bg) + 0.05) * 10) / 10; });
+  check(cr >= 7, tag + ": the game code's text has strong contrast (" + cr + ":1)");
+  await pX.screenshot({ path: out + "/batch47-code-" + tag + ".png" });
+  check(eX.length === 0, "batch 47 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

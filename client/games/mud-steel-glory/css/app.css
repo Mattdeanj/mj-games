@@ -720,7 +720,10 @@ body.deskfill .side { max-height: calc(100vh - var(--fill-top, 134px)); max-heig
 .save-who i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; }
 .save-meta { font-size: 0.86rem; }
 .save-keys { display: flex; gap: 8px; }
-.code-box { width: 100%; min-height: 110px; padding: 10px; border-radius: 10px; border: 1px solid var(--edge); background: #111418; color: var(--ink); font: 16px/1.4 var(--mono); word-break: break-all; resize: vertical; }
+/* chunk 190: the code on cream paper in dark ink (it was dark ink on near-black, about 1.1:1) */
+.code-box { width: 100%; min-height: 110px; padding: 10px; border-radius: 10px; border: 1px solid #a88a5c; background: #fffaf0; color: var(--text); font: 16px/1.4 var(--mono); word-break: break-all; resize: vertical; box-shadow: inset 0 1px 3px rgba(90, 60, 20, .18); }
+.code-box::placeholder { color: #6a5640; opacity: 1; }
+.code-box:focus-visible { outline: 3px solid #a4561b; outline-offset: 1px; }
 .link-key { justify-self: center; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 0.92rem; text-decoration: underline; cursor: pointer; }
 .link-key:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
 
@@ -1822,3 +1825,12 @@ body:not(.phone) .toast.over-flash { top: auto; }
   .sheet.gear-sheet .gcard.big .gcard-text { padding: 5px 12px 10px; font-size: .9rem; line-height: 1.3; }
   .sheet.gear-sheet > div:last-child > p { margin: 0; }
 }
+
+/* chunks 188-189: the in-game trail guide: how far each open trail is, and a tap shows it on the map */
+.bcard figcaption small.bcard-away { margin-top: 3px; padding: 1px 6px; border-radius: 8px; background: #e9dcbc; color: #3f3020; font: 700 .62rem var(--mono); letter-spacing: .03em; display: inline-block; }
+.bcard figcaption small.bcard-away.here { background: #2f5a2b; color: #fdf6e6; }
+.bcard-key { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.bcard-key:hover { box-shadow: 0 0 0 2px #c46a1f, 0 2px 6px rgba(90, 60, 20, .25); }
+.bcard-key:active { transform: scale(.97); }
+.bcard-key:focus-visible { outline: 3px solid #a4561b; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bcard-key { transition: none; } .bcard-key:active { transform: none; } }

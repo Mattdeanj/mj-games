@@ -2305,13 +2305,55 @@
     kids.push(p.badges.length ? row : el("p", { class: "sub", text: "No trails claimed yet." }));
     openSheet(p.name, rig(p.rig).name, kids);
   }
+  // Chunks 188-189: in a game the guide is a route planner, not a picture wall: the trails in your
+  // state first, then the open ones nearest first ("2 moves"), claimed ones last with who has them;
+  // a tap on an open trail closes the sheet and shows its state on the map.
+  function guideViewer() {
+    if (!g || g.phase !== "play") return null;
+    var me = ui.online ? g.players[ui.online.you] : E.current(g);
+    if (me && me.cpu) me = g.players.filter(function (q) { return !q.cpu; })[0] || null;
+    return me && me.at ? me : null;
+  }
   function trailGuide() {
-    var row = el("div", { class: "shelf guide" });
-    D.trails.forEach(function (t) {
-      var by = g && g.claimed[t.id];
-      row.append(badgeCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null, true));
-    });
-    openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row], null, "guide-sheet");
+    var me = guideViewer();
+    if (!me) {
+      var row = el("div", { class: "shelf guide" });
+      D.trails.forEach(function (t) {
+        var by = g && g.claimed[t.id];
+        row.append(badgeCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null, true));
+      });
+      openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row], null, "guide-sheet");
+      return;
+    }
+    var hops = {};
+    var away = function (st) { if (hops[st] == null) { var r = routeTo(me.at, st); hops[st] = r ? r.length - 1 : 99; } return hops[st]; };
+    var open = [], taken = [];
+    D.trails.forEach(function (t) { (g.claimed[t.id] != null ? taken : open).push(t); });
+    open.sort(function (a, b) { return away(a.state) - away(b.state) || b.difficulty - a.difficulty || (a.name < b.name ? -1 : 1); });
+    var here = open.filter(function (t) { return t.state === me.at; }), rest = open.filter(function (t) { return t.state !== me.at; });
+    var card = function (t) {
+      var d = away(t.state), where = d === 0 ? "here" : d + (d === 1 ? " move" : " moves");
+      var f = badgeCard(t.id, 64, false, null, false);
+      f.querySelector("figcaption").append(el("small", { text: t.state + " · " + t.difficulty + " pts" }), el("small", { class: "bcard-away" + (d === 0 ? " here" : ""), text: where }));
+      var go = function () { closeSheet(); seeOnMap(t.state); };
+      f.classList.add("bcard-key"); f.setAttribute("role", "button"); f.tabIndex = 0;
+      f.setAttribute("aria-label", t.name + ", " + D.states[t.state].name + ", " + t.difficulty + " points, " + (d === 0 ? "in your state" : where + " away") + ". Show on map.");
+      f.addEventListener("click", go);
+      f.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
+      return f;
+    };
+    var kids = [];
+    if (here.length) { kids.push(el("h4", { class: "shelf-h", text: "Here in " + D.states[me.at].name })); var hr = el("div", { class: "shelf guide" }); here.forEach(function (t) { hr.append(card(t)); }); kids.push(hr); }
+    kids.push(el("h4", { class: "shelf-h", text: "Open · nearest first · " + open.length }));
+    var or = el("div", { class: "shelf guide" }); rest.forEach(function (t) { or.append(card(t)); }); kids.push(or);
+    if (taken.length) {
+      kids.push(el("h4", { class: "shelf-h", text: "Claimed · " + taken.length }));
+      var tr = el("div", { class: "shelf guide" });
+      taken.forEach(function (t) { var by = g.claimed[t.id], f = badgeCard(t.id, 64, true, el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }), true);
+        f.querySelector("figcaption").append(el("small", { class: "bcard-away", text: g.players[by].name })); tr.append(f); });
+      kids.push(tr);
+    }
+    openSheet("Trail guide", "Moves from " + D.states[me.at].name + " · tap a trail to see it on the map", kids, null, "guide-sheet");
   }
 
   // ---------- garage: lifetime stats, badge collection, medals ----------

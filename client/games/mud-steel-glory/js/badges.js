@@ -125,7 +125,14 @@
     return { sky: sky, body: g, top: t[1][0], bot: t[1][1] };
   }
 
+  // chunk 191: each drawing gets its own ids. They were per trail, so with the Here card's medallion in a
+  // closed drawer the trail guide's copy pointed at the hidden one's gradients and drew a dark blank.
+  var seq = 0;
   function svg(id, size, opts) {
+    var u = id + "-" + (++seq);
+    return draw(id, size, opts).replace(new RegExp("(id='|#)(bg|cl|cap|arcb|arc|rim)" + id + "(?=['\\)])", "g"), "$1$2" + u);
+  }
+  function draw(id, size, opts) {
     opts = opts || {};
     var sc = scene(id), tr = root.MSGData.trails.filter(function (t) { return t.id === id; })[0];
     var name = tr ? tr.name.replace(/[“”"]/g, "").toUpperCase() : "";
