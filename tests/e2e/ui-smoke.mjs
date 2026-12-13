@@ -1444,6 +1444,48 @@ await check('phone: a mission briefing folds off the board; a finished mission o
   assert(coach.mode === 'tutorial' && !coach.hidden && coach.title === 'Select a ship', `Play again on the training game should restart its coach (${JSON.stringify(coach)})`);
 }));
 
+for (const height of [660, 852]) {
+  await check(`phone 393x${height}: a mission briefing and the guided game's coach sit under the player cards, not over them`, () => withPage({ width: 393, height, touch: true, query: '&premium=1' }, async (page) => {
+    for (const id of ['c1-shakedown', 'tutorial']) {
+      await page.evaluate((m) => window.__nw.run(`(() => { document.querySelectorAll('.modal-shell.visible').forEach((m) => m.classList.remove('visible')); localStorage.removeItem('nw-briefed-missions'); startScenario('${m}', 'solo'); })()`), id);
+      await page.waitForTimeout(900);
+      const read = await page.evaluate(() => {
+        const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+        const coach = document.querySelector('.tutorial-coach');
+        return { mode: coach.dataset.mode, hidden: coach.classList.contains('hidden'), coach: box('.tutorial-coach'), bank: box('body[data-screen="game"] .bank-row'), board: box('#board-grid') };
+      });
+      assert(!read.hidden && /briefing|tutorial/.test(read.mode), `${id}: no coach (${JSON.stringify(read)})`);
+      assert(read.coach.top >= read.bank.bottom, `${id}: the coach (top ${read.coach.top}) covers the player cards (bottom ${read.bank.bottom})`);
+      assert(read.coach.bottom <= read.board.top + 1, `${id}: the coach (bottom ${read.coach.bottom}) covers the board (top ${read.board.top})`);
+    }
+  }));
+}
+
+await check('phone: a short battle\'s report says what didn\'t happen in one line, with no empty boxes', () => withPage({ width: 393, height: 660, touch: true, query: '&premium=1' }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(800);
+  await page.evaluate(() => window.__nw.run(`(() => { currentGameState.winner = 1; renderGame(currentGameState); gameTrack.finished = true; finishGameTrack(currentGameState); })()`));
+  await page.waitForSelector('.pm-end-report.visible');
+  await page.waitForTimeout(600);
+  const read = await page.evaluate(() => {
+    const card = document.querySelector('.pm-end-card');
+    const table = card.querySelector('.pm-end-table').getBoundingClientRect();
+    const actions = card.querySelector('.pm-end-actions').getBoundingClientRect();
+    return {
+      quiet: card.querySelector('.pm-end-quiet')?.textContent.trim(),
+      boxes: card.querySelectorAll('.pm-end-highlights div, .pm-chart-empty').length,
+      dash: [...card.querySelectorAll('strong')].some((el) => el.textContent.trim() === '—'),
+      tableBottom: table.bottom, actionsTop: actions.top,
+    };
+  });
+  assert(read.quiet === 'The battle was too short to chart, no unit scored a kill and there were no large clashes.', `quiet line: ${read.quiet}`);
+  assert(read.boxes === 0 && !read.dash, `empty boxes still shown (${JSON.stringify(read)})`);
+  assert(read.tableBottom <= read.actionsTop, `the fleet table is pushed under the keys (${JSON.stringify(read)})`);
+  // One highlight that did happen keeps its box, alone and full width.
+  const one = await page.evaluate(() => window.__nw.run(`(() => { const html = renderEndReportCard({ headline: 'Victory', players: [], history: [{ turn: 1, values: { 1: 3 } }, { turn: 2, values: { 1: 4 } }], mvp: { label: 'Destroyer', owner: 'Black', kills: 2 }, biggest: null }); const d = document.createElement('div'); d.innerHTML = html; return { boxes: d.querySelectorAll('.pm-end-highlights.single div').length, quiet: d.querySelector('.pm-end-quiet')?.textContent }; })()`));
+  assert(one.boxes === 1 && one.quiet === 'There were no large clashes.', `one highlight: ${JSON.stringify(one)}`);
+}));
+
 await check('phone: the game log folds torpedo, missile, ram, mine, intercept and world-map battles into one card each', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   const read = async (lines, world) => {
     await page.evaluate(([l, w]) => window.__nw.run(`(() => {

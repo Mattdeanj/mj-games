@@ -10552,6 +10552,9 @@
       .pm-end-highlights div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); }
       .pm-end-highlights small { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #b98a2e; }
       .pm-end-highlights strong { font-size: 16px; }
+      .pm-end-highlights.single { grid-template-columns: 1fr; }
+      /* A short or quiet battle: what didn't happen, in one line instead of empty boxes. */
+      .pm-end-quiet { margin: 12px 18px 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
       .pm-end-highlights em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.35; }
       .pm-end-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; font-size: 13.5px; }
       .pm-end-table th, .pm-end-table td { padding: 7px 10px; text-align: right; border-bottom: 1px solid rgba(19, 38, 59, 0.08); }
@@ -12091,6 +12094,7 @@
       html body .pm-end-medals span { background: #3b2f14; border-color: rgba(243, 181, 74, 0.6); color: #ffe6b0; }
       html body .pm-end-xp strong { color: #f3b54a; }
       html body .pm-end-highlights strong { color: #ffffff; }
+      html body .pm-end-quiet { color: #b7c4bb; }
 
       /* Battle log entries */
       html body .log-list .pm-log-entry { background: rgba(24, 34, 31, 0.92); color: #e8efe9; }
@@ -21297,6 +21301,7 @@
           return;
         }
         clearTutorialCoachRail();
+        placeTutorialCoachUnderCards(portrait && shown);
         if (!portrait || !tutorialStep || !shown) {
           tutorialCoach.classList.remove('coach-compact', 'coach-open');
           tutorialCoachReserveBottom = 0;
@@ -21326,6 +21331,26 @@
       window.addEventListener('resize', () => {
         if (!tutorialCoach.classList.contains('hidden')) window.requestAnimationFrame(fitTutorialCoach);
       });
+
+      /* Phone portrait: the card used to sit at the very top, over the player cards, so a mission's
+         briefing (and every guided-game step) hid whose turn it was and each fleet's materials. It
+         now takes the phase banner's slot under the cards (the banner only repeats the turn and
+         phase there; it waits underneath), the way the turn callout does (22j-turn-callout.js). */
+      function placeTutorialCoachUnderCards(on) {
+        const bank = on ? getVisibleRect('body[data-screen="game"] .bank-row') : null;
+        if (!bank) {
+          tutorialCoach.classList.remove('coach-under-cards');
+          tutorialCoach.style.removeProperty('top');
+          tutorialCoach.style.removeProperty('min-height');
+          return;
+        }
+        const banner = getVisibleRect('#pm-phase-banner');
+        const top = Math.round(banner ? banner.top : bank.bottom + 8);
+        tutorialCoach.classList.add('coach-under-cards');
+        tutorialCoach.style.top = `${Math.max(0, top)}px`;
+        if (banner) tutorialCoach.style.minHeight = `${Math.round(banner.height)}px`;
+        else tutorialCoach.style.removeProperty('min-height');
+      }
 
       /* Phone held sideways: the board fills the left and the controls stack in a rail on
          the right (08-landscape.css). The card moves into the rail, over the phase banner,
@@ -47028,6 +47053,18 @@
         showEndOfGameReport(state, track, outcome, report);
       });
 
+      /** One sentence for the report's empty parts: "No unit scored a kill and there were no large clashes." */
+      function describeQuietReport({ charted, mvp, biggest }) {
+        const parts = [
+          charted ? '' : 'the battle was too short to chart',
+          mvp ? '' : 'no unit scored a kill',
+          biggest ? '' : 'there were no large clashes',
+        ].filter(Boolean);
+        if (!parts.length) return '';
+        const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+        return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+      }
+
       /** The report card itself, shared by the end of a battle and the profile's history. */
       function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = {}) {
         const medals = (report.medals || []).map((id) => MEDALS.find((medal) => medal.id === id)).filter(Boolean);
@@ -47035,6 +47072,11 @@
         const where = [report.mode, report.map].filter(Boolean).join(' · ');
         const mvp = report.mvp;
         const biggest = report.biggest;
+        // A short or quiet battle used to fill the card with three empty boxes ("too short to chart",
+        // an MVP of "—", a biggest battle of "—") that pushed the fleet table off a phone's screen.
+        // What's missing is now one line, and only what happened gets a box.
+        const charted = (report.history?.length || 0) >= 2;
+        const quiet = describeQuietReport({ charted, mvp, biggest });
         return `
           <div class="modal-card pm-end-card ${report.counts ? (report.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
             <div class="pm-end-hero">
@@ -47044,11 +47086,12 @@
               ${report.reason ? `<p class="pm-end-reason">${escapeHtml(report.reason)}</p>` : ''}
               ${dateLine && where ? `<p class="pm-end-where">${escapeHtml(where)}</p>` : ''}
             </div>
-            <section><h3>${report.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(report)}</section>
-            <section class="pm-end-highlights">
-              <div><small>MVP</small><strong>${mvp ? escapeHtml(mvp.label) : '—'}</strong><em>${mvp ? `${escapeHtml(mvp.owner)} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}` : 'No unit scored a kill'}</em></div>
-              <div><small>Biggest battle</small><strong>${biggest ? `${biggest.size} units` : '—'}</strong><em>${biggest ? escapeHtml(biggest.text) : 'No large clashes'}</em></div>
-            </section>
+            ${charted ? `<section><h3>${report.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(report)}</section>` : ''}
+            ${mvp || biggest ? `<section class="pm-end-highlights${mvp && biggest ? '' : ' single'}">
+              ${mvp ? `<div><small>MVP</small><strong>${escapeHtml(mvp.label)}</strong><em>${escapeHtml(mvp.owner)} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}</em></div>` : ''}
+              ${biggest ? `<div><small>Biggest battle</small><strong>${biggest.size} units</strong><em>${escapeHtml(biggest.text)}</em></div>` : ''}
+            </section>` : ''}
+            ${quiet ? `<p class="pm-end-quiet">${quiet}</p>` : ''}
             <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
               ${report.players.map((player) => `<tr><td>${renderEndTableName(player)}</td><td>${player.kills}</td><td>${player.losses}</td><td>${player.captures}</td></tr>`).join('')}
             </tbody></table></section>

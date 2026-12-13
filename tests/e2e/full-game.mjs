@@ -189,7 +189,7 @@ await step('the battle plays out to the end-of-game report', async () => {
     return {
       title: document.getElementById('pm-end-title')?.textContent.trim(),
       fleets: card.querySelectorAll('.pm-end-table tbody tr').length,
-      chart: Boolean(card.querySelector('.pm-chart, .pm-chart-empty')),
+      chart: Boolean(card.querySelector('.pm-chart, .pm-end-quiet')),
       left: r.left, right: r.right,
       result: card.classList.contains('won') ? 'won' : card.classList.contains('lost') ? 'lost' : 'neutral',
       tipShowing: Boolean(document.querySelector('.pm-tip:not(.hidden)')),
@@ -328,7 +328,7 @@ await step('the profile history lists the battle and opens its report again', as
     return {
       title: document.getElementById('pm-end-title')?.textContent.trim(),
       fleets: card.querySelectorAll('.pm-end-table tbody tr').length,
-      chart: Boolean(card.querySelector('.pm-chart, .pm-chart-empty')),
+      chart: Boolean(card.querySelector('.pm-chart, .pm-end-quiet')),
       keys: [...card.querySelectorAll('.pm-end-actions button')].map((b) => b.textContent.trim()),
       left: r.left, right: r.right,
     };

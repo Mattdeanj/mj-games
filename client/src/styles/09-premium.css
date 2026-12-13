@@ -707,6 +707,9 @@ body[data-screen="game"] .hill-status-panel.visible { display: none; }
 .pm-end-highlights div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid rgba(19, 38, 59, 0.1); }
 .pm-end-highlights small { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #b98a2e; }
 .pm-end-highlights strong { font-size: 16px; }
+.pm-end-highlights.single { grid-template-columns: 1fr; }
+/* A short or quiet battle: what didn't happen, in one line instead of empty boxes. */
+.pm-end-quiet { margin: 12px 18px 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .pm-end-highlights em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.35; }
 .pm-end-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; font-size: 13.5px; }
 .pm-end-table th, .pm-end-table td { padding: 7px 10px; text-align: right; border-bottom: 1px solid rgba(19, 38, 59, 0.08); }

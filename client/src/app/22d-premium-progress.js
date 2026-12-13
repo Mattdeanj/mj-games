@@ -507,6 +507,18 @@ document.getElementById('winner-report-button')?.addEventListener('click', () =>
   showEndOfGameReport(state, track, outcome, report);
 });
 
+/** One sentence for the report's empty parts: "No unit scored a kill and there were no large clashes." */
+function describeQuietReport({ charted, mvp, biggest }) {
+  const parts = [
+    charted ? '' : 'the battle was too short to chart',
+    mvp ? '' : 'no unit scored a kill',
+    biggest ? '' : 'there were no large clashes',
+  ].filter(Boolean);
+  if (!parts.length) return '';
+  const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+}
+
 /** The report card itself, shared by the end of a battle and the profile's history. */
 function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = {}) {
   const medals = (report.medals || []).map((id) => MEDALS.find((medal) => medal.id === id)).filter(Boolean);
@@ -514,6 +526,11 @@ function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = 
   const where = [report.mode, report.map].filter(Boolean).join(' · ');
   const mvp = report.mvp;
   const biggest = report.biggest;
+  // A short or quiet battle used to fill the card with three empty boxes ("too short to chart",
+  // an MVP of "—", a biggest battle of "—") that pushed the fleet table off a phone's screen.
+  // What's missing is now one line, and only what happened gets a box.
+  const charted = (report.history?.length || 0) >= 2;
+  const quiet = describeQuietReport({ charted, mvp, biggest });
   return `
     <div class="modal-card pm-end-card ${report.counts ? (report.won ? 'won' : 'lost') : ''}" role="dialog" aria-modal="true" aria-labelledby="pm-end-title">
       <div class="pm-end-hero">
@@ -523,11 +540,12 @@ function renderEndReportCard(report, { xp = '', actions = '', dateLine = '' } = 
         ${report.reason ? `<p class="pm-end-reason">${escapeHtml(report.reason)}</p>` : ''}
         ${dateLine && where ? `<p class="pm-end-where">${escapeHtml(where)}</p>` : ''}
       </div>
-      <section><h3>${report.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(report)}</section>
-      <section class="pm-end-highlights">
-        <div><small>MVP</small><strong>${mvp ? escapeHtml(mvp.label) : '—'}</strong><em>${mvp ? `${escapeHtml(mvp.owner)} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}` : 'No unit scored a kill'}</em></div>
-        <div><small>Biggest battle</small><strong>${biggest ? `${biggest.size} units` : '—'}</strong><em>${biggest ? escapeHtml(biggest.text) : 'No large clashes'}</em></div>
-      </section>
+      ${charted ? `<section><h3>${report.world ? 'Territories held' : 'Fleet strength'}</h3>${renderStrengthChart(report)}</section>` : ''}
+      ${mvp || biggest ? `<section class="pm-end-highlights${mvp && biggest ? '' : ' single'}">
+        ${mvp ? `<div><small>MVP</small><strong>${escapeHtml(mvp.label)}</strong><em>${escapeHtml(mvp.owner)} · ${mvp.kills} kill${mvp.kills === 1 ? '' : 's'}</em></div>` : ''}
+        ${biggest ? `<div><small>Biggest battle</small><strong>${biggest.size} units</strong><em>${escapeHtml(biggest.text)}</em></div>` : ''}
+      </section>` : ''}
+      ${quiet ? `<p class="pm-end-quiet">${quiet}</p>` : ''}
       <section><h3>By fleet</h3><table class="pm-end-table"><thead><tr><th></th><th>Kills</th><th>Lost</th><th>Captures</th></tr></thead><tbody>
         ${report.players.map((player) => `<tr><td>${renderEndTableName(player)}</td><td>${player.kills}</td><td>${player.losses}</td><td>${player.captures}</td></tr>`).join('')}
       </tbody></table></section>

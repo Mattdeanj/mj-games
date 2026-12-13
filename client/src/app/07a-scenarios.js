@@ -554,6 +554,7 @@ function fitTutorialCoach() {
     return;
   }
   clearTutorialCoachRail();
+  placeTutorialCoachUnderCards(portrait && shown);
   if (!portrait || !tutorialStep || !shown) {
     tutorialCoach.classList.remove('coach-compact', 'coach-open');
     tutorialCoachReserveBottom = 0;
@@ -583,6 +584,26 @@ function fitTutorialCoach() {
 window.addEventListener('resize', () => {
   if (!tutorialCoach.classList.contains('hidden')) window.requestAnimationFrame(fitTutorialCoach);
 });
+
+/* Phone portrait: the card used to sit at the very top, over the player cards, so a mission's
+   briefing (and every guided-game step) hid whose turn it was and each fleet's materials. It
+   now takes the phase banner's slot under the cards (the banner only repeats the turn and
+   phase there; it waits underneath), the way the turn callout does (22j-turn-callout.js). */
+function placeTutorialCoachUnderCards(on) {
+  const bank = on ? getVisibleRect('body[data-screen="game"] .bank-row') : null;
+  if (!bank) {
+    tutorialCoach.classList.remove('coach-under-cards');
+    tutorialCoach.style.removeProperty('top');
+    tutorialCoach.style.removeProperty('min-height');
+    return;
+  }
+  const banner = getVisibleRect('#pm-phase-banner');
+  const top = Math.round(banner ? banner.top : bank.bottom + 8);
+  tutorialCoach.classList.add('coach-under-cards');
+  tutorialCoach.style.top = `${Math.max(0, top)}px`;
+  if (banner) tutorialCoach.style.minHeight = `${Math.round(banner.height)}px`;
+  else tutorialCoach.style.removeProperty('min-height');
+}
 
 /* Phone held sideways: the board fills the left and the controls stack in a rail on
    the right (08-landscape.css). The card moves into the rail, over the phase banner,

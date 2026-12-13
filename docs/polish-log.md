@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-13 00:04 UTC: briefings sit under the player cards; a quiet battle's report without empty boxes
+- Run note: hour 00 (Naval Warfare); no Naval commits in the last 90 minutes. Took the campaign
+  follow-up (briefing over the player cards) and audited the lobby, settings, rules, More menu and
+  the end report at 393x660 and 393x852.
+- Found and fixed (no rule changes): (1) on upright phones the mission briefing and every guided-game
+  step sat at the very top, over the player cards, hiding whose turn it was and both fleets'
+  materials until Begin mission. The card now takes the phase banner's slot just under the cards
+  (`placeTutorialCoachUnderCards` in `07a-scenarios.js`; the banner waits underneath, as it does for
+  the turn callout). Sideways phones (rail) and desktop are unchanged. At 393x852 the briefing now
+  opens folded (the full card under the cards would shrink the board ~11%); More opens it in full.
+  (2) A short or quiet battle's report showed three empty boxes ("The battle was too short to
+  chart.", MVP "—", Biggest battle "—") that pushed the fleet table under the keys at 393x660. What
+  didn't happen is now one line ("The battle was too short to chart, no unit scored a kill and there
+  were no large clashes."), and a highlight that did happen keeps its box at full width
+  (`renderEndReportCard` / `describeQuietReport`, `22d-premium-progress.js`). Applies to history
+  reports too.
+- New UI smoke checks: "phone 393x660 / 393x852: a mission briefing and the guided game's coach sit
+  under the player cards, not over them" and "phone: a short battle's report says what didn't happen
+  in one line, with no empty boxes". The full-game test accepts the quiet line where it looked for
+  the empty chart box.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660 and 393x852 (mission start, guided game, end report); the guided game
+  also at 852x393 and 1280x800 (unchanged).
+- Next: the 393x852 board's ~60 px gap under it (kept for a tapped unit's card), or an audit of
+  another screen.
+
 ## 2026-12-12 20:04 UTC: shipyard upgrades one key per kind of ship; no second banner on a new mission
 - Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes. Took the shipyard and
   campaign follow-ups from the backlog and audited the lobby, More menu and pass & play at 393x660.

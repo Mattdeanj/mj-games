@@ -110,7 +110,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   again (the next chapter would need a new room and invite). A resumed saved mission has no Next
   mission key and no coach: fixed 2026-12-11 22:04 (the save keeps the mission's mode and the
   coach's step). The "New battle: ..." toast no longer stacks under a new mission's briefing
-  (2026-12-12 20:04); the briefing still covers the player cards at the top until Begin mission.
+  (2026-12-12 20:04); the briefing sits under the player cards since 2026-12-13 00:04. On a
+  393x852 phone it now opens folded (title, blurb, More) because the full card under the cards
+  would shrink the board ~11%; More shows the whole briefing and Begin mission.
 
 - [3] Game log follow-ups (one card per battle 2026-12-11 20:04; every other kind of battle and
   move-strike-move 22:04): the dice still read "rolled a 0.81" (owner question above). A mine that
@@ -136,6 +138,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-13 00:04: A mission briefing and the guided game's coach no longer cover the player
+  cards on upright phones: the card takes the phase banner's slot under them, so whose turn it is
+  and each fleet's materials stay in view (`placeTutorialCoachUnderCards`, `07a-scenarios.js`).
+  A short or quiet battle's report drops its empty boxes ("too short to chart", MVP "—", biggest
+  battle "—") for one line saying what didn't happen; a highlight that did happen keeps its box,
+  full width (`renderEndReportCard`, `22d-premium-progress.js`). The fleet table now shows above
+  the keys at 393x660.
 - 2026-12-12 20:04: Shipyard upgrades one key per kind of ship: four aircraft at the yard meant
   "Flares: F/A-18 Super Hornet 1 / 2 / 3" plus "MH-60R Seahawk 4" (numbered across every aircraft,
   and no way to tell planes apart on a shared square). Alike ships share one key ("F/A-18 Super

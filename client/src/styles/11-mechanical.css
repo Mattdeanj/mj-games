@@ -582,6 +582,7 @@ html body .pm-end-table td { color: #e8efe9; }
 html body .pm-end-medals span { background: #3b2f14; border-color: rgba(243, 181, 74, 0.6); color: #ffe6b0; }
 html body .pm-end-xp strong { color: #f3b54a; }
 html body .pm-end-highlights strong { color: #ffffff; }
+html body .pm-end-quiet { color: #b7c4bb; }
 
 /* Battle log entries */
 html body .log-list .pm-log-entry { background: rgba(24, 34, 31, 0.92); color: #e8efe9; }
