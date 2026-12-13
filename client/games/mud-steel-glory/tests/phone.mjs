@@ -899,7 +899,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
       watch: (document.querySelector("#side .here-watch") || {}).textContent || "", dots: [...document.querySelectorAll(".dock-dot")].filter((d) => getComputedStyle(d).visibility !== "hidden").length };
   });
   check(cpu && !cpu.over && !cpu.mono && cpu.drawerClear && (w < h || cpu.inMap), w + "x" + h + ": the driving bar is clear of the chips" + (w < h ? " and the open drawer" : ", on the map") + " (" + JSON.stringify(cpu) + ")");
-  check(cpu && cpu.keys === 0 && !cpu.setupNow && /Computer 2 is driving/.test(cpu.watch) && cpu.dots === 0, w + "x" + h + ": the computer's turn shows no Run it keys or advice, says who is driving, no dock dots");
+  check(cpu && cpu.keys === 0 && !cpu.setupNow && /Computer 1 is driving/.test(cpu.watch) && cpu.dots === 0, w + "x" + h + ": the computer's turn shows no Run it keys or advice, says who is driving, no dock dots (the only computer is Computer 1, chunk 192)");
   await pF.screenshot({ path: out + "/batch38-cpu-" + w + "x" + h + ".png" });
   check(eF.length === 0, "batch 38 (" + w + "x" + h + "): no page errors" + (eF.length ? ": " + eF.join(" | ") : ""));
   await cF.close();
@@ -1269,6 +1269,49 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   check(cr >= 7, tag + ": the game code's text has strong contrast (" + cr + ":1)");
   await pX.screenshot({ path: out + "/batch47-code-" + tag + ".png" });
   check(eX.length === 0, "batch 47 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
+// Batch 48 (chunks 192-194): computers count from 1, the finish screen's badges name their trails, one overlay at a time
+for (const [w, h] of [[393, 660], [852, 393]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  const tag = w + "x" + h;
+  await pX.click("#btn-new"); await pX.waitForTimeout(200);
+  // 192: a computer in seat 1 is "Computer 1", the one after it "Computer 2" (seat 1's computer was "Computer 0")
+  await pX.locator(".seat").nth(0).locator(".seat-kind .chip").nth(1).click(); await pX.waitForTimeout(150);
+  const names = await pX.evaluate(() => [...document.querySelectorAll(".seat input[type=text]")].map((x) => x.value));
+  check(names.join("|") === "Computer 1|Computer 2", tag + ": computers count from 1 in seat order (" + names.join(", ") + ")");
+  await pX.locator(".seat").nth(0).locator(".seat-kind .chip").nth(0).click(); await pX.waitForTimeout(150);
+  const back = await pX.evaluate(() => [...document.querySelectorAll(".seat input[type=text]")].map((x) => x.value));
+  check(back.join("|") === "Driver 1|Computer 1", tag + ": back to a person, the computer is Computer 1 again (" + back.join(", ") + ")");
+  await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
+  await pX.waitForTimeout(1900);
+  // 194: the claim screen clears a turn callout and a stage stamp still showing; a new stamp replaces the old one
+  const ov = await pX.evaluate(() => { const m = window.__msg, g = m.g, p = g.players[1];
+    m.callout(p); const before = document.querySelectorAll(".callout").length;
+    m.ceremony({ player: 1, trail: "t1", points: 5 });
+    const r = { before, callouts: document.querySelectorAll(".callout").length, cer: document.querySelectorAll(".ceremony").length };
+    document.querySelectorAll(".ceremony").forEach((n) => n.remove()); return r; });
+  check(ov.before === 1 && ov.callouts === 0 && ov.cer === 1, tag + ": the claim screen stands alone (" + JSON.stringify(ov) + ")");
+  // 193: the finish screen's badges are keys that name their trails
+  await pX.evaluate(() => { const m = window.__msg, g = m.g; g.players[0].badges = ["t1", "t2", "t3", "t4", "t5", "t6"]; g.players[0].score = 31; g.players[1].badges = ["t9"]; g.phase = "over"; g.winner = 0; m.winScreen(); });
+  await pX.waitForTimeout(1200);
+  const bk = pX.locator("#sheet .fp-badge").nth(1);
+  const lbl = await bk.getAttribute("aria-label");
+  const hid = await pX.locator("#sheet .fp-pick").first().isHidden();
+  await bk.click(); await pX.waitForTimeout(150);
+  const pk = await pX.evaluate(() => { const c = document.querySelector("#sheet .fp-pick"), b = document.querySelectorAll("#sheet .fp-badge")[1], r = b.getBoundingClientRect();
+    return { text: c.hidden ? "" : c.textContent, pressed: b.getAttribute("aria-pressed"), w: Math.round(r.width), h: Math.round(r.height), n: document.querySelectorAll("#sheet .fp-badge").length }; });
+  const t2 = await pX.evaluate(() => { const t = window.__msg.D.trails.find((x) => x.id === "t2"); return t.name; });
+  check(hid && pk.n === 7 && pk.pressed === "true" && pk.text.startsWith(t2 + " · ") && / pts$/.test(pk.text) && lbl.startsWith(t2 + ", ") && / points$/.test(lbl) && pk.w >= 44 && pk.h >= 44, tag + ": a finish badge names its trail when tapped (" + lbl + " / " + JSON.stringify(pk) + ")");
+  await pX.screenshot({ path: out + "/batch48-finish-" + tag + ".png" });
+  await bk.click(); await pX.waitForTimeout(100);
+  check(await pX.locator("#sheet .fp-pick").first().isHidden(), tag + ": a second tap puts the name away");
+  check(eX.length === 0, "batch 48 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
 await browser.close(); server.close();

@@ -284,6 +284,10 @@
     $("#screen-setup h2").textContent = ui.creating ? "New online room" : "New game";
     $("#btn-start").textContent = ui.creating ? "Create the room" : "Pick starting states";
     if (ui.creating) s.seats.forEach(function (seat, i) { if (i === 0) seat.kind = "human"; });
+    // chunk 192: computers count from 1 in seat order ("Computer 1", "Computer 2"); seat 1's computer
+    // was "Computer 0". Only the names the game gave them; a name the player typed stays.
+    var nCpu = 0;
+    s.seats.forEach(function (seat, i) { if (i >= s.count || seat.kind === "human") return; nCpu++; if (/^Computer \d$/.test(seat.name)) seat.name = "Computer " + nCpu; });
     $$(".setup-count .chip").forEach(function (c) {
       c.setAttribute("role", "radio");
       c.setAttribute("aria-checked", String(Number(c.dataset.count) === s.count));
@@ -468,6 +472,7 @@
     return null;
   }
   function stamp(text, kind) {
+    $$(".stamp, .callout").forEach(function (n) { n.remove(); }); // chunk 194: one stamp at a time ("Stage 1 clear" under "Stage 2 clear"), and the turn callout gives way
     var s = el("div", { class: "stamp " + kind, "aria-hidden": "true" }, [el("span", { text: text })]);
     // Chunk 179: off portrait phones the stamp centres over the map, sized to it (it sat in the
     // screen's middle, over the side column's dashboard)
@@ -512,6 +517,9 @@
       el("p", { class: "cer-pts", text: "+" + e.points + " · " + p.name + " now has " + p.score + " / " + g.targetScore + (rival && t.state && D.states[t.state] ? " · in " + D.states[t.state].name : "") }),
       el("button", { class: "key key-amber" + (auto ? " cer-auto" : ""), style: auto ? "--cer-wait:" + wait + "ms" : null, text: g.phase === "over" ? "See the finish" : rival ? "Continue" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
     ]);
+    // chunk 194: the claim screen stands alone: a turn callout or a stage stamp still fading (a computer
+    // on Faster claims within a second of its turn starting) no longer sits over it
+    $$(".callout, .stamp").forEach(function (n) { n.remove(); });
     document.body.append(box);
     if (window.MSGDash) { window.MSGDash.sfx.clunk(); setTimeout(window.MSGDash.sfx.tick, 160); setTimeout(window.MSGDash.sfx.tick, 300); }
     box.querySelector("button").focus();
@@ -2513,6 +2521,23 @@
     }) };
     closeSheet(); clearSave(); show("setup"); renderSetup(); $("#btn-start").click();
   }
+  // chunk 193: the standings' badges name their trails: each is a key ("Black Gap 4x4 Trail, Texas,
+  // 6 points"), and a tap rings it and names it on a line under the row (they were bare medallions)
+  function fpBadges(p) {
+    var cap = el("p", { class: "fp-pick", "aria-live": "polite", hidden: "" }), on = null;
+    var keys = p.badges.map(function (id) {
+      var t = E.trailById(id), st = t && D.states[t.state], words = t ? t.name + (st ? " · " + st.name : "") + " · " + t.difficulty + " pts" : id;
+      var b = el("button", { class: "fp-badge", type: "button", title: words, "aria-pressed": "false",
+        "aria-label": t ? t.name + ", " + (st ? st.name + ", " : "") + t.difficulty + " points" : id,
+        onclick: function () {
+          if (on) on.setAttribute("aria-pressed", "false");
+          if (on === b) { on = null; cap.hidden = true; return; }
+          on = b; b.setAttribute("aria-pressed", "true"); cap.textContent = words; cap.hidden = false;
+        } }, [badgeEl(id, 44)]);
+      return b;
+    });
+    return el("div", { class: "fp-badges-wrap" }, [el("div", { class: "fp-badges" }, keys), cap]);
+  }
   function winScreen() {
     recordFinish();
     // A failure flash from the last stage must not sit over the standings.
@@ -2527,7 +2552,7 @@
         el("div", { class: "fp-main" }, [
           el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
           el("div", { class: "fp-bar" }, [el("i", { style: "background:" + p.color + ";--w:" + pct + "%" })]),
-          el("div", { class: "fp-badges" }, p.badges.length ? p.badges.map(function (id) { return badgeEl(id, 44); }) : [el("span", { class: "fp-none", text: "No trails claimed" })])
+          p.badges.length ? fpBadges(p) : el("div", { class: "fp-badges" }, [el("span", { class: "fp-none", text: "No trails claimed" })])
         ])
       ]);
       row.style.setProperty("--i", i);

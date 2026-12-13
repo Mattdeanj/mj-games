@@ -1834,3 +1834,10 @@ body:not(.phone) .toast.over-flash { top: auto; }
 .bcard-key:active { transform: scale(.97); }
 .bcard-key:focus-visible { outline: 3px solid #a4561b; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .bcard-key { transition: none; } .bcard-key:active { transform: none; } }
+
+/* ---------- Batch 48: the finish screen's badges ---------- */
+/* chunk 193: each standing's badge is a key; a tap rings it and names its trail under the row */
+.fp-badge { appearance: none; border: 0; padding: 0; margin: 0; background: none; border-radius: 50%; cursor: pointer; line-height: 0; min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.fp-badge[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--amber); }
+.fp-badge:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.fp-pick { margin: 6px 0 0; font-size: .86rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
