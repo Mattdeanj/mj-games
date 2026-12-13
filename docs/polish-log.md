@@ -22,6 +22,9 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before and
   after at 393x852 and 393x660.
+- Offline copy republished with this run's three Naval Warfare files. Mud, Steel, and Glory's three
+  changed files (app.css, dashboard.js, ui.js, ~275 KB) were left out again: too large to read in full
+  this run. The manifest keeps their old hashes, so the next run that publishes sends them.
 
 ## 2026-12-13 12:04 UTC: online rooms show only the fleets in play; the wait for a friend is spelled out
 - Run note: hour 12 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items

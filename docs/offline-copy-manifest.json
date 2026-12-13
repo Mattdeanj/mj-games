@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-13T12:23:47.216Z",
+ "published": "2026-12-13T16:24:11.726Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -212,7 +212,7 @@
   "nw/css/05-board-units.css": "e3d1beeea82b3162c0c91683dcfe6a49e5935c1298733732bb253ff3da21724c",
   "nw/css/06-phone.css": "a5288a7df499efc265ca32fcb71cca26236ae37bec15153603cb9bf400bffd1c",
   "nw/css/06b-build-panel.css": "ad0165a7aaa268f31ea76445f3142c440c68ec12639ac0abd1d5644203043e76",
-  "nw/css/06c-connection-status.css": "a9ee10e117938383a1a1d1a27f329470a026ed5cd6f609cc5e71b6e3aa3dfcb7",
+  "nw/css/06c-connection-status.css": "20cd53f0b810a65ee2f14624fc15a95912583c5ec9138312d027a3bfd2a38f4c",
   "nw/css/07-tactical.css": "ad9e95b59450a439e1dd01fc5b4d33670691b7ba48ceaacb63165041bbf720cd",
   "nw/css/07b-command-console.css": "7409a61b5775ffffaf1d2b6c303e8654c5a347af6983a48c94cf547fb1c2cd1a",
   "nw/css/07c-cic.css": "8f79d6b9d5b17089039c313f73b8414dc22f869e6c4f3eed41a606bd33be8a20",
@@ -235,8 +235,8 @@
   "nw/js/04-modes-and-storage.js": "0cf05bcbcadf5c35b008886c97927e5051531297551c0f99ecc6d222aa3178db",
   "nw/js/05-units.js": "68958242dd28b8db8112af4eaf598c13ad7de0d10c647ce1f378e9d0aa8afe8d",
   "nw/js/06-game-state.js": "724dad911af6e0654d34f78e40fc1c63292906a0e7507a5442474a40b98385cf",
-  "nw/js/06b-connection-status.js": "c62a5f9d009f7166c39f9db9069369b888050ebcf1c12ffc7d880870c9bbdb9b",
-  "nw/js/07-session-and-lobby.js": "7c86874792064060d049ab96e13be19fe29d75ad272e183f10b45e944ed7e27d",
+  "nw/js/06b-connection-status.js": "f30c29ef42afc179fb0b95b009d751851c47584607c0bd9215948e9f54145715",
+  "nw/js/07-session-and-lobby.js": "f512a14b5216e72434caddfb02f63ebcda8e24d65b09a9a06f0d169eeeb925a2",
   "nw/js/07a-scenarios.js": "e505d047be9ef2109eabb98b1ece5fa383f4e10637e556239646b8fc83ce1c9f",
   "nw/js/07b-turn-reminders.js": "7899aad960c5e2b0591daa2341afc722dd55b34908144759f361b651b5b67a32",
   "nw/js/07c-invites.js": "1630909f7efdc88493341b5beb6f168f46d038520a71e48e460e73b0d0d86b1d",
