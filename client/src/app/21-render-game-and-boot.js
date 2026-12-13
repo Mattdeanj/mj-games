@@ -26,21 +26,25 @@ function renderGame(state) {
   const scoreLine = (scoreRecord) =>
     playerNumbers.map((playerNumber) => `${String(currentPlayerNames[playerNumber] || getTeamName(playerNumber)).replace(/\s*\([^()]*\)$/, '')} ${scoreRecord?.[playerNumber] ?? 0}`).join(' • ');
 
+  const openSeats = getOpenOnlineSeats(state);
   Object.entries(playerBankViews).forEach(([playerKey, view]) => {
     const playerNumber = Number(playerKey);
-    const isVisible = Boolean(state.players?.[playerNumber]);
+    const isVisible = playerNumbers.includes(playerNumber);
     view.card?.closest('.bank-slot')?.classList.toggle('hidden', !isVisible);
     if (!isVisible) {
       return;
     }
     view.label.textContent = `${state.players[playerNumber].bank}`;
-    setBankCardName(view.card.querySelector('strong'), currentPlayerNames[playerNumber] || getTeamName(playerNumber));
+    // An online seat nobody has taken yet says so, rather than passing for a fleet in play.
+    const seatOpen = openSeats.includes(playerNumber);
+    setBankCardName(view.card.querySelector('strong'), seatOpen ? 'Open seat' : (currentPlayerNames[playerNumber] || getTeamName(playerNumber)));
+    view.card.classList.toggle('seat-open', seatOpen);
     view.card.classList.toggle('active', state.activePlayer === playerNumber && !state.winner);
   });
   syncPhaseBadges(state);
   // Three or four fleets on an upright phone: the player cards share one row (06-phone.css).
   const bankRow = player1BankCard?.closest('.bank-row');
-  if (bankRow) bankRow.classList.toggle('bank-row-many', [1, 2, 3, 4].filter((n) => state.players?.[n]).length >= 3);
+  if (bankRow) bankRow.classList.toggle('bank-row-many', playerNumbers.length >= 3);
   if (isKingOfTheHillMode(state) && state.hill) {
     const controller = getHillController(state);
     hillStatusPanel.classList.add('visible');

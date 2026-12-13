@@ -19,6 +19,10 @@ function getPhaseHint(state) {
   if (state.phase === 'action') {
     const ready = getReadyUnits(state).length;
     const tail = ready ? ` · ${ready} ready` : ' · everyone has acted';
+    // An online room still waiting for a friend: the board was the only sign, and the room's
+    // name (to read out to them) is hidden on phones.
+    const room = getOpenOnlineSeats(state).length ? getWaitingRoomName() : '';
+    if (room) return `${room}: waiting for a friend${tail}`;
     return world
       ? `Move armies one territory at a time and attack. Drag from your land to move.${tail}`
       : `Move and fire with your fleet, then End Phase.${tail}`;
@@ -115,7 +119,8 @@ function renderPhaseBanner(state) {
   const mine = canInteract(state);
   const actor = getSeatName(state.activePlayer);
   const goalHtml = renderPhaseGoal(state);
-  const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}|${goalHtml}`;
+  const activeSeatOpen = !mine && getOpenOnlineSeats(state).includes(state.activePlayer);
+  const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}|${goalHtml}|${activeSeatOpen}`;
   if (key === phaseBannerKey) return;
   const phaseChanged = phaseBannerKey.split('|').slice(0, 3).join('|') !== key.split('|').slice(0, 3).join('|');
   phaseBannerKey = key;
@@ -130,7 +135,13 @@ function renderPhaseBanner(state) {
         </span>
       </div>
       <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>${goalHtml}`
-    : `<div class="pm-pb-top">
+    : activeSeatOpen
+      ? `<div class="pm-pb-top">
+        <span class="pm-pb-who"><i></i>${escapeHtml(getPossessiveName(getTeamName(state.activePlayer)))} seat is open</span>
+        <span class="pm-pb-wait"><s></s><s></s><s></s></span>
+      </div>
+      <div class="pm-pb-hint">Waiting for a friend to join ${escapeHtml(getWaitingRoomName())}.</div>${goalHtml}`
+      : `<div class="pm-pb-top">
         <span class="pm-pb-who"><i></i>${escapeHtml(actor)} is ${state.phase === 'build' ? 'building' : 'moving'}</span>
         <span class="pm-pb-wait"><s></s><s></s><s></s></span>
       </div>${goalHtml}`;

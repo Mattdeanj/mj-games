@@ -814,6 +814,48 @@ await check('online game: the board pauses (dimmed, taps nudge the status line) 
   await page.evaluate(() => window.__nw.run(`gameMode = 'local'; currentRoomId = null; socket = null`));
 }));
 
+await check('online room on a phone: only the fleets in play get cards, an open seat says so, the banner names the room, a joiner is announced', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await setupSkirmish(page, [[1, 'destroyer', 0, 2], [2, 'frigate', 0, 6]]);
+  // The server's state carries all four seats (Green and Red with a bank of 0) even in a two-fleet room.
+  const read = () => page.evaluate(() => ({
+    cards: [...document.querySelectorAll('.bank-slot')].filter((slot) => !slot.classList.contains('hidden')).map((slot) => slot.querySelector('.bank-card strong').textContent.trim()),
+    open: [...document.querySelectorAll('.bank-card.seat-open')].length,
+    banner: document.getElementById('pm-phase-banner').textContent.replace(/\s+/g, ' ').trim(),
+    toast: document.getElementById('toast-banner').textContent.trim(),
+    seats: window.__nw.run('getPlayerNumbersFromState(currentGameState)'),
+  }));
+  await page.evaluate(() => window.__nw.run(`(() => {
+    gameMode = 'online'; currentRoomId = 'Seal Team Six'; localControlledPlayerNumbers = [1]; localCpuPlayerNumbers = []; localPlayerNumber = 1;
+    socket = { connected: true, emit() {}, on() {}, io: { on() {} }, disconnect() {} };
+    const s = JSON.parse(JSON.stringify(currentGameState));
+    s.players = { 1: s.players[1], 2: s.players[2], 3: { bank: 0 }, 4: { bank: 0 } };
+    s.seatModes = { 2: 'online' };
+    s.setupSettings = { ...gameSetupSettings, localPlayerCount: 2, seatModes: { 1: 'host', 2: 'online' } };
+    window.__serverState = s;
+    currentPlayerNames = {};
+    applyGameState(s, { 1: 'ishmael' }, { skipProjectileDelay: true });
+  })()`));
+  await page.waitForTimeout(300);
+  const waiting = await read();
+  assert(JSON.stringify(waiting.cards) === JSON.stringify(['ishmael', 'Open seat']), `cards: ${JSON.stringify(waiting)}`);
+  assert(waiting.open === 1 && JSON.stringify(waiting.seats) === '[1,2]', `open seat / seats: ${JSON.stringify(waiting)}`);
+  assert(/SEAL TEAM SIX: waiting for a friend/.test(waiting.banner), `banner: ${waiting.banner}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/online-waiting-393x660.png` });
+  // Your turn passed to the open seat.
+  await page.evaluate(() => window.__nw.run(`(() => { const s = JSON.parse(JSON.stringify(window.__serverState)); s.activePlayer = 2; applyGameState(s, { 1: 'ishmael' }, { skipProjectileDelay: true }); })()`));
+  await page.waitForTimeout(300);
+  const theirs = await read();
+  assert(/Gray's seat is open/.test(theirs.banner) && /join SEAL TEAM SIX/.test(theirs.banner), `their-turn banner: ${theirs.banner}`);
+  // A friend takes the seat.
+  await page.evaluate(() => window.__nw.run(`(() => { const s = JSON.parse(JSON.stringify(window.__serverState)); s.activePlayer = 2; applyGameState(s, { 1: 'ishmael', 2: 'queequeg' }, { skipProjectileDelay: true }); })()`));
+  await page.waitForTimeout(300);
+  const joined = await read();
+  assert(JSON.stringify(joined.cards) === JSON.stringify(['ishmael', 'queequeg']) && joined.open === 0, `after join: ${JSON.stringify(joined)}`);
+  assert(/queequeg joined as Gray/.test(joined.toast), `join toast: ${joined.toast}`);
+  assert(/queequeg is moving/i.test(joined.banner), `banner after join: ${joined.banner}`);
+  await page.evaluate(() => window.__nw.run(`gameMode = 'local'; currentRoomId = null; socket = null`));
+}));
+
 /** Rects of the board and the side-column pieces, for overlap checks. */
 async function readWideRects(page) {
   return page.evaluate(() => {

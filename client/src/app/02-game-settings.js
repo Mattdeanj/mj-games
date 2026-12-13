@@ -76,6 +76,20 @@ function getLocalTeamAssignmentsForSettings(settings = gameSetupSettings) {
   }, {});
 }
 
+/**
+ * Online games: the server's state always carries all four seats (`players[3]`, `players[4]`
+ * with a bank of 0), even in a two-fleet room, so the cards, the score lines and the end report
+ * listed a Green and a Red fleet that weren't playing. A seat past the room's fleet count that
+ * has no materials, no units and isn't acting is not in the game. Local states only hold the
+ * seats in play and carry no setupSettings, so they're never filtered.
+ */
+function isUnseatedPlayer(state, playerNumber) {
+  const settings = state?.setupSettings;
+  if (!settings || playerNumber <= getNormalizedLocalPlayerCount(settings)) return false;
+  if (state.activePlayer === playerNumber || Number(state.players?.[playerNumber]?.bank) > 0) return false;
+  return !(state.units || []).some((unit) => unit.owner === playerNumber);
+}
+
 // Called thousands of times per CPU decision: cache per players record (a new
 // record comes with every cloned state). Callers get their own copy.
 const playerNumbersCache = new WeakMap();
@@ -86,7 +100,7 @@ function getPlayerNumbersFromState(state) {
   if (!cached || cached.keyCount !== Object.keys(players).length) {
     const list = Object.keys(players)
       .map((key) => Number(key))
-      .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4)
+      .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4 && !isUnseatedPlayer(state, playerNumber))
       .sort((a, b) => a - b);
     cached = { list, keyCount: Object.keys(players).length };
     playerNumbersCache.set(players, cached);

@@ -577,6 +577,11 @@ function ensureSocket() {
   socket.on('team_ping', (payload) => handleIncomingTeamPing(payload));
 
   socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
+    // The server sends this to everyone seated whenever someone takes a seat: for a host
+    // already at the board it means a friend joined, not that the room is new.
+    const alreadyAtBoard = Boolean(currentGameState) && Boolean(currentRoomId) && currentRoomId === roomId
+      && document.body.dataset.screen === 'game' && !isLocalMode();
+    const openSeatsBefore = alreadyAtBoard ? getOpenOnlineSeats(currentGameState) : [];
     noteRoomJoinSettled();
     setGameMode('multiplayer');
     localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
@@ -598,7 +603,7 @@ function ensureSocket() {
     currentPlayerNames = playerNames || currentPlayerNames;
     syncRoomLabels();
     notePlayerRejoined();
-    showToast('Room ready.');
+    if (!noteOnlineSeatsFilled(openSeatsBefore)) showToast('Room ready.');
     showScreen('game');
     scrollGameViewToBoard();
     reportClientVisibility();

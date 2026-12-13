@@ -134,12 +134,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   Hornet ×3") loads the first plane in the group; they're interchangeable (same type, HP and kit) so
   this doesn't lose a choice, but ships that differ show their HP on separate keys.
 
+- [3] Online room follow-ups (waiting screen 2026-12-13 12:04): a room still can't be read out
+  from the board once a friend has joined (the room label is hidden on phones; the Invite link key
+  carries it). The server always sends all four seats; the client now drops the empty ones, but the
+  server's `createInitialGameState` (`roomManager.ts`) could leave them out itself (check the engine's
+  turn order and the saved-games loader before changing it).
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-13 12:04: Online rooms: a two-fleet game no longer shows Green and Red cards with 0 materials;
+  an empty seat reads "Open seat", the banner names the room while it waits for a friend, and the host
+  is told "<name> joined as Gray." when the friend sits down.
 - 2026-12-13 08:04: World map on phones: ships side by side no longer cover each other's health
   badges ("C 5/" under "A 3/3"); a crowded badge moves to its square's top edge or slides aside, and
   an army counter no longer hides a dock's health (it drops just under the counter).

@@ -107,6 +107,9 @@ function hideTurnCallout() {
 
 function showTurnCallout(card) {
   if (shouldHoldTurnCallout() || !card.classList.contains('active') || isTurnReplayBusy()) return;
+  // An online seat nobody has taken: the phase banner says the room is waiting for a friend
+  // ("Open seat fleet · Action phase" read as if someone were playing it).
+  if (card.classList.contains('seat-open')) return;
   const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
   const phase = getTurnCalloutPhase(card);
   turnCalloutTitle.textContent = `${name} fleet`;

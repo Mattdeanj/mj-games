@@ -11780,6 +11780,14 @@
       html body .bank-slot.player-2 .bank-card { box-shadow: inset 4px 0 0 #8c97a3, var(--mech-key-shadow); }
       html body .bank-slot.player-3 .bank-card { box-shadow: inset 4px 0 0 #2f8a5a, var(--mech-key-shadow); }
       html body .bank-slot.player-4 .bank-card { box-shadow: inset 4px 0 0 #a83232, var(--mech-key-shadow); }
+      /* An online seat nobody has taken yet: a dashed, unlit plate (text stays >= 4.5:1). */
+      html body .bank-slot .bank-card.seat-open {
+        background: #0d1512;
+        border-style: dashed;
+        border-color: rgba(221, 231, 223, 0.32);
+      }
+      html body .bank-card.seat-open strong { opacity: 1; color: #aeb9b1; font-style: italic; }
+      html body .bank-card.seat-open > span { color: #8d9890; text-shadow: none; }
       html body .bank-room-label { background: #0b1210; color: var(--muted); border-color: rgba(221, 231, 223, 0.14); font-family: var(--cmd-mono); }
 
       html body .phase-chip,
@@ -15842,6 +15850,20 @@
         }, {});
       }
 
+      /**
+       * Online games: the server's state always carries all four seats (`players[3]`, `players[4]`
+       * with a bank of 0), even in a two-fleet room, so the cards, the score lines and the end report
+       * listed a Green and a Red fleet that weren't playing. A seat past the room's fleet count that
+       * has no materials, no units and isn't acting is not in the game. Local states only hold the
+       * seats in play and carry no setupSettings, so they're never filtered.
+       */
+      function isUnseatedPlayer(state, playerNumber) {
+        const settings = state?.setupSettings;
+        if (!settings || playerNumber <= getNormalizedLocalPlayerCount(settings)) return false;
+        if (state.activePlayer === playerNumber || Number(state.players?.[playerNumber]?.bank) > 0) return false;
+        return !(state.units || []).some((unit) => unit.owner === playerNumber);
+      }
+
       // Called thousands of times per CPU decision: cache per players record (a new
       // record comes with every cloned state). Callers get their own copy.
       const playerNumbersCache = new WeakMap();
@@ -15852,7 +15874,7 @@
         if (!cached || cached.keyCount !== Object.keys(players).length) {
           const list = Object.keys(players)
             .map((key) => Number(key))
-            .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4)
+            .filter((playerNumber) => playerNumber >= 1 && playerNumber <= 4 && !isUnseatedPlayer(state, playerNumber))
             .sort((a, b) => a - b);
           cached = { list, keyCount: Object.keys(players).length };
           playerNumbersCache.set(players, cached);
@@ -18936,10 +18958,13 @@
           cpuPhaseActionKey = nextCpuPhaseKey;
           cpuPhaseActionCount = 0;
         }
+        // Online seats nobody had taken yet: once a name arrives for one, say who joined.
+        const openSeatsBefore = previousState && !isLocalMode() ? getOpenOnlineSeats(previousState) : [];
         currentGameState = normalizedState;
         currentPlayerNames = isLocalMode()
           ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
           : (playerNames || currentPlayerNames);
+        noteOnlineSeatsFilled(openSeatsBefore);
         formattedLogEntries = []; // formatted when the log is opened
         if (
           isGauntletMode(currentGameState) &&
@@ -19968,6 +19993,11 @@
         socket.on('team_ping', (payload) => handleIncomingTeamPing(payload));
 
         socket.on('room_ready', ({ playerNumbers, cpuPlayerNumbers, roomId, playerNames, seatModes, cpuDifficulty }) => {
+          // The server sends this to everyone seated whenever someone takes a seat: for a host
+          // already at the board it means a friend joined, not that the room is new.
+          const alreadyAtBoard = Boolean(currentGameState) && Boolean(currentRoomId) && currentRoomId === roomId
+            && document.body.dataset.screen === 'game' && !isLocalMode();
+          const openSeatsBefore = alreadyAtBoard ? getOpenOnlineSeats(currentGameState) : [];
           noteRoomJoinSettled();
           setGameMode('multiplayer');
           localControlledPlayerNumbers = Array.isArray(playerNumbers) ? playerNumbers : [];
@@ -19989,7 +20019,7 @@
           currentPlayerNames = playerNames || currentPlayerNames;
           syncRoomLabels();
           notePlayerRejoined();
-          showToast('Room ready.');
+          if (!noteOnlineSeatsFilled(openSeatsBefore)) showToast('Room ready.');
           showScreen('game');
           scrollGameViewToBoard();
           reportClientVisibility();
@@ -21843,6 +21873,20 @@
         return [2, 3, 4]
           .filter((player) => player <= playerCount && !(state.gauntletEnemyPlayers || []).includes(player))
           .filter((player) => (seatModes[player] || 'online') === 'online' && !currentPlayerNames?.[player]);
+      }
+
+      /** The room's name for the waiting card and banner, '' outside online rooms. */
+      function getWaitingRoomName() {
+        return currentRoomId && !isLocalMode() ? normalizeRoomName(currentRoomId) : '';
+      }
+
+      /** A friend took a seat that was open: name them, so the host knows the wait is over. */
+      function noteOnlineSeatsFilled(openSeatsBefore) {
+        const joined = (openSeatsBefore || []).filter((player) => currentPlayerNames?.[player]);
+        if (!joined.length) return false;
+        const names = joined.map((player) => `${currentPlayerNames[player]} joined as ${getTeamName(player)}`);
+        showToast(`${names.join('. ')}.`);
+        return true;
       }
 
       async function shareInvite() {
@@ -39156,9 +39200,10 @@
       }
 
       function syncPhaseBadges(state) {
+        const seated = getPlayerNumbersFromState(state);
         Object.entries(playerBankViews).forEach(([playerKey, view]) => {
           const playerNumber = Number(playerKey);
-          const isVisible = Boolean(state.players?.[playerNumber]);
+          const isVisible = seated.includes(playerNumber);
           view.card?.closest('.bank-slot')?.classList.toggle('hidden', !isVisible);
           // A finished battle has no one acting: the last mover's card and phase chip stay dark.
           const isActive = state.activePlayer === playerNumber && !state.winner;
@@ -43340,21 +43385,25 @@
         const scoreLine = (scoreRecord) =>
           playerNumbers.map((playerNumber) => `${String(currentPlayerNames[playerNumber] || getTeamName(playerNumber)).replace(/\s*\([^()]*\)$/, '')} ${scoreRecord?.[playerNumber] ?? 0}`).join(' • ');
 
+        const openSeats = getOpenOnlineSeats(state);
         Object.entries(playerBankViews).forEach(([playerKey, view]) => {
           const playerNumber = Number(playerKey);
-          const isVisible = Boolean(state.players?.[playerNumber]);
+          const isVisible = playerNumbers.includes(playerNumber);
           view.card?.closest('.bank-slot')?.classList.toggle('hidden', !isVisible);
           if (!isVisible) {
             return;
           }
           view.label.textContent = `${state.players[playerNumber].bank}`;
-          setBankCardName(view.card.querySelector('strong'), currentPlayerNames[playerNumber] || getTeamName(playerNumber));
+          // An online seat nobody has taken yet says so, rather than passing for a fleet in play.
+          const seatOpen = openSeats.includes(playerNumber);
+          setBankCardName(view.card.querySelector('strong'), seatOpen ? 'Open seat' : (currentPlayerNames[playerNumber] || getTeamName(playerNumber)));
+          view.card.classList.toggle('seat-open', seatOpen);
           view.card.classList.toggle('active', state.activePlayer === playerNumber && !state.winner);
         });
         syncPhaseBadges(state);
         // Three or four fleets on an upright phone: the player cards share one row (06-phone.css).
         const bankRow = player1BankCard?.closest('.bank-row');
-        if (bankRow) bankRow.classList.toggle('bank-row-many', [1, 2, 3, 4].filter((n) => state.players?.[n]).length >= 3);
+        if (bankRow) bankRow.classList.toggle('bank-row-many', playerNumbers.length >= 3);
         if (isKingOfTheHillMode(state) && state.hill) {
           const controller = getHillController(state);
           hillStatusPanel.classList.add('visible');
@@ -45300,6 +45349,10 @@
         if (state.phase === 'action') {
           const ready = getReadyUnits(state).length;
           const tail = ready ? ` · ${ready} ready` : ' · everyone has acted';
+          // An online room still waiting for a friend: the board was the only sign, and the room's
+          // name (to read out to them) is hidden on phones.
+          const room = getOpenOnlineSeats(state).length ? getWaitingRoomName() : '';
+          if (room) return `${room}: waiting for a friend${tail}`;
           return world
             ? `Move armies one territory at a time and attack. Drag from your land to move.${tail}`
             : `Move and fire with your fleet, then End Phase.${tail}`;
@@ -45396,7 +45449,8 @@
         const mine = canInteract(state);
         const actor = getSeatName(state.activePlayer);
         const goalHtml = renderPhaseGoal(state);
-        const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}|${goalHtml}`;
+        const activeSeatOpen = !mine && getOpenOnlineSeats(state).includes(state.activePlayer);
+        const key = `${state.turn}|${state.activePlayer}|${state.phase}|${mine}|${getPhaseHint(state)}|${goalHtml}|${activeSeatOpen}`;
         if (key === phaseBannerKey) return;
         const phaseChanged = phaseBannerKey.split('|').slice(0, 3).join('|') !== key.split('|').slice(0, 3).join('|');
         phaseBannerKey = key;
@@ -45411,7 +45465,13 @@
               </span>
             </div>
             <div class="pm-pb-hint">${escapeHtml(getPhaseHint(state))}</div>${goalHtml}`
-          : `<div class="pm-pb-top">
+          : activeSeatOpen
+            ? `<div class="pm-pb-top">
+              <span class="pm-pb-who"><i></i>${escapeHtml(getPossessiveName(getTeamName(state.activePlayer)))} seat is open</span>
+              <span class="pm-pb-wait"><s></s><s></s><s></s></span>
+            </div>
+            <div class="pm-pb-hint">Waiting for a friend to join ${escapeHtml(getWaitingRoomName())}.</div>${goalHtml}`
+            : `<div class="pm-pb-top">
               <span class="pm-pb-who"><i></i>${escapeHtml(actor)} is ${state.phase === 'build' ? 'building' : 'moving'}</span>
               <span class="pm-pb-wait"><s></s><s></s><s></s></span>
             </div>${goalHtml}`;
@@ -49703,6 +49763,9 @@
 
       function showTurnCallout(card) {
         if (shouldHoldTurnCallout() || !card.classList.contains('active') || isTurnReplayBusy()) return;
+        // An online seat nobody has taken: the phase banner says the room is waiting for a friend
+        // ("Open seat fleet · Action phase" read as if someone were playing it).
+        if (card.classList.contains('seat-open')) return;
         const name = (card.querySelector('strong')?.textContent || 'Fleet').replace(/\s*Bank$/, '').trim();
         const phase = getTurnCalloutPhase(card);
         turnCalloutTitle.textContent = `${name} fleet`;

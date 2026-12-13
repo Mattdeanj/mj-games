@@ -442,10 +442,13 @@ function applyGameState(state, playerNames, options = {}) {
     cpuPhaseActionKey = nextCpuPhaseKey;
     cpuPhaseActionCount = 0;
   }
+  // Online seats nobody had taken yet: once a name arrives for one, say who joined.
+  const openSeatsBefore = previousState && !isLocalMode() ? getOpenOnlineSeats(previousState) : [];
   currentGameState = normalizedState;
   currentPlayerNames = isLocalMode()
     ? getLocalPlayerNamesForSettings(localOpponentType, localCpuDifficulty)
     : (playerNames || currentPlayerNames);
+  noteOnlineSeatsFilled(openSeatsBefore);
   formattedLogEntries = []; // formatted when the log is opened
   if (
     isGauntletMode(currentGameState) &&

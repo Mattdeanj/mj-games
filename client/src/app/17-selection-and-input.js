@@ -842,9 +842,10 @@ function endTurn() {
 }
 
 function syncPhaseBadges(state) {
+  const seated = getPlayerNumbersFromState(state);
   Object.entries(playerBankViews).forEach(([playerKey, view]) => {
     const playerNumber = Number(playerKey);
-    const isVisible = Boolean(state.players?.[playerNumber]);
+    const isVisible = seated.includes(playerNumber);
     view.card?.closest('.bank-slot')?.classList.toggle('hidden', !isVisible);
     // A finished battle has no one acting: the last mover's card and phase chip stay dark.
     const isActive = state.activePlayer === playerNumber && !state.winner;

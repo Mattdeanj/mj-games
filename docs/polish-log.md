@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-13 12:04 UTC: online rooms show only the fleets in play; the wait for a friend is spelled out
+- Run note: hour 12 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items
+  are device checks and owner questions (the battle camera clip waits in PR 21), so this run took the
+  online room waiting screen audit: a real server (temp DB) with two 393x852 / 393x660 phones, one
+  opening a room and the other joining it from the lobby.
+- Found and fixed (no rule changes): (1) every two-fleet online game showed four player cards ("GREEN 0",
+  "RED 0"): the server's state always carries all four seats with a bank of 0. A seat past the room's
+  fleet count with no materials, no units and not acting is now left out (`isUnseatedPlayer`,
+  `getPlayerNumbersFromState`, `02-game-settings.js`), which also keeps those seats out of the score
+  lines, the log's turn numbers and the end report. Local games are unchanged (their states only hold
+  the seats in play). (2) While a room waited, nothing on the board said so and the room's name is
+  hidden on phones: the empty seat's card now reads "Open seat" (dashed, unlit plate, `seat-open`,
+  `11-mechanical.css`), the banner reads "SEAL TEAM SIX: waiting for a friend · 7 ready" on your turn
+  and "Gray's seat is open / Waiting for a friend to join SEAL TEAM SIX." when play passes to the
+  empty seat (no more "Open seat fleet, Action phase" callout). (3) When the friend sat down the
+  host only got a second "Room ready." toast; now it's "queequeg joined as Gray." (`room_ready`,
+  `noteOnlineSeatsFilled` in `07c-invites.js`).
+- Looked at and left: the ~60 px under the board at 393x852 is the board being width-bound (it is
+  as wide as the screen) and centred in the leftover height; nothing to win there.
+- New UI smoke check: "online room on a phone: only the fleets in play get cards, an open seat says
+  so, the banner names the room, a joiner is announced" (393x660). Fails on the previous build
+  (cards "ishmael, Gray, Green, Red").
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before
+  and after at 393x852 and 393x660 (host waiting, host after passing the turn, guest joined, host
+  after the join).
+
 ## 2026-12-13 08:04 UTC: world map health badges no longer cover each other or hide under army counters
 - Run note: hour 08 (Naval Warfare); no Naval commits in the last 90 minutes. The open backlog items
   are device checks and owner questions, and the battle camera clip is waiting in PR 21, so this run

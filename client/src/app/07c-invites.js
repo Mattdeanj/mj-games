@@ -23,6 +23,20 @@ function getOpenOnlineSeats(state = currentGameState) {
     .filter((player) => (seatModes[player] || 'online') === 'online' && !currentPlayerNames?.[player]);
 }
 
+/** The room's name for the waiting card and banner, '' outside online rooms. */
+function getWaitingRoomName() {
+  return currentRoomId && !isLocalMode() ? normalizeRoomName(currentRoomId) : '';
+}
+
+/** A friend took a seat that was open: name them, so the host knows the wait is over. */
+function noteOnlineSeatsFilled(openSeatsBefore) {
+  const joined = (openSeatsBefore || []).filter((player) => currentPlayerNames?.[player]);
+  if (!joined.length) return false;
+  const names = joined.map((player) => `${currentPlayerNames[player]} joined as ${getTeamName(player)}`);
+  showToast(`${names.join('. ')}.`);
+  return true;
+}
+
 async function shareInvite() {
   if (!currentRoomId || isLocalMode()) return;
   const url = getInviteUrl();
