@@ -1095,5 +1095,49 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   check(eX.length === 0, "batch 43 (" + w + "x" + h + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
+// Batch 44 (chunks 178-180): a failed run's last second, a hopeless Run it asks first
+for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  await pX.click("#btn-new"); await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
+  await pX.waitForTimeout(1900);
+  const tag = w + "x" + h;
+  check(await pX.evaluate(() => window.__msg.g.players[1].cpu), tag + ": the second driver is a computer");
+  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.damage = 0; g.t.used = 0; m.refresh(); });
+  if (await pX.isVisible('.dock-tab[data-tab="here"]')) await pX.click('.dock-tab[data-tab="here"]');
+  await pX.waitForFunction(() => [...document.querySelectorAll("#side .run-key")].some((k) => /\b0% now/.test(k.textContent)), null, { timeout: 4000 }).catch(() => {});
+  // 180: a 0% Run it asks first; the lit key is focused; Run anyway still runs
+  await pX.evaluate(() => { const k = [...document.querySelectorAll("#side .run-key")].find((k) => /\b0% now/.test(k.textContent)); k.scrollIntoView({ block: "center" }); k.click(); });
+  await pX.waitForTimeout(300);
+  const sh = await pX.evaluate(() => { const s = document.querySelector("#sheet"); return { open: !s.hidden, title: (s.querySelector("h2") || {}).textContent, focus: document.activeElement && document.activeElement.textContent, anyway: !![...s.querySelectorAll("button")].find((b) => /Run anyway/.test(b.textContent)), running: !!window.__msg.g.attempt, fits: [...s.querySelectorAll(".hope-keys .key")].every((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 44; }) }; });
+  check(sh.open && /^Run Fins and Things at 0%\?$/.test(sh.title) && /Set it up|Don't run/.test(sh.focus) && sh.anyway && !sh.running && sh.fits, tag + ": a 0% Run it asks first (" + JSON.stringify(sh) + ")");
+  await pX.screenshot({ path: out + "/batch44-ask-" + tag + ".png" });
+  await pX.evaluate(() => [...document.querySelectorAll("#sheet button")].find((b) => /Run anyway/.test(b.textContent)).click());
+  await pX.waitForTimeout(500);
+  check(await pX.evaluate(() => !!window.__msg.g.attempt && document.querySelector("#sheet").hidden), tag + ": Run anyway runs the trail");
+  // 178: the failed run ends the turn; the camera holds on Utah under the stamp, then follows the computer
+  const utIn = () => pX.evaluate(() => { const b = document.querySelector('[data-st="UT"] path.fill').getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); const cx = b.left + b.width / 2, cy = b.top + b.height / 2; return cx > m.left && cx < m.right && cy > m.top && cy < m.bottom; });
+  await pX.evaluate(() => { const k = [...document.querySelectorAll("#side .tray .tray-keys button")].find((b) => /Roll for damage|Send it/.test(b.textContent)); k.click(); });
+  await pX.waitForTimeout(250);
+  const failed = await pX.evaluate(() => window.__msg.g.turn === 1 && !!document.querySelector(".stamp.bad"));
+  check(failed, tag + ": the 0% run failed and passed the turn under a Stuck stamp");
+  check(await utIn(), tag + ": the camera stays on Utah while the stamp shows");
+  await pX.screenshot({ path: out + "/batch44-stuck-" + tag + ".png" });
+  // 179: off portrait the stamp and the flash card sit on the map; the toast sits above the flash card
+  if (w > h) {
+    const pos = await pX.evaluate(() => { const m = document.querySelector("#map-wrap").getBoundingClientRect(), s = document.querySelector(".stamp span").getBoundingClientRect(), f = document.querySelector(".run-flash").getBoundingClientRect(), t = document.querySelector("#toast"), tr = t.getBoundingClientRect();
+      const inMap = (r) => r.left >= m.left - 2 && r.right <= m.right + 2;
+      return { stamp: inMap(s) && s.top >= m.top - 20 && s.bottom <= f.top + 2, flash: inMap(f) && f.bottom <= m.bottom + 2, toast: !t.classList.contains("show") || tr.bottom <= f.top + 1, tb: Math.round(tr.bottom), ft: Math.round(f.top), tt: t.textContent }; });
+    check(pos.stamp && pos.flash && pos.toast, tag + ": the stamp and the flash card sit on the map, the toast above the card (" + JSON.stringify(pos) + ")");
+  }
+  await pX.waitForTimeout(1500);
+  check(!(await utIn()) || await pX.evaluate(() => { const b = document.querySelector('[data-st="AL"] path.fill').getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); return b.left + b.width / 2 > m.left && b.left + b.width / 2 < m.right; }), tag + ": then the camera follows the computer");
+  check(eX.length === 0, "batch 44 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

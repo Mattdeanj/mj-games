@@ -30,6 +30,8 @@
   function rig(id) { return D.rigs.filter(function (r) { return r.id === id; })[0] || D.rigs[0]; }
   function toast(msg) {
     var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    // chunk 179: a toast lifted over a failed run's flash card goes back to its place once the card is gone
+    if (t.classList.contains("over-flash") && !document.querySelector(".run-flash")) { t.classList.remove("over-flash"); t.style.left = t.style.bottom = t.style.maxWidth = ""; }
     // over the dock (chunk 96) it can be tapped away; elsewhere it lets taps through
     if (!t.onclick) t.onclick = function () { clearTimeout(toast.t); t.classList.remove("show"); };
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove("show"); }, 2600);
@@ -421,8 +423,11 @@
   }
   function after(events, before, phaseBefore, fromCpu) {
     announce(events);
-    refresh();
     var st = stampFor(events);
+    // Chunk 178: a stamp that ends a turn ("Stuck!") shows where it happened: the camera holds on the
+    // driver's region until the stamp is done, then follows the next driver (it swung away at once).
+    if (st && !ui.ceremony && g.phase === "play" && g.turn !== before) ui.camHold = Date.now() + (reduced ? 900 : 1300);
+    refresh();
     if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null); if (g.turn !== before) return; }
     if (st) stamp(st[0], st[1]);
     if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) { yourTurn(E.current(g)); refresh(); callout(E.current(g)); } else if (g.turn !== before && before === ui.online.you) markSeen(before); return; }
@@ -464,6 +469,19 @@
   }
   function stamp(text, kind) {
     var s = el("div", { class: "stamp " + kind, "aria-hidden": "true" }, [el("span", { text: text })]);
+    // Chunk 179: off portrait phones the stamp centres over the map, sized to it (it sat in the
+    // screen's middle, over the side column's dashboard)
+    var mw = !isPhone() && !$("#screen-game").hidden && $("#map-wrap"), mr = mw && mw.offsetWidth ? mw.getBoundingClientRect() : null;
+    if (mr && mr.width > 200) {
+      s.classList.add("on-map");
+      // above a failed run's flash card and the toast lifted over it, so neither covers the stamp
+      var top = Math.max(0, mr.top), foot = Math.min(mr.bottom, innerHeight), ff = document.querySelector(".run-flash.on-map"), tt = $("#toast");
+      if (ff) foot = Math.min(foot, ff.getBoundingClientRect().top);
+      if (ff && tt.classList.contains("over-flash") && tt.classList.contains("show")) foot = Math.min(foot, tt.getBoundingClientRect().top);
+      if (foot - top < 90) foot = Math.min(mr.bottom, innerHeight);
+      s.style.cssText = "inset:auto;left:" + Math.round(mr.left) + "px;top:" + Math.round(top) + "px;width:" + Math.round(mr.width) + "px;height:" + Math.round(foot - top) + "px";
+      s.firstChild.style.fontSize = Math.round(Math.max(24, Math.min(54, mr.width * 0.085))) + "px";
+    }
     document.body.append(s);
     setTimeout(function () { s.remove(); }, reduced ? 900 : 1300);
     if (kind === "bad") window.MSGDash && window.MSGDash.sfx.clunk();
@@ -842,7 +860,7 @@
   // drivers' chips (on a landscape phone it hid Driver 1's chip). It now sits at the foot of the map,
   // centred on it and no wider than it; portrait phones keep it over the dock (CSS).
   function placeCpuBar() {
-    var bar = $("#cpu-bar"), wrap = $("#map-wrap"); if (!bar) return;
+    var bar = $("#cpu-bar"), wrap = $("#map-wrap"); if (!bar) return placeFlash();
     var st = bar.style;
     if (isPhone() || !wrap || !wrap.offsetWidth) {
       st.left = st.top = st.maxWidth = ""; bar.classList.remove("on-map");
@@ -854,6 +872,19 @@
     var r = wrap.getBoundingClientRect();
     st.left = Math.round(r.left + r.width / 2) + "px"; st.top = "auto"; st.bottom = Math.max(8, Math.round(innerHeight - r.bottom + 10)) + "px"; st.maxWidth = Math.round(r.width - 20) + "px";
     bar.classList.add("on-map");
+    placeFlash();
+  }
+  // Chunk 179: off portrait phones a failed run's flash card sits at the foot of the map (no wider
+  // than it), above the computer's bar, and the toast rises above it (--flash-top in css/app.css)
+  function placeFlash() {
+    var f = document.querySelector(".run-flash:not(.out)"), wrap = $("#map-wrap");
+    if (!f || isPhone() || !wrap || !wrap.offsetWidth) return;
+    var r = wrap.getBoundingClientRect(), bar = $("#cpu-bar"), br = bar && bar.classList.contains("on-map") ? bar.getBoundingClientRect() : null;
+    var bottom = br && br.height ? Math.round(innerHeight - br.top + 8) : Math.max(8, Math.round(innerHeight - r.bottom + 10));
+    f.classList.add("on-map");
+    f.style.left = Math.round(r.left + r.width / 2) + "px"; f.style.bottom = bottom + "px"; f.style.width = Math.round(Math.min(440, r.width - 20)) + "px";
+    var t = $("#toast"); t.classList.add("over-flash");
+    t.style.left = f.style.left; t.style.bottom = (bottom + f.offsetHeight + 8) + "px"; // the card's resting place (it slides up 12 px as it opens) t.style.maxWidth = Math.round(r.width - 20) + "px";
   }
   function hideCpuBar() { var b = $("#cpu-bar"); if (b) b.remove(); document.body.classList.remove("cpu-turn"); }
 
@@ -1592,6 +1623,20 @@
     if (cap) cap.textContent = "free · " + shortPct(o) + " now";
     key.setAttribute("aria-label", "Attempt the obstacle (free). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
   }
+  // Chunk 180: a Run it key at 0% (no chance even with rerolls) asks first: a failed stage costs
+  // damage and the turn. The run is still allowed ("Run anyway").
+  function hopelessRun(t, o, r) {
+    var A = window.MSGAdvisor, better = r && r.better && r.best.odds >= 0.05;
+    var run = el("button", { class: "key", text: "Run anyway", onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: t.id }); } });
+    var stay = better
+      ? el("button", { class: "key key-amber", text: "Set it up", "aria-label": "Set it up on the dashboard: " + r.steps.map(A.stepText).join(", "), onclick: function () { closeSheet(); openDashboard(r.best.setup); } })
+      : el("button", { class: "key key-amber", text: "Don't run", onclick: closeSheet });
+    openSheet("Run " + t.name + " at " + shortPct(o) + "?", null, [
+      el("p", { class: "hope-why", text: "Your setup now " + (o <= 0 ? "can't" : "almost certainly won't") + " clear it, even with rerolls. A failed stage costs damage and ends your turn." }),
+      better ? el("p", { class: "hope-best" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), document.createTextNode(" · " + r.steps.map(A.stepText).join(", ") + ".")]) : null,
+      el("div", { class: "hope-keys" }, [stay, run])
+    ]);
+  }
   var claimOpen = {}; // chunk 115: folded claimed trails the player opened
   function trailList(k, me) {
     var ul = el("ul", { class: "trail-list" }), items = [], phone = isPhone();
@@ -1632,9 +1677,9 @@
         stageChips(t.stages, g.attempt && g.attempt.kind !== "obstacle" && g.attempt.trailId === id ? g.attempt.stage : null)
       ]);
       item.li = li; items.push(item);
-      var runKey = null, oddsNow = null;
+      var runKey = null, oddsNow = null, plan = null;
       function gotOdds(o, r) {
-        oddsNow = o; if (runKey) runKeyOdds(runKey, o);
+        oddsNow = o; plan = r || null; if (runKey) runKeyOdds(runKey, o);
         item.score = r && r.better ? r.best.odds : o;
         if (item.group === 0 && ul.children.length) resort();
       }
@@ -1654,7 +1699,7 @@
         // Chunk 167: every screen gets the two-line key; on desktop "Run this trail (1 action · 0% now)"
         // broke mid-bracket over two lines. Phones keep the short verb.
         runKey = el("button", { class: "key key-amber run-key key-2l" + (compactHere() ? "" : " run-wide"), disabled: E.left(g) <= 0 ? "" : null, "aria-label": "Run this trail (1 action)",
-          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, keyLines(compactHere() ? "Run it" : "Run this trail", "1 action"));
+          onclick: function () { if (oddsNow != null && oddsNow < 0.005) return hopelessRun(t, oddsNow, plan); closeSheet(); act({ type: "attemptTrail", trail: id }); } }, keyLines(compactHere() ? "Run it" : "Run this trail", "1 action"));
         if (oddsNow != null) runKeyOdds(runKey, oddsNow);
         li.append(runKey);
         if (E.left(g) > 0) item.group = 0;
@@ -2468,7 +2513,9 @@
     if (ui.pending && (g.phase !== "play" || cam.split(":").slice(0, 2).join(":") !== (ui.cam || "").split(":").slice(0, 2).join(":"))) clearPending();
     guideCheck();
     // every device: on your turn the camera frames your region (owner, 2026-12-06); Fit or pinch out for the country
-    if (ui.follow && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play" || g.phase === "setup") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
+    var held = ui.camHold && Date.now() < ui.camHold && g.phase === "play" && wasPhone === ui.camPhone;
+    if (held && cam !== ui.cam && !ui.camHoldT) ui.camHoldT = setTimeout(function () { ui.camHoldT = null; ui.camHold = 0; if (g && !$("#screen-game").hidden) refresh(); }, ui.camHold - Date.now() + 20);
+    if (ui.follow && !held && (cam !== ui.cam || wasPhone !== ui.camPhone)) { ui.cam = cam; if (g.phase === "play" || g.phase === "setup") ui.follow(); else if (ui.resetZoom) ui.resetZoom(); }
   }
 
   // ---------- sheets ----------

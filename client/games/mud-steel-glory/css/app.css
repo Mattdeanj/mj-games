@@ -1772,3 +1772,13 @@ body.phone .tray-watching { font-size: .86rem; }
   .ceremony .cer-pts { margin-bottom: 8px; }
   .cer-rays { left: 30%; top: 50%; }
 }
+
+/* Chunk 179: off portrait phones a failed run's stamp and flash card sit on the map, and the toast
+   rises above the flash card, centred on the map (placeFlash in js/ui.js) */
+.stamp.on-map span { max-width: calc(100% - 24px); box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.run-flash.on-map { box-sizing: border-box; }
+body:not(.phone) .toast.over-flash { top: auto; }
+/* Chunk 180: "Run X at 0%?" */
+.hope-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hope-keys .key { min-height: 44px; }
+.hope-why, .hope-best { margin: 0; line-height: 1.4; }
