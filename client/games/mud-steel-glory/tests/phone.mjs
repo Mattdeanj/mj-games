@@ -1139,5 +1139,60 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   check(eX.length === 0, "batch 44 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
+// Batch 45 (chunks 181-183): playing gear cards on phones: the drone's pick bar, what it saw, gear sheets in view
+for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  await pX.click("#btn-new"); await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
+  await pX.waitForTimeout(1900);
+  const tag = w + "x" + h;
+  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.gear = ["drone-survey", "rooftop-tent"]; g.players[1].gear = ["winch", "v8-swap"]; p.mustClear = false; m.refresh(); });
+  const openCard = async (name) => {
+    if (!(await pX.locator("#side .gcard", { hasText: name }).first().isVisible().catch(() => false)) && await pX.isVisible('.dock-tab[data-tab="gear"]')) { await pX.click('.dock-tab[data-tab="gear"]'); await pX.waitForTimeout(400); }
+    await pX.locator("#side .gcard", { hasText: name }).first().scrollIntoViewIfNeeded();
+    await pX.locator("#side .gcard", { hasText: name }).first().click(); await pX.waitForTimeout(400);
+  };
+  // 183: the card's sheet keeps its key in view
+  await openCard("Drone");
+  const ds = await pX.evaluate(() => { const s = document.querySelector("#sheet"), k = [...s.querySelectorAll("button")].find((b) => /Launch/.test(b.textContent)), r = k.getBoundingClientRect(); return { gear: s.classList.contains("gear-sheet"), bottom: Math.round(r.bottom), top: s.scrollTop }; });
+  check(ds.gear && ds.bottom <= h && ds.top === 0, tag + ": the drone's sheet shows Launch without scrolling (" + JSON.stringify(ds) + ")");
+  await pX.evaluate(() => [...document.querySelectorAll("#sheet button")].find((b) => /Launch/.test(b.textContent)).click());
+  await pX.waitForTimeout(500);
+  // 181: the drawer closes on phones; the pick bar sits at the map's foot, clear of the actions pill
+  const pb = await pX.evaluate(() => { const b = document.querySelector("#pick-bar").getBoundingClientRect(), m = document.querySelector("#map-wrap").getBoundingClientRect(), t = document.querySelector("#turn-pill"), tr = t && t.getBoundingClientRect(), side = document.querySelector("#side"), keys = [...document.querySelectorAll("#pick-bar .key")].map((k) => Math.round(k.getBoundingClientRect().height)), c = document.querySelector("#pick-bar .pick-count"); return { inMap: b.left >= m.left && b.right <= m.right && b.bottom <= m.bottom && b.top > m.top + m.height / 2, clear: !tr || b.top >= tr.bottom || b.bottom <= tr.top, drawer: document.body.classList.contains("phone") ? !side.classList.contains("open") : true, keys, cut: c.scrollWidth > c.clientWidth + 1, text: c.textContent }; });
+  check(pb.inMap && pb.clear && pb.drawer && pb.keys.every((k) => k >= 44) && !pb.cut, tag + ": the pick bar sits at the map's foot, uncut, with the drawer closed (" + JSON.stringify(pb) + ")");
+  await pX.screenshot({ path: out + "/batch45-pick-" + tag + ".png" });
+  // tap two hidden obstacles that are in view
+  const picks = await pX.evaluate(() => { const g = window.__msg.g, m = document.querySelector("#map-wrap").getBoundingClientRect(), bar = document.querySelector("#pick-bar").getBoundingClientRect(), pill = document.querySelector("#turn-pill"), pr = pill ? pill.getBoundingClientRect() : null, fit = document.querySelector("#map-zoom").getBoundingClientRect();
+    const hit = (x, y, r) => r && x > r.left - 4 && x < r.right + 4 && y > r.top - 4 && y < r.bottom + 4;
+    return Object.keys(g.obstacles).filter((k) => !g.obstacles[k].revealed).map((k) => { const t = document.querySelector('.tile[data-k="' + k + '"]'); if (!t) return null; const r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { k, x, y }; })
+      .filter((o) => o && o.x > m.left + 10 && o.x < m.right - 10 && o.y > m.top + 10 && o.y < m.bottom - 10 && !hit(o.x, o.y, bar) && !hit(o.x, o.y, pr) && !hit(o.x, o.y, fit) && document.elementFromPoint(o.x, o.y) && document.elementFromPoint(o.x, o.y).closest('[data-st="' + o.k + '"]')).slice(0, 2); });
+  for (const o of picks) { await pX.mouse.click(o.x, o.y); await pX.waitForTimeout(250); }
+  const chosen = await pX.evaluate(() => [...document.querySelectorAll(".tile.chosen text")].map((t) => t.textContent).sort().join(","));
+  check(picks.length === 2 && chosen === "1,2", tag + ": picked tiles show their pick numbers (" + picks.map((o) => o.k).join(",") + ": " + chosen + ")");
+  check(await pX.evaluate(() => /^2 of 3 picked$/.test(document.querySelector("#pick-bar .pick-count").textContent)), tag + ": the pick bar counts the picks");
+  await pX.screenshot({ path: out + "/batch45-picked-" + tag + ".png" });
+  await pX.evaluate(() => [...document.querySelectorAll("#pick-bar button")].find((b) => /Fly/.test(b.textContent)).click());
+  await pX.waitForTimeout(400);
+  // 182: what the drone saw, then Show on map frames the peeks
+  const rep = await pX.evaluate(() => { const s = document.querySelector("#sheet"), k = [...s.querySelectorAll("button")].find((b) => /Show on map/.test(b.textContent)); return { open: !s.hidden, title: s.querySelector("h2").textContent, rows: [...s.querySelectorAll(".drone-row")].map((r) => r.textContent), key: k ? Math.round(k.getBoundingClientRect().bottom) : 999 }; });
+  check(rep.open && rep.title === "The drone saw" && rep.rows.length === 2 && rep.rows.every((r) => /\d+ moves? away/.test(r)) && rep.key <= h, tag + ": the drone's report lists each peek with its distance (" + JSON.stringify(rep) + ")");
+  await pX.screenshot({ path: out + "/batch45-report-" + tag + ".png" });
+  await pX.evaluate(() => [...document.querySelectorAll("#sheet button")].find((b) => /Show on map/.test(b.textContent)).click());
+  await pX.waitForTimeout(600);
+  const inView = await pX.evaluate((ks) => { const m = document.querySelector("#map-wrap").getBoundingClientRect(); return document.querySelector("#sheet").hidden && ks.every((k) => { const r = document.querySelector('.tile[data-k="' + k + '"]').getBoundingClientRect(); return r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom; }); }, picks.map((o) => o.k));
+  check(inView, tag + ": Show on map closes the report with the peeks in view");
+  // 183: the Rooftop Tent's choices are in view
+  await openCard("Rooftop");
+  const ts = await pX.evaluate(() => { const s = document.querySelector("#sheet"), c = s.querySelector(".trade-row .gcard"), r = c.getBoundingClientRect(); return { bottom: Math.round(r.bottom), top: Math.round(r.top) }; });
+  check(ts.bottom <= h + 2, tag + ": the Rooftop Tent's cards to trade for are in view (" + JSON.stringify(ts) + ")");
+  await pX.screenshot({ path: out + "/batch45-tent-" + tag + ".png" });
+  check(eX.length === 0, "batch 45 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

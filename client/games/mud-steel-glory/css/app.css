@@ -1782,3 +1782,39 @@ body:not(.phone) .toast.over-flash { top: auto; }
 .hope-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hope-keys .key { min-height: 44px; }
 .hope-why, .hope-best { margin: 0; line-height: 1.4; }
+
+/* ---------- Batch 45: playing gear cards on phones ---------- */
+/* chunk 181: the drone's pick bar sits at the map's foot in the Go bar's colours (it sat under the
+   actions pill at the top), with 44 px keys and the map's hint in it; a picked ? tile shows its pick number in sky blue */
+.map-wrap.picking .map-hint { visibility: hidden; }
+.pick-bar { top: auto; bottom: 10px; z-index: 6; max-width: calc(100% - 16px); padding: 6px 6px 6px 14px; border-radius: 14px; background: #3b2a1c; color: #f6ecd9; font: 700 .8rem var(--display); letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 10px 24px rgba(43,33,24,.45); }
+.pick-bar .pick-count { overflow: hidden; text-overflow: ellipsis; }
+.pick-bar .key { min-height: 44px; flex: none; }
+.tile.chosen rect { fill: #2f6f9a; stroke: #fffaf0; stroke-width: 2.4; }
+.tile.chosen text { fill: #fffaf0; }
+.map-wrap.picking .st.sel path.fill { stroke: #2f6f9a; stroke-width: 3.4; }
+/* chunk 182: what the drone saw */
+.drone-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drone-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--tc-rule, #c9b48d); background: rgba(255, 250, 240, .6); }
+.drone-tile { flex: none; display: grid; place-items: center; width: 46px; height: 32px; border-radius: 5px; border: 1.5px dashed #4a3a2a; transform: rotate(-6deg); font: 800 1.05rem var(--display); color: #1d150c; }
+.drone-row.red .drone-tile { border-color: var(--red); border-width: 2px; }
+.drone-what { display: grid; min-width: 0; }
+.drone-what b { font: 800 1rem var(--display); letter-spacing: .03em; text-transform: uppercase; color: var(--tc-ink, #2b2118); }
+.drone-what small { font-family: var(--rules); font-size: .92rem; color: #4a3a28; }
+/* chunk 183: a gear card's sheet on short portrait phones: a shorter picture so the key and an
+   opponent's cards to trade for are in view; on landscape phones the card sits beside them */
+@media (orientation: portrait) and (max-height: 760px) {
+  .sheet.gear-sheet .gcard.big { max-width: 250px; }
+  .sheet.gear-sheet .gcard.big .gcard-art { aspect-ratio: 2 / 1; }
+  .sheet.gear-sheet > .sub { margin-bottom: 6px; }
+  .sheet.gear-sheet .gcard.big .gcard-text { padding-bottom: 10px; font-size: .95rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet.gear-sheet { width: min(740px, 94vw); max-height: 96vh; }
+  .sheet.gear-sheet > div:last-child { grid-template-columns: 230px minmax(0, 1fr); column-gap: 18px; grid-auto-flow: row dense; align-items: start; }
+  .sheet.gear-sheet > div:last-child > :not(.gcard) { grid-column: 2; }
+  .sheet.gear-sheet > div:last-child > .gcard.big { grid-column: 1; grid-row: 1 / span 8; max-width: 230px; margin: 0; }
+  .sheet.gear-sheet .gcard.big .gcard-art { aspect-ratio: 16 / 9; }
+  .sheet.gear-sheet .gcard.big .gcard-text { padding: 5px 12px 10px; font-size: .9rem; line-height: 1.3; }
+  .sheet.gear-sheet > div:last-child > p { margin: 0; }
+}

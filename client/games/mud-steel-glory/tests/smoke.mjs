@@ -117,6 +117,9 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.screenshot({ path: `${out}/${vp.name}-pick.png` });
   await page.locator("#pick-bar .key-amber").click();
   check(await page.evaluate((h) => h.every((k) => window.__msg.E.current(window.__msg.g).peeked[k]), hidden), vp.name + ": drone survey peeks picked states");
+  // chunk 182: the drone's report opens; close it
+  check(await page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelectorAll("#sheet .drone-row").length > 0), vp.name + ": the drone's report lists what it saw");
+  await page.click("#sheet .close");
   await page.locator(".hand-card").scrollIntoViewIfNeeded();
   await page.locator(".hand-card").screenshot({ path: `${out}/${vp.name}-hand.png` });
   // dice tray: run a trail through the UI

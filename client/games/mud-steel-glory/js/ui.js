@@ -1170,10 +1170,11 @@
       } else {
         var o = g.obstacles[k], peek = me && me.peeked[k];
         var shown = o.revealed ? o : peek || null;
-        var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "");
+        var pickN = ui.pick ? ui.pick.chosen.indexOf(k) + 1 : 0; // chunk 181: a picked ? tile shows its pick number
+        var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "") + (pickN ? " chosen" : "");
         var tile = sv("g", { class: cls, "data-k": k, transform: "translate(" + s.x + "," + (s.y - 2) + ") rotate(-6) scale(" + Math.max(0.75, ui.tokScale || 1) + ")", "pointer-events": "none", "data-x": s.x, "data-y": s.y - 2 });
         tile.append(sv("rect", { x: -13, y: -9, width: 26, height: 18, rx: 3, fill: shown ? terrainFill(shown.terrain) : "#6b5a44" }));
-        var t2 = sv("text", {}); t2.textContent = shown ? shown.target : "?"; tile.append(t2);
+        var t2 = sv("text", {}); t2.textContent = pickN ? String(pickN) : shown ? shown.target : "?"; tile.append(t2);
         marks.append(tile);
       }
     });
@@ -2229,11 +2230,15 @@
       kids.push(el("button", { class: "key key-amber", text: g.attempt ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); if (g.attempt) ui.tab = "rig"; act({ type: "play", card: id }); } }));
     }
     openSheet(c.name, "Gear card", kids);
+    $("#sheet").classList.add("gear-sheet"); // chunk 183: short and landscape phones keep the card's key and choices in view
   }
   // Drone Survey: pick up to 3 hidden obstacle states right on the map.
+  // chunk 181: on phones the Gear drawer closes so the whole map is free to pick on (it stayed open
+  // over half the map); the bar sits at the map's foot in the Go bar's colours, clear of the actions pill.
   function startPick(card) {
     ui.pick = { card: card, chosen: [] };
-    if (window.matchMedia("(max-width: 899px)").matches) $("#map-wrap").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    if (isPhone()) ui.tab = null;
+    else if (window.matchMedia("(max-width: 899px)").matches) $("#map-wrap").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
     refresh();
   }
   function pickBar() {
@@ -2241,12 +2246,36 @@
     if (!ui.pick) { if (bar) bar.remove(); return; }
     if (!bar) { bar = el("div", { id: "pick-bar", class: "pick-bar" }); $("#map-wrap").append(bar); }
     bar.textContent = "";
-    bar.append(el("span", { text: "Drone: " + ui.pick.chosen.length + "/3 picked" }),
+    var n = ui.pick.chosen.length;
+    bar.append(el("span", { class: "pick-count", role: "status", text: n ? n + " of 3 picked" : "Tap up to 3 ? tiles", "aria-label": "Drone survey: " + (n ? n + " of 3 picked" : "tap up to 3 hidden obstacles, then Fly") }),
       el("button", { class: "key key-small", text: "Cancel", onclick: function () { ui.pick = null; refresh(); } }),
-      el("button", { class: "key key-small key-amber", disabled: ui.pick.chosen.length ? null : "", text: "Fly", onclick: function () {
-        var c = ui.pick; ui.pick = null; act({ type: "play", card: c.card, states: c.chosen });
+      el("button", { class: "key key-small key-amber", disabled: n ? null : "", text: "Fly", onclick: function () {
+        var c = ui.pick; ui.pick = null; var r = act({ type: "play", card: c.card, states: c.chosen });
         c.chosen.forEach(pulseState);
+        if (r && r.ok !== false) droneReport(c.chosen);
       } }));
+  }
+  // chunk 182: say what the drone saw (only a dashed tile changed, and peeks off screen showed nothing):
+  // each state's ground, its number and how far it is, then "Show on map" frames all of them.
+  function droneReport(ks) {
+    var me = E.current(g);
+    var seen = ks.filter(function (k) { return me.peeked[k]; });
+    if (!seen.length) return;
+    var rows = seen.map(function (k) {
+      var o = me.peeked[k], T = D.TERRAIN[o.terrain], path = me.at ? routeTo(me.at, k) : null, d = path ? path.length - 1 : null;
+      return el("li", { class: "drone-row" + (o.target >= 30 ? " red" : "") }, [
+        el("span", { class: "drone-tile", style: "background:" + terrainFill(o.terrain), text: String(o.target) }),
+        el("span", { class: "drone-what" }, [el("b", { text: D.states[k].name }), el("small", { text: T.icon + " " + T.name + " " + o.target + (o.target >= 30 ? " · red: beat it for a gear card" : "") + (d != null ? " · " + d + (d === 1 ? " move" : " moves") + " away" : "") })])
+      ]);
+    });
+    openSheet("The drone saw", "Only you can see these. They stay marked on your map with a dashed edge.", [
+      el("ul", { class: "drone-list" }, rows),
+      el("button", { class: "key key-amber", text: "Show on map", onclick: function () {
+        closeSheet(); if (isPhone()) { ui.tab = null; renderSide(); }
+        if (ui.frameRoute) ui.frameRoute(me.at ? [me.at].concat(seen) : seen);
+        seen.forEach(pulseState);
+      } })
+    ]);
   }
 
   // Chunk 158: a driver's chip opens who they are and how they stand: where they are (stuck at an
@@ -2521,7 +2550,7 @@
   // ---------- sheets ----------
   var onSheetClose = null;
   function openSheet(title, sub, kids, onClose, kind) {
-    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "menu-sheet", "obs-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
+    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
     if (kind) sh.classList.add("read-sheet", kind);
     // chunk 84: the heading sits in the card's tan title bar with Close beside it
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
