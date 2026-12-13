@@ -92,19 +92,26 @@ function renderRadarScope(unit, state) {
     const at = plot(other);
     if (!at) return;
     const delay = ((at.bearing / 360) * SCOPE_SWEEP_SECONDS).toFixed(2);
-    blips.push(`<circle cx="${at.x.toFixed(1)}" cy="${at.y.toFixed(1)}" r="${friendly ? 1.4 : 2}" class="scope-blip ${friendly ? 'friend' : 'hostile'}" style="animation-delay:${delay}s"/>`);
+    blips.push(`<i class="scope-blip ${friendly ? 'friend' : 'hostile'}" style="left:${((at.x / size) * 100).toFixed(1)}%;top:${((at.y / size) * 100).toFixed(1)}%;animation-delay:${delay}s"></i>`);
   });
   const rings = [1, 2 / 3, 1 / 3].map((k) => `<circle cx="${center}" cy="${center}" r="${(radius * k).toFixed(1)}" class="scope-ring"/>`).join('');
   const label = radarOn ? `${scopeRange * NM_PER_SQUARE} NM` : 'EMCON';
+  // Layers, so every moving part is a whole element the compositor can turn or fade: the
+  // face, the sweep (turns), the bearing strobes (fade together), the blips (each flares as
+  // the beam passes) and your own ship's dot. Animating parts inside one SVG laid out and
+  // repainted the scope 60 times a second while a ship was selected.
   return `<div class="cic-scope${radarOn ? '' : ' silent'}" title="${radarOn ? 'Radar picture' : 'Radar silent: passive bearings only'}" aria-hidden="true">
-    <svg viewBox="0 0 ${size} ${size}">
-      <circle cx="${center}" cy="${center}" r="${radius}" class="scope-face"/>
-      ${rings}
-      <line x1="${center}" y1="3" x2="${center}" y2="${size - 3}" class="scope-ring"/><line x1="3" y1="${center}" x2="${size - 3}" y2="${center}" class="scope-ring"/>
-      ${radarOn ? `<g class="scope-sweep" style="transform-origin:${center}px ${center}px"><path d="M${center},${center} L${center},${center - radius} A${radius},${radius} 0 0,1 ${(center + Math.sin(0.55) * radius).toFixed(1)},${(center - Math.cos(0.55) * radius).toFixed(1)} Z" class="scope-beam"/><line x1="${center}" y1="${center}" x2="${center}" y2="${center - radius}" class="scope-beam-edge"/></g>` : ''}
-      ${strobes.join('')}${blips.join('')}
-      <circle cx="${center}" cy="${center}" r="1.6" class="scope-own"/>
-    </svg>
+    <div class="scope-dial">
+      <svg class="scope-base" viewBox="0 0 ${size} ${size}">
+        <circle cx="${center}" cy="${center}" r="${radius}" class="scope-face"/>
+        ${rings}
+        <line x1="${center}" y1="3" x2="${center}" y2="${size - 3}" class="scope-ring"/><line x1="3" y1="${center}" x2="${size - 3}" y2="${center}" class="scope-ring"/>
+      </svg>
+      ${radarOn ? `<svg class="scope-sweep" viewBox="0 0 ${size} ${size}"><path d="M${center},${center} L${center},${center - radius} A${radius},${radius} 0 0,1 ${(center + Math.sin(0.55) * radius).toFixed(1)},${(center - Math.cos(0.55) * radius).toFixed(1)} Z" class="scope-beam"/><line x1="${center}" y1="${center}" x2="${center}" y2="${center - radius}" class="scope-beam-edge"/></svg>` : ''}
+      ${strobes.length ? `<svg class="scope-strobes" viewBox="0 0 ${size} ${size}">${strobes.join('')}</svg>` : ''}
+      ${blips.join('')}
+      <i class="scope-own"></i>
+    </div>
     <span>${label}</span>
   </div>`;
 }

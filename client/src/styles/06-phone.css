@@ -345,7 +345,8 @@
   .tile.capturable-team-black,
   .tile.capturable-team-grey,
   .tile.capturable-team-green,
-  .tile.capturable-team-red {
+  .tile.capturable-team-red,
+  .board-grid .tile-pulse::after {
     animation: none;
   }
 

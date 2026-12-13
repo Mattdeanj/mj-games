@@ -42,11 +42,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   board or its decorators. Seen once (2026-12-07): a stale stacked square in a Harbor Town game.
   How to measure: wrap the functions in `__nw.run` and time `handleUnitClick` + `renderGame`
   under `Emulation.setCPUThrottlingRate` 4 (see the 2026-12-11 00:25 log entry).
-  (Measured 2026-12-13 16:04, 42 units, 393x852, 4x slowdown, select/deselect loop: `renderGame`
-  ~217 ms a redraw, of which `computeBoardMetrics` ~70 ms is forced layout: the board-fit memo misses
-  because `battle-dock` flips the body class key on every select / deselect, so the height budget is
-  measured right after the DOM changed. Measuring the docked / undocked budgets once each and keying
-  the memo on them could cut most of it; check the board-patch and "board moves once" smoke checks.)
+  (2026-12-13 20:04: a ship left selected no longer keeps the main thread busy: the glow on lit squares
+  and the radar scope ran on the main thread, ~780 ms a second at 4x slowdown, now ~2 ms. Tried and
+  dropped the same run: remembering the docked and undocked board sizes separately (the memo then hit
+  on 19 of 24 taps, but the forced layout just moved into `syncBoardFit`, no measurable gain). What a
+  tap still costs: ~75 ms a redraw at 4x on 40 units, plus `#unit-sheet`'s 260 ms `max-height`
+  transition laying out the page every frame. Measure with `node tests/e2e/select-perf.mjs`.)
 - [3] Home-screen app polish (launch screens shipped 2026-12-07 18:40; the lobby already has an
   offline notice): check on a real iPhone that the launch screen shows instead of white when the
   home-screen app opens (needs the app re-added to the home screen). Status bar stays "black": the
@@ -151,6 +152,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-13 20:04: Phones stay cool with a ship selected: the pulsing glow on squares you can move to or
+  strike and the radar scope's sweep now run on the compositor (main thread ~780 -> ~2 ms a second at
+  4x slowdown, also on the world map); an island the amphibious ship can build a harbor on gets an
+  amber ring (it had no mark, only the Build harbor key said so).
 - 2026-12-13 16:04: Toasts and a selected ship on phones: tapping a ship no longer hides its card under
   a toast already read ("New battle: ..." blanked the whole card for seconds); a new toast over the
   dock takes only its own height, so the ship's Move / Range / Attack row stays in view.

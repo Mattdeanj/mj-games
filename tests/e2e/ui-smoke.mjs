@@ -254,6 +254,44 @@ await check('phone: selecting a ship clears an old toast, and a new one leaves t
   assert(cover.stackBottom < cover.peekBottom - 20, `the toast covers the whole unit card: ${JSON.stringify(cover)}`);
 }));
 
+await check('phone: with a ship selected the glowing squares and radar scope don\'t restyle the page every frame', () => withPage({ width: 393, height: 852, touch: true }, async (page, context) => {
+  const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 3], [2, 'frigate', 0, 5], [2, 'destroyer', -2, 6], [1, 'frigate', 2, 2]]);
+  await page.waitForTimeout(1500);
+  await page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true });
+  await page.waitForTimeout(1500);
+  const lit = await page.evaluate(() => ({ move: document.querySelectorAll('.tile.move-target > .tile-pulse').length,
+    attack: document.querySelectorAll('.tile.attack-target > .tile-pulse').length, scope: !!document.querySelector('.cic-scope .scope-sweep') }));
+  assert(lit.move > 0 && lit.attack > 0 && lit.scope, `expected glowing squares and a radar sweep: ${JSON.stringify(lit)}`);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const count = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'RecalcStyleCount').value;
+  const before = await count();
+  await page.waitForTimeout(1000);
+  const restyles = (await count()) - before;
+  // The old box-shadow pulse and in-SVG sweep restyled (and laid out) the page ~60 times a second.
+  assert(restyles < 15, `the page restyled ${restyles} times in a quiet second with a ship selected`);
+}));
+
+await check('phone: an island the amphibious ship can build a harbor on is marked', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const marked = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.units = s.units.filter((u) => getUnitRule(u).isStructure);
+    const island = s.islands.find((i) => !i.isFrozen && !i.isRocky && !i.isHarborTown);
+    island.owner = null;
+    const cells = getIslandCells(island);
+    const spot = cells.flatMap((cell) => [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dr, dc]) => [cell.row + dr, cell.col + dc]))
+      .find(([r, c]) => r >= 0 && c >= 0 && r < s.grid.length && c < s.grid.length && !s.islands.some((i) => islandContainsCell(i, r, c)));
+    const ship = createUnitFromRules(s, 1, 'amphibious', spot[0], spot[1], false);
+    s.units.push(ship); s.players[1].bank = 6; s.activePlayer = 1; s.phase = 'action';
+    renderGame(s); handleUnitClick(ship);
+    const tile = boardGrid.querySelector('.tile[data-capturable-island] > .tile-pulse');
+    return tile ? getComputedStyle(tile, '::before').boxShadow : null;
+  })()`));
+  assert(marked && marked !== 'none', `the island to claim has no ring: ${marked}`);
+}));
+
 await check('phone: redraws reuse the measured board size and ready list, and both stay right', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ seatModes: { 1: 'host', 2: 'cpu' } }));
   await page.waitForTimeout(900);

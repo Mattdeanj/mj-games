@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-13 20:04 UTC: a selected ship no longer keeps the phone busy; islands to claim are marked
+- Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes. Took the backlog's
+  priority-2 performance item (the 16:04 note on tapping ships), measured with a new script,
+  `tests/e2e/select-perf.mjs` (4 fleets, 40 units, 393x852, 4x CPU slowdown).
+- Found: with a ship selected and nothing happening, the page restyled and laid out 60 times a second,
+  ~780 ms of main thread a second (style ~330, layout ~44): the lit squares pulsed by animating their
+  `box-shadow`, and the radar scope on the unit card turned a group inside its SVG (and grew its blips'
+  `r`). The world map did the same (~700 ms a second) though its land squares draw no glow.
+- Fixed (no rule changes): (1) lit squares get a `.tile-pulse` element (`19-board-render.js`); a dim
+  ring stays on its `::before` and the bright ring fades in and out on its `::after` (opacity only,
+  `03-theme.css`; hidden on world map land; still for reduced motion); (2) the scope is layers
+  (`18c-cic.js`, `07c-cic.css`): face, a sweep SVG that rotates as a whole, strobes that fade as one,
+  and the blips and own-ship dot as small HTML dots that fade and scale. Same picture (before/after
+  crops of the squares at the pulse's peak and the scope match). Now ~2 ms a second.
+- Also fixed: an island the selected amphibious ship can build a harbor on was clickable but unmarked
+  (the old `capturable-team-*` styles never matched the `capturable-player-N` class the board sets);
+  it now gets an amber ring with the same pulse.
+- Tried and dropped: a board-size memo per page state (docked / undocked). It skipped the measure before
+  patching on 19 of 24 taps but the layout just moved to `syncBoardFit`; no measurable gain, so reverted.
+- New UI smoke checks: "with a ship selected the glowing squares and radar scope don't restyle the page
+  every frame" (393x852) and "an island the amphibious ship can build a harbor on is marked" (393x660;
+  fails on the previous build).
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before and
+  after at 393x852 and 393x660.
+
 ## 2026-12-13 16:04 UTC: a selected ship's card no longer hides under an old toast
 - Run note: hour 16 (Naval Warfare); no Naval commits in the last 90 minutes. The open backlog items are
   device checks and owner questions (the battle camera clip waits in PR 21), so this run audited phone

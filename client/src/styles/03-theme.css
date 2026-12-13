@@ -304,7 +304,6 @@ body[data-screen="game"] {
     radial-gradient(circle at 50% 50%, rgba(236, 217, 164, 0.5) 0, rgba(236, 217, 164, 0.12) 46%, transparent 72%),
     var(--tile-base-background) !important;
   border-color: var(--brass-soft);
-  animation: nw-pulse-move 1.7s ease-in-out infinite;
 }
 
 .tile.attack-target {
@@ -312,7 +311,71 @@ body[data-screen="game"] {
     radial-gradient(circle at 50% 50%, rgba(255, 128, 116, 0.55) 0, rgba(210, 48, 48, 0.2) 52%, transparent 74%),
     var(--tile-base-background) !important;
   border-color: #ff8a7e;
-  animation: nw-pulse-attack 1.1s ease-in-out infinite;
+}
+
+/* The pulse on squares you can act on (19-board-render.js adds the .tile-pulse element):
+ * a dim ring that stays and a bright one that fades in and out. Only opacity animates, so
+ * the compositor runs it without restyling or repainting the board every frame. */
+.board-grid .tile-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.board-grid .tile-pulse::before,
+.board-grid .tile-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.board-grid .tile.move-target > .tile-pulse::before {
+  box-shadow: inset 0 0 0 2px rgba(236, 217, 164, 0.9), 0 0 8px rgba(236, 217, 164, 0.3);
+}
+
+.board-grid .tile.move-target > .tile-pulse::after {
+  box-shadow: inset 0 0 0 2px rgba(255, 244, 210, 1), 0 0 20px rgba(236, 217, 164, 0.75);
+  opacity: 0;
+  animation: nw-pulse-glow 1.7s ease-in-out infinite;
+}
+
+.board-grid .tile.attack-target > .tile-pulse::before {
+  box-shadow: inset 0 0 0 2px rgba(255, 138, 126, 0.95), 0 0 8px rgba(255, 80, 70, 0.3);
+}
+
+.board-grid .tile.attack-target > .tile-pulse::after {
+  box-shadow: inset 0 0 0 2px rgba(255, 190, 180, 1), 0 0 22px rgba(255, 80, 70, 0.8);
+  opacity: 0;
+  animation: nw-pulse-glow 1.1s ease-in-out infinite;
+}
+
+/* An island the selected amphibious ship can build a harbor on (tap it to claim). */
+.board-grid .tile[data-capturable-island] > .tile-pulse::before {
+  box-shadow: inset 0 0 0 2px rgba(242, 198, 91, 0.9), 0 0 8px rgba(242, 198, 91, 0.35);
+}
+
+.board-grid .tile[data-capturable-island] > .tile-pulse::after {
+  box-shadow: inset 0 0 0 3px rgba(255, 226, 140, 1), 0 0 18px rgba(242, 198, 91, 0.8);
+  opacity: 0;
+  animation: nw-pulse-glow 1.7s ease-in-out infinite;
+}
+
+/* World map: land squares draw nothing; the territory layer shows the choice (07-tactical.css). */
+.board-grid.world-map-board .tile.world-map-land > .tile-pulse {
+  display: none;
+}
+
+@keyframes nw-pulse-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @keyframes nw-pulse-move {

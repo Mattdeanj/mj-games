@@ -928,6 +928,17 @@ function renderBoard(state) {
       }
 
       tile.append(top, unitArea);
+      // The glow that pulses on squares you can move to, strike or claim (an island the
+      // amphibious ship can build a harbor on had no mark at all). Its own element, so the
+      // pulse is an opacity change the compositor runs: animating the square's box-shadow
+      // restyled and repainted every lit square 60 times a second while a ship was selected
+      // (about 60% of a phone's main thread at 4x slowdown in a 40-unit battle).
+      if (tile.classList.contains('move-target') || tile.classList.contains('attack-target') || isCapturableTarget) {
+        const pulse = document.createElement('span');
+        pulse.className = 'tile-pulse';
+        pulse.setAttribute('aria-hidden', 'true');
+        tile.append(pulse);
+      }
       if (isWorldMap) renderArmyTokens(state, tile, rowIndex, colIndex, tileUnits, viewerPlayers, selectionModel);
       return tile;
     });
