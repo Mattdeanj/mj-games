@@ -318,3 +318,10 @@ body.nw-link-down #board-grid {
   body.nw-link-down #board-grid { transition: none; }
   #connection-banner.nw-nudge { animation: none; }
 }
+
+/* Over the dock's unit card (a unit selected): only the lines' own height, so the card's
+   stats row stays in view under it. */
+body[data-screen="game"] .banner-stack.nw-live.over-phase.over-dock {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}

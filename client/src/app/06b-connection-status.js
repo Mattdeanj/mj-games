@@ -186,6 +186,7 @@ function toastReadingTime(message) {
 
 let toastRepeatCount = 0;
 let toastHideAt = 0;
+let toastShownAt = 0;
 
 /**
  * Writes the toast text. The same message again while it is still up (tapping an
@@ -254,7 +255,7 @@ function renderEarlierToast() {
 function fitEarlierToast() {
   const line = toastBanner.querySelector('.toast-earlier');
   if (!line || !liveStatusStack.classList.contains('over-phase')) return;
-  const room = Number.parseFloat(liveStatusStack.style.minHeight) || 0;
+  const room = Number.parseFloat(liveStatusStack.dataset.room) || 0;
   if (room > 0 && liveStatusStack.getBoundingClientRect().height > room + 1) {
     clearEarlierToast();
     line.remove();
@@ -270,6 +271,7 @@ function deferToastBy(ms) {
   if (!toastTimer || !toastBanner.classList.contains('visible') || !(ms > 0)) return;
   const left = Math.max(0, toastHideAt - Date.now());
   window.clearTimeout(toastTimer);
+  toastShownAt = Math.max(toastShownAt, Date.now() + ms);
   toastHideAt = Date.now() + ms + left;
   toastTimer = window.setTimeout(hideToast, ms + left);
 }
@@ -307,6 +309,12 @@ function replayToastEntrance() {
 }
 
 /* ---------- Placement in a game ---------- */
+// Over the dock's unit card a toast keeps to the card's name row (the stats row stays readable).
+const DOCKED_TOAST_ROOM = 64;
+// A toast already up this long when a unit is selected has been read: selecting dismisses it,
+// so the unit's card isn't hidden under old news ("New battle: ..." on the first tap).
+const TOAST_READ_BEFORE_SELECT_MS = 1200;
+
 function placeLiveStatusStack() {
   const inGame = document.body.dataset.screen === 'game';
   const live = liveStatusStack.classList.contains('nw-live');
@@ -320,11 +328,16 @@ function placeLiveStatusStack() {
     if (box && box.height > 0) rect = box;
   }
   const over = Boolean(rect && rect.height > 0 && rect.bottom > 0);
+  // Over the dock's strip (a unit selected) the panel takes only the lines' own height, so the
+  // selected unit's stats row under it stays in view (it used to blank the whole card).
+  const docked = over && document.body.classList.contains('battle-dock');
   liveStatusStack.classList.toggle('over-phase', over);
+  liveStatusStack.classList.toggle('over-dock', docked);
   liveStatusStack.style.top = over ? `${Math.round(rect.top)}px` : '';
   liveStatusStack.style.left = over ? `${Math.round(rect.left)}px` : '';
   liveStatusStack.style.width = over ? `${Math.round(rect.width)}px` : '';
-  liveStatusStack.style.minHeight = over ? `${Math.round(rect.height)}px` : '';
+  liveStatusStack.style.minHeight = over && !docked ? `${Math.round(rect.height)}px` : '';
+  liveStatusStack.dataset.room = over ? String(Math.round(docked ? Math.min(rect.height, DOCKED_TOAST_ROOM) : rect.height)) : '';
   fitEarlierToast();
 }
 
@@ -350,6 +363,10 @@ new MutationObserver(() => {
   const docked = document.body.classList.contains('battle-dock');
   if (docked === liveStatusDocked) return;
   liveStatusDocked = docked;
+  if (docked && toastBanner.classList.contains('visible') && Date.now() - toastShownAt >= TOAST_READ_BEFORE_SELECT_MS) {
+    hideToast();
+    return;
+  }
   if (liveStatusStack?.classList.contains('nw-live')) {
     placeLiveStatusStack();
     // The strip grows into its unit card height just after.

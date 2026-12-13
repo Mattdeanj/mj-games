@@ -233,6 +233,27 @@ await check('phone: selecting and deselecting a ship moves the board once, and t
   assert(moves.length <= 2, `deselect: board moved ${moves.length - 1} times (${moves.join(' > ')})`);
 }));
 
+await check('phone: selecting a ship clears an old toast, and a new one leaves the unit card\'s stats in view', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  const [me] = await setupSkirmish(page, [[1, 'destroyer', 3, 4], [2, 'frigate', 3, 8]]);
+  await page.waitForTimeout(1800);
+  await page.evaluate(() => window.__nw.run('showToast("New battle: Testing the old toast.")'));
+  await page.waitForTimeout(1800);
+  await page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true });
+  await page.waitForTimeout(700);
+  const after = await page.evaluate(() => ({ dock: document.body.classList.contains('battle-dock'),
+    toast: document.getElementById('toast-banner').classList.contains('visible') }));
+  assert(after.dock && !after.toast, `a toast read before the tap should go: ${JSON.stringify(after)}`);
+  await page.evaluate(() => window.__nw.run('showToast("That square is out of range. Pick a highlighted square inside the ship\'s reach.")'));
+  await page.waitForTimeout(500);
+  const cover = await page.evaluate(() => {
+    const stack = document.querySelector('.banner-stack.nw-live').getBoundingClientRect();
+    const stats = document.querySelector('#unit-sheet-summary').getBoundingClientRect();
+    const peek = document.getElementById('unit-sheet-peek').getBoundingClientRect();
+    return { stackBottom: Math.round(stack.bottom), peekBottom: Math.round(peek.bottom), summaryBottom: Math.round(stats.bottom) };
+  });
+  assert(cover.stackBottom < cover.peekBottom - 20, `the toast covers the whole unit card: ${JSON.stringify(cover)}`);
+}));
+
 await check('phone: redraws reuse the measured board size and ready list, and both stay right', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ seatModes: { 1: 'host', 2: 'cpu' } }));
   await page.waitForTimeout(900);

@@ -134,6 +134,8 @@ function showToast(message) {
   }
 
   const repeat = fillToast(message);
+  // Reading starts once a turn callout standing over the panel has gone.
+  if (!repeat) toastShownAt = Date.now() + getTurnCalloutCoverMs();
   toastBanner.classList.add('visible');
   syncLiveStatusStack();
   if (!repeat) replayToastEntrance();

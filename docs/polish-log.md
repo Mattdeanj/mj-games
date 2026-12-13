@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-13 16:04 UTC: a selected ship's card no longer hides under an old toast
+- Run note: hour 16 (Naval Warfare); no Naval commits in the last 90 minutes. The open backlog items are
+  device checks and owner questions (the battle camera clip waits in PR 21), so this run audited phone
+  screens: pass & play turns, a four-fleet storm game, the finished board, the lobby and a skirmish with
+  a ship selected, at 393x852 and 393x660.
+- Found and fixed (no rule changes): with a ship selected the status lines sit over the dock's unit card,
+  stretched to the card's full height (~111 px), so tapping a ship in the first seconds of a battle showed
+  a big box reading "New battle: ..." instead of the ship's name, Move, Range and Attack. Now (1) a toast
+  that has been up 1.2 s or more (counted after any turn callout) is dismissed when a unit is selected
+  (`TOAST_READ_BEFORE_SELECT_MS`, `06b-connection-status.js`; a toast the tap itself raises stays);
+  (2) a toast raised while docked takes only its own height at the card's top (`over-dock`,
+  `06c-connection-status.css`), so the stats row stays readable under it.
+- Measured and left for later: tapping a ship in a 42-unit battle costs ~217 ms a redraw at 4x CPU
+  slowdown, ~70 ms of it forced layout in `computeBoardMetrics` (noted in the backlog's performance item).
+- New UI smoke check: "phone: selecting a ship clears an old toast, and a new one leaves the unit card's
+  stats in view" (393x660). Fails on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before and
+  after at 393x852 and 393x660.
+
 ## 2026-12-13 12:04 UTC: online rooms show only the fleets in play; the wait for a friend is spelled out
 - Run note: hour 12 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items
   are device checks and owner questions (the battle camera clip waits in PR 21), so this run took the
