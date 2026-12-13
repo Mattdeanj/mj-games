@@ -1061,5 +1061,39 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   check(eX.length === 0, "batch 42 (" + w + "x" + h + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
+// Batch 43 (chunks 176-177): the Next line on a long-shot trail, the tray's dice in the dashboard's order
+for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  await pX.click("#btn-new"); await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  // 176: the hand-off and the map line don't push a trail whose best this turn is under 5%
+  if (await pX.isVisible("#handoff")) {
+    const hn = await pX.evaluate(() => (document.querySelector("#handoff .ho-next") || {}).textContent || "");
+    check(!/run the trail here/i.test(hn), w + "x" + h + ": the hand-off doesn't push a long-shot trail (" + hn + ")");
+    await pX.click("#handoff .key-amber");
+  }
+  await pX.waitForTimeout(1900);
+  const pill = await pX.evaluate(() => { const b = document.querySelector(".next-pill"); if (!b) return null; const r = b.getBoundingClientRect(); return { text: b.textContent, label: b.getAttribute("aria-label"), cut: b.scrollWidth > b.clientWidth + 1, right: Math.round(r.right) }; });
+  check(pill && /^Trail here: only \d+% this turn/.test(pill.text) && /long shot this turn: about \d+% at best/.test(pill.label) && !pill.cut && pill.right <= w, w + "x" + h + ": the map line calls New Hampshire's trail a long shot (" + JSON.stringify(pill) + ")");
+  await pX.screenshot({ path: out + "/batch43-longshot-" + w + "x" + h + ".png" });
+  await pX.click(".next-pill");
+  await pX.waitForTimeout(400);
+  check(await pX.evaluate(() => !!document.querySelector("#side .here-card") && document.querySelector("#side .here-card").getBoundingClientRect().height > 0), w + "x" + h + ": the long-shot line still opens the Here card");
+  // a trail worth running still gets "run the trail here"
+  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.front = p.rear = false; g.t.used = 0; m.refresh(); });
+  await pX.waitForTimeout(200);
+  check(/run the trail here/i.test(await pX.locator(".next-pill").innerText().catch(() => "")), w + "x" + h + ": a trail worth running still reads 'run the trail here'");
+  // 177: the tray's dice run biggest first, as the dashboard names them
+  await pX.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); });
+  await pX.waitForTimeout(700);
+  const sides = await pX.$$eval("#side .tray .dice .die", (ds) => ds.map((d) => +((d.getAttribute("aria-label") || "").match(/d(\d+)/) || [0, 0])[1]));
+  check(sides.length >= 3 && sides.every((v, i) => !i || sides[i - 1] >= v), w + "x" + h + ": the tray's dice run biggest first (" + sides.join(",") + ")");
+  await pX.screenshot({ path: out + "/batch43-dice-" + w + "x" + h + ".png" });
+  check(eX.length === 0, "batch 43 (" + w + "x" + h + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

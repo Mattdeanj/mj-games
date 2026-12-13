@@ -238,7 +238,12 @@
     }
     // dice
     var dice = document.createElement("div"); dice.className = "dice";
-    a.dice.forEach(function (d) {
+    // Chunk 177: biggest die first, bump dice last, as the dashboard ("Dice: d10 · d6 · d4") and the
+    // reroll line name them (the pool's order put the tire d4 before the terrain d6). Display only:
+    // picks go by each die's id.
+    a.dice.map(function (d, i) { return { d: d, i: i }; }).sort(function (x, y) {
+      return (x.d.src === "bump") - (y.d.src === "bump") || y.d.sides - x.d.sides || x.i - y.i;
+    }).map(function (o) { return o.d; }).forEach(function (d) {
       var k = key + ":" + d.id + ":" + d.value, animate = d.fresh && !seen[k]; seen[k] = 1;
       var b = die(d, p, animate, watch);
       if (watch) { b.tabIndex = -1; b.setAttribute("aria-disabled", "true"); }

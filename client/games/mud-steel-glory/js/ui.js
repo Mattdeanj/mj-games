@@ -1319,8 +1319,18 @@
     function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
     var hereOpen = me.doneHere === me.at ? [] : open(me.at);
     if (hereOpen.length && L >= 1) {
-      var th = best(hereOpen);
-      return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
+      // Chunk 176: the line pushed "run the trail here" at a trail whose best this turn is under
+      // 5% (the Here card under it said "Best this turn is only about 3%"). It names the best trail
+      // worth running here; when none is, it says so plainly instead of recommending the run.
+      var odds = {}; hereOpen.forEach(function (id) { odds[id] = bestTurnOdds(me, E.trailById(id).stages); });
+      var worth = hereOpen.filter(function (id) { return odds[id] >= 0.05; });
+      if (worth.length) {
+        var th = best(worth);
+        return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
+      }
+      var top = hereOpen.slice().sort(function (a, b) { return odds[b] - odds[a]; })[0], tl = E.trailById(top), pc = window.MSGAdvisor.pct(odds[top]);
+      return { text: "Trail here: only " + shortPct(odds[top]) + " this turn", longShot: true,
+        label: tl.name + " here (" + tl.difficulty + " points) is a long shot this turn: " + pc + " at best, it needs more actions than you have. Opens the Here card.", tap: me.at };
     }
     if (me.front && me.rear) return { text: "Both lockers on: switch them off to drive", label: "Both lockers are on. Opens the dashboard to switch them off.", rig: true };
     if (me.front || me.rear) return { text: (me.front ? "Front" : "Rear") + " locker still on: switch it off to drive", label: "Your " + (me.front ? "front" : "rear") + " locker is still on. Opens the dashboard to switch it off.", rig: true };
@@ -1875,6 +1885,14 @@
   // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
   // fits the actions left this turn, and one key that makes those changes (one step at a time online).
   var advMemo = {};
+  // The advisor's plan for this player and these stages, memoised (the Here card and the Next line share it)
+  function advKey(p, stages) { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
+  function advPlan(p, stages) {
+    var k = advKey(p, stages);
+    if (!advMemo[k]) { if (Object.keys(advMemo).length > 40) advMemo = {}; advMemo[k] = window.MSGAdvisor.plan(g, p.id, stages); }
+    return advMemo[k];
+  }
+  function bestTurnOdds(p, stages) { return advPlan(p, stages).best.odds; }
   // chunk 136: the advice's steps in a few words each, for the one-line form on landscape phones
   function shortPct(x) { return x <= 0 ? "0%" : x < 0.01 ? "<1%" : x > 0.99 && x < 1 ? ">99%" : Math.round(x * 100) + "%"; }
   function shortSteps(steps) {
@@ -1891,7 +1909,7 @@
   }
   function advisorEl(p, stages, kind, onOdds, terse) {
     var A = window.MSGAdvisor, box = el("div", { class: "advise", "aria-live": "polite" });
-    function keyNow() { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
+    function keyNow() { return advKey(p, stages); }
     var key = keyNow();
     function fill(r) {
       box.textContent = "";
@@ -1935,8 +1953,7 @@
       if (!terse) box.append(el("p", { class: "odds", text: "Working out your best setup…" }));
       setTimeout(function () {
         if (!g || !g.t || keyNow() !== key) return; // the game moved on; a newer card has its own
-        if (!advMemo[key]) { if (Object.keys(advMemo).length > 40) advMemo = {}; advMemo[key] = A.plan(g, p.id, stages); }
-        fill(advMemo[key]);
+        fill(advPlan(p, stages));
       }, 40);
     }
     return box;
