@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-13T04:21:29.576Z",
+ "published": "2026-12-13T06:28:17.312Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -189,7 +189,7 @@
   "client/games/mud-steel-glory/assets/rigs/toyota-trd-pro.webp": "56866b91883552cb030e1e7d28f036b2f370762c7ccc3fbaa56881e01795f6a7",
   "client/games/mud-steel-glory/assets/rigs/willys-mb.svg": "38c98e32ed436d1306745e07073a33fe8be028f86fbb228444e77369182ee54e",
   "client/games/mud-steel-glory/assets/rigs/willys-mb.webp": "9ec0123539aa1a0761945c6487ff7276417d900e8d3ee1ddfc81abdb441dbd5e",
-  "client/games/mud-steel-glory/css/app.css": "95a2da4401b4ead717a3718f6bdb1c45ee3f353355f1d8f96051a0ed2f354d37",
+  "client/games/mud-steel-glory/css/app.css": "0dca79c3394687d38065a4f7e7828af17422eef24435f374cb690ab3caa1ee63",
   "client/games/mud-steel-glory/index.html": "bf5b43b40ef2d60a7072f453bd19ef1c51dfc89c19234e0b8a93195619988f3c",
   "client/games/mud-steel-glory/js/advisor.js": "2781ee3069dab9b9f54fc4f891abd741d98949bd2ef14d08e6d6f64c97a8e099",
   "client/games/mud-steel-glory/js/ai.js": "955e42164b028c37b4f0a23c157024a4540b89e2fb297b854fbd6658d97fb1f0",
@@ -203,7 +203,7 @@
   "client/games/mud-steel-glory/js/online.js": "fc25a06a4b7e03a302e4a0be2c50731e32d445d68c026b34622a9c607e8eba23",
   "client/games/mud-steel-glory/js/rigs.js": "25fc7556d5b1e5e9c0fe76763348c1377d25e75e15b43132d3adb78bb4f13ada",
   "client/games/mud-steel-glory/js/tray.js": "e5e428ef75deaf51d7d430ed014ca28e8f7a346c7bb7c63db528ff989f6fde99",
-  "client/games/mud-steel-glory/js/ui.js": "9031514437f090da43ba0f971b2a9b46597b9253c7544ec3691a77e8b21a1d4f",
+  "client/games/mud-steel-glory/js/ui.js": "a8e5caeb3fff3953a3ceed479318c84a7c436e4f73809d14092ba654a86f1c05",
   "index.html": "8563da7fcff1d7b5ed1e192c0e5524990eaf9b6ad69ed5426baf379ad7835bc8",
   "nw/css/01-screens.css": "56e7e82ecbf3699063f72c982019b9539a2c3c4a81a06fd6f42b4d16bd4f1c31",
   "nw/css/02-game-layout.css": "0730b31f540008ceca3e9d686f77dc22a43d170b67aaa699851eb67b7561066e",
