@@ -133,8 +133,11 @@ function syncBattleDockKeyRows(open) {
   const actions = document.querySelector('.actions-grid');
   if (!actions) return;
   // Computed display needs only styles, not a layout of the whole page before the board redraws.
+  // More's own keys (Main menu, Rules, End game) always take a row of their own, so they
+  // don't count towards the first row's four.
+  const moreRowKeys = new Set(['return-lobby-button', 'more-rules-button', 'end-game-button', 'invite-button']);
   const keys = open
-    ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && getComputedStyle(el).display !== 'none').length
+    ? [...actions.children].filter((el) => el.tagName === 'BUTTON' && !(moreRowKeys.has(el.id) && !el.classList.contains('invite-waiting')) && getComputedStyle(el).display !== 'none').length
     : 0;
   actions.classList.toggle('dock-two-rows', keys >= 5);
 }

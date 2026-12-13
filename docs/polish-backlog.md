@@ -138,6 +138,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-13 04:04: With a ship selected, More no longer squeezes seven keys into one row on
+  upright phones ("DESELEC", "MAIN M"): Main menu, Rules and End game get their own row, and
+  sideways the unit card stays on screen. The custom board editor fits a phone: all 11 columns
+  (was 6), text inside the card, Save Board in reach at the card's foot.
 - 2026-12-13 00:04: A mission briefing and the guided game's coach no longer cover the player
   cards on upright phones: the card takes the phase banner's slot under them, so whose turn it is
   and each fleet's materials stay in view (`placeTutorialCoachUnderCards`, `07a-scenarios.js`).

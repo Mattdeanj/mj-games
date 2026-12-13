@@ -673,6 +673,15 @@ body[data-screen="game"] .actions-grid #invite-button.invite-waiting {
     flex: 1 1 26% !important;
   }
   body.battle-dock[data-screen="game"] .actions-grid.dock-two-rows > #end-turn-button { flex: 1.6 1 30% !important; }
+  /* More open with a ship selected: Main menu, Rules and End game take their own row under
+     the dock's keys (all seven used to squeeze into one row: "DESELEC", "MAIN M"). */
+  body.battle-dock[data-screen="game"] .actions-grid.show-more::after {
+    content: "";
+    order: 9;
+    flex: 0 0 100%;
+    height: 0;
+    margin-top: -5px;
+  }
 }
 
 /* Portrait phone: board centred between the top of the game and the bottom dock. 22h-board-fit.js

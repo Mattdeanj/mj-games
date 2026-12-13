@@ -611,6 +611,58 @@ await check('phone battle dock: five or more keys get two rows and whole labels'
   assert(!cut.length, `cut or short keys: ${JSON.stringify(cut)}`);
 }));
 
+for (const [width, height] of [[393, 660], [393, 852], [852, 393]]) {
+  await check(`phone ${width}x${height}: More with a ship selected puts Main menu, Rules and End game on their own row, labels whole`, () => withPage({ width, height, touch: true }, async (page) => {
+    const [mine] = await setupSkirmish(page, [[1, 'destroyer', 0, 1], [2, 'battleship', 0, 5]]);
+    await page.evaluate((id) => window.__nw.run(`handleUnitClick(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), mine);
+    await page.waitForTimeout(500);
+    await page.locator('#more-actions-button').tap();
+    await page.waitForTimeout(400);
+    const out = await page.evaluate(() => {
+      const keys = [...document.querySelectorAll('.actions-grid > button')].filter((b) => b.getClientRects().length)
+        .map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, cut: b.scrollWidth - b.clientWidth, top: Math.round(r.top), bottom: r.bottom }; });
+      const panel = document.querySelector('.unit-reference-panel');
+      return { keys, panelTop: panel && panel.getClientRects().length ? panel.getBoundingClientRect().top : 0, vh: innerHeight };
+    });
+    const ids = out.keys.map((k) => k.id);
+    assert(ids.includes('return-lobby-button') && ids.includes('end-game-button'), `More row missing: ${ids}`);
+    const cut = out.keys.filter((k) => k.cut > 1);
+    assert(!cut.length, `cut labels: ${JSON.stringify(cut)}`);
+    const menuTop = out.keys.find((k) => k.id === 'return-lobby-button').top;
+    const shared = out.keys.filter((k) => k.top === menuTop).map((k) => k.id).sort();
+    assert(JSON.stringify(shared) === JSON.stringify(['end-game-button', 'more-rules-button', 'return-lobby-button']), `More row shares with: ${shared}`);
+    assert(out.keys.every((k) => k.bottom <= out.vh + 1), `keys below the screen: ${JSON.stringify(out.keys)}`);
+    assert(out.panelTop >= -1, `unit card pushed off the top (${out.panelTop})`);
+  }));
+}
+
+for (const [width, height] of [[393, 660], [393, 852]]) {
+  await check(`phone ${width}x${height}: the custom board editor fits every column and keeps Save in reach`, () => withPage({ width, height, touch: true }, async (page) => {
+    await page.evaluate(() => window.__nw.run('openCustomBoardModal()'));
+    await page.waitForTimeout(400);
+    for (const name of ['B3', 'E5']) await page.locator('#custom-board-grid .tile', { hasText: new RegExp(`^${name}$`) }).first().tap();
+    await page.waitForTimeout(250);
+    const out = await page.evaluate(() => {
+      const card = document.querySelector('.custom-board-modal-card').getBoundingClientRect();
+      const tiles = [...document.querySelectorAll('#custom-board-grid .tile')].map((t) => t.getBoundingClientRect());
+      const save = document.getElementById('save-custom-board-button').getBoundingClientRect();
+      const hint = document.querySelector('.custom-board-copy .hint');
+      const yard = document.querySelector('#custom-board-grid .shipyard .marker');
+      return {
+        cardRight: card.right, vw: innerWidth, vh: innerHeight,
+        maxRight: Math.max(...tiles.map((r) => r.right)), count: tiles.length,
+        hintCut: hint.scrollWidth - hint.clientWidth, yardCut: yard.scrollWidth - yard.clientWidth,
+        saveBottom: save.bottom, islands: document.querySelectorAll('#custom-board-grid .tile.island').length,
+      };
+    });
+    assert(out.count === 121, `expected 121 squares, got ${out.count}`);
+    assert(out.cardRight <= out.vw + 1 && out.maxRight <= out.cardRight, `board runs off the card: ${JSON.stringify(out)}`);
+    assert(out.hintCut <= 1 && out.yardCut <= 1, `text cut: ${JSON.stringify(out)}`);
+    assert(out.saveBottom <= out.vh, `Save is below the screen: ${JSON.stringify(out)}`);
+    assert(out.islands === 2, `taps placed ${out.islands} islands`);
+  }));
+}
+
 await check('toasts speak plainly: engine refusals are reworded, others pass through', () => withPage({}, async (page) => {
   const out = await page.evaluate(() => window.__nw.run(`[toPlayerVoice('Attack payload is invalid.'), toPlayerVoice('Shipyard not found for your player.'), toPlayerVoice('Not enough resources.')]`));
   assert(out[0] === "That attack can't be made." && out[1] === 'You have no shipyard to build at.' && out[2] === 'Not enough resources.', JSON.stringify(out));

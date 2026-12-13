@@ -1064,6 +1064,8 @@ function renderCustomBoardEditor() {
     currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
   );
 
+  fitCustomBoardTiles();
+  const compactTiles = customBoardGrid.classList.contains('compact-tiles');
   customBoardCountLabel.textContent =
     `${customBoardDraft.length}/${getRequiredCustomIslandCount()} island tiles selected`;
   saveCustomBoardButton.disabled = customBoardDraft.length !== getRequiredCustomIslandCount();
@@ -1118,7 +1120,9 @@ function renderCustomBoardEditor() {
       if (shipyardOwner) {
         const marker = document.createElement('span');
         marker.className = 'marker';
-        marker.textContent = `${getTeamName(shipyardOwner)} Yard`;
+        // A phone's small squares fit only "Yard"; the team colour and the title name it.
+        marker.textContent = compactTiles ? 'Yard' : `${getTeamName(shipyardOwner)} Yard`;
+        tile.title = `${getTeamName(shipyardOwner)} Yard`;
         marker.classList.add(getTeamClass(shipyardOwner));
         markers.append(marker);
       }
@@ -1141,6 +1145,32 @@ function renderCustomBoardEditor() {
 
   customBoardGrid.replaceChildren(...rows);
 }
+
+/**
+ * Sizes the editor's squares to the card. They used the board's default size (~48 px), so
+ * on a phone the 11-column editor was twice the screen's width: only columns 1-6 showed,
+ * the card's text ran off its right edge and Save sat far below. Returns the square size.
+ */
+function fitCustomBoardTiles() {
+  const wrap = customBoardGrid.parentElement;
+  const columns = currentMapData?.gridSize || 11;
+  if (!wrap) return 48;
+  customBoardGrid.style.removeProperty('--tile-size');
+  // Squares under 40 px get the compact spacing; decide that first so the gaps measured are the ones used.
+  customBoardGrid.classList.toggle('compact-tiles', wrap.clientWidth < columns * 46 + 20);
+  // The grid's gap is the space between rows; each row's own gap (the same) spaces the columns.
+  const styles = getComputedStyle(customBoardGrid);
+  const gap = parseFloat(styles.columnGap) || 0;
+  const padding = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+  const room = wrap.clientWidth - padding - gap * (columns - 1);
+  const size = Math.max(22, Math.min(48, Math.floor(room / columns)));
+  customBoardGrid.style.setProperty('--tile-size', `${size}px`);
+  return size;
+}
+
+window.addEventListener('resize', () => {
+  if (customBoardModal.classList.contains('visible')) renderCustomBoardEditor();
+});
 
 function openCustomBoardModal(action = null) {
   customBoardDraft = normalizeGameSetupSettings(gameSetupSettings).customIslandCells.map((cell) => ({ ...cell }));

@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-13 04:04 UTC: More with a ship selected keeps whole labels; the custom board editor fits a phone
+- Run note: hour 04 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open
+  items are device checks and owner questions, so this run audited phone screens at 393x660 and
+  393x852 (modes, pass & play, More, lobby setup, Training & Scenarios, the custom board editor).
+- Found and fixed (no rule changes): (1) with a ship selected, tapping More squeezed seven keys into
+  one row ("DESELEC", "END PHA", "MAIN M", "END GAM") on upright phones; sideways (852x393) the
+  added row pushed the unit card's name and HP off the top. The dock now counts its keys again when
+  More opens or closes (`resyncDockAfterMoreToggle`, `21-render-game-and-boot.js`; More's own keys
+  don't count towards the first row in `syncBattleDockKeyRows`, `18d-battle-dock.js`) and Main
+  menu / Rules / End game take their own row under the dock's keys (`06-phone.css`). (2) The custom
+  board editor (Custom map, Start) used the board's 48 px squares, so on a phone only columns 1-6 of
+  11 showed, the card's text ran off its right edge and Save Board sat ~90 px below the screen.
+  Squares now fit the card (`fitCustomBoardTiles`, `07-session-and-lobby.js`, 25 px at 393 wide;
+  desktop keeps 48), small squares show "Yard" / "I2" in place of the square's name, and Reset /
+  Save stick to the card's foot as 44 px keys (`02-game-layout.css`).
+- New UI smoke checks (both fail on the previous build): "phone 393x660 / 393x852 / 852x393: More
+  with a ship selected puts Main menu, Rules and End game on their own row, labels whole" and
+  "phone 393x660 / 393x852: the custom board editor fits every column and keeps Save in reach".
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
+  before and after at 393x660, 393x852, 852x393 and 667x375 (667x375 keeps Next on a row of its
+  own with More open, as before: the rail is too narrow for four keys).
+- Next: another screen audit (online room waiting screen, world map mid-game), or the 393x852
+  board's gap under it.
+
 ## 2026-12-13 00:04 UTC: briefings sit under the player cards; a quiet battle's report without empty boxes
 - Run note: hour 00 (Naval Warfare); no Naval commits in the last 90 minutes. Took the campaign
   follow-up (briefing over the player cards) and audited the lobby, settings, rules, More menu and

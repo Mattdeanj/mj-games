@@ -834,13 +834,24 @@ actionsGridElement?.addEventListener('click', (event) => {
     actionsGridElement.classList.remove('show-more');
     moreActionsButton?.setAttribute('aria-expanded', 'false');
     if (moreActionsButton) moreActionsButton.textContent = 'More';
+    resyncDockAfterMoreToggle();
   }
 });
+
+/**
+ * With a ship selected the dock's keys share one row; More adds three keys (Main menu,
+ * Rules, End game), which squeezed seven labels into one 393 px row ("DESELEC", "END PHA",
+ * "MAIN M"). Re-count the keys (and re-measure the console's room) whenever More opens or closes.
+ */
+function resyncDockAfterMoreToggle() {
+  if (typeof syncBattleDock === 'function' && document.body.dataset.screen === 'game') syncBattleDock();
+}
 moreActionsButton?.addEventListener('click', () => {
   const open = !actionsGridElement.classList.contains('show-more');
   actionsGridElement.classList.toggle('show-more', open);
   moreActionsButton.setAttribute('aria-expanded', String(open));
   moreActionsButton.textContent = open ? 'Less' : 'More';
+  resyncDockAfterMoreToggle();
 });
 
 // Rematch: same settings and players, fresh board.
