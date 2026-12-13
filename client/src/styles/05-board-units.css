@@ -340,3 +340,22 @@
 .board-grid .unit-chip-mini .radar-reach-tag { font-size: 0.42rem; padding: 0 3px; top: -2px; }
 .board-grid .radar-reach-silent .unit-icon,
 .board-grid .radar-reach-silent img { opacity: 0.55; }
+
+/* A health badge that would cover a neighbour's (small squares; spreadCrowdedHealthBadges in
+   19-board-render.js) straddles its square's top edge instead of the bottom one. */
+.board-grid .unit-chip > .unit-chip-meta.badge-flip {
+  top: -1px;
+}
+.board-grid.board-compact .unit-chip > .unit-chip-meta.badge-flip {
+  top: -1px;
+}
+
+/* World map: an army counter (bigger than its square) used to cover a dock's health ("2/2"
+   showed only as "2"); spreadCrowdedHealthBadges drops such a badge to just under the counter. */
+.board-grid.world-map-board .unit-chip-meta.dock-hp-clear {
+  translate: 0 var(--dock-dy, 0);
+  z-index: 7;
+}
+.board-grid .unit-chip > .unit-chip-meta {
+  translate: var(--badge-dx, 0) 0;
+}

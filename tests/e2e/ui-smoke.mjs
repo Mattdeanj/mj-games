@@ -1377,6 +1377,57 @@ await check('enemy reach overlay on the world map: a red line round the reach, n
   assert(await page.evaluate(() => !document.querySelector('.world-map-board .threat-tint')), 'the key should turn the outline off');
 }));
 
+await check('world map on a phone: ships side by side keep whole health badges; army counters leave docks\' health in view', async () => {
+  for (const height of [852, 660]) {
+    await withPage({ width: 393, height, touch: true }, async (page) => {
+      await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'world_map', opponentType: 'human', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'host' } }));
+      await page.waitForTimeout(400);
+      // Two ships on neighbouring sea squares, and an army on a dock's square.
+      const setup = await page.evaluate(() => window.__nw.run(`(() => {
+        const s = currentGameState;
+        const ships = s.units.filter((u) => u.owner === 1 && u.hp > 0 && !u.isAircraft && getShipBadgePrefix(u) && u.type !== 'dock').slice(0, 2);
+        let spot = null;
+        for (let r = 3; r < s.grid.length - 3 && !spot; r += 1) {
+          for (let c = 2; c < s.grid[0].length - 3 && !spot; c += 1) {
+            const clear = [-1, 0, 1].every((dr) => [-1, 0, 1, 2].every((dc) => s.grid[r + dr]?.[c + dc] === 0
+              && !s.units.some((u) => u.hp > 0 && u.row === r + dr && u.col === c + dc)));
+            if (clear) spot = [r, c];
+          }
+        }
+        if (ships.length < 2 || !spot) return null;
+        ships[0].row = spot[0]; ships[0].col = spot[1];
+        ships[1].row = spot[0]; ships[1].col = spot[1] + 1;
+        // A coastal island of ours with a dock, and a Marine army standing on it.
+        const island = s.islands.find((isl) => !s.units.some((u) => u.hp > 0 && u.row === isl.row && u.col === isl.col)
+          && [[0, -1], [0, 1], [1, 0], [-1, 0]].some(([dr, dc]) => s.grid[isl.row + dr]?.[isl.col + dc] === 0));
+        if (!island) return null;
+        island.owner = 1; island.hasDock = true;
+        s.units.push(createUnitFromRules(s, 1, 'dock', island.row, island.col, true));
+        s.units.push(createUnitFromRules(s, 1, 'marine', island.row, island.col, true));
+        renderGame(s);
+        return { ships: ships.map((u) => u.type), dock: Boolean(document.querySelector('.world-map-board .army-token')) };
+      })()`));
+      assert(setup && setup.dock, `could not set up ships and a dock army: ${JSON.stringify(setup)}`);
+      await page.waitForTimeout(300);
+      const crowded = await page.evaluate(() => {
+        const board = document.querySelector('.world-map-board');
+        const badges = [...board.querySelectorAll('.unit-chip-meta')].filter((badge) => badge.offsetWidth);
+        const covers = [...board.querySelectorAll('.army-token, .stack-count-badge')].filter((el) => el.offsetWidth);
+        const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left) - 1) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) - 1);
+        const out = [];
+        badges.forEach((badge, i) => {
+          const rect = badge.getBoundingClientRect();
+          badges.slice(i + 1).forEach((other) => { if (area(rect, other.getBoundingClientRect()) > 4) out.push(`${badge.textContent} / ${other.textContent}`); });
+          covers.forEach((cover) => { if (area(rect, cover.getBoundingClientRect()) > 4) out.push(`${badge.textContent} under ${cover.textContent}`); });
+        });
+        return { out, docks: board.querySelectorAll('.tile-dock-hp, .tile-structure-chip-dock .unit-chip-meta').length };
+      });
+      assert(crowded.docks > 0, 'expected a dock health badge on the world map');
+      assert(crowded.out.length === 0, `393x${height}: badges covered: ${crowded.out.join(', ')}`);
+    });
+  }
+});
+
 await check('rules sheet on a phone: every section tab in view, the unit guide explains its shorthand, waiting phase chips readable', async () => {
   for (const width of [393, 320]) {
     await withPage({ width, height: 852, touch: true }, async (page) => {

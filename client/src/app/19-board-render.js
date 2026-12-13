@@ -977,6 +977,7 @@ function renderBoard(state) {
   applyTeamPings(state);
   applyOilSlicks(state);
   decorateUnitNames(state);
+  spreadCrowdedHealthBadges();
   applyEngagementLayers(state);
   if (!isWorldMap) maybeShowPinchHint();
   if (armedAttackTargetId) {
@@ -986,3 +987,94 @@ function renderBoard(state) {
   }
 }
 
+
+/**
+ * Small squares (phones, the world map): a ship's health badge ("C 5/5") is wider than its
+ * square, so two ships side by side covered each other's badges ("C 5/" under "A 3/3"), and a
+ * badge could hide under an army counter or a stack's count. Badges that would collide move
+ * to their square's top edge instead of the bottom one, or (both edges taken) slide right
+ * just past the badge they'd cover. Recomputed on every redraw (a kept
+ * square's badge may have moved last time), and only on small squares.
+ */
+function spreadCrowdedHealthBadges() {
+  if (!boardGrid) return;
+  boardGrid.querySelectorAll('.unit-chip-meta.badge-flip').forEach((badge) => badge.classList.remove('badge-flip'));
+  boardGrid.querySelectorAll('.unit-chip > .unit-chip-meta[style*="--badge-dx"]').forEach((badge) => badge.style.removeProperty('--badge-dx'));
+  if (!boardGrid.classList.contains('board-micro') && !boardGrid.classList.contains('world-map-board')) return;
+  // World map: an army counter (bigger than its square) used to cover a dock's health
+  // ("2/2" read as "2"); such a dock's health drops to just under the counter.
+  const dockBadges = Array.from(boardGrid.querySelectorAll('.tile-dock-hp, .tile-structure-chip-dock .unit-chip-meta'));
+  dockBadges.forEach((badge) => {
+    if (!badge.classList.contains('dock-hp-clear')) return;
+    badge.classList.remove('dock-hp-clear');
+    badge.style.removeProperty('--dock-dy');
+  });
+  const tokens = Array.from(boardGrid.querySelectorAll('.army-token')).map((token) => token.getBoundingClientRect());
+  if (tokens.length) {
+    const moves = dockBadges.map((badge) => {
+      const rect = badge.getBoundingClientRect();
+      const token = rect.width && tokens.find((box) => rect.left < box.right && box.left < rect.right && rect.top < box.bottom && box.top < rect.bottom);
+      return token ? [badge, Math.ceil(token.bottom - rect.top + 1)] : null;
+    }).filter(Boolean);
+    moves.forEach(([badge, dy]) => {
+      badge.classList.add('dock-hp-clear');
+      badge.style.setProperty('--dock-dy', `${dy}px`);
+    });
+  }
+  const badges = Array.from(boardGrid.querySelectorAll('.unit-chip > .unit-chip-meta'))
+    .filter((badge) => badge.offsetWidth);
+  if (badges.length < 1) return;
+  const boxes = Array.from(boardGrid.querySelectorAll('.army-token, .tile-dock-hp, .tile-structure-chip .unit-chip-meta, .stack-count-badge'))
+    .filter((element) => element.offsetWidth)
+    .map((element) => element.getBoundingClientRect());
+  const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left) - 1)
+    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) - 1);
+  // Measure every badge before moving any (one layout pass), then place them in reading order.
+  const entries = badges.map((badge) => {
+    const rect = badge.getBoundingClientRect();
+    const tile = badge.closest('.tile');
+    // The flipped badge straddles the square's top edge, as the normal one straddles its bottom.
+    const shift = (tile ? tile.getBoundingClientRect().height : rect.height) + 2;
+    return { badge, down: rect, up: { left: rect.left, right: rect.right, top: rect.top - shift, bottom: rect.bottom - shift }, flipped: false };
+  });
+  const placed = [];
+  const rectOf = (entry) => (entry.flipped ? entry.up : entry.down);
+  const crowding = (rect, skip = null) => boxes.reduce((sum, box) => sum + overlap(rect, box), 0)
+    + placed.reduce((sum, other) => (other === skip ? sum : sum + overlap(rect, rectOf(other))), 0);
+  entries.forEach((entry) => {
+    if (crowding(entry.down) > 0) {
+      // Clear if a badge already placed can step up out of the way (keeps reading order: the
+      // left / upper ship moves up, this one stays under its ship).
+      const blockers = placed.filter((other) => !other.flipped && overlap(entry.down, other.down) > 0);
+      const canMoveBlockers = blockers.length && boxes.every((box) => overlap(entry.down, box) === 0)
+        && blockers.every((other) => crowding(other.up, other) === 0 && overlap(other.up, entry.down) === 0);
+      if (canMoveBlockers) {
+        blockers.forEach((other) => { other.flipped = true; });
+      } else if (crowding(entry.up) === 0) {
+        entry.flipped = true;
+      } else {
+        // Both edges are taken (a crowded strait): slide right just past the badge it covers.
+        const left = placed.reduce((edge, other) => {
+          const rect = rectOf(other);
+          return overlap(entry.down, rect) > 0 ? Math.max(edge, rect.right) : edge;
+        }, entry.down.left);
+        const dx = Math.ceil(left - entry.down.left);
+        const slid = { left: entry.down.left + dx, right: entry.down.right + dx, top: entry.down.top, bottom: entry.down.bottom, width: entry.down.width };
+        // Otherwise take whichever spot hides the least.
+        const options = [[crowding(entry.down), 'down'], [crowding(entry.up), 'up']];
+        if (dx > 0 && dx <= entry.down.width) options.push([crowding(slid), 'slid']);
+        const [, best] = options.reduce((a, b) => (b[0] < a[0] ? b : a));
+        if (best === 'up') entry.flipped = true;
+        if (best === 'slid') {
+          entry.dx = dx;
+          entry.down = slid;
+        }
+      }
+    }
+    placed.push(entry);
+  });
+  entries.forEach((entry) => {
+    entry.badge.classList.toggle('badge-flip', entry.flipped);
+    if (entry.dx) entry.badge.style.setProperty('--badge-dx', `${entry.dx}px`);
+  });
+}

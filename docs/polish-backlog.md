@@ -62,6 +62,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   03:00 as a red line round the reach, no fill or counts): the line breaks for a square or two
   where land art or a marker sits over the tile edge (seen near Europe); with nothing selected it
   still rings most of a continent once enemy aircraft are up, so selecting a ship is the useful view.
+  (Health badges spread apart on the world map since 2026-12-13 08:04; at 393x660 a strait with two
+  armies, a dock and two ships in a 2x2 patch can still overlap a little.)
 - [3] Sound and vibration follow-ups (shipped 2026-12-06): check on a real iPhone that the
   silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
   `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step. (A Sound
@@ -138,6 +140,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-13 08:04: World map on phones: ships side by side no longer cover each other's health
+  badges ("C 5/" under "A 3/3"); a crowded badge moves to its square's top edge or slides aside, and
+  an army counter no longer hides a dock's health (it drops just under the counter).
 - 2026-12-13 04:04: With a ship selected, More no longer squeezes seven keys into one row on
   upright phones ("DESELEC", "MAIN M"): Main menu, Rules and End game get their own row, and
   sideways the unit card stays on screen. The custom board editor fits a phone: all 11 columns

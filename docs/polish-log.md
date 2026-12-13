@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-13 08:04 UTC: world map health badges no longer cover each other or hide under army counters
+- Run note: hour 08 (Naval Warfare); no Naval commits in the last 90 minutes. The open backlog items
+  are device checks and owner questions, and the battle camera clip is waiting in PR 21, so this run
+  audited the world map mid-game (all-computer games handed back after a few turns) at 393x852 and
+  393x660.
+- Found and fixed (no rule changes): (1) a ship's health badge ("C 5/5", ~27 px) is wider than a world
+  map square (~18 px at 393 wide, ~13 px at 393x660), so two ships side by side covered each other
+  ("C 5/" under "A 3/3"), and badges hid under stack counts. (2) An army counter (a circle bigger than
+  its square) covered a dock's health on its own or the next square ("2/2" read as a stray "2").
+  A new decorator, `spreadCrowdedHealthBadges` (`19-board-render.js`, run after every redraw, only on
+  small squares: `board-micro` or the world map), measures the badges once and, where one would
+  collide, moves the badge already placed (or this one) to its square's top edge, or, when both edges
+  are taken, slides it right just past the badge it would cover, else takes the spot that hides the
+  least. A dock's health under a counter drops to just below the counter (`dock-hp-clear`,
+  `05-board-units.css`). Very crowded straits at 393x660 (two armies, a dock and two ships in a 2x2
+  patch) can still overlap a little.
+- New UI smoke check: "world map on a phone: ships side by side keep whole health badges; army
+  counters leave docks' health in view" (393x852 and 393x660). Fails on the previous build
+  ("D 2/2 / C 5/5, 2/2 under 1").
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before
+  and after at 393x852 and 393x660 (several random world-map games).
+- Next: the online room waiting screen audit, or the 393x852 board's gap under it.
+
 ## 2026-12-13 04:04 UTC: More with a ship selected keeps whole labels; the custom board editor fits a phone
 - Run note: hour 04 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open
   items are device checks and owner questions, so this run audited phone screens at 393x660 and
