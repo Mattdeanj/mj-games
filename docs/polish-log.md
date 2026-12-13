@@ -27,6 +27,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
   before and after at 393x660 and 393x852 (mission start, guided game, end report); the guided game
   also at 852x393 and 1280x800 (unchanged).
+- Offline copy not republished: the last publish (22:30) is under 2 hours old; the next run picks
+  this up.
 - Next: the 393x852 board's ~60 px gap under it (kept for a tapped unit's card), or an audit of
   another screen.
 
