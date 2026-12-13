@@ -25,6 +25,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots
   before and after at 393x660, 393x852, 852x393 and 667x375 (667x375 keeps Next on a row of its
   own with More open, as before: the rail is too narrow for four keys).
+- Offline copy republished (index.html plus two Mud, Steel, and Glory scripts from its last run).
 - Next: another screen audit (online room waiting screen, world map mid-game), or the 393x852
   board's gap under it.
 
