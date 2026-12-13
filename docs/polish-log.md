@@ -29,6 +29,10 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before
   and after at 393x852 and 393x660 (host waiting, host after passing the turn, guest joined, host
   after the join).
+- Offline copy republished with this run's nine Naval Warfare files. Mud, Steel, and Glory's two
+  changed files from its 10:04 run (app.css, ui.js, ~250 KB) were left out: too large to read in full
+  in this run's remaining room. The manifest keeps their old hashes, so the next run that publishes
+  sends them.
 
 ## 2026-12-13 08:04 UTC: world map health badges no longer cover each other or hide under army counters
 - Run note: hour 08 (Naval Warfare); no Naval commits in the last 90 minutes. The open backlog items
