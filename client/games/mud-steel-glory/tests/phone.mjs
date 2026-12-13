@@ -1194,5 +1194,43 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   check(eX.length === 0, "batch 45 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
+// Batch 46 (chunks 184-187): the dashboard's lock words, the map's Next line, the leader's star, a done visit
+for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  await pX.click("#btn-new"); await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
+  await pX.waitForTimeout(1900);
+  const tag = w + "x" + h;
+  // UT has two trails: claim the first for the other driver, run "done" this visit, both lockers on, the other driver leads
+  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g), o = g.players.find((q) => q !== p), ts = m.D.states.UT.trails;
+    p.at = "UT"; p.mustClear = false; p.doneHere = "UT"; p.tc = "4L"; p.front = true; p.rear = true; g.claimed[ts[0]] = o.id; o.score = 9; o.name = "Computer 1"; m.refresh(); });
+  await pX.waitForTimeout(500);
+  // 185: the Next line wraps instead of being cut
+  const nl = await pX.evaluate(() => { const b = document.querySelector("#map-hint .next-pill"); if (!b) return null; const r = b.getBoundingClientRect(), m = document.querySelector("#map-wrap").getBoundingClientRect(); return { text: b.textContent, cut: b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1, inMap: r.left >= m.left && r.right <= m.right && r.bottom <= m.bottom, h: Math.round(r.height) }; });
+  check(nl && /Both lockers on/.test(nl.text) && !nl.cut && nl.inMap, tag + ": the map's Next line shows in full (" + JSON.stringify(nl) + ")");
+  // 186: the leader's star sits clear of the name
+  const star = await pX.evaluate(() => { const s = document.querySelector(".score.lead .sc-lead"), n = s && s.closest(".score").querySelector(".sc-name"); if (!s || !n) return null; const a = s.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); return { gap: Math.round(a.left - Math.min(b.right, n.getBoundingClientRect().right)) }; });
+  check(star && star.gap >= 0, tag + ": the leader's star sits clear of the name (" + JSON.stringify(star) + ")");
+  // 186: claimed-trail dots sit beside the pin, not on the state's name
+  const dots = await pX.evaluate(() => { const pin = document.querySelector('.pin[data-k="UT"]'), lab = [...document.querySelectorAll(".st-label")].find((t) => t.textContent === "UT"); const ds = [...pin.querySelectorAll("circle:not(.o)")].map((c) => c.getBoundingClientRect()); const l = lab && lab.getBoundingClientRect();
+    return { n: ds.length, lab: !!l, clear: !!l && ds.every((d) => d.bottom <= l.top + 1 || d.top >= l.bottom - 1 || d.right <= l.left + 1 || d.left >= l.right - 1) }; });
+  check(dots.n === 1 && dots.clear, tag + ": a claimed trail's dot sits clear of the state's name (" + JSON.stringify(dots) + ")");
+  // 187: after a run here this visit, the other trail shows the visit line and no odds
+  if (await pX.isVisible('.dock-tab[data-tab="here"]')) { await pX.click('.dock-tab[data-tab="here"]'); await pX.waitForTimeout(400); }
+  const tr = await pX.evaluate(() => { const li = [...document.querySelectorAll("#side .trail-list > li.trail")].find((l) => !l.classList.contains("is-claimed")); return li ? [...li.querySelectorAll("p")].map((p) => p.textContent) : null; });
+  check(tr && tr.some((t) => /One trail per visit/.test(t)) && !tr.some((t) => /Your setup now|No better setup/.test(t)), tag + ": a trail you can't run this visit drops its odds (" + JSON.stringify(tr) + ")");
+  await pX.screenshot({ path: out + "/batch46-here-" + tag + ".png" });
+  // 184: the diff locks' state words don't run together
+  if (await pX.isVisible('.dock-tab[data-tab="rig"]')) { await pX.click('.dock-tab[data-tab="rig"]'); await pX.waitForTimeout(500); }
+  const lk = await pX.evaluate(() => { const st = [...document.querySelectorAll("#side .sw .sw-state")].map((t) => t.getBoundingClientRect()); return { words: [...document.querySelectorAll("#side .sw .sw-state")].map((t) => t.textContent), gaps: st.slice(1).map((r, i) => Math.round((r.left - st[i].right) * 10) / 10) }; });
+  check(lk.words.slice(0, 2).join() === "LOCKED,LOCKED" && lk.gaps.every((x) => x >= 2), tag + ": the diff locks' words have space between them (" + JSON.stringify(lk) + ")");
+  await pX.screenshot({ path: out + "/batch46-rig-" + tag + ".png" });
+  check(eX.length === 0, "batch 46 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

@@ -481,6 +481,9 @@
         o.g.classList.toggle("on", !!on); o.g.classList.toggle("locked", !four);
         o.g.setAttribute("aria-checked", String(!!on)); o.g.setAttribute("aria-disabled", String(!four));
         o.state.textContent = !four ? "" : on ? (d.id === "sway" ? "FREE" : "LOCKED") : "OFF"; // what each adds is in the caption
+        // chunk 184: "LOCKED" is wider than the 88 units between switches ("LOCKEDLOCKED"): squeeze it to fit
+        if (o.state.textContent === "LOCKED") { o.state.setAttribute("textLength", "78"); o.state.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+        else { o.state.removeAttribute("textLength"); o.state.removeAttribute("lengthAdjust"); }
       });
       needs4.style.opacity = four ? 0 : 1;
       if (!gDrag) needle.style.transform = "rotate(" + TIRE_ANG[p.tire] + "deg)";

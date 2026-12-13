@@ -1164,7 +1164,8 @@
         var open = st.trails.filter(function (t) { return g.claimed[t] == null; }).length;
         var pin = sv("g", { class: "pin" + (open ? "" : " done"), "data-k": k, transform: "translate(" + s.x + "," + (s.y - 2) + ")", "pointer-events": "none" });
         pin.append(sv("circle", { class: "o", r: 9 }));
-        st.trails.forEach(function (tid, i) { var by = g.claimed[tid]; if (by != null) pin.append(sv("circle", { r: 3.2, cx: -8 + i * 6, cy: 10, fill: g.players[by].color, stroke: "#fffaf0", "stroke-width": 1 })); });
+        // chunk 186: claimed-trail dots ring the pin's right side (under it they sat on the state's name: "TN")
+        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 32 * Math.PI / 180; if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(11.5 * Math.cos(an)).toFixed(2), cy: +(11.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "#fffaf0", "stroke-width": 1 })); });
         var tx = sv("text", {}); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
         marks.append(pin);
       } else {
@@ -1689,7 +1690,11 @@
       // chunk 107: on phones the Run it key's caption carries the odds, so a trail with that key
       // drops the "Your setup now" line (and "No better setup fits…") and keeps only "Best this turn".
       var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && compactHere();
+      // chunk 187: after a run here this visit, the other trails can't be run until you come back, so
+      // "Your setup now: over 99% to clear it" over "One trail per visit…" read as a run you could make.
+      var doneVisit = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k;
       if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds, terse));
+      else if (doneVisit) { /* the visit line below says why */ }
       else if (by == null && me && g.t && !watching) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." }));
         else if (oddsNow < 0.05) li.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." })); }
       if (by != null) { /* claimed */ }

@@ -134,8 +134,8 @@ button { font: inherit; color: inherit; }
 .sc-short { display: none; }
 body.phone .scores.many .sc-name { display: none; }
 body.phone .scores.many .sc-short { display: block; font-size: .66rem; letter-spacing: 0; text-transform: none; font-weight: 700; }
-.sc-lead { position: absolute; top: 1px; right: 5px; font-size: .62rem; line-height: 1; color: var(--amber-lo); }
-.score.lead { padding-right: 14px; }
+.sc-lead { position: absolute; top: 2px; right: 4px; font-size: .62rem; line-height: 1; color: var(--amber-lo); }
+.score.lead { padding-right: 17px; } /* chunk 186: the star sat on the name's last letter */
 .game-grid { display: grid; gap: 12px; }
 @media (min-width: 900px) { .game-grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } }
 .map-wrap { position: relative; border-radius: 14px; background: #bcd3d6; border: 3px solid #5b3f29; box-shadow: 0 0 0 1px #2c1d10, var(--shadow); overflow: hidden; touch-action: manipulation; }
@@ -348,6 +348,8 @@ body.phone .log { max-height: none; overflow: visible; }
 .sw.on .sw-led { fill: url(#dg-amber); } .sw.on .sw-ledglow { opacity: .9; }
 .sw-lbl { font: 800 23px var(--display); letter-spacing: 1px; fill: #c9d0d7; }
 .sw-state { font: 800 23px var(--display); letter-spacing: 1px; fill: #7f8a95; }
+/* chunk 184: "LOCKED" ran into the next switch's word ("LOCKEDLOCKED"); dashboard.js squeezes it to 78 units */
+.sw-state { letter-spacing: 0; }
 .sw.on .sw-state { fill: var(--amber-hi); }
 .sw.locked { cursor: not-allowed; } .sw.locked .sw-lever, .sw.locked .sw-guard { opacity: .35; }
 .sw:focus-visible .sw-well { stroke: var(--amber); stroke-width: 4; }
@@ -769,7 +771,7 @@ body.phone .score { flex: 0 1 auto; min-width: 0; gap: 5px; padding: 3px 8px 3px
 body.phone .scores.many .score { flex: 1 1 0; max-width: 33%; }
 body.phone .scores.many .score i { width: 11px; height: 11px; }
 body.phone .scores.many .score i.sc-rig { width: 22px; height: 22px; }
-body.phone .score.lead { padding-right: 12px; }
+body.phone .score.lead { padding-right: 16px; }
 body.phone .game-grid { flex: 1; min-height: 0; display: block; }
 body.phone .left-col { height: 100%; position: static; }
 body.phone .map-wrap { height: 100%; max-height: none; border-width: 2px; }
@@ -808,6 +810,8 @@ body:not(.phone) .go-bar:not(.on-map) { display: none; }
 body:has(#go-bar) .map-hint { visibility: hidden; }
 /* the map hint's "Next" move: a tappable pill (previews the drive / opens Here) */
 .next-pill { pointer-events: auto; max-width: 100%; min-height: 36px; padding: 7px 14px; border-radius: 999px; border: 2px solid #5b3f29; background: #fff8ea; color: #2b2118; font: 700 .74rem var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: none; box-shadow: 0 3px 10px rgba(43,33,24,.28); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* chunk 185: on a phone the line was cut ("Both lockers on: switch them off to driv…"): it wraps to two balanced lines instead */
+.next-pill { white-space: normal; text-wrap: balance; line-height: 1.25; display: -webkit-inline-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; border-radius: 20px; }
 .next-pill:active { transform: translateY(1px); box-shadow: 0 1px 4px rgba(43,33,24,.3); }
 .next-pill:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 /* Chunk 141: the turn line at each turn start: the Next pill's look, not a key */
