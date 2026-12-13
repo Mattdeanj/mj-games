@@ -25,6 +25,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before
   and after at 393x852 and 393x660 (several random world-map games).
+- Offline copy republished (two files: the board script and its styles).
 - Next: the online room waiting screen audit, or the 393x852 board's gap under it.
 
 ## 2026-12-13 04:04 UTC: More with a ship selected keeps whole labels; the custom board editor fits a phone
