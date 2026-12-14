@@ -28,30 +28,28 @@ await page.reload();
 let ok = await page.isVisible("#btn-new");
 await page.click("#btn-new");
 const imgOk = await page.waitForFunction(() => [...document.querySelectorAll(".rig-pick img")].slice(0, 2).every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).then(() => true, () => false);
-const fleetOk = await page.evaluate(async () => {
-  const cards = MSGData.rigs.map(r => r.art);
-  if (new Set(cards).size !== 16) return false;
-  return (await Promise.all(cards.map(async src => {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    return img.naturalWidth === 960 && img.naturalHeight === 540;
-  }))).every(Boolean);
-}).catch(() => false);
-const trailsOk = await page.evaluate(async () => {
-  const cards = MSGData.trails.map(t => t.art);
-  if (new Set(cards).size !== 40) return false;
-  return (await Promise.all(cards.map(async src => {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    return img.naturalWidth === 960 && img.naturalHeight === 222;
-  }))).every(Boolean);
-}).catch(() => false);
+const [fleetOk, trailsOk, gearOk] = await page.evaluate(() => {
+  async function checkPrints(entries, count, width, height) {
+    const paths = entries.map(entry => entry.art);
+    if (paths.length !== count || new Set(paths).size !== count) return false;
+    return (await Promise.all(paths.map(async src => {
+      const img = new Image();
+      img.src = src;
+      try { await img.decode(); } catch { return false; }
+      return img.naturalWidth === width && img.naturalHeight === height;
+    }))).every(Boolean);
+  }
+  return Promise.all([
+    checkPrints(MSGData.rigs, 16, 960, 540),
+    checkPrints(MSGData.trails, 40, 960, 222),
+    checkPrints(Object.values(MSGData.gear), 23, 640, 480)
+  ]);
+});
+console.log(gearOk ? "ok - 23 gear prints decode offline" : "FAIL: incomplete offline gear");
 console.log(trailsOk ? "ok - 40 trail panoramas decode offline" : "FAIL: incomplete offline scenery");
 console.log(fleetOk ? "ok - all 16 full-size prints decode offline" : "FAIL: incomplete offline fleet");
 console.log(ok ? "ok - page opens offline" : "FAIL: page didn't open offline");
 console.log(imgOk ? "ok - rig art loads offline" : "FAIL: art missing offline");
 await browser.close(); server.close();
-if (!ok || !imgOk || !fleetOk || !trailsOk) process.exit(1);
+if (!ok || !imgOk || !fleetOk || !trailsOk || !gearOk) process.exit(1);
 console.log("Offline checks passed.");
