@@ -222,42 +222,43 @@ body.phone .scores.many .sc-short { display: block; font-size: var(--size-micro)
 .score.lead { padding-right: 17px; } /* the star sat on the name's last letter */
 .game-grid { display: grid; gap: 12px; }
 @media (min-width: 900px) { .game-grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } }
-.map-wrap { position: relative; border-radius: var(--radius-lg); background: var(--sea); border: 3px solid var(--mud); box-shadow: var(--shadow-map-wrap); overflow: hidden; touch-action: manipulation; }
+.map-wrap { position: relative; border-radius: var(--radius-lg); background: var(--sea-deep); border: 3px solid var(--mud); box-shadow: var(--shadow-map-wrap); overflow: hidden; touch-action: manipulation; }
 .map { display: block; width: 100%; height: auto; }
 .map-hint { position: absolute; left: 8px; right: 8px; bottom: 6px; text-align: center; font-family: var(--ui); font-size: var(--size-micro); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); pointer-events: none; text-shadow: var(--type-shadow-map-hint); }
-/* Map pieces: daylight relief map */
-.st { cursor: pointer; transition: filter 0.2s ease; }
-/* the ink border is drawn by hand in .map-edges; the hit path only carries highlights */
-.st path.fill { stroke: color-mix(in srgb, var(--bark) 14%, var(--clear)); stroke-width: 1; stroke-linejoin: round; }
-.wash-edge { fill: none; stroke-width: 7; stroke-opacity: 0.32; stroke-linejoin: round; }
-.map-terrain .tx { opacity: 0.24; }
-.map-terrain .tx-N { opacity: 0.75; }
-.map-terrain .tx-S { opacity: 0.4; }
-.map-terrain .tx-M { opacity: 0.2; }
-.ink-edge { fill: none; stroke: var(--bark); stroke-opacity: 0.62; stroke-width: 1.05; stroke-linejoin: round; stroke-linecap: round; }
-.map-grain { opacity: 0.85; }
-.st.reach path.fill { stroke: var(--amber); stroke-width: 2.6; }
-.st.reach { animation: reach 1.6s ease-in-out infinite; }
-@keyframes reach { 50% { filter: brightness(1.12) saturate(1.2); } }
-.st.sel path.fill { stroke: var(--text); stroke-width: 2.8; }
+/* Field atlas. The relief is static. The state's original path remains its hit area. */
+.st { cursor: pointer; }
+.st path.fill, .ink-edge { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.ink-edge { fill: none; stroke: var(--mud-dark); stroke-opacity: .72; stroke-width: 1; }
+.map-terrain .tx { opacity: .1; }
+.map-terrain .tx-N { opacity: .22; }
+.st.reach path.fill { stroke: var(--amber); stroke-width: 1.8; fill: color-mix(in srgb, var(--lamp-soft) 9%, var(--clear)); }
+.st.current path.fill { stroke: var(--amber-lo); stroke-width: 2.5; }
+.st.sel path.fill { stroke: var(--park); stroke-width: 3; }
 .st:focus { outline: none; }
 .st:focus-visible path.fill { stroke: var(--text); stroke-width: 3; stroke-dasharray: 6 3; }
-.st:hover { filter: brightness(1.06); }
-.st-label { font-family: var(--ui); font-size: var(--size-micro); font-weight: 700; fill: var(--ink); pointer-events: none; letter-spacing: 0; }
-.pin circle.o { fill: var(--ivory); stroke: var(--amber-lo); stroke-width: 1.8; }
-.pin text { font-family: var(--ui); font-size: var(--size-micro); font-weight: 800; fill: var(--amber-edge); text-anchor: middle; dominant-baseline: central; }
-.pin.done circle.o { fill: var(--bg); stroke: var(--rock); }
-.pin.done text { fill: var(--muted); }
-.tile rect { stroke: var(--text-soft); stroke-width: 1.2; }
-.tile.hidden rect { fill: var(--edge-hi); }
-.tile.hidden text { fill: var(--ivory); }
-.tile.red rect { stroke: var(--red); stroke-width: 2.2; }
-.tile text { font-family: var(--ui); font-size: var(--size-micro); font-weight: 800; text-anchor: middle; dominant-baseline: central; fill: var(--amber-ink); }
+@media (hover: hover) { .st:hover path.fill { fill: color-mix(in srgb, var(--ivory) 24%, var(--clear)); } }
+.st-label, .map-place { font: 800 var(--size-label) var(--ui); fill: var(--sign-ink); stroke: var(--ivory); stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
+.marks-lift line { stroke: var(--pine); stroke-width: 1.3; }
+.marks-lift .leader-halo { stroke: var(--ivory); stroke-width: 3; }
+.map-place { font-size: var(--size-micro); font-style: italic; }
+.pin .o { fill: var(--ivory); stroke: var(--pine); stroke-width: 1.3; stroke-linejoin: round; }
+.pin text, .tile text, .token text { font: 800 var(--size-micro) var(--ui); text-anchor: middle; dominant-baseline: central; fill: var(--sign-ink); }
+.pin.done .o { fill: var(--park); }
+.pin.done text, .tile.hidden text { fill: var(--ivory); }
+.tile rect { stroke: var(--mud-dark); stroke-width: 1.2; }
+.tile .stitch { stroke: var(--wheat); stroke-width: .65; stroke-dasharray: 1.6 1; fill: none; }
+.tile.hidden text { font-size: var(--size-label); }
+.tile.red rect { stroke: var(--red-dark); stroke-width: 2.2; }
+.tile:not(.hidden) text { fill: var(--text); stroke: var(--ivory); stroke-width: 1.8; paint-order: stroke; }
 .tile.peek rect { stroke-dasharray: 3 2; }
-.tok-plate { stroke-width: 3.5; filter: var(--filter-tok-plate); }
-.tok-pin { stroke: var(--text); stroke-width: 1.5; }
-.token text { font-family: var(--ui); font-size: var(--size-micro); font-weight: 800; fill: var(--well); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.token.me .tok-plate { stroke-width: 4.5; filter: var(--filter-player); }
+.tok-pin { stroke: var(--mud-dark); stroke-width: 1.2; filter: var(--filter-tok-plate); }
+.tok-plate { stroke: var(--ivory); stroke-width: 1; }
+.tok-light { opacity: .17; }
+.tok-art { fill: var(--well); }
+.tok-art circle { stroke: var(--well); }
+.token.me .tok-pin { stroke: var(--ivory); stroke-width: 2.8; filter: var(--filter-player); }
+.token.me .tok-plate { stroke: var(--mud-dark); stroke-width: 1.5; }
+.shape-disc { fill: var(--pine); stroke: var(--ivory); stroke-width: 1.5; }
 .strap { stroke: var(--amber-lo); stroke-width: 3; stroke-dasharray: 6 4; fill: none; }
 /* Side panel */
 .side { display: grid; gap: 10px; }
@@ -533,7 +534,7 @@ body.phone .log { max-height: none; overflow: visible; }
 .fx-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .fx-chip { padding: 4px 10px; border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--amber-hi), var(--amber)); border: 1px solid var(--bark); font: 800 var(--size-micro) var(--ui); letter-spacing: .04em; text-transform: uppercase; color: var(--amber-ink); box-shadow: var(--shadow-fx-chip); }
 .map-wrap.picking { box-shadow: var(--shadow-map-wrap-picking); }
-.map-wrap.picking .st:not(.reach) { filter: grayscale(.6) brightness(.85); }
+.map-wrap.picking .st:not(.reach) path.fill, .st.no-start path.fill { fill: color-mix(in srgb, var(--ivory) 56%, var(--clear)); }
 .pick-bar { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font-variant-numeric: var(--numeric); white-space: nowrap; }
 /* ---------- Badges ---------- */
 .badge { position: relative; display: inline-block; line-height: 0; flex: none; }
@@ -726,7 +727,7 @@ body.deskfill .side { max-height: calc(100vh - var(--fill-top, 134px)); max-heig
   .run-rig { transition: none; }
 }
 .run-stage.done small, .run-stage.failed small, .run-stage.failed b { color: var(--ink); }
-.st.no-start { filter: saturate(0.35) brightness(0.96); cursor: default; }
+.st.no-start { cursor: default; }
 /* quick rules tips */
 [data-tip]:not(button) { cursor: help; }
 .tip { position: fixed; z-index: 70; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: var(--radius-md); background: var(--well); color: var(--steel-glint); font-size: var(--size-label); line-height: 1.4; box-shadow: var(--shadow-raised); animation: tip-in .15s ease both; }
@@ -743,11 +744,6 @@ body.deskfill .side { max-height: calc(100vh - var(--fill-top, 134px)); max-heig
 .code-box { width: 100%; min-height: 110px; padding: 10px; border-radius: var(--radius-md); border: 1px solid var(--bronze); background: var(--ivory); color: var(--text); font: var(--size-body)/1.4 var(--ui); font-variant-numeric: var(--numeric); word-break: break-all; resize: vertical; }
 .code-box::placeholder { color: var(--muted); opacity: 1; }
 .code-box:focus-visible { outline: 3px solid var(--amber-lo); outline-offset: 1px; }
-/* map sheet */
-.map-sea { fill: var(--sea-deep); }
-.map-grid line { stroke: color-mix(in srgb, var(--white) 25%, var(--clear)); stroke-width: 1; }
-.topo-line { fill: none; stroke: color-mix(in srgb, var(--mud) 16%, var(--clear)); stroke-width: 0.8; }
-.topo-line.idx { stroke: color-mix(in srgb, var(--mud) 28%, var(--clear)); stroke-width: 1.2; }
 /* home hero: parallax topo horizon with a drawn rig driving through */
 .hero-scene { position: relative; height: 210px; margin: 18px auto 12px; max-width: 640px; overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--edge); box-shadow: var(--shadow);
   background: radial-gradient(40% 60% at 78% 30%, color-mix(in srgb, var(--lamp-soft) 90%, var(--clear)), var(--clear) 70%), linear-gradient(180deg, var(--sea-deep), var(--buff) 78%); }
@@ -790,8 +786,8 @@ body.phone .scores.many .score { flex: 1 1 0; max-width: 33%; }
 body.phone .scores.many .score i { width: 11px; height: 11px; }
 body.phone .score.lead { padding-right: 16px; }
 body.phone .game-grid { flex: 1; min-height: 0; display: block; }
-body.phone .left-col { height: 100%; position: static; }
-body.phone .map-wrap { height: 100%; max-height: none; border-width: 2px; }
+body.phone .left-col { height: 100%; position: static; margin-inline: -8px; }
+body.phone .map-wrap { height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: var(--shadow-flat); }
 body.phone .map-scroll { height: 100%; }
 body.phone .map { width: 100%; height: 100%; max-height: none; }
 body.phone .left-dash { display: none; }
