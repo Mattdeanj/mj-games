@@ -56,3 +56,20 @@ body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-
   body.deskfill .desk-play .tray.has-gear:has(.tray-reach:not([hidden],.tr-full)) > .tray-gear { grid-column: 2 / -1; min-width: 0; padding-block: 1px; }
   body.deskfill .desk-play .tray.has-gear .tray-gear > small { display: none; }
 }
+
+/* Trail prints sit below the road, leaving the tire line and stage centres intact. */
+.run-scene.printed { border-radius: var(--radius-sm); background: var(--panel); }
+.rs-print { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 48%; }
+.printed .rs-rig svg { filter: drop-shadow(0 0 1px #fff3ce) drop-shadow(0 1px 1px #1e1915); }
+.printed .rs-ground { --forest: #3d4122; --panel-2: #aa9859; }
+.surface-R { --panel-3: #81614b; --edge: #87654e; --panel: #c99e72; --mud: #422f25; }
+.surface-S { --lamp-hi: #e8af62; --amber-lo: #a86831; }
+.surface-N { --steel-glint: #e5f2fa; --steel: #8bacc0; }
+.surface-W { --water: #2e5c65; --sea: #6ba7ab; }
+.surface-M { --mud-hi: #986341; --mud-dark: #402922; }
+.shelf.guide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.guide .bcard { padding: 0 0 10px; align-content: start; }
+.guide-print { width: 100%; aspect-ratio: 960/222; display: block; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.guide .badge { margin-top: -23px; }
+.guide .bcard figcaption { font-size: var(--size-body); padding-inline: 8px; }
+.guide .locked .guide-print { filter: grayscale(.85); opacity: .75; }
