@@ -1774,8 +1774,8 @@
       var on = g.phase === "play" && p.id === g.turn, isLead = p.id === lead;
       var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (p.damage > 0 ? ", " + p.damage + " damage" : "") + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
       var sc = el("button", { class: "score" + (on ? " on" : "") + (isLead ? " lead" : ""), title: said, "aria-label": said, onclick: function () { shelf(p); } }, [
-        // the driver's painted rig in a ring of their colour, the same picture as their map token
-        el("i", { class: "sc-rig", style: "background-color:" + p.color + ";border-color:" + p.color + ";background-image:url(" + rig(p.rig).art + ")" }),
+        // Compact driver colour marker above the map.
+        el("i", { class: "sc-rig", style: "background-color:" + p.color }),
         el("span", { class: "shape", "aria-hidden": "true", text: SHAPES[p.id % 4] }),
         el("span", { class: "sc-txt", "aria-hidden": "true" }, [
           el("span", { class: "sc-name", text: p.name }),

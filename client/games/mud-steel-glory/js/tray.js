@@ -62,10 +62,11 @@
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
     var poly = document.createElementNS(NS, "polygon"); poly.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); poly.setAttribute("class", "die-body");
-    var t = document.createElementNS(NS, "text"); t.setAttribute("x", "50"); t.setAttribute("y", d.sides === 4 ? "66" : "56"); t.setAttribute("class", "die-num"); t.textContent = val;
+    var t = document.createElementNS(NS, "text"); t.setAttribute("x", "50"); t.setAttribute("y", d.sides === 4 ? "64" : d.sides === 10 ? "54" : "50"); t.setAttribute("class", "die-num"); t.textContent = val;
     // stage 4: a road-sign double rule just inside the edge
     var inner = document.createElementNS(NS, "polygon"); inner.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); inner.setAttribute("class", "die-rule");
-    inner.setAttribute("transform", d.sides === 4 ? "translate(50 62) scale(.8) translate(-50 -62)" : "translate(50 50) scale(.84) translate(-50 -50)");
+    inner.setAttribute("transform", d.sides === 4 ? "translate(50 62) scale(.86) translate(-50 -62)" : "translate(50 50) scale(.89) translate(-50 -50)");
+    if (val >= 10) t.setAttribute("data-wide", "");
     svg.append(poly, inner, t);
     var cap = document.createElement("span"); cap.className = "die-cap"; cap.textContent = "d" + d.sides;
     b.append(svg, cap);
@@ -103,6 +104,7 @@
       li.querySelector(".rs-ic").textContent = D.TERRAIN[st.terrain].icon;
       li.querySelector(".rs-word").textContent = D.TERRAIN[st.terrain].name;
       li.title = "Stage " + (i + 1) + ": " + D.TERRAIN[st.terrain].name + ", target " + st.target + (i < stage ? " (cleared)" : i === stage ? (opts.failed ? " (stuck)" : " (now)") : "");
+      li.setAttribute("aria-label", li.title);
       if (i === stage && opts.failed) { var c = document.createElement("i"); c.className = "crack"; li.append(c); }
       ol.append(li);
     });
@@ -129,105 +131,125 @@
   // country (red-rock mesas, dunes, snowy peaks or wooded hills) behind each stage's ground, and the
   // driver's rig crawling from stage to stage (spinning its wheels when stuck). All drawn here as
   // SVG: no image files.
-  var sceneN = 0;
   // the country around the trail sets the backdrop; the stages' own ground runs along the foot
   var REGION = { AZ: "mesa", NV: "mesa", UT: "mesa", TX: "mesa", CO: "peaks", MT: "peaks", OR: "peaks", CA: "peaks", FL: "lake", MI: "dunes" };
   function themeOf(tr) { return REGION[tr.state] || "hills"; }
   function rnd(seed) { var r = seed % 233280; return function () { r = (r * 9301 + 49297) % 233280; return r / 233280; }; }
-  function mesaD(x, w, h, base, r) {
-    var top = base - h, pts = [[x, base], [x + w * 0.1, base - h * 0.42], [x + w * 0.16, base - h * 0.5], [x + w * 0.19, top]];
-    for (var i = 1; i < 6; i++) pts.push([x + w * (0.19 + i * 0.105), top + (r() - 0.5) * 2.2]);
-    pts.push([x + w * 0.82, top], [x + w * 0.85, base - h * 0.5], [x + w * 0.9, base - h * 0.42], [x + w, base]);
-    return "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" L") + " Z";
-  }
-  function backdrop(theme, id, r) {
-    var s = '<defs><linearGradient id="sky' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f1df"/><stop offset="1" stop-color="#efe2c2"/></linearGradient>' +
-      '<pattern id="hv' + id + '" width="3.2" height="6" patternUnits="userSpaceOnUse"><path d="M1 0 V6" stroke="#7a4a2e" stroke-width=".55" stroke-opacity=".55"/></pattern>' +
-      '<pattern id="hd' + id + '" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0 V4" stroke="#5b3f29" stroke-width=".5" stroke-opacity=".35"/></pattern></defs>' +
-      '<rect width="480" height="120" fill="url(#sky' + id + ')"/><g transform="translate(0 -16)">';
-    var i, x, w, h;
-    if (theme === "mesa") {
-      s += '<path d="M0 86 L40 80 L60 70 L96 70 L110 78 L190 76 L214 64 L262 64 L280 76 L380 74 L398 66 L440 66 L456 76 L480 78 V120 H0Z" fill="#ecd3b6" stroke="#c9a283" stroke-width=".8"/>';
-      for (i = 0, x = -20; i < 4; i++) {
-        w = 110 + r() * 70; h = 30 + r() * 26;
-        var d = mesaD(x, w, h, 100, r);
-        s += '<path d="' + d + '" fill="' + (i % 2 ? "#dc9266" : "#d4825a") + '" stroke="#7a4a2e" stroke-width="1.1" stroke-linejoin="round"/>' +
-          '<path d="' + d + '" fill="url(#hv' + id + ')"/>' +
-          '<path d="M' + (x + w * 0.12).toFixed(1) + ' ' + (100 - h * 0.45).toFixed(1) + ' L' + (x + w * 0.88).toFixed(1) + ' ' + (100 - h * 0.45).toFixed(1) + '" stroke="#7a4a2e" stroke-width=".7" stroke-opacity=".6"/>';
-        x += w * (0.8 + r() * 0.3);
-      }
-    } else if (theme === "dunes") {
-      s += '<path d="M0 82 Q60 64 120 80 T240 76 T360 80 T480 72 V120 H0Z" fill="#efd7a4" stroke="#c9a46a" stroke-width=".8"/>' +
-        '<path d="M0 98 Q50 74 110 92 T230 88 T350 94 T480 86 V120 H0Z" fill="#e2b96f" stroke="#8a6430" stroke-width="1.1"/>' +
-        '<path d="M0 98 Q50 74 110 92 T230 88 T350 94 T480 86 V120 H0Z" fill="url(#hd' + id + ')"/>';
-      for (i = 0; i < 9; i++) { x = r() * 460; s += '<path d="M' + x.toFixed(1) + ' ' + (100 + r() * 8).toFixed(1) + ' q10 -4 20 0" fill="none" stroke="#8a6430" stroke-width=".7" stroke-opacity=".7"/>'; }
-    } else if (theme === "peaks") {
-      s += '<path d="M0 84 L50 58 L80 70 L130 40 L170 66 L220 48 L270 72 L320 44 L370 64 L420 50 L480 70 V120 H0Z" fill="#c9d3da" stroke="#8796a3" stroke-width=".8"/>';
-      for (i = 0, x = -30; i < 5; i++) {
-        w = 90 + r() * 60; h = 44 + r() * 26; var px = x + w * (0.4 + r() * 0.2), py = 100 - h;
-        s += '<path d="M' + x.toFixed(1) + ' 100 L' + px.toFixed(1) + ' ' + py.toFixed(1) + ' L' + (x + w).toFixed(1) + ' 100Z" fill="#8f9ba6" stroke="#3f4a55" stroke-width="1.1" stroke-linejoin="round"/>' +
-          '<path d="M' + x.toFixed(1) + ' 100 L' + px.toFixed(1) + ' ' + py.toFixed(1) + ' L' + (x + w).toFixed(1) + ' 100Z" fill="url(#hd' + id + ')"/>' +
-          '<path d="M' + (px - w * 0.14).toFixed(1) + ' ' + (py + h * 0.3).toFixed(1) + ' L' + px.toFixed(1) + ' ' + py.toFixed(1) + ' L' + (px + w * 0.15).toFixed(1) + ' ' + (py + h * 0.32).toFixed(1) + ' L' + (px + 4).toFixed(1) + ' ' + (py + h * 0.22).toFixed(1) + ' L' + (px - 5).toFixed(1) + ' ' + (py + h * 0.34).toFixed(1) + 'Z" fill="#fbfdff" stroke="#3f4a55" stroke-width=".8" stroke-linejoin="round"/>';
-        x += w * (0.62 + r() * 0.2);
-      }
-    } else {
-      s += '<path d="M0 60 Q60 40 120 52 Q190 22 250 44 Q320 30 380 46 Q430 36 480 48 V120 H0Z" fill="#c8d6b8" stroke="#8fa58a" stroke-width=".7"/>' +
-        '<path d="M0 78 Q70 54 150 72 T300 64 T480 70 V120 H0Z" fill="#b9c79a" stroke="#7f9467" stroke-width=".8"/>' +
-        '<path d="M0 96 Q80 66 170 88 T340 80 T480 88 V120 H0Z" fill="#8fa86a" stroke="#4d6338" stroke-width="1.1"/>' +
-        '<path d="M0 96 Q80 66 170 88 T340 80 T480 88 V120 H0Z" fill="url(#hd' + id + ')"/>';
-      for (i = 0; i < 38; i++) {
-        x = r() * 480; var by = 84 + r() * 14, th = 10 + r() * 9;
-        s += '<path d="M' + x.toFixed(1) + ' ' + (by - th).toFixed(1) + ' L' + (x + th * 0.32).toFixed(1) + ' ' + by.toFixed(1) + ' L' + (x - th * 0.32).toFixed(1) + ' ' + by.toFixed(1) + 'Z" fill="#3f5c3a" stroke="#22351f" stroke-width=".7"/>';
-      }
-      for (i = 0; i < 12; i++) {
-        x = r() * 480; var ty = 90 + r() * 8, tr2 = 7 + r() * 5;
-        s += '<path d="M' + x.toFixed(1) + ' ' + ty.toFixed(1) + ' V' + (ty - tr2).toFixed(1) + '" stroke="#5b3f29" stroke-width="1.2"/><circle cx="' + x.toFixed(1) + '" cy="' + (ty - tr2 - 4).toFixed(1) + '" r="' + (tr2 * 0.7).toFixed(1) + '" fill="#79a04f" stroke="#2f4b33" stroke-width=".7"/>';
-      }
-      if (theme === "lake") s += '<path d="M120 104 Q200 96 300 102 T470 100 L480 108 Q300 112 110 108Z" fill="#7fb0c6" stroke="#3f6f88" stroke-width=".8"/>';
+  // Engraved skyline and a continuous road. Stage centres share the same fractions as the chevrons.
+  function landscape(theme, r, stages) {
+    var out = '<svg class="rs-back" viewBox="0 0 600 120" preserveAspectRatio="none" stroke-linejoin="round" stroke-linecap="round">';
+    function path(d, ink, paper, w, a) {
+      out += '<path d="'+d+'" stroke="var(--'+ink+')" fill="'+(paper?'var(--'+paper+')':'none')+'" stroke-width="'+(w||.8)+'" opacity="'+(a||1)+'"/>';
     }
-    return s + "</g>";
-  }
-  var GROUND = {
-    R: { fill: "#c4bba9", edge: "#5d564f" }, M: { fill: "#7a5638", edge: "#3b2a1c" }, S: { fill: "#e3c07a", edge: "#8a6430" },
-    W: { fill: "#6f9fb3", edge: "#33586b" }, N: { fill: "#f2f5f7", edge: "#8796a3" }, P: { fill: "#c7b48a", edge: "#6d5f43" }
-  };
-  function scene(tr, stage, opts) {
-    var n = tr.stages.length, W = n * 120, id = "s" + (++sceneN), r = rnd(tr.stages.reduce(function (a, s) { return a + s.target; }, 7) * 31 + n);
-    var box = document.createElement("div"); box.className = "run-scene" + (opts.failed ? " stuck" : ""); box.setAttribute("aria-hidden", "true");
-    var back = '<svg viewBox="0 0 480 120" preserveAspectRatio="xMidYMax slice" class="rs-back">' + backdrop(themeOf(tr), id, r) + '</svg>';
-    // each stage's ground along the foot, drawn as that terrain: a creek, rock slabs, rutted mud, drifts, sand
-    var gr = '<svg viewBox="0 0 ' + W + ' 50" preserveAspectRatio="none" class="rs-ground">';
-    tr.stages.forEach(function (st, i) {
-      var t = st.terrain, g = GROUND[t] || GROUND.P, x0 = i * 120, d = "M" + (x0 - 2) + " 50 L" + (x0 - 2) + " 14", k, j, x, y;
-      for (k = 1; k <= 8; k++) d += " L" + (x0 - 2 + 124 * k / 8).toFixed(1) + " " + (t === "N" ? 8 + r() * 7 : t === "R" ? 10 + r() * 6 : 12 + r() * 4).toFixed(1);
-      gr += '<path d="' + d + ' L' + (x0 + 122) + ' 50Z" fill="' + g.fill + '" stroke="' + g.edge + '" stroke-width="1.2" stroke-linejoin="round"/>';
-      if (t === "W") {
-        for (j = 0; j < 4; j++) { y = 22 + j * 7; gr += '<path d="M' + (x0 + 6 + r() * 10).toFixed(1) + ' ' + y + ' q12 -3 24 0 t24 0 t24 0" fill="none" stroke="#e9f4f8" stroke-width="1.1" stroke-opacity=".85"/>'; }
-        gr += '<ellipse cx="' + (x0 + 10) + '" cy="16" rx="8" ry="5" fill="#a9a196" stroke="#4f4335" stroke-width=".8"/><ellipse cx="' + (x0 + 110) + '" cy="44" rx="9" ry="5" fill="#a9a196" stroke="#4f4335" stroke-width=".8"/>';
-      } else if (t === "R") {
-        for (j = 0; j < 6; j++) {
-          x = x0 + 4 + j * 19 + r() * 4; y = 16 + (j % 2) * 12 + r() * 4; var w = 18 + r() * 8, h = 9 + r() * 5;
-          gr += '<path d="M' + x.toFixed(1) + ' ' + (y + h).toFixed(1) + ' L' + (x + 2).toFixed(1) + ' ' + y.toFixed(1) + ' L' + (x + w - 3).toFixed(1) + ' ' + (y - 2).toFixed(1) + ' L' + (x + w).toFixed(1) + ' ' + (y + h).toFixed(1) + 'Z" fill="' + (j % 2 ? "#b8b1a3" : "#a69e8f") + '" stroke="#4f4a42" stroke-width=".8" stroke-linejoin="round"/>';
-        }
-      } else if (t === "M") {
-        for (j = 0; j < 3; j++) { y = 22 + j * 8; gr += '<path d="M' + x0 + ' ' + y + ' Q' + (x0 + 60) + ' ' + (y - 5 + r() * 4).toFixed(1) + ' ' + (x0 + 120) + ' ' + y + '" fill="none" stroke="#3b2a1c" stroke-width="2" stroke-opacity=".65"/>'; }
-        gr += '<ellipse cx="' + (x0 + 40) + '" cy="34" rx="14" ry="2.6" fill="#8fa3a8" stroke="#3b2a1c" stroke-width=".6"/><ellipse cx="' + (x0 + 88) + '" cy="42" rx="10" ry="2" fill="#8fa3a8" stroke="#3b2a1c" stroke-width=".6"/>';
-      } else if (t === "N") {
-        for (j = 0; j < 4; j++) { x = x0 + 6 + j * 30; gr += '<path d="M' + x + ' ' + (26 + j % 2 * 9) + ' q10 -6 22 0" fill="none" stroke="#9fb3c4" stroke-width="1.2"/>'; }
-        gr += '<path d="M' + (x0 + 96) + ' 14 l6 -14 l6 14z" fill="#3f5c3a" stroke="#22351f" stroke-width=".7"/><path d="M' + (x0 + 97) + ' 9 l5 -7 l5 7z" fill="#fbfdff"/>';
-      } else if (t === "S") {
-        for (j = 0; j < 5; j++) { y = 20 + j * 6; gr += '<path d="M' + (x0 + 8 + r() * 30).toFixed(1) + ' ' + y + ' q14 -4 28 0 t28 0" fill="none" stroke="#8a6430" stroke-width=".8" stroke-opacity=".7"/>'; }
-      } else {
-        for (j = 0; j < 6; j++) { x = x0 + 8 + r() * 104; y = 18 + r() * 26; gr += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l-2 -5 M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l0 -6 M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l2 -5" stroke="#4d6338" stroke-width=".9"/>'; }
+    function group(x,y,sx,sy,opacity) {
+      out+='<g opacity="'+opacity+'" transform="translate('+x+' '+y+') scale('+sx+' '+sy+')">';
+    }
+    function end(){out+='</g>';}
+    function point(x,y){return Math.round(x*10)/10+" "+Math.round(y*10)/10;}
+    function mesa(x,y,scale,flip,opacity) {
+      group(x,y,scale*flip,scale,opacity);
+      path("M-135 0l35-11 17-9 20-4 11-9 5-4 6-18 4-1 3-14 22-2 4-5 25 1 1 4 10 1 4 18 6 4 3 14 12 6 9 8 20 3 15 8 40 10","bark","ivory",1.3);
+      path("M-124-2l51-17 17-2 17-13 11-4 10-30 7-3 5-5 22 1 4 8 1 24 11 7 9 3 23 17 24 7 21 9","amber-lo","amber-hi",.7,.37);
+      path("M-90-8l48-17 20-16 7-4 5-26 3 23 7 8 16-2 8 8 39 19 24 10-62-9-46 1Z","mud","amber",.6,.36);
+      var h="";
+      for(var i=-36;i<33;i+=2+r()*3){
+        var top=Math.abs(i)>29?-52:i< -10?-68:i>16?-68:-74;
+        h+="M"+point(i,top+r()*4)+"l"+point(i*.09,14+r()*7)+" "+point(i*.14,7+r()*7)+" "+point(i*.4,4+r()*5);
       }
-      if (t !== "N" && t !== "W") for (j = 0; j < 2; j++) gr += '<ellipse cx="' + (x0 + 14 + r() * 92).toFixed(1) + '" cy="' + (13 + r() * 2).toFixed(1) + '" rx="5" ry="3.4" fill="#6f8a4f" stroke="#2f4b33" stroke-width=".6"/>';
+      path(h,"mud",null,.94,.82);
+      path("M-58-29l30-9 15-3 19 2 5-4 20 3 17 10M-46-15l25-7 18-1 28 4 12-1 32 9M-38-57l22-3 14 1 8-3 22 2","bark");
+      h="";
+      for(i=0;i<45;i++){
+        var u=r()*100-50;
+        h+="M"+point(u,-31+Math.abs(u)*.2+r()*15)+"l"+point(u*.58,6+r()*6);
+      }
+      path(h,"amber-lo",null,.86,.78);end();
+    }
+    function brush(x,y,k) {
+      group(x,y,k,k,1);
+      path("M-13 1q-2-5 4-4-2-5 4-4 0-8 6-3 3-4 5 1 6-1 4 5 5 0 4 4Z","forest","panel-2",1);
+      path("M-10-2l7 2-4-5 7 4-2-7 4 6 5-5-3 6 6-2","forest",null,1.2);
+      end();
+    }
+    var dry=theme==="mesa", alpine=theme==="peaks", dune=theme==="dunes", ink=dry?"amber-lo":"forest";
+    for(var j=0;j<3;j++){
+      var d="M-4 83",h="";
+      for(var i=0;i<=606;i+=6){
+        var y=48+12*j+Math.sin(i/38+j*2)*8+Math.cos(i/19+j)*4+r()*3;
+        d+="L"+point(i,y);h+="M"+point(i,y+2)+"l-8 7";
+      }
+      path(d+"V100H-4Z","forest","ivory",1,.55);path(h,"forest",null,.65,.44);
+    }
+    if(dry) {
+      mesa(318,62,.71,-1,.62);mesa(38,74,.51,1,.66);
+      mesa(181,86,.97,1,1);mesa(511,83,1.04,-1,1);
+    } else if(alpine) {
+      for(i=0;i<5;i++) {
+        group(60+i*130,78,.9+r()*.45,.66+r()*.36,1);
+        path("M-110 0L-55-36-43-32-12-62 1-70 16-51 30-49 70-19 112 0","forest","ivory",1.3);
+        path("M1-68L-10-39-3-45-24-12 14-31 55-20 29-47 15-49Z","steel","snow");
+        h="";for(j=0;j<22;j++)h+="M"+point(j*2,-64+j*2+r()*8)+"l-12 19";
+        path(h,"steel");end();
+      }
+    }
+    for(i=0;i<4;i++){
+      group(0,5*i,1,1,1);
+      var ridge="M-5 80C48 "+(59+i*5)+" 118 85 206 "+(72+i*3)+"S317 "+(42+i*8)+" 393 "+(57+i*6)+"S517 "+(84-i*6)+" 610 "+(51+i*6);
+      path(ridge+"V120H-5Z",ink,i%2?"panel":"ivory",1);
+      for(j=1;j<4;j++){group(0,j,1,1,.45);path(ridge,ink);end()}
+      h="";
+      for(j=0;j<30;j++)h+="M"+point(260+r()*115,59+i*6+r()*6)+"l-12 5";
+      path(h,ink,null,.7,.54);
+      end();
+    }
+    if(theme==="lake")path("M175 79Q258 69 381 77T600 72V89H160Z","water","sea");
+    for(i=0;i<38;i++){
+      var x=r()*610;
+      if(dry||dune) brush(x,82+r()*13,.3+r()*.56);
+      else {
+        group(x,87+r()*8,1,.45+r(),.95);
+        path("M0-34l-6 13h3l-6 10h4l-7 10h24l-8-10h5l-6-10h3Z","forest","forest-hi");
+        path("M0-29v29M-1-19l-4 4M-1-12l-6 6","panel-2");end();
+      }
+    }
+    out+='</svg><svg class="rs-ground" viewBox="0 0 600 120" preserveAspectRatio="none" stroke-linejoin="round">';
+    var step=600/stages.length;
+    stages.forEach(function(st,i){
+      var t=st.terrain, base={R:"panel-3",S:"lamp-hi",M:"mud-hi",N:"steel-glint",W:"sea",P:"panel-2"}[t];
+      var pen={R:"mud",S:"amber-lo",M:"mud-dark",N:"steel",W:"water",P:"bark"}[t];
+      group(step*i,0,step/120,1,1);
+      path("M-1 91Q33 83 60 91T121 91V122H-1Z",pen,base,.7,.94);
+      for(var k=0;k<8;k++){
+        var yy=92+3.9*k;
+        if(t==="R"){
+          var xx=6+(k%4)*28+r()*7;
+          group(xx,yy-k*1.5,.7+r()*.48,.56+r()*.49,1);
+          path("M-8 7L0-3 11-6 23-3 32 5 14 9Z",pen,"edge");
+          path("M-8 7L0-3 11-6 23-3 13 1 6 1Z",pen,"panel");
+          path("M13 1l1 8M17 0l4 7M21-1l6 6",pen);end();
+        }else{
+          group(0,yy,1,1,1);
+          path(t==="W"?"M0 0q6-3 12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0":
+            t==="N"?"M0 0q20-9 40 0t40 0t40 0":"M0 0Q"+point(22+r()*32,-2-r()*6)+" 60 0T120 0",k%3===0?"ivory":pen,null,t==="M"?2:1,.78);
+          end();
+        }
+      }
+      end();
     });
-    gr += '</svg>';
-    box.innerHTML = back + gr;
+    for(i=0;i<22;i++)brush(r()*600,117+r()*6,.38+r()*.68);
+    return out+"</svg>";
+  }
+  function scenery(state,rig) {
+    return scene({state:state,stages:[{terrain:"P",target:0}]},0,{rig:rig,parked:true});
+  }
+  function scene(tr, stage, opts) {
+    var n = tr.stages.length, r = rnd(tr.stages.reduce(function (a, s) { return a + s.target; }, 7) * 31 + n);
+    var box = document.createElement("div"); box.className = "run-scene" + (opts.failed ? " stuck" : ""); box.setAttribute("aria-hidden", "true");
+    box.innerHTML = landscape(themeOf(tr), r, tr.stages);
     var rig = document.createElement("div"); rig.className = "rs-rig";
     var art = root.MSGRigs ? root.MSGRigs.svg(opts.rig, { bare: true }) : "";
     rig.innerHTML = art.replace(/^<svg[^>]*>/, '<svg viewBox="18 40 290 120" preserveAspectRatio="xMidYMax meet">');
-    var at = function (k) { return "calc(" + ((k + 0.5) / n * 100) + "% - 32px)"; };
+    var at = function (k) { return (opts.parked ? 12 : (k + 0.5) / n * 100) + "%"; };
     rig.style.left = at(opts.from != null ? opts.from : stage);
     if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { rig.style.left = at(stage); }); });
     box.append(rig);
@@ -281,7 +303,8 @@
     meter.querySelector(".meter-fill").style.width = pct + "%";
     var lostBar = meter.querySelector(".meter-lost"); lostBar.style.left = pct + "%"; lostBar.style.width = lpct + "%"; lostBar.hidden = !lost;
     meter.querySelector(".meter-target").style.left = tpct + "%";
-    meter.querySelector(".m-tgt b").textContent = D.TERRAIN[a.terrain].icon + " " + a.target;
+    meter.querySelector(".m-tgt b").textContent = (a.kind === "trail" ? "" : D.TERRAIN[a.terrain].name + " ") + a.target;
+    meter.querySelector(".m-tgt").title = D.TERRAIN[a.terrain].name;
     meter.querySelector(".m-tot b").textContent = tot;
     if (watch) meter.querySelector(".m-tot small").textContent = "Roll";
     if (p.damage > 0) {
@@ -318,7 +341,7 @@
       else if (d.src !== "bump") b.addEventListener("click", function () { held[d.id] = !held[d.id]; b.classList.toggle("held", !!held[d.id]); b.setAttribute("aria-pressed", String(!!held[d.id])); sync(); });
       dice.append(b);
     });
-    box.append(dice);
+    box.insertBefore(dice, meter);
     if (watch) {
       var wl = document.createElement("p"); wl.className = "tray-watching"; wl.setAttribute("role", "status");
       wl.textContent = p.name + (a.kind === "trail" ? " is running stage " + (a.stage + 1) + " of " + root.MSGEngine.trailById(a.trailId).stages.length : " is trying the obstacle") + ": " + (p.cpu ? "its" : "their") + " rolls show here.";
@@ -514,5 +537,5 @@
   }
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
-  root.MSGTray = { failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
+  root.MSGTray = { scenery: scenery, failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
 })(typeof self !== "undefined" ? self : this);
