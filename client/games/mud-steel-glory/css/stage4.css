@@ -43,3 +43,16 @@ body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-
   .dock-ic, .dock-ic svg { height: 18px; }
 }
 @media (orientation: landscape) and (max-height: 520px) { #screen-game .game-bar { padding: 2px 6px; } }
+
+/* Keep both the reroll explanation and the gear controls reachable above the fold. */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill .desk-play .tray.has-gear:has(.tray-reach:not([hidden])) {
+    grid-template-columns: 40% minmax(0, 1fr) minmax(116px, 32%);
+  }
+  body.deskfill .desk-play .tray.has-gear:has(.tray-reach:not([hidden])) > :is(.dice, .tray-keys) { grid-column: 1 / 3; }
+  body.deskfill .desk-play .tray.has-gear:has(.tray-reach:not([hidden])) > .meter { grid-column: 3; }
+  body.deskfill .desk-play .tray.has-gear > .tray-reach:not(.tr-full) { grid-column: 1; white-space: normal; }
+  body.deskfill .desk-play .tray.has-gear > .tray-reach .tr-short { white-space: normal; }
+  body.deskfill .desk-play .tray.has-gear:has(.tray-reach:not([hidden],.tr-full)) > .tray-gear { grid-column: 2 / -1; min-width: 0; padding-block: 1px; }
+  body.deskfill .desk-play .tray.has-gear .tray-gear > small { display: none; }
+}
