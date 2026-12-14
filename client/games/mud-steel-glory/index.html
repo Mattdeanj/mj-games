@@ -52,10 +52,10 @@
       <section class="screen" id="screen-home" data-screen="home">
         <header class="hero">
           <p class="kicker">An off-road board game</p>
-          <h1>Mud, Steel <span>&amp;</span> Glory</h1>
-          <p class="lede">Drive real trails across America. Air down, lock the diffs, shift into low, and roll. First to claim enough trails wins.</p>
+          <h1>Mud, Steel<br> <span>&amp;</span> Glory</h1>
         </header>
         <div class="home-rigs" id="home-rigs" aria-hidden="true"></div>
+        <p class="lede">Drive real trails across America. Air down, lock the diffs, shift into low, and roll. First to claim enough trails wins.</p>
         <div class="rejoin card" id="rejoin" hidden></div>
         <div class="home-actions">
           <button class="key key-amber" id="btn-continue" hidden>Continue game</button>
@@ -80,6 +80,7 @@
         <header class="bar">
           <button class="key key-small" data-back>Back</button>
           <h2>New game</h2>
+          <div class="setup-art" aria-hidden="true"></div>
         </header>
         <div class="setup-count" role="radiogroup" aria-label="Number of drivers">
           <span>Drivers</span>
@@ -99,6 +100,7 @@
         <header class="bar game-bar">
           <button class="key key-small" id="btn-menu" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
           <div class="scores" id="scores"></div>
+          <div id="desk-keys" hidden></div>
         </header>
         <div class="game-grid">
           <div class="left-col" id="left-col">

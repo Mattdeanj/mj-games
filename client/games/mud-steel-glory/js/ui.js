@@ -197,27 +197,50 @@
     if (name !== "game") { ui.guide = null; var gd = document.getElementById("guide"); if (gd) gd.remove(); }
     $$(".screen").forEach(function (s) { s.hidden = s.dataset.screen !== name; });
     window.scrollTo(0, 0);
-    if (name !== "game") { document.body.classList.remove("phone"); var dk = document.getElementById("dock"); if (dk) dk.remove(); }
+    if (name !== "game") { applyPhone(); var dk = document.getElementById("dock"); if (dk) dk.remove(); }
   }
 
   // ---------- home ----------
+  // A static preview shares the relief and the 48 outlines with the playable board.
+  function homeBoard() {
+    var art = sv("svg", { viewBox: "0 0 " + M.w + " " + M.h, class: "hp-frame", focusable: "false" });
+    var clip = sv("clipPath", { id: "home-land" }), defs = sv("defs");
+    var borders = sv("g", { fill: "none", stroke: "var(--ivory)", "stroke-width": 2 });
+    Object.keys(M.states).forEach(function (key) {
+      var shape = sv("path", { d: M.states[key].d });
+      clip.append(shape);
+      borders.append(shape.cloneNode(false));
+    });
+    defs.append(clip);
+    var land = sv("g", { "clip-path": "url(#home-land)" });
+    land.append(sv("rect", { width: M.w, height: M.h, fill: "var(--wheat)" }),
+      sv("image", { href: ATLAS, width: M.w, height: M.h, preserveAspectRatio: "none" }), borders);
+    art.append(defs, land);
+    var route = "M112 56Q135 156 77 326Q149 352 229 286T438 317Q520 350 630 268T786 301Q863 301 870 170L949 98";
+    art.append(sv("path", { d: route, fill: "none", stroke: "var(--park)", "stroke-width": 13 }),
+      sv("path", { d: route, fill: "none", stroke: "var(--ivory)", "stroke-width": 9, "stroke-linecap": "round", "stroke-dasharray": "1 19" }));
+    ["WA", "CA", "UT", "WV", "ME"].forEach(function (key) {
+      var st = M.states[key];
+      art.append(sv("path", { d: "M0 0Q-22-26-22-40a22 22 0 1 1 44 0Q22-26 0 0ZM-8-40a8 8 0 1 0 16 0a8 8 0 1 0-16 0", transform: "translate(" + st.x + " " + st.y + ")", "fill-rule": "evenodd", fill: "var(--park)", stroke: "var(--ivory)", "stroke-width": 5 }));
+    });
+    var jeep = sv("g", { transform: "translate(390 215) rotate(9)", stroke: "var(--pine)", "stroke-width": 7, "stroke-linejoin": "round" });
+    jeep.append(sv("path", { d: "M0 63V16H65L78 36H99V63Z", fill: "var(--sign-amber)", stroke: "var(--ivory)", "stroke-width": 15 }),
+      sv("path", { d: "M0 63V16H65L78 36H99V63ZM8 39H76M38 17V39", fill: "var(--sign-amber)" }));
+    [20,78].forEach(function (x) { jeep.append(sv("circle", { cx: x, cy: 65, r: 12, fill: "var(--ivory)" })); });
+    art.append(jeep);
+    var box = $("#home-rigs"), badges = el("div", { class: "hp-name" });
+    box.classList.add("hero-paint");
+    ["t33", "t9", "t8"].forEach(function (id) { badges.append(badgeEl(id, 112)); });
+    box.replaceChildren(art, badges);
+  }
   function initHome() {
-    // Hero (chunk 81): the painted rigs, a slow crossfade through a few of them on a cream card.
-    // Reduced motion: one painting, no fade.
-    var box = $("#home-rigs"), picks = D.rigs.slice();
-    for (var k = picks.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), tmp = picks[k]; picks[k] = picks[j]; picks[j] = tmp; }
-    picks = picks.slice(0, reduced ? 1 : 5);
-    box.className = "home-rigs hero-paint";
-    box.textContent = "";
-    var frame = el("div", { class: "hp-frame" }), plate = el("span", { class: "hp-name" });
-    var imgs = picks.map(function (r, n) { var im = el("img", { src: r.art, alt: "", class: "deckle" + (n ? "" : " on"), loading: n ? "lazy" : "eager", decoding: "async" }); frame.append(im); return im; });
-    frame.append(plate); box.append(frame);
-    var cur = 0; plate.textContent = picks[0].name;
-    if (picks.length > 1) setInterval(function () {
-      if (document.hidden || $("#screen-home").hidden || reduced) return;
-      imgs[cur].classList.remove("on"); cur = (cur + 1) % imgs.length; imgs[cur].classList.add("on");
-      plate.textContent = picks[cur].name;
-    }, 6500);
+    homeBoard();
+    $(".setup-art").innerHTML = window.MSGBadges.ornament("mesa");
+    var people = '<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="5"/><path d="M2 22a10 9 0 0 1 20 0ZM21 3a4 4 0 0 1 0 8M23 14q7 0 7 8h-5"/></svg>';
+    [["online", people], ["garage", DOCK_ICONS.rig], ["howto", DOCK_ICONS.log]].forEach(function (item) {
+      var key = $("#btn-" + item[0]);
+      if (key && !key.hidden) key.prepend(el("span", { "aria-hidden": "true", html: item[1] }));
+    });
     $("#btn-new").addEventListener("click", function () { openSetup(); });
     $("#btn-continue").addEventListener("click", function () { var l = readSaves(); if (l.length === 1) resume(l[0].g); else if (l.length) savesSheet(); });
     $("#btn-howto").addEventListener("click", howTo);
@@ -317,6 +340,8 @@
         ]);
       }
       var input = el("input", { type: "text", value: seat.name, maxlength: "16", "aria-label": "Driver " + (i + 1) + " name", oninput: function (e) { seat.name = e.target.value; } });
+      var edit = sv("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+      edit.append(sv("path", { d: "M3 21l1-6L17 2l5 5L9 20ZM14 5l5 5M4 15l5 5", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linejoin": "round" }));
       var kinds = el("div", { class: "seat-kind", role: "radiogroup", "aria-label": "Who drives seat " + (i + 1) }, [["human", "Human", "a person"], ["weekend", "Weekend Wheeler", "easy computer"], ["boss", "Trail Boss", "hard computer"]].map(function (k) {
         return el("button", { class: "chip", role: "radio", "aria-checked": String(seat.kind === k[0]), "aria-label": k[1] + ", " + k[2], onclick: function () {
           var was = seat.kind; seat.kind = k[0];
@@ -325,7 +350,7 @@
           renderSetup(); } }, [el("b", { text: k[1] }), el("small", { text: k[2] })]);
       }));
       box.append(el("div", { class: "seat" }, [
-        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), input, opened ? el("span", { class: "seat-rig", text: chosen.name }) : null]),
+        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), el("label", { class: "edit-name" }, [input, edit]), opened ? el("span", { class: "seat-rig", text: chosen.name }) : null]),
         kinds,
         row
       ]));
@@ -372,9 +397,21 @@
     document.body.classList.toggle("phone", on);
     document.body.classList.toggle("phone-setup", on && g.phase === "setup"); // starting picks: tall map, the pick card under it, no dock
     // laptops and landscape tablets: the map fills the window's height and the side column scrolls on its own
-    var fill = !on && !CLASSIC && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden && window.matchMedia("(orientation: landscape) and (max-height: 920px) and (min-width: 700px)").matches;
+    var fill = !on && !CLASSIC && !!g && (g.phase === "play" || g.phase === "setup") && !$("#screen-game").hidden && window.matchMedia("(orientation: landscape) and (min-width: 700px)").matches;
     document.body.classList.toggle("deskfill", fill);
-    if (fill) { var gg = $(".game-grid"); if (gg) document.body.style.setProperty("--fill-top", Math.round(gg.getBoundingClientRect().top + window.scrollY + 8) + "px"); }
+    var tabs = $(".mj-switch"), bar = $(".game-bar");
+    if (fill && tabs.parentNode !== bar) bar.insertBefore(tabs, $("#scores"));
+    if (!fill && tabs.parentNode === bar) $("#app").prepend(tabs);
+    if (!fill || g.phase !== "play") {
+      $("#desk-keys").hidden = true;
+      $("#desk-keys").replaceChildren();
+      ui.deskKey = null;
+    }
+    if (fill) measureBoard();
+  }
+  function measureBoard() {
+    var top = $(".game-grid").getBoundingClientRect().top + window.scrollY;
+    document.body.style.setProperty("--fill-top", Math.ceil(top + 8) + "px");
   }
   function setTab(t) { if (ui.pending) clearPending(); ui.tab = ui.tab === t ? null : t; renderSide(); if (ui.tab) { var sd = $("#side"); sd.scrollTop = 0; } placeCpuBar(); }
   function tabFor(n) {
@@ -638,7 +675,7 @@
         handoffWhere(p),
         recapEl(recapLines(p))
       ]),
-      el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; ui.sideTurn = null; refresh(); callout(p); coach(); } })
+      el("button", { class: "key key-amber", text: "Start my turn", onclick: function () { box.hidden = true; ui.deskKey = null; refresh(); callout(p); coach(); } })
     ]));
     box.hidden = false;
     var b = box.querySelector("button"); if (b) b.focus();
@@ -1137,7 +1174,7 @@
       toks.prepend(sv("path", { class: "strap", d: "M" + a[0] + " " + a[1] + " L" + b[0] + " " + b[1] }));
     }
     if (ui.route && ui.route.length > 1) {
-      toks.prepend(sv("path", { class: "route", stroke: me ? me.color : "#ffb22e", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
+      toks.prepend(sv("path", { class: "route", stroke: me ? me.color : "var(--lamp)", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
     }
     liftMarks();
     mapHint(me);
@@ -1309,7 +1346,7 @@
       } }));
     } else box.textContent = hint;
   }
-  function terrainFill(t) { return { S: "#ecd391", W: "#a9cbe0", N: "#eef4f7", M: "#9a7051", R: "#b9b2aa", P: "#e9e1d0" }[t]; }
+  function terrainFill(t) { return { S: "var(--gold-top)", W: "var(--sea)", N: "var(--snow)", M: "var(--hide)", R: "var(--silver)", P: "var(--panel-2)" }[t]; }
 
   // Phones: actions left and the transfer case at a glance on the map (the dashboard lives in a
   // drawer there); tap it to open the Rig panel.
@@ -1669,6 +1706,7 @@
   }
 
   function renderSide() {
+    applyPhone();
     var side = $("#side"); side.textContent = ""; $("#left-dash").textContent = "";
     if (g.phase !== "play") { var dk = $("#dock"); if (dk) dk.remove(); side.classList.remove("open"); }
     if (g.phase === "setup") {
@@ -1696,10 +1734,8 @@
         lamps
       ])
     ]));
-    // Where the dashboard goes: under the map only on big screens tall enough to show both;
-    // in landscape (phones, tablets, laptops) it sits at the top of the side column so the
-    // switches never need a scroll; in portrait phones it follows the map.
-    var landscapeFit = window.matchMedia("(orientation: landscape) and (max-height: 920px)").matches;
+    // The two-column landscape layout keeps the dashboard next to the map.
+    var landscapeFit = document.body.classList.contains("deskfill");
     var wide = !landscapeFit && window.matchMedia("(min-width: 900px)").matches;
     var ld = $("#left-dash"); ld.textContent = "";
     if (wide) ld.append(dashCard(p));
@@ -1720,46 +1756,56 @@
     if (g.attempt && !ui.fillRun) side.scrollTop = 0; // a run starts: show the tray, not wherever the column was scrolled
     ui.fillRun = !!g.attempt;
     phoneDrawer(side, p);
-    startTurnScroll(side, p);
+    if (landscapeFit) deskPanels(side, p);
   }
-  // Chunk 130: on landscape phones the dashboard heads the side column, so the Here card (trails,
-  // odds, Run it) began below the screen's foot. Once per turn, before a run and unless the advice
-  // has ringed controls on the dashboard, scroll the column to the turn summary / Here card.
-  function startTurnScroll(side, p) {
-    var k = g.round + ":" + g.turn;
-    if (g.attempt || p.cpu || (ui.online && !myTurn())) return;
-    if (!document.body.classList.contains("deskfill") || !window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
-    if (!$("#handoff").hidden) return; // the hand-off is up: wait for "Start my turn"
-    // chunk 174: the turn's later redraws (the turn line, the summary's recap, the dashboard's
-    // drawing) changed the column's heights after the scroll, so the Here card slid down and a
-    // cut sliver of the summary sat at the column's top. Keep the aim until the player scrolls.
-    if (!side._msgAim) {
-      side._msgAim = true;
-      var mine = function () { if (ui.sideAnchor) ui.sideAnchor.user = true; };
-      ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (t) { side.addEventListener(t, mine, { passive: true }); });
-    }
-    if (ui.sideTurn === k) {
-      var an = ui.sideAnchor;
-      if (an && an.k === k && !an.user) aimSide(side, an);
-      return;
-    }
-    ui.sideTurn = k; ui.sideAnchor = null;
-    if (ui.dashGoal && ui.dashGoal.k === goalKey()) return;
-    var here = side.querySelector(".here-card"); if (!here) return;
-    ui.sideAnchor = { k: k, user: false };
-    aimSide(side, ui.sideAnchor);
-    // and once more after the column settles (fonts, the dashboard's art, the turn line)
-    [120, 600].forEach(function (ms) { setTimeout(function () { var an = ui.sideAnchor; if (an && an.k === k && !an.user && g && !g.attempt && side.isConnected) aimSide(side, an); }, ms); });
+
+  // Keep one live set of controls. Switching panels must not roll again or clear held dice.
+  function deskPanels(side, p) {
+    var keys = $("#desk-keys"), small = isShortLand();
+    var key = [g.round, g.turn, p.at, g.attempt ? g.attempt.kind + g.attempt.stage : "here", small].join("/");
+    if (ui.deskKey !== key) { ui.deskKey = key; ui.deskPage = "play"; }
+    var pages = el("div", { class: "desk-pages" });
+    var dashCardEl = $(".dash-card", side);
+    var play = el("div", { class: "desk-play" });
+    var info = el("div", { class: "desk-info" });
+    Array.from(side.children).forEach(function (n) {
+      if (n === dashCardEl) return;
+      if (n.matches(".gear-card, .turn-card")) info.append(n);
+      else if (n.matches(".log-card")) pages.append(n);
+      else play.append(n);
+    });
+    pages.prepend(play, info);
+    side.prepend(pages);
+    var end = $(".here-end", play);
+    if (end) end.parentNode.remove();
+    else end = el("button", { class: "key here-end", text: "End turn" });
+    end.disabled = !!g.attempt || watchingTurn(p);
+    keys.hidden = false;
+    keys.replaceChildren();
+    var labels = [["play", g.attempt ? "Run" : "Here"]];
+    if (small) labels.push(["rig", "Rig"]);
+    labels.push(["gear", "Gear"], ["log", "Log"]);
+    labels.forEach(function (pair) {
+      var name = pair[0], icon = DOCK_ICONS[name];
+      var b = el("button", { class: "desk-tab", "data-panel": name, "aria-controls": "side", onclick: function () {
+        showDesk(ui.deskPage === name ? "play" : name);
+      } }, [icon ? el("span", { html: icon, "aria-hidden": "true" }) : null, pair[1]]);
+      keys.append(b);
+    });
+    keys.append(end);
+    measureBoard();
+    showDesk(ui.deskPage);
   }
-  function aimSide(side, an) {
-    var here = side.querySelector(".here-card"), yt = side.querySelector(".yt-card"); if (!here) return;
-    var top0 = side.getBoundingClientRect().top - side.scrollTop, room = side.clientHeight;
-    var y = function (n) { return n.getBoundingClientRect().top - top0; };
-    var tr = here.querySelector(".trail, .obs-block") || here, aim = y(here);
-    // the summary too, when it fits above the first trail's name and Run it
-    if (yt && y(tr) + Math.min(tr.offsetHeight, 150) - y(yt) <= room) aim = y(yt);
-    var to = Math.max(0, Math.round(aim - 4));
-    if (Math.abs(side.scrollTop - to) > 1) side.scrollTop = to;
+  function showDesk(name) {
+    var side = $("#side"), rigOnly = isShortLand() && name === "rig";
+    ui.deskPage = name;
+    $(".desk-pages", side).hidden = rigOnly;
+    $(".desk-play", side).hidden = name !== "play";
+    $(".desk-info", side).hidden = name !== "gear";
+    $(".log-card", side).hidden = name !== "log";
+    $(".dash-card", side).hidden = isShortLand() && !rigOnly;
+    $$("#desk-keys [data-panel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.panel === name)); });
+    side.scrollTop = 0;
   }
   // Chunk 65: the trail log, newest first, grouped by round. Each line carries the colour dot
   // of the driver it starts with; a line that names a state is a button that shows it on the map.
@@ -1791,7 +1837,7 @@
       var kids = [dot, el("span", { text: l.text })];
       if (st) { // chunk 101: one small pin instead of "Map ›" on every line; the whole row is the button
         var pin = el("span", { class: "log-see", "aria-hidden": "true" });
-        pin.innerHTML = '<svg viewBox="0 0 16 20" width="13" height="16"><path d="M8 1a6 6 0 0 0-6 6c0 4.4 6 11.5 6 11.5S14 11.4 14 7a6 6 0 0 0-6-6z" fill="currentColor"/><circle cx="8" cy="7" r="2.3" fill="#fbf3df"/></svg>';
+        pin.innerHTML = '<svg viewBox="0 0 16 20" width="13" height="16"><path d="M8 1a6 6 0 0 0-6 6c0 4.4 6 11.5 6 11.5S14 11.4 14 7a6 6 0 0 0-6-6z" fill="currentColor"/><circle cx="8" cy="7" r="2.3" fill="var(--ivory)"/></svg>';
         kids.push(pin);
       }
       var line = st ? el("button", { class: "log-line", title: "Show " + D.states[st].name + " on the map", "aria-label": l.text + " Show " + D.states[st].name + " on the map.", onclick: function () { seeOnMap(st); } }, kids) : el("div", { class: "log-line" }, kids);
@@ -1811,8 +1857,8 @@
     pulseState(k);
   }
   function phoneDrawer(side, p) {
-    applyPhone();
     var d = $("#dock");
+    if (!isPhone() || g.phase !== "play") side.removeAttribute("aria-hidden");
     if (!isPhone() || $("#screen-game").hidden || g.phase !== "play") { if (d) d.remove(); side.classList.remove("open"); return; }
     if (g.attempt) { if (!ui.wasRun || !ui.tab) ui.tab = "rig"; } // a run opens on the tray; Gear and Log stay reachable mid-run
     else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
@@ -1962,6 +2008,7 @@
   function openDashboard(goal) {
     if (goal) { goal = Object.assign({}, goal, { dmg0: E.current(g).damage }); ui.dashGoal = { setup: goal, k: goalKey() }; if (dash) dash.setGoal(goal); }
     if (isPhone()) { ui.tab = "rig"; renderSide(); }
+    if (isShortLand() && $(".desk-pages")) showDesk("rig");
     var d = document.querySelector(".dash-card .dash");
     if (!d) return;
     // chunk 120: a dashboard taller than its scrolling column (landscape phones, with the advice's
@@ -2416,7 +2463,7 @@
       var pin = document.createElementNS(NS, "g"); pin.setAttribute("class", "fm-claim fm-live" + (cl.round === upto ? " fresh" : ""));
       pin.setAttribute("transform", "translate(" + s0.x + "," + (s0.y - 16) + ") scale(1.5)");
       var st = document.createElementNS(NS, "path"); st.setAttribute("d", "M0 -11 L3.2 -3.4 L11 -3.4 L4.8 1.6 L7 9 L0 4.6 L-7 9 L-4.8 1.6 L-11 -3.4 L-3.2 -3.4Z");
-      st.setAttribute("fill", pl0 ? pl0.color : "#d9782a"); st.setAttribute("stroke", "#fff8ea"); st.setAttribute("stroke-width", "2");
+      st.setAttribute("fill", pl0 ? pl0.color : "var(--amber)"); st.setAttribute("stroke", "var(--ivory)"); st.setAttribute("stroke-width", "2");
       pin.append(st); svg.append(pin);
     });
     return svg;
