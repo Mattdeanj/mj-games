@@ -73,6 +73,8 @@ check(/Computer/.test(recap), "Side panel recaps the computer's turn (" + recap.
 await page.click("#side .recap-x");
 check(await page.locator("#side .recap").count() === 0, "Recap dismisses");
 // quick rules: tapping the action lamps explains them; the tip links to How to play
+// the desktop side panel now has pages: the turn card with the lamps is on the Gear page
+if (await page.locator('#desk-keys [data-panel="gear"]').isVisible().catch(() => false)) await page.click('#desk-keys [data-panel="gear"]');
 await page.locator("#side .lamps").first().click();
 check(/Actions: 6 in 2H/.test(await page.locator("#tip").textContent().catch(() => "")), "Tapping the action lamps explains actions");
 await page.click("#tip .tip-more");
