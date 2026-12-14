@@ -25,6 +25,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   ("All UI checks passed."), full-game test, board-patch check. Screenshots at 393x852 and 393x660 (start with the tip,
   a picked ship) and the lobby Arctic art before and after.
 - Not done: joining neighbouring frozen fields into one sheet (still in the backlog).
+- Offline copy republished (this run's four Naval Warfare files; the Mud, Steel, and Glory files the build still listed
+  went out at 07:15 with the atlas map, so the manifest is recorded with them as published).
 
 ## 2026-12-14 06:04 UTC: Arctic's frozen fields look like pack ice and say what they are; player cards name their materials
 - Run note: hour 06 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer. The backlog's
