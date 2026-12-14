@@ -28,8 +28,6 @@ body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-
 .run.has-scene .run-stage b { flex: none; }
 @container (max-width: 76px) { .run.has-scene .run-stage .rs-word { display: none; } }
 .tray-help, .tray-reach { text-align: center; color: var(--sign-ink); }
-.map-topo { opacity: .35; }
-.map-wash { opacity: .58; }
 @media (max-height: 740px) {
   body.phone .run.has-scene .run-stage { min-height: 30px; }
   body.phone .meter-bar { height: 12px; }
