@@ -247,9 +247,10 @@
     var box = document.createElement("div"); box.className = "run-scene" + (opts.failed ? " stuck" : ""); box.setAttribute("aria-hidden", "true");
     box.innerHTML = landscape(themeOf(tr), r, tr.stages);
     var rig = document.createElement("div"); rig.className = "rs-rig";
-    var art = root.MSGRigs ? root.MSGRigs.svg(opts.rig, { bare: true }) : "";
-    rig.innerHTML = art.replace(/^<svg[^>]*>/, '<svg viewBox="18 40 290 120" preserveAspectRatio="xMidYMax meet">');
-    var at = function (k) { return (opts.parked ? 12 : (k + 0.5) / n * 100) + "%"; };
+    rig.innerHTML = root.MSGRigs.svg(opts.rig, { bare: true });
+    // Leave a little clearance between adjoining stage centres on a five-stage trail.
+    rig.style.maxWidth = (94 / n) + "%";
+    var at = function (k) { return (opts.parked ? 14 : (k + 0.5) / n * 100) + "%"; };
     rig.style.left = at(opts.from != null ? opts.from : stage);
     if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { rig.style.left = at(stage); }); });
     box.append(rig);

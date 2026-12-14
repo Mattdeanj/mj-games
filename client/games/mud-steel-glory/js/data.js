@@ -161,9 +161,9 @@
     ["chevy-k5", "Chevy K5 Blazer", "1970s"], ["defender-classic", "Land Rover Defender", "Classic"],
     ["toyota-older", "Toyota Land Cruiser 80", "1990s"], ["humvee", "AM General Humvee", "HMMWV"],
     ["jeep-wrangler-jl", "Jeep Wrangler JL", "Rubicon"], ["ford-bronco", "Ford Bronco", "Raptor"],
-    ["toyota-trd-pro", "Toyota Tacoma", "TRD Pro"], ["lexus-gx", "Lexus GX", "Overtrail"],
-    ["suzuki-jimny", "Suzuki Jimny", "Sierra"], ["mercedes-g-class", "Mercedes G-Class", "G 63"],
-    ["defender-new", "Land Rover Defender", "110"], ["rivian-r1t", "Rivian R1T", "Electric"],
+    ["toyota-trd-pro", "Toyota 4Runner", "TRD Pro"], ["lexus-gx", "Lexus GX 550", "Overtrail"],
+    ["suzuki-jimny", "Suzuki Jimny", "Sierra"], ["mercedes-g-class", "Mercedes-AMG G 63", "G-Class"],
+    ["defender-new", "Land Rover Defender", "110 OCTA"], ["rivian-r1t", "Rivian R1T", "Electric"],
     ["gmc-hummer-ev", "GMC Hummer EV", "Electric"], ["cybertruck", "Tesla Cybertruck", "Electric"]
   ];
   var rigs = RIGS.map(function (r) { return { id: r[0], name: r[1], trim: r[2], art: "assets/rigs/" + r[0] + ".webp" }; });

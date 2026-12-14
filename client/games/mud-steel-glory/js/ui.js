@@ -28,6 +28,10 @@
     return n;
   }
   function rig(id) { return D.rigs.filter(function (r) { return r.id === id; })[0] || D.rigs[0]; }
+  function rigArt(r) { return window.MSGRigs.card(r.id); }
+  function rigCaption(r) {
+    return el("span", {}, [el("b", { text: r.name }), el("small", { text: r.trim })]);
+  }
   function toast(msg) {
     var t = $("#toast"); t.textContent = msg; t.classList.add("show");
     // chunk 179: a toast lifted over a failed run's flash card goes back to its place once the card is gone
@@ -327,14 +331,14 @@
         row = el("div", { class: "rig-row", role: "group", "aria-label": "Rig for driver " + (i + 1) });
         D.rigs.forEach(function (r) {
           var b = el("button", { class: "rig-pick", "aria-pressed": String(seat.rig === r.id), onclick: function () { seat.rig = r.id; s.open = null; s.focus = i; renderSetup(); } },
-            [el("img", { src: r.art, alt: "", loading: "lazy" }), el("span", { text: r.name })]);
+            [el("img", { src: rigArt(r), alt: "", loading: "lazy" }), rigCaption(r)]);
           row.append(b);
         });
       } else {
         var openStrip = function () { s.open = i; s.focus = i; renderSetup(); };
         row = el("div", { class: "rig-chosen" }, [
-          el("button", { class: "rig-pick", "aria-pressed": "true", "aria-label": chosen.name + ", change rig for driver " + (i + 1), onclick: openStrip },
-            [el("img", { src: chosen.art, alt: "" }), el("span", { text: chosen.name })]),
+          el("button", { class: "rig-pick", "aria-pressed": "true", "aria-label": chosen.name + " " + chosen.trim + ", change rig for driver " + (i + 1), onclick: openStrip },
+            [el("img", { src: rigArt(chosen), alt: "" }), el("span", { text: chosen.name })]),
           el("div", { class: "rig-chosen-side" }, [el("b", { text: chosen.name }), el("small", { text: chosen.trim })]),
           el("button", { class: "key key-small rig-change", "aria-label": "Change rig for driver " + (i + 1), onclick: openStrip, text: "Change ›" })
         ]);
@@ -669,7 +673,7 @@
     box.textContent = "";
     box.append(el("div", {}, [
       el("div", { class: "ho-card" }, [ // chunk 80: the owner's card style (cream, inner rule, tan title bar)
-        el("img", { src: rig(p.rig).art, alt: "", class: "deckle" }),
+        el("img", { src: rigArt(rig(p.rig)), alt: "", class: "deckle" }),
         el("h2", { text: p.name + ", you're up" }),
         el("p", { class: "ho-pass", text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
         handoffWhere(p),
@@ -851,7 +855,7 @@
     var st = ui.lobby, room = st.room, link = location.origin + location.pathname + "?room=" + room.code;
     var seats = el("ol", { class: "lobby-seats" }, room.seats.map(function (s, i) {
       return el("li", {}, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }),
-        el("img", { src: rig(s.rig).art, alt: "" }),
+        el("img", { src: rigArt(rig(s.rig)), alt: "" }),
         el("span", { text: s.name + (s.you ? " (you)" : "") }),
         el("small", { text: s.kind === "human" ? (s.taken ? rig(s.rig).name : "waiting…") : s.kind === "boss" ? "Trail Boss (CPU)" : "Weekend Wheeler (CPU)" })]);
     }));
@@ -869,7 +873,7 @@
     var mine = room.seats.filter(function (s) { return s.you; })[0];
     if (mine) {
       var row = el("div", { class: "rig-row" });
-      D.rigs.forEach(function (r) { row.append(el("button", { class: "rig-pick", "aria-pressed": String(mine.rig === r.id), onclick: function () { window.MSGOnline.call("rig", { code: room.code, rig: r.id }); } }, [el("img", { src: r.art, alt: "", loading: "lazy" }), el("span", { text: r.name })])); });
+      D.rigs.forEach(function (r) { row.append(el("button", { class: "rig-pick", "aria-pressed": String(mine.rig === r.id), onclick: function () { window.MSGOnline.call("rig", { code: room.code, rig: r.id }); } }, [el("img", { src: rigArt(r), alt: "", loading: "lazy" }), rigCaption(r)])); });
       kids.push(el("p", { class: "sub", text: "Your rig:" }), row);
     }
     var ready = room.seats.every(function (s) { return s.kind !== "human" || s.taken; });
@@ -1140,7 +1144,7 @@
           t.append(sv("circle", { class: "tok-plate", r: 15.7, fill: p.color }));
           t.append(sv("circle", { class: "tok-light", r: 15, fill: "url(#token-light)", "clip-path": "url(#tok-clip)" }));
           var art = sv("g", { class: "tok-art" });
-          art.append(sv("path", { "fill-rule": "evenodd", d: "M-12 3V-4H-10V-7H4L7-3 11-2 12 3H10a3.8 3.8 0 0 0-7.6 0H-3a3.8 3.8 0 0 0-7.6 0ZM-8-5.4V-2H-4V-5.4ZM-2.5-5.4V-2H.5V-5.4ZM2-5.4V-2H5L3-5.4Z" }));
+          art.append(sv("path", { "fill-rule": "evenodd", d: window.MSGRigs.marker(p.rig) }));
           [-6.8, 6.2].forEach(function (cx) { art.append(sv("circle", { cx: cx, cy: 3.7, r: 2.2, fill: p.color, "stroke-width": 1.9 })); });
           t.append(art);
           var sh = sv("g", { class: "tok-shape" });
@@ -1727,7 +1731,7 @@
     var yt = ui.yt && !p.cpu ? yourTurnCard(p) : null;
     if (yt) side.append(yt);
     if (!yt || isPhone()) side.append(el("div", { class: "card turn-card" }, [
-      el("img", { src: rig(p.rig).art, alt: rig(p.rig).name }),
+      el("img", { src: rigArt(rig(p.rig)), alt: rig(p.rig).name }),
       el("div", {}, [
         el("div", { class: "who", text: p.name }),
         el("div", { class: "meta", text: rig(p.rig).name + " · " + D.states[p.at].name + " · damage " + p.damage }),
@@ -2290,14 +2294,14 @@
       el("p", { class: "who-pts" }, [el("b", { text: p.score + " of " + g.targetScore + " points" }), document.createTextNode(g.phase === "over" ? (g.winner === p.id ? " · won" : "") : " · " + toWin + " to win")]),
       el("p", { class: "who-rig" }, [p.damage > 0 ? el("b", { class: "who-dmg", text: "\u2212" + p.damage + " damage" }) : document.createTextNode("No damage"), document.createTextNode(" · " + p.gear.length + " gear card" + (p.gear.length === 1 ? "" : "s"))])
     ]);
-    var kids = [el("div", { class: "who-head" }, [el("img", { class: "who-art", src: rig(p.rig).art, alt: "", style: "border-color:" + p.color }), info])];
+    var kids = [el("div", { class: "who-head" }, [el("img", { class: "who-art", src: rigArt(rig(p.rig)), alt: "", style: "border-color:" + p.color }), info])];
     if (last) kids.push(el("p", { class: "who-last" }, [el("small", { text: "Last: " }), document.createTextNode(last.text)]));
     if (p.at) kids.push(el("button", { class: "key key-small who-see", type: "button", text: "Show on map", onclick: function () { closeSheet(); seeOnMap(p.at); } }));
     kids.push(el("h4", { class: "shelf-h", text: "Badges · " + p.badges.length }));
     var row = el("div", { class: "shelf" });
     p.badges.forEach(function (id) { row.append(badgeEl(id, 96)); });
     kids.push(p.badges.length ? row : el("p", { class: "sub", text: "No trails claimed yet." }));
-    openSheet(p.name, rig(p.rig).name, kids);
+    openSheet(p.name, rig(p.rig).name + " · " + rig(p.rig).trim, kids);
   }
   // Chunks 188-189: in a game the guide is a route planner, not a picture wall: the trails in your
   // state first, then the open ones nearest first ("2 moves"), claimed ones last with who has them;
@@ -2534,7 +2538,7 @@
       var pct = Math.min(100, Math.round(100 * p.score / g.targetScore));
       var row = el("li", { class: "fp-row" + (p.id === g.winner ? " won" : "") }, [
         el("span", { class: "fp-rank", text: String(i + 1) }),
-        el("img", { src: rig(p.rig).art, alt: "" }),
+        el("img", { src: rigArt(rig(p.rig)), alt: "" }),
         el("div", { class: "fp-main" }, [
           el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
           el("div", { class: "fp-bar" }, [el("i", { style: "background:" + p.color + ";--w:" + pct + "%" })]),
@@ -2546,8 +2550,8 @@
     }));
     var kids = [
       el("figure", { class: "finish-fig" }, [
-        el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero deckle" }),
-        el("figcaption", { class: "tc-titlebar", text: w.name + " · " + rig(w.rig).name })
+        el("img", { src: rigArt(rig(w.rig)), alt: rig(w.rig).name, class: "finish-hero deckle" }),
+        el("figcaption", { class: "tc-titlebar", text: w.name + " · " + rig(w.rig).name + " " + rig(w.rig).trim })
       ]),
       podium
     ];
