@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-14 06:04 UTC: Arctic's frozen fields look like pack ice and say what they are; player cards name their materials
+- Run note: hour 06 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer. The backlog's
+  open items are device checks, owner questions and priority-3 follow-ups, so this run audited screens a player meets
+  every game at 393x852 and 393x660 (start of a battle vs the computer, pass & play with 2 and 4 fleets, Arctic Pass,
+  a mid-game turn 3 against Hard, the lobby and Training sheet).
+- Found and fixed (no rule changes): (1) Arctic Pass's frozen fields (frozen islands) were flat near-white squares
+  with a 2 px frame, the brightest thing on the board, reading as blank or missing tiles. They are now a broad slab
+  of pack ice over the land (four shapes, picked per square like the islands' layouts): a thickness edge, a shadow on
+  the water, snow drifts and cracks, grey-blue so they don't pass for the drifting icebergs (small, bright, faceted).
+  The water's hairlines show round the edge (`.frozen-island`, `04-board-motion.css`; inline SVG, no new files).
+  (2) Tapping one with nothing selected did nothing; it now says "Frozen field: ice-bound land. It can't be captured,
+  and docks and towers can't be built on it." (the engine's own refusals; `explainTerrainTap`,
+  `17-selection-and-input.js`, called from the tile's tap in `19-board-render.js` only when the square has no unit).
+  (3) The player cards showed a bare number ("BLACK 2"): it is the fleet's materials, now said in small plain caps
+  after the amber number ("2 MATERIALS"); with four fleets in a row on phones under 380 px, or a 3-digit bank, the
+  short form "MAT" (the full word stays for VoiceOver). The label is only rewritten when the bank changes.
+- New UI smoke checks: "player cards say their number is materials; four fleets on a 320 px phone use the short form"
+  (393 px with 2 and 4 fleets, 320 px with 4) and "arctic: frozen islands are drawn as ice floes in the water, not flat
+  white squares" (also taps one and reads the toast). Both fail on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke
+  ("All UI checks passed."), full-game test, board-patch check. Screenshots before and after at 393x852 (Arctic board,
+  the cards with 2 and 4 fleets at 393, 320, 740x360 and 1440 wide, banks of 30 and 125).
+
 ## 2026-12-14 04:04 UTC: tapping a ship costs half the work; the unit card no longer slides
 - Run note: hour 04 (Naval Warfare); no Naval commits in the last 90 minutes. First republished the offline
   copy with Mud, Steel, and Glory's pending files (Batches 46-49: app.css, advisor.js, badges.js,

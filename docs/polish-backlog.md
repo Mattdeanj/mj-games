@@ -150,12 +150,21 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   server's `createInitialGameState` (`roomManager.ts`) could leave them out itself (check the engine's
   turn order and the saved-games loader before changing it).
 
+- [3] Arctic Pass follow-ups (frozen fields drawn as pack ice 2026-12-14 06:04): two frozen fields side by side are
+  two separate slabs, not one sheet; joining neighbours (as the fog edges do) would read more like an ice shelf.
+  The lobby's Arctic Pass card art (`22e-lobby-art.js`) still draws them as plain shapes. A start of battle still
+  shows the whole fleet as one "Yard ×3" square (3 ships; their planes and Marines are aboard): fine once the stack
+  picker is opened, but a first-time player may not see they have a fleet.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-14 06:04: Arctic Pass's frozen fields were flat white squares (read as blank tiles): now pack-ice slabs
+  in the water, distinct from icebergs, and tapping one says it can't be captured or built on. Player cards say
+  their number is materials ("2 MATERIALS"; "MAT" with four fleets on narrow phones).
 - 2026-12-14 04:04: Tapping a ship on a phone: the unit card's height slide made the page restyle
   itself every frame (a custom property on `<body>` followed the card's height); a tap now costs about
   half the main-thread work (~557 -> ~260 ms at 4x slowdown) and the card takes its new height at once,

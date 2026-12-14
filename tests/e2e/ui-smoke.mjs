@@ -2270,6 +2270,50 @@ await check('finished board: a win gets a short show on the board and a Winner c
   assert(later.bursts === 0, `fireworks still going ${7.4} s after the win (${later.bursts})`);
 }));
 
+await check('phone: player cards say their number is materials; four fleets on a 320 px phone use the short form', async () => {
+  for (const [width, fleets] of [[393, 2], [393, 4], [320, 4]]) {
+    await withPage({ width, height: 660, touch: true }, async (page) => {
+      const seats = fleets === 2 ? { 1: 'host', 2: 'cpu' } : { 1: 'host', 2: 'cpu', 3: 'cpu', 4: 'cpu' };
+      await page.evaluate(([n, seatModes]) => window.__nw.start({ opponentType: 'cpu', playerCount: n, localPlayerCount: n, seatModes }), [fleets, seats]);
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.__nw.run('currentGameState.players[1].bank = 30; renderGame(currentGameState)'));
+      const cards = await page.evaluate(() => [...document.querySelectorAll('[id$="-bank-label"]')].filter((label) => label.offsetParent).map((label) => {
+        const card = label.closest('.bank-card').getBoundingClientRect();
+        const unit = [...label.querySelectorAll('.bank-unit-long, .bank-unit-short')].find((span) => span.getBoundingClientRect().width > 1);
+        return { text: label.textContent, unit: unit?.textContent.trim() || '', overflow: unit ? Math.round(unit.getBoundingClientRect().right - card.right) : 99 };
+      }));
+      assert(cards.length === fleets, `${width}px ${fleets} fleets: ${cards.length} cards`);
+      const want = width < 380 && fleets > 2 ? 'mat' : 'materials';
+      cards.forEach((card) => {
+        assert(card.text.includes('materials'), `${width}px: the label no longer reads "materials" to VoiceOver: ${card.text}`);
+        assert(card.unit === want && card.overflow <= -2, `${width}px ${fleets} fleets: ${JSON.stringify(card)} (want "${want}" inside the card)`);
+      });
+    });
+  }
+});
+
+await check('arctic: frozen islands are drawn as ice floes in the water, not flat white squares', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'arctic', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(500);
+  const tiles = await page.evaluate(() => [...document.querySelectorAll('.tile.frozen-island')].map((tile) => {
+    const style = getComputedStyle(tile);
+    return { image: style.backgroundImage.slice(0, 40), color: style.backgroundColor, border: style.borderTopWidth };
+  }));
+  assert(tiles.length > 0, 'no frozen islands on the Arctic map');
+  tiles.forEach((tile) => assert(tile.image.includes('data:image/svg') && tile.color === 'rgba(0, 0, 0, 0)' && tile.border === '0px', `frozen island: ${JSON.stringify(tile)}`));
+  // A tap on one (nothing selected) says what it is, instead of doing nothing.
+  const empty = await page.evaluate(() => window.__nw.run(`(() => {
+    const island = currentGameState.islands.find((entry) => entry.isFrozen && !isArcticHillIsland(currentGameState, entry)
+      && !currentGameState.units.some((unit) => unit.row === entry.row && unit.col === entry.col));
+    return island ? [island.row, island.col] : null;
+  })()`));
+  assert(empty, 'no empty frozen island to tap');
+  await page.locator(`.tile[data-tile-row="${empty[0]}"][data-tile-col="${empty[1]}"]`).tap();
+  await page.waitForTimeout(300);
+  const toast = await page.locator('#toast-banner').textContent();
+  assert(/Frozen field/.test(toast || ''), `tapping a frozen field: toast "${toast}"`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

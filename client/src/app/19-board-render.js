@@ -488,6 +488,8 @@ function renderBoard(state) {
           handleUnitClick(tileUnits[0]);
         } else if (tilePickerUnits.length === 1) {
           handleUnitClick(tilePickerUnits[0]);
+        } else if (!tileUnits.length) {
+          explainTerrainTap(rowIndex, colIndex);
         }
       });
 

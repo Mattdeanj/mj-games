@@ -205,6 +205,45 @@ html body .bank-card {
 }
 html body .bank-card strong { letter-spacing: 0.12em; opacity: 0.8; }
 html body .bank-card > span { color: var(--cmd-amber); text-shadow: 0 0 8px rgba(243, 181, 74, 0.35); }
+/* "2 materials": the unit is small and plain, so the amber number still leads. */
+html body .bank-card .bank-unit {
+  margin-left: 0.3em;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #b4c0b8;
+  text-shadow: none;
+  white-space: nowrap;
+}
+html body .bank-card.seat-open .bank-unit { color: #8d9890; }
+html body .bank-card .bank-unit-short { display: none; }
+/* Four fleets in one row: tighter, and on the narrowest phones the short form ("30 MAT"). */
+html body[data-screen="game"] .bank-row.bank-row-many .bank-card .bank-unit {
+  margin-left: 0.2em;
+  font-size: 0.5rem;
+  letter-spacing: 0.04em;
+}
+html body[data-screen="game"] .bank-row.bank-row-many .bank-label-long .bank-unit-long {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html body[data-screen="game"] .bank-row.bank-row-many .bank-label-long .bank-unit-short { display: inline; }
+@media (max-width: 379px) {
+  html body[data-screen="game"] .bank-row.bank-row-many .bank-card .bank-unit-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html body[data-screen="game"] .bank-row.bank-row-many .bank-card .bank-unit-short { display: inline; }
+}
 html body .bank-slot .bank-card.active {
   background: linear-gradient(180deg, #2a3a2f, #17231d);
   color: #e8f7ec;

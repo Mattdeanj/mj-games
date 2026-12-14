@@ -34,7 +34,13 @@ function renderGame(state) {
     if (!isVisible) {
       return;
     }
-    view.label.textContent = `${state.players[playerNumber].bank}`;
+    // The number is the fleet's materials: say so, small, so a first battle doesn't show a bare "2".
+    const bank = Number(state.players[playerNumber].bank) || 0;
+    if (view.label.dataset.bank !== String(bank)) {
+      view.label.dataset.bank = String(bank);
+      view.label.classList.toggle('bank-label-long', bank >= 100);
+      view.label.innerHTML = `${bank}<small class="bank-unit"><span class="bank-unit-long"> materials</span><span class="bank-unit-short" aria-hidden="true"> mat</span></small>`;
+    }
     // An online seat nobody has taken yet says so, rather than passing for a fleet in play.
     const seatOpen = openSeats.includes(playerNumber);
     setBankCardName(view.card.querySelector('strong'), seatOpen ? 'Open seat' : (currentPlayerNames[playerNumber] || getTeamName(playerNumber)));

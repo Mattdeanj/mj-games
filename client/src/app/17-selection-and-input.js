@@ -649,6 +649,17 @@ function handleTileClick(row, col) {
   }
 }
 
+/* A tap on a frozen field (Arctic Pass) with nothing selected used to do nothing at all:
+ * say what it is, in the engine's own terms (14-local-engine.js refuses captures and builds). */
+function explainTerrainTap(row, col) {
+  const state = currentGameState;
+  const island = state?.islands?.find((entry) => entry.row === row && entry.col === col);
+  if (!island?.isFrozen || isArcticHillIsland(state, island)) return;
+  if (getSelectedUnit(state) || getSelectedConvoyUnits(state)) return;
+  if (state.units.some((unit) => unit.row === row && unit.col === col && unit.hp > 0)) return;
+  showToast('Frozen field: ice-bound land. It can\'t be captured, and docks and towers can\'t be built on it.');
+}
+
 function buildUnit(unitType) {
   if (!currentGameState || !canInteract(currentGameState)) {
     return;
