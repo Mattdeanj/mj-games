@@ -304,7 +304,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await c4.close();
 }
 // Batch 22 (393x852): folded claimed trails open a claim note; five-stage chips keep icon + target;
-// the phone's tray help line is one short line
+// the tray keeps full rules behind Why?
 {
   const c5 = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
   await c5.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
@@ -330,8 +330,13 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p5.waitForTimeout(1200);
   const chips = await p5.evaluate(() => [...document.querySelectorAll("#side .tray .run-stage")].map((li) => { const s = li.querySelector("small"); return { cut: s.scrollWidth > s.clientWidth + 1, ic: li.querySelector(".rs-ic").offsetWidth > 0, word: li.querySelector(".rs-word").offsetWidth > 0, title: li.title }; }));
   check(chips.length >= 5 && chips.every((c) => !c.cut && c.ic && /target \d+/.test(c.title)), "five stage chips: no cut-off words, icon always shown, word in the tooltip (" + chips.map((c) => (c.word ? "W" : "i")).join("") + ")");
-  const hl = await p5.evaluate(() => { const h = document.querySelector("#side .tray .tray-help"); return { t: h.innerText.trim(), h: h.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(h).lineHeight) || 16 }; });
-  check(!/Tap dice/.test(hl.t) && /free/.test(hl.t) && hl.h <= hl.lh * 1.5, "phone help line is one short line ('" + hl.t + "', " + Math.round(hl.h) + " px)");
+  const why = p5.locator("#side .tray .roll-why"), notes = p5.locator("#side .tray .roll-notes");
+  const hit = await why.boundingBox();
+  check(hit && hit.width >= 44 && hit.height >= 44 && await notes.isHidden(), "Why? starts folded with a 44px target");
+  await why.click();
+  check(await why.getAttribute("aria-expanded") === "true" && await notes.locator(".th-long").isVisible() && /free/.test(await notes.innerText()), "Why? reveals the reroll rules");
+  await why.click();
+  check(await why.getAttribute("aria-expanded") === "false" && await notes.isHidden(), "Why? closes the notes");
   await p5.screenshot({ path: out + "/phone-b22-tray.png" });
   check(e5.length === 0, "batch 22: no page errors" + (e5.length ? ": " + e5.join(" | ") : ""));
   await c5.close();

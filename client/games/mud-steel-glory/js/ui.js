@@ -517,11 +517,20 @@
     // "Continue" not "Keep driving", and a computer's key fills as it counts down to going on by itself
     var rival = !!p.cpu || (!!ui.online && p.id !== ui.online.you), auto = !!p.cpu && g.phase !== "over", wait = ui.fast ? 600 : 2600;
     var box = el("div", { class: "ceremony" + (rival ? " cer-rival" : ""), role: "dialog", "aria-label": "Trail claimed" }, [
-      el("div", { class: "cer-rays", "aria-hidden": "true" }),
-      badgeEl(t.id, 220),
       el("p", { class: "cer-kicker", text: rival ? p.name + " claimed a trail" : "Trail claimed" }),
-      el("h2", { text: t.name }),
-      el("p", { class: "cer-pts", text: "+" + e.points + " · " + p.name + " now has " + p.score + " / " + g.targetScore + (rival && t.state && D.states[t.state] ? " · in " + D.states[t.state].name : "") }),
+      el("div", { class: "cer-art" }, [
+        el("div", { class: "cer-rays", "aria-hidden": "true", html: window.MSGBadges.ornament("rays") }),
+        badgeEl(t.id, 320)
+      ]),
+      el("div", { class: "cer-name" }, [
+        el("h2", { text: t.name }),
+        el("p", { class: "cer-place", text: (t.state === "UT" ? "Moab, " : "") + D.states[t.state].name })
+      ]),
+      el("div", { class: "cer-pts" }, [
+        el("strong", { text: "+" + e.points + (e.points === 1 ? " pt" : " pts") }),
+        el("div", { class: "cer-score" }, [el("b", { text: p.name }), el("b", { text: p.score + " / " + g.targetScore })]),
+        el("div", { class: "rank-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.min(100, 100 * p.score / g.targetScore) + "%" })])
+      ]),
       el("button", { class: "key key-amber" + (auto ? " cer-auto" : ""), style: auto ? "--cer-wait:" + wait + "ms" : null, text: g.phase === "over" ? "See the finish" : rival ? "Continue" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
     ]);
     // chunk 194: the claim screen stands alone: a turn callout or a stage stamp still fading (a computer
@@ -2337,12 +2346,12 @@
       if (left.length) { shelf.append(grp(got.length ? "Still to claim · " + left.length : "All " + left.length + " still to claim")); left.forEach(function (t) { shelf.append(badgeCard(t.id, 64, true, null, true)); }); }
       var bar = el("div", { class: "rank-bar" }, [el("b", { style: "width:" + (rk.next ? Math.round((pr.points - rk.base) / (rk.next[0] - rk.base) * 100) : 100) + "%" })]);
       openSheet("Your garage", where, [
-        el("div", { class: "rank" }, [el("p", { class: "rank-name", text: rk.name }), bar, el("p", { class: "sub", text: pr.points + " trail points" + (rk.next ? " · " + (rk.next[0] - pr.points) + " to " + rk.next[1] : "") })]),
+        el("div", { class: "rank" }, [el("div", { class: "rank-art", html: window.MSGBadges.ornament("mesa") }), el("p", { class: "rank-name", text: rk.name }), bar, el("p", { class: "sub", text: pr.points + " trail points" + (rk.next ? " · " + (rk.next[0] - pr.points) + " to " + rk.next[1] : "") })]),
         el("div", { class: "stats" }, [["Games", pr.games], ["Wins", pr.wins], ["Badges", pr.badges.length + " / 40"]].map(function (x) { return el("div", {}, [el("b", { text: String(x[1]) }), el("span", { text: x[0] })]); })),
         el("h3", { text: "Medals · " + ms.filter(function (m) { return m[2]; }).length + " of " + ms.length + " earned" }),
-        el("ul", { class: "medals" }, ms.map(function (m) {
+        el("ul", { class: "medals" }, ms.map(function (m, index) {
           var pg = m[3], tag = m[2] ? "Earned" : pg[1] > 1 ? pg[0] + " / " + pg[1] : "Not yet";
-          var li = el("li", { class: m[2] ? "won" : "" }, [el("b", { text: m[0] }), el("span", { text: m[4] && !m[2] ? m[1] + " · " + m[4] : m[1] }), el("em", { class: "medal-tag", text: tag })]);
+          var li = el("li", { class: m[2] ? "won" : "" }, [el("div", { class: "award-art", html: window.MSGBadges.medal(index) }), el("b", { text: m[0] }), el("span", { text: m[4] && !m[2] ? m[1] + " · " + m[4] : m[1] }), el("em", { class: "medal-tag", text: tag })]);
           if (!m[2] && pg[1] > 1) li.append(el("i", { class: "medal-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.round(pg[0] / pg[1] * 100) + "%" })]));
           return li;
         })),
@@ -2463,7 +2472,7 @@
           if (on) on.setAttribute("aria-pressed", "false");
           if (on === b) { on = null; cap.hidden = true; return; }
           on = b; b.setAttribute("aria-pressed", "true"); cap.textContent = words; cap.hidden = false;
-        } }, [badgeEl(id, 44)]);
+        } }, [badgeEl(id, p.id === g.winner ? 62 : 44)]);
       return b;
     });
     return el("div", { class: "fp-badges-wrap" }, [el("div", { class: "fp-badges" }, keys), cap]);
@@ -2489,7 +2498,7 @@
       return row;
     }));
     var kids = [
-      el("figure", { class: "finish-fig" }, [ // chunk 81: the winner's painted rig, full width, in the card style
+      el("figure", { class: "finish-fig" }, [
         el("img", { src: rig(w.rig).art, alt: rig(w.rig).name, class: "finish-hero deckle" }),
         el("figcaption", { class: "tc-titlebar", text: w.name + " · " + rig(w.rig).name })
       ]),
@@ -2506,7 +2515,11 @@
     kids.push(el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." }));
     kids.push(el("button", { class: "key", text: "Share the result", onclick: shareSummary }));
     openSheet(w.name + " wins!", "First to " + g.targetScore + " points", kids);
-    $("#sheet").classList.add("finish");
+    var finish = $("#sheet"), heading = finish.querySelector(".sheet-head h2");
+    finish.classList.add("finish");
+    var branch = el("span", { class: "winner-branch", html: window.MSGBadges.ornament("laurel") });
+    heading.replaceChildren(branch, el("span", { text: heading.textContent }), branch.cloneNode(true));
+    finish.scrollTop = 0;
     $("#sheet").lastElementChild.classList.add("finish-body"); // chunk 147: laid out side by side on landscape phones
     onSheetClose = function () { $("#sheet").classList.remove("finish"); if (stopReplay) stopReplay(); };
   }
@@ -2552,9 +2565,9 @@
   // ---------- sheets ----------
   var onSheetClose = null;
   function openSheet(title, sub, kids, onClose, kind) {
-    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
+    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("finish", "save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
     if (kind) sh.classList.add("read-sheet", kind);
-    // chunk 84: the heading sits in the card's tan title bar with Close beside it
+    // Shared heading and close control.
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
     if (sub) sh.append(el("p", { class: "sub", text: sub }));
     var body = el("div", { style: "display:grid;gap:10px" }); kids.forEach(function (k) { if (k != null) body.append(k); }); sh.append(body);
