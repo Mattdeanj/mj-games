@@ -152,9 +152,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [3] Arctic Pass follow-ups (frozen fields drawn as pack ice 2026-12-14 06:04): two frozen fields side by side are
   two separate slabs, not one sheet; joining neighbours (as the fog edges do) would read more like an ice shelf.
-  The lobby's Arctic Pass card art (`22e-lobby-art.js`) still draws them as plain shapes. A start of battle still
-  shows the whole fleet as one "Yard ×3" square (3 ships; their planes and Marines are aboard): fine once the stack
-  picker is opened, but a first-time player may not see they have a fleet.
+  (Lobby card art draws them as pack-ice slabs, and the opening "Yard ×3" stack glows on turn 1 with a one-time
+  "Your fleet" tip, both 2026-12-14 10:04. The ring sits next to the Yard's own team-colour frame; on a real
+  iPhone check it reads as "start here" and not as more frame.)
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -162,6 +162,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-14 10:04: The start of a battle: the opening stack where the whole fleet waits ("Yard ×3") now glows amber
+  on turn 1 until a unit is picked, and a one-time "Your fleet" tip says the fleet starts stacked there (tap it to pick
+  a ship or move them together). The lobby's Arctic Pass card draws frozen fields as grey-blue pack-ice slabs like
+  the board, not white shapes that looked like the icebergs.
 - 2026-12-14 06:04: Arctic Pass's frozen fields were flat white squares (read as blank tiles): now pack-ice slabs
   in the water, distinct from icebergs, and tapping one says it can't be captured or built on. Player cards say
   their number is materials ("2 MATERIALS"; "MAT" with four fleets on narrow phones).

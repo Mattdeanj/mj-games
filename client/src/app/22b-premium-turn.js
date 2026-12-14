@@ -486,6 +486,7 @@ let activeTipId = null;
 const tipQueue = [];
 
 const FIRST_TIPS = {
+  fleet: { title: 'Your fleet', text: 'Your whole fleet starts stacked on one square: the one glowing amber. Tap it to pick a ship, or move them all together.' },
   select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
   undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
   build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
@@ -502,6 +503,7 @@ const FIRST_TIPS = {
    the Build phase tip (the one that mattered then) waiting behind it. A tip that goes stale
    while queued is dropped; it comes back the next time it fits. */
 const TIP_FITS = {
+  fleet: (state) => canInteract(state) && state.phase === 'action' && !getSelectedUnit(state) && !selectedConvoyUnitIds,
   select: (state) => canInteract(state) && state.phase !== 'build',
   undo: (state) => canInteract(state) && state.phase !== 'build',
   build: (state) => canInteract(state) && state.phase === 'build',
@@ -640,6 +642,7 @@ onPremiumRender((state) => {
   if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
   const mine = canInteract(state);
   if (WorldMap.isWorldState(state)) queueTip('world');
+  if (mine && state.phase === 'action' && (state.turn || 1) <= 1 && boardGrid?.querySelector('.tile.fleet-start')) queueTip('fleet');
   if (mine && getSelectedUnit(state)) queueTip('select');
   if (mine && canShowUndoMoveButton(state)) queueTip('undo');
   if (mine && state.phase === 'build') queueTip('build');

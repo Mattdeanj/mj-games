@@ -5,6 +5,34 @@
  * their attacks, the outline goes away, so you can see at a glance whether any
  * attacks are left this turn.
  */
+/*
+ * The opening stack: every fleet starts as one "Yard ×3" square (its ships, with their
+ * planes and Marines aboard), which a first-time player can read as just a shipyard.
+ * On turn 1, until a unit is picked, squares where two or more of your units are still
+ * waiting for orders get a soft amber ring (the "fleet start" pulse, 03-theme.css).
+ */
+function getFleetStartTileKeys(state, selectionModel) {
+  const keys = new Set();
+  if (!state || state.winner || state.phase !== 'action' || (state.turn || 1) > 1 || !canInteract(state)) return keys;
+  if (WorldMap.isWorldState(state) || selectionModel?.selectedUnit || selectionModel?.selectedConvoyUnits) return keys;
+  const counts = new Map();
+  let anyActed = false;
+  state.units.forEach((unit) => {
+    if (unit.owner !== state.activePlayer || unit.hp <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return;
+    if (unit.type === 'flag_bridge' || unit.type === 'iceberg' || unit.type === 'mine') return;
+    if (unit.hasActed || unit.movedThisTurn || unit.attackedThisTurn) {
+      anyActed = true;
+      return;
+    }
+    const key = getTileKey(unit.row, unit.col);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  // Once the fleet has started moving the player has found it: the ring has done its job.
+  if (anyActed) return keys;
+  counts.forEach((count, key) => { if (count >= 2) keys.add(key); });
+  return keys;
+}
+
 const enemiesInRangeCache = new WeakMap();
 function getEnemiesInRangeTileKeys(state) {
   const keys = new Set();
@@ -206,6 +234,7 @@ function renderBoard(state) {
   const isWorldMap = isWorldMapState(state);
   const selectionModel = getSelectionModel(state);
   const enemiesInRangeKeys = getEnemiesInRangeTileKeys(state);
+  const fleetStartKeys = getFleetStartTileKeys(state, selectionModel);
   const viewerPlayers = getVisibilityPerspectivePlayers(state);
   const fogRevealedTileKeys = getFogRevealTileKeysForPlayers(state, viewerPlayers);
   const capturableIslandKeys = new Set(
@@ -935,7 +964,9 @@ function renderBoard(state) {
       // pulse is an opacity change the compositor runs: animating the square's box-shadow
       // restyled and repainted every lit square 60 times a second while a ship was selected
       // (about 60% of a phone's main thread at 4x slowdown in a 40-unit battle).
-      if (tile.classList.contains('move-target') || tile.classList.contains('attack-target') || isCapturableTarget) {
+      const isFleetStart = fleetStartKeys.has(tileKey);
+      if (isFleetStart) tile.classList.add('fleet-start');
+      if (tile.classList.contains('move-target') || tile.classList.contains('attack-target') || isCapturableTarget || isFleetStart) {
         const pulse = document.createElement('span');
         pulse.className = 'tile-pulse';
         pulse.setAttribute('aria-hidden', 'true');

@@ -2314,6 +2314,39 @@ await check('arctic: frozen islands are drawn as ice floes in the water, not fla
   assert(/Frozen field/.test(toast || ''), `tapping a frozen field: toast "${toast}"`);
 }));
 
+await check('turn 1: the opening stack glows until a unit is picked; the lobby draws Arctic ice as slabs', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ opponentType: 'cpu' }, {}));
+  await page.waitForTimeout(600);
+  const start = await page.evaluate(() => {
+    const own = window.__nw.state.units.find((unit) => unit.owner === 1 && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
+    const lit = [...document.querySelectorAll('.tile.fleet-start')];
+    return { own: [own.row, own.col], lit: lit.map((tile) => [Number(tile.dataset.tileRow), Number(tile.dataset.tileCol)]), pulse: lit.every((tile) => tile.querySelector(':scope > .tile-pulse')) };
+  });
+  assert(start.lit.length === 1 && start.lit[0].join() === start.own.join() && start.pulse, `opening stack ring: ${JSON.stringify(start)}`);
+  await page.locator(`.tile[data-tile-row="${start.own[0]}"][data-tile-col="${start.own[1]}"]`).tap();
+  await page.waitForTimeout(300);
+  await page.locator('#stack-picker-modal.visible .picker-unit-button').first().tap();
+  await page.waitForTimeout(300);
+  const picked = await page.evaluate(() => document.querySelectorAll('.tile.fleet-start').length);
+  assert(picked === 0, `ring still shown with a unit picked: ${picked}`);
+  // The tip that names it (tips are quiet under test; check its wording is there).
+  const tip = await page.evaluate(() => window.__nw.run('FIRST_TIPS.fleet && FIRST_TIPS.fleet.text'));
+  assert(/glowing/.test(tip || ''), `fleet tip: ${tip}`);
+  // Lobby art: frozen fields are grey-blue slabs, not the near-white of the icebergs.
+  const ice = await page.evaluate(() => window.__nw.run(`(() => {
+    const state = buildPreviewState('arctic');
+    const canvas = renderFlatBoard('arctic', 300);
+    const ctx = canvas.getContext('2d');
+    const size = state.grid.length;
+    const field = state.islands.find((island) => island.isFrozen && !state.units.some((unit) => unit.row === island.row && unit.col === island.col));
+    if (!field) return null;
+    const cell = 300 / size;
+    const [r, g, b] = ctx.getImageData(Math.round((field.col + 0.8) * cell), Math.round((field.row + 0.25) * cell), 1, 1).data;
+    return [r, g, b];
+  })()`));
+  assert(ice && ice[0] < 225 && ice[2] > ice[0], `lobby frozen field colour: ${JSON.stringify(ice)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

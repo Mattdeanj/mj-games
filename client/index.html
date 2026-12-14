@@ -3923,6 +3923,18 @@
         animation: nw-pulse-glow 1.7s ease-in-out infinite;
       }
 
+      /* Turn 1: your opening stack ("Yard ×3") is your whole fleet waiting for orders. A slow
+         amber ring says "start here" until you pick a unit (getFleetStartTileKeys, 19-board-render.js). */
+      .board-grid .tile.fleet-start > .tile-pulse::before {
+        box-shadow: inset 0 0 0 3px rgba(242, 198, 91, 0.9), 0 0 10px rgba(242, 198, 91, 0.4);
+      }
+
+      .board-grid .tile.fleet-start > .tile-pulse::after {
+        box-shadow: inset 0 0 0 3px rgba(255, 226, 140, 1), 0 0 18px rgba(242, 198, 91, 0.75);
+        opacity: 0;
+        animation: nw-pulse-glow 2.2s ease-in-out infinite;
+      }
+
       /* World map: land squares draw nothing; the territory layer shows the choice (07-tactical.css). */
       .board-grid.world-map-board .tile.world-map-land > .tile-pulse {
         display: none;
@@ -41976,6 +41988,34 @@
        * their attacks, the outline goes away, so you can see at a glance whether any
        * attacks are left this turn.
        */
+      /*
+       * The opening stack: every fleet starts as one "Yard ×3" square (its ships, with their
+       * planes and Marines aboard), which a first-time player can read as just a shipyard.
+       * On turn 1, until a unit is picked, squares where two or more of your units are still
+       * waiting for orders get a soft amber ring (the "fleet start" pulse, 03-theme.css).
+       */
+      function getFleetStartTileKeys(state, selectionModel) {
+        const keys = new Set();
+        if (!state || state.winner || state.phase !== 'action' || (state.turn || 1) > 1 || !canInteract(state)) return keys;
+        if (WorldMap.isWorldState(state) || selectionModel?.selectedUnit || selectionModel?.selectedConvoyUnits) return keys;
+        const counts = new Map();
+        let anyActed = false;
+        state.units.forEach((unit) => {
+          if (unit.owner !== state.activePlayer || unit.hp <= 0 || unit.dockedOnCarrierId || unit.transportedByUnitId) return;
+          if (unit.type === 'flag_bridge' || unit.type === 'iceberg' || unit.type === 'mine') return;
+          if (unit.hasActed || unit.movedThisTurn || unit.attackedThisTurn) {
+            anyActed = true;
+            return;
+          }
+          const key = getTileKey(unit.row, unit.col);
+          counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        // Once the fleet has started moving the player has found it: the ring has done its job.
+        if (anyActed) return keys;
+        counts.forEach((count, key) => { if (count >= 2) keys.add(key); });
+        return keys;
+      }
+
       const enemiesInRangeCache = new WeakMap();
       function getEnemiesInRangeTileKeys(state) {
         const keys = new Set();
@@ -42177,6 +42217,7 @@
         const isWorldMap = isWorldMapState(state);
         const selectionModel = getSelectionModel(state);
         const enemiesInRangeKeys = getEnemiesInRangeTileKeys(state);
+        const fleetStartKeys = getFleetStartTileKeys(state, selectionModel);
         const viewerPlayers = getVisibilityPerspectivePlayers(state);
         const fogRevealedTileKeys = getFogRevealTileKeysForPlayers(state, viewerPlayers);
         const capturableIslandKeys = new Set(
@@ -42906,7 +42947,9 @@
             // pulse is an opacity change the compositor runs: animating the square's box-shadow
             // restyled and repainted every lit square 60 times a second while a ship was selected
             // (about 60% of a phone's main thread at 4x slowdown in a 40-unit battle).
-            if (tile.classList.contains('move-target') || tile.classList.contains('attack-target') || isCapturableTarget) {
+            const isFleetStart = fleetStartKeys.has(tileKey);
+            if (isFleetStart) tile.classList.add('fleet-start');
+            if (tile.classList.contains('move-target') || tile.classList.contains('attack-target') || isCapturableTarget || isFleetStart) {
               const pulse = document.createElement('span');
               pulse.className = 'tile-pulse';
               pulse.setAttribute('aria-hidden', 'true');
@@ -46204,6 +46247,7 @@
       const tipQueue = [];
 
       const FIRST_TIPS = {
+        fleet: { title: 'Your fleet', text: 'Your whole fleet starts stacked on one square: the one glowing amber. Tap it to pick a ship, or move them all together.' },
         select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
         undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
         build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
@@ -46220,6 +46264,7 @@
          the Build phase tip (the one that mattered then) waiting behind it. A tip that goes stale
          while queued is dropped; it comes back the next time it fits. */
       const TIP_FITS = {
+        fleet: (state) => canInteract(state) && state.phase === 'action' && !getSelectedUnit(state) && !selectedConvoyUnitIds,
         select: (state) => canInteract(state) && state.phase !== 'build',
         undo: (state) => canInteract(state) && state.phase !== 'build',
         build: (state) => canInteract(state) && state.phase === 'build',
@@ -46358,6 +46403,7 @@
         if (!state || document.body.dataset.screen !== 'game' || state.winner) return;
         const mine = canInteract(state);
         if (WorldMap.isWorldState(state)) queueTip('world');
+        if (mine && state.phase === 'action' && (state.turn || 1) <= 1 && boardGrid?.querySelector('.tile.fleet-start')) queueTip('fleet');
         if (mine && getSelectedUnit(state)) queueTip('select');
         if (mine && canShowUndoMoveButton(state)) queueTip('undo');
         if (mine && state.phase === 'build') queueTip('build');
@@ -48874,8 +48920,30 @@
           blob(groups.sand, cell * 0.17, cell * 0.34, '#4f8f4f');
           blob(groups.rock, cell * 0.03, cell * 0.4, '#8c9096');
           blob(groups.rock, cell * 0.26, cell * 0.3, '#6c7076');
-          blob(groups.ice, cell * 0.03, cell * 0.4, '#eef7fc');
-          blob(groups.ice, cell * 0.28, cell * 0.3, '#d2e8f5');
+          // Frozen fields as on the board: a flat grey-blue slab of pack ice with a shadow on the
+          // water, a thickness edge, snow drifts and a crack, so they don't read as the icebergs.
+          ctx.save();
+          ctx.translate(cell * 0.03, cell * 0.06);
+          blob(groups.ice, cell * 0.06, cell * 0.36, 'rgba(6,38,66,0.45)');
+          ctx.translate(-cell * 0.03, -cell * 0.035);
+          blob(groups.ice, cell * 0.06, cell * 0.36, '#7ea2b9');
+          ctx.restore();
+          blob(groups.ice, cell * 0.06, cell * 0.36, '#c9dce7');
+          blob(groups.ice, cell * 0.3, cell * 0.22, 'rgba(251,253,254,0.75)');
+          ctx.strokeStyle = '#7898ad';
+          ctx.lineWidth = Math.max(0.8, cell * 0.035);
+          ctx.lineCap = 'round';
+          groups.ice.forEach((key) => {
+            const [row, col] = key.split(',').map(Number);
+            const x = ox + col * cell;
+            const y = oy + row * cell;
+            ctx.beginPath();
+            ctx.moveTo(x + cell * 0.3, y + cell * 0.22);
+            ctx.lineTo(x + cell * 0.44, y + cell * 0.42);
+            ctx.lineTo(x + cell * 0.4, y + cell * 0.58);
+            ctx.lineTo(x + cell * 0.56, y + cell * 0.74);
+            ctx.stroke();
+          });
           if (isArctic) {
             (state.units || []).filter((unit) => unit.type === 'iceberg').forEach((unit) => {
               const x = ox + (unit.col + 0.5) * cell;

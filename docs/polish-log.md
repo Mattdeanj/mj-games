@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-14 10:04 UTC: the opening fleet stack says "start here"; the lobby's Arctic ice matches the board
+- Run note: hour 10 (Naval Warfare); no Naval commits in the last 90 minutes. Open items are mostly device checks and
+  owner questions, so this run took the Arctic Pass follow-ups (backlog) and audited the start of a battle in every
+  objective mode (capture the flag, domination with fog, gauntlet, king of the hill, pirate killer, smear the engineer,
+  strait in a storm) at 393x852 and 393x660, plus a first turn (tap the stack, launch all aircraft, pick a ship).
+- Found: on every map the whole fleet starts as one "Yard ×3" square with the ships drawn dark under the Yard tag; a
+  first-time player sees a shipyard, not their fleet (the backlog's open Arctic note). The lobby's Arctic Pass card drew
+  frozen fields as near-white rounded shapes, like the icebergs beside them, after the board switched to pack ice.
+  Checked and fine: every mode's goal line sits in the phase banner once the "New battle" toast goes; launching all
+  aircraft from the stack shows their reach (an early screenshot caught it mid-redraw).
+- Fixed (no rule changes): (1) on turn 1, until a unit is picked or any unit has moved, squares holding two or more of
+  your units still waiting for orders get a slow amber ring (`getFleetStartTileKeys`, `19-board-render.js`; the same
+  compositor-only `.tile-pulse` as the move squares, `.fleet-start` in `03-theme.css`; reduced motion keeps only the
+  still ring). (2) A one-time tip "Your fleet: Your whole fleet starts stacked on one square: the one glowing amber. Tap
+  it to pick a ship, or move them all together." (`FIRST_TIPS.fleet`, `22b-premium-turn.js`; leaves once a unit is
+  picked). (3) Lobby Arctic card (`renderFlatBoard`, `22e-lobby-art.js`): frozen fields are grey-blue slabs with a
+  shadow on the water, a thickness edge, a snow drift and a crack, like the board's pack ice.
+- New UI smoke check: "turn 1: the opening stack glows until a unit is picked; the lobby draws Arctic ice as slabs".
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke
+  ("All UI checks passed."), full-game test, board-patch check. Screenshots at 393x852 and 393x660 (start with the tip,
+  a picked ship) and the lobby Arctic art before and after.
+- Not done: joining neighbouring frozen fields into one sheet (still in the backlog).
+
 ## 2026-12-14 06:04 UTC: Arctic's frozen fields look like pack ice and say what they are; player cards name their materials
 - Run note: hour 06 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer. The backlog's
   open items are device checks, owner questions and priority-3 follow-ups, so this run audited screens a player meets

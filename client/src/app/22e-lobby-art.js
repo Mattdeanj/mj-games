@@ -758,8 +758,30 @@ function renderFlatBoard(layout, side) {
     blob(groups.sand, cell * 0.17, cell * 0.34, '#4f8f4f');
     blob(groups.rock, cell * 0.03, cell * 0.4, '#8c9096');
     blob(groups.rock, cell * 0.26, cell * 0.3, '#6c7076');
-    blob(groups.ice, cell * 0.03, cell * 0.4, '#eef7fc');
-    blob(groups.ice, cell * 0.28, cell * 0.3, '#d2e8f5');
+    // Frozen fields as on the board: a flat grey-blue slab of pack ice with a shadow on the
+    // water, a thickness edge, snow drifts and a crack, so they don't read as the icebergs.
+    ctx.save();
+    ctx.translate(cell * 0.03, cell * 0.06);
+    blob(groups.ice, cell * 0.06, cell * 0.36, 'rgba(6,38,66,0.45)');
+    ctx.translate(-cell * 0.03, -cell * 0.035);
+    blob(groups.ice, cell * 0.06, cell * 0.36, '#7ea2b9');
+    ctx.restore();
+    blob(groups.ice, cell * 0.06, cell * 0.36, '#c9dce7');
+    blob(groups.ice, cell * 0.3, cell * 0.22, 'rgba(251,253,254,0.75)');
+    ctx.strokeStyle = '#7898ad';
+    ctx.lineWidth = Math.max(0.8, cell * 0.035);
+    ctx.lineCap = 'round';
+    groups.ice.forEach((key) => {
+      const [row, col] = key.split(',').map(Number);
+      const x = ox + col * cell;
+      const y = oy + row * cell;
+      ctx.beginPath();
+      ctx.moveTo(x + cell * 0.3, y + cell * 0.22);
+      ctx.lineTo(x + cell * 0.44, y + cell * 0.42);
+      ctx.lineTo(x + cell * 0.4, y + cell * 0.58);
+      ctx.lineTo(x + cell * 0.56, y + cell * 0.74);
+      ctx.stroke();
+    });
     if (isArctic) {
       (state.units || []).filter((unit) => unit.type === 'iceberg').forEach((unit) => {
         const x = ox + (unit.col + 0.5) * cell;

@@ -363,6 +363,18 @@ body[data-screen="game"] {
   animation: nw-pulse-glow 1.7s ease-in-out infinite;
 }
 
+/* Turn 1: your opening stack ("Yard ×3") is your whole fleet waiting for orders. A slow
+   amber ring says "start here" until you pick a unit (getFleetStartTileKeys, 19-board-render.js). */
+.board-grid .tile.fleet-start > .tile-pulse::before {
+  box-shadow: inset 0 0 0 3px rgba(242, 198, 91, 0.9), 0 0 10px rgba(242, 198, 91, 0.4);
+}
+
+.board-grid .tile.fleet-start > .tile-pulse::after {
+  box-shadow: inset 0 0 0 3px rgba(255, 226, 140, 1), 0 0 18px rgba(242, 198, 91, 0.75);
+  opacity: 0;
+  animation: nw-pulse-glow 2.2s ease-in-out infinite;
+}
+
 /* World map: land squares draw nothing; the territory layer shows the choice (07-tactical.css). */
 .board-grid.world-map-board .tile.world-map-land > .tile-pulse {
   display: none;
