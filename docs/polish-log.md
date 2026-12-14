@@ -26,6 +26,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   ("All UI checks passed."), full-game test, board-patch check. Screenshots at 393x852 and 393x660 (drone, plane and
   carrier selected, the tip) before and after.
 - Not done: on 21 px squares a Yard square that also holds a unit still has the count over the end of "Yard".
+- Offline copy not republished: the last version went out at 10:23, under 2 hours before this run shipped (12:20);
+  the next run picks these files up.
 
 ## 2026-12-14 10:04 UTC: the opening fleet stack says "start here"; the lobby's Arctic ice matches the board
 - Run note: hour 10 (Naval Warfare); no Naval commits in the last 90 minutes. Open items are mostly device checks and

@@ -156,6 +156,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   "Your fleet" tip, both 2026-12-14 10:04. The ring sits next to the Yard's own team-colour frame; on a real
   iPhone check it reads as "start here" and not as more frame.)
 
+- [3] Danger counts follow-ups (tip and corner placement 2026-12-14 12:04): on 21 px squares a Yard square that also
+  holds a unit has the count over the end of "Yard"; on a phone a tap moves the ship, so the enemies behind a count can
+  only be seen with a mouse (hover). A press-and-hold that lights them without moving would need the tap handling
+  in `19-board-render.js` to wait for a hold.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
