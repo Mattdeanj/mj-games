@@ -2347,6 +2347,46 @@ await check('turn 1: the opening stack glows until a unit is picked; the lobby d
   assert(ice && ice[0] < 225 && ice[2] > ice[0], `lobby frozen field colour: ${JSON.stringify(ice)}`);
 }));
 
+await check('move squares: red danger counts sit clear of unit and marker tags, a tip explains them; the unit card leads with its status', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const result = await page.evaluate(() => window.__nw.run(`(() => {
+    const state = currentGameState;
+    const mine = state.units.filter((unit) => unit.owner === 1 && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
+    const ship = mine.find((unit) => unit.type === 'destroyer') || mine.find((unit) => unit.type === 'carrier');
+    // Bring the enemy fleet within reach so the move squares carry counts.
+    state.units.filter((unit) => unit.owner === 2 && !unit.dockedOnCarrierId && !unit.transportedByUnitId).forEach((unit) => {
+      unit.row = Math.min(state.grid.length - 1, ship.row + 3); unit.col = ship.col;
+    });
+    // And a ship of ours on a square it can move to, so a count shares a square with a tag.
+    const other = mine.find((unit) => unit !== ship && !unit.isAircraft && unit.type !== 'dock');
+    if (other) { other.row = ship.row + (ship.row + 1 < state.grid.length ? 1 : -1); other.col = ship.col; }
+    ship.damageDealt = 2;
+    handleUnitClick(ship);
+    renderGame(state);
+    const overlaps = [];
+    const badges = [...boardGrid.querySelectorAll('.danger-badge')];
+    badges.forEach((badge) => {
+      const b = badge.getBoundingClientRect();
+      badge.parentElement.querySelectorAll('.unit-chip-meta, .unit-chip-meta-mini, .tile-markers .marker, .tile-top strong').forEach((tag) => {
+        const t = tag.getBoundingClientRect();
+        if (!t.width || getComputedStyle(tag).display === 'none' || getComputedStyle(tag).visibility === 'hidden') return;
+        const x = Math.min(b.right, t.right) - Math.max(b.left, t.left);
+        const y = Math.min(b.bottom, t.bottom) - Math.max(b.top, t.top);
+        if (x > 2 && y > 2) overlaps.push(tag.className + ':' + tag.textContent.trim());
+      });
+    });
+    const line = document.querySelector('.unit-sheet-summary .sheet-name > span')?.textContent || '';
+    const shared = badges.filter((badge) => badge.parentElement.querySelector('.unit-chip-meta, .unit-chip-meta-mini')).length;
+    return { badges: badges.length, shared, overlaps, fits: doesTipFit('danger', state), tip: FIRST_TIPS.danger && FIRST_TIPS.danger.text, line };
+  })()`));
+  assert(result.badges > 0, `no danger counts with the enemy in reach: ${JSON.stringify(result)}`);
+  assert(result.shared > 0, `no count on a square with our units: ${JSON.stringify(result)}`);
+  assert(!result.overlaps.length, `danger counts cover tags: ${result.overlaps.slice(0, 5).join(', ')}`);
+  assert(result.fits && /enemy units that could hit you/.test(result.tip || ''), `danger tip: ${JSON.stringify(result)}`);
+  assert(/^(Ready|Move|Moved|Landed)/.test(result.line) && /2 dmg dealt$/.test(result.line) && !result.line.includes('★'), `unit card line: "${result.line}"`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

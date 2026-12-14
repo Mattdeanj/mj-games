@@ -495,6 +495,7 @@ const FIRST_TIPS = {
   risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
   continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
   zoom: { title: 'Zoom', text: 'Use + and − (or pinch) to zoom. While zoomed, the overview map in the corner shows where you are; tap it to jump.' },
+  danger: { title: 'Red numbers', text: 'A red number on a square counts the enemy units that could hit you there next turn. Fewer is safer; no number means none can reach you.' },
   enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
 };
 
@@ -506,6 +507,7 @@ const TIP_FITS = {
   fleet: (state) => canInteract(state) && state.phase === 'action' && !getSelectedUnit(state) && !selectedConvoyUnitIds,
   select: (state) => canInteract(state) && state.phase !== 'build',
   undo: (state) => canInteract(state) && state.phase !== 'build',
+  danger: (state) => canInteract(state) && state.phase !== 'build' && Boolean(getSelectedUnit(state) || selectedConvoyUnitIds),
   build: (state) => canInteract(state) && state.phase === 'build',
   enemy: (state) => !canInteract(state),
 };
@@ -644,6 +646,9 @@ onPremiumRender((state) => {
   if (WorldMap.isWorldState(state)) queueTip('world');
   if (mine && state.phase === 'action' && (state.turn || 1) <= 1 && boardGrid?.querySelector('.tile.fleet-start')) queueTip('fleet');
   if (mine && getSelectedUnit(state)) queueTip('select');
+  // The red counts on move squares (applyDangerPreview) had no word on a phone: their
+  // explanation lived only in a hover title.
+  if (mine && (getSelectedUnit(state) || selectedConvoyUnitIds) && boardGrid?.querySelector('.danger-badge')) queueTip('danger');
   if (mine && canShowUndoMoveButton(state)) queueTip('undo');
   if (mine && state.phase === 'build') queueTip('build');
   if (mine && (state.players?.[state.activePlayer]?.reinforcements || 0) > 0) queueTip('continent');

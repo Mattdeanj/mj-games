@@ -116,7 +116,7 @@ function renderUnitSheet(state) {
     ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
     <div class="sheet-name">
       <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
-      <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
+      <span>${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}${renderServiceRecordTail(unit)}</span>
       ${renderKillMarks(unit)}
     </div>
     ${scope}

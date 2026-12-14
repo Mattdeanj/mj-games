@@ -485,12 +485,14 @@ document.addEventListener('pointerdown', (event) => {
   closeShipActionCard();
 }, true);
 
-/* ---------- Service record: stars for kills ---------- */
-function renderServiceStars(unit) {
-  const kills = unit?.kills || 0;
-  if (!kills && !unit?.damageDealt) return '';
-  const stars = kills > 5 ? `★×${kills}` : '★'.repeat(kills);
-  return `<span class="service-record">${stars ? `<span class="service-stars" title="${kills} kill${kills === 1 ? '' : 's'}">${stars}</span>` : ''}${unit.damageDealt ? `<span class="service-damage">${unit.damageDealt} dmg dealt</span>` : ''}</span>`;
+/* ---------- Service record ---------- */
+/* The unit card's status line is one line that shortens with "…": the record went first
+   ("★ 1 dmg dealt Ready · rad…"), so the status got cut and the two ran together. The
+   status leads now and the record follows it; kills are the marks on the row below
+   (renderKillMarks), so the card shows only the damage here. */
+function renderServiceRecordTail(unit) {
+  if (!unit?.damageDealt) return '';
+  return ` · <span class="service-damage">${unit.damageDealt} dmg dealt</span>`;
 }
 
 /** Hover titles on the board show each ship's name and record. */

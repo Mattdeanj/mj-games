@@ -162,6 +162,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-14 12:04: Picking a ship: the red numbers on its move squares (enemies that could hit it there) get a one-time
+  "Red numbers" tip, sit in the top right corner clear of the units' type and health tags (smaller on short phones), and
+  the unit card's line leads with the status ("Ready · radar on · 3 dmg dealt") instead of cutting it.
 - 2026-12-14 10:04: The start of a battle: the opening stack where the whole fleet waits ("Yard ×3") now glows amber
   on turn 1 until a unit is picked, and a one-time "Your fleet" tip says the fleet starts stacked there (tap it to pick
   a ship or move them together). The lobby's Arctic Pass card draws frozen fields as grey-blue pack-ice slabs like

@@ -363,7 +363,10 @@ function applyDangerPreview(state) {
     if (!count) return;
     tile.classList.add('move-danger', `danger-${Math.min(3, count)}`);
     const badge = document.createElement('span');
-    badge.className = 'danger-badge';
+    // Top right by default (07-tactical.css); a square with a marker across its top ("Yard")
+    // and no units over its foot takes the bottom corner instead.
+    const low = tile.querySelector('.tile-markers .marker') && !tile.querySelector('.tile-unit-area [data-unit-id]');
+    badge.className = low ? 'danger-badge danger-badge-low' : 'danger-badge';
     badge.textContent = count;
     badge.title = movers.length > 1
       ? `${count} enemy unit${count === 1 ? '' : 's'} could hit your most exposed ship here next turn`

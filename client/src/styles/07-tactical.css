@@ -1315,19 +1315,6 @@ body.killcam-on .board-grid {
   margin-left: 4px;
 }
 
-.service-record {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-right: 6px;
-}
-
-.service-stars {
-  color: #ffd36b;
-  letter-spacing: 1px;
-  text-shadow: 0 0 6px rgba(255, 211, 107, 0.5);
-}
-
 .service-damage {
   color: #ffb19f;
   font-weight: 700;
@@ -1952,10 +1939,12 @@ body.carrier-critical .critical-vignette {
   box-shadow: inset 0 0 0 2px rgba(255, 60, 50, 0.95);
 }
 
+/* Top right: the bottom of a square holds the units' type and health tags ("C 5/5") and
+   an island's tower health, the top left its value tag ("I2"). */
 .board-grid .danger-badge {
   position: absolute;
-  right: 3px;
-  bottom: 3px;
+  right: 2px;
+  top: 2px;
   z-index: 6;
   min-width: 14px;
   height: 14px;
@@ -1967,6 +1956,27 @@ body.carrier-critical .critical-vignette {
   text-align: center;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   pointer-events: none;
+}
+
+/* Squares under 26 px (short phones): a 14 px badge filled most of the square. */
+.board-grid.board-micro .danger-badge {
+  right: 1px;
+  top: 1px;
+  min-width: 11px;
+  height: 11px;
+  padding: 0 2px;
+  border-radius: 6px;
+  font-size: 8px;
+  line-height: 11px;
+}
+
+.board-grid .danger-badge.danger-badge-low {
+  top: auto;
+  bottom: 2px;
+}
+
+.board-grid.board-micro .danger-badge.danger-badge-low {
+  bottom: 1px;
 }
 
 .board-grid .threat-source {

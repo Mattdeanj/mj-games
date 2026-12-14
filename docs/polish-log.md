@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-14 12:04 UTC: the red numbers on move squares are explained and stay off unit tags; the unit card leads with its status
+- Run note: hour 12 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items are device checks,
+  owner questions and priority-3 follow-ups, so this run played a vs-computer game to turn 3 (Medium) at 393x852 and
+  393x660 and audited picking a ship: a carrier, a helicopter, a drone, a plane from a carrier, the build phase, the log.
+- Found: (1) selecting any ship marks its move squares with red numbers (`applyDangerPreview`, `12d-engagement.js`):
+  the number of enemy units that could hit it there next turn. The only explanation was a hover title, so on a phone
+  nothing says what "8" means. (2) Those numbers sat in each square's bottom right corner, over the type and health
+  tag of a ship on that square ("C 5/5" read "C 5/" with a red 2 on it) and over an island tower's health. On short
+  phones (21 px squares) the 14 px badge filled most of the square. (3) The unit card's one-line status put the
+  record first, so a ship that had scored read "★ 1 dmg dealt Ready · rad…": the status was what got cut, and the two
+  ran together without a separator. The star repeated the kill marks shown on the row below.
+- Fixed (no rule changes): (1) a one-time tip "Red numbers: A red number on a square counts the enemy units that could
+  hit you there next turn. Fewer is safer; no number means none can reach you." the first time a selection shows them
+  (`FIRST_TIPS.danger`, `22b-premium-turn.js`; it steps aside if the ship is deselected). (2) The numbers sit in the top
+  right corner; a square with a marker across its top ("Yard") and no units keeps the bottom corner; under 26 px
+  squares (`board-micro`) the badge is 11 px (`07-tactical.css`). (3) The card's line reads "Ready · radar on · 3 dmg
+  dealt": status first, damage last (`renderServiceRecordTail`, `12b-battle-feel.js`, replacing `renderServiceStars`).
+- New UI smoke check: "move squares: red danger counts sit clear of unit and marker tags, a tip explains them; the unit
+  card leads with its status" (fails on the previous build: "danger counts cover tags: C 5/5").
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke
+  ("All UI checks passed."), full-game test, board-patch check. Screenshots at 393x852 and 393x660 (drone, plane and
+  carrier selected, the tip) before and after.
+- Not done: on 21 px squares a Yard square that also holds a unit still has the count over the end of "Yard".
+
 ## 2026-12-14 10:04 UTC: the opening fleet stack says "start here"; the lobby's Arctic ice matches the board
 - Run note: hour 10 (Naval Warfare); no Naval commits in the last 90 minutes. Open items are mostly device checks and
   owner questions, so this run took the Arctic Pass follow-ups (backlog) and audited the start of a battle in every

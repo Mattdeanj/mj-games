@@ -8006,19 +8006,6 @@
         margin-left: 4px;
       }
 
-      .service-record {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        margin-right: 6px;
-      }
-
-      .service-stars {
-        color: #ffd36b;
-        letter-spacing: 1px;
-        text-shadow: 0 0 6px rgba(255, 211, 107, 0.5);
-      }
-
       .service-damage {
         color: #ffb19f;
         font-weight: 700;
@@ -8643,10 +8630,12 @@
         box-shadow: inset 0 0 0 2px rgba(255, 60, 50, 0.95);
       }
 
+      /* Top right: the bottom of a square holds the units' type and health tags ("C 5/5") and
+         an island's tower health, the top left its value tag ("I2"). */
       .board-grid .danger-badge {
         position: absolute;
-        right: 3px;
-        bottom: 3px;
+        right: 2px;
+        top: 2px;
         z-index: 6;
         min-width: 14px;
         height: 14px;
@@ -8658,6 +8647,27 @@
         text-align: center;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
         pointer-events: none;
+      }
+
+      /* Squares under 26 px (short phones): a 14 px badge filled most of the square. */
+      .board-grid.board-micro .danger-badge {
+        right: 1px;
+        top: 1px;
+        min-width: 11px;
+        height: 11px;
+        padding: 0 2px;
+        border-radius: 6px;
+        font-size: 8px;
+        line-height: 11px;
+      }
+
+      .board-grid .danger-badge.danger-badge-low {
+        top: auto;
+        bottom: 2px;
+      }
+
+      .board-grid.board-micro .danger-badge.danger-badge-low {
+        bottom: 1px;
       }
 
       .board-grid .threat-source {
@@ -28389,12 +28399,14 @@
         closeShipActionCard();
       }, true);
 
-      /* ---------- Service record: stars for kills ---------- */
-      function renderServiceStars(unit) {
-        const kills = unit?.kills || 0;
-        if (!kills && !unit?.damageDealt) return '';
-        const stars = kills > 5 ? `★×${kills}` : '★'.repeat(kills);
-        return `<span class="service-record">${stars ? `<span class="service-stars" title="${kills} kill${kills === 1 ? '' : 's'}">${stars}</span>` : ''}${unit.damageDealt ? `<span class="service-damage">${unit.damageDealt} dmg dealt</span>` : ''}</span>`;
+      /* ---------- Service record ---------- */
+      /* The unit card's status line is one line that shortens with "…": the record went first
+         ("★ 1 dmg dealt Ready · rad…"), so the status got cut and the two ran together. The
+         status leads now and the record follows it; kills are the marks on the row below
+         (renderKillMarks), so the card shows only the damage here. */
+      function renderServiceRecordTail(unit) {
+        if (!unit?.damageDealt) return '';
+        return ` · <span class="service-damage">${unit.damageDealt} dmg dealt</span>`;
       }
 
       /** Hover titles on the board show each ship's name and record. */
@@ -28973,7 +28985,10 @@
           if (!count) return;
           tile.classList.add('move-danger', `danger-${Math.min(3, count)}`);
           const badge = document.createElement('span');
-          badge.className = 'danger-badge';
+          // Top right by default (07-tactical.css); a square with a marker across its top ("Yard")
+          // and no units over its foot takes the bottom corner instead.
+          const low = tile.querySelector('.tile-markers .marker') && !tile.querySelector('.tile-unit-area [data-unit-id]');
+          badge.className = low ? 'danger-badge danger-badge-low' : 'danger-badge';
           badge.textContent = count;
           badge.title = movers.length > 1
             ? `${count} enemy unit${count === 1 ? '' : 's'} could hit your most exposed ship here next turn`
@@ -40989,7 +41004,7 @@
           ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
           <div class="sheet-name">
             <strong>${unit.name ? `${NavalExtras.formatShipName(unit)} <em>${label}</em>` : label}</strong>
-            <span>${renderServiceStars(unit)}${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}</span>
+            <span>${status}${weapons ? ` · ${weapons}` : ''}${unit.capturedFrom ? ' · captured' : ''}${renderServiceRecordTail(unit)}</span>
             ${renderKillMarks(unit)}
           </div>
           ${scope}
@@ -46256,6 +46271,7 @@
         risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
         continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
         zoom: { title: 'Zoom', text: 'Use + and − (or pinch) to zoom. While zoomed, the overview map in the corner shows where you are; tap it to jump.' },
+        danger: { title: 'Red numbers', text: 'A red number on a square counts the enemy units that could hit you there next turn. Fewer is safer; no number means none can reach you.' },
         enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
       };
 
@@ -46267,6 +46283,7 @@
         fleet: (state) => canInteract(state) && state.phase === 'action' && !getSelectedUnit(state) && !selectedConvoyUnitIds,
         select: (state) => canInteract(state) && state.phase !== 'build',
         undo: (state) => canInteract(state) && state.phase !== 'build',
+        danger: (state) => canInteract(state) && state.phase !== 'build' && Boolean(getSelectedUnit(state) || selectedConvoyUnitIds),
         build: (state) => canInteract(state) && state.phase === 'build',
         enemy: (state) => !canInteract(state),
       };
@@ -46405,6 +46422,9 @@
         if (WorldMap.isWorldState(state)) queueTip('world');
         if (mine && state.phase === 'action' && (state.turn || 1) <= 1 && boardGrid?.querySelector('.tile.fleet-start')) queueTip('fleet');
         if (mine && getSelectedUnit(state)) queueTip('select');
+        // The red counts on move squares (applyDangerPreview) had no word on a phone: their
+        // explanation lived only in a hover title.
+        if (mine && (getSelectedUnit(state) || selectedConvoyUnitIds) && boardGrid?.querySelector('.danger-badge')) queueTip('danger');
         if (mine && canShowUndoMoveButton(state)) queueTip('undo');
         if (mine && state.phase === 'build') queueTip('build');
         if (mine && (state.players?.[state.activePlayer]?.reinforcements || 0) > 0) queueTip('continent');
