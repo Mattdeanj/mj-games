@@ -400,13 +400,13 @@ body.phone .log { max-height: none; overflow: visible; }
 .terr-glow { opacity: 0; }
 .terr-btn.on .terr-glow { opacity: 1; }
 .terrain.mismatch .terr-glow, .dash-svg .terr-note { fill: var(--red-dark); }
-.dash-svg :is(.gauge,.sw,.tc-knob,.terr-hit):focus-visible { outline: 5px solid var(--amber-lo); outline-offset: -5px; }
+.dash-svg .gauge:focus-visible, .dash-svg .sw:focus-visible, .dash-svg .tc-knob:focus-visible, .dash-svg .terr-hit:focus-visible { outline: 5px solid var(--amber-lo); outline-offset: -5px; }
 .dash-pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin-top: 6px; font: italic 600 var(--size-micro)/1.3 var(--ui); }
 .dash-dmg.hot { color: var(--red-dark); }
 .dash-pool .dash-goalnote { flex-basis: 100%; }
 @media (orientation: landscape) and (max-height: 520px) {
   .rig-view, .rig-head { display: none; }
-  body.deskfill .dash-svg { height: clamp(248px, calc(100dvh - var(--fill-top, 112px) - 42px), 300px); }
+  body.deskfill .dash-svg { height: clamp(248px, calc(100dvh - var(--fill-top, 112px) - 50px), 300px); }
 }
 #screen-game.rolling .rig-view { display: none; }
 @media (prefers-reduced-motion: reduce) { .tc-knob, .needle { transition: none; } }
@@ -808,6 +808,8 @@ body.phone #side > [data-tab]:not(.tab-on) { display: none; }
 body.phone #side .here-end { display: none; }
 .drawer-grip { display: none; }
 body.phone .drawer-grip { display: block; position: sticky; top: 0; z-index: 2; width: 100%; height: 44px; margin: 0; border: 0; background: var(--ivory); border-radius: var(--radius-md); cursor: pointer; }
+body.phone #side.open :is(.drawer-grip, .rig-head, .run-head, .rig-view) { touch-action: none; cursor: grab; }
+body.phone #side.dragging-down { transition: none; }
 body.phone .drawer-grip::before { content: ""; display: block; width: 48px; height: 5px; margin: auto; border-radius: var(--radius-sm); background: var(--forest); }
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--park); box-shadow: var(--shadow-up); }
 .dock-tab { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1 1 auto; min-width: 44px; min-height: 46px; padding: 0 6px; border: 0; background: none; color: var(--tc-cream); font: 700 var(--size-label) var(--ui); cursor: pointer; }
@@ -984,6 +986,11 @@ body.phone:has(.turn-pill):not(:has(#side.open)) .toast { top: calc(102px + env(
   body.phone .dice { gap: 6px; padding: 0; }
   body.phone .die { width: 58px; }
   body.phone .rig-head strong, body.phone .run-name { font-size: var(--size-title); }
+}
+/* Very short phones (660 tall): a shallower trail picture keeps the gear chips above the dock */
+@media (max-height: 680px) {
+  body.phone .run-scene { height: 36px; }
+  body.phone .rs-rig { width: 38px; height: 18px; }
 }
 /* Here / obstacle card on phones: the keys come straight after the stage chips, the advice under them */
 body.phone .trail:has(.advise-go) { display: flex; flex-wrap: wrap; gap: 0 8px; }

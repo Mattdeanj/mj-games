@@ -1955,8 +1955,48 @@
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
     side.classList.toggle("open", !!ui.tab);
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
-    if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { ui.tab = null; renderSide(); } }));
+    if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { if (side._msgDragged) return; ui.tab = null; renderSide(); } }));
+    drawerDrag(side);
     dock(p);
+  }
+  // The drawer's top (grip, the green Rig / run header, the rig picture) can be dragged down
+  // to slide the drawer away and show the map; a short drag springs back.
+  var DRAG_HANDLES = ".drawer-grip, .rig-head, .run-head, .rig-view";
+  function drawerDrag(side) {
+    if (side._msgDrag) return;
+    side._msgDrag = true;
+    var st = null;
+    side.addEventListener("pointerdown", function (e) {
+      if (!isPhone() || !side.classList.contains("open") || e.button > 0) return;
+      if (!e.target.closest || !e.target.closest(DRAG_HANDLES)) return;
+      side._msgDragged = false;
+      st = { id: e.pointerId, y: e.clientY, t: e.timeStamp, dy: 0 };
+    });
+    side.addEventListener("pointermove", function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      var dy = Math.max(0, e.clientY - st.y);
+      if (!side._msgDragged && dy < 8) return;
+      if (!side._msgDragged) {
+        side._msgDragged = true;
+        try { side.setPointerCapture(e.pointerId); } catch (x) {}
+        side.classList.add("dragging-down");
+      }
+      st.dy = dy;
+      side.style.transform = "translateY(" + dy + "px)";
+      e.preventDefault();
+    });
+    function end(e) {
+      if (!st || e.pointerId !== st.id) return;
+      var s = st; st = null;
+      side.classList.remove("dragging-down");
+      side.style.transform = "";
+      if (!side._msgDragged) return;
+      var fast = s.dy / Math.max(1, e.timeStamp - s.t) > 0.5;
+      if (s.dy > Math.min(120, side.offsetHeight * 0.25) || (fast && s.dy > 30)) { ui.tab = null; renderSide(); }
+      setTimeout(function () { side._msgDragged = false; }, 0);
+    }
+    side.addEventListener("pointerup", end);
+    side.addEventListener("pointercancel", end);
   }
 
   // The live rig dashboard (js/dashboard.js). One instance, moved between renders so its
