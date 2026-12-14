@@ -27,6 +27,9 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
   (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before
   and after at 393x852 and 393x660 (first-turn frames at 0-2000 ms, finished boards after a win and a loss).
+- Offline copy republished with this run's five Naval Warfare files. Mud, Steel, and Glory's four changed
+  files (app.css, badges.js, dashboard.js, ui.js, ~290 KB) were left out again: too large to read in full
+  this run. The manifest keeps their old hashes, so the next run that publishes sends them.
 
 ## 2026-12-13 20:04 UTC: a selected ship no longer keeps the phone busy; islands to claim are marked
 - Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes. Took the backlog's
