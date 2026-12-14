@@ -298,8 +298,8 @@
     var max = Math.max(a.target * 1.35, tot + lost + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
     var lpct = Math.max(0, Math.min(100, (tot + lost) / max * 100)) - pct;
     var meter = document.createElement("div"); meter.className = "meter " + (short ? (gap <= 4 ? "close" : "short") : "made");
-    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Roll</small><b></b></span><span class='m-dmg' hidden><small>Damage</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span><span class='m-state'></span></div>" +
-      "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-lost'></div><div class='meter-target'></div></div>";
+    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Roll</small><b></b></span><span class='m-dmg' hidden><small>Damage</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span></div>" +
+      "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-lost'></div><div class='meter-target'></div></div><div class='verdict'><span class='m-state' role='status'></span></div>";
     meter.querySelector(".meter-fill").style.width = pct + "%";
     var lostBar = meter.querySelector(".meter-lost"); lostBar.style.left = pct + "%"; lostBar.style.width = lpct + "%"; lostBar.hidden = !lost;
     meter.querySelector(".meter-target").style.left = tpct + "%";
@@ -325,7 +325,7 @@
       bits.forEach(function (b) { var s = document.createElement("span"); if (b[1]) s.className = "tm-" + b[1]; s.textContent = b[0]; m.append(s, " "); });
       if (dmgOff) { var z = document.createElement("span"); z.className = "tm-note"; z.textContent = "(zip ties: your " + p.damage + " damage doesn't count this turn)"; m.append(z); }
       else if (dmgOn && short && tot + lost >= a.target) { var r = document.createElement("span"); r.className = "tm-note tm-hot"; r.textContent = "Your damage is the difference: without it you'd clear this."; m.append(r); }
-      box.append(m);
+      if (watch) box.append(m);
     }
     // dice
     var dice = document.createElement("div"); dice.className = "dice";
@@ -350,7 +350,7 @@
     }
     var help = document.createElement("p"); help.className = "tray-help";
     var rl = E.rerollsLeft(g);
-    // chunk 114: on phones only what the Reroll key's caption doesn't say, in one short line
+    // The short explanation fits the phone. The full one stays available via Why?.
     var where = g.attempt.kind === "trail" ? "stage" : "obstacle";
     var shortHelp = rl > 0 ? "Rerolls are free: no action." + (where === "stage" ? " Each stage gets fresh ones." : "")
       : p.tc === "2H" ? "Shift to 4H or 4L for rerolls." : where === "stage" ? "The next stage gets fresh rerolls." : "";
@@ -358,7 +358,18 @@
     help.innerHTML = "<span class='th-long'></span><span class='th-short'></span>";
     help.lastChild.textContent = shortHelp;
     help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
-    box.append(help);
+    var notes = document.createElement("div");
+    notes.className = "roll-notes";
+    notes.hidden = true;
+    var why = btn("Why?", "link-key roll-why", function () {
+      notes.hidden = !notes.hidden;
+      why.setAttribute("aria-expanded", String(!notes.hidden));
+    });
+    why.setAttribute("aria-expanded", "false");
+    meter.querySelector(".verdict").append(why);
+    if (m) notes.append(m);
+    notes.append(help);
+    box.append(notes);
     // actions
     var row = document.createElement("div"); row.className = "tray-keys";
     // chunk 110: the Reroll key says what it's waiting for ("Pick dice · 2 left"), so the hint is
@@ -420,7 +431,7 @@
     };
     if (oddsKnown(g, p.id, a.target, a.terrain, 1200)) odds.textContent = oddsText();
     else { odds.textContent = "Working out the odds…"; setTimeout(function () { if (odds.isConnected) odds.textContent = oddsText(); }, 30); }
-    box.append(odds);
+    notes.append(odds);
     return box;
   }
 
