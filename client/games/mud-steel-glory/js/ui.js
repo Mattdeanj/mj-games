@@ -28,7 +28,11 @@
     return n;
   }
   function rig(id) { return D.rigs.filter(function (r) { return r.id === id; })[0] || D.rigs[0]; }
-  function rigArt(r) { return window.MSGRigs.card(r.id); }
+  function rigArt(r) { return r.illustrated ? r.art : window.MSGRigs.card(r.id); }
+  function rigName(id) {
+    var r = rig(id);
+    return r.illustrated ? r.name + " " + r.trim : r.name;
+  }
   function rigCaption(r) {
     return el("span", {}, [el("b", { text: r.name }), el("small", { text: r.trim })]);
   }
@@ -354,7 +358,7 @@
           renderSetup(); } }, [el("b", { text: k[1] }), el("small", { text: k[2] })]);
       }));
       box.append(el("div", { class: "seat" }, [
-        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), el("label", { class: "edit-name" }, [input, edit]), opened ? el("span", { class: "seat-rig", text: chosen.name }) : null]),
+        el("div", { class: "seat-top" }, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }), el("label", { class: "edit-name" }, [input, edit]), opened ? el("span", { class: "seat-rig", text: rigName(chosen.id) }) : null]),
         kinds,
         row
       ]));
@@ -857,7 +861,7 @@
       return el("li", {}, [el("i", { class: "seat-dot", style: "background:" + D.COLORS[i] }),
         el("img", { src: rigArt(rig(s.rig)), alt: "" }),
         el("span", { text: s.name + (s.you ? " (you)" : "") }),
-        el("small", { text: s.kind === "human" ? (s.taken ? rig(s.rig).name : "waiting…") : s.kind === "boss" ? "Trail Boss (CPU)" : "Weekend Wheeler (CPU)" })]);
+        el("small", { text: s.kind === "human" ? (s.taken ? rigName(s.rig) : "waiting…") : s.kind === "boss" ? "Trail Boss (CPU)" : "Weekend Wheeler (CPU)" })]);
     }));
     var kids = [
       el("p", { class: "room-code", text: room.code }),
@@ -1731,10 +1735,10 @@
     var yt = ui.yt && !p.cpu ? yourTurnCard(p) : null;
     if (yt) side.append(yt);
     if (!yt || isPhone()) side.append(el("div", { class: "card turn-card" }, [
-      el("img", { src: rigArt(rig(p.rig)), alt: rig(p.rig).name }),
+      el("img", { src: rigArt(rig(p.rig)), alt: rigName(p.rig) }),
       el("div", {}, [
         el("div", { class: "who", text: p.name }),
-        el("div", { class: "meta", text: rig(p.rig).name + " · " + D.states[p.at].name + " · damage " + p.damage }),
+        el("div", { class: "meta", text: rigName(p.rig) + " · " + D.states[p.at].name + " · damage " + p.damage }),
         lamps
       ])
     ]));
@@ -2491,9 +2495,9 @@
   }
   function summaryText() {
     var ranked = g.players.slice().sort(function (a, b) { return b.score - a.score; }), w = g.players[g.winner];
-    var lines = ["Mud, Steel & Glory: " + w.name + " won in round " + g.round + " (" + rig(w.rig).name + ")."];
+    var lines = ["Mud, Steel & Glory: " + w.name + " won in round " + g.round + " (" + rigName(w.rig) + ")."];
     ranked.forEach(function (p, i) {
-      lines.push((i + 1) + ". " + p.name + " (" + rig(p.rig).name + "): " + p.score + " pts" + (p.badges.length ? ", " + p.badges.map(function (id) { return E.trailById(id).name; }).join(", ") : ""));
+      lines.push((i + 1) + ". " + p.name + " (" + rigName(p.rig) + "): " + p.score + " pts" + (p.badges.length ? ", " + p.badges.map(function (id) { return E.trailById(id).name; }).join(", ") : ""));
     });
     return lines.join("\n");
   }
@@ -2550,7 +2554,7 @@
     }));
     var kids = [
       el("figure", { class: "finish-fig" }, [
-        el("img", { src: rigArt(rig(w.rig)), alt: rig(w.rig).name, class: "finish-hero deckle" }),
+        el("img", { src: rigArt(rig(w.rig)), alt: rigName(w.rig), class: "finish-hero deckle" }),
         el("figcaption", { class: "tc-titlebar", text: w.name + " · " + rig(w.rig).name + " " + rig(w.rig).trim })
       ]),
       podium

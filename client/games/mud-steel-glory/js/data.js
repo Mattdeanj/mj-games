@@ -160,13 +160,17 @@
     ["willys-mb", "Willys MB", "1941"], ["toyota-fj40", "Toyota FJ40 Land Cruiser", "1960s"],
     ["chevy-k5", "Chevy K5 Blazer", "1970s"], ["defender-classic", "Land Rover Defender", "Classic"],
     ["toyota-older", "Toyota Land Cruiser 80", "1990s"], ["humvee", "AM General Humvee", "HMMWV"],
-    ["jeep-wrangler-jl", "Jeep Wrangler JL", "Rubicon"], ["ford-bronco", "Ford Bronco", "Raptor"],
+    ["jeep-wrangler-jl", "Jeep Wrangler", "Rubicon 392", "wrangler-392"],
+    ["ford-bronco", "Ford Bronco", "Raptor", "bronco-raptor"],
     ["toyota-trd-pro", "Toyota 4Runner", "TRD Pro"], ["lexus-gx", "Lexus GX 550", "Overtrail"],
     ["suzuki-jimny", "Suzuki Jimny", "Sierra"], ["mercedes-g-class", "Mercedes-AMG G 63", "G-Class"],
     ["defender-new", "Land Rover Defender", "110 OCTA"], ["rivian-r1t", "Rivian R1T", "Electric"],
     ["gmc-hummer-ev", "GMC Hummer EV", "Electric"], ["cybertruck", "Tesla Cybertruck", "Electric"]
   ];
-  var rigs = RIGS.map(function (r) { return { id: r[0], name: r[1], trim: r[2], art: "assets/rigs/" + r[0] + ".webp" }; });
+  // Optional print filenames are independent of the saved/online player IDs.
+  var rigs = RIGS.map(function (r) {
+    return { id: r[0], name: r[1], trim: r[2], illustrated: !!r[3], art: "assets/rigs/" + (r[3] || r[0]) + ".webp" };
+  });
 
   return {
     TERRAIN: TERRAIN, MODES: MODES, states: states, trails: trails, gear: gear, gearIds: GEAR.map(function (g) { return g[0]; }), rigs: rigs,

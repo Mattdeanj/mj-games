@@ -16,7 +16,7 @@
     "defender-classic": { type: "suv",    color: "#2f5a3d", top: "#eceae3", F: 278, R: 48, wr: 25, fa: 246, ra: 84,  lift: 8,  belt: 40, roof: 44, ws: 206, rake: 4,  pillars: [164, 112], spare: "rear", snorkel: true, rack: true },
     "toyota-older":     { type: "suv",    color: "#2e4a6b", F: 284, R: 40, wr: 26, fa: 250, ra: 82,  lift: 10, belt: 38, roof: 40, ws: 200, rake: 16, pillars: [156, 104], rearRound: 8, snorkel: true, rack: true },
     "humvee":           { type: "suv",    color: "#b9a57a", F: 290, R: 34, wr: 28, fa: 252, ra: 74,  lift: 6,  belt: 30, roof: 30, ws: 196, rake: 16, pillars: [146, 92], hoodDrop: 10, wide: true },
-    "jeep-wrangler-jl": { type: "suv",    color: "#7c8389", top: "#1b1e21", F: 280, R: 52, wr: 28, fa: 248, ra: 88,  lift: 12, belt: 36, roof: 40, ws: 202, rake: 8,  pillars: [154, 106], spare: "rear", round: true, flares: true },
+    "jeep-wrangler-jl": { type: "suv",    color: "#2f5a3d", top: "#1b1e21", F: 280, R: 52, wr: 28, fa: 248, ra: 88,  lift: 12, belt: 36, roof: 40, ws: 202, rake: 8,  pillars: [154, 106], spare: "rear", round: true, flares: true },
     "ford-bronco":      { type: "suv",    color: "#e07a2b", top: "#1b1e21", F: 284, R: 46, wr: 29, fa: 250, ra: 84,  lift: 14, belt: 36, roof: 40, ws: 204, rake: 10, pillars: [156, 106], spare: "rear", round: true, flares: true, lightbar: true },
     "toyota-trd-pro":   { type: "suv", color: "#b33a26", F: 288, R: 40, wr: 22, fa: 235, ra: 98, lift: 12, belt: 31, roof: 29, ws: 221, rake: 26, pillars: [158, 122], rack: true, flares: true },
     "lexus-gx":         { type: "suv",    color: "#4f5b50", F: 286, R: 40, wr: 26, fa: 252, ra: 80,  lift: 10, belt: 38, roof: 38, ws: 206, rake: 16, pillars: [158, 106], rack: true, spare: "rear" },
@@ -222,10 +222,10 @@
   var DETAIL = {
     // Ford Bronco Raptor: squared flares, black hardtop, round lamps in the grille, trail sights, rear-mounted spare
     "ford-bronco": function (uid, wheels) {
-      var C = "#d8661f", fa = 238, ra = 97, r = 24, sill = 119, cy = 126, R = 28;
-      var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L282 " + sill + " L282 94 Q282 89 275 89 L206 87 L191 62 L58 61 Q49 61 48 68 Z";
+      var C = "#d8661f", fa = 238, ra = 97, r = 25, sill = 116, cy = 125, R = 28;
+      var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L282 " + sill + " L282 94 Q282 89 275 89 L266 83 L256 78 L222 77 L214 82 L206 82 L191 59 L58 58 Q49 58 48 65 Z";
       var o = shadowUnder(40, 290);
-      o += rect(33, 72, 14, 46, "#1d1e20", 6) + line("M36 76 V114 M40 74 V116 M44 76 V114", "#2c2e31", 1.4);
+      o += rect(28, 67, 19, 51, "#1d1e20", 6) + line("M36 76 V114 M40 74 V116 M44 76 V114", "#2c2e31", 1.4);
       o += paint(body, C, uid, rect(0, 0, 207, 88, "#1c1d1f")) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
       o += glass([[201, 86], [188, 65], [154, 65], [154, 86]], uid) + glass([[148, 86], [148, 65], [111, 65], [110, 86]], uid) + glass([[104, 86], [104, 65], [62, 65], [57, 86]], uid);
       o += "<path d='M188 65 L170 65 L178 86 L195 86 Z' fill='url(#rf" + uid + ")'/>";
@@ -233,24 +233,32 @@
       o += line("M205 88 V120 M151 88 V120 M107 88 L107 102", "#000", 1.1, 0.5);
       o += rect(160, 99, 9, 2.6, "#1c1d1f", 1) + rect(115, 99, 9, 2.6, "#1c1d1f", 1) + line("M52 112 H276", "#000", 1, 0.25);
       o += "<path d='M204 87 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1c1d1f'/>";
-      o += line("M217 84l6-3h23l4 4", "#1b1c1e", 3);
-      o += line("M66 96h32m-35 5h22", "#141210", 2);
+      o += line("M217 82l6-4h31l7 5", "#1b1c1e", 5) + line("M225 79l4 4m6-4 4 4m6-4 4 4", "#6c747c", 2);
+      o += line("M53 92h36l-14 6H53M110 93h14l-6 5", "#141210", 3);
       o += rect(266, 84, 6, 4, "#1c1d1f", 1);
       [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#1c1d1f", 9, sill + 3); });
-      o += rect(128, 120, 78, 6, "#1c1d1f", 2);
+      // Stepped flares, amber side markers and the wide skid plate.
+      [ra, fa].forEach(function (x) {
+        o += line("M"+(x-30)+" 112l7-13 10-4h26l10 4 7 13", "#6c747c", 2);
+        o += rect(x+20,98,8,4,"#f0a24a",1);
+      });
+      o += rect(128, 115, 78, 6, "#1c1d1f", 2) + line("M133 116H200", "#6c747c", 2);
+      o += line("M271 123h11l8-5","#c4c9ce",4);
       o += rect(276, 108, 16, 13, "#1c1d1f", 2) + rect(288, 112, 4, 4, "#b33a26", 1) + rect(40, 110, 10, 12, "#1c1d1f", 2);
-      o += "<circle cx='280' cy='97' r='4.2' fill='#fff6d8' stroke='#1c1d1f' stroke-width='1.6'/>" + rect(47, 70, 3, 22, "#b33a26", 1);
+      o += "<circle cx='280' cy='97' r='6' fill='#f0a24a' stroke='#1c1d1f' stroke-width='1.6'/>" + rect(47, 70, 3, 22, "#b33a26", 1);
+      o += line("M272 97h11", "#fff6d8", 3);
       o += rect(70, 92, 7, 6, "none", 1, " stroke='rgba(0,0,0,.35)' stroke-width='.8'");
       o += outline(body, wheels);
       o += wheels(ra, r, { color: "#3b3f44", spokes: 6, style: "beadlock" }, uid) + wheels(fa, r, { color: "#3b3f44", spokes: 6, style: "beadlock" }, uid);
       return o;
     },
-    // 2018+ Jeep Wrangler JL Unlimited: trapezoid flares, flat fenders, upright hinged windshield, exposed door hinges, round headlamp
+    // Wrangler JL Rubicon 392: raised intake, high fenders and bronze details.
     "jeep-wrangler-jl": function (uid, wheels) {
-      var C = RIGS["jeep-wrangler-jl"].color, fa = 236, ra = 91, r = 21, sill = 121, top = 101;
-      var body = "M47 " + sill + trapArch(ra, sill, top, 27, 19) + trapArch(fa, sill, top, 27, 19) + " L283 " + sill + " L283 89 L278 85 L209 84 L197 60 L56 59 Q47 59 47 66 Z";
+      var C = RIGS["jeep-wrangler-jl"].color, fa = 236, ra = 91, r = 23, sill = 117, top = 98;
+      var bronze = shade("#f0a24a", -.08);
+      var body = "M47 " + sill + trapArch(ra, sill, top, 27, 19) + trapArch(fa, sill, top, 27, 19) + " L283 " + sill + " L283 89 L278 83 L260 81 L256 72 L238 72 L217 80 L209 80 L197 56 L56 55 Q47 55 47 63 Z";
       var o = shadowUnder(40, 290);
-      o += rect(33, 70, 14, 46, "#1d1e20", 6) + line("M36 74 V112 M40 72 V114 M44 74 V112", "#2c2e31", 1.4);
+      o += rect(30, 67, 17, 46, "#1d1e20", 6) + line("M36 74 V112 M40 72 V114 M44 74 V112", "#2c2e31", 1.4);
       o += paint(body, C, uid, rect(0, 0, 210, 84, "#1c1d1f")) + trapWell(ra, sill, top, 27, 19) + trapWell(fa, sill, top, 27, 19);
       o += glass([[204, 83], [194, 63], [162, 63], [162, 83]], uid) + glass([[156, 83], [156, 63], [119, 63], [119, 83]], uid) + glass([[113, 83], [113, 63], [60, 63], [56, 83]], uid);
       o += "<path d='M194 63 L178 63 L186 83 L201 83 Z' fill='url(#rf" + uid + ")'/>";
@@ -259,15 +267,20 @@
       [[202, 90], [202, 108], [156, 90], [156, 108]].forEach(function (h) { o += rect(h[0], h[1], 5, 4.5, "#1c1d1f", 1); });
       o += rect(167, 92, 9, 2.6, "#1c1d1f", 1) + rect(123, 92, 9, 2.6, "#1c1d1f", 1);
       o += "<path d='M206 84 l-1 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1c1d1f'/>";
-      o += line("M220 87h32", "#b33a26", 3);
+      o += line("M220 81l19-7h16l3 7", "#1c1d1f", 4);
+      o += line("M237 75h12M214 87h41",bronze,3);
+      o += line("M58 87H201M121 113H204",shade(C,.46),2);
+      o += rect(211,93,7,5,bronze,1);
+      o += line("M56 57H196L208 80", shade(C,.35), 2);
       o += line("M272 86 L266 64", "#1c1d1f", 0.9) + rect(271, 86, 6, 3, "#1c1d1f", 1);
       [ra, fa].forEach(function (x) { o += "<path d='M" + (x - 31) + " " + (sill + 3) + " L" + (x - 22) + " " + (top - 3) + " L" + (x + 22) + " " + (top - 3) + " L" + (x + 31) + " " + (sill + 3) + "' fill='none' stroke='#1c1d1f' stroke-width='7' stroke-linejoin='round'/>"; });
-      o += rect(122, 119, 78, 6, "#1c1d1f", 2);
+      o += rect(122, 116, 78, 6, "#1c1d1f", 2);
       o += rect(278, 107, 15, 13, "#1c1d1f", 2) + rect(40, 108, 10, 12, "#1c1d1f", 2);
       o += "<circle cx='282' cy='94' r='5' fill='#fff6d8' stroke='#1c1d1f' stroke-width='2'/>" + rect(47, 86, 3, 14, "#b33a26", 1);
       o += line("M282 90 V120", "#1c1d1f", 2);
+      o += line("M286 111v-5h6v3", bronze, 3);
       o += outline(body, wheels);
-      o += wheels(ra, r, { color: "#2b2e32", spokes: 5 }, uid) + wheels(fa, r, { color: "#2b2e32", spokes: 5 }, uid);
+      o += wheels(ra, r, { color: bronze, spokes: 8, ring: bronze, style: "beadlock" }, uid) + wheels(fa, r, { color: bronze, spokes: 8, ring: bronze, style: "beadlock" }, uid);
       return o;
     },
     // Toyota FJ40 Land Cruiser hardtop: short wheelbase, white top with rounded corners and wrap-around rear windows, fender mirrors, round lamps, steel wheels
@@ -569,10 +582,10 @@
   };
 
   // At stage size a single inked rim and hub read better than 16 individual bolts.
-  function trailTire(x, r) {
-    var y = GROUND - r;
+  function trailTire(x, r, rim) {
+    var y = GROUND - r, accent = rim.ring || "#fff6d8";
     return "<g transform='translate(" + x + " " + y + ")'><circle r='" + r + "' fill='#141210'/>" +
-      "<circle r='" + r*.49 + "' fill='#3b3f44' stroke='#fff6d8' stroke-width='3'/>" +
+      "<circle r='" + r*.49 + "' fill='#3b3f44' stroke='" + accent + "' stroke-width='3.5'/>" +
       "<circle r='4' fill='#fff6d8'/></g>";
   }
   var serial = 0, cards = Object.create(null);
@@ -600,6 +613,8 @@
       cyber: "M-12 3V-3L1-8 12-2V3ZM-5-3H0V-6ZM2-6V-3H7Z",
       open: "M-12 3V-4H-7L-5-1H0L-1-8H1L2-4H11V3Z"
     };
+    if (id === "jeep-wrangler-jl") return "M-13 2V-4H-11V-7H4L6-3H7L8-4H10V-3H12V3H-12ZM-9-5V-2H-5V-5ZM-3-5V-2H0V-5ZM2-5V-2H5L3-5Z";
+    if (id === "ford-bronco") return "M-13 2V-4H-11L-10-7H3L6-4H10L12-2V3H-12ZM-9-5V-2H-5V-5ZM-3-5V-2H0V-5ZM2-5V-2H4L3-5Z";
     if (shapes[spec.type]) return shapes[spec.type];
     var roof = id === "toyota-trd-pro" ? "M-12 3V-2L-10-7H3L7-3" :
       id === "humvee" ? "M-12 3V-3L-5-7H4L6-3" :
