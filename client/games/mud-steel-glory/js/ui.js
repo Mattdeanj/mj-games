@@ -2126,9 +2126,23 @@
     $("#sheet").classList.add("save-sheet");
   }
 
-  // Gear hand (js/hand.js draws the owner's card frame).
+  // This reference deck never exposes a player's hand or offers a play action.
+  function gearGuide() {
+    var deck = el("div", { class: "gear-guide" });
+    D.gearIds.forEach(function (id) {
+      deck.append(window.MSGHand.card(id));
+    });
+    var trigger = document.activeElement;
+    openSheet("Gear guide", D.gearIds.length + " cards · Reference only", [deck], function () {
+      if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
+    }, "guide-sheet");
+  }
+
   function gearCard(p) {
-    var kids = [el("h3", { text: "Gear in hand (" + p.gear.length + ")" })];
+    var kids = [el("div", { class: "gear-heading" }, [
+      el("h3", { text: "Gear in hand (" + p.gear.length + ")" }),
+      el("button", { class: "key key-small gear-browse", text: "Browse all gear", onclick: gearGuide })
+    ])];
     var ready = p.gear.filter(function (id) { return gearStatus(p, id).ready; }).length;
     if (p.gear.length) kids.push(window.MSGHand.hand(p.gear, { fresh: ui.freshGear || 0, open: gearSheet, status: function (id) { return gearStatus(p, id); } }));
     // chunk 150: an empty hand is one left-aligned paragraph (the centred note under it looked indented)
@@ -2236,7 +2250,7 @@
     } else {
       kids.push(el("button", { class: "key key-amber", text: g.attempt ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); if (g.attempt) ui.tab = "rig"; act({ type: "play", card: id }); } }));
     }
-    openSheet(c.name, "Gear card", kids);
+    openSheet(c.name, null, kids);
     $("#sheet").classList.add("gear-sheet"); // chunk 183: short and landscape phones keep the card's key and choices in view
   }
   // Drone Survey: pick up to 3 hidden obstacle states right on the map.

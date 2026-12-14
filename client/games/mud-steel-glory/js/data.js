@@ -120,7 +120,7 @@
   // "fail" = offered at the moment you would fail.
   var GEAR = [
     ["re-gear-kit", "Re-Gear Kit", "Two selective rerolls per obstacle or stage this turn (at least).", "attempt"],
-    ["portal-axels", "Portal Axels", "This turn, all dice d8 or under become d10s.", "attempt"],
+    ["portal-axels", "Portal Axles", "This turn, all dice d8 or under become d10s.", "attempt"],
     ["traction-boards", "Traction Boards", "Roll an additional d10 in any terrain this turn.", "attempt"],
     ["air-lockers", "Air Lockers", "Roll an additional d20 in any terrain this turn.", "attempt"],
     ["beadlock-wheels", "Beadlock Wheels", "Roll 4 additional d4 for your attempt, and for damage if you fail.", "attempt"],
@@ -154,7 +154,7 @@
   };
   var gear = {};
   GEAR.forEach(function (g) {
-    gear[g[0]] = { id: g[0], name: g[1], text: g[2], when: g[3], terrain: TERRAIN_GEAR[g[0]] || null, group: GEAR_GROUP[g[0]], art: "assets/gear/" + g[0] + ".webp" };
+    gear[g[0]] = { id: g[0], name: g[1], text: g[2], when: g[3], terrain: TERRAIN_GEAR[g[0]] || null, group: GEAR_GROUP[g[0]], art: "assets/gear/prints/" + g[0] + ".webp" };
   });
 
   var RIGS = [

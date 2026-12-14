@@ -1,5 +1,5 @@
-/* Mud, Steel & Glory: gear cards. One dark machined frame: a group band (colour + label + when
-   it can be played), the drawn icon, the name and the rules text; and the fanned hand.
+/* Mud, Steel & Glory: gear cards. A group band (colour + label + when
+   it can be played), the equipment print, the name and the rules text; and the fanned hand.
    MSGHand.card(id, opts) -> element; MSGHand.hand(ids, opts) -> element */
 (function (root) {
   "use strict";

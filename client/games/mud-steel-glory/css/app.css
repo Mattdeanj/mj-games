@@ -578,12 +578,13 @@ body.deskfill .rig-view, #screen-game.rolling .rig-view { display: none; }
 .stamp span { padding: 10px 20px; font-size: var(--size-display); background: var(--ivory); animation: stamp 1.2s ease forwards; }
 .stamp.good { color: var(--park); } .stamp.bad { color: var(--red-dark); } .stamp.glory { color: var(--amber-lo); }
 @keyframes stamp { 0% { transform: rotate(-6deg) scale(1.1); opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
-/* ---------- Gear cards: one machined frame ---------- */
+/* ---------- Illustrated equipment cards ---------- */
 .gcard { position: relative; --rot: 0deg; --lift: 0px; --grp: var(--lamp); display: grid; grid-template-rows: auto auto auto 1fr; width: 100%; padding: 0; overflow: hidden; text-align: left; font: inherit; }
-.gcard-band { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 10px; background: linear-gradient(90deg, var(--grp), color-mix(in srgb, var(--grp) 85%, var(--black))); color: var(--well); font: 800 var(--size-micro) var(--ui); letter-spacing: .1em; text-transform: uppercase; }
-.gcard-band i { font-style: normal; }
-.gcard-band b { font-weight: 700; letter-spacing: .04em; opacity: .85; }
-.gcard-art { display: block; aspect-ratio: 4 / 3; margin: 7px 9px 0; }
+.gcard-band { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 10px; background: var(--park); color: var(--ivory); font: 800 var(--size-micro) var(--ui); letter-spacing: .1em; text-transform: uppercase; }
+.gcard-band i { font-style: normal; display: flex; gap: 5px; align-items: center; }
+.gcard-band i::before { content: ""; width: 7px; height: 7px; background: var(--grp); border-radius: 50%; }
+.gcard-band b { font-weight: 700; letter-spacing: .04em; }
+.gcard-art { display: block; aspect-ratio: 4 / 3; min-width: 0; overflow: hidden; }
 .gcard-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gcard-title { display: block; margin: 7px 9px 0; padding: 5px 8px 4px; font-size: var(--size-body); }
 .gcard.small { width: 112px; border-radius: var(--radius-md); }
@@ -1219,15 +1220,18 @@ body.phone .here-gear .tg-chip { flex: 0 0 auto; max-width: 190px; }
 .tp-gear i { width: 8px; height: 8px; border-radius: var(--round); background: var(--led); box-shadow: var(--shadow-gear-lit); }
 /* Collectible cards */
 .gcard-title {
-  background: var(--tc-bar); color: var(--tc-ink); border: 1px solid var(--tc-bar-edge); border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-lip);
-  font-family: var(--ui); font-weight: 800; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--park); border-bottom: 1px solid var(--panel-3);
+  font-family: var(--rules); font-weight: 800; line-height: 1.15;
 }
 /* gear cards */
 .gcard-band { position: relative; z-index: 1; }
 .gcard-text { display: block; line-height: 1.4; padding: 7px 14px 14px; font-family: var(--rules); font-size: var(--size-body); color: var(--mud-dark); }
-.gcard.small .gcard-art { margin: 5px 6px 0; }
-.gcard.small .gcard-title { line-height: 1.15; text-align: center; margin: 5px 5px 5px; padding: 3px 3px; font-size: var(--size-micro); letter-spacing: 0; }
+.gear-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.gear-heading h3 { margin: 0; }
+.gear-browse { min-height: 44px; flex: none; }
+.gear-guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 16px; }
+.gear-guide .gcard { max-width: 330px; justify-self: center; }
+.gcard.small .gcard-title { overflow-wrap: anywhere; line-height: 1.15; text-align: center; margin: 5px 5px 5px; padding: 3px 3px; font-size: var(--size-micro); letter-spacing: 0; }
 .gcard-now { position: relative; z-index: 1; }
 /* A card that cannot be played shows the reason in dark ink, one line in the fan and the rows (a short form; the full reason stays in the card's label) */
 .gcard-now { color: var(--mud-dark); background: color-mix(in srgb, var(--mud) 10%, var(--clear)); }
