@@ -1314,5 +1314,51 @@ for (const [w, h] of [[393, 660], [852, 393]]) {
   check(eX.length === 0, "batch 48 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }
+// Batch 49 (chunks 195-196): a hopeless obstacle attempt asks first; the advice counts Repair
+for (const [w, h] of [[393, 660], [852, 393]]) {
+  const cX = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
+  const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
+  await pX.goto(url);
+  const tag = w + "x" + h, phone = w < 500;
+  await pX.click("#btn-new"); await pX.click("#btn-start");
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
+  await pX.waitForTimeout(1900);
+  // into Vermont's obstacle, made Sand 45 (0% in 2H)
+  await pX.evaluate(() => { const m = window.__msg, g = m.g; g.obstacles.VT.target = 45; g.obstacles.VT.terrain = "S"; const p = m.E.current(g); p.mustClear = false; m.act({ type: "move", to: "VT" }); });
+  await pX.waitForTimeout(900);
+  const openHere = async () => { if (phone && !(await pX.locator("#side.open .here-card").count())) { await pX.click('.dock-tab[data-tab="here"]'); await pX.waitForTimeout(450); } };
+  await openHere();
+  const line = await pX.locator(".here-card .obs-line").textContent();
+  check(/getting stuck costs damage and ends your turn/.test(line) && /Red: beat it for a gear card\./.test(line), tag + ": the obstacle line says what getting stuck costs and that it's red (" + line + ")");
+  // 195: Attempt at 0% asks first
+  await pX.waitForTimeout(200);
+  await pX.locator(".here-card .obs-go").click();
+  await pX.waitForTimeout(400);
+  const ask = await pX.evaluate(() => { const s = document.querySelector("#sheet"); if (!s || s.hidden) return null; const ks = [...s.querySelectorAll(".hope-keys .key")]; const lit = s.querySelector(".hope-keys .key-amber"); const r = lit && lit.getBoundingClientRect();
+    return { h: s.querySelector("h2, .sheet-title, h3") ? s.querySelector("h2, .sheet-title, h3").textContent : "", why: (s.querySelector(".hope-why") || {}).textContent, keys: ks.map((k) => k.textContent), att: !!window.__msg.g.attempt, inView: !!r && r.bottom <= innerHeight && r.top >= 0 }; });
+  check(ask && /Attempt Vermont's obstacle at 0%\?/.test(ask.h) && /getting stuck costs damage and ends your turn/.test(ask.why) && ask.keys.includes("Attempt anyway") && !ask.att && ask.inView, tag + ": a 0% obstacle attempt asks first (" + JSON.stringify(ask) + ")");
+  await pX.screenshot({ path: out + "/batch49-ask-" + tag + ".png" });
+  await pX.locator("#sheet .hope-keys .key", { hasText: "Attempt anyway" }).click(); await pX.waitForTimeout(300);
+  check(await pX.evaluate(() => !!window.__msg.g.attempt && window.__msg.g.attempt.kind === "obstacle"), tag + ": Attempt anyway starts the attempt");
+  // 196: a set-up but damaged rig: the advice names a repair, rings the Repair key, and the dashboard offers it
+  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); g.attempt = null; g.t.obstacleFailed = false; g.t.used = 0; p.tc = "4H"; p.front = true; p.rear = true; p.tire = "L"; p.mode = "auto"; p.damage = 8; g.obstacles.VT.target = 40; m.refresh(); });
+  await pX.waitForTimeout(300);
+  await openHere();
+  await pX.waitForTimeout(400);
+  const adv = await pX.evaluate(() => { const c = document.querySelector(".here-card"); const a = c.querySelector(".advise"); return { text: a ? a.textContent : "", ringed: !!c.querySelector(".here-repair.advised") }; });
+  check(/repair/i.test(adv.text) && adv.ringed, tag + ": the advice names a repair and rings the Repair key (" + JSON.stringify(adv) + ")");
+  await pX.screenshot({ path: out + "/batch49-advice-" + tag + ".png" });
+  await pX.locator(".here-card .advise-go").click(); await pX.waitForTimeout(600);
+  const fk = pX.locator(".dash-goalnote .gn-fix");
+  check(await fk.isVisible(), tag + ": the dashboard's advice line has a Repair key (" + (await pX.locator(".dash-goalnote").textContent()) + ")");
+  await pX.screenshot({ path: out + "/batch49-dash-" + tag + ".png" });
+  await fk.click(); await pX.waitForTimeout(400);
+  const after = await pX.evaluate(() => ({ d: window.__msg.E.current(window.__msg.g).damage, fix: !!document.querySelector(".dash-goalnote .gn-fix") }));
+  check(after.d === 4 && !after.fix, tag + ": the Repair key repairs and goes (" + JSON.stringify(after) + ")");
+  check(eX.length === 0, "batch 49 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
+  await cX.close();
+}
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

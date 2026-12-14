@@ -1635,14 +1635,16 @@
   }
   // Chunk 180: a Run it key at 0% (no chance even with rerolls) asks first: a failed stage costs
   // damage and the turn. The run is still allowed ("Run anyway").
-  function hopelessRun(t, o, r) {
+  function hopelessRun(t, o, r, obs) {
     var A = window.MSGAdvisor, better = r && r.better && r.best.odds >= 0.05;
-    var run = el("button", { class: "key", text: "Run anyway", onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: t.id }); } });
+    // chunk 195: an obstacle asks the same question (getting stuck costs damage and the turn too)
+    var go = obs ? function () { act({ type: "attemptObstacle" }); } : function () { act({ type: "attemptTrail", trail: t.id }); };
+    var run = el("button", { class: "key", text: obs ? "Attempt anyway" : "Run anyway", onclick: function () { closeSheet(); go(); } });
     var stay = better
       ? el("button", { class: "key key-amber", text: "Set it up", "aria-label": "Set it up on the dashboard: " + r.steps.map(A.stepText).join(", "), onclick: function () { closeSheet(); openDashboard(r.best.setup); } })
-      : el("button", { class: "key key-amber", text: "Don't run", onclick: closeSheet });
-    openSheet("Run " + t.name + " at " + shortPct(o) + "?", null, [
-      el("p", { class: "hope-why", text: "Your setup now " + (o <= 0 ? "can't" : "almost certainly won't") + " clear it, even with rerolls. A failed stage costs damage and ends your turn." }),
+      : el("button", { class: "key key-amber", text: obs ? "Don't attempt" : "Don't run", onclick: closeSheet });
+    openSheet(obs ? "Attempt " + D.states[obs].name + "'s obstacle at " + shortPct(o) + "?" : "Run " + t.name + " at " + shortPct(o) + "?", null, [
+      el("p", { class: "hope-why", text: "Your setup now " + (o <= 0 ? "can't" : "almost certainly won't") + " clear it, even with rerolls. " + (obs ? "The attempt is free, but getting stuck costs damage and ends your turn." : "A failed stage costs damage and ends your turn.") }),
       better ? el("p", { class: "hope-best" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), document.createTextNode(" · " + r.steps.map(A.stepText).join(", ") + ".")]) : null,
       el("div", { class: "hope-keys" }, [stay, run])
     ]);
@@ -1962,6 +1964,7 @@
       else if (s.type === "mode") out.push((D.MODES.filter(function (m) { return m.id === s.to; })[0] || { name: s.to }).name.toLowerCase() + " mode");
       else if (s.type === "locker") { if (lk === 1) out.push(s.which + " locker"); else if (out.indexOf("both lockers") < 0) out.push("both lockers"); }
       else if (s.type === "sway") out.push("sway off");
+      else if (s.type === "repair") out.push("repair \u2212" + (s.fix || D.REPAIR));
       else out.push(s.type);
     });
     return out.join(", ");
@@ -1973,6 +1976,8 @@
     function fill(r) {
       box.textContent = "";
       if (onOdds) onOdds(r.now.odds, r);
+      // chunk 196: advice that includes a repair rings the card's Repair key
+      if (r.better && r.steps.some(function (s) { return s.type === "repair"; })) setTimeout(function () { var c = box.closest(".here-card"), k = c && c.querySelector(".here-repair"); if (k) k.classList.add("advised"); }, 0);
       if (!terse) box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
       if (!r.better) {
         if (r.now.odds < 0.6 && !terse) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
@@ -2023,7 +2028,7 @@
   // only: the player still makes every change on the dashboard). The rings last this turn, not a run.
   function goalKey() { return g && g.t ? [g.turn, g.round].join("|") : ""; }
   function openDashboard(goal) {
-    if (goal) { ui.dashGoal = { setup: goal, k: goalKey() }; if (dash) dash.setGoal(goal); }
+    if (goal) { goal = Object.assign({}, goal, { dmg0: E.current(g).damage }); ui.dashGoal = { setup: goal, k: goalKey() }; if (dash) dash.setGoal(goal); }
     if (isPhone()) { ui.tab = "rig"; renderSide(); }
     var d = document.querySelector(".dash-card .dash");
     if (!d) return;
@@ -2046,15 +2051,17 @@
       // Chunk 70: one block like a trail's (obstacle line, then Set it up + Attempt side by side
       // on phones via the Batch 12 CSS, the advice under them).
       var o = g.obstacles[p.at], ob = el("div", { class: "obs-block" });
-      ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free)." }));
+      // chunk 195: what getting stuck costs, and the red obstacle's gear card, on the card itself
+      ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free; getting stuck costs damage and ends your turn)." + (o.target >= 30 ? " Red: beat it for a gear card." : "") }));
       // Chunk 159: on phones the obstacle reads like a trail (chunk 107): the Attempt key's caption
       // carries the odds ("free · 20% now") and the advice is the short "Best this turn" line.
       // (landscape phones too: there "Attempt the obstacle" was cut to "TEMPT THE OBSTAC" beside Dashboard)
       var two = compactHere() && !g.t.obstacleFailed, obsKey = null, obsOdds = null;
       var terseObs = two;
-      function setObsOdds(o) { obsOdds = o; if (obsKey) obsKeyOdds(obsKey, o); }
-      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle", terseObs ? setObsOdds : null, terseObs));
-      if (!watch) ob.append(obsKey = el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
+      var obsPlan = null;
+      function setObsOdds(o, r) { obsOdds = o; obsPlan = r || null; if (obsKey && terseObs) obsKeyOdds(obsKey, o); }
+      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle", setObsOdds, terseObs));
+      if (!watch) ob.append(obsKey = el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { if (obsOdds != null && obsOdds < 0.005) return hopelessRun(null, obsOdds, obsPlan, p.at); act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
       if (obsKey && terseObs && obsOdds != null) obsKeyOdds(obsKey, obsOdds);
       kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));

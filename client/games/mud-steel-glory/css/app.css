@@ -1841,3 +1841,11 @@ body:not(.phone) .toast.over-flash { top: auto; }
 .fp-badge[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--amber); }
 .fp-badge:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .fp-pick { margin: 6px 0 0; font-size: .86rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
+
+/* Chunk 196: advice that includes a repair: the Here card's Repair key is ringed, and the
+   dashboard's advice line carries its own Repair key (the Here card is another tab on phones). */
+.here-repair.advised { box-shadow: 0 0 0 3px #ffb22e, 0 0 10px rgba(255, 178, 46, .7); }
+.dash-pool .dash-goalnote:has(.gn-fix) { display: flex; align-items: center; gap: 8px; }
+.dash-goalnote .gn-long, .dash-goalnote .gn-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dash-goalnote .gn-fix { margin-left: auto; flex: none; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 6px; background: #4a2c12; color: #ffe9c2; font: 700 .78rem/1 inherit; font-family: inherit; letter-spacing: .02em; cursor: pointer; }
+.dash-goalnote .gn-fix:focus-visible { outline: 2px solid #1b1206; outline-offset: 2px; }

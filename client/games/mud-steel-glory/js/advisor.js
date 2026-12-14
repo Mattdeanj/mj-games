@@ -32,10 +32,12 @@
   function rerolls(g, tc) { var r = D.TC[tc].rerolls; return g.t && g.t.fx["re-gear-kit"] ? Math.max(r, 2) : r; }
   function runOdds(g, p, setup, stages, n) {
     var save = {}; KEYS.forEach(function (k) { save[k] = p[k]; });
-    Object.assign(p, setup);
+    var dmg = p.damage;
+    KEYS.forEach(function (k) { if (k in setup) p[k] = setup[k]; });
+    if (setup.repair) p.damage = Math.max(0, dmg - D.REPAIR); // chunk 196: a repair takes D.REPAIR off every roll's damage
     var rr = rerolls(g, p.tc), first = 1, withRr = 1;
     stages.forEach(function (s) { var o = stageOdds(g, p, s, n); first *= o; withRr *= 1 - Math.pow(1 - o, 1 + rr); });
-    Object.assign(p, save);
+    Object.assign(p, save); p.damage = dmg;
     return { first: first, odds: withRr };
   }
 
@@ -45,6 +47,7 @@
   function stepsTo(p, want) {
     var steps = [], tcUp = want.tc !== p.tc && D.TC[want.tc].actions > D.TC[p.tc].actions;
     if (tcUp) steps.push({ type: "shift", to: want.tc });
+    if (want.repair && p.damage > 0) steps.push({ type: "repair", fix: Math.min(D.REPAIR, p.damage) }); // chunk 196: 1 action, any gear
     if (want.tire !== p.tire) steps.push({ type: "tire", to: want.tire });
     if (want.mode !== p.mode) steps.push({ type: "mode", to: want.mode });
     if (want.tc !== p.tc && !tcUp) steps.push({ type: "shift", to: want.tc });
@@ -68,12 +71,12 @@
     var modes = [p.mode, "auto"];
     stages.forEach(function (s) { D.MODES.forEach(function (m) { if (m.matches.indexOf(s.terrain) >= 0 && modes.indexOf(m.id) < 0) modes.push(m.id); }); });
     var tires = TIRES.slice(Math.max(0, TIRES.indexOf(p.tire))); // airing up never adds dice
-    var out = [];
+    var out = [], fixes = p.damage > 0 ? [false, true] : [false]; // chunk 196: Repair is a setup step too
     ["2H", "4H", "4L"].forEach(function (tc) {
       var opts = function (k) { return tc === "2H" ? [false] : p.tc !== "2H" && p[k] ? [true] : [false, true]; };
       tires.forEach(function (tire) { modes.forEach(function (mode) {
         opts("front").forEach(function (front) { opts("rear").forEach(function (rear) { opts("sway").forEach(function (sway) {
-          out.push({ tc: tc, tire: tire, mode: mode, front: front, rear: rear, sway: sway });
+          fixes.forEach(function (repair) { out.push({ tc: tc, tire: tire, mode: mode, front: front, rear: rear, sway: sway, repair: repair }); });
         }); }); });
       }); });
     });
@@ -113,6 +116,7 @@
     if (s.type === "mode") return (D.MODES.filter(function (m) { return m.id === s.to; })[0] || { name: s.to }).name + " mode";
     if (s.type === "locker") return "lock the " + s.which;
     if (s.type === "sway") return "disconnect the sway bar";
+    if (s.type === "repair") return "repair (\u2212" + (s.fix || D.REPAIR) + " damage)";
     return s.type;
   }
   function pct(x) { return x <= 0 ? "no chance" : x < 0.01 ? "under 1%" : x > 0.99 && x < 1 ? "over 99%" : "about " + Math.round(x * 100) + "%"; }

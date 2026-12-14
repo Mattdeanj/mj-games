@@ -59,3 +59,23 @@ test("advisor: the same rig on the same trail shows the same odds whatever the d
   assert.equal(seen.size, 1, [...seen].join(", "));
   assert.equal(g.rng, 2024, "the advisor leaves the game's dice alone");
 });
+
+test("advisor (chunk 196): a damaged rig's best setup can include a repair, and its steps apply", () => {
+  const stages = [{ target: 40, terrain: "S" }];
+  const { g, p } = game("TN");
+  for (const a of [{ type: "shift", to: "4H" }, { type: "locker", which: "front" }, { type: "locker", which: "rear" }]) assert.ok(E.apply(g, a).ok);
+  p.tire = "L"; p.damage = 8; g.t.used = 0; // set up already, but damaged
+  const r = A.plan(g, p.id, stages, { n: 300, scanN: 120 });
+  const rep = r.steps.filter((s) => s.type === "repair");
+  assert.equal(rep.length, 1, "a repair is advised (" + r.steps.map(A.stepText).join(", ") + ")");
+  assert.equal(A.stepText(rep[0]), "repair (\u22124 damage)");
+  assert.ok(r.best.odds > r.now.odds + 0.1);
+  for (const s of r.steps) { const res = E.apply(g, s); assert.ok(res.ok, A.stepText(s) + ": " + res.error); }
+  assert.equal(p.damage, 4);
+  assert.ok(E.left(g) >= 1, "one action left");
+  const after = A.runOdds(g, p, {}, stages, 300).odds;
+  assert.ok(Math.abs(after - r.best.odds) < 0.08, after + " vs " + r.best.odds);
+  // the same rig undamaged: no repair step
+  p.damage = 0;
+  assert.ok(!A.plan(g, p.id, stages, { n: 300, scanN: 120 }).steps.some((s) => s.type === "repair"));
+});
