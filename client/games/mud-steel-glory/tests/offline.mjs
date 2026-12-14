@@ -38,9 +38,20 @@ const fleetOk = await page.evaluate(async () => {
     return img.naturalWidth === 960 && img.naturalHeight === 540;
   }))).every(Boolean);
 }).catch(() => false);
+const trailsOk = await page.evaluate(async () => {
+  const cards = MSGData.trails.map(t => t.art);
+  if (new Set(cards).size !== 40) return false;
+  return (await Promise.all(cards.map(async src => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img.naturalWidth === 960 && img.naturalHeight === 222;
+  }))).every(Boolean);
+}).catch(() => false);
+console.log(trailsOk ? "ok - 40 trail panoramas decode offline" : "FAIL: incomplete offline scenery");
 console.log(fleetOk ? "ok - all 16 full-size prints decode offline" : "FAIL: incomplete offline fleet");
 console.log(ok ? "ok - page opens offline" : "FAIL: page didn't open offline");
 console.log(imgOk ? "ok - rig art loads offline" : "FAIL: art missing offline");
 await browser.close(); server.close();
-if (!ok || !imgOk || !fleetOk) process.exit(1);
+if (!ok || !imgOk || !fleetOk || !trailsOk) process.exit(1);
 console.log("Offline checks passed.");

@@ -16,7 +16,7 @@ try {
   const uri = file => "data:image/" + (file.endsWith(".svg") ? "svg+xml" : "webp") +
     ";base64," + fs.readFileSync(path.join(root, file)).toString("base64");
   const data = createRequire(import.meta.url)(path.join(root, "js/data.js"));
-  const images = Object.fromEntries([...data.rigs, ...Object.values(data.gear)].map(r => [r.art, uri(r.art)]));
+  const images = Object.fromEntries([...data.trails, ...data.rigs, ...Object.values(data.gear)].map(r => [r.art, uri(r.art)]));
   const html = read("index.html")
     .replace("assets/icon.svg", () => uri("assets/icon.svg"))
     .replace(/<link rel="stylesheet" href="([^"]+)"\s*\/>/g, (_, file) => "<style>" + read(file) + "</style>")
@@ -24,7 +24,7 @@ try {
       let code = read(file).replace('"assets/atlas.webp"', () => JSON.stringify(uri("assets/atlas.webp")));
       if (file === "js/data.js") {
         code += `\n(function (images) {
-          MSGData.rigs.concat(Object.values(MSGData.gear)).forEach(function (r) { r.art = images[r.art]; });
+          MSGData.rigs.concat(MSGData.trails, Object.values(MSGData.gear)).forEach(function (r) { r.art = images[r.art]; });
         })(${JSON.stringify(images)});`;
       }
       return "<script>\n" + code.replace(/<\/script/gi, "<\\/script") + "\n</script>";

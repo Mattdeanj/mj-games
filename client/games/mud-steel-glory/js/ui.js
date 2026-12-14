@@ -2317,12 +2317,17 @@
     return me && me.at ? me : null;
   }
   function trailGuide() {
+    function guideCard(id, size, grey, mark, where) {
+      var f = badgeCard(id, size, grey, mark, where);
+      f.prepend(el("img", { class: "guide-print", src: E.trailById(id).art, alt: "", loading: "lazy" }));
+      return f;
+    }
     var me = guideViewer();
     if (!me) {
       var row = el("div", { class: "shelf guide" });
       D.trails.forEach(function (t) {
         var by = g && g.claimed[t.id];
-        row.append(badgeCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null, true));
+        row.append(guideCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null, true));
       });
       openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row], null, "guide-sheet");
       return;
@@ -2335,7 +2340,7 @@
     var here = open.filter(function (t) { return t.state === me.at; }), rest = open.filter(function (t) { return t.state !== me.at; });
     var card = function (t) {
       var d = away(t.state), where = d === 0 ? "here" : d + (d === 1 ? " move" : " moves");
-      var f = badgeCard(t.id, 64, false, null, false);
+      var f = guideCard(t.id, 64, false, null, false);
       f.querySelector("figcaption").append(el("small", { text: t.state + " · " + t.difficulty + " pts" }), el("small", { class: "bcard-away" + (d === 0 ? " here" : ""), text: where }));
       var go = function () { closeSheet(); seeOnMap(t.state); };
       f.classList.add("bcard-key"); f.setAttribute("role", "button"); f.tabIndex = 0;
@@ -2351,7 +2356,7 @@
     if (taken.length) {
       kids.push(el("h4", { class: "shelf-h", text: "Claimed · " + taken.length }));
       var tr = el("div", { class: "shelf guide" });
-      taken.forEach(function (t) { var by = g.claimed[t.id], f = badgeCard(t.id, 64, true, el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }), true);
+      taken.forEach(function (t) { var by = g.claimed[t.id], f = guideCard(t.id, 64, true, el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }), true);
         f.querySelector("figcaption").append(el("small", { class: "bcard-away", text: g.players[by].name })); tr.append(f); });
       kids.push(tr);
     }

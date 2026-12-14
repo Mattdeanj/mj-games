@@ -98,6 +98,7 @@
   var trails = TRAILS.map(function (t, i) {
     return {
       id: "t" + (i + 1),
+      art: "assets/trails/t" + (i + 1) + ".webp",
       state: t[0],
       name: t[1],
       difficulty: t[2],

@@ -127,16 +127,13 @@
     return wrap;
   }
 
-  // Stage 4 (the owner's mockup): an illustrated strip. A pen-and-wash landscape for the trail's
-  // country (red-rock mesas, dunes, snowy peaks or wooded hills) behind each stage's ground, and the
-  // driver's rig crawling from stage to stage (spinning its wheels when stuck). All drawn here as
-  // SVG: no image files.
-  // the country around the trail sets the backdrop; the stages' own ground runs along the foot
+  // Named trails layer their panorama behind a stage-aligned SVG road.
+  // Keep the regional line art for unnamed views and unavailable prints.
   var REGION = { AZ: "mesa", NV: "mesa", UT: "mesa", TX: "mesa", CO: "peaks", MT: "peaks", OR: "peaks", CA: "peaks", FL: "lake", MI: "dunes" };
   function themeOf(tr) { return REGION[tr.state] || "hills"; }
   function rnd(seed) { var r = seed % 233280; return function () { r = (r * 9301 + 49297) % 233280; return r / 233280; }; }
   // Engraved skyline and a continuous road. Stage centres share the same fractions as the chevrons.
-  function landscape(theme, r, stages) {
+  function landscape(theme, r, stages, roadOnly) {
     var out = '<svg class="rs-back" viewBox="0 0 600 120" preserveAspectRatio="none" stroke-linejoin="round" stroke-linecap="round">';
     function path(d, ink, paper, w, a) {
       out += '<path d="'+d+'" stroke="var(--'+ink+')" fill="'+(paper?'var(--'+paper+')':'none')+'" stroke-width="'+(w||.8)+'" opacity="'+(a||1)+'"/>';
@@ -171,52 +168,57 @@
       path("M-10-2l7 2-4-5 7 4-2-7 4 6 5-5-3 6 6-2","forest",null,1.2);
       end();
     }
-    var dry=theme==="mesa", alpine=theme==="peaks", dune=theme==="dunes", ink=dry?"amber-lo":"forest";
-    for(var j=0;j<3;j++){
-      var d="M-4 83",h="";
-      for(var i=0;i<=606;i+=6){
-        var y=48+12*j+Math.sin(i/38+j*2)*8+Math.cos(i/19+j)*4+r()*3;
-        d+="L"+point(i,y);h+="M"+point(i,y+2)+"l-8 7";
+    function skyline() {
+      var dry=theme==="mesa", alpine=theme==="peaks", dune=theme==="dunes", ink=dry?"amber-lo":"forest";
+      for(var j=0;j<3;j++){
+        var d="M-4 83",h="";
+        for(var i=0;i<=606;i+=6){
+          var y=48+12*j+Math.sin(i/38+j*2)*8+Math.cos(i/19+j)*4+r()*3;
+          d+="L"+point(i,y);h+="M"+point(i,y+2)+"l-8 7";
+        }
+        path(d+"V100H-4Z","forest","ivory",1,.55);path(h,"forest",null,.65,.44);
       }
-      path(d+"V100H-4Z","forest","ivory",1,.55);path(h,"forest",null,.65,.44);
-    }
-    if(dry) {
-      mesa(318,62,.71,-1,.62);mesa(38,74,.51,1,.66);
-      mesa(181,86,.97,1,1);mesa(511,83,1.04,-1,1);
-    } else if(alpine) {
-      for(i=0;i<5;i++) {
-        group(60+i*130,78,.9+r()*.45,.66+r()*.36,1);
-        path("M-110 0L-55-36-43-32-12-62 1-70 16-51 30-49 70-19 112 0","forest","ivory",1.3);
-        path("M1-68L-10-39-3-45-24-12 14-31 55-20 29-47 15-49Z","steel","snow");
-        h="";for(j=0;j<22;j++)h+="M"+point(j*2,-64+j*2+r()*8)+"l-12 19";
-        path(h,"steel");end();
+      if(dry) {
+        mesa(318,62,.71,-1,.62);mesa(38,74,.51,1,.66);
+        mesa(181,86,.97,1,1);mesa(511,83,1.04,-1,1);
+      } else if(alpine) {
+        for(i=0;i<5;i++) {
+          group(60+i*130,78,.9+r()*.45,.66+r()*.36,1);
+          path("M-110 0L-55-36-43-32-12-62 1-70 16-51 30-49 70-19 112 0","forest","ivory",1.3);
+          path("M1-68L-10-39-3-45-24-12 14-31 55-20 29-47 15-49Z","steel","snow");
+          h="";for(j=0;j<22;j++)h+="M"+point(j*2,-64+j*2+r()*8)+"l-12 19";
+          path(h,"steel");end();
+        }
+      }
+      for(i=0;i<4;i++){
+        group(0,5*i,1,1,1);
+        var ridge="M-5 80C48 "+(59+i*5)+" 118 85 206 "+(72+i*3)+"S317 "+(42+i*8)+" 393 "+(57+i*6)+"S517 "+(84-i*6)+" 610 "+(51+i*6);
+        path(ridge+"V120H-5Z",ink,i%2?"panel":"ivory",1);
+        for(j=1;j<4;j++){group(0,j,1,1,.45);path(ridge,ink);end()}
+        h="";
+        for(j=0;j<30;j++)h+="M"+point(260+r()*115,59+i*6+r()*6)+"l-12 5";
+        path(h,ink,null,.7,.54);
+        end();
+      }
+      if(theme==="lake")path("M175 79Q258 69 381 77T600 72V89H160Z","water","sea");
+      for(i=0;i<38;i++){
+        var x=r()*610;
+        if(dry||dune) brush(x,82+r()*13,.3+r()*.56);
+        else {
+          group(x,87+r()*8,1,.45+r(),.95);
+          path("M0-34l-6 13h3l-6 10h4l-7 10h24l-8-10h5l-6-10h3Z","forest","forest-hi");
+          path("M0-29v29M-1-19l-4 4M-1-12l-6 6","panel-2");end();
+        }
       }
     }
-    for(i=0;i<4;i++){
-      group(0,5*i,1,1,1);
-      var ridge="M-5 80C48 "+(59+i*5)+" 118 85 206 "+(72+i*3)+"S317 "+(42+i*8)+" 393 "+(57+i*6)+"S517 "+(84-i*6)+" 610 "+(51+i*6);
-      path(ridge+"V120H-5Z",ink,i%2?"panel":"ivory",1);
-      for(j=1;j<4;j++){group(0,j,1,1,.45);path(ridge,ink);end()}
-      h="";
-      for(j=0;j<30;j++)h+="M"+point(260+r()*115,59+i*6+r()*6)+"l-12 5";
-      path(h,ink,null,.7,.54);
-      end();
-    }
-    if(theme==="lake")path("M175 79Q258 69 381 77T600 72V89H160Z","water","sea");
-    for(i=0;i<38;i++){
-      var x=r()*610;
-      if(dry||dune) brush(x,82+r()*13,.3+r()*.56);
-      else {
-        group(x,87+r()*8,1,.45+r(),.95);
-        path("M0-34l-6 13h3l-6 10h4l-7 10h24l-8-10h5l-6-10h3Z","forest","forest-hi");
-        path("M0-29v29M-1-19l-4 4M-1-12l-6 6","panel-2");end();
-      }
-    }
-    out+='</svg><svg class="rs-ground" viewBox="0 0 600 120" preserveAspectRatio="none" stroke-linejoin="round">';
+    if (roadOnly) out = "";
+    else { skyline(); out += "</svg>"; }
+    out+='<svg class="rs-ground" viewBox="0 0 600 120" preserveAspectRatio="none" stroke-linejoin="round">';
     var step=600/stages.length;
     stages.forEach(function(st,i){
       var t=st.terrain, base={R:"panel-3",S:"lamp-hi",M:"mud-hi",N:"steel-glint",W:"sea",P:"panel-2"}[t];
       var pen={R:"mud",S:"amber-lo",M:"mud-dark",N:"steel",W:"water",P:"bark"}[t];
+      out += '<g class="surface surface-' + t + '">';
       group(step*i,0,step/120,1,1);
       path("M-1 91Q33 83 60 91T121 91V122H-1Z",pen,base,.7,.94);
       for(var k=0;k<8;k++){
@@ -235,8 +237,9 @@
         }
       }
       end();
+      out += "</g>";
     });
-    for(i=0;i<22;i++)brush(r()*600,117+r()*6,.38+r()*.68);
+    for(var i=0;i<22;i++)brush(r()*600,117+r()*6,.38+r()*.68);
     return out+"</svg>";
   }
   function scenery(state,rig) {
@@ -245,7 +248,20 @@
   function scene(tr, stage, opts) {
     var n = tr.stages.length, r = rnd(tr.stages.reduce(function (a, s) { return a + s.target; }, 7) * 31 + n);
     var box = document.createElement("div"); box.className = "run-scene" + (opts.failed ? " stuck" : ""); box.setAttribute("aria-hidden", "true");
-    box.innerHTML = landscape(themeOf(tr), r, tr.stages);
+    box.innerHTML = landscape(themeOf(tr), r, tr.stages, !!tr.art);
+    if (tr.art) {
+      var print = document.createElement("img");
+      print.className = "rs-print";
+      print.alt = "";
+      print.onerror = function () {
+        var fallback = document.createElement("div");
+        fallback.innerHTML = landscape(themeOf(tr), rnd(71), tr.stages);
+        print.replaceWith(fallback.firstElementChild);
+      };
+      print.src = tr.art;
+      box.prepend(print);
+      box.classList.add("printed");
+    }
     var rig = document.createElement("div"); rig.className = "rs-rig";
     rig.innerHTML = root.MSGRigs.svg(opts.rig, { bare: true });
     // Leave a little clearance between adjoining stage centres on a five-stage trail.
