@@ -10,22 +10,22 @@
   // x: rear R .. front F. wr wheel radius. fa/ra axles. lift raises the body. belt/roof are heights
   // above the sill. ws windshield base x, rake how far back its top leans. pillars: x of door pillars.
   var RIGS = {
-    "willys-mb":        { type: "open",   color: "#4f5a2a", F: 262, R: 74,  wr: 24, fa: 232, ra: 104, lift: 4,  belt: 30, roof: 34, ws: 190, rake: 2,  pillars: [], round: true, spare: "side", star: true },
-    "toyota-fj40":      { type: "suv",    color: "#6fa6c0", top: "#eceae3", F: 268, R: 64, wr: 25, fa: 236, ra: 100, lift: 6,  belt: 34, roof: 40, ws: 190, rake: 6,  pillars: [160, 108], round: true, spare: "rear" },
-    "chevy-k5":         { type: "suv",    color: "#a8322a", top: "#eceae3", F: 286, R: 40, wr: 26, fa: 250, ra: 84,  lift: 8,  belt: 38, roof: 36, ws: 196, rake: 14, pillars: [150, 96], stripe: "#eceae3" },
-    "defender-classic": { type: "suv",    color: "#2f5a3d", top: "#eceae3", F: 278, R: 48, wr: 25, fa: 246, ra: 84,  lift: 8,  belt: 40, roof: 44, ws: 206, rake: 4,  pillars: [164, 112], spare: "rear", snorkel: true, rack: true },
-    "toyota-older":     { type: "suv",    color: "#2e4a6b", F: 284, R: 40, wr: 26, fa: 250, ra: 82,  lift: 10, belt: 38, roof: 40, ws: 200, rake: 16, pillars: [156, 104], rearRound: 8, snorkel: true, rack: true },
-    "humvee":           { type: "suv",    color: "#b9a57a", F: 290, R: 34, wr: 28, fa: 252, ra: 74,  lift: 6,  belt: 30, roof: 30, ws: 196, rake: 16, pillars: [146, 92], hoodDrop: 10, wide: true },
+    "willys-mb":        { type: "open",   color: "#84783d", F: 262, R: 74,  wr: 24, fa: 232, ra: 104, lift: 4,  belt: 30, roof: 34, ws: 190, rake: 2,  pillars: [], round: true, spare: "rear" },
+    "toyota-fj40":      { type: "suv",    color: "#67accb", top: "#eceae3", F: 268, R: 64, wr: 25, fa: 236, ra: 100, lift: 6,  belt: 34, roof: 40, ws: 190, rake: 6,  pillars: [160, 108], round: true, spare: "rear" },
+    "chevy-k5":         { type: "suv",    color: "#be3026", top: "#eceae3", F: 286, R: 40, wr: 26, fa: 250, ra: 84,  lift: 8,  belt: 38, roof: 36, ws: 196, rake: 14, pillars: [150, 96], stripe: "#eceae3" },
+    "defender-classic": { type: "suv",    color: "#829782", top: "#eceae3", F: 278, R: 48, wr: 25, fa: 246, ra: 84,  lift: 8,  belt: 40, roof: 44, ws: 206, rake: 4,  pillars: [164, 112], spare: "rear" },
+    "toyota-older":     { type: "suv",    color: "#862a38", F: 284, R: 40, wr: 26, fa: 250, ra: 82,  lift: 10, belt: 38, roof: 40, ws: 200, rake: 16, pillars: [156, 104], rearRound: 8 },
+    "humvee":           { type: "suv",    color: "#c7a56d", F: 290, R: 34, wr: 28, fa: 252, ra: 74,  lift: 6,  belt: 30, roof: 30, ws: 196, rake: 16, pillars: [146, 92], hoodDrop: 10, wide: true },
     "jeep-wrangler-jl": { type: "suv",    color: "#2f5a3d", top: "#1b1e21", F: 280, R: 52, wr: 28, fa: 248, ra: 88,  lift: 12, belt: 36, roof: 40, ws: 202, rake: 8,  pillars: [154, 106], spare: "rear", round: true, flares: true },
     "ford-bronco":      { type: "suv",    color: "#e07a2b", top: "#1b1e21", F: 284, R: 46, wr: 29, fa: 250, ra: 84,  lift: 14, belt: 36, roof: 40, ws: 204, rake: 10, pillars: [156, 106], spare: "rear", round: true, flares: true, lightbar: true },
-    "toyota-trd-pro":   { type: "suv", color: "#b33a26", F: 288, R: 40, wr: 22, fa: 235, ra: 98, lift: 12, belt: 31, roof: 29, ws: 221, rake: 26, pillars: [158, 122], rack: true, flares: true },
-    "lexus-gx":         { type: "suv",    color: "#4f5b50", F: 286, R: 40, wr: 26, fa: 252, ra: 80,  lift: 10, belt: 38, roof: 38, ws: 206, rake: 16, pillars: [158, 106], rack: true, spare: "rear" },
-    "suzuki-jimny":     { type: "suv",    color: "#d7c232", top: "#1b1e21", F: 254, R: 78, wr: 24, fa: 228, ra: 104, lift: 6,  belt: 32, roof: 40, ws: 196, rake: 6,  pillars: [138], round: true, spare: "rear" },
-    "mercedes-g-class": { type: "suv",    color: "#3a3f45", F: 282, R: 46, wr: 26, fa: 248, ra: 84,  lift: 6,  belt: 40, roof: 42, ws: 208, rake: 4,  pillars: [160, 110], round: true, spare: "rear", chrome: true },
-    "defender-new":     { type: "suv",    color: "#8c8f84", top: "#1b1e21", F: 286, R: 40, wr: 27, fa: 250, ra: 80,  lift: 8,  belt: 38, roof: 38, ws: 206, rake: 12, pillars: [158, 104], rearRound: 6, rack: true, spare: "rear" },
-    "rivian-r1t":       { type: "pickup", color: "#2f6ea0", F: 290, R: 34, wr: 27, fa: 254, ra: 78,  lift: 8,  belt: 36, roof: 36, ws: 196, rake: 26, cab: 124, pillars: [160], ovalLights: true },
-    "gmc-hummer-ev":    { type: "pickup", color: "#dfe0da", top: "#1b1e21", F: 294, R: 32, wr: 29, fa: 256, ra: 76,  lift: 12, belt: 36, roof: 38, ws: 206, rake: 14, cab: 132, pillars: [166], lightbar: true, flares: true },
-    "cybertruck":       { type: "cyber",  color: "#b8bec4", F: 296, R: 30, wr: 27, fa: 258, ra: 76,  lift: 10, belt: 34, roof: 50, ws: 196, rake: 0,  pillars: [] }
+    "toyota-trd-pro":   { type: "suv", color: "#f4f0df", F: 288, R: 40, wr: 22, fa: 235, ra: 98, lift: 12, belt: 31, roof: 29, ws: 221, rake: 26, pillars: [158, 122], rack: true, flares: true },
+    "lexus-gx":         { type: "suv",    color: "#c3a27e", F: 286, R: 40, wr: 26, fa: 252, ra: 80,  lift: 10, belt: 38, roof: 38, ws: 206, rake: 16, pillars: [158, 106], rack: true },
+    "suzuki-jimny":     { type: "suv",    color: "#d0e32e", top: "#1b1e21", F: 254, R: 78, wr: 24, fa: 228, ra: 104, lift: 6,  belt: 32, roof: 40, ws: 196, rake: 6,  pillars: [138], round: true, spare: "rear" },
+    "mercedes-g-class": { type: "suv",    color: "#262a31", F: 282, R: 46, wr: 26, fa: 248, ra: 84,  lift: 6,  belt: 40, roof: 42, ws: 208, rake: 4,  pillars: [160, 110], round: true, spare: "rear", chrome: true },
+    "defender-new":     { type: "suv",    color: "#bc7953", top: "#1b1e21", F: 286, R: 40, wr: 27, fa: 250, ra: 80,  lift: 8,  belt: 38, roof: 38, ws: 206, rake: 12, pillars: [158, 104], rearRound: 6, rack: true, spare: "rear" },
+    "rivian-r1t":       { type: "pickup", color: "#217cc8", F: 290, R: 34, wr: 27, fa: 254, ra: 78,  lift: 8,  belt: 36, roof: 36, ws: 196, rake: 26, cab: 124, pillars: [160], ovalLights: true },
+    "gmc-hummer-ev":    { type: "pickup", color: "#ecebe1", top: "#1b1e21", F: 294, R: 32, wr: 29, fa: 256, ra: 76,  lift: 12, belt: 36, roof: 38, ws: 206, rake: 14, cab: 132, pillars: [166], lightbar: true, flares: true },
+    "cybertruck":       { type: "cyber",  color: "#b9bfc5", F: 296, R: 30, wr: 27, fa: 258, ra: 76,  lift: 10, belt: 34, roof: 50, ws: 196, rake: 0,  pillars: [] }
   };
 
   function shade(hex, k) { // k < 0 darker, > 0 lighter
@@ -209,7 +209,7 @@
     o += "<path d='" + path + "' fill='url(#sh" + uid + ")'/>";
     return o;
   }
-  function outline(path, wheels) { return "<path d='" + path + "' fill='none' stroke='#141210' stroke-width='" + (wheels === trailTire ? 5 : 2.6) + "' stroke-linejoin='round'/>"; }
+  function outline(path, wheels) { return "<path d='" + path + "' fill='none' stroke='#141210' stroke-width='" + (wheels === trailTire ? 6 : 2.6) + "' stroke-linejoin='round'/>"; }
   function shadowUnder(a, b) {
     var l = a + 49, r = b - 49;
     return line("M"+l+" 119H"+r, "#1b1c1e", 9) +
@@ -285,7 +285,7 @@
     },
     // Toyota FJ40 Land Cruiser hardtop: short wheelbase, white top with rounded corners and wrap-around rear windows, fender mirrors, round lamps, steel wheels
     "toyota-fj40": function (uid, wheels) {
-      var C = "#6fa5c0", fa = 230, ra = 120, r = 19, sill = 119, cy = 131, R = 24;
+      var C = RIGS["toyota-fj40"].color, fa = 230, ra = 120, r = 19, sill = 119, cy = 131, R = 24;
       var body = "M87 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L272 " + sill + " L272 93 Q271 88 265 88 L215 86 L210 60 Q209 55 203 55 L97 55 Q87 55 87 65 Z";
       var o = shadowUnder(80, 280);
       o += paint(body, C, uid, "<path d='M0 0 H216 V86 H0 Z' fill='#f1efe8'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
@@ -304,7 +304,7 @@
     },
     // Mercedes-Benz G-Class (W463): slab sides, near-vertical glass, drip rails, fender-top indicators, exposed hinges, rub strip, covered spare
     "mercedes-g-class": function (uid, wheels) {
-      var C = "#2b2e33", fa = 236, ra = 97, r = 20, sill = 121, cy = 130, R = 25;
+      var C = RIGS["mercedes-g-class"].color, fa = 236, ra = 97, r = 20, sill = 121, cy = 130, R = 25;
       var body = "M50 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L281 " + sill + " L281 91 L278 88 L216 86 L213 57 L54 55 Q50 55 50 59 Z";
       var o = shadowUnder(40, 290);
       o += rect(35, 68, 15, 46, "#1b1c1e", 7) + rect(37, 72, 11, 38, "#9aa0a6", 5) + "<circle cx='42.5' cy='88' r='3' fill='none' stroke='#2b2e33' stroke-width='1'/>";
@@ -325,31 +325,24 @@
       o += rect(276, 108, 14, 13, "#141516", 2) + rect(43, 109, 9, 12, "#141516", 2);
       o += "<circle cx='280' cy='96' r='4.5' fill='#fff6d8' stroke='#bfc4c9' stroke-width='1.6'/>" + rect(50, 88, 3, 12, "#b33a26", 1);
       o += outline(body, wheels);
-      o += wheels(ra, r, { color: "#c4c9ce", spokes: 6 }, uid) + wheels(fa, r, { color: "#c4c9ce", spokes: 6 }, uid);
+      o += wheels(ra, r, { color: "#23262b", spokes: 10, ring: "#c9cacc" }, uid) + wheels(fa, r, { color: "#23262b", spokes: 10, ring: "#c9cacc" }, uid);
       return o;
     },
-    // Land Rover Defender 110 (classic): white roof with alpine windows, flat bonnet and wings, near-vertical screen, snorkel, rack, galvanised bumper, wolf wheels
+    // Short-wheelbase Defender 90, limestone roof and driving lights.
     "defender-classic": function (uid, wheels) {
-      var C = "#2f5a3d", fa = 235, ra = 101, r = 20, sill = 120, cy = 130, R = 25;
-      var body = "M55 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L277 " + sill + " L277 92 Q277 89 273 89 L219 88 L215 58 Q214 54 209 54 L63 54 Q55 54 55 61 Z";
-      var o = shadowUnder(42, 288);
-      o += rect(41, 70, 14, 44, "#1b1c1e", 6) + line("M44 74 V110 M48 72 V112 M52 74 V110", "#2b2d30", 1.4);
-      o += paint(body, C, uid, "<path d='M0 0 H220 V88 H0 Z' fill='#efede6'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
-      o += rect(66, 49, 146, 4, "#26282b", 1) + [74, 112, 150, 196].map(function (x) { return rect(x, 49, 3, 6, "#26282b"); }).join("");
-      [[72, 100], [114, 140], [156, 186]].forEach(function (a) { o += glass([[a[0], 56.5], [a[1], 56.5], [a[1], 59.5], [a[0], 59.5]], uid); });
-      o += glass([[212, 85], [209, 63], [180, 63], [180, 85]], uid) + glass([[174, 85], [174, 63], [140, 63], [140, 85]], uid) + glass([[132, 85], [132, 63], [64, 63], [62, 85]], uid);
-      o += "<path d='M209 63 L196 63 L200 85 L212 85 Z' fill='url(#rf" + uid + ")'/>" + line("M98 63 V85", "#efede6", 2);
-      o += line("M58 96 H274", "#000", 1, 0.3) + line("M219 89 V118 M177 89 V118 M135 89 V102", "#000", 1, 0.5);
-      [[215, 92], [215, 106], [173, 92], [173, 106]].forEach(function (h) { o += rect(h[0], h[1], 4, 5, "#1b1c1e", 1); });
-      o += rect(184, 95, 8, 2.4, "#1b1c1e", 1) + rect(142, 95, 8, 2.4, "#1b1c1e", 1);
-      o += "<path d='M232 104 L227 89 L221 60 L222 52' fill='none' stroke='#1b1c1e' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/>" + rect(218, 47, 9, 6, "#1b1c1e", 2);
-      o += "<path d='M218 88 l-1 -8 q0 -2 -2 -2 h-6 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#1b1c1e'/>";
-      o += line("M224 88 Q248 86 272 89", "#000", 0.9, 0.35);
-      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#1b1c1e", 5, sill + 2); });
-      o += rect(128, 119, 82, 5, "#1b1c1e", 2) + rect(272, 107, 15, 12, "#a9adb0", 1.5) + rect(46, 108, 10, 11, "#a9adb0", 1.5);
-      o += rect(273, 92, 4, 10, "#2a2a2a", 1) + "<circle cx='276' cy='97' r='4.3' fill='#fff6d8' stroke='#2a2a2a' stroke-width='1.4'/>" + rect(55, 92, 3, 8, "#b33a26", 1);
-      o += outline(body, wheels);
-      o += wheels(ra, r, { color: "#c8cbcd", style: "steel" }, uid) + wheels(fa, r, { color: "#c8cbcd", style: "steel" }, uid);
+      var C = RIGS["defender-classic"].color, ra = 110, fa = 224, r = 21, cy = 129, R = 26, sill = 119;
+      var body = "M72 119" + arch(ra,cy,R,sill) + arch(fa,cy,R,sill) +
+        " L263 119 V87 L207 85 L202 56 Q201 52 194 52 H80 Q72 52 72 60 Z";
+      var o = shadowUnder(58,274) + rect(58,69,16,43,"#202124",5);
+      o += paint(body,C,uid,rect(69,50,137,11,"#ede4cb"));
+      o += glass([[80,64],[133,64],[133,85],[80,85]],uid) + glass([[143,64],[196,64],[201,85],[143,85]],uid);
+      o += line("M105 64V85 M140 61V117H196V87 M74 89H261","#263031",2);
+      o += rect(145,91,11,4,"#212225",1) + rect(192,76,12,10,"#222",2);
+      o += rect(175,50,30,4,"#212225") + rect(74,92,5,10,"#ab4226");
+      [181,195].forEach(function(x){ o += rect(x,43,11,10,"#222",4) + rect(x+2,45,7,6,"#ffd487",3); });
+      [ra,fa].forEach(function(x){ o += well(x,cy,R,sill) + flareSquare(x,cy,R,"#25262a",6,sill+1); });
+      o += rect(255,91,9,12,"#ffeecc",4) + rect(252,110,21,9,"#343537",2) + outline(body,wheels);
+      [ra,fa].forEach(function(x){ o += wheels(x,r,{color:"#ede4cb",style:"steel"},uid); });
       return o;
     },
     // OCTA 110: contrasting roof, raised stance, flared arches and diamond emblem.
@@ -357,6 +350,7 @@
       var C = RIGS["defender-new"].color, fa = 246, ra = 101, r = 22, sill = 116, cy = 128, R = 27;
       var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L287 " + sill + " L287 101 Q287 92 279 90 L223 86 L205 58 Q203 55 198 55 L60 55 Q49 55 48 64 Z";
       var o = shadowUnder(38, 296);
+      o += rect(172,49,32,6,"#171819",2) + rect(177,44,9,9,"#f7daa1",4) + rect(190,44,9,9,"#f7daa1",4);
       o += rect(34, 70, 14, 44, "#1b1c1e", 6) + line("M37 74 V110 M41 72 V112 M45 74 V110", "#2b2d30", 1.4);
       o += paint(body, C, uid, "<path d='M0 0 H230 V60 H0 Z' fill='#1b1c1e'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
       o += "<g clip-path='url(#bd" + uid + ")'>" + rect(52, 60, 172, 26, "#1b1c1e", 2) + "</g>";
@@ -380,29 +374,27 @@
     },
     // Willys MB (1941): open tub with the door cut-out, flat fenders, fold-down screen, seat backs and wheel, rear spare, pioneer tools, white star
     "willys-mb": function (uid, wheels) {
-      var C = "#55602f", fa = 212, ra = 115, r = 17, sill = 124, cy = 133, R = 21;
+      var C = RIGS["willys-mb"].color, fa = 212, ra = 115, r = 17, sill = 124, cy = 133, R = 21;
       var body = "M81 " + sill + arch(ra, cy, R, sill) + " L" + (fa - 22) + " " + sill + " L" + (fa - 22) + " 112 L" + (fa + 26) + " 110 L" + (fa + 26) + " " + sill + " L241 " + sill + " L241 102 L193 100 L190 102 L183 103 Q177 113 166 113 L151 113 Q144 113 141 105 L86 104 Q81 104 81 109 Z";
       var o = shadowUnder(70, 250);
       o += rect(70, 92, 12, 32, "#1b1c1e", 5) + line("M73 95 V121 M77 94 V122", "#2b2d30", 1.3);
-      o += line("M193 100 L190 66", "#3b4322", 4) + line("M190 70 L188 98", "rgba(190,215,235,.5)", 2.2) + line("M186 66 L194 66", "#3b4322", 3);
+      o += rect(96,87,9,19,"#6b5a35",3) + rect(98,101,34,5,"#615435",2);
+      o += line("M193 100 L190 66", "#29291e", 6) + line("M190 70 L188 98", "rgba(190,215,235,.5)", 2.2) + line("M186 66 L194 66", "#3b4322", 3);
       o += line("M156 104 L152 86 Q151 82 155 82 L161 82", "#3e3a2c", 6) + "<ellipse cx='178' cy='94' rx='2.5' ry='8' fill='none' stroke='#1b1c1e' stroke-width='2'/>" + line("M178 94 L188 100", "#1b1c1e", 2);
       o += paint(body, C, uid) + well(ra, cy, R, sill);
       o += "<path d='M" + (fa - 22) + " 112 L" + (fa + 26) + " 110' stroke='" + shade(C, -0.35) + "' stroke-width='2'/>";
-      o += line("M95 113 H136", "#8a6a44", 2.4) + "<path d='M136 110 l6 3 l-6 3 z' fill='#8e9296'/>" + line("M98 118 H128", "#8a6a44", 2) + "<path d='M94 115 h6 v6 h-6 z' fill='#8e9296'/>";
-      o += "<g transform='translate(216,111)'><circle r='5.2' fill='none' stroke='#f1efe8' stroke-width='1'/><path d='M0 -4 L1.2 -1.2 L4 -1.2 L1.8 .6 L2.6 3.6 L0 1.8 L-2.6 3.6 L-1.8 .6 L-4 -1.2 L-1.2 -1.2 Z' fill='#f1efe8'/></g>";
       o += "<circle cx='238' cy='105' r='3' fill='#e8e2c8' stroke='#1b1c1e' stroke-width='1'/>" + rect(236, 118, 12, 6, C, 1, " stroke='#1b1c1e' stroke-width='1'") + rect(76, 118, 8, 6, C, 1, " stroke='#1b1c1e' stroke-width='1'");
       o += line("M241 104 V122", "#1b1c1e", 1.4) + line("M84 104 V110", "#000", 0.8, 0.4) + rect(239, 103, 4, 17, "#2b3018", 1) + line("M240 106 V118 M242 106 V118", "#55602f", 0.7);
-      o += "<text x='216' y='121' font-family='Arial,sans-serif' font-size='4' font-weight='700' fill='#f1efe8' text-anchor='middle'>USA 20128</text>";
       o += outline(body, wheels);
       o += wheels(ra, r, { color: C, style: "steel" }, uid) + wheels(fa, r, { color: C, style: "steel" }, uid);
       return o;
     },
     // Chevrolet K5 Blazer (square body): long hood, white removable top, big rear side glass, square-cut arches, chrome bumpers and trim, rally wheels
     "chevy-k5": function (uid, wheels) {
-      var C = "#b02a22", fa = 241, ra = 114, r = 20, sill = 119, top = 102;
+      var C = RIGS["chevy-k5"].color, fa = 241, ra = 114, r = 20, sill = 119, top = 102;
       var body = "M55 " + sill + trapArch(ra, sill, top, 28, 24) + trapArch(fa, sill, top, 28, 24) + " L282 " + sill + " L282 92 Q281 88 275 88 L199 86 L188 62 L61 61 Q55 61 55 67 Z";
       var o = shadowUnder(44, 292);
-      o += paint(body, C, uid, "<path d='M0 0 H200 V86 H0 Z' fill='#efede6'/>") + trapWell(ra, sill, top, 28, 24) + trapWell(fa, sill, top, 28, 24);
+      o += paint(body, C, uid, "<path d='M0 0 H150 V86 H0 Z M0 0 H200 V64 H0 Z M55 97 H282 V109 H55 Z' fill='#f5dfbb'/>") + trapWell(ra, sill, top, 28, 24) + trapWell(fa, sill, top, 28, 24);
       o += glass([[194, 84], [185, 64], [153, 64], [153, 84]], uid) + glass([[146, 84], [146, 64], [66, 64], [60, 84]], uid);
       o += line("M180 64 V84", "#efede6", 2) + "<path d='M185 64 L170 64 L178 84 L192 84 Z' fill='url(#rf" + uid + ")'/>";
       o += line("M58 86.5 H200", "#d6dade", 1.4) + line("M58 98 H279", "#000", 1.2, 0.3) + line("M58 99.5 H279", "#fff", 1, 0.3);
@@ -439,35 +431,34 @@
       o+=line("M281 113L268 117M266 89L284 92L281 98",ink,6);
       o+=line("M269 89L284 92L281 96M272 113L281 111","#fff6d8",2.5);
       o+=line("M43 89H51V101H43",ink,3)+line("M43 90H49V98","#f0a24a",2);
+      o+=rect(272,112,8,5,"#c94325",2) + rect(181,103,15,4,ink,1) + rect(196,103,8,4,"#c94325",1);
       o+=outline(body, wheels);
       [ra,fa].forEach(function(x){ o+=wheels(x,r,{color:"#3b3f44",spokes:6,style:"beadlock"},uid); });
       return o;
     },
-    // Toyota Land Cruiser 80: big rounded box, overfenders, blacked-out pillars, roof rails, rub strip, snorkel
+    // Toyota Land Cruiser 80: big rounded box, overfenders, blacked-out pillars, roof rails, pewter cladding
     "toyota-older": function (uid, wheels) {
       var C = RIGS["toyota-older"].color, fa = 240, ra = 103, r = 20, sill = 120, cy = 130, R = 25;
       var body = "M48 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L280 " + sill + " L280 95 Q279 89 271 89 L206 86 L190 61 Q188 59 183 59 L57 59 Q48 59 48 67 Z";
       var o = shadowUnder(38, 290);
-      o += paint(body, C, uid) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
+      o += paint(body, C, uid, rect(40,102,250,20,"#99968d")) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
       o += "<g clip-path='url(#bd" + uid + ")'>" + rect(50, 62, 158, 23, "#18191b") + "</g>";
       o += glass([[202, 84], [189, 64], [166, 64], [166, 84]], uid) + glass([[160, 84], [160, 64], [124, 64], [124, 84]], uid) + glass([[117, 84], [117, 64], [62, 64], [59, 84]], uid);
       o += "<path d='M189 64 L175 64 L184 84 L198 84 Z' fill='url(#rf" + uid + ")'/>";
-      o += rect(60, 54, 126, 3, "#18191b", 1) + [66, 120, 176].map(function (x) { return rect(x, 54, 3, 6, "#18191b"); }).join("");
       [[124, 208], [52, 76], [266, 278]].forEach(function (sg) { o += rect(sg[0], 100, sg[1] - sg[0], 4, "#18191b", 1); });
       o += line("M206 87 V118 M163 87 V118 M121 87 V102", "#000", 1, 0.5);
       o += rect(170, 93, 9, 2.4, "#c4c9ce", 1) + rect(128, 93, 9, 2.4, "#c4c9ce", 1);
-      o += "<path d='M217 104 L212 87 L196 61 L197 53' fill='none' stroke='#18191b' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/>" + rect(193, 49, 8, 5, "#18191b", 2);
       o += "<path d='M205 84 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#18191b'/>";
-      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, shade(C, -0.25), 6, sill + 1); });
+      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#99968d", 6, sill + 1); });
       o += rect(275, 106, 10, 14, "#9aa0a6", 2) + rect(42, 106, 9, 13, "#9aa0a6", 2);
       o += rect(273, 90, 8, 6, "#fff6d8", 1.5, " stroke='#18191b' stroke-width='1.2'") + rect(274, 97, 6, 3, "#f0a24a", 1) + rect(48, 88, 3, 10, "#b33a26", 1);
       o += outline(body, wheels);
-      o += wheels(ra, r, { color: "#c4c9ce", spokes: 6 }, uid) + wheels(fa, r, { color: "#c4c9ce", spokes: 6 }, uid);
+      o += wheels(ra, r, { color: "#c4c9ce", spokes: 5 }, uid) + wheels(fa, r, { color: "#c4c9ce", spokes: 5 }, uid);
       return o;
     },
     // Lexus GX 550 Overtrail: long flat roof, thick D-pillar, black roof and cladding, tall spindle grille, slim lamps, rack
     "lexus-gx": function (uid, wheels) {
-      var C = "#a3a08e", fa = 242, ra = 105, r = 20, sill = 120, cy = 130, R = 25;
+      var C = RIGS["lexus-gx"].color, fa = 242, ra = 105, r = 20, sill = 120, cy = 130, R = 25;
       var body = "M47 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L286 " + sill + " L286 97 Q285 90 276 89 L216 86 L197 60 L55 58 Q47 58 47 66 Z";
       var o = shadowUnder(36, 296);
       o += paint(body, C, uid, "<path d='M0 0 H230 V61 H0 Z' fill='#18191b'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
@@ -478,7 +469,7 @@
       o += line("M52 90 H282", "#fff", 1.1, 0.32) + line("M215 87 V113 M165 87 V113 M121 87 V102", "#000", 1, 0.5);
       o += rect(172, 93, 10, 2.4, "#18191b", 1) + rect(129, 93, 10, 2.4, "#18191b", 1);
       o += "<path d='M214 84 l-2 -8 q0 -2 -2 -2 h-7 q-2 0 -2 2 v5 q0 2 2 2 z' fill='#18191b'/>";
-      [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#18191b", 5, sill + 1); });
+      [ra, fa].forEach(function (x) { o += flareSquare(x, cy, R, "#18191b", 6, sill + 1); });
       o += line("M48 116H78M131 116H216M269 116H282","#18191b",7) + line("M55 81H115L123 86H206","#18191b",2);
       o += "<path d='M281 92 L287 95 L287 116 L280 118 Z' fill='#18191b'/>" + rect(270, 89, 12, 3, "#fff6d8", 1.5, " stroke='#18191b' stroke-width='1'") + rect(47, 74, 3, 16, "#b33a26", 1);
       o += outline(body, wheels);
@@ -487,7 +478,7 @@
     },
     // Suzuki Jimny (JB74): tiny upright box, drip rails, round lamps, square black flares, black roof, steel wheels, rear spare
     "suzuki-jimny": function (uid, wheels) {
-      var C = "#d9c232", fa = 220, ra = 112, r = 17, sill = 124, cy = 133, R = 21;
+      var C = RIGS["suzuki-jimny"].color, fa = 220, ra = 112, r = 17, sill = 124, cy = 133, R = 21;
       var body = "M80 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L248 " + sill + " L248 97 Q247 92 242 92 L197 90 L191 68 L85 67 Q80 67 80 72 Z";
       var o = shadowUnder(66, 256);
       o += rect(66, 76, 14, 42, "#1b1c1e", 6) + line("M69 80 V114 M73 78 V116 M77 80 V114", "#2b2d30", 1.3);
@@ -501,12 +492,12 @@
       o += rect(242, 110, 11, 12, "#1b1c1e", 2) + rect(73, 112, 9, 10, "#1b1c1e", 2);
       o += "<circle cx='246' cy='99' r='4.3' fill='#fff6d8' stroke='#1b1c1e' stroke-width='1.6'/>" + rect(80, 96, 3, 12, "#b33a26", 1);
       o += outline(body, wheels);
-      o += wheels(ra, r, { color: "#3a3d41", style: "steel" }, uid) + wheels(fa, r, { color: "#3a3d41", style: "steel" }, uid);
+      o += wheels(ra, r, { color: "#363738", spokes: 5 }, uid) + wheels(fa, r, { color: "#363738", spokes: 5 }, uid);
       return o;
     },
     // AM General HMMWV (4-door hardtop): long wheelbase, sloped slatted nose, flat roof and sloping rear deck, small armoured glass, portal hubs, tan
     "humvee": function (uid, wheels) {
-      var C = "#b9a57a", fa = 246, ra = 88, r = 22, sill = 116, top = 98;
+      var C = RIGS["humvee"].color, fa = 246, ra = 88, r = 22, sill = 116, top = 98;
       var body = "M62 " + sill + trapArch(ra, sill, top, 30, 24) + trapArch(fa, sill, top, 30, 24) + " L283 " + sill + " L283 101 L270 90 L211 86 L204 64 L122 62 L74 84 L63 87 Z";
       var o = shadowUnder(54, 292);
       o += paint(body, C, uid) + trapWell(ra, sill, top, 30, 24) + trapWell(fa, sill, top, 30, 24);
@@ -523,7 +514,7 @@
     },
     // GMC Hummer EV pickup: long wheelbase, upright stance, black roof with sky panels, sail panels to a short bed, squared flares, front light bar
     "gmc-hummer-ev": function (uid, wheels) {
-      var C = "#e3e3dc", fa = 252, ra = 87, r = 21, sill = 119, cy = 129, R = 26;
+      var C = RIGS["gmc-hummer-ev"].color, fa = 252, ra = 87, r = 21, sill = 119, cy = 129, R = 26;
       var body = "M27 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L292 " + sill + " L292 92 Q291 86 283 85 L218 82 L205 58 L130 56 Q125 56 123 60 L118 82 L30 82 Q27 82 27 86 Z";
       var o = shadowUnder(18, 300);
       o += paint(body, C, uid, "<path d='M0 0 H214 V61 H0 Z' fill='#18191b'/>") + well(ra, cy, R, sill) + well(fa, cy, R, sill);
@@ -542,7 +533,7 @@
     },
     // Rivian R1T: smooth body, steeply raked glass into a short cab, stadium-oval headlamps, gear tunnel door, flush handles
     "rivian-r1t": function (uid, wheels) {
-      var C = "#3a6f97", fa = 250, ra = 84, r = 20, sill = 119, cy = 129, R = 25;
+      var C = RIGS["rivian-r1t"].color, fa = 250, ra = 84, r = 20, sill = 119, cy = 129, R = 25;
       var body = "M27 " + sill + arch(ra, cy, R, sill) + arch(fa, cy, R, sill) + " L292 " + sill + " L292 101 Q292 90 281 88 L223 84 L192 60 Q188 57 181 57 L146 58 Q133 60 129 67 L127 82 L31 82 Q27 82 27 88 Z";
       var o = shadowUnder(18, 300);
       o += paint(body, C, uid) + well(ra, cy, R, sill) + well(fa, cy, R, sill);
@@ -553,7 +544,7 @@
       o += rect(172, 90, 12, 2, shade(C, -0.35), 1) + rect(138, 90, 12, 2, shade(C, -0.35), 1);
       o += "<path d='M218 82 l-3 -6 q-1 -2 -3 -2 h-6 q-2 0 -2 2 v3 q0 2 2 2 z' fill='#18191b'/>";
       [ra, fa].forEach(function (x) { o += flareRound(x, cy, R, "#18191b", 3.5, sill + 1); });
-      o += rect(48, 116, 238, 4, "#18191b", 2);
+      o += rect(48, 116, 238, 4, "#18191b", 2) + line("M115 89V113H127V89Z","#183b52",2);
       o += "<ellipse cx='287' cy='95' rx='3' ry='7' fill='#fff6d8' stroke='#18191b' stroke-width='1.2'/>" + line("M282 89 H292", "#ffffff", 1.6) + rect(27, 84, 3, 8, "#b33a26", 1);
       o += outline(body, wheels);
       o += wheels(ra, r, { color: "#5c6168", spokes: 5 }, uid) + wheels(fa, r, { color: "#5c6168", spokes: 5 }, uid);
@@ -561,7 +552,7 @@
     },
     // Tesla Cybertruck: one stainless wedge from nose to tail, angular cladded arches, light bar, aero wheel covers
     "cybertruck": function (uid, wheels) {
-      var C = "#b9bfc5", fa = 256, ra = 74, r = 21, sill = 117, top = 99;
+      var C = RIGS["cybertruck"].color, fa = 256, ra = 74, r = 21, sill = 117, top = 99;
       var hexArch = function (x) { return " L" + (x - 31) + " " + sill + " L" + (x - 25) + " " + (top + 7) + " L" + (x - 14) + " " + top + " L" + (x + 14) + " " + top + " L" + (x + 25) + " " + (top + 7) + " L" + (x + 31) + " " + sill; };
       var body = "M25 " + sill + hexArch(ra) + hexArch(fa) + " L295 " + sill + " L295 101 L292 96 L170 63 L25 82 Z";
       var o = shadowUnder(18, 302);
@@ -583,10 +574,18 @@
 
   // At stage size a single inked rim and hub read better than 16 individual bolts.
   function trailTire(x, r, rim) {
-    var y = GROUND - r, accent = rim.ring || "#fff6d8";
-    return "<g transform='translate(" + x + " " + y + ")'><circle r='" + r + "' fill='#141210'/>" +
-      "<circle r='" + r*.49 + "' fill='#3b3f44' stroke='" + accent + "' stroke-width='3.5'/>" +
-      "<circle r='4' fill='#fff6d8'/></g>";
+    var steel = rim.style === "steel", radius = r * (steel ? .44 : .55);
+    var ring = rim.ring || (steel ? "#d4c5a2" : "#c2bfb4");
+    var spokes = "";
+    if (!steel) {
+      for (var i = 0; i < rim.spokes; i++) {
+        spokes += "<path d='M0 0V-" + radius + "' stroke='#979592' stroke-width='2.6' transform='rotate(" + (360*i/rim.spokes) + ")'/>";
+      }
+    }
+    return "<g transform='translate(" + x + " " + (GROUND-r) + ")'><circle r='" + r + "' fill='#141210'/>" +
+      "<circle r='" + (r-2) + "' fill='none' stroke='#393530' stroke-width='3' stroke-dasharray='4 3'/>" +
+      "<circle r='" + radius + "' fill='" + rim.color + "' stroke='" + ring + "' stroke-width='3'/>" +
+      spokes + "<circle r='4' fill='" + (steel ? "#343231" : "#f1dcac") + "'/></g>";
   }
   var serial = 0, cards = Object.create(null);
   function svg(id, opts) {
@@ -615,6 +614,10 @@
     };
     if (id === "jeep-wrangler-jl") return "M-13 2V-4H-11V-7H4L6-3H7L8-4H10V-3H12V3H-12ZM-9-5V-2H-5V-5ZM-3-5V-2H0V-5ZM2-5V-2H5L3-5Z";
     if (id === "ford-bronco") return "M-13 2V-4H-11L-10-7H3L6-4H10L12-2V3H-12ZM-9-5V-2H-5V-5ZM-3-5V-2H0V-5ZM2-5V-2H4L3-5Z";
+    if (id === "suzuki-jimny" || id === "defender-classic" || id === "toyota-fj40")
+      return "M-11 3V-4H-9V-8H4L5-3H10V3ZM-7-6V-2H-3V-6ZM-1-6V-2H3L2-6Z";
+    if (id === "chevy-k5") return "M-12 3V-5L-10-7H3L6-3H12V3ZM-10-5V-2H-3V-5ZM-1-5V-2H4L2-5Z";
+    if (id === "gmc-hummer-ev") return "M-13 3V-4H-8L-6-7H5L7-4H13V3ZM-5-5V-2H-1V-5ZM1-5V-2H5L4-5Z";
     if (shapes[spec.type]) return shapes[spec.type];
     var roof = id === "toyota-trd-pro" ? "M-12 3V-2L-10-7H3L7-3" :
       id === "humvee" ? "M-12 3V-3L-5-7H4L6-3" :

@@ -237,7 +237,7 @@ body:has(#screen-home:not([hidden]), #screen-setup:not([hidden])) { background: 
 .rig-chosen { display: grid; grid-template-columns: 40% minmax(0,1fr) auto; gap: 10px; align-items: center; }
 .rig-chosen .rig-pick { width: 100%; padding: 0; border: 0; box-shadow: var(--shadow-flat); }
 .rig-chosen .rig-pick span { display: none; }
-.rig-chosen .rig-pick img { height: auto; aspect-ratio: 16/10; }
+.rig-chosen .rig-pick img { height: auto; aspect-ratio: 16/9; }
 .rig-chosen-side { display: grid; gap: 3px; line-height: 1.15; overflow-wrap: anywhere; }
 .rig-chosen-side small { font: italic var(--size-label)/1.2 var(--ui); color: var(--text-soft); }
 .rig-change { padding-inline: 8px; white-space: nowrap; }
@@ -251,7 +251,7 @@ body:has(#screen-home:not([hidden]), #screen-setup:not([hidden])) { background: 
 .seat input:focus-visible, .target input:focus-visible { outline: 3px solid var(--forest); outline-offset: 1px; }
 .rig-row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
 .rig-pick { display: flex; flex-direction: column; position: relative; padding: 7px 7px 8px; background: var(--ivory); flex: none; width: 132px; scroll-snap-align: start; border: 1px solid var(--edge); border-radius: var(--radius-md); cursor: pointer; text-align: left; }
-.rig-pick img, .rig-pick svg { display: block; width: 100%; height: 74px; object-fit: cover; object-position: 50% 55%; border-radius: var(--radius-sm); }
+.rig-pick img, .rig-pick svg { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: contain; object-position: 50% 55%; border-radius: var(--radius-sm); }
 .rig-row .rig-pick[aria-pressed="true"] { border-color: var(--amber); box-shadow: var(--shadow-rim) var(--amber), var(--shadow-rest); }
 .setup-foot { display: grid; justify-content: center; grid-template-columns: minmax(0, 420px); text-align: center; gap: 10px; border-top: 1px solid var(--edge-hi); padding: 12px 0; }
 .target { font-size: var(--size-title); font-weight: 750; }
@@ -346,7 +346,7 @@ body.phone .scores.many .sc-short { display: block; font-size: var(--size-micro)
 .card h3 { margin: 0 0 8px; }
 .card p { margin: 0; color: var(--text-soft); font-size: var(--size-label); }
 .turn-card { display: grid; grid-template-columns: 104px 1fr; gap: 12px; align-items: center; }
-.turn-card img, .turn-card svg { width: 104px; height: 62px; object-fit: cover; object-position: 50% 55%; border-radius: var(--radius-md); }
+.turn-card img, .turn-card svg { width: 104px; height: 62px; object-fit: contain; object-position: 50% 55%; border-radius: var(--radius-md); }
 .turn-card .meta { font-size: var(--size-micro); color: var(--muted); }
 .lamps { display: flex; gap: 6px; margin-top: 6px; }
 .lamp { width: 14px; height: 14px; border-radius: var(--round); background: var(--lamp-off); box-shadow: var(--shadow-well); transition: background 0.25s ease, box-shadow 0.25s ease; }
@@ -794,7 +794,7 @@ body.deskfill { overflow: hidden; --board-height: calc(100dvh - var(--fill-top, 
 .lobby-seats { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .lobby-seats li { display: grid; grid-template-columns: 16px 64px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px; border-radius: var(--radius-md); background: var(--iron); border: 1px solid var(--edge); }
 .lobby-seats .seat-dot { grid-row: span 2; }
-.lobby-seats img { grid-row: span 2; width: 64px; height: 44px; object-fit: cover; border-radius: var(--radius-sm); }
+.lobby-seats img { grid-row: span 2; width: 64px; height: 36px; object-fit: contain; border-radius: var(--radius-sm); }
 .lobby-seats span { font-weight: 700; }
 .lobby-seats small { color: var(--muted); }
 /* ---------- Garage ---------- */
@@ -1130,6 +1130,7 @@ body.phone:has(.turn-pill):not(:has(#side.open)) .toast { top: calc(102px + env(
 }
 /* Very short phones (660 tall): a shallower trail picture keeps the gear chips above the dock */
 @media (max-height: 680px) {
+  body.phone #screen-game.rolling #side:has(.tray .tg-chip) { max-height: calc(100dvh - 114px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   body.phone .run-scene { height: 36px; }
   body.phone .rs-rig { height: 83%; }
 }
@@ -1548,7 +1549,7 @@ body.deskfill .tray-reach { font-size: var(--size-micro); line-height: 1.25; }
 }
 /* a driver's sheet (tap a score chip): rig picture beside where they are and how they stand */
 .who-head { display: flex; gap: 12px; align-items: center; }
-.who-art { flex: none; width: 94px; height: 56px; object-fit: cover; border-radius: var(--radius-md); border: 3px solid; box-shadow: var(--shadow-rest); }
+.who-art { flex: none; width: 94px; height: 56px; object-fit: contain; border-radius: var(--radius-md); border: 3px solid; box-shadow: var(--shadow-rest); }
 .who-info { display: grid; gap: 3px; min-width: 0; }
 .who-info p { margin: 0; line-height: 1.3; color: var(--mud-dark); }
 .who-now { color: var(--amber-edge); font-weight: 700; }

@@ -28,8 +28,19 @@ await page.reload();
 let ok = await page.isVisible("#btn-new");
 await page.click("#btn-new");
 const imgOk = await page.waitForFunction(() => [...document.querySelectorAll(".rig-pick img")].slice(0, 2).every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).then(() => true, () => false);
+const fleetOk = await page.evaluate(async () => {
+  const cards = MSGData.rigs.map(r => r.art);
+  if (new Set(cards).size !== 16) return false;
+  return (await Promise.all(cards.map(async src => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img.naturalWidth === 960 && img.naturalHeight === 540;
+  }))).every(Boolean);
+}).catch(() => false);
+console.log(fleetOk ? "ok - all 16 full-size prints decode offline" : "FAIL: incomplete offline fleet");
 console.log(ok ? "ok - page opens offline" : "FAIL: page didn't open offline");
 console.log(imgOk ? "ok - rig art loads offline" : "FAIL: art missing offline");
 await browser.close(); server.close();
-if (!ok || !imgOk) process.exit(1);
+if (!ok || !imgOk || !fleetOk) process.exit(1);
 console.log("Offline checks passed.");

@@ -165,11 +165,11 @@
     ["toyota-trd-pro", "Toyota 4Runner", "TRD Pro"], ["lexus-gx", "Lexus GX 550", "Overtrail"],
     ["suzuki-jimny", "Suzuki Jimny", "Sierra"], ["mercedes-g-class", "Mercedes-AMG G 63", "G-Class"],
     ["defender-new", "Land Rover Defender", "110 OCTA"], ["rivian-r1t", "Rivian R1T", "Electric"],
-    ["gmc-hummer-ev", "GMC Hummer EV", "Electric"], ["cybertruck", "Tesla Cybertruck", "Electric"]
+    ["gmc-hummer-ev", "GMC Hummer EV", "Pickup"], ["cybertruck", "Tesla Cybertruck", "Electric"]
   ];
-  // Optional print filenames are independent of the saved/online player IDs.
+  // Print filenames are independent of the saved/online player IDs.
   var rigs = RIGS.map(function (r) {
-    return { id: r[0], name: r[1], trim: r[2], illustrated: !!r[3], art: "assets/rigs/" + (r[3] || r[0]) + ".webp" };
+    return { id: r[0], name: r[1], trim: r[2], illustrated: true, art: "assets/rigs/" + (r[3] || r[0] + "-print") + ".webp" };
   });
 
   return {
