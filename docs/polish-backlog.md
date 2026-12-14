@@ -48,6 +48,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   on 19 of 24 taps, but the forced layout just moved into `syncBoardFit`, no measurable gain). What a
   tap still costs: ~75 ms a redraw at 4x on 40 units, plus `#unit-sheet`'s 260 ms `max-height`
   transition laying out the page every frame. Measure with `node tests/e2e/select-perf.mjs`.)
+  (2026-12-14 04:04: that transition fed a ResizeObserver that rewrote `--dock-clearance` on `<body>` every
+  frame; fixed with the clearance budgeted once and the card no longer sliding on a tap: per tap at 4x,
+  main thread ~557 -> ~260 ms, restyles 310 -> ~96 ms. What's left per tap: ~100 ms of redraw
+  (`renderGame`) and two whole-page restyles, the `battle-dock` class on `<body>` and the keys' height.)
 - [3] Home-screen app polish (launch screens shipped 2026-12-07 18:40; the lobby already has an
   offline notice): check on a real iPhone that the launch screen shows instead of white when the
   home-screen app opens (needs the app re-added to the home screen). Status bar stays "black": the
@@ -152,6 +156,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-14 04:04: Tapping a ship on a phone: the unit card's height slide made the page restyle
+  itself every frame (a custom property on `<body>` followed the card's height); a tap now costs about
+  half the main-thread work (~557 -> ~260 ms at 4x slowdown) and the card takes its new height at once,
+  its contents fading in. Performance part 5.
 - 2026-12-14 00:04: The end and start of a battle: a battle the player lost is no longer cheered (the
   computer's fleet got fireworks and "HOOYAH!" on every ship over the defeat); a win gets about five
   seconds of fireworks inside the board's frame instead of bursts for as long as the finished board

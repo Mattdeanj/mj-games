@@ -438,6 +438,12 @@ body.turn-callout-over-banner[data-screen="game"] .banner-stack.nw-live.over-pha
     }
   }
 
+  /* A unit tapped or let go: the strip takes its new height at once and its card fades in
+     (noteUnitSheetSubject, 18a-unit-sheet.js); sliding it cost a repaint every frame. */
+  body[data-screen="game"] .unit-reference-panel.sheet-subject-swap {
+    transition: none;
+  }
+
   /* Following the finger (18a-unit-sheet.js sets the height): no slide, the guide shows. */
   body[data-screen="game"] .unit-reference-panel.sheet-dragging {
     transition: none;

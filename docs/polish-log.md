@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-14 04:04 UTC: tapping a ship costs half the work; the unit card no longer slides
+- Run note: hour 04 (Naval Warfare); no Naval commits in the last 90 minutes. First republished the offline
+  copy with Mud, Steel, and Glory's pending files (Batches 46-49: app.css, advisor.js, badges.js,
+  dashboard.js, ui.js), read at the start of the run while there was room. Then played a turn against
+  the computer at 393x852 and 393x660 and measured taps with `tests/e2e/select-perf.mjs` (the
+  backlog's priority-2 performance item: "#unit-sheet's 260 ms max-height transition").
+- Found: a tap on a ship (and letting it go) cost ~550 ms of main thread at 4x slowdown, 310 ms of it
+  restyling. A trace showed ~30 frame restyles of the whole page (~1600 elements) per tap: the unit card
+  eased its height 68 -> 102 px, a ResizeObserver followed it and rewrote `--dock-clearance` on `<body>`
+  every frame (a custom property there restyles everything), then `--action-bar-height` was written in a
+  second pass and the clearance again, plus a 1 px correction.
+- Fixed (no rule or layout changes; same screens before and after): (1) the scroll room under the board
+  budgets the unit card at its tapped height (as the board's fit already did), so tapping a unit or opening
+  the guide no longer changes it; (2) it is measured before either property is written, and both are
+  written together, once (`syncBoardDockClearance`, `18a-unit-sheet.js`); a 1-2 px change is skipped;
+  (3) while the guide slides open or shut the clearance waits for the slide to end; (4) the card now takes
+  its new height at once when a unit is tapped or let go and its contents fade in (opacity only;
+  `noteUnitSheetSubject`, `sheet-subject-swap` in `06-phone.css`); swiping the guide open still slides.
+- Result at 4x slowdown, 40 units: per tap restyle 310 -> ~96 ms (852) and 320 -> ~108 ms (660), layouts
+  20 -> 7, main thread 557 -> ~260 ms (852) and 574 -> ~300 ms (660).
+- New UI smoke check: "tapping a ship and letting it go restyle the page once each, with no unit card
+  slide" (393x852). Fails on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before and
+  after at 393x852 and 393x660 (a ship selected, moved, the build phase, the guide opened).
+- Offline copy: Mud, Steel, and Glory's files republished first (above); this run's Naval Warfare change
+  waits for the next run (the copy was just republished, and each version reloads the page).
+
 ## 2026-12-14 00:04 UTC: a lost battle isn't cheered; a win's fireworks stop and stay on the board; the winner is marked
 - Run note: hour 00 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items
   are device checks and owner questions (the battle camera clip waits in PR 21), so this run audited

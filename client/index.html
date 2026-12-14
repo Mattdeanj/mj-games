@@ -5815,6 +5815,12 @@
           }
         }
 
+        /* A unit tapped or let go: the strip takes its new height at once and its card fades in
+           (noteUnitSheetSubject, 18a-unit-sheet.js); sliding it cost a repaint every frame. */
+        body[data-screen="game"] .unit-reference-panel.sheet-subject-swap {
+          transition: none;
+        }
+
         /* Following the finger (18a-unit-sheet.js sets the height): no slide, the guide shows. */
         body[data-screen="game"] .unit-reference-panel.sheet-dragging {
           transition: none;
@@ -40804,10 +40810,31 @@
         return `<span class="sheet-stat ${extraClass}"><small>${shown}</small><b>${value}</b></span>`;
       }
 
+      /*
+       * Tapping a unit (or letting it go) used to slide the folded strip between 68 and 102 px over
+       * 260 ms: a layout and repaint of the blurred panel every frame, ~150 ms of main thread a tap
+       * at 4x slowdown. The strip now takes its new height at once and the card's contents fade in
+       * (opacity only, so it runs off the main thread); swiping the guide open still slides.
+       */
+      let unitSheetSubjectKey = '';
+      function noteUnitSheetSubject(subject) {
+        const key = !subject ? '' : subject.unit ? `${subject.kind}:${subject.unit.id}` : `${subject.kind}:${subject.convoy.map((unit) => unit.id).join(',')}`;
+        const hadSubject = unitSheetElement?.classList.contains('sheet-has-subject');
+        if (unitSheetElement && Boolean(subject) !== Boolean(hadSubject)) {
+          unitSheetElement.classList.add('sheet-subject-swap');
+          unitSheetElement.classList.toggle('sheet-has-subject', Boolean(subject));
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => unitSheetElement.classList.remove('sheet-subject-swap')));
+        }
+        if (key !== unitSheetSubjectKey && key && unitSheetSummary?.animate && !prefersReducedMotion()) {
+          unitSheetSummary.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+        }
+        unitSheetSubjectKey = key;
+      }
+
       function renderUnitSheet(state) {
         if (!unitSheetSummary || !state) return;
         const subject = getUnitSheetSubject(state);
-        unitSheetElement?.classList.toggle('sheet-has-subject', Boolean(subject));
+        noteUnitSheetSubject(subject);
         if (!subject) {
           unitSheetSummary.innerHTML = `<div class="sheet-empty"><strong>Unit guide</strong><span class="sheet-empty-long">Tap a unit for details · swipe up for every unit's stats</span><span class="sheet-empty-short">Tap a unit · swipe up for all units</span></div>`;
           return;
@@ -40980,15 +41007,34 @@
         if (unitSheetExpanded) setUnitSheetExpanded(false);
       });
 
+      // The folded strip's height with a unit tapped (07c-cic.css caps it at 102 px; 112 matches the
+      // board's fit, 22h-board-fit.js), and how far the scroll room under the board may lag.
+      const UNIT_SHEET_CARD_BUDGET = 112;
+      const DOCK_CLEARANCE_SLACK = 2;
+
       // Keep the sheet sitting right on top of the action bar, whatever its height.
       const unitSheetActionBar = document.querySelector('.actions-grid');
       if (unitSheetActionBar && 'ResizeObserver' in window) {
-        new ResizeObserver(() => {
-          setBodyStyleVar('--action-bar-height', `${unitSheetActionBar.offsetHeight}px`);
-          syncBoardDockClearance();
-        }).observe(unitSheetActionBar);
+        new ResizeObserver(() => syncBoardDockClearance()).observe(unitSheetActionBar);
         const sheetElement = document.getElementById('unit-sheet');
-        if (sheetElement) new ResizeObserver(() => syncBoardDockClearance()).observe(sheetElement);
+        if (sheetElement) {
+          // The sheet eases its height as the guide is swiped open or shut (06-phone.css).
+          // Following it frame by frame rewrote --dock-clearance on <body> every frame, and a custom
+          // property there restyles the whole page (~1600 elements): ~400 ms of main thread a tap at
+          // 4x slowdown when tapping a unit still slid it. The clearance is only scroll room under
+          // the board, so it waits for the slide to end and then catches up once.
+          let sliding = 0;
+          const isHeightSlide = (event) => event.target === sheetElement && event.propertyName === 'max-height';
+          sheetElement.addEventListener('transitionrun', (event) => { if (isHeightSlide(event)) sliding += 1; });
+          const settle = (event) => {
+            if (!isHeightSlide(event)) return;
+            sliding = Math.max(0, sliding - 1);
+            if (!sliding) syncBoardDockClearance();
+          };
+          sheetElement.addEventListener('transitionend', settle);
+          sheetElement.addEventListener('transitioncancel', settle);
+          new ResizeObserver(() => { if (!sliding) syncBoardDockClearance(); }).observe(sheetElement);
+        }
       }
 
       /**
@@ -40996,23 +41042,50 @@
        * the bottom of the screen. Reserve exactly that much room under the board, so the
        * page can always scroll the board's bottom rows clear of the dock.
        */
-      function getBoardDockTop() {
+      function getBoardDockTop({ budgetUnitCard = false, sheetShift = 0 } = {}) {
         const tops = [unitSheetActionBar, document.getElementById('unit-sheet')]
           .filter((element) => element && element.getClientRects().length > 0 && getComputedStyle(element).position === 'fixed')
-          // An expanded sheet is a temporary overlay; count only its folded height.
-          .map((element) => (element.id === 'unit-sheet' && (unitSheetExpanded || element.classList.contains('sheet-dragging'))
-            ? unitSheetActionBar.getBoundingClientRect().top - 72
-            : element.getBoundingClientRect().top));
+          .map((element) => {
+            if (element.id !== 'unit-sheet') return element.getBoundingClientRect().top;
+            const open = unitSheetExpanded || element.classList.contains('sheet-dragging');
+            const box = element.getBoundingClientRect();
+            const rect = { top: box.top - sheetShift, bottom: box.bottom - sheetShift };
+            // Budgeting room: count the folded strip at the height it takes once a unit is tapped
+            // (as the board's fit does, 22h-board-fit.js), so neither tapping a unit nor opening
+            // the guide changes it.
+            if (budgetUnitCard) return Math.min(open ? Infinity : rect.top, rect.bottom - UNIT_SHEET_CARD_BUDGET);
+            // An expanded sheet is a temporary overlay; count only its folded height.
+            if (open) return unitSheetActionBar.getBoundingClientRect().top - 72;
+            return rect.top;
+          });
         return tops.length ? Math.min(...tops) : window.innerHeight;
       }
 
       function syncBoardDockClearance() {
-        if (document.body.dataset.screen !== 'game' || !isPhoneLayout() || isPhoneLandscape()) {
+        // Everything is measured before either custom property is written: writing one on <body>
+        // and then measuring restyles the whole page (~1600 elements) a second time.
+        const barHeight = unitSheetActionBar ? unitSheetActionBar.offsetHeight : 0;
+        const phone = document.body.dataset.screen === 'game' && isPhoneLayout() && !isPhoneLandscape();
+        let clearance = null;
+        if (phone) {
+          // The unit card sits on the keys (bottom: --action-bar-height + 14px, 06-phone.css). When
+          // the keys just grew (a unit tapped; this runs before their ResizeObserver would), it will
+          // move up by as much once the new height is written.
+          const written = parseFloat(document.body.style.getPropertyValue('--action-bar-height'));
+          const sheetShift = barHeight - (Number.isFinite(written) ? written : 64);
+          // Room for the dock plus a little more, so a bottom-row unit's squares also clear it.
+          clearance = Math.max(0, Math.round(window.innerHeight - getBoardDockTop({ budgetUnitCard: true, sheetShift })
+            + Math.max(40, currentBoardTileSize * 1.7)));
+        }
+        if (unitSheetActionBar) setBodyStyleVar('--action-bar-height', `${barHeight}px`);
+        if (clearance === null) {
           if (document.body.style.getPropertyValue('--dock-clearance')) document.body.style.removeProperty('--dock-clearance');
           return;
         }
-        // Room for the dock plus a little more, so a bottom-row unit's squares also clear it.
-        const clearance = Math.max(0, Math.round(window.innerHeight - getBoardDockTop() + Math.max(40, currentBoardTileSize * 1.7)));
+        // A pixel or two either way (the board's squares rounding differently after a refit)
+        // isn't worth a restyle of the page.
+        const current = parseFloat(document.body.style.getPropertyValue('--dock-clearance'));
+        if (Number.isFinite(current) && Math.abs(current - clearance) <= DOCK_CLEARANCE_SLACK) return;
         setBodyStyleVar('--dock-clearance', `${clearance}px`);
       }
 

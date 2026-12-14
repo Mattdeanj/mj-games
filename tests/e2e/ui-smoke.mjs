@@ -272,6 +272,38 @@ await check('phone: with a ship selected the glowing squares and radar scope don
   assert(restyles < 15, `the page restyled ${restyles} times in a quiet second with a ship selected`);
 }));
 
+await check('phone: tapping a ship and letting it go restyle the page once each, with no unit card slide', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 3], [2, 'frigate', 0, 5], [1, 'frigate', 2, 2]]);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    window.__bodyWrites = 0;
+    window.__bodyLog = [];
+    // One callback per task that wrote (two properties set together restyle once).
+    new MutationObserver((list) => { window.__bodyWrites += 1; window.__bodyLog.push(list[0].oldValue + ' -> ' + document.body.getAttribute('style')); })
+      .observe(document.body, { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+  });
+  const tapAndWatch = async (tap) => {
+    await page.evaluate(() => { window.__bodyWrites = 0; });
+    await tap();
+    await page.waitForTimeout(60);
+    const sliding = await page.evaluate(() => document.getElementById('unit-sheet').getAnimations()
+      .filter((a) => a.transitionProperty === 'max-height').length);
+    await page.waitForTimeout(700);
+    return { sliding, writes: await page.evaluate(() => window.__bodyWrites), log: await page.evaluate(() => window.__bodyLog.splice(0).join(' | ')),
+      card: await page.evaluate(() => document.getElementById('unit-sheet').getBoundingClientRect().height) };
+  };
+  const select = await tapAndWatch(() => page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true }));
+  assert(await page.evaluate(() => Boolean(window.__nw.run('selectedUnitId'))), 'the tap did not select the ship');
+  const deselect = await tapAndWatch(() => page.evaluate(() => window.__nw.run('(() => { clearSelectionState(); renderGame(currentGameState); })()')));
+  // Custom properties on <body> restyle the whole page; the card's height slide used to rewrite
+  // them every frame (and twice more as the keys' and card's observers caught up).
+  for (const [name, r] of [['tap', select], ['let go', deselect]]) {
+    assert(r.sliding === 0, `${name}: the unit card still slides its height`);
+    assert(r.writes <= 1, `${name}: <body> custom properties were written ${r.writes} times: ${r.log}`);
+  }
+  assert(select.card > deselect.card + 20, `the card didn't grow for the selected ship: ${select.card} vs ${deselect.card}`);
+}));
+
 await check('phone: an island the amphibious ship can build a harbor on is marked', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(600);
