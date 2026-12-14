@@ -63,7 +63,10 @@
     svg.setAttribute("viewBox", "0 0 100 100");
     var poly = document.createElementNS(NS, "polygon"); poly.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); poly.setAttribute("class", "die-body");
     var t = document.createElementNS(NS, "text"); t.setAttribute("x", "50"); t.setAttribute("y", d.sides === 4 ? "66" : "56"); t.setAttribute("class", "die-num"); t.textContent = val;
-    svg.append(poly, t);
+    // stage 4: a road-sign double rule just inside the edge
+    var inner = document.createElementNS(NS, "polygon"); inner.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); inner.setAttribute("class", "die-rule");
+    inner.setAttribute("transform", d.sides === 4 ? "translate(50 62) scale(.8) translate(-50 -62)" : "translate(50 50) scale(.84) translate(-50 -50)");
+    svg.append(poly, inner, t);
     var cap = document.createElement("span"); cap.className = "die-cap"; cap.textContent = "d" + d.sides;
     b.append(svg, cap);
     if (p.sway && d.value % 2 === 1) { var s = document.createElement("span"); s.className = "die-sway"; s.textContent = "+1"; b.append(s); }
@@ -116,46 +119,111 @@
     if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { dot.style.left = pos(stage); }); });
     ol.append(dot);
     var sc = opts.rig ? scene(tr, stage, opts) : null;
-    wrap.append(head, ol);
-    if (sc) { wrap.append(sc); wrap.classList.add("has-scene"); }
+    // stage 4: title, then the illustrated trail, then the stages as a chevron track under it
+    if (sc) { wrap.append(head, sc, ol); wrap.classList.add("has-scene"); }
+    else wrap.append(head, ol);
     return wrap;
   }
 
-  // A side view of the trail under the stage strip: each stage's ground in its terrain, and the
-  // driver's own hand-drawn rig crawling from stage to stage (spinning its wheels when stuck).
-  var GROUND = {
-    R: { fill: "#8a8178", edge: "#5d564f" }, M: { fill: "#6b4a2e", edge: "#4a321e" }, S: { fill: "#d8b877", edge: "#a98a4d" },
-    W: { fill: "#7b6a55", edge: "#4f4335" }, N: { fill: "#eef2f4", edge: "#a9b6bf" }, P: { fill: "#9c8a63", edge: "#6d5f43" }
-  };
-  function groundPath(t, x0, w, base, seed) {
-    var pts = [], n = 10, i, x, y, r = seed;
-    function rnd() { r = (r * 9301 + 49297) % 233280; return r / 233280; }
-    for (i = 0; i <= n; i++) {
-      x = x0 + w * i / n;
-      if (t === "R") y = base - (i % 2 ? 10 + rnd() * 8 : 2 + rnd() * 4);
-      else if (t === "S") y = base - 6 - Math.sin(i / n * Math.PI * 2) * 5;
-      else if (t === "M") y = base - 2 - Math.sin(i / n * Math.PI * 3) * 2;
-      else if (t === "N") y = base - 4 - Math.abs(Math.sin(i / n * Math.PI * 2)) * 6;
-      else y = base - 1;
-      pts.push(x.toFixed(1) + " " + y.toFixed(1));
-    }
-    return "M" + x0 + " 60 L" + pts.join(" L") + " L" + (x0 + w) + " 60 Z";
+  // Stage 4 (the owner's mockup): an illustrated strip. A pen-and-wash landscape for the trail's
+  // country (red-rock mesas, dunes, snowy peaks or wooded hills) behind each stage's ground, and the
+  // driver's rig crawling from stage to stage (spinning its wheels when stuck). All drawn here as
+  // SVG: no image files.
+  var sceneN = 0;
+  // the country around the trail sets the backdrop; the stages' own ground runs along the foot
+  var REGION = { AZ: "mesa", NV: "mesa", UT: "mesa", TX: "mesa", CO: "peaks", MT: "peaks", OR: "peaks", CA: "peaks", FL: "lake", MI: "dunes" };
+  function themeOf(tr) { return REGION[tr.state] || "hills"; }
+  function rnd(seed) { var r = seed % 233280; return function () { r = (r * 9301 + 49297) % 233280; return r / 233280; }; }
+  function mesaD(x, w, h, base, r) {
+    var top = base - h, pts = [[x, base], [x + w * 0.1, base - h * 0.42], [x + w * 0.16, base - h * 0.5], [x + w * 0.19, top]];
+    for (var i = 1; i < 6; i++) pts.push([x + w * (0.19 + i * 0.105), top + (r() - 0.5) * 2.2]);
+    pts.push([x + w * 0.82, top], [x + w * 0.85, base - h * 0.5], [x + w * 0.9, base - h * 0.42], [x + w, base]);
+    return "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" L") + " Z";
   }
+  function backdrop(theme, id, r) {
+    var s = '<defs><linearGradient id="sky' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f1df"/><stop offset="1" stop-color="#efe2c2"/></linearGradient>' +
+      '<pattern id="hv' + id + '" width="3.2" height="6" patternUnits="userSpaceOnUse"><path d="M1 0 V6" stroke="#7a4a2e" stroke-width=".55" stroke-opacity=".55"/></pattern>' +
+      '<pattern id="hd' + id + '" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0 V4" stroke="#5b3f29" stroke-width=".5" stroke-opacity=".35"/></pattern></defs>' +
+      '<rect width="480" height="120" fill="url(#sky' + id + ')"/><g transform="translate(0 -16)">';
+    var i, x, w, h;
+    if (theme === "mesa") {
+      s += '<path d="M0 86 L40 80 L60 70 L96 70 L110 78 L190 76 L214 64 L262 64 L280 76 L380 74 L398 66 L440 66 L456 76 L480 78 V120 H0Z" fill="#ecd3b6" stroke="#c9a283" stroke-width=".8"/>';
+      for (i = 0, x = -20; i < 4; i++) {
+        w = 110 + r() * 70; h = 30 + r() * 26;
+        var d = mesaD(x, w, h, 100, r);
+        s += '<path d="' + d + '" fill="' + (i % 2 ? "#dc9266" : "#d4825a") + '" stroke="#7a4a2e" stroke-width="1.1" stroke-linejoin="round"/>' +
+          '<path d="' + d + '" fill="url(#hv' + id + ')"/>' +
+          '<path d="M' + (x + w * 0.12).toFixed(1) + ' ' + (100 - h * 0.45).toFixed(1) + ' L' + (x + w * 0.88).toFixed(1) + ' ' + (100 - h * 0.45).toFixed(1) + '" stroke="#7a4a2e" stroke-width=".7" stroke-opacity=".6"/>';
+        x += w * (0.8 + r() * 0.3);
+      }
+    } else if (theme === "dunes") {
+      s += '<path d="M0 82 Q60 64 120 80 T240 76 T360 80 T480 72 V120 H0Z" fill="#efd7a4" stroke="#c9a46a" stroke-width=".8"/>' +
+        '<path d="M0 98 Q50 74 110 92 T230 88 T350 94 T480 86 V120 H0Z" fill="#e2b96f" stroke="#8a6430" stroke-width="1.1"/>' +
+        '<path d="M0 98 Q50 74 110 92 T230 88 T350 94 T480 86 V120 H0Z" fill="url(#hd' + id + ')"/>';
+      for (i = 0; i < 9; i++) { x = r() * 460; s += '<path d="M' + x.toFixed(1) + ' ' + (100 + r() * 8).toFixed(1) + ' q10 -4 20 0" fill="none" stroke="#8a6430" stroke-width=".7" stroke-opacity=".7"/>'; }
+    } else if (theme === "peaks") {
+      s += '<path d="M0 84 L50 58 L80 70 L130 40 L170 66 L220 48 L270 72 L320 44 L370 64 L420 50 L480 70 V120 H0Z" fill="#c9d3da" stroke="#8796a3" stroke-width=".8"/>';
+      for (i = 0, x = -30; i < 5; i++) {
+        w = 90 + r() * 60; h = 44 + r() * 26; var px = x + w * (0.4 + r() * 0.2), py = 100 - h;
+        s += '<path d="M' + x.toFixed(1) + ' 100 L' + px.toFixed(1) + ' ' + py.toFixed(1) + ' L' + (x + w).toFixed(1) + ' 100Z" fill="#8f9ba6" stroke="#3f4a55" stroke-width="1.1" stroke-linejoin="round"/>' +
+          '<path d="M' + x.toFixed(1) + ' 100 L' + px.toFixed(1) + ' ' + py.toFixed(1) + ' L' + (x + w).toFixed(1) + ' 100Z" fill="url(#hd' + id + ')"/>' +
+          '<path d="M' + (px - w * 0.14).toFixed(1) + ' ' + (py + h * 0.3).toFixed(1) + ' L' + px.toFixed(1) + ' ' + py.toFixed(1) + ' L' + (px + w * 0.15).toFixed(1) + ' ' + (py + h * 0.32).toFixed(1) + ' L' + (px + 4).toFixed(1) + ' ' + (py + h * 0.22).toFixed(1) + ' L' + (px - 5).toFixed(1) + ' ' + (py + h * 0.34).toFixed(1) + 'Z" fill="#fbfdff" stroke="#3f4a55" stroke-width=".8" stroke-linejoin="round"/>';
+        x += w * (0.62 + r() * 0.2);
+      }
+    } else {
+      s += '<path d="M0 60 Q60 40 120 52 Q190 22 250 44 Q320 30 380 46 Q430 36 480 48 V120 H0Z" fill="#c8d6b8" stroke="#8fa58a" stroke-width=".7"/>' +
+        '<path d="M0 78 Q70 54 150 72 T300 64 T480 70 V120 H0Z" fill="#b9c79a" stroke="#7f9467" stroke-width=".8"/>' +
+        '<path d="M0 96 Q80 66 170 88 T340 80 T480 88 V120 H0Z" fill="#8fa86a" stroke="#4d6338" stroke-width="1.1"/>' +
+        '<path d="M0 96 Q80 66 170 88 T340 80 T480 88 V120 H0Z" fill="url(#hd' + id + ')"/>';
+      for (i = 0; i < 38; i++) {
+        x = r() * 480; var by = 84 + r() * 14, th = 10 + r() * 9;
+        s += '<path d="M' + x.toFixed(1) + ' ' + (by - th).toFixed(1) + ' L' + (x + th * 0.32).toFixed(1) + ' ' + by.toFixed(1) + ' L' + (x - th * 0.32).toFixed(1) + ' ' + by.toFixed(1) + 'Z" fill="#3f5c3a" stroke="#22351f" stroke-width=".7"/>';
+      }
+      for (i = 0; i < 12; i++) {
+        x = r() * 480; var ty = 90 + r() * 8, tr2 = 7 + r() * 5;
+        s += '<path d="M' + x.toFixed(1) + ' ' + ty.toFixed(1) + ' V' + (ty - tr2).toFixed(1) + '" stroke="#5b3f29" stroke-width="1.2"/><circle cx="' + x.toFixed(1) + '" cy="' + (ty - tr2 - 4).toFixed(1) + '" r="' + (tr2 * 0.7).toFixed(1) + '" fill="#79a04f" stroke="#2f4b33" stroke-width=".7"/>';
+      }
+      if (theme === "lake") s += '<path d="M120 104 Q200 96 300 102 T470 100 L480 108 Q300 112 110 108Z" fill="#7fb0c6" stroke="#3f6f88" stroke-width=".8"/>';
+    }
+    return s + "</g>";
+  }
+  var GROUND = {
+    R: { fill: "#c4bba9", edge: "#5d564f" }, M: { fill: "#7a5638", edge: "#3b2a1c" }, S: { fill: "#e3c07a", edge: "#8a6430" },
+    W: { fill: "#6f9fb3", edge: "#33586b" }, N: { fill: "#f2f5f7", edge: "#8796a3" }, P: { fill: "#c7b48a", edge: "#6d5f43" }
+  };
   function scene(tr, stage, opts) {
-    var n = tr.stages.length, W = n * 120, H = 60, base = 50;
+    var n = tr.stages.length, W = n * 120, id = "s" + (++sceneN), r = rnd(tr.stages.reduce(function (a, s) { return a + s.target; }, 7) * 31 + n);
     var box = document.createElement("div"); box.className = "run-scene" + (opts.failed ? " stuck" : ""); box.setAttribute("aria-hidden", "true");
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="rs-ground">';
-    svg += '<rect width="' + W + '" height="' + H + '" fill="#cfe0e3"/><path d="M0 34 Q' + (W * 0.25) + ' 18 ' + (W * 0.5) + ' 30 T' + W + ' 26 V60 H0Z" fill="#a9bfa0" opacity=".55"/>';
+    var back = '<svg viewBox="0 0 480 120" preserveAspectRatio="xMidYMax slice" class="rs-back">' + backdrop(themeOf(tr), id, r) + '</svg>';
+    // each stage's ground along the foot, drawn as that terrain: a creek, rock slabs, rutted mud, drifts, sand
+    var gr = '<svg viewBox="0 0 ' + W + ' 50" preserveAspectRatio="none" class="rs-ground">';
     tr.stages.forEach(function (st, i) {
-      var g = GROUND[st.terrain] || GROUND.P, x0 = i * 120;
-      svg += '<path d="' + groundPath(st.terrain, x0 - 1, 122, base, 7 + i * 13 + st.target) + '" fill="' + g.fill + '" stroke="' + g.edge + '" stroke-width="1.5"/>';
-      if (st.terrain === "W") svg += '<path d="M' + (x0 + 8) + ' ' + (base - 6) + ' Q' + (x0 + 30) + ' ' + (base - 10) + ' ' + (x0 + 60) + ' ' + (base - 6) + ' T' + (x0 + 112) + ' ' + (base - 6) + ' V' + (base + 2) + ' H' + (x0 + 8) + 'Z" fill="#5d9bb8" opacity=".85"/>';
-      if (st.terrain === "M") svg += '<ellipse cx="' + (x0 + 40) + '" cy="' + (base - 1) + '" rx="16" ry="2.5" fill="#3d2816" opacity=".7"/><ellipse cx="' + (x0 + 86) + '" cy="' + (base) + '" rx="11" ry="2" fill="#3d2816" opacity=".6"/>';
-      if (i > 0) svg += '<line x1="' + x0 + '" y1="6" x2="' + x0 + '" y2="' + (base - 12) + '" stroke="#5b3f29" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>';
-      if (i < stage) svg += '<text x="' + (x0 + 60) + '" y="14" text-anchor="middle" font-size="11" font-weight="800" fill="#2f4b33">✓</text>';
+      var t = st.terrain, g = GROUND[t] || GROUND.P, x0 = i * 120, d = "M" + (x0 - 2) + " 50 L" + (x0 - 2) + " 14", k, j, x, y;
+      for (k = 1; k <= 8; k++) d += " L" + (x0 - 2 + 124 * k / 8).toFixed(1) + " " + (t === "N" ? 8 + r() * 7 : t === "R" ? 10 + r() * 6 : 12 + r() * 4).toFixed(1);
+      gr += '<path d="' + d + ' L' + (x0 + 122) + ' 50Z" fill="' + g.fill + '" stroke="' + g.edge + '" stroke-width="1.2" stroke-linejoin="round"/>';
+      if (t === "W") {
+        for (j = 0; j < 4; j++) { y = 22 + j * 7; gr += '<path d="M' + (x0 + 6 + r() * 10).toFixed(1) + ' ' + y + ' q12 -3 24 0 t24 0 t24 0" fill="none" stroke="#e9f4f8" stroke-width="1.1" stroke-opacity=".85"/>'; }
+        gr += '<ellipse cx="' + (x0 + 10) + '" cy="16" rx="8" ry="5" fill="#a9a196" stroke="#4f4335" stroke-width=".8"/><ellipse cx="' + (x0 + 110) + '" cy="44" rx="9" ry="5" fill="#a9a196" stroke="#4f4335" stroke-width=".8"/>';
+      } else if (t === "R") {
+        for (j = 0; j < 6; j++) {
+          x = x0 + 4 + j * 19 + r() * 4; y = 16 + (j % 2) * 12 + r() * 4; var w = 18 + r() * 8, h = 9 + r() * 5;
+          gr += '<path d="M' + x.toFixed(1) + ' ' + (y + h).toFixed(1) + ' L' + (x + 2).toFixed(1) + ' ' + y.toFixed(1) + ' L' + (x + w - 3).toFixed(1) + ' ' + (y - 2).toFixed(1) + ' L' + (x + w).toFixed(1) + ' ' + (y + h).toFixed(1) + 'Z" fill="' + (j % 2 ? "#b8b1a3" : "#a69e8f") + '" stroke="#4f4a42" stroke-width=".8" stroke-linejoin="round"/>';
+        }
+      } else if (t === "M") {
+        for (j = 0; j < 3; j++) { y = 22 + j * 8; gr += '<path d="M' + x0 + ' ' + y + ' Q' + (x0 + 60) + ' ' + (y - 5 + r() * 4).toFixed(1) + ' ' + (x0 + 120) + ' ' + y + '" fill="none" stroke="#3b2a1c" stroke-width="2" stroke-opacity=".65"/>'; }
+        gr += '<ellipse cx="' + (x0 + 40) + '" cy="34" rx="14" ry="2.6" fill="#8fa3a8" stroke="#3b2a1c" stroke-width=".6"/><ellipse cx="' + (x0 + 88) + '" cy="42" rx="10" ry="2" fill="#8fa3a8" stroke="#3b2a1c" stroke-width=".6"/>';
+      } else if (t === "N") {
+        for (j = 0; j < 4; j++) { x = x0 + 6 + j * 30; gr += '<path d="M' + x + ' ' + (26 + j % 2 * 9) + ' q10 -6 22 0" fill="none" stroke="#9fb3c4" stroke-width="1.2"/>'; }
+        gr += '<path d="M' + (x0 + 96) + ' 14 l6 -14 l6 14z" fill="#3f5c3a" stroke="#22351f" stroke-width=".7"/><path d="M' + (x0 + 97) + ' 9 l5 -7 l5 7z" fill="#fbfdff"/>';
+      } else if (t === "S") {
+        for (j = 0; j < 5; j++) { y = 20 + j * 6; gr += '<path d="M' + (x0 + 8 + r() * 30).toFixed(1) + ' ' + y + ' q14 -4 28 0 t28 0" fill="none" stroke="#8a6430" stroke-width=".8" stroke-opacity=".7"/>'; }
+      } else {
+        for (j = 0; j < 6; j++) { x = x0 + 8 + r() * 104; y = 18 + r() * 26; gr += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l-2 -5 M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l0 -6 M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l2 -5" stroke="#4d6338" stroke-width=".9"/>'; }
+      }
+      if (t !== "N" && t !== "W") for (j = 0; j < 2; j++) gr += '<ellipse cx="' + (x0 + 14 + r() * 92).toFixed(1) + '" cy="' + (13 + r() * 2).toFixed(1) + '" rx="5" ry="3.4" fill="#6f8a4f" stroke="#2f4b33" stroke-width=".6"/>';
     });
-    svg += "</svg>";
-    box.innerHTML = svg;
+    gr += '</svg>';
+    box.innerHTML = back + gr;
     var rig = document.createElement("div"); rig.className = "rs-rig";
     var art = root.MSGRigs ? root.MSGRigs.svg(opts.rig, { bare: true }) : "";
     rig.innerHTML = art.replace(/^<svg[^>]*>/, '<svg viewBox="18 40 290 120" preserveAspectRatio="xMidYMax meet">');
@@ -208,7 +276,7 @@
     var max = Math.max(a.target * 1.35, tot + lost + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
     var lpct = Math.max(0, Math.min(100, (tot + lost) / max * 100)) - pct;
     var meter = document.createElement("div"); meter.className = "meter " + (short ? (gap <= 4 ? "close" : "short") : "made");
-    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Your roll</small><b></b></span><span class='m-dmg' hidden><small>Damage</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span><span class='m-state'></span></div>" +
+    meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Roll</small><b></b></span><span class='m-dmg' hidden><small>Damage</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span><span class='m-state'></span></div>" +
       "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-lost'></div><div class='meter-target'></div></div>";
     meter.querySelector(".meter-fill").style.width = pct + "%";
     var lostBar = meter.querySelector(".meter-lost"); lostBar.style.left = pct + "%"; lostBar.style.width = lpct + "%"; lostBar.hidden = !lost;
