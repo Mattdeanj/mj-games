@@ -1,0 +1,47 @@
+/* Park signage, navigation and stage markers */
+:root { --park: #1f4a33; --park-deep: var(--pine); --park-hi: var(--forest-hi); --park-line: color-mix(in srgb, var(--white) 18%, var(--clear));
+  --sign-amber: #f2b42c; --sign-amber-soft: var(--lamp-soft); --sign-ink: var(--pine); --chev-idle: var(--panel); --chev-done: color-mix(in srgb, var(--green) 18%, var(--panel)); }
+/* header: a full-width forest bar, drivers as light text on it */
+#screen-game .game-bar { background: var(--park); border-radius: var(--radius-md); padding: 4px 8px; }
+body.phone #screen-game .game-bar { margin: calc(-6px - env(safe-area-inset-top)) -8px 2px; padding: calc(2px + env(safe-area-inset-top)) 10px 2px; border-radius: 0; }
+#screen-game .game-bar #btn-menu { background: var(--clear); border-color: var(--clear); color: var(--ivory); box-shadow: var(--shadow-flat); font-size: var(--size-heading); }
+.dock-ic { display: block; height: 22px; }
+.dock-ic svg { display: block; height: 22px; width: auto; max-width: 30px; }
+.dock-tab .dock-dot { top: 0; right: calc(50% - 22px); }
+.dock-end:disabled { background: color-mix(in srgb, var(--white) 10%, var(--clear)); color: var(--ivory); border-color: var(--park-line); box-shadow: var(--shadow-flat); }
+/* the illustrated strip, then the stages as chevrons beneath it */
+.run.has-scene .run-strip { margin: 4px 0 0; padding: 0; gap: 0; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--sign-ink) 45%, var(--clear))); }
+.run.has-scene .run-strip::before { display: none; }
+.run.has-scene .run-stage { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 0 10px 0 16px; margin-left: -8px; border: 0; border-radius: 0; box-shadow: var(--shadow-flat); filter: none; opacity: 1;
+  background: var(--chev-idle); color: var(--sign-ink); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+.run.has-scene .run-stage:first-child { margin-left: 0; padding-left: 8px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+.run.has-scene .run-stage b { font: 800 var(--size-title)/1 var(--ui); color: var(--sign-ink); }
+.run.has-scene .run-stage small { font: 800 var(--size-label)/1 var(--ui); letter-spacing: 0; text-transform: none; color: var(--sign-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.run.has-scene .run-stage .rs-ic { display: none; }
+.run.has-scene .run-stage.now { background: var(--sign-amber); }
+.run.has-scene .run-stage.done { background: var(--chev-done); }
+.run.has-scene .run-stage.done b { color: var(--success); }
+.run.has-scene .run-stage.failed { background: color-mix(in srgb, var(--red) 30%, var(--ivory)); }
+.run.has-scene .run-strip.no-words .rs-word { display: none; }
+body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-word { display: none; }
+.run.has-scene .run-strip:is(.no-words, :has(> li:nth-child(5))) .rs-ic { display: inline; }
+.run.has-scene .run-stage b { flex: none; }
+@container (max-width: 76px) { .run.has-scene .run-stage .rs-word { display: none; } }
+.tray-help, .tray-reach { text-align: center; color: var(--sign-ink); }
+.map-topo { opacity: .35; }
+.map-wash { opacity: .58; }
+@media (max-height: 740px) {
+  body.phone .run.has-scene .run-stage { min-height: 30px; }
+  body.phone .meter-bar { height: 12px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  body.deskfill .run.has-scene .run-scene { height: 26px; margin-top: 2px; }
+  body.deskfill .run.has-scene .run-strip { margin-top: 2px; }
+  body.deskfill .meter { gap: 2px; padding-top: 2px; }
+  body.deskfill .run.has-scene .run-stage { min-height: 22px; }
+  body.deskfill .run.has-scene .run-stage b { font-size: var(--size-body); }
+  body.deskfill .run.has-scene .run-stage small { font-size: var(--size-micro); }
+  body.deskfill .meter-bar { height: 10px; }
+  .dock-ic, .dock-ic svg { height: 18px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { #screen-game .game-bar { padding: 2px 6px; } }
