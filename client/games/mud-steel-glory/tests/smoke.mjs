@@ -56,9 +56,9 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   // dashboard: drag the shifter from 2H down the gate to 4H, flip the front locker, air down
   await page.locator(".tc-knob").scrollIntoViewIfNeeded();
   const box2 = await page.locator(".dash-svg").boundingBox();
-  const at2 = (x, y) => [box2.x + x * (box2.width / 900), box2.y + y * (box2.height / 660)];
-  await page.mouse.move(...at2(400, 196)); await page.mouse.down();
-  for (const [x, y] of [[400, 230], [400, 262], [430, 262], [462, 264]]) await page.mouse.move(...at2(x, y), { steps: 4 });
+  const at2 = (x, y) => [box2.x + x * (box2.width / 900), box2.y + y * (box2.height / 684)];
+  await page.mouse.move(...at2(101, 134)); await page.mouse.down();
+  for (const [x, y] of [[101, 210], [101, 276], [150, 276], [205, 276]]) await page.mouse.move(...at2(x, y), { steps: 4 });
   await page.mouse.up();
   await page.waitForTimeout(200);
   check(await page.evaluate(() => window.__msg.E.current(window.__msg.g).tc) === "4H", vp.name + ": dragging the shifter puts it in 4H");
@@ -67,9 +67,9 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   check(await page.evaluate(() => window.__msg.E.current(window.__msg.g).front) === true, vp.name + ": front locker switch engages");
   await page.locator(".gauge").scrollIntoViewIfNeeded();
   const b3 = await page.locator(".dash-svg").boundingBox();
-  const at3 = (x, y) => [b3.x + x * (b3.width / 900), b3.y + y * (b3.height / 660)];
-  await page.mouse.move(...at3(170, 170)); await page.mouse.down();
-  await page.mouse.move(...at3(90, 200), { steps: 5 }); await page.mouse.up();
+  const at3 = (x, y) => [b3.x + x * (b3.width / 900), b3.y + y * (b3.height / 684)];
+  await page.mouse.move(...at3(635, 65)); await page.mouse.down();
+  await page.mouse.move(...at3(544, 108), { steps: 5 }); await page.mouse.up();
   check(await page.evaluate(() => window.__msg.E.current(window.__msg.g).tire) === "L", vp.name + ": dragging the needle airs down");
   await page.waitForTimeout(500);
   await page.locator(".dash").screenshot({ path: `${out}/${vp.name}-dash.png` });

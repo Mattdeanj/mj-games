@@ -383,6 +383,13 @@
     if (n.classList.contains("gear-card")) return "gear";
     return "log";
   }
+  // stage 4: line icons over the dock's labels (the owner's mockup)
+  var DOCK_ICONS = {
+    rig: '<svg viewBox="0 0 32 24"><path d="M3 15 V10 L7 9 L10 4 H22 L25 9 H28 V15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 5 V9 M17 5 V9 M7 9 H25" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="23" cy="17" r="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+    here: '<svg viewBox="0 0 24 24"><path d="M12 22 C12 22 4.5 14 4.5 9 A7.5 7.5 0 0 1 19.5 9 C19.5 14 12 22 12 22Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="9" r="2.8" fill="currentColor"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path d="M14.5 3.5 A5 5 0 0 0 9.6 9.8 L3.6 15.8 A2.2 2.2 0 0 0 6.7 18.9 L12.7 12.9 A5 5 0 0 0 19 8 L16 9.6 L13.4 8.2 L13 5.2Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>',
+    log: '<svg viewBox="0 0 24 24"><path d="M2.5 5 C6 3.8 9.5 4 12 6 C14.5 4 18 3.8 21.5 5 V19 C18 17.8 14.5 18 12 20 C9.5 18 6 17.8 2.5 19Z M12 6 V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+  };
   function dock(p) {
     var d = $("#dock") || el("nav", { id: "dock", class: "dock", "aria-label": "Game panels" });
     d.textContent = "";
@@ -393,7 +400,7 @@
     var hotTitle = g.attempt ? "Gear that helps this roll" : "Gear ready to use";
     tabs.forEach(function (t) {
       d.append(el("button", { class: "dock-tab" + (ui.tab === t[0] ? " on" : "") + (t[0] === "gear" && gearHot ? " hot" : ""), title: t[0] === "gear" && gearHot ? hotTitle : null, "aria-label": t[0] === "gear" ? "Gear, " + p.gear.length + " card" + (p.gear.length === 1 ? "" : "s") + (gearHot ? ", " + hotTitle.toLowerCase() : "") : null, "aria-pressed": String(ui.tab === t[0]), "data-tab": t[0], onclick: function () { setTab(t[0]); } }, [
-        el("span", { text: t[1] }), t[2] ? el("i", { class: "dock-dot", text: t[2] === "!" ? "" : t[2] }) : null
+        el("span", { class: "dock-ic", "aria-hidden": "true", html: DOCK_ICONS[t[0]] }), el("span", { class: "dock-label", text: t[1] }), t[2] ? el("i", { class: "dock-dot", text: t[2] === "!" ? "" : t[2] }) : null
       ]));
     });
     var mine = !ui.online || myTurn();
@@ -899,11 +906,33 @@
   // ---------- map ----------
   var map = {};
   function hueFor(k, kind) {
-    // daylight relief map: trail states in warm canyon/meadow tones, obstacle states in muted sage and stone
+    // stage 4, a national-park relief map: each trail state takes the colour of the ground it's known
+    // for (red rock, sand, snow, lakes, mud), obstacle states are green lowland
     var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 997;
-    var j = (h % 7) - 3;
-    return kind === "trail" ? "hsl(" + (34 + j * 4) + ", " + (38 + (h % 6)) + "%, " + (66 + (h % 5)) + "%)"
-                            : "hsl(" + (78 + j * 6) + ", " + (14 + (h % 5)) + "%, " + (62 + (h % 5)) + "%)";
+    var j = (h % 7) - 3, t = kind === "trail" ? stateTerrain(k) : null;
+    if (t === "R") return "hsl(" + (17 + j * 2) + ", " + (58 + (h % 6)) + "%, " + (68 + (h % 4)) + "%)";
+    if (t === "S") return "hsl(" + (38 + j * 2) + ", " + (60 + (h % 6)) + "%, " + (72 + (h % 4)) + "%)";
+    if (t === "N") return "hsl(" + (200 + j * 3) + ", " + (22 + (h % 6)) + "%, " + (82 + (h % 4)) + "%)";
+    if (t === "W") return "hsl(" + (150 + j * 4) + ", " + (26 + (h % 6)) + "%, " + (66 + (h % 4)) + "%)";
+    if (t === "M") return "hsl(" + (34 + j * 2) + ", " + (34 + (h % 6)) + "%, " + (62 + (h % 4)) + "%)";
+    if (kind === "trail") return "hsl(" + (34 + j * 4) + ", " + (38 + (h % 6)) + "%, " + (66 + (h % 5)) + "%)";
+    return "hsl(" + (76 + j * 5) + ", " + (30 + (h % 6)) + "%, " + (66 + (h % 5)) + "%)";
+  }
+  // Stage 4: printed-topo texture over the land, built once and baked with the rest of the ground:
+  // a hillshade from noise lit from the north-west, and contour lines cut from the same noise.
+  function topoLayer(defs) {
+    var f = sv("filter", { id: "topo-relief", x: "0", y: "0", width: "100%", height: "100%", "color-interpolation-filters": "sRGB" });
+    f.innerHTML = '<feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="4" seed="9" result="n"/>' +
+      '<feDiffuseLighting in="n" surfaceScale="5" diffuseConstant="1" lighting-color="#fff" result="lit"><feDistantLight azimuth="225" elevation="38"/></feDiffuseLighting>' +
+      '<feColorMatrix in="lit" type="matrix" values="0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0 0.08  -0.9 0 0 0 0.78" result="shade"/>' +
+      '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -0.3" result="a"/>' +
+      '<feComponentTransfer in="a" result="bands"><feFuncA type="discrete" tableValues="0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1"/></feComponentTransfer>' +
+      '<feMorphology in="bands" operator="dilate" radius="0.7" result="fat"/>' +
+      '<feComposite in="fat" in2="bands" operator="out" result="ring"/>' +
+      '<feFlood flood-color="#4a3220" flood-opacity="0.42"/><feComposite in2="ring" operator="in" result="lines"/>' +
+      '<feMerge><feMergeNode in="shade"/><feMergeNode in="lines"/></feMerge>';
+    defs.append(f);
+    return sv("rect", { x: 0, y: 0, width: M.w, height: M.h, filter: "url(#topo-relief)", "clip-path": "url(#land-clip)", class: "map-topo", "pointer-events": "none" });
   }
   // Contour lines: concentric wobbly rings around a few "summits", drawn once per map.
   function contours(svg, clipId) {
@@ -963,7 +992,7 @@
     });
     var paper = paperLayers(defs);
     var base = sv("g", { class: "map-base" });
-    base.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), paper.sea, grid, fills, paper.wash, paper.terrain, contours(svg, "land-clip"), paper.grain);
+    base.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), paper.sea, grid, fills, paper.wash, topoLayer(defs), paper.terrain, paper.grain);
     svg.append(defs, base, paper.edges, hits, labels, marks, toks, lift);
     map.marks = marks; map.toks = toks; map.lift = lift; nudgeMemo = {}; map.strap = null;
     bakeBase(svg, base);
@@ -1747,8 +1776,8 @@
       var on = g.phase === "play" && p.id === g.turn, isLead = p.id === lead;
       var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (p.damage > 0 ? ", " + p.damage + " damage" : "") + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
       var sc = el("button", { class: "score" + (on ? " on" : "") + (isLead ? " lead" : ""), title: said, "aria-label": said, onclick: function () { shelf(p); } }, [
-        // the driver's painted rig in a ring of their colour, the same picture as their map token
-        el("i", { class: "sc-rig", style: "background-color:" + p.color + ";border-color:" + p.color + ";background-image:url(" + rig(p.rig).art + ")" }),
+        // Compact driver colour marker above the map.
+        el("i", { class: "sc-rig", style: "background-color:" + p.color }),
         el("span", { class: "shape", "aria-hidden": "true", text: SHAPES[p.id % 4] }),
         el("span", { class: "sc-txt", "aria-hidden": "true" }, [
           el("span", { class: "sc-name", text: p.name }),
@@ -1928,8 +1957,48 @@
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
     side.classList.toggle("open", !!ui.tab);
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
-    if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { ui.tab = null; renderSide(); } }));
+    if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { if (side._msgDragged) return; ui.tab = null; renderSide(); } }));
+    drawerDrag(side);
     dock(p);
+  }
+  // The drawer's top (grip, the green Rig / run header, the rig picture) can be dragged down
+  // to slide the drawer away and show the map; a short drag springs back.
+  var DRAG_HANDLES = ".drawer-grip, .rig-head, .run-head, .rig-view";
+  function drawerDrag(side) {
+    if (side._msgDrag) return;
+    side._msgDrag = true;
+    var st = null;
+    side.addEventListener("pointerdown", function (e) {
+      if (!isPhone() || !side.classList.contains("open") || e.button > 0) return;
+      if (!e.target.closest || !e.target.closest(DRAG_HANDLES)) return;
+      side._msgDragged = false;
+      st = { id: e.pointerId, y: e.clientY, t: e.timeStamp, dy: 0 };
+    });
+    side.addEventListener("pointermove", function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      var dy = Math.max(0, e.clientY - st.y);
+      if (!side._msgDragged && dy < 8) return;
+      if (!side._msgDragged) {
+        side._msgDragged = true;
+        try { side.setPointerCapture(e.pointerId); } catch (x) {}
+        side.classList.add("dragging-down");
+      }
+      st.dy = dy;
+      side.style.transform = "translateY(" + dy + "px)";
+      e.preventDefault();
+    });
+    function end(e) {
+      if (!st || e.pointerId !== st.id) return;
+      var s = st; st = null;
+      side.classList.remove("dragging-down");
+      side.style.transform = "";
+      if (!side._msgDragged) return;
+      var fast = s.dy / Math.max(1, e.timeStamp - s.t) > 0.5;
+      if (s.dy > Math.min(120, side.offsetHeight * 0.25) || (fast && s.dy > 30)) { ui.tab = null; renderSide(); }
+      setTimeout(function () { side._msgDragged = false; }, 0);
+    }
+    side.addEventListener("pointerup", end);
+    side.addEventListener("pointercancel", end);
   }
 
   // The live rig dashboard (js/dashboard.js). One instance, moved between renders so its
