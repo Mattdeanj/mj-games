@@ -167,8 +167,17 @@ function launchVictoryFirework() {
 
   const burst = document.createElement('div');
   burst.className = 'victory-firework';
-  burst.style.left = `${10 + (Math.random() * 80)}%`;
-  burst.style.top = `${8 + (Math.random() * 72)}%`;
+  // Inside the board's frame: the layer reaches up over the player cards and the phase
+  // banner, where a burst read as a stray glowing dot over the finished board.
+  const layerRect = victoryCelebrationLayer.getBoundingClientRect();
+  const boardRect = boardGrid?.getBoundingClientRect();
+  if (boardRect && boardRect.width > 0 && boardRect.height > 0 && layerRect.width > 0) {
+    burst.style.left = `${boardRect.left - layerRect.left + boardRect.width * (0.12 + Math.random() * 0.76)}px`;
+    burst.style.top = `${boardRect.top - layerRect.top + boardRect.height * (0.12 + Math.random() * 0.76)}px`;
+  } else {
+    burst.style.left = `${10 + (Math.random() * 80)}%`;
+    burst.style.top = `${8 + (Math.random() * 72)}%`;
+  }
 
   const core = document.createElement('div');
   core.className = 'victory-firework-core';
@@ -237,12 +246,42 @@ function startVictoryCelebration(state) {
 
   stopVictoryCelebration();
   victoryCelebrationWinnerKey = winnerKey;
+  // A battle this device lost isn't cheered: the computer's (or the other room's) fleet used
+  // to get fireworks and a "HOOYAH!" on every ship over the player's defeat.
+  if (!shouldCelebrateVictory(state)) return;
   victoryCelebrationLayer.classList.remove('hidden');
   triggerWinningUnitHooyahs(state, winningPlayers);
+  // Bursts are pure motion: none when motion is reduced (the result card says who won).
+  if (prefersReducedMotion()) return;
   launchVictoryFirework();
   window.setTimeout(launchVictoryFirework, 240);
   window.setTimeout(launchVictoryFirework, 520);
-  victoryFireworksTimer = window.setInterval(launchVictoryFirework, 680);
+  // A short show, not a loop: bursts kept going for as long as the finished board was open,
+  // over the units the player taps to look over.
+  let bursts = 3;
+  victoryFireworksTimer = window.setInterval(() => {
+    bursts += 1;
+    if (bursts > VICTORY_FIREWORK_BURSTS) {
+      window.clearInterval(victoryFireworksTimer);
+      victoryFireworksTimer = null;
+      return;
+    }
+    launchVictoryFirework();
+  }, 680);
+}
+
+// About five seconds of fireworks when a battle is won.
+const VICTORY_FIREWORK_BURSTS = 9;
+
+/**
+ * Cheer the win when one of this device's fleets (or an ally) won, and when nobody here
+ * plays (an all-computer battle being watched). A loss gets the result card only.
+ */
+function shouldCelebrateVictory(state) {
+  if (!state?.winner) return false;
+  const viewers = typeof getViewerPlayers === 'function' ? getViewerPlayers(state) : [];
+  if (!viewers.length) return true;
+  return viewers.some((player) => state.winner === player || areOwnersAllied(state, state.winner, player));
 }
 
 function getMoveEffectKindForUnit(unit) {

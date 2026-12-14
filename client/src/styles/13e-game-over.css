@@ -150,3 +150,21 @@ html body #winner-rematch-button.secondary-button:hover:not(:disabled) {
   color: var(--cmd-amber);
   border-color: rgba(243, 181, 74, 0.45);
 }
+
+/* ---------- Finished board: the player cards say who won ---------- */
+/* The phase lights (Action / Build) step aside; the winning fleet's card gets an amber
+   plate and a "Winner" chip (amber on #0b1210 is about 10:1). */
+html body .bank-phase-row.fleet-finished .phase-chip:not(.fleet-result-chip) {
+  display: none;
+}
+html body .bank-phase-row .fleet-result-chip,
+html body .bank-card.active + .bank-phase-row .fleet-result-chip {
+  background: #0b1210;
+  border-color: var(--cmd-amber);
+  color: var(--cmd-amber);
+  box-shadow: inset 0 0 8px rgba(243, 181, 74, 0.2), 0 0 8px rgba(243, 181, 74, 0.25);
+  text-shadow: 0 0 6px rgba(243, 181, 74, 0.45);
+}
+html body .bank-slot .bank-card.fleet-won {
+  border-color: var(--cmd-amber);
+}

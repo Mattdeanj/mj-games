@@ -2188,6 +2188,56 @@ await check('phone: shipyard upgrades are compact keys with a reason, and a head
   assert(!(await read()).jump, 'the jump key stays on a folded menu');
 }));
 
+await check('phone: the first turn callout stands alone over the phase banner (no banner or toast reading through it)', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.evaluate(() => document.getElementById('play-local-login-button')?.click());
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.getElementById('start-game-button')?.click());
+  await page.waitForFunction(() => document.getElementById('nw-turn-callout')?.classList.contains('is-showing'), null, { timeout: 4000 });
+  await page.waitForTimeout(300);
+  const during = await page.evaluate(() => ({
+    over: document.getElementById('nw-turn-callout').classList.contains('over-banner'),
+    banner: Number(getComputedStyle(document.getElementById('pm-phase-banner')).opacity),
+    stack: Number(getComputedStyle(document.querySelector('.banner-stack')).opacity),
+    toast: document.getElementById('toast-banner').classList.contains('visible'),
+  }));
+  assert(during.over, 'the callout is not over the phase banner');
+  assert(during.banner === 0 && (!during.toast || during.stack === 0), `under the callout: banner ${during.banner}, toast ${during.toast} at ${during.stack}`);
+  await page.waitForFunction(() => !document.getElementById('nw-turn-callout').classList.contains('is-showing'), null, { timeout: 4000 });
+  await page.waitForTimeout(700);
+  const after = await page.evaluate(() => Number(getComputedStyle(document.querySelector('.banner-stack.nw-live') || document.getElementById('pm-phase-banner')).opacity));
+  assert(after === 1, `the banner or toast stays faded (${after}) after the callout`);
+}));
+
+await check('finished board: a win gets a short show on the board and a Winner chip; a loss is not cheered', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(800);
+  const finish = (winner) => page.evaluate((w) => window.__nw.run(`(() => { stopVictoryCelebration(); const s = currentGameState; s.winner = ${w}; renderGame(s); })()`), winner);
+  const read = () => page.evaluate(() => {
+    const b = document.getElementById('board-grid').getBoundingClientRect();
+    const bursts = [...document.querySelectorAll('.victory-firework')].map((e) => e.getBoundingClientRect());
+    return {
+      bursts: bursts.length,
+      outside: bursts.filter((r) => r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1).length,
+      hooyah: document.querySelectorAll('.victory-unit-hooyah').length,
+      chips: [1, 2].map((n) => [...document.querySelectorAll(`.bank-slot.player-${n} .bank-phase-row .phase-chip`)].filter((c) => getComputedStyle(c).display !== 'none').map((c) => c.textContent).join('+')),
+    };
+  });
+  await finish(2);
+  await page.waitForTimeout(900);
+  const lost = await read();
+  assert(lost.bursts === 0 && lost.hooyah === 0, `the computer's win over the player was cheered: ${JSON.stringify(lost)}`);
+  assert(lost.chips[0] === '' && lost.chips[1] === 'Winner', `cards after a loss: ${JSON.stringify(lost.chips)}`);
+  await page.evaluate(() => window.__nw.run(`(() => { currentGameState.winner = null; renderGame(currentGameState); })()`));
+  await finish(1);
+  await page.waitForTimeout(900);
+  const won = await read();
+  assert(won.bursts > 0 && won.outside === 0, `fireworks on a win: ${JSON.stringify(won)}`);
+  assert(won.chips[0] === 'Winner' && won.chips[1] === '', `cards after a win: ${JSON.stringify(won.chips)}`);
+  await page.waitForTimeout(6500);
+  const later = await read();
+  assert(later.bursts === 0, `fireworks still going ${7.4} s after the win (${later.bursts})`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-14 00:04 UTC: a lost battle isn't cheered; a win's fireworks stop and stay on the board; the winner is marked
+- Run note: hour 00 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items
+  are device checks and owner questions (the battle camera clip waits in PR 21), so this run audited
+  the start and end of a battle on phones: the full-game test's screenshots (a loss to a level 1
+  computer), all-computer games, rules / settings / More, at 393x852 and 393x660.
+- Found and fixed (no rule changes): (1) losing to the computer started the victory show anyway:
+  "HOOYAH!" over every computer ship and fireworks, and the bursts never stopped while the finished
+  board was open (one every 0.7 s, over the units the player taps to look over), some placed over the
+  player cards above the board. Now `shouldCelebrateVictory` (`11-board-effects.js`) cheers only a win
+  by this device's fleets or their allies (or an all-computer game being watched); a win gets 9 bursts
+  (~5 s), placed inside the board's frame; none when motion is reduced (the HOOYAHs stay). (2) The
+  finished board's player cards kept their dark Action / Build lights, reading as a paused game: the
+  winning fleet (and allies) now shows an amber "Winner" chip and plate edge (`syncFleetResultChip`,
+  `17-selection-and-input.js`; `13e-game-over.css`). (3) At the first turn the "Now acting" callout
+  faded in over the phase banner and the "New battle" toast, so for ~150 ms three lines of text read
+  through each other ("BLACK · TURN 1" / "New battle: Seal Team Six." / "Black fleet"); while the
+  callout stands over the banner, the banner and the toast step back (`turn-callout-over-banner`,
+  `22j-turn-callout.js`, `06-phone.css`) and return as it goes.
+- New UI smoke checks: "the first turn callout stands alone over the phase banner" (393x852) and
+  "finished board: a win gets a short show on the board and a Winner chip; a loss is not cheered"
+  (393x660). Both fail on the previous build.
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests
+  (221 pass), UI smoke ("All UI checks passed."), full-game test, board-patch check. Screenshots before
+  and after at 393x852 and 393x660 (first-turn frames at 0-2000 ms, finished boards after a win and a loss).
+
 ## 2026-12-13 20:04 UTC: a selected ship no longer keeps the phone busy; islands to claim are marked
 - Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes. Took the backlog's
   priority-2 performance item (the 16:04 note on tapping ships), measured with a new script,

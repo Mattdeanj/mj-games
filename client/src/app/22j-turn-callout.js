@@ -102,6 +102,7 @@ function hideTurnCallout() {
   clearTimeout(turnCalloutHideTimer);
   delete turnCallout.dataset.hideAt;
   turnCallout.classList.remove('is-showing');
+  document.body.classList.remove('turn-callout-over-banner');
   turnCalloutCard = null;
 }
 
@@ -119,6 +120,10 @@ function showTurnCallout(card) {
   // and sits in the same slot: don't stack the callout on top of it.
   if (isTurnCalloutOverCoach()) return;
   turnCallout.classList.add('is-showing');
+  // Over the phase banner the callout fades in over the banner and any toast sitting on it:
+  // for a moment all three read through each other ("BLACK · TURN 1" / "New battle: ..." /
+  // "Black fleet"). They step back while it is up (06-phone.css) and return as it goes.
+  document.body.classList.toggle('turn-callout-over-banner', turnCallout.classList.contains('over-banner'));
   turnCalloutCard = card;
   clearTimeout(turnCalloutHideTimer);
   turnCallout.dataset.hideAt = String(Date.now() + TURN_CALLOUT_MS);

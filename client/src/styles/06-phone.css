@@ -339,6 +339,27 @@
   font-size: 0.8rem;
 }
 
+/* While the callout stands in for the phase banner, the banner and a toast on it step back
+   (they used to read through the callout as it faded in and out). They return just after
+   the callout starts to go. */
+body[data-screen="game"] #pm-phase-banner,
+body[data-screen="game"] .banner-stack.nw-live.over-phase {
+  transition: opacity 200ms ease 180ms;
+}
+body.turn-callout-over-banner[data-screen="game"] #pm-phase-banner,
+body.turn-callout-over-banner[data-screen="game"] .banner-stack.nw-live.over-phase {
+  opacity: 0 !important;
+  transition: opacity 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-screen="game"] #pm-phase-banner,
+  body[data-screen="game"] .banner-stack.nw-live.over-phase,
+  body.turn-callout-over-banner[data-screen="game"] #pm-phase-banner,
+  body.turn-callout-over-banner[data-screen="game"] .banner-stack.nw-live.over-phase {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tile.move-target,
   .tile.attack-target,

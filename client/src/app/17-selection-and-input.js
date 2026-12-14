@@ -851,7 +851,29 @@ function syncPhaseBadges(state) {
     const isActive = state.activePlayer === playerNumber && !state.winner;
     view.action?.classList.toggle('current', isVisible && isActive && state.phase === 'action');
     view.build?.classList.toggle('current', isVisible && isActive && state.phase === 'build');
+    syncFleetResultChip(state, playerNumber, view, isVisible);
   });
+}
+
+/**
+ * Finished board: the phase lights give way to a "Winner" plate on the winning fleet (and its
+ * allies), so the cards say how the battle ended (they read as if play had only paused).
+ */
+function syncFleetResultChip(state, playerNumber, view, isVisible) {
+  const row = view.action?.closest('.bank-phase-row');
+  if (!row) return;
+  const won = Boolean(isVisible && state.winner && (state.winner === playerNumber || areOwnersAllied(state, state.winner, playerNumber)));
+  row.classList.toggle('fleet-finished', Boolean(isVisible && state.winner));
+  view.card?.classList.toggle('fleet-won', won);
+  let chip = row.querySelector('.fleet-result-chip');
+  if (won && !chip) {
+    chip = document.createElement('span');
+    chip.className = 'phase-chip fleet-result-chip';
+    chip.textContent = 'Winner';
+    row.prepend(chip);
+  } else if (!won && chip) {
+    chip.remove();
+  }
 }
 
 /* The build menu can fold down to its header so you can see your shipyard while

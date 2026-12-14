@@ -152,6 +152,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-14 00:04: The end and start of a battle: a battle the player lost is no longer cheered (the
+  computer's fleet got fireworks and "HOOYAH!" on every ship over the defeat); a win gets about five
+  seconds of fireworks inside the board's frame instead of bursts for as long as the finished board
+  stayed open (some landed over the player cards); the winning fleet's card shows a "Winner" chip in
+  place of the dead Action / Build lights; the first turn callout no longer fades in over the phase
+  banner and the "New battle" toast (three lines of text read through each other for a moment).
 - 2026-12-13 20:04: Phones stay cool with a ship selected: the pulsing glow on squares you can move to or
   strike and the radar scope's sweep now run on the compositor (main thread ~780 -> ~2 ms a second at
   4x slowdown, also on the world map); an island the amphibious ship can build a harbor on gets an
