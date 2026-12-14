@@ -25,6 +25,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke
   ("All UI checks passed."), full-game test, board-patch check. Screenshots before and after at 393x852 (Arctic board,
   the cards with 2 and 4 fleets at 393, 320, 740x360 and 1440 wide, banks of 30 and 125).
+- Offline copy republished (seven Naval Warfare files: this run's and the 04:04 run's tap speed-up).
 
 ## 2026-12-14 04:04 UTC: tapping a ship costs half the work; the unit card no longer slides
 - Run note: hour 04 (Naval Warfare); no Naval commits in the last 90 minutes. First republished the offline
