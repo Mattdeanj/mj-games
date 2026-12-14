@@ -905,51 +905,34 @@
 
   // ---------- map ----------
   var map = {};
-  function hueFor(k, kind) {
-    // stage 4, a national-park relief map: each trail state takes the colour of the ground it's known
-    // for (red rock, sand, snow, lakes, mud), obstacle states are green lowland
-    var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 997;
-    var j = (h % 7) - 3, t = kind === "trail" ? stateTerrain(k) : null;
-    if (t === "R") return "hsl(" + (17 + j * 2) + ", " + (58 + (h % 6)) + "%, " + (68 + (h % 4)) + "%)";
-    if (t === "S") return "hsl(" + (38 + j * 2) + ", " + (60 + (h % 6)) + "%, " + (72 + (h % 4)) + "%)";
-    if (t === "N") return "hsl(" + (200 + j * 3) + ", " + (22 + (h % 6)) + "%, " + (82 + (h % 4)) + "%)";
-    if (t === "W") return "hsl(" + (150 + j * 4) + ", " + (26 + (h % 6)) + "%, " + (66 + (h % 4)) + "%)";
-    if (t === "M") return "hsl(" + (34 + j * 2) + ", " + (34 + (h % 6)) + "%, " + (62 + (h % 4)) + "%)";
-    if (kind === "trail") return "hsl(" + (34 + j * 4) + ", " + (38 + (h % 6)) + "%, " + (66 + (h % 5)) + "%)";
-    return "hsl(" + (76 + j * 5) + ", " + (30 + (h % 6)) + "%, " + (66 + (h % 5)) + "%)";
+  // Relief and contours from Matplotlib Basemap's us_25m.dem (2.5 arc minutes).
+  // Natural Earth 1:10m rivers and lakes. Same Albers transform as tools/us-map/build.py.
+  // One local texture, no runtime terrain generation or filters in the pan/zoom path.
+  var ATLAS = "assets/atlas.webp";
+  function inkD() {
+    return map.inkD || (map.inkD = Object.keys(M.states).map(function (k) { return M.states[k].d; }).join(" "));
   }
-  // Stage 4: printed-topo texture over the land, built once and baked with the rest of the ground:
-  // a hillshade from noise lit from the north-west, and contour lines cut from the same noise.
-  function topoLayer(defs) {
-    var f = sv("filter", { id: "topo-relief", x: "0", y: "0", width: "100%", height: "100%", "color-interpolation-filters": "sRGB" });
-    f.innerHTML = '<feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="4" seed="9" result="n"/>' +
-      '<feDiffuseLighting in="n" surfaceScale="5" diffuseConstant="1" lighting-color="#fff" result="lit"><feDistantLight azimuth="225" elevation="38"/></feDiffuseLighting>' +
-      '<feColorMatrix in="lit" type="matrix" values="0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0 0.08  -0.9 0 0 0 0.78" result="shade"/>' +
-      '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -0.3" result="a"/>' +
-      '<feComponentTransfer in="a" result="bands"><feFuncA type="discrete" tableValues="0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1"/></feComponentTransfer>' +
-      '<feMorphology in="bands" operator="dilate" radius="0.7" result="fat"/>' +
-      '<feComposite in="fat" in2="bands" operator="out" result="ring"/>' +
-      '<feFlood flood-color="#4a3220" flood-opacity="0.42"/><feComposite in2="ring" operator="in" result="lines"/>' +
-      '<feMerge><feMergeNode in="shade"/><feMergeNode in="lines"/></feMerge>';
-    defs.append(f);
-    return sv("rect", { x: 0, y: 0, width: M.w, height: M.h, filter: "url(#topo-relief)", "clip-path": "url(#land-clip)", class: "map-topo", "pointer-events": "none" });
+  function atlasDefs(defs) {
+    function ramp(id, light, dark) {
+      var grad = sv("linearGradient", { id: id, x2: "0%", y2: "100%" });
+      grad.append(sv("stop", { offset: 0, "stop-color": "var(--" + light + ")" }),
+                  sv("stop", { offset: 1, "stop-color": "var(--" + dark + ")" }));
+      defs.append(grad);
+    }
+    ramp("sea-wash", "sea", "sea-deep");
+    ramp("leather-tile", "mud-hi", "mud-dark");
+    ramp("token-light", "white", "mud");
+    // Subtle regional washes also give the board a paper fallback while the image loads.
+    var regions = {desert:"amber-hi", rockies:"snow", north:"moss", plains:"wheat", south:"hide", east:"forest-hi", gulf:"sea"};
+    Object.keys(regions).forEach(function (id) { ramp("w-" + id, "ivory", regions[id]); });
+    var terrain = { R:"copper", S:"lamp-hi", N:"white", W:"water", M:"mud" };
+    Object.keys(terrain).forEach(function (id) { ramp("tx-" + id, terrain[id], "ivory"); });
   }
-  // Contour lines: concentric wobbly rings around a few "summits", drawn once per map.
-  function contours(svg, clipId) {
-    var g = sv("g", { "clip-path": "url(#" + clipId + ")", class: "topo", "pointer-events": "none" });
-    var peaks = [[170, 250, 9], [300, 300, 8], [255, 180, 7], [380, 230, 6], [700, 330, 6], [800, 200, 5], [880, 120, 5], [560, 420, 4], [470, 150, 4], [120, 120, 6]];
-    peaks.forEach(function (pk, n) {
-      for (var r = 1; r <= pk[2]; r++) {
-        var rad = r * 16, pts = [];
-        for (var t = 0; t <= 48; t++) {
-          var ang = t / 48 * Math.PI * 2;
-          var wob = 1 + 0.16 * Math.sin(ang * 3 + n + r * 0.7) + 0.08 * Math.sin(ang * 5 + n * 2);
-          pts.push((pk[0] + Math.cos(ang) * rad * wob * 1.25).toFixed(1) + "," + (pk[1] + Math.sin(ang) * rad * wob * 0.8).toFixed(1));
-        }
-        g.append(sv("path", { d: "M" + pts.join("L") + "Z", class: r % 4 === 0 ? "topo-line idx" : "topo-line" }));
-      }
-    });
-    return g;
+  function region(s) {
+    if (s.x < 355) return s.y > 250 ? "desert" : s.x < 180 ? "north" : "rockies";
+    if (s.y > 485) return "gulf";
+    if (s.x < 580) return "plains";
+    return s.y > 360 ? "south" : "east";
   }
   function buildMap() {
     var svg = $("#map");
@@ -964,20 +947,22 @@
     }
     svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h);
     if (ui.resetZoom) ui.resetZoom();
-    var fills = sv("g", {});
-    var defs = sv("defs", {}), clip = sv("clipPath", { id: "land-clip" }); defs.append(clip);
-    // map tokens show the painted rig through this window (token coordinates, so one clip serves all)
-    var tclip = sv("clipPath", { id: "tok-clip" }); defs.append(tclip);
-    tclip.append(sv("rect", { x: -24.5, y: -15, width: 49, height: 27, rx: 6 }));
-    Object.keys(M.states).forEach(function (k) { clip.append(sv("path", { d: M.states[k].d })); });
-    var grid = sv("g", { class: "map-grid", "pointer-events": "none" });
-    for (var gx = 50; gx < M.w; gx += 50) grid.append(sv("line", { x1: gx, y1: 0, x2: gx, y2: M.h }));
-    for (var gy = 50; gy < M.h; gy += 50) grid.append(sv("line", { x1: 0, y1: gy, x2: M.w, y2: gy }));
+    var defs = sv("defs", {}), clip = sv("clipPath", { id: "land-clip" });
+    atlasDefs(defs);
+    var tclip = sv("clipPath", { id: "tok-clip" });
+    tclip.append(sv("circle", { r: 15 }));
+    defs.append(clip, tclip);
+    var base = sv("g", { class: "map-base", "pointer-events": "none" });
+    var fills = sv("g", { class: "map-wash" });
+    var terrain = sv("g", { class: "map-terrain", "clip-path": "url(#land-clip)" });
     var hits = sv("g", {}), labels = sv("g", { "pointer-events": "none" }), marks = sv("g", {}), toks = sv("g", { "pointer-events": "none" }), lift = sv("g", { class: "marks-lift", "pointer-events": "none" });
     map.states = {};
     Object.keys(M.states).forEach(function (k) {
       var s = M.states[k], kind = D.states[k].kind;
-      var f = sv("path", { d: s.d, fill: hueFor(k, kind) });
+      clip.append(sv("path", { d: s.d }));
+      var f = sv("path", { d: s.d, class: "wash-edge", fill: "url(#w-" + region(s) + ")" });
+      var terrainKey = kind === "trail" && stateTerrain(k);
+      if (terrainKey) terrain.append(sv("path", { d: s.d, class: "tx tx-" + terrainKey, fill: "url(#tx-" + terrainKey + ")" }));
       fills.append(f);
       var grp = sv("g", { class: "st", "data-st": k, tabindex: "0", role: "button", "aria-label": D.states[k].name });
       grp.append(sv("path", { class: "fill", d: s.d, fill: "transparent" }));
@@ -986,99 +971,23 @@
       hits.append(grp);
       map.states[k] = { fill: f, grp: grp };
       if (s.r > 14) {
-        var t = sv("text", { class: "st-label", x: s.x, y: s.y + (s.r > 22 ? 18 : 13), "text-anchor": "middle" });
+        var t = sv("text", { class: "st-label", x: s.x, y: s.y - 13, "text-anchor": "middle" });
         t.textContent = k; labels.append(t);
       }
     });
-    var paper = paperLayers(defs);
-    var base = sv("g", { class: "map-base" });
-    base.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, class: "map-sea" }), paper.sea, grid, fills, paper.wash, topoLayer(defs), paper.terrain, paper.grain);
-    svg.append(defs, base, paper.edges, hits, labels, marks, toks, lift);
+    var bounds = { x: 0, y: 0, width: M.w, height: M.h };
+    var paper = sv("image", Object.assign({ id: "topo-relief", class: "map-base-img map-topo", href: ATLAS, preserveAspectRatio: "none" }, bounds));
+    map.baseUrl = ATLAS;
+    paper.addEventListener("error", function () { map.baseUrl = null; paper.remove(); });
+    var sea = sv("rect", Object.assign({ class: "map-sea map-grid", fill: "url(#sea-wash)" }, bounds));
+    var grain = sv("g", { id: "paper-grain", class: "map-grain topo" });
+    grain.append(paper);
+    base.append(sea, fills, grain, terrain);
+    var edges = sv("g", { class: "map-edges", "pointer-events": "none" });
+    edges.append(sv("path", { class: "ink-edge topo-line idx", d: inkD() }));
+    svg.append(defs, base, edges, hits, lift, labels, marks, toks);
     map.marks = marks; map.toks = toks; map.lift = lift; nudgeMemo = {}; map.strap = null;
-    bakeBase(svg, base);
   }
-  // Pan and zoom change the viewBox, so every frame repaints the whole map. The painted ground
-  // (sea, fills, washes, terrain, contours, grain) never changes, so it's flattened once into one
-  // picture; the ink borders, highlights, labels, pins and tokens stay vector and crisp on top.
-  function bakeBase(svg, base) {
-    map.baseNode = base;
-    function use(url) {
-      base = map.baseNode;
-      if (!base || !base.isConnected) return;
-      var im = sv("image", { x: 0, y: 0, width: M.w, height: M.h, href: url, preserveAspectRatio: "none", class: "map-base-img", "pointer-events": "none" });
-      base.replaceWith(im);
-    }
-    if (map.baseUrl) { use(map.baseUrl); return; }
-    if (map.baking) return;
-    try {
-      var props = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "opacity", "stroke-linejoin"];
-      var clone = base.cloneNode(true), live = [base].concat([].slice.call(base.querySelectorAll("*"))), copy = [clone].concat([].slice.call(clone.querySelectorAll("*")));
-      live.forEach(function (n, i) {
-        var cs = getComputedStyle(n), st = "";
-        props.forEach(function (p) { var v = cs.getPropertyValue(p); if (v) st += p + ":" + v + ";"; });
-        copy[i].setAttribute("style", st); copy[i].removeAttribute("class");
-      });
-      var S = 2, xml = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + M.w + " " + M.h + '" width="' + M.w * S + '" height="' + M.h * S + '">' +
-        new XMLSerializer().serializeToString(svg.querySelector("defs")) + new XMLSerializer().serializeToString(clone) + "</svg>";
-      var img = new Image(), src = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml" }));
-      map.baking = true;
-      img.onload = function () {
-        try {
-          var c = document.createElement("canvas"); c.width = M.w * S; c.height = M.h * S;
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          URL.revokeObjectURL(src);
-          c.toBlob(function (b) { map.baking = false; c.width = c.height = 0; if (!b) return; map.baseUrl = URL.createObjectURL(b); use(map.baseUrl); }, "image/png");
-        } catch (e) { map.baking = false; } // a tainted canvas: keep the vector ground
-      };
-      img.onerror = function () { map.baking = false; URL.revokeObjectURL(src); };
-      img.src = src;
-    } catch (e) { map.baking = false; }
-  }
-
-  // ---- chunk 79: the map as a watercolour on paper ----
-  // Everything here is static geometry built once per map (no SVG filters), so pan and zoom cost
-  // about what they did before: a few gradient washes, five small terrain patterns, one hand-drawn
-  // border path and one tiled paper grain image.
-  function wobble(x, y) { // a smooth displacement field: shared borders move together
-    return [0.9 * Math.sin(x * 0.31 + y * 0.17) + 0.45 * Math.sin(x * 0.07 - y * 0.23 + 1.3),
-            0.9 * Math.sin(y * 0.29 - x * 0.13 + 0.7) + 0.45 * Math.sin(y * 0.09 + x * 0.21)];
-  }
-  function sketchPath(d) {
-    var re = /([ML])\s*(-?[\d.]+)[ ,](-?[\d.]+)|Z/g, m, rings = [], cur = null;
-    while ((m = re.exec(d))) {
-      if (m[0] === "Z") { if (cur) { rings.push(cur); cur = null; } continue; }
-      if (m[1] === "M" || !cur) { if (cur) rings.push(cur); cur = []; }
-      cur.push([+m[2], +m[3]]);
-    }
-    if (cur) rings.push(cur);
-    return rings.map(function (ring) {
-      var out = [];
-      ring.forEach(function (a, i) {
-        var b = ring[(i + 1) % ring.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 7));
-        for (var j = 0; j < n; j++) {
-          var x = a[0] + (b[0] - a[0]) * j / n, y = a[1] + (b[1] - a[1]) * j / n, w = wobble(x, y);
-          out.push((x + w[0]).toFixed(1) + " " + (y + w[1]).toFixed(1));
-        }
-      });
-      return "M" + out.join("L") + "Z";
-    }).join("");
-  }
-  function inkD() { return map.inkD || (map.inkD = Object.keys(M.states).map(function (k) { return sketchPath(M.states[k].d); }).join("")); }
-  function grainUrl() {
-    if (map.grainUrl) return map.grainUrl;
-    try {
-      var c = document.createElement("canvas"); c.width = c.height = 96;
-      var x = c.getContext("2d"), img = x.createImageData(96, 96), seed = 7;
-      for (var i = 0; i < img.data.length; i += 4) {
-        seed = (seed * 16807) % 2147483647; var v = seed % 256;
-        img.data[i] = 90; img.data[i + 1] = 64; img.data[i + 2] = 40; img.data[i + 3] = v < 150 ? 0 : (v - 150) * 0.32;
-      }
-      x.putImageData(img, 0, 0);
-      map.grainUrl = c.toDataURL("image/png");
-    } catch (e) { map.grainUrl = ""; }
-    return map.grainUrl;
-  }
-  // The terrain a trail state is known for: the most common stage terrain across its trails.
   function stateTerrain(k) {
     var n = {}, best = null;
     (D.states[k].trails || []).forEach(function (id) {
@@ -1086,60 +995,6 @@
     });
     Object.keys(n).forEach(function (t) { if (!best || n[t] > n[best]) best = t; });
     return best;
-  }
-  function paperLayers(defs) {
-    var NSX = "http://www.w3.org/1999/xlink";
-    // region washes: big soft blooms of colour, the way a painter lays in the ground first
-    var blooms = [
-      ["w-desert", 210, 400, 230, "#d9925a"], ["w-rockies", 290, 200, 200, "#9d8f86"], ["w-north", 130, 90, 170, "#8fa7b4"],
-      ["w-plains", 470, 270, 220, "#d8b25e"], ["w-south", 700, 470, 230, "#8fae6e"], ["w-east", 840, 210, 190, "#7f9f86"],
-      ["w-gulf", 560, 470, 150, "#c99a6b"]
-    ];
-    var wash = sv("g", { class: "map-wash", "clip-path": "url(#land-clip)", "pointer-events": "none" });
-    blooms.forEach(function (b) {
-      var gr = sv("radialGradient", { id: b[0] });
-      gr.append(sv("stop", { offset: "0", "stop-color": b[4], "stop-opacity": "0.26" }), sv("stop", { offset: "0.6", "stop-color": b[4], "stop-opacity": "0.1" }), sv("stop", { offset: "1", "stop-color": b[4], "stop-opacity": "0" }));
-      defs.append(gr);
-      wash.append(sv("ellipse", { cx: b[1], cy: b[2], rx: b[3] * 1.25, ry: b[3], fill: "url(#" + b[0] + ")" }));
-    });
-    // pigment pools at each state's edge: a wide, soft stroke of a darker shade, kept off the sea
-    Object.keys(M.states).forEach(function (k) {
-      var h = hueFor(k, D.states[k].kind).replace(/(\d+)%\)$/, function (_, l) { return Math.max(30, +l - 22) + "%)"; });
-      wash.append(sv("path", { class: "wash-edge", d: M.states[k].d, stroke: h }));
-    });
-    // terrain hints on trail states: rock, sand, snow, water, mud as light texture
-    var pats = {
-      R: ["tx-R", 26, '<path d="M2 12 L6 6 L9 11 M10 15 L14 9 L17 15" fill="none" stroke="#5a4b3e" stroke-width="1"/>'],
-      S: ["tx-S", 16, '<circle cx="2" cy="3" r=".8" fill="#8a6430"/><circle cx="8" cy="5" r=".7" fill="#8a6430"/><circle cx="5" cy="9" r=".8" fill="#8a6430"/><circle cx="11" cy="11" r=".6" fill="#8a6430"/>'],
-      N: ["tx-N", 22, '<path d="M4 2 V8 M1 5 H7 M2 3 L6 7 M6 3 L2 7" stroke="#fff" stroke-width="1.1"/><circle cx="12" cy="12" r="1.2" fill="#fff"/>'],
-      W: ["tx-W", 22, '<path d="M1 6 Q5 3 9 6 T17 6 M1 14 Q5 11 9 14 T17 14" fill="none" stroke="#2f6d8c" stroke-width="1"/>'],
-      M: ["tx-M", 24, '<ellipse cx="5" cy="5" rx="3.2" ry="1.6" fill="#5b3f29"/><ellipse cx="12" cy="12" rx="2.4" ry="1.2" fill="#5b3f29"/>']
-    };
-    Object.keys(pats).forEach(function (t) {
-      var p = pats[t], pat = sv("pattern", { id: p[0], width: p[1], height: p[1], patternUnits: "userSpaceOnUse", patternTransform: "rotate(-8)" });
-      pat.innerHTML = p[2]; defs.append(pat);
-    });
-    var byT = {};
-    Object.keys(M.states).forEach(function (k) { if (D.states[k].kind !== "trail") return; var t = stateTerrain(k); if (t && pats[t]) (byT[t] = byT[t] || []).push(M.states[k].d); });
-    var terrain = sv("g", { class: "map-terrain", "pointer-events": "none" });
-    Object.keys(byT).forEach(function (t) { terrain.append(sv("path", { class: "tx tx-" + t, d: byT[t].join(" "), fill: "url(#" + pats[t][0] + ")" })); });
-    // one hand-drawn ink line for every border
-    var edges = sv("g", { class: "map-edges", "pointer-events": "none" });
-    edges.append(sv("path", { class: "ink-edge", d: inkD() }));
-    // paper grain over land and sea, and a darker deckle at the sea's edge of the sheet
-    var grain = sv("g", { class: "map-grain", "pointer-events": "none" });
-    var url = grainUrl();
-    if (url) {
-      var gp = sv("pattern", { id: "paper-grain", width: 96, height: 96, patternUnits: "userSpaceOnUse" });
-      var im = sv("image", { width: 96, height: 96, href: url }); im.setAttributeNS(NSX, "xlink:href", url);
-      gp.append(im); defs.append(gp);
-      grain.append(sv("rect", { x: 0, y: 0, width: M.w, height: M.h, fill: "url(#paper-grain)" }));
-    }
-    var seaGr = sv("radialGradient", { id: "sea-wash", cx: "0.5", cy: "0.45", r: "0.75" });
-    seaGr.append(sv("stop", { offset: "0.55", "stop-color": "#ffffff", "stop-opacity": "0.18" }), sv("stop", { offset: "1", "stop-color": "#2f5f6b", "stop-opacity": "0.22" }));
-    defs.append(seaGr);
-    var sea = sv("rect", { x: 0, y: 0, width: M.w, height: M.h, fill: "url(#sea-wash)", "pointer-events": "none" });
-    return { wash: wash, terrain: terrain, edges: edges, grain: grain, sea: sea };
   }
   function dust(st0) {
     if (!st0) return;
@@ -1189,6 +1044,7 @@
       var grp = map.states[k].grp;
       grp.classList.toggle("reach", !!reach[k]);
       grp.classList.toggle("sel", ui.sel === k);
+      grp.classList.toggle("current", !!me && me.at === k && !ui.pick);
       if (g.phase === "setup") { grp.classList.toggle("reach", D.START_STATES.indexOf(k) >= 0); grp.classList.toggle("no-start", D.START_STATES.indexOf(k) < 0); }
       else grp.classList.remove("no-start");
       if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
@@ -1196,22 +1052,23 @@
     // pins and tiles
     var marks = map.marks; marks.textContent = ""; if (map.lift) map.lift.textContent = "";
     Object.keys(M.states).forEach(function (k) {
-      var s = M.states[k], st = D.states[k];
+      var s = M.states[k], st = D.states[k], cy = s.y + (s.r > 14 ? 3 : 0);
       if (st.kind === "trail") {
         var open = st.trails.filter(function (t) { return g.claimed[t] == null; }).length;
-        var pin = sv("g", { class: "pin" + (open ? "" : " done"), "data-k": k, transform: "translate(" + s.x + "," + (s.y - 2) + ")", "pointer-events": "none" });
-        pin.append(sv("circle", { class: "o", r: 9 }));
+        var pin = sv("g", { class: "pin" + (open ? "" : " done"), "data-k": k, transform: "translate(" + s.x + "," + cy + ")", "pointer-events": "none" });
+        pin.append(sv("path", { class: "o", d: "M0 14C-2 10-9 4-9-1A9 9 0 1 1 9-1C9 4 2 10 0 14Z" }));
         // chunk 186: claimed-trail dots ring the pin's right side (under it they sat on the state's name: "TN")
-        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 32 * Math.PI / 180; if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(11.5 * Math.cos(an)).toFixed(2), cy: +(11.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "#fffaf0", "stroke-width": 1 })); });
-        var tx = sv("text", {}); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
+        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 28 * Math.PI / 180; if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(12.5 * Math.cos(an)).toFixed(2), cy: +(12.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "var(--ivory)", "stroke-width": 1 })); });
+        var tx = sv("text", { y: -1 }); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
         marks.append(pin);
       } else {
         var o = g.obstacles[k], peek = me && me.peeked[k];
         var shown = o.revealed ? o : peek || null;
         var pickN = ui.pick ? ui.pick.chosen.indexOf(k) + 1 : 0; // chunk 181: a picked ? tile shows its pick number
         var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "") + (pickN ? " chosen" : "");
-        var tile = sv("g", { class: cls, "data-k": k, transform: "translate(" + s.x + "," + (s.y - 2) + ") rotate(-6) scale(" + Math.max(0.75, ui.tokScale || 1) + ")", "pointer-events": "none", "data-x": s.x, "data-y": s.y - 2 });
-        tile.append(sv("rect", { x: -13, y: -9, width: 26, height: 18, rx: 3, fill: shown ? terrainFill(shown.terrain) : "#6b5a44" }));
+        var tile = sv("g", { class: cls, "data-k": k, transform: tileTransform(s.x, cy, ui.tokScale || 1), "pointer-events": "none", "data-x": s.x, "data-y": cy });
+        tile.append(sv("rect", { x: -11, y: -11, width: 22, height: 22, rx: 3, fill: shown ? terrainFill(shown.terrain) : "url(#leather-tile)" }));
+        if (!shown) tile.append(sv("path", { class: "stitch", d: "M-8-9H8Q9-9 9-8V8Q9 9 8 9H-8Q-9 9-9 8V-8Q-9-9-8-9Z" }));
         var t2 = sv("text", {}); t2.textContent = pickN ? String(pickN) : shown ? shown.target : "?"; tile.append(t2);
         marks.append(tile);
       }
@@ -1226,23 +1083,23 @@
     Object.keys(byState).forEach(function (k) {
       var s = M.states[k], list = byState[k];
       list.forEach(function (p, i) {
-        var off = i - (list.length - 1) / 2, ts = ui.tokScale || 1, xy = tokXY(s, off, ts, i, list.length, k), x = xy[0], y = xy[1];
+        var ts = ui.tokScale || 1, xy = tokXY(s, ts, i, list.length, k), x = xy[0], y = xy[1];
         pos[p.id] = [x, y];
         var t = map.tokNodes[p.id];
         if (!t || !t.isConnected) {
-          // the driver's own rig, drawn small on a plate in their colour; it flips to face the way it drove
-          t = sv("g", { class: "token" });
+          // A driver-colour disc and a single ink silhouette stay readable at phone size.
+          t = sv("g", { class: "token", "data-driver": p.id });
           var body = sv("g", { class: "tok-body" }); t.append(body); t = body;
-          t.append(sv("path", { class: "tok-pin", d: "M-5 13 L0 21 L5 13 Z", fill: p.color }));
-          t.append(sv("rect", { class: "tok-plate", x: -27, y: -17, width: 54, height: 31, rx: 8, fill: "#fff8ea", stroke: p.color }));
+          t.append(sv("circle", { class: "tok-pin", r: 18, fill: p.color }));
+          t.append(sv("circle", { class: "tok-plate", r: 15.7, fill: p.color }));
+          t.append(sv("circle", { class: "tok-light", r: 15, fill: "url(#token-light)", "clip-path": "url(#tok-clip)" }));
           var art = sv("g", { class: "tok-art" });
-          // the painted rig, cropped in on the truck (the paintings centre it a little low)
-          var pic = sv("image", { href: rig(p.rig).art, x: -33, y: -25.5, width: 70, height: 39.4, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tok-clip)" });
-          art.append(pic);
+          art.append(sv("path", { "fill-rule": "evenodd", d: "M-12 3V-4H-10V-7H4L7-3 11-2 12 3H10a3.8 3.8 0 0 0-7.6 0H-3a3.8 3.8 0 0 0-7.6 0ZM-8-5.4V-2H-4V-5.4ZM-2.5-5.4V-2H.5V-5.4ZM2-5.4V-2H5L3-5.4Z" }));
+          [-6.8, 6.2].forEach(function (cx) { art.append(sv("circle", { cx: cx, cy: 3.7, r: 2.2, fill: p.color, "stroke-width": 1.9 })); });
           t.append(art);
           var sh = sv("g", { class: "tok-shape" });
-          sh.append(sv("circle", { cx: 24, cy: -15, r: 7.5, fill: p.color, stroke: "#fff8ea", "stroke-width": 1.5 }));
-          var tx = sv("text", { x: 24, y: -14.5 }); tx.textContent = SHAPES[p.id % 4]; sh.append(tx);
+          sh.append(sv("circle", { cx: 13, cy: -13, r: 7.5, class: "shape-disc" }));
+          var tx = sv("text", { x: 13, y: -13 }); tx.textContent = SHAPES[p.id % 4]; sh.append(tx);
           t.append(sh);
           t = t.parentNode;
           toks.append(t); map.tokNodes[p.id] = t;
@@ -1251,12 +1108,18 @@
         var prev = t.dataset.at;
         if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
         if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-art"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
-        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.off = off; t.dataset.i = i; t.dataset.n = list.length;
+        t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.i = i; t.dataset.n = list.length;
         var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
         t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
         t.style.transform = "translate(" + x + "px," + y + "px)";
       });
     });
+    // Geographic reference only. The game still locates drivers by state.
+    if (byState.UT && byState.UT.length === 1) {
+      var place = sv("text", { class: "map-place", x: 264, y: 327, "text-anchor": "end" });
+      place.textContent = "Moab";
+      marks.append(place);
+    }
     // the driver whose turn it is sits on top of a shared state's stack
     var cur = g.phase === "play" && map.tokNodes[g.turn];
     if (cur && cur.isConnected && cur !== toks.lastChild) toks.append(cur);
@@ -1273,106 +1136,97 @@
     $("#map-wrap").classList.toggle("picking", !!ui.pick);
     pickBar();
   }
-  // Where a token sits: drivers sharing a state overlap in a staggered row (every second one a
-  // step higher, so each still shows its rig and colour), keeping the group over its own state
-  // instead of spreading across the neighbours' names (chunk 88).
-  function tokXY(s, off, ts, i, n, k) {
-    var nd = (k && stackLayout(ts)[k]) || [0, 0];
-    return [s.x + off * 36 * ts + 4 + nd[0], s.y - 14 - 22 * ts - (i % 2) * 12 * ts + nd[1]];
+  function tileTransform(x, y, ts) {
+    return "translate(" + x + "," + y + ") rotate(-4) scale(" + Math.max(0.84, ts) + ")";
   }
-  // Chunk 91: a stack must not hide a state's pin or obstacle tile (its own or a neighbour's: at NH
-  // the pair sat on VT's "?"). Boxes in map units: every mark, and the stack's plates and pins. The
-  // stack slides by the smallest step (up first, then sideways, then down) that clears them all.
-  // Chunk 95: stacks on neighbouring small states (NH/VT, CT/RI/MA) must not cover each other
-  // either, so all stacks are laid out together: biggest first, each one clearing the marks and
-  // the stacks already placed. Memoised per occupancy, size and token scale.
+  // Use the same footprint for drawing and collision detection, including the outer rim.
+  // A pin, its count and the state abbreviation occupy a single protected space.
   var nudgeMemo = {};
-  function markBoxes() {
-    var sc = Math.max(0.75, ui.tokScale || 1), list = [];
-    Object.keys(M.states).forEach(function (k) {
-      var s = M.states[k], cy = s.y - 2;
-      if (D.states[k].kind === "trail") list.push([s.x - 10, cy - 10, s.x + 10, cy + 13.5, k]);
-      else list.push([s.x - 15 * sc, cy - 11 * sc, s.x + 15 * sc, cy + 11 * sc, k]);
-    });
-    return list;
-  }
-  function stackBoxes(s, n, ts) {
-    var boxes = [];
-    for (var i = 0; i < n; i++) {
-      var off = i - (n - 1) / 2, x = s.x + off * 36 * ts + 4, y = s.y - 14 - 22 * ts - (i % 2) * 12 * ts;
-      boxes.push([x - 27 * ts, y - 17 * ts, x + 27 * ts, y + 21 * ts]);
-    }
-    return boxes;
-  }
-  function overlapArea(boxes, dx, dy, others, hit) {
-    var a = 0;
-    boxes.forEach(function (b) {
-      others.forEach(function (m) {
-        var w = Math.min(b[2] + dx, m[2]) - Math.max(b[0] + dx, m[0]), h = Math.min(b[3] + dy, m[3]) - Math.max(b[1] + dy, m[1]);
-        if (w > 0 && h > 0) { a += w * h; if (hit && m[4] && hit.indexOf(m[4]) < 0) hit.push(m[4]); }
-      });
-    });
-    return a;
-  }
-  var nudgeSteps = (function () {
-    var c = [];
-    for (var dy = -36; dy <= 12; dy += 4) for (var dx = -40; dx <= 40; dx += 4) {
-      if (!dx && !dy) continue;
-      // prefer up, then sideways; going down risks covering the state's own pin
-      c.push([dx, dy, Math.hypot(dx, dy * (dy > 0 ? 2 : 0.8))]);
-    }
-    return c.sort(function (a, b) { return a[2] - b[2]; });
-  })();
   function stackLayout(ts) {
     var occ = {};
     if (g) g.players.forEach(function (p) { if (p.at && M.states[p.at]) occ[p.at] = (occ[p.at] || 0) + 1; });
-    var keys = Object.keys(occ).sort(function (a, b) { return occ[b] - occ[a] || (a < b ? -1 : 1); });
-    var key = keys.map(function (k) { return k + occ[k]; }).join(",") + "|" + ts.toFixed(2) + "|" + Math.max(0.75, ui.tokScale || 1).toFixed(2);
+    var keys = Object.keys(occ).sort(function (a, b) { return occ[b] - occ[a] || a.localeCompare(b); });
+    var key = keys.map(function (k) { return k + occ[k]; }).join(",") + "|" + ts.toFixed(3);
     if (nudgeMemo[key]) return nudgeMemo[key];
-    var marks = markBoxes(), placed = [], out = {}, gap = 3 * ts;
+    var avoid = Object.keys(M.states).map(function (k) {
+      var s = M.states[k];
+      return [s.x - 14, s.y - (s.r > 14 ? 25 : 12), s.x + 15, s.y + 18];
+    });
+    var out = {};
     keys.forEach(function (k) {
-      var boxes = stackBoxes(M.states[k], occ[k], ts);
-      var markA = function (dx, dy) { return overlapArea(boxes, dx, dy, marks); };
-      var stackA = function (dx, dy) { return overlapArea(boxes, dx, dy, placed); };
-      var best = [0, 0], c, dx, dy;
-      if (markA(0, 0) || stackA(0, 0)) {
-        // only a step that clears everything is worth moving for: a far-off "least covered" spot
-        // reads as a different state...
-        for (c = 0; c < nudgeSteps.length; c++) {
-          dx = nudgeSteps[c][0] * ts; dy = nudgeSteps[c][1] * ts;
-          if (!markA(dx, dy) && !stackA(dx, dy)) { best = [dx, dy]; break; }
+      var s = M.states[k], n = occ[k], step = 40 * ts;
+      var rx = (n > 1 ? 40 : 20) * ts, ry = (n > 2 ? 40 : 20) * ts;
+      var best, cost = Infinity;
+      // Try the four edges of the state marker first. For a crowded group, the closest
+      // free centre lies on an expanded obstacle edge or an intersection of two edges.
+      function consider(x, y) {
+        var score = Math.pow(x - s.x, 2) + Math.pow(y - s.y, 2);
+        if (score >= cost || x < rx || x > M.w - rx || y < ry || y > M.h - ry) return;
+        for (var j = 0; j < avoid.length; j++) {
+          var b = avoid[j];
+          if (x + rx > b[0] && x - rx < b[2] && y + ry > b[1] && y - ry < b[3]) return;
         }
-        // ...except that one driver hidden behind another is worse than a lifted pin: clear the
-        // other stacks and let the marks below be drawn over the tokens
-        // (zoomed in the tokens shrink but the states don't, so this search keeps its full reach)
-        if (!best[0] && !best[1] && stackA(0, 0)) {
-          for (c = 0; c < nudgeSteps.length; c++) {
-            dx = nudgeSteps[c][0] * 1.4; dy = nudgeSteps[c][1] * 1.4;
-            if (!stackA(dx, dy)) { best = [dx, dy]; break; }
-          }
+        cost = score;
+        best = [x, y];
+      }
+      // In larger states, flank the pin so the shared group stays inside its state.
+      var side = 15.1 + 20 * ts;
+      if (n > 1 && s.r >= side + 14 * ts) {
+        var left = s.x - side, right = s.x + side, r = 20 * ts;
+        var blocks = [left, right].map(function (cx) { return [cx-r, s.y-ry, cx+r, s.y+ry]; });
+        var clear = blocks.every(function (a) {
+          return avoid.every(function (b) { return a[2] <= b[0] || a[0] >= b[2] || a[3] <= b[1] || a[1] >= b[3]; });
+        });
+        if (clear) {
+          avoid.push(blocks[0], blocks[1]);
+          out[k] = { x: s.x, y: s.y, step: step, flank: side };
+          return;
         }
       }
-      // whatever still sits under the stack (crowded corners like RI/CT with four drivers) is drawn
-      // over the tokens instead, so a pin or "?" is never hidden
-      best.hit = [];
-      overlapArea(boxes, best[0], best[1], marks, best.hit);
-      boxes.forEach(function (b) { placed.push([b[0] + best[0] - gap, b[1] + best[1] - gap, b[2] + best[0] + gap, b[3] + best[1] + gap]); });
-      out[k] = best;
+      if (k === "UT" && n === 1) consider(s.x + 15.1 + rx, 301);
+      if (!best) {
+        consider(s.x, s.y - (s.r > 14 ? 25 : 12) - ry - .1);
+        consider(s.x, s.y + 18.1 + ry);
+        consider(s.x - 14.1 - rx, s.y);
+        consider(s.x + 15.1 + rx, s.y);
+      }
+      if (!best) {
+        var xs = [s.x, rx, M.w - rx], ys = [s.y, ry, M.h - ry];
+        avoid.forEach(function (b) {
+          xs.push(b[0] - rx - .1, b[2] + rx + .1);
+          ys.push(b[1] - ry - .1, b[3] + ry + .1);
+        });
+        xs.forEach(function (x) { ys.forEach(function (y) { consider(x, y); }); });
+      }
+      var x = best ? best[0] : s.x, y = best ? best[1] : s.y;
+      avoid.push([x - rx, y - ry, x + rx, y + ry]);
+      out[k] = { x: x, y: y, step: step };
     });
+    if (Object.keys(nudgeMemo).length >= 96) nudgeMemo = {};
     nudgeMemo[key] = out;
     return out;
   }
+  function tokXY(s, ts, i, n, k) {
+    var pos = stackLayout(ts)[k];
+    if (!pos) return [s.x, s.y];
+    if (pos.flank) {
+      var dy = n === 2 || (n === 3 && i === 1) ? 0 : (Math.floor(i / 2) - .5) * pos.step;
+      return [s.x + (i % 2 ? pos.flank : -pos.flank), s.y + dy];
+    }
+    var col = n === 1 || (n === 3 && i === 2) ? 0 : i % 2 - .5;
+    return [pos.x + col * pos.step, pos.y + (n > 2 ? Math.floor(i / 2) - .5 : 0) * pos.step];
+  }
+  // Leaders keep displaced pieces connected to their state in the crowded Northeast.
   function liftMarks() {
     if (!map.lift || !map.toks) return;
-    var hit = {}, seen = {};
-    $$(".token", map.toks).forEach(function (t) {
-      if (t.dataset.sx == null || seen[t.dataset.at]) return;
-      seen[t.dataset.at] = 1;
-      var nd = stackLayout(ui.tokScale || 1)[t.dataset.at] || {};
-      (nd.hit || []).forEach(function (k) { hit[k] = 1; });
+    map.lift.textContent = "";
+    var layout = stackLayout(ui.tokScale || 1);
+    Object.keys(layout).forEach(function (k) {
+      var p = layout[k], s = M.states[k];
+      if (p.flank || Math.hypot(p.x - s.x, p.y - s.y) + p.step / 2 <= s.r) return;
+      var attrs = { x1: s.x, y1: s.y + 3, x2: p.x, y2: p.y };
+      map.lift.append(sv("line", Object.assign({ class: "leader-halo" }, attrs)), sv("line", attrs));
     });
-    $$("[data-k]", map.marks).forEach(function (m) { if (hit[m.dataset.k]) map.lift.append(m); });
-    $$("[data-k]", map.lift).forEach(function (m) { if (!hit[m.dataset.k]) map.marks.append(m); });
   }
   // The next useful move for the driver whose turn it is (display only; the rules live in the
   // engine). Every obstacle state stops a drive, so the search only passes through trail states.
@@ -2513,14 +2367,14 @@
       svg = document.createElementNS(NS, "svg");
       svg.setAttribute("viewBox", "0 0 " + M.w + " " + M.h); svg.setAttribute("class", "finish-map"); svg.setAttribute("role", "img");
       svg.setAttribute("aria-label", "Everyone's route across the map");
-      // chunk 82: the same painted paper as the play map (its baked picture), with the hand-drawn borders
+      // Reuse the same relief plate and boundaries as the playable map.
       var paper = !!map.baseUrl;
       if (paper) { svg.classList.add("paper"); svg.append(sv("image", { x: 0, y: 0, width: M.w, height: M.h, href: map.baseUrl, preserveAspectRatio: "none" })); }
       Object.keys(M.states).forEach(function (k) {
         var pa = document.createElementNS(NS, "path"); pa.setAttribute("d", M.states[k].d);
         pa.setAttribute("class", "fm-st" + (D.states[k] && D.states[k].kind === "trail" ? " trail" : "")); svg.append(pa);
       });
-      if (paper) svg.append(sv("path", { class: "ink-edge", d: inkD() }));
+      if (paper) svg.append(sv("path", { class: "ink-edge topo-line idx", d: inkD() }));
       // frame where the game was actually played (keeps the map's shape)
       var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       players.forEach(function (p) { (p.path && p.path.length ? p.path : [p.at]).forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); });
@@ -2740,11 +2594,11 @@
       var ts = Math.max(0.6, Math.min(1, (v.w / M.w) * 1.7));
       if (Math.abs(ts - (ui.tokScale || 1)) > 0.01) {
         ui.tokScale = ts;
-        $$(".tile[data-x]", svg).forEach(function (t) { t.setAttribute("transform", "translate(" + t.dataset.x + "," + t.dataset.y + ") rotate(-6) scale(" + Math.max(0.75, ts) + ")"); });
+        $$(".tile[data-x]", svg).forEach(function (t) { t.setAttribute("transform", tileTransform(t.dataset.x, t.dataset.y, ts)); });
         $$(".token", svg).forEach(function (t) {
           if (t.dataset.sx == null) return;
           var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
-          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, +t.dataset.off, ts, +t.dataset.i || 0, +t.dataset.n || 1, t.dataset.at);
+          var xy = tokXY({ x: +t.dataset.sx, y: +t.dataset.sy }, ts, +t.dataset.i || 0, +t.dataset.n || 1, t.dataset.at);
           t.style.transform = "translate(" + xy[0] + "px," + xy[1] + "px)";
         });
         liftMarks();
