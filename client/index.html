@@ -46843,8 +46843,10 @@
         return document.body.dataset.screen === 'lobby' || document.body.dataset.screen === 'login';
       }
 
+      /* The offline copy (a claude.ai artifact) can't count on keeping localStorage between
+       * visits or versions, so it never pops the welcome up; the guided game stays under Training. */
       function maybeShowWelcome() {
-        if (premiumQuiet || premiumProfile.welcomed || !isWelcomeScreen()) return;
+        if (premiumQuiet || premiumProfile.welcomed || window.MJ_OFFLINE_COPY || !isWelcomeScreen()) return;
         if (getScenarioProgress().has('tutorial')) {
           premiumProfile.welcomed = true;
           saveProfile();
