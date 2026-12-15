@@ -10,6 +10,16 @@
 })(typeof self !== "undefined" ? self : this, function (D, E) {
   "use strict";
   var MODES = ["auto", "slippery", "mud", "sand", "rock"];
+  // The setup advisor (js/advisor.js) loads after this file in the page, so look it up when needed.
+  var advisorMod = null;
+  function advisor() {
+    if (advisorMod) return advisorMod;
+    if (typeof module === "object" && module.exports) advisorMod = require("./advisor.js");
+    else if (typeof self !== "undefined" && self.MSGAdvisor) advisorMod = self.MSGAdvisor;
+    return advisorMod;
+  }
+  var TUNE = (typeof process !== "undefined" && process.env && process.env.MSG_AI_TUNE) ? JSON.parse(process.env.MSG_AI_TUNE) : {};
+  function tune(k, d) { return TUNE[k] != null ? TUNE[k] : d; }
 
   function pick(g, list) { return list[Math.floor(Math.abs(Math.sin(g.rng + g.round * 7 + list.length)) * list.length) % list.length]; }
 
@@ -62,7 +72,7 @@
       var bm = bestMode(g, p, t.stages);
       var d = dist[t.state] || 0;
       if (t.state === p.at && p.doneHere === p.at) d = 2; // must leave and come back
-      var v = t.difficulty * Math.max(0.02, bm.odds) / (1 + d * 0.45);
+      var v = t.difficulty * Math.max(0.02, bm.odds) / (1 + d * (level === "boss" ? tune("distW", 1.0) : 0.45));
       // a win right now matters most
       if (p.score + t.difficulty >= g.targetScore) v *= 1.6;
       cands.push({ t: t, v: v, mode: bm.mode, odds: bm.odds });
@@ -157,6 +167,10 @@
       if (target) p.ai = { trail: target.t.id, mode: target.mode, since: g.round };
     }
     if (!target) return { type: "endTurn" };
+    if (target.t.state === p.at && p.doneHere !== p.at && level === "boss" && advisor()) {
+      var bossStep = bossAtTrail(g, p, target);
+      if (bossStep) return bossStep;
+    }
     if (target.t.state === p.at && p.doneHere !== p.at) {
       var want2 = fullSetup(target.mode);
       if (level === "weekend") { want2.sway = false; if (target.t.difficulty <= 4) { want2.tc = "4H"; want2.rear = false; } }
@@ -183,6 +197,28 @@
     var step = nextStep(g, p.at, target.t.state);
     if (!step) return { type: "endTurn" };
     return { type: "move", to: step };
+  }
+
+  // Trail Boss at its target trail: run as soon as the odds are good with a setup that still fits
+  // this turn (the advisor's plan, keeping one action to run), instead of always waiting for the
+  // full 4L setup. Otherwise set up in 4H for next turn (tires, mode, lockers, sway), so next turn
+  // can shift to 4L and run. Returns null to fall back to the older plan.
+  function bossAtTrail(g, p, target) {
+    var A = advisor(), t = target.t, left = E.left(g);
+    if (left <= 0) return { type: "endTurn" };
+    var pl = A.plan(g, p.id, t.stages, { reserve: 1, scanN: 120, n: 300 });
+    var odds = pl.best.odds, thr = tune("runAt", 0.4);
+    if (p.score + t.difficulty >= g.targetScore) thr = tune("runAtWin", 0.3); // a win this turn is worth a bigger risk
+    if (odds >= thr) return pl.steps.length ? pl.steps[0] : { type: "attemptTrail", trail: t.id };
+    // set up for next turn, in 4H (a shift into 4L now would leave no action to run next turn)
+    var want = { tire: "L", mode: target.mode, tc: p.tc === "4L" ? "4L" : "4H", front: true, rear: true, sway: true };
+    var st = setupStep(g, p, want, false);
+    if (st) return st;
+    if (p.damage > 0 && left > 0 && p.tc !== "4L") return { type: "repair" };
+    // nothing left to set up: next turn's plan is as good as it gets, so run if it is worth anything
+    var full = A.runOdds(g, p, fullSetup(target.mode), t.stages, 200).odds;
+    if (odds >= Math.min(thr, full - 0.05) && odds > 0.25) return pl.steps.length ? pl.steps[0] : { type: "attemptTrail", trail: t.id };
+    return { type: "endTurn" };
   }
 
   function setupStart(g, level) {
