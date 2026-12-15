@@ -19,6 +19,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - New UI smoke check: "picking a battle up again: ..." (fails on the previous build: the game toast stayed over the lobby).
 - Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
   full-game test. Screenshots of the lobby after leaving and the resume cover at 393x852. Board untouched (no board-patch).
+- Offline copy republished (version 1797366608-65f0): the 4 changed Naval scripts.
 
 ## 2026-12-15 18:17 UTC: fog keeps its secrets in the log, the camera and the dice; pass & play keeps the right view in a computer's turn
 - Run note: hour 18 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
