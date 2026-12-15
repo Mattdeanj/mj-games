@@ -43,36 +43,102 @@
   }
   function modeFor(terrain) { return { N: "slippery", W: "slippery", M: "mud", S: "sand", R: "rock" }[terrain] || "auto"; }
 
-  // BFS distance (in moves, obstacle states count extra since they can trap you)
-  function distances(g, from) {
+  // What crossing an obstacle state costs, in moves. Every visit has to beat the obstacle before
+  // leaving: the move itself, the setup actions spent on it (2H's six actions are moves), and a
+  // failure (stuck: damage, the rest of the turn lost, then another try). A revealed or peeked
+  // obstacle is costed by its known number against this rig, a hidden one by the average of the
+  // deck (snow/water/sand/mud, two red 30-33s per terrain, the rest 12-26); the first one in draws
+  // a gear card, and beating a red one draws another. The setups tried are the ones the driver
+  // uses when it is trapped (freeStep's mustClear / bossAtObstacle): as it drives, then mode + low
+  // tires, then 4H, then 4H with the front locker (and a shift back to 2H to drive on), or set up
+  // this turn and go in 4L next turn (a red one usually needs that).
+  var OBST_SETUPS = [
+    { acts: 0, setup: function (p, m) { return { tc: p.tc, tire: p.tire, mode: p.mode, front: false, rear: false, sway: p.sway }; } },
+    { acts: 2, setup: function (p, m) { return { tc: p.tc, tire: "L", mode: m, front: false, rear: false, sway: p.sway }; } },
+    { acts: 3, setup: function (p, m) { return { tc: "4H", tire: "L", mode: m, front: false, rear: false, sway: p.sway }; } },
+    { acts: 5, setup: function (p, m) { return { tc: "4H", tire: "L", mode: m, front: true, rear: false, sway: p.sway }; } },
+    // set up now, end the turn, and go in 4L with both lockers next turn (about a turn lost)
+    { acts: 8, setup: function (p, m) { return fullSetup(m); } }
+  ];
+  var HIDDEN = []; // the obstacle deck as one hidden tile sees it: 21 tiles, 8 red
+  ["N", "W", "S", "M"].forEach(function (t) {
+    HIDDEN.push({ terrain: t, target: 31.5, w: (8 / 21) / 4 });
+    [14, 19, 24].forEach(function (n) { HIDDEN.push({ terrain: t, target: n, w: (13 / 21) / 12 }); });
+  });
+  function crossCost(g, p, terrain, target) {
+    var best = 1e9, failTurn = tune("obstFail", 6), dmgW = tune("obstDmg", 0.4);
+    var dmg = 2.5 * D.TIRE_D4.L; // a stuck rig takes a d4 per tire level (low tires: 3d4)
+    OBST_SETUPS.forEach(function (o) {
+      var su = o.setup(p, modeFor(terrain));
+      var q = oddsWith(g, p, su, target, terrain, 150);
+      var c = 1 + o.acts + (1 - q) / Math.max(q, 0.05) * (failTurn + dmg * dmgW);
+      if (c < best) best = c;
+    });
+    return best;
+  }
+  var GEAR_W = 1; // a gear card, in moves
+  function obstacleCosts(g, p) {
+    if (!p) return null;
+    var key = g.round + ":" + g.turn + ":" + p.id + ":" + p.damage + ":" + p.tire + ":" + p.mode + ":" + p.tc + ":" + Object.keys(p.peeked || {}).length;
+    var cache = obstacleCosts.cache || (obstacleCosts.cache = {});
+    if (cache.g === g && cache.key === key) return cache.v;
+    var hidden = null, out = {};
+    Object.keys(g.obstacles).forEach(function (k) {
+      var o = g.obstacles[k], known = o.revealed ? o : (p.peeked && p.peeked[k]);
+      var c;
+      if (known) {
+        c = crossCost(g, p, known.terrain, known.target);
+        if (known.target >= 30) c -= GEAR_W * 0.8; // beat it for a card
+      } else {
+        if (hidden == null) {
+          hidden = 0;
+          HIDDEN.forEach(function (h) { hidden += h.w * (crossCost(g, p, h.terrain, h.target) - (h.target >= 30 ? GEAR_W * 0.8 : 0)); });
+        }
+        c = hidden - GEAR_W; // the first one in draws a card
+      }
+      out[k] = Math.max(1, c);
+    });
+    cache.g = g; cache.key = key; cache.v = out;
+    return out;
+  }
+
+  // Dijkstra distance in moves; obstacle states cost what crossing them is likely to cost this rig
+  // (a flat 2.5 when no driver is given).
+  function distances(g, from, p) {
+    var oc = obstacleCosts(g, p);
     var dist = {}, q = [[from, 0]]; dist[from] = 0;
-    var cost = function (k) { return D.states[k].kind === "obstacle" ? 2.5 : 1; };
-    // Dijkstra-lite
+    var cost = function (k) { return D.states[k].kind === "obstacle" ? (oc ? oc[k] : 2.5) : 1; };
     while (q.length) {
       q.sort(function (a, b) { return a[1] - b[1]; });
       var cur = q.shift();
+      if (cur[1] > dist[cur[0]]) continue;
       D.states[cur[0]].adj.forEach(function (n) {
         var d = cur[1] + cost(n);
         if (dist[n] == null || d < dist[n]) { dist[n] = d; q.push([n, d]); }
       });
     }
-    return dist;
+    return { dist: dist, cost: cost };
   }
-  function nextStep(g, from, to) {
-    var dist = distances(g, to); // distances measured from the goal
+  function nextStep(g, p, from, to) {
+    var dist = distances(g, to, p).dist; // from the goal: dist[n] already counts entering n
     var best = null, bd = 1e9;
-    D.states[from].adj.forEach(function (n) { var d = (dist[n] || 0) + (D.states[n].kind === "obstacle" ? 2.5 : 1); if (dist[n] != null && d < bd) { bd = d; best = n; } });
+    D.states[from].adj.forEach(function (n) { if (dist[n] == null) return; var d = dist[n]; if (d < bd) { bd = d; best = n; } });
     return best;
   }
 
   function chooseTarget(g, p, level) {
-    var dist = distances(g, p.at), cands = [];
+    var dist = distances(g, p.at, p).dist, cands = [];
+    // Trail Boss watches its rivals: a trail in a state where a rival is already parked (and hasn't
+    // run one this visit) is likely gone before it gets there. (Tested: also discounting trails a
+    // rival is merely nearer to did no better.)
+    var rivals = level === "boss" ? g.players.filter(function (o) { return o.id !== p.id && o.at && o.doneHere !== o.at; }) : [];
     D.trails.forEach(function (t) {
       if (g.claimed[t.id] != null) return;
       var bm = bestMode(g, p, t.stages);
       var d = dist[t.state] || 0;
       if (t.state === p.at && p.doneHere === p.at) d = 2; // must leave and come back
       var v = t.difficulty * Math.max(0.02, bm.odds) / (1 + d * (level === "boss" ? tune("distW", 1.0) : 0.45));
+      if (d > 0 && rivals.some(function (o) { return o.at === t.state; })) v *= tune("rivalHere", 0.2);
       // a win right now matters most
       if (p.score + t.difficulty >= g.targetScore) v *= 1.6;
       cands.push({ t: t, v: v, mode: bm.mode, odds: bm.odds });
@@ -84,9 +150,16 @@
   }
 
   // ---------- during a roll ----------
+  function has(g, p, id) { return p.gear.indexOf(id) >= 0 && !g.t.fx[id]; }
+  function bumpValue(a) { var b = a.dice.filter(function (d) { return d.src === "bump"; })[0]; return b ? b.value : 0; }
+
   function rollStep(g, p, level) {
     var a = g.attempt, tot = E.total(g, p, a), gap = a.target - tot, left = E.left(g);
-    if (gap <= 0) return { type: "commit" };
+    if (gap <= 0) {
+      // Trail Boss: a Spotter cancels a close call (1-2 damage) or the bump die's damage on a pass
+      if (level === "boss" && has(g, p, "spotter") && (-gap <= 1 && !g.t.fx["skid-plates"] || bumpValue(a) >= 3)) return { type: "play", card: "spotter" };
+      return { type: "commit" };
+    }
     // reroll the weak dice
     if (E.rerollsLeft(g) > 0) {
       var weak = a.dice.filter(function (d) { return d.src !== "bump" && d.value < (d.sides + 1) / 2 + (level === "boss" ? 0.5 : 0); }).map(function (d) { return d.id; });
@@ -114,7 +187,35 @@
     // bump if it can plausibly close the gap
     if (!a.bumped && gap <= (level === "boss" ? 6 : 8)) return { type: "bump" };
     var save = gear.indexOf("winch") >= 0 && stake >= 4 ? "winch" : gear.indexOf("shovel") >= 0 ? "shovel" : gear.indexOf("winch") >= 0 ? "winch" : null;
+    if (!save && level === "boss") {
+      // about to fail: cut the damage (a d4 per tire level, 4 more with beadlocks, plus the bump die)
+      var fd = 2.5 * (D.TIRE_D4[p.tire] + (fx["beadlock-wheels"] ? 4 : 0)) + bumpValue(a);
+      if (fx["roll-cage"]) fd /= 2;
+      if (has(g, p, "skid-plates") && !fx["skid-plates"] && fd - Math.max(0, 3 - g.t.dmgTaken) >= 3) return { type: "play", card: "skid-plates" };
+      if (has(g, p, "roll-cage") && !fx["skid-plates"] && fd >= 4) return { type: "play", card: "roll-cage" };
+    }
     return save ? { type: "commit", save: save } : { type: "commit" };
+  }
+
+  // Trail Boss's gear outside a roll. Rooftop Tent: trade for a rival's best card when it is worth
+  // more than the tent. Tow Strap: before driving off, strap onto a rival parked at an open trail
+  // here, so it is dragged away from it (it must come back, and beat any obstacle on the way).
+  var CARD_VALUE = { "winch": 5, "air-lockers": 4, "coilovers": 4, "v8-swap": 3.5, "re-gear-kit": 3, "traction-boards": 3, "portal-axels": 3, "spare-tire": 3, "shovel": 3, "gas-cans": 2.5, "beadlock-wheels": 2 };
+  function tentStep(g, p) {
+    if (!has(g, p, "rooftop-tent")) return null;
+    var best = null, bv = tune("tentMin", 3);
+    g.players.forEach(function (o) {
+      if (o.id === p.id) return;
+      o.gear.forEach(function (c) { var v = CARD_VALUE[c] || 1; if (p.damage < 5 && c === "spare-tire") v = 1.5; if (v > bv) { bv = v; best = { o: o, c: c }; } });
+    });
+    return best ? { type: "play", card: "rooftop-tent", target: best.o.id, take: best.c } : null;
+  }
+  function strapStep(g, p) {
+    if (!has(g, p, "tow-strap") || g.tether) return null;
+    var open = D.states[p.at].trails.filter(function (id) { return g.claimed[id] == null; });
+    if (!open.length) return null;
+    var rival = g.players.filter(function (o) { return o.id !== p.id && o.at === p.at && o.doneHere !== p.at && !o.mustClear; })[0];
+    return rival ? { type: "play", card: "tow-strap", target: rival.id } : null;
   }
 
   // ---------- planning ----------
@@ -145,6 +246,7 @@
     if (p.mustClear) {
       var o = g.obstacles[p.at];
       if (g.t.obstacleFailed) return { type: "endTurn" };
+      if (level === "boss" && advisor()) return bossAtObstacle(g, p, o);
       var cur = E.odds(g, p.id, o.target, o.terrain, 300);
       if (cur < 0.8 && left > 0) {
         var want = { mode: modeFor(o.terrain), tire: "L" };
@@ -157,6 +259,7 @@
     }
     if (p.damage >= (level === "boss" ? 7 : 10) && left > 0) return { type: "repair" };
     if (p.gear.indexOf("spare-tire") >= 0 && p.damage >= 6) return { type: "play", card: "spare-tire" };
+    if (level === "boss") { var tent = tentStep(g, p); if (tent) return tent; }
 
     // keep a chosen target until it's claimed (or stale), so the driver doesn't dither
     var target = null, mem = p.ai;
@@ -194,8 +297,9 @@
     if (p.gear.indexOf("v8-swap") >= 0 && level === "boss" && left <= 1) return { type: "play", card: "v8-swap" };
     var free = g.t.fx["gas-cans"] && g.t.freeMoves < 3;
     if (left <= 0 && !free) return { type: "endTurn" };
-    var step = nextStep(g, p.at, target.t.state);
+    var step = nextStep(g, p, p.at, target.t.state);
     if (!step) return { type: "endTurn" };
+    if (level === "boss" && tune("strap", 1)) { var strap = strapStep(g, p); if (strap) return strap; }
     return { type: "move", to: step };
   }
 
@@ -210,6 +314,8 @@
     var odds = pl.best.odds, thr = tune("runAt", 0.4);
     if (p.score + t.difficulty >= g.targetScore) thr = tune("runAtWin", 0.3); // a win this turn is worth a bigger risk
     if (odds >= thr) return pl.steps.length ? pl.steps[0] : { type: "attemptTrail", trail: t.id };
+    // a V8 Swap's two extra actions may reach a setup worth running this turn
+    if (has(g, p, "v8-swap") && v8Plan(g, p, t.stages) >= thr) return { type: "play", card: "v8-swap" };
     // set up for next turn, in 4H (a shift into 4L now would leave no action to run next turn)
     var want = { tire: "L", mode: target.mode, tc: p.tc === "4L" ? "4L" : "4H", front: true, rear: true, sway: true };
     var st = setupStep(g, p, want, false);
@@ -221,11 +327,41 @@
     return { type: "endTurn" };
   }
 
+  // Trail Boss stuck at an obstacle: the attempt is free but getting stuck costs damage (a d4 per
+  // tire level) and the turn. Make the best setup that fits this turn (an action is kept, since the
+  // last action ends the turn) and go at about 55% or better; otherwise set up for next turn (4H
+  // with low tires, the mode, lockers and sway, so next turn shifts to 4L and goes) and end the
+  // turn rather than take the damage. With nothing left to set up, go if it's as good as it gets.
+  function bossAtObstacle(g, p, o) {
+    var A = advisor(), left = E.left(g), st = [{ target: o.target, terrain: o.terrain }];
+    if (left <= 0) {
+      var nowO = A.runOdds(g, p, {}, st, 200).odds, nextO = A.runOdds(g, p, fullSetup(modeFor(o.terrain)), st, 200).odds;
+      return nowO >= tune("obstGo", 0.55) || nowO >= nextO - 0.1 ? { type: "attemptObstacle" } : { type: "endTurn" };
+    }
+    var pl = A.plan(g, p.id, st, { reserve: 1, scanN: 120, n: 300 });
+    if (pl.best.odds >= tune("obstGo", 0.55)) return pl.steps.length ? pl.steps[0] : { type: "attemptObstacle" };
+    if (has(g, p, "v8-swap") && v8Plan(g, p, st) >= tune("obstGo", 0.55)) return { type: "play", card: "v8-swap" };
+    var want = { tire: "L", mode: modeFor(o.terrain), tc: p.tc === "4L" ? "4L" : "4H", front: true, rear: true, sway: true };
+    var step = setupStep(g, p, want, true);
+    if (step) return step;
+    if (p.damage > 0 && left > 1 && p.tc !== "4L") return { type: "repair" };
+    var full = A.runOdds(g, p, fullSetup(modeFor(o.terrain)), st, 200).odds;
+    if (pl.best.odds >= full - 0.1) return pl.steps.length ? pl.steps[0] : { type: "attemptObstacle" };
+    return { type: "endTurn" };
+  }
+
+  // The best odds a setup reaches this turn with a V8 Swap's two extra actions (one kept to go).
+  function v8Plan(g, p, stages) {
+    g.t.bonus += 2;
+    try { return advisor().plan(g, p.id, stages, { reserve: 1, scanN: 120, n: 200 }).best.odds; }
+    finally { g.t.bonus -= 2; }
+  }
+
   function setupStart(g, level) {
     var taken = {};
     g.players.forEach(function (p) { if (p.at) taken[p.at] = 1; });
     // owner, 2026-12-06: starts are east of the Mississippi. Weigh the way west, the local trail, and scouting gear.
-    var west = distances(g, "UT");
+    var west = distances(g, "UT").dist;
     var opts = D.START_STATES.map(function (k) {
       var v = 10 - (west[k] || 0) * 1.2;
       D.states[k].trails.forEach(function (id) { if (g.claimed[id] == null) v += E.trailById(id).difficulty * 0.5; });
