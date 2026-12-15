@@ -495,7 +495,7 @@ const FIRST_TIPS = {
   risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
   continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
   zoom: { title: 'Zoom', text: 'Use + and − (or pinch) to zoom. While zoomed, the overview map in the corner shows where you are; tap it to jump.' },
-  danger: { title: 'Red numbers', text: 'A red number on a square counts the enemy units that could hit you there next turn. Fewer is safer; no number means none can reach you.' },
+  danger: { title: 'Red numbers', text: 'A red number on a square counts the enemy units that could hit you there next turn. Fewer is safer. Press and hold a number to see which enemies.' },
   enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
 };
 

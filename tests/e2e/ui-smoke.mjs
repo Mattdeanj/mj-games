@@ -2383,8 +2383,76 @@ await check('move squares: red danger counts sit clear of unit and marker tags, 
   assert(result.badges > 0, `no danger counts with the enemy in reach: ${JSON.stringify(result)}`);
   assert(result.shared > 0, `no count on a square with our units: ${JSON.stringify(result)}`);
   assert(!result.overlaps.length, `danger counts cover tags: ${result.overlaps.slice(0, 5).join(', ')}`);
-  assert(result.fits && /enemy units that could hit you/.test(result.tip || ''), `danger tip: ${JSON.stringify(result)}`);
+  assert(result.fits && /enemy units that could hit you.*hold/.test(result.tip || ''), `danger tip: ${JSON.stringify(result)}`);
   assert(/^(Ready|Move|Moved|Landed)/.test(result.line) && /2 dmg dealt$/.test(result.line) && !result.line.includes('★'), `unit card line: "${result.line}"`);
+}));
+
+await check('move squares: holding a red number lights the enemies behind it and names them, without moving the ship', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const setup = await page.evaluate(() => window.__nw.run(`(() => {
+    const state = currentGameState;
+    const mine = state.units.filter((unit) => unit.owner === 1 && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
+    const ship = mine.find((unit) => unit.type === 'destroyer') || mine.find((unit) => unit.type === 'carrier');
+    state.units.filter((unit) => unit.owner === 2 && !unit.dockedOnCarrierId && !unit.transportedByUnitId).forEach((unit) => {
+      unit.row = Math.min(state.grid.length - 1, ship.row + 3); unit.col = ship.col;
+    });
+    handleUnitClick(ship);
+    renderGame(state);
+    const tile = [...boardGrid.querySelectorAll('.tile.move-danger')].find((t) => !t.querySelector('[data-unit-id]'));
+    if (!tile) return null;
+    const r = tile.getBoundingClientRect();
+    return { id: ship.id, row: ship.row, col: ship.col, x: r.left + r.width / 2, y: r.top + r.height / 2, count: Number(tile.querySelector('.danger-badge').textContent) };
+  })()`));
+  assert(setup, 'no free danger square to hold');
+  const press = (type) => page.evaluate(({ type, x, y }) => {
+    const target = document.elementFromPoint(x, y);
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
+    if (type === 'pointerup') target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  }, { type, x: setup.x, y: setup.y });
+  await press('pointerdown');
+  await page.waitForTimeout(600);
+  await press('pointerup');
+  await page.waitForTimeout(150);
+  const after = await page.evaluate((id) => {
+    const unit = window.__nw.state.units.find((u) => u.id === id);
+    return { row: unit.row, col: unit.col, lit: new Set([...document.querySelectorAll('.board-grid .threat-source')].map((el) => el.dataset.unitId)).size,
+      toast: document.querySelector('#toast-banner, .toast-banner')?.textContent || '' };
+  }, setup.id);
+  assert(after.row === setup.row && after.col === setup.col, `holding moved the ship: ${JSON.stringify({ setup, after })}`);
+  assert(after.lit > 0 && after.lit <= setup.count, `enemies lit: ${after.lit} for a count of ${setup.count}`);
+  assert(new RegExp(`^${setup.count} enem(y|ies) could hit you at [A-Z]+\\d+ next turn: .+\\.`).test(after.toast.trim()), `toast: "${after.toast}"`);
+}));
+
+await check('Arctic Pass: frozen fields side by side join into one sheet of ice', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const result = await page.evaluate(() => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      window.__nw.start({ boardLayoutMode: 'arctic', seatModes: { 1: 'host', 2: 'host' } }, {});
+      const out = window.__nw.run(`(() => {
+        const state = currentGameState;
+        const frozen = new Set([...boardGrid.querySelectorAll('.tile.frozen-island')].map((t) => t.dataset.tileRow + ',' + t.dataset.tileCol));
+        const wrong = [];
+        let joins = 0;
+        boardGrid.querySelectorAll('.tile.frozen-island').forEach((tile) => {
+          const r = Number(tile.dataset.tileRow), c = Number(tile.dataset.tileCol);
+          [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]].forEach(([edge, dr, dc]) => {
+            const want = frozen.has((r + dr) + ',' + (c + dc));
+            if (want !== tile.classList.contains('ice-join-' + edge)) wrong.push(r + ',' + c + edge);
+            if (want) {
+              joins++;
+              const layers = (getComputedStyle(tile).backgroundImage.match(/url\\(/g) || []).length;
+              if (layers < 2) wrong.push(r + ',' + c + edge + ':no strip');
+            }
+          });
+        });
+        return { joins, wrong, frozen: frozen.size };
+      })()`);
+      if (out.joins) return out;
+    }
+    return null;
+  });
+  assert(result, 'no two frozen fields side by side in 8 Arctic layouts');
+  assert(!result.wrong.length, `ice joins: ${result.wrong.join(' ')}`);
 }));
 
 await browser.close();

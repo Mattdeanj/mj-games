@@ -150,16 +150,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   server's `createInitialGameState` (`roomManager.ts`) could leave them out itself (check the engine's
   turn order and the saved-games loader before changing it).
 
-- [3] Arctic Pass follow-ups (frozen fields drawn as pack ice 2026-12-14 06:04): two frozen fields side by side are
-  two separate slabs, not one sheet; joining neighbours (as the fog edges do) would read more like an ice shelf.
-  (Lobby card art draws them as pack-ice slabs, and the opening "Yard ×3" stack glows on turn 1 with a one-time
-  "Your fleet" tip, both 2026-12-14 10:04. The ring sits next to the Yard's own team-colour frame; on a real
-  iPhone check it reads as "start here" and not as more frame.)
+- [3] Arctic Pass follow-ups (frozen fields drawn as pack ice 2026-12-14 06:04; neighbours join into one sheet
+  2026-12-15 14:17): on a real iPhone check the opening stack's amber ring reads as "start here" and not as more frame.
+  At a glance a lone frozen field and a big iceberg are still close in colour on a phone (the field is the flat,
+  cracked one); a stronger grey-blue would separate them if players mix them up.
 
-- [3] Danger counts follow-ups (tip and corner placement 2026-12-14 12:04): on 21 px squares a Yard square that also
-  holds a unit has the count over the end of "Yard"; on a phone a tap moves the ship, so the enemies behind a count can
-  only be seen with a mouse (hover). A press-and-hold that lights them without moving would need the tap handling
-  in `19-board-render.js` to wait for a hold.
+- [3] Danger counts follow-ups (tip and corner placement 2026-12-14 12:04; press and hold 2026-12-15 14:17): on a real
+  iPhone check that holding a red number (380 ms) neither moves the ship nor brings up Safari's magnifier. In team games
+  with a human ally, a long press on a red square now shows the threats instead of the team ping menu (right-click or a
+  press on any other square still pings).
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -167,6 +166,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-15 14:17: Picking a ship on a phone: press and hold a red number on a move square to light up the enemies
+  that could hit you there and get a toast naming them ("2 enemies could hit you at B2 next turn: Destroyer, MH-60R
+  Seahawk."); letting go doesn't move the ship. On short phones a count on a yard square holding a unit sits halfway down,
+  clear of "Yard". Arctic Pass: frozen fields side by side join into one sheet of pack ice.
 - 2026-12-14 12:04: Picking a ship: the red numbers on its move squares (enemies that could hit it there) get a one-time
   "Red numbers" tip, sit in the top right corner clear of the units' type and health tags (smaller on short phones), and
   the unit card's line leads with the status ("Ready · radar on · 3 dmg dealt") instead of cutting it.

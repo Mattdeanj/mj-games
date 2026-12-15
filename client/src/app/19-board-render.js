@@ -335,6 +335,11 @@ function renderBoard(state) {
       }
       if (island?.isFrozen && !isArcticHillIsland(state, island)) {
         tile.classList.add('frozen-island');
+        // Frozen fields side by side join into one sheet of pack ice (04-board-motion.css).
+        [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]].forEach(([edge, dr, dc]) => {
+          const next = state.grid[rowIndex + dr]?.[colIndex + dc] === 1 ? getIslandAtCell(state, rowIndex + dr, colIndex + dc) : null;
+          if (next?.isFrozen && !isArcticHillIsland(state, next)) tile.classList.add(`ice-join-${edge}`);
+        });
       }
       if (island?.isFortified) {
         tile.classList.add('harbor-fort-island');

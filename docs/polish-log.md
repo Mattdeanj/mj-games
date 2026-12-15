@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-15 14:17 UTC: hold a red number to see who could hit you there; Arctic frozen fields join into one ice sheet
+- Run note: hour 14 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
+  mostly device checks and owner questions, so this run took the last two runs' board follow-ups (danger counts,
+  Arctic ice) and played the full-game flow at 393x852 and 393x660 with screenshots (nothing new found there).
+- Built (no rule changes): (1) on a phone a tap on a move square moves the ship, so the enemies behind a red count
+  could only be seen with a mouse. Press and hold a red number (380 ms) and those enemies glow for ~2 s, a toast names
+  them ("2 enemies could hit you at B2 next turn: Destroyer, MH-60R Seahawk."), there's a light buzz, and letting go
+  doesn't move (`12d-engagement.js`, using the board's click guard from `12b-battle-feel.js`; a finger that slides
+  cancels it). The "Red numbers" tip now ends "Press and hold a number to see which enemies." (2) Short phones (21 px
+  squares): a count on a yard square that also holds a unit sits halfway down the right edge, clear of "Yard"
+  (`danger-badge-mid`, `07-tactical.css`). (3) Arctic Pass: neighbouring frozen fields get `ice-join-n/s/e/w`
+  (`19-board-render.js`), drawn as a strip of the same ice under each slab's edge, and a shadow fills the board's 1 px
+  hairline between them (`04-board-motion.css`), so two fields read as one sheet with a pressure ridge.
+- New UI smoke checks: "move squares: holding a red number lights the enemies behind it and names them, without moving
+  the ship" (393x660, touch) and "Arctic Pass: frozen fields side by side join into one sheet of ice".
+- Verified (packages installed with `npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke
+  ("All UI checks passed."), full-game test, board-patch check. Screenshots of Arctic boards at 393x852 and 393x660
+  (2x) before and after, and of a held red number at both sizes.
+- Not done: checking the hold on a real iPhone (Safari's magnifier is off on the board via `user-select: none`).
+- Offline copy not republished: the last version went out at 13:49, under 2 hours ago; the next run picks these up.
+
 ## 2026-12-14 12:04 UTC: the red numbers on move squares are explained and stay off unit tags; the unit card leads with its status
 - Run note: hour 12 (Naval Warfare); no Naval commits in the last 90 minutes. The backlog's open items are device checks,
   owner questions and priority-3 follow-ups, so this run played a vs-computer game to turn 3 (Medium) at 393x852 and

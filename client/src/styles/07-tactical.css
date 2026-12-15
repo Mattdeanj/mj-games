@@ -1979,6 +1979,11 @@ body.carrier-critical .critical-vignette {
   bottom: 1px;
 }
 
+.board-grid.board-micro .danger-badge.danger-badge-mid {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 .board-grid .threat-source {
   animation: nw-threat-source 0.7s ease-in-out infinite alternate;
   z-index: 7;

@@ -4466,6 +4466,10 @@
       .tile.island.frozen-island {
         --nw-ice-floe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0.35' y2='1'%3E%3Cstop offset='0' stop-color='%23e9f2f7'/%3E%3Cstop offset='1' stop-color='%23b9d1df'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='7,34 19,14 47,10 79,13 95,30 93,66 81,92 49,97 17,90 6,64' fill='%23062642' fill-opacity='0.45'/%3E%3Cpolygon points='6,32.5 18,12.5 46,8.5 78,11.5 94,28.5 92,64.5 80,90.5 48,95.5 16,88.5 5,62.5' fill='%237ea2b9' stroke='%237ea2b9' stroke-width='2' stroke-linejoin='round'/%3E%3Cpolygon points='6,30 18,10 46,6 78,9 94,26 92,62 80,88 48,93 16,86 5,60' fill='url(%23g)' stroke='%23a3c2d4' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpolygon points='16,24 40,14 58,20 44,30 22,34' fill='%23fbfdfe' fill-opacity='0.8' stroke='%23fbfdfe' stroke-opacity='0.8' stroke-width='5' stroke-linejoin='round'/%3E%3Cpolygon points='66,62 84,58 82,74 68,74' fill='%23fbfdfe' fill-opacity='0.8' stroke='%23fbfdfe' stroke-opacity='0.8' stroke-width='5' stroke-linejoin='round'/%3E%3Cpolyline points='30,22 44,40 40,56 56,70 54,84' fill='none' stroke='%237898ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='44,40 70,36' fill='none' stroke='%237898ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
         --tile-base-background: var(--nw-ice-floe) center / 100% 100% no-repeat,
+          var(--nw-ice-join-n) center top / 64% 52% no-repeat,
+          var(--nw-ice-join-s) center bottom / 64% 52% no-repeat,
+          var(--nw-ice-join-w) left center / 52% 64% no-repeat,
+          var(--nw-ice-join-e) right center / 52% 64% no-repeat,
           repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 12px),
           repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 12px);
         background: var(--tile-base-background);
@@ -4486,12 +4490,41 @@
         --nw-ice-floe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0.35' y2='1'%3E%3Cstop offset='0' stop-color='%23e9f2f7'/%3E%3Cstop offset='1' stop-color='%23b9d1df'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='15,16 51,9 83,14 96,40 93,74 71,98 35,99 9,82 6,44' fill='%23062642' fill-opacity='0.45'/%3E%3Cpolygon points='14,14.5 50,7.5 82,12.5 95,38.5 92,72.5 70,96.5 34,97.5 8,80.5 5,42.5' fill='%237ea2b9' stroke='%237ea2b9' stroke-width='2' stroke-linejoin='round'/%3E%3Cpolygon points='14,12 50,5 82,10 95,36 92,70 70,94 34,95 8,78 5,40' fill='url(%23g)' stroke='%23a3c2d4' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpolygon points='16,56 34,48 48,62 36,78 20,74' fill='%23fbfdfe' fill-opacity='0.8' stroke='%23fbfdfe' stroke-opacity='0.8' stroke-width='5' stroke-linejoin='round'/%3E%3Cpolygon points='40,14 62,12 56,24' fill='%23fbfdfe' fill-opacity='0.8' stroke='%23fbfdfe' stroke-opacity='0.8' stroke-width='5' stroke-linejoin='round'/%3E%3Cpolyline points='70,14 60,40 66,58 52,84' fill='none' stroke='%237898ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='60,40 30,46' fill='none' stroke='%237898ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       }
 
+      /* Frozen fields side by side join into one sheet: a strip of the same ice runs under each
+         slab's edge to the neighbour's (ice-join-n/s/e/w, 19-board-render.js), like an ice shelf. */
+      .tile.island.frozen-island {
+        --nw-ice-join-n: none;
+        --nw-ice-join-s: none;
+        --nw-ice-join-w: none;
+        --nw-ice-join-e: none;
+        --nw-ice-gap-s: 0 0 transparent;
+        --nw-ice-gap-e: 0 0 transparent;
+      }
+      .board-grid .tile.island.frozen-island {
+        box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.13), var(--nw-ice-gap-s), var(--nw-ice-gap-e);
+      }
+      /* The board's 1 px hairline between the two squares: the shadow fills it under the strip. */
+      .tile.island.frozen-island.ice-join-s {
+        --nw-ice-gap-s: 0 calc(var(--tile-size, 32px) * 0.18 + 1px) 0 calc(var(--tile-size, 32px) * -0.18) #cbdce7;
+      }
+      .tile.island.frozen-island.ice-join-e {
+        --nw-ice-gap-e: calc(var(--tile-size, 32px) * 0.18 + 1px) 0 0 calc(var(--tile-size, 32px) * -0.18) #cbdce7;
+      }
+      .tile.island.frozen-island.ice-join-n { --nw-ice-join-n: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23e3eef5'/%3E%3Cstop offset='1' stop-color='%23bcd3e0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='-2' width='100' height='104' fill='url(%23g)'/%3E%3Cpath d='M1,0V100' stroke='%23a3c2d4' stroke-width='3'/%3E%3Cpath d='M99,0V100' stroke='%237ea2b9' stroke-width='4'/%3E%3Cpath d='M40,10 L55,45 L46,80' fill='none' stroke='%237898ad' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+      .tile.island.frozen-island.ice-join-s { --nw-ice-join-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23e3eef5'/%3E%3Cstop offset='1' stop-color='%23bcd3e0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='-2' width='100' height='104' fill='url(%23g)'/%3E%3Cpath d='M1,0V100' stroke='%23a3c2d4' stroke-width='3'/%3E%3Cpath d='M99,0V100' stroke='%237ea2b9' stroke-width='4'/%3E%3Cpath d='M40,10 L55,45 L46,80' fill='none' stroke='%237898ad' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+      .tile.island.frozen-island.ice-join-w { --nw-ice-join-w: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23e9f2f7'/%3E%3Cstop offset='1' stop-color='%23b9d1df'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='-2' y='0' width='104' height='100' fill='url(%23g)'/%3E%3Cpath d='M0,1H100' stroke='%23a3c2d4' stroke-width='3'/%3E%3Cpath d='M0,98H100' stroke='%237ea2b9' stroke-width='5'/%3E%3Cpath d='M10,42 L45,56 L80,46' fill='none' stroke='%237898ad' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+      .tile.island.frozen-island.ice-join-e { --nw-ice-join-e: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23e9f2f7'/%3E%3Cstop offset='1' stop-color='%23b9d1df'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='-2' y='0' width='104' height='100' fill='url(%23g)'/%3E%3Cpath d='M0,1H100' stroke='%23a3c2d4' stroke-width='3'/%3E%3Cpath d='M0,98H100' stroke='%237ea2b9' stroke-width='5'/%3E%3Cpath d='M10,42 L45,56 L80,46' fill='none' stroke='%237898ad' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+
       /* Frozen islands can't be taken, but a stale owner class must not bring the flat slab back. */
       .tile.island.frozen-island.owned-team-black,
       .tile.island.frozen-island.owned-team-grey,
       .tile.island.frozen-island.owned-team-green,
       .tile.island.frozen-island.owned-team-red {
         --tile-base-background: var(--nw-ice-floe) center / 100% 100% no-repeat,
+          var(--nw-ice-join-n) center top / 64% 52% no-repeat,
+          var(--nw-ice-join-s) center bottom / 64% 52% no-repeat,
+          var(--nw-ice-join-w) left center / 52% 64% no-repeat,
+          var(--nw-ice-join-e) right center / 52% 64% no-repeat,
           repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 12px),
           repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 12px);
         background: var(--tile-base-background);
@@ -8668,6 +8701,11 @@
 
       .board-grid.board-micro .danger-badge.danger-badge-low {
         bottom: 1px;
+      }
+
+      .board-grid.board-micro .danger-badge.danger-badge-mid {
+        top: 50%;
+        transform: translateY(-50%);
       }
 
       .board-grid .threat-source {
@@ -28821,7 +28859,7 @@
 
       /* ---------- Danger preview on move tiles ----------
        * Each tile you could move to shows how many visible enemies could hit you
-       * there next turn. Pressing (or hovering) a tile lights up those enemies.
+       * there next turn. Holding (or hovering) a tile lights up those enemies.
        *
        * Stealthy units (F-22, F-35, B-2, SWCC) and submerged submarines follow the
        * real targeting rules: only enemies that can get next to them count, unless an
@@ -28987,8 +29025,11 @@
           const badge = document.createElement('span');
           // Top right by default (07-tactical.css); a square with a marker across its top ("Yard")
           // and no units over its foot takes the bottom corner instead.
-          const low = tile.querySelector('.tile-markers .marker') && !tile.querySelector('.tile-unit-area [data-unit-id]');
-          badge.className = low ? 'danger-badge danger-badge-low' : 'danger-badge';
+          // A square with both (a unit in its yard) puts it halfway down on short phones, where the
+          // marker's text runs into the corner.
+          const marked = Boolean(tile.querySelector('.tile-markers .marker'));
+          const manned = Boolean(tile.querySelector('.tile-unit-area [data-unit-id]'));
+          badge.className = marked && !manned ? 'danger-badge danger-badge-low' : (marked ? 'danger-badge danger-badge-mid' : 'danger-badge');
           badge.textContent = count;
           badge.title = movers.length > 1
             ? `${count} enemy unit${count === 1 ? '' : 's'} could hit your most exposed ship here next turn`
@@ -29019,13 +29060,78 @@
         }
         if (event.pointerType === 'mouse') highlightThreatSources(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
       });
+      /* On a phone a tap moves the ship, so the enemies behind a count were only
+         seen with a mouse. Press and hold a red number instead: the enemies light up
+         and stay lit for a moment, a toast names them, and letting go doesn't move. */
+      const DANGER_HOLD_MS = 380;
+      let dangerHold = null;
+      let dangerHoldClearTimer = 0;
+
+      function describeThreatList(units) {
+        const counts = new Map();
+        units.forEach((unit) => {
+          const label = UNIT_LABELS[unit.type] || unit.type;
+          counts.set(label, (counts.get(label) || 0) + 1);
+        });
+        return [...counts].map(([label, count]) => (count > 1 ? `${label} ×${count}` : label)).join(', ');
+      }
+
+      function finishDangerHold(row, col) {
+        const state = currentGameState;
+        const movers = state ? getDangerMovers(state) : [];
+        if (!movers.length) return;
+        const threats = getMostExposedThreats(state, movers, row, col);
+        if (!threats.length) return;
+        suppressNextBoardClick = true; // letting go must not move the ship (12b-battle-feel.js)
+        if (typeof cancelLongPress === 'function') cancelLongPress(); // and not open the team ping menu
+        highlightThreatSources(row, col);
+        if (typeof buzz === 'function') buzz(12);
+        const count = threats.length;
+        const who = movers.length > 1 ? 'your most exposed ship' : 'you';
+        showToast(`${count} enem${count === 1 ? 'y' : 'ies'} could hit ${who} at ${formatBoardCoordinateLabel(row, col)} next turn: ${describeThreatList(threats)}.`);
+      }
+
+      function clearDangerHold() {
+        if (!dangerHold) return;
+        window.clearTimeout(dangerHold.timer);
+        dangerHold = null;
+      }
+
       boardGrid?.addEventListener('pointerdown', (event) => {
         const tile = event.target instanceof Element ? event.target.closest('.tile.move-danger') : null;
-        if (tile) highlightThreatSources(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
+        clearDangerHold();
+        if (!tile) return;
+        window.clearTimeout(dangerHoldClearTimer);
+        const row = Number(tile.dataset.tileRow);
+        const col = Number(tile.dataset.tileCol);
+        highlightThreatSources(row, col);
+        if (event.pointerType === 'mouse') return; // a mouse sees them on hover
+        dangerHold = {
+          x: event.clientX,
+          y: event.clientY,
+          held: false,
+          timer: window.setTimeout(() => {
+            if (!dangerHold) return;
+            dangerHold.held = true;
+            finishDangerHold(row, col);
+          }, DANGER_HOLD_MS),
+        };
+      });
+      boardGrid?.addEventListener('pointermove', (event) => {
+        if (!dangerHold || dangerHold.held) return;
+        if (Math.hypot(event.clientX - dangerHold.x, event.clientY - dangerHold.y) >= 10) {
+          clearDangerHold();
+          clearThreatSources();
+        }
       });
       ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => {
         boardGrid?.addEventListener(type, (event) => {
-          if (type === 'pointerleave' || event.pointerType !== 'mouse') window.setTimeout(clearThreatSources, type === 'pointerup' ? 250 : 0);
+          const held = Boolean(dangerHold?.held);
+          clearDangerHold();
+          if (type !== 'pointerleave' && event.pointerType === 'mouse') return;
+          window.clearTimeout(dangerHoldClearTimer);
+          // After a hold the enemies stay lit long enough to look at them.
+          dangerHoldClearTimer = window.setTimeout(clearThreatSources, held ? 2200 : (type === 'pointerup' ? 250 : 0));
         });
       });
 
@@ -42333,6 +42439,11 @@
             }
             if (island?.isFrozen && !isArcticHillIsland(state, island)) {
               tile.classList.add('frozen-island');
+              // Frozen fields side by side join into one sheet of pack ice (04-board-motion.css).
+              [['n', -1, 0], ['s', 1, 0], ['w', 0, -1], ['e', 0, 1]].forEach(([edge, dr, dc]) => {
+                const next = state.grid[rowIndex + dr]?.[colIndex + dc] === 1 ? getIslandAtCell(state, rowIndex + dr, colIndex + dc) : null;
+                if (next?.isFrozen && !isArcticHillIsland(state, next)) tile.classList.add(`ice-join-${edge}`);
+              });
             }
             if (island?.isFortified) {
               tile.classList.add('harbor-fort-island');
@@ -46271,7 +46382,7 @@
         risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
         continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
         zoom: { title: 'Zoom', text: 'Use + and − (or pinch) to zoom. While zoomed, the overview map in the corner shows where you are; tap it to jump.' },
-        danger: { title: 'Red numbers', text: 'A red number on a square counts the enemy units that could hit you there next turn. Fewer is safer; no number means none can reach you.' },
+        danger: { title: 'Red numbers', text: 'A red number on a square counts the enemy units that could hit you there next turn. Fewer is safer. Press and hold a number to see which enemies.' },
         enemy: { title: 'Enemy turn', text: 'Red arrows show every attack. The camera follows the action while you watch.' },
       };
 

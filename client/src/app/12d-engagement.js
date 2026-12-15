@@ -199,7 +199,7 @@ function positionDiceTray() {
 
 /* ---------- Danger preview on move tiles ----------
  * Each tile you could move to shows how many visible enemies could hit you
- * there next turn. Pressing (or hovering) a tile lights up those enemies.
+ * there next turn. Holding (or hovering) a tile lights up those enemies.
  *
  * Stealthy units (F-22, F-35, B-2, SWCC) and submerged submarines follow the
  * real targeting rules: only enemies that can get next to them count, unless an
@@ -365,8 +365,11 @@ function applyDangerPreview(state) {
     const badge = document.createElement('span');
     // Top right by default (07-tactical.css); a square with a marker across its top ("Yard")
     // and no units over its foot takes the bottom corner instead.
-    const low = tile.querySelector('.tile-markers .marker') && !tile.querySelector('.tile-unit-area [data-unit-id]');
-    badge.className = low ? 'danger-badge danger-badge-low' : 'danger-badge';
+    // A square with both (a unit in its yard) puts it halfway down on short phones, where the
+    // marker's text runs into the corner.
+    const marked = Boolean(tile.querySelector('.tile-markers .marker'));
+    const manned = Boolean(tile.querySelector('.tile-unit-area [data-unit-id]'));
+    badge.className = marked && !manned ? 'danger-badge danger-badge-low' : (marked ? 'danger-badge danger-badge-mid' : 'danger-badge');
     badge.textContent = count;
     badge.title = movers.length > 1
       ? `${count} enemy unit${count === 1 ? '' : 's'} could hit your most exposed ship here next turn`
@@ -397,13 +400,78 @@ boardGrid?.addEventListener('pointerover', (event) => {
   }
   if (event.pointerType === 'mouse') highlightThreatSources(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
 });
+/* On a phone a tap moves the ship, so the enemies behind a count were only
+   seen with a mouse. Press and hold a red number instead: the enemies light up
+   and stay lit for a moment, a toast names them, and letting go doesn't move. */
+const DANGER_HOLD_MS = 380;
+let dangerHold = null;
+let dangerHoldClearTimer = 0;
+
+function describeThreatList(units) {
+  const counts = new Map();
+  units.forEach((unit) => {
+    const label = UNIT_LABELS[unit.type] || unit.type;
+    counts.set(label, (counts.get(label) || 0) + 1);
+  });
+  return [...counts].map(([label, count]) => (count > 1 ? `${label} ×${count}` : label)).join(', ');
+}
+
+function finishDangerHold(row, col) {
+  const state = currentGameState;
+  const movers = state ? getDangerMovers(state) : [];
+  if (!movers.length) return;
+  const threats = getMostExposedThreats(state, movers, row, col);
+  if (!threats.length) return;
+  suppressNextBoardClick = true; // letting go must not move the ship (12b-battle-feel.js)
+  if (typeof cancelLongPress === 'function') cancelLongPress(); // and not open the team ping menu
+  highlightThreatSources(row, col);
+  if (typeof buzz === 'function') buzz(12);
+  const count = threats.length;
+  const who = movers.length > 1 ? 'your most exposed ship' : 'you';
+  showToast(`${count} enem${count === 1 ? 'y' : 'ies'} could hit ${who} at ${formatBoardCoordinateLabel(row, col)} next turn: ${describeThreatList(threats)}.`);
+}
+
+function clearDangerHold() {
+  if (!dangerHold) return;
+  window.clearTimeout(dangerHold.timer);
+  dangerHold = null;
+}
+
 boardGrid?.addEventListener('pointerdown', (event) => {
   const tile = event.target instanceof Element ? event.target.closest('.tile.move-danger') : null;
-  if (tile) highlightThreatSources(Number(tile.dataset.tileRow), Number(tile.dataset.tileCol));
+  clearDangerHold();
+  if (!tile) return;
+  window.clearTimeout(dangerHoldClearTimer);
+  const row = Number(tile.dataset.tileRow);
+  const col = Number(tile.dataset.tileCol);
+  highlightThreatSources(row, col);
+  if (event.pointerType === 'mouse') return; // a mouse sees them on hover
+  dangerHold = {
+    x: event.clientX,
+    y: event.clientY,
+    held: false,
+    timer: window.setTimeout(() => {
+      if (!dangerHold) return;
+      dangerHold.held = true;
+      finishDangerHold(row, col);
+    }, DANGER_HOLD_MS),
+  };
+});
+boardGrid?.addEventListener('pointermove', (event) => {
+  if (!dangerHold || dangerHold.held) return;
+  if (Math.hypot(event.clientX - dangerHold.x, event.clientY - dangerHold.y) >= 10) {
+    clearDangerHold();
+    clearThreatSources();
+  }
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => {
   boardGrid?.addEventListener(type, (event) => {
-    if (type === 'pointerleave' || event.pointerType !== 'mouse') window.setTimeout(clearThreatSources, type === 'pointerup' ? 250 : 0);
+    const held = Boolean(dangerHold?.held);
+    clearDangerHold();
+    if (type !== 'pointerleave' && event.pointerType === 'mouse') return;
+    window.clearTimeout(dangerHoldClearTimer);
+    // After a hold the enemies stay lit long enough to look at them.
+    dangerHoldClearTimer = window.setTimeout(clearThreatSources, held ? 2200 : (type === 'pointerup' ? 250 : 0));
   });
 });
 
