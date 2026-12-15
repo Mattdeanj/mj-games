@@ -69,8 +69,8 @@ function persist(): void {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     try {
-      const now = Date.now();
-      const keep = [...rooms.values()].filter((r) => now - r.updated < MAX_AGE_MS);
+      pruneRooms();
+      const keep = [...rooms.values()];
       fs.mkdirSync(path.dirname(saveFile as string), { recursive: true });
       fs.writeFileSync(saveFile as string, JSON.stringify({ rooms: keep, profiles: [...profiles.entries()] }));
     } catch (err) {
@@ -183,29 +183,87 @@ function remindTurn(room: Room): void {
 }
 
 function currentIsCpu(game: Json): boolean {
-  if (!game) return false;
-  if (game.phase === 'setup') return !!game.players[game.setupOrder[game.setupIndex]].cpu;
-  return game.phase === 'play' && !!game.players[game.turn].cpu;
+  if (!game || !Array.isArray(game.players)) return false;
+  const seat = game.phase === 'setup' ? game.setupOrder?.[game.setupIndex] : game.phase === 'play' ? game.turn : -1;
+  return !!game.players[seat]?.cpu;
+}
+
+/** Computer turns that made no progress in a row, by room (a stuck one stops being retried). */
+const cpuStalls = new Map<string, number>();
+const CPU_STALL_LIMIT = 3;
+
+/**
+ * Apply one action to a room's game so that a throw inside the engine can't leave it half
+ * changed: on a throw the game goes back to how it was and the throw becomes a refusal.
+ */
+function applySafely(room: Room, action: Json): Json {
+  const before = JSON.stringify(room.game);
+  try {
+    return Engine.apply(room.game, action);
+  } catch (err) {
+    room.game = JSON.parse(before);
+    console.error('msg rooms: action failed in room ' + room.code, err);
+    return { ok: false, error: 'Something went wrong with that move.' };
+  }
+}
+
+/** One computer step: its own choice, else the way out of what it's in (finish a roll, end the turn). */
+function cpuStep(room: Room): Json {
+  const g = room.game;
+  const who = g.phase === 'setup' ? g.players[g.setupOrder[g.setupIndex]] : g.players[g.turn];
+  let action: Json = null;
+  try { action = AI.next(g, who.level || 'boss'); } catch (err) { console.error('msg rooms: computer driver failed in room ' + room.code, err); }
+  let r: Json = action ? applySafely(room, action) : { ok: false };
+  if (!r.ok && room.game.phase === 'setup') {
+    // a start pick that failed: the first open state anyone may start in
+    const st = Object.keys(Engine.data.states).find((id: string) => applySafely(room, { type: 'chooseStart', state: id }).ok);
+    r = st ? { ok: true, events: [] } : r;
+  }
+  if (!r.ok && room.game.phase === 'play' && room.game.attempt) r = applySafely(room, { type: 'commit' });
+  if (!r.ok && room.game.phase === 'play') r = applySafely(room, { type: 'endTurn' });
+  return r;
 }
 
 function scheduleCpu(room: Room): void {
   if (cpuTimers.has(room.code) || !currentIsCpu(room.game)) return;
+  if ((cpuStalls.get(room.code) || 0) >= CPU_STALL_LIMIT) return;
   const t = setTimeout(() => {
     cpuTimers.delete(room.code);
-    const g = room.game;
-    if (!currentIsCpu(g)) return;
-    const who = g.phase === 'setup' ? g.players[g.setupOrder[g.setupIndex]] : g.players[g.turn];
-    let r = Engine.apply(g, AI.next(g, who.level || 'boss'));
-    if (!r.ok) r = Engine.apply(g, g.attempt ? { type: 'commit' } : g.phase === 'setup' ? AI.next(g, 'boss') : { type: 'endTurn' });
-    if (!r.ok && g.phase === 'play') r = Engine.apply(g, { type: 'endTurn' });
-    room.updated = Date.now();
-    recordRoom(room);
-    broadcast(room, r.ok ? r.events : []);
-    remindTurn(room);
-    persist();
-    scheduleCpu(room);
+    // A computer turn must never take the server down (both games share it): any failure here
+    // is logged, and a computer that can't move after a few tries is left until someone acts.
+    try {
+      if (!currentIsCpu(room.game)) return;
+      const r = cpuStep(room);
+      if (r.ok) cpuStalls.delete(room.code);
+      else {
+        const n = (cpuStalls.get(room.code) || 0) + 1;
+        cpuStalls.set(room.code, n);
+        if (n >= CPU_STALL_LIMIT) console.error('msg rooms: computer driver stuck in room ' + room.code + '; waiting for a player');
+      }
+      room.updated = Date.now();
+      recordRoom(room);
+      broadcast(room, r.ok ? r.events : []);
+      remindTurn(room);
+      persist();
+      scheduleCpu(room);
+    } catch (err) {
+      console.error('msg rooms: computer turn failed in room ' + room.code, err);
+    }
   }, CPU_DELAY_MS);
   cpuTimers.set(room.code, t);
+}
+
+/** Forget rooms nobody has touched in MAX_AGE_MS (the save file already leaves them out). */
+function pruneRooms(now = Date.now()): void {
+  for (const [code, r] of rooms) {
+    if (now - r.updated < MAX_AGE_MS) continue;
+    rooms.delete(code);
+    const t = cpuTimers.get(code);
+    if (t) clearTimeout(t);
+    cpuTimers.delete(code); cpuStalls.delete(code); lastTurnKey.delete(code);
+    for (const k of [...lastPushAt.keys()]) if (k.endsWith(':' + code)) lastPushAt.delete(k);
+    for (const e of sockets.values()) if (e.code === code) e.code = null;
+  }
 }
 
 function cleanName(s: unknown, fallback: string): string {
@@ -246,6 +304,7 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
     case 'join': {
       if (!room) return { error: 'No room with that code.' };
       if (entry) entry.code = room.code;
+      cpuStalls.delete(room.code); // someone came back: a stuck computer may try again
       if (seatOf(room, auth.userId) < 0) {
         if (room.game) { broadcast(room); return { ok: true, watching: true }; }
         const open = room.seats.findIndex((s) => s.kind === 'human' && s.userId == null);
@@ -290,9 +349,10 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       const turnSeat = g.phase === 'setup' ? g.setupOrder[g.setupIndex] : g.turn;
       if (turnSeat !== seat) return { error: "It's not your turn." };
       const action = Object.assign({}, payload.action || {}, { player: seat });
-      const r = Engine.apply(g, action);
+      const r = applySafely(room, action);
       if (!r.ok) return { error: r.error };
       lastPushAt.delete(auth.userId + ':' + room.code); // they're back, so the next turn may remind them again
+      cpuStalls.delete(room.code); // the game moved on: a stuck computer may try again
       room.updated = Date.now();
       recordRoom(room);
       persist(); broadcast(room, r.events);
@@ -369,7 +429,9 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
     }
     socket.on('disconnect', () => { sockets.delete(socket.id); visible.delete(socket.id); });
   });
-  for (const r of rooms.values()) scheduleCpu(r);
+  for (const r of rooms.values()) {
+    try { scheduleCpu(r); } catch (err) { console.error('msg rooms: saved room ' + r.code + ' could not resume', err); }
+  }
 }
 
 /** Tests only. */
@@ -377,5 +439,13 @@ export function resetMsgRoomsForTests(): void {
   rooms.clear(); sockets.clear(); profiles.clear();
   visible.clear(); lastTurnKey.clear(); lastPushAt.clear(); lastReactAt.clear(); notifier = null;
   for (const t of cpuTimers.values()) clearTimeout(t);
-  cpuTimers.clear();
+  cpuTimers.clear(); cpuStalls.clear();
+}
+
+/** Tests only: a room as the server holds it (hidden information included), and the pruning. */
+export function roomForTests(code: string): Room | undefined {
+  return rooms.get(code);
+}
+export function pruneRoomsForTests(now: number): void {
+  pruneRooms(now);
 }
