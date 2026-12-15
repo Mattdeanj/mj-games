@@ -70,6 +70,6 @@ body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-
 .shelf.guide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
 .guide .bcard { padding: 0 0 10px; align-content: start; }
 .guide-print { width: 100%; aspect-ratio: 960/222; display: block; border-radius: var(--radius-md) var(--radius-md) 0 0; }
-.guide .badge { margin-top: -23px; }
+.guide .guide-print + .badge { margin-top: -23px; }
 .guide .bcard figcaption { font-size: var(--size-body); padding-inline: 8px; }
 .guide .locked .guide-print { filter: grayscale(.85); opacity: .75; }

@@ -267,18 +267,29 @@
     // Leave a little clearance between adjoining stage centres on a five-stage trail.
     rig.style.maxWidth = (94 / n) + "%";
     var at = function (k) { return (opts.parked ? 14 : (k + 0.5) / n * 100) + "%"; };
-    rig.style.left = at(opts.from != null ? opts.from : stage);
-    if (opts.from != null && opts.from !== stage) requestAnimationFrame(function () { requestAnimationFrame(function () { rig.style.left = at(stage); }); });
+    rig.style.left = at(stage);
     box.append(rig);
+    if (!reduced && !opts.parked && (opts.failed || opts.from != null)) {
+      root.MSGTrailMotion(box, rig, tr.stages, {
+        start: opts.start == null ? performance.now() : opts.start,
+        failed: !!opts.failed, steps: stage - opts.from
+      });
+    }
     return box;
   }
   function stageStrip(g, a, rig) {
     var tr = root.MSGEngine.trailById(a.trailId), key = a.trailId + ":" + g.round + ":" + g.turn;
-    var prev = lastRun && lastRun.key === key ? lastRun.stage : null;
-    var advanced = prev != null && a.stage > prev;
-    lastRun = { key: key, stage: a.stage };
+    var prev = lastRun && lastRun.key === key ? lastRun : null;
+    var advanced = prev && a.stage > prev.stage;
+    if (!prev || a.stage !== prev.stage) {
+      // Resume an in-flight crossing when the tray redraws for a dice pick.
+      lastRun = { key: key, stage: a.stage, start: performance.now(),
+        from: advanced ? prev.stage : a.stage === 0 ? -.28 : null };
+    }
     if (advanced) fx("chime", 20);
-    var o = advanced ? { justDone: a.stage - 1, from: reduced ? null : prev } : {}; o.rig = rig;
+    var o = { rig: rig, start: lastRun.start };
+    if (!reduced && performance.now() - lastRun.start < 1140) o.from = lastRun.from;
+    if (advanced) o.justDone = a.stage - 1;
     return strip(tr, a.stage, o);
   }
   // Brief overlay after a failed trail stage: the strip with the stage cracked.

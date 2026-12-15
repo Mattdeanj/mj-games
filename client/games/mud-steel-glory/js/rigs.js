@@ -215,7 +215,7 @@
     return line("M"+l+" 119H"+r, "#1b1c1e", 9) +
       line("M"+l+" 132l36-11M"+r+" 132l-38-11", "#141210", 5) +
       line("M"+l+" 131l36-11M"+r+" 131l-38-11", "#6c747c", 1.2) +
-       "<ellipse cx='" + ((a + b) / 2) + "' cy='" + (GROUND + 1.5) + "' rx='" + ((b - a) / 2 + 10) + "' ry='5' fill='rgba(40,25,10,.4)'/>"; }
+       "<ellipse class='ground-shadow' cx='" + ((a + b) / 2) + "' cy='" + (GROUND + 1.5) + "' rx='" + ((b - a) / 2 + 10) + "' ry='5' fill='rgba(40,25,10,.4)'/>"; }
   function line(d, c, w, op) { return "<path d='" + d + "' fill='none' stroke='" + c + "' stroke-width='" + (w || 1) + "'" + (op != null ? " stroke-opacity='" + op + "'" : "") + " stroke-linecap='round' stroke-linejoin='round'/>"; }
   function rect(x, y, w, h, fill, rx, extra) { return "<rect x='" + x + "' y='" + y + "' width='" + w + "' height='" + h + "' rx='" + (rx || 0) + "' fill='" + fill + "'" + (extra || "") + "/>"; }
 
@@ -582,10 +582,10 @@
         spokes += "<path d='M0 0V-" + radius + "' stroke='#979592' stroke-width='2.6' transform='rotate(" + (360*i/rim.spokes) + ")'/>";
       }
     }
-    return "<g transform='translate(" + x + " " + (GROUND-r) + ")'><circle r='" + r + "' fill='#141210'/>" +
+    return "<g class='trail-tire' transform='translate(" + x + " " + (GROUND-r) + ")'><circle r='" + r + "' fill='#141210'/>" +
       "<circle r='" + (r-2) + "' fill='none' stroke='#393530' stroke-width='3' stroke-dasharray='4 3'/>" +
       "<circle r='" + radius + "' fill='" + rim.color + "' stroke='" + ring + "' stroke-width='3'/>" +
-      spokes + "<circle r='4' fill='" + (steel ? "#343231" : "#f1dcac") + "'/></g>";
+      spokes + "<path d='M-3 -13h6v5h-6Z' fill='#eedab3'/><circle r='4' fill='" + (steel ? "#343231" : "#f1dcac") + "'/></g>";
   }
   var serial = 0, cards = Object.create(null);
   function svg(id, opts) {

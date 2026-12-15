@@ -2419,13 +2419,34 @@
     }
     if (window.MSGOnline.signedIn()) goOnline().then(function () { return window.MSGOnline.call("record", { id: id, won: g.winner === me.id, points: me.score, badges: me.badges }); }).catch(function () {});
   }
+  function earnedPatch(t) {
+    var card = badgeCard(t.id, 96, false, null, true);
+    var trigger = el("button", { class: "patch-open", type: "button",
+      "aria-label": "View " + t.name + " badge", "aria-haspopup": "dialog",
+      onclick: function () {
+        var dialog = el("dialog", { class: "patch-view", "aria-label": t.name + " badge" }, [
+          badgeEl(t.id, 380),
+          el("button", { class: "key", text: "Close", onclick: function () { dialog.close(); } })
+        ]);
+        dialog.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") e.stopPropagation(); // Only close this patch, not the garage.
+        });
+        dialog.addEventListener("close", function () { dialog.remove(); trigger.focus({ preventScroll: true }); });
+        document.body.append(dialog);
+        dialog.showModal();
+      }
+    });
+    trigger.append(card.querySelector(".badge"));
+    card.prepend(trigger);
+    return card;
+  }
   function garage() {
     var show2 = function (pr, where) {
       var rk = rankFor(pr.points), shelf = el("div", { class: "shelf guide" }), ms = medals(pr);
       // chunk 152: claimed badges first, then the rest; each card says where the trail is and what it's worth
       var got = D.trails.filter(function (t) { return pr.badges.indexOf(t.id) >= 0; }), left = D.trails.filter(function (t) { return pr.badges.indexOf(t.id) < 0; });
       var grp = function (txt) { return el("h4", { class: "shelf-h", text: txt }); };
-      if (got.length) { shelf.append(grp("Claimed · " + got.length)); got.forEach(function (t) { shelf.append(badgeCard(t.id, 64, false, null, true)); }); }
+      if (got.length) { shelf.append(grp("Claimed · " + got.length)); got.forEach(function (t) { shelf.append(earnedPatch(t)); }); }
       if (left.length) { shelf.append(grp(got.length ? "Still to claim · " + left.length : "All " + left.length + " still to claim")); left.forEach(function (t) { shelf.append(badgeCard(t.id, 64, true, null, true)); }); }
       var bar = el("div", { class: "rank-bar" }, [el("b", { style: "width:" + (rk.next ? Math.round((pr.points - rk.base) / (rk.next[0] - rk.base) * 100) : 100) + "%" })]);
       openSheet("Your garage", where, [

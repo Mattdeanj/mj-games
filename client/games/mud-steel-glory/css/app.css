@@ -504,12 +504,9 @@ body.deskfill .rig-view, #screen-game.rolling .rig-view { display: none; }
 .run-stage.done { opacity: .95; }
 .run-scene { position: relative; height: 76px; margin-top: 4px; overflow: hidden; }
 .run-scene .rs-ground, .rs-back { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.rs-rig { position: absolute; translate: -50% 0; bottom: 15%; width: min(24%, 94px); height: 65%; transition: left 1.1s cubic-bezier(.45,.05,.4,1); animation: rs-crawl .9s ease-in-out infinite alternate; }
-.rig-view .rs-rig { animation: none; }
-.rs-rig svg { width: 100%; height: 100%; display: block; }
-.run-scene.stuck .rs-rig { animation: rs-stuck .12s linear infinite alternate; }
-@keyframes rs-crawl { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-1.5px) rotate(-1.5deg); } }
-@keyframes rs-stuck { from { transform: translateX(-1px) rotate(1deg); } to { transform: translateX(1px) rotate(-1deg); } }
+.rs-rig { position: absolute; translate: -50% 0; bottom: 15%; width: min(24%, 94px); height: 65%; pointer-events: none; }
+.rs-rig svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.trail-spray { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .run.has-scene .run-rig { display: none; }
 @media (prefers-reduced-motion: reduce) { .rs-rig, .run-scene.stuck .rs-rig { animation: none; transition: none; } }
 .run-rig { position: absolute; top: 0; width: 18px; height: 18px; border-radius: var(--round); background: var(--amber); border: 3px solid var(--ivory); box-shadow: var(--shadow-run-rig); transition: left .6s var(--ease); }
@@ -625,6 +622,14 @@ body.deskfill .rig-view, #screen-game.rolling .rig-view { display: none; }
 /* ---------- Badges ---------- */
 .badge { position: relative; display: inline-block; line-height: 0; flex: none; }
 .badge-svg { display: block; filter: var(--filter-badge-svg); }
+.garage-sheet .shelf.guide { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+.patch-open { background: transparent; border: 0; padding: 4px; border-radius: 50%; line-height: 0; }
+.patch-open:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
+.patch-view { border: 0; padding: 14px; background: var(--ivory); border-radius: var(--radius-lg); }
+.patch-view[open] { display: grid; justify-items: center; gap: 14px; }
+.patch-view::backdrop { background: rgba(21,35,28,.78); }
+.patch-view .badge-svg { width: min(380px, 80vw, 100dvh - 118px); height: auto; }
+.patch-view .key { min-width: 100px; min-height: 44px; }
 .badge-svg.grey { filter: grayscale(1) opacity(.45); }
 .trail-head { align-items: center; }
 .trail-head .trail-name { flex: 1; }
