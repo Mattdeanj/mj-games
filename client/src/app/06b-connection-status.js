@@ -295,6 +295,23 @@ function hideToast() {
   syncLiveStatusStack();
 }
 
+/**
+ * Leaving a game for the lobby took its toasts along: "New battle: Seal Team Six." still sat
+ * over the login card, then came back as the earlier line under "Back to the battle" when the
+ * game was resumed. A toast raised in the game goes with it; one raised as the player left
+ * (within a moment, e.g. why the game closed) stays to be read.
+ */
+let toastScreenWas = document.body.dataset.screen || '';
+new MutationObserver(() => {
+  const screen = document.body.dataset.screen || '';
+  const left = toastScreenWas === 'game' && screen !== 'game';
+  toastScreenWas = screen;
+  if (!left || !toastBanner.classList.contains('visible')) return;
+  const age = Date.now() - (Number(toastBanner.dataset.shownAt) || 0);
+  if (toastBanner.dataset.shownOn === 'game' && age > 600) hideToast();
+  else dropEarlierToast();
+}).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+
 // Tap a toast to clear it, uncovering the phase banner underneath.
 toastBanner.title = 'Tap to dismiss';
 toastBanner.addEventListener('click', () => {

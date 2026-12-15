@@ -343,11 +343,13 @@ function finishGameTrack(state) {
 function describeReportMap(state) {
   try {
     if (WorldMap.isWorldState(state)) return '';
-    // The state doesn't carry its layout: a local game's is the settings it started with.
-    // An online room's isn't kept on the client, so only missions and Harbor Town name theirs.
+    // A local game's layout is the settings it started with. An online room's state carries
+    // the room's setup (`setupSettings`), so online battles name their map too; an older
+    // room without it names only missions and Harbor Town.
     const local = isLocalMode();
-    if (!local && !state.campaignMission && state.objectiveMode !== 'harbor_town') return '';
-    return describeSavedGameKind({ state, boardLayoutMode: local ? gameSetupSettings.boardLayoutMode : undefined }).map || '';
+    const roomLayout = state.setupSettings?.boardLayoutMode;
+    if (!local && !roomLayout && !state.campaignMission && state.objectiveMode !== 'harbor_town') return '';
+    return describeSavedGameKind({ state, boardLayoutMode: local ? gameSetupSettings.boardLayoutMode : roomLayout }).map || '';
   } catch (error) {
     return '';
   }

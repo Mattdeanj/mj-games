@@ -135,6 +135,9 @@ function showToast(message) {
   }
 
   const repeat = fillToast(message);
+  // Where it was raised: a game's toast goes when the player leaves the game (06b).
+  toastBanner.dataset.shownOn = document.body.dataset.screen || '';
+  toastBanner.dataset.shownAt = String(Date.now());
   // Reading starts once a turn callout standing over the panel has gone.
   if (!repeat) toastShownAt = Date.now() + getTurnCalloutCoverMs();
   toastBanner.classList.add('visible');

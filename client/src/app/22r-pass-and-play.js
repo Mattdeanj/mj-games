@@ -58,16 +58,18 @@ function describeHandoffFacts(state, seat) {
   return facts;
 }
 
-function showHandoff(state, seat) {
+function showHandoff(state, seat, { resumed = false } = {}) {
   handoffSeat = seat;
   const name = getSeatName(seat);
   const fog = isFogWeather(state);
   handoffShell.style.setProperty('--pm-color', getSeatColor(seat));
-  handoffShell.querySelector('.pm-handoff-kicker').textContent = `Pass & play · Turn ${state.turn || 1}`;
-  handoffShell.querySelector('#pm-handoff-title').textContent = `Pass to ${name}`;
-  handoffShell.querySelector('#pm-handoff-text').textContent = fog
-    ? `Fog is up, so the board stays covered until ${name} has the device: nobody sees another fleet's view.`
-    : `Hand the device to ${name}. The board stays covered until ${name} is ready.`;
+  handoffShell.querySelector('.pm-handoff-kicker').textContent = `${resumed ? 'Back to the battle' : 'Pass & play'} · Turn ${state.turn || 1}`;
+  handoffShell.querySelector('#pm-handoff-title').textContent = resumed ? `${getPossessiveName(name)} turn` : `Pass to ${name}`;
+  handoffShell.querySelector('#pm-handoff-text').textContent = resumed
+    ? `Fog is up, so the board stays covered until ${name} has the device.`
+    : fog
+      ? `Fog is up, so the board stays covered until ${name} has the device: nobody sees another fleet's view.`
+      : `Hand the device to ${name}. The board stays covered until ${name} is ready.`;
   handoffShell.querySelector('.pm-handoff-facts').innerHTML = describeHandoffFacts(state, seat)
     .map((fact) => `<li>${escapeHtml(fact)}</li>`).join('');
   const key = handoffShell.querySelector('[data-handoff="go"]');
@@ -123,6 +125,28 @@ onPremiumStateChange((before, after) => {
   if (premiumQuiet || !needsHandoffCover(after) || document.body.dataset.screen !== 'game') return;
   showHandoff(after, seat);
 });
+
+/**
+ * A saved pass & play game reopened in fog or a storm: whoever opened it may not be the
+ * player whose turn it is, and the board would show that fleet's sight at once. Cover it
+ * until they take the device. (Clear weather has nothing to hide: the game just opens.)
+ */
+function coverResumedPassAndPlay() {
+  const state = currentGameState;
+  if (!state || state.winner || !isPassAndPlayState(state) || activeScenario?.tutorial || !isFogWeather(state)) return;
+  const seat = state.activePlayer;
+  if (!getViewerPlayers(state).includes(seat) || isCpuSeat(seat)) return;
+  if (premiumQuiet || document.body.dataset.screen !== 'game') return;
+  handoffLastHumanSeat = seat;
+  showHandoff(state, seat, { resumed: true });
+}
+
+const handoffBaseRestoreLocalGame = restoreLocalGame;
+restoreLocalGame = function handoffRestoreLocalGame(roomId) {
+  const started = handoffBaseRestoreLocalGame(roomId);
+  if (started) coverResumedPassAndPlay();
+  return started;
+};
 
 new MutationObserver(() => {
   if (document.body.dataset.screen !== 'game') hideHandoff();

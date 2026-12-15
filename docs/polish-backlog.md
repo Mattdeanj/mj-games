@@ -78,9 +78,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   silent switch mutes the sounds and that the switch-control tap gives a haptic (`buzz` in
   `22m-feedback.js`; it can't be tested in Chrome); maybe a Quiet / Normal / Loud step. (A Sound
   effects switch on the lobby's New battle card shipped 2026-12-11 02:00.)
-- [3] Match history follow-ups (history shipped 2026-12-07): online games list no map (the client
-  doesn't keep the room's layout once the game starts; the server's room settings could be sent
-  with the game state). Battles finished before 2026-12-07 have no stored report, so their rows
+- [3] Match history follow-ups (history shipped 2026-12-07; online battles name their map since 2026-12-15 20:17,
+  read from the room state's `setupSettings`). Battles finished before 2026-12-07 have no stored report, so their rows
   don't open. (Landscape phones: Close stays in view, 2026-12-11 02:00.)
 
 - [3] Board-on-a-phone follow-ups (zoom keys beside the board on short phones shipped 2026-12-07
@@ -161,7 +160,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   press on any other square still pings).
 
 - [3] Pass & play cover follow-ups (cover shipped 2026-12-15 16:17; the board keeps the last person's view during a
-  computer's turn since 2026-12-15 18:17). Reopening a saved pass & play game shows no cover (whoever opened it is taken to hold the device). Check on a real
+  computer's turn since 2026-12-15 18:17; a saved game reopened in fog or a storm opens behind it since 2026-12-15 20:17,
+  clear weather still opens straight in). Check on a real
   iPhone that the Start key is easy to reach with the phone just handed over, and that VoiceOver lands on it.
 
 - [3] Fog follow-ups (log, camera and dice tray keep fog secrets since 2026-12-15 18:17): online, the server still sends
@@ -176,6 +176,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-15 20:17: Picking a battle up again: a saved pass & play game reopened in fog or a storm went straight to the
+  active fleet's board, so whoever opened it saw that fleet's sight; now it opens behind the cover ("Back to the battle ·
+  Turn 1", "Gray's turn", "Start Gray's turn"). Leaving a game for the lobby left its toast ("New battle: Seal Team Six.")
+  over the login card, and it came back under "Back to the battle" on resume; a game's toasts now go with it (one raised
+  as you leave stays). Online battles in the profile's history name their map.
 - 2026-12-15 18:17: Fog kept secrets on the board but not around it: the game log listed every enemy move with its
   squares ("Gray's Destroyer moved from G10 to F7.") and a View key that jumped there; the camera panned to hidden enemy
   ships as they moved; attack arrows and the dice tray showed battles between two other hidden fleets; and in pass & play

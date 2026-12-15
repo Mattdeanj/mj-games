@@ -19746,6 +19746,23 @@
         syncLiveStatusStack();
       }
 
+      /**
+       * Leaving a game for the lobby took its toasts along: "New battle: Seal Team Six." still sat
+       * over the login card, then came back as the earlier line under "Back to the battle" when the
+       * game was resumed. A toast raised in the game goes with it; one raised as the player left
+       * (within a moment, e.g. why the game closed) stays to be read.
+       */
+      let toastScreenWas = document.body.dataset.screen || '';
+      new MutationObserver(() => {
+        const screen = document.body.dataset.screen || '';
+        const left = toastScreenWas === 'game' && screen !== 'game';
+        toastScreenWas = screen;
+        if (!left || !toastBanner.classList.contains('visible')) return;
+        const age = Date.now() - (Number(toastBanner.dataset.shownAt) || 0);
+        if (toastBanner.dataset.shownOn === 'game' && age > 600) hideToast();
+        else dropEarlierToast();
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+
       // Tap a toast to clear it, uncovering the phase banner underneath.
       toastBanner.title = 'Tap to dismiss';
       toastBanner.addEventListener('click', () => {
@@ -19961,6 +19978,9 @@
         }
 
         const repeat = fillToast(message);
+        // Where it was raised: a game's toast goes when the player leaves the game (06b).
+        toastBanner.dataset.shownOn = document.body.dataset.screen || '';
+        toastBanner.dataset.shownAt = String(Date.now());
         // Reading starts once a turn callout standing over the panel has gone.
         if (!repeat) toastShownAt = Date.now() + getTurnCalloutCoverMs();
         toastBanner.classList.add('visible');
@@ -47919,11 +47939,13 @@
       function describeReportMap(state) {
         try {
           if (WorldMap.isWorldState(state)) return '';
-          // The state doesn't carry its layout: a local game's is the settings it started with.
-          // An online room's isn't kept on the client, so only missions and Harbor Town name theirs.
+          // A local game's layout is the settings it started with. An online room's state carries
+          // the room's setup (`setupSettings`), so online battles name their map too; an older
+          // room without it names only missions and Harbor Town.
           const local = isLocalMode();
-          if (!local && !state.campaignMission && state.objectiveMode !== 'harbor_town') return '';
-          return describeSavedGameKind({ state, boardLayoutMode: local ? gameSetupSettings.boardLayoutMode : undefined }).map || '';
+          const roomLayout = state.setupSettings?.boardLayoutMode;
+          if (!local && !roomLayout && !state.campaignMission && state.objectiveMode !== 'harbor_town') return '';
+          return describeSavedGameKind({ state, boardLayoutMode: local ? gameSetupSettings.boardLayoutMode : roomLayout }).map || '';
         } catch (error) {
           return '';
         }
@@ -52428,16 +52450,18 @@
         return facts;
       }
 
-      function showHandoff(state, seat) {
+      function showHandoff(state, seat, { resumed = false } = {}) {
         handoffSeat = seat;
         const name = getSeatName(seat);
         const fog = isFogWeather(state);
         handoffShell.style.setProperty('--pm-color', getSeatColor(seat));
-        handoffShell.querySelector('.pm-handoff-kicker').textContent = `Pass & play · Turn ${state.turn || 1}`;
-        handoffShell.querySelector('#pm-handoff-title').textContent = `Pass to ${name}`;
-        handoffShell.querySelector('#pm-handoff-text').textContent = fog
-          ? `Fog is up, so the board stays covered until ${name} has the device: nobody sees another fleet's view.`
-          : `Hand the device to ${name}. The board stays covered until ${name} is ready.`;
+        handoffShell.querySelector('.pm-handoff-kicker').textContent = `${resumed ? 'Back to the battle' : 'Pass & play'} · Turn ${state.turn || 1}`;
+        handoffShell.querySelector('#pm-handoff-title').textContent = resumed ? `${getPossessiveName(name)} turn` : `Pass to ${name}`;
+        handoffShell.querySelector('#pm-handoff-text').textContent = resumed
+          ? `Fog is up, so the board stays covered until ${name} has the device.`
+          : fog
+            ? `Fog is up, so the board stays covered until ${name} has the device: nobody sees another fleet's view.`
+            : `Hand the device to ${name}. The board stays covered until ${name} is ready.`;
         handoffShell.querySelector('.pm-handoff-facts').innerHTML = describeHandoffFacts(state, seat)
           .map((fact) => `<li>${escapeHtml(fact)}</li>`).join('');
         const key = handoffShell.querySelector('[data-handoff="go"]');
@@ -52493,6 +52517,28 @@
         if (premiumQuiet || !needsHandoffCover(after) || document.body.dataset.screen !== 'game') return;
         showHandoff(after, seat);
       });
+
+      /**
+       * A saved pass & play game reopened in fog or a storm: whoever opened it may not be the
+       * player whose turn it is, and the board would show that fleet's sight at once. Cover it
+       * until they take the device. (Clear weather has nothing to hide: the game just opens.)
+       */
+      function coverResumedPassAndPlay() {
+        const state = currentGameState;
+        if (!state || state.winner || !isPassAndPlayState(state) || activeScenario?.tutorial || !isFogWeather(state)) return;
+        const seat = state.activePlayer;
+        if (!getViewerPlayers(state).includes(seat) || isCpuSeat(seat)) return;
+        if (premiumQuiet || document.body.dataset.screen !== 'game') return;
+        handoffLastHumanSeat = seat;
+        showHandoff(state, seat, { resumed: true });
+      }
+
+      const handoffBaseRestoreLocalGame = restoreLocalGame;
+      restoreLocalGame = function handoffRestoreLocalGame(roomId) {
+        const started = handoffBaseRestoreLocalGame(roomId);
+        if (started) coverResumedPassAndPlay();
+        return started;
+      };
 
       new MutationObserver(() => {
         if (document.body.dataset.screen !== 'game') hideHandoff();

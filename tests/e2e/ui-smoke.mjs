@@ -2503,6 +2503,47 @@ await check('pass & play: a cover hides the board until the next player starts t
   assert(!(await shown()), 'cover showed in a game against the computer');
 }));
 
+await check('picking a battle up again: a fogged pass & play game reopens behind a cover; a game\'s toasts leave with it; online battles name their map', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
+  const shown = () => page.evaluate(() => document.querySelector('.pm-handoff')?.classList.contains('visible'));
+  await page.evaluate(() => { window.__nw.run(`premiumPrefs.tips = false; premiumPrefs.briefing = false;`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', seatModes: { 1: 'host', 2: 'host' } }); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(300);
+  await page.locator('[data-handoff="go"]').tap();
+  const id = await page.evaluate(() => window.__nw.run('persistLocalGameNow(), currentRoomId'));
+  // A toast raised in the game, then the player leaves for the lobby: it goes with the game.
+  await page.evaluate(() => window.__nw.run(`showToast('Game toast for the test.')`));
+  await page.waitForTimeout(700);
+  await page.evaluate(() => window.__nw.run(`showScreen('lobby')`));
+  await page.waitForTimeout(100);
+  assert(!(await page.evaluate(() => window.__nw.run(`toastBanner.classList.contains('visible')`))), 'a game toast stayed up over the lobby');
+  // One raised as the player leaves stays to be read.
+  await page.evaluate(() => window.__nw.run(`showScreen('game'); showToast('Leaving toast.'); showScreen('lobby')`));
+  assert(await page.evaluate(() => window.__nw.run(`toastBanner.classList.contains('visible') && /Leaving toast/.test(toastBanner.textContent)`)), 'a toast raised on the way out was dropped');
+  await page.evaluate(() => window.__nw.run('hideToast()'));
+  // Reopened: Gray's turn, in fog, so the board is covered until Gray starts it.
+  await page.evaluate((room) => window.__nw.run(`restoreLocalGame(${JSON.stringify(room)})`), id);
+  await page.waitForTimeout(400);
+  assert(await shown(), 'reopened fogged pass & play game showed Gray\'s view without a cover');
+  const text = await page.evaluate(() => ({ title: document.querySelector('#pm-handoff-title').textContent, key: document.querySelector('[data-handoff="go"]').textContent }));
+  assert(/Gray's turn/i.test(text.title) && /Start Gray's turn/i.test(text.key), `resume cover reads ${JSON.stringify(text)}`);
+  await page.locator('[data-handoff="go"]').tap();
+  await page.waitForTimeout(200);
+  assert(!(await shown()), 'Start key did not lift the resume cover');
+  // Clear weather: nothing to hide, the game just opens.
+  await page.evaluate(() => { window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }); window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-handoff="go"]')?.click());
+  const clearId = await page.evaluate(() => window.__nw.run('persistLocalGameNow(), currentRoomId'));
+  await page.evaluate((room) => window.__nw.run(`showScreen('lobby'); restoreLocalGame(${JSON.stringify(room)})`), clearId);
+  await page.waitForTimeout(300);
+  assert(!(await shown()), 'a clear-weather game reopened behind a cover');
+  // An online room's state carries its setup, so its battle names the map in the history.
+  const map = await page.evaluate(() => window.__nw.run(`(() => { const was = isLocalMode; isLocalMode = () => false;
+    try { return describeReportMap({ ...currentGameState, campaignMission: null, objectiveMode: 'carrier_elimination', setupSettings: { boardLayoutMode: 'open_ocean' } }); } finally { isLocalMode = was; } })()`));
+  assert(/open ocean/i.test(map), `online battle's map reads "${map}"`);
+}));
+
 await check('fog: the log hides other fleets\' moves; pass & play keeps the last player\'s view during a computer turn', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
   const playTurns = async (turns) => {
     for (let t = 0; t < turns; t += 1) {

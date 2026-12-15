@@ -3,6 +3,23 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-15 20:17 UTC: a reopened fogged pass & play game is covered; a game's toasts leave with it; online battles name their map
+- Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer; the two mains matched.
+  The open items are device checks and owner questions, so this run audited leaving and picking up a battle (Main menu,
+  login card, local lobby's Your games, Resume) in a fogged pass & play game at 393x852, plus the settings and More sheets.
+- Found: (1) Resume on a saved pass & play game in fog showed the active fleet's sight at once, with no cover (whoever
+  opened the app saw Gray's view). (2) Main menu soon after a game started left "New battle: Seal Team Six." over the login
+  card; resuming then showed it as the earlier line under "Back to the battle: Seal Team Six.". (3) Online battles in the
+  profile's history had no map, though the room state already carries `setupSettings`.
+- Built (no rule changes): (1) `coverResumedPassAndPlay` (`22r-pass-and-play.js`) wraps `restoreLocalGame`: fog or storm,
+  a human's turn, pass & play: the cover comes up reading "Back to the battle · Turn N / Gray's turn / Start Gray's turn"
+  (clear weather opens straight in, as before). (2) `showToast` notes the screen and time it was raised; leaving the game
+  screen hides a game toast older than 600 ms (one raised on the way out stays) and drops the earlier line
+  (`06b-connection-status.js`). (3) `describeReportMap` reads `state.setupSettings.boardLayoutMode` for online rooms.
+- New UI smoke check: "picking a battle up again: ..." (fails on the previous build: the game toast stayed over the lobby).
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
+  full-game test. Screenshots of the lobby after leaving and the resume cover at 393x852. Board untouched (no board-patch).
+
 ## 2026-12-15 18:17 UTC: fog keeps its secrets in the log, the camera and the dice; pass & play keeps the right view in a computer's turn
 - Run note: hour 18 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
   device checks and owner questions, so this run took the pass & play cover's open follow-up (the view during a computer's
