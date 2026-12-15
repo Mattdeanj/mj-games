@@ -24,6 +24,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Verified (`npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke ("All UI checks passed."),
   full-game test, board-patch check. Screenshot of the fogged log at 393x852 (3 fleets).
 - Not done: online, the server still sends every unit and the whole log, so fog is only kept by the client (backlog).
+- Offline copy republished (version 1797359435-fcbd): this run's changes plus the 16:17 run's pass & play cover and MSG's 17:17 computer changes.
 
 ## 2026-12-15 16:17 UTC: pass & play hands the device over behind a cover; tidier seat rows; zoom keys stay on screen
 - Run note: hour 16 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
