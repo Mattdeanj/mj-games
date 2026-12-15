@@ -21,6 +21,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   the shipyard).
 - Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke, full-game test. Board
   untouched (no board-patch).
+- Offline copy republished (version 1797374126-ea17): the 3 changed Naval scripts plus MSG's 21:36 computer changes (ai.js, ui.js).
 
 ## 2026-12-15 20:17 UTC: a reopened fogged pass & play game is covered; a game's toasts leave with it; online battles name their map
 - Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer; the two mains matched.
