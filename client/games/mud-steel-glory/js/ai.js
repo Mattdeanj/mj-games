@@ -365,8 +365,11 @@
     var opts = D.START_STATES.map(function (k) {
       var v = 10 - (west[k] || 0) * 1.2;
       D.states[k].trails.forEach(function (id) { if (g.claimed[id] == null) v += E.trailById(id).difficulty * 0.5; });
-      var o = g.obstacles[k]; if (o && !o.revealed) v += 1.5;
-      if (o && o.target >= 26) v -= 2;
+      // an obstacle state: a hidden tile draws a gear card on the way in; only a tile this driver
+      // can see (revealed or peeked) is judged by its number, never a hidden one's
+      var o = g.obstacles[k], me = g.players[g.setupOrder[g.setupIndex]], known = o && (o.revealed ? o : me && me.peeked && me.peeked[k]);
+      if (o && !o.revealed) v += 1.5;
+      if (known && known.target >= 26) v -= 2;
       if (taken[k]) v *= 0.85;
       return { k: k, v: v };
 }).sort(function (a, b) { return b.v - a.v; });
