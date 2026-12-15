@@ -31,6 +31,17 @@ function getRemainingGauntletEnemyUnitCount(state) {
   ).length;
 }
 
+/** A wave enemy's units still on the board (its player card's number), or null for any other fleet. */
+function getWaveEnemyCardCount(state, playerNumber) {
+  if (!isGauntletMode(state) || !(state.gauntletEnemyPlayers || []).includes(playerNumber)) return null;
+  return state.units.filter(
+    (unit) =>
+      unit.owner === playerNumber &&
+      unit.hp > 0 &&
+      !['flag_bridge', 'dock', 'tower', 'mine', 'iceberg'].includes(unit.type),
+  ).length;
+}
+
 function formatUnitRange(unitType, rule) {
   if (unitType === 'amphibious') {
     const waterRange = rule.waterAttackRange ?? 0;

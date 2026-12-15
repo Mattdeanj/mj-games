@@ -176,6 +176,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-15 22:17: Wave modes (The Gauntlet, Harbor Town): the enemy waves' player card showed a bank they never spend
+  ("Gray (CPU Hard) · 93 materials" by Harbor Town's turn 7) and a Build light that never comes on; it now counts the
+  units the waves still have ("6 units left") and shows only Action. The Gauntlet's goal line was cut off on a 393 px
+  phone ("ROUND 1 OF 10 · 2 ENEMIES ..."): the count now sits whole beside the round ("2 left"), as the carrier count
+  does. A bank of one read "1 materials"; now "1 material".
 - 2026-12-15 20:17: Picking a battle up again: a saved pass & play game reopened in fog or a storm went straight to the
   active fleet's board, so whoever opened it saw that fleet's sight; now it opens behind the cover ("Back to the battle ·
   Turn 1", "Gray's turn", "Start Gray's turn"). Leaving a game for the lobby left its toast ("New battle: Seal Team Six.")

@@ -2292,6 +2292,34 @@ await check('phone: player cards say their number is materials; four fleets on a
   }
 });
 
+await check('wave modes: the enemy waves\' card counts their units, not a bank they never spend; the goal line fits', async () => {
+  for (const mode of ['gauntlet', 'harbor_town']) {
+    await withPage({ width: 393, height: 852, touch: true }, async (page) => {
+      await page.evaluate((objectiveMode) => window.__nw.start({ objectiveMode, cpuDifficulty: 'hard' }), mode);
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.__nw.run('currentGameState.players[1].bank = 1; currentGameState.players[2].bank = 93; renderGame(currentGameState)'));
+      const info = await page.evaluate(() => {
+        const s = window.__nw.state;
+        const enemy = s.gauntletEnemyPlayers[0];
+        const count = s.units.filter((u) => u.owner === enemy && u.hp > 0 && !['flag_bridge', 'dock', 'tower', 'mine', 'iceberg'].includes(u.type)).length;
+        const label = (n) => document.getElementById(`player${n}-bank-label`);
+        const build = (n) => document.getElementById(`player${n}-build-phase`);
+        const goal = document.querySelector('.pm-pb-goal');
+        const text = goal?.querySelector('.pm-goal-text');
+        return { count, own: label(1).textContent.trim(), enemy: label(enemy).textContent.trim(),
+          ownBuild: Boolean(build(1)?.offsetParent), enemyBuild: Boolean(build(enemy)?.offsetParent),
+          title: goal?.textContent || '', cut: text ? text.scrollWidth - text.clientWidth : 99,
+          badge: goal?.querySelector('.pm-goal-score')?.textContent || '' };
+      });
+      assert(info.own.startsWith('1 material') && !info.own.includes('materials'), `${mode}: one material reads "${info.own}"`);
+      assert(info.count > 0 && info.enemy.startsWith(`${info.count} unit`) && info.enemy.includes('left') && !info.enemy.includes('93'), `${mode}: the waves' card reads "${info.enemy}" (want ${info.count} units left)`);
+      assert(info.ownBuild && !info.enemyBuild, `${mode}: build lights ${JSON.stringify(info)}`);
+      assert(info.cut <= 1, `${mode}: goal line cut off by ${info.cut}px: "${info.title}"`);
+      if (mode === 'gauntlet') assert(info.badge === `${info.count} left`, `gauntlet: the count beside the round reads "${info.badge}"`);
+    });
+  }
+});
+
 await check('arctic: frozen islands are drawn as ice floes in the water, not flat white squares', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'arctic', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(500);
