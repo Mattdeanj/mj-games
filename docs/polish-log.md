@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-15 18:17 UTC: fog keeps its secrets in the log, the camera and the dice; pass & play keeps the right view in a computer's turn
+- Run note: hour 18 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
+  device checks and owner questions, so this run took the pass & play cover's open follow-up (the view during a computer's
+  turn) and audited what else gives fog away, playing fogged games vs Hard (2 and 3 fleets) at 393x852.
+- Found: (1) the game log listed every enemy move and build with squares and a View key, so in fog anyone could open the
+  log and read where each hidden ship went (vs computer, pass & play and online). (2) "Follow the action" panned the board
+  to any enemy ship that moved, seen or not. (3) Attack arrows and the dice tray showed battles between two other fleets
+  you can't see (3-4 fleet games), arrows starting at the hidden shooter. (4) Pass & play Black, Gray, computer: while the
+  computer played, the board showed Black's fog view to Gray (`getVisibilityPerspectiveAnchor` fell back to the first seat).
+- Built (no rule changes): (1) `veilLogGroupsInFog` (`22c-premium-info.js`): in fog or a storm, until the battle ends, a
+  log card stays when your side (you or an ally) is in it, by seat or by unit, and captures stay (island colours show on
+  the board anyway); the rest of each turn folds into one "≈ Hidden by the fog: Gray took 11 actions out of sight." line
+  with no View key. (2) the camera only follows a mover you can see (`22a-premium-map.js`). (3) attack arrows are drawn when
+  your side fired or was fired on, or the shooter is in sight, the same rule as the shot animations; the dice tray skips
+  battles your side isn't in (`12d-engagement.js`). (4) the board keeps the view of whoever last played on the device
+  (`lastLocalSightSeat`, `02-game-settings.js`, cleared for each new game).
+- New UI smoke check: "fog: the log hides other fleets' moves; pass & play keeps the last player's view during a computer
+  turn" (fails on the previous build: the log had Gray's moves, and the computer's turn showed seat 1's view).
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke ("All UI checks passed."),
+  full-game test, board-patch check. Screenshot of the fogged log at 393x852 (3 fleets).
+- Not done: online, the server still sends every unit and the whole log, so fog is only kept by the client (backlog).
+
 ## 2026-12-15 16:17 UTC: pass & play hands the device over behind a cover; tidier seat rows; zoom keys stay on screen
 - Run note: hour 16 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
   mostly device checks and owner questions, so this run audited screens recent runs hadn't: the lobby's Seats card,

@@ -160,10 +160,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   with a human ally, a long press on a red square now shows the threats instead of the team ping menu (right-click or a
   press on any other square still pings).
 
-- [3] Pass & play cover follow-ups (cover shipped 2026-12-15 16:17): with a computer seat between two people in fog,
-  the board shows the first person's view while the computer plays (the cover only comes up for the next person's turn).
-  Reopening a saved pass & play game shows no cover (whoever opened it is taken to hold the device). Check on a real
+- [3] Pass & play cover follow-ups (cover shipped 2026-12-15 16:17; the board keeps the last person's view during a
+  computer's turn since 2026-12-15 18:17). Reopening a saved pass & play game shows no cover (whoever opened it is taken to hold the device). Check on a real
   iPhone that the Start key is easy to reach with the phone just handed over, and that VoiceOver lands on it.
+
+- [3] Fog follow-ups (log, camera and dice tray keep fog secrets since 2026-12-15 18:17): online, the server still sends
+  every unit and the whole log to every player, so the fog is only kept by the client (a determined player could read
+  the socket traffic). Hiding it server-side would mean a per-player view of the state in `roomManager.ts` (big; ask the
+  owner whether it matters for friendly games). Shots fired at your ships still show where the hidden shooter is (the
+  existing rule for shot animations, `canViewerSeeProjectileAnimation`); the log names it too.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -171,6 +176,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-15 18:17: Fog kept secrets on the board but not around it: the game log listed every enemy move with its
+  squares ("Gray's Destroyer moved from G10 to F7.") and a View key that jumped there; the camera panned to hidden enemy
+  ships as they moved; attack arrows and the dice tray showed battles between two other hidden fleets; and in pass & play
+  with a computer after the second person, the board went back to the first person's view while the computer played.
+  Now in fog and storms the log keeps only cards your side is in (plus captures) and folds the rest of a turn into
+  "Hidden by the fog: Gray took 11 actions out of sight." (whole log after the battle); the camera, arrows and dice follow
+  what you can see; the board keeps the view of whoever last played on the device.
 - 2026-12-15 16:17: Pass & play: the board used to flip straight to the next fleet the moment End Turn was tapped, so the
   player who'd just moved saw the next fleet (in fog, everything it can see) and nothing said whose turn it was until turn 2.
   Now an opaque cover comes up as each person's turn starts: "Pass to Gray", their bank, units and the weather, and a

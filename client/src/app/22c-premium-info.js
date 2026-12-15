@@ -345,12 +345,71 @@ function renderLogEntryItem(entry) {
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
   }
-  const icon = LOG_CATEGORIES.find((category) => category.id === entry.category)?.icon || '•';
+  const icon = entry.icon || LOG_CATEGORIES.find((category) => category.id === entry.category)?.icon || '•';
   const details = entry.details.length
     ? `<span class="pm-log-details">${entry.details.map((line) => (line.key ? `<strong>${escapeHtml(line.text)}</strong>` : `<span>${escapeHtml(line.text)}</span>`)).join('')}</span>`
     : '';
   item.innerHTML = `<span class="pm-log-icon" aria-hidden="true">${icon}</span><span class="pm-log-text">${escapeHtml(entry.text)}${details}</span>${entry.jump ? '<span class="pm-log-go">View</span>' : ''}`;
   return item;
+}
+
+/* ---------- Fog: the log keeps other fleets' secrets ----------
+ * In fog or a storm the board hides what your ships can't see, but the log listed every
+ * enemy move with its squares ("Gray's Destroyer moved from G10 to F7.") and a View key that
+ * jumped there. Now a card stays only when your side (you or an ally) is in it: your own
+ * moves and builds, shots you fired or took. Captures stay too (island colours show on the
+ * board anyway). The rest of a turn's cards fold into one "Hidden by the fog" line. Once the
+ * battle is over the whole log opens up. */
+const LOG_FOG_PLAYER = /\bPlayer ([1-4]|pirate)\b|\bp([1-4])-[a-z_]/g;
+const LOG_FOG_PIRATE_APPEARS = /^A pirate ship appeared at /;
+
+function getLogFogViewers(state) {
+  if (!state || state.winner || !isFogWeather(state)) return null;
+  const viewers = getVisibilityPerspectivePlayers(state);
+  return viewers.length ? viewers : null;
+}
+
+function isLogEntrySeenInFog(state, entry, viewers) {
+  if (entry.category === 'capture') return true;
+  const lines = [entry.raw, ...entry.details.map((part) => part.raw || '')];
+  const owners = new Set();
+  lines.forEach((line) => {
+    for (const match of String(line).matchAll(LOG_FOG_PLAYER)) owners.add(match[1] === 'pirate' ? 'pirate' : Number(match[1] || match[2]));
+  });
+  const ours = (owner) => viewers.some((player) => player === owner || areOwnersAllied(state, player, owner));
+  if ([...owners].some(ours)) return true;
+  // A battle card's headline can be its result line ("Gray's B-2 hit Black's Destroyer"),
+  // whose raw text isn't kept on the card: look for your side's units by name too.
+  const text = [entry.text, ...entry.details.map((part) => part.text || '')].join(' ');
+  const seats = getPlayerNumbersFromState(state).filter(ours);
+  if (seats.some((seat) => text.includes(`${getLogFleetName(seat)}'s `))) return true;
+  if (!owners.size) return !LOG_FOG_PIRATE_APPEARS.test(entry.raw);
+  return false;
+}
+
+function veilLogGroupsInFog(state, groups) {
+  const viewers = getLogFogViewers(state);
+  if (!viewers) return groups;
+  return groups.map((group) => {
+    const entries = [];
+    let veil = null;
+    group.entries.forEach((entry) => {
+      if (isLogEntrySeenInFog(state, entry, viewers)) {
+        entries.push(entry);
+        return;
+      }
+      if (!veil) {
+        veil = { raw: '', category: 'move', icon: '≈', player: Number(group.player) || null, jump: null, text: '', details: [], move: null, hidden: 0 };
+        entries.push(veil);
+      }
+      veil.hidden += 1;
+    });
+    if (veil) {
+      const who = group.player === 'pirate' ? 'The pirates' : (Number(group.player) ? getLogFleetName(group.player) : 'Other fleets');
+      veil.text = `Hidden by the fog: ${who} took ${veil.hidden} ${veil.hidden === 1 ? 'action' : 'actions'} out of sight.`;
+    }
+    return { ...group, entries };
+  });
 }
 
 let logRenderedKey = '';
@@ -360,7 +419,8 @@ renderLog = function premiumRenderLog(state, options = {}) {
   // screen, and only when there is something new.
   // A class check, not offsetParent: reading layout here forced a full reflow every render.
   const visible = Boolean(document.getElementById('settings-modal')?.classList.contains('visible')) || options.force;
-  const key = `${state?.logTrimmed || 0}|${raw.length}|${raw[raw.length - 1] || ''}|${logFilter}`;
+  const fogViewers = getLogFogViewers(state);
+  const key = `${state?.logTrimmed || 0}|${raw.length}|${raw[raw.length - 1] || ''}|${logFilter}|${fogViewers ? fogViewers.join(',') : ''}`;
   if (!visible || key === logRenderedKey) return;
   logRenderedKey = key;
   const formatted = formattedLogEntries.length === raw.length ? formattedLogEntries : (formattedLogEntries = formatLogEntries(raw));
@@ -371,7 +431,7 @@ renderLog = function premiumRenderLog(state, options = {}) {
     button.setAttribute('aria-selected', String(on));
   });
   const items = [];
-  const groups = buildLogDisplayGroups(state, raw, formatted);
+  const groups = veilLogGroupsInFog(state, buildLogDisplayGroups(state, raw, formatted));
   for (let g = groups.length - 1; g >= 0 && items.length < 300; g -= 1) {
     const group = groups[g];
     const shown = [];

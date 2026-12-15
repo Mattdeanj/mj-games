@@ -144,14 +144,26 @@ onPremiumStateChange((before, after, meta) => {
     const [row, col] = key.split(',').map(Number);
     return { row, col, point: getBoardTileCenter(row, col) };
   }).filter((entry) => entry.point);
+  // Fog: as with the shots themselves (canViewerSeeProjectileAnimation), an arrow is drawn when
+  // your side fired or was fired on, or the shooter is in sight. Two hidden fleets trading fire
+  // drew a line from each hidden shooter, and the camera went to look.
+  const fog = isFogWeather(after);
+  const viewers = fog ? getVisibilityPerspectivePlayers(after) : [];
+  const ours = (owner) => viewers.some((player) => areOwnersAllied(after, player, owner));
+  const oursAt = (row, col) => [...before.units, ...after.units].some((unit) => unit.row === row && unit.col === col && ours(unit.owner));
+  let seen = !fog;
   attackers.slice(0, 6).forEach((attacker) => {
     const nearest = targetPoints.reduce((best, entry) => {
       const distance = Math.abs(entry.row - attacker.row) + Math.abs(entry.col - attacker.col);
       return !best || distance < best.distance ? { ...entry, distance } : best;
     }, null);
-    if (nearest) drawAttackArrow(getUnitBoardPoint(attacker), nearest.point, attacker.owner);
+    if (!nearest) return;
+    if (fog && !ours(attacker.owner) && !oursAt(nearest.row, nearest.col) && !isUnitVisibleToPlayers(after, attacker, viewers)) return;
+    seen = true;
+    drawAttackArrow(getUnitBoardPoint(attacker), nearest.point, attacker.owner);
   });
-  if (targetPoints[0]) premiumFollowPoint(targetPoints[0].point);
+  if (fog && !seen) seen = targetPoints.some((entry) => oursAt(entry.row, entry.col));
+  if (targetPoints[0] && seen) premiumFollowPoint(targetPoints[0].point);
 });
 
 /* ---------- Numbers that pop: army losses on the world map, income on your bank ---------- */
@@ -262,9 +274,12 @@ function premiumFollowPoint(point) {
 onPremiumStateChange((before, after, meta) => {
   if (!before || !after || canInteract(after) || meta?.targetKeys?.size) return;
   const beforeById = new Map(before.units.map((unit) => [unit.id, unit]));
+  // In fog the camera only goes where you can see: panning to a hidden ship gave its square away.
+  const viewers = getVisibilityPerspectivePlayers(after);
   const mover = after.units.find((unit) => {
     const was = beforeById.get(unit.id);
-    return was && (was.row !== unit.row || was.col !== unit.col) && !unit.transportedByUnitId;
+    return was && (was.row !== unit.row || was.col !== unit.col) && !unit.transportedByUnitId
+      && isUnitVisibleToPlayers(after, unit, viewers);
   });
   if (mover) window.setTimeout(() => premiumFollowPoint(getBoardTileCenter(mover.row, mover.col)), 260);
 });

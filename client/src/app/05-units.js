@@ -153,6 +153,7 @@ function resetGameSessionState() {
   localPlayerNumber = null;
   localControlledPlayerNumbers = [];
   localCpuPlayerNumbers = [];
+  lastLocalSightSeat = null;
   localOpponentType = 'human';
   localCpuDifficulty = 'medium';
   currentRoomId = null;

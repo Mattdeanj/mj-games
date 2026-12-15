@@ -2503,6 +2503,42 @@ await check('pass & play: a cover hides the board until the next player starts t
   assert(!(await shown()), 'cover showed in a game against the computer');
 }));
 
+await check('fog: the log hides other fleets\' moves; pass & play keeps the last player\'s view during a computer turn', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
+  const playTurns = async (turns) => {
+    for (let t = 0; t < turns; t += 1) {
+      await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+      await page.waitForFunction(() => window.__nw.state.activePlayer === 1 || window.__nw.state.winner, null, { timeout: 90000 });
+      await page.waitForTimeout(200);
+    }
+  };
+  const readLog = () => page.evaluate(() => {
+    window.__nw.run(`openSettingsModal('log')`);
+    return [...document.querySelectorAll('.pm-log-entry')].map((item) => ({ text: item.textContent, jump: item.classList.contains('pm-log-jump') }));
+  });
+  await page.evaluate(() => { window.__nw.run(`premiumPrefs.tips = false; premiumPrefs.briefing = false; premiumPrefs.quickCpu = true;`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', seatModes: { 1: 'host', 2: 'cpu' }, cpuDifficulty: 'hard' }); });
+  await playTurns(2);
+  const fogged = await readLog();
+  assert(fogged.some((item) => /Hidden by the fog: Gray took \d+ actions? out of sight/.test(item.text)), 'no "Hidden by the fog" line for Gray\'s turn');
+  const leaks = fogged.filter((item) => /Gray/.test(item.text) && !/Black/.test(item.text) && !/Hidden by the fog/.test(item.text));
+  assert(!leaks.length, `log shows Gray's hidden actions in fog: ${leaks.map((item) => item.text).join(' | ')}`);
+  assert(!fogged.some((item) => item.jump && /Hidden by the fog/.test(item.text)), 'a fogged line has a View key');
+  // Clear weather: nothing hidden.
+  await page.evaluate(() => { window.__nw.run(`closeSettingsModal()`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' }, cpuDifficulty: 'hard' }); });
+  await playTurns(1);
+  const clear = await readLog();
+  assert(clear.some((item) => /^\W*Gray's .+ moved from/.test(item.text)) && !clear.some((item) => /Hidden by the fog/.test(item.text)), 'clear weather log lost Gray\'s moves');
+  // Pass & play with a computer after Gray: the board keeps Gray's view while the computer plays.
+  await page.evaluate(() => { window.__nw.run(`closeSettingsModal()`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', localPlayerCount: 3, seatModes: { 1: 'host', 2: 'host', 3: 'cpu' } }); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(300);
+  await page.locator('[data-handoff="go"]').tap();
+  await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(200);
+  const during = await page.evaluate(() => window.__nw.run(`({ active: currentGameState.activePlayer, sight: getVisibilityPerspectivePlayers(currentGameState) })`));
+  assert(during.active === 3 && during.sight.length === 1 && during.sight[0] === 2, `during the computer's turn the board shows ${JSON.stringify(during)}`);
+}));
+
 await check('lobby seats: every seat reads its player beside its starting materials on a phone', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.run(`showScreen('lobby')`));
   await page.waitForTimeout(300);

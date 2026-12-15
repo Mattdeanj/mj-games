@@ -157,6 +157,11 @@ function isFogWeather(state) {
   return state?.weatherMode === 'foggy' || state?.weatherMode === 'stormy';
 }
 
+/* The last person on this device to take a turn. In pass & play the board keeps their view
+ * while a computer fleet plays, since they are still holding the device: falling back to the
+ * first seat showed Black's fog view to Gray during the computer's turn. Cleared for a new game. */
+let lastLocalSightSeat = null;
+
 function getVisibilityPerspectiveAnchor(state) {
   if (!state) {
     return null;
@@ -164,7 +169,11 @@ function getVisibilityPerspectiveAnchor(state) {
 
   if (isLocalMode()) {
     if (localControlledPlayerNumbers.includes(state.activePlayer)) {
+      lastLocalSightSeat = state.activePlayer;
       return state.activePlayer;
+    }
+    if (lastLocalSightSeat && localControlledPlayerNumbers.includes(lastLocalSightSeat)) {
+      return lastLocalSightSeat;
     }
     return localPlayerNumber || localControlledPlayerNumbers[0] || null;
   }

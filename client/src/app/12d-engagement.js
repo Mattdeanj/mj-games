@@ -162,6 +162,10 @@ function showDiceTray(previousState, nextState) {
   const hits = batch.rolls.filter(Boolean).length;
   const viewers = getVisibilityPerspectivePlayers(nextState);
   const mine = viewers.some((player) => String(player) === String(batch.attackerOwner));
+  // Fog: two other fleets' battle stays hidden, as their shots do (canViewerSeeProjectileAnimation).
+  const sides = (owner) => viewers.some((player) => String(player) === String(owner)
+    || areOwnersAllied(nextState, player, Number(owner) || owner));
+  if (isFogWeather(nextState) && !sides(batch.attackerOwner) && !sides(batch.targetOwner)) return;
   diceTray.innerHTML = `
     <div class="dice-line">
       <span class="dice-who ${mine ? 'dice-mine' : 'dice-enemy'}">${renderDiceIcon(batch.attackerType, batch.attackerOwner)}<span class="dice-arrow">→</span>${renderDiceIcon(batch.targetType, batch.targetOwner)}</span>

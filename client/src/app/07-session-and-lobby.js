@@ -20,6 +20,7 @@ function startLocalGame(restoredGame, settings = gameSetupSettings) {
   localControlledPlayerNumbers = getLocalPlayerNumbers(normalizedSettings).filter(
     (playerNumber) => localSeatModes[playerNumber] !== 'cpu',
   );
+  lastLocalSightSeat = null;
   localCpuPlayerNumbers = getLocalPlayerNumbers(normalizedSettings).filter(
     (playerNumber) => localSeatModes[playerNumber] === 'cpu',
   );
