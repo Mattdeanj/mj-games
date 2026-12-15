@@ -243,7 +243,9 @@
     return out+"</svg>";
   }
   function scenery(state,rig) {
-    return scene({state:state,stages:[{terrain:"P",target:0}]},0,{rig:rig,parked:true});
+    var area = root.MSGData.states[state];
+    var view = area && area.trails.length ? root.MSGEngine.trailById(area.trails[0]) : null;
+    return scene({state:state,art:view && view.art,stages:[{terrain:"P",target:0}]},0,{rig:rig,parked:true});
   }
   function scene(tr, stage, opts) {
     var n = tr.stages.length, r = rnd(tr.stages.reduce(function (a, s) { return a + s.target; }, 7) * 31 + n);

@@ -174,28 +174,16 @@
     wrap.appendChild(svg);
     var defs = s("defs", {}, svg);
     defs.innerHTML =
-      '<linearGradient id="dg-chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dee3"/><stop offset=".45" stop-color="#6f7780"/><stop offset=".55" stop-color="#3b4249"/><stop offset="1" stop-color="#a9b1b9"/></linearGradient>' +
-      '<radialGradient id="dg-face" cx="50%" cy="40%"><stop offset="0" stop-color="#1d2329"/><stop offset="1" stop-color="#0a0c0f"/></radialGradient>' +
-      '<radialGradient id="dg-amber" cx="40%" cy="35%"><stop offset="0" stop-color="#fff3cf"/><stop offset=".45" stop-color="#ffaa33"/><stop offset="1" stop-color="#9a4e0c"/></radialGradient>' +
-      '<radialGradient id="dg-green" cx="40%" cy="35%"><stop offset="0" stop-color="#e5ffd0"/><stop offset=".5" stop-color="#5fe07c"/><stop offset="1" stop-color="#1f6b2e"/></radialGradient>' +
-      '<radialGradient id="dg-red" cx="40%" cy="35%"><stop offset="0" stop-color="#ffd6cc"/><stop offset=".5" stop-color="#ff5f4d"/><stop offset="1" stop-color="#8f1d0c"/></radialGradient>' +
-      '<filter id="dg-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>' +
-      '<filter id="dg-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>' +
-      '<linearGradient id="dg-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
-      '<linearGradient id="dg-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".12" stop-color="#000" stop-opacity="0"/><stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient>' +
-      '<radialGradient id="dg-screw" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#c9cfd5"/><stop offset=".5" stop-color="#5d656e"/><stop offset="1" stop-color="#1a1e22"/></radialGradient>' +
-      '<radialGradient id="dg-toplight" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="dg-artfade" cx="50%" cy="45%" r="62%"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
-      '<mask id="dg-artmask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#dg-artfade)"/></mask>' +
-      '<clipPath id="dg-fclip"><rect x="2" y="2" width="' + (W - 4) + '" height="' + (H - 4) + '" rx="26"/></clipPath>';
+      '<radialGradient id="dg-screw" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#f7edcd"/><stop offset=".5" stop-color="#898879"/><stop offset="1" stop-color="#383a32"/></radialGradient>';
     // The plate, knob and rocker caps share a light source at the upper left.
     function gradient(id, colors, horizontal) {
       var grad = s("linearGradient", { id: id, x2: horizontal ? "100%" : "0%", y2: horizontal ? "0%" : "100%" }, defs);
       colors.forEach(function (c, i) { s("stop", { offset: i / (colors.length - 1), "stop-color": "var(--" + c + ")" }, grad); });
     }
-    gradient("dg-steel", ["edge", "panel-2", "ivory", "panel-2", "edge"], true);
+    gradient("dg-steel", ["edge", "panel-2", "ivory", "panel", "edge"], true);
     gradient("dg-bezel", ["steel", "white", "steel-light", "steel", "white", "steel"], true);
     gradient("dg-knob", ["lamp-hi", "sign-amber", "amber"]);
+    gradient("dg-rocker", ["park-hi", "park", "park-deep"]);
     gradient("dg-well", ["park-hi", "park", "park-deep", "pine"]);
     gradient("dg-key", ["ivory", "panel", "panel-2"]);
     var grain = s("pattern", { id:"dg-brush", width:90, height:11, patternUnits:"userSpaceOnUse" }, defs);
@@ -203,6 +191,11 @@
     s("path",{d:"M0 3h90M20 7h70",stroke:"var(--white)",opacity:.6},grain);
     function rect(g,x,y,w,h,r,cls,fill) {
       return s("rect",{x:x,y:y,width:w,height:h,rx:r,class:cls,fill:fill || "none"},g);
+    }
+    function pin(parent, x, y) {
+      var bolt = s("g", { class:"screw", transform:"translate(" + x + " " + y + ")" }, parent);
+      s("circle", { r:9, fill:"url(#dg-screw)", stroke:"#554e40", "stroke-width":1.4 }, bolt);
+      s("path", { d:"M-5 2.5L5 -2.5", stroke:"#33362f", "stroke-width":3 }, bolt);
     }
     function line(g,d,cls) { return s("path",{d:d,class:cls,fill:"none"},g); }
     var center = {"text-anchor":"middle"}, end = {"text-anchor":"end"};
@@ -227,18 +220,22 @@
     rect(tc,10,68,320,412,25,"tc-base fascia-base","var(--edge-hi)");
     rect(tc,10,61,320,412,25,"tc-plate fascia","url(#dg-steel)");
     rect(tc,14,65,312,404,22,"tc-grain fascia-light","url(#dg-brush)");
-    [[33,85],[307,85],[33,450],[307,450]].forEach(function(p) {
-      var bolt=s("g",{class:"screw",transform:"translate("+p.join(",")+")"},tc);
-      s("circle",{r:8,class:"screw-seat",fill:"url(#dg-screw)"},bolt);
-      line(bolt,"M-4 2L4 -2","screw-slot");
-    });
+    rect(tc,21,72,298,390,17,"plate-seam");
+    [[39,91],[301,91],[39,443],[301,443]].forEach(function(p) { pin(tc,p[0],p[1]); });
     var slot = "M101 134V261Q101 276 116 276H190Q205 276 205 291V408";
     line(tc,slot,"tc-chamfer inset"); line(tc,slot,"tc-slot inset-shade"); line(tc,slot,"tc-slot-in");
     var detentMarks = {}, detentLbl = {};
+    var stops = { "2H":235, "4H":276, "4L":100 };
+    // Fixed witness marks on the plate stay visible while the knob moves.
+    line(tc,"M135 134H185 M205 244V228 M172 408H149","tc-guide");
+    [[101,134],[205,276],[205,408]].forEach(function (p) {
+      s("circle", {cx:p[0],cy:p[1],r:20,fill:"#101b17"}, tc);
+      s("circle", {cx:p[0],cy:p[1],r:9,fill:"#d8b77e"}, tc);
+    });
     Object.keys(DETENT).forEach(function(k) {
       var p=gateAt(DETENT[k]);
       detentMarks[k]=rect(tc,16,p[1]-65,308,130,12,"tc-detent","var(--clear)");
-      detentLbl[k]=txt(tc,p[0]+93,p[1]+13,k,"tc-lbl ind ind-txt"+(k==="4H"?" four-lamp four-glow":k==="4L"?" low-lamp low-glow":""),center);
+      detentLbl[k]=txt(tc,stops[k],p[1]+(k==="4H"?-44:11),k,"tc-lbl ind ind-txt"+(k==="4H"?" four-lamp four-glow":k==="4L"?" low-lamp low-glow":""),center);
       rings.tc[k]=s("circle",{cx:p[0],cy:p[1],r:46,class:"goal-ring"},tc);
     });
     var knob = s("g",{class:"tc-knob",tabindex:0,role:"slider","aria-label":"Transfer case","aria-valuemin":0,"aria-valuemax":2},tc);
@@ -250,30 +247,41 @@
       line(knob,"M"+j+" "+(y-3)+"v11","tc-rib");
     }
     s("circle",{r:56,fill:"url(#dg-bezel)",class:"tc-ball bezel"},knob);
-    s("circle",{r:45,fill:"url(#dg-knob)",class:"tc-shine bezel-in"},knob);
+    s("circle",{r:48,fill:"#132721",class:"tc-shine bezel-in"},knob);
+    s("circle",{r:39,fill:"url(#dg-knob)",stroke:"#714b24","stroke-width":2},knob);
     s("circle",{r:48,class:"bezel-ring",fill:"none",stroke:"var(--steel)"},knob);
-    line(knob,"M-20 -14H20M-20 0H20M-20 14H20","tc-grip glare");
-    var knobTxt=txt(knob,0,0,"2H","tc-knob-txt",center);
+    line(knob,"M-14 -24H14M-14 24H14","tc-grip glare");
+    var knobTxt=txt(knob,0,11,"2H","tc-knob-txt",center);
 
-    var GX=635,GY=177,GR=114;
+    var GX=635,GY=168,GR=99;
     var gauge=s("g",{class:"gauge",tabindex:0,role:"slider","aria-label":"Tire pressure","aria-valuemin":1,"aria-valuemax":3},svg);
-    rect(gauge,391,43,494,135,0,"g-track","var(--clear)");
     txt(svg,384,40,"Tire pressure","cap");
-    var d4s=txt(svg,885,39,"","g-read",end);
+    rect(gauge,381,51,508,132,19,"g-shell","url(#dg-steel)");
+    rect(gauge,386,56,498,122,15,"g-dial","#172f29");
+    rect(gauge,391,61,488,112,12,"g-seam");
+    // A recessed three-zone instrument with an amber pointer and bolted rim.
     ["l","m","h"].forEach(function(z,i) {
-      line(gauge,arc(GX,GY,GR,i*60-89,i*60-31),"zone g-plate-zone zone-"+z);
+      line(gauge,arc(GX,GY,GR,i*60-88,i*60-32),"zone g-plate-zone zone-"+z);
     });
-    line(gauge,"M601 116C604 134 579 140 603 167H667C691 140 666 134 669 116M635 113V139M635 154v1M615 168v5M629 168v5M643 168v5M657 168v5","g-cap");
+    for (var tick=-8;tick<=8;tick++) {
+      var major=tick%4===0, a=tick*10;
+      line(gauge,"M"+polar(GX,GY,88,a).join(" ")+"L"+polar(GX,GY,major?73:80,a).join(" "),major?"g-major":"g-minor");
+    }
+    line(gauge,"M500 79V154M770 79V154","g-divider");
+    line(gauge,"M412 92C421 110 396 123 416 143H472C492 123 467 110 476 92M444 89V115M444 129v1M426 144v5M438 144v5M450 144v5M462 144v5","g-cap");
+    var d4s=txt(gauge,824,129,"","g-read",center);
     var needle=s("g",{class:"needle",style:"transform-origin:"+GX+"px "+GY+"px"},gauge);
-    line(needle,"M635 103V75","needle-arm");
-    s("circle",{cx:635,cy:103,r:3,class:"needle-hub",fill:"var(--park)"},needle);
-    line(needle,"M635 75V69","needle-tip");
+    s("path",{d:"M625 168L632 66L638 66L645 168Z",class:"needle-arm"},needle);
+    s("circle",{cx:GX,cy:GY,r:15,fill:"url(#dg-bezel)",stroke:"#101911","stroke-width":3},gauge);
+    s("circle",{cx:GX,cy:GY,r:8,fill:"url(#dg-screw)"},gauge);
+    rect(gauge,381,51,508,124,16,"g-track","var(--clear)");
     var tireLbl={},tirePlate={},tireRow=s("g",{class:"g-row","aria-hidden":"true"},svg);
     [["L","Low"],["M","Med"],["H","High"]].forEach(function(d,i){
       var k=d[0], x=461+i*172, pg=s("g",{class:"g-plate","data-tire":k},tireRow);
       tirePlate[k]=pg;
-      rect(pg,x-80,193,160,64,12,"g-plate-bg","url(#dg-key)");
-      tireLbl[k]=txt(pg,x,237,d[1],"g-lbl",center);
+      rect(pg,x-80,199,160,61,11,"g-base","var(--edge-hi)");
+      rect(pg,x-80,190,160,63,11,"g-plate-bg","url(#dg-key)");
+      tireLbl[k]=txt(pg,x,234,d[1],"g-lbl",center);
       rect(pg,x-86,175,172,122,0,"g-hit","var(--clear)");
       rings.tire[k]=rect(pg,x-81,191,162,68,10,"goal-ring");
       pg.addEventListener("click",function(){ if(st.p && st.p.tire!==k) fire({type:"tire",to:k},pg); });
@@ -286,16 +294,25 @@
     var sw={};
     SWITCHES.forEach(function(d){
       var g=s("g",{class:"sw",tabindex:0,role:"switch","aria-label":d.id==="sway"?"Sway bar disconnect":d.label+" locker",transform:"translate("+d.x+",0)"},panel);
-      rect(g,-84,330,168,148,16,"sw-well","url(#dg-well)");
-      rect(g,-80,334,160,138,14,"sw-rim");
-      var ledGlow=rect(g,-26,341,52,12,6,"sw-ledglow","var(--pine)");
-      var led=rect(g,-23,343,46,8,4,"sw-led","var(--well)");
-      var lever=s("g",{class:"sw-lever"},g);
-      line(lever,"M-34 364v21M34 364v21"+(d.id==="sway"?"M-34 374H-15L-6 383M34 374H15L6 365":"M-34 374H-12M12 374H34"),"sw-bat");
-      if(d.id!=="sway") line(lever,"M-12 374a12 12 0 1 0 24 0a12 12 0 1 0 -24 0M-5 369l10 10M-5 379l10 -10","sw-pivot");
-      txt(g,0,415,d.label,"sw-lbl",center);
-      var state=txt(g,0,445,"","sw-state",center);
-      var guard=line(g,"M-53 457H53M-53 464H53","sw-guard");
+      rect(g,-84,330,168,148,16,"sw-well","#14251f");
+      var capFace = s("g",{class:"sw-face"},g);
+      rect(capFace,-79,332,158,136,13,"sw-bevel","url(#dg-rocker)");
+      rect(capFace,-80,334,160,138,14,"sw-rim");
+      var ledGlow=rect(capFace,-26,341,52,12,6,"sw-ledglow","var(--pine)");
+      var led=rect(capFace,-23,343,46,8,4,"sw-led","var(--well)");
+      var lever=s("g",{class:"sw-lever"},capFace);
+      line(lever,"M-34 364v21M34 364v21","sw-bat");
+      if (d.id === "sway") {
+        line(lever,"M-34 374H-2","sw-bat sway-left");
+        line(lever,"M34 374H2","sw-bat sway-right");
+      } else {
+        line(lever,"M-34 374H-12M12 374H34","sw-bat");
+        line(lever,"M-12 374a12 12 0 1 0 24 0a12 12 0 1 0 -24 0","sw-pivot");
+        line(lever,"M-5 369l10 10M-5 379l10 -10","sw-pivot sw-cross");
+      }
+      txt(capFace,0,415,d.label,"sw-lbl",center);
+      var state=txt(capFace,0,445,"","sw-state",center);
+      var guard=line(capFace,"M-43 456H43M-43 462H43","sw-guard");
       rings.sw[d.id]=rect(g,-80,334,160,140,16,"goal-ring");
       g.addEventListener("click", function () { if (!g.classList.contains("locked")) fire(d.id === "sway" ? { type: "sway" } : { type: "locker", which: d.id }, g); else { buzz(30); g.animate && !reduced && g.animate([{ transform: "translate(" + (d.x - 4) + "px,0)" }, { transform: "translate(" + (d.x + 4) + "px,0)" }, { transform: "translate(" + d.x + "px,0)" }], { duration: 220 }); } });
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.dispatchEvent(new MouseEvent("click")); } });
@@ -305,17 +322,32 @@
     txt(terr,12,541,"Terrain response","cap");
     var nomatch=txt(terr,888,540,"","terr-note",end);
     var modeHits={},modeG={};
-    ["auto","slippery","mud","sand","rock"].forEach(function(m,i) {
+    // Reuse the atlas paintings for the five response keys.
+    var prints = {auto:"t5", slippery:"t9", mud:"t28", sand:"t17", rock:"t36"};
+    root.MSGData.MODES.forEach(function(mode,i) {
+      var m = mode.id;
       var g=s("g",{class:"terr-btn",transform:"translate("+(90+i*180)+",618)"},terr);
-      rect(g,-89,-58,178,120,10,"terr-key","url(#dg-key)");
-      rect(g,-86,52,172,10,5,"terr-glow","var(--sign-amber)");
-      var ic=s("g",{class:"terr-ic",transform:"translate(0,-23) scale(1.55)"},g);
+      rect(g,-87,-58,174,122,14,"terr-well","var(--edge-hi)");
+      var key = s("g",{class:"terr-face"},g);
+      rect(key,-86,-59,172,116,13,"terr-key","var(--ivory)");
+      var clip = s("clipPath",{id:"dash-"+m},defs);
+      rect(clip,-84,-57,168,112,11,"terr-clip","white");
+      var image = root.MSGData.trails.find(function (tr) { return tr.id === prints[m]; });
+      s("image",{href:image.art,x:-84,y:-57,width:168,height:66,preserveAspectRatio:"xMidYMid slice","clip-path":"url(#dash-"+m+")"},key);
+      s("circle",{cx:0,cy:-23,r:28,fill:"var(--ivory)",stroke:"var(--park)","stroke-width":3},key);
+      var ic=s("g",{class:"terr-ic",transform:"translate(0,-23) scale(1.18)"},key);
       ic.innerHTML=ICON[m];
-      txt(g,0,38,m[0].toUpperCase()+m.slice(1),"terr-lbl",center);
+      txt(key,0,40,mode.name,"terr-lbl",center);
+      rect(key,-51,50,102,7,3,"terr-glow","var(--sign-amber)");
       var h=rect(g,-90,-66,180,132,0,"terr-hit","var(--clear)");
       Object.entries({tabindex:0,role:"radio","aria-label":m+" mode"}).forEach(function(a){h.setAttribute(a[0],a[1]);});
-      h.addEventListener("click",function(){fire({type:"mode",to:m},g);});
-      h.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();fire({type:"mode",to:m},g);}});
+      h.addEventListener("click",function(){ if (st.p.mode !== m) fire({type:"mode",to:m},g); });
+      h.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          if (m !== st.p.mode) fire({type:"mode",to:m},g);
+        }
+      });
       rings.mode[m]=rect(g,-84,-55,168,114,10,"goal-ring");
       modeHits[m]=h; modeG[m]=g;
     });
@@ -333,7 +365,6 @@
 
     function fire(a, node) {
       if (!st.p) return;
-      if (node && node.animate && !reduced) node.animate([{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }], { duration: 220 });
       var res = onAction(a);
       if (res && res.ok) {
         if (a.type === "locker") sfx.relay(); else if (a.type === "sway") sfx.click();
@@ -343,15 +374,36 @@
       return res;
     }
 
-    function placeKnob(t) { var p = gateAt(t); knob.style.transform = "translate(" + p[0] + "px," + p[1] + "px)"; }
+    // Use distance along the slot for every frame, including tap and keyboard shifts.
+    var slide = 0, position = 0;
+    function placeKnob(t) { position = t; var p = gateAt(t); knob.style.transform = "translate(" + p[0] + "px," + p[1] + "px)"; }
 
-    // drag the shifter through the gate (grab anywhere on the plate near the knob)
+    function settle(to, instant) {
+      var from = position, target = DETENT[to], delta = target - from;
+      st.tcT = target;
+      knobTxt.textContent = to;
+      cancelAnimationFrame(slide);
+      if (instant || reduced || Math.abs(delta) < .002) { placeKnob(target); return; }
+      var start = performance.now(), duration = 125 + 255 * Math.abs(delta);
+      function move(now) {
+        var t = reduced ? 1 : Math.min(1, Math.max(0, (now - start) / duration));
+        placeKnob(from + delta * t * t * (3 - 2 * t));
+        if (t < 1) slide = requestAnimationFrame(move);
+      }
+      slide = requestAnimationFrame(move);
+    }
+    // Capture only the grip. A canceled drag must never spend an action.
     knob.addEventListener("pointerdown", function (e) {
-      if (!st.p) return;
+      if (!st.p || !e.isPrimary || e.button !== 0 || gDrag) return;
+      cancelAnimationFrame(slide);
+      st.tcT = position;
+      st.moved = false;
+      st.pointer = e.pointerId;
       st.dragging = true; knob.setPointerCapture(e.pointerId); wrap.classList.add("dragging"); e.preventDefault();
     });
     knob.addEventListener("pointermove", function (e) {
-      if (!st.dragging) return;
+      if (!st.dragging || e.pointerId !== st.pointer) return;
+      st.moved = true;
       var pt = svgPoint(svg, e), t = gateProject(pt.x, pt.y);
       var k = nearestDetent(t); if (Math.abs(DETENT[k] - t) < 0.06) t = DETENT[k] + (t - DETENT[k]) * 0.35; // detents pull the knob in
       if (nearestDetent(st.tcT) !== k) sfx.tick();
@@ -359,16 +411,17 @@
       knobTxt.textContent = k;
       previewShift(k);
     });
-    function endDrag() {
-      if (!st.dragging) return;
+    function endDrag(e) {
+      if (!st.dragging || e.pointerId !== st.pointer) return;
       st.dragging = false; wrap.classList.remove("dragging");
       var to = nearestDetent(st.tcT);
       clearPreview();
-      if (to !== st.p.tc) shiftTo(to);
-      else { st.tcT = DETENT[to]; placeKnob(st.tcT); knobTxt.textContent = to; }
+      if (e.type === "pointerup" && to !== st.p.tc && st.moved) shiftTo(to);
+      else settle(st.p.tc);
     }
     knob.addEventListener("pointerup", endDrag);
     knob.addEventListener("pointercancel", endDrag);
+    knob.addEventListener("lostpointercapture", endDrag);
     Object.keys(detentMarks).forEach(function (k) {
       detentMarks[k].addEventListener("click", function () { if (st.p && k !== st.p.tc) shiftTo(k); });
     });
@@ -380,7 +433,7 @@
     function shiftTo(to) {
       var res = onAction({ type: "shift", to: to });
       if (res && res.ok) { sfx.clunk(); buzz(18); }
-      else { st.tcT = DETENT[st.p.tc]; placeKnob(st.tcT); knobTxt.textContent = st.p.tc; }
+      if (!res || !res.ok || st.p.tc !== to) settle(st.p.tc);
     }
     function previewShift(to) {
       var lim = { "2H": 6, "4H": 4, "4L": 2 }[to] + (st.g.t ? st.g.t.bonus : 0);
@@ -399,25 +452,43 @@
     // tire gauge: drag the needle or tap a label
     function gaugeAngle(e) { var pt = svgPoint(svg, e); return Math.atan2(pt.x - GX, GY - pt.y) * 180 / Math.PI; }
     function nearestTire(a) { var b = "M", bd = 999; for (var k in TIRE_ANG) { var d = Math.abs(TIRE_ANG[k] - a); if (d < bd) { bd = d; b = k; } } return b; }
-    var gDrag = false;
-    gauge.addEventListener("pointerdown", function (e) { if (!st.p) return; gDrag = true; gauge.setPointerCapture(e.pointerId); e.preventDefault(); });
+    var gDrag = false, gaugePointer;
+    gauge.addEventListener("pointerdown", function (e) {
+      if (!st.p || !e.isPrimary || e.button !== 0 || st.dragging) return;
+      gaugePointer = e.pointerId;
+      gDrag = true;
+      gauge.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
     gauge.addEventListener("pointermove", function (e) {
-      if (!gDrag) return;
+      if (!gDrag || e.pointerId !== gaugePointer) return;
       var a = Math.max(-70, Math.min(70, gaugeAngle(e)));
       needle.style.transition = "none"; needle.style.transform = "rotate(" + a + "deg)";
     });
-    gauge.addEventListener("pointerup", function (e) {
-      if (!gDrag) return; gDrag = false; needle.style.transition = "";
+    function releaseGauge(e) {
+      if (!gDrag || e.pointerId !== gaugePointer) return;
+      gDrag = false; needle.style.transition = "";
       var to = nearestTire(Math.max(-70, Math.min(70, gaugeAngle(e))));
-      if (to !== st.p.tire) fire({ type: "tire", to: to }); else needle.style.transform = "rotate(" + TIRE_ANG[to] + "deg)";
-    });
+      if (e.type === "pointerup" && to !== st.p.tire) fire({ type: "tire", to: to });
+      needle.style.transform = "rotate(" + TIRE_ANG[st.p.tire] + "deg)";
+    }
+    gauge.addEventListener("pointerup", releaseGauge);
+    gauge.addEventListener("pointercancel", releaseGauge);
+    gauge.addEventListener("lostpointercapture", releaseGauge);
     gauge.addEventListener("keydown", function (e) {
       var order = ["L", "M", "H"], i = order.indexOf(st.p.tire);
-      if (e.key === "ArrowRight" && i < 2) { e.preventDefault(); fire({ type: "tire", to: order[i + 1] }); }
-      if (e.key === "ArrowLeft" && i > 0) { e.preventDefault(); fire({ type: "tire", to: order[i - 1] }); }
+      if ((e.key === "ArrowRight" || e.key === "ArrowUp") && i < 2) { e.preventDefault(); fire({ type: "tire", to: order[i + 1] }); }
+      if ((e.key === "ArrowLeft" || e.key === "ArrowDown") && i > 0) { e.preventDefault(); fire({ type: "tire", to: order[i - 1] }); }
     });
 
     function update(game, p) {
+      var changedDriver = !st.p || st.p.id !== p.id;
+      if (changedDriver) {
+        st.dragging = gDrag = false;
+        wrap.classList.remove("dragging", "warn-end");
+        clearPreview();
+        needle.style.transition = "";
+      }
       st.g = game; st.p = p;
       var four = p.tc !== "2H";
       var lim = game.t ? window.MSGEngine.limit(game) : 6, left = game.t ? window.MSGEngine.left(game) : 0;
@@ -440,14 +511,14 @@
       if (!gDrag) needle.style.transform = "rotate(" + TIRE_ANG[p.tire] + "deg)";
       Object.keys(tireLbl).forEach(function (k) { tirePlate[k].classList.toggle("cur", k === p.tire); tireLbl[k].classList.toggle("cur", k === p.tire); });
       var n = window.MSGData.TIRE_D4[p.tire]; d4s.textContent = n + " × d4";
-      gauge.setAttribute("aria-valuenow", String(n)); gauge.setAttribute("aria-valuetext", { H: "High", M: "Medium", L: "Low" }[p.tire]);
+      gauge.setAttribute("aria-valuenow", String(["L","M","H"].indexOf(p.tire) + 1)); gauge.setAttribute("aria-valuetext", { H: "High", M: "Medium", L: "Low" }[p.tire]);
       wrap.dataset.tire = p.tire;
       if (!game.attempt && root.MSGTray && panorama.dataset.rig !== p.at+"-"+p.rig) {
         panorama.dataset.rig=p.at+"-"+p.rig;
         panorama.replaceChildren(root.MSGTray.scenery(p.at,p.rig));
       }
       knob.setAttribute("aria-valuenow", ["2H","4H","4L"].indexOf(p.tc));
-      if (!st.dragging) { st.tcT = DETENT[p.tc]; placeKnob(st.tcT); knobTxt.textContent = p.tc; }
+      if (!st.dragging && (changedDriver || st.tcT !== DETENT[p.tc] || knobTxt.textContent !== p.tc)) settle(p.tc, changedDriver);
       knob.setAttribute("aria-valuetext", p.tc);
       Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); detentLbl[k].classList.toggle("cur", k === p.tc); });
       detentLbl["4H"].classList.toggle("on",four);
@@ -460,7 +531,7 @@
       var spec = window.MSGEngine.poolSpec(game, p, terrain || "P");
       var counts = {}; spec.forEach(function (d) { counts[d.sides] = (counts[d.sides] || 0) + 1; });
       var parts = Object.keys(counts).sort(function (x, y) { return y - x; }).map(function (k) { return (counts[k] > 1 ? counts[k] + "×" : "") + "d" + k; });
-      var modeNote = !terrain && p.mode !== "auto" ? " + d12 on " + p.mode + " stages" : "";
+      var modeNote = !terrain && p.mode !== "auto" ? " + d12 on " + (p.mode === "slippery" ? "water or snow" : p.mode) + " stages" : "";
       if (!st.dragging) capTc.textContent = tcNote(p.tc, p);
       showGoal(p, four);
       capDice.textContent = "Dice: " + parts.join(" · ") + modeNote + (p.sway ? " · odd rolls +1" : "") + (p.damage ? " · −" + p.damage + " damage" : "");

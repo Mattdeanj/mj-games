@@ -423,7 +423,7 @@ body.phone .log { max-height: none; overflow: visible; }
 .rig-head strong, .run-name { font: 800 var(--size-heading)/1.1 var(--ui); min-width: 0; overflow-wrap: anywhere; }
 .rig-head b, .run-head .diff { flex: none; max-width: 48%; padding: 0 0 0 12px; border-inline-start: 1px solid var(--panel-3); font: 750 var(--size-title)/1.2 var(--ui); color: var(--sign-amber); background: var(--clear); border-radius: 0; text-align: right; white-space: normal; }
 .dash-lamps { display: flex; gap: 2px; }
-.lamp-bulb { width: 5px; height: 9px; border-radius: var(--radius-sm); background: var(--park-line); }
+.lamp-bulb { width: clamp(5px,1.65vw,9px); height: 12px; border-radius: var(--radius-sm); background: var(--park-line); }
 .lamp-bulb.on { background: var(--sign-amber); }
 .lamp-bulb.gone, .lamp-bulb.preview-off { opacity: .25; }
 .warn-end .lamp-bulb.on { background: var(--warning); }
@@ -441,7 +441,8 @@ body.phone .log { max-height: none; overflow: visible; }
 .dash-svg .tc-lbl { font-weight: 800; }
 .tc-lbl.cur { text-decoration: underline; }
 .tc-knob, .gauge { cursor: grab; touch-action: none; }
-.tc-knob { transition: transform .16s ease-out; }
+.plate-seam { stroke: #99896e; stroke-width: 1.6; }
+.tc-guide { stroke: #75664c; stroke-width: 3; }
 .dragging .tc-knob { transition: none; cursor: grabbing; }
 .tc-shadow { fill: var(--mud-dark); opacity: .4; }
 .screw-slot { stroke: var(--steel-mid); stroke-width: 2; }
@@ -449,16 +450,39 @@ body.phone .log { max-height: none; overflow: visible; }
 .tc-rib { stroke: var(--black); opacity: .5; stroke-width: 2; }
 .tc-ball { stroke: var(--mud); stroke-width: 2; }
 .tc-shine { stroke: var(--ivory); stroke-width: 3; }
-.tc-grip { stroke: var(--amber-lo); stroke-width: 5; }
-.tc-knob-txt { display: none; }
-.zone { fill: none; stroke: var(--lamp-off); stroke-width: 15; }
-[data-tire="H"] .zone-h { stroke: var(--green); }
-[data-tire="M"] .zone-m { stroke: var(--sign-amber); }
-[data-tire="L"] .zone-l { stroke: var(--red); }
-.g-cap, .needle-arm { stroke: var(--park); stroke-width: 8; }
-.needle { transition: transform .2s ease; }
-.needle-arm { stroke-width: 5; }
+.tc-grip { stroke: #775324; stroke-width: 3; }
+.dash-svg .tc-knob-txt { fill: #322513; font-size: 33px; font-weight: 900; }
+.g-shell { stroke: #74664e; stroke-width: 2; }
+.g-seam { stroke: #697466; stroke-width: 2; }
+.g-divider { stroke: #6c8073; stroke-width: 2; }
+.g-major, .g-minor { stroke: #f4e8c7; stroke-width: 3; }
+.g-minor { stroke-width: 2; }
+.zone { fill: none; stroke-width: 13; }
+.zone-h { stroke: #73c089; }
+.zone-m { stroke: #ffc059; }
+.zone-l { stroke: #f5785d; }
+.g-cap { stroke: var(--ivory); stroke-width: 7; }
+.needle { transition: transform .29s cubic-bezier(.17,.85,.32,1.16); }
+.dash-svg .needle-arm { fill: #ffb22f; stroke: #3a281e; stroke-width: 2; }
 .g-plate.cur .g-plate-bg { fill: var(--park); stroke: var(--park-deep); }
+.dash-svg .gauge .g-read { fill: var(--ivory); font-size: 29px; }
+.g-plate-bg, .g-lbl, .terr-face, .sw-face { transition: transform .14s ease-out; }
+.g-plate.cur :is(.g-plate-bg,.g-lbl), .terr-btn.on .terr-face { transform: translateY(5px); }
+.sw-face { transform-origin: 0 402px; }
+.sw.on .sw-face { transform: translateY(5px) scaleY(.97); }
+.sw-lever { transition: transform .16s ease-out; transform-origin: 0 374px; }
+.sw.on .sw-lever { transform: scale(1.08); }
+.sway-left, .sway-right { transition: transform .17s ease-out; }
+.sway-left { transform-origin: -34px 374px; }
+.sway-right { transform-origin: 34px 374px; }
+.sw.on :is(.sway-left,.sway-right) { transform: rotate(-21deg); }
+.sw-cross { opacity: 0; }
+.sw.on .sw-cross { opacity: 1; stroke: var(--sign-amber); }
+.sw.locked .sw-lever, .sw.locked .sw-state { opacity: .66; }
+.sw.on .sw-ledglow { fill: #b26f15; }
+.sw-guard { stroke-linecap: round; }
+.terr-btn.on .terr-key { fill: var(--park); stroke: var(--park-deep); }
+.dash-svg .terr-btn.on .terr-lbl { fill: var(--ivory); }
 .dash-svg .g-lbl.cur, .dash-svg .sw-lbl, .dash-svg .sw-state { fill: var(--ivory); }
 .dash-svg :is(.sw-state,.terr-lbl,.sw-needs,.terr-note,.g-read) { font-size: calc(var(--size-label) * 2); }
 .dash-svg .sw-needs { font-weight: 500; font-style: italic; }
