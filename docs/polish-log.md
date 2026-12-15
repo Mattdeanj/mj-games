@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-15 23:17 UTC: the lobby says where skill 4 and 5 play as Hard; computer think time measured on a phone
+- Run note: hour 23 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer (only ChatGPT's MSG
+  commits and the offline copy record); the two mains matched. The open items are device checks and owner questions, so
+  this run audited an iPhone SE size screen (375x667: lobby, a turn, a selected ship, the shipyard) and the computer
+  opponents (think time on a slowed phone, long all-computer games), and added the next batch of ideas to the backlog.
+- Built (no rule changes): (1) on the world map, and for the zombie fleet, levels 4 and 5 play as Hard (their look-ahead
+  doesn't plan army battles or infection), but the lobby promised "plays out every shot and missile...". The skill line
+  now adds "On the world map it plays as Hard." / "As the zombie fleet it plays as Hard." (`getCpuLevelPlaysAsHardNote`,
+  `04-modes-and-storage.js`). (2) `tests/e2e/cpu-phone-think.mjs`: times every computer choice on a 393x852 phone screen
+  with the CPU slowed 4x. Level 5, turns 6-12, 281 choices: median 46 ms, 90th percentile 91 ms, worst 142 ms.
+- Profiled a level 5 turn at 4x: the redraws after each action (layout in `syncBoardFit` and the move animations) cost
+  more than the thinking, but each is the page's one layout per redraw; no cheap win there.
+- New backlog items (from the audit): a "×140" stack count seen once on a shipyard late in an all-computer game (not
+  reproduced), Hard fleets that can't finish a beaten enemy in free-for-alls (turn 70, 26 units vs a lone carrier), the
+  unit card's status line cut at 375 px.
+- UI smoke check extended: "computer skill: ..." now checks the world map note comes and goes.
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
+  full-game test. Board untouched (no board-patch).
+- Offline copy not republished: the last publish was 23:11 (under 2 hours); the next run picks this up.
+
 ## 2026-12-15 22:17 UTC: wave modes' enemy card counts the enemies left; the Gauntlet's goal line fits a phone
 - Run note: hour 22 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
   device checks and owner questions, so this run audited every objective mode at 393x852 and 393x660 (turn 1, a few turns

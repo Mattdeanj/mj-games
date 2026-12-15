@@ -108,8 +108,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [2] Computer levels 4 and 5, follow-ups (shipped 2026-12-10, `15e-cpu-elite.js`): (1) on the
   world map and as the zombie fleet they play as Hard: the look-ahead doesn't model Risk battles
-  or infection; (2) thinking time is only measured on a desktop (10 to 20 ms a choice, 250 ms at worst):
-  check a long level 5 turn on a real iPhone; (3) open-ocean games between the top levels often
+  or infection (the lobby's skill line says so since 2026-12-15 23:17); (2) thinking time: on a phone
+  screen with the CPU slowed 4x (2026-12-15 23:17, `tests/e2e/cpu-phone-think.mjs`, turns 6-12, 281 choices)
+  level 5 takes a median 46 ms a choice, 91 ms at the 90th percentile, 142 ms at worst, well under the
+  200 ms pause between its actions; still worth a look on a real iPhone; (3) open-ocean games between the top levels often
   run out the 40 turns with both fleets holding back: a way to break a stand-off that doesn't lose
   games is still to be found (pressing when ahead lost them); (4) the next step up would be
   planning a massed strike over two turns, which Hard's one-action scoring can't see.
@@ -170,12 +172,28 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   owner whether it matters for friendly games). Shots fired at your ships still show where the hidden shooter is (the
   existing rule for shot animations, `canViewerSeeProjectileAnimation`); the log names it too.
 
+- [3] Seen in an all-computer audit at 375x667 (iPhone SE size, 2026-12-15 23:17), to look into next:
+  (1) late in a three-fleet Hard game (turn 40+), Green's shipyard square read "×140" (the stack count,
+  `19-board-render.js` ~959, counts `displayUnits`); a 60-turn rerun didn't repeat it (biggest stack 23: eight
+  stealth bombers, nine F-22s, three destroyers and two SEALs parked on one square by Gray). Find out what piles up
+  there (units built and never moved? a count that includes docked aircraft?). (2) Three Hard fleets set to play
+  each other (free-for-all, all computers) reached turn 60 with no winner, each holding ~9 frigates and 5-7 planes
+  and spending every material; another reached turn 70 with Green (26 units, 9 frigates) unable to finish Gray's
+  lone carrier, destroyer and two mines. A vs-computer game teams the computers, so players meet this in pass & play
+  free-for-alls with two or more computers, but a Hard fleet that can't close out a beaten enemy is worth a look
+  (`15-cpu-ai.js` target choice; measure with `tests/e2e/level-bench.mjs`). (3) The selected unit's status line on the unit card is cut at 375 px
+  ("Ready · radar silent · 1 …"); the full weapons list is in the command panel below, the service record tail is not.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-15 23:17: Computer skill in the lobby: on the world map (and for the zombie fleet) levels 4 and 5 play as Hard,
+  since their look-ahead doesn't plan army battles or infection; the skill line under the keys now says so ("Merciless.
+  ... On the world map it plays as Hard."). New `tests/e2e/cpu-phone-think.mjs` times the computer's choices on a phone
+  screen with the CPU slowed 4x: level 5 median 46 ms, worst 142 ms.
 - 2026-12-15 22:17: Wave modes (The Gauntlet, Harbor Town): the enemy waves' player card showed a bank they never spend
   ("Gray (CPU Hard) · 93 materials" by Harbor Town's turn 7) and a Build light that never comes on; it now counts the
   units the waves still have ("6 units left") and shows only Action. The Gauntlet's goal line was cut off on a 393 px

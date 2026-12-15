@@ -1375,6 +1375,17 @@ await check('computer skill: each computer fleet has its own level, 1 to 5, and 
   state = await rows();
   assert(state.find((row) => row.seat === 2).level === 1 && state.find((row) => row.seat === 4).level === 5, `taps did not set the levels: ${JSON.stringify(state)}`);
   assert(/^Easy\./.test(state.find((row) => row.seat === 2).hint) && /^Merciless\./.test(state.find((row) => row.seat === 4).hint), `hints: ${JSON.stringify(state)}`);
+  assert(!/plays as Hard/.test(state.find((row) => row.seat === 4).hint), `no "plays as Hard" note off the world map: ${JSON.stringify(state)}`);
+  // The world map's computers can't use the look-ahead: levels 4 and 5 say they play as Hard there.
+  const worldHint = await page.evaluate(() => window.__nw.run(`(() => { const before = gameSetupSettings.boardLayoutMode;
+    gameSetupSettings.boardLayoutMode = 'world_map'; syncCpuLevelControls();
+    const hint = document.querySelector('[data-cpu-level-row="4"] .pm-seg-hint')?.textContent || '';
+    const easy = document.querySelector('[data-cpu-level-row="2"] .pm-seg-hint')?.textContent || '';
+    gameSetupSettings.boardLayoutMode = before; syncCpuLevelControls();
+    const back = document.querySelector('[data-cpu-level-row="4"] .pm-seg-hint')?.textContent || '';
+    return { hint, easy, back }; })()`));
+  assert(/^Merciless\..*On the world map it plays as Hard\.$/.test(worldHint.hint) && !/plays as Hard/.test(worldHint.easy) &&
+    !/plays as Hard/.test(worldHint.back), `world map skill note: ${JSON.stringify(worldHint)}`);
   const box = await page.locator('label[for="cpu-level-4-5"]').boundingBox();
   assert(box.height >= 40 && box.width >= 40, `level key too small to tap: ${JSON.stringify(box)}`);
   const summary = await page.locator('.pm-start-summary').innerText();

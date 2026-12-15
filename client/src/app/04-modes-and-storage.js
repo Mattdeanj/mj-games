@@ -95,11 +95,32 @@ function syncCpuLevelControls() {
     const shown = seats.includes(seat) && seatModes[seat] === 'cpu';
     row.hidden = !shown;
     const level = getCpuLevelForSeat(gameSetupSettings, seat);
+    const asHard = getCpuLevelPlaysAsHardNote(gameSetupSettings, seat);
     row.querySelectorAll('input[type="radio"]').forEach((input) => {
       input.checked = Number(input.value) === level;
       input.disabled = !shown;
+      const value = Number(input.value);
+      const blurb = input.closest('.layout-option')?.querySelector('small');
+      const text = value >= 4 && asHard ? `${CPU_LEVEL_BLURBS[value]} ${asHard}` : CPU_LEVEL_BLURBS[value];
+      if (blurb && blurb.textContent !== text) blurb.textContent = text;
     });
+    // The chosen level's line under the keys (22f-lobby.js) follows the new text.
+    const list = row.querySelector('.layout-option-list');
+    if (list && typeof syncSegmentedHint === 'function') syncSegmentedHint(list);
   });
+}
+
+/**
+ * Levels 4 and 5 add a look-ahead that doesn't model the world map's army battles or the
+ * zombie fleet's infection; there they play as Hard (15e-cpu-elite.js usesCpuElite).
+ * The lobby says so rather than promise more than the fleet will do.
+ */
+function getCpuLevelPlaysAsHardNote(settings, seat) {
+  if (settings?.boardLayoutMode === 'world_map') return 'On the world map it plays as Hard.';
+  if (settings?.objectiveMode === 'zombie' && getNormalizedZombiePlayers(settings).includes(seat)) {
+    return 'As the zombie fleet it plays as Hard.';
+  }
+  return '';
 }
 
 function syncLobbySettingsForm() {
