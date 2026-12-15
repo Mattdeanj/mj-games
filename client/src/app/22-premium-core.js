@@ -26,6 +26,7 @@ const PREMIUM_PREFS_KEY = 'nw-prefs';
 const PREMIUM_DEFAULT_PREFS = Object.freeze({
   autoAdvance: true,
   briefing: true,
+  handoff: true,
   tips: true,
   cameraFollow: true,
   quickCpu: true,

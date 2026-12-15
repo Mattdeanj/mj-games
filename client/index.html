@@ -11770,6 +11770,20 @@
       .offline-notice.hidden { display: none; }
       /* Offline: online opponents can't be reached. */
       body.is-offline [data-opponent="online"] { opacity: 0.4; }
+      /* Each seat reads the same way: its name, then who plays it beside its starting materials.
+         (Black's "This device" chip and the other seats' pickers used to sit at different widths,
+         and Materials wrapped under a full-width picker.) */
+      details.pm-seats .layout-option > div {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px !important;
+        flex: 1 1 100%;
+        width: 100%;
+      }
+      details.pm-seats .layout-option > div > .marker { justify-self: start; }
+      details.pm-seats .layout-option > div > select { width: 100%; min-width: 0; }
+      details.pm-seats .layout-option > div > label input { width: 64px !important; text-align: center; }
       /* ================================================================
        * Mechanical console theme: every menu, panel and button gets the
        * battle menu's look — gunmetal panels, amber hairlines and corner
@@ -14460,6 +14474,111 @@
           transition: none;
         }
       }
+      /* ---------- Pass & play: the cover between players (22r-pass-and-play.js) ----------
+         Opaque on purpose: the board behind it already shows the next fleet's view. */
+      html body .modal-shell.pm-handoff {
+        z-index: 9500;
+        padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+        background:
+          radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--pm-color, #5b6b7d) 22%, transparent), transparent 70%),
+          #0a1219;
+      }
+      html body .modal-shell.pm-handoff .pm-handoff-card {
+        width: min(360px, 100%);
+        max-height: none;
+        padding: 22px 22px 20px;
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        text-align: center;
+        overflow: visible;
+      }
+      .pm-handoff-kicker {
+        font: 600 11px/1.2 var(--cmd-mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(221, 231, 223, 0.78);
+      }
+      .pm-handoff-seat {
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        border: 2px solid rgba(243, 181, 74, 0.55);
+        background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.35));
+      }
+      .pm-handoff-swatch {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--pm-color, #5b6b7d);
+        /* Black's colour is close to the card: a light rim keeps every fleet's swatch visible. */
+        box-shadow: 0 0 0 2px rgba(221, 231, 223, 0.7), inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+      }
+      html body .pm-handoff-card h2 {
+        margin: 0;
+        font: 700 24px/1.15 var(--cmd-mono);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--cmd-amber);
+      }
+      html body .pm-handoff-card p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.45;
+        color: rgba(221, 231, 223, 0.86);
+      }
+      .pm-handoff-facts {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        margin: 2px 0 4px;
+        padding: 0;
+        list-style: none;
+      }
+      .pm-handoff-facts:empty { display: none; }
+      .pm-handoff-facts li {
+        padding: 4px 9px;
+        border: 1px solid rgba(221, 231, 223, 0.18);
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.28);
+        font: 500 12px/1.3 var(--cmd-mono);
+        color: rgba(221, 231, 223, 0.9);
+      }
+      html body .pm-handoff-card button[data-handoff="go"] {
+        width: 100%;
+        min-height: 48px;
+        margin-top: 4px;
+        padding: 0 14px;
+        background: var(--mech-amber-face);
+        color: #1b1307;
+        border-color: #ffdd95;
+        text-shadow: none;
+        font-size: 14px;
+      }
+      html body .pm-handoff-card button[data-handoff="go"]:hover:not(:disabled) {
+        background: linear-gradient(180deg, #ffe19c 0%, #f7c25e 50%, #d29733 100%);
+        color: #1b1307;
+      }
+      .pm-handoff-in { animation: pm-handoff-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+      @keyframes pm-handoff-in {
+        from { opacity: 0; transform: translateY(14px) scale(0.97); }
+        to { opacity: 1; transform: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pm-handoff-in { animation: none; }
+      }
+      /* Phone held sideways: a shorter card. */
+      @media (max-height: 460px) {
+        html body .modal-shell.pm-handoff { overflow-y: auto; padding-top: 10px; padding-bottom: 10px; }
+        html body .modal-shell.pm-handoff .pm-handoff-card { width: min(540px, 100%); margin: auto; gap: 6px; padding: 14px 18px; }
+        html body .pm-handoff-card p { font-size: 13px; }
+        .pm-handoff-seat { width: 44px; height: 44px; }
+        .pm-handoff-swatch { width: 24px; height: 24px; }
+        html body .pm-handoff-card h2 { font-size: 20px; }
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -14812,7 +14931,7 @@
                         <small>Black fleet stays on this device. Adjust its starting materials if you want a handicap or boost.</small>
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <span class="marker team-black" style="white-space:nowrap;">This Device</span>
+                        <span class="marker team-black" style="white-space:nowrap;">This device</span>
                         <label style="display:flex; align-items:center; gap:6px;">
                           <span style="font-size:0.82rem; font-weight:700;">Materials</span>
                           <input id="player-1-starting-resources" data-player-starting-resources="1" type="number" min="0" step="1" style="width:88px;" />
@@ -14826,9 +14945,9 @@
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <select id="online-seat-2-mode" data-seat-mode-select="2">
-                          <option value="online">Remote Player</option>
-                          <option value="host">This Device</option>
-                          <option value="cpu">CPU</option>
+                          <option value="online">Online player</option>
+                          <option value="host">This device</option>
+                          <option value="cpu">Computer</option>
                         </select>
                         <label style="display:flex; align-items:center; gap:6px;">
                           <span style="font-size:0.82rem; font-weight:700;">Materials</span>
@@ -14843,9 +14962,9 @@
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <select id="online-seat-3-mode" data-seat-mode-select="3">
-                          <option value="online">Remote Player</option>
-                          <option value="host">This Device</option>
-                          <option value="cpu">CPU</option>
+                          <option value="online">Online player</option>
+                          <option value="host">This device</option>
+                          <option value="cpu">Computer</option>
                         </select>
                         <label style="display:flex; align-items:center; gap:6px;">
                           <span style="font-size:0.82rem; font-weight:700;">Materials</span>
@@ -14860,9 +14979,9 @@
                       </span>
                       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <select id="online-seat-4-mode" data-seat-mode-select="4">
-                          <option value="online">Remote Player</option>
-                          <option value="host">This Device</option>
-                          <option value="cpu">CPU</option>
+                          <option value="online">Online player</option>
+                          <option value="host">This device</option>
+                          <option value="cpu">Computer</option>
                         </select>
                         <label style="display:flex; align-items:center; gap:6px;">
                           <span style="font-size:0.82rem; font-weight:700;">Materials</span>
@@ -44956,6 +45075,7 @@
       const PREMIUM_DEFAULT_PREFS = Object.freeze({
         autoAdvance: true,
         briefing: true,
+        handoff: true,
         tips: true,
         cameraFollow: true,
         quickCpu: true,
@@ -45556,10 +45676,14 @@
         const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
         zoomControls.classList.toggle('pm-zoom-above', above);
         if (above) {
+          // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
+          // and measure 0 wide) used to place them a key's width past the board, off the screen.
           zoomControls.style.top = `${Math.round(area.top - size - 4)}px`;
-          zoomControls.style.left = `${Math.round(area.right - zoomControls.offsetWidth)}px`;
+          zoomControls.style.left = 'auto';
+          zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
           return;
         }
+        zoomControls.style.right = 'auto';
         // Short upright phones (no gap above) usually leave a margin beside the narrower board:
         // the keys stand in a column there, just right of its top-right corner.
         // (Sideways, the gap already leaves 4 px before the rail, so 4 more beside the board will do.)
@@ -46209,7 +46333,7 @@
         briefingCard.style.setProperty('--pm-color', getSeatColor(seat));
         briefingCard.innerHTML = `
           <div class="pm-brief-head">
-            <span class="pm-brief-kicker">${passAndPlay ? `Pass to ${escapeHtml(getSeatName(seat))}` : 'Your turn'} · Turn ${state.turn || 1}</span>
+            <span class="pm-brief-kicker">${passAndPlay ? `${escapeHtml(getSeatName(seat))}'s turn` : 'Your turn'} · Turn ${state.turn || 1}</span>
             <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : ((state.turn || 1) > 1 ? 'Situation report' : 'Opening orders')}</strong>
           </div>
           <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
@@ -46272,12 +46396,12 @@
         window.setTimeout(() => {
           if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
           if (currentGameState === after || (currentGameState?.activePlayer === seat && currentGameState?.turn === after.turn)) {
-            // A replay of their turn playing by itself comes first; the briefing follows it.
-            deferUntilTurnReplayEnds(() => {
+            // The pass & play cover and a replay of their turn playing by itself come first; the briefing follows them.
+            deferUntilHandoffEnds(() => deferUntilTurnReplayEnds(() => {
               if (currentGameState && !currentGameState.winner && currentGameState.activePlayer === seat && currentGameState.turn === after.turn && canInteract(currentGameState)) {
                 showTurnBriefing(currentGameState, seat);
               }
-            });
+            }));
           }
         }, 450);
       });
@@ -46319,6 +46443,7 @@
       function getAutoAdvanceReason(state) {
         if (!premiumPrefs.autoAdvance || premiumQuiet || !state || state.winner || !canInteract(state)) return null;
         if (activeScenario?.tutorial || combatResolutionAnimationActive) return null;
+        if (isHandoffShowing()) return null;
         if (typeof armySheet !== 'undefined' && armySheet) return null;
         if (getSelectedUnit(state) || pendingBuildPlacementUnitType || pendingSpecialWeaponAction) return null;
         if (state.players?.[state.activePlayer]?.reinforcements) return null;
@@ -47084,6 +47209,7 @@
         ['autoAdvance', 'Auto-advance', 'Move on when nothing can act or there is nothing to spend.'],
         ['tips', 'First-time tips', 'Short hints the first time something comes up.'],
         ['cameraFollow', 'Follow the action', 'The board scrolls to show enemy moves and attacks.'],
+        ['handoff', 'Pass & play cover', 'Covers the board between players\' turns until the next one taps Start. Always on in fog and storms.'],
         ['quickCpu', 'Quick computer turns', 'Shorter pauses between the computer\'s moves. Its moves and attacks still play out.'],
       ];
       const prefsPanel = document.createElement('div');
@@ -52152,6 +52278,135 @@
       }, { capture: true, passive: true });
       window.addEventListener('blur', () => releasePressedKey(true));
       document.addEventListener('visibilitychange', () => releasePressedKey(true));
+      /* ---------- Pass & play: hand the device over ----------
+       * In a pass-and-play game the board used to flip straight to the next fleet the moment
+       * End Turn was tapped: whoever had just played saw the next player's fleet, bank and (in
+       * fog or a storm) everything that player's ships can see, and nothing said whose turn it
+       * was until turn 2's briefing. Now an opaque cover comes up as another person's turn
+       * starts on this device and stays until they tap "Start <name>'s turn".
+       * Clear weather: Settings > "Pass & play cover" can turn it off. Fog and storms: always on,
+       * since the board would show the next fleet's sight. */
+      const handoffShell = document.createElement('div');
+      handoffShell.className = 'modal-shell pm-handoff';
+      handoffShell.setAttribute('aria-hidden', 'true');
+      handoffShell.innerHTML = `
+        <div class="modal-card pm-handoff-card" role="dialog" aria-modal="true" aria-labelledby="pm-handoff-title" aria-describedby="pm-handoff-text">
+          <span class="pm-handoff-kicker"></span>
+          <div class="pm-handoff-seat" aria-hidden="true"><span class="pm-handoff-swatch"></span></div>
+          <h2 id="pm-handoff-title"></h2>
+          <p id="pm-handoff-text"></p>
+          <ul class="pm-handoff-facts"></ul>
+          <button type="button" data-handoff="go"></button>
+        </div>`;
+      document.body.append(handoffShell);
+
+      let handoffSeat = null;
+      let handoffEpoch = null;
+      let handoffLastHumanSeat = null;
+      const handoffAfterQueue = [];
+
+      function isHandoffShowing() {
+        return handoffShell.classList.contains('visible');
+      }
+
+      /** Runs `fn` once the next player has taken the device (right away when no cover is up). */
+      function deferUntilHandoffEnds(fn) {
+        if (!isHandoffShowing()) {
+          fn();
+          return;
+        }
+        handoffAfterQueue.push(fn);
+      }
+
+      function isPassAndPlayState(state) {
+        return Boolean(state) && isLocalMode() && getViewerPlayers(state).length > 1;
+      }
+
+      function needsHandoffCover(state) {
+        if (isFogWeather(state)) return true;
+        return premiumPrefs.handoff !== false;
+      }
+
+      function describeHandoffFacts(state, seat) {
+        const facts = [];
+        const bank = state.players?.[seat]?.bank;
+        if (Number.isFinite(bank)) facts.push(`${bank} ${bank === 1 ? 'material' : 'materials'} in the bank`);
+        const ships = state.units.filter((unit) => unit.owner === seat && unit.hp > 0
+          && !['mine', 'iceberg', 'flag_bridge', 'dock', 'tower'].includes(unit.type)).length;
+        if (ships) facts.push(`${ships} ${ships === 1 ? 'unit' : 'units'} in play`);
+        if (isFogWeather(state)) facts.push(state.weatherMode === 'stormy' ? 'Storm: you only see near your own units' : 'Fog: you only see near your own units');
+        return facts;
+      }
+
+      function showHandoff(state, seat) {
+        handoffSeat = seat;
+        const name = getSeatName(seat);
+        const fog = isFogWeather(state);
+        handoffShell.style.setProperty('--pm-color', getSeatColor(seat));
+        handoffShell.querySelector('.pm-handoff-kicker').textContent = `Pass & play · Turn ${state.turn || 1}`;
+        handoffShell.querySelector('#pm-handoff-title').textContent = `Pass to ${name}`;
+        handoffShell.querySelector('#pm-handoff-text').textContent = fog
+          ? `Fog is up, so the board stays covered until ${name} has the device: nobody sees another fleet's view.`
+          : `Hand the device to ${name}. The board stays covered until ${name} is ready.`;
+        handoffShell.querySelector('.pm-handoff-facts').innerHTML = describeHandoffFacts(state, seat)
+          .map((fact) => `<li>${escapeHtml(fact)}</li>`).join('');
+        const key = handoffShell.querySelector('[data-handoff="go"]');
+        key.textContent = `Start ${name}'s turn`;
+        document.body.classList.add('pm-handoff-up');
+        handoffShell.classList.add('visible');
+        handoffShell.setAttribute('aria-hidden', 'false');
+        pulseElement(handoffShell.querySelector('.pm-handoff-card'), 'pm-handoff-in', 420);
+      }
+
+      function hideHandoff() {
+        if (!isHandoffShowing()) return;
+        handoffShell.classList.remove('visible');
+        handoffShell.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('pm-handoff-up');
+        handoffSeat = null;
+        const queued = handoffAfterQueue.splice(0);
+        queued.forEach((fn) => {
+          try {
+            fn();
+          } catch (error) {
+            console.error('after handoff', error);
+          }
+        });
+        // Auto-advance waits while the board is covered; it may move on now.
+        if (currentGameState) syncAutoAdvance(currentGameState);
+      }
+
+      handoffShell.addEventListener('click', (event) => {
+        const key = event.target instanceof Element ? event.target.closest('[data-handoff="go"]') : null;
+        if (!key) return; // A tap beside the card must not uncover the board.
+        hideHandoff();
+      });
+
+      onPremiumStateChange((before, after) => {
+        if (!after) return;
+        const epoch = getGameEpochKey();
+        if (epoch !== handoffEpoch) {
+          // A new or reopened game: whoever opened it is holding the device.
+          handoffEpoch = epoch;
+          handoffLastHumanSeat = getViewerPlayers(after).includes(after.activePlayer) ? after.activePlayer : null;
+          hideHandoff();
+          return;
+        }
+        if (after.winner || !isPassAndPlayState(after) || activeScenario?.tutorial) {
+          hideHandoff();
+          return;
+        }
+        const seat = after.activePlayer;
+        if (!getViewerPlayers(after).includes(seat) || isCpuSeat(seat)) return;
+        if (seat === handoffLastHumanSeat) return;
+        handoffLastHumanSeat = seat;
+        if (premiumQuiet || !needsHandoffCover(after) || document.body.dataset.screen !== 'game') return;
+        showHandoff(after, seat);
+      });
+
+      new MutationObserver(() => {
+        if (document.body.dataset.screen !== 'game') hideHandoff();
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
     </script>
   </body>
 </html>

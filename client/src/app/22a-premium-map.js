@@ -297,10 +297,14 @@ function syncZoomControls() {
   const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
   zoomControls.classList.toggle('pm-zoom-above', above);
   if (above) {
+    // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
+    // and measure 0 wide) used to place them a key's width past the board, off the screen.
     zoomControls.style.top = `${Math.round(area.top - size - 4)}px`;
-    zoomControls.style.left = `${Math.round(area.right - zoomControls.offsetWidth)}px`;
+    zoomControls.style.left = 'auto';
+    zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
     return;
   }
+  zoomControls.style.right = 'auto';
   // Short upright phones (no gap above) usually leave a margin beside the narrower board:
   // the keys stand in a column there, just right of its top-right corner.
   // (Sideways, the gap already leaves 4 px before the rail, so 4 more beside the board will do.)

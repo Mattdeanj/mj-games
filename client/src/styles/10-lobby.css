@@ -632,3 +632,17 @@ body:not([data-screen="game"]) .banner.warning { background: #fff3dc; color: #7c
 .offline-notice.hidden { display: none; }
 /* Offline: online opponents can't be reached. */
 body.is-offline [data-opponent="online"] { opacity: 0.4; }
+/* Each seat reads the same way: its name, then who plays it beside its starting materials.
+   (Black's "This device" chip and the other seats' pickers used to sit at different widths,
+   and Materials wrapped under a full-width picker.) */
+details.pm-seats .layout-option > div {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px !important;
+  flex: 1 1 100%;
+  width: 100%;
+}
+details.pm-seats .layout-option > div > .marker { justify-self: start; }
+details.pm-seats .layout-option > div > select { width: 100%; min-width: 0; }
+details.pm-seats .layout-option > div > label input { width: 64px !important; text-align: center; }

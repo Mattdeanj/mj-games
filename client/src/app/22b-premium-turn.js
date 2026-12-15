@@ -322,7 +322,7 @@ function showTurnBriefing(state, seat) {
   briefingCard.style.setProperty('--pm-color', getSeatColor(seat));
   briefingCard.innerHTML = `
     <div class="pm-brief-head">
-      <span class="pm-brief-kicker">${passAndPlay ? `Pass to ${escapeHtml(getSeatName(seat))}` : 'Your turn'} · Turn ${state.turn || 1}</span>
+      <span class="pm-brief-kicker">${passAndPlay ? `${escapeHtml(getSeatName(seat))}'s turn` : 'Your turn'} · Turn ${state.turn || 1}</span>
       <strong>${seatSnapshots.has(seat) ? 'Since your last turn' : ((state.turn || 1) > 1 ? 'Situation report' : 'Opening orders')}</strong>
     </div>
     <ul>${lines.map((line) => `<li class="${line.tone}"><span>${line.icon}</span>${escapeHtml(line.text)}</li>`).join('')}</ul>
@@ -385,12 +385,12 @@ onPremiumStateChange((before, after) => {
   window.setTimeout(() => {
     if (activeScenario?.tutorial || !currentGameState || !canInteract(currentGameState)) return;
     if (currentGameState === after || (currentGameState?.activePlayer === seat && currentGameState?.turn === after.turn)) {
-      // A replay of their turn playing by itself comes first; the briefing follows it.
-      deferUntilTurnReplayEnds(() => {
+      // The pass & play cover and a replay of their turn playing by itself come first; the briefing follows them.
+      deferUntilHandoffEnds(() => deferUntilTurnReplayEnds(() => {
         if (currentGameState && !currentGameState.winner && currentGameState.activePlayer === seat && currentGameState.turn === after.turn && canInteract(currentGameState)) {
           showTurnBriefing(currentGameState, seat);
         }
-      });
+      }));
     }
   }, 450);
 });
@@ -432,6 +432,7 @@ function canAnyUnitStillAct(state) {
 function getAutoAdvanceReason(state) {
   if (!premiumPrefs.autoAdvance || premiumQuiet || !state || state.winner || !canInteract(state)) return null;
   if (activeScenario?.tutorial || combatResolutionAnimationActive) return null;
+  if (isHandoffShowing()) return null;
   if (typeof armySheet !== 'undefined' && armySheet) return null;
   if (getSelectedUnit(state) || pendingBuildPlacementUnitType || pendingSpecialWeaponAction) return null;
   if (state.players?.[state.activePlayer]?.reinforcements) return null;

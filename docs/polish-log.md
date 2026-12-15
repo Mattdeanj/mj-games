@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-15 16:17 UTC: pass & play hands the device over behind a cover; tidier seat rows; zoom keys stay on screen
+- Run note: hour 16 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
+  mostly device checks and owner questions, so this run audited screens recent runs hadn't: the lobby's Seats card,
+  Training, How to play, and a whole pass & play game at 393x852, 393x660 and sideways (667x375, 568x320).
+- Found: (1) pass & play had no hand-over at all: End Turn flipped the board to the next fleet at once, so the player who
+  had just moved saw the next fleet's yard, bank and, in fog or a storm, everything its ships can see (the fog was no
+  secret between the two players); turn 1 said nothing about passing the phone and later turns only had "Pass to Gray"
+  on the briefing card, over a board that was already showing. (2) Seats & starting materials: Black's row had a chip
+  and the materials box beside it, the other rows a full-width picker with Materials wrapped under it; the picker said
+  "CPU" and "Remote Player" where the rest of the lobby says Computer and Online. (3) On a 393x852 phone the zoom keys
+  above the board ended up off the screen's right edge after a redraw happened while any sheet was open (they measure
+  0 wide under a sheet and were placed by their left edge).
+- Built (no rule changes): (1) `22r-pass-and-play.js` + `13g-handoff.css`: in a local game with more than one person on
+  the device, an opaque cover comes up the moment another person's turn starts: "Pass & play · Turn 2", the fleet's
+  colour, "Pass to Gray", a line on why (fog: nobody sees another fleet's view), chips for the bank, units in play and the
+  weather, and an amber "Start Gray's turn" key (48 px). A tap beside the card or Escape leaves it up; the board behind is
+  inert (modal focus), auto-advance (`getAutoAdvanceReason`) and the turn briefing (`deferUntilHandoffEnds`) wait for
+  it. Not for the first player of a new or reopened game, computer seats, the guided game or online games. Always on in
+  fog and storms; Settings > Play > "Pass & play cover" turns it off in clear weather (pref `handoff`). The briefing's
+  kicker now reads "Gray's turn" instead of repeating "Pass to Gray". Reduced motion: no slide-in. Sideways phones get a
+  wider, shorter card (fits 568x320). (2) Seat rows as a two-column grid (`10-lobby.css`), option labels "Online player",
+  "This device", "Computer". (3) The keys above the board are anchored by their right edge (`syncZoomControls`).
+- New UI smoke checks: "pass & play: a cover hides the board until the next player starts their turn; zoom keys stay on
+  screen" and "lobby seats: every seat reads its player beside its starting materials on a phone".
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (221 pass), UI smoke ("All UI checks passed."),
+  full-game test, board-patch check. Screenshots of the cover at 393x852, 393x660 (fog), 667x375 and 568x320, and of the
+  seat rows in pass & play and vs computer.
+- Not done: checking the cover on a real iPhone (VoiceOver focus, reach of the Start key).
+- Offline copy not republished: the last version went out at 15:49, under 2 hours ago; the next run picks these up.
+
 ## 2026-12-15 14:17 UTC: hold a red number to see who could hit you there; Arctic frozen fields join into one ice sheet
 - Run note: hour 14 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
   mostly device checks and owner questions, so this run took the last two runs' board follow-ups (danger counts,

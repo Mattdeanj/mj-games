@@ -160,12 +160,24 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   with a human ally, a long press on a red square now shows the threats instead of the team ping menu (right-click or a
   press on any other square still pings).
 
+- [3] Pass & play cover follow-ups (cover shipped 2026-12-15 16:17): with a computer seat between two people in fog,
+  the board shows the first person's view while the computer plays (the cover only comes up for the next person's turn).
+  Reopening a saved pass & play game shows no cover (whoever opened it is taken to hold the device). Check on a real
+  iPhone that the Start key is easy to reach with the phone just handed over, and that VoiceOver lands on it.
+
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-15 16:17: Pass & play: the board used to flip straight to the next fleet the moment End Turn was tapped, so the
+  player who'd just moved saw the next fleet (in fog, everything it can see) and nothing said whose turn it was until turn 2.
+  Now an opaque cover comes up as each person's turn starts: "Pass to Gray", their bank, units and the weather, and a
+  "Start Gray's turn" key; a tap beside it or Escape doesn't lift it, and auto-advance and the turn briefing wait for it.
+  Always on in fog and storms; Settings > "Pass & play cover" turns it off in clear weather. The lobby's seat rows read
+  the same way for every fleet (who plays it beside its starting materials; "Computer", "Online player", "This device").
+  The zoom keys above the board no longer end up off the screen after a redraw under an open sheet.
 - 2026-12-15 14:17: Picking a ship on a phone: press and hold a red number on a move square to light up the enemies
   that could hit you there and get a toast naming them ("2 enemies could hit you at B2 next turn: Destroyer, MH-60R
   Seahawk."); letting go doesn't move the ship. On short phones a count on a yard square holding a unit sits halfway down,

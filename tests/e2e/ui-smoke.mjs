@@ -2455,6 +2455,76 @@ await check('Arctic Pass: frozen fields side by side join into one sheet of ice'
   assert(!result.wrong.length, `ice joins: ${result.wrong.join(' ')}`);
 }));
 
+await check('pass & play: a cover hides the board until the next player starts their turn; zoom keys stay on screen', () => withPage({ width: 393, height: 852, touch: true, query: '&premium=1' }, async (page) => {
+  const shown = () => page.evaluate(() => document.querySelector('.pm-handoff')?.classList.contains('visible'));
+  await page.evaluate(() => { window.__nw.run(`premiumPrefs.tips = false; premiumPrefs.briefing = false; premiumPrefs.autoAdvance = true;`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', seatModes: { 1: 'host', 2: 'host' } }); });
+  await page.waitForTimeout(500);
+  assert(!(await shown()), 'cover showed for the first player of a new game');
+  await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(300);
+  assert(await page.evaluate(() => window.__nw.state.activePlayer) === 2, 'turn did not pass to Gray');
+  assert(await shown(), 'no cover when Gray\'s turn started');
+  const cover = await page.evaluate(() => {
+    const shell = document.querySelector('.pm-handoff');
+    const r = shell.getBoundingClientRect();
+    const key = shell.querySelector('[data-handoff="go"]').getBoundingClientRect();
+    return { full: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, bg: getComputedStyle(shell).backgroundColor,
+      title: shell.querySelector('h2').textContent, key: shell.querySelector('[data-handoff="go"]').textContent,
+      keyInView: key.top >= 0 && key.bottom <= innerHeight && key.height >= 44, top: document.elementFromPoint(innerWidth / 2, 300)?.closest('.pm-handoff') !== null,
+      boardInert: Boolean(document.querySelector('.board-grid')?.closest('[inert]')) };
+  });
+  assert(cover.full && cover.top, 'cover does not fill the screen over the board');
+  assert(/rgb\(10, 18, 25\)/.test(cover.bg) || cover.bg === 'rgba(0, 0, 0, 0)', `cover background ${cover.bg}`);
+  assert(/Pass to Gray/i.test(cover.title) && /Start Gray's turn/i.test(cover.key), `cover reads "${cover.title}" / "${cover.key}"`);
+  assert(cover.keyInView, 'Start key not a full tap target in view');
+  assert(cover.boardInert, 'board behind the cover is still reachable');
+  // A tap beside the card and Escape leave it up; auto-advance waits.
+  await page.mouse.click(10, 10);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(2300);
+  assert(await shown(), 'cover closed without its key');
+  assert(await page.evaluate(() => window.__nw.state.activePlayer === 2 && window.__nw.state.phase === 'action'), 'the turn moved on behind the cover');
+  await page.locator('[data-handoff="go"]').tap();
+  await page.waitForTimeout(400);
+  assert(!(await shown()), 'Start key did not lift the cover');
+  const keys = await page.evaluate(() => { const r = document.querySelector('.pm-zoom-controls').getBoundingClientRect(); return { left: r.left, right: r.right, w: r.width }; });
+  assert(keys.w > 0 && keys.left >= 0 && keys.right <= 393, `zoom keys off screen after the cover: ${JSON.stringify(keys)}`);
+  // Clear weather with the Settings switch off: no cover.
+  await page.evaluate(() => { window.__nw.run(`setPremiumPref('handoff', false)`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(300);
+  assert(!(await shown()), 'cover showed in clear weather with the switch off');
+  // Against the computer there is no one to pass to.
+  await page.evaluate(() => { window.__nw.run(`setPremiumPref('handoff', true)`); window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', seatModes: { 1: 'host', 2: 'cpu' } }); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__nw.endHumanTurn(); window.__nw.endHumanTurn(); });
+  await page.waitForTimeout(1500);
+  assert(!(await shown()), 'cover showed in a game against the computer');
+}));
+
+await check('lobby seats: every seat reads its player beside its starting materials on a phone', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.run(`showScreen('lobby')`));
+  await page.waitForTimeout(300);
+  const rows = await page.evaluate(() => {
+    const details = document.querySelector('details.pm-seats');
+    if (!details) return null;
+    details.open = true;
+    return [...details.querySelectorAll('.layout-option')].filter((row) => row.getClientRects().length).map((row) => {
+      const who = row.querySelector('.marker, select').getBoundingClientRect();
+      const input = row.querySelector('input[type=number]').getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      return { sameLine: Math.abs((who.top + who.bottom) / 2 - (input.top + input.bottom) / 2) < 6, inside: input.right <= box.right + 1 && who.left >= box.left - 1,
+        options: [...row.querySelectorAll('option')].map((o) => o.textContent) };
+    });
+  });
+  assert(rows && rows.length >= 2, 'seat rows not found');
+  rows.forEach((row, i) => {
+    assert(row.sameLine && row.inside, `seat ${i + 1}: player and materials not on one line (${JSON.stringify(row)})`);
+    if (row.options.length) assert(!row.options.includes('CPU') && row.options.includes('Computer'), `seat ${i + 1} options ${row.options.join(', ')}`);
+  });
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
