@@ -74,7 +74,7 @@ swap("url(\"${withBasePath('/client/assets/backgrounds/login-lobby-bg.jpg')}\")"
 // Open straight into the local lobby with the computer as the opponent (no online seats).
 swap(/showScreen\('login'\);(\s*)rememberPendingInvite\(\);/,
   "playLocalLoginButton.click();$1if (!['cpu', 'host'].includes(getOpponentChoice())) setOpponentChoice('cpu');", "boot login step");
-swap(/\n\s*<option value="online">Remote Player<\/option>/g, "", "Remote Player seat options", { all: true });
+swap(/\n\s*<option value="online">(?:Remote Player|Online player)<\/option>/g, "", "online seat options", { all: true });
 swap("(!signedIn && current !== 'online' ? ' Sign in to play online.' : '')", "''", "sign-in hint");
 // Service workers are refused inside the artifact frame.
 swap(/\n(\s*)registerOfflineWorker\(\);/, "\n$1/* no service worker in the offline copy */", "service worker registration");
