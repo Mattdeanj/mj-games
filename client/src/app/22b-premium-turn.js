@@ -45,7 +45,15 @@ function getObjectiveGoal(state) {
     // Scored modes: the mode's name may shorten, the score beside it never does (on a phone the
     // line read "King of the Hill (Black 2 • Gray (CPU Me…" with Gray's points cut off).
     if (race) return { title: race.name, scores: race.scores, target: race.target, detail: hillStatusLabel.textContent.trim() };
-    return { title: hillStatusTitle.textContent.trim(), detail: hillStatusLabel.textContent.trim() };
+    const title = hillStatusTitle.textContent.trim();
+    // Wave modes: the count of enemies left stays whole beside the round, as the carrier count does
+    // (on a phone it read "THE GAUNTLET · ROUND 1 OF 10 · 2 ENEMIES …").
+    const waves = isGauntletMode(state) ? /^(.*) · (\d+) left$/.exec(title) : null;
+    if (waves) {
+      return { title: waves[1], badge: `${waves[2]} left`, spoken: `${waves[2]} enem${waves[2] === '1' ? 'y' : 'ies'} left`,
+        detail: hillStatusLabel.textContent.trim() };
+    }
+    return { title, detail: hillStatusLabel.textContent.trim() };
   }
   const viewer = getViewerSeat?.(state) || state.activePlayer;
   if (state.objectiveMode === 'capture_flag') {

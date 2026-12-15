@@ -35,12 +35,21 @@ function renderGame(state) {
       return;
     }
     // The number is the fleet's materials: say so, small, so a first battle doesn't show a bare "2".
-    const bank = Number(state.players[playerNumber].bank) || 0;
-    if (view.label.dataset.bank !== String(bank)) {
-      view.label.dataset.bank = String(bank);
+    // The Gauntlet's and Harbor Town's enemy waves never build (their bank only piles up), so
+    // their card counts the units they still have on the board instead.
+    const waveCount = getWaveEnemyCardCount(state, playerNumber);
+    const bank = waveCount ?? (Number(state.players[playerNumber].bank) || 0);
+    const bankKey = `${waveCount === null ? 'm' : 'w'}${bank}`;
+    if (view.label.dataset.bank !== bankKey) {
+      view.label.dataset.bank = bankKey;
       view.label.classList.toggle('bank-label-long', bank >= 100);
-      view.label.innerHTML = `${bank}<small class="bank-unit"><span class="bank-unit-long"> materials</span><span class="bank-unit-short" aria-hidden="true"> mat</span></small>`;
+      view.label.innerHTML = waveCount === null
+        ? `${bank}<small class="bank-unit"><span class="bank-unit-long"> ${bank === 1 ? 'material' : 'materials'}</span><span class="bank-unit-short" aria-hidden="true"> mat</span></small>`
+        : `${bank}<small class="bank-unit"><span class="bank-unit-long"> ${bank === 1 ? 'unit' : 'units'} left</span><span class="bank-unit-short" aria-hidden="true"> left</span></small>`;
     }
+    view.card.classList.toggle('wave-enemy', waveCount !== null);
+    // Waves skip their build phase: no Build light that never comes on.
+    view.build?.classList.toggle('hidden', waveCount !== null);
     // An online seat nobody has taken yet says so, rather than passing for a fleet in play.
     const seatOpen = openSeats.includes(playerNumber);
     setBankCardName(view.card.querySelector('strong'), seatOpen ? 'Open seat' : (currentPlayerNames[playerNumber] || getTeamName(playerNumber)));
@@ -81,7 +90,8 @@ function renderGame(state) {
     const remainingEnemies = getRemainingGauntletEnemyUnitCount(state);
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
-    hillStatusTitle.textContent = `The Gauntlet · Round ${state.gauntletRound || 1} of 10 · ${remainingEnemies} enem${remainingEnemies === 1 ? 'y' : 'ies'} left`;
+    // Short enough for a 393 px phone's goal line (it was cut off at "2 ENEMIES ...").
+    hillStatusTitle.textContent = `The Gauntlet · Round ${state.gauntletRound || 1} of 10 · ${remainingEnemies} left`;
     hillStatusLabel.textContent = `${format} ${difficulty}: ${remainingEnemies} enemy unit${remainingEnemies === 1 ? '' : 's'} remaining. Destroy every wave while keeping at least one allied combat unit alive.`;
   } else if (state.objectiveMode === 'harbor_town') {
     const format = state.gauntletStyle === 'coop' ? 'Co-op' : 'Solo';
@@ -99,7 +109,7 @@ function renderGame(state) {
       : 0;
     hillStatusPanel.classList.add('visible');
     hillStatusPanel.setAttribute('aria-hidden', 'false');
-    hillStatusTitle.textContent = `Harbor Town · ${harborRoundLabel}${state.harborTownCaptured ? ` · ${remainingEnemies} enem${remainingEnemies === 1 ? 'y' : 'ies'} left` : ''}`;
+    hillStatusTitle.textContent = `Harbor Town · ${harborRoundLabel}${state.harborTownCaptured ? ` · ${remainingEnemies} left` : ''}`;
     hillStatusLabel.textContent = state.harborTownCaptured
       ? `${format}: ${remainingEnemies} mobile enemy unit${remainingEnemies === 1 ? '' : 's'} on the map. Next wave after everyone completes 5 turns (${lowestCompletedTurns}/5).`
       : `${format}: fight through the harbor guard, move a ship into the central shipyard, then survive 6 Harbor Town rounds. Harbor control: ${friendlyHarbor ? 'Friendly' : 'Enemy'}.`;

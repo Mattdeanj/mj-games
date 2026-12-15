@@ -3,6 +3,25 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-15 22:17 UTC: wave modes' enemy card counts the enemies left; the Gauntlet's goal line fits a phone
+- Run note: hour 22 (Naval Warfare); no Naval commits in the last 90 minutes; the two mains matched. The open items are
+  device checks and owner questions, so this run audited every objective mode at 393x852 and 393x660 (turn 1, a few turns
+  in, and the finished board in all-computer games), plus the world map and zombie modes.
+- Found: (1) in The Gauntlet and Harbor Town the enemy waves never build (`chooseCpuAction` ends their build phase at
+  once), but their player card showed a growing bank ("Gray (CPU Hard) · 93 materials" by Harbor Town's turn 7) and a
+  Build light. (2) The Gauntlet's goal line was cut off on a 393 px phone: "THE GAUNTLET · ROUND 1 OF 10 · 2 ENEMIES ...".
+  (3) A bank of one read "1 materials".
+- Built (no rule changes): (1) `getWaveEnemyCardCount` (`20-log-and-reference.js`): a wave enemy's card reads "6 units
+  left" (the units it still has, as the goal line counts them) and hides its Build light (`21-render-game-and-boot.js`).
+  (2) `getObjectiveGoal` (`22b-premium-turn.js`) splits a wave mode's count off as a badge kept whole beside the round
+  ("The Gauntlet · Round 1 of 10" + "2 left"), as the carrier count does; the title text says "· 2 left". (3) "1 material".
+- New UI smoke check: "wave modes: the enemy waves' card counts their units ..." (Gauntlet and Harbor Town).
+- Checked by eye: an all-computer Gauntlet through round 6 at 393x852 (card and goal line each round). Other modes'
+  screens looked right; the shipyard menu covering the board's lower half at 393x660 is the existing design (stops below
+  the shipyard).
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke, full-game test. Board
+  untouched (no board-patch).
+
 ## 2026-12-15 20:17 UTC: a reopened fogged pass & play game is covered; a game's toasts leave with it; online battles name their map
 - Run note: hour 20 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer; the two mains matched.
   The open items are device checks and owner questions, so this run audited leaving and picking up a battle (Main menu,
