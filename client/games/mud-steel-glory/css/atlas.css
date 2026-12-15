@@ -1,0 +1,43 @@
+/* Map lettering and brass compass */
+.atlas-names { color:#284a46; font:italic 700 9px Georgia,serif; letter-spacing:1.7px; fill:currentColor; paint-order:stroke; stroke:#fff3d4bb; stroke-width:2.2; }
+.atlas-names .sea { fill:#264858; }
+.atlas-rose { stroke:none; font:700 15px Georgia,serif; }
+#map:not(.county-atlas) .atlas-names .land,
+#map:not(.local-atlas) .tok-profile, .local-atlas .tok-art, .local-atlas .tok-light { display:none }
+.local-atlas .token .tok-plate { fill:#fff4d6; r:13.5px; stroke-width:.7; }
+#atlas-guide { position:absolute; right:8px; top:59px; display:grid; justify-items:center; align-content:center; padding:3px 7px; gap:2px; min-height:50px; background:#183d32; color:#fff4da; border:1px solid #fae5af; font:700 12px var(--ui); box-shadow:0 2px 4px #33251244; }
+#map-zoom[hidden] + #atlas-guide { top:8px }
+#atlas-guide svg { width:25px; fill:none; stroke:#ffd487; stroke-width:1.8; stroke-linejoin:round; }
+.atlas-road > * { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.road-paper { stroke:#fff4d9; stroke-width:9 }
+.road-later { stroke:#685745; stroke-width:3; stroke-dasharray:4 6 }
+.road-ink { stroke:#283e35; stroke-width:7 }
+.atlas-road .route { stroke:#ffbf54; stroke-width:3.5; stroke-dasharray:4 7 }
+.road-stop,.road-target { stroke:#263e33; stroke-width:3; filter:drop-shadow(0 0 1px white) }
+.road-stop { stroke:#ae4018 }
+.go-bar { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:7px; background:#18392e; border:1px solid #efd699; color:#fff4d6 }
+.go-actions { display:flex; gap:5px; align-items:center }
+.go-txt { padding-left:4px }
+.go-txt b { font-size:15px; text-transform:none }
+.go-txt span { color:#f3e6c9; font-size:13px }
+.go-actions .key { min-height:44px; min-width:44px; padding:4px 8px; flex-shrink:0 }
+.go-actions .go-go { display:grid; justify-items:center; gap:0; min-width:70px }
+.go-go small { font:700 12px var(--ui); text-transform:none; letter-spacing:0 }
+.go-actions .go-cancel { color:#fff2d4; font-size:24px; background:none; box-shadow:none; border:0 }
+.go-print { position:relative; overflow:hidden; border-radius:8px }
+.go-print img,.state-print { display:block; width:100%; height:clamp(62px,10vh,94px); object-fit:cover }
+.state-print { border-radius:8px; margin-bottom:8px }
+.go-print span { position:absolute; left:0; bottom:0; padding:4px 9px; background:#172e26ea; color:#fff8db; font:700 14px var(--ui); border-top-right-radius:8px }
+.route-steps { display:flex; flex-wrap:wrap; list-style:none; gap:3px; padding:0; margin:0; font:700 12px var(--ui); align-items:center }
+.route-steps li { display:flex; align-items:center; gap:3px; padding:3px }
+.route-steps li:not(:last-child)::after { content:"›" }
+.route-steps .halt { background:#ffcd73; color:#37220e; border-radius:4px }
+.route-steps .later { font-weight:400; border-bottom:1px dashed }
+.atlas-find { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center; margin:8px 0 }
+.atlas-find :is(input,select) { min-width:0; width:100%; min-height:44px; background:#fffaeb; color:#18392e; border:1px solid #7b785d; border-radius:8px; padding:6px; font:16px var(--ui) }
+.atlas-count { font-weight:700 }
+.guide-surfaces { display:block; font-size:12px; line-height:1.3; color:#604d35 }
+/* Keep the live announcement, with the visible offline status in the game menu. */
+body:has(#screen-game:not([hidden])) #offline-badge {
+  width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); pointer-events:none;
+}

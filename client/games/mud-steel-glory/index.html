@@ -17,6 +17,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="css/stage4.css" />
+    <link rel="stylesheet" href="css/atlas.css" />
   </head>
   <body>
     <!-- Shared SVG filters: watercolour edges and paper grain. -->
@@ -106,9 +107,12 @@
           <div class="left-col" id="left-col">
             <div class="map-wrap" id="map-wrap">
               <div class="map-scroll" id="map-scroll">
-                <svg class="map" id="map" role="img" aria-label="Map of the United States"></svg>
+                <svg class="map" id="map" role="group" aria-label="Map of the United States"></svg>
               </div>
               <button class="key key-small map-zoom" id="map-zoom" aria-label="Show the whole map" hidden>⤡ Fit</button>
+              <button id="atlas-guide" class="key key-small" type="button" aria-label="Find trails on the map" hidden>
+                <svg viewBox="0 0 28 20" aria-hidden="true"><path d="M1 18 11 2l6 10 4-6 6 12ZM7 9l4 2 3-3"/></svg>Trails
+              </button>
               <div class="map-hint" id="map-hint" aria-live="polite"></div>
             </div>
             <div class="left-dash" id="left-dash"></div>

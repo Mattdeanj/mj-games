@@ -991,6 +991,108 @@
     if (s.x < 580) return "plains";
     return s.y > 360 ? "south" : "east";
   }
+  // Lettering uses the same 1000 × 630 Albers sheet as the relief. Text remains
+  // decorative: state boundaries are the only geographic hit targets.
+  function atlasLettering() {
+    var layer = sv("g", { class:"atlas-names", "aria-hidden":"true", "pointer-events":"none" });
+    map.names = [];
+    [
+      ["PACIFIC OCEAN",61,416,55,"sea"],
+      ["ATLANTIC OCEAN",929,374,-57,"sea"],
+      ["GULF OF MEXICO",637,591,0,"sea"],
+      ["CASCADES",75,156,102],
+      ["SIERRA NEVADA",104,294,57],
+      ["GREAT BASIN",179,240,8],
+      ["ROCKY MOUNTAINS",261,188,66],
+      ["GREAT PLAINS",478,226,86],
+      ["OZARKS",555,360,3],
+      ["APPALACHIANS",763,355,-44],
+      ["GREAT LAKES",686,141,15,"sea"],
+      ["MOJAVE",148,343,15],
+      ["RIO GRANDE",372,467,42],
+      ["MISSISSIPPI",598,366,99]
+    ].forEach(function (item) {
+      var text = sv("text", { class:item[4] || "land", "text-anchor":"middle",
+        transform:"translate("+item[1]+" "+item[2]+") rotate("+item[3]+")" });
+      text.textContent = item[0];
+      layer.append(text);
+      map.names.push({ text:text, x:item[1], y:item[2], angle:item[3] * Math.PI / 180, half:item[0].length * 3.55 });
+    });
+    var rose = sv("g", { class:"atlas-rose", transform:"translate(118 532)" });
+    [34,28].forEach(function (r) { rose.append(sv("circle", {r:r, fill:"none", stroke:"currentColor", "stroke-width":1.2})); });
+    for (var i=0;i<8;i++) {
+      var hand = sv("g",{transform:"rotate("+i*45+")"}), len = i%2 ? 24 : 43;
+      hand.append(sv("path",{d:"M0 0L-6 -6 0 -"+len+" 6 -6Z",fill:"var(--ivory)",stroke:"currentColor"}),
+        sv("path",{d:"M0 0V-"+len+"L6 -6Z",fill:i===0?"var(--amber-lo)":"currentColor"}));
+      rose.append(hand);
+    }
+    var north = sv("text", {y:-47,"text-anchor":"middle"});
+    north.textContent="N"; rose.append(north); layer.append(rose);
+    return layer;
+  }
+  function clearLettering() {
+    if (!map.names) return;
+    var occupied = Object.keys(M.states).map(function (k) {
+      var s=M.states[k]; return [s.x,s.y,18];
+    });
+    $$(".token",map.toks).forEach(function (t) {
+      var xy=tokXY(M.states[t.dataset.at],ui.tokScale || 1,+t.dataset.i,+t.dataset.n,t.dataset.at);
+      occupied.push([xy[0],xy[1],21*(ui.tokScale || 1)]);
+    });
+    map.names.forEach(function (label) {
+      var c=Math.cos(label.angle), sn=Math.sin(label.angle);
+      var covered=occupied.some(function (p) {
+        var x=p[0]-label.x,y=p[1]-label.y;
+        return Math.abs(x*c+y*sn)<label.half+p[2] && Math.abs(y*c-x*sn)<p[2]+5;
+      });
+      label.text.style.display=covered ? "none" : "";
+    });
+  }
+
+  function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+  // Preview only. Costs and actual movement are still decided by the engine.
+  function routePlan(path) {
+    var moves=path.length-1;
+    var free=g.t.fx["gas-cans"] ? Math.max(0,3-g.t.freeMoves) : 0;
+    var stop=path.findIndex(function(k,i){ return i>0 && D.states[k].kind==="obstacle"; });
+    var can=Math.min(moves,E.left(g)+free,stop<0?moves:stop,ui.online?1:moves);
+    return {moves:moves,can:can,cost:Math.max(0,can-free), obstacle:stop>0 && stop===can};
+  }
+  function routeSummary(path,plan) {
+    var n=plan.moves, k=path[n], end=path[plan.can];
+    var words=plural(n,"move");
+    if (!plan.can) return words+" · No moves left";
+    if (plan.can<n) {
+      words+=" · "+(plan.obstacle?"Obstacle in ":"Stop in ")+D.states[end].name;
+    } else if (D.states[k].kind==="trail") words+=" · "+trailsWhat(k);
+    else words+=" · "+obsWhat(k,E.current(g));
+    return words;
+  }
+  function drawRoute(me) {
+    var layer=map.road;
+    layer.replaceChildren();
+    if (!me || !ui.route || ui.route.length<2) return;
+    var path=ui.route.slice(Math.max(0,ui.route.indexOf(me.at)));
+    if (path.length<2) return;
+    var plan=routePlan(path);
+    function trace(states,cls) {
+      if (states.length<2) return;
+      var d=states.map(function(k,i){
+        var pt=M.states[k];return (i?"L":"M")+pt.x+" "+(pt.y+(pt.r>14?3:0));
+      }).join(" ");
+      layer.append(sv("path",{class:cls,d:d}));
+    }
+    var now=path.slice(0,plan.can+1);
+    trace(path,"road-paper");
+    trace(path.slice(plan.can),"road-later");
+    trace(now,"road-ink");
+    trace(now,"route");
+    path.forEach(function(k,i){
+      var pt=M.states[k], end=i===path.length-1, halt=i===plan.can && !end;
+      if (!end && !halt) return;
+      layer.append(sv("circle",{class:halt?"road-stop":"road-target",cx:pt.x,cy:pt.y+(pt.r>14?3:0),r:15}));
+    });
+  }
   function buildMap() {
     var svg = $("#map");
     svg.textContent = "";
@@ -1042,7 +1144,8 @@
     base.append(sea, fills, grain, terrain);
     var edges = sv("g", { class: "map-edges", "pointer-events": "none" });
     edges.append(sv("path", { class: "ink-edge topo-line idx", d: inkD() }));
-    svg.append(defs, base, edges, hits, lift, labels, marks, toks);
+    map.road = sv("g", {class:"atlas-road", "pointer-events":"none", "aria-hidden":"true"});
+    svg.append(defs, base, edges, atlasLettering(), hits, lift, map.road, labels, marks, toks);
     map.marks = marks; map.toks = toks; map.lift = lift; nudgeMemo = {}; map.strap = null;
   }
   function stateTerrain(k) {
@@ -1078,9 +1181,10 @@
     return path;
   }
   function driveRoute(path) {
-    var i = 1; ui.route = path;
+    var i = 1, game=g, driver=g.turn; ui.route = path;
     (function step() {
-      if (i >= path.length || !g || g.attempt) { ui.route = null; refresh(); return; }
+      if (g!==game || g.turn!==driver || ui.route!==path) return;
+      if (i >= path.length || g.attempt) { ui.route = null; refresh(); return; }
       var me = E.current(g), turn = g.turn;
       var r = act({ type: "move", to: path[i] });
       if (!r.ok || g.turn !== turn || E.current(g).mustClear || ui.online) { ui.route = null; refresh(); return; }
@@ -1113,20 +1217,23 @@
       if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
     });
     // pins and tiles
+    $("#atlas-guide").hidden = !me || !!g.attempt || !!ui.pick || watchingTurn(me);
     var marks = map.marks; marks.textContent = ""; if (map.lift) map.lift.textContent = "";
     Object.keys(M.states).forEach(function (k) {
       var s = M.states[k], st = D.states[k], cy = s.y + (s.r > 14 ? 3 : 0);
       if (st.kind === "trail") {
         var open = st.trails.filter(function (t) { return g.claimed[t] == null; }).length;
+        map.states[k].grp.setAttribute("aria-label", st.name + ", " + open + " open trails");
         var pin = sv("g", { class: "pin" + (open ? "" : " done"), "data-k": k, transform: "translate(" + s.x + "," + cy + ")", "pointer-events": "none" });
         pin.append(sv("path", { class: "o", d: "M0 14C-2 10-9 4-9-1A9 9 0 1 1 9-1C9 4 2 10 0 14Z" }));
         // chunk 186: claimed-trail dots ring the pin's right side (under it they sat on the state's name: "TN")
-        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 28 * Math.PI / 180; if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(12.5 * Math.cos(an)).toFixed(2), cy: +(12.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "var(--ivory)", "stroke-width": 1 })); });
+        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 28 * Math.PI / 180 + .38; if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(12.5 * Math.cos(an)).toFixed(2), cy: +(12.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "var(--ivory)", "stroke-width": 1 })); });
         var tx = sv("text", { y: -1 }); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
         marks.append(pin);
       } else {
         var o = g.obstacles[k], peek = peekOf(me, k);
         var shown = o.revealed ? o : peek || null;
+        map.states[k].grp.setAttribute("aria-label", st.name + (shown ? ", " + D.TERRAIN[shown.terrain].name + " " + shown.target : ", hidden obstacle"));
         var pickN = ui.pick ? ui.pick.chosen.indexOf(k) + 1 : 0; // chunk 181: a picked ? tile shows its pick number
         var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "") + (pickN ? " chosen" : "");
         var tile = sv("g", { class: cls, "data-k": k, transform: tileTransform(s.x, cy, ui.tokScale || 1), "pointer-events": "none", "data-x": s.x, "data-y": cy });
@@ -1159,7 +1266,15 @@
           var art = sv("g", { class: "tok-art" });
           art.append(sv("path", { "fill-rule": "evenodd", d: window.MSGRigs.marker(p.rig) }));
           [-6.8, 6.2].forEach(function (cx) { art.append(sv("circle", { cx: cx, cy: 3.7, r: 2.2, fill: p.color, "stroke-width": 1.9 })); });
-          t.append(art);
+          var bodyArt=sv("g",{class:"tok-profile"});
+          bodyArt.innerHTML=window.MSGRigs.svg(p.rig,{bare:true});
+          var profile=bodyArt.firstElementChild;
+          profile.setAttribute("x",-16); profile.setAttribute("y",-8);
+          profile.setAttribute("width",32); profile.setAttribute("height",14);
+          profile.setAttribute("aria-hidden","true");
+          var facing=sv("g",{class:"tok-facing"});
+          facing.append(art,bodyArt);
+          t.append(facing);
           var sh = sv("g", { class: "tok-shape" });
           sh.append(sv("circle", { cx: 13, cy: -13, r: 7.5, class: "shape-disc" }));
           var tx = sv("text", { x: 13, y: -13 }); tx.textContent = SHAPES[p.id % 4]; sh.append(tx);
@@ -1169,8 +1284,12 @@
           t.style.transform = "translate(" + x + "px," + y + "px)";
         }
         var prev = t.dataset.at;
-        if (prev && prev !== p.at && !reduced) dust(M.states[prev]);
-        if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-art"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
+        if (prev && prev !== p.at && !reduced) {
+          dust(M.states[prev]);
+          var moving = t.querySelector(".tok-facing");
+          if (moving.animate) moving.animate([{translate:"0 0"},{translate:"0 -2px",offset:.32},{translate:"0 1px",offset:.72},{translate:"0 0"}],{duration:380});
+        }
+        if (prev && prev !== p.at && M.states[prev]) { var west = M.states[p.at].x < M.states[prev].x; var ar = t.querySelector(".tok-facing"); if (ar) ar.setAttribute("transform", west ? "scale(-1,1)" : ""); }
         t.dataset.at = p.at; t.dataset.sx = s.x; t.dataset.sy = s.y; t.dataset.i = i; t.dataset.n = list.length;
         var bd = t.querySelector(".tok-body"); if (bd) bd.setAttribute("transform", "scale(" + ts + ")");
         t.setAttribute("class", "token" + (me && p.id === me.id ? " me" : ""));
@@ -1190,9 +1309,7 @@
       var a = pos[g.tether.a], b = pos[g.tether.b];
       toks.prepend(sv("path", { class: "strap", d: "M" + a[0] + " " + a[1] + " L" + b[0] + " " + b[1] }));
     }
-    if (ui.route && ui.route.length > 1) {
-      toks.prepend(sv("path", { class: "route", stroke: me ? me.color : "var(--lamp)", d: ui.route.map(function (k, i) { var st0 = M.states[k]; return (i ? "L" : "M") + st0.x + " " + st0.y; }).join(" ") }));
-    }
+    drawRoute(me);
     liftMarks();
     mapHint(me);
     turnPill(me);
@@ -1283,6 +1400,7 @@
   function liftMarks() {
     if (!map.lift || !map.toks) return;
     map.lift.textContent = "";
+    clearLettering();
     var layout = stackLayout(ui.tokScale || 1);
     Object.keys(layout).forEach(function (k) {
       var p = layout[k], s = M.states[k];
@@ -1303,7 +1421,6 @@
     }
     function open(k) { var st = D.states[k]; return st.kind === "trail" ? st.trails.filter(function (id) { return g.claimed[id] == null; }) : []; }
     function best(ids) { return ids.map(E.trailById).sort(function (a, b) { return b.difficulty - a.difficulty; })[0]; }
-    function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
     var hereOpen = me.doneHere === me.at ? [] : open(me.at);
     if (hereOpen.length && L >= 1) {
       // Chunk 176: the line pushed "run the trail here" at a trail whose best this turn is under
@@ -1416,28 +1533,59 @@
     return best;
   }
   // Phones: first tap previews the drive (route + a Go bar above the dock), second tap or Go drives.
-  function quickDrive(k) {
+  function itinerary(path,plan) {
+    var list = el("ol",{class:"route-steps", "aria-label":"Planned route"});
+    path.forEach(function (k,i) {
+      list.append(el("li",{class:i>plan.can?"later":i===plan.can?"halt":"",text:k,
+        title:D.states[k].name,"aria-label":D.states[k].name+(i===plan.can?", end of this drive":"")}));
+    });
+    return list;
+  }
+
+  function quickDrive(k, featured) {
     var me = E.current(g);
     if (k === me.at) { if (!isPhone()) return false; clearPending(); ui.tab = "here"; renderSide(); return true; }
-    if (g.attempt || ui.online && !myTurn()) return false;
-    var direct = E.moveOptions(g, me.id).indexOf(k) >= 0 && !E.canMove(g, me);
-    var path = direct ? [me.at, k] : (!E.canMove(g, me) ? routeTo(me.at, k) : null);
+    if (g.attempt || watchingTurn(me) || E.canMove(g,me)) return false;
+    var path = routeTo(me.at, k);
     if (!path) return false;
-    var moves = path.length - 1, free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0, can = Math.min(moves, E.left(g) + free);
-    if (can <= 0) return false;
-    if (ui.pending && ui.pending.to === k) { var go = ui.pending; clearPending(); if (moves === 1) act({ type: "move", to: k }); else driveRoute(go.path.slice(0, go.can + 1)); return true; }
-    ui.pending = { to: k, path: path, can: can }; ui.route = path; ui.sel = k; ui.tab = null; renderMap(); if (isPhone()) renderSide(); // landscape: the side column keeps its place
-    if (ui.frameRoute) ui.frameRoute(path);
-    var obs = path.slice(1, can + 1).filter(function (x) { return D.states[x].kind === "obstacle"; });
-    var bar = $("#go-bar") || el("div", { id: "go-bar", class: "go-bar", role: "status" });
-    bar.textContent = "";
-    bar.append(
-      el("div", { class: "go-txt" }, [el("b", { text: D.states[k].name }), el("span", { text: (can < moves ? "Drive " + can + " of " + moves + " moves" : moves + " move" + (moves > 1 ? "s" : "")) + (obs.length ? (obs[0] === k ? " · " + obsWhat(k, me) : " · stops at the obstacle in " + D.states[obs[0]].name) : D.states[k].kind === "trail" ? " · " + trailsWhat(k) : "") })]),
-      el("button", { class: "key key-small go-info", text: "Info", onclick: function () { var kk = k; clearPending(); tapState(kk, true); } }),
-      el("button", { class: "key key-amber go-go", text: "Go", onclick: function () { quickDrive(k); } })
-    );
+    var plan = routePlan(path);
+    if (!plan.can) return false;
+    if (!featured && ui.pending && ui.pending.to === k) {
+      clearPending();
+      if (plan.can === 1) act({type:"move",to:path[1]});
+      else driveRoute(path.slice(0,plan.can+1));
+      return true;
+    }
+    ui.pending = { to:k, path:path, guide:!!featured, from:me.at, turn:g.turn, round:g.round, used:g.t.used };
+    ui.route = path; ui.sel = k; ui.tab = null;
+    renderMap();
+    if (isPhone()) renderSide();
+    var bar = $("#go-bar") || el("div", {id:"go-bar",class:"go-bar",role:"region","aria-label":"Drive preview"});
+    bar.replaceChildren();
+    var copy = el("div", {class:"go-txt","aria-live":"polite"}, [
+      el("b",{text:D.states[k].name}),
+      el("span",{text:routeSummary(path,plan)})
+    ]);
+    var cost = plan.cost ? plural(plan.cost,"action") : "Free";
+    var go = el("button", { class:"key key-amber go-go", "aria-label":"Go to " + D.states[path[plan.can]].name + ", " + cost,
+      onclick:function(){ quickDrive(k); } }, [el("b",{text:plan.can<plan.moves?"Go to "+path[plan.can]:"Go"}),el("small",{text:cost})]);
+    var preview = featured || D.states[k].trails.map(E.trailById).find(function(t){return g.claimed[t.id]==null;});
+    if (preview && !isShortLand()) {
+      bar.append(el("div",{class:"go-print"},[
+        el("img",{src:preview.art,alt:""}),el("span",{text:preview.name+" · "+preview.difficulty+" pts"})
+      ]));
+    }
+    if (path.length>2) bar.append(itinerary(path,plan));
+    bar.append(el("div",{class:"go-actions"},[copy,
+      el("button",{class:"key key-small go-info",text:"Info",onclick:function(){clearPending(); tapState(k,true);}}),
+      go, el("button",{class:"key go-cancel","aria-label":"Cancel route",text:"×",onclick:function(){
+        clearPending(); renderMap(); if(ui.follow) ui.follow();
+      }})
+    ]));
     if (!bar.isConnected) document.body.append(bar);
     placeGoBar();
+    if (ui.frameRoute) ui.frameRoute(path,bar);
+    if (featured) go.focus({preventScroll:true});
     return true;
   }
   // Chunk 165: the Go bar says what's there: "2 trails · up to 8 pts", "1 trail · 6 pts · claimed",
@@ -1450,13 +1598,15 @@
     return txt + " · " + (open.length > 1 ? "up to " : "") + best + " pts" + (open.length < ts.length ? " · " + (ts.length - open.length) + " claimed" : "");
   }
   function obsWhat(k, me) {
-    var o = g.obstacles[k], seen = o && (o.revealed ? o : me.peeked[k]);
+    var o = g.obstacles[k], seen = o && (o.revealed ? o : peekOf(me,k));
     return seen ? "obstacle: " + D.TERRAIN[seen.terrain].name + " " + seen.target : "hidden obstacle";
   }
   // Chunk 163: off portrait the Go bar sits at the foot of the map, centred on it and no wider than it
   function placeGoBar() {
     var bar = $("#go-bar"), wrap = $("#map-wrap"); if (!bar) return;
-    if (!g || g.phase !== "play" || g.attempt || !quickMap()) { clearPending(); if (g) renderMap(); return; } // a run started, the game ended, or the layout changed
+    if (!g || g.phase !== "play" || g.attempt || !ui.pending || (!quickMap() && !ui.pending.guide) ||
+        ui.pending.turn !== g.turn || ui.pending.round !== g.round || ui.pending.used !== g.t.used ||
+        ui.pending.from !== E.current(g).at || ui.pick) { clearPending(); if (g) renderMap(); return; } // a run started, the game ended, or the layout changed
     var st = bar.style;
     if (isPhone() || !wrap || !wrap.offsetWidth) { st.left = st.right = st.bottom = st.width = ""; bar.classList.remove("on-map"); return; }
     var r = wrap.getBoundingClientRect(), w = Math.min(r.width - 20, 480);
@@ -1478,7 +1628,14 @@
     } else box.append(el("p", { class: "sub", text: "Not enough actions left to switch " + (n > 1 ? "them" : "it") + " off and still drive this turn." }));
     return box;
   }
-  function clearPending() { ui.pending = null; var b = $("#go-bar"); if (b) b.remove(); if (!ui.driving) ui.route = null; ui.sel = null; }
+  function clearPending() {
+    ui.pending = null;
+    var bar = $("#go-bar"); if (bar) bar.remove();
+    ui.route = null;
+    if (ui.sel && map.states[ui.sel]) map.states[ui.sel].grp.classList.remove("sel");
+    if (map.road) map.road.replaceChildren();
+    ui.sel = null;
+  }
 
   function tapState(k, full) {
     if (!full && !ui.pick && g.phase === "play" && quickMap() && quickDrive(k)) return;
@@ -1511,10 +1668,12 @@
       var path = routeTo(me.at, k);
       if (path) {
         ui.route = path; renderMap(); if (ui.frameRoute) ui.frameRoute(path);
-        var moves = path.length - 1, free = g.t.fx["gas-cans"] ? Math.max(0, 3 - g.t.freeMoves) : 0, can = Math.min(moves, E.left(g) + free);
-        var obs = path.slice(1, -1).filter(function (x) { return D.states[x].kind === "obstacle"; });
-        kids.push(el("p", { class: "route-info", text: moves + " move" + (moves > 1 ? "s" : "") + " away (" + moves + " action" + (moves > 1 ? "s" : "") + "). " + (can < moves ? "You can make " + can + " this turn." : "You can make it this turn.") + (obs.length ? " Passes through " + obs.map(function (x) { return D.states[x].name; }).join(", ") + ": an obstacle stops you there." : "") }));
-        kids.push(el("button", { class: "key key-amber", disabled: can > 0 ? null : "", text: can >= moves ? "Drive there" : "Drive " + can + " of " + moves, onclick: function () { closeSheet(); driveRoute(path.slice(0, can + 1)); } }));
+        var plan=routePlan(path);
+        kids.push(itinerary(path,plan));
+        kids.push(el("p",{class:"route-info",text:routeSummary(path,plan)}));
+        kids.push(el("button", {class:"key key-amber", disabled:plan.can>0?null:"",
+          text:plan.can ? "Drive to "+D.states[path[plan.can]].name+" · "+(plan.cost?plural(plan.cost,"action"):"free") : "No moves left this turn",
+          onclick:function(){closeSheet();driveRoute(path.slice(0,plan.can+1));}}));
       }
     } else if (me && me.at !== k && E.moveOptions(g, me.id).indexOf(k) >= 0) {
       var why = E.canMove(g, me);
@@ -1524,7 +1683,14 @@
         onclick: function () { closeSheet(); act({ type: "move", to: k }); } }));
       if (why) kids.push(el("p", { class: "sub", text: why }));
     }
-    if (st.kind === "trail") kids.push(trailList(k, me));
+    if (st.kind === "trail") {
+      var list=trailList(k,me);
+      $$(".trail:not(.is-claimed)",list).forEach(function(li){
+        var t=E.trailById(li.dataset.trail);
+        if (t) li.prepend(el("img",{class:"state-print",alt:"",loading:"lazy",src:t.art}));
+      });
+      kids.push(list);
+    }
     else {
       var o = g.obstacles[k], peek = peekOf(me, k), seen = o.revealed ? o : peek;
       // the obstacle tile itself: terrain + number once known, a face-down tile otherwise
@@ -1537,7 +1703,7 @@
       else kids.push(el("p", { text: "A hidden obstacle. The first driver in scouts it and takes a gear card, but must beat it to leave." }));
     }
     var here = g.players.filter(function (p) { return p.at === k; }).map(function (p) { return p.name; });
-    openSheet(st.name, (st.kind === "trail" ? st.trails.length + " trail" + (st.trails.length > 1 ? "s" : "") : "Obstacle state") + (here.length ? " · Here: " + here.join(", ") : ""), kids, function () { ui.sel = null; if (!ui.driving) ui.route = null; renderMap(); });
+    openSheet(st.name, (st.kind === "trail" ? st.trails.length + " trail" + (st.trails.length > 1 ? "s" : "") : "Obstacle state") + (here.length ? " · Here: " + here.join(", ") : ""), kids, function () { ui.sel = null; ui.route = null; renderMap(); });
     if (st.kind !== "trail") $("#sheet").classList.add("obs-sheet"); // chunk 149: landscape phones put the tile beside the words
   }
 
@@ -1634,6 +1800,7 @@
         el("div", { class: "trail-head" }, [badgeEl(t.id, 54, by != null), el("span", { class: "trail-name", text: t.name }), el("span", { class: "diff", text: t.difficulty + " pts" })]),
         stageChips(t.stages, g.attempt && g.attempt.kind !== "obstacle" && g.attempt.trailId === id ? g.attempt.stage : null)
       ]);
+      li.dataset.trail = t.id;
       item.li = li; items.push(item);
       var runKey = null, oddsNow = null, plan = null;
       function gotOdds(o, r) {
@@ -2339,9 +2506,54 @@
     if (me && me.cpu) me = g.players.filter(function (q) { return !q.cpu; })[0] || null;
     return me && me.at ? me : null;
   }
+  function showGuide(sub, kids) {
+    var search = el("input",{class:"trail-search",type:"search",placeholder:"Find a trail or state", "aria-label":"Find a trail or state"});
+    var terrain = el("select",{"aria-label":"Filter by terrain"},[el("option",{value:"",text:"All terrain"})]);
+    ["R","S","W","M","N"].forEach(function (key) {
+      terrain.append(el("option",{value:key,text:D.TERRAIN[key].name}));
+    });
+    var count = el("span",{class:"atlas-count","aria-live":"polite"});
+    var reset = el("button",{class:"key key-small",text:"Clear filters",onclick:function(){
+      search.value=""; terrain.value=""; filter(); search.focus();
+    }});
+    var tools = el("div",{class:"atlas-find"},[search,terrain,count,reset]);
+    openSheet("Trail guide",sub,[tools].concat(kids),null,"guide-sheet");
+    var rows = $$(".shelf.guide",$("#sheet"));
+    function filter() {
+      var query=search.value.trim().toLowerCase(), total=0;
+      var stateCode = D.states[query.toUpperCase()] ? query.toUpperCase() : null;
+      rows.forEach(function(row){
+        var matches=0;
+        $$(".bcard",row).forEach(function(card){
+          var t=E.trailById(card.dataset.trail);
+          var match = (stateCode ? t.state===stateCode : !query || t.name.toLowerCase().includes(query) ||
+            D.states[t.state].name.toLowerCase().includes(query)) &&
+            (!terrain.value || t.stages.some(function(s){return s.terrain===terrain.value;}));
+          card.hidden=!match;
+          if (match) matches++;
+        });
+        row.hidden=!matches;
+        var heading=row.previousElementSibling;
+        if (heading && heading.classList.contains("shelf-h")) {
+          heading.hidden=!matches;
+          if (!heading.dataset.original) heading.dataset.original=heading.textContent;
+          heading.textContent=query || terrain.value ? heading.dataset.original.replace(/ · [0-9]+$/, " · "+matches) : heading.dataset.original;
+        }
+        total+=matches;
+      });
+      count.textContent=total ? plural(total,"trail") : "No matching trails";
+      reset.hidden=!query && !terrain.value;
+    }
+    search.addEventListener("input",filter);
+    terrain.addEventListener("change",filter);
+    filter();
+  }
   function trailGuide() {
     function guideCard(id, size, grey, mark, where) {
       var f = badgeCard(id, size, grey, mark, where);
+      f.dataset.trail=id;
+      var route=E.trailById(id);
+      f.querySelector("figcaption").append(el("small",{class:"guide-surfaces",text:route.stages.map(function(st){return D.TERRAIN[st.terrain].name;}).join(" · ")}));
       f.prepend(el("img", { class: "guide-print", src: E.trailById(id).art, alt: "", loading: "lazy" }));
       return f;
     }
@@ -2352,7 +2564,7 @@
         var by = g && g.claimed[t.id];
         row.append(guideCard(t.id, 64, by != null, by != null ? el("i", { class: "badge-by", style: "background:" + g.players[by].color, title: "Claimed by " + g.players[by].name }) : null, true));
       });
-      openSheet("Trail guide", "All 40 trails · claimed ones are greyed", [row], null, "guide-sheet");
+      showGuide("All 40 trails · claimed ones are greyed", [row]);
       return;
     }
     var hops = {};
@@ -2365,7 +2577,15 @@
       var d = away(t.state), where = d === 0 ? "here" : d + (d === 1 ? " move" : " moves");
       var f = guideCard(t.id, 64, false, null, false);
       f.querySelector("figcaption").append(el("small", { text: t.state + " · " + t.difficulty + " pts" }), el("small", { class: "bcard-away" + (d === 0 ? " here" : ""), text: where }));
-      var go = function () { closeSheet(); seeOnMap(t.state); };
+      var go = function () {
+        closeSheet();
+        clearPending();
+        seeOnMap(t.state);
+        if (g.phase === "play" && me.id===g.turn && !watchingTurn(me) && !g.attempt && !ui.pick) {
+          if (t.state===me.at) tapState(t.state,true);
+          else if (!quickDrive(t.state,t)) toast(E.canMove(g,me) || "No moves left this turn.");
+        }
+      };
       f.classList.add("bcard-key"); f.setAttribute("role", "button"); f.tabIndex = 0;
       f.setAttribute("aria-label", t.name + ", " + D.states[t.state].name + ", " + t.difficulty + " points, " + (d === 0 ? "in your state" : where + " away") + ". Show on map.");
       f.addEventListener("click", go);
@@ -2383,7 +2603,7 @@
         f.querySelector("figcaption").append(el("small", { class: "bcard-away", text: g.players[by].name })); tr.append(f); });
       kids.push(tr);
     }
-    openSheet("Trail guide", "Moves from " + D.states[me.at].name + " · tap a trail to see it on the map", kids, null, "guide-sheet");
+    showGuide("From " + D.states[me.at].name + " · Select an open trail to see it on the map.", kids);
   }
 
   // ---------- garage: lifetime stats, badge collection, medals ----------
@@ -2705,6 +2925,9 @@
     function apply() {
       var v = view ? clamp(view) : full();
       svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
+      var density = wrap.clientWidth / v.w;
+      svg.classList.toggle("local-atlas", density >= 1.18);
+      svg.classList.toggle("county-atlas", density >= .75);
       var z = !!view && view.w < M.w - 1;
       wrap.classList.toggle("zoomed", z); fit.hidden = !z;
       // tokens keep a steady size on screen: zoomed in, they shrink on the map so they don't hide the state
@@ -2764,6 +2987,10 @@
     svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
     svg.addEventListener("click", function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
     svg.addEventListener("wheel", function (e) { if (!e.ctrlKey && !view) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+    $("#atlas-guide").addEventListener("click", function () {
+      if (ui.pending) { clearPending(); renderMap(); }
+      trailGuide();
+    });
     fit.addEventListener("click", function () { view = null; apply(); });
     fit.textContent = "⤡ Fit";
     ui.resetZoom = function () { view = null; apply(); };
@@ -2794,13 +3021,17 @@
       apply();
     };
     // a planned drive: if the route runs off screen, pull back just enough to show all of it
-    ui.frameRoute = function (path) {
+    ui.frameRoute = function (path,bar) {
       if (!path || path.length < 2) return;
       var v = view || full(), pad = 50, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       path.forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
-      if (x0 - pad >= v.x && x1 + pad <= v.x + v.w && y0 - pad >= v.y && y1 + pad <= v.y + v.h) return;
-      var r = ratio(), w = Math.max(v.w, x1 - x0 + pad * 2, (y1 - y0 + pad * 2) / r), h = w * r;
-      view = clamp({ w: w, x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2 });
+      // Reserve the visible overlay height even when a long itinerary wraps.
+      var bounds=wrap.getBoundingClientRect();
+      var inset=bar && bounds.height ? Math.min(.5,Math.max(0,(bounds.bottom-bar.getBoundingClientRect().top)/bounds.height)) : 0;
+      var usable=1-inset;
+      if (x0-pad>=v.x && x1+pad<=v.x+v.w && y0-pad>=v.y && y1+pad<=v.y+v.h*usable) return;
+      var r=ratio(), w=Math.max(v.w,x1-x0+pad*2,(y1-y0+pad*2)/(r*usable)), h=w*r;
+      view=clamp({w:w,x:(x0+x1-w)/2,y:(y0+y1-h*usable)/2});
       if (view.w >= M.w - 1) view = null;
       apply();
     };
@@ -2881,9 +3112,13 @@
     applyPrefs();
     initZoom();
     $("#scrim").addEventListener("click", closeSheet);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (!$("#sheet").hidden) closeSheet();
+      else if (ui.pending) { clearPending(); renderMap(); if (ui.follow) ui.follow(); }
+    });
     $("#btn-menu").addEventListener("click", function () {
-      openSheet("Menu", "", [
+      openSheet("Menu", $("#offline-badge").hidden || ui.online ? "" : $("#offline-badge").textContent, [
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
         el("button", { class: "key", text: "Settings", onclick: function () { closeSheet(); settingsSheet(); } }),
