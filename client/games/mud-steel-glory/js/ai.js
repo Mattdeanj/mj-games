@@ -210,6 +210,19 @@
     });
     return best ? { type: "play", card: "rooftop-tent", target: best.o.id, take: best.c } : null;
   }
+  // Drone Survey: scout the hidden obstacles nearest the rig (up to 3, within a few moves), so the
+  // route weighs their real numbers instead of the hidden average (often a shortcut, sometimes a
+  // red one to steer round). Only peeks what the card allows; nothing else hidden is read.
+  function droneStep(g, p) {
+    if (!has(g, p, "drone-survey") || !p.at) return null;
+    var dist = distances(g, p.at, p).dist;
+    var hid = Object.keys(g.obstacles).filter(function (k) {
+      return !g.obstacles[k].revealed && !(p.peeked && p.peeked[k]) && dist[k] != null && dist[k] <= tune("droneR", 8);
+    }).sort(function (a, b) { return dist[a] - dist[b]; });
+    if (hid.length < tune("droneMin", 2)) return null;
+    return { type: "play", card: "drone-survey", states: hid.slice(0, 3) };
+  }
+
   function strapStep(g, p) {
     if (!has(g, p, "tow-strap") || g.tether) return null;
     var open = D.states[p.at].trails.filter(function (id) { return g.claimed[id] == null; });
@@ -260,6 +273,7 @@
     if (p.damage >= (level === "boss" ? 7 : 10) && left > 0) return { type: "repair" };
     if (p.gear.indexOf("spare-tire") >= 0 && p.damage >= 6) return { type: "play", card: "spare-tire" };
     if (level === "boss") { var tent = tentStep(g, p); if (tent) return tent; }
+    if (level === "boss" && tune("drone", 1)) { var drone = droneStep(g, p); if (drone) return drone; }
 
     // keep a chosen target until it's claimed (or stale), so the driver doesn't dither
     var target = null, mem = p.ai;

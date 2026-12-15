@@ -709,7 +709,10 @@
   // "Your turn" card (where you are, what this turn holds, the Next suggestion, what happened since).
   function yourTurn(p) {
     var lines = recapLines(p);
-    ui.yt = ui.guide && !lines.length ? null : { pid: p.id, round: g.round, lines: lines };
+    // chunk 202: a computer turn that ends in a stamp hands off twice (after the stamp, and when
+    // its loop ends); the second finds every line seen, so keep the first summary of this turn
+    if (!lines.length && ui.yt && ui.yt.pid === p.id && ui.yt.round === g.round && ui.yt.lines.length) return;
+    ui.yt =ui.guide && !lines.length ? null : { pid: p.id, round: g.round, lines: lines };
   }
   // Chunk 171: on short portrait phones (up to 700 px tall) the summary took about 190 px of the
   // Here drawer and pushed the first trail's Run it to the dock: there it drops a "Next" line that
@@ -1090,6 +1093,12 @@
     s.grp.animate([{ filter: "brightness(1.4)" }, { filter: "brightness(1)" }], { duration: 900 });
   }
 
+  // A Drone Survey peek, as the person at the screen may see it: during a computer's turn on this
+  // device the map shows the one person's own peeks (none with several people), never the computer's.
+  function peekOf(me, k) {
+    if (me && me.cpu && !ui.online) { var hs = g.players.filter(function (q) { return !q.cpu; }); me = hs.length === 1 ? hs[0] : null; }
+    return me && me.peeked ? me.peeked[k] || null : null;
+  }
   function renderMap() {
     var me = g.phase === "play" ? E.current(g) : null;
     var reach = {};
@@ -1116,7 +1125,7 @@
         var tx = sv("text", { y: -1 }); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
         marks.append(pin);
       } else {
-        var o = g.obstacles[k], peek = me && me.peeked[k];
+        var o = g.obstacles[k], peek = peekOf(me, k);
         var shown = o.revealed ? o : peek || null;
         var pickN = ui.pick ? ui.pick.chosen.indexOf(k) + 1 : 0; // chunk 181: a picked ? tile shows its pick number
         var cls = "tile" + (shown ? "" : " hidden") + (shown && shown.target >= 30 ? " red" : "") + (!o.revealed && peek ? " peek" : "") + (pickN ? " chosen" : "");
@@ -1517,7 +1526,7 @@
     }
     if (st.kind === "trail") kids.push(trailList(k, me));
     else {
-      var o = g.obstacles[k], peek = me && me.peeked[k], seen = o.revealed ? o : peek;
+      var o = g.obstacles[k], peek = peekOf(me, k), seen = o.revealed ? o : peek;
       // the obstacle tile itself: terrain + number once known, a face-down tile otherwise
       kids.push(el("div", { class: "obs-tile" + (seen ? " t-" + seen.terrain : " hidden") + (seen && seen.target >= 30 ? " red" : "") }, [
         el("b", { text: seen ? String(seen.target) : "?" }),

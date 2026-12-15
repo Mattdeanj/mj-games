@@ -51,3 +51,21 @@ for (const level of ["boss", "weekend"]) {
     assert.deepEqual(differ, [], "a decision changed with hidden information");
   });
 }
+
+// Chunk 209: Trail Boss plays a Drone Survey it holds, on up to 3 hidden obstacles nearest its rig
+// that it hasn't peeked, and the engine then lets only that driver see them.
+test("boss: plays Drone Survey on the nearest hidden obstacles it hasn't seen", () => {
+  const g = E.create({ seed: 4242, players: [{ name: "A", cpu: true, level: "boss" }, { name: "B", cpu: true, level: "boss" }] });
+  while (g.phase === "setup") E.apply(g, AI.next(g, "boss"));
+  const p = E.current(g);
+  p.gear.push("drone-survey");
+  const a = AI.next(g, "boss");
+  assert.equal(a.type, "play");
+  assert.equal(a.card, "drone-survey");
+  assert.ok(a.states.length >= 1 && a.states.length <= 3);
+  a.states.forEach((k) => assert.ok(g.obstacles[k] && !g.obstacles[k].revealed && !p.peeked[k]));
+  assert.equal(E.apply(g, a).ok !== false, true);
+  a.states.forEach((k) => assert.deepEqual(p.peeked[k], { terrain: g.obstacles[k].terrain, target: g.obstacles[k].target }));
+  g.players.filter((o) => o.id !== p.id).forEach((o) => assert.deepEqual(o.peeked, {}));
+  assert.notEqual((AI.next(g, "boss") || {}).card, "drone-survey");
+});
