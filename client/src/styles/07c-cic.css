@@ -132,6 +132,16 @@ body[data-screen="game"] .unit-reference-panel::before {
 .unit-sheet-summary .sheet-name > span {
   font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); font-size: 10.5px; letter-spacing: 0.04em; color: #8fe3b0;
 }
+/* The status line ("Ready · torpedo loaded · 12 dmg dealt") may take a second line beside the
+   scope rather than end in "…" on a 375 px phone. */
+.unit-sheet-summary .sheet-name > span {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  line-height: 1.25;
+}
+/* Beside the scope (which reads "EMCON" or its reach) the radar words are for screen readers only. */
+.unit-sheet-summary .sheet-radar-words {
+  font-style: normal; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 .unit-sheet-summary .sheet-hp small { font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); color: #8fe3b0; letter-spacing: 0.06em; }
 .unit-sheet-summary .sheet-pips i { border-radius: 1px; background: rgba(127, 224, 160, 0.12); }
 .unit-sheet-summary .sheet-pips i.on { background: #45e07f; box-shadow: 0 0 4px rgba(69, 224, 127, 0.7); }

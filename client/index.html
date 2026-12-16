@@ -9717,6 +9717,16 @@
       .unit-sheet-summary .sheet-name > span {
         font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); font-size: 10.5px; letter-spacing: 0.04em; color: #8fe3b0;
       }
+      /* The status line ("Ready · torpedo loaded · 12 dmg dealt") may take a second line beside the
+         scope rather than end in "…" on a 375 px phone. */
+      .unit-sheet-summary .sheet-name > span {
+        white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+        line-height: 1.25;
+      }
+      /* Beside the scope (which reads "EMCON" or its reach) the radar words are for screen readers only. */
+      .unit-sheet-summary .sheet-radar-words {
+        font-style: normal; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+      }
       .unit-sheet-summary .sheet-hp small { font-family: var(--cmd-mono, ui-monospace, Menlo, monospace); color: #8fe3b0; letter-spacing: 0.06em; }
       .unit-sheet-summary .sheet-pips i { border-radius: 1px; background: rgba(127, 224, 160, 0.12); }
       .unit-sheet-summary .sheet-pips i.on { background: #45e07f; box-shadow: 0 0 4px rgba(69, 224, 127, 0.7); }
@@ -10102,6 +10112,7 @@
       .unit-sheet-summary .sheet-row { container-type: inline-size; }
       @container (max-width: 260px) {
         .unit-sheet-summary .cic-scope { display: none; }
+        .unit-sheet-summary .sheet-radar-words { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
       }
       /* ================================================================
        * Premium layer: board moments, turn flow, info sheets, progress,
@@ -34282,6 +34293,22 @@
         return getCpuBuildAnchor(state, player);
       }
 
+      /**
+       * The player's aircraft with nothing to strike: no enemy it can see within one move and a shot
+       * (drones and planes landed on a carrier don't count). Hard keeps these from piling up.
+       */
+      function getCpuIdleAircraftCount(state, player) {
+        const enemies = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.hp > 0
+          && !unit.dockedOnCarrierId && !unit.transportedByUnitId && !getUnitRule(unit).isStructure
+          && unit.type !== 'mine' && unit.type !== 'iceberg' && isUnitVisibleToOwner(state, player, unit));
+        return state.units.filter((unit) => {
+          if (unit.owner !== player || !unit.isAircraft || unit.type === 'drone' || unit.hp <= 0) return false;
+          if (unit.dockedOnCarrierId || unit.transportedByUnitId) return false;
+          const reach = getMovementAllowance(unit) + Math.max(1, getMaxAttackRange(unit, state) || 0);
+          return !enemies.some((enemy) => getDistance(unit.row, unit.col, enemy.row, enemy.col) <= reach);
+        }).length;
+      }
+
       function getCpuMarinePickupCapacityAtShipyard(state, player) {
         const shipyard = getCpuBuildAnchor(state, player);
         if (!shipyard) {
@@ -35505,6 +35532,13 @@
         const totalCarrierCapacity = getCpuCarrierAircraftCapacity(state, player);
         const totalCarrierAircraft = getCpuCarrierAircraftCount(state, player);
         let score = 10 - cost;
+
+        // Aircraft with nothing in reach sit where they are turn after turn: long all-computer games
+        // piled 14 helicopters on a shipyard and 31 on a destroyer group. Hard (and levels 4-5)
+        // stops buying more aircraft while three or more already wait with nothing to strike.
+        if (difficulty === 'hard' && currentUnitRules?.[unitType]?.isAircraft) {
+          score -= Math.max(0, getCpuIdleAircraftCount(state, player) - 2) * 35;
+        }
 
         // Diminishing returns: a mixed fleet beats a pile of one hull type.
         if (!['marine', 'drone', 'plane', 'f35', 'f22', 'helicopter'].includes(unitType)) {
@@ -41275,7 +41309,10 @@
         // The reach right now, with this ship's own radar as it is set (on: +1, silent: -1).
         const rangeText = range || '—';
         const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
-        const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
+        // The selected ship's radar scope already reads "EMCON" or its reach, so there the words are
+        // only shown when a narrow card hides the scope (08-landscape.css).
+        const radarWords = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? 'radar on' : 'radar silent') : '';
+        const radarText = radarWords ? (kind === 'selected' ? `<i class="sheet-radar-words"> · ${radarWords}</i>` : ` · ${radarWords}`) : '';
         // Enemies read as a CIC track: number, bearing and range from your ship.
         const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
         const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';

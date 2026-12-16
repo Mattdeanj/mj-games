@@ -106,7 +106,10 @@ function renderUnitSheet(state) {
   // The reach right now, with this ship's own radar as it is set (on: +1, silent: -1).
   const rangeText = range || '—';
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
-  const radarText = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? ' · radar on' : ' · radar silent') : '';
+  // The selected ship's radar scope already reads "EMCON" or its reach, so there the words are
+  // only shown when a narrow card hides the scope (08-landscape.css).
+  const radarWords = NavalExtras.hasShipRadar(unit) ? (NavalExtras.isRadarOn(unit) ? 'radar on' : 'radar silent') : '';
+  const radarText = radarWords ? (kind === 'selected' ? `<i class="sheet-radar-words"> · ${radarWords}</i>` : ` · ${radarWords}`) : '';
   // Enemies read as a CIC track: number, bearing and range from your ship.
   const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
   const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';

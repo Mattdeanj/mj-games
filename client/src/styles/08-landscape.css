@@ -316,4 +316,5 @@
 .unit-sheet-summary .sheet-row { container-type: inline-size; }
 @container (max-width: 260px) {
   .unit-sheet-summary .cic-scope { display: none; }
+  .unit-sheet-summary .sheet-radar-words { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 }

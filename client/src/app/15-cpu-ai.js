@@ -82,6 +82,22 @@ function getCpuHomeShipyard(state, player) {
   return getCpuBuildAnchor(state, player);
 }
 
+/**
+ * The player's aircraft with nothing to strike: no enemy it can see within one move and a shot
+ * (drones and planes landed on a carrier don't count). Hard keeps these from piling up.
+ */
+function getCpuIdleAircraftCount(state, player) {
+  const enemies = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.hp > 0
+    && !unit.dockedOnCarrierId && !unit.transportedByUnitId && !getUnitRule(unit).isStructure
+    && unit.type !== 'mine' && unit.type !== 'iceberg' && isUnitVisibleToOwner(state, player, unit));
+  return state.units.filter((unit) => {
+    if (unit.owner !== player || !unit.isAircraft || unit.type === 'drone' || unit.hp <= 0) return false;
+    if (unit.dockedOnCarrierId || unit.transportedByUnitId) return false;
+    const reach = getMovementAllowance(unit) + Math.max(1, getMaxAttackRange(unit, state) || 0);
+    return !enemies.some((enemy) => getDistance(unit.row, unit.col, enemy.row, enemy.col) <= reach);
+  }).length;
+}
+
 function getCpuMarinePickupCapacityAtShipyard(state, player) {
   const shipyard = getCpuBuildAnchor(state, player);
   if (!shipyard) {
@@ -1305,6 +1321,13 @@ function evaluateBuildOption(state, action, difficulty) {
   const totalCarrierCapacity = getCpuCarrierAircraftCapacity(state, player);
   const totalCarrierAircraft = getCpuCarrierAircraftCount(state, player);
   let score = 10 - cost;
+
+  // Aircraft with nothing in reach sit where they are turn after turn: long all-computer games
+  // piled 14 helicopters on a shipyard and 31 on a destroyer group. Hard (and levels 4-5)
+  // stops buying more aircraft while three or more already wait with nothing to strike.
+  if (difficulty === 'hard' && currentUnitRules?.[unitType]?.isAircraft) {
+    score -= Math.max(0, getCpuIdleAircraftCount(state, player) - 2) * 35;
+  }
 
   // Diminishing returns: a mixed fleet beats a pile of one hull type.
   if (!['marine', 'drone', 'plane', 'f35', 'f22', 'helicopter'].includes(unitType)) {

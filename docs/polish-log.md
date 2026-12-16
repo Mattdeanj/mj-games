@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-16 01:20 UTC: the unit card's status line fits a 375 px phone; Hard stops piling up aircraft with nothing to do
+- Run note: hour 01 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two mains
+  matched. Took the three findings from the last run's iPhone SE audit.
+- Built (no rule changes): (1) the selected ship's status line ("Ready · radar silent · torpedo loaded · 12 dmg dealt")
+  ended in "…" at 375 px. It now wraps to a second line beside the radar scope (clamped at two), and the radar words
+  are left to the scope, which already reads "EMCON" or its reach; they stay for screen readers and show where the
+  narrow sideways rail hides the scope (`18a-unit-sheet.js`, `07c-cic.css`, `08-landscape.css`). The card grows 2 px
+  in the worst case. (2) The "×140" stack: a scratch script logged three-fleet Hard free-for-alls every 10 turns. Hard
+  kept buying aircraft that had no enemy in reach, so they never moved: 14 helicopters and 4 planes on one shipyard,
+  31 helicopters on a destroyer group. Hard (and levels 4-5) now stops buying aircraft while three already wait with
+  no enemy it can see within one move and a shot (`getCpuIdleAircraftCount`, `evaluateBuildOption`, `15-cpu-ai.js`).
+  After: biggest air pile 4 in four 60-turn free-for-alls.
+- Measured: Hard vs Medium (`level-bench.mjs`, random + open ocean, 100 games, 30 turns): 70 of 100 after, 72 and 67
+  of 100 before (a first version counting only the shipyard square read 62; noise band about 6).
+- Still open (backlog, priority 2): leading Hard fleets still don't go for the kill in free-for-alls (carriers parked
+  with escorts, frigate trios, idle aircraft that stay put); notes on where in the code.
+- New UI smoke checks: the 375x667 status line wraps (fails on the previous build), and Hard's idle-aircraft build rule.
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
+  full-game test. Board untouched (no board-patch).
+- Offline copy republished (version 1797385307-94d9): the 6 changed Naval files (this run's and the 23:17 run's).
+
 ## 2026-12-15 23:17 UTC: the lobby says where skill 4 and 5 play as Hard; computer think time measured on a phone
 - Run note: hour 23 (Naval Warfare); no Naval commits in the last 90 minutes without the run trailer (only ChatGPT's MSG
   commits and the offline copy record); the two mains matched. The open items are device checks and owner questions, so

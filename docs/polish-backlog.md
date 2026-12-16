@@ -172,17 +172,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   owner whether it matters for friendly games). Shots fired at your ships still show where the hidden shooter is (the
   existing rule for shot animations, `canViewerSeeProjectileAnimation`); the log names it too.
 
-- [3] Seen in an all-computer audit at 375x667 (iPhone SE size, 2026-12-15 23:17), to look into next:
-  (1) late in a three-fleet Hard game (turn 40+), Green's shipyard square read "×140" (the stack count,
-  `19-board-render.js` ~959, counts `displayUnits`); a 60-turn rerun didn't repeat it (biggest stack 23: eight
-  stealth bombers, nine F-22s, three destroyers and two SEALs parked on one square by Gray). Find out what piles up
-  there (units built and never moved? a count that includes docked aircraft?). (2) Three Hard fleets set to play
-  each other (free-for-all, all computers) reached turn 60 with no winner, each holding ~9 frigates and 5-7 planes
-  and spending every material; another reached turn 70 with Green (26 units, 9 frigates) unable to finish Gray's
-  lone carrier, destroyer and two mines. A vs-computer game teams the computers, so players meet this in pass & play
-  free-for-alls with two or more computers, but a Hard fleet that can't close out a beaten enemy is worth a look
-  (`15-cpu-ai.js` target choice; measure with `tests/e2e/level-bench.mjs`). (3) The selected unit's status line on the unit card is cut at 375 px
-  ("Ready · radar silent · 1 …"); the full weapons list is in the command panel below, the service record tail is not.
+- [2] Hard fleets that can't finish a beaten enemy (audit 2026-12-15 23:17; the idle aircraft part fixed 2026-12-16 01:20):
+  three Hard fleets in a free-for-all (all computers) still often reach turn 60 with no winner. Measured 2026-12-16
+  (scratch script logging every 10 turns which units hadn't moved for 5+ turns): most of each fleet sits still: carriers
+  parked with two destroyers on the carrier's square (the escort pull, `getCpuCarrierEscortNeed` /
+  `getCpuBestEscortTarget`, -160 to -320 for leaving the carrier), frigate groups of three, and (fixed now) aircraft
+  with nothing in reach: an aircraft with no target from a square scores -24 for moving, so it stays where it is
+  (`evaluateAction` "move", the `unit.isAircraft` branch). A leader with 38 units against 10 and 7 still doesn't go
+  for the carriers. Next: when one fleet is far ahead (say twice the strongest enemy's worth), let its idle groups
+  and aircraft move toward the nearest enemy carrier, staging aircraft forward onto a friendly carrier. "Press when
+  ahead" lost games for level 5 in even 1-v-1 games (2026-12-10), so gate it on a big lead and measure in 3-fleet
+  free-for-alls as well as `tests/e2e/level-bench.mjs`. A vs-computer game teams the computers, so players meet this
+  in pass & play free-for-alls with two or more computers.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -190,6 +191,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-16 01:20: (1) the unit card's status line on a 375 px phone ("Ready · radar silent · to…") now takes a
+  second line beside the radar scope instead of ending in "…", and the radar words are left to the scope (it reads
+  "EMCON" or its reach; the words stay for screen readers, and show on the narrow sideways rail that hides the scope).
+  (2) the "×140" shipyard stack was real: Hard kept buying aircraft that had nothing in reach and so never moved
+  (seen again: 14 helicopters on a yard, 31 on a destroyer group). Hard (and levels 4-5) now stops buying aircraft
+  while three already wait with no enemy within a move and a shot (`getCpuIdleAircraftCount`, `15-cpu-ai.js`).
 - 2026-12-15 23:17: Computer skill in the lobby: on the world map (and for the zombie fleet) levels 4 and 5 play as Hard,
   since their look-ahead doesn't plan army battles or infection; the skill line under the keys now says so ("Merciless.
   ... On the world map it plays as Hard."). New `tests/e2e/cpu-phone-think.mjs` times the computer's choices on a phone

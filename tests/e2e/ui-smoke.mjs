@@ -2641,6 +2641,42 @@ await check('lobby seats: every seat reads its player beside its starting materi
   });
 }));
 
+await check('phone 375x667: a selected ship\'s status line wraps instead of ending in "…"; the scope reads the radar', () => withPage({ width: 375, height: 667, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'random', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => window.__nw.run(`(() => {
+    const u = currentGameState.units.find((x) => x.owner === currentGameState.activePlayer && x.type === 'destroyer');
+    u.damageDealt = 12; u.torpedoLoaded = true;
+    handleUnitClick(u);
+    const span = document.querySelector('.unit-sheet-summary .sheet-name > span');
+    const words = span.querySelector('.sheet-radar-words');
+    return { text: span.textContent, fits: span.scrollHeight <= span.clientHeight + 1 && span.scrollWidth <= span.clientWidth + 1, lines: Math.round(span.clientHeight / parseFloat(getComputedStyle(span).lineHeight)),
+      wordsShown: words ? words.getBoundingClientRect().width > 2 : null, scope: Boolean(document.querySelector('.unit-sheet-summary .cic-scope')) };
+  })()`));
+  assert(r.text.includes('12 dmg dealt') && r.text.includes('torpedo loaded'), `status text ${r.text}`);
+  assert(r.fits && r.lines <= 2, `status line overflows: ${JSON.stringify(r)}`);
+  assert(r.scope && r.wordsShown === false, `radar words should be for screen readers beside the scope: ${JSON.stringify(r)}`);
+}));
+
+await check('computer (Hard) stops buying aircraft while three already sit with nothing in reach', () => withPage({}, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'random', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState; const player = s.activePlayer;
+    s.phase = 'build'; s.players[player].bank = 40;
+    // One enemy carrier in a far corner; the helicopters wait in the other.
+    const n = s.grid.length;
+    s.units = s.units.filter((u) => u.owner === player || getUnitRule(u).isStructure);
+    s.units.push(createUnitFromRules(s, player === 1 ? 2 : 1, 'carrier', n - 1, n - 1, false));
+    const score = () => evaluateBuildOption(s, { type: 'build_unit', unitType: 'helicopter' }, 'hard');
+    const before = score();
+    const idleBefore = getCpuIdleAircraftCount(s, player);
+    for (let i = 0; i < 5; i += 1) s.units.push(createUnitFromRules(s, player, 'helicopter', 0, 0, false));
+    return { before, after: score(), idleBefore, idle: getCpuIdleAircraftCount(s, player) };
+  })()`));
+  assert(r.idle - r.idleBefore === 5 && r.after <= r.before - 100 && r.after < 0, `idle helicopters should stop more being bought: ${JSON.stringify(r)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
