@@ -26,16 +26,16 @@ test("data: 48 states, 40 trails, 27 trail states, 21 obstacles, symmetric borde
   assert.equal(D.gearIds.length, 23);
 });
 
-test("setup: obstacles follow the spec, starting gear 0/2/3/4 by turn order, reverse pick order", () => {
+test("setup: obstacles follow the spec, two starting gear cards each, reverse pick order", () => {
   const g = E.create({ seed: 7, players: [{ name: "A" }, { name: "B" }] });
   const obs = Object.values(g.obstacles);
   assert.equal(obs.length, 21);
   for (const o of obs) { assert.ok("NWSM".includes(o.terrain)); assert.ok(o.target >= 12 && o.target <= 33); }
   for (const t of "NWSM") assert.ok(obs.filter((o) => o.terrain === t && o.target >= 30).length >= 2);
-  assert.equal(g.players[0].gear.length, 0);
+  assert.equal(g.players[0].gear.length, 2);
   assert.equal(g.players[1].gear.length, 2);
   const g4 = E.create({ seed: 3, players: [{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }] });
-  assert.deepEqual(g4.players.map((p) => p.gear.length), [0, 2, 3, 4]);
+  assert.deepEqual(g4.players.map((p) => p.gear.length), [2, 2, 2, 2]);
   assert.equal(g.setupOrder[0], 1);
   assert.equal(E.apply(g, { type: "chooseStart", state: "IA" }).ok, false); // west of the Mississippi
   assert.equal(E.apply(g, { type: "chooseStart", state: "UT" }).ok, false);

@@ -76,14 +76,14 @@
     return g;
   }
 
-  var START_GEAR = [0, 2, 3, 4];
+  var START_GEAR = [2, 2, 2, 2]; // owner, 2026-12-16: everyone starts with exactly two cards (was 0/2/3/4 by turn order)
 
   // ---------- expedition mode: the trail list ----------
   // Five bands by difficulty. Each driver needs two trails per band: one dealt (only they may claim
   // it) and one of their choice. Leeway (owner, 2026-12-16): once a band's own slot is filled, a
   // further trail from it fills an open slot in an easier band, and two further trails from the band
   // just below fill an open slot in a harder one.
-  var BANDS = [[2, 4], [5, 5], [6, 6], [7, 8], [9, 10]], SLOTS = BANDS.length * 2;
+  var BANDS = [[2, 4], [5, 6], [7, 8], [9, 10]], SLOTS = BANDS.length * 2;
   function bandOf(difficulty) { for (var b = 0; b < BANDS.length; b++) if (difficulty >= BANDS[b][0] && difficulty <= BANDS[b][1]) return b; return difficulty < BANDS[0][0] ? 0 : BANDS.length - 1; }
   var hopMemo = null;
   function hops(a, b) {
@@ -91,7 +91,7 @@
     if (!hopMemo[a]) { var d = {}, q = [a]; d[a] = 0; while (q.length) { var c = q.shift(); D.states[c].adj.forEach(function (n) { if (d[n] == null) { d[n] = d[c] + 1; q.push(n); } }); } hopMemo[a] = d; }
     return hopMemo[a][b] == null ? 99 : hopMemo[a][b];
   }
-  // One trail per band to each driver. Of 60 random deals the one kept spreads each driver's five
+  // One trail per band to each driver. Of 60 random deals the one kept spreads each driver's four
   // across the map best (the largest "smallest spread" among the drivers), so nobody's list sits in one corner.
   function dealTickets(g) {
     var byBand = BANDS.map(function () { return []; });
@@ -107,7 +107,7 @@
     g.tickets = {};
     g.players.forEach(function (p, i) { p.tickets = best[i].map(function (t) { return t.id; }); p.tickets.forEach(function (id) { g.tickets[id] = p.id; }); });
   }
-  // A driver's list: ten slots, which are filled and by what. Display and the win check share it.
+  // A driver's list: eight slots (a game saved under the older five-band deal keeps its own count), which are filled and by what. Display and the win check share it.
   function progress(g, p) {
     var slots = [], free = BANDS.map(function () { return []; }), mine = p.tickets || [];
     mine.forEach(function (id) { var t = trailById(id); slots.push({ band: bandOf(t.difficulty), kind: "assigned", trail: id, done: g.claimed[id] === p.id, by: g.claimed[id] === p.id ? [id] : [] }); });
@@ -134,7 +134,7 @@
     bestFill.forEach(function (f) { var c = choice[f.band]; c.done = true; c.by = f.by; });
     slots = slots.concat(choice).sort(function (a, b) { return a.band - b.band || (a.kind === "assigned" ? -1 : 1); });
     var filled = slots.filter(function (x) { return x.done; }).length;
-    return { slots: slots, filled: filled, need: SLOTS, done: filled >= SLOTS };
+    return { slots: slots, filled: filled, need: slots.length, done: filled >= slots.length };
   }
   // Who may claim a trail: in an expedition a dealt trail belongs to its driver alone.
   // Could this driver still fill another slot with the trails nobody has claimed?
@@ -165,7 +165,10 @@
   function left(g) { var p = cur(g); return Math.max(0, limit(g, p) - g.t.used); }
   function spend(g, ev) {
     g.t.used++;
-    if (left(g) <= 0 && !g.attempt) endTurn(g, ev, "out of actions");
+    // A driver trapped at an obstacle keeps the turn after their last action: the attempt is free,
+    // so a last rig switch made to get ready for it must not throw it away (as a last move doesn't).
+    var p = cur(g);
+    if (left(g) <= 0 && !g.attempt && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions");
   }
 
   function startTurn(g, ev) {
@@ -444,7 +447,7 @@
         g.t.used++;
         ev.push({ type: "shift", to: to });
         if (a) sync(g, p, a);
-        if (left(g) <= 0 && !a) endTurn(g, ev, "out of actions");
+        if (left(g) <= 0 && !a && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions"); // (trapped: the free attempt is still owed, as in spend())
         return;
       }
       case "tire": {

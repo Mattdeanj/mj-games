@@ -93,7 +93,8 @@ test('a computer driver that throws can neither crash the server nor stall the g
     // a whole game with a computer that always throws: it ends its turns, the game goes on
     const { errors: e2 } = quietErrors(() => {
       assert.ok(a.call('act', { code, action: { type: 'chooseStart', state: 'NH' } }).ok);
-      for (let i = 0; i < 6; i++) { humanStep(a, code, 0); mock.timers.tick(700); }
+      // the human may spend a few steps on starting gear before ending a turn, so step until round 2
+      for (let i = 0; i < 60 && roomForTests(code)!.game.round < 2; i++) { humanStep(a, code, 0); mock.timers.tick(700); }
     });
     assert.ok(roomForTests(code)!.game.round >= 2, 'turns kept passing');
     assert.ok(e2.length > 0);
