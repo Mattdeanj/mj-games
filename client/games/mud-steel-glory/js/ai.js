@@ -171,13 +171,24 @@
     // nothing left that this rig and hand can clear: go and find gear in the nearest unexplored state
     // (with nothing left that could add to the list there is nothing to gear up for)
     if (top && top.odds < tune("expHunt", 0.25)) {
-      var near = null, nd = 1e9;
-      Object.keys(g.obstacles).forEach(function (k) { if (!g.obstacles[k].revealed && k !== p.at && dist[k] != null && dist[k] < nd) { nd = dist[k]; near = k; } });
-      // every state explored: the red obstacles (30+) pay a card each time they are beaten
-      if (!near) Object.keys(g.obstacles).forEach(function (k) { var d = k === p.at ? 2 : dist[k]; if (g.obstacles[k].revealed && g.obstacles[k].target >= 30 && d != null && d < nd) { nd = d; near = k; } });
+      var near = gearState(g, p, dist);
       if (near) return { hunt: near };
     }
     return top || null;
+  }
+  // Where to go for a gear card: the nearest state nobody has explored (the first one in draws),
+  // or a known red obstacle (30+), which pays a card every time it is beaten. Whichever is nearer.
+  function gearState(g, p, dist) {
+    dist = dist || distances(g, p.at, p).dist;
+    var near = null, nd = 1e9;
+    Object.keys(g.obstacles).forEach(function (k) {
+      var o = g.obstacles[k], d = k === p.at ? 2 : dist[k];
+      if (d == null || k === p.at && !o.revealed) return;
+      if (o.revealed && o.target < 30) return;
+      if (o.revealed) d += 1.5; // a red one has to be beaten for its card
+      if (d < nd) { nd = d; near = k; }
+    });
+    return near;
   }
   function expeditionStart(g, level) {
     var me = g.players[g.setupOrder[g.setupIndex]], taken = {};
@@ -352,7 +363,30 @@
       // re-judged every turn (gear in hand changes what is worth driving to); held within a turn
       if (mem && mem.round === g.round && mem.hunt && (!g.obstacles[mem.hunt].revealed || g.obstacles[mem.hunt].target >= 30)) target = { hunt: mem.hunt };
       else if (mem && mem.round === g.round && mem.trail && g.claimed[mem.trail] == null) target = { t: E.trailById(mem.trail), mode: mem.mode };
-      else { target = expeditionTarget(g, p, level); if (target) p.ai = { trail: target.t ? target.t.id : null, hunt: target.hunt || null, mode: target.mode, round: g.round, since: g.round }; }
+      // (Weekend picks one of its two best at random: it keeps that pick for a few rounds, or it
+      // would change its mind every turn and drive in circles)
+      else if (level === "weekend" && mem && mem.trail && g.claimed[mem.trail] == null && g.round - mem.since < 8 && !(p.aiWait && p.aiWait.hunt)) {
+        target = { t: E.trailById(mem.trail), mode: mem.mode }; mem.round = g.round;
+        if (target.t.state === p.at) {
+          var ww = p.aiWait && p.aiWait.trail === mem.trail ? p.aiWait : (p.aiWait = { trail: mem.trail, n: 0 });
+          if (++ww.n > tune("expPatience", 3)) { var gw = gearState(g, p); if (gw) { target = { hunt: gw }; ww.n = 0; ww.hunt = gw; ww.gearN = p.gear.length; p.ai = { trail: null, hunt: gw, mode: mem.mode, round: g.round, since: g.round }; } }
+        }
+      }
+      else {
+        target = expeditionTarget(g, p, level);
+        // parked at a trail turn after turn without claiming it: this rig can't do it as it is, so
+        // go and earn a gear card and come back (gear never runs out: red obstacles keep paying)
+        var w = p.aiWait;
+        if (w && w.hunt) {
+          // still out after that card: keep going until one is in hand
+          var ho = g.obstacles[w.hunt], gs0 = p.gear.length > w.gearN ? null : ho && (!ho.revealed || ho.target >= 30) ? w.hunt : gearState(g, p);
+          if (gs0 && target) { w.hunt = gs0; target = { hunt: gs0 }; } else w.hunt = null;
+        } else if (target && target.t && target.t.state === p.at) {
+          if (!w || w.trail !== target.t.id) w = p.aiWait = { trail: target.t.id, n: 0 };
+          if (++w.n > tune("expPatience", 3)) { var gs = gearState(g, p); if (gs) { target = { hunt: gs }; w.n = 0; w.hunt = gs; w.gearN = p.gear.length; } }
+        }
+        if (target) p.ai = { trail: target.t ? target.t.id : null, hunt: target.hunt || null, mode: target.mode, round: g.round, since: g.round };
+      }
     } else if (mem && g.claimed[mem.trail] == null && g.round - mem.since < 10) {
       var tt = E.trailById(mem.trail); target = { t: tt, mode: mem.mode };
     } else {
@@ -417,6 +451,8 @@
     if (has(g, p, "v8-swap") && v8Plan(g, p, t.stages) >= thr) return { type: "play", card: "v8-swap" };
     // set up for next turn, in 4H (a shift into 4L now would leave no action to run next turn)
     var want = { tire: "L", mode: target.mode, tc: p.tc === "4L" ? "4L" : "4H", front: true, rear: true, sway: true };
+    // (trail list game: the run plan picks the mode; setting it here too made the two undo each other all turn)
+    if (g.mode === "expedition" && p.mode !== "auto") want.mode = p.mode;
     var st = setupStep(g, p, want, false);
     if (st) return st;
     if (p.damage > 0 && left > 0 && p.tc !== "4L") return { type: "repair" };
