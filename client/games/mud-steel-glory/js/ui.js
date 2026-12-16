@@ -170,7 +170,7 @@
       var x = s.g, lead = x.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
       var row = el("div", { class: "save-row card" }, [
         el("div", { class: "save-who" }, x.players.map(function (p) { return el("span", {}, [el("i", { style: "background:" + p.color }), document.createTextNode(p.name + " " + p.score)]); })),
-        el("p", { class: "save-meta", text: (x.phase === "over" ? "Finished" : x.phase === "setup" ? "Picking starts" : "Round " + x.round + " · " + lead.name + " leads") + " · first to " + x.targetScore + " · " + ago(s.at) }),
+        el("p", { class: "save-meta", text: (x.phase === "over" ? "Finished" : x.phase === "setup" ? "Picking starts" : "Round " + x.round + " · " + lead.name + " leads") + " · " + (x.mode === "expedition" ? "trail list" : "first to " + x.targetScore) + " · " + ago(s.at) }),
         el("div", { class: "save-keys" }, [
           el("button", { class: "key key-amber key-small", text: "Continue", onclick: function () { resume(s.g); } }),
           el("button", { class: "key key-small", text: "Delete", onclick: function () { writeSaves(readSaves().filter(function (o) { return o.id !== s.id; })); $("#btn-continue").hidden = !hasSaves(); if (hasSaves()) savesSheet(); else closeSheet(); } })
@@ -294,6 +294,7 @@
     openSheet("How to play", "First to the target score wins", [
       el("button", { class: "key key-amber", text: "Play the 3-minute guided game", onclick: startGuided }),
       sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
+      sec("The trail list game", "Pick Trail list on the New game screen for the long game. Each driver is dealt 5 trails, one of each difficulty (2 to 4 points, 5, 6, 7 to 8, 9 to 10), spread across the country, and nobody else can claim them. You also need 5 of your own pick, one of each difficulty. First to all 10 wins. There is some leeway on your picks: a spare harder trail fills an easier pick, and two spare trails from the difficulty just below fill a harder one. In this game you can start in any state. Tap your name above the map to see your list."),
       sec("Starting out", "Everyone starts east of the Mississippi. Starting states are picked in reverse turn order. Starting gear also goes by turn order: whoever moves first starts with none and has to earn it, the second driver gets 2, the third 3 and the fourth 4."),
       sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
       sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
@@ -319,11 +320,15 @@
     // was "Computer 0". Only the names the game gave them; a name the player typed stays.
     var nCpu = 0;
     s.seats.forEach(function (seat, i) { if (i >= s.count || seat.kind === "human") return; nCpu++; if (/^Computer \d$/.test(seat.name)) seat.name = "Computer " + nCpu; });
-    $$(".setup-count .chip").forEach(function (c) {
+    $$(".setup-count .chip[data-count]").forEach(function (c) {
       c.setAttribute("role", "radio");
       c.setAttribute("aria-checked", String(Number(c.dataset.count) === s.count));
     });
     $("#target-score").value = s.target || (s.count <= 2 ? 30 : 25);
+    var modeNow = s.mode === "expedition" ? "expedition" : "points";
+    $$(".setup-mode .chip").forEach(function (c) { c.setAttribute("role", "radio"); c.setAttribute("aria-checked", String(c.dataset.mode === modeNow)); });
+    $("#mode-note").textContent = modeNow === "expedition" ? "The long game. Each driver is dealt 5 trails across the country and picks 5 more, one of each difficulty. First to all 10 wins. Start in any state." : "The short game. First to the points target wins.";
+    $(".setup-foot .target").hidden = modeNow === "expedition";
     var box = $("#seats"); box.textContent = "";
     for (var i = 0; i < s.count; i++) (function (i) {
       var seat = s.seats[i];
@@ -371,18 +376,22 @@
   }
   function initSetup() {
     $$("[data-back]").forEach(function (b) { b.addEventListener("click", function () { show("home"); }); });
-    $$(".setup-count .chip").forEach(function (c) {
+    $$(".setup-count .chip[data-count]").forEach(function (c) {
       c.addEventListener("click", function () { ui.setup.count = Number(c.dataset.count); ui.setup.target = null; renderSetup(); });
+    });
+    $$(".setup-mode .chip").forEach(function (c) {
+      c.addEventListener("click", function () { ui.setup.mode = c.dataset.mode; renderSetup(); });
     });
     $("#target-score").addEventListener("change", function (e) { ui.setup.target = Math.max(10, Math.min(80, Number(e.target.value) || 30)); });
     $("#btn-start").addEventListener("click", function () {
       var s = ui.setup;
       if (ui.creating) {
-        createRoom(s.seats.slice(0, s.count).map(function (p) { return { kind: p.kind, rig: p.rig, name: p.name }; }), Number($("#target-score").value) || null);
+        createRoom(s.seats.slice(0, s.count).map(function (p) { return { kind: p.kind, rig: p.rig, name: p.name }; }), Number($("#target-score").value) || null, s.mode);
         return;
       }
       g = E.create({
         targetScore: Number($("#target-score").value) || undefined,
+        mode: s.mode === "expedition" ? "expedition" : "points",
         players: s.seats.slice(0, s.count).map(function (p, i) { return { name: (p.name || "").trim() || "Driver " + (i + 1), rig: p.rig, cpu: p.kind !== "human", level: p.kind === "human" ? null : p.kind }; })
       });
       save();
@@ -565,6 +574,59 @@
   // chunk 94: a phone key's verb on top, its cost as a small caption under it ("Run it" / "1 action"),
   // so the label never fills the key edge to edge
   function keyLines(verb, cost) { return [el("span", { class: "k-verb", text: verb }), el("small", { class: "k-cost", text: cost })]; }
+  // ---------- the two games: quick (first to N points) and the trail list (10 trails) ----------
+  function expo(x) { return (x || g).mode === "expedition"; }
+  function goalN(p, x) { return expo(x) ? E.progress(x || g, p).filled : p.score; }
+  function goalMax(x) { return expo(x) ? E.SLOTS : (x || g).targetScore; }
+  function goalShort(p) { return goalN(p) + " / " + goalMax(); }
+  function goalWords(p) { return expo() ? goalN(p) + " of " + E.SLOTS + " trails" : p.score + " of " + g.targetScore + " points"; }
+  function bandName(b) { var r = E.BANDS[b]; return r[0] === r[1] ? String(r[0]) : r[0] + "\u2013" + r[1]; }
+  function isStart(k) { return E.startStates(g).indexOf(k) >= 0; }
+  // whose list the map and cards speak to: the driver at the screen
+  function listViewer() {
+    if (!g || !expo()) return null;
+    if (ui.online) return g.players[ui.online.you] || null;
+    var p = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : g.phase === "play" ? E.current(g) : null;
+    if (p && p.cpu) { var hs = g.players.filter(function (q) { return !q.cpu; }); p = hs.length === 1 ? hs[0] : null; }
+    return p;
+  }
+  // A driver's trail list: a row per difficulty band, the dealt trail (grey until it is claimed,
+  // with its state named) beside the pick of their own.
+  function listEl(p) {
+    var pr = E.progress(g, p), ul = el("ul", { class: "tl" });
+    E.BANDS.forEach(function (r, b) {
+      var a = pr.slots.filter(function (s) { return s.kind === "assigned" && s.band === b; })[0];
+      var c = pr.slots.filter(function (s) { return s.kind === "choice" && s.band === b; })[0];
+      var cells = [el("span", { class: "tl-band" }, [el("b", { text: bandName(b) }), el("small", { text: "pts" })])];
+      if (a) {
+        var t = E.trailById(a.trail), st = D.states[t.state];
+        cells.push(el("button", { type: "button", class: "tl-slot" + (a.done ? " done" : " todo"), "aria-label": t.name + ", " + st.name + ", " + t.difficulty + " points, " + (a.done ? "claimed" : "on the list, not claimed yet") + ". Show on the map",
+          onclick: function () { closeSheet(); seeOnMap(t.state); } }, [
+          badgeEl(t.id, 44, !a.done),
+          el("span", { class: "tl-txt" }, [el("b", { text: t.name }), el("small", { text: st.name + " \u00b7 " + t.difficulty + " pts" })]),
+          el("span", { class: "tl-state", text: a.done ? "\u2713 Claimed" : "To claim" })
+        ]));
+      }
+      var names = c.by.map(function (id) { var x = E.trailById(id); return x.name + " (" + x.difficulty + ")"; });
+      cells.push(el("div", { class: "tl-slot tl-pick" + (c.done ? " done" : " todo") }, [
+        c.done ? badgeEl(c.by[0], 44) : el("span", { class: "tl-empty", "aria-hidden": "true", text: "?" }),
+        el("span", { class: "tl-txt" }, [el("b", { text: c.done ? names.join(" + ") : "Your pick" }), el("small", { text: c.done ? (c.by.length > 1 ? "Two easier trails count here" : E.bandOf(E.trailById(c.by[0]).difficulty) !== b ? "A harder trail counts here" : "Your pick") : "Any open " + bandName(b) + "-point trail" })]),
+        el("span", { class: "tl-state", text: c.done ? "\u2713 Filled" : "Open" })
+      ]));
+      ul.append(el("li", { class: "tl-row" }, cells));
+    });
+    return el("div", { class: "tl-wrap" }, [
+      el("p", { class: "tl-head" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), document.createTextNode(" \u00b7 " + pr.filled + " of " + pr.need + " trails")]),
+      ul
+    ]);
+  }
+  function showLists(first) {
+    var ps = g.players.slice();
+    if (first) ps.sort(function (a, b) { return (b.id === first.id) - (a.id === first.id); });
+    var kids = [el("p", { class: "sub", text: "Each driver needs 10 trails: the 5 dealt to them, which nobody else can claim, and 5 of their own pick, one for each difficulty. A spare harder trail fills an easier pick. Two spare trails from the difficulty just below fill a harder pick." })];
+    ps.forEach(function (p) { kids.push(listEl(p)); });
+    openSheet("Trail lists", "First to finish all 10 wins", kids);
+  }
   function badgeEl(id, size, grey) { var d = el("span", { class: "badge" }); d.innerHTML = window.MSGBadges.svg(id, size, { grey: grey }); return d; }
   // chunk 86: a badge on a small cream card with the trail's name under it (garage, trail guide)
   function badgeCard(id, size, grey, mark, where) {
@@ -591,8 +653,8 @@
       ]),
       el("div", { class: "cer-pts" }, [
         el("strong", { text: "+" + e.points + (e.points === 1 ? " pt" : " pts") }),
-        el("div", { class: "cer-score" }, [el("b", { text: p.name }), el("b", { text: p.score + " / " + g.targetScore })]),
-        el("div", { class: "rank-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.min(100, 100 * p.score / g.targetScore) + "%" })])
+        el("div", { class: "cer-score" }, [el("b", { text: p.name }), el("b", { text: expo() ? goalN(p) + " / " + E.SLOTS + " trails" : p.score + " / " + g.targetScore })]),
+        el("div", { class: "rank-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.min(100, 100 * goalN(p) / goalMax()) + "%" })])
       ]),
       el("button", { class: "key key-amber" + (auto ? " cer-auto" : ""), style: auto ? "--cer-wait:" + wait + "ms" : null, text: g.phase === "over" ? "See the finish" : rival ? "Continue" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
     ]);
@@ -621,7 +683,7 @@
       el("i", { style: "background:" + p.color }),
       el("span", { class: "callout-r", text: "Round " + g.round }),
       el("b", { text: p.name }),
-      el("span", { class: "callout-s", text: p.score + " / " + g.targetScore + " · " + D.states[p.at].name })
+      el("span", { class: "callout-s", text: goalShort(p) + (expo() ? " trails" : "") + " · " + D.states[p.at].name })
     ]);
     // landscape phones: the side column's first trail and Run it sit in the screen's middle, so the
     // callout centres over the map instead (chunk 137)
@@ -705,7 +767,7 @@
       el("div", { class: "ho-card" }, [ // chunk 80: the owner's card style (cream, inner rule, tan title bar)
         el("img", { src: rigArt(rig(p.rig)), alt: "", class: "deckle" }),
         el("h2", { text: p.name + ", you're up" }),
-        el("p", { class: "ho-pass", text: "Pass the device. Round " + g.round + " · " + p.score + " / " + g.targetScore + " points" }),
+        el("p", { class: "ho-pass", text: "Pass the device. Round " + g.round + " · " + (expo() ? goalWords(p) : p.score + " / " + g.targetScore + " points") }),
         handoffWhere(p),
         recapEl(recapLines(p))
       ]),
@@ -879,9 +941,9 @@
     goOnline().then(function () { return window.MSGOnline.call("join", { code: code }); }).then(function (r) { if (r.error) toast(r.error); })
       .catch(function (e) { toast(e.message); });
   }
-  function createRoom(seats, target) {
+  function createRoom(seats, target, mode) {
     show("home");
-    goOnline().then(function () { return window.MSGOnline.call("create", { seats: seats, targetScore: target }); })
+    goOnline().then(function () { return window.MSGOnline.call("create", { seats: seats, targetScore: target, mode: mode === "expedition" ? "expedition" : "points" }); })
       .then(function (r) { if (r.error) toast(r.error); }).catch(function (e) { toast(e.message); });
   }
   function renderLobby() {
@@ -1338,7 +1400,7 @@
       grp.classList.toggle("reach", !!reach[k]);
       grp.classList.toggle("sel", ui.sel === k);
       grp.classList.toggle("current", !!me && me.at === k && !ui.pick);
-      if (g.phase === "setup") { grp.classList.toggle("reach", D.START_STATES.indexOf(k) >= 0); grp.classList.toggle("no-start", D.START_STATES.indexOf(k) < 0); }
+      if (g.phase === "setup") { grp.classList.toggle("reach", isStart(k)); grp.classList.toggle("no-start", !isStart(k)); }
       else grp.classList.remove("no-start");
       if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
     });
@@ -1350,12 +1412,18 @@
     Object.keys(M.states).forEach(function (k) {
       var s = M.states[k], st = D.states[k], cy = s.y + (s.r > 14 ? 3 : 0);
       if (st.kind === "trail") {
-        var open = st.trails.filter(function (t) { return g.claimed[t] == null; }).length;
-        map.states[k].grp.setAttribute("aria-label", st.name + ", " + open + " open trails");
+        var lv = listViewer();
+        var open = st.trails.filter(function (t) { var o = E.reservedFor(g, t); return g.claimed[t] == null && (o == null || !lv || o === lv.id); }).length;
+        var mineHere = lv ? st.trails.filter(function (t) { return g.claimed[t] == null && E.reservedFor(g, t) === lv.id; }).length : 0;
+        map.states[k].grp.setAttribute("aria-label", st.name + ", " + open + " open trail" + (open === 1 ? "" : "s") + (mineHere ? ", " + mineHere + " on " + lv.name + "'s list" : ""));
         var pin = sv("g", { class: "pin" + (open ? "" : " done"), "data-k": k, transform: "translate(" + s.x + "," + cy + ")", "pointer-events": "none" });
+        if (mineHere) pin.append(sv("circle", { class: "pin-mine", r: 13.5, cy: -1, fill: "none", stroke: lv.color, "stroke-width": 3 }));
         pin.append(sv("path", { class: "o", d: "M0 14C-2 10-9 4-9-1A9 9 0 1 1 9-1C9 4 2 10 0 14Z" }));
         // chunk 186: claimed-trail dots ring the pin's right side (under it they sat on the state's name: "TN")
-        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 28 * Math.PI / 180 + .38; if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(12.5 * Math.cos(an)).toFixed(2), cy: +(12.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "var(--ivory)", "stroke-width": 1 })); });
+        st.trails.forEach(function (tid, i) { var by = g.claimed[tid], an = (i - (st.trails.length - 1) / 2) * 28 * Math.PI / 180 + .38; var rs = by == null ? E.reservedFor(g, tid) : null;
+          if (by != null) pin.append(sv("circle", { r: 3.2, cx: +(12.5 * Math.cos(an)).toFixed(2), cy: +(12.5 * Math.sin(an)).toFixed(2), fill: g.players[by].color, stroke: "var(--ivory)", "stroke-width": 1 }));
+          // a trail dealt to a driver and not claimed yet: a hollow dot in their colour
+          else if (rs != null) pin.append(sv("circle", { class: "pin-held", r: 2.6, cx: +(12.5 * Math.cos(an)).toFixed(2), cy: +(12.5 * Math.sin(an)).toFixed(2), fill: "var(--ivory)", stroke: g.players[rs].color, "stroke-width": 1.6 })); });
         var tx = sv("text", { y: -1 }); tx.textContent = open ? String(open) : "✓"; pin.append(tx);
         marks.append(pin);
       } else {
@@ -1549,7 +1617,7 @@
       if (g.t.obstacleFailed) return { text: "Stuck in " + D.states[me.at].name + ": end turn" };
       return { text: "Next · beat " + D.states[me.at].name + "'s obstacle", label: "Next: beat " + D.states[me.at].name + "'s obstacle to move on. Opens the obstacle card.", tap: me.at };
     }
-    function open(k) { var st = D.states[k]; return st.kind === "trail" ? st.trails.filter(function (id) { return g.claimed[id] == null; }) : []; }
+    function open(k) { var st = D.states[k]; return st.kind === "trail" ? st.trails.filter(function (id) { var o = E.reservedFor(g, id); return g.claimed[id] == null && (o == null || o === me.id); }) : []; }
     function best(ids) { return ids.map(E.trailById).sort(function (a, b) { return b.difficulty - a.difficulty; })[0]; }
     var hereOpen = me.doneHere === me.at ? [] : open(me.at);
     if (hereOpen.length && L >= 1) {
@@ -1767,12 +1835,12 @@
       if (i >= 0) ui.pick.chosen.splice(i, 1); else if (ui.pick.chosen.length < 3) ui.pick.chosen.push(k);
       refresh(); return;
     }
-    if (g.phase === "setup" && D.START_STATES.indexOf(k) < 0) { toast("Start in a state east of the Mississippi."); return; }
+    if (g.phase === "setup" && !isStart(k)) { toast("Start in a state east of the Mississippi."); return; }
     ui.sel = k; renderMap();
     var st = D.states[k], me = g.phase === "play" ? E.current(g) : null;
     var kids = [];
     if (g.phase === "setup") {
-      if (D.START_STATES.indexOf(k) >= 0) {
+      if (isStart(k)) {
         // chunk 175: say whose pick it is (every driver's pick opened the same "Start here" sheet)
         var picker = g.players[g.setupOrder[g.setupIndex]];
         kids.push(el("p", { class: "pick-who", text: picker.name + " is picking a starting state (pick " + (g.setupIndex + 1) + " of " + g.setupOrder.length + ")." }));
@@ -1891,7 +1959,10 @@
       li.dataset.trail = t.id;
       item.li = li; items.push(item);
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
+      var held = by == null ? E.reservedFor(g, id) : null, lv = listViewer();
+      if (held != null) li.append(el("p", { class: "held", text: lv && held === lv.id ? "On your list: only you can claim it." : "On " + g.players[held].name + "'s list: only they can claim it." }));
       if (by != null) { /* claimed */ }
+      else if (held != null && me && held !== me.id) { item.group = 2; li.classList.add("is-held"); }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
       }
@@ -1921,13 +1992,13 @@
   function renderScores() {
     var box = $("#scores"); box.textContent = "";
     // Name over score / target, a progress sliver in the driver's colour, the sole leader starred.
-    var top = Math.max.apply(null, g.players.map(function (p) { return p.score; }));
-    var leaders = g.players.filter(function (p) { return p.score === top; });
+    var top = Math.max.apply(null, g.players.map(function (p) { return goalN(p); }));
+    var leaders = g.players.filter(function (p) { return goalN(p) === top; });
     var lead = top > 0 && leaders.length === 1 ? leaders[0].id : null;
     box.classList.toggle("many", g.players.length >= 3);
     g.players.forEach(function (p) {
       var on = g.phase === "play" && p.id === g.turn, isLead = p.id === lead;
-      var said = p.name + ": " + p.score + " of " + g.targetScore + " points" + (p.damage > 0 ? ", " + p.damage + " damage" : "") + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
+      var said = p.name + ": " + goalWords(p) + (p.damage > 0 ? ", " + p.damage + " damage" : "") + (isLead ? ", in the lead" : "") + (on ? ", driving now" : "");
       var sc = el("button", { class: "score" + (on ? " on" : "") + (isLead ? " lead" : ""), title: said, "aria-label": said, onclick: function () { shelf(p); } }, [
         // Compact driver colour marker above the map.
         el("i", { class: "sc-rig", style: "background-color:" + p.color }),
@@ -1935,12 +2006,12 @@
         el("span", { class: "sc-txt", "aria-hidden": "true" }, [
           el("span", { class: "sc-name", text: p.name }),
           el("span", { class: "sc-name sc-short", text: shortName(p.name) }),
-          el("span", { class: "sc-pts" }, [el("b", { text: String(p.score) }), el("small", { text: "/" + g.targetScore })])
+          el("span", { class: "sc-pts" }, [el("b", { text: String(goalN(p)) }), el("small", { text: "/" + goalMax() })])
         ]),
         p.damage > 0 ? el("span", { class: "sc-dmg", title: p.damage + " damage: it comes off every roll", "aria-hidden": "true", text: "\u2212" + p.damage }) : null,
         isLead ? el("span", { class: "sc-lead", "aria-hidden": "true", text: "★" }) : null
       ]);
-      var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, p.score / g.targetScore * 100) + "%"; bar.style.background = p.color; sc.append(bar);
+      var bar = el("b", { class: "score-bar" }); bar.style.width = Math.min(100, goalN(p) / goalMax() * 100) + "%"; bar.style.background = p.color; sc.append(bar);
       box.append(sc);
     });
     fitChipNames(box);
@@ -1964,7 +2035,8 @@
     if (g.phase !== "play") { var dk = $("#dock"); if (dk) dk.remove(); side.classList.remove("open"); }
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
-      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: who.name + " picks next. Start anywhere east of the Mississippi: tap a lit state. The last driver in turn order picks first." })]));
+      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: expo() ? who.name + " picks next. Start in any state: tap one. The ringed pins hold the trails on " + who.name + "'s list. The last driver in turn order picks first." : who.name + " picks next. Start anywhere east of the Mississippi: tap a lit state. The last driver in turn order picks first." }),
+        expo() ? el("button", { class: "key key-small", type: "button", text: "See the trail lists", onclick: function () { showLists(who); } }) : null]));
       phoneDrawer(side, null);
       return;
     }
@@ -2462,18 +2534,19 @@
   // obstacle or not), points to win, damage and gear, the last thing they did, a "Show on map" key,
   // then their badges. Display only.
   function shelf(p) {
-    var toWin = Math.max(0, g.targetScore - p.score), on = g.phase === "play" && p.id === g.turn;
+    var toWin = Math.max(0, goalMax() - goalN(p)), on = g.phase === "play" && p.id === g.turn;
     var where = p.at ? (p.mustClear ? "Stuck at " + D.states[p.at].name + "'s obstacle" : "In " + D.states[p.at].name) : "Not on the map yet";
     var last = null;
     for (var i = g.log.length - 1; i >= 0 && !last; i--) { var w = logWho(g.log[i].text); if (w && w.id === p.id && !/ starts in /.test(g.log[i].text)) last = g.log[i]; }
     var info = el("div", { class: "who-info" }, [
       el("p", { class: "who-where" }, [el("b", { text: where }), on ? el("span", { class: "who-now", text: " · driving now" }) : null]),
-      el("p", { class: "who-pts" }, [el("b", { text: p.score + " of " + g.targetScore + " points" }), document.createTextNode(g.phase === "over" ? (g.winner === p.id ? " · won" : "") : " · " + toWin + " to win")]),
+      el("p", { class: "who-pts" }, [el("b", { text: goalWords(p) }), document.createTextNode(g.phase === "over" ? (g.winner === p.id ? " · won" : "") : " · " + toWin + (expo() ? " to go" : " to win"))]),
       el("p", { class: "who-rig" }, [p.damage > 0 ? el("b", { class: "who-dmg", text: "\u2212" + p.damage + " damage" }) : document.createTextNode("No damage"), document.createTextNode(" · " + p.gear.length + " gear card" + (p.gear.length === 1 ? "" : "s"))])
     ]);
     var kids = [el("div", { class: "who-head" }, [el("img", { class: "who-art", src: rigArt(rig(p.rig)), alt: "", style: "border-color:" + p.color }), info])];
     if (last) kids.push(el("p", { class: "who-last" }, [el("small", { text: "Last: " }), document.createTextNode(last.text)]));
     if (p.at) kids.push(el("button", { class: "key key-small who-see", type: "button", text: "Show on map", onclick: function () { closeSheet(); seeOnMap(p.at); } }));
+    if (expo()) { kids.push(el("h4", { class: "shelf-h", text: "Trail list" })); kids.push(listEl(p)); kids.push(el("button", { class: "key key-small", type: "button", text: "See every driver's list", onclick: function () { showLists(p); } })); }
     kids.push(el("h4", { class: "shelf-h", text: "Badges · " + p.badges.length }));
     var row = el("div", { class: "shelf" });
     p.badges.forEach(function (id) { row.append(badgeEl(id, 96)); });
@@ -3020,7 +3093,7 @@
   function rematch() {
     var ps = g.players, target = g.targetScore;
     ui.creating = false;
-    ui.setup = { count: ps.length, target: target, seats: [0, 1, 2, 3].map(function (i) {
+    ui.setup = { count: ps.length, target: target, mode: g.mode, seats: [0, 1, 2, 3].map(function (i) {
       var p = ps[i]; return p ? { name: p.name, rig: p.rig, kind: p.cpu ? (p.level || "boss") : "human" } : { name: "Computer " + i, rig: D.rigs[i].id, kind: "boss" };
     }) };
     closeSheet(); clearSave(); show("setup"); renderSetup(); $("#btn-start").click();
@@ -3047,14 +3120,14 @@
     // A failure flash from the last stage must not sit over the standings.
     document.querySelectorAll(".run-flash").forEach(function (f) { f.remove(); });
     var w = g.players[g.winner];
-    var ranked = g.players.slice().sort(function (a, b) { return b.score - a.score; });
+    var ranked = g.players.slice().sort(function (a, b) { return (b.id === g.winner) - (a.id === g.winner) || goalN(b) - goalN(a) || b.score - a.score; });
     var podium = el("ol", { class: "finish-podium" }, ranked.map(function (p, i) {
-      var pct = Math.min(100, Math.round(100 * p.score / g.targetScore));
+      var pct = Math.min(100, Math.round(100 * goalN(p) / goalMax()));
       var row = el("li", { class: "fp-row" + (p.id === g.winner ? " won" : "") }, [
         el("span", { class: "fp-rank", text: String(i + 1) }),
         el("img", { src: rigArt(rig(p.rig)), alt: "" }),
         el("div", { class: "fp-main" }, [
-          el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
+          el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: (expo() ? goalN(p) + " of " + E.SLOTS + " on the list · " : "") + p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
           el("div", { class: "fp-bar" }, [el("i", { style: "background:" + p.color + ";--w:" + pct + "%" })]),
           p.badges.length ? fpBadges(p) : el("div", { class: "fp-badges" }, [el("span", { class: "fp-none", text: "No trails claimed" })])
         ])
@@ -3079,7 +3152,7 @@
     rp.forEach(function (n) { kids.push(n); });
     kids.push(el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." }));
     kids.push(el("button", { class: "key", text: "Share the result", onclick: shareSummary }));
-    openSheet(w.name + " wins!", "First to " + g.targetScore + " points", kids);
+    openSheet(w.name + " wins!", expo() ? (E.progress(g, w).done ? "First to finish a 10-trail list" : "The fullest trail list") : "First to " + g.targetScore + " points", kids);
     var finish = $("#sheet"), heading = finish.querySelector(".sheet-head h2");
     finish.classList.add("finish");
     var branch = el("span", { class: "winner-branch", html: window.MSGBadges.ornament("laurel") });
@@ -3270,7 +3343,7 @@
       if (g.phase === "setup") {
         // starting picks: frame the states east of the Mississippi, where everyone must start
         var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-        D.START_STATES.forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+        E.startStates(g).forEach(function (k) { var q = M.states[k]; if (!q) return; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
         var r0 = ratio(), w0 = Math.max(x1 - x0 + 120, (y1 - y0 + 120) / r0), h0 = w0 * r0;
         view = clamp({ w: w0, x: (x0 + x1) / 2 - w0 / 2, y: (y0 + y1) / 2 - h0 / 2 });
         if (view.w >= M.w - 1) view = null;

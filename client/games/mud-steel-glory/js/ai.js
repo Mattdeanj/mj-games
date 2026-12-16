@@ -126,7 +126,75 @@
     return best;
   }
 
+  // ---------- expedition mode (finish your trail list) ----------
+  // The cards that add dice or pips to a run. In an expedition they are kept for the 7-10 trails,
+  // which a bare rig can't clear (a 9 or 10 is about 1% even fully set up in 4L).
+  var HOARD = ["air-lockers", "traction-boards", "coilovers", "portal-axels", "beadlock-wheels"];
+  function helpCards(g, p, stages) {
+    var out = HOARD.filter(function (id) { return has(g, p, id); });
+    Object.keys(D.gear).forEach(function (id) { var tr = D.gear[id].terrain; if (tr && has(g, p, id) && stages.some(function (s) { return s.terrain === tr; })) out.push(id); });
+    return out;
+  }
+  function withCards(g, cards, fn) {
+    var add = cards.filter(function (id) { return !g.t.fx[id]; });
+    add.forEach(function (id) { g.t.fx[id] = true; });
+    try { return fn(); } finally { add.forEach(function (id) { delete g.t.fx[id]; }); }
+  }
+  // What claiming this trail adds to the driver's list: 1 for a slot, a part for half of a
+  // two-for-one, 0 when it fills nothing.
+  function listGain(g, p, t) {
+    if (E.reservedFor(g, t.id) === p.id) return 1.15; // a dealt trail: nobody else can take it, and nothing else fills its slot
+    var before = E.progress(g, p), badges = p.badges;
+    p.badges = badges.concat([t.id]);
+    var after = E.progress(g, p);
+    p.badges = badges;
+    if (after.filled > before.filled) return 1;
+    var b = E.bandOf(t.difficulty);
+    return before.slots.some(function (x) { return x.kind === "choice" && !x.done && x.band === b + 1; }) ? 0.45 : 0;
+  }
+  function expeditionTarget(g, p, level) {
+    var dist = distances(g, p.at, p).dist, cands = [];
+    D.trails.forEach(function (t) {
+      if (g.claimed[t.id] != null) return;
+      var owner = E.reservedFor(g, t.id);
+      if (owner != null && owner !== p.id) return;
+      var gain = listGain(g, p, t);
+      if (gain <= 0) return;
+      var hard = E.bandOf(t.difficulty) >= 3;
+      var bm = hard ? withCards(g, helpCards(g, p, t.stages), function () { return bestMode(g, p, t.stages); }) : bestMode(g, p, t.stages);
+      var d = dist[t.state] || 0;
+      if (t.state === p.at && p.doneHere === p.at) d = 2;
+      cands.push({ t: t, v: gain * Math.max(0.02, bm.odds) / (1 + d * tune("expDistW", 0.35)), mode: bm.mode, odds: bm.odds });
+    });
+    cands.sort(function (a, b) { return b.v - a.v; });
+    var top = level === "weekend" && cands.length ? pick(g, cands.slice(0, 2)) : cands[0];
+    // nothing left that this rig and hand can clear: go and find gear in the nearest unexplored state
+    // (with nothing left that could add to the list there is nothing to gear up for)
+    if (top && top.odds < tune("expHunt", 0.25)) {
+      var near = null, nd = 1e9;
+      Object.keys(g.obstacles).forEach(function (k) { if (!g.obstacles[k].revealed && k !== p.at && dist[k] != null && dist[k] < nd) { nd = dist[k]; near = k; } });
+      // every state explored: the red obstacles (30+) pay a card each time they are beaten
+      if (!near) Object.keys(g.obstacles).forEach(function (k) { var d = k === p.at ? 2 : dist[k]; if (g.obstacles[k].revealed && g.obstacles[k].target >= 30 && d != null && d < nd) { nd = d; near = k; } });
+      if (near) return { hunt: near };
+    }
+    return top || null;
+  }
+  function expeditionStart(g, level) {
+    var me = g.players[g.setupOrder[g.setupIndex]], taken = {};
+    g.players.forEach(function (o) { if (o.at) taken[o.at] = 1; });
+    var mine = (me.tickets || []).map(E.trailById);
+    var opts = Object.keys(D.states).filter(function (k) { return D.states[k].kind === "trail"; }).map(function (k) {
+      var v = 0;
+      mine.forEach(function (t) { v += (E.bandOf(t.difficulty) < 3 ? 1 : 0.4) / (1 + E.hops(k, t.state)); });
+      D.states[k].trails.forEach(function (id) { var t = E.trailById(id), o = E.reservedFor(g, id); if ((o == null || o === me.id) && t.difficulty <= 6) v += 0.5; });
+      if (taken[k]) v *= 0.8;
+      return { k: k, v: v };
+    }).sort(function (a, b) { return b.v - a.v; });
+    return { type: "chooseStart", state: (level === "weekend" ? pick(g, opts.slice(0, 4)) : opts[0]).k };
+  }
+
   function chooseTarget(g, p, level) {
+    if (g.mode === "expedition") return expeditionTarget(g, p, level);
     var dist = distances(g, p.at, p).dist, cands = [];
     // Trail Boss watches its rivals: a trail in a state where a rival is already parked (and hasn't
     // run one this visit) is likely gone before it gets there. (Tested: also discounting trails a
@@ -181,6 +249,9 @@
     if (E.rerollsLeft(g) === 0) useful.push("re-gear-kit");
     if (gap <= 8) useful.push("beadlock-wheels");
     var stake = a.kind === "trail" ? E.trailById(a.trailId).difficulty : (a.target >= 30 ? 3 : 1);
+    // an expedition keeps the dice cards and the winch for the 7-10 trails
+    var keep = g.mode === "expedition" && stake < 7;
+    if (keep) { useful = useful.filter(function (id) { return HOARD.indexOf(id) < 0; }); gear = gear.filter(function (id) { return id !== "winch"; }); }
     if (level === "boss" || stake >= 6 || gap <= 6) {
       for (var i = 0; i < useful.length; i++) if (gear.indexOf(useful[i]) >= 0 && !fx[useful[i]]) return { type: "play", card: useful[i] };
     }
@@ -259,7 +330,7 @@
     if (p.mustClear) {
       var o = g.obstacles[p.at];
       if (g.t.obstacleFailed) return { type: "endTurn" };
-      if (level === "boss" && advisor()) return bossAtObstacle(g, p, o);
+      if ((level === "boss" || g.mode === "expedition") && advisor()) return bossAtObstacle(g, p, o);
       var cur = E.odds(g, p.id, o.target, o.terrain, 300);
       if (cur < 0.8 && left > 0) {
         var want = { mode: modeFor(o.terrain), tire: "L" };
@@ -270,25 +341,31 @@
       }
       return { type: "attemptObstacle" };
     }
-    if (p.damage >= (level === "boss" ? 7 : 10) && left > 0) return { type: "repair" };
+    if (p.damage >= (level === "boss" || g.mode === "expedition" ? 7 : 10) && left > 0) return { type: "repair" };
     if (p.gear.indexOf("spare-tire") >= 0 && p.damage >= 6) return { type: "play", card: "spare-tire" };
     if (level === "boss") { var tent = tentStep(g, p); if (tent) return tent; }
     if (level === "boss" && tune("drone", 1)) { var drone = droneStep(g, p); if (drone) return drone; }
 
     // keep a chosen target until it's claimed (or stale), so the driver doesn't dither
     var target = null, mem = p.ai;
-    if (mem && g.claimed[mem.trail] == null && g.round - mem.since < 10) {
+    if (g.mode === "expedition") {
+      // re-judged every turn (gear in hand changes what is worth driving to); held within a turn
+      if (mem && mem.round === g.round && mem.hunt && (!g.obstacles[mem.hunt].revealed || g.obstacles[mem.hunt].target >= 30)) target = { hunt: mem.hunt };
+      else if (mem && mem.round === g.round && mem.trail && g.claimed[mem.trail] == null) target = { t: E.trailById(mem.trail), mode: mem.mode };
+      else { target = expeditionTarget(g, p, level); if (target) p.ai = { trail: target.t ? target.t.id : null, hunt: target.hunt || null, mode: target.mode, round: g.round, since: g.round }; }
+    } else if (mem && g.claimed[mem.trail] == null && g.round - mem.since < 10) {
       var tt = E.trailById(mem.trail); target = { t: tt, mode: mem.mode };
     } else {
       target = chooseTarget(g, p, level);
       if (target) p.ai = { trail: target.t.id, mode: target.mode, since: g.round };
     }
     if (!target) return { type: "endTurn" };
-    if (target.t.state === p.at && p.doneHere !== p.at && level === "boss" && advisor()) {
+    var goal = target.hunt || target.t.state;
+    if (!target.hunt && target.t.state === p.at && p.doneHere !== p.at && (level === "boss" || g.mode === "expedition") && advisor()) {
       var bossStep = bossAtTrail(g, p, target);
       if (bossStep) return bossStep;
     }
-    if (target.t.state === p.at && p.doneHere !== p.at) {
+    if (!target.hunt && target.t.state === p.at && p.doneHere !== p.at) {
       var want2 = fullSetup(target.mode);
       if (level === "weekend") { want2.sway = false; if (target.t.difficulty <= 4) { want2.tc = "4H"; want2.rear = false; } }
       if (target.t.difficulty <= 3) { want2 = { tc: "4H", tire: "M", front: true, mode: target.mode }; }
@@ -311,7 +388,7 @@
     if (p.gear.indexOf("v8-swap") >= 0 && level === "boss" && left <= 1) return { type: "play", card: "v8-swap" };
     var free = g.t.fx["gas-cans"] && g.t.freeMoves < 3;
     if (left <= 0 && !free) return { type: "endTurn" };
-    var step = nextStep(g, p, p.at, target.t.state);
+    var step = goal === p.at ? D.states[p.at].adj[0] : nextStep(g, p, p.at, goal); // (at a done state: step out and come back)
     if (!step) return { type: "endTurn" };
     if (level === "boss" && tune("strap", 1)) { var strap = strapStep(g, p); if (strap) return strap; }
     return { type: "move", to: step };
@@ -326,7 +403,15 @@
     if (left <= 0) return { type: "endTurn" };
     var pl = A.plan(g, p.id, t.stages, { reserve: 1, scanN: 120, n: 300 });
     var odds = pl.best.odds, thr = tune("runAt", 0.4);
-    if (p.score + t.difficulty >= g.targetScore) thr = tune("runAtWin", 0.3); // a win this turn is worth a bigger risk
+    if (g.mode !== "expedition" && p.score + t.difficulty >= g.targetScore) thr = tune("runAtWin", 0.3); // a win this turn is worth a bigger risk
+    if (g.mode === "expedition" && odds < thr && E.bandOf(t.difficulty) >= 3) {
+      // a hard trail: with the dice cards in hand played (they last the turn), is it worth running?
+      var cards = helpCards(g, p, t.stages);
+      if (cards.length) {
+        var plG = withCards(g, cards, function () { return A.plan(g, p.id, t.stages, { reserve: 1, scanN: 120, n: 300 }); });
+        if (plG.best.odds >= thr) return plG.steps.length ? plG.steps[0] : { type: "play", card: cards[0] };
+      }
+    }
     if (odds >= thr) return pl.steps.length ? pl.steps[0] : { type: "attemptTrail", trail: t.id };
     // a V8 Swap's two extra actions may reach a setup worth running this turn
     if (has(g, p, "v8-swap") && v8Plan(g, p, t.stages) >= thr) return { type: "play", card: "v8-swap" };
@@ -393,7 +478,7 @@
 
   function next(g, level) {
     level = level || "boss";
-    if (g.phase === "setup") return setupStart(g, level);
+    if (g.phase === "setup") return g.mode === "expedition" ? expeditionStart(g, level) : setupStart(g, level);
     var p = E.current(g);
     if (g.attempt) return rollStep(g, p, level);
     return freeStep(g, p, level);
