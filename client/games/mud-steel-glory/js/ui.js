@@ -634,6 +634,94 @@
     ps.forEach(function (p) { kids.push(listEl(p)); });
     openSheet("Trail lists", "First to finish all 10 wins", kids);
   }
+  // The Trails key: one page per driver, a quick picture of what they hold and what they still need.
+  // Full colour = claimed, grey = dealt and still to claim, an empty ring = a pick still open.
+  // Swipe sideways (or tap a name) for the other drivers.
+  function bookViewer() {
+    if (ui.online) return g.players[ui.online.you] || g.players[0];
+    var p = g.phase === "setup" ? g.players[g.setupOrder[g.setupIndex]] : g.phase === "play" ? E.current(g) : g.players[g.winner] || g.players[0];
+    if (p && p.cpu) { var hs = g.players.filter(function (q) { return !q.cpu; }); if (hs.length === 1) p = hs[0]; }
+    return p || g.players[0];
+  }
+  function bookPage(p) {
+    var note = el("p", { class: "tb-note", "aria-live": "polite", text: "Tap a badge for its name." }), on = null;
+    function cell(id, grey, label, extra) {
+      var t = E.trailById(id), st = D.states[t.state];
+      var words = t.name + " · " + st.name + " · " + t.difficulty + " pts · " + label;
+      var b = el("button", { type: "button", class: "tb-cell" + (grey ? " need" : " have"), "aria-pressed": "false", "aria-label": t.name + ", " + st.name + ", " + t.difficulty + " points, " + label, onclick: function () {
+        if (on) on.setAttribute("aria-pressed", "false");
+        on = b; b.setAttribute("aria-pressed", "true");
+        note.replaceChildren(el("span", { text: words }), el("button", { type: "button", class: "key key-small", text: "Show on map", onclick: function () { closeSheet(); seeOnMap(t.state); } }));
+      } }, [badgeEl(id, 54, grey), el("small", { text: t.state + (extra || "") })]);
+      return b;
+    }
+    function ring(label, cap) { return el("span", { class: "tb-cell open", role: "img", "aria-label": label }, [el("i", { class: "tb-ring", "aria-hidden": "true" }), el("small", { text: cap })]); }
+    var kids = [];
+    if (expo()) {
+      var pr = E.progress(g, p), used = {}, grid = el("div", { class: "tb-grid" });
+      grid.append(el("span", { class: "tb-side", text: "" }));
+      E.BANDS.forEach(function (r, b) { grid.append(el("span", { class: "tb-band" }, [el("b", { text: bandName(b) }), el("small", { text: "pts" })])); });
+      grid.append(el("span", { class: "tb-side", text: "Dealt" }));
+      E.BANDS.forEach(function (r, b) {
+        var a = pr.slots.filter(function (s) { return s.kind === "assigned" && s.band === b; })[0];
+        if (!a) { grid.append(el("span")); return; }
+        if (a.done) used[a.trail] = 1;
+        grid.append(cell(a.trail, !a.done, a.done ? "claimed" : "dealt to " + p.name + ", still to claim"));
+      });
+      grid.append(el("span", { class: "tb-side", text: "Pick" }));
+      E.BANDS.forEach(function (r, b) {
+        var c = pr.slots.filter(function (s) { return s.kind === "choice" && s.band === b; })[0];
+        if (!c || !c.done) { grid.append(ring("A pick still open: any open " + bandName(b) + "-point trail", "Open")); return; }
+        c.by.forEach(function (id) { used[id] = 1; });
+        var box = el("span", { class: "tb-stack" + (c.by.length > 1 ? " two" : "") });
+        c.by.forEach(function (id) { box.append(cell(id, false, c.by.length > 1 ? "one of two easier trails filling this pick" : E.bandOf(E.trailById(id).difficulty) !== b ? "a harder trail filling this pick" : "the pick for this difficulty")); });
+        grid.append(box);
+      });
+      kids.push(el("p", { class: "tl-head" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), document.createTextNode(" · " + pr.filled + " of " + pr.need + " trails")]));
+      kids.push(grid);
+      var spare = p.badges.filter(function (id) { return !used[id]; });
+      if (spare.length) {
+        var sp = el("div", { class: "tb-shelf" });
+        spare.forEach(function (id) { sp.append(cell(id, false, "a spare trail")); });
+        kids.push(el("h4", { class: "shelf-h", text: "Spare · " + spare.length })); kids.push(sp);
+      }
+    } else {
+      var left = Math.max(0, g.targetScore - p.score);
+      kids.push(el("p", { class: "tl-head" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), document.createTextNode(" · " + p.score + " of " + g.targetScore + " points")]));
+      var sh = el("div", { class: "tb-shelf" });
+      p.badges.forEach(function (id) { sh.append(cell(id, false, "claimed", " · " + E.trailById(id).difficulty)); });
+      if (g.phase !== "over" && left > 0) sh.append(ring(left + " points still to go: any open trail counts", left + " to go"));
+      kids.push(sh);
+      if (!p.badges.length) note.textContent = "No trails claimed yet. Any open trail counts toward " + g.targetScore + " points.";
+    }
+    kids.push(note);
+    return el("section", { class: "tb-page", "aria-label": p.name + "'s trails" }, kids);
+  }
+  function trailBook(first) {
+    var ps = g.players, start = Math.max(0, ps.indexOf(first || bookViewer()));
+    var pager = el("div", { class: "tb-pager", tabindex: "0", role: "group", "aria-label": "Every driver's trails. Swipe sideways for the next driver." });
+    var tabs = el("div", { class: "tb-tabs" + (ps.length > 2 ? " many" : ""), role: "group", "aria-label": "Drivers" });
+    function mark(i) { Array.prototype.forEach.call(tabs.children, function (b, j) { b.setAttribute("aria-pressed", String(i === j)); }); }
+    function go(i, quick) { pager.scrollTo({ left: i * pager.clientWidth, behavior: quick || reduced ? "auto" : "smooth" }); mark(i); }
+    ps.forEach(function (p, i) {
+      pager.append(bookPage(p));
+      tabs.append(el("button", { type: "button", class: "tb-tab", style: "--c:" + p.color, "aria-pressed": "false", "aria-label": p.name + ", " + goalWords(p), onclick: function () { go(i); } },
+        [el("i", { style: "background:" + p.color }), el("span", { text: p.name }), el("b", { text: goalShort(p) })]));
+    });
+    var tick = 0;
+    pager.addEventListener("scroll", function () { cancelAnimationFrame(tick); tick = requestAnimationFrame(function () { if (pager.clientWidth) mark(Math.round(pager.scrollLeft / pager.clientWidth)); }); });
+    pager.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault(); var i = Math.round(pager.scrollLeft / pager.clientWidth) + (e.key === "ArrowRight" ? 1 : -1);
+      go(Math.max(0, Math.min(ps.length - 1, i)));
+    });
+    var legend = el("p", { class: "tb-legend" }, expo()
+      ? [el("span", { class: "lg have", text: "Colour: claimed" }), el("span", { class: "lg need", text: "Grey: still needed" }), el("span", { class: "lg open", text: "Ring: your pick, open" })]
+      : [el("span", { class: "lg have", text: "Colour: claimed" }), el("span", { class: "lg open", text: "Ring: points to go" })]);
+    openSheet("Trails", ps.length > 1 ? "Swipe for the other drivers" : null, [tabs, pager, legend,
+      g.phase === "play" ? el("button", { class: "key tb-find", type: "button", text: "Find a trail on the map", onclick: function () { closeSheet(); trailGuide(); } }) : null], null, "trails-sheet");
+    go(start, true);
+  }
   function badgeEl(id, size, grey) { var d = el("span", { class: "badge" }); d.innerHTML = window.MSGBadges.svg(id, size, { grey: grey }); return d; }
   // chunk 86: a badge on a small cream card with the trail's name under it (garage, trail guide)
   function badgeCard(id, size, grey, mark, where) {
@@ -3338,7 +3426,7 @@
     svg.addEventListener("wheel", function (e) { if (!e.ctrlKey && !view) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
     $("#atlas-guide").addEventListener("click", function () {
       if (ui.pending) { clearPending(); renderMap(); }
-      trailGuide();
+      trailBook();
     });
     $("#atlas-return").addEventListener("click", function () {
       ui.follow();

@@ -54,7 +54,7 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
   await page.screenshot({ path: path.join(out, "trail-list-" + name.replace(" ", "-") + "-lists.png") });
   await page.locator("#sheet .close").first().click().catch(() => {});
   const t0 = Date.now();
-  let shotMid = false;
+  let shotMid = false, bookSeen = false;
   let steps = 0, stuck = 0, lastSig = "";
   while (Date.now() - t0 < 600000) {
     const st = await page.evaluate(() => {
@@ -74,6 +74,17 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
     if (st === "over") break;
     if (!shotMid && st.startsWith("act:") && await page.evaluate(() => window.__msg.g.round >= 8 && !window.__msg.g.attempt)) {
       shotMid = true;
+      // the Trails key: a page per driver, colour for claimed, grey for dealt and unclaimed, rings for open picks
+      await page.click("#atlas-guide"); await page.waitForTimeout(350);
+      const bk = await page.evaluate(() => { const sh = document.querySelector("#sheet"), pg = sh.querySelector(".tb-pager"), g = window.__msg.g, E = window.__msg.E; const pr = E.progress(g, g.players[0]); const first = pg.children[0];
+        return { pages: pg.children.length, pressed: [...sh.querySelectorAll(".tb-tab")].map((b) => b.getAttribute("aria-pressed")).join(), need: first.querySelectorAll(".tb-cell.need").length, wantNeed: pr.slots.filter((s) => s.kind === "assigned" && !s.done).length, rings: first.querySelectorAll(".tb-ring").length, wantRings: pr.slots.filter((s) => s.kind === "choice" && !s.done).length, have: first.querySelectorAll(".tb-cell.have").length, badges: g.players[0].badges.length, wide: sh.scrollWidth > sh.clientWidth + 1, small: [...sh.querySelectorAll("button.tb-cell, .tb-tab")].some((b) => b.getBoundingClientRect().height < 40) }; });
+      check(bk.pages === 2 && bk.pressed === "true,false", name + ": the Trails key opens on the driver's own page, one page per driver");
+      check(bk.need === bk.wantNeed && bk.rings === bk.wantRings && bk.have === bk.badges, name + ": claimed trails in colour (" + bk.have + "), dealt ones still needed in grey (" + bk.need + "), open picks as rings (" + bk.rings + ")");
+      check(!bk.wide && !bk.small, name + ": the Trails page fits and its keys are finger-sized");
+      await page.evaluate(() => { const pg = document.querySelector(".tb-pager"); pg.scrollTo({ left: pg.clientWidth, behavior: "auto" }); }); await page.waitForTimeout(300);
+      check(await page.evaluate(() => [...document.querySelectorAll(".tb-tab")].map((b) => b.getAttribute("aria-pressed")).join()) === "false,true", name + ": swiping shows the other driver's trails");
+      await page.screenshot({ path: path.join(out, "trail-list-" + name.replace(" ", "-") + "-trails-key.png") });
+      await page.locator("#sheet .close").first().click();
       await page.evaluate(() => { const c = document.querySelector("#scores .score"); if (c) c.click(); });
       await page.waitForTimeout(300);
       const m = await page.evaluate(() => { const sh = document.querySelector("#sheet"), g = window.__msg.g, E = window.__msg.E; return { rows: sh ? sh.querySelectorAll(".tl-row").length : 0, done: sh ? sh.querySelectorAll(".tl-slot.done").length : -1, filled: E.progress(g, g.players[0]).filled }; });
