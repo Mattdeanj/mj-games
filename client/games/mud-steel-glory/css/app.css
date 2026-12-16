@@ -579,8 +579,6 @@ body.deskfill .rig-view, #screen-game.rolling .rig-view { display: none; }
 .die.held .die-body { fill: var(--lamp-soft); stroke: var(--amber); stroke-width: 6; }
 .die.locked { cursor: default; }
 .die:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: var(--radius-md); }
-.die.tumble svg { animation: tumble .45s cubic-bezier(.2,.8,.3,1.2); }
-@keyframes tumble { 0% { transform: translateY(-30px) rotate(-200deg) scale(.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
 /* When Bump is spent, Reroll fills its row. A successful roll keeps two keys side by side. */
 .tray-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .tray-keys .key { padding-inline: 6px; min-height: 46px; }

@@ -123,7 +123,7 @@
         var r = el("input", { type: "range", min: "0", max: "100", step: "5", value: String(v), "aria-label": "Volume", oninput: function () { out.textContent = r.value + "%"; try { localStorage.setItem("msg-vol", r.value); } catch (e) { /* ignore */ } }, onchange: function () { var d = window.MSGDash; if (d) d.sfx.engine(g ? E.current(g).rig : "jeep-wrangler-jl", 0.6); } });
         return el("div", { class: "set-row set-vol" }, [el("div", {}, [el("b", { text: "Volume" }), el("small", { text: "One level for every sound." })]), r, out]);
       })(),
-      row("haptics", "Haptics", "Little buzzes on switches and stuck rolls (phones that support it).", function () { return !pref("nobuzz"); }, function (v) { setPref("nobuzz", !v); }),
+      row("haptics", "Haptics", "Feel dice and controls even with sound off, on supported devices.", function () { return !pref("nobuzz"); }, function (v) { setPref("nobuzz", !v); }),
       row("calm", "Reduce motion", "Skips tumbling dice, gliding rigs and the camera sweep. Your device setting also counts.", function () { return pref("calm"); }, function (v) { setPref("calm", v); }),
       el("h3", { class: "set-h", text: "Seeing and reaching" }),
       row("shapes", "Shape markers", "Adds ● ■ ▲ ◆ to each driver so colours aren't the only cue.", function () { return pref("shapes"); }, function (v) { setPref("shapes", v); }),
@@ -456,6 +456,7 @@
   window.addEventListener("resize", function () { if (g && !$("#screen-game").hidden) { applyPhone(); refresh(); } });
 
   function enterGame() {
+    window.MSGTray.reset();
     show("game");
     applyPhone();
     buildMap();
@@ -478,6 +479,9 @@
     return r;
   }
   function after(events, before, phaseBefore, fromCpu) {
+    if (phaseBefore === "setup" && g.phase === "play" && window.MSGDash) {
+      window.MSGDash.sfx.startup(E.current(g).rig);
+    }
     announce(events);
     var pass = events.find(function (e) { return e.type === "pass"; });
     if (pass) window.MSGTray.outcome(g, pass);

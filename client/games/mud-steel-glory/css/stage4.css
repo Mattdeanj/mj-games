@@ -93,3 +93,23 @@ body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-
 }
 body.reduce-motion .cer-art.crossing .run-scene, body.reduce-motion .stamp.rescue .run-scene { display:none; }
 body.reduce-motion .cer-art.crossing .cer-rays, body.reduce-motion .cer-art.crossing .badge { animation:none; }
+
+/* Keep the button stationary while its ivory faces turn above the tray. */
+.die svg { overflow:visible; pointer-events:none; }
+.die-print { filter:drop-shadow(0 2px 0 #50341655); }
+.die-solid polygon { stroke:var(--dc); stroke-width:1.8; stroke-linejoin:round; }
+.die-solid text { fill:#283125; font-family:var(--ui); font-weight:800; text-anchor:middle; dominant-baseline:central; }
+.die.held .die-cap { color:var(--park); text-decoration:underline 2px var(--amber); text-underline-offset:2px; }
+.die.held::after {
+  content:"✓"; position:absolute; left:0; top:0; display:grid; place-items:center;
+  width:17px; height:17px; border-radius:50%; background:var(--park); color:var(--ivory);
+  font:800 13px/1 var(--ui); box-shadow:0 0 0 1px var(--ivory);
+}
+body.reduce-motion .die { transition:none; }
+@media (prefers-reduced-motion:reduce) { .die { transition:none; } }
+
+/* Reserve room for the two-line reroll advice above the dock. */
+body.phone #screen-game.rolling #side:has(.tray.tab-on) {
+  max-height:min(79dvh, calc(100dvh - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+body.phone .tray:has(.tray-reach:not([hidden])) { gap:5px; }

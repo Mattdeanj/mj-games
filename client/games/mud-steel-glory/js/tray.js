@@ -6,7 +6,7 @@
   var NS = "http://www.w3.org/2000/svg";
   var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   root.addEventListener && root.addEventListener("msg-motion", function () { reduced = !!root.MSG_REDUCED; });
-  var seen = {};          // "attemptKey:id:value" already animated
+  var seen = {};          // Fresh dice already presented in the current stage
   var held = {};          // die id -> true
   var heldKey = "";
   var lastRun = null;     // { key, stage } of the run shown last, to animate stage clears
@@ -52,13 +52,13 @@
     bump: "Bump: a free d8 (no action). Pass and the d8 becomes damage; fail and you take it plus the failure d4s."
   };
   function tipFor(d) { if (TIPS[d.src]) return TIPS[d.src]; var c = root.MSGData.gear[d.src.slice(5)]; return c ? c.name + ": " + c.text : ""; }
-  function die(d, p, animate, watch) {
+  function die(d, p, watch) {
     var E = root.MSGEngine, info = srcInfo(d.src), val = E.dieValue(p, d);
     var b = document.createElement("button");
     b.dataset.tip = tipFor(d) + (d.src !== "bump" && !watch ? " Tap to pick it for a reroll." : "");
     b.className = "die " + info[1] + (held[d.id] ? " held" : "") + (d.src === "bump" ? " locked" : "");
     b.setAttribute("aria-pressed", String(!!held[d.id]));
-    b.setAttribute("aria-label", info[0] + " d" + d.sides + ": " + val + (held[d.id] ? ", picked to reroll" : ""));
+    b.setAttribute("aria-label", info[0] + " d" + d.sides + ": " + val + (d.src === "bump" ? ", cannot reroll" : ""));
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
     var poly = document.createElementNS(NS, "polygon"); poly.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); poly.setAttribute("class", "die-body");
@@ -67,17 +67,14 @@
     var inner = document.createElementNS(NS, "polygon"); inner.setAttribute("points", SHAPES[d.sides] || SHAPES[6]); inner.setAttribute("class", "die-rule");
     inner.setAttribute("transform", d.sides === 4 ? "translate(50 62) scale(.86) translate(-50 -62)" : "translate(50 50) scale(.89) translate(-50 -50)");
     if (val >= 10) t.setAttribute("data-wide", "");
-    svg.append(poly, inner, t);
+    svg.setAttribute("aria-hidden", "true");
+    var face = document.createElementNS(NS, "g");
+    face.setAttribute("class", "die-print");
+    face.append(poly, inner, t);
+    svg.append(face);
     var cap = document.createElement("span"); cap.className = "die-cap"; cap.textContent = "d" + d.sides;
     b.append(svg, cap);
     if (p.sway && d.value % 2 === 1) { var s = document.createElement("span"); s.className = "die-sway"; s.textContent = "+1"; b.append(s); }
-    if (animate && !reduced) {
-      b.classList.add("tumble");
-      var n = 0, iv = setInterval(function () {
-        t.textContent = 1 + Math.floor(Math.random() * d.sides);
-        if (++n > 7) { clearInterval(iv); t.textContent = val; }
-      }, 55);
-    }
     return b;
   }
 
@@ -323,8 +320,8 @@
   // show, but no keys, reroll line or pickable dice (every tap only said "wait for the computer")
   function render(g, p, act, opts) {
     var D = root.MSGData, E = root.MSGEngine, a = g.attempt, watch = !!(opts && opts.watch);
-    var key = (a.kind === "trail" ? a.trailId : "obs") + ":" + a.stage + ":" + g.round + ":" + g.turn;
-    if (key !== heldKey) { held = {}; heldKey = key; }
+    var key = (a.kind === "trail" ? a.trailId : "obs" + p.at) + ":" + a.stage + ":" + g.round + ":" + g.turn;
+    if (key !== heldKey) { seen = {}; held = {}; heldKey = key; }
     var tot = E.total(g, p, a), short = tot < a.target, gap = a.target - tot;
     var box = document.createElement("section"); box.className = "tray card" + (watch ? " tray-watch" : ""); box.setAttribute("aria-label", watch ? p.name + "'s dice" : "Dice tray");
     if (a.kind === "trail") box.append(stageStrip(g, a, p.rig));
@@ -376,13 +373,27 @@
     // Chunk 177: biggest die first, bump dice last, as the dashboard ("Dice: d10 · d6 · d4") and the
     // reroll line name them (the pool's order put the tire d4 before the terrain d6). Display only:
     // picks go by each die's id.
+    var thrown = 0;
     a.dice.map(function (d, i) { return { d: d, i: i }; }).sort(function (x, y) {
       return (x.d.src === "bump") - (y.d.src === "bump") || y.d.sides - x.d.sides || x.i - y.i;
     }).map(function (o) { return o.d; }).forEach(function (d) {
-      var k = key + ":" + d.id + ":" + d.value, animate = d.fresh && !seen[k]; seen[k] = 1;
-      var b = die(d, p, animate, watch);
-      if (watch) { b.tabIndex = -1; b.setAttribute("aria-disabled", "true"); }
-      else if (d.src !== "bump") b.addEventListener("click", function () { held[d.id] = !held[d.id]; b.classList.toggle("held", !!held[d.id]); b.setAttribute("aria-pressed", String(!!held[d.id])); sync(); });
+      // A reroll can land on exactly the same value as its previous throw.
+      // Use the roll number, not the value, and never replay it on a redraw.
+      var k = a.rerolls + ":" + d.id, b = die(d, p, watch);
+      if (d.fresh && !seen[k]) {
+        seen[k] = true;
+        root.MSGDice.roll(b, d, thrown++, watch);
+      }
+      if (watch || d.src === "bump") {
+        b.tabIndex = -1;
+        b.setAttribute("aria-disabled", "true");
+      } else b.addEventListener("click", function () {
+        held[d.id] = !held[d.id];
+        b.classList.toggle("held", !!held[d.id]);
+        b.setAttribute("aria-pressed", String(!!held[d.id]));
+        fx(held[d.id] ? "pick" : "tick", held[d.id] ? 8 : 4);
+        sync();
+      });
       dice.append(b);
     });
     box.insertBefore(dice, meter);
@@ -592,5 +603,6 @@
   }
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
-  root.MSGTray = { outcome: outcome, finishScene: finishScene, scenery: scenery, failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
+  function reset() { seen = {}; held = {}; heldKey = ""; lastRun = pulled = null; }
+  root.MSGTray = { reset: reset, outcome: outcome, finishScene: finishScene, scenery: scenery, failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
 })(typeof self !== "undefined" ? self : this);

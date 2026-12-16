@@ -19,8 +19,8 @@
   function muted() { try { return localStorage.getItem("msg-mute") === "1"; } catch (e) { return false; } }
   function ctx() {
     if (muted()) return null;
-    if (!ac) { var C = root.AudioContext || root.webkitAudioContext; if (!C) return null; ac = new C(); }
-    if (ac.state === "suspended") ac.resume();
+    if (!ac) { var C = root.AudioContext || root.webkitAudioContext; if (!C) return null; try { ac = new C(); } catch (e) { return null; } }
+    if (ac.state === "suspended") ac.resume().catch(function () {});
     return ac;
   }
   function noise(a, dur) {
@@ -49,7 +49,27 @@
   var EV = { "gmc-hummer-ev": 1, "rivian-r1t": 1, "cybertruck": 1 };
   var BIG = { "chevy-k5": 38, "humvee": 36, "ford-bronco": 44, "toyota-trd-pro": 44, "mercedes-g-class": 42, "lexus-gx": 46, "toyota-older": 40, "defender-new": 46 };
   var SMALL = { "suzuki-jimny": 78, "willys-mb": 62, "toyota-fj40": 52, "defender-classic": 54, "jeep-wrangler-jl": 50 };
+  // A sharp edge hitting the tray followed by its lower, damped resonance.
+  // Each call is made by the throw at contact, with less energy on each bounce.
+  function strike(note, level, offset) {
+    var a = ctx(); if (!a) return;
+    var t = a.currentTime + (offset || 0);
+    var tap = noise(a, .032), filter = a.createBiquadFilter();
+    filter.type = "bandpass"; filter.frequency.value = note * 4.6;
+    tap.connect(filter); env(a, filter, t, .24 * level, .03); tap.start(t);
+    var wood = a.createOscillator();
+    wood.frequency.setValueAtTime(note,t);
+    wood.frequency.exponentialRampToValueAtTime(note * .72,t+.043);
+    env(a,wood,t,.115 * level,.065); wood.start(t); wood.stop(t+.07);
+  }
   var sfx = {
+    impact: function (sides, energy) { strike(640 - 13 * sides, energy); },
+    pick: function () { strike(870, .7); },
+    sway: function () { strike(310, 1); strike(210, .65, .065); },
+    startup: function (rig) {
+      if (!EV[rig]) { strike(240, .9); strike(150, .55, .07); }
+      sfx.engine(rig, .72);
+    },
     clunk: function () { // transfer case dropping into a detent
       var a = ctx(); if (!a) return; var t = a.currentTime;
       var o = a.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
@@ -61,7 +81,7 @@
       var n = noise(a, 0.03), f = a.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 2500; n.connect(f); env(a, f, t, 0.35, 0.025); n.start(t);
     },
     relay: function () { // locker engaging: solenoid clack + air
-      sfx.click(); var a = ctx(); if (!a) return; var t = a.currentTime + 0.09;
+      sfx.click(); strike(245, .85, .085); var a = ctx(); if (!a) return; var t = a.currentTime + 0.09;
       var o = a.createOscillator(); o.type = "square"; o.frequency.value = 70; env(a, o, t, 0.12, 0.08); o.start(t); o.stop(t + 0.1);
     },
     hiss: function (up) { // airing down / up
@@ -113,7 +133,7 @@
     tick: function () { var a = ctx(); if (!a) return; var t = a.currentTime; var o = a.createOscillator(); o.frequency.value = 1400; env(a, o, t, 0.08, 0.03); o.start(t); o.stop(t + 0.04); }
   };
   function noBuzz() { try { return localStorage.getItem("msg-nobuzz") === "1"; } catch (e) { return false; } }
-  function buzz(ms) { if (navigator.vibrate && !muted() && !noBuzz()) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
+  function buzz(ms) { if (navigator.vibrate && !noBuzz()) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
 
   // ---------- helpers ----------
   function s(tag, attrs, parent) {
@@ -365,11 +385,12 @@
 
     function fire(a, node) {
       if (!st.p) return;
+      var previous = st.p.tire;
       var res = onAction(a);
       if (res && res.ok) {
-        if (a.type === "locker") sfx.relay(); else if (a.type === "sway") sfx.click();
-        else if (a.type === "mode") sfx.tick(); else if (a.type === "tire") { sfx.hiss(a.to === "H"); wrap.classList.remove("airing"); void wrap.offsetWidth; wrap.classList.add("airing"); }
-        buzz(10);
+        if (a.type === "locker") sfx.relay(); else if (a.type === "sway") sfx.sway();
+        else if (a.type === "mode") sfx.tick(); else if (a.type === "tire") { sfx.hiss("LMH".indexOf(a.to) > "LMH".indexOf(previous)); wrap.classList.remove("airing"); void wrap.offsetWidth; wrap.classList.add("airing"); }
+        buzz(({ locker: [10, 70, 16], sway: [12, 48, 8], mode: 6, tire: 12 })[a.type] || 10);
       }
       return res;
     }
@@ -432,7 +453,7 @@
     });
     function shiftTo(to) {
       var res = onAction({ type: "shift", to: to });
-      if (res && res.ok) { sfx.clunk(); buzz(18); }
+      if (res && res.ok) { sfx.clunk(); buzz([9, 32, 22]); }
       if (!res || !res.ok || st.p.tc !== to) settle(st.p.tc);
     }
     function previewShift(to) {
