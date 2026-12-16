@@ -43,6 +43,9 @@
     var g = {
       v: 1, seed: seed, rng: seed | 0,
       targetScore: opts.targetScore || (players.length <= 2 ? 30 : 25),
+      // "points" = first to the target score (the quick game); "expedition" = finish your trail list
+      // (owner, 2026-12-16): five trails dealt to you, one per band, plus five of your choice.
+      mode: opts.mode === "expedition" ? "expedition" : "points",
       phase: "setup", // setup -> play -> over
       setupIndex: 0, turn: 0, round: 1,
       players: [], obstacles: {}, claimed: {}, claimLog: [], deck: [], discard: [], tether: null,
@@ -68,11 +71,83 @@
     g.players.forEach(function (p, i) { var n = START_GEAR[i] || 0; for (var k = 0; k < n; k++) draw(g, p); });
     // Starting states are picked in reverse turn order (the last player picks first).
     g.setupOrder = g.players.map(function (p) { return p.id; }).reverse();
-    log(g, "New game. First to " + g.targetScore + " points wins.");
+    if (g.mode === "expedition") { dealTickets(g); log(g, "New expedition. First to finish all " + SLOTS + " trails on their list wins."); }
+    else log(g, "New game. First to " + g.targetScore + " points wins.");
     return g;
   }
 
   var START_GEAR = [0, 2, 3, 4];
+
+  // ---------- expedition mode: the trail list ----------
+  // Five bands by difficulty. Each driver needs two trails per band: one dealt (only they may claim
+  // it) and one of their choice. Leeway (owner, 2026-12-16): once a band's own slot is filled, a
+  // further trail from it fills an open slot in an easier band, and two further trails from the band
+  // just below fill an open slot in a harder one.
+  var BANDS = [[2, 4], [5, 5], [6, 6], [7, 8], [9, 10]], SLOTS = BANDS.length * 2;
+  function bandOf(difficulty) { for (var b = 0; b < BANDS.length; b++) if (difficulty >= BANDS[b][0] && difficulty <= BANDS[b][1]) return b; return difficulty < BANDS[0][0] ? 0 : BANDS.length - 1; }
+  var hopMemo = null;
+  function hops(a, b) {
+    if (!hopMemo) hopMemo = {};
+    if (!hopMemo[a]) { var d = {}, q = [a]; d[a] = 0; while (q.length) { var c = q.shift(); D.states[c].adj.forEach(function (n) { if (d[n] == null) { d[n] = d[c] + 1; q.push(n); } }); } hopMemo[a] = d; }
+    return hopMemo[a][b] == null ? 99 : hopMemo[a][b];
+  }
+  // One trail per band to each driver. Of 60 random deals the one kept spreads each driver's five
+  // across the map best (the largest "smallest spread" among the drivers), so nobody's list sits in one corner.
+  function dealTickets(g) {
+    var byBand = BANDS.map(function () { return []; });
+    D.trails.forEach(function (t) { byBand[bandOf(t.difficulty)].push(t); });
+    var best = null, bestScore = -1;
+    for (var k = 0; k < 60; k++) {
+      var deal = g.players.map(function () { return []; });
+      byBand.forEach(function (list) { var pick = shuffle(g, list.slice()); g.players.forEach(function (p, i) { if (pick[i]) deal[i].push(pick[i]); }); });
+      var spreads = deal.map(function (ts) { var sum = 0; for (var i = 0; i < ts.length; i++) for (var j = i + 1; j < ts.length; j++) sum += hops(ts[i].state, ts[j].state); return sum; });
+      var lo = Math.min.apply(null, spreads), hi = Math.max.apply(null, spreads), score = lo * 100 - (hi - lo);
+      if (score > bestScore) { bestScore = score; best = deal; }
+    }
+    g.tickets = {};
+    g.players.forEach(function (p, i) { p.tickets = best[i].map(function (t) { return t.id; }); p.tickets.forEach(function (id) { g.tickets[id] = p.id; }); });
+  }
+  // A driver's list: ten slots, which are filled and by what. Display and the win check share it.
+  function progress(g, p) {
+    var slots = [], free = BANDS.map(function () { return []; }), mine = p.tickets || [];
+    mine.forEach(function (id) { var t = trailById(id); slots.push({ band: bandOf(t.difficulty), kind: "assigned", trail: id, done: g.claimed[id] === p.id, by: g.claimed[id] === p.id ? [id] : [] }); });
+    (p.badges || []).forEach(function (id) { if (mine.indexOf(id) < 0) free[bandOf(trailById(id).difficulty)].push(id); });
+    var choice = BANDS.map(function (r, b) { var own = free[b].shift(); return { band: b, kind: "choice", trail: null, done: !!own, by: own ? [own] : [] }; });
+    // the leeway: search the few ways the spare trails can cover the open slots, keep the most filled
+    var spare = []; free.forEach(function (ids, b) { ids.forEach(function (id) { spare.push({ id: id, band: b }); }); });
+    var open = choice.filter(function (c) { return !c.done; }).map(function (c) { return c.band; }).sort(function (a, b) { return b - a; });
+    var bestFill = [], bestN = -1;
+    (function walk(i, left, fill) {
+      if (i >= open.length) { if (fill.length > bestN) { bestN = fill.length; bestFill = fill.slice(); } return; }
+      if (fill.length + (open.length - i) <= bestN) return;
+      var b = open[i], seen = {};
+      left.forEach(function (s, x) { // one spare from a harder band
+        if (s.band <= b || seen["u" + s.band]) return; seen["u" + s.band] = 1;
+        walk(i + 1, left.filter(function (_, y) { return y !== x; }), fill.concat([{ band: b, by: [s.id] }]));
+      });
+      for (var x = 0; x < left.length; x++) for (var y = x + 1; y < left.length; y++) { // two spares from the band just below
+        var s1 = left[x], s2 = left[y]; if (s1.band !== b - 1 || s2.band !== b - 1 || seen.two) continue; seen.two = 1;
+        walk(i + 1, left.filter(function (_, z) { return z !== x && z !== y; }), fill.concat([{ band: b, by: [s1.id, s2.id] }]));
+      }
+      walk(i + 1, left, fill);
+    })(0, spare, []);
+    bestFill.forEach(function (f) { var c = choice[f.band]; c.done = true; c.by = f.by; });
+    slots = slots.concat(choice).sort(function (a, b) { return a.band - b.band || (a.kind === "assigned" ? -1 : 1); });
+    var filled = slots.filter(function (x) { return x.done; }).length;
+    return { slots: slots, filled: filled, need: SLOTS, done: filled >= SLOTS };
+  }
+  // Who may claim a trail: in an expedition a dealt trail belongs to its driver alone.
+  // Could this driver still fill another slot with the trails nobody has claimed?
+  function canGain(g, p) {
+    var badges = p.badges, now = progress(g, p).filled;
+    p.badges = badges.concat(D.trails.filter(function (t) { var o = g.tickets && g.tickets[t.id]; return g.claimed[t.id] == null && (o == null || o === p.id); }).map(function (t) { return t.id; }));
+    var mine = (p.tickets || []).filter(function (id) { return g.claimed[id] == null; }).length;
+    var could = progress(g, p).filled + mine;
+    p.badges = badges;
+    return could > now;
+  }
+  function reservedFor(g, trailId) { return g.mode === "expedition" && g.tickets && g.tickets[trailId] != null ? g.tickets[trailId] : null; }
+  function startStates(g) { return g.mode === "expedition" ? Object.keys(D.states) : D.START_STATES; }
   function draw(g, p) {
     if (!g.deck.length) { g.deck = shuffle(g, g.discard); g.discard = []; }
     var c = g.deck.pop();
@@ -230,7 +305,24 @@
       p.doneHere = p.at; // owner, 2026-12-05: one trail per visit to a state
       log(g, p.name + " conquered " + tr.name + " (+" + tr.difficulty + ").", "glory");
       ev.push({ type: "claim", player: p.id, trail: tr.id, points: tr.difficulty });
-      if (p.score >= g.targetScore) {
+      if (g.mode === "expedition") {
+        var pr = progress(g, p);
+        if (pr.done) {
+          g.phase = "over"; g.winner = p.id;
+          log(g, p.name + " finishes the expedition: all " + SLOTS + " trails!", "glory");
+          ev.push({ type: "win", player: p.id });
+          return;
+        }
+        // nobody can add to their list any more (the trails that would do it are gone): the
+        // fullest list wins, points break a tie
+        if (!g.players.some(function (o) { return canGain(g, o); })) {
+          var rank = g.players.slice().sort(function (a, b) { return progress(g, b).filled - progress(g, a).filled || b.score - a.score || a.id - b.id; });
+          g.phase = "over"; g.winner = rank[0].id;
+          log(g, "No trail left can add to anyone's list. " + rank[0].name + " wins with the fullest list.", "glory");
+          ev.push({ type: "win", player: rank[0].id });
+          return;
+        }
+      } else if (p.score >= g.targetScore) {
         g.phase = "over"; g.winner = p.id;
         log(g, p.name + " wins with " + p.score + " points!", "glory");
         ev.push({ type: "win", player: p.id });
@@ -259,7 +351,7 @@
     if (p.path) { p.path.push(to); if (p.pathR) p.pathR.push(g.round); if (p.path.length > 400) { p.path.shift(); if (p.pathR) p.pathR.shift(); } }
     ev.push({ type: "move", player: p.id, to: to, dragged: !!dragged });
     var o = g.obstacles[to];
-    if (!o) return;
+    if (!o) { p.mustClear = false; return; } // (a towed rig dragged on out of an obstacle state is free of it)
     p.mustClear = true;
     if (!o.revealed) {
       o.revealed = true; o.by = p.id;
@@ -317,7 +409,7 @@
       if (act.player != null && act.player !== pid) return "Not your pick.";
       var st = D.states[act.state];
       if (!st) return "Unknown state.";
-      if (D.START_STATES.indexOf(act.state) < 0) return "Start in a state east of the Mississippi.";
+      if (startStates(g).indexOf(act.state) < 0) return "Start in a state east of the Mississippi.";
       var sp = g.players[pid];
       sp.at = act.state; sp.path = [act.state]; sp.pathR = [0]; sp.doneHere = null;
       log(g, sp.name + " starts in " + st.name + ".");
@@ -423,6 +515,8 @@
         var tr = trailById(act.trail);
         if (!tr || tr.state !== p.at) return "That trail isn't here.";
         if (g.claimed[tr.id] != null) return "That trail has already been claimed.";
+        var owner = reservedFor(g, tr.id);
+        if (owner != null && owner !== p.id) return "That trail is on " + g.players[owner].name + "'s list: only they can claim it.";
         if (p.doneHere === p.at) return "One trail per visit: leave " + D.states[p.at].name + " and come back to run another.";
         if (left(g) <= 0) return "No actions left.";
         g.t.used++;
@@ -517,6 +611,7 @@
     create: create, apply: apply, poolSpec: poolSpec, total: total, odds: odds, moveOptions: moveOptions, canMove: canMove,
     left: function (g) { return g.t ? left(g) : 0; }, limit: function (g) { return g.t ? limit(g, cur(g)) : 0; },
     rerollsLeft: function (g) { return g.attempt ? rerollAllowance(g, cur(g)) - g.attempt.rerolls : 0; },
-    dieValue: dieValue, trailById: trailById, current: cur, data: D, _roll: roll
+    dieValue: dieValue, trailById: trailById, current: cur, data: D, _roll: roll,
+    BANDS: BANDS, SLOTS: SLOTS, bandOf: bandOf, progress: progress, reservedFor: reservedFor, canGain: canGain, startStates: startStates, hops: hops
   };
 });

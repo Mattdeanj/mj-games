@@ -23,7 +23,7 @@ export interface MsgNamespace {
 }
 interface Seat { kind: 'human' | 'weekend' | 'boss'; userId: number | null; name: string; rig: string }
 interface Room {
-  code: string; hostId: number; seats: Seat[]; targetScore: number | null;
+  code: string; hostId: number; seats: Seat[]; targetScore: number | null; mode?: 'points' | 'expedition';
   game: Json | null; created: number; updated: number;
 }
 
@@ -107,7 +107,7 @@ export function viewFor(game: Json, seat: number): Json {
 
 function roomInfo(room: Room, userId: number): Json {
   return {
-    code: room.code, host: room.hostId === userId, targetScore: room.targetScore,
+    code: room.code, host: room.hostId === userId, targetScore: room.targetScore, mode: room.mode || 'points',
     seats: room.seats.map((s) => ({ kind: s.kind, name: s.name, rig: s.rig, taken: s.userId != null, you: s.userId === userId })),
     started: !!room.game,
   };
@@ -294,7 +294,7 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       });
       seats[0].kind = 'human';
       const ts = Number(payload?.targetScore);
-      const r: Room = { code, hostId: auth.userId, seats, targetScore: ts >= 10 && ts <= 80 ? Math.round(ts) : null, game: null, created: Date.now(), updated: Date.now() };
+      const r: Room = { code, hostId: auth.userId, seats, targetScore: ts >= 10 && ts <= 80 ? Math.round(ts) : null, mode: payload?.mode === 'expedition' ? 'expedition' : 'points', game: null, created: Date.now(), updated: Date.now() };
       rooms.set(code, r);
       if (entry) entry.code = code;
       persist();
@@ -333,6 +333,7 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       if (room.seats.some((s) => s.kind === 'human' && s.userId == null)) return { error: 'Waiting for every seat to be filled.' };
       room.game = Engine.create({
         targetScore: room.targetScore || undefined,
+        mode: room.mode || 'points',
         players: room.seats.map((s) => ({ name: s.name, rig: s.rig, cpu: s.kind !== 'human', level: s.kind === 'human' ? null : s.kind })),
       });
       room.updated = Date.now();
