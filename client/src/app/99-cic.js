@@ -19,6 +19,11 @@
     helicopter: withBasePath('/client/assets/cic/series02/helicopter.webp'),
     marine_raider: withBasePath('/client/assets/cic/series02/marine_raider.webp'),
     second: withBasePath('/client/assets/cic/series02/cards.webp'),
+    cruiser: withBasePath('/client/assets/cic/series03/cruiser.webp'),
+    frigate: withBasePath('/client/assets/cic/series03/frigate.webp'),
+    f35: withBasePath('/client/assets/cic/series03/f35.webp'),
+    seal: withBasePath('/client/assets/cic/series03/seal.webp'),
+    third: withBasePath('/client/assets/cic/series03/cards.webp'),
     plane: withBasePath('/client/assets/cic/pilot/plane.webp'),
     marine: withBasePath('/client/assets/cic/pilot/marine.webp'),
     cards: withBasePath('/client/assets/cic/pilot/cards.webp'),
@@ -81,7 +86,7 @@
   };
 
   // A land counter may represent several troop types. Decorate only visible,
-  // single-type Marine and Raider groups on the pilot board. Keep the original button and count.
+  // single-type infantry groups on the pilot board. Keep the original button and count.
   const baseArmies = renderArmyTokens;
   renderArmyTokens = function (state, tile, row, col, units, viewers, model) {
     baseArmies(state, tile, row, col, units, viewers, model);
@@ -92,8 +97,9 @@
       const troops = units.filter(u => WorldMap.isTroopOnLand(u,state) &&
         isUnitVisibleToPlayers(state,u,viewers) && button.classList.contains(getTeamClass(u.owner)));
       const kind = troops[0]?.type;
-      if (!['marine', 'marine_raider'].includes(kind) || !troops.every(u => u.type === kind)) continue;
+      if (!['marine', 'marine_raider', 'seal'].includes(kind) || !troops.every(u => u.type === kind)) continue;
       if (kind === 'marine_raider') button.classList.add('cic-raiders');
+      if (kind === 'seal') button.classList.add('cic-seals');
       const count = document.createElement('span');
       count.textContent = button.textContent;
       button.replaceChildren(count);

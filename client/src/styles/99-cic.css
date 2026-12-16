@@ -140,20 +140,20 @@ html body[data-screen="game"] .sheet-hp {background:#05141cde;padding:4px;border
 .unit-reference-card:has(.unit-reference-icon .unit-type-carrier),[data-portrait="carrier"] {--scene-y:33.33%}
 .unit-reference-card:has(.unit-reference-icon .unit-type-plane),[data-portrait="plane"] {--scene-y:66.67%}
 .unit-reference-card:has(.unit-reference-icon .unit-type-marine),[data-portrait="marine"] {--scene-y:100%}
-.unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider))::before {
+.unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider,.unit-type-cruiser,.unit-type-frigate,.unit-type-f35,.unit-type-seal))::before {
   content:"";display:block;aspect-ratio:4/1;width:100%;background:var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat;
   border-radius:5px;box-shadow:inset 0 0 0 1px #9fb6c64a,inset 0 -10px 20px #03132170
 }
-html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider) {
+html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
   background:radial-gradient(#43535d,#102333)!important;width:clamp(40px,12vw,54px);height:46px
 }
-html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-plane,.unit-type-helicopter) {width:100%;height:100%;object-fit:contain}
+html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal,.unit-type-plane,.unit-type-helicopter,.unit-type-f35) {width:100%;height:100%;object-fit:contain}
 html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:32px;height:32px}
 .board-grid .team-black {--pilot-trim:#14191e;--pilot-light:1.18}
 .board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
 .board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
 .board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
-html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter) {
+html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate) {
   filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
 }
 html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
@@ -198,13 +198,9 @@ html body[data-screen="game"] #board-grid .unit-chip .unit-type-plane {width:91%
   height:calc(var(--tile-size) * .66);left:32%;top:65%;
 }
 #board-grid .cic-squad.cic-shared.army-token-second {left:70%;top:32%}
-html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-marine,.unit-type-marine_raider) {
+html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
   filter:drop-shadow(0 1px 1px #10100fe6) drop-shadow(0 0 .5px #fff8d8);
 }
-#board-grid .unit-chip:has(.unit-type-destroyer) .unit-type-destroyer {max-height:84%;max-width:84%}
-#board-grid .unit-chip .unit-type-destroyer {scale:1.12 1}
-#board-grid .tile .unit-chip .unit-type-carrier {scale:1.06}
-
 .unit-icon.unit-type-amphibious {content:var(--pilot-amphibious,normal)}
 .unit-reference-card:has(.unit-reference-icon .unit-type-amphibious),[data-portrait="amphibious"] {
   --scene-art:var(--pilot-second,none);--scene-y:0%;
@@ -241,3 +237,49 @@ html body[data-screen="game"] #unit-sheet .sheet-stats:has(.sheet-stat:nth-child
 html body[data-screen="game"] #unit-sheet .sheet-stat {gap:3px}
 html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
 html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stat:nth-child(4) {grid-column:span 2}
+
+.unit-icon.unit-type-cruiser {content:var(--pilot-cruiser,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-cruiser),[data-portrait="cruiser"] {
+  --scene-art:var(--pilot-third,none);--scene-y:0%;
+}
+
+.unit-icon.unit-type-frigate {content:var(--pilot-frigate,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-frigate),[data-portrait="frigate"] {
+  --scene-art:var(--pilot-third,none);--scene-y:33.33%;
+}
+
+.unit-icon.unit-type-f35 {content:var(--pilot-f35,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-f35),[data-portrait="f35"] {
+  --scene-art:var(--pilot-third,none);--scene-y:66.67%;
+}
+
+.unit-icon.unit-type-seal {content:var(--pilot-seal,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-seal),[data-portrait="seal"] {
+  --scene-art:var(--pilot-third,none);--scene-y:100%;
+}
+
+#board-grid .cic-squad.cic-seals::before {background-image:var(--pilot-seal,none)}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-seal {width:97%;height:97%}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-f35 {width:91%;height:91%}
+
+/* Compressed silhouette lengths. Scale only the artwork inside each slot,
+   leaving orientation, selection, badges and the hit area to the board. */
+#board-grid .unit-icon.unit-type-carrier {--hull-size:105%}
+#board-grid .unit-icon.unit-type-battleship {--hull-size:98%}
+#board-grid .unit-icon.unit-type-amphibious {--hull-size:93%}
+#board-grid .unit-icon.unit-type-cruiser {--hull-size:85%}
+#board-grid .unit-icon.unit-type-destroyer {--hull-size:74%}
+#board-grid .unit-icon.unit-type-frigate {--hull-size:61%}
+#board-grid .unit-icon.unit-type-submarine {--hull-size:56%}
+#board-grid .unit-icon.unit-type-swcc {--hull-size:46%}
+#board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon:is(
+  .unit-type-carrier,.unit-type-battleship,.unit-type-amphibious,.unit-type-cruiser,
+  .unit-type-destroyer,.unit-type-frigate,.unit-type-submarine,.unit-type-swcc) {
+  width:var(--hull-size);height:var(--hull-size);
+  max-width:var(--hull-size);max-height:var(--hull-size);
+  object-fit:contain;flex-shrink:0
+}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-cruiser {width:38px;height:38px}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-frigate {width:27px;height:27px}
+html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-cruiser {width:47px;height:47px}
+html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-frigate {width:34px;height:34px}
