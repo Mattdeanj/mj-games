@@ -23,6 +23,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   square is back in sight and empty.
 - Verified: build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
   full-game test. Board untouched (no board-patch).
+- Offline copy republished (last was 01:41): this run's and the 02:20 and 03:17 runs' changes (4 files).
 
 ## 2026-12-16 03:17 UTC: the computer plays fair in fog; free-for-all fleets out of reach head for the middle
 - Run note: hour 03 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
