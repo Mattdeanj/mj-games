@@ -30,7 +30,7 @@ const page = await ctx.newPage();
 const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(url);
 await page.click("#btn-new"); await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click("#btn-start");
-for (let i = 0; i < 2; i++) { if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break; await page.click('[data-st="NH"]', { force: true }); await page.click("#sheet .key-amber"); }
+for (let i = 0; i < 2; i++) { if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break; await page.locator('[data-st="NH"]').press("Enter"); await page.click("#sheet .key-amber"); }
 if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
 await page.waitForTimeout(1800);
 check(await page.evaluate(() => document.body.classList.contains("phone")), "phone layout is on");
@@ -92,28 +92,18 @@ await page.evaluate(() => { const m = window.__msg, g = m.g; if (g.attempt) { g.
 // turn pill: actions left + transfer case on the map, opens the Rig panel
 check(await page.locator("#turn-pill").isVisible(), "turn pill shows actions left on the map");
 check(/\d+ actions?/i.test(await page.locator("#turn-pill").innerText()), "turn pill reads '" + (await page.locator("#turn-pill").innerText()).replace(/\s+/g, " ") + "'");
-// setup advisor on the Here card: best setup that fits this turn, one key to make it
+// The Here card gives no setup advice, odds or warnings before a run (owner, 2026-12-16): you set the rig up during the attempt
 await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.tc = "2H"; p.front = p.rear = p.sway = false; p.tire = "H"; p.mode = "auto"; g.t.used = 0; m.refresh(); });
 await page.click('.dock-tab[data-tab="here"]');
-await page.waitForSelector(".advise-go", { timeout: 5000 });
-const usedBefore = await page.evaluate(() => window.__msg.g.t.used);
-await page.locator(".advise-go").first().click();
 await page.waitForTimeout(400);
-check(await page.evaluate((u) => { const m = window.__msg, p = m.E.current(m.g); return m.g.t.used === u && p.tc === "2H"; }, usedBefore) && await page.locator("#side.open .dash").isVisible(), "the advice's Dashboard key opens the dashboard and changes nothing itself (the rig is only set there)");
-// chunk 100: the controls the advice names are ringed on the dashboard; a ring goes once its control is set
 {
-  const want = await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); return { tc: p.tc, rings: document.querySelectorAll("#side .dash .goal-ring.on").length, note: (document.querySelector("#side .dash-goalnote") || {}).textContent || "" }; });
-  check(want.rings >= 1 && /ringed/.test(want.note), "the dashboard rings the advised controls (" + want.rings + " ringed, note '" + want.note + "')");
-  const ringedTc = await page.evaluate(() => { const r = [...document.querySelectorAll("#side .tcase .goal-ring")].findIndex((n) => n.classList.contains("on")); return r < 0 ? null : ["2H", "4H", "4L"][r]; });
-  if (ringedTc) {
-    await page.evaluate((to) => { window.__msg.act({ type: "shift", to }); }, ringedTc);
-    await page.waitForTimeout(200);
-    check(await page.evaluate(() => !document.querySelector("#side .tcase .goal-ring.on")), "the transfer case ring goes once it's shifted to " + ringedTc);
-  }
+  const pre = await page.evaluate(() => { const s = document.querySelector("#side"); return { advice: s.querySelectorAll(".advise, .advise-go, .advise-best, .advise-none, .odds, .key-nochance").length, text: s.innerText, keys: [...s.querySelectorAll(".run-key")].map((k) => k.innerText.replace(/\s+/g, " ")) }; });
+  check(pre.advice === 0 && !/Best this turn|Your setup now|No better setup|% now|Set it on the dashboard/i.test(pre.text) && pre.keys.length >= 1 && pre.keys.every((k) => /^Run (it|this trail) 1 action$/.test(k)), "Here shows no setup advice or odds; the Run key reads only its cost (" + pre.keys[0] + ")");
+  await page.click('.dock-tab[data-tab="rig"]'); await page.waitForTimeout(300);
+  check(await page.evaluate(() => !document.querySelector("#side .dash .goal-ring.on")), "no control is ringed on the dashboard");
   // all labels on the dashboard are at least 9 px at 393 px (chunk 99)
   const small = await page.evaluate(() => { const svg = document.querySelector("#side .dash-svg"), k = svg.getBoundingClientRect().width / 900; return [...svg.querySelectorAll("text")].filter((t) => t.textContent && parseFloat(getComputedStyle(t).fontSize) * k < 9).map((t) => t.textContent); });
   check(!small.length, "every dashboard label is >= 9px on a phone" + (small.length ? " (" + small.join(", ") + ")" : ""));
-  await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.tc = "2H"; p.front = p.rear = p.sway = false; m.refresh(); });
 }
 // chunk 65: the log groups by round; a line naming a state shows it on the map
 await page.click('.dock-tab[data-tab="log"]').catch(() => {});
@@ -165,14 +155,14 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   const p2 = await c2.newPage(); const e2 = []; p2.on("pageerror", (e) => e2.push(String(e)));
   await p2.goto(url);
   await p2.click("#btn-new"); await p2.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p2.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p2.evaluate(() => window.__msg.g.phase !== "setup")) break; await p2.click('[data-st="TN"]', { force: true }); await p2.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p2.evaluate(() => window.__msg.g.phase !== "setup")) break; await p2.locator('[data-st="TN"]').press("Enter"); await p2.click("#sheet .key-amber"); }
   if (await p2.isVisible("#handoff")) await p2.click("#handoff .key-amber");
   await p2.waitForTimeout(900);
   await p2.click('.dock-tab[data-tab="here"]');
-  await p2.waitForSelector("#side .trail .advise-go", { timeout: 5000 });
+  await p2.waitForSelector("#side .trail .run-key", { timeout: 5000 });
   await p2.waitForTimeout(350);
-  const sb = await p2.locator("#side .trail .advise-go").first().boundingBox(), rb = await p2.locator("#side .trail > .key-amber").first().boundingBox();
-  check(sb && rb && Math.abs(sb.y - rb.y) < 4 && rb.y + rb.height < 600, "660 tall: Set it up and Run sit side by side on screen");
+  const rb = await p2.locator("#side .trail > .key-amber").first().boundingBox();
+  check(rb && rb.y + rb.height < 600 && await p2.locator("#side .advise-go, #side .advise").count() === 0, "660 tall: the Run key is on screen, with no setup advice beside it");
   await p2.click('.dock-tab[data-tab="here"]');
   await p2.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.TN.trails[0] }); });
   await p2.waitForTimeout(600);
@@ -202,10 +192,10 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p2.evaluate(() => { const m = window.__msg, me = m.E.current(m.g); me.doneHere = null; me.damage = 0; m.g.t.used = 0; m.g.t.obstacleFailed = false; m.act({ type: "move", to: "MS" }); document.querySelectorAll(".callout,.stamp,.ceremony").forEach((n) => n.remove()); });
   await p2.waitForTimeout(900);
   if (!(await p2.locator("#side.open").count())) await p2.click('.dock-tab[data-tab="here"]');
-  await p2.waitForSelector("#side .obs-block .advise-go, #side .obs-block .advise-none, #side .obs-block .odds", { timeout: 5000 });
+  await p2.waitForSelector("#side .obs-block .obs-go", { timeout: 5000 });
   await p2.waitForTimeout(350);
   const ob = await p2.evaluate(() => { const b = (s) => { const n = document.querySelector(s); return n ? n.getBoundingClientRect().toJSON() : null; }; return { go: b("#side .obs-block .advise-go"), att: b("#side .obs-block .obs-go"), rep: !!document.querySelector("#side .here-repair"), mc: window.__msg.E.current(window.__msg.g).mustClear }; });
-  check(ob.mc && ob.att && ob.att.bottom < 600 && (!ob.go || Math.abs(ob.go.y - ob.att.y) < 4), "660 tall: obstacle card puts Set it up and Attempt side by side on screen");
+  check(ob.mc && ob.att && ob.att.bottom < 600 && !ob.go, "660 tall: the obstacle card shows Attempt on screen, with no setup advice");
   check(!ob.rep, "no Repair key when there's no damage");
   // chunk 71: the hand-off names where the next driver is and what to do
   await p2.evaluate(() => { const m = window.__msg; m.act({ type: "endTurn" }); });
@@ -225,7 +215,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   for (let i = 0; i < 6; i++) {
     if (await p3.evaluate(() => window.__msg.g.phase !== "setup")) break;
     if (await p3.evaluate(() => window.__msg.E.current(window.__msg.g).cpu)) { await p3.waitForTimeout(700); continue; }
-    await p3.click('[data-st="TN"]', { force: true }); await p3.click("#sheet .key-amber");
+    await p3.locator('[data-st="TN"]').press("Enter"); await p3.click("#sheet .key-amber");
   }
   await p3.waitForFunction(() => window.__msg.g.phase === "play" && !window.__msg.E.current(window.__msg.g).cpu, null, { timeout: 30000 });
   // chunk 75: after the computer's turn, the Here tab opens with "Your turn": where, Next and what it did
@@ -281,7 +271,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   const p4 = await c4.newPage(); const e4 = []; p4.on("pageerror", (e) => e4.push(String(e)));
   await p4.goto(url);
   await p4.click("#btn-new"); await p4.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p4.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p4.evaluate(() => window.__msg.g.phase !== "setup")) break; await p4.click('[data-st="NH"]', { force: true }); await p4.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p4.evaluate(() => window.__msg.g.phase !== "setup")) break; await p4.locator('[data-st="NH"]').press("Enter"); await p4.click("#sheet .key-amber"); }
   if (await p4.isVisible("#handoff")) await p4.click("#handoff .key-amber");
   await p4.waitForTimeout(800);
   await p4.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; const ts = m.D.states.UT.trails; g.claimed[ts[0]] = 1; g.claimed[ts[2]] = 1; m.refresh(); });
@@ -311,7 +301,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   const p5 = await c5.newPage(); const e5 = []; p5.on("pageerror", (e) => e5.push(String(e)));
   await p5.goto(url);
   await p5.click("#btn-new"); await p5.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p5.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p5.evaluate(() => window.__msg.g.phase !== "setup")) break; await p5.click('[data-st="NH"]', { force: true }); await p5.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p5.evaluate(() => window.__msg.g.phase !== "setup")) break; await p5.locator('[data-st="NH"]').press("Enter"); await p5.click("#sheet .key-amber"); }
   if (await p5.isVisible("#handoff")) await p5.click("#handoff .key-amber");
   await p5.waitForTimeout(800);
   await p5.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; const ts = m.D.states.UT.trails; g.claimed[ts[0]] = 1; g.claimLog.push({ trail: ts[0], player: 1, round: 1, state: "UT" }); m.refresh(); });
@@ -349,7 +339,7 @@ for (const [w, h] of [[393, 852], [393, 660]]) {
   const p6 = await c6.newPage(); const e6 = []; p6.on("pageerror", (e) => e6.push(String(e)));
   await p6.goto(url);
   await p6.click("#btn-new"); await p6.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p6.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p6.evaluate(() => window.__msg.g.phase !== "setup")) break; await p6.click('[data-st="NH"]', { force: true }); await p6.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p6.evaluate(() => window.__msg.g.phase !== "setup")) break; await p6.locator('[data-st="NH"]').press("Enter"); await p6.click("#sheet .key-amber"); }
   if (await p6.isVisible("#handoff")) await p6.click("#handoff .key-amber");
   await p6.waitForTimeout(800);
   if (h === 852) {
@@ -371,14 +361,6 @@ for (const [w, h] of [[393, 852], [393, 660]]) {
     await p6.evaluate(() => { const m = window.__msg, g = m.g; window.MSGTray.failFlash(m.D.states.UT.trails[0], 1, m.E.current(g).rig); g.winner = g.players[0].id; g.phase = "over"; m.winScreen(); });
     await p6.waitForTimeout(300);
     check(await p6.evaluate(() => !document.querySelector(".run-flash")), "the finish screen clears a failure flash");
-  } else {
-    await p6.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; m.refresh(); });
-    await p6.click('.dock-tab[data-tab="here"]'); await p6.waitForTimeout(1500);
-    const st = await p6.evaluate(() => { const go = document.querySelector("#side .here-card .advise-go"); return { note: !!document.querySelector("#side .here-card .advise-note"), lockers: /lock the/.test((document.querySelector("#side .here-card .advise-best") || {}).textContent || ""), label: go ? go.getAttribute("aria-label") : "" }; });
-    check(st.lockers && !st.note && /Lockers have to come off/.test(st.label), "393x660: the lockers reminder left the Here card for the Dashboard key");
-    await p6.locator("#side .here-card .advise-go").first().click(); await p6.waitForTimeout(600);
-    const goal = await p6.evaluate(() => (document.querySelector(".dash-goalnote") || {}).textContent || "");
-    check(/lockers come off before you drive/.test(goal), "the dashboard's advice line says it ('" + goal + "')");
   }
   check(e6.length === 0, "batch 23 (" + w + "x" + h + "): no page errors" + (e6.length ? ": " + e6.join(" | ") : ""));
   await c6.close();
@@ -391,7 +373,7 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
   const p7 = await c7.newPage(); const e7 = []; p7.on("pageerror", (e) => e7.push(String(e)));
   await p7.goto(url);
   await p7.click("#btn-new"); await p7.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p7.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p7.evaluate(() => window.__msg.g.phase !== "setup")) break; await p7.click('[data-st="NH"]', { force: true }); await p7.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p7.evaluate(() => window.__msg.g.phase !== "setup")) break; await p7.locator('[data-st="NH"]').press("Enter"); await p7.click("#sheet .key-amber"); }
   if (await p7.isVisible("#handoff")) await p7.click("#handoff .key-amber");
   await p7.waitForTimeout(800);
   await p7.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; g.t.used = 0; m.refresh(); });
@@ -406,12 +388,6 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
       const feet = await p7.evaluate(() => [...document.querySelectorAll("#side .hand .gcard")].map((c) => { const n = c.querySelector(".gcard-now"); return n ? c.offsetHeight - (n.offsetTop + n.offsetHeight) : null; }));
       check(feet.length === 3 && feet.every((f) => f !== null && Math.abs(f - feet[0]) <= 1), "the gear fan's reason lines sit at the same height (" + feet.join(", ") + ")");
     }
-  } else {
-    await p7.waitForTimeout(1200);
-    await p7.evaluate(() => { document.querySelector(".side").scrollTop = 9999; });
-    await p7.locator(".here-card .advise-go").first().click(); await p7.waitForTimeout(1200);
-    const r = await p7.evaluate(() => { const d = document.querySelector(".dash").getBoundingClientRect(), s = document.querySelector(".side").getBoundingClientRect(); return { dash: Math.round(d.top), side: Math.round(s.top) }; });
-    check(r.dash >= r.side - 1, "landscape: the Dashboard key shows the dashboard's top (" + JSON.stringify(r) + ")");
   }
   check(e7.length === 0, "batch 24 (" + w + "x" + h + "): no page errors" + (e7.length ? ": " + e7.join(" | ") : ""));
   await c7.close();
@@ -424,26 +400,14 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
   const p8 = await c8.newPage(); const e8 = []; p8.on("pageerror", (e) => e8.push(String(e)));
   await p8.goto(url);
   await p8.click("#btn-new"); await p8.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p8.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p8.evaluate(() => window.__msg.g.phase !== "setup")) break; await p8.click('[data-st="NH"]', { force: true }); await p8.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p8.evaluate(() => window.__msg.g.phase !== "setup")) break; await p8.locator('[data-st="NH"]').press("Enter"); await p8.click("#sheet .key-amber"); }
   if (await p8.isVisible("#handoff")) await p8.click("#handoff .key-amber");
   await p8.waitForTimeout(800);
   await p8.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; g.t.used = 0; m.refresh(); });
   if (w < h) {
     await p8.click('.dock-tab[data-tab="here"]'); await p8.waitForTimeout(1200);
-    const seen = new Set();
-    for (let i = 0; i < 3; i++) {
-      seen.add(await p8.evaluate(() => [...document.querySelectorAll("#side .here-card .advise-best b")].map((b) => b.textContent).join(" | ")));
-      await p8.evaluate(() => { const m = window.__msg; m.g.rng = (m.g.rng * 31 + 7) | 0; m.refresh(); }); await p8.waitForTimeout(600);
-    }
-    check(seen.size === 1, w + "x" + h + ": the advice's odds stay the same when the card redraws (" + [...seen].join(" / ") + ")");
     const rows = await p8.evaluate(() => [...document.querySelectorAll("#side .here-card .stages.n5")].map((s) => ({ rows: new Set([...s.children].map((c) => Math.round(c.getBoundingClientRect().top))).size, fits: s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= s.closest(".trail").getBoundingClientRect().right })));
     check(rows.length >= 1 && rows.every((r) => r.rows === 1 && r.fits), w + "x" + h + ": five-stage trails keep their chips on one row inside the card (" + JSON.stringify(rows) + ")");
-  } else {
-    await p8.waitForTimeout(1200);
-    await p8.evaluate(() => { document.querySelector(".side").scrollTop = 9999; });
-    await p8.locator(".here-card .advise-go").first().click(); await p8.waitForTimeout(1200);
-    const r = await p8.evaluate(() => { const s = document.querySelector(".side").getBoundingClientRect(), cap = document.querySelector(".dash-pool").getBoundingClientRect(), gn = document.querySelector(".dash-goalnote"); return { cap: Math.round(cap.bottom), side: Math.round(s.bottom), vh: innerHeight, lines: Math.round(gn.getBoundingClientRect().height / parseFloat(getComputedStyle(gn).lineHeight || 14)), text: gn.innerText }; });
-    check(r.cap <= Math.min(r.side, r.vh) + 1 && /ringed/.test(r.text), "landscape: the dashboard's caption ends inside its column (" + JSON.stringify(r) + ")");
   }
   check(e8.length === 0, "batch 25 (" + w + "x" + h + "): no page errors" + (e8.length ? ": " + e8.join(" | ") : ""));
   await c8.close();
@@ -455,15 +419,10 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   const p9 = await c9.newPage(); const e9 = []; p9.on("pageerror", (e) => e9.push(String(e)));
   await p9.goto(url);
   await p9.click("#btn-new"); await p9.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p9.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await p9.evaluate(() => window.__msg.g.phase !== "setup")) break; await p9.click('[data-st="NH"]', { force: true }); await p9.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await p9.evaluate(() => window.__msg.g.phase !== "setup")) break; await p9.locator('[data-st="NH"]').press("Enter"); await p9.click("#sheet .key-amber"); }
   if (await p9.isVisible("#handoff")) await p9.click("#handoff .key-amber");
   await p9.waitForTimeout(800);
   await p9.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.front = me.rear = false; g.t.used = 0; m.refresh(); });
-  if (w < h) {
-    await p9.click('.dock-tab[data-tab="here"]'); await p9.waitForTimeout(2000);
-    const z = await p9.evaluate(() => [...document.querySelectorAll("#side .here-card .trail")].filter((t) => /\b0% now/i.test(t.querySelector(".run-key")?.innerText || "")).map((t) => !!t.querySelector(".advise-best, .advise-none")));
-    check(z.length >= 1 && z.every(Boolean), w + "x" + h + ": every 0% trail says why or how to do better (" + JSON.stringify(z) + ")");
-  }
   // a failed run ends driver 1's turn: the hand-off's recap says so in words
   await p9.evaluate(() => { const m = window.__msg, g = m.g; g.t.used = 0; const t = m.D.trails.filter((x) => x.state === "UT").pop() || m.D.trails[0]; let n = 0; while (m.E.current(g).id === 0 && n++ < 40) { if (!g.attempt) m.act({ type: "attemptTrail", trail: t.id }); else m.act({ type: "commit" }); } });
   await p9.waitForFunction(() => !document.querySelector("#handoff").hidden, null, { timeout: 8000 }).catch(() => {}); await p9.waitForTimeout(400);
@@ -480,7 +439,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   const pA = await cA.newPage(); const eA = []; pA.on("pageerror", (e) => eA.push(String(e)));
   await pA.goto(url);
   await pA.click("#btn-new"); await pA.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pA.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pA.evaluate(() => window.__msg.g.phase !== "setup")) break; await pA.click('[data-st="NH"]', { force: true }); await pA.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pA.evaluate(() => window.__msg.g.phase !== "setup")) break; await pA.locator('[data-st="NH"]').press("Enter"); await pA.click("#sheet .key-amber"); }
   if (await pA.isVisible("#handoff")) await pA.click("#handoff .key-amber");
   await pA.waitForTimeout(600);
   if (w > h) { // 130: the turn opens with the Here card's first trail in the column, not the dashboard
@@ -511,7 +470,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   const pB = await cB.newPage(); const eB = []; pB.on("pageerror", (e) => eB.push(String(e)));
   await pB.goto(url);
   await pB.click("#btn-new"); await pB.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pB.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pB.evaluate(() => window.__msg.g.phase !== "setup")) break; await pB.click('[data-st="NH"]', { force: true }); await pB.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pB.evaluate(() => window.__msg.g.phase !== "setup")) break; await pB.locator('[data-st="NH"]').press("Enter"); await pB.click("#sheet .key-amber"); }
   if (await pB.isVisible("#handoff")) await pB.click("#handoff .key-amber");
   await pB.waitForTimeout(500);
   // 131: in Utah in 2H with no lockers set, the first trail's name, chips and Run it fit in the column
@@ -520,7 +479,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   if (w > h) {
     const hc = await pB.evaluate(() => { const sd = document.querySelector("#side"), t = sd.querySelector(".here-card .trail"); sd.scrollTop += t.getBoundingClientRect().top - sd.getBoundingClientRect().top - 4;
       const k = t.querySelector(".run-key").getBoundingClientRect(); return { h: Math.round(k.bottom - t.getBoundingClientRect().top), room: Math.round(sd.clientHeight), setupNow: /Your setup now/.test(t.innerText), lockers: /Lockers have to come off/.test(t.innerText), two: t.querySelector(".run-key .k-cost")?.innerText || "" }; });
-    check(hc.h <= hc.room - 4 && !hc.setupNow && !hc.lockers && /1 action · .+ now/i.test(hc.two), w + "x" + h + ": the first trail's Run it fits the column with the short advice (" + JSON.stringify(hc) + ")");
+    check(hc.h <= hc.room - 4 && !hc.setupNow && !hc.lockers && /^1 action$/i.test(hc.two.trim()), w + "x" + h + ": the first trail's Run it fits the column with no advice under it (" + JSON.stringify(hc) + ")");
   }
   // 132 + 133: mid-run in 4L with two gear cards and a roll that's short
   await pB.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.tc = "4L"; me.front = true; me.gear = Object.keys(m.D.gear).slice(0, 2); m.refresh(); const t = m.D.trails.filter((x) => x.state === "UT")[0]; m.act({ type: "attemptTrail", trail: t.id }); });
@@ -542,18 +501,13 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   const pC = await cC.newPage(); const eC = []; pC.on("pageerror", (e) => eC.push(String(e)));
   await pC.goto(url);
   await pC.click("#btn-new"); await pC.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pC.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pC.evaluate(() => window.__msg.g.phase !== "setup")) break; await pC.click('[data-st="NH"]', { force: true }); await pC.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pC.evaluate(() => window.__msg.g.phase !== "setup")) break; await pC.locator('[data-st="NH"]').press("Enter"); await pC.click("#sheet .key-amber"); }
   if (await pC.isVisible("#handoff")) await pC.click("#handoff .key-amber");
   await pC.waitForTimeout(500);
   // 136: Utah in 2H: "Best this turn" is one line on landscape phones, the full words on portrait
   await pC.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
   if (w < h) { await pC.click('.dock-tab[data-tab="here"]'); }
   await pC.waitForTimeout(900);
-  const adv = await pC.evaluate(() => [...document.querySelectorAll(".here-card .advise-best")].map((b) => { const sh = b.querySelector(".adv-short"), lg = b.querySelector(".adv-long"), r = b.getBoundingClientRect();
-    return { h: Math.round(r.height), lh: parseFloat(getComputedStyle(b).lineHeight) || 16, cut: b.scrollWidth > b.clientWidth + 1, short: getComputedStyle(sh).display !== "none" && sh.getBoundingClientRect().width > 0, text: (getComputedStyle(sh).display !== "none" ? sh : lg).textContent, label: b.closest(".advise, .trail").querySelector(".advise-go")?.getAttribute("aria-label") || "" }; }));
-  check(adv.length > 0, w + "x" + h + ": Utah's trails give advice (" + adv.length + ")");
-  if (w > h) check(adv.every((a) => a.short && !a.cut && a.h <= a.lh * 1.5 && (/^Best: \S+ · \d actions?: .+ · \d+ left to run$/.test(a.text) || /^Best: only \S+ · needs more actions$/.test(a.text)) && /: .+(shift|air|lock|mode|sway)/.test(a.label)), w + "x" + h + ": each trail's advice is one uncut line, the full steps in the key's label (" + JSON.stringify(adv.map((a) => a.text + " / " + a.h)) + ")");
-  else check(adv.every((a) => !a.short && /^Best this turn(:| is only) /.test(a.text)), w + "x" + h + ": portrait keeps the full advice (" + adv[0].text + ")");
   // 134: the fresh-roll odds don't depend on the game's dice
   const steady = await pC.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g), T = window.MSGTray, out = [];
     for (const [rng, tgt] of [[12345, 31], [987654, 32], [5, 33]]) { g.rng = rng; const seeded = Object.create(g); seeded.rng = 0x2f6b9c1d; out.push(T.odds(g, me.id, tgt, "R", 1200) === m.E.odds(seeded, me.id, tgt, "R", 1200)); }
@@ -584,7 +538,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   const pD = await cD.newPage(); const eD = []; pD.on("pageerror", (e) => eD.push(String(e)));
   await pD.goto(url);
   await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.click('[data-st="NH"]', { force: true }); await pD.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.locator('[data-st="NH"]').press("Enter"); await pD.click("#sheet .key-amber"); }
   if (await pD.isVisible("#handoff")) await pD.click("#handoff .key-amber");
   await pD.waitForTimeout(2000);
   // 137: the callout stays off the side column on landscape phones (and clear of the screen's edges)
@@ -597,10 +551,6 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   await pD.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
   if (w < h) { await pD.click('.dock-tab[data-tab="here"]'); }
   await pD.waitForTimeout(900);
-  const adv = await pD.evaluate(() => [...document.querySelectorAll(".here-card .advise-best")].map((b) => { const sh = b.querySelector(".adv-short"), lg = b.querySelector(".adv-long"), shown = getComputedStyle(sh).display !== "none" ? sh : lg, m = /(\d+)%/.exec(lg.textContent);
-    return { poor: b.classList.contains("advise-poor"), pct: m ? +m[1] : 0, text: shown.textContent, long: lg.textContent, cut: b.scrollWidth > b.clientWidth + 1, label: b.closest(".advise, .trail").querySelector(".advise-go")?.getAttribute("aria-label") || "" }; }));
-  check(adv.some((a) => a.poor), w + "x" + h + ": at least one Utah trail is near hopeless in 2H (" + JSON.stringify(adv.map((a) => a.text)) + ")");
-  check(adv.every((a) => a.poor === (a.pct < 5)) && adv.filter((a) => a.poor).every((a) => /only/.test(a.text) && /needs more actions|more actions than you have/.test(a.text) && /^Best this turn is only/.test(a.long) && /dashboard/.test(a.label) && !a.cut), w + "x" + h + ": a best under 5% reads plainly, the steps kept in the key's label (" + JSON.stringify(adv.filter((a) => a.poor).map((a) => a.text)) + ")");
   // 139: mid-run in 4L, short: on landscape phones a tap shows the full sentence in place, then it goes back
   await pD.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.tc = "4L"; me.front = true; me.gear = Object.keys(m.D.gear).slice(0, 2); m.refresh(); const t = m.D.trails.filter((x) => x.state === "UT")[0]; m.act({ type: "attemptTrail", trail: t.id }); });
   await pD.waitForTimeout(500);
@@ -628,7 +578,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393]]) {
   const pE = await cE.newPage(); const eE = []; pE.on("pageerror", (e) => eE.push(String(e)));
   await pE.goto(url);
   await pE.click("#btn-new"); await pE.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pE.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.click('[data-st="NH"]', { force: true }); await pE.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.locator('[data-st="NH"]').press("Enter"); await pE.click("#sheet .key-amber"); }
   if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber");
   await pE.waitForTimeout(2000);
   // 141: while the callout shows, the map's bottom line is a pill (solid cream, dark ink), then the Next line returns
@@ -643,14 +593,6 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393]]) {
   await pE.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
   if (w < h) { await pE.click('.dock-tab[data-tab="here"]'); }
   await pE.waitForTimeout(900);
-  const keys = await pE.evaluate(() => [...document.querySelectorAll(".here-card .advise-go")].map((k) => { const b = k.closest(".trail, .obs-block").querySelector(".advise-best"), cs = getComputedStyle(k), r = k.getBoundingClientRect();
-    return { poor: b ? b.classList.contains("advise-poor") : false, quiet: k.classList.contains("advise-quiet"), bg: cs.backgroundImage + " " + cs.backgroundColor, color: cs.color, h: Math.round(r.height), label: k.getAttribute("aria-label") || "" }; }));
-  check(keys.some((k) => k.poor) && keys.some((k) => !k.poor), w + "x" + h + ": Utah in 2H has both kinds of trail (" + keys.map((k) => k.poor).join(",") + ")");
-  check(keys.every((k) => k.quiet === k.poor), w + "x" + h + ": only near-hopeless trails get the quiet key");
-  check(keys.filter((k) => k.quiet).every((k) => /none/.test(k.bg) && /rgba\(0, 0, 0, 0\)/.test(k.bg) && k.color === "rgb(74, 50, 32)" && k.h >= 44 && /dashboard/.test(k.label)), w + "x" + h + ": the quiet key has no fill, dark ink, 44 px and the same label (" + JSON.stringify(keys.filter((k) => k.quiet)) + ")");
-  check(keys.filter((k) => !k.quiet).every((k) => /gradient/.test(k.bg)), w + "x" + h + ": the other trails keep the dark key");
-  const first = await pE.locator(".here-card .advise-quiet").first();
-  await first.scrollIntoViewIfNeeded(); await pE.waitForTimeout(200);
   await pE.screenshot({ path: out + "/batch31-here-" + w + "x" + h + ".png" });
   check(eE.length === 0, "batch 31 (" + w + "x" + h + "): no page errors" + (eE.length ? ": " + eE.join(" | ") : ""));
   await cE.close();
@@ -662,7 +604,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   const pF = await cF.newPage(); const eF = []; pF.on("pageerror", (e) => eF.push(String(e)));
   await pF.goto(url);
   await pF.click("#btn-new"); await pF.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pF.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break; await pF.click('[data-st="NH"]', { force: true }); await pF.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break; await pF.locator('[data-st="NH"]').press("Enter"); await pF.click("#sheet .key-amber"); }
   if (await pF.isVisible("#handoff")) await pF.click("#handoff .key-amber");
   await pF.waitForTimeout(2000);
   // 142: the driver's name is one line and the callout stays on screen
@@ -673,10 +615,10 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   if (w > h) {
     await pF.evaluate(() => { const m = window.__msg, g = m.g, me = m.E.current(g); me.at = "UT"; me.mustClear = false; me.doneHere = null; me.tc = "2H"; me.tire = "H"; me.front = false; me.rear = false; me.sway = false; me.damage = 0; g.t.used = 0; m.refresh(); });
     await pF.waitForTimeout(900);
-    const cards = await pF.evaluate(() => [...document.querySelectorAll(".here-card .trail")].filter((t) => t.querySelector(".advise-go")).map((t) => { const a = t.querySelector(".advise-go").getBoundingClientRect(), k = [...t.querySelectorAll(":scope > .key")].pop(), kr = k && k.getBoundingClientRect(), best = t.querySelector(".advise-best");
+    const cards = await pF.evaluate(() => [...document.querySelectorAll(".here-card .trail")].filter((t) => t.querySelector(".run-key")).map((t) => {
       const chips = [...t.querySelectorAll(".stages .stg")].map((c) => Math.round(c.getBoundingClientRect().top)), sr = t.querySelector(".stages"), tr = t.getBoundingClientRect();
-      return { name: t.querySelector(".trail-head")?.textContent.trim().slice(0, 24), sameRow: !!kr && Math.abs(kr.top - a.top) < 2, adviceUnder: !best || best.getBoundingClientRect().top >= a.bottom - 1, oneRow: new Set(chips).size === 1, n: chips.length, inCard: sr.getBoundingClientRect().right <= tr.right + 1 }; }));
-    check(cards.length > 0 && cards.every((c) => c.sameRow && c.adviceUnder), w + "x" + h + ": Dashboard and Run it sit side by side, the advice under them (" + JSON.stringify(cards) + ")");
+      return { name: t.querySelector(".trail-head")?.textContent.trim().slice(0, 24), oneRow: new Set(chips).size === 1, n: chips.length, inCard: sr.getBoundingClientRect().right <= tr.right + 1 }; }));
+    check(cards.length > 0, w + "x" + h + ": Utah's trails each show a Run key (" + cards.length + ")");
     check(cards.filter((c) => c.n <= 4).every((c) => c.oneRow) && cards.every((c) => c.inCard), w + "x" + h + ": up to four stage chips sit on one row, inside the card");
     await pF.screenshot({ path: out + "/batch32-here-" + w + "x" + h + ".png" });
   }
@@ -695,7 +637,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   check(await pG.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + "x" + h + ": the home screen doesn't scroll sideways");
   if (w > h) await pG.screenshot({ path: out + "/batch33-home-" + w + "x" + h + ".png" });
   await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.click('[data-st="NH"]', { force: true }); await pG.click("#sheet .key-amber"); if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.locator('[data-st="NH"]').press("Enter"); await pG.click("#sheet .key-amber"); if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber"); }
   await pG.evaluate(() => { const m = window.__msg, g = m.g; g.players[0].path = ["NH", "VT", "NY"]; g.phase = "over"; g.winner = g.players[0].id; g.players[0].score = 31; g.players[0].badges = ["t9"]; m.winScreen(); });
   await pG.waitForTimeout(1200);
   const f = await pG.evaluate(() => { const r = (s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); }; const k = r(".finish-keys"), p = r(".finish-podium"), fig = r(".finish-fig"), map = r(".finish-map");
@@ -726,7 +668,7 @@ for (const [w, h] of [[852, 393], [740, 360], [393, 660]]) {
   } else check(seats[1][1] > seats[0][2], w + "x" + h + ": portrait seats stay stacked");
   await pH.goto(url);
   await pH.click("#btn-new"); await pH.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pH.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pH.evaluate(() => window.__msg.g.phase !== "setup")) break; await pH.click('[data-st="NH"]', { force: true }); await pH.click("#sheet .key-amber"); if (await pH.isVisible("#handoff")) await pH.click("#handoff .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pH.evaluate(() => window.__msg.g.phase !== "setup")) break; await pH.locator('[data-st="NH"]').press("Enter"); await pH.click("#sheet .key-amber"); if (await pH.isVisible("#handoff")) await pH.click("#handoff .key-amber"); }
   await pH.waitForTimeout(1900);
   await pH.locator('[data-st="NY"] path.fill').click({ force: true }); await pH.waitForTimeout(300);
   if (await pH.isVisible("#go-bar")) { await pH.click("#go-bar >> text=Info"); await pH.waitForTimeout(400); }
@@ -791,7 +733,7 @@ for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
   const pD = await cD.newPage(); const eD = []; pD.on("pageerror", (e) => eD.push(String(e)));
   await pD.goto(url);
   await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.click('[data-st="NH"]', { force: true }); await pD.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.locator('[data-st="NH"]').press("Enter"); await pD.click("#sheet .key-amber"); }
   if (await pD.isVisible("#handoff")) await pD.click("#handoff .key-amber");
   await pD.waitForTimeout(1900);
   await pD.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.damage = 7; p.gear = ["spare-tire", "winch", "coilovers"]; p.at = "UT"; p.mustClear = false; p.doneHere = null; m.g.t.used = 0; m.refresh(); });
@@ -833,7 +775,7 @@ for (const [w, h] of [[393, 660], [360, 640], [393, 852], [852, 393]]) {
   await pE.click("#btn-new"); await pE.click('.setup-count .chip[data-count="4"]');
   for (let s = 1; s < 4; s++) await pE.locator(".seat").nth(s).locator(".seat-kind .chip").first().click();
   await pE.click("#btn-start");
-  for (let i = 0; i < 4; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.click('[data-st="NH"]', { force: true }); await pE.click("#sheet .key-amber"); if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber"); }
+  for (let i = 0; i < 4; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.locator('[data-st="NH"]').press("Enter"); await pE.click("#sheet .key-amber"); if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber"); }
   if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber");
   await pE.waitForTimeout(1900);
   // 157: scores stay readable with damage pills on three or four chips
@@ -852,12 +794,12 @@ for (const [w, h] of [[393, 660], [360, 640], [393, 852], [852, 393]]) {
   await pE.screenshot({ path: out + "/batch37-who-" + w + "x" + h + ".png" });
   await pE.click("#sheet .who-see"); await pE.waitForTimeout(500);
   check(await pE.evaluate(() => document.querySelector("#sheet").hidden && !!document.querySelector('[data-st="NH"].ping')), w + "x" + h + ": Show on map closes the sheet and marks their state");
-  // 159: in an obstacle state the Attempt key carries the odds on phones
+  // 159: in an obstacle state the Attempt key says only that it is free: no odds, no setup advice
   await pE.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "VT"; p.mustClear = true; m.g.t.used = 0; m.g.t.obstacleFailed = false; m.g.obstacles.VT.revealed = true; m.refresh(); });
   if (w < h) await pE.click('.dock-tab[data-tab="here"]');
   await pE.waitForTimeout(700);
   const ob = await pE.evaluate(() => { const k = document.querySelector("#side .obs-go"), c = document.querySelector("#side .obs-block"); return { key: k && k.innerText.replace(/\s+/g, " "), label: k && k.getAttribute("aria-label"), setupNow: /Your setup now/.test(c.innerText) }; });
-  check(ob.key && /free · (\d+|<1|>99)% now/i.test(ob.key) && /Your setup now: .* to clear it/.test(ob.label) && !ob.setupNow, w + "x" + h + ": the Attempt key shows the odds, no separate \"Your setup now\" line (" + JSON.stringify(ob) + ")");
+  check(ob.key && /^Attempt free$/i.test(ob.key.trim()) && !/%/.test(ob.key + ob.label) && !ob.setupNow, w + "x" + h + ": the Attempt key reads \"Attempt · free\" with no odds (" + JSON.stringify(ob) + ")");
   await pE.screenshot({ path: out + "/batch37-obstacle-" + w + "x" + h + ".png" });
   check(eE.length === 0, "batch 37 (" + w + "x" + h + "): no page errors" + (eE.length ? ": " + eE.join(" | ") : ""));
   await cE.close();
@@ -877,7 +819,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
     if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break;
     if (await pF.isVisible("#handoff")) { await pF.click("#handoff .key-amber"); continue; }
     if (await pF.evaluate(() => { const g = window.__msg.g; return !!g.players[g.setupOrder[g.setupIndex]].cpu; })) { await pF.waitForTimeout(1200); continue; }
-    await pF.click('[data-st="NH"]', { force: true }); await pF.click("#sheet .key-amber");
+    await pF.locator('[data-st="NH"]').press("Enter"); await pF.click("#sheet .key-amber");
   }
   if (await pF.isVisible("#handoff")) await pF.click("#handoff .key-amber");
   await pF.waitForTimeout(1900);
@@ -916,7 +858,7 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   const pG = await cG.newPage(); const eG = []; pG.on("pageerror", (e) => eG.push(String(e)));
   await pG.goto(url);
   await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.click('[data-st="NH"]', { force: true }); await pG.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.locator('[data-st="NH"]').press("Enter"); await pG.click("#sheet .key-amber"); }
   if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber");
   await pG.waitForTimeout(1900);
   await pG.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); p.at = "UT"; p.mustClear = false; m.refresh(); });
@@ -961,7 +903,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393], [1280, 800]]) {
   const pK = await cK.newPage(); const eK = []; pK.on("pageerror", (e) => eK.push(String(e)));
   await pK.goto(url);
   await pK.click("#btn-new"); await pK.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pK.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pK.evaluate(() => window.__msg.g.phase !== "setup")) break; await pK.click('[data-st="NH"]', { force: true }); await pK.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pK.evaluate(() => window.__msg.g.phase !== "setup")) break; await pK.locator('[data-st="NH"]').press("Enter"); await pK.click("#sheet .key-amber"); }
   if (await pK.isVisible("#handoff")) await pK.click("#handoff .key-amber");
   await pK.waitForTimeout(1900);
   // 168: four gear cards sit in one row
@@ -972,9 +914,9 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393], [1280, 800]]) {
   // 167: the Run key is two lines, full width off phones
   await pK.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.gear = []; p.at = "UT"; p.mustClear = false; p.doneHere = null; g.t.used = 0; m.refresh(); });
   if (await pK.locator('.dock-tab[data-tab="here"]').count()) { await pK.click('.dock-tab[data-tab="here"]'); await pK.waitForTimeout(400); }
-  await pK.waitForFunction(() => /% now/.test(document.querySelector("#side .run-key .k-cost")?.textContent || ""), null, { timeout: 4000 }).catch(() => {});
+  await pK.waitForSelector("#side .run-key .k-cost", { timeout: 4000 }).catch(() => {});
   const rk = await pK.evaluate(() => { const k = document.querySelector("#side .run-key"), t = k.closest(".trail"); return { verb: k.querySelector(".k-verb")?.textContent, cost: k.querySelector(".k-cost")?.textContent, h: Math.round(k.getBoundingClientRect().height), w: Math.round(k.getBoundingClientRect().width), tw: Math.round(t.getBoundingClientRect().width) }; });
-  check(/% now/.test(rk.cost || "") && (desk ? rk.verb === "Run this trail" && rk.w >= rk.tw - 40 && rk.h <= 60 : rk.verb === "Run it"), w + "x" + h + ": the Run key reads \"" + rk.verb + "\" over \"" + rk.cost + "\" (" + JSON.stringify(rk) + ")");
+  check(/^1 action$/.test((rk.cost || "").trim()) && (desk ? rk.verb === "Run this trail" && rk.w >= rk.tw - 40 && rk.h <= 60 : rk.verb === "Run it"), w + "x" + h + ": the Run key reads \"" + rk.verb + "\" over \"" + rk.cost + "\" (" + JSON.stringify(rk) + ")");
   // 166: in a run, no stage chip shows a cut word
   await pK.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[1] }); }); await pK.waitForTimeout(900);
   const cut = await pK.evaluate(() => [...document.querySelectorAll(".run-strip .run-stage small")].filter((s) => s.offsetParent && s.scrollWidth > s.clientWidth + 1).length);
@@ -993,7 +935,7 @@ for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
   for (let i = 0; i < 40; i++) {
     const ph = await pW.evaluate(() => { const g = window.__msg.g; return g.phase !== "setup" ? "play" : g.players[g.setupOrder[g.setupIndex]].cpu ? "cpu" : "me"; });
     if (ph === "play") break;
-    if (ph === "me") { await pW.click('[data-st="NH"]', { force: true }); await pW.click("#sheet .key-amber"); }
+    if (ph === "me") { await pW.locator('[data-st="NH"]').press("Enter"); await pW.click("#sheet .key-amber"); }
     await pW.waitForTimeout(250);
   }
   await pW.waitForFunction(() => { const m = window.__msg; return m.g.phase === "play" && !m.E.current(m.g).cpu; }, null, { timeout: 30000 });
@@ -1033,7 +975,7 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
     const ph = await pX.evaluate(() => { const g = window.__msg.g; return g.phase !== "setup" ? "play" : g.players[g.setupOrder[g.setupIndex]].cpu ? "cpu" : "me"; });
     if (ph === "play") break;
     if (ph === "me") {
-      await pX.click('[data-st="NH"]', { force: true });
+      await pX.locator('[data-st="NH"]').press("Enter");
       // 175: the pick sheet names whose pick it is
       const pk = await pX.evaluate(() => ({ who: (document.querySelector("#sheet .pick-who") || {}).textContent, key: document.querySelector("#sheet .key-amber").textContent }));
       check(/^Driver 1 is picking a starting state \(pick \d of 2\)\.$/.test(pk.who || "") && pk.key === "Driver 1 starts here", w + "x" + h + ": the pick sheet names the picker (" + JSON.stringify(pk) + ")");
@@ -1073,20 +1015,20 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
   await pX.click("#btn-new"); await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
-  // 176: the hand-off and the map line don't push a trail whose best this turn is under 5%
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
+  // The hand-off and the map line name the trail here whatever the odds (owner, 2026-12-16: no warnings before a run)
   if (await pX.isVisible("#handoff")) {
     const hn = await pX.evaluate(() => (document.querySelector("#handoff .ho-next") || {}).textContent || "");
-    check(!/run the trail here/i.test(hn), w + "x" + h + ": the hand-off doesn't push a long-shot trail (" + hn + ")");
+    check(/run the trail here/i.test(hn), w + "x" + h + ": the hand-off names the trail here (" + hn + ")");
     await pX.click("#handoff .key-amber");
   }
   await pX.waitForTimeout(1900);
   const pill = await pX.evaluate(() => { const b = document.querySelector(".next-pill"); if (!b) return null; const r = b.getBoundingClientRect(); return { text: b.textContent, label: b.getAttribute("aria-label"), cut: b.scrollWidth > b.clientWidth + 1, right: Math.round(r.right) }; });
-  check(pill && /^Trail here: only \d+% this turn/.test(pill.text) && /long shot this turn: about \d+% at best/.test(pill.label) && !pill.cut && pill.right <= w, w + "x" + h + ": the map line calls New Hampshire's trail a long shot (" + JSON.stringify(pill) + ")");
+  check(pill && /^Next · run the trail here · \d+ pts/i.test(pill.text) && !/long shot|only \d+%/i.test(pill.text + pill.label) && !pill.cut && pill.right <= w, w + "x" + h + ": the map line names New Hampshire's trail with no odds warning (" + JSON.stringify(pill) + ")");
   await pX.screenshot({ path: out + "/batch43-longshot-" + w + "x" + h + ".png" });
   await pX.click(".next-pill");
   await pX.waitForTimeout(400);
-  check(await pX.evaluate(() => !!document.querySelector("#side .here-card") && document.querySelector("#side .here-card").getBoundingClientRect().height > 0), w + "x" + h + ": the long-shot line still opens the Here card");
+  check(await pX.evaluate(() => !!document.querySelector("#side .here-card") && document.querySelector("#side .here-card").getBoundingClientRect().height > 0), w + "x" + h + ": the map line opens the Here card");
   // a trail worth running still gets "run the trail here"
   await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.front = p.rear = false; g.t.used = 0; m.refresh(); });
   await pX.waitForTimeout(200);
@@ -1107,23 +1049,18 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
   await pX.click("#btn-new"); await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
   const tag = w + "x" + h;
   check(await pX.evaluate(() => window.__msg.g.players[1].cpu), tag + ": the second driver is a computer");
   await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.damage = 0; g.t.used = 0; m.refresh(); });
   if (await pX.isVisible('.dock-tab[data-tab="here"]')) await pX.click('.dock-tab[data-tab="here"]');
-  await pX.waitForFunction(() => [...document.querySelectorAll("#side .run-key")].some((k) => /\b0% now/.test(k.textContent)), null, { timeout: 4000 }).catch(() => {});
-  // 180: a 0% Run it asks first; the lit key is focused; Run anyway still runs
-  await pX.evaluate(() => { const k = [...document.querySelectorAll("#side .run-key")].find((k) => /\b0% now/.test(k.textContent)); k.scrollIntoView({ block: "center" }); k.click(); });
-  await pX.waitForTimeout(300);
-  const sh = await pX.evaluate(() => { const s = document.querySelector("#sheet"); return { open: !s.hidden, title: (s.querySelector("h2") || {}).textContent, focus: document.activeElement && document.activeElement.textContent, anyway: !![...s.querySelectorAll("button")].find((b) => /Run anyway/.test(b.textContent)), running: !!window.__msg.g.attempt, fits: [...s.querySelectorAll(".hope-keys .key")].every((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 44; }) }; });
-  check(sh.open && /^Run Fins and Things at 0%\?$/.test(sh.title) && /Set it up|Don't run/.test(sh.focus) && sh.anyway && !sh.running && sh.fits, tag + ": a 0% Run it asks first (" + JSON.stringify(sh) + ")");
-  await pX.screenshot({ path: out + "/batch44-ask-" + tag + ".png" });
-  await pX.evaluate(() => [...document.querySelectorAll("#sheet button")].find((b) => /Run anyway/.test(b.textContent)).click());
+  await pX.waitForSelector("#side .run-key", { timeout: 4000 }).catch(() => {});
+  // Run it runs at once, even with no chance on the current setup: no question first (owner, 2026-12-16)
+  await pX.evaluate(() => { const li = [...document.querySelectorAll("#side .trail")].find((t) => /Fins and Things/.test(t.textContent)), k = li.querySelector(".run-key"); k.scrollIntoView({ block: "center" }); k.click(); });
   await pX.waitForTimeout(500);
-  check(await pX.evaluate(() => !!window.__msg.g.attempt && document.querySelector("#sheet").hidden), tag + ": Run anyway runs the trail");
+  check(await pX.evaluate(() => !!window.__msg.g.attempt && document.querySelector("#sheet").hidden), tag + ": Run it starts the run with no warning sheet");
   // 178: the failed run ends the turn; the camera holds on Utah under the stamp, then follows the computer
   const utIn = () => pX.evaluate(() => { const b = document.querySelector('[data-st="UT"] path.fill').getBoundingClientRect(), m = document.querySelector(".map").getBoundingClientRect(); const cx = b.left + b.width / 2, cy = b.top + b.height / 2; return cx > m.left && cx < m.right && cy > m.top && cy < m.bottom; });
   await pX.evaluate(() => { const k = [...document.querySelectorAll("#side .tray .tray-keys button")].find((b) => /Roll for damage|Send it/.test(b.textContent)); k.click(); });
@@ -1151,7 +1088,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
   await pX.click("#btn-new"); await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
   const tag = w + "x" + h;
@@ -1206,7 +1143,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
   await pX.click("#btn-new"); await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
   const tag = w + "x" + h;
@@ -1244,7 +1181,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
   await pX.click("#btn-new"); await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
   const tag = w + "x" + h;
@@ -1292,7 +1229,7 @@ for (const [w, h] of [[393, 660], [852, 393]]) {
   const back = await pX.evaluate(() => [...document.querySelectorAll(".seat input[type=text]")].map((x) => x.value));
   check(back.join("|") === "Driver 1|Computer 1", tag + ": back to a person, the computer is Computer 1 again (" + back.join(", ") + ")");
   await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
   // 194: the claim screen clears a turn callout and a stage stamp still showing; a new stamp replaces the old one
@@ -1327,7 +1264,7 @@ for (const [w, h] of [[393, 660], [852, 393]]) {
   await pX.goto(url);
   const tag = w + "x" + h, phone = w < 500;
   await pX.click("#btn-new"); await pX.click("#btn-start");
-  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.click('[data-st="NH"]', { force: true }); await pX.click("#sheet .key-amber"); }
+  for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
   // into Vermont's obstacle, made Sand 45 (0% in 2H)
@@ -1337,31 +1274,11 @@ for (const [w, h] of [[393, 660], [852, 393]]) {
   await openHere();
   const line = await pX.locator(".here-card .obs-line").textContent();
   check(/getting stuck costs damage and ends your turn/.test(line) && /Red: beat it for a gear card\./.test(line), tag + ": the obstacle line says what getting stuck costs and that it's red (" + line + ")");
-  // 195: Attempt at 0% asks first
+  // Attempt starts the attempt at once: no question first, whatever the odds (owner, 2026-12-16)
   await pX.waitForTimeout(200);
   await pX.locator(".here-card .obs-go").click();
   await pX.waitForTimeout(400);
-  const ask = await pX.evaluate(() => { const s = document.querySelector("#sheet"); if (!s || s.hidden) return null; const ks = [...s.querySelectorAll(".hope-keys .key")]; const lit = s.querySelector(".hope-keys .key-amber"); const r = lit && lit.getBoundingClientRect();
-    return { h: s.querySelector("h2, .sheet-title, h3") ? s.querySelector("h2, .sheet-title, h3").textContent : "", why: (s.querySelector(".hope-why") || {}).textContent, keys: ks.map((k) => k.textContent), att: !!window.__msg.g.attempt, inView: !!r && r.bottom <= innerHeight && r.top >= 0 }; });
-  check(ask && /Attempt Vermont's obstacle at 0%\?/.test(ask.h) && /getting stuck costs damage and ends your turn/.test(ask.why) && ask.keys.includes("Attempt anyway") && !ask.att && ask.inView, tag + ": a 0% obstacle attempt asks first (" + JSON.stringify(ask) + ")");
-  await pX.screenshot({ path: out + "/batch49-ask-" + tag + ".png" });
-  await pX.locator("#sheet .hope-keys .key", { hasText: "Attempt anyway" }).click(); await pX.waitForTimeout(300);
-  check(await pX.evaluate(() => !!window.__msg.g.attempt && window.__msg.g.attempt.kind === "obstacle"), tag + ": Attempt anyway starts the attempt");
-  // 196: a set-up but damaged rig: the advice names a repair, rings the Repair key, and the dashboard offers it
-  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); g.attempt = null; g.t.obstacleFailed = false; g.t.used = 0; p.tc = "4H"; p.front = true; p.rear = true; p.tire = "L"; p.mode = "auto"; p.damage = 8; g.obstacles.VT.target = 40; m.refresh(); });
-  await pX.waitForTimeout(300);
-  await openHere();
-  await pX.waitForTimeout(400);
-  const adv = await pX.evaluate(() => { const c = document.querySelector(".here-card"); const a = c.querySelector(".advise"); return { text: a ? a.textContent : "", ringed: !!c.querySelector(".here-repair.advised") }; });
-  check(/repair/i.test(adv.text) && adv.ringed, tag + ": the advice names a repair and rings the Repair key (" + JSON.stringify(adv) + ")");
-  await pX.screenshot({ path: out + "/batch49-advice-" + tag + ".png" });
-  await pX.locator(".here-card .advise-go").click(); await pX.waitForTimeout(600);
-  const fk = pX.locator(".dash-goalnote .gn-fix");
-  check(await fk.isVisible(), tag + ": the dashboard's advice line has a Repair key (" + (await pX.locator(".dash-goalnote").textContent()) + ")");
-  await pX.screenshot({ path: out + "/batch49-dash-" + tag + ".png" });
-  await fk.click(); await pX.waitForTimeout(400);
-  const after = await pX.evaluate(() => ({ d: window.__msg.E.current(window.__msg.g).damage, fix: !!document.querySelector(".dash-goalnote .gn-fix") }));
-  check(after.d === 4 && !after.fix, tag + ": the Repair key repairs and goes (" + JSON.stringify(after) + ")");
+  check(await pX.evaluate(() => document.querySelector("#sheet").hidden && !!window.__msg.g.attempt && window.__msg.g.attempt.kind === "obstacle"), tag + ": Attempt starts the obstacle attempt with no warning sheet");
   check(eX.length === 0, "batch 49 (" + tag + "): no page errors" + (eX.length ? ": " + eX.join(" | ") : ""));
   await cX.close();
 }

@@ -91,6 +91,12 @@
           <button class="chip" data-count="4">4</button>
         </div>
         <div class="seats" id="seats"></div>
+        <div class="setup-count setup-mode" role="radiogroup" aria-label="Game">
+          <span>Game</span>
+          <button class="chip" data-mode="points">Quick</button>
+          <button class="chip" data-mode="expedition">Trail list</button>
+        </div>
+        <p class="setup-mode-note" id="mode-note"></p>
         <div class="setup-foot">
           <label class="target">First to <input id="target-score" type="number" min="10" max="80" step="1" value="30" inputmode="numeric" /> pts</label>
           <button class="key key-amber" id="btn-start">Pick starting states</button>

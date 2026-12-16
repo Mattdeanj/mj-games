@@ -127,7 +127,7 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
   await page.locator(".trail .key-amber").first().click({ timeout: 5000 });
   // chunk 180: a run at 0% asks first; run it anyway here (the tray is what's under test)
-  if (await page.locator("#sheet .hope-keys").isVisible().catch(() => false)) await page.locator("#sheet .hope-keys .key", { hasText: "Run anyway" }).click();
+
   await page.waitForSelector(".tray");
   await page.waitForTimeout(600);
   check(await page.locator(".tray .die").count() >= 3, vp.name + ": dice tray shows the dice");
