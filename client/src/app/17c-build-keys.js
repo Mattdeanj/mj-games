@@ -2,8 +2,18 @@
  * The keys used to be a dim, small icon beside an uppercase name and "COST: 4", with no
  * stats (you had to open the unit guide to compare a Frigate with a Destroyer) and, when
  * greyed out, no reason. Each key now shows a brightly backed icon, the name in mixed case,
- * the cost as an amber figure, the unit's move / range / HP from the rules, and when it
+ * the cost as an amber figure, the unit's move / range / HP / attack dice from the rules, and when it
  * can't be bought, why ("Need 2 more", "Yard full"). */
+
+// Shop values come from the base rules. The selected unit uses its live bonuses.
+function buildAttackText(rule, spoken = false) {
+  const dice = n => spoken ? n + (n === 1 ? ' die' : ' dice') : n + 'd';
+  if (Number.isFinite(rule.waterAttackDice)) {
+    return 'Water ' + dice(rule.waterAttackDice) + ' / Land ' + dice(rule.landAttackDice ?? 0);
+  }
+  const base = dice(rule.attackDice ?? 0);
+  return rule.antiAirDice ? base + ' / Air ' + dice(rule.antiAirDice) : base;
+}
 
 function describeBuildKeyStats(rule) {
   if (!rule) return '';
@@ -11,6 +21,7 @@ function describeBuildKeyStats(rule) {
   if (Number.isFinite(rule.move)) parts.push(`Move ${rule.move}`);
   if (Number.isFinite(rule.range) && rule.range > 0) parts.push(`Range ${rule.range}`);
   if (Number.isFinite(rule.hp)) parts.push(`HP ${rule.hp}`);
+  parts.push('Attack ' + buildAttackText(rule,true));
   return parts.join(' · ');
 }
 
@@ -37,11 +48,31 @@ function fillBuildUnitKey(button, unitType, { cost, bank, yardFull, ownerNumber 
   let reason = '';
   if (yardFull) reason = 'Yard full';
   else if (short > 0) reason = `Need ${short} more`;
-  const detail = document.createElement('span');
-  detail.className = reason ? 'build-key-reason' : 'build-key-stats';
-  detail.textContent = reason || describeBuildKeyStats(rule);
-  meta.append(detail);
-  text.append(name, meta);
+  const numbers = document.createElement('span');
+  numbers.className = 'build-key-stats';
+  if (rule) {
+    const core = document.createElement('span');
+    core.textContent = 'HP ' + rule.hp + ' · Move ' + (rule.move ?? 0);
+    const attack = document.createElement('strong');
+    attack.textContent = 'ATK ' + buildAttackText(rule);
+    numbers.append(core,attack);
+    if (rule.range > 0) {
+      const range = document.createElement('span');
+      range.textContent = 'Range ' + rule.range;
+      numbers.append(range);
+    }
+  }
+  text.append(name);
+  if (reason) {
+    const message = document.createElement('span');
+    message.className = 'build-key-reason';
+    message.textContent = reason;
+    meta.append(message);
+    text.append(numbers);
+  } else {
+    meta.append(numbers);
+  }
+  text.append(meta);
 
   // The cost sits on the icon's corner, so name and stats get the key's full width.
   iconBox.append(costChip);
