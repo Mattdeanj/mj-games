@@ -17,6 +17,7 @@ try {
   await page.context().setOffline(true);
   await page.addInitScript(() => { localStorage.setItem("msg-tips","9"); localStorage.setItem("msg-mute","1"); });
   await page.goto(pathToFileURL(file).href + "?hook=1");
+  assert.equal(await page.locator(".hp-frame .canada,.hp-frame .mexico").count(),2);
   await page.click("#btn-new");
   await page.click("#btn-start");
   await page.locator('[data-st="NH"]').press("Enter");
@@ -34,6 +35,25 @@ try {
   const location=()=>page.evaluate(()=>__msg.E.current(__msg.g).at);
   const bar=page.locator("#go-bar");
   await page.emulateMedia({reducedMotion:"reduce"});
+  await page.click("#map-zoom");
+  assert.equal(await page.locator("#map .st").count(),48);
+  // Real land samples on the projected board, plus water in the Gulf of
+  // California and Lake Superior. No neighbour is a destination.
+  const context=await page.evaluate(()=>{
+    const svg=document.querySelector("#map");
+    const hit=(x,y)=>{
+      const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());
+      const n=document.elementFromPoint(p.x,p.y);
+      n.dispatchEvent(new MouseEvent("click",{clientX:p.x,clientY:p.y,bubbles:true}));
+      return n.classList.contains("canada")?"CA":n.classList.contains("mexico")?"MX":"water";
+    };
+    return [hit(400,20),hit(305,540),hit(195,567),hit(655,95)];
+  });
+  assert.deepEqual(context,["CA","MX","water","water"]);
+  assert.equal(await bar.count(),0);
+  assert.equal(await location(),"CO");
+  await page.click("#atlas-return");
+  assert.ok(await page.isVisible("#map-zoom"));
   for (const [width,height] of [[393,852],[393,660],[852,393],[1280,800]]) {
     await page.setViewportSize({width,height});
     await page.click("#atlas-guide");

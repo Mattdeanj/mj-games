@@ -55,6 +55,7 @@ try {
     winScreen();
     return JSON.stringify(g);
   });
+  assert.equal(await page.locator(".finish-map .canada,.finish-map .mexico").count(),2);
   assert.equal(await page.locator(".fm-claim").count(),2);
   const distance=await page.evaluate(()=>{
     const [a,b]=[...document.querySelectorAll(".fm-end")].map(n=>n.getBoundingClientRect());

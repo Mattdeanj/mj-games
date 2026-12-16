@@ -114,6 +114,15 @@
               <button id="atlas-guide" class="key key-small" type="button" aria-label="Find trails on the map" hidden>
                 <svg viewBox="0 0 28 20" aria-hidden="true"><path d="M1 18 11 2l6 10 4-6 6 12ZM7 9l4 2 3-3"/></svg>Trails
               </button>
+              <div class="atlas-caption">
+                <strong>U.S. Trail Atlas</strong>
+                <span id="atlas-total"></span>
+              </div>
+              <div class="atlas-legend">
+                <div><span><i class="legend-pin">2</i> Open trails</span>
+                  <span><i>?</i> Obstacle</span><span><i class="legend-pin">✓</i> Claimed</span></div>
+                <button class="key key-small" type="button" id="atlas-return">Back to rig</button>
+              </div>
               <div class="map-hint" id="map-hint" aria-live="polite"></div>
             </div>
             <div class="left-dash" id="left-dash"></div>
@@ -131,6 +140,7 @@
 
     <script src="js/data.js"></script>
     <script src="js/map.js"></script>
+    <script src="js/neighbors.js"></script>
     <script src="js/engine.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/trail-motion.js"></script>

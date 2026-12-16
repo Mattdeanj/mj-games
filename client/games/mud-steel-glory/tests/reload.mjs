@@ -7,8 +7,8 @@ const server = http.createServer((req, res) => { const u = decodeURIComponent(re
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res); });
 await new Promise((r) => server.listen(0, r));
 const url = `http://127.0.0.1:${server.address().port}/?hook=1`;
-const { chromium } = await import(pathToFileURL("/opt/node22/lib/node_modules/playwright/index.mjs").href);
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome" });
+const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || "/opt/node22/lib/node_modules/playwright/index.mjs").href);
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome" });
 const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
 await ctx.addInitScript(() => { try { localStorage.setItem("msg-tips", "9"); } catch (e) {} });
 const page = await ctx.newPage(); const errors = [];

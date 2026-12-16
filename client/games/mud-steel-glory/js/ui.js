@@ -223,7 +223,7 @@
     var land = sv("g", { "clip-path": "url(#home-land)" });
     land.append(sv("rect", { width: M.w, height: M.h, fill: "var(--wheat)" }),
       sv("image", { href: ATLAS, width: M.w, height: M.h, preserveAspectRatio: "none" }), borders);
-    art.append(defs, land);
+    art.append(defs, neighborLand("home-hatch"), land);
     var route = "M112 56Q135 156 77 326Q149 352 229 286T438 317Q520 350 630 268T786 301Q863 301 870 170L949 98";
     art.append(sv("path", { d: route, fill: "none", stroke: "var(--park)", "stroke-width": 13 }),
       sv("path", { d: route, fill: "none", stroke: "var(--ivory)", "stroke-width": 9, "stroke-linecap": "round", "stroke-dasharray": "1 19" }));
@@ -992,6 +992,43 @@
   // Natural Earth 1:10m rivers and lakes. Same Albers transform as tools/us-map/build.py.
   // One local texture, no runtime terrain generation or filters in the pan/zoom path.
   var ATLAS = "assets/atlas.webp";
+  // Shared engraved margin. These shapes never enter the state hit layer,
+  // route graph, score calculations or saved games.
+  function neighborLand(id) {
+    var geo=window.MSGNeighbors;
+    var group=sv("g",{class:"neighbor-land","aria-hidden":"true","pointer-events":"none"});
+    var hatch=sv("pattern",{id:id,patternUnits:"userSpaceOnUse",width:5,height:5});
+    hatch.append(sv("rect",{width:5,height:5,fill:"#c9c9bf"}),
+      sv("path",{d:"M-1 1L1 -1M0 5L5 0M4 6L6 4",stroke:"#73776f","stroke-opacity":.26,"stroke-width":.65}));
+    var defs=sv("defs"); defs.append(hatch); group.append(defs);
+    ["coasts","canada","mexico"].forEach(function(country) {
+      group.append(sv("path",{class:"neighbor "+country,d:geo[country],fill:"url(#"+id+")","fill-rule":"evenodd"}));
+    });
+    group.append(sv("path",{class:"province-lines",d:geo.divisions}),
+      sv("path",{class:"border-rivers",d:geo.rivers}));
+    [["CANADA",394,31,6],["MEXICO",305,541,25]].forEach(function(row){
+      var name=sv("text",{class:"country-"+row[0],transform:"translate("+row[1]+" "+row[2]+") rotate("+row[3]+")","text-anchor":"middle"});
+      name.textContent=row[0]; group.append(name);
+    });
+    return group;
+  }
+  // Portrait Fit has more vertical room than the lower 48. Continue the
+  // geography beyond the original print and feather its ends into the page.
+  function pageMargins() {
+    var g = sv("g", {class:"atlas-margins","pointer-events":"none","aria-hidden":"true"});
+    var grad = sv("linearGradient",{id:"paper-edge",x1:"0",y1:"0",x2:"0",y2:"1"});
+    [0,1].forEach(function(i){
+      grad.append(sv("stop",{offset:i,"stop-color":"var(--ivory)","stop-opacity":i}));
+    });
+    var defs=sv("defs"); defs.append(grad); g.append(defs);
+    [0,M.h].forEach(function(y){
+      var layer=sv("g",{transform:"translate(0 "+y+") scale(1 "+(y?1:-1)+")"});
+      layer.append(sv("rect",{x:0,y:72,width:M.w,height:135,fill:"url(#paper-edge)"}),
+        sv("rect",{x:0,y:206,width:M.w,height:3000,fill:"var(--ivory)"}));
+      g.append(layer);
+    });
+    return g;
+  }
   function inkD() {
     return map.inkD || (map.inkD = Object.keys(M.states).map(function (k) { return M.states[k].d; }).join(" "));
   }
@@ -1023,7 +1060,7 @@
     var layer = sv("g", { class:"atlas-names", "aria-hidden":"true", "pointer-events":"none" });
     map.names = [];
     [
-      ["PACIFIC OCEAN",61,416,55,"sea"],
+      ["PACIFIC OCEAN",51,422,55,"sea"],
       ["ATLANTIC OCEAN",929,374,-57,"sea"],
       ["GULF OF MEXICO",637,591,0,"sea"],
       ["CASCADES",75,156,102],
@@ -1044,7 +1081,7 @@
       layer.append(text);
       map.names.push({ text:text, x:item[1], y:item[2], angle:item[3] * Math.PI / 180, half:item[0].length * 3.55 });
     });
-    var rose = sv("g", { class:"atlas-rose", transform:"translate(118 532)" });
+    var rose = sv("g", { class:"atlas-rose", transform:"translate(80 539)" });
     [34,28].forEach(function (r) { rose.append(sv("circle", {r:r, fill:"none", stroke:"currentColor", "stroke-width":1.2})); });
     for (var i=0;i<8;i++) {
       var hand = sv("g",{transform:"rotate("+i*45+")"}), len = i%2 ? 24 : 43;
@@ -1125,7 +1162,7 @@
     if (!svg.dataset.snap) { // taps on the sea or a border still find the nearest reachable state
       svg.dataset.snap = "1";
       svg.addEventListener("click", function (e) {
-        if (e.target.closest && e.target.closest(".st")) return;
+        if (e.target.closest && e.target.closest(".st,.neighbor-land")) return;
         if (!g || g.phase !== "play") return;
         var k = snapTap(null, e); if (k) tapState(k);
       });
@@ -1167,7 +1204,7 @@
     var sea = sv("rect", Object.assign({ class: "map-sea map-grid", fill: "url(#sea-wash)" }, bounds));
     var grain = sv("g", { id: "paper-grain", class: "map-grain topo" });
     grain.append(paper);
-    base.append(sea, fills, grain, terrain);
+    base.append(sea, fills, grain, neighborLand("board-hatch"), pageMargins(), terrain);
     var edges = sv("g", { class: "map-edges", "pointer-events": "none" });
     edges.append(sv("path", { class: "ink-edge topo-line idx", d: inkD() }));
     map.road = sv("g", {class:"atlas-road", "pointer-events":"none", "aria-hidden":"true"});
@@ -1306,6 +1343,8 @@
       if (ui.pick) { var ob = g.obstacles[k]; grp.classList.toggle("reach", !!ob && !ob.revealed && !(me && me.peeked[k])); grp.classList.toggle("sel", ui.pick.chosen.indexOf(k) >= 0); }
     });
     // pins and tiles
+    var count = Object.keys(g.claimed).length + " of " + D.trails.length + " trails claimed";
+    if ($("#atlas-total").textContent !== count) $("#atlas-total").textContent = count;
     $("#atlas-guide").hidden = !me || !!g.attempt || !!ui.pick || watchingTurn(me);
     var marks = map.marks; marks.textContent = ""; if (map.lift) map.lift.textContent = "";
     Object.keys(M.states).forEach(function (k) {
@@ -2909,6 +2948,7 @@
       // Reuse the same relief plate and boundaries as the playable map.
       var paper = !!map.baseUrl;
       if (paper) { svg.classList.add("paper"); svg.append(sv("image", { x: 0, y: 0, width: M.w, height: M.h, href: map.baseUrl, preserveAspectRatio: "none" })); }
+      svg.append(neighborLand("route-hatch"));
       Object.keys(M.states).forEach(function (k) {
         var pa = document.createElementNS(NS, "path"); pa.setAttribute("d", M.states[k].d);
         pa.setAttribute("class", "fm-st" + (D.states[k] && D.states[k].kind === "trail" ? " trail" : "")); svg.append(pa);
@@ -3264,9 +3304,8 @@
     window.addEventListener("resize", function () { ratioCache = null; });
     function ratio() {
       var b = document.body.classList, mode = b.contains("phone") ? (b.contains("phone-setup") ? "ps" : "p") : b.contains("deskfill") ? (document.getElementById("screen-game").classList.contains("rolling") ? "fr" : "f") : "";
-      if (!mode) return M.h / M.w;
       if (ratioCache && ratioCache.mode === mode && ratioCache.w) return ratioCache.r;
-      var w = wrap.clientWidth; ratioCache = { mode: mode, w: w, r: w ? wrap.clientHeight / w : M.h / M.w };
+      var w = wrap.clientWidth; ratioCache = { mode: mode, w: w, r: mode && w ? wrap.clientHeight / w : M.h / M.w };
       return ratioCache.r;
     }
     function full() { var r = ratio(), h = M.w * r; return r === M.h / M.w ? { x: 0, y: 0, w: M.w, h: M.h } : { x: 0, y: (M.h - h) / 2, w: M.w, h: h }; }
@@ -3293,11 +3332,13 @@
       if (pan) { cancelAnimationFrame(pan); pan=0; }
       var v = view ? clamp(view) : full();
       svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
-      var density = wrap.clientWidth / v.w;
+      var density = ratioCache.w / v.w;
       svg.classList.toggle("local-atlas", density >= 1.18);
       svg.classList.toggle("county-atlas", density >= .75);
+      svg.classList.toggle("wide-margin", v.h > M.h+130);
       var z = !!view && view.w < M.w - 1;
       wrap.classList.toggle("zoomed", z); fit.hidden = !z;
+      wrap.classList.toggle("atlas-overview", !z && v.h/v.w >= 1.72);
       // tokens keep a steady size on screen: zoomed in, they shrink on the map so they don't hide the state
       var ts = Math.max(0.6, Math.min(1, (v.w / M.w) * 1.7));
       if (Math.abs(ts - (ui.tokScale || 1)) > 0.01) {
@@ -3317,7 +3358,9 @@
       var y = h >= M.h ? (M.h - h) / 2 : Math.max(0, Math.min(M.h - h, v.y));
       return { w: w, h: h, x: Math.max(0, Math.min(M.w - w, v.x)), y: y };
     }
-    function toMap(cx, cy) { var r = svg.getBoundingClientRect(), v = view || full(); return [v.x + (cx - r.left) / r.width * v.w, v.y + (cy - r.top) / r.height * v.h]; }
+    // Keep one bounds measurement for the duration of a drag or pinch.
+    var gestureBounds = null;
+    function toMap(cx, cy) { var r = gestureBounds || svg.getBoundingClientRect(), v = view || full(); return [v.x + (cx - r.left) / r.width * v.w, v.y + (cy - r.top) / r.height * v.h]; }
     function zoomAt(cx, cy, factor) {
       var v = view || full(), p = toMap(cx, cy), w = v.w / factor;
       view = clamp({ w: w, x: p[0] - (p[0] - v.x) * (w / v.w), y: p[1] - (p[1] - v.y) * (w / v.w) });
@@ -3326,6 +3369,7 @@
     }
     svg.addEventListener("pointerdown", function (e) {
       if (pan) apply();
+      gestureBounds = svg.getBoundingClientRect();
       pts[e.pointerId] = [e.clientX, e.clientY]; moved = false;
       var ids = Object.keys(pts);
       if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; start = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), view: view || full(), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
@@ -3334,7 +3378,7 @@
     svg.addEventListener("pointermove", function (e) {
       if (!pts[e.pointerId]) return;
       pts[e.pointerId] = [e.clientX, e.clientY];
-      var ids = Object.keys(pts), r = svg.getBoundingClientRect();
+      var ids = Object.keys(pts), r = gestureBounds;
       if (ids.length === 2 && start && start.d) {
         var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         view = start.view; zoomAt(start.mid[0], start.mid[1], d / start.d); moved = true;
@@ -3348,9 +3392,9 @@
       delete pts[e.pointerId];
       if (!Object.keys(pts).length) {
         var now = Date.now();
-        if (!moved && e.pointerType === "touch" && now - lastTap < 300) { zoomAt(e.clientX, e.clientY, view ? 1 / 1.0001 : 2.2); if (view && view.w < M.w / 2.1) { /* stay */ } moved = true; }
-        lastTap = now;
-        start = null;
+        if (e.type === "pointerup" && !moved && e.pointerType === "touch" && now - lastTap < 300) { zoomAt(e.clientX, e.clientY, view ? 1 / 1.0001 : 2.2); if (view && view.w < M.w / 2.1) { /* stay */ } moved = true; }
+        lastTap = e.type === "pointerup" && !moved ? now : 0;
+        gestureBounds = start = null;
       } else { var id = Object.keys(pts)[0]; start = { x: pts[id][0], y: pts[id][1], view: view || full() }; }
     }
     svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
@@ -3359,6 +3403,10 @@
     $("#atlas-guide").addEventListener("click", function () {
       if (ui.pending) { clearPending(); renderMap(); }
       trailGuide();
+    });
+    $("#atlas-return").addEventListener("click", function () {
+      ui.follow();
+      if (!fit.hidden) fit.focus({preventScroll:true});
     });
     fit.addEventListener("click", function () { view = null; apply(); });
     fit.textContent = "⤡ Fit";

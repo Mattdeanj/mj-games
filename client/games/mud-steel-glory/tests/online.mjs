@@ -1,5 +1,6 @@
 // Online play, end to end: two browser pages talk to the real room logic (server/msgRooms.ts)
 // through a bridge that stands in for Socket.IO. Run: npx tsx client/games/mud-steel-glory/tests/online.mjs
+// Append --socket to use the actual transport with two local test identities.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,30 +15,43 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
 });
-await new Promise((r) => server.listen(0, r));
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+fs.mkdirSync("/tmp/msg-shots",{recursive:true});
 const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?hook=1&nosw=1`;
-let connect;
+const live = process.argv.includes("--socket");
+let connect, io;
 rooms.resetMsgRoomsForTests();
-rooms.attachMsgRooms({ use: () => {}, on: (_e, fn) => { connect = fn; } }, () => ({}));
+if (live) {
+  const { Server } = await import(process.env.SOCKET_IO_MODULE || "socket.io");
+  io = new Server(server);
+  rooms.attachMsgRooms(io.of("/msg"), token => {
+    if (token === "T1") return { userId:1, username:"ann" };
+    if (token === "T2") return { userId:2, username:"bob" };
+    throw Error("Unknown test seat");
+  });
+} else rooms.attachMsgRooms({ use: () => {}, on: (_e, fn) => { connect = fn; } }, () => ({}));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome" });
 let failed = false; const errors = [];
 const check = (c, m) => { if (!c) { failed = true; console.error("FAIL:", m); } else console.log("ok -", m); };
 
 async function player(userId, username) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
-  await ctx.addInitScript(([u, t]) => {
+  await ctx.addInitScript(([u, t, live]) => {
     localStorage.setItem("naval-warfare-auth", JSON.stringify({ username: u, token: t }));
     localStorage.setItem("msg-tips", "9");
+    if (live) return;
     const handlers = {};
     window.__fire = (ev, data) => (handlers[ev] || []).forEach((f) => f(data));
     window.io = () => { const s = { connected: true, on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); if (ev === "connect") setTimeout(fn, 0); }, emit(ev, p, cb) { window.__bridge(ev, p).then((r) => cb && cb(r)); } }; return s; };
-  }, [username, "T" + userId]);
+  }, [username, "T" + userId, live]);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(username + ": " + e.message));
-  const sock = { id: "s" + userId, data: { msg: { userId, username } }, handshake: { auth: {} }, h: {},
-    on(ev, fn) { this.h[ev] = fn; }, emit(ev, data) { page.evaluate(([e, d]) => window.__fire(e, d), [ev, data]).catch(() => {}); } };
-  connect(sock);
-  await page.exposeFunction("__bridge", (ev, p) => new Promise((res) => sock.h[ev](p, res)));
+  if (!live) {
+    const sock = { id: "s" + userId, data: { msg: { userId, username } }, handshake: { auth: {} }, h: {},
+      on(ev, fn) { this.h[ev] = fn; }, emit(ev, data) { page.evaluate(([e, d]) => window.__fire(e, d), [ev, data]).catch(() => {}); } };
+    connect(sock);
+    await page.exposeFunction("__bridge", (ev, p) => new Promise((res) => sock.h[ev](p, res)));
+  }
   await page.goto(url);
   return page;
 }
@@ -86,12 +100,15 @@ check(!(await other.isVisible("#cpu-bar .react-key")), "the emotes fold away aft
 await mover.screenshot({ path: "/tmp/msg-shots/online-react.png" });
 await other.screenshot({ path: "/tmp/msg-shots/online-react-bar.png" });
 // connection drops: a reconnecting badge, then the room is rejoined
-await other.evaluate(() => window.__fire("disconnect", "transport close"));
+if (live) {
+  const peer = [...io.of("/msg").sockets.values()].find(s => s.data.msg.username === (other === ann ? "ann" : "bob"));
+  peer.conn.close(); // A transport loss allows automatic reconnection.
+} else await other.evaluate(() => window.__fire("disconnect", "transport close"));
 await other.waitForSelector("#net-badge");
 check((await other.textContent("#net-badge")).includes("Reconnecting"), "a dropped connection shows Reconnecting");
 const err = await other.evaluate(() => window.MSGOnline.call("react", { code: "X", emote: 0 }));
 check(true, "calls while reconnecting answer: " + (err.error || "ok"));
-await other.evaluate(() => window.__fire("connect"));
+if (!live) await other.evaluate(() => window.__fire("connect"));
 await other.waitForSelector("#net-badge", { state: "detached" });
 await mover.evaluate(() => window.__msg.act({ type: "tire", to: "M" }));
 await other.waitForFunction((t) => window.__msg.g.players[t].tire === "M", turn);
@@ -110,7 +127,7 @@ await other.waitForSelector("#set-remind");
 check(await other.isVisible("#set-remind .set-sw"), "settings has a Turn reminders switch");
 await other.locator("#set-remind").scrollIntoViewIfNeeded();
 await other.screenshot({ path: "/tmp/msg-shots/online-settings.png" });
-await browser.close(); server.close(); rooms.resetMsgRoomsForTests();
+await browser.close(); if (io) await io.close(); else server.close(); rooms.resetMsgRoomsForTests();
 check(!errors.length, "no page errors " + errors.join(" | "));
 if (failed) process.exit(1);
 console.log("Online checks passed.");

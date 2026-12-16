@@ -129,3 +129,36 @@ body:has(#screen-game:not([hidden])) #offline-badge {
 @media (prefers-reduced-motion:no-preference) {
   body:not(.reduce-motion) .rp-scene .badge { animation:badge-pop .28s ease-out; }
 }
+
+/* Surrounding land is quieter than the full-colour playable relief. */
+.neighbor-land .neighbor { stroke:#737972; stroke-width:.85; stroke-linejoin:round; }
+.province-lines,.border-rivers { fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.province-lines { stroke:#797d75; stroke-dasharray:3 2; stroke-width:.7; opacity:.8; }
+.border-rivers { stroke:#74989f; stroke-width:.85; }
+.neighbor-land text {
+  font:700 17px Georgia,serif; letter-spacing:5px; fill:#505751;
+  paint-order:stroke; stroke:#d4d4ca; stroke-width:3; stroke-linejoin:round;
+}
+.hp-frame .neighbor-land text { font-size:21px; }
+.hp-frame .neighbor-land { opacity:.86; }
+/* Border taps never snap to a nearby US state. Panning still reaches the map. */
+#map .neighbor { pointer-events:fill; }
+#map.wide-margin .country-CANADA { transform:translate(405px,-28px) rotate(6deg); }
+#map.wide-margin .country-MEXICO { transform:translate(340px,581px) rotate(25deg); }
+#map.wide-margin .neighbor-land text { font-size:22px; letter-spacing:7px; }
+/* Full-country portrait view uses its paper margins for the atlas key. */
+.atlas-caption,.atlas-legend { display:none; }
+body.phone:not(.phone-setup):not(:has(#go-bar)) #screen-game:not(.rolling)
+  .atlas-overview:not(.picking):has(#atlas-guide:not([hidden])) :is(.atlas-caption,.atlas-legend) {
+  display:grid; justify-items:center; position:absolute; left:0; right:0;
+  text-align:center; color:var(--park); pointer-events:none; gap:6px;
+}
+.atlas-caption { top:12%; }
+.atlas-caption strong { font:700 26px/1 Georgia,serif; }
+.atlas-caption span { font:750 12px var(--ui); letter-spacing:.09em; text-transform:uppercase; color:#755330; }
+.atlas-legend { bottom:10%; }
+.atlas-legend > div { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; font:650 13px var(--ui); }
+.atlas-legend i { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:4px; background:#59351d; color:#fff7e2; font:700 13px var(--ui); }
+.atlas-legend i.legend-pin { border-radius:50%; background:#fff9ed; color:#173e29; border:1.5px solid; }
+#atlas-return { pointer-events:auto; min-height:44px; margin-top:6px; }
+#map-wrap.zoomed #map.local-atlas .neighbor-land text { display:none; }
