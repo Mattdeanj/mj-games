@@ -245,7 +245,7 @@
     homeBoard();
     $(".setup-art").innerHTML = window.MSGBadges.ornament("mesa");
     var people = '<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="5"/><path d="M2 22a10 9 0 0 1 20 0ZM21 3a4 4 0 0 1 0 8M23 14q7 0 7 8h-5"/></svg>';
-    [["online", people], ["garage", DOCK_ICONS.rig], ["howto", DOCK_ICONS.log]].forEach(function (item) {
+    [["online", people], ["garage", '<svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="2" width="20" height="22" rx="2"/><path d="M9 2v22M12 15l4-7 3 4 2-2 2 5zM13 19h9"/></svg>'], ["howto", DOCK_ICONS.log]].forEach(function (item) {
       var key = $("#btn-" + item[0]);
       if (key && !key.hidden) key.prepend(el("span", { "aria-hidden": "true", html: item[1] }));
     });
@@ -2655,63 +2655,178 @@
     var me = humansList[0], id = String(g.seed) + "-" + g.round;
     var pr = localProfile(); pr.recorded = pr.recorded || [];
     if (pr.recorded.indexOf(id) < 0) {
+      logExpedition(pr, me);
       pr.recorded.push(id); pr.games++; if (g.winner === me.id) pr.wins++; pr.points += me.score;
       me.badges.forEach(function (b) { if (pr.badges.indexOf(b) < 0) pr.badges.push(b); });
       try { localStorage.setItem("msg-profile", JSON.stringify(pr)); } catch (e) { /* ignore */ }
     }
     if (window.MSGOnline.signedIn()) goOnline().then(function () { return window.MSGOnline.call("record", { id: id, won: g.winner === me.id, points: me.score, badges: me.badges }); }).catch(function () {});
   }
-  function earnedPatch(t) {
-    var card = badgeCard(t.id, 96, false, null, true);
-    var trigger = el("button", { class: "patch-open", type: "button",
-      "aria-label": "View " + t.name + " badge", "aria-haspopup": "dialog",
-      onclick: function () {
-        var dialog = el("dialog", { class: "patch-view", "aria-label": t.name + " badge" }, [
-          badgeEl(t.id, 380),
-          el("button", { class: "key", text: "Close", onclick: function () { dialog.close(); } })
-        ]);
-        dialog.addEventListener("keydown", function (e) {
-          if (e.key === "Escape") e.stopPropagation(); // Only close this patch, not the garage.
-        });
-        dialog.addEventListener("close", function () { dialog.remove(); trigger.focus({ preventScroll: true }); });
-        document.body.append(dialog);
-        dialog.showModal();
+  // Record local calendar days at the finish. Older profiles have no trustworthy
+  // dates. Keep one permanent first entry per badge and the 30 latest trips.
+  function logExpedition(pr, me) {
+    var now = new Date();
+    var day = [now.getFullYear(), now.getMonth()+1, now.getDate()].join("-");
+    var book = pr.passport || (pr.passport = { first: {}, trips: [] });
+    me.badges.forEach(function (id) {
+      if (!book.first[id] && pr.badges.indexOf(id) < 0) book.first[id] = { day:day, rig:me.rig };
+    });
+    book.trips.unshift({ day:day, rig:me.rig, points:me.score, won:g.winner===me.id,
+      rounds:g.round, trails:me.badges.slice(), path:(me.path || []).slice() });
+    book.trips.length = Math.min(30,book.trips.length);
+  }
+  function bookDate(day) {
+    var parts=day.split("-").map(Number);
+    return new Date(parts[0],parts[1]-1,parts[2]).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+  }
+
+  function trailPage(t, collection, book, owned, trigger) {
+    var dialog=el("dialog",{class:"patch-view trail-page","aria-label":"Trail page"});
+    var close=el("button",{class:"key key-small",text:"Close",onclick:function(){dialog.close();}});
+    var page=el("article",{"aria-live":"polite","aria-atomic":"true"});
+    var counter=el("span",{class:"page-number"});
+    var index=collection.indexOf(t);
+    function turn(step) {
+      index=(index+step+collection.length)%collection.length;
+      var trail=collection[index], earned=owned.has(trail.id), first=book.first[trail.id];
+      var state=D.states[trail.state].name;
+      counter.textContent=(index+1)+" / "+collection.length;
+      var art=el("div",{class:"page-panorama"},[el("img",{src:trail.art,alt:""})]);
+      var patch=el("button",{class:"page-patch", "aria-pressed":"false", "aria-label":"Enlarge "+trail.name+" badge",
+        onclick:function(){
+          var zoom=page.classList.toggle("expanded");
+          patch.setAttribute("aria-pressed",String(zoom));
+          patch.setAttribute("aria-label",zoom?"Show trail details":"Enlarge "+trail.name+" badge");
+        }},[badgeEl(trail.id,380,!earned)]);
+      page.classList.remove("expanded");
+      var status=el("div",{class:"ink-mark"+(earned?" earned":"")},[
+        el("b",{text:earned ? first ? "Logged" : "Claimed" : "Unclaimed"}),
+        el("span",{text:earned && first ? bookDate(first.day) : trail.state+" · "+trail.difficulty+" pts"})
+      ]);
+      var notes=el("div",{class:"page-notes"},[
+        el("small",{text:state+" · "+trail.difficulty+" points"}),
+        el("h2",{text:trail.name}),
+        el("ol",{class:"page-stages","aria-label":"Stage targets"},trail.stages.map(function(s,i){
+          return el("li",{class:"surface-"+s.terrain, "aria-label":"Stage "+(i+1)+", "+D.TERRAIN[s.terrain].name+", target "+s.target},[
+            el("b",{text:s.target}),el("span",{text:D.TERRAIN[s.terrain].name})
+          ]);
+        })),
+        earned && first ? el("div",{class:"page-rig"},[
+          el("img",{src:rigArt(rig(first.rig)),alt:""}),
+          el("div",{},[el("small",{text:"First claimed with"}),el("strong",{text:rigName(first.rig)})])
+        ]) : el("p",{text:earned?"This badge was earned without a dated entry on this device.":"Claim this trail and finish a solo game to add its stamp to your passport."})
+      ]);
+      var restoreFocus=page.contains(document.activeElement);
+      page.replaceChildren(art,patch,status,notes);
+      if (restoreFocus) patch.focus({preventScroll:true});
+      dialog.scrollTop=0;
+    }
+    var nav=el("div",{class:"page-turn"},[
+      el("button",{text:"‹ Previous","aria-label":"Previous trail",onclick:function(){turn(-1);}}),
+      counter,
+      el("button",{text:"Next ›","aria-label":"Next trail",onclick:function(){turn(1);}})
+    ]);
+    dialog.append(el("div",{class:"page-head"},[el("b",{text:"Expedition Passport"}),close]),page,nav);
+    dialog.addEventListener("keydown",function(e){
+      if (e.key==="Escape") e.stopPropagation();
+      if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
+        e.preventDefault(); e.stopPropagation(); turn(e.key==="ArrowRight"?1:-1);
       }
     });
+    dialog.addEventListener("close",function(){dialog.remove(); trigger.focus({preventScroll:true});});
+    document.body.append(dialog);
+    turn(0); dialog.showModal();
+  }
+
+  function passportCard(t, collection, book, owned) {
+    var earned=owned.has(t.id), card=badgeCard(t.id,earned?108:88,!earned,null,true);
+    var trigger=el("button",{class:earned?"patch-open":"patch-preview",type:"button",
+      "aria-label":(earned?"View earned badge for ":"Preview ")+t.name+", "+D.states[t.state].name+", "+t.difficulty+" points",
+      "aria-haspopup":"dialog",onclick:function(){trailPage(t,collection,book,owned,trigger);}});
     trigger.append(card.querySelector(".badge"));
     card.prepend(trigger);
     return card;
   }
+
+  function logbook(book, collection, owned) {
+    var list=el("section",{class:"trip-log"},[el("h3",{text:"Expedition log"}),
+      el("p",{text:book.trips.length?"Up to 30 recent solo games on this device.":"Finish a solo game to start a dated record of your rigs, routes and trail claims on this device."})]);
+    var states=new Set(), rigs=new Set(), total=0;
+    book.trips.forEach(function(trip){
+      rigs.add(trip.rig); trip.path.forEach(function(k){states.add(k);}); total+=trip.trails.length;
+    });
+    if (book.trips.length) list.append(el("div",{class:"log-totals"},[
+      plural(states.size,"state"), plural(rigs.size,"rig"), plural(total,"claim")
+    ].map(function(txt){return el("b",{text:txt});})));
+    book.trips.forEach(function(trip,i){
+      var details=el("details",{open:i===0?"":null},[
+        el("summary",{},[
+          el("img",{src:rigArt(rig(trip.rig)),alt:"",loading:"lazy"}),
+          el("span",{},[el("small",{text:bookDate(trip.day)}),el("b",{text:rigName(trip.rig)})]),
+          el("strong",{text:(trip.won?"Win · ":"")+trip.points+" pts"})
+        ]),
+        el("p",{text:plural(trip.rounds,"round")+" · "+plural(trip.trails.length,"trail")+" claimed"}),
+        el("div",{class:"trip-path",text:trip.path.join(" › ")})
+      ]);
+      trip.trails.forEach(function(id){
+        var t=E.trailById(id); if(!t) return;
+        var key=el("button",{text:t.name+" ›","aria-haspopup":"dialog",onclick:function(){trailPage(t,collection,book,owned,key);}});
+        details.append(key);
+      });
+      list.append(details);
+    });
+    return list;
+  }
   function garage() {
-    var show2 = function (pr, where) {
+    var show2 = function (pr, where, local) {
+      var book = (local || pr).passport || { first:{}, trips:[] };
+      var owned = new Set(pr.badges);
       var rk = rankFor(pr.points), shelf = el("div", { class: "shelf guide" }), ms = medals(pr);
       // chunk 152: claimed badges first, then the rest; each card says where the trail is and what it's worth
       var got = D.trails.filter(function (t) { return pr.badges.indexOf(t.id) >= 0; }), left = D.trails.filter(function (t) { return pr.badges.indexOf(t.id) < 0; });
+      var collection = got.concat(left);
+      if (!got.length) shelf.append(el("p",{class:"book-intro",text:"Open a badge to explore its trail. Finish a solo game to keep the badges you claim."}));
       var grp = function (txt) { return el("h4", { class: "shelf-h", text: txt }); };
-      if (got.length) { shelf.append(grp("Claimed · " + got.length)); got.forEach(function (t) { shelf.append(earnedPatch(t)); }); }
-      if (left.length) { shelf.append(grp(got.length ? "Still to claim · " + left.length : "All " + left.length + " still to claim")); left.forEach(function (t) { shelf.append(badgeCard(t.id, 64, true, null, true)); }); }
+      if (got.length) { shelf.append(grp("Claimed · " + got.length)); got.forEach(function (t) { shelf.append(passportCard(t,collection,book,owned)); }); }
+      if (left.length) { shelf.append(grp(got.length ? "Still to claim · " + left.length : "All " + left.length + " still to claim")); left.forEach(function (t) { shelf.append(passportCard(t,collection,book,owned)); }); }
       var bar = el("div", { class: "rank-bar" }, [el("b", { style: "width:" + (rk.next ? Math.round((pr.points - rk.base) / (rk.next[0] - rk.base) * 100) : 100) + "%" })]);
-      openSheet("Your garage", where, [
+      var nav=el("div",{class:"passport-nav",role:"group","aria-label":"Passport sections"});
+      var sections=[shelf,el("section",{class:"cabinet"}),logbook(book,collection,owned)];
+      ["Badges","Trophy case","Logbook"].forEach(function(label,i){
+        sections[i].hidden=i!==0;
+        nav.append(el("button",{text:label,"aria-pressed":String(i===0),onclick:function(){
+          sections.forEach(function(panel,j){
+            panel.hidden=j!==i;
+            nav.children[j].setAttribute("aria-pressed",String(i===j));
+          });
+          $("#sheet").scrollTop=0;
+        }}));
+      });
+      var cover=[
         el("div", { class: "rank" }, [el("div", { class: "rank-art", html: window.MSGBadges.ornament("mesa") }), el("p", { class: "rank-name", text: rk.name }), bar, el("p", { class: "sub", text: pr.points + " trail points" + (rk.next ? " · " + (rk.next[0] - pr.points) + " to " + rk.next[1] : "") })]),
         el("div", { class: "stats" }, [["Games", pr.games], ["Wins", pr.wins], ["Badges", pr.badges.length + " / 40"]].map(function (x) { return el("div", {}, [el("b", { text: String(x[1]) }), el("span", { text: x[0] })]); })),
+      ];
+      sections[1].append(
         el("h3", { text: "Medals · " + ms.filter(function (m) { return m[2]; }).length + " of " + ms.length + " earned" }),
         el("ul", { class: "medals" }, ms.map(function (m, index) {
           var pg = m[3], tag = m[2] ? "Earned" : pg[1] > 1 ? pg[0] + " / " + pg[1] : "Not yet";
           var li = el("li", { class: m[2] ? "won" : "" }, [el("div", { class: "award-art", html: window.MSGBadges.medal(index) }), el("b", { text: m[0] }), el("span", { text: m[4] && !m[2] ? m[1] + " · " + m[4] : m[1] }), el("em", { class: "medal-tag", text: tag })]);
           if (!m[2] && pg[1] > 1) li.append(el("i", { class: "medal-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.round(pg[0] / pg[1] * 100) + "%" })]));
           return li;
-        })),
-        el("h3", { text: "Badge collection · " + pr.badges.length + " of " + D.trails.length }), shelf
-      ], null, "garage-sheet");
+        }))
+      );
+      openSheet("Expedition Passport", "", cover.concat([nav],sections,el("p",{class:"book-source",text:where})),
+        function(){ $("#btn-garage").focus({preventScroll:true}); }, "garage-sheet");
+      $("#sheet").scrollTop=0;
     };
     if (window.MSGOnline.signedIn()) {
       goOnline().then(function () { return window.MSGOnline.call("profile"); }).then(function (r) {
         if (r.error) throw new Error(r.error);
         var loc = localProfile(); var pr = r.profile;
         loc.badges.forEach(function (b) { if (pr.badges.indexOf(b) < 0) pr.badges.push(b); });
-        show2(pr, "MJ Games account: " + window.MSGOnline.user());
+        show2(pr, "MJ Games account · " + window.MSGOnline.user(), loc);
       }).catch(function () { show2(localProfile(), "This device (offline)"); });
-    } else show2(localProfile(), "This device · sign in on Naval Warfare to keep it across devices");
+    } else show2(localProfile(), "Saved on this device");
   }
 
   // Everyone's route; with `upto` (a round), only what had happened by the end of that round,
