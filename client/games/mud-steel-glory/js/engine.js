@@ -76,7 +76,7 @@
     return g;
   }
 
-  var START_GEAR = [0, 2, 3, 4];
+  var START_GEAR = [2, 2, 2, 2]; // owner, 2026-12-16: everyone starts with exactly two cards (was 0/2/3/4 by turn order)
 
   // ---------- expedition mode: the trail list ----------
   // Five bands by difficulty. Each driver needs two trails per band: one dealt (only they may claim
@@ -165,7 +165,10 @@
   function left(g) { var p = cur(g); return Math.max(0, limit(g, p) - g.t.used); }
   function spend(g, ev) {
     g.t.used++;
-    if (left(g) <= 0 && !g.attempt) endTurn(g, ev, "out of actions");
+    // A driver trapped at an obstacle keeps the turn after their last action: the attempt is free,
+    // so a last rig switch made to get ready for it must not throw it away (as a last move doesn't).
+    var p = cur(g);
+    if (left(g) <= 0 && !g.attempt && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions");
   }
 
   function startTurn(g, ev) {

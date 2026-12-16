@@ -108,6 +108,18 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
     const mp = await pins(); check(mp <= endPins, name + ": mid-game shows " + mp + " of " + endPins + " claims");
     await page.screenshot({ path: path.join(out, "trail-list-" + name.replace(" ", "-") + "-replay.png") });
   }
+  // a finished game: the finish can be closed and brought back, and Home says what its key opens
+  await page.locator("#sheet .close").first().click();
+  await page.waitForTimeout(300);
+  const pill = page.locator("#map-hint .next-pill");
+  check(await pill.count() === 1 && /won/i.test(await pill.innerText()), name + ": with the finish closed, the map line offers it again");
+  await pill.click(); await page.waitForTimeout(700);
+  check(await page.locator(".finish-podium").first().isVisible().catch(() => false), name + ": the finish screen reopens");
+  await page.reload(); await page.waitForTimeout(900);
+  const home = page.locator("#btn-continue");
+  check(await home.isVisible() && /finished/i.test(await home.innerText()), name + ": Home offers to see the finished game, not to continue it");
+  await home.click(); await page.waitForTimeout(1500);
+  check(await page.locator(".finish-podium").first().isVisible().catch(() => false), name + ": opening the finished game shows its finish");
   check(errors.length === 0, name + ": no console errors" + (errors.length ? " (" + errors.slice(0, 3).join(" | ") + ")" : ""));
   await ctx.close();
 }

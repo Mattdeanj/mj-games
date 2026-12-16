@@ -154,11 +154,16 @@
   }
   function expeditionTarget(g, p, level) {
     var dist = distances(g, p.at, p).dist, cands = [];
+    // No single trail adds to the list, yet some set of them would (an easy trail can take over a
+    // pick that a harder spare was covering, and free that spare for a harder pick): any open trail
+    // is then a step toward it.
+    var some = D.trails.some(function (t) { var o = E.reservedFor(g, t.id); return g.claimed[t.id] == null && (o == null || o === p.id) && listGain(g, p, t) > 0; });
+    var loose = !some && E.canGain(g, p);
     D.trails.forEach(function (t) {
       if (g.claimed[t.id] != null) return;
       var owner = E.reservedFor(g, t.id);
       if (owner != null && owner !== p.id) return;
-      var gain = listGain(g, p, t);
+      var gain = loose ? 0.3 : listGain(g, p, t);
       if (gain <= 0) return;
       var hard = E.bandOf(t.difficulty) >= 3;
       var bm = hard ? withCards(g, helpCards(g, p, t.stages), function () { return bestMode(g, p, t.stages); }) : bestMode(g, p, t.stages);
