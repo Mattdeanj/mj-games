@@ -37,7 +37,7 @@
     return el("span", {}, [el("b", { text: r.name }), el("small", { text: r.trim })]);
   }
   function toast(msg) {
-    var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    var t = $("#toast"); t.classList.remove("field-find"); t.textContent = msg; t.classList.add("show");
     // chunk 179: a toast lifted over a failed run's flash card goes back to its place once the card is gone
     if (t.classList.contains("over-flash") && !document.querySelector(".run-flash")) { t.classList.remove("over-flash"); t.style.left = t.style.bottom = t.style.maxWidth = ""; }
     // over the dock (chunk 96) it can be tapped away; elsewhere it lets taps through
@@ -482,6 +482,8 @@
     if (phaseBefore === "setup" && g.phase === "play" && window.MSGDash) {
       window.MSGDash.sfx.startup(E.current(g).rig);
     }
+    var travel = events.some(function(e){return e.type==="move" && e.player===before;});
+    var startView = travel && !calmMap() && !ui.skip ? $("#map").getAttribute("viewBox") : null;
     announce(events);
     var pass = events.find(function (e) { return e.type === "pass"; });
     if (pass) window.MSGTray.outcome(g, pass);
@@ -490,6 +492,8 @@
     // driver's region until the stamp is done, then follows the next driver (it swung away at once).
     if (st && !ui.ceremony && g.phase === "play" && g.turn !== before) ui.camHold = Date.now() + (reduced ? 900 : 1300);
     refresh();
+    if (startView && before===g.turn && ui.panDrive) ui.panDrive(startView);
+    if (phaseBefore==="play") discovery(events);
     if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null, pass && pass.winch); if (g.turn !== before) return; }
     if (st) {
       var driver = g.players[before];
@@ -1167,7 +1171,7 @@
     var edges = sv("g", { class: "map-edges", "pointer-events": "none" });
     edges.append(sv("path", { class: "ink-edge topo-line idx", d: inkD() }));
     map.road = sv("g", {class:"atlas-road", "pointer-events":"none", "aria-hidden":"true"});
-    svg.append(defs, base, edges, atlasLettering(), hits, lift, map.road, labels, marks, toks);
+    svg.append(defs, base, edges, coastalWater(), atlasLettering(), hits, lift, map.road, labels, marks, toks);
     map.marks = marks; map.toks = toks; map.lift = lift; nudgeMemo = {}; map.strap = null;
   }
   function stateTerrain(k) {
@@ -1178,13 +1182,76 @@
     Object.keys(n).forEach(function (t) { if (!best || n[t] > n[best]) best = t; });
     return best;
   }
-  function dust(st0) {
-    if (!st0) return;
-    for (var i = 0; i < 5; i++) {
-      var c = sv("circle", { class: "dust", cx: st0.x + 14 + (Math.random() - 0.5) * 16, cy: st0.y - 10 + (Math.random() - 0.5) * 8, r: 3 + Math.random() * 3 });
-      map.toks.prepend(c);
-      (function (c) { setTimeout(function () { c.remove(); }, 900); })(c);
+  function calmMap() {
+    return reduced || window.MSG_REDUCED || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  // Small engraved waves offshore. A single breeze passes through on each
+  // drive. The atlas has no idle animation loop or invisible hit regions.
+  function coastalWater() {
+    var sea=sv("g",{class:"tidelines","aria-hidden":"true","pointer-events":"none"});
+    [[47,355],[111,450],[655,552],[715,582],[925,327],[882,414]].forEach(function(pt){
+      var ripples=sv("g",{transform:"translate("+pt.join(" ")+")"});
+      ripples.append(sv("path",{d:"M-18 0q4-4 9 0t9 0t9 0t9 0M-9 5q4-3 9 0t9 0"}));
+      sea.append(ripples);
+    });
+    return sea;
+  }
+  function drift(from, to, scale, terrain, active) {
+    if (calmMap() || ui.skip) return;
+    var layer=sv("g",{class:"travel-trace","aria-hidden":"true","pointer-events":"none"});
+    var dx=to[0]-from[0], dy=to[1]-from[1];
+    if (Math.hypot(dx,dy)<8) return;
+    var line="M"+from.join(" ")+"L"+to.join(" ");
+    layer.append(sv("path",{d:line,class:"trace-bed"}),sv("path",{d:line,class:"trace-tread"}));
+    var pigment={N:"#fff",W:"#d8faff",M:"#80522f",R:"#ba9366",S:"#f6cc78"}[terrain] || "#cfaa73";
+    for (var i=0;i<10;i++) {
+      var u=i/11, t=1-Math.pow(1-u,3);
+      var dot=sv("circle",{cx:from[0]+dx*t+Math.sin(i*7)*3,cy:from[1]+dy*t+Math.cos(i*5)*3,
+        r:(3+i%3)*scale,fill:pigment,stroke:"#62472d55","stroke-width":.6});
+      dot.style.animationDelay=Math.round(u*380)+"ms";
+      layer.append(dot);
     }
+    map.road.before(layer);
+    setTimeout(function(){layer.remove();},1200);
+    if (!active) return;
+    $$(".tidelines path",$("#map")).forEach(function(wave){
+      wave.animate([{strokeDashoffset:"0",opacity:.35},{opacity:.85},{strokeDashoffset:"-24",opacity:.35}],{duration:2200});
+    });
+    // A little flight of birds over the driver's region, clear of the pins layer.
+    var flock=sv("g",{class:"map-flock",transform:"translate("+to[0]+" "+(to[1]+(to[1]<125?75:-78))+")",
+      "pointer-events":"none","aria-hidden":"true"});
+    var wing=sv("path",{d:"M-16 3q3-2 6 1q2-4 6-3M-4 -4q4-3 8 1q3-5 8-4M9 4q3-2 6 1q2-4 6-3"});
+    flock.append(wing);
+    var prior=$(".map-flock",$("#map")); if(prior) prior.remove();
+    $(".atlas-names",$("#map")).before(flock);
+    setTimeout(function(){flock.remove();},2900);
+  }
+
+  // Only the engine's public reveal event can create this field note. A
+  // private Drone Survey or a map redraw never opens it.
+  function discovery(events) {
+    var found=events.find(function(e){return e.type==="reveal";});
+    if (!found || ui.skip || g.phase!=="play") return;
+    var state=found.state, ob=g.obstacles[state];
+    if (!ob || !ob.revealed) return;
+    var player=g.players[found.player];
+    var prize=events.find(function(e){return e.type==="gear" && e.player===found.player && e.why==="exploring";});
+    var tile=$('.tile[data-k="'+state+'"]',map.marks);
+    if (tile && !calmMap()) {
+      var face=sv("g",{class:"tile-face"});
+      face.append.apply(face,Array.from(tile.children));
+      tile.append(face);
+      tile.prepend(sv("circle",{class:"reveal-ring",r:14}));
+    }
+    var title=D.states[state].name+" · "+D.TERRAIN[ob.terrain].name+" "+ob.target;
+    var art=E.trailById(({R:"t36",W:"t23",S:"t17",N:"t9",M:"t28"})[ob.terrain] || "t5");
+    toast(title);
+    var note=$("#toast");
+    note.classList.add("field-find");
+    note.replaceChildren(el("img",{src:art.art,alt:""}),el("div",{},[
+      el("b",{text:title}),
+      el("span",{text:player.name+(prize?" found "+D.gear[prize.card].name:" revealed an obstacle")})
+    ]));
   }
   // Shortest drive (fewest moves, obstacle states cost more) from a state to another.
   function routeTo(from, to) {
@@ -1306,8 +1373,10 @@
           t.style.transform = "translate(" + x + "px," + y + "px)";
         }
         var prev = t.dataset.at;
-        if (prev && prev !== p.at && !reduced) {
-          dust(M.states[prev]);
+        if (prev && prev !== p.at && !calmMap() && !ui.skip) {
+          var old=tokXY(M.states[prev],ts,+t.dataset.i,+t.dataset.n,prev);
+          var ob=g.obstacles[prev];
+          drift(old,xy,ts,ob && ob.revealed ? ob.terrain : stateTerrain(prev), me && p.id===me.id);
           var moving = t.querySelector(".tok-facing");
           if (moving.animate) moving.animate([{translate:"0 0"},{translate:"0 -2px",offset:.32},{translate:"0 1px",offset:.72},{translate:"0 0"}],{duration:380});
         }
@@ -2831,7 +2900,7 @@
 
   // Everyone's route; with `upto` (a round), only what had happened by the end of that round,
   // plus a pin for each trail claimed by then (end-of-game replay).
-  function routeMap(players, upto, svg) {
+  function routeMap(players, upto, svg, steps) {
     var M = window.MSGMap, NS = "http://www.w3.org/2000/svg";
     if (!svg) {
       svg = document.createElementNS(NS, "svg");
@@ -2855,49 +2924,191 @@
       }
     }
     Array.prototype.slice.call(svg.querySelectorAll(".fm-live")).forEach(function (n) { n.remove(); });
-    var live = upto != null;
-    players.forEach(function (p, i) {
-      var path = p.path && p.path.length ? p.path : [p.at], rr = p.pathR && p.pathR.length === path.length ? p.pathR : null;
-      if (live && rr) path = path.filter(function (k, j) { return rr[j] <= upto; });
-      var pts = path.filter(function (k) { return M.states[k]; }).map(function (k) {
-        var o = (i - (players.length - 1) / 2) * 5; return (M.states[k].x + o) + "," + (M.states[k].y + o);
+    var live = upto != null, drivers=[], stars=[];
+    var scale=svg.viewBox.baseVal.width/660;
+    players.forEach(function (p,i) {
+      var path=p.path && p.path.length ? p.path : [p.at], rr=p.pathR;
+      var pts=[], first=0;
+      path.forEach(function (k,j) {
+        if (!M.states[k] || (live && rr[j]>upto)) return;
+        var offset=(i-(players.length-1)/2)*6*scale;
+        pts.push([M.states[k].x+offset,M.states[k].y+offset]);
+        if (!live || rr[j]<upto) first=pts.length-1;
       });
       if (!pts.length) return;
-      if (pts.length > 1) {
-        var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", pts.join(" "));
-        pl.setAttribute("class", "fm-route fm-live" + (live ? " still" : "")); pl.setAttribute("stroke", p.color); pl.style.setProperty("--len", String(pts.length * 120)); svg.append(pl);
+      var route=sv("polyline",{class:"fm-route fm-live still",stroke:p.color});
+      var edge=sv("polyline",{class:"fm-road-edge fm-live"});
+      svg.append(edge,route);
+      var token=sv("g",{class:"fm-live fm-driver","data-player":p.id});
+      token.append(sv("circle",{r:25,class:"fm-end",fill:p.color}),sv("circle",{r:20,fill:"#fff5d7"}));
+      var rig=sv("g",{class:"fm-vehicle"});
+      rig.innerHTML=window.MSGRigs.svg(p.rig,{bare:true});
+      var profile=rig.firstElementChild;
+      profile.setAttribute("x",-21); profile.setAttribute("y",-10);
+      profile.setAttribute("width",42); profile.setAttribute("height",19);
+      token.append(rig);
+      var driver={token:token,leader:sv("line",{class:"fm-live fm-leader"})};
+      drivers.push(driver);
+      // Keep the previous rounds intact and draw only this round's new legs.
+      var segments=pts.length-1-first, prefix=pts.slice(0,first+1).join(" ");
+      function paint(f) {
+        var pos=first+segments*f, j=Math.min(pts.length-1,Math.floor(pos)), a=pts[j], b=pts[j+1] || a;
+        var u=pos-j, x=a[0]+(b[0]-a[0])*u, y=a[1]+(b[1]-a[1])*u;
+        var points=prefix+" "+pts.slice(first+1,j+1).join(" ")+" "+x+","+y;
+        route.setAttribute("points",points); edge.setAttribute("points",points);
+        var left=(j+1<pts.length ? b[0]-a[0] : j ? a[0]-pts[j-1][0] : 0)<0;
+        rig.setAttribute("transform",left?"scale(-1 1)":"");
+        driver.x=x; driver.y=y;
       }
-      var end = pts[pts.length - 1].split(",");
-      var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", end[0]); c.setAttribute("cy", end[1]); c.setAttribute("r", "9");
-      c.setAttribute("fill", p.color); c.setAttribute("class", "fm-end fm-live"); svg.append(c);
+      if (steps && segments) steps.push(paint);
+      paint(steps && segments ? 0 : 1);
     });
-    if (live && g && g.claimLog) g.claimLog.forEach(function (cl) {
-      if (cl.round > upto || !M.states[cl.state]) return;
-      var s0 = M.states[cl.state], pl0 = g.players[cl.player];
-      var pin = document.createElementNS(NS, "g"); pin.setAttribute("class", "fm-claim fm-live" + (cl.round === upto ? " fresh" : ""));
-      pin.setAttribute("transform", "translate(" + s0.x + "," + (s0.y - 16) + ") scale(1.5)");
-      var st = document.createElementNS(NS, "path"); st.setAttribute("d", "M0 -11 L3.2 -3.4 L11 -3.4 L4.8 1.6 L7 9 L0 4.6 L-7 9 L-4.8 1.6 L-11 -3.4 L-3.2 -3.4Z");
-      st.setAttribute("fill", pl0 ? pl0.color : "var(--amber)"); st.setAttribute("stroke", "var(--ivory)"); st.setAttribute("stroke-width", "2");
-      pin.append(st); svg.append(pin);
+    drivers.forEach(function(d){svg.append(d.leader);});
+    drivers.forEach(function(d){svg.append(d.token);});
+    // Separate nearby teams in screen space without changing route endpoints.
+    function place() {
+      var v=svg.viewBox.baseVal, pad=26*scale;
+      drivers.forEach(function(d){d.cx=d.x; d.cy=d.y;});
+      for (var pass=0;pass<10;pass++) drivers.forEach(function(d,i){
+        for (var j=0;j<i;j++) {
+          var q=drivers[j], dx=d.cx-q.cx, dy=d.cy-q.cy;
+          var distance=Math.hypot(dx,dy), push=(pad*2.12-distance)/2;
+          if (push<=0) continue;
+          var x=distance?dx/distance:1, y=distance?dy/distance:0;
+          d.cx+=push*x; d.cy+=push*y; q.cx-=push*x; q.cy-=push*y;
+        }
+        d.cx=Math.max(v.x+pad,Math.min(v.x+v.width-pad,d.cx));
+        d.cy=Math.max(v.y+pad,Math.min(v.y+v.height-pad,d.cy));
+      });
+      drivers.forEach(function(d){
+        d.leader.setAttribute("x1",d.x); d.leader.setAttribute("y1",d.y);
+        d.leader.setAttribute("x2",d.cx); d.leader.setAttribute("y2",d.cy);
+        d.token.setAttribute("transform","translate("+d.cx+" "+d.cy+") scale("+scale+")");
+      });
+    }
+    // Pack stars around the actual stops. If a rig occupies the preferred
+    // position, try neighbouring bearings before moving a star further out.
+    function markClaims() {
+      var v=svg.viewBox.baseVal;
+      var used=drivers.map(function(d){return {x:d.cx,y:d.cy,r:39*scale};});
+      stars.forEach(function(star){
+        var x,y;
+        for (var k=0;k<48;k++) {
+          var bearing=(k%12)*Math.PI/6, radius=(30+Math.floor(k/12)*18)*scale;
+          x=star.state.x+Math.sin(bearing)*radius; y=star.state.y-Math.cos(bearing)*radius;
+          if (x<v.x+12*scale || y<v.y+12*scale || x>v.x+v.width-12*scale || y>v.y+v.height-12*scale) continue;
+          if (!used.some(function(q){return Math.hypot(x-q.x,y-q.y)<q.r;})) break;
+        }
+        used.push({x:x,y:y,r:22*scale});
+        star.pin.setAttribute("transform","translate("+x+" "+y+") scale("+scale+")");
+      });
+    }
+    if (live && g && g.claimLog) g.claimLog.forEach(function(cl){
+      if (cl.round>upto || !M.states[cl.state]) return;
+      var player=g.players[cl.player];
+      var pin=sv("g",{class:"fm-claim fm-live"+(cl.round===upto?" fresh":"")});
+      stars.push({pin:pin,state:M.states[cl.state]});
+      pin.append(sv("path",{d:"M0 -11 L3.2 -3.4 L11 -3.4 L4.8 1.6 L7 9 L0 4.6 L-7 9 L-4.8 1.6 L-11 -3.4 L-3.2 -3.4Z",
+        fill:player?player.color:"var(--amber)",stroke:"var(--ivory)","stroke-width":2}));
+      svg.append(pin);
     });
+    place();
+    markClaims();
+    if (steps && steps.length) steps.push(function(f){place(); if(f===1) markClaims();});
     return svg;
   }
-  // The finish screen's replay: scrub or play the game round by round.
+
+  // Round data is authoritative. Playback interpolates a driver's own legs
+  // within a round, without inferring an order between different drivers.
   function replayEl() {
-    var hasRounds = g.claimLog && g.players.every(function (p) { return p.pathR && p.path && p.pathR.length === p.path.length; });
-    if (!hasRounds) return [routeMap(g.players)];
-    var last = g.round, now = last, timer = null;
-    var map = routeMap(g.players, now);
-    var label = el("output", { class: "rp-label", text: "Round " + now + " of " + last });
-    var range = el("input", { type: "range", min: "0", max: String(last), step: "1", value: String(now), "aria-label": "Replay round", oninput: function () { stop(); show(+range.value); } });
-    var play = el("button", { class: "key key-small", text: "▶ Replay", onclick: function () { if (timer) { stop(); return; } if (now >= last) show(0); play.textContent = "❚❚ Pause"; timer = setInterval(function () { if (now >= last) { stop(); return; } show(now + 1); }, reduced ? 900 : 550); } });
-    function stop() { if (timer) clearInterval(timer); timer = null; play.textContent = "▶ Replay"; }
-    function show(r) {
-      now = r; range.value = String(r); routeMap(g.players, r, map);
-      var claims = (g.claimLog || []).filter(function (c) { return c.round === r; }).map(function (c) { return g.players[c.player].name + " claimed " + E.trailById(c.trail).name; });
-      label.textContent = (r === 0 ? "Starting states" : "Round " + r + " of " + last) + (claims.length ? " · " + claims.join(", ") : "");
+    var game=g, players=game.players;
+    if (!game.claimLog || !players.every(function(p){return p.pathR && p.path && p.pathR.length===p.path.length;}))
+      return [routeMap(players)];
+    var last=game.round, now=last, running=false, raf=0, elapsed=0, previous=0, speed=1, steps=[];
+    var atlas=routeMap(players,now), label=el("output",{class:"rp-label"});
+    var still=el("div",{class:"rp-scene"}), scores=el("div",{class:"rp-scores"});
+    var play=el("button",{class:"key key-small",text:"▶ Replay",onclick:toggle});
+    var rate=el("button",{class:"key key-small rp-rate",text:"1×","aria-label":"Replay speed, 1 times",onclick:function(){
+      speed=speed===1?2:1; rate.textContent=speed+"×"; rate.setAttribute("aria-label","Replay speed, "+speed+" times");
+    }});
+    var range=el("input",{type:"range",min:"0",max:last,step:"1",value:last,"aria-label":"Replay round",
+      oninput:function(){show(+range.value,false);stop();}});
+    var expand=el("button",{class:"key key-small rp-expand","aria-label":"Expand replay",title:"Expand replay",
+      html:'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none"><path d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg>',onclick:expandReplay});
+    var controls=el("div",{class:"replay"},[play,range,rate,expand]);
+    var panel=el("section",{class:"expedition-replay","aria-label":"Expedition replay"},[still,atlas,scores,controls,label]);
+    var theater=null;
+    function expandReplay() {
+      if (theater) return;
+      var anchor=document.createComment("replay");
+      panel.before(anchor);
+      var close=el("button",{class:"key key-small",text:"Done",onclick:function(){theater.close();}});
+      theater=el("dialog",{class:"replay-theater","aria-label":"Expedition replay"},[
+        el("header",{},[el("strong",{text:"Expedition replay"}),close]),panel
+      ]);
+      theater.addEventListener("keydown",function(e){if(e.key==="Escape") e.stopPropagation();});
+      theater.addEventListener("close",function(){
+        anchor.replaceWith(panel); theater.remove(); theater=null;
+        if (expand.isConnected) expand.focus({preventScroll:true});
+      });
+      document.body.append(theater); theater.showModal();
     }
-    return [map, el("div", { class: "replay" }, [play, range]), label, function () { stop(); }];
+    function show(round,moving) {
+      now=round; range.value=String(round); elapsed=0; steps=[];
+      routeMap(players,round,atlas,moving?steps:null);
+      atlas.classList.toggle("tracing",steps.length>0);
+      caption(round,steps.length>0);
+    }
+    function caption(round,traveling) {
+      var claims=traveling ? [] : game.claimLog.filter(function(c){return c.round===round;});
+      var title=round?"Round "+round+" of "+last:"Starting states";
+      var names=claims.map(function(c){return players[c.player].name+" claimed "+E.trailById(c.trail).name;});
+      label.textContent=title+(names.length?" · "+names.join(" · "):"");
+      range.setAttribute("aria-valuetext",label.textContent);
+      var lead=claims.length ? E.trailById(claims[claims.length-1].trail) : null;
+      var featured=players.find(function(p){return p.pathR.includes(round);}) || players[round%players.length];
+      var banner=lead ? lead.art : rigArt(rig(featured.rig));
+      still.replaceChildren(el("img",{src:banner,alt:""}),el("div",{},[
+        el("small",{text:lead?D.states[lead.state].name+" · "+lead.difficulty+" pts":title}),
+        el("b",{text:lead?lead.name:round===0?"The starting line":round===last && !traveling?"The finish":featured.name+" · "+rig(featured.rig).name})
+      ]));
+      if (lead) still.append(badgeEl(lead.id,68));
+      scores.replaceChildren();
+      var through=traveling?round-1:round;
+      players.forEach(function(p){
+        var sum=0, state="";
+        game.claimLog.forEach(function(c){if(c.player===p.id && c.round<=through) sum+=E.trailById(c.trail).difficulty;});
+        p.path.forEach(function(k,j){if(p.pathR[j]<=through) state=k;});
+        var row=el("div",{},[el("i",{style:"background:"+p.color}),el("b",{text:p.name}),el("span",{text:state}),el("strong",{text:sum+" pts"})]);
+        scores.append(row);
+      });
+    }
+    function stop() {
+      running=false; cancelAnimationFrame(raf); previous=0;
+      play.textContent=now===last && !steps.length?"▶ Replay":"▶ Resume";
+    }
+    function frame(time) {
+      if (!running || !panel.isConnected || $("#sheet").hidden || game!==g) { stop(); return; }
+      if (previous) elapsed+=Math.min(100,time-previous)*speed;
+      previous=time;
+      var f=calmMap()?1:Math.min(1,elapsed/880);
+      if (steps.length) {
+        steps.forEach(function(draw){draw(f);});
+        if (f===1) { steps=[]; atlas.classList.remove("tracing"); caption(now,false); }
+      }
+      if (elapsed>=(now===0?800:1950)) {
+        if (now===last) {stop();return;}
+        show(now+1,!calmMap());
+      }
+      raf=requestAnimationFrame(frame);
+    }
+    function toggle() {
+      if (running) {stop();return;}
+      if (now===last && !steps.length) show(0,false);
+      running=true; play.textContent="❚❚ Pause"; raf=requestAnimationFrame(frame);
+    }
+    show(last,false);
+    return [panel,function(){stop(); if(theater) theater.close();}];
   }
   function summaryText() {
     var ranked = g.players.slice().sort(function (a, b) { return b.score - a.score; }), w = g.players[g.winner];
@@ -2970,7 +3181,7 @@
     if (!ui.online) next.push(el("button", { class: "key key-amber", text: "Rematch, same rigs", onclick: rematch }));
     next.push(el("button", { class: "key", text: "New game", onclick: function () { closeSheet(); clearSave(); if (ui.online) location.href = location.pathname; else openSetup(); } }));
     kids.push(el("div", { class: "finish-keys" }, next));
-    kids.push(el("h3", { class: "finish-h", text: "The routes" }));
+    kids.push(el("h3", { class: "finish-h", text: "Expedition replay" }));
     var rp = replayEl(), stopReplay = typeof rp[rp.length - 1] === "function" ? rp.pop() : null;
     rp.forEach(function (n) { kids.push(n); });
     kids.push(el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." }));
@@ -3059,7 +3270,27 @@
       return ratioCache.r;
     }
     function full() { var r = ratio(), h = M.w * r; return r === M.h / M.w ? { x: 0, y: 0, w: M.w, h: M.h } : { x: 0, y: (M.h - h) / 2, w: M.w, h: h }; }
+    var pan=0;
+    // Leave the logical camera at the destination. A new drive, pinch, Fit
+    // or resize takes control immediately without a stale frame moving it back.
+    ui.panDrive=function(start) {
+      var goal=svg.getAttribute("viewBox");
+      if (start===goal || !goal) return;
+      cancelAnimationFrame(pan);
+      var a=start.split(" ").map(Number), b=goal.split(" ").map(Number), begin=performance.now();
+      function frame(time) {
+        var t=Math.max(0,Math.min(1,(time-begin)/410));
+        if (t===1 || calmMap() || !svg.isConnected) {
+          pan=0; svg.setAttribute("viewBox",goal); return;
+        }
+        var f=t*t*(3-2*t);
+        svg.setAttribute("viewBox",a.map(function(x,i){return x+(b[i]-x)*f;}).join(" "));
+        pan=requestAnimationFrame(frame);
+      }
+      frame(begin);
+    };
     function apply() {
+      if (pan) { cancelAnimationFrame(pan); pan=0; }
       var v = view ? clamp(view) : full();
       svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
       var density = wrap.clientWidth / v.w;
@@ -3094,6 +3325,7 @@
       apply();
     }
     svg.addEventListener("pointerdown", function (e) {
+      if (pan) apply();
       pts[e.pointerId] = [e.clientX, e.clientY]; moved = false;
       var ids = Object.keys(pts);
       if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; start = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), view: view || full(), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
