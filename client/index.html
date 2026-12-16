@@ -14732,20 +14732,20 @@
       .unit-reference-card:has(.unit-reference-icon .unit-type-carrier),[data-portrait="carrier"] {--scene-y:33.33%}
       .unit-reference-card:has(.unit-reference-icon .unit-type-plane),[data-portrait="plane"] {--scene-y:66.67%}
       .unit-reference-card:has(.unit-reference-icon .unit-type-marine),[data-portrait="marine"] {--scene-y:100%}
-      .unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine))::before {
-        content:"";display:block;aspect-ratio:4/1;width:100%;background:var(--pilot-cards,none) center var(--scene-y)/100% 406% no-repeat;
+      .unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider))::before {
+        content:"";display:block;aspect-ratio:4/1;width:100%;background:var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat;
         border-radius:5px;box-shadow:inset 0 0 0 1px #9fb6c64a,inset 0 -10px 20px #03132170
       }
-      html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine) {
+      html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider) {
         background:radial-gradient(#43535d,#102333)!important;width:clamp(40px,12vw,54px);height:46px
       }
-      html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-plane) {width:100%;height:100%;object-fit:contain}
+      html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-plane,.unit-type-helicopter) {width:100%;height:100%;object-fit:contain}
       html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:32px;height:32px}
       .board-grid .team-black {--pilot-trim:#14191e;--pilot-light:1.18}
       .board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
       .board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
       .board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
-      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane) {
+      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter) {
         filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
       }
       html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
@@ -14756,7 +14756,7 @@
        }
        html body[data-screen="game"] #unit-sheet .unit-sheet-summary[data-portrait]::before {
         position:absolute;inset:0;z-index:-1;content:"";pointer-events:none;
-        background:linear-gradient(90deg,#041522e8,#061522ad 36%,transparent 76%),var(--pilot-cards,none) center var(--scene-y)/100% 406% no-repeat
+        background:linear-gradient(90deg,#041522e8,#061522ad 36%,transparent 76%),var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat
        }
        #unit-sheet [data-portrait] .sheet-icon {display:none}
        #unit-sheet [data-portrait] .sheet-name {text-shadow:0 1px 2px black,0 0 4px black}
@@ -14790,17 +14790,49 @@
         height:calc(var(--tile-size) * .66);left:32%;top:65%;
       }
       #board-grid .cic-squad.cic-shared.army-token-second {left:70%;top:32%}
-      html body[data-screen="game"] #board-grid .tile .unit-icon.unit-type-marine {
+      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-marine,.unit-type-marine_raider) {
         filter:drop-shadow(0 1px 1px #10100fe6) drop-shadow(0 0 .5px #fff8d8);
       }
       #board-grid .unit-chip:has(.unit-type-destroyer) .unit-type-destroyer {max-height:84%;max-width:84%}
       #board-grid .unit-chip .unit-type-destroyer {scale:1.12 1}
       #board-grid .tile .unit-chip .unit-type-carrier {scale:1.06}
-      /* Preserve the diagonal when a flight deck is only a few pixels wide. */
-      #board-grid .unit-icon.unit-type-carrier,
-      .traveling-unit .unit-icon.unit-type-carrier {
-        content:var(--pilot-deck,var(--pilot-carrier,normal))
+
+      .unit-icon.unit-type-amphibious {content:var(--pilot-amphibious,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-amphibious),[data-portrait="amphibious"] {
+        --scene-art:var(--pilot-second,none);--scene-y:0%;
       }
+
+      .unit-icon.unit-type-submarine {content:var(--pilot-submarine,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-submarine),[data-portrait="submarine"] {
+        --scene-art:var(--pilot-second,none);--scene-y:33.33%;
+      }
+
+      .unit-icon.unit-type-helicopter {content:var(--pilot-helicopter,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-helicopter),[data-portrait="helicopter"] {
+        --scene-art:var(--pilot-second,none);--scene-y:66.67%;
+      }
+
+      .unit-icon.unit-type-marine_raider {content:var(--pilot-marine_raider,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-marine_raider),[data-portrait="marine_raider"] {
+        --scene-art:var(--pilot-second,none);--scene-y:100%;
+      }
+      #board-grid .cic-squad.cic-raiders::before {background-image:var(--pilot-marine_raider,none)}
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine_raider {width:97%;height:97%}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:34px;height:34px}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-submarine {width:31px;height:31px}
+      html body[data-screen="game"] #build-unit-list .build-key-stats {
+        display:flex;flex-wrap:wrap;gap:2px 7px;align-items:baseline;
+        font:700 12px/1.16 var(--cic-type);letter-spacing:.025em
+      }
+      html body[data-screen="game"] #build-unit-list .build-key-stats strong {color:#ffdb89;letter-spacing:.025em}
+      html body[data-screen="game"] #build-unit-list .build-key-reason {color:#ffd2a0!important;font-size:11px}
+      html body[data-screen="game"] #build-unit-list .build-key-icon {max-width:40px}
+      html body[data-screen="game"] #unit-sheet .sheet-hp .sheet-cost {font:700 11px/1.05 var(--cic-type);color:#ffda8f;white-space:nowrap;text-transform:uppercase}
+      html body[data-screen="game"] #unit-sheet .sheet-hp:has(.sheet-cost) {height:auto;min-height:37px;gap:2px}
+      html body[data-screen="game"] #unit-sheet .sheet-stats:has(.sheet-stat:nth-child(3)) {grid-template-columns:1fr .9fr 1.24fr 1fr}
+      html body[data-screen="game"] #unit-sheet .sheet-stat {gap:3px}
+      html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+      html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stat:nth-child(4) {grid-column:span 2}
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -41034,8 +41066,18 @@
        * The keys used to be a dim, small icon beside an uppercase name and "COST: 4", with no
        * stats (you had to open the unit guide to compare a Frigate with a Destroyer) and, when
        * greyed out, no reason. Each key now shows a brightly backed icon, the name in mixed case,
-       * the cost as an amber figure, the unit's move / range / HP from the rules, and when it
+       * the cost as an amber figure, the unit's move / range / HP / attack dice from the rules, and when it
        * can't be bought, why ("Need 2 more", "Yard full"). */
+
+      // Shop values come from the base rules. The selected unit uses its live bonuses.
+      function buildAttackText(rule, spoken = false) {
+        const dice = n => spoken ? n + (n === 1 ? ' die' : ' dice') : n + 'd';
+        if (Number.isFinite(rule.waterAttackDice)) {
+          return 'Water ' + dice(rule.waterAttackDice) + ' / Land ' + dice(rule.landAttackDice ?? 0);
+        }
+        const base = dice(rule.attackDice ?? 0);
+        return rule.antiAirDice ? base + ' / Air ' + dice(rule.antiAirDice) : base;
+      }
 
       function describeBuildKeyStats(rule) {
         if (!rule) return '';
@@ -41043,6 +41085,7 @@
         if (Number.isFinite(rule.move)) parts.push(`Move ${rule.move}`);
         if (Number.isFinite(rule.range) && rule.range > 0) parts.push(`Range ${rule.range}`);
         if (Number.isFinite(rule.hp)) parts.push(`HP ${rule.hp}`);
+        parts.push('Attack ' + buildAttackText(rule,true));
         return parts.join(' · ');
       }
 
@@ -41069,11 +41112,31 @@
         let reason = '';
         if (yardFull) reason = 'Yard full';
         else if (short > 0) reason = `Need ${short} more`;
-        const detail = document.createElement('span');
-        detail.className = reason ? 'build-key-reason' : 'build-key-stats';
-        detail.textContent = reason || describeBuildKeyStats(rule);
-        meta.append(detail);
-        text.append(name, meta);
+        const numbers = document.createElement('span');
+        numbers.className = 'build-key-stats';
+        if (rule) {
+          const core = document.createElement('span');
+          core.textContent = 'HP ' + rule.hp + ' · Move ' + (rule.move ?? 0);
+          const attack = document.createElement('strong');
+          attack.textContent = 'ATK ' + buildAttackText(rule);
+          numbers.append(core,attack);
+          if (rule.range > 0) {
+            const range = document.createElement('span');
+            range.textContent = 'Range ' + rule.range;
+            numbers.append(range);
+          }
+        }
+        text.append(name);
+        if (reason) {
+          const message = document.createElement('span');
+          message.className = 'build-key-reason';
+          message.textContent = reason;
+          meta.append(message);
+          text.append(numbers);
+        } else {
+          meta.append(numbers);
+        }
+        text.append(meta);
 
         // The cost sits on the icon's corner, so name and stats get the key's full width.
         iconBox.append(costChip);
@@ -41769,6 +41832,14 @@
         const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
         const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
         const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
+        const bonusDice = NavalExtras.getVeteranDiceBonus(unit);
+        const liveDice = n => n > 0 ? n + bonusDice : 0;
+        const split = unit.type === 'amphibious';
+        const attackText = split
+          ? 'W' + liveDice(rule.waterAttackDice) + ' / L' + liveDice(rule.landAttackDice)
+          : (dice ? dice + 'd' + (airDice ? '/' + airDice + 'd✈' : '') : '—');
+        const costText = kind === 'selected' && Number.isFinite(rule.cost)
+          ? '<small class="sheet-cost">Cost ' + rule.cost + '</small>' : '';
         const scope = kind === 'selected' ? renderRadarScope(unit, state) : '';
         unitSheetSummary.innerHTML = `<div class="sheet-row">
           ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
@@ -41778,12 +41849,12 @@
             ${renderKillMarks(unit)}
           </div>
           ${scope}
-          <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
+          <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div>${costText}</div>
         </div>
         <div class="sheet-stats">
           ${renderUnitSheetStat('Move', kind === 'selected' ? `${moveLeft}/${allowance}` : allowance)}
           ${renderUnitSheetStat('Range', rangeText)}
-          ${renderUnitSheetStat('Atk', dice ? `${dice}d${airDice ? `/${airDice}d✈` : ''}${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
+          ${renderUnitSheetStat('Atk', attackText + (bonusDice ? ` <small class="vet-bonus">+${bonusDice} veteran</small>` : ''))}
           ${renderUnitSheetStat('Ret fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}
         </div>`;
       }
@@ -44478,9 +44549,11 @@
             stats.className = 'unit-reference-stats';
 
             const statEntries = [
+              ['HP', String(rule.hp ?? 0)],
               ['Move', `${rule.move ?? 0}`],
               ['Range', formatUnitRange(unitType, rule)],
               ['Attack', formatUnitAttack(unitType, rule)],
+              ['Cost', String(rule.cost ?? 0)],
             ];
 
             statEntries.forEach(([label, value]) => {
@@ -53100,7 +53173,11 @@
         const pilotArt = {
           destroyer: withBasePath('/client/assets/cic/pilot/destroyer.webp'),
           carrier: withBasePath('/client/assets/cic/pilot/carrier.webp'),
-          deck: withBasePath('/client/assets/cic/pilot/carrier-small.webp'),
+          amphibious: withBasePath('/client/assets/cic/series02/amphibious.webp'),
+          submarine: withBasePath('/client/assets/cic/series02/submarine.webp'),
+          helicopter: withBasePath('/client/assets/cic/series02/helicopter.webp'),
+          marine_raider: withBasePath('/client/assets/cic/series02/marine_raider.webp'),
+          second: withBasePath('/client/assets/cic/series02/cards.webp'),
           plane: withBasePath('/client/assets/cic/pilot/plane.webp'),
           marine: withBasePath('/client/assets/cic/pilot/marine.webp'),
           cards: withBasePath('/client/assets/cic/pilot/cards.webp'),
@@ -53163,7 +53240,7 @@
         };
 
         // A land counter may represent several troop types. Decorate only visible,
-        // all-Marine groups on the pilot board. Keep the original button and count.
+        // single-type Marine and Raider groups on the pilot board. Keep the original button and count.
         const baseArmies = renderArmyTokens;
         renderArmyTokens = function (state, tile, row, col, units, viewers, model) {
           baseArmies(state, tile, row, col, units, viewers, model);
@@ -53173,7 +53250,9 @@
           for (const button of tokens) {
             const troops = units.filter(u => WorldMap.isTroopOnLand(u,state) &&
               isUnitVisibleToPlayers(state,u,viewers) && button.classList.contains(getTeamClass(u.owner)));
-            if (!troops.length || !troops.every(u => u.type === 'marine')) continue;
+            const kind = troops[0]?.type;
+            if (!['marine', 'marine_raider'].includes(kind) || !troops.every(u => u.type === kind)) continue;
+            if (kind === 'marine_raider') button.classList.add('cic-raiders');
             const count = document.createElement('span');
             count.textContent = button.textContent;
             button.replaceChildren(count);
