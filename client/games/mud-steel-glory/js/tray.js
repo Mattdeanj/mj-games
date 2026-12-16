@@ -274,23 +274,37 @@
     if (!reduced && !opts.parked && (opts.failed || opts.from != null)) {
       root.MSGTrailMotion(box, rig, tr.stages, {
         start: opts.start == null ? performance.now() : opts.start,
-        failed: !!opts.failed, steps: stage - opts.from
+        winch: !!opts.winch, failed: !!opts.failed, steps: stage - opts.from
       });
     }
     return box;
   }
+  // Mark only the specific stage reached by this recovery. A redraw must
+  // resume the pull without replaying it or changing the saved attempt.
+  var pulled = null;
+  function outcome(g, pass) {
+    pulled = pass && pass.winch && pass.kind === "trail" && g.attempt ?
+      { key: g.attempt.trailId + ":" + g.round + ":" + g.turn, stage: pass.stage + 1 } : null;
+  }
+  function finishScene(tr, rig, winch) {
+    var last = tr.stages[tr.stages.length - 1];
+    return scene({ state:tr.state, art:tr.art, stages:[last] }, 0,
+      { rig:rig, from:-.29, winch:winch });
+  }
   function stageStrip(g, a, rig) {
     var tr = root.MSGEngine.trailById(a.trailId), key = a.trailId + ":" + g.round + ":" + g.turn;
     var prev = lastRun && lastRun.key === key ? lastRun : null;
+    var winch = pulled && pulled.key === key && pulled.stage === a.stage;
+    pulled = null;
     var advanced = prev && a.stage > prev.stage;
-    if (!prev || a.stage !== prev.stage) {
+    if (winch || !prev || a.stage !== prev.stage) {
       // Resume an in-flight crossing when the tray redraws for a dice pick.
       lastRun = { key: key, stage: a.stage, start: performance.now(),
-        from: advanced ? prev.stage : a.stage === 0 ? -.28 : null };
+        winch: winch, from: winch ? a.stage-1 : advanced ? prev.stage : a.stage === 0 ? -.28 : null };
     }
     if (advanced) fx("chime", 20);
-    var o = { rig: rig, start: lastRun.start };
-    if (!reduced && performance.now() - lastRun.start < 1140) o.from = lastRun.from;
+    var o = { rig: rig, start: lastRun.start, winch: lastRun.winch };
+    if (!reduced && performance.now() - lastRun.start < (lastRun.winch ? 1540 : 1140)) o.from = lastRun.from;
     if (advanced) o.justDone = a.stage - 1;
     return strip(tr, a.stage, o);
   }
@@ -578,5 +592,5 @@
   }
   function btn(label, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 
-  root.MSGTray = { scenery: scenery, failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
+  root.MSGTray = { outcome: outcome, finishScene: finishScene, scenery: scenery, failFlash: failFlash, strip: strip, render: render, odds: oddsFor, reach: reachText };
 })(typeof self !== "undefined" ? self : this);

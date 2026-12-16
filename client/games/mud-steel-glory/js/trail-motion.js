@@ -38,7 +38,8 @@
   function animate(box, rig, stages, motion) {
     if (root.MSG_REDUCED || still.matches) return;
     var failed = motion.failed, start = motion.start;
-    var duration = failed ? 1580 : 1140;
+    var winch = motion.winch && !failed;
+    var duration = failed ? 1580 : winch ? 1540 : 1140;
     var canvas, ctx, car, width, height, unit, origin, distance, baseY;
     function terrain(x) {
       return stages[Math.max(0, Math.min(stages.length - 1, Math.floor(x * stages.length / width)))].terrain;
@@ -64,40 +65,142 @@
     // Smooth pull-away and braking. A bogged rig lunges twice and slips back.
     function travel(t) {
       if (failed) return Math.sin(t * Math.PI * 4) * Math.sin(t * Math.PI) * 14 * unit;
+      if (winch) t = Math.max(0, (t - .18) / .82);
       return distance * (t * t * (3 - 2 * t) - 1);
     }
     function contact(wheel, dx) { return origin + dx + (wheel.x - 160) * unit; }
     function rise(wheel, dx, t) {
-      var x = contact(wheel, dx), phase = x / unit;
+      var x = contact(wheel, dx), phase = x / unit, type = terrain(x);
       var wave = Math.sin(phase / 14) + .45 * Math.cos(phase / 7);
-      var bump = terrain(x) === "R" ? 11 * Math.pow(.5 + .5 * Math.sin(phase / 25), 3) + wave * 2 : wave * 1.7;
-      return -bump * Math.sin(t * Math.PI);
+      var effort = Math.sin(t * Math.PI);
+      // Both axles sample the same ledges at different times. Soft ground
+      // compresses under load, especially when a tire is spinning in place.
+      if (type === "R") return -(21 * Math.pow(.5 + .5 * Math.sin(phase / 27), 3) + wave * 2) * effort;
+      var sink = type === "M" ? (failed ? 17 : 10) : type === "N" ? 6 : type === "S" ? 4 : 1;
+      return (sink + wave * (type === "W" ? .6 : 2.4)) * effort;
+    }
+    // Leave two offset, broken tread impressions. Rebuild from world coordinates
+    // so the marks stay put if a dice selection interrupts the animation.
+    function tracks(dx, t) {
+      var rear = car.wheels[0], x0 = contact(rear, -distance), x1 = contact(rear, dx);
+      var step = Math.max(3, unit * 15);
+      ctx.save();
+      ctx.globalAlpha = Math.min(.8, (1 - t) * 5);
+      ctx.lineWidth = Math.max(.9, unit * 5);
+      for (var x = x0; x < x1; x += step) {
+        var type = terrain(x);
+        if (type !== "M" && type !== "N" && type !== "S") continue;
+        ctx.strokeStyle = type === "N" ? "#6586a0" : type === "M" ? "#391e12" : "#ad6f31";
+        ctx.beginPath();
+        for (var i = 0; i < 2; i++) {
+          var y = baseY - i * unit * 15;
+          ctx.moveTo(x, y - step * .35);
+          ctx.lineTo(x + step * .38, y);
+          ctx.lineTo(x, y + step * .35);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function wake(wheel, dx, t) {
+      var x = contact(wheel, dx), y = baseY + rise(wheel, dx, t) * unit;
+      var type = terrain(x), r = unit * wheel.r;
+      if (type !== "W" && type !== "M" && type !== "N") return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(r, r);
+      ctx.globalAlpha = Math.min(1, Math.sin(t * Math.PI) * 3);
+      ctx.lineWidth = .16;
+      if (type === "W") {
+        for (var k = 0; k < 3; k++) {
+          var age = (t * 2 + k / 3) % 1;
+          ctx.globalAlpha = (1-age) * Math.sin(t*Math.PI);
+          ctx.strokeStyle = "#e5ffff";
+          ctx.beginPath();
+          ctx.ellipse(-age * 2, .1, 1 + age * 3, .2 + age * .42, 0, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = Math.sin(t*Math.PI);
+      }
+      // A curling lip ahead of the tire, with the lower sidewall submerged.
+      ctx.fillStyle = type === "W" ? "#3e919e" : type === "M" ? "#64351e" : "#d2e5f2";
+      ctx.strokeStyle = type === "M" ? "#bd8151" : "#fffffb";
+      ctx.beginPath();
+      ctx.moveTo(-1.6, .08);
+      ctx.bezierCurveTo(-.9,-.4,-.4,.08,.39,-.32);
+      ctx.quadraticCurveTo(.93,-.56,1.4,-1.25);
+      ctx.quadraticCurveTo(1.13,-.37,2,.06);
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+    function cable(dx, nose, t) {
+      var front = car.wheels[1], x = contact(front,dx) + front.r * unit * 1.35;
+      var y = baseY + (nose - front.r * 1.35) * unit;
+      var anchor = Math.min(width-5, contact(front,0) + unit * 125);
+      var slack = Math.max(0, 1 - t * 5) * unit * 50;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, t * 18, (1-t)*9);
+      ctx.lineCap = "round";
+      var endY = baseY - unit * 24;
+      ctx.strokeStyle = "#352919";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(anchor-2,baseY);
+      ctx.lineTo(anchor+2,endY-5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo((x+anchor)/2,(y+endY)/2+slack,anchor,endY);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffe5a2";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.fillStyle = "#ed7626";
+      ctx.beginPath();
+      ctx.arc(anchor,endY,3,0,2*Math.PI);
+      ctx.fill();
+      ctx.restore();
     }
     // Reconstruct each particle from its contact time, independent of frame rate.
     // No game RNG, particle arrays or timers survive the run.
-    function spray(t) {
+    function spray(t, dx, nose) {
       if (!ctx) return;
       ctx.clearRect(0, 0, width, height);
+      tracks(dx,t);
+      car.wheels.forEach(function (wheel) { wake(wheel,dx,t); });
+      if (winch) cable(dx,nose,t);
       var size = Math.max(.55, Math.min(height / 60, unit * 4));
-      for (var i = Math.max(0, Math.floor((t - .28) * 95)); i < t * 95; i++) {
-        var born = i / 95, age = (t - born) / .28;
+      var count = 176;
+      for (var i = Math.max(0, Math.floor((t - .28) * count)); i < t * count; i++) {
+        var born = i / count, age = (t - born) / .28;
         if (born > .94 || age > 1) continue;
         var wheel = car.wheels[i % 4 === 0 ? 1 : 0];
         var x = contact(wheel, travel(born)), type = terrain(x);
         if (!colors[type] || (type === "R" && i % 3)) continue;
         var a = (i * 37 % 83) / 83, b = (i * 17 % 53) / 53;
         var dust = type === "S" || type === "N", water = type === "W";
-        var speed = Math.sin(born * Math.PI) * (failed ? 1.2 : 1);
-        var lift = water ? 28 : type === "M" ? 20 : type === "R" ? 9 : 15;
-        var drift = (water && wheel === car.wheels[1] ? 1 : -1) * (9 + 34 * b);
+        var speed = Math.sin(born * Math.PI) * (failed ? 1.2 : winch ? .55 : 1);
+        var lift = water ? 23 : type === "M" ? 22 : type === "R" ? 8 : 17;
+        // The bow throws water forward with the rig's momentum. Rear
+        // wheels eject loose material backwards from the tread.
+        var bow = water && wheel === car.wheels[1];
+        var drift = (bow ? 1 : -1) * (15 + 44 * b);
+        if (bow) x += travel(t) - travel(born) + unit * wheel.r;
         var px = x + size * (drift * age * speed + (a - .5) * 6);
-        var py = baseY - size * (lift * (.35 + a) * speed * age * (dust ? 1.7 : 3.9) - (dust ? 5 : lift * 3.6) * age * age);
+        var py = baseY + rise(wheel, travel(born), born) * unit - size * (lift * (.35 + a) * speed * age * (dust ? 1.7 : 3.9) - (dust ? 5 : lift * 3.6) * age * age);
         if (py > baseY + 2) continue;
-        var radius = (.7 + 1.65 * b) * size * (dust ? 1 + 3.2 * age : 1);
-        ctx.globalAlpha = (1 - age) * (dust ? .52 : .98);
+        var radius = (.75 + 1.6 * b) * size * (dust ? 1.4 + 4 * age : 1);
+        ctx.globalAlpha = (1 - age) * (dust ? .68 : .98);
         ctx.fillStyle = colors[type][i % 3];
         ctx.beginPath();
-        ctx.ellipse(px, py, radius, radius * (water ? 1.7 : .8), -age, 0, Math.PI * 2);
+        if (type === "M" || type === "R") {
+          ctx.moveTo(px-radius,py);
+          ctx.lineTo(px-radius*.5,py-radius*1.4);
+          ctx.lineTo(px+radius,py-radius*.6);
+          ctx.lineTo(px+radius*.6,py+radius);
+        } else ctx.ellipse(px, py, radius, radius * (water ? 1.7 : .8), bow ? age : -age, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -125,11 +228,14 @@
       car.body.setAttribute("transform", "translate(0 " + bounce + ") rotate(" +
         (pitch - effort * (failed ? 3.5 : 1.5) * Math.sin(4 * Math.PI * t)) + " 160 124)");
       car.wheels.forEach(function (w) {
+        // An integral number of extra turns keeps the stopped spokes aligned.
+        var soft = terrain(contact(w,-distance/2));
+        var slip = !winch && (soft === "M" || soft === "S") ? 360 * t*t*(3-2*t) : 0;
         var angle = failed ? 1440 * (t - Math.sin(4 * Math.PI * t) / (4 * Math.PI)) :
-          dx / (unit * w.r) * 180 / Math.PI;
+          dx / (unit * w.r) * 180 / Math.PI + slip;
         w.node.setAttribute("transform", "translate(0 " + (w === rear ? back : nose) + ") rotate(" + angle + " " + w.x + " " + w.y + ")");
       });
-      spray(t);
+      spray(t,dx,nose);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

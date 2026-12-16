@@ -73,3 +73,23 @@ body:is(.phone, .deskfill) .run.has-scene .run-strip:has(> li:nth-child(5)) .rs-
 .guide .guide-print + .badge { margin-top: -23px; }
 .guide .bcard figcaption { font-size: var(--size-body); padding-inline: 8px; }
 .guide .locked .guide-print { filter: grayscale(.85); opacity: .75; }
+
+/* The last crossing dissolves into the earned patch, in the same grid cell. */
+.stamp.rescue { align-content:center; gap:8px; }
+.stamp.rescue .run-scene, .cer-art.crossing .run-scene {
+  width:min(92%,400px); height:clamp(65px,14dvh,124px);
+  border:2px solid var(--ivory); border-radius:10px; box-shadow:var(--shadow-raised);
+}
+.cer-art.crossing .run-scene {
+  position:absolute; left:50%; top:50%; translate:-50% -50%; width:min(80vw,360px);
+  margin:0; animation:cross-fade .22s ease var(--crossing) forwards;
+}
+.cer-art.crossing .badge { animation-delay:var(--crossing); }
+.cer-art.crossing .cer-rays { animation:cross-fade .25s ease var(--crossing) reverse backwards; }
+@keyframes cross-fade { to { opacity:0; visibility:hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .cer-art.crossing .run-scene, .stamp.rescue .run-scene { display:none; }
+  .cer-art.crossing .cer-rays, .cer-art.crossing .badge { animation:none; }
+}
+body.reduce-motion .cer-art.crossing .run-scene, body.reduce-motion .stamp.rescue .run-scene { display:none; }
+body.reduce-motion .cer-art.crossing .cer-rays, body.reduce-motion .cer-art.crossing .badge { animation:none; }

@@ -479,13 +479,19 @@
   }
   function after(events, before, phaseBefore, fromCpu) {
     announce(events);
+    var pass = events.find(function (e) { return e.type === "pass"; });
+    if (pass) window.MSGTray.outcome(g, pass);
     var st = stampFor(events);
     // Chunk 178: a stamp that ends a turn ("Stuck!") shows where it happened: the camera holds on the
     // driver's region until the stamp is done, then follows the next driver (it swung away at once).
     if (st && !ui.ceremony && g.phase === "play" && g.turn !== before) ui.camHold = Date.now() + (reduced ? 900 : 1300);
     refresh();
-    if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null); if (g.turn !== before) return; }
-    if (st) stamp(st[0], st[1]);
+    if (ui.ceremony) { var cer = ui.ceremony; ui.ceremony = null; st = null; ceremony(cer, g.turn !== before && !ui.online ? maybeHandoff : null, pass && pass.winch); if (g.turn !== before) return; }
+    if (st) {
+      var driver = g.players[before];
+      var rescue = !reduced && driver && pass && pass.winch && pass.kind === "obstacle" && g.obstacles[driver.at];
+      stamp(st[0], st[1], rescue && window.MSGTray.finishScene({state:driver.at, stages:[rescue]}, driver.rig, true));
+    }
     if (ui.online) { if (g.phase === "play" && g.turn !== before && g.turn === ui.online.you) { yourTurn(E.current(g)); refresh(); callout(E.current(g)); } else if (g.turn !== before && before === ui.online.you) markSeen(before); return; }
     if (g.phase === "play" && phaseBefore === "setup") g.players.forEach(function (q) { markSeen(q.id); });
     else if (g.phase === "play" && g.turn !== before && before != null && g.players[before] && !g.players[before].cpu) markSeen(before);
@@ -523,7 +529,7 @@
     if (types.indexOf("shovel") >= 0) return ["Dig out, try again", "good"];
     return null;
   }
-  function stamp(text, kind) {
+  function stamp(text, kind, rescue) {
     $$(".stamp, .callout").forEach(function (n) { n.remove(); }); // chunk 194: one stamp at a time ("Stage 1 clear" under "Stage 2 clear"), and the turn callout gives way
     var s = el("div", { class: "stamp " + kind, "aria-hidden": "true" }, [el("span", { text: text })]);
     // Chunk 179: off portrait phones the stamp centres over the map, sized to it (it sat in the
@@ -539,8 +545,12 @@
       s.style.cssText = "inset:auto;left:" + Math.round(mr.left) + "px;top:" + Math.round(top) + "px;width:" + Math.round(mr.width) + "px;height:" + Math.round(foot - top) + "px";
       s.firstChild.style.fontSize = Math.round(Math.max(24, Math.min(54, mr.width * 0.085))) + "px";
     }
+    if (rescue) {
+      s.classList.add("rescue");
+      s.append(rescue);
+    }
     document.body.append(s);
-    setTimeout(function () { s.remove(); }, reduced ? 900 : 1300);
+    setTimeout(function () { s.remove(); }, reduced ? 900 : rescue ? 1650 : 1300);
     if (kind === "bad") window.MSGDash && window.MSGDash.sfx.clunk();
   }
 
@@ -556,7 +566,7 @@
     if (where && t) cap.append(el("small", { text: t.state + " · " + t.difficulty + " pts" }));
     return el("figure", { class: "bcard" + (grey ? " locked" : "") }, [b, cap]);
   }
-  function ceremony(e, then) {
+  function ceremony(e, then, winch) {
     var p = g.players[e.player], t = E.trailById(e.trail);
     // chunk 173: a computer's (or an online rival's) claim is theirs: "Computer 1 claimed a trail",
     // "Continue" not "Keep driving", and a computer's key fills as it counts down to going on by itself
@@ -578,6 +588,14 @@
       ]),
       el("button", { class: "key key-amber" + (auto ? " cer-auto" : ""), style: auto ? "--cer-wait:" + wait + "ms" : null, text: g.phase === "over" ? "See the finish" : rival ? "Continue" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
     ]);
+    // The final stage has no next tray. Show its crossing within the existing
+    // art space so the score and Continue button never shift or wait.
+    if (!reduced && !ui.skip && !(auto && ui.fast)) {
+      var art = box.querySelector(".cer-art");
+      art.style.setProperty("--crossing", winch ? "1540ms" : "1140ms");
+      art.append(window.MSGTray.finishScene(t, p.rig, winch));
+      art.classList.add("crossing");
+    }
     // chunk 194: the claim screen stands alone: a turn callout or a stage stamp still fading (a computer
     // on Faster claims within a second of its turn starting) no longer sits over it
     $$(".callout, .stamp").forEach(function (n) { n.remove(); });
