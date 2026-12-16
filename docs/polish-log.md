@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-16 03:17 UTC: the computer plays fair in fog; free-for-all fleets out of reach head for the middle
+- Run note: hour 03 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
+  mains matched at b7c8e59. Took the open priority-2 stand-off item, and found a fairness bug in the computer players.
+- Built (no rule changes): (1) in fog or storms the computers used to plan with every unit on the board: the carrier
+  pull (`getCpuBestCarrierTarget`), threat counts and the level 4-5 look-ahead all saw hidden ships, so a computer
+  could steer straight at a carrier no person could see. Now every level decides from its own team's view
+  (`15f-cpu-fog.js`: `chooseCpuAction` gets a copy of the state without the enemy units hidden from it, or riding on
+  them; the action is played on the real board). A look-ahead copy never calls a winner (a view with the enemy's
+  carriers out of sight would look like a won game). With no enemy carrier in sight, the carrier pull heads for the
+  nearest enemy shipyard, which is on the map for everyone (without that, open-ocean fog games sat still for 16 turns).
+  Clear weather is unchanged. (2) In a carrier or domination free-for-all (3+ fleets, no allies), a Hard ship (levels
+  3-5) out of every enemy's reach drifts toward the middle of the board, 8 a square, while it stays out of reach
+  (`CPU_FFA_DRIFT`, `isCpuFreeForAllBattle`, `15-cpu-ai.js`). One-on-one and team games are untouched.
+- Measured: fog, level 5 vs Hard (`level-bench.mjs`, new `WEATHER=foggy`, random + open ocean, 40 games each):
+  seeing everything, 5 was ahead in 19 of 40 (wins 4, losses 5); fair, 25 of 40 (wins 20, losses 12): games now reach
+  a result instead of drifting. Three Hard fleets, 60 turns (`ffa-bench.mjs`): a winner in 19 of 32 games with the
+  drift vs 7 of 20 without it in the same build (18 of 36 last run). Units still mostly idle by turn 60 (72% vs 74%),
+  so the stand-off item stays open.
+- New UI smoke check: in fog the computer's view leaves out a hidden carrier, never calls a winner, and heads for the
+  enemy shipyard; clear weather keeps every unit.
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
+  full-game test. Board untouched (no board-patch).
+- Offline copy not republished: the last publish was 01:41 (under 2 hours at push time); the next run picks up this
+  run's and the 02:20 run's changes.
+
 ## 2026-12-16 02:20 UTC: Hard fleets far ahead in a free-for-all go for the kill
 - Run note: hour 02 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
   mains matched at 6883464. Took the open priority-2 item (leaders that never finish a beaten enemy).

@@ -323,7 +323,15 @@ function getCpuEnemyThreatCountAtTile(state, player, row, col) {
 function getCpuBestCarrierTarget(state, player) {
   const enemyCarriers = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.type === 'carrier');
   if (enemyCarriers.length === 0) {
-    return null;
+    // In fog with no enemy carrier in sight, head for where the enemy fleets come from:
+    // the nearest enemy shipyard (on the map for everyone), as a person would.
+    if (!state.cpuFogView) return null;
+    const home = getCpuHomeShipyard(state, player);
+    const yards = getCpuEnemyPlayers(state, player).map((owner) => getCpuHomeShipyard(state, owner)).filter(Boolean);
+    if (!yards.length) return null;
+    return home
+      ? yards.sort((a, b) => getDistance(a.row, a.col, home.row, home.col) - getDistance(b.row, b.col, home.row, home.col))[0]
+      : yards[0];
   }
 
   const ownShipyard = getCpuHomeShipyard(state, player);
@@ -610,6 +618,15 @@ function getCpuPressTarget(state, player) {
   }
   byPlayer.set(player, { key: cacheKey, result });
   return result;
+}
+
+/** Hard (levels 3-5) in a carrier or domination free-for-all of three or more fleets, no allies. */
+let CPU_FFA_DRIFT = 8;
+function isCpuFreeForAllBattle(state, player, difficulty) {
+  if (difficulty !== 'hard' || !['carrier_elimination', 'domination'].includes(state?.objectiveMode)
+    || isWorldMapState(state) || isZombieMode(state)) return false;
+  const seats = getPlayerNumbersFromState(state);
+  return seats.length >= 3 && !seats.some((seat) => seat !== player && areOwnersAllied(state, seat, player));
 }
 
 function getCpuOwnEscortsOnTile(state, player, row, col) {
@@ -2264,6 +2281,16 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
         score += (getDistance(unit.row, unit.col, pressTarget.row, pressTarget.col)
           - getDistance(action.toRow, action.toCol, pressTarget.row, pressTarget.col)) * 14;
       }
+    }
+
+    // Free-for-all stand-off: a ship out of every enemy's reach drifts toward the middle of the board,
+    // where the fleets meet, instead of waiting at home for a fight that never comes.
+    if (!pressTarget && CPU_FFA_DRIFT > 0 && currentThreat === 0 && nextThreat === 0 && !unit.isAircraft
+      && !['amphibious', 'marine', 'marine_raider'].includes(unit.type) && isCpuFreeForAllBattle(state, player, difficulty)) {
+      const midRow = (state.grid?.length || 0) / 2;
+      const midCol = (state.grid?.[0]?.length || 0) / 2;
+      const away = (row, col) => Math.max(0, Math.abs(row + 0.5 - midRow) + Math.abs(col + 0.5 - midCol) - 3);
+      score += (away(unit.row, unit.col) - away(action.toRow, action.toCol)) * CPU_FFA_DRIFT;
     }
 
     if (nextThreat > 0 && !zombieCpu) {

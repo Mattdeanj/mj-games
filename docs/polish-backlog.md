@@ -180,8 +180,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   minutes). Tried 2026-12-16 and dropped: pressing in one-on-one games (Hard vs Medium 64 of 100 vs 73 before), a
   stronger pull and half the threat penalty at a 3x lead (9 of 24 free-for-alls won vs 13). Next idea: in a 3-fleet
   game, let the two weaker fleets' idle groups pick on whichever fleet is closest instead of all eyeing the same
-  carrier (`getCpuBestCarrierTarget` takes the carrier nearest its own shipyard), and give a carrier group sitting
-  out of every enemy's reach a slow drift toward the board's middle.
+  carrier (`getCpuBestCarrierTarget` takes the carrier nearest its own shipyard). (2026-12-16 03:17: ships out of
+  every enemy's reach now drift toward the middle, `CPU_FFA_DRIFT`: winners 19 of 32 vs 7 of 20, but ~72% of units
+  are still idle by turn 60: what holds them is the threat penalty once fleets are in reach of each other.)
+
+- [3] Computer in fog follow-ups (fair view shipped 2026-12-16 03:17, `15f-cpu-fog.js`): the computer forgets a ship
+  the moment it slips into fog (a person would remember where it was last seen); a "last seen" memory per fleet would
+  play closer to a person. Online, the host's browser runs the computers, so the same view applies there.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -189,6 +194,7 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-16 03:17: the computer decides from what it can see in fog (all levels); free-for-all ships out of reach drift to the middle.
 - 2026-12-16 02:20: Hard fleets far ahead in a free-for-all go for the kill. When a fleet is worth at least twice the
   strongest enemy fleet it can see (only in games with three or more fleets and no allies), it picks the weakest
   fleet's nearest carrier (that fleet's shipyard if fog hides every carrier); spare escorts leave a carrier (each

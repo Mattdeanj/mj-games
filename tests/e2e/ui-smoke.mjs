@@ -2703,6 +2703,34 @@ await check('computer (Hard) far ahead in a free-for-all sends spare escorts at 
   assert(r.oneOnOne === null, `a one-on-one game should not press: ${JSON.stringify(r)}`);
 }));
 
+await check('computer in fog decides from what it can see: hidden ships are left out, no false win, shipyard as the heading', () => withPage({}, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState; s.activePlayer = 1; s.phase = 'action';
+    const n = s.grid.length;
+    s.units = s.units.filter((u) => getUnitRule(u).isStructure);
+    const add = (owner, type, row, col) => { const u = createUnitFromRules(s, owner, type, row, col, false); s.units.push(u); return u; };
+    add(1, 'carrier', 1, 1); add(1, 'destroyer', 1, 1);
+    const far = add(2, 'carrier', n - 2, n - 2);
+    const view = getCpuFogView(s, 1);
+    const clear = getCpuFogView({ ...s, weatherMode: 'clear' }, 1);
+    const next = cloneGameState(view); updateWinner(next);
+    const heading = getCpuBestCarrierTarget(view, 1);
+    const yard = getCpuHomeShipyard(s, 2);
+    return {
+      hiddenSeen: view.units.some((u) => u.id === far.id), real: s.units.length, viewCount: view.units.length,
+      clearSame: clear.units.length === s.units.length, falseWin: next.winner || null,
+      heading: heading && [heading.row, heading.col], yard: yard && [yard.row, yard.col],
+      realWinner: s.winner || null,
+    };
+  })()`));
+  assert(!r.hiddenSeen && r.viewCount === r.real - 1, `the hidden carrier should be left out of the computer's view: ${JSON.stringify(r)}`);
+  assert(r.clearSame, `clear weather should keep every unit: ${JSON.stringify(r)}`);
+  assert(!r.falseWin && !r.realWinner, `a fog view must never call a winner: ${JSON.stringify(r)}`);
+  assert(r.yard && r.heading && r.heading[0] === r.yard[0] && r.heading[1] === r.yard[1], `with no carrier in sight, head for the enemy shipyard: ${JSON.stringify(r)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

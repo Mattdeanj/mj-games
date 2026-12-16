@@ -15,7 +15,8 @@ const CONC = Number(process.env.CONC || 3);
 const SPEED = Number(process.env.SPEED || 24);
 const MODE = process.env.MODE || 'carrier_elimination';
 const TIGHT = process.env.TIGHT !== '0'; // back-to-back CPU turns (default); TIGHT=0 plays on the game's own timers
-const PROFILE = process.env.PROFILE || ''; // JSON merged into the look-ahead profiles, e.g. {"5":{"weight":2}}
+const PROFILE = process.env.PROFILE || '';
+const WEATHER = process.env.WEATHER || ''; // e.g. foggy: the computers then decide from what they can see (15f-cpu-fog.js) // JSON merged into the look-ahead profiles, e.g. {"5":{"weight":2}}
 
 const { server, url } = await startTestServer(Number(process.env.PORT || 3216));
 const browser = await launchBrowser();
@@ -39,7 +40,7 @@ async function play({ layout, index }) {
     // Time each level's thinking.
     window.__nw.run(`(() => { const inner = chooseCpuAction; window.__cpuThink = {}; chooseCpuAction = function (state, difficulty) { const t = performance.now(); const action = inner(state, difficulty); const level = getCpuLevelForPlayer(state.activePlayer, state); const row = window.__cpuThink[level] || (window.__cpuThink[level] = { n: 0, ms: 0, max: 0 }); const took = performance.now() - t; row.n += 1; row.ms += took; row.max = Math.max(row.max, took); return action; }; })(); 1`);
     window.__nw.start(settings, { allCpu: true });
-  }, [{ boardLayoutMode: layout, objectiveMode: MODE, cpuDifficulty: 'hard', cpuLevels: { [seatA]: LEVEL_A, [seatB]: LEVEL_B } }, process.env.INIT || '', PROFILE]);
+  }, [{ boardLayoutMode: layout, objectiveMode: MODE, cpuDifficulty: 'hard', cpuLevels: { [seatA]: LEVEL_A, [seatB]: LEVEL_B }, ...(WEATHER ? { weatherMode: WEATHER } : {}) }, process.env.INIT || '', PROFILE]);
   const t0 = Date.now();
   let snap = null;
   while (Date.now() - t0 < RUN_MS) {
