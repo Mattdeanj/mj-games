@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-16 04:20 UTC: in fog the computer remembers where it last saw a carrier
+- Run note: hour 04 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
+  mains matched at 5098309. Took the open fog follow-up (the computer forgot a ship the moment it slipped into fog);
+  a phone screenshot pass (full-game shots at 393x852 and 393x660) found nothing new to fix (the build-phase tip over
+  the board's top rows on short phones is the existing compact-tip fallback, `placeTipBubble`).
+- Built (no rule changes; nothing the computer couldn't see): each computer side keeps the square and turn where it
+  last saw each enemy carrier (`updateCpuFogSightings`, `15f-cpu-fog.js`). With no enemy carrier in sight, the
+  carrier pull now heads for the freshest sighting (nearest home among equals) before falling back to the enemy
+  shipyard (`getCpuBestCarrierTarget`). A sighting is dropped once that side can see the square again and the carrier
+  isn't there, after 4 rounds, or in a new game (`resetGameSessionState`); a carrier sunk out of sight stays
+  remembered until then, since nobody on that side saw it go. People already had the same thing on the board
+  (`applyFogGhosts`, faded "last seen" marks), so the backlog note's "a person would remember" was only missing for
+  the computer.
+- Measured (`level-bench.mjs`, `WEATHER=foggy`, Hard v Hard, random + open ocean, `INIT` switching the memory off for
+  one seat): with both remembering, seat 1 was ahead in 65 of 120 (its usual edge); with only one side remembering,
+  that side was ahead in 67 of 120 vs 52 (wins 53 vs 41), a small gain about the size of the noise, and no harm.
+- New UI smoke check: the heading is the last-seen square, then the shipyard once the sighting is 4 rounds old or the
+  square is back in sight and empty.
+- Verified: build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
+  full-game test. Board untouched (no board-patch).
+- Offline copy republished (last was 01:41): this run's and the 02:20 and 03:17 runs' changes (4 files).
+
 ## 2026-12-16 03:17 UTC: the computer plays fair in fog; free-for-all fleets out of reach head for the middle
 - Run note: hour 03 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
   mains matched at b7c8e59. Took the open priority-2 stand-off item, and found a fairness bug in the computer players.

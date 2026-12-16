@@ -18186,6 +18186,7 @@
         flushLocalGameSave(); // save the game you're leaving before its state is cleared
         activeScenario = null;
         stopVictoryCelebration();
+        clearCpuFogSightings(); // the computers' last sightings belong to the game being left (15f-cpu-fog.js)
         clearSelectionState();
         autoAttackTargetIdsByPlayer.clear();
         lastAnnouncedGauntletRound = null;
@@ -34534,10 +34535,19 @@
       function getCpuBestCarrierTarget(state, player) {
         const enemyCarriers = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.type === 'carrier');
         if (enemyCarriers.length === 0) {
-          // In fog with no enemy carrier in sight, head for where the enemy fleets come from:
-          // the nearest enemy shipyard (on the map for everyone), as a person would.
+          // In fog with no enemy carrier in sight, head for where one was last seen (the freshest
+          // sighting, nearest home among equals), else for where the enemy fleets come from: the
+          // nearest enemy shipyard (on the map for everyone), as a person would.
           if (!state.cpuFogView) return null;
           const home = getCpuHomeShipyard(state, player);
+          const remembered = (state.cpuLastSeenCarriers || []).filter((sighting) => isCpuEnemyOwner(state, sighting.owner, player));
+          if (remembered.length) {
+            const freshest = Math.max(...remembered.map((sighting) => sighting.turn));
+            const fresh = remembered.filter((sighting) => sighting.turn === freshest);
+            return home
+              ? fresh.sort((a, b) => getDistance(a.row, a.col, home.row, home.col) - getDistance(b.row, b.col, home.row, home.col))[0]
+              : fresh[0];
+          }
           const yards = getCpuEnemyPlayers(state, player).map((owner) => getCpuHomeShipyard(state, owner)).filter(Boolean);
           if (!yards.length) return null;
           return home
@@ -38687,6 +38697,9 @@
        */
       function getCpuFogView(state, player) {
         if (!state || !isFogWeather(state) || !Array.isArray(state.units)) return state;
+        // A carrier that slipped into the fog is remembered where this side last saw it.
+        const side = getTeamMembersForOwner(state, player);
+        const lastSeen = side.length ? updateCpuFogSightings(state, side) : [];
         const hiddenIds = new Set();
         state.units.forEach((unit) => {
           if (areOwnersAllied(state, unit.owner, player)) return;
@@ -38701,7 +38714,57 @@
           }
         });
         // cpuFogView: a partial picture; the look-ahead must not read a hidden carrier as a sunk one.
-        return { ...state, cpuFogView: true, units: state.units.filter((unit) => !hiddenIds.has(unit.id)) };
+        return {
+          ...state,
+          cpuFogView: true,
+          // Out of sight now (hidden, or sunk where this side couldn't see it go).
+          cpuLastSeenCarriers: lastSeen.filter((sighting) => !state.units.some((unit) => unit.id === sighting.id && !hiddenIds.has(unit.id))),
+          units: state.units.filter((unit) => !hiddenIds.has(unit.id)),
+        };
+      }
+
+      /* Last sightings: a person who watched an enemy carrier slip into the fog remembers where it went
+       * under and heads there, rather than forgetting it the moment it is out of sight. Each side (a
+       * computer seat and its allies) keeps the square and turn where it last saw each enemy carrier. A
+       * sighting is renewed while the carrier is in view, and dropped once the side can see that square
+       * again and the carrier isn't there, once it is CPU_FOG_SIGHTING_TURNS rounds old, or in a new game.
+       * A carrier sunk out of sight stays remembered until then: nobody on that side saw it go. Only the
+       * side's own view goes in, so this never tells a computer anything a person couldn't know.
+       * (The board's faded "last seen" marks for people are the same idea: applyFogGhosts.) */
+      const CPU_FOG_SIGHTING_TURNS = 4;
+      const cpuFogSightingBooks = new Map();
+
+      function clearCpuFogSightings() {
+        cpuFogSightingBooks.clear();
+      }
+
+      /** Update one side's carrier sightings from `state` and return them (oldest entries pruned). */
+      function updateCpuFogSightings(state, side) {
+        const turn = Number(state.turn) || 1;
+        const sideKey = side.slice().sort().join('+');
+        let book = cpuFogSightingBooks.get(sideKey);
+        // A turn number going backwards means another game: start over.
+        if (!book || turn < book.turn) {
+          book = { turn, seen: new Map() };
+          cpuFogSightingBooks.set(sideKey, book);
+        }
+        book.turn = turn;
+        const inSight = new Set();
+        state.units.forEach((unit) => {
+          if (unit.type !== 'carrier' || unit.hp <= 0 || side.some((player) => areOwnersAllied(state, player, unit.owner))) return;
+          if (!isUnitVisibleToPlayers(state, unit, side)) return;
+          inSight.add(unit.id);
+          book.seen.set(unit.id, { id: unit.id, owner: unit.owner, row: unit.row, col: unit.col, turn });
+        });
+        let revealed = null;
+        book.seen.forEach((sighting, id) => {
+          if (inSight.has(id)) return;
+          revealed = revealed || getFogRevealTileKeysForPlayers(state, side);
+          if (turn - sighting.turn >= CPU_FOG_SIGHTING_TURNS || revealed.has(getTileKey(sighting.row, sighting.col))) {
+            book.seen.delete(id);
+          }
+        });
+        return [...book.seen.values()];
       }
 
       // No winner is ever called from a fog view (copies made from it keep the flag): with the enemy's

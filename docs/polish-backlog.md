@@ -184,9 +184,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   every enemy's reach now drift toward the middle, `CPU_FFA_DRIFT`: winners 19 of 32 vs 7 of 20, but ~72% of units
   are still idle by turn 60: what holds them is the threat penalty once fleets are in reach of each other.)
 
-- [3] Computer in fog follow-ups (fair view shipped 2026-12-16 03:17, `15f-cpu-fog.js`): the computer forgets a ship
-  the moment it slips into fog (a person would remember where it was last seen); a "last seen" memory per fleet would
-  play closer to a person. Online, the host's browser runs the computers, so the same view applies there.
+- [3] Computer in fog follow-ups (fair view shipped 2026-12-16 03:17, `15f-cpu-fog.js`; carriers remembered where
+  last seen since 2026-12-16 04:20): the memory covers carriers only (what the computer steers by). Other ships
+  slipping into the fog are still forgotten at once, so a computer may sail into a square where it just saw a
+  cruiser; the threat side (`getCpuTacticalContext`) would need remembered units as threats without letting them be
+  targets. In the fog bench (Hard v Hard, one side without the memory) the side with it was ahead in 67 of 120
+  games vs 52 (wins 53 vs 41), a gain about the size of the noise.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -194,6 +197,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-16 04:20: in fog the computer remembers where it last saw an enemy carrier and heads there (until it can
+  see the square again or the sighting is 4 rounds old), instead of forgetting it the moment it slips out of sight.
 - 2026-12-16 03:17: the computer decides from what it can see in fog (all levels); free-for-all ships out of reach drift to the middle.
 - 2026-12-16 02:20: Hard fleets far ahead in a free-for-all go for the kill. When a fleet is worth at least twice the
   strongest enemy fleet it can see (only in games with three or more fleets and no allies), it picks the weakest

@@ -2731,6 +2731,41 @@ await check('computer in fog decides from what it can see: hidden ships are left
   assert(r.yard && r.heading && r.heading[0] === r.yard[0] && r.heading[1] === r.yard[1], `with no carrier in sight, head for the enemy shipyard: ${JSON.stringify(r)}`);
 }));
 
+await check('computer in fog remembers where it last saw a carrier, until it can see the square again or the sighting is old', () => withPage({}, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'foggy', seatModes: { 1: 'host', 2: 'host' } }));
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState; s.activePlayer = 1; s.phase = 'action'; s.turn = 5;
+    const n = s.grid.length;
+    s.units = s.units.filter((u) => getUnitRule(u).isStructure);
+    const add = (owner, type, row, col) => { const u = createUnitFromRules(s, owner, type, row, col, false); s.units.push(u); return u; };
+    add(1, 'carrier', 1, 1); const scout = add(1, 'destroyer', 4, 4);
+    const enemy = add(2, 'carrier', 5, 5);
+    clearCpuFogSightings();
+    const seenView = getCpuFogView(s, 1);
+    const seen = seenView === s || seenView.units.some((u) => u.id === enemy.id);
+    enemy.row = n - 2; enemy.col = n - 2; scout.row = 1; scout.col = 2; // it slips into the fog as the scout turns back
+    const view = getCpuFogView(s, 1);
+    const heading = getCpuBestCarrierTarget(view, 1);
+    s.turn = 7; const later = getCpuBestCarrierTarget(getCpuFogView(s, 1), 1);
+    s.turn = 9; const old = getCpuBestCarrierTarget(getCpuFogView(s, 1), 1);
+    clearCpuFogSightings(); s.turn = 5; enemy.row = 5; enemy.col = 5; scout.row = 4; scout.col = 4; getCpuFogView(s, 1);
+    enemy.row = n - 2; enemy.col = n - 2; scout.row = 1; scout.col = 2; getCpuFogView(s, 1);
+    scout.row = 5; scout.col = 6; // now looking at the old square
+    const looked = getCpuBestCarrierTarget(getCpuFogView(s, 1), 1);
+    scout.row = 1; scout.col = 2; const after = getCpuBestCarrierTarget(getCpuFogView(s, 1), 1);
+    const yard = getCpuHomeShipyard(s, 2);
+    return { seen, hidden: !view.units.some((u) => u.id === enemy.id), heading: heading && [heading.row, heading.col],
+      later: later && [later.row, later.col], old: old && [old.row, old.col], looked: looked && [looked.row, looked.col],
+      after: after && [after.row, after.col], yard: yard && [yard.row, yard.col] };
+  })()`));
+  const at = (a, row, col) => Array.isArray(a) && a[0] === row && a[1] === col;
+  assert(r.seen && r.hidden, `set-up: the carrier should be seen, then hidden: ${JSON.stringify(r)}`);
+  assert(at(r.heading, 5, 5) && at(r.later, 5, 5), `the computer should head for where it last saw the carrier: ${JSON.stringify(r)}`);
+  assert(r.yard && at(r.old, ...r.yard), `an old sighting should give way to the enemy shipyard: ${JSON.stringify(r)}`);
+  assert(r.yard && at(r.looked, ...r.yard) && at(r.after, ...r.yard), `once the square is in sight and empty, the sighting should be dropped: ${JSON.stringify(r)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {
