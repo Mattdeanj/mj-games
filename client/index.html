@@ -14590,6 +14590,143 @@
         .pm-handoff-swatch { width: 24px; height: 24px; }
         html body .pm-handoff-card h2 { font-size: 20px; }
       }
+      /* Naval Warfare, Combat Information Center. All input remains in the game client. */
+      body[data-screen="game"] {
+        --cic-type: Fleet,"Arial Narrow",sans-serif;
+        --cic-key: linear-gradient(176deg,#324956,#192b35 26%,#0e191f 76%,#1b2b32);
+        --cic-edge: inset 0 1px #ecfaff96,inset 0 0 0 2px #0009,inset 0 0 0 3px #8db3c13b,0 2px 3px #0009;
+        --cic-panel: repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 3px),linear-gradient(145deg,#172f3b,#0a141a 68%,#13242d);
+        --cic-gold: linear-gradient(#ffe298,#ffbf24 32%,#ec9205 95%);
+        background:radial-gradient(ellipse at 50% 25%,#203643,#080f14 76%)!important;
+      }
+      html body[data-screen="game"] :is(.bank-card,#pm-phase-banner,.actions-grid,#unit-sheet,#build-units-panel,.cmd-console,.banner-stack.over-phase) {
+       background:var(--cic-panel)!important;border:1px solid #65808e!important;box-shadow:var(--cic-edge)!important;border-radius:9px!important;color:#f9f4e6!important
+      }
+      html body[data-screen="game"] :is(.bank-card,.pm-pb-who,.pm-pb-steps b,.bank-unit,.bank-card strong,.actions-grid button,.pm-pb-goal,.build-panel-head,.build-panel-head button,.build-key-name,.sheet-name strong,.sheet-stat *,.cmd-head,.wpn-status,.cmd-segs strong,.cmd-tile strong,.section-label) {
+       font-family:var(--cic-type)!important;font-weight:700!important;letter-spacing:.045em!important
+      }
+      html body[data-screen="game"] .bank-row .bank-card.active {border-color:#ffcd65!important;box-shadow:inset 0 0 8px #f9af2466,0 0 4px #ffb531a3,var(--cic-edge)!important}
+      html body[data-screen="game"] .bank-row:not(.bank-row-many) .bank-card strong {font-size:clamp(13px,4vw,18px)!important;opacity:1}
+      html body[data-screen="game"] .bank-row.bank-row-many .bank-card strong {font-size:11px!important}
+      html body[data-screen="game"] .bank-row:not(.bank-row-many) .bank-card {position:relative;padding-left:clamp(36px,12vw,58px)!important}
+      html body[data-screen="game"] .bank-row:not(.bank-row-many) .bank-card::before {
+       content:"";position:absolute;left:6px;top:12%;width:23%;height:74%;max-width:52px;clip-path:polygon(0 0,100% 50%,0 100%);
+       background:center left 18% / 52% 66% no-repeat url("data:image/svg+xml,%3Csvg viewBox='0 0 24 28' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 2v24M4 5v8l8 4 8-4V5M1 8l3-4 3 4m2-3 3-4 3 4m2 3 3-4 3 4' fill='none' stroke='%23ffce59' stroke-width='2.1'/%3E%3C/svg%3E"),linear-gradient(118deg,#12151a,#04070b 40%,#3c454b 55%,#08111a 74%);
+       border-left:3px solid #ebbd63;
+      }
+      html body[data-screen="game"] .player-2 .bank-card::before {filter:grayscale(1) brightness(2.2)}
+      html body[data-screen="game"] .bank-card .bank-unit {font-size:11px!important;color:#ece6d8!important}
+      html body[data-screen="game"] .pm-pb-steps b.on,html body[data-screen="game"] .phase-chip.current {
+       background:linear-gradient(#156043,#05321e)!important;border:1px solid #35eb88!important;box-shadow:inset 0 0 7px #00f4737a,0 0 5px #00ff772b!important;color:#e3ffed!important
+      }
+      html body[data-screen="game"] :is(.pm-pb-goal,.build-panel-head button,.build-unit-key,.actions-grid>button.secondary-button,.cmd-tile) {
+       background:var(--cic-key)!important;border:1px solid #65818e!important;box-shadow:var(--cic-edge)!important;color:#f4ede0!important;border-radius:6px!important
+      }
+      html body[data-screen="game"] .actions-grid:has(#next-ready-button:not(.hidden):enabled) #end-turn-button {
+       background:var(--cic-key)!important;color:#f6ede2!important;border:1px solid #65808e!important;box-shadow:var(--cic-edge)!important;text-shadow:none!important
+      }
+      html body[data-screen="game"] .actions-grid #next-ready-button:enabled,html body[data-screen="game"] .actions-grid:not(:has(#next-ready-button:not(.hidden):enabled)) #end-turn-button:enabled {
+       color:#17140c!important;background:var(--cic-gold)!important;border:1px solid #ffdd73!important;box-shadow:inset 0 0 0 2px #8e5305,inset 0 0 0 3px #ffe697,0 0 6px #ffae344d!important;text-shadow:none!important
+      }
+      html body[data-screen="game"] .actions-grid>button:enabled:active,html body[data-screen="game"] button.build-unit-key:enabled:active {box-shadow:inset 0 3px 6px #0009!important;translate:0 1px}
+      html body[data-screen="game"] .actions-grid>button:focus-visible {outline:2px solid #fff!important;outline-offset:1px}
+      html body[data-screen="game"] .cmd-tile:disabled,html body[data-screen="game"] .build-unit-key:disabled {opacity:1!important;filter:saturate(.24);background:linear-gradient(#202a30,#10191d)!important;color:#c5cdd0!important;border-color:#485459!important}
+      html body[data-screen="game"] :is(.build-key-reason,.build-key-stats,.cmd-tile:disabled *,.cmd-group h4) {color:#cbd8dc!important;opacity:1!important}
+      html body[data-screen="game"] .build-key-name {font-size:14px!important;text-transform:uppercase}
+      html body[data-screen="game"] .build-key-icon {background:radial-gradient(#afcdd3,#607783)!important}
+      html body[data-screen="game"] .build-key-cost {color:#ffc339!important;background:#121e22!important;border:1px solid #eeb348!important}
+      html body[data-screen="game"] #build-panel-body::before {content:"";display:block;height:clamp(42px,8vh,84px);flex:none;background:var(--cic-art) center 33.38%/100% 410% no-repeat;border-radius:4px;border-bottom:1px solid #a4c3ce}
+      html body[data-screen="game"] .build-panel-title {color:#fff1d5!important;font:700 16px var(--cic-type)!important;letter-spacing:.05em!important}
+      html body[data-screen="game"] #build-panel-bank {font:700 13px var(--cic-type)!important;letter-spacing:.02em}
+      html body[data-screen="game"] .build-panel-head button {padding-inline:8px!important;color:#ffcf71!important}
+      html body[data-screen="game"] .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
+       background:var(--cic-infantry) var(--helmet-x,0%) center /300% auto no-repeat!important;
+       width:clamp(38px,11vw,52px);height:42px;box-shadow:none!important;border:0!important
+      }
+      .build-key-icon:has(.unit-type-marine_raider){--helmet-x:50%}
+      .build-key-icon:has(.unit-type-seal){--helmet-x:100%}
+      .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {opacity:0}
+      html body[data-screen="game"] .board-grid.world-map-board:has(.cic-isles) {background:#051927!important;border-color:#526d7e!important;box-shadow:0 0 0 1px #c2d5dd,0 0 0 3px #243b46,0 4px 8px #000!important}
+      .cic-isles .wm-name,.cic-isles .wm-continent,.cic-isles .wm-compass-n {font-family:var(--cic-type)!important;fill:#fff9ef!important;stroke:#04131c!important;paint-order:stroke;stroke-width:.075px!important;stroke-linejoin:round}
+      .cic-isles .wm-name {font-size:.34px!important;letter-spacing:.01em!important}
+      .cic-isles .wm-continent {letter-spacing:.22em!important}
+      .cic-isles .wm-shore {filter:drop-shadow(0 .02px .035px #08dcec88)}
+      html body[data-screen="game"] .board-grid:has(.cic-isles) .tile.world-map-water:not(.selected,.focused,.move-target,.attack-target) {box-shadow:inset 1px 1px #72dfff3d}
+      html body[data-screen="game"]:not(.battle-dock) #board-grid[data-cic-seat="1"] .shipyard:has(.unit-chip-mini.team-black),
+      html body[data-screen="game"]:not(.battle-dock) #board-grid[data-cic-seat="2"] .shipyard:has(.unit-chip-mini.team-grey) {outline:2px solid #ffce67;outline-offset:1px;box-shadow:0 0 8px #ffb430!important}
+      html body[data-screen="game"] .board-grid:has(.cic-isles) .shipyard {background:#0c1a23e6!important;border:1px solid #7895a4!important;border-radius:4px}
+      html body[data-screen="game"] .board-grid:has(.cic-isles) .shipyard .unit-icon {filter:brightness(1.65) drop-shadow(0 1px 1px black)}
+      .cic-fleet,.cic-command-phase {display:none}
+      html body[data-screen="game"] .cmd-console .wpn-row {font-size:12px;letter-spacing:.025em}
+      html body[data-screen="game"] .cmd-console .wpn-row small {font-size:11px;opacity:1}
+      html body[data-screen="game"] .sheet-hp {background:#05141cde;padding:4px;border-radius:5px}
+      @media (max-width:600px) and (orientation:portrait) {
+       html body[data-screen="game"] #pm-phase-banner {width:100%!important;box-sizing:border-box;padding:6px 9px!important}
+       html body[data-screen="game"] .pm-pb-who {font-size:15px!important}
+       html body[data-screen="game"] .pm-pb-steps b {font-size:13px!important;border-radius:4px!important}
+       html body[data-screen="game"] .pm-pb-goal {font-size:14px!important;min-height:29px}
+       html body[data-screen="game"] .board-wrap:has(.cic-isles) .pm-phase-banner:not(.theirs):has(.pm-pb-steps) .pm-pb-hint {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+       html body[data-screen="game"] .actions-grid:not(.show-more)>button:not(.hidden) {font-size:clamp(12px,3.6vw,16px)!important;padding-inline:3px!important;min-height:44px!important}
+       html body[data-screen="game"] .actions-grid:not(.show-more) #more-actions-button {flex:.8 1 0!important}
+       html body[data-screen="game"] .actions-grid:not(.show-more) #next-ready-button {flex:1.3 1 0!important}
+       html body[data-screen="game"] .actions-grid:not(.show-more) #end-turn-button {flex:1.15 1 0!important}
+       html body[data-screen="game"] #unit-sheet .unit-sheet-peek {background:var(--cic-panel)!important}
+       html body[data-screen="game"] #unit-sheet .unit-sheet-peek:has(.cic-fleet,.cic-destroyer) {background:linear-gradient(90deg,#031524e6,transparent 90%),var(--cic-art) center top/100% 405% no-repeat!important}
+       html body[data-screen="game"] #unit-sheet .sheet-empty:has(.cic-fleet) {display:flex!important;flex-direction:row;align-items:center;justify-content:space-between;padding:0 7px}
+       html body[data-screen="game"] #unit-sheet .sheet-empty:has(.cic-fleet)>span {display:none!important}
+       html body[data-screen="game"] #unit-sheet .sheet-empty:has(.cic-fleet)>strong {font:700 12px var(--cic-type)!important;background:var(--cic-key);box-shadow:var(--cic-edge);padding:7px 10px;border-radius:5px;color:white!important}
+       .cic-fleet {display:grid;position:relative;text-align:left;padding-left:49px;color:#f7f2e3;text-transform:uppercase;font:700 14px var(--cic-type);letter-spacing:.07em;text-shadow:0 1px 3px black}
+       html body[data-screen="game"] .cic-fleet strong {font:700 18px var(--cic-type)!important;color:#fff!important}
+       .cic-fleet span {color:#9affba}
+       .cic-fleet:before {content:"";position:absolute;left:0;top:0;width:37px;height:37px;border:2px solid #90abba;border-radius:50%;background:conic-gradient(transparent 70%,#36ed8e99,transparent 99%),repeating-radial-gradient(#0a3826 0 1px,#061e16 2px 5px,#218552 6px)}
+       html body[data-screen="game"] #unit-sheet .sheet-name strong {font:700 15px/16px var(--cic-type)!important;color:#fffae5!important}
+       html body[data-screen="game"] #unit-sheet .sheet-name strong em {display:block;font:700 11px/12px var(--cic-type)!important;color:#c7d8dc!important;margin:0}
+       html body[data-screen="game"] #unit-sheet .sheet-row {height:48px!important;text-shadow:0 1px 3px #000}
+       .cic-destroyer .sheet-icon {display:none}
+       .cic-destroyer .cic-scope {order:-1;transform:scale(.84)}
+       html body[data-screen="game"] .sheet-stat {background:#07151df5!important;border-color:#536674!important;color:#fff!important}
+       html body[data-screen="game"] .sheet-stat small {color:#ffda8c!important}
+       html body[data-screen="game"] .wpn-status {background:#091820!important;border-color:#40535d!important;font-size:12px!important}
+       html body[data-screen="game"] .cmd-console {row-gap:5px!important}
+       html body[data-screen="game"] .cmd-tiles:has(>.cmd-tile:only-child) {grid-template-columns:1fr!important}
+       html body.battle-dock[data-screen="game"] .cmd-head:has(.cic-command-phase) {display:flex!important;padding:0 0 3px;min-height:0}
+       .battle-dock .cmd-head:has(.cic-command-phase) .cmd-title {display:none}
+       .battle-dock .cic-command-phase {display:block;flex:1;font:700 12px var(--cic-type);letter-spacing:.09em;color:#fff4d8}
+       html body.battle-dock .combat-preview.cp-armed .cp-volley-list {gap:1px;margin-top:0}
+       html body.battle-dock .combat-preview.cp-armed .cp-actions {padding-top:4px;margin-top:1px}
+       html body.battle-dock .combat-preview.cp-armed :is(.cp-stats,.cp-volley,.cp-weapon-toggle,.cp-hp) {margin-top:3px!important}
+       html body.battle-dock .combat-preview.cp-armed .cp-volley {padding-block:2px!important}
+      }
+      @media(max-width:600px) and (orientation:portrait) and (min-height:780px) {
+       html body[data-screen="game"] #unit-sheet:not(.sheet-expanded,.sheet-dragging):has(.cic-fleet) {max-height:100px!important;height:100px}
+       html body[data-screen="game"] #unit-sheet .unit-sheet-peek:has(.cic-fleet) {min-height:99px;background:linear-gradient(90deg,#051723ab,transparent 80%),var(--cic-art) center top/100% 405% no-repeat!important}
+       html body[data-screen="game"] #unit-sheet .sheet-empty:has(.cic-fleet) {position:relative;height:74px;align-items:start!important}
+       html body[data-screen="game"] #unit-sheet .sheet-empty:has(.cic-fleet)>.sheet-empty-long {display:block!important;position:absolute;bottom:-2px;left:0;right:0;text-align:center;color:#fff6df;background:#04111dcc;line-height:21px;font-size:12px}
+       html body[data-screen="game"] #unit-sheet:not(.sheet-expanded,.sheet-dragging):has(.cic-destroyer) {max-height:124px!important;height:124px}
+       html body[data-screen="game"] #unit-sheet .cic-destroyer .sheet-row {height:70px!important}
+       html body[data-screen="game"] #unit-sheet .cic-destroyer .sheet-name strong {font-size:17px!important;line-height:18px!important}
+       html body[data-screen="game"] .actions-grid:not(.show-more)>button:not(.hidden) {min-height:49px!important;font-size:16px!important}
+      }
+      @media(max-height:730px) and (orientation:portrait) {
+       html body[data-screen="game"] #build-panel-body::before {display:none}
+       html body[data-screen="game"] #build-units-panel .build-panel-head {background:linear-gradient(#03111c80,#03111cbd),var(--cic-art) center 33.38% /100% 410%;text-shadow:0 1px 3px #000}
+       html body[data-screen="game"] .board-wrap:has(.bank-row-many) #pm-phase-banner:not(.theirs) .pm-pb-hint {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+       html body[data-screen="game"] .board-wrap:has(.bank-row-many) .bank-card {padding-block:2px!important}
+       html body[data-screen="game"] .board-wrap:has(.bank-row-many) #pm-phase-banner {padding:3px 6px!important}
+      }
+      @media(max-width:360px) {
+       html body[data-screen="game"] #unit-sheet .sheet-name strong {font-size:13px!important}
+       html body[data-screen="game"] .cmd-console .wpn-row,html body[data-screen="game"] .cmd-console .wpn-row small {font-size:10px}
+      }
+      @media(prefers-reduced-motion:no-preference){
+       body:not(.nw-busy-board) .cic-fleet:before {animation:scope-sweep 4s linear infinite}
+       body:not(.nw-busy-board) .cic-beacon circle:last-child {animation:cic-glint 3.5s ease-in-out infinite}
+       body[data-screen="game"]:not(.nw-busy-board,.battle-dock) .cic-isles .wm-shore {animation:cic-tide 6s ease-in-out infinite alternate}
+       body[data-screen="game"] #build-units-panel:not(.hidden),body.battle-dock .cmd-console {animation:cic-entry .18s ease-out}
+      }
+      @keyframes cic-glint {0%,75%,100% {opacity:.05} 85% {opacity:.85}}
+      @keyframes cic-tide {from{opacity:.82}to{opacity:1}}
+      @keyframes cic-entry {from{opacity:.3;translate:0 6px}}
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -52873,6 +53010,106 @@
       new MutationObserver(() => {
         if (document.body.dataset.screen !== 'game') hideHandoff();
       }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+      // Combat Information Center. Only alter presentation, after the existing visibility checks.
+      (() => {
+        const atlas = withBasePath('/client/assets/cic/atlas.webp');
+        const font = withBasePath('/client/assets/cic/titles.woff2');
+        const badges = withBasePath('/client/assets/cic/infantry.webp');
+        document.documentElement.style.setProperty('--cic-art', 'url("' + atlas + '")');
+        document.documentElement.style.setProperty('--cic-infantry', 'url("' + badges + '")');
+        if (window.FontFace) {
+          const face = new FontFace('Fleet', 'url("' + font + '")', { weight: '700', display: 'swap' });
+          document.fonts.add(face);
+          face.load().catch(() => {});
+        }
+
+        // Use the existing territory paths, hit targets, ownership marks and overlay cache.
+        const baseMap = buildWorldMapOverlay;
+        buildWorldMapOverlay = function (state) {
+          const svg = baseMap(state);
+          const map = WorldMap.getAtlasForState(state);
+          if (map.id !== 'isles') return svg;
+          svg.classList.add('cic-isles');
+          const defs = svg.querySelector('defs');
+          const n = state.grid.length;
+          const make = createSvgElement;
+          for (const [id, strip] of [['sea', 2], ['hills', 3]]) {
+            const pattern = make('pattern', { id: 'cic-' + id, width: n, height: n/2, patternUnits: 'userSpaceOnUse' });
+            // Mirror adjoining strips to keep water continuous at tile boundaries.
+            const height = n/4;
+            const cut = make('svg', {width:n, height, overflow:'hidden'});
+            cut.append(make('image', { href: atlas, width: n, height: height*4.1, y: -(strip*1.025+.012)*height, preserveAspectRatio: 'none' }));
+            const mirror = make('g',{transform:'translate(0 '+(2*height)+') scale(1 -1)'});
+            mirror.append(cut.cloneNode(true));
+            pattern.append(cut, mirror);
+            defs.append(pattern);
+          }
+          const water = svg.querySelector('rect[fill="url(#wm-ocean)"]');
+          water.setAttribute('fill', '#062035');
+          water.after(make('rect', {width:n,height:n,fill:'url(#cic-sea)',opacity:.68}));
+          const shore = svg.querySelector('.wm-shore');
+          shore.replaceChildren();
+          for (const [width,color,opacity] of [[.92,'#007692',.23],[.55,'#08a7b2',.31],[.3,'#14ccd1',.55],[.16,'#91f4ea',.94],[.095,'#fff',1]]) {
+            shore.append(make('path',{d:map.coastPath,stroke:color,'stroke-width':width,opacity}));
+          }
+          const land = svg.querySelector('.wm-land');
+          land.removeAttribute('filter');
+          for (const path of Array.from(land.children)) {
+            const shade = path.cloneNode(false);
+            shade.setAttribute('fill','url(#cic-hills)');
+            shade.style.mixBlendMode = 'luminosity';
+            shade.style.opacity = '.77';
+            path.after(shade);
+          }
+          const beacon = make('g', {transform:'translate(5.5 3.4)',class:'cic-beacon'});
+          beacon.innerHTML = '<path d="M-.11 .24 L-.06 -.08 H.06 L.11 .24Z" fill="#fff" stroke="#152531" stroke-width=".04"/><path d="M-.08 .04h.16M-.09 -.07h.18" stroke="#c73825" stroke-width=".06"/><circle cy="-.14" r=".08" fill="#ffdf86"/><circle cy="-.14" r=".18" fill="#ffcf52" opacity=".35"/>';
+          land.after(beacon);
+          return svg;
+        };
+
+        const baseSheet = renderUnitSheet;
+        renderUnitSheet = function (state) {
+          baseSheet(state);
+          if (!state || !unitSheetSummary) return;
+          const subject = getUnitSheetSubject(state);
+          unitSheetSummary.classList.toggle('cic-destroyer',subject?.kind === 'selected' && subject.unit.type === 'destroyer');
+          const empty = unitSheetSummary.querySelector('.sheet-empty');
+          if (!empty || !state.islands?.some(island => island.continent === 'isles-crown') || state.winner || state.phase !== 'action' || !canInteract(state)) return;
+          const count = getReadyUnits(state).length;
+          if (!count) return;
+          const label = document.createElement('div');
+          label.className = 'cic-fleet';
+          const title = document.createElement('strong');
+          title.textContent = getTeamName(state.activePlayer) + ' fleet';
+          const ready = document.createElement('span');
+          ready.textContent = count + ' ready';
+          label.append(title,ready);
+          empty.prepend(label);
+          const hint = empty.querySelector('.sheet-empty-long');
+          if (hint) hint.textContent = 'Tap a piece or choose Next ready';
+        };
+
+        const baseConsole = renderCommandConsole;
+        renderCommandConsole = function (unit, options, state) {
+          baseConsole(unit, options, state);
+          if (unit?.type !== 'destroyer' || !state || !captureActionList) return;
+          const header = captureActionList.querySelector('.cmd-head');
+          if (!header) return;
+          const phase = document.createElement('span');
+          phase.className = 'cic-command-phase';
+          phase.textContent = getTeamName(state.activePlayer) + ' fleet / ' + state.phase + ' phase / Turn ' + state.turn;
+          header.prepend(phase);
+        };
+
+        const basePhase = renderPhaseBanner;
+        renderPhaseBanner = function (state) {
+          basePhase(state);
+          if (!state) return;
+          const home = state.phase === 'action' && canInteract(state) && !state.winner;
+          const seat = home ? String(state.activePlayer) : '';
+          if (boardGrid.dataset.cicSeat !== seat) boardGrid.dataset.cicSeat = seat;
+        };
+      })();
     </script>
   </body>
 </html>
