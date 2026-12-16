@@ -56,7 +56,7 @@ try {
   assert.ok(await page.isVisible("#map-zoom"));
   for (const [width,height] of [[393,852],[393,660],[852,393],[1280,800]]) {
     await page.setViewportSize({width,height});
-    await page.click("#atlas-guide");
+    await page.click("#atlas-guide"); await page.click("#sheet .tb-find");
     const search=page.locator(".trail-search");
     await search.fill("UT");
     assert.equal(await page.locator(".atlas-count").textContent(),"5 trails");

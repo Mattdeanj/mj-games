@@ -1,5 +1,5 @@
-// The trail list game (mode "expedition"): each driver is dealt 5 trails, one per difficulty band,
-// that nobody else can claim, and needs 5 more of their own pick, one per band. First to 10 wins.
+// The trail list game (mode "expedition"): each driver is dealt 4 trails, one per difficulty band,
+// that nobody else can claim, and needs 4 more of their own pick, one per band. First to 8 wins.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -26,7 +26,7 @@ test("each driver is dealt one trail per band, no trail twice", () => {
       const g = game(n, seed), seen = {};
       g.players.forEach((p) => {
         assert.equal(p.tickets.length, E.BANDS.length);
-        assert.deepEqual(p.tickets.map((id) => E.bandOf(E.trailById(id).difficulty)).sort(), [0, 1, 2, 3, 4]);
+        assert.deepEqual(p.tickets.map((id) => E.bandOf(E.trailById(id).difficulty)).sort(), [0, 1, 2, 3]);
         p.tickets.forEach((id) => { assert.ok(!seen[id], "dealt once"); seen[id] = 1; assert.equal(E.reservedFor(g, id), p.id); });
       });
     }
@@ -48,34 +48,38 @@ test("any state can be a start, and a dealt trail is closed to other drivers", (
 
 test("the list fills: dealt trails, own picks and the leeway", () => {
   const g = game(2), p = g.players[0];
+  assert.equal(E.BANDS.length, 4);
+  assert.equal(E.SLOTS, 8);
   assert.equal(E.progress(g, p).filled, 0);
+  assert.equal(E.progress(g, p).need, 8);
   give(g, p, p.tickets);
+  assert.equal(E.progress(g, p).filled, 4);
+  // one pick in its own band (5-6)
+  give(g, p, freeIn(g, 1, 1));
   assert.equal(E.progress(g, p).filled, 5);
-  // one pick in its own band
-  give(g, p, freeIn(g, 2, 1));
-  assert.equal(E.progress(g, p).filled, 6);
-  // a second trail of that band is spare: it fills the easier pick below (5-point band)
-  give(g, p, freeIn(g, 2, 1));
+  // a second trail of that band is spare: it fills the easier pick below (2-4)
+  give(g, p, freeIn(g, 1, 1));
   let pr = E.progress(g, p);
-  assert.equal(pr.filled, 7);
-  assert.ok(pr.slots.some((s) => s.kind === "choice" && s.band < 2 && s.done));
-  // two more spares of that band: one fills the other easier pick, and it takes two to fill the 7-8 pick
-  give(g, p, freeIn(g, 2, 1));
-  assert.equal(E.progress(g, p).filled, 8);
-  give(g, p, freeIn(g, 2, 1));
-  assert.equal(E.progress(g, p).filled, 8, "one spare is half of a harder pick");
-  give(g, p, freeIn(g, 2, 1));
+  assert.equal(pr.filled, 6);
+  assert.ok(pr.slots.some((s) => s.kind === "choice" && s.band === 0 && s.done));
+  // it takes two more spares of that band to fill the 7-8 pick
+  give(g, p, freeIn(g, 1, 1));
+  assert.equal(E.progress(g, p).filled, 6, "one spare is half of a harder pick");
+  give(g, p, freeIn(g, 1, 1));
   pr = E.progress(g, p);
-  assert.equal(pr.filled, 9);
-  assert.equal(pr.slots.filter((s) => s.kind === "choice" && s.band === 3)[0].by.length, 2);
+  assert.equal(pr.filled, 7);
+  assert.equal(pr.slots.filter((s) => s.kind === "choice" && s.band === 2)[0].by.length, 2);
   assert.equal(pr.done, false);
+  // the 9-10 pick finishes the list
+  give(g, p, freeIn(g, 3, 1));
+  assert.equal(E.progress(g, p).done, true);
 });
 
 test("easy trails never fill a pick two bands up", () => {
   const g = game(2), p = g.players[0];
   give(g, p, freeIn(g, 0, 5));
   const pr = E.progress(g, p);
-  // own band, and two spares for the 5-point pick; nothing reaches the 6 band or higher
+  // own band, and two spares for the 5-6 pick; nothing reaches the 7-8 band or higher
   assert.equal(pr.filled, 2);
   assert.ok(!pr.slots.some((s) => s.kind === "choice" && s.band >= 2 && s.done));
 });
