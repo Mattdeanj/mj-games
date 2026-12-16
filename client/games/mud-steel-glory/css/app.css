@@ -1732,7 +1732,7 @@ button.tl-slot:focus-visible { outline: 3px solid var(--forest); outline-offset:
 .tb-pager { display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .tb-pager::-webkit-scrollbar { display: none; }
 .tb-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: grid; gap: 8px; align-content: start; padding: 0 2px; box-sizing: border-box; }
-.tb-grid { display: grid; grid-template-columns: 34px repeat(5, minmax(0, 1fr)); gap: 6px 4px; align-items: center; justify-items: center; }
+.tb-grid { display: grid; grid-template-columns: 34px repeat(var(--bands, 4), minmax(0, 1fr)); gap: 6px 4px; align-items: center; justify-items: center; }
 .tb-side { justify-self: start; font-size: 11px; font-weight: 800; letter-spacing: .02em; color: var(--text-soft); }
 .tb-band { width: 100%; display: flex; flex-direction: column; align-items: center; padding: 3px 0; border-radius: var(--radius-md); background: var(--forest); color: var(--ivory); line-height: 1.05; }
 .tb-band b { font-size: var(--size-label); }

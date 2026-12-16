@@ -165,7 +165,7 @@
       if (owner != null && owner !== p.id) return;
       var gain = loose ? 0.3 : listGain(g, p, t);
       if (gain <= 0) return;
-      var hard = E.bandOf(t.difficulty) >= 3;
+      var hard = E.bandOf(t.difficulty) >= 2;
       var bm = hard ? withCards(g, helpCards(g, p, t.stages), function () { return bestMode(g, p, t.stages); }) : bestMode(g, p, t.stages);
       var d = dist[t.state] || 0;
       if (t.state === p.at && p.doneHere === p.at) d = 2;
@@ -201,7 +201,7 @@
     var mine = (me.tickets || []).map(E.trailById);
     var opts = Object.keys(D.states).filter(function (k) { return D.states[k].kind === "trail"; }).map(function (k) {
       var v = 0;
-      mine.forEach(function (t) { v += (E.bandOf(t.difficulty) < 3 ? 1 : 0.4) / (1 + E.hops(k, t.state)); });
+      mine.forEach(function (t) { v += (E.bandOf(t.difficulty) < 2 ? 1 : 0.4) / (1 + E.hops(k, t.state)); });
       D.states[k].trails.forEach(function (id) { var t = E.trailById(id), o = E.reservedFor(g, id); if ((o == null || o === me.id) && t.difficulty <= 6) v += 0.5; });
       if (taken[k]) v *= 0.8;
       return { k: k, v: v };
@@ -443,7 +443,7 @@
     var pl = A.plan(g, p.id, t.stages, { reserve: 1, scanN: 120, n: 300 });
     var odds = pl.best.odds, thr = tune("runAt", 0.4);
     if (g.mode !== "expedition" && p.score + t.difficulty >= g.targetScore) thr = tune("runAtWin", 0.3); // a win this turn is worth a bigger risk
-    if (g.mode === "expedition" && odds < thr && E.bandOf(t.difficulty) >= 3) {
+    if (g.mode === "expedition" && odds < thr && E.bandOf(t.difficulty) >= 2) {
       // a hard trail: with the dice cards in hand played (they last the turn), is it worth running?
       var cards = helpCards(g, p, t.stages);
       if (cards.length) {

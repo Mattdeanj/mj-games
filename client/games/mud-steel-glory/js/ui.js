@@ -300,7 +300,7 @@
     openSheet("How to play", "First to the target score wins", [
       el("button", { class: "key key-amber", text: "Play the 3-minute guided game", onclick: startGuided }),
       sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
-      sec("The trail list game", "Pick Trail list on the New game screen for the long game. Each driver is dealt 5 trails, one of each difficulty (2 to 4 points, 5, 6, 7 to 8, 9 to 10), spread across the country, and nobody else can claim them. You also need 5 of your own pick, one of each difficulty. First to all 10 wins. There is some leeway on your picks: a spare harder trail fills an easier pick, and two spare trails from the difficulty just below fill a harder one. In this game you can start in any state. Tap your name above the map to see your list."),
+      sec("The trail list game", "Pick Trail list on the New game screen for the long game. Each driver is dealt 4 trails, one of each difficulty (2 to 4 points, 5 to 6, 7 to 8, 9 to 10), spread across the country, and nobody else can claim them. You also need 4 of your own pick, one of each difficulty. First to all 8 wins. There is some leeway on your picks: a spare harder trail fills an easier pick, and two spare trails from the difficulty just below fill a harder one. In this game you can start in any state. Tap your name above the map to see your list."),
       sec("Starting out", "Everyone starts east of the Mississippi. Starting states are picked in reverse turn order. Whoever picks a start first moves last. Every driver starts with two gear cards."),
       sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
       sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
@@ -333,7 +333,7 @@
     $("#target-score").value = s.target || (s.count <= 2 ? 30 : 25);
     var modeNow = s.mode === "expedition" ? "expedition" : "points";
     $$(".setup-mode .chip").forEach(function (c) { c.setAttribute("role", "radio"); c.setAttribute("aria-checked", String(c.dataset.mode === modeNow)); });
-    $("#mode-note").textContent = modeNow === "expedition" ? "The long game. Each driver is dealt 5 trails across the country and picks 5 more, one of each difficulty. First to all 10 wins. Start in any state." : "The short game. First to the points target wins.";
+    $("#mode-note").textContent = modeNow === "expedition" ? "The long game. Each driver is dealt 4 trails across the country and picks 4 more, one of each difficulty. First to all 8 wins. Start in any state." : "The short game. First to the points target wins.";
     $(".setup-foot .target").hidden = modeNow === "expedition";
     var box = $("#seats"); box.textContent = "";
     for (var i = 0; i < s.count; i++) (function (i) {
@@ -581,12 +581,13 @@
   // chunk 94: a phone key's verb on top, its cost as a small caption under it ("Run it" / "1 action"),
   // so the label never fills the key edge to edge
   function keyLines(verb, cost) { return [el("span", { class: "k-verb", text: verb }), el("small", { class: "k-cost", text: cost })]; }
-  // ---------- the two games: quick (first to N points) and the trail list (10 trails) ----------
+  // ---------- the two games: quick (first to N points) and the trail list (8 trails) ----------
   function expo(x) { return (x || g).mode === "expedition"; }
   function goalN(p, x) { return expo(x) ? E.progress(x || g, p).filled : p.score; }
-  function goalMax(x) { return expo(x) ? E.SLOTS : (x || g).targetScore; }
+  function listNeed(x) { x = x || g; return x && x.players && x.players[0] ? E.progress(x, x.players[0]).need : E.SLOTS; }
+  function goalMax(x) { return expo(x) ? listNeed(x) : (x || g).targetScore; }
   function goalShort(p) { return goalN(p) + " / " + goalMax(); }
-  function goalWords(p) { return expo() ? goalN(p) + " of " + E.SLOTS + " trails" : p.score + " of " + g.targetScore + " points"; }
+  function goalWords(p) { return expo() ? goalN(p) + " of " + listNeed() + " trails" : p.score + " of " + g.targetScore + " points"; }
   function bandName(b) { var r = E.BANDS[b]; return r[0] === r[1] ? String(r[0]) : r[0] + "\u2013" + r[1]; }
   function isStart(k) { return E.startStates(g).indexOf(k) >= 0; }
   // whose list the map and cards speak to: the driver at the screen
@@ -630,9 +631,9 @@
   function showLists(first) {
     var ps = g.players.slice();
     if (first) ps.sort(function (a, b) { return (b.id === first.id) - (a.id === first.id); });
-    var kids = [el("p", { class: "sub", text: "Each driver needs 10 trails: the 5 dealt to them, which nobody else can claim, and 5 of their own pick, one for each difficulty. A spare harder trail fills an easier pick. Two spare trails from the difficulty just below fill a harder pick." })];
+    var kids = [el("p", { class: "sub", text: "Each driver needs " + listNeed() + " trails: the ones dealt to them, one for each difficulty, which nobody else can claim, and as many of their own pick, one for each difficulty. A spare harder trail fills an easier pick. Two spare trails from the difficulty just below fill a harder pick." })];
     ps.forEach(function (p) { kids.push(listEl(p)); });
-    openSheet("Trail lists", "First to finish all 10 wins", kids);
+    openSheet("Trail lists", "First to finish all " + listNeed() + " wins", kids);
   }
   // The Trails key: one page per driver, a quick picture of what they hold and what they still need.
   // Full colour = claimed, grey = dealt and still to claim, an empty ring = a pick still open.
@@ -658,7 +659,7 @@
     function ring(label, cap) { return el("span", { class: "tb-cell open", role: "img", "aria-label": label }, [el("i", { class: "tb-ring", "aria-hidden": "true" }), el("small", { text: cap })]); }
     var kids = [];
     if (expo()) {
-      var pr = E.progress(g, p), used = {}, grid = el("div", { class: "tb-grid" });
+      var pr = E.progress(g, p), used = {}, grid = el("div", { class: "tb-grid", style: "--bands:" + E.BANDS.length });
       grid.append(el("span", { class: "tb-side", text: "" }));
       E.BANDS.forEach(function (r, b) { grid.append(el("span", { class: "tb-band" }, [el("b", { text: bandName(b) }), el("small", { text: "pts" })])); });
       grid.append(el("span", { class: "tb-side", text: "Dealt" }));
@@ -748,7 +749,7 @@
       ]),
       el("div", { class: "cer-pts" }, [
         el("strong", { text: "+" + e.points + (e.points === 1 ? " pt" : " pts") }),
-        el("div", { class: "cer-score" }, [el("b", { text: p.name }), el("b", { text: expo() ? goalN(p) + " / " + E.SLOTS + " trails" : p.score + " / " + g.targetScore })]),
+        el("div", { class: "cer-score" }, [el("b", { text: p.name }), el("b", { text: expo() ? goalN(p) + " / " + listNeed() + " trails" : p.score + " / " + g.targetScore })]),
         el("div", { class: "rank-bar", "aria-hidden": "true" }, [el("b", { style: "width:" + Math.min(100, 100 * goalN(p) / goalMax()) + "%" })])
       ]),
       el("button", { class: "key key-amber" + (auto ? " cer-auto" : ""), style: auto ? "--cer-wait:" + wait + "ms" : null, text: g.phase === "over" ? "See the finish" : rival ? "Continue" : "Keep driving", onclick: function () { box.remove(); if (ui.pendingWin) { ui.pendingWin = false; winScreen(); } else if (then) then(); else if (cpuActive()) runCpu(); } })
@@ -3225,7 +3226,7 @@
         el("span", { class: "fp-rank", text: String(i + 1) }),
         el("img", { src: rigArt(rig(p.rig)), alt: "" }),
         el("div", { class: "fp-main" }, [
-          el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: (expo() ? goalN(p) + " of " + E.SLOTS + " on the list · " : "") + p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
+          el("div", { class: "fp-name" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), el("span", { text: (expo() ? goalN(p) + " of " + listNeed() + " on the list · " : "") + p.score + " pts · " + p.badges.length + " trail" + (p.badges.length === 1 ? "" : "s") })]),
           el("div", { class: "fp-bar" }, [el("i", { style: "background:" + p.color + ";--w:" + pct + "%" })]),
           p.badges.length ? fpBadges(p) : el("div", { class: "fp-badges" }, [el("span", { class: "fp-none", text: "No trails claimed" })])
         ])
@@ -3250,7 +3251,7 @@
     rp.forEach(function (n) { kids.push(n); });
     kids.push(el("p", { class: "finish-meta", text: "Finished in round " + g.round + "." }));
     kids.push(el("button", { class: "key", text: "Share the result", onclick: shareSummary }));
-    openSheet(w.name + " wins!", expo() ? (E.progress(g, w).done ? "First to finish a 10-trail list" : "The fullest trail list") : "First to " + g.targetScore + " points", kids);
+    openSheet(w.name + " wins!", expo() ? (E.progress(g, w).done ? "First to finish a " + listNeed() + "-trail list" : "The fullest trail list") : "First to " + g.targetScore + " points", kids);
     var finish = $("#sheet"), heading = finish.querySelector(".sheet-head h2");
     finish.classList.add("finish");
     var branch = el("span", { class: "winner-branch", html: window.MSGBadges.ornament("laurel") });
