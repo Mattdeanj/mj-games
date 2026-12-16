@@ -447,7 +447,7 @@
         g.t.used++;
         ev.push({ type: "shift", to: to });
         if (a) sync(g, p, a);
-        if (left(g) <= 0 && !a) endTurn(g, ev, "out of actions");
+        if (left(g) <= 0 && !a && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions"); // (trapped: the free attempt is still owed, as in spend())
         return;
       }
       case "tire": {

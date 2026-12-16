@@ -60,3 +60,13 @@ test("whoever picks a start first moves last, and everyone starts with two gear 
     assert.deepEqual(g.players.map((p) => p.gear.length), Array(n).fill(2));
   });
 });
+
+test("a last shift into 4L does not end a trapped driver's turn either", () => {
+  const { g, p } = trapped();
+  p.tc = "4H";
+  E.apply(g, { type: "tire", to: "L" });
+  E.apply(g, { type: "shift", to: "4L" });           // 4L's limit is 2: both are now used
+  assert.equal(E.left(g), 0);
+  assert.equal(E.current(g).id, p.id, "still their turn");
+  assert.equal(E.apply(g, { type: "attemptObstacle" }).error, undefined);
+});
