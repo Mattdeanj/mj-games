@@ -1,0 +1,94 @@
+// The trail list game (mode "expedition"): each driver is dealt 5 trails, one per difficulty band,
+// that nobody else can claim, and needs 5 more of their own pick, one per band. First to 10 wins.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const E = require("../js/engine.js"), AI = require("../js/ai.js"), D = E.data;
+
+function game(n, seed) {
+  return E.create({ seed: seed || 7, mode: "expedition", players: Array.from({ length: n }, (_, i) => ({ name: "D" + (i + 1), cpu: true, level: "boss" })) });
+}
+function give(g, p, ids) { ids.forEach((id) => { g.claimed[id] = p.id; p.badges.push(id); }); }
+function freeIn(g, band, n) { return D.trails.filter((t) => E.bandOf(t.difficulty) === band && g.tickets[t.id] == null && g.claimed[t.id] == null).slice(0, n).map((t) => t.id); }
+
+test("the bands cover every trail and the quick game is untouched", () => {
+  D.trails.forEach((t) => assert.ok(E.bandOf(t.difficulty) >= 0, t.name + " has a band"));
+  const q = E.create({ seed: 1, players: [{ name: "A" }, { name: "B" }] });
+  assert.equal(q.mode, "points");
+  assert.equal(q.tickets, undefined);
+  assert.deepEqual(E.startStates(q), D.START_STATES);
+});
+
+test("each driver is dealt one trail per band, no trail twice", () => {
+  [2, 3, 4].forEach((n) => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const g = game(n, seed), seen = {};
+      g.players.forEach((p) => {
+        assert.equal(p.tickets.length, E.BANDS.length);
+        assert.deepEqual(p.tickets.map((id) => E.bandOf(E.trailById(id).difficulty)).sort(), [0, 1, 2, 3, 4]);
+        p.tickets.forEach((id) => { assert.ok(!seen[id], "dealt once"); seen[id] = 1; assert.equal(E.reservedFor(g, id), p.id); });
+      });
+    }
+  });
+});
+
+test("any state can be a start, and a dealt trail is closed to other drivers", () => {
+  const g = game(2);
+  assert.equal(E.startStates(g).length, Object.keys(D.states).length);
+  const [a, b] = g.players, t = E.trailById(b.tickets[0]);
+  assert.equal(E.apply(g, { type: "chooseStart", state: "CA" }).error, undefined);
+  while (g.phase === "setup") E.apply(g, { type: "chooseStart", state: t.state });
+  const p = E.current(g); p.at = t.state; p.mustClear = false; p.doneHere = null;
+  const other = p.id === a.id ? b : a, theirs = E.trailById(other.tickets[0]);
+  p.at = theirs.state;
+  const r = E.apply(g, { type: "attemptTrail", trail: theirs.id });
+  assert.match(r.error, /list/);
+});
+
+test("the list fills: dealt trails, own picks and the leeway", () => {
+  const g = game(2), p = g.players[0];
+  assert.equal(E.progress(g, p).filled, 0);
+  give(g, p, p.tickets);
+  assert.equal(E.progress(g, p).filled, 5);
+  // one pick in its own band
+  give(g, p, freeIn(g, 2, 1));
+  assert.equal(E.progress(g, p).filled, 6);
+  // a second trail of that band is spare: it fills the easier pick below (5-point band)
+  give(g, p, freeIn(g, 2, 1));
+  let pr = E.progress(g, p);
+  assert.equal(pr.filled, 7);
+  assert.ok(pr.slots.some((s) => s.kind === "choice" && s.band < 2 && s.done));
+  // two more spares of that band: one fills the other easier pick, and it takes two to fill the 7-8 pick
+  give(g, p, freeIn(g, 2, 1));
+  assert.equal(E.progress(g, p).filled, 8);
+  give(g, p, freeIn(g, 2, 1));
+  assert.equal(E.progress(g, p).filled, 8, "one spare is half of a harder pick");
+  give(g, p, freeIn(g, 2, 1));
+  pr = E.progress(g, p);
+  assert.equal(pr.filled, 9);
+  assert.equal(pr.slots.filter((s) => s.kind === "choice" && s.band === 3)[0].by.length, 2);
+  assert.equal(pr.done, false);
+});
+
+test("easy trails never fill a pick two bands up", () => {
+  const g = game(2), p = g.players[0];
+  give(g, p, freeIn(g, 0, 5));
+  const pr = E.progress(g, p);
+  // own band, and two spares for the 5-point pick; nothing reaches the 6 band or higher
+  assert.equal(pr.filled, 2);
+  assert.ok(!pr.slots.some((s) => s.kind === "choice" && s.band >= 2 && s.done));
+});
+
+test("computer drivers finish a trail list game", () => {
+  [2, 3].forEach((n) => {
+    const g = game(n, 40 + n);
+    while (g.phase === "setup") E.apply(g, AI.next(g, "boss"));
+    let turns = 0;
+    while (g.phase === "play" && turns++ < n * 120) AI.playTurn(g, "boss", 80);
+    assert.equal(g.phase, "over", n + " drivers finished (round " + g.round + ")");
+    const w = g.players[g.winner];
+    assert.ok(E.progress(g, w).filled >= Math.max.apply(null, g.players.map((p) => E.progress(g, p).filled)));
+    g.players.forEach((p) => p.badges.forEach((id) => { const o = E.reservedFor(g, id); assert.ok(o == null || o === p.id, "nobody claimed another driver's dealt trail"); }));
+  });
+});
