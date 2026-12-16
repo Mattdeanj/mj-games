@@ -1553,18 +1553,8 @@
     function best(ids) { return ids.map(E.trailById).sort(function (a, b) { return b.difficulty - a.difficulty; })[0]; }
     var hereOpen = me.doneHere === me.at ? [] : open(me.at);
     if (hereOpen.length && L >= 1) {
-      // Chunk 176: the line pushed "run the trail here" at a trail whose best this turn is under
-      // 5% (the Here card under it said "Best this turn is only about 3%"). It names the best trail
-      // worth running here; when none is, it says so plainly instead of recommending the run.
-      var odds = {}; hereOpen.forEach(function (id) { odds[id] = bestTurnOdds(me, E.trailById(id).stages); });
-      var worth = hereOpen.filter(function (id) { return odds[id] >= 0.05; });
-      if (worth.length) {
-        var th = best(worth);
-        return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
-      }
-      var top = hereOpen.slice().sort(function (a, b) { return odds[b] - odds[a]; })[0], tl = E.trailById(top), pc = window.MSGAdvisor.pct(odds[top]);
-      return { text: "Trail here: only " + shortPct(odds[top]) + " this turn", longShot: true,
-        label: tl.name + " here (" + tl.difficulty + " points) is a long shot this turn: " + pc + " at best, it needs more actions than you have. Opens the Here card.", tap: me.at };
+      var th = best(hereOpen);
+      return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
     }
     if (me.front && me.rear) return { text: "Both lockers on: switch them off to drive", label: "Both lockers are on. Opens the dashboard to switch them off.", rig: true };
     if (me.front || me.rear) return { text: (me.front ? "Front" : "Rear") + " locker still on: switch it off to drive", label: "Your " + (me.front ? "front" : "rear") + " locker is still on. Opens the dashboard to switch it off.", rig: true };
@@ -1859,38 +1849,6 @@
     });
     return row;
   }
-  // Chunk 103: the run key carries the current odds ("1 action · 37% now"); a run with no chance
-  // gets a warning tint. Display only: the run is still allowed.
-  function shortPct(o) { return o <= 0 ? "0%" : o < 0.01 ? "<1%" : o > 0.99 && o < 1 ? ">99%" : Math.round(o * 100) + "%"; }
-  function runKeyOdds(key, o) {
-    var none = o < 0.005, cap = key.querySelector(".k-cost");
-    key.classList.toggle("key-nochance", none); // overrides key-amber (kept for the tests and the layout)
-    if (cap) cap.textContent = "1 action · " + shortPct(o) + " now";
-    else key.textContent = "Run this trail (1 action · " + shortPct(o) + " now)";
-    key.setAttribute("aria-label", "Run this trail (1 action). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
-    key.title = none ? "Your setup now has " + (o <= 0 ? "no" : "almost no") + " chance to clear it. The run is allowed, but set up first." : "";
-  }
-  function obsKeyOdds(key, o) {
-    var cap = key.querySelector(".k-cost");
-    if (cap) cap.textContent = "free · " + shortPct(o) + " now";
-    key.setAttribute("aria-label", "Attempt the obstacle (free). Your setup now: " + window.MSGAdvisor.pct(o) + " to clear it.");
-  }
-  // Chunk 180: a Run it key at 0% (no chance even with rerolls) asks first: a failed stage costs
-  // damage and the turn. The run is still allowed ("Run anyway").
-  function hopelessRun(t, o, r, obs) {
-    var A = window.MSGAdvisor, better = r && r.better && r.best.odds >= 0.05;
-    // chunk 195: an obstacle asks the same question (getting stuck costs damage and the turn too)
-    var go = obs ? function () { act({ type: "attemptObstacle" }); } : function () { act({ type: "attemptTrail", trail: t.id }); };
-    var run = el("button", { class: "key", text: obs ? "Attempt anyway" : "Run anyway", onclick: function () { closeSheet(); go(); } });
-    var stay = better
-      ? el("button", { class: "key key-amber", text: "Set it up", "aria-label": "Set it up on the dashboard: " + r.steps.map(A.stepText).join(", "), onclick: function () { closeSheet(); openDashboard(r.best.setup); } })
-      : el("button", { class: "key key-amber", text: obs ? "Don't attempt" : "Don't run", onclick: closeSheet });
-    openSheet(obs ? "Attempt " + D.states[obs].name + "'s obstacle at " + shortPct(o) + "?" : "Run " + t.name + " at " + shortPct(o) + "?", null, [
-      el("p", { class: "hope-why", text: "Your setup now " + (o <= 0 ? "can't" : "almost certainly won't") + " clear it, even with rerolls. " + (obs ? "The attempt is free, but getting stuck costs damage and ends your turn." : "A failed stage costs damage and ends your turn.") }),
-      better ? el("p", { class: "hope-best" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), document.createTextNode(" · " + r.steps.map(A.stepText).join(", ") + ".")]) : null,
-      el("div", { class: "hope-keys" }, [stay, run])
-    ]);
-  }
   var claimOpen = {}; // chunk 115: folded claimed trails the player opened
   function trailList(k, me) {
     var ul = el("ul", { class: "trail-list" }), items = [], phone = isPhone();
@@ -1932,24 +1890,7 @@
       ]);
       li.dataset.trail = t.id;
       item.li = li; items.push(item);
-      var runKey = null, oddsNow = null, plan = null;
-      function gotOdds(o, r) {
-        oddsNow = o; plan = r || null; if (runKey) runKeyOdds(runKey, o);
-        item.score = r && r.better ? r.best.odds : o;
-        if (item.group === 0 && ul.children.length) resort();
-      }
       if (by != null) li.append(el("p", { class: "claimed", text: "Claimed by " + g.players[by].name }));
-      var canRunHere = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k && g.phase === "play" && (!ui.online || myTurn()) && !me.cpu;
-      // chunk 107: on phones the Run it key's caption carries the odds, so a trail with that key
-      // drops the "Your setup now" line (and "No better setup fits…") and keeps only "Best this turn".
-      var keyShows = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere !== k, terse = keyShows && compactHere();
-      // chunk 187: after a run here this visit, the other trails can't be run until you come back, so
-      // "Your setup now: over 99% to clear it" over "One trail per visit…" read as a run you could make.
-      var doneVisit = by == null && me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k;
-      if (canRunHere && E.left(g) > 1) li.append(advisorEl(me, t.stages, "trail", gotOdds, terse));
-      else if (doneVisit) { /* the visit line below says why */ }
-      else if (by == null && me && g.t && !watching) { gotOdds(window.MSGAdvisor.runOdds(g, me, {}, t.stages, 500).odds); if (!terse) li.append(el("p", { class: "odds", text: "Your setup now: " + window.MSGAdvisor.pct(oddsNow) + " to clear it (counting rerolls)." }));
-        else if (oddsNow < 0.05) li.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." })); }
       if (by != null) { /* claimed */ }
       else if (me && me.at === k && !me.mustClear && !g.attempt && me.doneHere === k) {
         li.append(el("p", { class: "odds", text: "One trail per visit: drive out of " + D.states[k].name + " and come back to run this one." }));
@@ -1957,10 +1898,8 @@
       else if (me && me.at === k && !me.mustClear && !g.attempt && !watching) {
         // Chunk 167: every screen gets the two-line key; on desktop "Run this trail (1 action · 0% now)"
         // broke mid-bracket over two lines. Phones keep the short verb.
-        runKey = el("button", { class: "key key-amber run-key key-2l" + (compactHere() ? "" : " run-wide"), disabled: E.left(g) <= 0 ? "" : null, "aria-label": "Run this trail (1 action)",
-          onclick: function () { if (oddsNow != null && oddsNow < 0.005) return hopelessRun(t, oddsNow, plan); closeSheet(); act({ type: "attemptTrail", trail: id }); } }, keyLines(compactHere() ? "Run it" : "Run this trail", "1 action"));
-        if (oddsNow != null) runKeyOdds(runKey, oddsNow);
-        li.append(runKey);
+        li.append(el("button", { class: "key key-amber run-key key-2l" + (compactHere() ? "" : " run-wide"), disabled: E.left(g) <= 0 ? "" : null, "aria-label": "Run this trail (1 action)",
+          onclick: function () { closeSheet(); act({ type: "attemptTrail", trail: id }); } }, keyLines(compactHere() ? "Run it" : "Run this trail", "1 action")));
         if (E.left(g) > 0) item.group = 0;
       }
     });
@@ -2235,86 +2174,6 @@
     return el("div", { class: "dash-card" }, kids);
   }
 
-  // "What should I change before I run this?" (js/advisor.js): your odds now, the best setup that
-  // fits the actions left this turn, and one key that makes those changes (one step at a time online).
-  var advMemo = {};
-  // The advisor's plan for this player and these stages, memoised (the Here card and the Next line share it)
-  function advKey(p, stages) { return g && g.t ? [p.id, g.turn, g.round, g.t.used, g.t.bonus, Object.keys(g.t.fx).sort().join(","), !!g.attempt, p.tc, p.tire, p.front, p.rear, p.sway, p.mode, p.damage, stages.map(function (s) { return s.terrain + s.target; }).join(".")].join("|") : ""; }
-  function advPlan(p, stages) {
-    var k = advKey(p, stages);
-    if (!advMemo[k]) { if (Object.keys(advMemo).length > 40) advMemo = {}; advMemo[k] = window.MSGAdvisor.plan(g, p.id, stages); }
-    return advMemo[k];
-  }
-  function bestTurnOdds(p, stages) { return advPlan(p, stages).best.odds; }
-  // chunk 136: the advice's steps in a few words each, for the one-line form on landscape phones
-  function shortPct(x) { return x <= 0 ? "0%" : x < 0.01 ? "<1%" : x > 0.99 && x < 1 ? ">99%" : Math.round(x * 100) + "%"; }
-  function shortSteps(steps) {
-    var lk = steps.filter(function (s) { return s.type === "locker"; }).length, out = [];
-    steps.forEach(function (s) {
-      if (s.type === "shift") out.push(s.to);
-      else if (s.type === "tire") out.push("air " + (s.to === "L" ? "low" : "med"));
-      else if (s.type === "mode") out.push((D.MODES.filter(function (m) { return m.id === s.to; })[0] || { name: s.to }).name.toLowerCase() + " mode");
-      else if (s.type === "locker") { if (lk === 1) out.push(s.which + " locker"); else if (out.indexOf("both lockers") < 0) out.push("both lockers"); }
-      else if (s.type === "sway") out.push("sway off");
-      else if (s.type === "repair") out.push("repair \u2212" + (s.fix || D.REPAIR));
-      else out.push(s.type);
-    });
-    return out.join(", ");
-  }
-  function advisorEl(p, stages, kind, onOdds, terse) {
-    var A = window.MSGAdvisor, box = el("div", { class: "advise", "aria-live": "polite" });
-    function keyNow() { return advKey(p, stages); }
-    var key = keyNow();
-    function fill(r) {
-      box.textContent = "";
-      if (onOdds) onOdds(r.now.odds, r);
-      // chunk 196: advice that includes a repair rings the card's Repair key
-      if (r.better && r.steps.some(function (s) { return s.type === "repair"; })) setTimeout(function () { var c = box.closest(".here-card"), k = c && c.querySelector(".here-repair"); if (k) k.classList.add("advised"); }, 0);
-      if (!terse) box.append(el("p", { class: "odds", text: "Your setup now: " + A.pct(r.now.odds) + " to clear " + (kind === "trail" ? "it" : "the obstacle") + " (counting rerolls)." }));
-      if (!r.better) {
-        if (r.now.odds < 0.6 && !terse) box.append(el("p", { class: "advise-none", text: "No better setup fits in the actions you have left this turn." }));
-        // Chunk 126: a "0% now" key with nothing under it gave no reason; near-hopeless runs keep one short line.
-        else if (terse && r.now.odds < 0.05) box.append(el("p", { class: "advise-none", text: "No better setup fits this turn: needs more actions." }));
-        return;
-      }
-      var n = r.steps.length, leftAfter = D.TC[r.best.setup.tc].actions + (g.t.bonus || 0) - g.t.used - n;
-      var longTail = " · " + r.steps.map(A.stepText).join(", ") + " (" + n + " action" + (n > 1 ? "s" : "") + (kind === "trail" ? ", then " + leftAfter + " left to run it)" : "; the attempt is free)");
-      // Chunk 136: landscape phones get a one-line short form ("Best: 50% · 3 actions: 4H, both
-      // lockers · 1 left to run"); the full words stay for screen readers and in the key's label.
-      var shortTxt = "Best: " + shortPct(r.best.odds) + " · " + n + " action" + (n > 1 ? "s" : "") + ": " + shortSteps(r.steps) + (kind === "trail" ? " · " + leftAfter + " left to run" : ""); // chunk 159: the Attempt key says "free"
-      // Chunk 138: a best under 5% read like a recommendation ("Best: 3% · 3 actions: 4H, both
-      // lockers"); say plainly that it's near hopeless. The steps stay in the Dashboard key's label.
-      var poor = r.best.odds < 0.05;
-      if (poor) {
-        var why = kind === "trail" ? ": it needs more actions than you have." : ".";
-        box.append(el("p", { class: "advise-best advise-poor" }, [
-          el("span", { class: "adv-long" }, [el("b", { text: "Best this turn is only " + A.pct(r.best.odds) }), el("span", { text: why })]),
-          el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: "Best: only " + shortPct(r.best.odds) }), el("span", { text: kind === "trail" ? " · needs more actions" : "" })])
-        ]));
-      } else box.append(el("p", { class: "advise-best" }, [
-        el("span", { class: "adv-long" }, [el("b", { text: "Best this turn: " + A.pct(r.best.odds) }), el("span", { text: longTail })]),
-        el("span", { class: "adv-short", "aria-hidden": "true" }, [el("b", { text: shortTxt.split(" · ")[0] }), el("span", { text: shortTxt.slice(shortTxt.indexOf(" · ")).replace(/ to run$/, "") }), / to run$/.test(shortTxt) ? el("span", { class: "adv-torun", text: " to run" }) : null])
-      ]));
-      // Chunk 118: on short phones the lockers reminder moves behind the Dashboard key (the
-      // dashboard's advice line says it) so the next trail's name shows above the dock.
-      var lockers = r.steps.some(function (s) { return s.type === "locker"; }), tuck = lockers && (poor || (terse && window.innerHeight < 760));
-      if (lockers && !tuck) box.append(el("p", { class: "advise-note", text: "Lockers have to come off before you can drive again." }));
-      // The rig is only ever changed on the dashboard (owner, 2026-12-07): this key just takes you there.
-      // Chunk 140: on a near-hopeless trail the key is a quiet text key (same action and label), so
-      // the keys that stand out are the ones worth pressing.
-      box.append(el("button", { class: "key key-small advise-go" + (poor ? " advise-quiet" : ""), text: compactHere() ? "Dashboard ›" : "Set it on the dashboard", "aria-label": (poor ? "Best this turn is only " + A.pct(r.best.odds) + ". " : "") + "Open the dashboard to make these changes (they are ringed there): " + r.steps.map(A.stepText).join(", ") + (lockers ? ". Lockers have to come off before you can drive again." : ""), onclick: function () { openDashboard(r.best.setup); } }));
-    }
-    if (advMemo[key]) fill(advMemo[key]);
-    else {
-      if (!terse) box.append(el("p", { class: "odds", text: "Working out your best setup…" }));
-      setTimeout(function () {
-        if (!g || !g.t || keyNow() !== key) return; // the game moved on; a newer card has its own
-        fill(advPlan(p, stages));
-      }, 40);
-    }
-    return box;
-  }
-
   // Shows the dashboard: the Rig tab on phones, else scrolls it into view and flashes it.
   // Chunk 100: opened from the advice, the controls it names are ringed until each is set (display
   // only: the player still makes every change on the dashboard). The rings last this turn, not a run.
@@ -2345,17 +2204,11 @@
       // on phones via the Batch 12 CSS, the advice under them).
       var o = g.obstacles[p.at], ob = el("div", { class: "obs-block" });
       // chunk 195: what getting stuck costs, and the red obstacle's gear card, on the card itself
-      ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". Set up, then attempt it (free; getting stuck costs damage and ends your turn)." + (o.target >= 30 ? " Red: beat it for a gear card." : "") }));
-      // Chunk 159: on phones the obstacle reads like a trail (chunk 107): the Attempt key's caption
-      // carries the odds ("free · 20% now") and the advice is the short "Best this turn" line.
-      // (landscape phones too: there "Attempt the obstacle" was cut to "TEMPT THE OBSTAC" beside Dashboard)
-      var two = compactHere() && !g.t.obstacleFailed, obsKey = null, obsOdds = null;
-      var terseObs = two;
-      var obsPlan = null;
-      function setObsOdds(o, r) { obsOdds = o; obsPlan = r || null; if (obsKey && terseObs) obsKeyOdds(obsKey, o); }
-      if (!g.attempt && !g.t.obstacleFailed && !p.cpu && (!ui.online || myTurn())) ob.append(advisorEl(p, [{ target: o.target, terrain: o.terrain }], "obstacle", setObsOdds, terseObs));
-      if (!watch) ob.append(obsKey = el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { if (obsOdds != null && obsOdds < 0.005) return hopelessRun(null, obsOdds, obsPlan, p.at); act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
-      if (obsKey && terseObs && obsOdds != null) obsKeyOdds(obsKey, obsOdds);
+      ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". The attempt is free; getting stuck costs damage and ends your turn." + (o.target >= 30 ? " Red: beat it for a gear card." : "") }));
+      // The owner (2026-12-16): no odds, setup advice or warnings before an attempt; you set the rig up during it.
+      // On phones the key keeps its two-line shape ("Attempt" over "free").
+      var two = compactHere() && !g.t.obstacleFailed;
+      if (!watch) ob.append(el("button", { class: "key key-rust obs-go" + (two ? " key-2l" : ""), disabled: g.t.obstacleFailed ? "" : null, text: two ? null : g.t.obstacleFailed ? "Try again next turn" : "Attempt the obstacle", "aria-label": g.t.obstacleFailed ? null : "Attempt the obstacle (free)", onclick: function () { act({ type: "attemptObstacle" }); } }, two ? keyLines("Attempt", "free") : null));
       kids.push(ob);
     } else if (D.states[p.at].kind === "trail") kids.push(trailList(p.at, p));
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
