@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-16 02:20 UTC: Hard fleets far ahead in a free-for-all go for the kill
+- Run note: hour 02 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
+  mains matched at 6883464. Took the open priority-2 item (leaders that never finish a beaten enemy).
+- Built (no rule changes; the computer sees only what fog shows it): `getCpuPressTarget` (`15-cpu-ai.js`). In carrier
+  and domination games with three or more fleets and no allies, a Hard fleet (levels 3-5) worth at least twice the
+  strongest enemy fleet it can see picks a kill target: the weakest fleet's nearest visible carrier, or that fleet's
+  shipyard when fog hides every carrier. Then its spare escorts may leave a carrier (each carrier keeps one destroyer;
+  the -320 / -160 pull back stays for the last one), every other ship except carriers and landing craft gets 14 a
+  square for closing in, and aircraft with nothing to strike stage forward onto squares where they can land or be
+  carried. One-on-one and team games are untouched.
+- Measured with the new `tests/e2e/ffa-bench.mjs` (three Hard fleets, 60 turns, random + open ocean): winners in 18 of
+  36 games after vs 14 of 36 before; games where a fleet held a 4x+ lead and still didn't win by turn 60: 1 after
+  (it had pushed its idle count down to 3 of 24) vs 2 before (8x leads, 43 of 51 units idle). The games still without
+  a winner are mostly even three-way stand-offs on open ocean (no fleet twice another), now the backlog item.
+- Tried and dropped: (1) pressing in one-on-one games too: Hard vs Medium (`level-bench.mjs`, 100 games) 64 of 100
+  vs 73 of 100 on the old build, the same loss "press when ahead" showed on 2026-12-10; so it's free-for-alls only.
+  (2) a stronger pull (24 a square) and half the threat penalty at a 3x lead: 9 of 24 free-for-alls won.
+- New UI smoke check: the press target is the weakest fleet's carrier, a carrier's spare destroyer is free to leave
+  while its last one stays, and a one-on-one game doesn't press.
+- Verified (`npm ci`): build, client syntax check, typecheck, server tests (229 pass), UI smoke ("All UI checks passed."),
+  full-game test. Board untouched (no board-patch).
+- Offline copy not republished: the last publish was 01:41 (under 2 hours); the next run picks this up.
+
 ## 2026-12-16 01:20 UTC: the unit card's status line fits a 375 px phone; Hard stops piling up aircraft with nothing to do
 - Run note: hour 01 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two mains
   matched. Took the three findings from the last run's iPhone SE audit.

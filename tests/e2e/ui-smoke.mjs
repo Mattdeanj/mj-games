@@ -2677,6 +2677,32 @@ await check('computer (Hard) stops buying aircraft while three already sit with 
   assert(r.idle - r.idleBefore === 5 && r.after <= r.before - 100 && r.after < 0, `idle helicopters should stop more being bought: ${JSON.stringify(r)}`);
 }));
 
+await check('computer (Hard) far ahead in a free-for-all sends spare escorts at the weakest fleet; one-on-one games keep the old caution', () => withPage({}, async (page) => {
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'random', localPlayerCount: 3, localTeamMode: 'ffa', seatModes: { 1: 'host', 2: 'host', 3: 'host' } }));
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState; const player = 1; s.activePlayer = 1; s.phase = 'action';
+    const n = s.grid.length;
+    s.units = s.units.filter((u) => getUnitRule(u).isStructure);
+    const add = (owner, type, row, col) => { const u = createUnitFromRules(s, owner, type, row, col, false); s.units.push(u); return u; };
+    add(1, 'carrier', 2, 2); const d1 = add(1, 'destroyer', 2, 2); add(1, 'destroyer', 2, 2);
+    ['cruiser', 'cruiser', 'frigate', 'frigate'].forEach((type, i) => add(1, type, 3, 2 + i));
+    const weak = add(2, 'carrier', n - 2, 2);
+    add(3, 'carrier', 2, n - 2); add(3, 'destroyer', 2, n - 2);
+    const target = getCpuPressTarget(s, player);
+    const away = { type: 'move', unitId: d1.id, toRow: 4, toCol: 2 };
+    const spare = evaluateAction(s, away, 'hard');
+    s.units = s.units.filter((u) => !(u.owner === 1 && u.type === 'destroyer' && u.id !== d1.id));
+    const last = evaluateAction(s, away, 'hard');
+    s.setupSettings = { ...s.setupSettings, localPlayerCount: 2 };
+    s.units = s.units.filter((u) => u.owner !== 3); delete s.players[3];
+    return { target: target && { row: target.row, col: target.col, owner: target.owner, weakRow: weak.row, weakCol: weak.col }, spare, last, oneOnOne: getCpuPressTarget(s, player) };
+  })()`));
+  assert(r.target && r.target.owner === 2 && r.target.row === r.target.weakRow && r.target.col === r.target.weakCol, `press target should be the weakest fleet's carrier: ${JSON.stringify(r)}`);
+  assert(r.spare > r.last + 200, `a carrier's spare destroyer should be free to go, its last one should stay: ${JSON.stringify(r)}`);
+  assert(r.oneOnOne === null, `a one-on-one game should not press: ${JSON.stringify(r)}`);
+}));
+
 await browser.close();
 server.close();
 if (failures.length) {

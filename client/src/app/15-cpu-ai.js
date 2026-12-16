@@ -536,6 +536,88 @@ function getCpuBestEscortTarget(state, player) {
   return scored[0]?.score > 0 ? scored[0].unit : null;
 }
 
+/*
+ * A fleet that is far ahead stops sitting on its lead. In carrier and domination free-for-alls, when this
+ * fleet's worth is at least twice that of the strongest enemy fleet it can see, Hard picks a kill
+ * target: the weakest enemy's nearest visible carrier (or, in fog, that enemy's shipyard). Its spare
+ * escorts and idle aircraft then close in (see the "move" scoring in evaluateAction); each carrier
+ * still keeps one destroyer. Only what the fleet can see counts. Cached per state and player.
+ */
+const CPU_PRESS_LEAD_RATIO = 2;
+const cpuPressCache = new WeakMap();
+function getCpuFleetWorth(unit) {
+  return getCpuUnitValue(unit) * Math.max(0.25, (unit.hp || 1) / (unit.maxHp || unit.hp || 1));
+}
+
+function getCpuPressTarget(state, player) {
+  if (!['carrier_elimination', 'domination'].includes(state?.objectiveMode) || isWorldMapState(state)
+    || (isZombieMode(state) && isZombieOwner(state, player))) {
+    return null;
+  }
+  let byPlayer = cpuPressCache.get(state);
+  if (!byPlayer) {
+    byPlayer = new Map();
+    cpuPressCache.set(state, byPlayer);
+  }
+  // Free-for-alls only: in a one-on-one (or team) battle, pressing a lead lost games (measured
+  // 2026-12-10 and 2026-12-16 with tests/e2e/level-bench.mjs), so those keep the old caution.
+  const seats = getPlayerNumbersFromState(state);
+  if (seats.length < 3 || seats.some((seat) => seat !== player && areOwnersAllied(state, seat, player))) {
+    return null;
+  }
+  const cacheKey = `${state.turn}|${state.units.length}`;
+  const cached = byPlayer.get(player);
+  if (cached && cached.key === cacheKey) return cached.result;
+  const ownWorth = { value: 0, ships: [] };
+  const enemyWorth = new Map();
+  state.units.forEach((unit) => {
+    if (unit.hp <= 0 || ['mine', 'flag_bridge', 'iceberg'].includes(unit.type) || getUnitRule(unit).isStructure) return;
+    if (unit.owner === player) {
+      ownWorth.value += getCpuFleetWorth(unit);
+      if (!unit.isAircraft && !unit.dockedOnCarrierId && !unit.transportedByUnitId) ownWorth.ships.push(unit);
+      return;
+    }
+    if (areOwnersAllied(state, unit.owner, player) || !isUnitVisibleToOwner(state, player, unit)) return;
+    enemyWorth.set(unit.owner, (enemyWorth.get(unit.owner) || 0) + getCpuFleetWorth(unit));
+  });
+  getCpuEnemyPlayers(state, player).forEach((owner) => {
+    if (!enemyWorth.has(owner) && state.units.some((unit) => unit.owner === owner && unit.type === 'carrier')) enemyWorth.set(owner, 0);
+  });
+  const strongest = Math.max(0, ...enemyWorth.values());
+  let result = null;
+  if (enemyWorth.size > 0 && ownWorth.ships.length >= 4 && ownWorth.value >= Math.max(1, strongest) * CPU_PRESS_LEAD_RATIO) {
+    const centre = {
+      row: ownWorth.ships.reduce((sum, unit) => sum + unit.row, 0) / ownWorth.ships.length,
+      col: ownWorth.ships.reduce((sum, unit) => sum + unit.col, 0) / ownWorth.ships.length,
+    };
+    const candidates = [];
+    state.units.forEach((unit) => {
+      if (unit.type !== 'carrier' || !enemyWorth.has(unit.owner) || unit.dockedOnCarrierId) return;
+      if (!isUnitVisibleToOwner(state, player, unit)) return;
+      candidates.push({ row: unit.row, col: unit.col, owner: unit.owner, unit });
+    });
+    if (candidates.length === 0) {
+      enemyWorth.forEach((worth, owner) => {
+        const yard = getCpuHomeShipyard(state, owner);
+        if (yard) candidates.push({ row: yard.row, col: yard.col, owner, unit: null });
+      });
+    }
+    // Finish the weakest fleet first; among its carriers, the nearest.
+    const rank = (candidate) => getDistance(Math.round(centre.row), Math.round(centre.col), candidate.row, candidate.col)
+      + (enemyWorth.get(candidate.owner) / Math.max(1, strongest)) * 8;
+    candidates.sort((a, b) => rank(a) - rank(b));
+    result = candidates[0] || null;
+  }
+  byPlayer.set(player, { key: cacheKey, result });
+  return result;
+}
+
+function getCpuOwnEscortsOnTile(state, player, row, col) {
+  return getTileUnits(state, row, col).filter(
+    (candidate) => candidate.owner === player && (candidate.type === 'destroyer' || candidate.type === 'frigate'),
+  ).length;
+}
+
 function getCpuCarrierEscortNeed(state, player) {
   const carriers = state.units.filter(
     (unit) =>
@@ -1849,6 +1931,7 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
     }
 
     let score = -4;
+    const pressTarget = difficulty === 'hard' && !zombieCpu ? getCpuPressTarget(state, player) : null;
     if (unit.isAircraft && unit.dockedOnCarrierId) {
       score += state.objectiveMode === 'gauntlet' ? 260 : 90;
     }
@@ -2011,7 +2094,8 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
           score += 240;
         }
 
-        if (startingOnCarrierTile && !movingOntoCarrierTile) {
+        if (startingOnCarrierTile && !movingOntoCarrierTile
+          && !(pressTarget && carrierEscortNeed.destroyersOnTile >= 2)) {
           score -= 320;
         }
       }
@@ -2134,6 +2218,12 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
           if (Number.isFinite(currentLandingDistance) && Number.isFinite(nextLandingDistance)) {
             score += (currentLandingDistance - nextLandingDistance) * 10;
           }
+          // Far ahead: stage idle aircraft forward, onto a square where they can land or be carried.
+          if (pressTarget && (canLandAtDestination || hasCpuSupportAt(state, unit, action.toRow, action.toCol))) {
+            const gain = getDistance(unit.row, unit.col, pressTarget.row, pressTarget.col)
+              - getDistance(action.toRow, action.toCol, pressTarget.row, pressTarget.col);
+            if (gain > 0) score += 20 + gain * 8;
+          }
         }
       }
     }
@@ -2149,7 +2239,8 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
           score += escortTarget.type === 'carrier' ? 125 : 100;
         }
 
-        if (oldDistance === 0 && newDistance > 0) {
+        if (oldDistance === 0 && newDistance > 0
+          && !(pressTarget && getCpuOwnEscortsOnTile(state, player, escortTarget.row, escortTarget.col) >= 2)) {
           score -= escortTarget.type === 'carrier' ? 160 : 105;
         }
       }
@@ -2162,6 +2253,16 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       }
       if (bestIslandTarget.hasDock) {
         score += 18;
+      }
+    }
+
+    // Far ahead: every ship but the carriers, landing craft and a carrier's last escort closes in.
+    if (pressTarget && !unit.isAircraft && !['carrier', 'amphibious', 'marine', 'marine_raider'].includes(unit.type)) {
+      const escortsHere = getCpuOwnEscortsOnTile(state, player, unit.row, unit.col);
+      const guardingCarrier = getTileUnits(state, unit.row, unit.col).some((candidate) => candidate.owner === player && candidate.type === 'carrier');
+      if (!(guardingCarrier && escortsHere <= 1 && (unit.type === 'destroyer' || unit.type === 'frigate'))) {
+        score += (getDistance(unit.row, unit.col, pressTarget.row, pressTarget.col)
+          - getDistance(action.toRow, action.toCol, pressTarget.row, pressTarget.col)) * 14;
       }
     }
 

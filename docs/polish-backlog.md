@@ -172,18 +172,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   owner whether it matters for friendly games). Shots fired at your ships still show where the hidden shooter is (the
   existing rule for shot animations, `canViewerSeeProjectileAnimation`); the log names it too.
 
-- [2] Hard fleets that can't finish a beaten enemy (audit 2026-12-15 23:17; the idle aircraft part fixed 2026-12-16 01:20):
-  three Hard fleets in a free-for-all (all computers) still often reach turn 60 with no winner. Measured 2026-12-16
-  (scratch script logging every 10 turns which units hadn't moved for 5+ turns): most of each fleet sits still: carriers
-  parked with two destroyers on the carrier's square (the escort pull, `getCpuCarrierEscortNeed` /
-  `getCpuBestEscortTarget`, -160 to -320 for leaving the carrier), frigate groups of three, and (fixed now) aircraft
-  with nothing in reach: an aircraft with no target from a square scores -24 for moving, so it stays where it is
-  (`evaluateAction` "move", the `unit.isAircraft` branch). A leader with 38 units against 10 and 7 still doesn't go
-  for the carriers. Next: when one fleet is far ahead (say twice the strongest enemy's worth), let its idle groups
-  and aircraft move toward the nearest enemy carrier, staging aircraft forward onto a friendly carrier. "Press when
-  ahead" lost games for level 5 in even 1-v-1 games (2026-12-10), so gate it on a big lead and measure in 3-fleet
-  free-for-alls as well as `tests/e2e/level-bench.mjs`. A vs-computer game teams the computers, so players meet this
-  in pass & play free-for-alls with two or more computers.
+- [2] Free-for-all stand-offs between even fleets (audit 2026-12-15 23:17; idle aircraft fixed 2026-12-16 01:20; a fleet
+  twice the strongest enemy's worth goes for the kill since 2026-12-16 02:20, `getCpuPressTarget`, `15-cpu-ai.js`):
+  three Hard fleets on open ocean still mostly reach turn 60 with no winner, and in those games no fleet is twice
+  another's worth (e.g. 1118 / 852 / 692): most units sit still for 5+ turns (about 35 of 45 by turn 60). Measure with
+  `tests/e2e/ffa-bench.mjs` (it prints each fleet's worth and the idle count every 10 turns; 24 games take about 5
+  minutes). Tried 2026-12-16 and dropped: pressing in one-on-one games (Hard vs Medium 64 of 100 vs 73 before), a
+  stronger pull and half the threat penalty at a 3x lead (9 of 24 free-for-alls won vs 13). Next idea: in a 3-fleet
+  game, let the two weaker fleets' idle groups pick on whichever fleet is closest instead of all eyeing the same
+  carrier (`getCpuBestCarrierTarget` takes the carrier nearest its own shipyard), and give a carrier group sitting
+  out of every enemy's reach a slow drift toward the board's middle.
 
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
@@ -191,6 +189,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
 
 ## Done
+- 2026-12-16 02:20: Hard fleets far ahead in a free-for-all go for the kill. When a fleet is worth at least twice the
+  strongest enemy fleet it can see (only in games with three or more fleets and no allies), it picks the weakest
+  fleet's nearest carrier (that fleet's shipyard if fog hides every carrier); spare escorts leave a carrier (each
+  keeps one destroyer), other ships close in, and idle aircraft stage forward onto squares where they can land
+  (`getCpuPressTarget`, `15-cpu-ai.js`). New `tests/e2e/ffa-bench.mjs` for long free-for-alls.
 - 2026-12-16 01:20: (1) the unit card's status line on a 375 px phone ("Ready · radar silent · to…") now takes a
   second line beside the radar scope instead of ending in "…", and the radar words are left to the scope (it reads
   "EMCON" or its reach; the words stay for screen readers, and show on the narrow sideways rail that hides the scope).
