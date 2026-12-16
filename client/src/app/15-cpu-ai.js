@@ -323,10 +323,19 @@ function getCpuEnemyThreatCountAtTile(state, player, row, col) {
 function getCpuBestCarrierTarget(state, player) {
   const enemyCarriers = state.units.filter((unit) => isCpuEnemyOwner(state, unit.owner, player) && unit.type === 'carrier');
   if (enemyCarriers.length === 0) {
-    // In fog with no enemy carrier in sight, head for where the enemy fleets come from:
-    // the nearest enemy shipyard (on the map for everyone), as a person would.
+    // In fog with no enemy carrier in sight, head for where one was last seen (the freshest
+    // sighting, nearest home among equals), else for where the enemy fleets come from: the
+    // nearest enemy shipyard (on the map for everyone), as a person would.
     if (!state.cpuFogView) return null;
     const home = getCpuHomeShipyard(state, player);
+    const remembered = (state.cpuLastSeenCarriers || []).filter((sighting) => isCpuEnemyOwner(state, sighting.owner, player));
+    if (remembered.length) {
+      const freshest = Math.max(...remembered.map((sighting) => sighting.turn));
+      const fresh = remembered.filter((sighting) => sighting.turn === freshest);
+      return home
+        ? fresh.sort((a, b) => getDistance(a.row, a.col, home.row, home.col) - getDistance(b.row, b.col, home.row, home.col))[0]
+        : fresh[0];
+    }
     const yards = getCpuEnemyPlayers(state, player).map((owner) => getCpuHomeShipyard(state, owner)).filter(Boolean);
     if (!yards.length) return null;
     return home

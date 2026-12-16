@@ -137,6 +137,7 @@ function resetGameSessionState() {
   flushLocalGameSave(); // save the game you're leaving before its state is cleared
   activeScenario = null;
   stopVictoryCelebration();
+  clearCpuFogSightings(); // the computers' last sightings belong to the game being left (15f-cpu-fog.js)
   clearSelectionState();
   autoAttackTargetIdsByPlayer.clear();
   lastAnnouncedGauntletRound = null;
