@@ -72,7 +72,7 @@ function installCombatArt(art) {
       width = boardGrid.clientWidth;
       height = boardGrid.clientHeight;
       if (!width || !height) return false;
-      ratio = Math.min(2,devicePixelRatio||1,1440/Math.max(width,height));
+      ratio = Math.min(1.5,devicePixelRatio||1,1080/Math.max(width,height));
       layer.width = Math.round(width*ratio);
       layer.height = Math.round(height*ratio);
       boardGrid.append(layer);
@@ -84,8 +84,16 @@ function installCombatArt(art) {
     if (!frame) frame = requestAnimationFrame(drawCombat);
     return true;
   }
+  let lastDraw = -Infinity;
   function drawCombat(now) {
     if (!allowed() || !layer.isConnected) return reset();
+    // Preserve the game clock. Skip redundant high-refresh frames and
+    // avoid clearing the entire board while waiting for an impact.
+    if (now-lastDraw<30 || effects.every(f=>now<f.start)) {
+      frame=requestAnimationFrame(drawCombat);
+      return;
+    }
+    lastDraw=now;
     c.setTransform(ratio,0,0,ratio,0,0);
     c.clearRect(0,0,width,height);
     effects = effects.filter(fx=>now<fx.start+fx.life);
@@ -145,7 +153,7 @@ function installCombatArt(art) {
       a:i*2.39996, k:(i*.75487766+.19)%1, s:(i*.438579+.26)%1,
     }));
   }
-  const spray=particles(56), clouds=particles(23);
+  const spray=particles(36), clouds=particles(16);
   function water(t,power) {
     const fade=1-t;
     ring(0,0,.12+t*.87,fade*.9);
