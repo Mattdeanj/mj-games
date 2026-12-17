@@ -37,6 +37,7 @@ node tests/e2e/ui-smoke.mjs            # phone + desktop UI checks ("All UI chec
 node tests/e2e/full-game.mjs           # lobby -> game -> end report on a phone ("Full game test passed")
 node tests/e2e/board-patch.mjs         # after changing the board or its decorators ("Board patch check passed.")
 node tests/e2e/engine-parity.mjs       # after a combat rule change: client and server engines agree ("Engine parity check passed.")
+node tests/e2e/targeting-parity.mjs    # after a targeting/range/dice change: both engines agree ("Targeting parity check passed.")
 ```
 - The shim stubs `bcrypt` / `better-sqlite3` (native modules) for the server tests.
 - Playwright and Chrome: if `playwright` isn't resolvable, set
