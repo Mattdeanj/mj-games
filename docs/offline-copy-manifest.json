@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T02:45:17.642Z",
+ "published": "2026-12-17T04:30:17.961Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -358,7 +358,7 @@
   "nw/js/04-modes-and-storage.js": "508f63a502c05e76993c57e89529a29f23013c46b3e2c51d607441d12a515be4",
   "nw/js/05-units.js": "e324c405184a15a52f83059546444b74f3860dbc8743293c7e840b5867b10775",
   "nw/js/06-game-state.js": "724dad911af6e0654d34f78e40fc1c63292906a0e7507a5442474a40b98385cf",
-  "nw/js/06b-connection-status.js": "d74c775e61968886d89eec86bc52b5e032bd8d5e757030a94a02fe0ed96bf9e4",
+  "nw/js/06b-connection-status.js": "ab5f8adfaf45db0cece946b2a54182fa87faa6560ad24cdbe4b79bfe831dc7ce",
   "nw/js/07-session-and-lobby.js": "b50aeb928e9a2770972460355193196c80297d15e2d8b46bdf8ce71807322312",
   "nw/js/07a-scenarios.js": "e505d047be9ef2109eabb98b1ece5fa383f4e10637e556239646b8fc83ce1c9f",
   "nw/js/07b-turn-reminders.js": "7899aad960c5e2b0591daa2341afc722dd55b34908144759f361b651b5b67a32",
@@ -366,7 +366,7 @@
   "nw/js/07d-room-join-status.js": "19ec7fe04295bcb02826bd1587f5c92e81815fde91e6cc0f74bc2fb3f626d6df",
   "nw/js/08-unit-rules.js": "aec630268995ffd0c27c60c246f2a10ae287c99feb6a91047d444ddb4706e5e9",
   "nw/js/09-movement-and-attack-rules.js": "c4e6b7517ddc0b7b1228873e8e45cafe8a4c626711709d06709057cef5738357",
-  "nw/js/10-npc-factions.js": "6418bff9130cb180e03c030aa545a828155db4bbd61e4d866866450bf23b8dbe",
+  "nw/js/10-npc-factions.js": "316ea02647c54f48dc9fdbf1cb7f9b18a8b9135a64e6dc36f0b811ace5301315",
   "nw/js/11-board-effects.js": "f453d276de271708487a81b1a4c56a74e7062bc23110bf56f8022ab43866edc0",
   "nw/js/12-tactical-overlays.js": "d367d0173614d6fbe83b477ff20e3109a0bf71751b195410276ffdd66987845a",
   "nw/js/12a-combat-preview.js": "5b7cad65a94e776aa25a106d8a97e8c5ea51251e8fd9b3047a880ff6d2493a0e",
