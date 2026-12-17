@@ -1,4 +1,4 @@
-// Three Isles ambient layer. No changes to the model, facing, hit areas or fog.
+// Ambient map layer. No changes to the model, facing, hit areas or fog.
 (() => {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const enabled = () => !motion.matches && premiumPrefs.livingMap !== false;
@@ -10,7 +10,7 @@
     label.innerHTML = '<span><strong>Living map</strong><small></small></span><input type="checkbox" role="switch" data-living-map>';
     label.querySelector('small').textContent = motion.matches
       ? 'Off while your device requests reduced motion.'
-      : 'Waves, wind and moving pieces on Three Isles.';
+      : 'Waves, wind and moving pieces on every map.';
     const input = label.querySelector('input');
     input.checked = enabled();
     input.disabled = motion.matches;
@@ -30,7 +30,9 @@
   canvas.width = canvas.height = size;
   canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
   const ctx = canvas.getContext('2d');
-  const ocean = [], foam = [], trees = [];
+  const isles = {ocean:[], foam:[], trees:[]};
+  let field = isles;
+  const {ocean, foam, trees} = isles;
   let seed = 87;
   const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
   let prepared = false, source;
@@ -67,18 +69,50 @@
     source.src = withBasePath('/client/assets/cic/three-isles.webp');
   }
 
+  // The world atlas paints opaque land over the sea. On tiled maps build
+  // a water-only clip once per layout, including custom boards and pack ice.
+  function makeField(grid, world, arctic) {
+    const cell = size/grid.length;
+    const water = world ? null : new Path2D();
+    const ocean = [], foam = [];
+    if (water) {
+      grid.forEach((row,r)=>row.forEach((v,c)=>{
+        if (v === 1) return;
+        water.rect(c*cell+1,r*cell+1,cell-2,cell-2);
+        for (const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+          if (grid[r+dr]?.[c+dc] !== 1) continue;
+          for (let k=0;k<9;k++) {
+            const edge = cell*.5 - 3 - random()*4;
+            const along = (random()-.5)*cell*.8;
+            foam.push({x:(c+.5)*cell+dc*edge+dr*along,
+              y:(r+.5)*cell+dr*edge+dc*along, phase:random()*turn});
+          }
+        }
+      }));
+    }
+    for (let i=0;i<3200;i++) {
+      const x = random()*size, y = random()*size;
+      if (!world && grid[Math.floor(y/cell)][Math.floor(x/cell)]===1) continue;
+      ocean.push({x,y,phase:random()*turn,span:3+random()*(world?8:12)});
+    }
+    return {ocean,foam,trees:[],water,world,arctic};
+  }
+
   // Wave crests travel along the same phase field as the ships' heave.
   function paint(time) {
+    const {ocean, foam, trees, water, world, arctic} = field;
     ctx.clearRect(0,0,size,size);
+    ctx.save();
+    if (water) ctx.clip(water);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#88e4fe';
+    ctx.strokeStyle = world ? '#faffff' : arctic ? '#cfedff' : '#88e4fe';
     for (const {x,y,phase,span} of ocean) {
       const theta = turn*(swell(x,y)-time/period);
       const crest = Math.max(0,Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26));
       if (!crest) continue;
       const d = span*(.56+.44*crest);
       const h = y - 5*Math.sin(theta) + 1.8*Math.sin(time*1.6+phase);
-      ctx.globalAlpha = crest*crest*(.16+.12*Math.sin(phase+time*2));
+      ctx.globalAlpha = (world ? 1.75 : 1)*crest*crest*(.16+.12*Math.sin(phase+time*2));
       ctx.lineWidth = .8 + crest*.78;
       ctx.beginPath();
       ctx.moveTo(x-d,h+d*.24);
@@ -108,13 +142,13 @@
       ctx.ellipse(x+lean,y-2+Math.abs(lean)*.26,2.2,3.2,lean*.22,0,turn);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   const boats = ['carrier','amphibious','battleship','cruiser','destroyer','frigate','submarine','swcc','pirate'];
   const selectors = boats.map(t=>'.unit-type-'+t).join(',');
   const moving = new Map();
-  function animatePieces(svg) {
+  function animatePieces(gridSize) {
     const visible = new Set(boardGrid.querySelectorAll('.tile:not(.shipyard) .unit-chip:not(.in-transit) .unit-icon'));
     for (const [icon,animation] of moving) {
       if (!visible.has(icon)) { animation.cancel(); moving.delete(icon); }
@@ -122,8 +156,8 @@
     for (const icon of visible) {
       if (moving.has(icon)) continue;
       const tile = icon.closest('.tile');
-      const x = (+tile.dataset.tileCol+.5)*size/svg.viewBox.baseVal.width;
-      const y = (+tile.dataset.tileRow+.5)*size/svg.viewBox.baseVal.height;
+      const x = (+tile.dataset.tileCol+.5)*size/gridSize;
+      const y = (+tile.dataset.tileRow+.5)*size/gridSize;
       let animation;
       if (icon.matches(selectors)) {
         const angle = parseFloat(icon.parentElement.style.getPropertyValue('--unit-facing-angle'))||0;
@@ -155,7 +189,18 @@
     }
   }
 
-  let frame = 0, last = -Infinity, layer, active;
+  let frame = 0, last = -Infinity, layer, active, layout;
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    last = -Infinity;
+    active = null;
+    layout = null;
+    layer?.remove();
+    layer = null;
+    for (const a of moving.values()) a.cancel();
+    moving.clear();
+  }
   function draw(now) {
     if (!active?.isConnected || document.hidden) { frame = 0; sync(); return; }
     if (now-last>=40) { paint(now/1000); last=now; }
@@ -163,28 +208,40 @@
   }
   function sync() {
     document.body.classList.toggle('cic-still', !enabled());
-    const svg = boardGrid.querySelector('.cic-isles.cic-relief');
-    const play = svg && enabled() && !document.hidden && document.body.dataset.screen==='game'
-      && !document.body.classList.contains('nw-busy-board') && !currentGameState?.winner;
-    if (!play) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      active = null;
-      layer?.remove();
-      for (const a of moving.values()) a.cancel();
-      moving.clear();
+    const grid = currentGameState?.grid;
+    const svg = boardGrid.querySelector('.world-map-terrain');
+    const relief = svg?.classList.contains('cic-isles');
+    const anchor = svg || boardGrid.querySelector('.water-shimmer:not(.hidden)');
+    if (!ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
+        document.body.dataset.screen !== 'game' || document.body.classList.contains('nw-busy-board') ||
+        currentGameState.winner || (relief && !svg.classList.contains('cic-relief'))) {
+      stop();
       return;
     }
-    if (!prepared) { prepare(); return; }
-    if (active !== svg) {
-      active = svg;
-      layer = createSvgElement('foreignObject',{width:size,height:size,
-        transform:'scale('+(svg.viewBox.baseVal.width/size)+')',
-        'aria-hidden':'true','pointer-events':'none',class:'cic-weather'});
+    if (relief && !prepared) { stop(); prepare(); return; }
+    const arctic = currentGameState.islands.some(island => island.isFrozen);
+    const key = svg ? 'atlas' : (arctic ? 'ice' : 'sea') + grid.map(row=>row.join('')).join('/');
+    if (active !== anchor || layout !== key || !layer?.isConnected) {
+      stop();
+      active = anchor;
+      layout = key;
+      field = relief ? isles : makeField(grid, Boolean(svg), arctic);
+      if (svg) {
+        layer = createSvgElement('foreignObject',{width:size,height:size,
+          transform:'scale('+(svg.viewBox.baseVal.width/size)+')',
+          'aria-hidden':'true','pointer-events':'none',class:'cic-weather'});
+        if (relief) svg.querySelector('image').after(layer);
+        else svg.querySelector('.wm-routes').before(layer);
+      } else {
+        layer = document.createElement('div');
+        layer.className = 'board-overlay cic-weather';
+        layer.setAttribute('aria-hidden','true');
+        boardGrid.append(layer);
+      }
       layer.append(canvas);
-      svg.querySelector('image').after(layer);
     }
-    animatePieces(svg);
+    if (!svg) layer.style.inset = boardGrid.style.padding;
+    animatePieces(grid.length);
     if (!frame) frame = requestAnimationFrame(draw);
   }
   const observer = new MutationObserver(sync);
