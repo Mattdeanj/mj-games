@@ -2371,15 +2371,52 @@ await check('wave modes: the enemy waves\' card counts their units, not a bank t
   }
 });
 
+await check('living ocean: visible aircraft orbit in groups of up to four and keep team paint in transit', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const units = [1,2,3,4,5].flatMap(n=>Array.from({length:n},()=>[3,'plane',0,n+1]));
+  await setupSkirmish(page,[...units,[4,'carrier',2,6]]);
+  await page.waitForSelector('#board-grid .cic-weather canvas');
+  await page.waitForSelector('#board-grid canvas.cic-seabed');
+  await page.waitForTimeout(250);
+  const counts=await page.evaluate(()=>Array.from(document.querySelectorAll('.tile:has(.unit-type-plane)'),tile=>{
+    const planes=Array.from(tile.querySelectorAll('.unit-type-plane'));
+    return planes.filter(icon=>[...icon.getAnimations(),...icon.parentElement.getAnimations()]
+      .some(animation=>animation.effect.getTiming().iterations===Infinity)).length;
+  }));
+  assert(counts.join(',')==='1,2,3,4,0', 'orbit counts '+counts);
+  const paint=await page.evaluate(()=>{
+    window.__nw.run("triggerUnitTravelAnimations([{unitId:'flight',unitType:'plane',owner:3,path:[[5,2],[4,2]]},{unitId:'hull',unitType:'carrier',owner:4,path:[[7,6],[7,7]]}])");
+    return ['.team-green.unit-type-plane','.team-red.unit-type-carrier'].map(selector=>
+      ['.tile ','.travel-body '].map(parent=>getComputedStyle(document.querySelector(parent+selector)).filter));
+  });
+  for (const [idle,moving] of paint) assert(idle.includes('hue-rotate') && moving===idle,'travel paint '+moving);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForSelector('.cic-weather',{state:'detached'});
+  assert(await page.locator('.cic-seabed').isVisible(),'reduced motion hid the static relief');
+}));
+
 await check('arctic: frozen islands are drawn as ice floes in the water, not flat white squares', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'arctic', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(500);
-  const tiles = await page.evaluate(() => [...document.querySelectorAll('.tile.frozen-island')].map((tile) => {
-    const style = getComputedStyle(tile);
-    return { image: style.backgroundImage.slice(0, 40), color: style.backgroundColor, border: style.borderTopWidth };
-  }));
+  await page.waitForSelector('canvas.cic-seabed');
+  const tiles = await page.evaluate(() => {
+    const canvas=document.querySelector('canvas.cic-seabed');
+    const raster=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    const step=canvas.width/window.__nw.state.grid.length;
+    return [...document.querySelectorAll('.tile.frozen-island')].map(tile=>{
+      const style=getComputedStyle(tile);
+      const x=(Number(tile.dataset.tileCol)+.5)*step, y=(Number(tile.dataset.tileRow)+.5)*step;
+      let bright=0,shade=0;
+      for (let dx=-12;dx<12;dx++) for(let dy=-12;dy<12;dy++) {
+        const blue=raster[4*(Math.floor(y+dy)*canvas.width+Math.floor(x+dx))+2];
+        if (blue>160) bright++;
+        if (blue<245) shade++;
+      }
+      return {bright,shade,color:style.backgroundColor,border:style.borderTopWidth};
+    });
+  });
   assert(tiles.length > 0, 'no frozen islands on the Arctic map');
-  tiles.forEach((tile) => assert(tile.image.includes('data:image/svg') && tile.color === 'rgba(0, 0, 0, 0)' && tile.border === '0px', `frozen island: ${JSON.stringify(tile)}`));
+  tiles.forEach(tile=>assert(tile.bright && tile.shade && tile.color==='rgba(0, 0, 0, 0)' && tile.border==='0px', 'frozen island '+JSON.stringify(tile)));
   // A tap on one (nothing selected) says what it is, instead of doing nothing.
   const empty = await page.evaluate(() => window.__nw.run(`(() => {
     const island = currentGameState.islands.find((entry) => entry.isFrozen && !isArcticHillIsland(currentGameState, entry)
@@ -2520,7 +2557,7 @@ await check('Arctic Pass: frozen fields side by side join into one sheet of ice'
             if (want) {
               joins++;
               const layers = (getComputedStyle(tile).backgroundImage.match(/url\\(/g) || []).length;
-              if (layers < 2) wrong.push(r + ',' + c + edge + ':no strip');
+              if (!boardGrid.querySelector('.cic-seabed') && layers < 2) wrong.push(r + ',' + c + edge + ':no strip');
             }
           });
         });
@@ -2531,6 +2568,18 @@ await check('Arctic Pass: frozen fields side by side join into one sheet of ice'
     return null;
   });
   assert(result, 'no two frozen fields side by side in 8 Arctic layouts');
+  await page.waitForSelector('canvas.cic-seabed');
+  const seams=await page.evaluate(()=>{
+    const canvas=document.querySelector('canvas.cic-seabed');
+    const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    const step=canvas.width/window.__nw.state.grid.length;
+    return [...document.querySelectorAll('.frozen-island:is(.ice-join-e,.ice-join-s)')].every(tile=>{
+      const x=Number(tile.dataset.tileCol),y=Number(tile.dataset.tileRow);
+      return [[1,.5,'e'],[.5,1,'s']].every(([dx,dy,edge])=>!tile.classList.contains('ice-join-'+edge) ||
+        pixels[4*(Math.floor((y+dy)*step)*canvas.width+Math.floor((x+dx)*step))+2]>105);
+    });
+  });
+  assert(seams,'water cuts through the middle of an ice join');
   assert(!result.wrong.length, `ice joins: ${result.wrong.join(' ')}`);
 }));
 
