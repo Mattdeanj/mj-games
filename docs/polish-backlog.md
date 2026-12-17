@@ -199,8 +199,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2026-12-17 16:17, `tests/e2e/economy-parity.mjs`), fog and icebergs (2026-12-17 17:17, `tests/e2e/fog-parity.mjs`), the shipyard/build phase (2026-12-17 18:17,
   `tests/e2e/shipyard-parity.mjs`), pirates' own turn and carrier repairs (2026-12-17 19:17,
   `tests/e2e/pirate-parity.mjs`, `tests/e2e/repair-parity.mjs`), refits at the yard (2026-12-17 20:17,
-  `tests/e2e/refit-parity.mjs`), the computer's own action-phase turn (2026-12-17 21:17, `tests/e2e/cpu-turn-parity.mjs`)):
-  next, the computer in fog games (every action it plans from its fair view goes through), then world map computer
+  `tests/e2e/refit-parity.mjs`), the computer's own action-phase turn (2026-12-17 21:17, `tests/e2e/cpu-turn-parity.mjs`), the computer in fog
+  and storms (2026-12-17 22:17, `tests/e2e/cpu-fog-parity.mjs`)): next, world map computer
   turns (troop steps, drops, fortify) online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
@@ -230,6 +230,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   convoys, attacks, rams, prize crews, harbors, SEAL loads and drops, torpedoes, Tomahawks, specials, mines) went
   through offline and, as the message it sends, online: 270 boards, about 200,000 actions, none refused.
   `tests/e2e/cpu-turn-parity.mjs`. Next audit: the computer in fog games.
+- 2026-12-17 22:17: the computer in fog and storms rules audit: fair view held (it never names a hidden unit), but
+  its moves weren't resolved against the real board as a person's are, so a path through a hidden ship was refused
+  online (and a plane onto a hidden carrier offline too), ending its phase; fixed (`resolveCpuFogMove`,
+  `15f-cpu-fog.js`). `tests/e2e/cpu-fog-parity.mjs`. Next audit: world map computer turns online.
 - 2026-12-17 17:17: fog, storms and icebergs rules audit: what each fleet sees, shots at hidden targets (guns,
   torpedoes past icebergs, Tomahawks, return fire) and iceberg drift all matched. Bug (both, client side): a move cut
   short in fog (a drone spotting a contact, a hidden stealthy enemy in the way) could stop on a square the mover may

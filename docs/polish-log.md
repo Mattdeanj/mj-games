@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 22:17 UTC: rules audit (the computer in fog and storms, fair view, offline and online); its moves into a hidden ship were refused and ended its phase; two MSG fixes
+- Run note: hourly run, both games. The two mains had the same files (50de493 / 7807fb2); nothing new from ChatGPT
+  (codex/nw-cic-13 is unmerged and touches only the Naval menu files). Busy check: every commit in the last 90 minutes
+  carries `Hourly-Plan: run`, so both games were free. The offline copy was current (published 22:03).
+- Rules audit, this run's area: the computer in fog and storms. New check `tests/e2e/cpu-fog-parity.mjs`: random
+  foggy and stormy 12x12 boards (2 or 3 fleets, teams, capture the flag, levels 1 to 5); the computer's fair view
+  (`getCpuFogView`) is built, every action it lists from that view is played on the real board offline and, as the
+  message it sends, online (server room through a stand-in socket), and what each level actually picks is played
+  too. Fairness held: no listed or picked action names a unit hidden from it (~250 hidden enemies per 100 boards).
+- Bug fix (computer, offline and online, fog/storm games): a person's move is resolved against the real board before
+  it is sent (`getResolvedMoveDestination`: stop where a hidden ship blocks the way or a drone spots a contact), but
+  the computer sent its planned square as is. A path through a hidden enemy was refused online ("Destination is not a
+  valid move."), and a plane sent onto a hidden carrier's square was refused offline too; a refused action ends the
+  computer's whole phase ("stalled on an action"). Now `chooseCpuActionInFog` (`15f-cpu-fog.js`) resolves moves the
+  same way (`resolveCpuFogMove`); a move blocked with nowhere to stop is dropped and it plans again without it.
+  Before: 42 refusals on 40 boards (10 offline, 32 online; `RAW=1`); after: none on 200 boards (seeds 1 and 7, about
+  95,000 listed actions), 12 blocked moves not sent.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: two screen-reader fixes, found by tabbing through home, setup, a turn and every dock tab at 393x852 and
+  1280x800. (1) The phone dock's Rig, Here and Log keys had the label "null" (VoiceOver read "null"): `el()` set
+  `aria-label` even when given none, since the 12:30 "You starts" fix. It now skips an empty label (js/ui.js, one
+  line). (2) With the phone drawer closed (slid off screen, `aria-hidden`), its "Close panel" grip still took keyboard
+  focus; the closed drawer is now `inert` (js/ui.js, two lines). Not visual, so no screenshots; a played game at both
+  sizes finds no `aria-label="null"` after (three dock keys before) and no focus stop off screen.
+- Verified: build, client syntax, typecheck, server tests (253 pass), UI smoke, full game, text fit, CPU fog parity;
+  MSG unit tests (46), smoke, offline, a11y, dashboard, guided, fullgame, layout. `tests/phone.mjs` timed out, as it
+  fails on main (older checks).
+
 ## 2026-12-17 21:17 UTC: rules audit (the computer's own turn, offline and online); nothing to fix; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (3f6bf26 / 2571d09); nothing new from ChatGPT
   (codex/nw-cic-13 is unmerged and touches only the Naval menu files). Busy check: every commit in the last 90 minutes

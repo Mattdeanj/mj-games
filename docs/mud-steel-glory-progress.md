@@ -66,8 +66,15 @@ Done:
 - 2026-12-17 21:30 UTC: mid-run, the gear sheet's key for V8 Swap and Gas Cans said "Use it on this roll", though they
   give actions and free moves for the turn; now "Use it this turn" (dice, terrain and damage cards unchanged). js/ui.js.
   Before/after: /mnt/project-files/msg-fixes/v8-swap-key-before-after.png.
+- 2026-12-17 22:30 UTC: screen readers read the phone dock's Rig, Here and Log keys as "null": `el()` wrote
+  `aria-label="null"` when given no label (since the 12:30 "You starts" fix). It now leaves the label off. js/ui.js.
+- 2026-12-17 22:30 UTC: with the phone drawer closed (off screen and `aria-hidden`), its "Close panel" grip still took
+  keyboard focus. The closed drawer is now `inert`. js/ui.js.
 
 Checked, not a problem:
+- 2026-12-17 22:30 UTC: keyboard Tab through home, setup, a turn and each dock tab at 393x852 and 1280x800: every
+  stop has a name and a focus mark (map states use a dashed outline); the desktop map's off-screen states take focus
+  without panning to them (left as is).
 - 2026-12-17 21:30 UTC: every one of the 23 gear cards tapped mid-run at 393x660, 852x393 and 1440x900: each sheet
   opens with the right key or note, no console errors, no text out of its box.
 - 2026-12-17 20:30 UTC: full games at 360x640, 393x660 and 667x375 scanned for text out of its box: clean (the CPU
