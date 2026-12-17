@@ -390,6 +390,21 @@
     return "Your " + (p.front ? "front" : "rear") + " locker is still on: switch it off to drive.";
     return null;
   }
+  // What a shift costs in actions: one, plus one for each locker or sway disconnect that 2H switches off.
+  function shiftCost(p, to) {
+    if (to !== "2H" || p.tc === "2H") return 1;
+    return 1 + (p.front ? 1 : 0) + (p.rear ? 1 : 0) + (p.sway ? 1 : 0);
+  }
+  function engagedNames(p) {
+    var on = [];
+    if (p.front && p.rear) on.push("both lockers"); else if (p.front) on.push("the front locker"); else if (p.rear) on.push("the rear locker");
+    if (p.sway) on.push("the sway bar disconnect");
+    return on.join(" and ");
+  }
+  function disengageText(p, l) {
+    var n = shiftCost(p, "2H") - 1;
+    return "Disengage " + engagedNames(p) + " first. 2H needs " + (n + 1) + " actions (one per switch, one to shift); you have " + l + ".";
+  }
   // Probability that the current setup clears a target (Monte Carlo, no rerolls).
   function odds(g, pid, target, terrain, samples) {
     var p = g.players[pid], spec = poolSpec(g, p, terrain), wins = 0, n = samples || 1500;
@@ -450,9 +465,17 @@
         var to = act.to;
         if (!D.TC[to] || to === p.tc) return "Already there.";
         if (left(g) <= 0) return "No actions left.";
+        // Owner, 2026-12-17: 2H can't keep the lockers (or the sway disconnect), and switching each one
+        // off costs its action as it would by hand. Not enough actions for all of it: switch them off first.
+        var cost = shiftCost(p, to);
+        if (cost > left(g)) return disengageText(p, left(g));
         p.tc = to;
-        if (to === "2H") { var dropped = p.front || p.rear || p.sway; p.front = p.rear = p.sway = false; if (dropped) ev.push({ type: "disengage" }); }
-        g.t.used++;
+        if (to === "2H") {
+          ["front", "rear"].forEach(function (w) { if (p[w]) { p[w] = false; ev.push({ type: "locker", which: w, on: false }); } });
+          if (p.sway) { p.sway = false; ev.push({ type: "sway", on: false }); }
+          if (cost > 1) ev.push({ type: "disengage", count: cost - 1 });
+        }
+        g.t.used += cost;
         ev.push({ type: "shift", to: to });
         if (a) sync(g, p, a);
         if (left(g) <= 0 && !a && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions"); // (trapped: the free attempt is still owed, as in spend())
@@ -622,7 +645,7 @@
     create: create, apply: apply, poolSpec: poolSpec, total: total, odds: odds, moveOptions: moveOptions, canMove: canMove,
     left: function (g) { return g.t ? left(g) : 0; }, limit: function (g) { return g.t ? limit(g, cur(g)) : 0; },
     rerollsLeft: function (g) { return g.attempt ? rerollAllowance(g, cur(g)) - g.attempt.rerolls : 0; },
-    dieValue: dieValue, trailById: trailById, current: cur, data: D, _roll: roll,
+    shiftCost: shiftCost, dieValue: dieValue, trailById: trailById, current: cur, data: D, _roll: roll,
     BANDS: BANDS, SLOTS: SLOTS, bandOf: bandOf, progress: progress, reservedFor: reservedFor, canGain: canGain, startStates: startStates, hops: hops
   };
 });

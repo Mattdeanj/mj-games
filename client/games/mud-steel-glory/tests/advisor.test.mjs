@@ -36,7 +36,7 @@ test("advisor: freeing shifts go first, costly shifts after tires and mode, lock
   assert.deepEqual(s.map((x) => x.type), ["tire", "mode", "shift", "locker"]);
   p.tc = "4L"; p.front = true;
   const s2 = A.stepsTo(p, { tc: "2H", tire: "H", mode: "auto", front: false, rear: false, sway: false });
-  assert.deepEqual(s2.map((x) => x.type), ["shift"]); // the shift to 2H drops the locker for free
+  assert.deepEqual(s2.map((x) => x.type), ["shift"]); // the shift to 2H switches the locker off (and pays an action for it)
 });
 
 test("advisor: nothing suggested when no actions are spare", () => {

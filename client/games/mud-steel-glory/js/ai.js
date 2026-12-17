@@ -50,13 +50,13 @@
   // deck (snow/water/sand/mud, two red 30-33s per terrain, the rest 12-26); the first one in draws
   // a gear card, and beating a red one draws another. The setups tried are the ones the driver
   // uses when it is trapped (freeStep's mustClear / bossAtObstacle): as it drives, then mode + low
-  // tires, then 4H, then 4H with the front locker (and a shift back to 2H to drive on), or set up
+  // tires, then 4H, then 4H with the front locker (and a shift back to 2H to drive on, which pays an action to switch it off), or set up
   // this turn and go in 4L next turn (a red one usually needs that).
   var OBST_SETUPS = [
     { acts: 0, setup: function (p, m) { return { tc: p.tc, tire: p.tire, mode: p.mode, front: false, rear: false, sway: p.sway }; } },
     { acts: 2, setup: function (p, m) { return { tc: p.tc, tire: "L", mode: m, front: false, rear: false, sway: p.sway }; } },
     { acts: 3, setup: function (p, m) { return { tc: "4H", tire: "L", mode: m, front: false, rear: false, sway: p.sway }; } },
-    { acts: 5, setup: function (p, m) { return { tc: "4H", tire: "L", mode: m, front: true, rear: false, sway: p.sway }; } },
+    { acts: 6, setup: function (p, m) { return { tc: "4H", tire: "L", mode: m, front: true, rear: false, sway: p.sway }; } },
     // set up now, end the turn, and go in 4L with both lockers next turn (about a turn lost)
     { acts: 8, setup: function (p, m) { return fullSetup(m); } }
   ];
@@ -327,8 +327,13 @@
     if (want.tire && p.tire !== want.tire) return { type: "tire", to: want.tire };
     if (want.mode && p.mode !== want.mode) return { type: "mode", to: want.mode };
     if (want.tc && p.tc !== want.tc) {
-      var lim = D.TC[want.tc].actions + g.t.bonus;
-      if (g.t.used + 1 < lim + (keepOneForRun ? 0 : 1) || g.t.used + 1 <= lim - (keepOneForRun ? 1 : 0)) return { type: "shift", to: want.tc };
+      var lim = D.TC[want.tc].actions + g.t.bonus, sc = E.shiftCost(p, want.tc);
+      if (sc > E.left(g)) { // 2H can't take the lockers along for free: switch one off by hand first
+        if (p.front) return { type: "locker", which: "front" };
+        if (p.rear) return { type: "locker", which: "rear" };
+        if (p.sway) return { type: "sway" };
+      }
+      if (g.t.used + sc < lim + (keepOneForRun ? 0 : 1) || g.t.used + sc <= lim - (keepOneForRun ? 1 : 0)) return { type: "shift", to: want.tc };
       if (!keepOneForRun) return { type: "shift", to: want.tc }; // ends the turn, but next turn starts set up
       return null;
     }
@@ -417,12 +422,12 @@
       }
       return { type: "endTurn" };
     }
-    // drive: free the rig first (2H drops lockers and gives 6 actions)
+    // drive: free the rig first (2H switches the lockers off, an action each, and gives 6 actions)
     if (p.front || p.rear) {
-      if (left > 0) return p.tc === "4L" || p.tc === "4H" ? { type: "shift", to: "2H" } : { type: "locker", which: p.front ? "front" : "rear" };
+      if (left > 0) return p.tc !== "2H" && left >= E.shiftCost(p, "2H") ? { type: "shift", to: "2H" } : { type: "locker", which: p.front ? "front" : "rear" };
       return { type: "endTurn" };
     }
-    if (p.tc === "4L" && left > 0 && left < 3) return { type: "shift", to: "2H" };
+    if (p.tc === "4L" && left > 0 && left < 3 && left >= E.shiftCost(p, "2H")) return { type: "shift", to: "2H" };
     if (p.gear.indexOf("gas-cans") >= 0 && !g.t.fx["gas-cans"] && level === "boss") return { type: "play", card: "gas-cans" };
     if (p.gear.indexOf("v8-swap") >= 0 && level === "boss" && left <= 1) return { type: "play", card: "v8-swap" };
     var free = g.t.fx["gas-cans"] && g.t.freeMoves < 3;

@@ -59,10 +59,13 @@
   // Can these steps be done this turn and still leave `reserve` actions (the turn ends at 0)?
   function fits(g, p, steps, reserve) {
     if (!g.t) return false;
-    var used = g.t.used, tc = p.tc, bonus = g.t.bonus || 0;
+    var used = g.t.used, tc = p.tc, bonus = g.t.bonus || 0, sw = { tc: p.tc, front: p.front, rear: p.rear, sway: p.sway };
     for (var i = 0; i < steps.length; i++) {
-      if (D.TC[tc].actions + bonus - used <= 0) return false;
-      used++; if (steps[i].type === "shift") tc = steps[i].to;
+      var cost = 1, s = steps[i];
+      if (s.type === "shift") { cost = E.shiftCost(sw, s.to); sw.tc = s.to; if (s.to === "2H") sw.front = sw.rear = sw.sway = false; }
+      else if (s.type === "locker") sw[s.which] = !sw[s.which]; else if (s.type === "sway") sw.sway = !sw.sway;
+      if (D.TC[tc].actions + bonus - used < cost) return false;
+      used += cost; if (s.type === "shift") tc = s.to;
     }
     return D.TC[tc].actions + bonus - used >= reserve;
   }
