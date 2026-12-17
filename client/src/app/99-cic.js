@@ -43,6 +43,7 @@
     marine: withBasePath('/client/assets/cic/pilot/marine.webp'),
     cards: withBasePath('/client/assets/cic/pilot/cards.webp'),
   };
+  installCombatArt(pilotArt);
   for (const [key,path] of Object.entries(pilotArt)) {
     const image = new Image();
     image.onload = () => document.documentElement.style.setProperty('--pilot-' + key, 'url("' + path + '")');
