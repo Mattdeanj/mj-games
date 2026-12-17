@@ -15194,6 +15194,15 @@
        & .cp-fire:not([data-stage]) {background:repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) left/7px 100% no-repeat,repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) right/7px 100% no-repeat,linear-gradient(#c44229,#761a10)!important;color:#fff!important}
       }
       }
+      /* Short upright phones: the target card's header keeps to two lines, so the volley list
+         still shows two ships above Cancel / Fire. */
+      @media (orientation:portrait) and (max-height:699px) {
+       html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
+        & .cp-head[data-portrait] {padding:4px 9px}
+        & .cp-head .track-break {display:none}
+        & .cp-head strong {font-size:15px;max-width:none}
+       }
+      }
       html body[data-screen="game"] .dice-tray:has(.die) {
        background:var(--cic-panel);border:1px solid #778c99;box-shadow:var(--cic-edge);border-radius:6px;padding:7px 10px;
        & .dice-line {gap:9px}
@@ -51192,11 +51201,15 @@
           // Always budget for the taller strip it shows once a unit is tapped, so the
           // board doesn't change size every time you look at something.
           if (rect.height > 0) {
-            // Portrait cards include an extra stats strip. Measure the peek only,
-            // so expanding the unit guide never budgets the full reference list.
-            const peek = guide.querySelector('.unit-sheet-peek:has([data-portrait])');
-            const cap = peek && document.body.classList.contains('battle-dock')
-              ? Math.max(112, peek.offsetHeight + 2)
+            // Deck Controls (99-cic): a picked ship's card adds a stats strip on upright phones.
+            // Its height is fixed by 99-cic.css (--deck-height + 66 px), so budget it before the
+            // card is drawn: measuring the card once it appeared moved the board twice.
+            // (99-cic.js marks the reference cards with data-portrait when the deck is in use.)
+            const deck = guide.querySelector('[data-portrait]')
+              && window.matchMedia('(max-width:600px) and (orientation:portrait)').matches
+              && !resting && (worstCase || document.body.classList.contains('battle-dock'));
+            const deckHeight = Math.min(102, Math.max(60, window.innerHeight * 0.14 - 46)) + 66 + 2;
+            const cap = deck ? Math.max(112, Math.ceil(deckHeight))
               : guide.classList.contains('sheet-has-subject') ? 112 : 68;
             // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
             // height it's heading for, not one frame of the transition.

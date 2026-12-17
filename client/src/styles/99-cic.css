@@ -548,6 +548,15 @@ html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
  & .cp-fire:not([data-stage]) {background:repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) left/7px 100% no-repeat,repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) right/7px 100% no-repeat,linear-gradient(#c44229,#761a10)!important;color:#fff!important}
 }
 }
+/* Short upright phones: the target card's header keeps to two lines, so the volley list
+   still shows two ships above Cancel / Fire. */
+@media (orientation:portrait) and (max-height:699px) {
+ html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
+  & .cp-head[data-portrait] {padding:4px 9px}
+  & .cp-head .track-break {display:none}
+  & .cp-head strong {font-size:15px;max-width:none}
+ }
+}
 html body[data-screen="game"] .dice-tray:has(.die) {
  background:var(--cic-panel);border:1px solid #778c99;box-shadow:var(--cic-edge);border-radius:6px;padding:7px 10px;
  & .dice-line {gap:9px}

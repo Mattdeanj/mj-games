@@ -59,11 +59,15 @@ function getPhoneDockTop({ worstCase = true, resting = false } = {}) {
     // Always budget for the taller strip it shows once a unit is tapped, so the
     // board doesn't change size every time you look at something.
     if (rect.height > 0) {
-      // Portrait cards include an extra stats strip. Measure the peek only,
-      // so expanding the unit guide never budgets the full reference list.
-      const peek = guide.querySelector('.unit-sheet-peek:has([data-portrait])');
-      const cap = peek && document.body.classList.contains('battle-dock')
-        ? Math.max(112, peek.offsetHeight + 2)
+      // Deck Controls (99-cic): a picked ship's card adds a stats strip on upright phones.
+      // Its height is fixed by 99-cic.css (--deck-height + 66 px), so budget it before the
+      // card is drawn: measuring the card once it appeared moved the board twice.
+      // (99-cic.js marks the reference cards with data-portrait when the deck is in use.)
+      const deck = guide.querySelector('[data-portrait]')
+        && window.matchMedia('(max-width:600px) and (orientation:portrait)').matches
+        && !resting && (worstCase || document.body.classList.contains('battle-dock'));
+      const deckHeight = Math.min(102, Math.max(60, window.innerHeight * 0.14 - 46)) + 66 + 2;
+      const cap = deck ? Math.max(112, Math.ceil(deckHeight))
         : guide.classList.contains('sheet-has-subject') ? 112 : 68;
       // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
       // height it's heading for, not one frame of the transition.

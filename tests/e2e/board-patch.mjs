@@ -44,6 +44,11 @@ const INSTALL = `(() => {
       const classes = [...element.classList].filter((name) => name !== 'just-arrived').sort();
       element.setAttribute('class', classes.join(' '));
     });
+    // 99-living.js relabels strait banks from a MutationObserver (before the next paint),
+    // hiding the island badge on all but one square of each bank: not part of the render.
+    if (currentGameState?.islands?.[0]?.territoryId?.startsWith('strait-')) {
+      copy.querySelectorAll('.marker-island').forEach((badge) => badge.replaceWith('[bank badge]'));
+    }
     return copy.outerHTML;
   };
   const keptBefore = () => Array.from(boardGrid.querySelectorAll('.board-row > .tile'));
