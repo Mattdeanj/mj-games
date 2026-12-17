@@ -14981,6 +14981,97 @@
       #board-grid > .cic-action {
         position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9
       }
+
+      /* Deck controls. Keep the original commands, selection and arming states. */
+      html body[data-screen="game"] #unit-sheet :is(.deck-stamp,.deck-hp,.deck-cost) {display:none!important}
+      @media (max-width:600px) and (orientation:portrait) {
+       html body.battle-dock[data-screen="game"] #unit-sheet:has([data-portrait]) {
+        --deck-height:clamp(60px,calc(14dvh - 46px),102px);
+        &:not(.sheet-expanded,.sheet-dragging) {height:calc(var(--deck-height) + 66px)!important;max-height:calc(var(--deck-height) + 66px)!important}
+        & .unit-sheet-peek {padding:4px 8px 3px!important}
+        & .unit-sheet-summary[data-portrait]::before {bottom:42px}
+        & .sheet-hp {display:none!important}
+        & .sheet-row {height:auto!important;min-height:var(--deck-height);align-items:center}
+        & .deck-stamp {display:block!important;font:800 9px/15px Arial,sans-serif;letter-spacing:1px;white-space:pre;color:#ffcb65;text-transform:uppercase}
+        & .sheet-name strong {font:700 clamp(18px,5.8vw,26px)/1.08 var(--cic-type)!important}
+        & .sheet-name strong em {font:700 13px/16px var(--cic-type)!important}
+        & .cic-scope {order:0;transform:none;margin-right:6px}
+        @media (min-height:780px) {& .cic-scope {transform:scale(1.18);margin-right:10px}}
+        & .sheet-stats {display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important;background:#07131c;border-top:1px solid #5e7682;padding:4px 0}
+        & .sheet-stats .sheet-stat {display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-height:33px}
+        & .sheet-stat + .sheet-stat {border-left:1px solid #314958!important}
+        & .sheet-stat>small {font:700 9px/11px Arial,sans-serif!important;color:#abc3d3!important;text-transform:uppercase}
+        & .sheet-stat b {font:700 17px/18px var(--cic-type)!important;white-space:normal;text-align:center}
+        & .deck-hp b {color:#7affd0}
+        & .sheet-stat:nth-child(4) b {color:#ffcb63}
+       }
+       html body.battle-dock[data-screen="game"] #capture-action-list.cmd-console:not(.cmd-convoy) {
+        /* Match the board fit budget while the entire map is in view. */
+        @media (min-height:660px) {
+         &:not(body:has(.board-zoomed) *) {max-height:calc(30dvh - 4px)!important}
+        }
+        padding:6px!important;border:1px solid #415563!important;border-radius:5px!important;
+        background:linear-gradient(120deg,#243743,#08141e 75%)!important;box-shadow:inset 0 1px #ffffff26!important;
+        &:not(.cmd-is-armed):has(.cmd-group-radar) .cmd-head {display:none!important}
+        & .cmd-body:has(.cmd-group-radar):has(.cmd-group-pattern) {
+         display:grid!important;grid-template-columns:32% minmax(0,1fr);gap:7px!important;
+         & > :not(.cmd-group-radar,.cmd-group-pattern) {grid-column:1/-1}
+         & .cmd-group-radar .cmd-segs {grid-template-columns:1fr!important}
+         & .cmd-lock {font-size:9px;letter-spacing:0;white-space:normal}
+         & .cmd-group h4 {flex-wrap:wrap;min-height:14px;margin:0 0 3px!important;font:700 10px/13px Arial,sans-serif!important;letter-spacing:1.3px;color:#a7c3d4}
+        }
+        & .cmd-group {min-width:0}
+        & .cmd-segs {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;border:0!important;overflow:visible!important;background:none!important;box-shadow:none!important}
+        & .cmd-seg {
+         position:relative;display:grid!important;grid-template-columns:auto auto;grid-template-rows:auto auto;
+         justify-content:center;align-content:center;align-items:center;gap:1px 5px!important;
+         min-height:clamp(44px,6.4dvh,58px)!important;padding:8px 1px 4px!important;border-radius:5px!important;
+         background:linear-gradient(#354c5a,#142531)!important;border:1px solid #03090e!important;color:#f1f6f7!important;
+         box-shadow:inset 0 1px #ffffff52,inset 0 0 0 1px #496374,0 2px 3px #000b!important;
+         &::after {content:"";position:absolute;inset:4px 26% auto;height:3px;border-radius:2px;background:#061017;box-shadow:0 1px #ffffff35}
+         &.on {background:linear-gradient(#583c18,#271c0e)!important;box-shadow:inset 0 0 0 1px #d89332,inset 0 3px 6px #000a,0 1px #ffffff38!important;color:#ffda7d!important}
+         &.on::after {background:#ffcb55;box-shadow:0 0 7px #ffaf28}
+         &.cmd-radar-seg.on {background:linear-gradient(#0b473d,#082b26)!important;box-shadow:inset 0 0 0 1px #46c299,inset 0 3px 6px #000a!important;color:#94ffce!important}
+         &.cmd-radar-seg.on::after {background:#83ffcf;box-shadow:0 0 7px #35ffb1}
+         & :is(.cmd-glyph,.cmd-pattern) {grid-area:1/1/3/2;margin:0!important}
+         & b {font:700 14px/16px var(--cic-type)!important}
+         &.on .cmd-pattern i {background:#847052}
+         &.on .cmd-pattern i.lit {background:#ffba30}
+         & small {color:inherit!important;font:600 10px/12px var(--cic-type)!important;letter-spacing:0!important}
+         &:disabled {opacity:.5!important}
+         &:enabled:active {transform:translateY(1px)}
+        }
+        &:has(.deck-radar) .wpn-status {display:flex!important;padding:6px 2px!important;gap:0!important;background:#08131ad9}
+        & .wpn-row:has(~.deck-radar) {
+         display:grid!important;grid-template-columns:auto auto;align-items:center;justify-content:start;gap:2px 4px;
+         flex:1;padding-left:6px;border-right:1px solid #354a57;position:relative;
+         & .wpn-light {grid-row:2;grid-column:1}
+         & b {grid-row:1;grid-column:1/-1;font:700 13px/15px var(--cic-type)}
+         & small {font:600 11px/13px var(--cic-type)}
+         & .wpn-meter {position:absolute;bottom:-4px;left:6px;height:2px}
+        }
+        &:has(.cmd-group-radar):not(:has(.cmd-group-pattern)) {
+         & .cmd-seg {min-height:44px!important}
+         & .cmd-group:has(.cmd-tiles) h4 {display:none}
+         & .cmd-body {gap:5px!important}
+         & .wpn-row b {font-size:11px;white-space:nowrap}
+        }
+        &:has(.deck-radar:only-child) .wpn-status {display:none!important}
+        & .deck-radar {display:none!important}
+        @media (max-width:359px) {
+         & .cmd-seg small {display:none!important}
+         & .cmd-seg {grid-template-rows:auto;gap:2px!important}
+         & .cmd-seg b {font-size:12px!important}
+         & .cmd-group h4 {letter-spacing:0!important}
+         & .wpn-row:has(~.deck-radar) {padding-left:3px;gap:1px 2px}
+         & .wpn-row:has(~.deck-radar) :is(b,small) {font-size:10px}
+        }
+       }
+       html body.battle-dock[data-screen="game"] .actions-grid:has(.cmd-console:not(.hidden)) {
+        & > button:not(.hidden) {min-height:44px!important;background:linear-gradient(#30495b,#0e202e)!important;color:#fffcef!important;border:1px solid #02090f!important;box-shadow:inset 0 0 0 1px #547182,inset 0 2px #ffffff35,0 2px 3px #000b!important}
+        & > #auto-attack-button:enabled {background:repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) left/6px 100% no-repeat,repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) right/6px 100% no-repeat,linear-gradient(#b83a24,#781d11)!important;box-shadow:inset 0 0 0 1px #f77e55,0 2px 4px #000b!important}
+       }
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -50927,7 +51018,12 @@
           // Always budget for the taller strip it shows once a unit is tapped, so the
           // board doesn't change size every time you look at something.
           if (rect.height > 0) {
-            const cap = guide.classList.contains('sheet-has-subject') ? 112 : 68;
+            // Portrait cards include an extra stats strip. Measure the peek only,
+            // so expanding the unit guide never budgets the full reference list.
+            const peek = guide.querySelector('.unit-sheet-peek:has([data-portrait])');
+            const cap = peek && document.body.classList.contains('battle-dock')
+              ? Math.max(112, peek.offsetHeight + 2)
+              : guide.classList.contains('sheet-has-subject') ? 112 : 68;
             // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
             // height it's heading for, not one frame of the transition.
             const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
@@ -53561,6 +53657,18 @@
           const portrait = subject?.kind === 'selected' ? subject.unit.type : null;
           if (portrait && Object.hasOwn(pilotArt,portrait)) unitSheetSummary.dataset.portrait = portrait;
           else delete unitSheetSummary.dataset.portrait;
+          const stats = unitSheetSummary.querySelector('.sheet-stats');
+          if (unitSheetSummary.dataset.portrait && stats && !stats.querySelector('.deck-hp')) {
+            const unit = subject.unit;
+            const stamp = document.createElement('div');
+            stamp.className = 'deck-stamp';
+            stamp.textContent = ['Turn ' + state.turn, getTeamName(unit.owner), formatBoardCoordinateLabel(unit.row,unit.col)].join('   /   ');
+            unitSheetSummary.querySelector('.sheet-name').prepend(stamp);
+            const hp = unit.hp + '/' + (unit.maxHp || unit.hp);
+            stats.insertAdjacentHTML('afterbegin',renderUnitSheetStat('HP',hp,'deck-hp'));
+            const cost = getUnitRule(unit).cost;
+            stats.insertAdjacentHTML('beforeend',renderUnitSheetStat('Cost',Number.isFinite(cost) ? cost : '—','deck-cost'));
+          }
           const empty = unitSheetSummary.querySelector('.sheet-empty');
           if (!empty || !state.islands?.some(island => island.continent === 'isles-crown') || state.winner || state.phase !== 'action' || !canInteract(state)) return;
           const count = getReadyUnits(state).length;
@@ -53580,7 +53688,22 @@
         const baseConsole = renderCommandConsole;
         renderCommandConsole = function (unit, options, state) {
           baseConsole(unit, options, state);
-          if (unit?.type !== 'destroyer' || !state || !captureActionList) return;
+          if (!unit || !state || !captureActionList) return;
+          const radar = captureActionList.querySelector('.cmd-group-radar h4');
+          const pattern = captureActionList.querySelector('.cmd-group-pattern h4');
+          if (radar) {
+            radar.firstChild.nodeValue = 'Radar ';
+            const lock = radar.querySelector('.cmd-lock');
+            if (lock && pattern) {
+              lock.title = lock.textContent;
+              lock.setAttribute('aria-label',lock.title);
+              lock.textContent = 'Locked';
+            }
+            if (pattern) pattern.firstChild.nodeValue = 'Fire pattern ';
+            const indicator = captureActionList.querySelector('.wpn-row:last-child');
+            if (indicator?.querySelector('b')?.textContent === 'Radar') indicator.classList.add('deck-radar');
+          }
+          if (unit.type !== 'destroyer') return;
           const header = captureActionList.querySelector('.cmd-head');
           if (!header) return;
           const phase = document.createElement('span');
