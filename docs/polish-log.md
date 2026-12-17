@@ -3,6 +3,131 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 12:17 UTC: Mud, Steel & Glory fixes only (Naval busy); guided tour survives a reload, "You starts" wording
+- Run note: first run of the combined hourly task (Naval + MSG fixes). The two mains matched at 04010a5. Busy check:
+  51cee91 (11:47, client/src, another session, no `Hourly-Plan: run` trailer) means someone else is on Naval, so no
+  Naval work this run (no rules audit, no Naval layout pass). MSG had no outside commits in 90 minutes.
+- MSG fixes (see "Fixes" in docs/mud-steel-glory-progress.md): the guided tour's step is saved per game and comes
+  back after a reload; "You starts in" / "You's turn" / "You wins!" read as plain English in the guided game; the
+  turn recap's "drove Alabama" now "drove to Alabama". Re-checked and closed: free obstacle try, finish sheet reopen,
+  solo recap after a CPU failure (all fixed earlier), toasts over the dock (clear of it), "Trail #26" (real name).
+  The guided "Gear cards" text is still wrong but waits for PR 30's branch, which edits the line next to it.
+- Verified: MSG unit tests (42 pass), smoke, offline, guided (new reload and wording checks), layout, fullgame, a11y;
+  a trial merge of the open MSG branches conflicts only on the generated sw.js and the manifest, as before.
+
+## 2026-12-17 11:17 UTC: rules audit (who has won, client vs server); online team games and points races could never end
+- Run note: hourly run, Naval Warfare only. The two mains matched at be49de1 (the 10:17 run); nothing new from ChatGPT.
+- Rules audit, this run's area: the win conditions. New check `tests/e2e/winner-parity.mjs`: random boards with 2 to 4
+  fleets, with and without teams, in every mode (carrier elimination, king of the hill, pirate killer, engineer flags,
+  zombies, domination, gauntlet, harbor town, capture the flag), client `updateWinner` (offline) vs server
+  `updateWinner` (online): 2,000 states, and 4,000 more with seed 7. Before the fix 160 of 2,000 disagreed.
+- Rule fix (online only), team games: the server ended a carrier game only when a single fleet had a carrier left, so
+  an online team game never ended while two allies both kept theirs. Now, as offline, the last team with a carrier
+  wins.
+- Rule fix (online only), points modes: when two fleets were over the target at once (king of the hill can score
+  several fleets in a round), the server named no winner, and since points never fall, the game could never end. Now,
+  as offline: the higher score wins; a tie at the top wins only for allies. Server tests
+  `server/tests/team-and-points-winner.test.ts` (4; 3 fail before).
+- Not covered: world map wins (both engines call the same `shared/world-map.js`), capture the flag (scored on the
+  move, checked by post-move parity last run).
+- Layout: `tests/e2e/text-fit.mjs` now also scans the phase banner's goal line, opened, in king of the hill, pirate
+  killer and zombie games with long fleet names, and the end report of a team game, at 393x852, 393x660, 852x393 and
+  1440x900. Clean.
+- Verified: build, client syntax, typecheck, server tests (244 pass), UI smoke, full game, engine and post-move parity,
+  winner parity, text fit.
+
+## 2026-12-17 10:17 UTC: rules audit (what happens after a move, client vs server); team capture the flag online; flag on the unit card
+- Run note: hourly run, Naval Warfare only. The two mains matched at ae5a61f (the 09:33 run); nothing new from ChatGPT.
+- Rules audit, this run's area: everything that happens when a move ends (resources picked up and delivered, mines,
+  SEAL / Marine / aircraft boarding, flags picked up, carried, returned and scored, move left for a second leg). New
+  check `tests/e2e/postmove-parity.mjs`: random boards in carrier, capture-the-flag and engineer-flag games, 2 and 3
+  fleets with and without teams, a random legal move for every player-1 unit and stack, client `resolveMoveOnState`
+  (offline) vs server `applyMove` (online) compared unit by unit plus flags, islands, banks and winner: 3,447 moves on
+  250 boards and 5,523 on 400 more (seed 7).
+- Rule fix (online only), capture the flag with teams: the server let a ship lift a teammate's flag from its home
+  square, then "won" by bringing it to its own shipyard, and only counted the ship's own shipyard as home. Now, as
+  offline: a teammate's flag at home stays put, a carried teammate's flag goes back to base, and the enemy flag scores
+  at any shipyard of your side (`resolveFlagInteractions`, `server/gameEngine.ts`).
+- Rule fix (online only), split moves: the server charged the straight-line distance, so a helicopter, aircraft or
+  SWCC that went round a blocking fleet kept move points it had spent for its second leg. It now pays the path's real
+  cost (`getMoveDistance`, `shared/movement.js`), as offline. Server tests `server/tests/flag-teams-and-detours.test.ts`
+  (4, all fail before).
+- Layout: `tests/e2e/text-fit.mjs` now also scans the shipyard in the build phase, the match log, the rules sheet and a
+  capture-the-flag team game with a flag carrier selected and long fleet names, at 393x852, 393x660, 852x393 and
+  1440x900. Clean.
+- Polish: a flag carrier's unit card said nothing about the flag (only a tiny "F" on the board). Its status line now
+  leads with "Carrying Gray flag · to a friendly Yard" in amber ("take it home" for your own side's flag; enemies read
+  "Has Black flag") (`getUnitSheetFlagNote`, `18a-unit-sheet.js`); text-fit checks it.
+- Verified: build, client syntax, typecheck, server tests (240 pass), UI smoke, full game, engine, movement and
+  post-move parity, text fit.
+
+## 2026-12-17 09:17 UTC: rules audit (movement, client vs server); "More orders" cue; reusable text-fit scan
+- Run note: hourly run, Naval Warfare only. The two mains matched at 2010ef1 (06:59, over 2 hours old); nothing new
+  from ChatGPT on mj-games main.
+- Rules audit, this run's area: where every unit type (and a stack moving together) may move. New check
+  `tests/e2e/movement-parity.mjs` builds random 12x12 boards (islands, friendly and enemy stacks, carriers with parked
+  aircraft, amphibious ships with marines aboard, SWCCs and subs carrying SEALs, submerged subs, flag carriers,
+  aircraft with actions spent, 3-fleet team games) and compares the client's `findReachableTiles` (offline) with the
+  server's `shared/movement.js` (online): 3,003 movers on 200 boards, and 6,120 on 400 more with another seed.
+- Rule fix (offline only): a SEAL Team aboard a submerged submarine could swim off in a vs-computer or pass & play
+  game; online the server keeps it aboard until the sub surfaces, and both engines already refuse its actions
+  (`getSealActionUnit`). The client's pathfinding now stops it too (`16-pathfinding.js`).
+- Layout: new `tests/e2e/text-fit.mjs` scans every visible box with text for clipped or off-screen text at 393x852,
+  393x660 (isMobile), 852x393 and 1440x900: the turn view, each of 13 unit types selected, the attack card, the More
+  keys and the end report. Clean. Seen in the shots: on a sideways phone (and at 393x660) the orders panel holds more
+  than it shows (a battleship's runs ~65 px over), so its Weapons row sat under the keys with no sign it was there.
+  It scrolls fine on touch (checked with a touch drag); now its foot fades and an amber "More orders" tag shows until
+  it's scrolled to the end (`updateCommandConsoleScrollCue`, `18b-command-console.js`; `07b-command-console.css`).
+  New UI smoke check at 852x393 and 393x660.
+- Verified: build, client syntax, typecheck, server tests (236 pass), UI smoke, full game, engine, targeting and
+  movement parity, text fit.
+
+## 2026-12-17 06:17 UTC: rules audit (who may attack whom, client vs server); online team games' friendly fire
+- Run note: hourly run, Naval Warfare only. The two mains had the same tree (0760409 / 86b4aa0, the 04:41 commits, no
+  run trailer, 98 minutes old). Nothing new from ChatGPT on mj-games main.
+- Rules audit, this run's area: target legality, range, dice, return fire, torpedo and Tomahawk targets for every pair
+  of unit types at distances 1 to 6, with each modifier (submerged sub, spotting drone, frigate range aura, enemy
+  cruiser radar, radar-silent attacker or target, veteran, allied target, target on an island). New check
+  `tests/e2e/targeting-parity.mjs` compares the client engine (offline, vs computer) with the server (online):
+  17,604 cases.
+- Rule fix (online only): the server's `canTargetUnit` and its torpedo / Tomahawk target checks never asked whether
+  the target was an ally (only "not your own"). In an online team game a battleship's line salvo (vertical or
+  horizontal) or a B-2's spread hit a teammate's ships in the line that the same shot offline spares, and a request
+  could torpedo or Tomahawk a teammate. Now `areOwnersAllied` is checked as in the client. Server test
+  `server/tests/ally-missiles.test.ts` (fails before). Ram, boarding and special weapons already used the ally check.
+- Save fix: a local game's save is queued for 2 seconds; leaving the game screen straight for the lobby let that save
+  fire after the lobby's setup had replaced the game's settings, so a pass & play game could reopen with seat 2 run by
+  the computer. `showScreen` now saves the game as it leaves the game screen. Found because UI smoke's "picking a
+  battle up again" check failed on main at 0630ebd too (timing: it now lands inside the 2 seconds every time here).
+- Layout: overflow scan of a 4-fleet team game at turn 5+ (the turn view, each of my unit types selected, the More
+  keys, the end view) at 393x852, 393x660, 852x393 and 1440x900: nothing out of its box (only visually hidden text).
+- Verified: build, client syntax, typecheck, server tests (236 pass), UI smoke, full game, engine parity, targeting parity.
+
+## 2026-12-17 04:20 UTC: rules audit (pirates and the escort rule, client vs server parity); landscape toasts
+- Run note: hourly run, Naval Warfare only. The two mains matched at 5750b71; the last commits (02:45, no run trailer)
+  were just over 90 minutes old. The 03:17 run left no trace (likely stopped by the busy check).
+- Rules audit, this run's area: every damage path outside normal attacks and specials (pirate raids, mines,
+  battleship modes, counterattacks, towers), and client vs server agreement for every attack kind.
+- Rule fix: pirate raids (`resolvePirateAttackDirectly`, `10-npc-factions.js` and `server/gameEngine.ts`) used an
+  old escort rule: escorts took every hit, even past sinking, and the carrier was never touched. Now they use the
+  shared `soakHitsWithEscorts` like every other attack: escorts soak one hit at a time while afloat; the rest goes on
+  to the target. Server test `server/tests/pirate-escorts.test.ts` (fails before).
+- New check `tests/e2e/engine-parity.mjs`: 13 attacks (destroyer, battleship, F-18, B-2, submarine guns; Harpoon,
+  JASSM, SM-6; torpedo; Tomahawk; pirate raids) on an escorted carrier, each with all hits, mixed and all misses, run
+  through the client engine in the browser and the server engine in node; every unit's hit points must match, and
+  the carrier must take nothing while its escort is afloat. 39 of 39 agree.
+- Checked and fine: mines pick a destroyer first in both engines; battleship single-die modes soak escorts.
+  For the owner (backlog "Needs the owner's decision"): return fire on an escorted attacker skips the escort;
+  island towers have attack stats but never fire (`processTowerAttacks` is unused).
+- Layout: overflow scan of the opening board, a selected ship, the More keys, the rules sheet and the end report at
+  393x852, 393x660, 852x393 and desktop: no text out of its box. Found: on a landscape phone, once the battle ended
+  (phase banner gone) a toast fell back to the top centre over the board's top rows and the first player card. It
+  now sits on the unit guide strip in the side rail when the board reaches the top of the screen
+  (`placeLiveStatusStack`, `06b-connection-status.js`); portrait and desktop unchanged. New UI smoke check.
+- Verified: build, client syntax, typecheck, server tests, UI smoke, full game, engine parity.
+- Offline copy updated at 04:30 (2 files) on the owner's standing rule that anything live is in the copy at once,
+  ahead of the 2-hour spacing.
+
 ## 2026-12-17 02:50 UTC: rules audit (escorts vs special weapons) and the squeezed bottom keys
 - Asked by Matt (not an hourly run): his carrier took Harpoon and JASSM hits while a destroyer on its tile was untouched.
 - Rule fix: `fireSpecial` (`shared/naval-extras.js`, used by both the client engine and the server) put SM-6, Harpoon

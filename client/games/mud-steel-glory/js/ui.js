@@ -11,10 +11,19 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // Fix list: the guided game's driver is named "You", so lines built as name + "'s turn" / " starts in"
+  // read "You's turn", "You starts in". Put those few into plain English wherever text is shown.
+  var YOU_VERB = { starts: "start", finishes: "finish", wins: "win", picks: "pick", is: "are", was: "were", has: "have" };
+  function you(s) {
+    if (typeof s !== "string" || s.indexOf("You") < 0) return s;
+    return s.replace(/\bYou's\b/g, "Your").replace(/\bYou (starts|finishes|wins|picks|is|was|has)\b/g, function (m, v) { return "You " + YOU_VERB[v]; })
+      .replace(/\bYou dug out and tries again\b/g, "You dug out and try again");
+  }
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
-      if (k === "text") n.textContent = attrs[k];
+      if (k === "text") n.textContent = you(attrs[k]);
+      else if (k === "aria-label") n.setAttribute(k, you(attrs[k]));
       else if (k === "html") n.innerHTML = attrs[k];
       else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), attrs[k]);
       else if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k]);
@@ -37,7 +46,7 @@
     return el("span", {}, [el("b", { text: r.name }), el("small", { text: r.trim })]);
   }
   function toast(msg) {
-    var t = $("#toast"); t.classList.remove("field-find"); t.textContent = msg; t.classList.add("show");
+    var t = $("#toast"); t.classList.remove("field-find"); t.textContent = you(msg); t.classList.add("show");
     // chunk 179: a toast lifted over a failed run's flash card goes back to its place once the card is gone
     if (t.classList.contains("over-flash") && !document.querySelector(".run-flash")) { t.classList.remove("over-flash"); t.style.left = t.style.bottom = t.style.maxWidth = ""; }
     // over the dock (chunk 96) it can be tapped away; elsewhere it lets taps through
@@ -169,7 +178,7 @@
     b.hidden = !l.length;
     b.textContent = l.length > 1 ? "Continue a game (" + l.length + ")" : l.length && l[0].g.phase === "over" ? "See the finished game" : "Continue game";
   }
-  function resume(x) { g = x; if (!g.saveId) g.saveId = Date.now().toString(36); save(); closeSheet(); enterGame(); }
+  function resume(x) { g = x; if (!g.saveId) g.saveId = Date.now().toString(36); save(); closeSheet(); enterGame(); guideResume(); }
   function savesSheet() {
     var list = readSaves();
     var kids = list.map(function (s) {
@@ -810,7 +819,7 @@
       out.push({ text: l.text, kind: l.kind });
     });
     markSeen(p.id);
-    out = out.map(function (o) { return o.route ? { kind: "move", text: o.who + " drove " + (o.route.length > 3 ? o.route.slice(0, 1).concat("…", o.route.slice(-2)).join(" → ") : o.route.join(" → ")) + "." } : o; });
+    out = out.map(function (o) { return o.route ? { kind: "move", text: o.who + " drove to " + (o.route.length > 3 ? o.route.slice(0, 1).concat("…", o.route.slice(-2)).join(" → ") : o.route.join(" → ")) + "." } : o; });
     return out.slice(-7);
   }
   function recapEl(lines) {
@@ -2658,7 +2667,7 @@
       el("p", { class: "who-rig" }, [p.damage > 0 ? el("b", { class: "who-dmg", text: "\u2212" + p.damage + " damage" }) : document.createTextNode("No damage"), document.createTextNode(" · " + p.gear.length + " gear card" + (p.gear.length === 1 ? "" : "s"))])
     ]);
     var kids = [el("div", { class: "who-head" }, [el("img", { class: "who-art", src: rigArt(rig(p.rig)), alt: "", style: "border-color:" + p.color }), info])];
-    if (last) kids.push(el("p", { class: "who-last" }, [el("small", { text: "Last: " }), document.createTextNode(last.text)]));
+    if (last) kids.push(el("p", { class: "who-last" }, [el("small", { text: "Last: " }), document.createTextNode(you(last.text))]));
     if (p.at) kids.push(el("button", { class: "key key-small who-see", type: "button", text: "Show on map", onclick: function () { closeSheet(); seeOnMap(p.at); } }));
     if (expo()) { kids.push(el("h4", { class: "shelf-h", text: "Trail list" })); kids.push(listEl(p)); kids.push(el("button", { class: "key key-small", type: "button", text: "See every driver's list", onclick: function () { showLists(p); } })); }
     kids.push(el("h4", { class: "shelf-h", text: "Badges · " + p.badges.length }));
@@ -3527,10 +3536,26 @@
     enterGame();
     guideRender();
   }
+  // Fix list: the tour's step is kept per game, so a reload (or Continue from Home) picks it up again
+  var GUIDE_KEY = "msg-guide";
+  function guideKeep() {
+    try {
+      if (ui.guide && g && g.saveId) localStorage.setItem(GUIDE_KEY, JSON.stringify({ id: g.saveId, step: ui.guide.step }));
+      else if (!ui.guide) localStorage.removeItem(GUIDE_KEY);
+    } catch (e) { /* no storage: the tour just doesn't come back */ }
+  }
+  function guideResume() {
+    try {
+      var s = JSON.parse(localStorage.getItem(GUIDE_KEY) || "null");
+      if (s && g && s.id === g.saveId && g.phase === "play" && GUIDE[s.step]) { ui.guide = { step: s.step }; guideCheck(); }
+    } catch (e) { /* ignore */ }
+  }
   function guideRender() {
     var old = $("#guide"); if (old) old.remove();
+    if (ui.guide && !GUIDE[ui.guide.step]) ui.guide = null;
+    if (ui.guide || g) guideKeep();
     if (!ui.guide || !g || $("#screen-game").hidden) return;
-    var st = GUIDE[ui.guide.step]; if (!st) { ui.guide = null; return; }
+    var st = GUIDE[ui.guide.step];
     var box = el("div", { id: "guide", class: "coach guide", role: "status", "aria-live": "polite" }, [
       el("p", { class: "coach-k", text: "Guided game · " + (ui.guide.step + 1) + " of " + GUIDE.length }),
       el("h3", { text: st.k }), el("p", { text: st.t }),

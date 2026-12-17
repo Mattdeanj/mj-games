@@ -331,6 +331,10 @@ const DOCKED_TOAST_ROOM = 64;
 // A toast already up this long when a unit is selected has been read: selecting dismisses it,
 // so the unit's card isn't hidden under old news ("New battle: ..." on the first tap).
 const TOAST_READ_BEFORE_SELECT_MS = 1200;
+// The fixed top spot is clear of the board only when the board starts below this.
+const TOAST_TOP_ROOM = 64;
+// Only the folded guide strip (a landscape phone's rail), not a desktop's open guide panel.
+const TOAST_RAIL_MAX = 120;
 
 function placeLiveStatusStack() {
   const inGame = document.body.dataset.screen === 'game';
@@ -343,6 +347,17 @@ function placeLiveStatusStack() {
     const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
     const box = guide ? guide.getBoundingClientRect() : null;
     if (box && box.height > 0) rect = box;
+  }
+  // No phase banner (the battle is over, so it folds away): on a landscape phone the default spot,
+  // top centre, landed on the board's top rows and the first player card ("New battle: ..." over
+  // the win). Where the board reaches the top of the screen, the lines sit on the unit guide strip
+  // in the side rail instead, as long as that strip is beside the board, not over it.
+  if (inGame && live && !(rect && rect.height > 0)) {
+    const board = document.getElementById('board-grid')?.getBoundingClientRect();
+    const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+    const box = guide ? guide.getBoundingClientRect() : null;
+    const besideBoard = board && box && (box.left >= board.right || box.right <= board.left);
+    if (board && board.height > 0 && board.top < TOAST_TOP_ROOM && box && box.height > 0 && box.height <= TOAST_RAIL_MAX && besideBoard) rect = box;
   }
   const over = Boolean(rect && rect.height > 0 && rect.bottom > 0);
   // Over the dock's strip (a unit selected) the panel takes only the lines' own height, so the

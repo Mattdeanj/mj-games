@@ -4,6 +4,8 @@ function findReachableTiles(unitOrGroup, state) {
   if (
     !currentConfig ||
     units.length === 0 ||
+    // A SEAL Team aboard a submerged submarine stays put until the sub surfaces (as online).
+    units.some((unit) => isUnitEmbarkedOnSubmergedSubmarine(state, unit)) ||
     !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
     (!units.every((unit) => unit.row === units[0].row && unit.col === units[0].col) && !WorldMap.isTerritoryGroup(units, state))
   ) {

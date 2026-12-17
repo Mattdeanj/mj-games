@@ -657,7 +657,7 @@ returnLobbyButton.addEventListener('click', () => {
 
 endGameButton?.addEventListener('click', async () => {
   if (isLocalMode()) {
-    if (!window.confirm(`End game ${currentRoomId || 'this game'} and remove it from Your Games?`)) {
+    if (!(await askEndGame(currentRoomId))) {
       return;
     }
     removeSavedLocalGame();

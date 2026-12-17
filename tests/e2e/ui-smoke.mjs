@@ -1156,6 +1156,20 @@ await check('landscape phone: the whole board fits the screen height',() => with
   assert(fit.scroll <= 1, `the page scrolls ${fit.scroll}px`);
 }));
 
+await check('landscape phone: a toast after the battle sits in the side rail, not on the board', () => withPage({ width: 852, height: 393, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__nw.run(`(() => { currentGameState.winner = 1; renderGame(currentGameState); showToast('New battle: Seal Team Six.'); })()`));
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const st = document.querySelector('.banner-stack').getBoundingClientRect();
+    const bo = document.getElementById('board-grid').getBoundingClientRect();
+    return { overlap: !(st.right <= bo.left || st.left >= bo.right || st.bottom <= bo.top || st.top >= bo.bottom), onScreen: st.top >= 0 && st.bottom <= innerHeight && st.right <= innerWidth };
+  });
+  assert(!r.overlap, 'the toast covers the board');
+  assert(r.onScreen, 'the toast runs off the screen');
+}));
+
 await check('landscape phone: a selected ship\'s card, orders and attack card stay on screen, keys clear the board', async () => {
   const readRail = (page) => page.evaluate(() => {
     const rect = (el) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
@@ -1239,6 +1253,22 @@ await check('phone: a new battle\'s toast waits out the "Now acting" card and st
     });
   }
 });
+
+await check('phone 393x739 (the offline copy on an iPhone): the board fills the width at rest, the zoom keys stay off it', () => withPage({ width: 393, height: 739, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(1200);
+  const view = await page.evaluate(() => {
+    const board = document.querySelector('.board-grid').getBoundingClientRect();
+    const keys = [...document.querySelectorAll('.pm-zoom-controls button')].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect());
+    const guide = document.querySelector('.unit-reference-panel').getBoundingClientRect();
+    return { width: board.width, top: board.top, bottom: board.bottom, left: board.left, right: board.right, guideTop: guide.top,
+      keys: keys.map((k) => ({ top: k.top, bottom: k.bottom, left: k.left, right: k.right })) };
+  });
+  assert(view.width >= 393 - 20, `board ${Math.round(view.width)} px wide, not the screen's width`);
+  assert(view.bottom <= view.guideTop, `board runs under the unit guide: ${view.bottom} / ${view.guideTop}`);
+  assert(view.keys.length && view.keys.every((k) => k.bottom <= view.top || k.top >= view.bottom || k.left >= view.right || k.right <= view.left),
+    `zoom keys over the board: ${JSON.stringify(view)}`);
+}));
 
 await check('phone: board labels stay readable, four fleets share one row of cards, zoom keys clear the board', async () => {
   const readBoardPhone = (page) => page.evaluate(() => {
@@ -2341,15 +2371,52 @@ await check('wave modes: the enemy waves\' card counts their units, not a bank t
   }
 });
 
+await check('living ocean: visible aircraft orbit in groups of up to four and keep team paint in transit', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const units = [1,2,3,4,5].flatMap(n=>Array.from({length:n},()=>[3,'plane',0,n+1]));
+  await setupSkirmish(page,[...units,[4,'carrier',2,6]]);
+  await page.waitForSelector('#board-grid .cic-weather canvas');
+  await page.waitForSelector('#board-grid canvas.cic-seabed');
+  await page.waitForTimeout(250);
+  const counts=await page.evaluate(()=>Array.from(document.querySelectorAll('.tile:has(.unit-type-plane)'),tile=>{
+    const planes=Array.from(tile.querySelectorAll('.unit-type-plane'));
+    return planes.filter(icon=>[...icon.getAnimations(),...icon.parentElement.getAnimations()]
+      .some(animation=>animation.effect.getTiming().iterations===Infinity)).length;
+  }));
+  assert(counts.join(',')==='1,2,3,4,0', 'orbit counts '+counts);
+  const paint=await page.evaluate(()=>{
+    window.__nw.run("triggerUnitTravelAnimations([{unitId:'flight',unitType:'plane',owner:3,path:[[5,2],[4,2]]},{unitId:'hull',unitType:'carrier',owner:4,path:[[7,6],[7,7]]}])");
+    return ['.team-green.unit-type-plane','.team-red.unit-type-carrier'].map(selector=>
+      ['.tile ','.travel-body '].map(parent=>getComputedStyle(document.querySelector(parent+selector)).filter));
+  });
+  for (const [idle,moving] of paint) assert(idle.includes('hue-rotate') && moving===idle,'travel paint '+moving);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForSelector('.cic-weather',{state:'detached'});
+  assert(await page.locator('.cic-seabed').isVisible(),'reduced motion hid the static relief');
+}));
+
 await check('arctic: frozen islands are drawn as ice floes in the water, not flat white squares', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'arctic', seatModes: { 1: 'host', 2: 'host' } }, {}));
   await page.waitForTimeout(500);
-  const tiles = await page.evaluate(() => [...document.querySelectorAll('.tile.frozen-island')].map((tile) => {
-    const style = getComputedStyle(tile);
-    return { image: style.backgroundImage.slice(0, 40), color: style.backgroundColor, border: style.borderTopWidth };
-  }));
+  await page.waitForSelector('canvas.cic-seabed');
+  const tiles = await page.evaluate(() => {
+    const canvas=document.querySelector('canvas.cic-seabed');
+    const raster=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    const step=canvas.width/window.__nw.state.grid.length;
+    return [...document.querySelectorAll('.tile.frozen-island')].map(tile=>{
+      const style=getComputedStyle(tile);
+      const x=(Number(tile.dataset.tileCol)+.5)*step, y=(Number(tile.dataset.tileRow)+.5)*step;
+      let bright=0,shade=0;
+      for (let dx=-12;dx<12;dx++) for(let dy=-12;dy<12;dy++) {
+        const blue=raster[4*(Math.floor(y+dy)*canvas.width+Math.floor(x+dx))+2];
+        if (blue>160) bright++;
+        if (blue<245) shade++;
+      }
+      return {bright,shade,color:style.backgroundColor,border:style.borderTopWidth};
+    });
+  });
   assert(tiles.length > 0, 'no frozen islands on the Arctic map');
-  tiles.forEach((tile) => assert(tile.image.includes('data:image/svg') && tile.color === 'rgba(0, 0, 0, 0)' && tile.border === '0px', `frozen island: ${JSON.stringify(tile)}`));
+  tiles.forEach(tile=>assert(tile.bright && tile.shade && tile.color==='rgba(0, 0, 0, 0)' && tile.border==='0px', 'frozen island '+JSON.stringify(tile)));
   // A tap on one (nothing selected) says what it is, instead of doing nothing.
   const empty = await page.evaluate(() => window.__nw.run(`(() => {
     const island = currentGameState.islands.find((entry) => entry.isFrozen && !isArcticHillIsland(currentGameState, entry)
@@ -2490,7 +2557,7 @@ await check('Arctic Pass: frozen fields side by side join into one sheet of ice'
             if (want) {
               joins++;
               const layers = (getComputedStyle(tile).backgroundImage.match(/url\\(/g) || []).length;
-              if (layers < 2) wrong.push(r + ',' + c + edge + ':no strip');
+              if (!boardGrid.querySelector('.cic-seabed') && layers < 2) wrong.push(r + ',' + c + edge + ':no strip');
             }
           });
         });
@@ -2501,6 +2568,18 @@ await check('Arctic Pass: frozen fields side by side join into one sheet of ice'
     return null;
   });
   assert(result, 'no two frozen fields side by side in 8 Arctic layouts');
+  await page.waitForSelector('canvas.cic-seabed');
+  const seams=await page.evaluate(()=>{
+    const canvas=document.querySelector('canvas.cic-seabed');
+    const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    const step=canvas.width/window.__nw.state.grid.length;
+    return [...document.querySelectorAll('.frozen-island:is(.ice-join-e,.ice-join-s)')].every(tile=>{
+      const x=Number(tile.dataset.tileCol),y=Number(tile.dataset.tileRow);
+      return [[1,.5,'e'],[.5,1,'s']].every(([dx,dy,edge])=>!tile.classList.contains('ice-join-'+edge) ||
+        pixels[4*(Math.floor((y+dy)*step)*canvas.width+Math.floor((x+dx)*step))+2]>105);
+    });
+  });
+  assert(seams,'water cuts through the middle of an ice join');
   assert(!result.wrong.length, `ice joins: ${result.wrong.join(' ')}`);
 }));
 
@@ -2775,6 +2854,29 @@ await check('computer in fog remembers where it last saw a carrier, until it can
   assert(r.yard && at(r.old, ...r.yard), `an old sighting should give way to the enemy shipyard: ${JSON.stringify(r)}`);
   assert(r.yard && at(r.looked, ...r.yard) && at(r.after, ...r.yard), `once the square is in sight and empty, the sighting should be dropped: ${JSON.stringify(r)}`);
 }));
+
+for (const [width, height] of [[852, 393], [393, 660]]) {
+  await check(`phone ${width}x${height}: an orders panel with more below reads "More orders" until a swipe reaches its end`, () => withPage({ width, height, touch: true }, async (page) => {
+    const [me] = await setupSkirmish(page, [[1, 'battleship', 0, 2], [2, 'battleship', 0, 7]]);
+    await page.evaluate((id) => window.__nw.run(`handleUnitClick(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), me);
+    await page.waitForTimeout(500);
+    const before = await page.evaluate(() => { const c = document.querySelector('#capture-action-list'); return { cue: c.classList.contains('cmd-more-below'), hidden: c.scrollHeight - c.clientHeight }; });
+    // Deck Controls (99-cic) lay the radar and fire-pattern keys side by side, so on some
+    // phones the whole panel now fits: then it must not claim there are more orders.
+    if (before.hidden <= 6) { assert(!before.cue, `a panel that fits shows "More orders": ${JSON.stringify(before)}`); return; }
+    assert(before.cue, `expected a cut panel with the cue: ${JSON.stringify(before)}`);
+    const box = await page.locator('#capture-action-list').boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const x = Math.round(box.x + box.width / 2);
+    let y = Math.round(box.y + box.height - 15);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 0; i < 14; i += 1) { y -= 10; await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => { const c = document.querySelector('#capture-action-list'); return { cue: c.classList.contains('cmd-more-below'), top: c.scrollTop }; });
+    assert(after.top > 0 && !after.cue, `a swipe should scroll the panel to its end and drop the cue: ${JSON.stringify(after)}`);
+  }));
+}
 
 await browser.close();
 server.close();

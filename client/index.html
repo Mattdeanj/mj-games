@@ -9583,6 +9583,43 @@
       .cmd-console .cmd-member.cmd-member-slowest .cmd-status { color: #ffc48a; }
       .cmd-console .cmd-member .cmd-status { top: 50%; transform: translateY(-50%); }
       .cmd-console.cmd-convoy .cmd-tiles { grid-template-columns: 1fr; }
+
+      /* More orders below the fold (short and sideways phones): the panel's foot fades and reads "More"
+         until it's scrolled to the end (`updateCommandConsoleScrollCue`, 18b-command-console.js). */
+      .actions-grid .cmd-console .cmd-scroll-cue {
+        display: none;
+        position: sticky;
+        bottom: 0;
+        height: 0;
+        margin-top: -6px;
+        pointer-events: none;
+        z-index: 2;
+      }
+      .actions-grid .cmd-console.cmd-more-below .cmd-scroll-cue { display: block; }
+      .actions-grid .cmd-console .cmd-scroll-cue::before {
+        content: "";
+        position: absolute;
+        left: -9px;
+        right: -9px;
+        bottom: -9px;
+        height: 34px;
+        background: linear-gradient(180deg, rgba(12, 21, 19, 0), rgba(12, 21, 19, 0.92) 62%, #0c1513);
+        border-radius: 0 0 12px 12px;
+      }
+      .actions-grid .cmd-console .cmd-scroll-cue::after {
+        content: "More orders \25BE";
+        position: absolute;
+        right: 2px;
+        bottom: -6px;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: #0c1513;
+        border: 1px solid rgba(243, 181, 74, 0.45);
+        color: var(--cmd-amber);
+        font: 700 10px/1.3 var(--cmd-mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
       /* ---------- CIC: radar scope, kill markers, weapon status, fire control ---------- */
 
       /* Radar scope on the selected ship's card */
@@ -9794,6 +9831,8 @@
         .unit-sheet-summary .sheet-stat .sheet-stat-more { display: none; }
       }
       .unit-sheet-summary .sheet-stat b .vet-bonus { display: none; }
+      /* Capture the flag: the carried flag leads the unit card's status line, in amber. */
+      .unit-sheet-summary .sheet-name > span .sheet-flag-note { font-weight: 700; color: var(--cmd-amber, #f3b54a); }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -10425,7 +10464,8 @@
       .pm-zoom-controls button.hidden { display: none; }
       /* Upright phones with room above the board: one row in that gap (22a-premium-map.js). */
       .pm-zoom-controls.pm-zoom-above,
-      .pm-zoom-controls.pm-zoom-below { flex-direction: row; }
+      .pm-zoom-controls.pm-zoom-below,
+      .pm-zoom-controls.pm-zoom-in-dock { flex-direction: row; }
       /* Phones: the unit guide, pulled up, slides over the board; the keys used to float on its header. */
       body.unit-sheet-open .pm-zoom-controls.compact { visibility: hidden; pointer-events: none; }
 
@@ -14591,6 +14631,58 @@
         .pm-handoff-swatch { width: 24px; height: 24px; }
         html body .pm-handoff-card h2 { font-size: 20px; }
       }
+      /* ---------- In-page confirm dialog (22s-confirm-dialog.js) ----------
+         Replaces window.confirm, which the claude.ai offline copy can't show. Sits above
+         every other dialog, including the pass & play cover. */
+      html body .modal-shell.confirm-dialog-shell {
+        z-index: 9600;
+        background: rgba(4, 10, 16, 0.72);
+        padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+      }
+      html body .modal-shell.confirm-dialog-shell .confirm-dialog-card {
+        width: min(360px, 100%);
+        max-height: none;
+        padding: 20px 20px 18px;
+        display: grid;
+        gap: 12px;
+        overflow: visible;
+      }
+      .confirm-dialog-card h2 {
+        margin: 0;
+        font-size: 1.15rem;
+        letter-spacing: 0.06em;
+      }
+      html body .confirm-dialog-card .confirm-dialog-message {
+        margin: 0;
+        font-size: 0.98rem;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .confirm-dialog-field {
+        width: 100%;
+        min-height: 44px;
+        padding: 0 10px;
+        font: inherit;
+        font-size: 16px; /* 16px stops iOS zooming in when the box takes focus */
+      }
+      .confirm-dialog-keys {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 4px;
+      }
+      .confirm-dialog-keys button {
+        flex: 1 1 0;
+        min-height: 48px;
+      }
+      .confirm-dialog-keys button[hidden] { display: none; }
+      html body button.confirm-dialog-ok.confirm-dialog-danger,
+      html body button.confirm-dialog-ok.confirm-dialog-danger:hover:not(:disabled) {
+        color: #ffd9d4;
+        background: linear-gradient(180deg, #8a2a24, #6a1c18);
+        border-color: #b4463d;
+        text-shadow: none;
+      }
       /* Naval Warfare, Combat Information Center. All input remains in the game client. */
       body[data-screen="game"] {
         --cic-type: Fleet,"Arial Narrow",sans-serif;
@@ -14746,7 +14838,7 @@
       .board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
       .board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
       .board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
-      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
+      html body[data-screen="game"] #board-grid :is(.tile,.travel-body,.wreck-body) .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
         filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
       }
       html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
@@ -14979,6 +15071,228 @@
       /* A single temporary layer, registered to the board even during camera moves. */
       #board-grid > .cic-action {
         position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9
+      }
+
+      /* Deck controls. Keep the original commands, selection and arming states. */
+      html body[data-screen="game"] #unit-sheet :is(.deck-stamp,.deck-hp,.deck-cost) {display:none!important}
+      @media (max-width:600px) and (orientation:portrait) {
+       html body.battle-dock[data-screen="game"] #unit-sheet:has([data-portrait]) {
+        --deck-height:clamp(60px,calc(14dvh - 46px),102px);
+        &:not(.sheet-expanded,.sheet-dragging) {height:calc(var(--deck-height) + 66px)!important;max-height:calc(var(--deck-height) + 66px)!important}
+        & .unit-sheet-peek {padding:4px 8px 3px!important}
+        & .unit-sheet-summary[data-portrait]::before {bottom:42px}
+        & .sheet-hp {display:none!important}
+        & .sheet-row {height:auto!important;min-height:var(--deck-height);align-items:center}
+        & .deck-stamp {display:block!important;font:800 9px/15px Arial,sans-serif;letter-spacing:1px;white-space:pre;color:#ffcb65;text-transform:uppercase}
+        & .sheet-name strong {font:700 clamp(18px,5.8vw,26px)/1.08 var(--cic-type)!important}
+        & .sheet-name strong em {font:700 13px/16px var(--cic-type)!important}
+        & .cic-scope {order:0;transform:none;margin-right:6px}
+        @media (min-height:780px) {& .cic-scope {transform:scale(1.18);margin-right:10px}}
+        & .sheet-stats {display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important;background:#07131c;border-top:1px solid #5e7682;padding:4px 0}
+        & .sheet-stats .sheet-stat {display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-height:33px}
+        & .sheet-stat + .sheet-stat {border-left:1px solid #314958!important}
+        & .sheet-stat>small {font:700 9px/11px Arial,sans-serif!important;color:#abc3d3!important;text-transform:uppercase}
+        & .sheet-stat b {font:700 17px/18px var(--cic-type)!important;white-space:normal;text-align:center}
+        & .deck-hp b {color:#7affd0}
+        & .sheet-stat:nth-child(4) b {color:#ffcb63}
+       }
+       html body.battle-dock[data-screen="game"] #capture-action-list.cmd-console:not(.cmd-convoy) {
+        /* Match the board fit budget while the entire map is in view. */
+        @media (min-height:660px) {
+         &:not(body:has(.board-zoomed) *) {max-height:calc(30dvh - 4px)!important}
+        }
+        padding:6px!important;border:1px solid #415563!important;border-radius:5px!important;
+        background:linear-gradient(120deg,#243743,#08141e 75%)!important;box-shadow:inset 0 1px #ffffff26!important;
+        &:not(.cmd-is-armed):has(.cmd-group-radar) .cmd-head {display:none!important}
+        & .cmd-body:has(.cmd-group-radar):has(.cmd-group-pattern) {
+         display:grid!important;grid-template-columns:32% minmax(0,1fr);gap:7px!important;
+         & > :not(.cmd-group-radar,.cmd-group-pattern) {grid-column:1/-1}
+         & .cmd-group-radar .cmd-segs {grid-template-columns:1fr!important}
+         & .cmd-lock {font-size:9px;letter-spacing:0;white-space:normal}
+         & .cmd-group h4 {flex-wrap:wrap;min-height:14px;margin:0 0 3px!important;font:700 10px/13px Arial,sans-serif!important;letter-spacing:1.3px;color:#a7c3d4}
+        }
+        & .cmd-group {min-width:0}
+        & .cmd-segs {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;border:0!important;overflow:visible!important;background:none!important;box-shadow:none!important}
+        & .cmd-seg {
+         position:relative;display:grid!important;grid-template-columns:auto auto;grid-template-rows:auto auto;
+         justify-content:center;align-content:center;align-items:center;gap:1px 5px!important;
+         min-height:clamp(44px,6.4dvh,58px)!important;padding:8px 1px 4px!important;border-radius:5px!important;
+         background:linear-gradient(#354c5a,#142531)!important;border:1px solid #03090e!important;color:#f1f6f7!important;
+         box-shadow:inset 0 1px #ffffff52,inset 0 0 0 1px #496374,0 2px 3px #000b!important;
+         &::after {content:"";position:absolute;inset:4px 26% auto;height:3px;border-radius:2px;background:#061017;box-shadow:0 1px #ffffff35}
+         &.on {background:linear-gradient(#583c18,#271c0e)!important;box-shadow:inset 0 0 0 1px #d89332,inset 0 3px 6px #000a,0 1px #ffffff38!important;color:#ffda7d!important}
+         &.on::after {background:#ffcb55;box-shadow:0 0 7px #ffaf28}
+         &.cmd-radar-seg.on {background:linear-gradient(#0b473d,#082b26)!important;box-shadow:inset 0 0 0 1px #46c299,inset 0 3px 6px #000a!important;color:#94ffce!important}
+         &.cmd-radar-seg.on::after {background:#83ffcf;box-shadow:0 0 7px #35ffb1}
+         & :is(.cmd-glyph,.cmd-pattern) {grid-area:1/1/3/2;margin:0!important}
+         & b {font:700 14px/16px var(--cic-type)!important}
+         &.on .cmd-pattern i {background:#847052}
+         &.on .cmd-pattern i.lit {background:#ffba30}
+         & small {color:inherit!important;font:600 10px/12px var(--cic-type)!important;letter-spacing:0!important}
+         &:disabled {opacity:.5!important}
+         &:enabled:active {transform:translateY(1px)}
+        }
+        &:has(.deck-radar) .wpn-status {display:flex!important;padding:6px 2px!important;gap:0!important;background:#08131ad9}
+        & .wpn-row:has(~.deck-radar) {
+         display:grid!important;grid-template-columns:auto auto;align-items:center;justify-content:start;gap:2px 4px;
+         flex:1;padding-left:6px;border-right:1px solid #354a57;position:relative;
+         & .wpn-light {grid-row:2;grid-column:1}
+         & b {grid-row:1;grid-column:1/-1;font:700 13px/15px var(--cic-type)}
+         & small {font:600 11px/13px var(--cic-type)}
+         & .wpn-meter {position:absolute;bottom:-4px;left:6px;height:2px}
+        }
+        &:has(.cmd-group-radar):not(:has(.cmd-group-pattern)) {
+         & .cmd-seg {min-height:44px!important}
+         & .cmd-group:has(.cmd-tiles) h4 {display:none}
+         & .cmd-body {gap:5px!important}
+         & .wpn-row b {font-size:11px;white-space:nowrap}
+        }
+        &:has(.deck-radar:only-child) .wpn-status {display:none!important}
+        & .deck-radar {display:none!important}
+        @media (max-width:359px) {
+         & .cmd-seg small {display:none!important}
+         & .cmd-seg {grid-template-rows:auto;gap:2px!important}
+         & .cmd-seg b {font-size:12px!important}
+         & .cmd-group h4 {letter-spacing:0!important}
+         & .wpn-row:has(~.deck-radar) {padding-left:3px;gap:1px 2px}
+         & .wpn-row:has(~.deck-radar) :is(b,small) {font-size:10px}
+        }
+       }
+       html body.battle-dock[data-screen="game"] .actions-grid:has(.cmd-console:not(.hidden)) {
+        & > button:not(.hidden) {min-height:44px!important;background:linear-gradient(#30495b,#0e202e)!important;color:#fffcef!important;border:1px solid #02090f!important;box-shadow:inset 0 0 0 1px #547182,inset 0 2px #ffffff35,0 2px 3px #000b!important}
+        & > #auto-attack-button:enabled {background:repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) left/6px 100% no-repeat,repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) right/6px 100% no-repeat,linear-gradient(#b83a24,#781d11)!important;box-shadow:inset 0 0 0 1px #f77e55,0 2px 4px #000b!important}
+       }
+      }
+
+      .yard-tabs,.yard-order,.yard-status {display:none}
+      @media (max-width:720px) and (orientation:portrait) {
+       html body[data-screen="game"] #build-units-panel:not(.build-collapsed,.hidden) {
+        height:calc(100dvh - var(--action-bar-height,70px) - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+        max-height:none!important;padding:0!important;background:#071623!important;gap:0!important;
+        & .build-panel-head {margin:0;padding:10px 12px;min-height:clamp(70px,12dvh,116px);
+          background:linear-gradient(90deg,#03131ff5,#05172650),var(--cic-art) center 33.38%/100% 410% no-repeat}
+        & .build-panel-title {display:block!important;font:700 clamp(21px,6vw,32px)/1.1 var(--cic-type)!important}
+        & .yard-status {display:block;font:700 9px/16px Arial,sans-serif;color:#ffcf75;letter-spacing:.6px;white-space:pre}
+        & #build-panel-bank {color:#ffca5e;white-space:nowrap}
+        & .build-panel-keys {flex-wrap:wrap;justify-content:flex-end;gap:4px}
+        & .build-panel-toggle {font-size:12px!important;padding:6px!important;min-height:34px!important}
+        & .yard-tabs {display:grid;grid-template-columns:repeat(3,1fr);flex:none;border-bottom:1px solid #304756}
+        & .yard-tabs button {font:700 15px var(--cic-type);text-transform:uppercase;color:#b8ccd9;min-height:44px;background:#0d2231;border:0;border-radius:0;box-shadow:none}
+        & .yard-tabs [aria-pressed=true] {color:#ffd16c;border-bottom:3px solid #ffbc38;background:#132b39}
+        & #build-panel-body {padding:10px;scroll-padding-block:8px}
+        & #build-panel-body::before,& #build-unit-list :is(.build-group-heading,.yard-away) {display:none!important}
+        & #build-unit-list {display:flex!important;flex-direction:column;gap:8px}
+        & #build-unit-list button:not(.yard-away) {
+         display:flex!important;flex:none;position:relative;align-items:center;padding:12px!important;min-height:clamp(81px,11dvh,110px);text-align:left;
+         background:linear-gradient(90deg,#02111dec 2%,#051625c2 39%,#04131c13 87%),var(--scene-art,var(--pilot-cards)) center var(--scene-y)/100% 406% no-repeat!important;
+         border:1px solid #425563!important;border-radius:7px!important;box-shadow:none!important;opacity:1!important;filter:none!important;
+         &.build-unit-key[aria-pressed=true] {border-color:#ffc251!important;box-shadow:inset 0 0 0 1px #ffc251!important}
+         & .build-key-icon {position:absolute!important;inset:7px 7px auto auto!important;background:none!important;overflow:visible}
+         & .build-key-icon img {display:none}
+         & .unit-card-icon-hull img {position:absolute;display:block;right:0;top:31px;filter:drop-shadow(0 1px 1px #000);transform:rotate(90deg)!important}
+         & .build-key-cost {position:absolute!important;inset:0 0 auto auto!important;font:700 18px var(--cic-type)!important;border:0!important;background:#03101ee8!important;padding:4px 8px!important}
+         & .build-key-cost::before {content:'⬡ ';font-size:14px}
+         & .build-key-text {width:calc(100% - 42px);text-shadow:0 1px 3px black}
+         & .build-key-name {font:700 19px/1.12 var(--cic-type)!important;color:#fffdf0!important;text-transform:uppercase!important;white-space:normal!important}
+         & .build-key-stats {display:flex!important;gap:7px;flex-wrap:wrap;font:700 13px/16px var(--cic-type)!important;color:#e6f6ff!important}
+         & .build-key-stats strong {color:#ffc350!important}
+         & .build-key-reason {color:#ffb39d!important;font-size:11px!important}
+         &:disabled {border-color:#344854!important}
+        }
+        & .yard-order {display:flex;flex:none;gap:10px;align-items:center;border-top:1px solid #486071;padding:10px;background:var(--cic-panel)}
+        & .yard-order img {width:36px;height:43px;object-fit:contain}
+        & .yard-order div {flex:1;font:700 16px/1.1 var(--cic-type);text-transform:uppercase}
+        & .yard-order small {display:block;color:#bed0dc;font:11px/16px Arial,sans-serif;text-transform:none}
+        & .yard-order button {min-height:46px;min-width:32%;font:700 17px var(--cic-type);text-transform:uppercase;background:var(--cic-gold);color:#181a1b;border-radius:5px;border:1px solid #ffc551}
+        & .yard-order button:disabled {background:#203445;color:#a6bbc9;border-color:#354d60}
+       }
+       html body[data-screen="game"]:has(#build-units-panel:not(.hidden,.build-collapsed)) .actions-grid:has(#end-turn-button) #end-turn-button:not(.confirming) {background:var(--cic-key)!important;color:#f7f9fb!important;box-shadow:var(--cic-edge)!important;border-color:#546b7b!important}
+       html body:has(#build-units-panel:not(.hidden,.build-collapsed)) .pm-zoom-controls {visibility:hidden!important}
+      }
+
+      /* Fire control uses the track and odds calculated by the combat engine. */
+      @media (orientation:landscape) and (max-height:500px) {
+       .combat-preview .track-break {display:none}
+      }
+      @media (orientation:portrait), (min-height:501px) {
+      html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
+       background:var(--cic-panel)!important;border:1px solid #667e8b!important;border-radius:7px!important;box-shadow:var(--cic-edge)!important;
+       & .cp-head[data-portrait] {
+        padding:6px 9px;border-radius:4px;border-bottom:1px solid #546877;
+        background:linear-gradient(90deg,#00111cf7,#051724d9 47%,#06162315),var(--scene-art,var(--pilot-cards)) center var(--scene-y)/100% 406% no-repeat;
+        text-shadow:0 1px 2px #000
+       }
+       & .cp-weapon {color:#ffd478;font:700 11px/14px var(--cic-type)}
+       & .cp-weapon::before {content:'TARGET  /  ';color:#ff906c}
+       & .cp-head strong {font:700 17px/1.06 var(--cic-type);text-transform:uppercase;color:#fffaec;max-width:74%}
+       & .cp-track {color:#7ff0cb!important}
+       & .cp-stats>div {background:#06131c;border:1px solid #354e60;border-radius:3px}
+       & .cp-stats b {font:700 18px/20px var(--cic-type)}
+       & .cp-actions button {font:700 17px var(--cic-type)!important;letter-spacing:1px;border-radius:5px!important;box-shadow:var(--cic-edge)!important}
+       & .cp-cancel,& .cp-pattern-opt:not(.on) {background:var(--cic-key)!important;color:#e5f1f9!important}
+       & .cp-fire:not([data-stage]) {background:repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) left/7px 100% no-repeat,repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) right/7px 100% no-repeat,linear-gradient(#c44229,#761a10)!important;color:#fff!important}
+      }
+      }
+      /* Short upright phones: the target card's header keeps to two lines, so the volley list
+         still shows two ships above Cancel / Fire. */
+      @media (orientation:portrait) and (max-height:699px) {
+       html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
+        & .cp-head[data-portrait] {padding:4px 9px}
+        & .cp-head .track-break {display:none}
+        & .cp-head strong {font-size:15px;max-width:none}
+       }
+      }
+      html body[data-screen="game"] .dice-tray:has(.die) {
+       background:var(--cic-panel);border:1px solid #778c99;box-shadow:var(--cic-edge);border-radius:6px;padding:7px 10px;
+       & .dice-line {gap:9px}
+       & .dice-who {flex-wrap:wrap;width:65px;justify-content:center}
+       & .dice-who::before {content:'SALVO';width:100%;text-align:center;font:700 11px/12px var(--cic-type);letter-spacing:.15em;color:#aed6ee}
+       & .dice-counter .dice-who::before {content:'RETURN';color:#ffbe82}
+       & .dice-counter {border-top:1px solid #344e5c;padding-top:4px}
+       & .dice-row {max-width:min(210px,45vw)}
+       & .dice-count {font:700 18px/1 var(--cic-type);color:#c1d2db;text-align:center}
+       & .dice-count::after {content:'HITS';display:block;font:700 10px/12px var(--cic-type);color:#ffcd72;letter-spacing:.1em}
+       & .die {width:27px;height:27px;border:1px solid #eee7cc;box-shadow:inset 0 -3px #0004,0 2px 3px #000a}
+       & .die-miss {background:linear-gradient(#ddeaf5,#8aacc2);animation-name:nw-die-roll}
+       & .die-hit {background:linear-gradient(#fff0bf,#ffbf65);animation-name:nw-die-roll}
+       & .die-miss b {border-color:#23465e}
+       & .die-hit b {background:radial-gradient(circle,#81240b 0 20%,transparent 22% 40%,#992809 44% 66%,transparent 70%)}
+      }
+      #board-grid .board-floater:is(.floater-damage,.floater-sunk,.floater-heal):not(.pm-pop) {
+       font:700 16px/1 var(--cic-type);border-radius:3px;padding:3px 5px;background:#2b0d07f2;color:#ffd0b5;
+       border:1px solid #ff7950;white-space:nowrap;text-shadow:0 1px #000
+      }
+      #board-grid .board-floater.floater-heal:not(.pm-pop) {color:#baffda;background:#04392f;border-color:#4cd19d}
+      #board-grid .board-floater:is(.floater-damage,.floater-heal):not(.pm-pop)::after {content:' HP';font-size:11px}
+      @media (prefers-reduced-motion:reduce) {
+       html body .dice-tray :is(.die,.die b) {animation:none!important;opacity:1!important}
+      }
+
+      /* A continuous sea and relief beneath the original playable grid. */
+      #board-grid > .cic-seabed {position:absolute;pointer-events:none;z-index:-2}
+      #board-grid[data-board-kind="naval"]:has(> .cic-seabed) {
+       background:#071e30!important;
+       & .tile.water:not(.shipyard) {--tile-base-background:linear-gradient(transparent,transparent)}
+       & .tile.island:not(.harbor-fort-island,.harbor-town-island,.rocky-island) {
+        --tile-base-background:var(--nw-owner-tint);
+        background:var(--tile-base-background);
+        --nw-ice-gap-e:0 0 transparent;--nw-ice-gap-s:0 0 transparent;
+       }
+       & .tile.island::after {display:none}
+       & .tile:not(.shipyard,.selected,.move-target,.attack-target,.focused) {border:0;box-shadow:inset 0 0 0 .6px #a2d2e24d}
+       & .tile.water.shipyard {background-color:#0a2235bb;border-radius:4px}
+       & .marker-island {color:#fff5cd;background:#071623de;border:1px solid #9bb5b9a1;padding:1px 2px;box-shadow:0 1px 2px #0008}
+      }
+      #board-grid .marker-island[hidden] {display:none!important}
+      #board-grid .tile .marker-island.cic-bank {font:700 clamp(9px,2.7vw,14px)/1.1 var(--cic-type);padding:2px 3px;white-space:nowrap}
+      #board-grid[data-board-kind="naval"] .tile .marker-island.team-red {background:#8d2027;color:white}
+      #board-grid[data-board-kind="naval"] .tile .marker-island.team-grey {background:#ecf4fe;color:#182434}
+      #board-grid[data-board-kind="naval"] .tile .marker-island.team-green {background:#066443;color:white}
+      #board-grid .world-map-terrain:has(.cic-hydrography) .wm-routes line {stroke:#d4f6ff}
+      #board-grid .world-map-terrain:has(.cic-hydrography) {
+       & .wm-shore {opacity:.48}
+       & .wm-name,& .wm-continent {font-family:var(--cic-type);fill:#fff9e9;paint-order:stroke;stroke:#101d25;stroke-width:.085px}
+       & .wm-continent {font-style:normal;letter-spacing:.15em}
       }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
@@ -16377,6 +16691,10 @@
       let cachedActiveOnlineGames = [];
 
       function showScreen(screenName) {
+        // Leaving a local game: save it now, while the settings are still its own. A save queued
+        // a moment earlier (05-units.js) used to fire on the lobby after its setup had replaced
+        // them, so a pass & play game could reopen with the other seat played by the computer.
+        if (screenName !== 'game' && document.body.dataset.screen === 'game') flushLocalGameSave();
         document.body.dataset.screen = screenName;
         loginScreen.classList.toggle('visible', screenName === 'login');
         lobbyScreen.classList.toggle('visible', screenName === 'lobby');
@@ -20205,6 +20523,10 @@
       // A toast already up this long when a unit is selected has been read: selecting dismisses it,
       // so the unit's card isn't hidden under old news ("New battle: ..." on the first tap).
       const TOAST_READ_BEFORE_SELECT_MS = 1200;
+      // The fixed top spot is clear of the board only when the board starts below this.
+      const TOAST_TOP_ROOM = 64;
+      // Only the folded guide strip (a landscape phone's rail), not a desktop's open guide panel.
+      const TOAST_RAIL_MAX = 120;
 
       function placeLiveStatusStack() {
         const inGame = document.body.dataset.screen === 'game';
@@ -20217,6 +20539,17 @@
           const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
           const box = guide ? guide.getBoundingClientRect() : null;
           if (box && box.height > 0) rect = box;
+        }
+        // No phase banner (the battle is over, so it folds away): on a landscape phone the default spot,
+        // top centre, landed on the board's top rows and the first player card ("New battle: ..." over
+        // the win). Where the board reaches the top of the screen, the lines sit on the unit guide strip
+        // in the side rail instead, as long as that strip is beside the board, not over it.
+        if (inGame && live && !(rect && rect.height > 0)) {
+          const board = document.getElementById('board-grid')?.getBoundingClientRect();
+          const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+          const box = guide ? guide.getBoundingClientRect() : null;
+          const besideBoard = board && box && (box.left >= board.right || box.right <= board.left);
+          if (board && board.height > 0 && board.top < TOAST_TOP_ROOM && box && box.height > 0 && box.height <= TOAST_RAIL_MAX && besideBoard) rect = box;
         }
         const over = Boolean(rect && rect.height > 0 && rect.bottom > 0);
         // Over the dock's strip (a unit selected) the panel takes only the lines' own height, so the
@@ -20951,7 +21284,7 @@
           return;
         }
 
-        if (!roomId || !window.confirm(`End game ${roomId} and remove it from Your Games?`)) {
+        if (!roomId || !(await askEndGame(roomId))) {
           return;
         }
 
@@ -21213,9 +21546,9 @@
               endButton.className = 'secondary-button pm-end-game';
               endButton.textContent = 'End';
               endButton.title = `End ${game.id}`;
-              endButton.addEventListener('click', () => {
+              endButton.addEventListener('click', async () => {
                 if (game.source === 'local') {
-                  if (!window.confirm(`End game ${game.id} and remove it from Your Games?`)) {
+                  if (!(await askEndGame(game.id))) {
                     return;
                   }
                   removeSavedLocalGame(game.id);
@@ -22761,7 +23094,7 @@
           await navigator.clipboard.writeText(url);
           showToast('Invite link copied. Send it to a friend.');
         } catch (error) {
-          window.prompt('Copy this invite link:', url);
+          askConfirm('Copy this link and send it to a friend.', { title: 'Invite link', okLabel: 'Done', field: url });
         }
       }
 
@@ -25512,23 +25845,12 @@
 
         const targetHpBeforeAttack = target.hp;
 
-        let damageForTarget = totalDamage;
-        const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-          (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-        );
-
-        if (escortDestroyers.length > 0 && totalDamage > 0) {
-          let remainingDamage = totalDamage;
-          escortDestroyers.forEach((destroyer, index) => {
-            const remainingDestroyers = escortDestroyers.length - index;
-            const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-            const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-            destroyer.hp -= appliedDamage;
-            remainingDamage -= assignedDamage;
-            nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`);
-          });
-          damageForTarget = 0;
-        }
+        // The escort rule, as for every other attack: destroyers on the target's tile soak the
+        // hits one at a time while afloat; whatever they can't take goes on to the target.
+        const damageForTarget = NavalExtras.soakHitsWithEscorts(nextState, target, totalDamage, {
+          includeTarget: true,
+          onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} damage.`),
+        });
 
         if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
           target.hp -= damageForTarget;
@@ -28657,10 +28979,29 @@
         // " ready" drops on 320 px phones (CSS) so the key's count stays visible.
         const short = isPhoneLandscape() || document.body.classList.contains("battle-dock");
         nextReadyButton.innerHTML = `Next${short ? '' : '<span class="next-ready-long"> ready</span>'} · ${Number(count)}`;
+        fitNextReadyLabel();
         nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
       }
 
       nextReadyButton?.addEventListener('click', selectNextReadyUnit);
+
+      /* The key's width comes from the dock, not its text. When "Next ready · N" is wider than the key
+         (a two-digit count, or iPhones before the title font loads: the fallback is much wider),
+         drop " ready" so the label stays inside its box. */
+      function fitNextReadyLabel() {
+        if (!nextReadyButton || nextReadyButton.classList.contains('hidden')) return;
+        const long = nextReadyButton.querySelector('.next-ready-long');
+        if (!long || !nextReadyButton.clientWidth) return;
+        long.hidden = false;
+        // Leave room for the gold key's inner ring (about 3 px a side) as well as the padding.
+        const cs = getComputedStyle(nextReadyButton);
+        const room = nextReadyButton.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6;
+        const range = document.createRange();
+        range.selectNodeContents(nextReadyButton);
+        if (range.getBoundingClientRect().width > room) long.hidden = true;
+      }
+      window.addEventListener('resize', fitNextReadyLabel);
+      document.fonts?.addEventListener?.('loadingdone', fitNextReadyLabel);
 
       /* ---------- Team pings ---------- */
       const PING_KINDS = {
@@ -39191,6 +39532,8 @@
         if (
           !currentConfig ||
           units.length === 0 ||
+          // A SEAL Team aboard a submerged submarine stays put until the sub surfaces (as online).
+          units.some((unit) => isUnitEmbarkedOnSubmergedSubmarine(state, unit)) ||
           !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
           (!units.every((unit) => unit.row === units[0].row && unit.col === units[0].col) && !WorldMap.isTerritoryGroup(units, state))
         ) {
@@ -41983,7 +42326,9 @@
         // Enemies read as a CIC track: number, bearing and range from your ship.
         const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
         const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
-        const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
+        // Capture the flag: who has which flag leads the line (it's what the match turns on).
+        const flagNote = unit.carryingFlagOwner && kind !== 'final' ? getUnitSheetFlagNote(unit, state, kind) : '';
+        const status = flagNote + (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
         const bonusDice = NavalExtras.getVeteranDiceBonus(unit);
         const liveDice = n => n > 0 ? n + bonusDice : 0;
         const split = unit.type === 'amphibious';
@@ -42223,6 +42568,16 @@
         const overflow = rect.bottom + room - dockTop;
         if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: 'smooth' });
       }
+
+      function getUnitSheetFlagNote(unit, state, kind) {
+        const flagOwner = unit.carryingFlagOwner;
+        const flagName = flagOwner === 'engineer' ? 'Engineer flag' : `${escapeHtml(getTeamName(flagOwner))} flag`;
+        let where = '';
+        if (kind !== 'enemy' && flagOwner !== 'engineer' && !isSmearEngineerMode(state)) {
+          where = areOwnersAllied(state, flagOwner, unit.owner) ? ' · take it home' : ' · to a friendly Yard';
+        }
+        return `<b class="sheet-flag-note">${kind === 'enemy' ? 'Has ' : 'Carrying '}${flagName}</b>${where} · `;
+      }
       /* ================================================================
        * Command console: every special order for the selected unit in one
        * tactical panel above the action bar. Battleship fire patterns, torpedoes,
@@ -42445,7 +42800,7 @@
         if (!unit) {
           // A selected convoy or flight gets its own panel: pace, reach, and each member.
           const convoy = state ? getSelectedConvoyUnits(state) : null;
-          if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) return;
+          if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) { queueCommandConsoleScrollCue(); return; }
         }
         if (!unit || !actionOptions.length) {
           host.replaceChildren();
@@ -42535,8 +42890,40 @@
           </header>
           ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
           ${renderWeaponStatus(unit)}
-          <div class="cmd-body">${sections.join('')}</div>`;
+          <div class="cmd-body">${sections.join('')}</div>
+          <i class="cmd-scroll-cue" aria-hidden="true"></i>`;
         host._cmdCommands = commands;
+        queueCommandConsoleScrollCue();
+      }
+
+      /**
+       * When the orders panel holds more than its box shows (short phones, sideways phones), its foot
+       * fades and reads "More orders" until it's scrolled to the end, so orders under the keys aren't missed.
+       */
+      function updateCommandConsoleScrollCue() {
+        const host = captureActionList;
+        if (!host) return;
+        if (!host.querySelector('.cmd-scroll-cue') && host.classList.contains('cmd-console')) {
+          host.insertAdjacentHTML('beforeend', '<i class="cmd-scroll-cue" aria-hidden="true"></i>');
+        }
+        const hidden = host.scrollHeight - host.scrollTop - host.clientHeight;
+        host.classList.toggle('cmd-more-below', host.classList.contains('cmd-console') && hidden > 6);
+      }
+
+      let commandConsoleCueFrame = 0;
+      function queueCommandConsoleScrollCue() {
+        if (commandConsoleCueFrame) return;
+        commandConsoleCueFrame = requestAnimationFrame(() => {
+          commandConsoleCueFrame = 0;
+          updateCommandConsoleScrollCue();
+        });
+      }
+
+      captureActionList?.addEventListener('scroll', queueCommandConsoleScrollCue, { passive: true });
+      window.addEventListener('resize', queueCommandConsoleScrollCue);
+      // The panel's box also changes when the board fit or the unit card settles after a render.
+      if (captureActionList && typeof ResizeObserver === 'function') {
+        new ResizeObserver(queueCommandConsoleScrollCue).observe(captureActionList);
       }
 
       captureActionList?.addEventListener('click', (event) => {
@@ -42928,6 +43315,8 @@
         // console's cap now sits on the console itself, and the dock's top is kept here.
         consoleList?.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
         battleDockTopPx = Math.round(boardBottom + 6);
+        // The dock just took its height: the zoom keys find their gap again once it lays out.
+        window.requestAnimationFrame(() => { if (typeof syncZoomControls === 'function') syncZoomControls(); });
       }
 
       /** Viewport y where the battle dock starts under the board (0 before it first opens). */
@@ -45467,7 +45856,7 @@
 
       endGameButton?.addEventListener('click', async () => {
         if (isLocalMode()) {
-          if (!window.confirm(`End game ${currentRoomId || 'this game'} and remove it from Your Games?`)) {
+          if (!(await askEndGame(currentRoomId))) {
             return;
           }
           removeSavedLocalGame();
@@ -46481,7 +46870,7 @@
         // over the board's right edge, instead of on its top-right squares.
         const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
         zoomControls.classList.toggle('pm-zoom-above', above);
-        if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside');
+        if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside', 'pm-zoom-in-dock');
         if (above) {
           // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
           // and measure 0 wide) used to place them a key's width past the board, off the screen.
@@ -46498,7 +46887,18 @@
           zoomControls.style.top = `${Math.round(area.bottom + 4)}px`;
           zoomControls.style.left = 'auto';
           zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+          zoomControls.classList.remove('pm-zoom-beside', 'pm-zoom-in-dock');
+          return;
+        }
+        // Full-width board with no gap left above or below: the keys sit in the empty top-right
+        // corner of the folded unit guide strip, just under the board.
+        const strip = compact && boardZoomLevel <= 1 && getZoomKeysGapBeside() < size + 6 ? getEmptyGuideStripRect() : null;
+        zoomControls.classList.toggle('pm-zoom-in-dock', Boolean(strip));
+        if (strip) {
           zoomControls.classList.remove('pm-zoom-beside');
+          zoomControls.style.top = `${Math.round(strip.top + 6)}px`;
+          zoomControls.style.left = 'auto';
+          zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - strip.right + 6)}px`;
           return;
         }
         zoomControls.style.right = 'auto';
@@ -46542,7 +46942,30 @@
         if (typeof isBuildPanelOpen === 'function' && isBuildPanelOpen()) return 0;
         const grid = getBoardLayoutRect();
         if (grid.width <= 0 || grid.bottom > window.innerHeight) return 0;
-        return Math.max(0, Math.floor(getPhoneDockTop({ worstCase: false }) - grid.bottom));
+        return Math.max(0, Math.floor(getShownDockTop() - grid.bottom));
+      }
+
+      /** Viewport y of the top of whatever the dock shows now (guide strip or unit card, folded
+       * build bar, orders and keys), as laid out, not as budgeted. */
+      function getShownDockTop() {
+        let top = window.innerHeight;
+        document.querySelectorAll('body[data-screen="game"] .actions-grid, body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded), #build-units-panel:not(.hidden)')
+          .forEach((element) => {
+            const rect = element.getBoundingClientRect();
+            if (rect.height > 0 && rect.top > 0) top = Math.min(top, rect.top);
+          });
+        return top;
+      }
+
+      /** The folded unit guide strip with nothing picked: its top-right corner is empty, so a
+       * full-width board that leaves no gap puts the keys there (null when it isn't showing). */
+      function getEmptyGuideStripRect() {
+        if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame()) return null;
+        const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+        if (!guide || guide.classList.contains('sheet-has-subject') || guide.classList.contains('sheet-expanded')) return null;
+        if (getComputedStyle(guide).display === 'none') return null;
+        const rect = guide.getBoundingClientRect();
+        return rect.height >= 60 && rect.top > 0 ? rect : null;
       }
 
       /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */
@@ -50852,7 +51275,7 @@
       }
 
       /** Viewport y where the bottom dock begins. */
-      function getPhoneDockTop({ worstCase = true } = {}) {
+      function getPhoneDockTop({ worstCase = true, resting = false } = {}) {
         let top = window.innerHeight;
         const bar = document.querySelector('body[data-screen="game"] .actions-grid');
         // The unit guide strip sits 6 px above the keys (06-phone.css), but follows them a frame
@@ -50886,11 +51309,23 @@
           // Always budget for the taller strip it shows once a unit is tapped, so the
           // board doesn't change size every time you look at something.
           if (rect.height > 0) {
-            const cap = guide.classList.contains('sheet-has-subject') ? 112 : 68;
+            // Deck Controls (99-cic): a picked ship's card adds a stats strip on upright phones.
+            // Its height is fixed by 99-cic.css (--deck-height + 66 px), so budget it before the
+            // card is drawn: measuring the card once it appeared moved the board twice.
+            // (99-cic.js marks the reference cards with data-portrait when the deck is in use.)
+            const deck = guide.querySelector('[data-portrait]')
+              && window.matchMedia('(max-width:600px) and (orientation:portrait)').matches
+              && !resting && (worstCase || document.body.classList.contains('battle-dock'));
+            const deckHeight = Math.min(102, Math.max(60, window.innerHeight * 0.14 - 46)) + 66 + 2;
+            const cap = deck ? Math.max(112, Math.ceil(deckHeight))
+              : guide.classList.contains('sheet-has-subject') ? 112 : 68;
             // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
             // height it's heading for, not one frame of the transition.
             const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
-            const shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+            let shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+            // Resting: the folded strip as it looks with nothing picked (a ship card only shows in
+            // the battle dock, which keeps the board's resting size).
+            if (resting) shown = Math.min(68, shown);
             top = Math.min(top, (dockGuideBottom ?? rect.bottom) - (worstCase ? Math.max(112, shown) : shown));
           }
         }
@@ -50937,10 +51372,21 @@
         return Math.max(getBoardBaseTop(), getPhoneBoardTopFloor());
       }
 
-      /** Height the board may use, or null when it should just fit the width. Measured live. */
+      /** Shorter screens than this keep room under the board for a selected ship's card. */
+      const ROOMY_PHONE_HEIGHT = 700;
+
+      /** Height the board may use, or null when it should just fit the width. Measured live.
+       * Phones at least 700 px tall: with nothing selected the board takes all the room between
+       * the top of the game and the dock (Matt, 2026-12-17: "display the map as big as possible"),
+       * no longer keeping room for the unit guide's taller strip. With a ship selected the battle
+       * dock sizes it, as before. Shorter phones keep that room, so the board doesn't move when a
+       * ship is picked there. A finished battle lets you look any ship over without the battle
+       * dock, so its card can grow under the board: it keeps the room too. */
       function getPhoneBoardHeightBudget() {
         if (!isPortraitPhoneGame() || boardZoomLevel > 1 || !boardGrid?.isConnected) return null;
-        return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
+        const resting = window.innerHeight >= ROOMY_PHONE_HEIGHT && !document.body.classList.contains('battle-dock')
+          && !currentGameState?.winner;
+        return Math.max(160, Math.floor(getPhoneDockTop({ worstCase: !resting, resting }) - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
       }
 
       /* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above or
@@ -51019,9 +51465,10 @@
         if (boardGrid.style.marginTop !== `${offset}px`) {
           boardGrid.style.marginTop = `${offset}px`;
           // The zoom keys sit in the board's corner: follow it.
-          if (typeof syncZoomControls === 'function') syncZoomControls();
         }
         fitBuildPanelToShipyard();
+        // The keys follow the board's corner and the dock's top (a strip that grew under them).
+        if (typeof syncZoomControls === 'function') syncZoomControls();
       }
 
       /* Build phase, phone portrait: the shipyard menu rises from the dock and used to
@@ -53331,6 +53778,92 @@
       new MutationObserver(() => {
         if (document.body.dataset.screen !== 'game') hideHandoff();
       }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+      /* In-page confirm dialog. Browser dialogs (window.confirm / prompt) don't show inside
+       * the claude.ai offline copy (it reports "asked you a question that can't be shown")
+       * and look out of place in a home-screen app, so the game asks with its own dialog.
+       * askConfirm(message, options) resolves true (OK key) or false (Cancel, backdrop, Escape).
+       * The shared modal code (22i-modal-focus.js) handles focus, Tab and Escape. */
+      let confirmDialogShell = null;
+      let confirmDialogResolve = null;
+
+      function getConfirmDialogShell() {
+        if (confirmDialogShell?.isConnected) return confirmDialogShell;
+        const shell = document.createElement('div');
+        shell.id = 'confirm-dialog-modal';
+        shell.className = 'modal-shell confirm-dialog-shell';
+        shell.setAttribute('aria-hidden', 'true');
+        shell.innerHTML = `
+          <div class="modal-card confirm-dialog-card" role="alertdialog" aria-modal="true"
+               aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+            <h2 id="confirm-dialog-title"></h2>
+            <p id="confirm-dialog-message" class="confirm-dialog-message"></p>
+            <input id="confirm-dialog-field" class="confirm-dialog-field" type="text" readonly hidden>
+            <div class="confirm-dialog-keys">
+              <button id="close-confirm-dialog" class="secondary-button" type="button">Cancel</button>
+              <button id="confirm-dialog-ok" class="confirm-dialog-ok" type="button">OK</button>
+            </div>
+          </div>`;
+        shell.addEventListener('click', (event) => {
+          if (event.target === shell) settleConfirmDialog(false);
+        });
+        shell.querySelector('#close-confirm-dialog').addEventListener('click', () => settleConfirmDialog(false));
+        shell.querySelector('#confirm-dialog-ok').addEventListener('click', () => settleConfirmDialog(true));
+        document.body.appendChild(shell);
+        confirmDialogShell = shell;
+        return shell;
+      }
+
+      function settleConfirmDialog(answer) {
+        const shell = confirmDialogShell;
+        if (shell) {
+          shell.classList.remove('visible');
+          shell.setAttribute('aria-hidden', 'true');
+        }
+        const resolve = confirmDialogResolve;
+        confirmDialogResolve = null;
+        if (resolve) resolve(answer);
+      }
+
+      /**
+       * @param {string} message
+       * @param {{title?: string, okLabel?: string, cancelLabel?: string, danger?: boolean, field?: string}} [options]
+       *   `field` shows a read-only, pre-selected text box (for a link to copy) and hides Cancel.
+       * @returns {Promise<boolean>}
+       */
+      function askConfirm(message, options = {}) {
+        // A second question replaces an unanswered first one (which counts as Cancel).
+        if (confirmDialogResolve) settleConfirmDialog(false);
+        const shell = getConfirmDialogShell();
+        shell.querySelector('#confirm-dialog-title').textContent = options.title || 'Are you sure?';
+        shell.querySelector('#confirm-dialog-message').textContent = message || '';
+        const field = shell.querySelector('#confirm-dialog-field');
+        const cancel = shell.querySelector('#close-confirm-dialog');
+        const ok = shell.querySelector('#confirm-dialog-ok');
+        field.hidden = options.field == null;
+        field.value = options.field ?? '';
+        cancel.hidden = options.field != null;
+        cancel.textContent = options.cancelLabel || 'Cancel';
+        ok.textContent = options.okLabel || 'OK';
+        ok.classList.toggle('confirm-dialog-danger', Boolean(options.danger));
+        shell.classList.add('visible');
+        shell.setAttribute('aria-hidden', 'false');
+        window.requestAnimationFrame(() => {
+          if (!shell.classList.contains('visible')) return;
+          const target = options.field != null ? field : ok;
+          try { target.focus({ preventScroll: true }); } catch (error) { target.focus(); }
+          if (options.field != null) field.select();
+        });
+        return new Promise((resolve) => { confirmDialogResolve = resolve; });
+      }
+
+      function askEndGame(roomId) {
+        return askConfirm(`End game ${roomId || 'this game'} and remove it from Your Games? This can't be undone.`, {
+          title: 'End this game?',
+          okLabel: 'End game',
+          cancelLabel: 'Keep it',
+          danger: true,
+        });
+      }
       // Combat Information Center. Only alter presentation, after the existing visibility checks.
       (() => {
         const atlas = withBasePath('/client/assets/cic/atlas.webp');
@@ -53505,6 +54038,18 @@
           const portrait = subject?.kind === 'selected' ? subject.unit.type : null;
           if (portrait && Object.hasOwn(pilotArt,portrait)) unitSheetSummary.dataset.portrait = portrait;
           else delete unitSheetSummary.dataset.portrait;
+          const stats = unitSheetSummary.querySelector('.sheet-stats');
+          if (unitSheetSummary.dataset.portrait && stats && !stats.querySelector('.deck-hp')) {
+            const unit = subject.unit;
+            const stamp = document.createElement('div');
+            stamp.className = 'deck-stamp';
+            stamp.textContent = ['Turn ' + state.turn, getTeamName(unit.owner), formatBoardCoordinateLabel(unit.row,unit.col)].join('   /   ');
+            unitSheetSummary.querySelector('.sheet-name').prepend(stamp);
+            const hp = unit.hp + '/' + (unit.maxHp || unit.hp);
+            stats.insertAdjacentHTML('afterbegin',renderUnitSheetStat('HP',hp,'deck-hp'));
+            const cost = getUnitRule(unit).cost;
+            stats.insertAdjacentHTML('beforeend',renderUnitSheetStat('Cost',Number.isFinite(cost) ? cost : '—','deck-cost'));
+          }
           const empty = unitSheetSummary.querySelector('.sheet-empty');
           if (!empty || !state.islands?.some(island => island.continent === 'isles-crown') || state.winner || state.phase !== 'action' || !canInteract(state)) return;
           const count = getReadyUnits(state).length;
@@ -53524,7 +54069,22 @@
         const baseConsole = renderCommandConsole;
         renderCommandConsole = function (unit, options, state) {
           baseConsole(unit, options, state);
-          if (unit?.type !== 'destroyer' || !state || !captureActionList) return;
+          if (!unit || !state || !captureActionList) return;
+          const radar = captureActionList.querySelector('.cmd-group-radar h4');
+          const pattern = captureActionList.querySelector('.cmd-group-pattern h4');
+          if (radar) {
+            radar.firstChild.nodeValue = 'Radar ';
+            const lock = radar.querySelector('.cmd-lock');
+            if (lock && pattern) {
+              lock.title = lock.textContent;
+              lock.setAttribute('aria-label',lock.title);
+              lock.textContent = 'Locked';
+            }
+            if (pattern) pattern.firstChild.nodeValue = 'Fire pattern ';
+            const indicator = captureActionList.querySelector('.wpn-row:last-child');
+            if (indicator?.querySelector('b')?.textContent === 'Radar') indicator.classList.add('deck-radar');
+          }
+          if (unit.type !== 'destroyer') return;
           const header = captureActionList.querySelector('.cmd-head');
           if (!header) return;
           const phase = document.createElement('span');
@@ -53540,6 +54100,127 @@
           const home = state.phase === 'action' && canInteract(state) && !state.winner;
           const seat = home ? String(state.activePlayer) : '';
           if (boardGrid.dataset.cicSeat !== seat) boardGrid.dataset.cicSeat = seat;
+        };
+      })();
+
+      // The catalog is a view of the live build keys. The original build handler
+      // remains the only path to a purchase, including placement and capacity checks.
+      (() => {
+        const portrait = matchMedia('(max-width:720px) and (orientation:portrait)');
+        const panel = buildUnitsPanel;
+        const body = document.getElementById('build-panel-body');
+        const tabs = document.createElement('div');
+        tabs.className = 'yard-tabs';
+        tabs.setAttribute('role','group');
+        tabs.setAttribute('aria-label','Unit category');
+        const status = document.createElement('small');
+        status.className = 'yard-status';
+        panel.querySelector('.build-panel-title').prepend(status);
+        const order = document.createElement('div');
+        order.className = 'yard-order';
+        order.innerHTML = '<div aria-live="polite"><strong></strong><small></small></div><button type="button">Build</button>';
+        body.before(tabs);
+        body.after(order);
+        const confirm = order.querySelector('button');
+        const fill = fillBuildUnitKey;
+        fillBuildUnitKey = function (button,type,options) {
+          fill(...arguments);
+          button.dataset.portrait = type;
+          button.dataset.category = getBuildMenuGroup(type).label;
+        };
+        let category, selection, phase;
+        const keys = () => Array.from(buildUnitList.querySelectorAll('.build-unit-key'));
+        function choose(button) {
+          selection = button?.dataset.portrait;
+          for (const key of keys()) key.setAttribute('aria-pressed',String(key === button));
+          const cost = Number(button?.dataset.sortCost);
+          const bank = currentGameState.players[localPlayerNumber].bank;
+          order.querySelector('strong').textContent = button?.dataset.sortLabel || 'Select a unit';
+          order.querySelector('small').textContent = button?.disabled
+            ? button.querySelector('.build-key-reason')?.textContent || 'Unavailable'
+            : button ? (bank-cost) + ' materials after purchase' : '';
+          order.querySelector('img')?.remove();
+          const icon = button?.querySelector('img')?.cloneNode();
+          if (icon) {
+            icon.alt = '';
+            order.prepend(icon);
+          }
+          confirm.disabled = !button || button.disabled;
+          confirm.textContent = button ? 'Build  ⬡ ' + cost : 'Build';
+        }
+        function filter(reset) {
+          const shown = [];
+          for (const key of keys()) {
+            const match = key.dataset.category === category;
+            key.classList.toggle('yard-away',!match);
+            if (match) shown.push(key);
+          }
+          for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.textContent === category));
+          choose(shown.find(key=>key.dataset.portrait===selection) || shown.find(key=>!key.disabled) || shown[0]);
+          if (reset) body.scrollTop = 0;
+          syncBuildPanelJump();
+        }
+        for (const name of ['Ships','Aircraft','Infantry']) {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.textContent = name;
+          tab.onclick = () => { category = name; filter(true); };
+          tabs.append(tab);
+        }
+        buildUnitList.addEventListener('click',event=>{
+          const key = event.target.closest('.build-unit-key');
+          if (!key || !portrait.matches || key.disabled) return;
+          event.stopPropagation();
+          choose(key);
+        },true);
+        confirm.onclick = () => {
+          const key = keys().find(el=>el.dataset.portrait===selection && el.dataset.category===category);
+          if (!key || key.disabled || !portrait.matches || !isBuildPanelOpen()) return;
+          buildUnit(selection);
+        };
+        const render = renderBuildButtons;
+        renderBuildButtons = function (state) {
+          render(state);
+          if (state.phase !== 'build') phase = null;
+          if (!portrait.matches || panel.classList.contains('hidden')) return;
+          const anchor = getBuildAnchorForPlayer(localPlayerNumber);
+          const count = anchor ? countFriendlyShipsAtShipyard(state,localPlayerNumber,anchor.row,anchor.col) : 0;
+          status.textContent = getTeamName(localPlayerNumber) + ' fleet   /   ' + count + ' of 3 berths filled';
+          const fresh = phase !== buildPanelPhaseKey;
+          if (fresh || !category) {
+            phase = buildPanelPhaseKey;
+            category = 'Ships';
+            selection = null;
+          }
+          filter(fresh);
+        };
+
+        portrait.addEventListener('change',()=>{
+          if (currentGameState?.phase === 'build') renderBuildButtons(currentGameState);
+        });
+
+        // The game resolves the track and validates visibility before populating
+        // this card. The backdrop only appears on the standard targeting header.
+        const preview = showCombatPreview;
+        showCombatPreview = function (target,options) {
+          const result = preview(...arguments);
+          const head = combatPreviewCard.querySelector('.cp-head:has(.cp-track)');
+          if (head && target?.type) {
+            head.dataset.portrait = target.type;
+            const arrow = head.querySelector('.cp-arrow');
+            if (arrow && !head.querySelector('br')) {
+              const line = document.createElement('br');
+              line.className = 'track-break';
+              arrow.before(line);
+            }
+          }
+          return result;
+        };
+        const rolls = renderDiceRow;
+        renderDiceRow = function (results,offset) {
+          const hits = results.filter(Boolean).length;
+          return '<span class="visually-hidden">' + hits + (hits === 1 ? ' hit from ' : ' hits from ') +
+            results.length + (results.length === 1 ? ' die' : ' dice') + '</span>' + rolls(results,offset);
         };
       })();
       // Ambient map layer. No changes to the model, facing, hit areas or fog.
@@ -53571,9 +54252,11 @@
         const period = 4.8;
         const swell = (x, y) => y / 86 + x / 296;
         const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = size;
+        const resolution = matchMedia('(max-width: 720px)').matches ? 512 : size;
+        canvas.width = canvas.height = resolution;
         canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
         const ctx = canvas.getContext('2d');
+        ctx?.scale(resolution/size,resolution/size);
         const isles = {ocean:[], foam:[], trees:[]};
         let field = isles;
         const {ocean, foam, trees} = isles;
@@ -53604,7 +54287,7 @@
                   (x<300 && y<220 && r>130 && g>65 && r>b*2) ||
                   (x>480 && y>520 && b>68 && r>g*1.4 && b>g*1.4)) {
                 if (random()<.31) trees.push({x,y,phase,
-                  color:'rgb('+[r*1.27,g*1.24,b*1.15].map(Math.round).join(',')+')'});
+                  tint:b>g?3:r>g?2:g>138?1:0});
               }
             }
             prepared = true;
@@ -53612,6 +54295,180 @@
           };
           source.src = withBasePath('/client/assets/cic/three-isles.webp');
         }
+
+        // Bake relief once per grid, below the original cells and combat overlays.
+        // Never key the texture by fleet positions, ownership or fog visibility.
+        const materials = new Image();
+        const base = document.createElement('canvas');
+        base.className = 'board-overlay cic-seabed';
+        base.setAttribute('aria-hidden','true');
+        base.width = base.height = size;
+        const bed = base.getContext('2d');
+        let baked = '', glitter = [], spray = [], canopy = [];
+        function terrain(grid,ice) {
+          const key = currentGameState.boardLayoutMode + (ice?'ice':'ocean') + grid.map(row=>row.join(',')).join('/');
+          if (key===baked) return;
+          const step = size/grid.length;
+          const half = materials.naturalWidth/2;
+          const surface = (x,y)=>bed.drawImage(materials,x*half+4,y*half+4,half-8,half-8,0,0,size,size);
+          let state = 197;
+          const noise = ()=> (state=state*16807%2147483647)/2147483647;
+          surface(0,0);
+          const islands=grid.some(row=>row.includes(1));
+          if (ice || islands) {
+            bed.globalAlpha=ice ? .23:.27;
+            surface(1,1);
+            bed.globalAlpha=1;
+          }
+          bed.fillStyle=ice?'#16385366':islands?'#00233d54':'#00162f53';
+          bed.fillRect(0,0,size,size);
+          const land = new Path2D();
+          glitter = []; spray = []; canopy = [];
+          const linked = (r,c)=>grid[r]?.[c]===1;
+          // Shared edges run all the way into their neighbour. Free coasts recede
+          // from the grid and use a different headland profile on each side.
+          grid.forEach((row,r)=>row.forEach((v,c)=>{
+            const x = (c+.5)*step, y = (r+.5)*step;
+            if (v!==1) return;
+            const sides = ice?24:56;
+            const offset = noise()*turn;
+            for (let i=0;i<sides;i++) {
+              const a = turn*i/sides, dx=Math.cos(a), dy=Math.sin(a);
+              const sx = Math.sign(dx), sy = Math.sign(dy);
+              const side = Math.max(Math.abs(dx),Math.abs(dy));
+              const across = linked(r,c+sx), down = linked(r+sy,c);
+              const joint = across && down && linked(r+sy,c+sx);
+              const joins = Math.abs(dx)>Math.abs(dy) ? across : down;
+              const raw = .386 + .034*Math.sin(a*3+offset)+.022*Math.sin(a*7-offset)+.068*(noise()-.5);
+              const edge = joint || (joins && side>.80);
+              const radius = step*(edge ? .513/side : raw + (across && down ? .077 : 0));
+              const u=x+dx*radius,w=y+dy*radius;
+              if (i===0) land.moveTo(u,w); else land.lineTo(u,w);
+              if (!edge && !joins) spray.push({x:u+dx*5,y:w+dy*5,phase:a+offset});
+            }
+            land.closePath();
+            if (!ice) for(let i=0;i<17;i++) {
+              const a=noise()*turn, d=step*.31*Math.sqrt(noise());
+              canopy.push({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,phase:a,tint:noise()>.77?1:0});
+            }
+          }));
+          if (spray.length) {
+            bed.save();
+            bed.lineJoin='round';
+            // Reef shelf, surf line, then the shaded rock or ice wall.
+            const stroke=(width,color)=>{bed.lineWidth=width*step;bed.strokeStyle=color;bed.stroke(land);};
+            stroke(.48,ice?'#5194bd42':'#007c9955');
+            stroke(.31,ice?'#92bdd058':'#00b6be78');
+            if (!ice) {
+              const reef = document.createElement('canvas');
+              reef.width=reef.height=size;
+              const rc=reef.getContext('2d');
+              rc.drawImage(materials,half+4,half+4,half-8,half-8,0,0,size,size);
+              stroke(.215,bed.createPattern(reef,'no-repeat'));
+            }
+            stroke(.126,ice?'#d9f9ffd9':'#c0ffffd4');
+            stroke(.085,ice?'#1c6692':'#6e563e');
+            stroke(.049,ice?'#68d2fa':'#e6c68b');
+            bed.clip(land);
+            if (ice) {
+              // More than one ridge per floe at phone scale.
+              for(let r=0;r<3;r++) for(let c=0;c<3;c++) {
+                bed.drawImage(materials,4,half+4,half-8,half-8,c*size/3,r*size/3,size/3,size/3);
+              }
+            } else surface(1,0);
+            bed.restore();
+          }
+          const banks = currentGameState.islands.filter(i=>i.territoryId?.startsWith('strait-'));
+          if (banks.length) {
+            bed.save();
+            bed.clip(land);
+            for (const island of banks) {
+              const cells=new Set(island.cells.map(p=>p.row*grid.length+p.col));
+              bed.beginPath();
+              for (const {row,col} of island.cells) {
+                const x=(col+1)*step,y=(row+1)*step;
+                if (linked(row,col+1) && !cells.has(row*grid.length+col+1)) {
+                  bed.moveTo(x,y-step);bed.lineTo(x,y);
+                }
+                if (linked(row+1,col) && !cells.has((row+1)*grid.length+col)) {
+                  bed.moveTo(x-step,y);bed.lineTo(x,y);
+                }
+              }
+              bed.lineWidth=5;bed.strokeStyle='#14231b';bed.stroke();
+              bed.lineWidth=2;bed.strokeStyle='#ffe4a0';bed.setLineDash([6,4]);bed.stroke();bed.setLineDash([]);
+            }
+            bed.restore();
+          }
+          if (ice) {
+            // Brash ice borders the pack, confined to the immediate shoreline.
+            bed.fillStyle='#d7f7ffbd';
+            for (const {x,y,phase} of spray) {
+              if (noise()>.56) continue;
+              const px=x+Math.cos(phase)*10,py=y+Math.sin(phase)*9;
+              const d=1+noise()*3;
+              bed.beginPath();bed.moveTo(px-d,py);bed.lineTo(px,py-d*.73);
+              bed.lineTo(px+d,py);bed.lineTo(px+d*.42,py+d*.8);bed.fill();
+            }
+          }
+          // Catch the light on the same wave faces as the underlying image.
+          try {
+            const pixels=bed.getImageData(0,0,size,size).data;
+            for(let y=3;y<size;y+=5) for(let x=3;x<size;x+=5) {
+              const k=(y*size+x)*4;
+              if (pixels[k+1]<118 || pixels[k+2]<135 || linked(Math.floor(y/step),Math.floor(x/step))) continue;
+              glitter.push({x,y,phase:noise()*turn});
+            }
+          } catch { /* A cross-origin image can still be displayed without highlights. */ }
+          baked=key;
+        }
+        // Retain the World Map's continent tints, routes and ownership paths.
+        function atlasTexture(svg) {
+          if (!materials.naturalWidth || svg.querySelector('.cic-hydrography')) return;
+          const n=svg.viewBox.baseVal.width;
+          const sheet=(x,opacity)=>{
+            const frame=createSvgElement('svg',{class:'cic-hydrography',width:n,height:n,
+              viewBox:x+' 0 100 100',overflow:'hidden',opacity,'pointer-events':'none'});
+            frame.append(createSvgElement('image',{href:materials.src,width:200,height:200}));
+            return frame;
+          };
+          svg.querySelector('.wm-shore')?.before(sheet(0,.82));
+          const veil=createSvgElement('g',{'clip-path':'url(#wm-land-clip)'});
+          veil.append(sheet(100,.34));
+          svg.querySelector('.wm-ownership')?.before(veil);
+        }
+        function labelBanks() {
+          const tiles=getBoardTileLookup();
+          for (const island of currentGameState.islands) {
+            if (!island.territoryId?.startsWith('strait-')) continue;
+            for (const {row,col} of island.cells) {
+              const tile=tiles.get(getTileKey(row,col));
+              const badge=tile?.querySelector('.marker-island');
+              if (!badge || badge.classList.contains('cic-bank')) continue;
+              if (row!==island.row || col!==island.col) {
+                badge.hidden=true;
+                continue;
+              }
+              badge.classList.add('cic-bank');
+              badge.textContent=island.territoryAbbr+'  +'+island.value;
+              badge.title=island.territoryName;
+            }
+          }
+        }
+        function syncTerrain(grid,svg) {
+          if (svg && !svg.classList.contains('cic-isles')) atlasTexture(svg);
+          if (grid && !svg && currentGameState.islands[0]?.territoryId?.startsWith('strait-')) labelBanks();
+          if (!grid || svg || !bed || !materials.naturalWidth || boardGrid.dataset.boardKind!=='naval') {
+            base.remove();
+            return;
+          }
+          terrain(grid,currentGameState.boardLayoutMode==='arctic'||currentGameState.islands.some(i=>i.isFrozen));
+          const pad = boardGrid.style.padding || '0px';
+          base.style.inset=pad;
+          base.style.width=base.style.height='calc(100% - 2 * '+pad+')';
+          if (base.parentElement!==boardGrid) boardGrid.append(base);
+        }
+        materials.onload=()=>{layout=null;sync();};
+        materials.src=withBasePath('/client/assets/cic/seas.webp');
 
         // The world atlas paints opaque land over the sea. On tiled maps build
         // a water-only clip once per layout, including custom boards and pack ice.
@@ -53639,52 +54496,106 @@
             if (!world && grid[Math.floor(y/cell)][Math.floor(x/cell)]===1) continue;
             ocean.push({x,y,phase:random()*turn,span:3+random()*(world?8:12)});
           }
+          if (!world && base.isConnected) {
+            return {ocean,foam:spray,trees:canopy,glitter,world,arctic};
+          }
           return {ocean,foam,trees:[],water,world,arctic};
         }
 
-        // Wave crests travel along the same phase field as the ships' heave.
-        function paint(time) {
+        // Bucket paths by brightness. The number of canvas submissions stays
+        // bounded even on a densely forested map. Use the same clock as the hulls.
+        const greens = ['#82af46','#bbe879','#f4a85a','#b885ce'];
+        function paint(time, stride) {
           const {ocean, foam, trees, water, world, arctic} = field;
           ctx.clearRect(0,0,size,size);
           ctx.save();
           if (water) ctx.clip(water);
           ctx.lineCap = 'round';
+          const waves = [new Path2D(),new Path2D(),new Path2D()];
+          const phaseTime = turn*time/period;
+          for (let i=0;i<ocean.length;i+=stride) {
+            const {x,y,phase,span} = ocean[i];
+            const theta = turn*swell(x,y)-phaseTime;
+            const crest = Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26);
+            if (crest<.22) continue;
+            const d = span*(.65+.5*crest);
+            const h = y-5*Math.sin(theta)+1.8*Math.sin(time*1.6+phase);
+            const light = crest*crest*(.17+.12*Math.sin(phase+time*2));
+            const path = waves[light>.18?2:light>.075?1:0];
+            if (field.glitter) {
+              const run = d*(.42+.45*crest);
+              path.moveTo(x-run,h+run*.52);
+              path.quadraticCurveTo(x,h-2,x+run,h-run*.52);
+              continue;
+            }
+            path.moveTo(x-d,h+d*.24);
+            path.quadraticCurveTo(x,h-3,x+d,h-d*.24);
+          }
           ctx.strokeStyle = world ? '#faffff' : arctic ? '#cfedff' : '#88e4fe';
-          for (const {x,y,phase,span} of ocean) {
-            const theta = turn*(swell(x,y)-time/period);
-            const crest = Math.max(0,Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26));
-            if (!crest) continue;
-            const d = span*(.56+.44*crest);
-            const h = y - 5*Math.sin(theta) + 1.8*Math.sin(time*1.6+phase);
-            ctx.globalAlpha = (world ? 1.75 : 1)*crest*crest*(.16+.12*Math.sin(phase+time*2));
-            ctx.lineWidth = .8 + crest*.78;
+          waves.forEach((path,i)=>{
+            ctx.globalAlpha = (world?1.4:1)*[.065,.16,.32][i];
+            ctx.lineWidth = 1.2+i*.4;
+            ctx.stroke(path);
+          });
+          ctx.strokeStyle = '#e4ffff';
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = .54;
+          ctx.beginPath();
+          for (let i=0;i<foam.length;i+=stride) {
+            const {x,y,phase} = foam[i];
+            const a = Math.sin(time*2.25+x*.06+y*.04+phase*.55);
+            if (a<-.2) continue;
+            ctx.moveTo(x-1,y+2.6*a);
+            ctx.lineTo(x+3+3*a,y+2.6*a-1);
+          }
+          ctx.stroke();
+          if (field.glitter?.length) {
             ctx.beginPath();
-            ctx.moveTo(x-d,h+d*.24);
-            ctx.bezierCurveTo(x-d*.32,h-3.5,x+d*.38,h+1.5*Math.sin(phase+time),x+d,h-d*.24);
+            for (let i=0;i<field.glitter.length;i+=stride) {
+              const {x,y,phase}=field.glitter[i];
+              const flash=Math.cos(time*3.5+phase+x*.09-y*.11);
+              if (flash<.72) continue;
+              const d=(flash-.72)*15;
+              ctx.moveTo(x-d,y+d*.53);
+              ctx.lineTo(x+d,y-d*.53);
+            }
+            ctx.lineWidth=1.8;
+            ctx.globalAlpha=.85;
+            ctx.strokeStyle='#e9fbff';
             ctx.stroke();
           }
-          ctx.fillStyle = '#e4ffff';
-          for (const {x,y,phase} of foam) {
-            const a = Math.sin(time*2.25+x*.06+y*.04+phase*.55);
-            ctx.globalAlpha = .28+.26*a;
+          if (field.glitter && !field.foam.length) {
+            // Open-water swell bands under the short, wind-driven crests.
             ctx.beginPath();
-            ctx.ellipse(x+1.7*a,y+2.6*a,2.65+a,1.15,phase,0,turn);
-            ctx.fill();
+            for(let i=0;i<ocean.length;i+=stride) {
+              const {x,y,phase,span}=ocean[i];
+              const wave=Math.cos(turn*swell(x,y)-phaseTime+.35*Math.sin(x*.023+phase));
+              if (wave<.77) continue;
+              const d=(wave-.77)*span*6, h=y+Math.sin(time+phase)*4;
+              ctx.moveTo(x-d,h+d*.4);
+              ctx.quadraticCurveTo(x,h-2,x+d,h-d*.4);
+            }
+            ctx.globalAlpha=.19;
+            ctx.strokeStyle='#6ed5e8';
+            ctx.lineWidth=3;
+            ctx.stroke();
           }
-          // Each crown bends about a fixed base. A shared gust travels west to east.
-          for (const {x,y,phase,color} of trees) {
-            const gust = Math.sin(2.05*time-x*.036+y*.019);
-            const lean = gust*2.4+.8*Math.sin(phase+time*4);
-            ctx.globalAlpha = .38;
-            ctx.fillStyle = '#06150e';
+          if (trees.length) {
+            const crowns = greens.map(()=>new Path2D());
             ctx.beginPath();
-            ctx.ellipse(x+lean*.4,y+1,2.6,3.6,lean*.16,0,turn);
-            ctx.fill();
-            ctx.globalAlpha = .58+.17*gust;
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.ellipse(x+lean,y-2+Math.abs(lean)*.26,2.2,3.2,lean*.22,0,turn);
-            ctx.fill();
+            for (let i=0;i<trees.length;i+=stride) {
+              const {x,y,phase,tint} = trees[i];
+              const lean = Math.sin(2.05*time-x*.036+y*.019)*3+.8*Math.sin(phase+time*4);
+              ctx.moveTo(x,y+2);
+              ctx.lineTo(x+lean*.5,y);
+              crowns[tint].moveTo(x+lean*.4,y-1);
+              crowns[tint].lineTo(x+lean,y-4);
+            }
+            ctx.strokeStyle = '#06150e';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.lineWidth = 4;
+            crowns.forEach((path,i)=>{ctx.strokeStyle=greens[i];ctx.stroke(path);});
           }
           ctx.restore();
         }
@@ -53692,8 +54603,66 @@
         const boats = ['carrier','amphibious','battleship','cruiser','destroyer','frigate','submarine','swcc','pirate'];
         const selectors = boats.map(t=>'.unit-type-'+t).join(',');
         const moving = new Map();
-        function animatePieces(gridSize) {
-          const visible = new Set(boardGrid.querySelectorAll('.tile:not(.shipyard) .unit-chip:not(.in-transit) .unit-icon'));
+        // Only animate rendered aircraft, never hidden cargo, fog contacts or
+        // the stack count. Move the inner artwork, leaving each hit target intact.
+        const formations = new Map();
+        const airIcon = '.unit-icon[class*="unit-icon-aircraft-"]';
+        function syncFlights() {
+          const groups = new Map();
+          for (const icon of boardGrid.querySelectorAll('.tile .unit-chip-mini '+airIcon)) {
+            const tile=icon.closest('.tile');
+            if (!groups.has(tile)) groups.set(tile,[]);
+            groups.get(tile).push(icon);
+          }
+          for (const [tile,old] of formations) {
+            const icons=groups.get(tile);
+            if (icons && old.size===currentBoardTileSize && old.icons.length===icons.length &&
+                icons.every((icon,i)=>icon===old.icons[i])) {
+              groups.delete(tile);
+            } else {
+              old.animations.forEach(anim=>anim.cancel());
+              formations.delete(tile);
+            }
+          }
+          for (const [tile,icons] of groups) {
+            const count=icons.length;
+            if (count>4) continue;
+            const mixed=tile.querySelectorAll('.unit-chip-mini').length>count;
+            const box=tile.getBoundingClientRect();
+            if (!box.width) continue;
+            const span=Math.min(box.width,box.height);
+            const radius=span*(mixed ? .236:count===1 ? .17:.256);
+            const diameter=span*(mixed ? .235:count===1 ? .43:count===2 ? .347:.302);
+            const duration=12400;
+            const origin=(Number(tile.dataset.tileRow)*781+Number(tile.dataset.tileCol)*419)%duration;
+            const animations=icons.map((icon,i)=>{
+              const button=icon.closest('.unit-chip-mini');
+              const bounds=button.getBoundingClientRect();
+              const factor=button.offsetWidth/(bounds.width||1);
+              const cx=(box.left+box.width/2-bounds.left-bounds.width/2)*factor;
+              const cy=(box.top+box.height*(mixed ? .44:.5)-bounds.top-bounds.height/2)*factor;
+              const scale=diameter*factor/(parseFloat(icon.style.width)||button.offsetWidth);
+              const frames=Array.from({length:49},(_,k)=>{
+                const a=turn*(k/48+i/count);
+                const x=cx+radius*factor*Math.cos(a),y=cy+radius*factor*Math.sin(a);
+                return {transform:'translate('+x+'px,'+y+'px) rotate('+(a+Math.PI)+'rad) scale('+scale+')'};
+              });
+              const animation=icon.parentElement.animate(frames,{duration,iterations:Infinity});
+              animation.startTime=-origin;
+              return animation;
+            });
+            formations.set(tile,{size:currentBoardTileSize,icons,animations});
+          }
+        }
+        function stopFlights() {
+          for (const group of formations.values()) group.animations.forEach(anim=>anim.cancel());
+          formations.clear();
+        }
+        function animatePieces(gridSize,airOnly=false) {
+          syncFlights();
+          const visible = new Set(boardGrid.querySelectorAll(airOnly
+            ? '.tile .unit-chip:not(.in-transit) '+airIcon
+            : '.tile:not(.shipyard) .unit-chip:not(.in-transit) .unit-icon, .shipyard .unit-chip:not(.in-transit) '+airIcon));
           for (const [icon,animation] of moving) {
             if (!visible.has(icon)) { animation.cancel(); moving.delete(icon); }
           }
@@ -53734,7 +54703,7 @@
         }
 
         let frame = 0, last = -Infinity, layer, active, layout;
-        function stop() {
+        function stop(keepPieces=false) {
           cancelAnimationFrame(frame);
           frame = 0;
           last = -Infinity;
@@ -53742,12 +54711,27 @@
           layout = null;
           layer?.remove();
           layer = null;
+          if (keepPieces) return;
           for (const a of moving.values()) a.cancel();
           moving.clear();
+          stopFlights();
         }
+        // Count missed display frames, not elapsed game time. Recover gradually
+        // after a slow spell. Do not compete with a salvo or a foreground gesture.
+        let previous = 0, pressure = 0, quietUntil = 0;
+        const defer = () => { quietUntil = performance.now()+320; };
+        boardGrid.addEventListener('pointerdown',defer,{passive:true});
+        boardGrid.addEventListener('pointermove',event=>{ if (event.buttons) defer(); },{passive:true});
         function draw(now) {
           if (!active?.isConnected || document.hidden) { frame = 0; sync(); return; }
-          if (now-last>=40) { paint(now/1000); last=now; }
+          const gap = now-previous;
+          previous = now;
+          pressure = Math.min(24,Math.max(0,pressure+(gap>39?4:-.18)));
+          const limited = pressure>8;
+          if (now>=quietUntil && now-last >= (limited?125:60) && !boardGrid.querySelector('.cic-action,.fc-bracket')) {
+            paint(now/1000,limited?6:2);
+            last=now;
+          }
           frame = requestAnimationFrame(draw);
         }
         function sync() {
@@ -53755,11 +54739,22 @@
           const grid = currentGameState?.grid;
           const svg = boardGrid.querySelector('.world-map-terrain');
           const relief = svg?.classList.contains('cic-isles');
+          syncTerrain(grid,svg);
           const anchor = svg || boardGrid.querySelector('.water-shimmer:not(.hidden)');
-          if (!ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
-              document.body.dataset.screen !== 'game' || document.body.classList.contains('nw-busy-board') ||
+          const shopping = buildUnitsPanel && !buildUnitsPanel.classList.contains('hidden') &&
+            !buildUnitsPanel.classList.contains('build-collapsed') && isPortraitPhoneGame();
+          if (shopping || !ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
+              document.body.dataset.screen !== 'game' ||
               currentGameState.winner || (relief && !svg.classList.contains('cic-relief'))) {
             stop();
+            return;
+          }
+          // Keep scarce compositor layers for aircraft during large surface
+          // battles. Retain the low-memory fallback for very large air fleets.
+          if (document.body.classList.contains('nw-busy-board')) {
+            const withinBudget=boardGrid.querySelectorAll('.tile '+airIcon).length<=BUSY_BOARD_UNIT_COUNT;
+            stop(withinBudget);
+            if (withinBudget) animatePieces(grid.length,true);
             return;
           }
           if (relief && !prepared) { stop(); prepare(); return; }
@@ -53788,7 +54783,22 @@
           animatePieces(grid.length);
           if (!frame) frame = requestAnimationFrame(draw);
         }
-        const observer = new MutationObserver(sync);
+        // Coalesce board mutations. Overlay and counter changes do not require
+        // rebuilding a roster of animated units.
+        let pending = 0;
+        const schedule = () => {
+          if (!pending) pending = requestAnimationFrame(()=>{pending=0;sync();});
+        };
+        const observer = new MutationObserver(records=>{
+          for (const r of records) {
+            if (r.type==='attributes' || r.target===boardGrid || r.target.closest?.('.tile,.board-row,.world-map-terrain')) {
+              schedule();
+              break;
+            }
+          }
+        });
+        observer.observe(buildUnitsPanel,{attributes:true,attributeFilter:['class']});
+        window.addEventListener('resize',schedule);
         observer.observe(boardGrid,{childList:true,subtree:true});
         observer.observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
         document.addEventListener('visibilitychange',sync);
@@ -53811,14 +54821,53 @@
         const allowed = () => !prefersReducedMotion() && !document.hidden &&
           document.body.dataset.screen === 'game' && boardGrid?.isConnected;
         const small = () => document.body.classList.contains('nw-busy-board');
-        function picture(type) {
+        // Bake the board palette once per unit/team, including on WebKit where
+        // the Canvas2D filter property isn't always available.
+        function picture(unit) {
+          const type=unit.type, team=getTeamClass(unit.owner);
           if (!art[type]) return null;
-          if (!images.has(type)) {
-            const img = new Image();
-            img.src = art[type];
-            images.set(type,img);
-          }
-          return images.get(type);
+          const key=type+'/'+team;
+          if (images.has(key)) return images.get(key);
+          const sprite=document.createElement('canvas');
+          sprite.width=sprite.height=160;
+          const ink=sprite.getContext('2d');
+          if (!ink) return null;
+          const image=new Image();
+          image.onload=()=>{
+            const colored=team==='team-green'||team==='team-red';
+            const light=team==='team-grey'?1.6:team==='team-black'?1.18:1;
+            const sepia=team==='team-green' ? .75 : .85;
+            const hue=team==='team-green'?87:306;
+            const saturation=team==='team-green'?1.65:2.3;
+            if ('filter' in ink) {
+              ink.filter=colored ? 'sepia('+sepia+') hue-rotate('+hue+'deg) saturate('+saturation+')' : 'brightness('+light+')';
+            }
+            ink.drawImage(image,0,0,160,160);
+            if (!('filter' in ink)) {
+              const pixels=ink.getImageData(0,0,160,160), data=pixels.data;
+              const a=hue*Math.PI/180, cos=Math.cos(a), sin=Math.sin(a);
+              for(let i=0;i<data.length;i+=4) {
+                if (!data[i+3]) continue;
+                const r=data[i],g=data[i+1],b=data[i+2];
+                if (!colored) {
+                  data[i]=r*light;data[i+1]=g*light;data[i+2]=b*light;
+                  continue;
+                }
+                const x=(1-sepia)*r+sepia*(.393*r+.769*g+.189*b);
+                const y=(1-sepia)*g+sepia*(.349*r+.686*g+.168*b);
+                const z=(1-sepia)*b+sepia*(.272*r+.534*g+.131*b);
+                const l=.213*x+.715*y+.072*z;
+                data[i]=l+saturation*((x-l)*cos+(z-l)*sin);
+                data[i+1]=l+saturation*((y-l)*cos+(.143*x+.14*y-.283*z)*sin);
+                data[i+2]=l+saturation*((z-l)*cos+(l-x)*sin);
+              }
+              ink.putImageData(pixels,0,0);
+            }
+            sprite.ready=true;
+          };
+          image.src=art[type];
+          images.set(key,sprite);
+          return sprite;
         }
 
         function reset() {
@@ -53869,7 +54918,7 @@
             width = boardGrid.clientWidth;
             height = boardGrid.clientHeight;
             if (!width || !height) return false;
-            ratio = Math.min(2,devicePixelRatio||1,1440/Math.max(width,height));
+            ratio = Math.min(1.5,devicePixelRatio||1,1080/Math.max(width,height));
             layer.width = Math.round(width*ratio);
             layer.height = Math.round(height*ratio);
             boardGrid.append(layer);
@@ -53881,8 +54930,16 @@
           if (!frame) frame = requestAnimationFrame(drawCombat);
           return true;
         }
+        let lastDraw = -Infinity;
         function drawCombat(now) {
           if (!allowed() || !layer.isConnected) return reset();
+          // Preserve the game clock. Skip redundant high-refresh frames and
+          // avoid clearing the entire board while waiting for an impact.
+          if (now-lastDraw<30 || effects.every(f=>now<f.start)) {
+            frame=requestAnimationFrame(drawCombat);
+            return;
+          }
+          lastDraw=now;
           c.setTransform(ratio,0,0,ratio,0,0);
           c.clearRect(0,0,width,height);
           effects = effects.filter(fx=>now<fx.start+fx.life);
@@ -53942,7 +54999,7 @@
             a:i*2.39996, k:(i*.75487766+.19)%1, s:(i*.438579+.26)%1,
           }));
         }
-        const spray=particles(56), clouds=particles(23);
+        const spray=particles(36), clouds=particles(16);
         function water(t,power) {
           const fade=1-t;
           ring(0,0,.12+t*.87,fade*.9);
@@ -54006,7 +55063,7 @@
             !u.transportedByUnitId && isUnitVisibleToPlayers(state,u,viewers));
           // A mixed stack doesn't say which aircraft fired. Avoid guessing.
           if (planes.length!==1) return;
-          const unit=planes[0], img=picture(unit.type);
+          const unit=planes[0], img=picture(unit);
           if (!img || performance.now() < (passages.get(unit.id)||0)) return;
           const from=getBoardTileCenter(unit.row,unit.col);
           const to=getBoardTileCenter(shot.targetRow,shot.targetCol);
@@ -54016,7 +55073,7 @@
           const lead=Math.min(delay,820), length=lead+710;
           passages.set(unit.id,performance.now()+delay+710);
           const flying=queue('pass',to,delay-lead,length,t=>{
-            if (!img.naturalWidth) return;
+            if (!img.ready) return;
             const p=(t*length-lead)/1000;
             const offset=p*speed;
             const bank=Math.sin(p*3.1);
@@ -54035,7 +55092,7 @@
             c.drawImage(img,-.5,-.5,1,1);
           });
           if (flying) {
-            const icon=boardGrid.querySelector('.unit-chip[data-unit-id="'+CSS.escape(String(unit.id))+'"] .unit-icon');
+            const icon=boardGrid.querySelector(':is(.unit-chip,.unit-chip-mini)[data-unit-id="'+CSS.escape(String(unit.id))+'"] .unit-icon');
             icon?.animate([{opacity:1},{opacity:.15,offset:.16},{opacity:.15,offset:.78},{opacity:1}],
               {duration:length,delay:delay-lead});
           }
@@ -54068,7 +55125,7 @@
         spawnWreck=function(unit,point) {
           if (!allowed() || !['ship','sub'].includes(getTravelKind(unit.type)) ||
               ['dock','tower','mine','flag_bridge','iceberg'].includes(unit.type)) return wreck(...arguments);
-          const img=picture(unit.type);
+          const img=picture(unit);
           if (!img) return wreck(...arguments);
           const heading=getUnitFacingDegrees(unit)*Math.PI/180;
           const length=({carrier:1.05,battleship:.98,amphibious:.93,cruiser:.85,destroyer:.74,frigate:.61,submarine:.56,swcc:.46})[unit.type]||.73;
@@ -54082,11 +55139,10 @@
             c.save();
             c.rotate(heading+t*.51);
             c.scale(1-submerge*.41,1-submerge*.16);
-            if (img.naturalWidth && submerge<1) {
+            if (img.ready && submerge<1) {
               c.save();
               c.beginPath();c.rect(-.6,line,1.2,length);c.clip();
               c.globalAlpha=1-submerge*.26;
-              c.filter='brightness(1.45) saturate(.75)';
               c.drawImage(img,-length/2,-length/2,length,length);
               c.restore();
             }

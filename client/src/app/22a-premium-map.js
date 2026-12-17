@@ -311,7 +311,7 @@ function syncZoomControls() {
   // over the board's right edge, instead of on its top-right squares.
   const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
   zoomControls.classList.toggle('pm-zoom-above', above);
-  if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside');
+  if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside', 'pm-zoom-in-dock');
   if (above) {
     // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
     // and measure 0 wide) used to place them a key's width past the board, off the screen.
@@ -328,7 +328,18 @@ function syncZoomControls() {
     zoomControls.style.top = `${Math.round(area.bottom + 4)}px`;
     zoomControls.style.left = 'auto';
     zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+    zoomControls.classList.remove('pm-zoom-beside', 'pm-zoom-in-dock');
+    return;
+  }
+  // Full-width board with no gap left above or below: the keys sit in the empty top-right
+  // corner of the folded unit guide strip, just under the board.
+  const strip = compact && boardZoomLevel <= 1 && getZoomKeysGapBeside() < size + 6 ? getEmptyGuideStripRect() : null;
+  zoomControls.classList.toggle('pm-zoom-in-dock', Boolean(strip));
+  if (strip) {
     zoomControls.classList.remove('pm-zoom-beside');
+    zoomControls.style.top = `${Math.round(strip.top + 6)}px`;
+    zoomControls.style.left = 'auto';
+    zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - strip.right + 6)}px`;
     return;
   }
   zoomControls.style.right = 'auto';
@@ -372,7 +383,30 @@ function getZoomKeysGapBelow() {
   if (typeof isBuildPanelOpen === 'function' && isBuildPanelOpen()) return 0;
   const grid = getBoardLayoutRect();
   if (grid.width <= 0 || grid.bottom > window.innerHeight) return 0;
-  return Math.max(0, Math.floor(getPhoneDockTop({ worstCase: false }) - grid.bottom));
+  return Math.max(0, Math.floor(getShownDockTop() - grid.bottom));
+}
+
+/** Viewport y of the top of whatever the dock shows now (guide strip or unit card, folded
+ * build bar, orders and keys), as laid out, not as budgeted. */
+function getShownDockTop() {
+  let top = window.innerHeight;
+  document.querySelectorAll('body[data-screen="game"] .actions-grid, body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded), #build-units-panel:not(.hidden)')
+    .forEach((element) => {
+      const rect = element.getBoundingClientRect();
+      if (rect.height > 0 && rect.top > 0) top = Math.min(top, rect.top);
+    });
+  return top;
+}
+
+/** The folded unit guide strip with nothing picked: its top-right corner is empty, so a
+ * full-width board that leaves no gap puts the keys there (null when it isn't showing). */
+function getEmptyGuideStripRect() {
+  if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame()) return null;
+  const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+  if (!guide || guide.classList.contains('sheet-has-subject') || guide.classList.contains('sheet-expanded')) return null;
+  if (getComputedStyle(guide).display === 'none') return null;
+  const rect = guide.getBoundingClientRect();
+  return rect.height >= 60 && rect.top > 0 ? rect : null;
 }
 
 /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */

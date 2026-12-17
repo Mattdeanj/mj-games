@@ -900,23 +900,12 @@ function resolvePirateAttackDirectly(state, pirateId, targetId) {
 
   const targetHpBeforeAttack = target.hp;
 
-  let damageForTarget = totalDamage;
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-  );
-
-  if (escortDestroyers.length > 0 && totalDamage > 0) {
-    let remainingDamage = totalDamage;
-    escortDestroyers.forEach((destroyer, index) => {
-      const remainingDestroyers = escortDestroyers.length - index;
-      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-      destroyer.hp -= appliedDamage;
-      remainingDamage -= assignedDamage;
-      nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`);
-    });
-    damageForTarget = 0;
-  }
+  // The escort rule, as for every other attack: destroyers on the target's tile soak the
+  // hits one at a time while afloat; whatever they can't take goes on to the target.
+  const damageForTarget = NavalExtras.soakHitsWithEscorts(nextState, target, totalDamage, {
+    includeTarget: true,
+    onAbsorb: (escort, count) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} damage.`),
+  });
 
   if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;

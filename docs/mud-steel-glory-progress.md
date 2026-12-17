@@ -19,6 +19,37 @@ commits and pushes to `main`, then ticks it here and adds a log line.
 3. If any file in the game folder changed: `node tools/msg-offline.mjs` (regenerates sw.js); `node client/games/mud-steel-glory/tests/offline.mjs` checks it.
 4. Naval Warfare untouched unless the chunk says so. `main` auto-deploys: it must always work.
 
+## Fixes
+Small, targeted fixes by the hourly build (priority D, from 2026-12-17). No restyles, features or art (ChatGPT
+owns MSG design); rules and balance questions go here as proposals for the owner. Before editing a file, check
+that no unmerged mj-games branch changes the same lines.
+
+Done:
+- (before 2026-12-17) The last rig switch ending the turn and losing the free obstacle try: fixed in PR 28 (dff9e60).
+- (before 2026-12-17) A finished game couldn't reopen its finish sheet / Home still showed Continue: fixed in PR 28.
+- (before 2026-12-17) Solo recap empty after a computer's failed turn: fixed by chunk 202; re-checked 2026-12-17 12:30
+  UTC by playing solo games against Weekend Wheeler until it got stuck (recap listed the failure).
+- 2026-12-17 12:30 UTC: the guided tour's step is saved per game (`msg-guide` in localStorage), so a reload (the
+  offline copy reloads on every publish) or Continue from Home brings the coach card back at the same step; ending
+  the tour clears it. Check added to tests/guided.mjs.
+- 2026-12-17 12:30 UTC: "You starts in Tennessee", "You's turn, round 2", "You wins!" in the guided game (its
+  driver is named "You"): shown text and screen-reader labels now read "You start", "Your turn", "You win", etc.
+  (display only; the log in the save is unchanged). Check added to tests/guided.mjs.
+- 2026-12-17 12:30 UTC: the turn recap said "Computer drove Alabama."; now "drove to Alabama".
+
+Checked, not a problem:
+- "Trail #26" is the trail's real name (owner, 2026-12-06). Leave it.
+- Toasts over the dock: at 393x852, 393x660 and 852x393 toasts sit at the top of the map (portrait) or mid-screen
+  (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
+
+Open:
+- Guided step "Gear cards" says gear comes from "exploring new states and finishing trails"; really it's two to
+  start, plus being first into an obstacle state and beating a red (30+) obstacle. Waiting: the unmerged branch
+  claude/project-thread-ay9e7a (PR 30 / PR 4) edits the line next to it in js/ui.js, so changing it now would
+  conflict. Fix after that PR is merged or closed.
+- Every MSG change regenerates sw.js, which conflicts with any open branch's sw.js: whoever merges re-runs
+  `node tools/msg-offline.mjs`.
+
 ## Chunks
 - [x] 1. Engine + data + art import: rules engine with seeded dice, all 40 trails, 23 gear cards,
       16 rigs, 48-state adjacency, obstacle generator, 13 rules tests.

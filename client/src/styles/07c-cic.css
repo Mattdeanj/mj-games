@@ -209,3 +209,5 @@ body[data-screen="game"] .unit-reference-panel::before {
   .unit-sheet-summary .sheet-stat .sheet-stat-more { display: none; }
 }
 .unit-sheet-summary .sheet-stat b .vet-bonus { display: none; }
+/* Capture the flag: the carried flag leads the unit card's status line, in amber. */
+.unit-sheet-summary .sheet-name > span .sheet-flag-note { font-weight: 700; color: var(--cmd-amber, #f3b54a); }

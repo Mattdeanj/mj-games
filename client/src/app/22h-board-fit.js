@@ -25,7 +25,7 @@ function isPortraitPhoneGame() {
 }
 
 /** Viewport y where the bottom dock begins. */
-function getPhoneDockTop({ worstCase = true } = {}) {
+function getPhoneDockTop({ worstCase = true, resting = false } = {}) {
   let top = window.innerHeight;
   const bar = document.querySelector('body[data-screen="game"] .actions-grid');
   // The unit guide strip sits 6 px above the keys (06-phone.css), but follows them a frame
@@ -59,11 +59,23 @@ function getPhoneDockTop({ worstCase = true } = {}) {
     // Always budget for the taller strip it shows once a unit is tapped, so the
     // board doesn't change size every time you look at something.
     if (rect.height > 0) {
-      const cap = guide.classList.contains('sheet-has-subject') ? 112 : 68;
+      // Deck Controls (99-cic): a picked ship's card adds a stats strip on upright phones.
+      // Its height is fixed by 99-cic.css (--deck-height + 66 px), so budget it before the
+      // card is drawn: measuring the card once it appeared moved the board twice.
+      // (99-cic.js marks the reference cards with data-portrait when the deck is in use.)
+      const deck = guide.querySelector('[data-portrait]')
+        && window.matchMedia('(max-width:600px) and (orientation:portrait)').matches
+        && !resting && (worstCase || document.body.classList.contains('battle-dock'));
+      const deckHeight = Math.min(102, Math.max(60, window.innerHeight * 0.14 - 46)) + 66 + 2;
+      const cap = deck ? Math.max(112, Math.ceil(deckHeight))
+        : guide.classList.contains('sheet-has-subject') ? 112 : 68;
       // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
       // height it's heading for, not one frame of the transition.
       const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
-      const shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+      let shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+      // Resting: the folded strip as it looks with nothing picked (a ship card only shows in
+      // the battle dock, which keeps the board's resting size).
+      if (resting) shown = Math.min(68, shown);
       top = Math.min(top, (dockGuideBottom ?? rect.bottom) - (worstCase ? Math.max(112, shown) : shown));
     }
   }
@@ -110,10 +122,21 @@ function getBoardSpaceTop() {
   return Math.max(getBoardBaseTop(), getPhoneBoardTopFloor());
 }
 
-/** Height the board may use, or null when it should just fit the width. Measured live. */
+/** Shorter screens than this keep room under the board for a selected ship's card. */
+const ROOMY_PHONE_HEIGHT = 700;
+
+/** Height the board may use, or null when it should just fit the width. Measured live.
+ * Phones at least 700 px tall: with nothing selected the board takes all the room between
+ * the top of the game and the dock (Matt, 2026-12-17: "display the map as big as possible"),
+ * no longer keeping room for the unit guide's taller strip. With a ship selected the battle
+ * dock sizes it, as before. Shorter phones keep that room, so the board doesn't move when a
+ * ship is picked there. A finished battle lets you look any ship over without the battle
+ * dock, so its card can grow under the board: it keeps the room too. */
 function getPhoneBoardHeightBudget() {
   if (!isPortraitPhoneGame() || boardZoomLevel > 1 || !boardGrid?.isConnected) return null;
-  return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
+  const resting = window.innerHeight >= ROOMY_PHONE_HEIGHT && !document.body.classList.contains('battle-dock')
+    && !currentGameState?.winner;
+  return Math.max(160, Math.floor(getPhoneDockTop({ worstCase: !resting, resting }) - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
 }
 
 /* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above or
@@ -192,9 +215,10 @@ function syncBoardFit() {
   if (boardGrid.style.marginTop !== `${offset}px`) {
     boardGrid.style.marginTop = `${offset}px`;
     // The zoom keys sit in the board's corner: follow it.
-    if (typeof syncZoomControls === 'function') syncZoomControls();
   }
   fitBuildPanelToShipyard();
+  // The keys follow the board's corner and the dock's top (a strip that grew under them).
+  if (typeof syncZoomControls === 'function') syncZoomControls();
 }
 
 /* Build phase, phone portrait: the shipyard menu rises from the dock and used to

@@ -14,14 +14,53 @@ function installCombatArt(art) {
   const allowed = () => !prefersReducedMotion() && !document.hidden &&
     document.body.dataset.screen === 'game' && boardGrid?.isConnected;
   const small = () => document.body.classList.contains('nw-busy-board');
-  function picture(type) {
+  // Bake the board palette once per unit/team, including on WebKit where
+  // the Canvas2D filter property isn't always available.
+  function picture(unit) {
+    const type=unit.type, team=getTeamClass(unit.owner);
     if (!art[type]) return null;
-    if (!images.has(type)) {
-      const img = new Image();
-      img.src = art[type];
-      images.set(type,img);
-    }
-    return images.get(type);
+    const key=type+'/'+team;
+    if (images.has(key)) return images.get(key);
+    const sprite=document.createElement('canvas');
+    sprite.width=sprite.height=160;
+    const ink=sprite.getContext('2d');
+    if (!ink) return null;
+    const image=new Image();
+    image.onload=()=>{
+      const colored=team==='team-green'||team==='team-red';
+      const light=team==='team-grey'?1.6:team==='team-black'?1.18:1;
+      const sepia=team==='team-green' ? .75 : .85;
+      const hue=team==='team-green'?87:306;
+      const saturation=team==='team-green'?1.65:2.3;
+      if ('filter' in ink) {
+        ink.filter=colored ? 'sepia('+sepia+') hue-rotate('+hue+'deg) saturate('+saturation+')' : 'brightness('+light+')';
+      }
+      ink.drawImage(image,0,0,160,160);
+      if (!('filter' in ink)) {
+        const pixels=ink.getImageData(0,0,160,160), data=pixels.data;
+        const a=hue*Math.PI/180, cos=Math.cos(a), sin=Math.sin(a);
+        for(let i=0;i<data.length;i+=4) {
+          if (!data[i+3]) continue;
+          const r=data[i],g=data[i+1],b=data[i+2];
+          if (!colored) {
+            data[i]=r*light;data[i+1]=g*light;data[i+2]=b*light;
+            continue;
+          }
+          const x=(1-sepia)*r+sepia*(.393*r+.769*g+.189*b);
+          const y=(1-sepia)*g+sepia*(.349*r+.686*g+.168*b);
+          const z=(1-sepia)*b+sepia*(.272*r+.534*g+.131*b);
+          const l=.213*x+.715*y+.072*z;
+          data[i]=l+saturation*((x-l)*cos+(z-l)*sin);
+          data[i+1]=l+saturation*((y-l)*cos+(.143*x+.14*y-.283*z)*sin);
+          data[i+2]=l+saturation*((z-l)*cos+(l-x)*sin);
+        }
+        ink.putImageData(pixels,0,0);
+      }
+      sprite.ready=true;
+    };
+    image.src=art[type];
+    images.set(key,sprite);
+    return sprite;
   }
 
   function reset() {
@@ -72,7 +111,7 @@ function installCombatArt(art) {
       width = boardGrid.clientWidth;
       height = boardGrid.clientHeight;
       if (!width || !height) return false;
-      ratio = Math.min(2,devicePixelRatio||1,1440/Math.max(width,height));
+      ratio = Math.min(1.5,devicePixelRatio||1,1080/Math.max(width,height));
       layer.width = Math.round(width*ratio);
       layer.height = Math.round(height*ratio);
       boardGrid.append(layer);
@@ -84,8 +123,16 @@ function installCombatArt(art) {
     if (!frame) frame = requestAnimationFrame(drawCombat);
     return true;
   }
+  let lastDraw = -Infinity;
   function drawCombat(now) {
     if (!allowed() || !layer.isConnected) return reset();
+    // Preserve the game clock. Skip redundant high-refresh frames and
+    // avoid clearing the entire board while waiting for an impact.
+    if (now-lastDraw<30 || effects.every(f=>now<f.start)) {
+      frame=requestAnimationFrame(drawCombat);
+      return;
+    }
+    lastDraw=now;
     c.setTransform(ratio,0,0,ratio,0,0);
     c.clearRect(0,0,width,height);
     effects = effects.filter(fx=>now<fx.start+fx.life);
@@ -145,7 +192,7 @@ function installCombatArt(art) {
       a:i*2.39996, k:(i*.75487766+.19)%1, s:(i*.438579+.26)%1,
     }));
   }
-  const spray=particles(56), clouds=particles(23);
+  const spray=particles(36), clouds=particles(16);
   function water(t,power) {
     const fade=1-t;
     ring(0,0,.12+t*.87,fade*.9);
@@ -209,7 +256,7 @@ function installCombatArt(art) {
       !u.transportedByUnitId && isUnitVisibleToPlayers(state,u,viewers));
     // A mixed stack doesn't say which aircraft fired. Avoid guessing.
     if (planes.length!==1) return;
-    const unit=planes[0], img=picture(unit.type);
+    const unit=planes[0], img=picture(unit);
     if (!img || performance.now() < (passages.get(unit.id)||0)) return;
     const from=getBoardTileCenter(unit.row,unit.col);
     const to=getBoardTileCenter(shot.targetRow,shot.targetCol);
@@ -219,7 +266,7 @@ function installCombatArt(art) {
     const lead=Math.min(delay,820), length=lead+710;
     passages.set(unit.id,performance.now()+delay+710);
     const flying=queue('pass',to,delay-lead,length,t=>{
-      if (!img.naturalWidth) return;
+      if (!img.ready) return;
       const p=(t*length-lead)/1000;
       const offset=p*speed;
       const bank=Math.sin(p*3.1);
@@ -238,7 +285,7 @@ function installCombatArt(art) {
       c.drawImage(img,-.5,-.5,1,1);
     });
     if (flying) {
-      const icon=boardGrid.querySelector('.unit-chip[data-unit-id="'+CSS.escape(String(unit.id))+'"] .unit-icon');
+      const icon=boardGrid.querySelector(':is(.unit-chip,.unit-chip-mini)[data-unit-id="'+CSS.escape(String(unit.id))+'"] .unit-icon');
       icon?.animate([{opacity:1},{opacity:.15,offset:.16},{opacity:.15,offset:.78},{opacity:1}],
         {duration:length,delay:delay-lead});
     }
@@ -271,7 +318,7 @@ function installCombatArt(art) {
   spawnWreck=function(unit,point) {
     if (!allowed() || !['ship','sub'].includes(getTravelKind(unit.type)) ||
         ['dock','tower','mine','flag_bridge','iceberg'].includes(unit.type)) return wreck(...arguments);
-    const img=picture(unit.type);
+    const img=picture(unit);
     if (!img) return wreck(...arguments);
     const heading=getUnitFacingDegrees(unit)*Math.PI/180;
     const length=({carrier:1.05,battleship:.98,amphibious:.93,cruiser:.85,destroyer:.74,frigate:.61,submarine:.56,swcc:.46})[unit.type]||.73;
@@ -285,11 +332,10 @@ function installCombatArt(art) {
       c.save();
       c.rotate(heading+t*.51);
       c.scale(1-submerge*.41,1-submerge*.16);
-      if (img.naturalWidth && submerge<1) {
+      if (img.ready && submerge<1) {
         c.save();
         c.beginPath();c.rect(-.6,line,1.2,length);c.clip();
         c.globalAlpha=1-submerge*.26;
-        c.filter='brightness(1.45) saturate(.75)';
         c.drawImage(img,-length/2,-length/2,length,length);
         c.restore();
       }

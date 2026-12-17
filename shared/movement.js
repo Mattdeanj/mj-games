@@ -701,7 +701,18 @@
       }
     }
 
+    if (typeof options.onDistances === 'function') {
+      options.onDistances(minDistanceToTile);
+    }
     return validMoves;
+  }
+
+  // Move points a legal move really costs (detours round islands and other fleets included),
+  // or undefined when the square can't be reached.
+  function getMoveDistance(unitOrGroup, state, options, row, col) {
+    let distances = null;
+    getValidMoves(unitOrGroup, state, { ...options, onDistances: (map) => { distances = map; } });
+    return distances ? distances.get(`${row},${col}`) : undefined;
   }
 
   function applyPostMoveEffects(state, unitOrGroup, mapData) {
@@ -764,6 +775,7 @@
     canUnitInitiateMovement,
     canUnitEndOnTile,
     getValidMoves,
+    getMoveDistance,
     applyPostMoveEffects,
   };
 });
