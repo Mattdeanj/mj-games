@@ -3,6 +3,23 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 02:50 UTC: rules audit (escorts vs special weapons) and the squeezed bottom keys
+- Asked by Matt (not an hourly run): his carrier took Harpoon and JASSM hits while a destroyer on its tile was untouched.
+- Rule fix: `fireSpecial` (`shared/naval-extras.js`, used by both the client engine and the server) put SM-6, Harpoon
+  and JASSM damage straight on the target. Now the escort rule applies as for torpedoes and Tomahawks: destroyers on a
+  non-destroyer target's tile soak the hits one at a time while afloat; the rest reaches the target. The attack card's
+  odds (`bypassEscorts`, `12a-combat-preview.js`), the computer's special-weapon scoring (`15-cpu-ai.js`) and level 4-5
+  look-ahead (`15e-cpu-elite.js`) count the escorts too. Tests in `server/tests/special-weapons.test.ts` (fail before).
+- Audit: the CIC visual series (01-09) changed no rule code (shared/, server/, engine and rules files unchanged since
+  ef95486); its 99-*.js files only wrap render functions. 231 server rule tests pass.
+- Layout fix: 99-cic.css gave the phone keys flex-basis 0, overriding the dock's two-row layout, so with five keys
+  (Deselect, Attack, End phase, More, Next) all squeezed into one row and "More" / "Next" ran off their keys. The CIC
+  flex rules now skip `.dock-two-rows`. With the taller second row, the board fit and the orders panel chased each
+  other for a few frames after a tap; the fit now keeps 12 px slack for the panel (`BATTLE_CONSOLE_SLACK`, 22h).
+- Verified: an overflow scan of every text box with each unit type selected and the attack card open at 393x852,
+  393x660, 375x667 and 852x393, plus the build panel (clean apart from intended ellipses and badges); all verify steps
+  pass (the fog log check failed once under load, passed twice alone).
+
 ## 2026-12-16 04:20 UTC: in fog the computer remembers where it last saw a carrier
 - Run note: hour 04 (Naval Warfare only); no Naval commits in the last 90 minutes without the run trailer; the two
   mains matched at 5098309. Took the open fog follow-up (the computer forgot a ship the moment it slipped into fog);

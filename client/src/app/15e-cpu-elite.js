@@ -406,8 +406,8 @@ function evaluateCpuEliteStrike(base, action, player, profile) {
     const next = cloneGameState(base);
     const nextActor = next.units.find((unit) => unit.id === actor.id);
     const nextTarget = next.units.find((unit) => unit.id === target.id);
-    // Destroyers beside the target take heavy missiles and torpedoes first.
-    const damage = heavy ? NavalExtras.soakHitsWithEscorts(next, nextTarget, hits, { includeTarget: false }) : hits;
+    // Destroyers beside the target take missiles and torpedoes first.
+    const damage = NavalExtras.soakHitsWithEscorts(next, nextTarget, hits, { includeTarget: false });
     nextTarget.hp -= damage;
     removeCpuEliteSunk(next);
     if (action.type === 'fire_tomahawk') nextActor.tomahawkCharges = Math.max(0, (nextActor.tomahawkCharges || 0) - 1);

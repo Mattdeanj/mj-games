@@ -640,10 +640,30 @@
         attackerOwner: actor.owner, targetOwner: target.owner, missed: shot >= hits, sequenceIndex: shot, sequenceCount: Math.max(1, weapon.dice),
       }];
     }
-    if (damage > 0 && !ctx.consumeFlare(state, target, damage)) {
-      target.hp -= damage;
-      state.log.push(`Player ${actor.owner} ${actor.type} hit Player ${target.owner} ${target.type} for ${damage} damage.`);
-    } else if (damage > 0) {
+    // Missiles like any other: destroyers sharing a non-destroyer target's tile take the hits
+    // first, one at a time while afloat; only what they can't soak reaches the target.
+    const soakedEscortIds = [];
+    const reaching = damage > 0 ? soakHitsWithEscorts(state, target, damage, {
+      includeTarget: false,
+      onAbsorb: (escort, count) => {
+        soakedEscortIds.push(escort.id);
+        actor.damageDealt = (actor.damageDealt || 0) + count;
+        state.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} ${weapon.name} damage.`);
+      },
+    }) : 0;
+    soakedEscortIds.forEach((escortId) => {
+      const escort = state.units.find((unit) => unit.id === escortId);
+      if (!escort || escort.hp > 0) return;
+      state.log.push(`Player ${escort.owner} destroyer was destroyed.`);
+      actor.kills = (actor.kills || 0) + 1;
+      actor.killMarks = [...(actor.killMarks || []), escort.type].slice(-12);
+    });
+    let landed = 0;
+    if (reaching > 0 && !ctx.consumeFlare(state, target, reaching)) {
+      landed = Math.min(reaching, Math.max(0, target.hp));
+      target.hp -= reaching;
+      state.log.push(`Player ${actor.owner} ${actor.type} hit Player ${target.owner} ${target.type} for ${reaching} damage.`);
+    } else if (reaching > 0) {
       state.log.push(`Player ${target.owner} ${target.type} burned flares and escaped the ${weapon.name}.`);
     }
     if (target.hp <= 0) {
@@ -651,7 +671,7 @@
       actor.kills = (actor.kills || 0) + 1;
       actor.killMarks = [...(actor.killMarks || []), target.type].slice(-12);
     }
-    if (damage > 0) actor.damageDealt = (actor.damageDealt || 0) + Math.min(damage, Math.max(0, target.hp + damage));
+    if (landed > 0) actor.damageDealt = (actor.damageDealt || 0) + landed;
     state.log.push('Counterattack: none (stand-off weapon).');
     if (firstOfTurn) ctx.markAttacked(state, actor);
     ctx.removeDestroyed(state);

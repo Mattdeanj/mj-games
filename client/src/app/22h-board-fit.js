@@ -77,6 +77,7 @@ function getPhoneDockTop({ worstCase = true } = {}) {
  * squares (393x660). The board budgets for the panel's own content instead, up to a cap,
  * which doesn't depend on the board. */
 const BATTLE_CONSOLE_RESERVE_MIN = 150;
+const BATTLE_CONSOLE_SLACK = 12;
 
 function getBattleDockBarTop(bar, rect) {
   const list = document.getElementById('capture-action-list');
@@ -84,7 +85,11 @@ function getBattleDockBarTop(bar, rect) {
   const shown = inBar ? list.getBoundingClientRect().height : 0;
   const natural = inBar ? list.scrollHeight : 0;
   const cap = Math.max(BATTLE_CONSOLE_RESERVE_MIN, Math.round(window.innerHeight * 0.3));
-  return rect.bottom - (rect.height - shown) - Math.min(natural, cap);
+  // syncBattleDock (18d) leaves the console a few px less than this budget (its gaps round
+  // differently). When the console then clipped, its content shrank, the board grew, and the
+  // two chased each other for several frames: keep that slack in hand.
+  const slack = natural > 0 ? BATTLE_CONSOLE_SLACK : 0;
+  return rect.bottom - (rect.height - shown) - Math.min(natural + slack, cap);
 }
 
 /** Page y where the board would start with no centring offset. */

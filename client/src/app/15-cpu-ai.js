@@ -1647,15 +1647,21 @@ function evaluateCpuSpecialWeapon(state, action, player) {
   }
   const maxHp = target.maxHp || target.hp || 1;
   const cap = weapon.autoDamage || weapon.maxDamage || weapon.dice;
+  // Escort destroyers on the target's tile soak the missiles first.
+  const escortHp = target.type === 'destroyer' ? 0 : state.units
+    .filter((unit) => unit.type === 'destroyer' && unit.hp > 0 && unit.owner === target.owner &&
+      unit.row === target.row && unit.col === target.col && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
+    .reduce((sum, unit) => sum + unit.hp, 0);
   let killChance = 0;
   let expected = 0;
   if (weapon.autoDamage) {
-    expected = Math.min(weapon.autoDamage, target.hp);
-    killChance = target.hp <= weapon.autoDamage ? 1 : 0;
+    const reaching = Math.max(0, weapon.autoDamage - escortHp);
+    expected = Math.min(reaching, target.hp);
+    killChance = reaching > 0 && target.hp <= reaching ? 1 : 0;
   } else {
     const pHit = Math.max(0, Math.min(1, 1 - getAttackHitChance(actor, target)));
     binomialDistribution(weapon.dice, pHit).forEach((probability, hits) => {
-      const damage = Math.min(hits, cap);
+      const damage = Math.max(0, Math.min(hits, cap) - escortHp);
       expected += probability * Math.min(damage, target.hp);
       if (damage >= target.hp) killChance += probability;
     });

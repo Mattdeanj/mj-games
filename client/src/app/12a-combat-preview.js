@@ -251,10 +251,9 @@ function describeFiringGroup(group, target, state, special) {
   let distributionOverride = null;
   const specialWeapon = getSpecialModeWeapon(special, primary);
   if (specialWeapon) {
-    // Stand-off shot: no return fire, straight onto the target.
+    // Stand-off shot: no return fire; escort destroyers still take the hits first.
     weapon = specialWeapon.label;
     noCounter = true;
-    bypassEscorts = true;
     if (specialWeapon.link) {
       distributionOverride = [1];
       notes.push('Your other shots at it roll +1 die this turn');

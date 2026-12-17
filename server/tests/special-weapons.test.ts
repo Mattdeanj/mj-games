@@ -80,6 +80,38 @@ describe('Special weapons', () => {
     assert.equal(result.state.units.find((u) => u.id === 'cv')?.hp, unitRules.carrier.hp - 3);
   });
 
+  it('Harpoon at an escorted carrier hits the escort destroyer, not the carrier', () => {
+    const state = makeState([
+      makeUnit({ id: 'h', type: 'plane', owner: 1, row: 7, col: 5 }),
+      makeUnit({ id: 'cv', type: 'carrier', owner: 2, row: 7, col: 7 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 7 }),
+    ]);
+    const result = withRolls(0, () => fireSpecialWeapon(state, 1, 'h', 'cv'));
+    assert.equal(result.error, undefined);
+    assert.equal(result.state.units.find((u) => u.id === 'cv')?.hp, unitRules.carrier.hp, 'carrier untouched');
+    assert.equal(result.state.units.find((u) => u.id === 'dd')?.hp, unitRules.destroyer.hp - 1, 'escort took it');
+  });
+
+  it('JASSM and SM-6 also go through the escort first; the rest reaches the target once it sinks', () => {
+    const state = makeState([
+      makeUnit({ id: 'b2', type: 'stealth_bomber', owner: 1, row: 7, col: 2 }),
+      makeUnit({ id: 'cg', type: 'cruiser', owner: 1, row: 7, col: 3 }),
+      makeUnit({ id: 'cv', type: 'carrier', owner: 2, row: 7, col: 7 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 7, hp: 1 }),
+    ]);
+    const sm6 = withRolls(0.99, () => fireSpecialWeapon(state, 1, 'cg', 'cv'));
+    assert.equal(sm6.state.units.find((u) => u.id === 'cv')?.hp, unitRules.carrier.hp, 'SM-6 sank the escort instead');
+    assert.equal(sm6.state.units.find((u) => u.id === 'dd'), undefined, 'escort sunk');
+    const jassmState = makeState([
+      makeUnit({ id: 'b2', type: 'stealth_bomber', owner: 1, row: 7, col: 2 }),
+      makeUnit({ id: 'cv', type: 'carrier', owner: 2, row: 7, col: 7 }),
+      makeUnit({ id: 'dd', type: 'destroyer', owner: 2, row: 7, col: 7, hp: 1 }),
+    ]);
+    const jassm = withRolls(0.99, () => fireSpecialWeapon(jassmState, 1, 'b2', 'cv'));
+    assert.equal(jassm.state.units.find((u) => u.id === 'dd'), undefined, 'escort soaks 1 and sinks');
+    assert.equal(jassm.state.units.find((u) => u.id === 'cv')?.hp, unitRules.carrier.hp - 2, 'the other 2 reach the carrier');
+  });
+
   it('sensor link: +1 die for friendly attacks on the target this turn', () => {
     const state = makeState([
       makeUnit({ id: 'l', type: 'f35', owner: 1, row: 7, col: 4 }),
