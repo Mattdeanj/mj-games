@@ -53,7 +53,7 @@ async function shareInvite() {
     await navigator.clipboard.writeText(url);
     showToast('Invite link copied. Send it to a friend.');
   } catch (error) {
-    window.prompt('Copy this invite link:', url);
+    askConfirm('Copy this link and send it to a friend.', { title: 'Invite link', okLabel: 'Done', field: url });
   }
 }
 
