@@ -309,7 +309,8 @@
 .pm-zoom-controls button.hidden { display: none; }
 /* Upright phones with room above the board: one row in that gap (22a-premium-map.js). */
 .pm-zoom-controls.pm-zoom-above,
-.pm-zoom-controls.pm-zoom-below { flex-direction: row; }
+.pm-zoom-controls.pm-zoom-below,
+.pm-zoom-controls.pm-zoom-in-dock { flex-direction: row; }
 /* Phones: the unit guide, pulled up, slides over the board; the keys used to float on its header. */
 body.unit-sheet-open .pm-zoom-controls.compact { visibility: hidden; pointer-events: none; }
 
