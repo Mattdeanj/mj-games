@@ -334,3 +334,25 @@ html body[data-screen="game"] #board-grid .unit-chip .unit-type-stealth_bomber {
   width:73%;height:73%;max-width:73%;max-height:73%;object-fit:contain;
   filter:brightness(1.18) drop-shadow(0 0 1px #b38aff) drop-shadow(0 1px 1px #000c)
 }
+
+/* Command and hazards */
+.unit-icon.unit-type-admiral, .cic-admiral img, .weapon-markers img[alt="Admiral aboard"] {content:var(--pilot-admiral,normal)}
+.unit-icon.unit-type-flag_bridge {content:var(--pilot-flag_bridge,normal)}
+.unit-icon.unit-type-iceberg {content:var(--pilot-iceberg,normal)}
+.unit-icon.unit-type-mine, .cic-mine img, .weapon-markers img[alt="Mine loaded"] {content:var(--pilot-mine,normal)}
+.cic-mine img,.cic-admiral img, .weapon-markers img[alt="Mine loaded"] {filter:drop-shadow(0 1px 1px #0008)!important;object-fit:contain}
+.unit-reference-card:has(.cic-admiral),[data-portrait="admiral"] {--scene-y:0%;--scene-art:var(--pilot-sixth,none)}
+[data-portrait="flag_bridge"] {--scene-y:33.33%;--scene-art:var(--pilot-sixth,none)}
+[data-portrait="iceberg"] {--scene-y:66.67%;--scene-art:var(--pilot-sixth,none)}
+.unit-reference-card:has(.cic-mine),[data-portrait="mine"] {--scene-y:100%;--scene-art:var(--pilot-sixth,none)}
+.unit-reference-card:has(.cic-admiral,.cic-mine),.cic-specials .unit-reference-card {overflow:hidden}
+.unit-reference-card:has(.cic-admiral,.cic-mine)::before,.cic-specials .unit-reference-card::before {
+  content:"";display:block;aspect-ratio:4/1;width:100%;border-radius:5px;
+  background:var(--scene-art,none) center var(--scene-y)/100% 406% no-repeat
+}
+/* On Three Isles, the living layer replaces the older idle loops. */
+#board-grid:has(.cic-relief) .tile :is(.unit-chip,.unit-chip-mini) .unit-icon {animation:none}
+body.cic-still #board-grid .cic-relief :is(.cic-beacon,.cic-beacon circle) {animation:none}
+#board-grid .tile-mine-chip:has(.unit-type-mine) {
+  background:transparent;backdrop-filter:none;filter:drop-shadow(0 2px 1px #000b)
+}

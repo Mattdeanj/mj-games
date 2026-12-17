@@ -34,6 +34,11 @@
     tower: withBasePath('/client/assets/cic/series05/tower.webp'),
     dock: withBasePath('/client/assets/cic/series05/dock.webp'),
     fifth: withBasePath('/client/assets/cic/series05/cards.webp'),
+    admiral: withBasePath('/client/assets/cic/series06/admiral.webp'),
+    flag_bridge: withBasePath('/client/assets/cic/series06/flag_bridge.webp'),
+    iceberg: withBasePath('/client/assets/cic/series06/iceberg.webp'),
+    mine: withBasePath('/client/assets/cic/series06/mine.webp'),
+    sixth: withBasePath('/client/assets/cic/series06/cards.webp'),
     plane: withBasePath('/client/assets/cic/pilot/plane.webp'),
     marine: withBasePath('/client/assets/cic/pilot/marine.webp'),
     cards: withBasePath('/client/assets/cic/pilot/cards.webp'),
@@ -43,6 +48,45 @@
     image.onload = () => document.documentElement.style.setProperty('--pilot-' + key, 'url("' + path + '")');
     image.src = path;
   }
+
+  // The guide, store and status badges use different icon builders.
+  function markUpgrade(element, path) {
+    if (path === ADMIRAL_ICON_PATH) element.classList.add('cic-admiral');
+    if (path === SPECIAL_WEAPON_ICON_PATHS.mine) element.classList.add('cic-mine');
+    return element;
+  }
+  const referenceIcon = createWeaponReferenceIcon;
+  createWeaponReferenceIcon = (path, ...args) => markUpgrade(referenceIcon(path, ...args), path);
+  const upgradeIcon = createSpecialWeaponButtonIcon;
+  createSpecialWeaponButtonIcon = (path, ...args) => markUpgrade(upgradeIcon(path, ...args), path);
+
+  // These two pieces have no shop key of their own.
+  const baseReference = renderUnitReference;
+  renderUnitReference = function () {
+    baseReference();
+    if (!currentUnitRules || !unitReferenceList || unitReferenceList.querySelector('.cic-specials')) return;
+    const group = document.createElement('section');
+    group.className = 'unit-reference-group cic-specials';
+    group.innerHTML = '<h3 class="unit-reference-group-title">Flagships &amp; terrain</h3>';
+    for (const [type, subtitle, description] of [
+      ['flag_bridge', 'Included with the Admiral', '1 HP · Moves with the flagship. Losing the bridge also removes the Admiral.'],
+      ['iceberg', 'Arctic Pass', 'Drifts one square when there is room. Blocks movement and lines of fire.'],
+    ]) {
+      if (!currentUnitRules[type]) continue;
+      const card = document.createElement('div');
+      card.className = 'unit-reference-card';
+      card.dataset.portrait = type;
+      card.innerHTML = '<div class="unit-reference-top"><div class="unit-reference-title"><strong role="heading" aria-level="4"></strong><span></span></div></div><div class="unit-reference-special"><span></span></div>';
+      card.querySelector('strong').textContent = UNIT_LABELS[type];
+      card.querySelector('.unit-reference-title span').textContent = subtitle;
+      card.querySelector('.unit-reference-special span').textContent = description;
+      const icon = createCardUnitIcon(type, 1, '');
+      icon.classList.add('unit-reference-icon');
+      card.firstChild.prepend(icon);
+      group.append(card);
+    }
+    unitReferenceList.append(group);
+  };
 
   // Use the existing territory paths, hit targets, ownership marks and overlay cache.
   const baseMap = buildWorldMapOverlay;
