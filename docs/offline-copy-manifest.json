@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T12:41:52.283Z",
+ "published": "2026-12-17T12:44:27.949Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -341,7 +341,7 @@
   "nw/css/08-landscape.css": "702413bdad9cb578e6a6a5beec29426c6868190ce0933d98a23b7ba680809546",
   "nw/css/09-premium.css": "f5dc6f8bd6b4aaded2c4b04afd156365e5219cfdf0cde33995f8c565465e7e75",
   "nw/css/10-lobby.css": "6f68d4d01874e68fb2c629feb7636ef38d57875f9fcc429e4ba4914cb0fde936",
-  "nw/css/11-mechanical.css": "98c20472f9b078437706d1b093a2615bf0caa1a57326248345256d421c2823cc",
+  "nw/css/11-mechanical.css": "0307b569cfa99c65af0062e069c0c081cce58de316073c2aa50681371bea757e",
   "nw/css/12-mj-games.css": "1a748fff867804f2a9c83a8a923a5c3c5d3a7c3b14201f73e52b2cdce2af40c0",
   "nw/css/13-wide-layout.css": "9bb8dc4ea29b32c1eafa46f9b50caa54846a95b131e77d3aca1b5b5eae00169d",
   "nw/css/13b-tall-layout.css": "7ea5d6353a336b3c482187eda828475781299cfafa6d191ee66f32c84939cc51",
@@ -351,7 +351,7 @@
   "nw/css/13f-card-icons.css": "ac8078fab459028ca27ccf29eaa60a722685a6464e8a61f4de40affe7e58c3f8",
   "nw/css/13g-handoff.css": "3258bfcc472c22e28e0246c73645a3c7cc1c42da88d018e030bcbe9f5bebb522",
   "nw/css/13h-confirm-dialog.css": "a9598ce36271bb7ec79764dec304d165ef9e2d38580089e88ea4d1e5dbb5071b",
-  "nw/css/99-cic.css": "27b60b71e06d1e8ed645750afd634b43f77b5fd3c93a9d5c95f7cb2bb71e7ed1",
+  "nw/css/99-cic.css": "381abac3781d60a9540177a74bcff3317d558b449f35eb2f4816fe741cdc77e4",
   "nw/css/zz-offline-copy.css": "23fa0726e2064e833b3feac3b6476fac278e49d4f38735c3b80fb26f32e2d493",
   "nw/js/00-core.js": "83ffb78ab16ac46997e1f99c0388ec5e7b87c5f33302761f80fd74a132f93034",
   "nw/js/01-reference-and-setup.js": "254f83a3ade468d4a97c7b0b85475b2bc446fedc107ebb2bbb72c34da82464b1",
