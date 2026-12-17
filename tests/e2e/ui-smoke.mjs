@@ -2861,7 +2861,10 @@ for (const [width, height] of [[852, 393], [393, 660]]) {
     await page.evaluate((id) => window.__nw.run(`handleUnitClick(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), me);
     await page.waitForTimeout(500);
     const before = await page.evaluate(() => { const c = document.querySelector('#capture-action-list'); return { cue: c.classList.contains('cmd-more-below'), hidden: c.scrollHeight - c.clientHeight }; });
-    assert(before.hidden > 6 && before.cue, `expected a cut panel with the cue: ${JSON.stringify(before)}`);
+    // Deck Controls (99-cic) lay the radar and fire-pattern keys side by side, so on some
+    // phones the whole panel now fits: then it must not claim there are more orders.
+    if (before.hidden <= 6) { assert(!before.cue, `a panel that fits shows "More orders": ${JSON.stringify(before)}`); return; }
+    assert(before.cue, `expected a cut panel with the cue: ${JSON.stringify(before)}`);
     const box = await page.locator('#capture-action-list').boundingBox();
     const cdp = await page.context().newCDPSession(page);
     const x = Math.round(box.x + box.width / 2);
