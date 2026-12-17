@@ -2806,6 +2806,26 @@ await check('computer in fog remembers where it last saw a carrier, until it can
   assert(r.yard && at(r.looked, ...r.yard) && at(r.after, ...r.yard), `once the square is in sight and empty, the sighting should be dropped: ${JSON.stringify(r)}`);
 }));
 
+for (const [width, height] of [[852, 393], [393, 660]]) {
+  await check(`phone ${width}x${height}: an orders panel with more below reads "More orders" until a swipe reaches its end`, () => withPage({ width, height, touch: true }, async (page) => {
+    const [me] = await setupSkirmish(page, [[1, 'battleship', 0, 2], [2, 'battleship', 0, 7]]);
+    await page.evaluate((id) => window.__nw.run(`handleUnitClick(currentGameState.units.find((u) => u.id === ${JSON.stringify(id)}))`), me);
+    await page.waitForTimeout(500);
+    const before = await page.evaluate(() => { const c = document.querySelector('#capture-action-list'); return { cue: c.classList.contains('cmd-more-below'), hidden: c.scrollHeight - c.clientHeight }; });
+    assert(before.hidden > 6 && before.cue, `expected a cut panel with the cue: ${JSON.stringify(before)}`);
+    const box = await page.locator('#capture-action-list').boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const x = Math.round(box.x + box.width / 2);
+    let y = Math.round(box.y + box.height - 15);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 0; i < 14; i += 1) { y -= 10; await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => { const c = document.querySelector('#capture-action-list'); return { cue: c.classList.contains('cmd-more-below'), top: c.scrollTop }; });
+    assert(after.top > 0 && !after.cue, `a swipe should scroll the panel to its end and drop the cue: ${JSON.stringify(after)}`);
+  }));
+}
+
 await browser.close();
 server.close();
 if (failures.length) {

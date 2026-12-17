@@ -220,7 +220,7 @@ function renderCommandConsole(unit, actionOptions, state) {
   if (!unit) {
     // A selected convoy or flight gets its own panel: pace, reach, and each member.
     const convoy = state ? getSelectedConvoyUnits(state) : null;
-    if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) return;
+    if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) { queueCommandConsoleScrollCue(); return; }
   }
   if (!unit || !actionOptions.length) {
     host.replaceChildren();
@@ -310,8 +310,40 @@ function renderCommandConsole(unit, actionOptions, state) {
     </header>
     ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
     ${renderWeaponStatus(unit)}
-    <div class="cmd-body">${sections.join('')}</div>`;
+    <div class="cmd-body">${sections.join('')}</div>
+    <i class="cmd-scroll-cue" aria-hidden="true"></i>`;
   host._cmdCommands = commands;
+  queueCommandConsoleScrollCue();
+}
+
+/**
+ * When the orders panel holds more than its box shows (short phones, sideways phones), its foot
+ * fades and reads "More orders" until it's scrolled to the end, so orders under the keys aren't missed.
+ */
+function updateCommandConsoleScrollCue() {
+  const host = captureActionList;
+  if (!host) return;
+  if (!host.querySelector('.cmd-scroll-cue') && host.classList.contains('cmd-console')) {
+    host.insertAdjacentHTML('beforeend', '<i class="cmd-scroll-cue" aria-hidden="true"></i>');
+  }
+  const hidden = host.scrollHeight - host.scrollTop - host.clientHeight;
+  host.classList.toggle('cmd-more-below', host.classList.contains('cmd-console') && hidden > 6);
+}
+
+let commandConsoleCueFrame = 0;
+function queueCommandConsoleScrollCue() {
+  if (commandConsoleCueFrame) return;
+  commandConsoleCueFrame = requestAnimationFrame(() => {
+    commandConsoleCueFrame = 0;
+    updateCommandConsoleScrollCue();
+  });
+}
+
+captureActionList?.addEventListener('scroll', queueCommandConsoleScrollCue, { passive: true });
+window.addEventListener('resize', queueCommandConsoleScrollCue);
+// The panel's box also changes when the board fit or the unit card settles after a render.
+if (captureActionList && typeof ResizeObserver === 'function') {
+  new ResizeObserver(queueCommandConsoleScrollCue).observe(captureActionList);
 }
 
 captureActionList?.addEventListener('click', (event) => {

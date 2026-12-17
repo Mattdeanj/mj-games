@@ -192,11 +192,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   games vs 52 (wins 53 vs 41), a gain about the size of the noise.
 
 - [2] Rules audit queue (one area per hourly run; done so far: special weapons, pirates/mines/battleship modes,
-  targeting and return fire): movement (`getValidMoves` client vs server for every unit type: terrain, stacking,
-  split moves, carriers' aircraft), world map Risk battles (`shared/world-map.js` callers in both engines), zombie
-  mode infection, island capture and the win conditions. Each wants a parity script like `targeting-parity.mjs`.
-- [3] Landscape phone (852x393): with a destroyer selected the orders panel's Weapons row (Tomahawk card) is cut by
-  the bottom keys until the panel is scrolled; check it scrolls on touch and consider fitting it.
+  targeting and return fire, movement (2026-12-17 09:17, `tests/e2e/movement-parity.mjs`)): next, what happens after a
+  move (`applyPostMoveEffects`: mines, island capture, flag pickup, SEAL pickup, client vs server), world map Risk
+  battles (`shared/world-map.js` callers in both engines), zombie mode infection, and the win conditions. Each wants a
+  parity script like `targeting-parity.mjs`. Movement left out so far: fog (the client lets a mover try a square with
+  a hidden enemy on purpose, `canMaskFogEnemyTileForMover`), the world map's troop steps, pirates and icebergs.
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
@@ -210,6 +210,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 09:17: sideways and short phones: the orders panel cut by the keys now fades at its foot and reads
+  "More orders" until it's scrolled to the end (it does scroll on touch; checked with a real touch drag). It can't
+  simply fit: a battleship's orders run ~65 px over at 852x393 and 393x660. Rules audit: movement parity, client vs
+  server; a SEAL Team aboard a submerged sub could leave it offline. Layout: `tests/e2e/text-fit.mjs`.
 - 2026-12-17 06:17: online team games no longer hit a teammate (battleship line salvos, B-2 spreads, torpedoes,
   Tomahawks checked allies offline but not on the server). New check `tests/e2e/targeting-parity.mjs` (17,604
   attack cases agree). A pass & play game left for the lobby no longer risks reopening with a computer seat.

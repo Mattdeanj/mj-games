@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 09:17 UTC: rules audit (movement, client vs server); "More orders" cue; reusable text-fit scan
+- Run note: hourly run, Naval Warfare only. The two mains matched at 2010ef1 (06:59, over 2 hours old); nothing new
+  from ChatGPT on mj-games main.
+- Rules audit, this run's area: where every unit type (and a stack moving together) may move. New check
+  `tests/e2e/movement-parity.mjs` builds random 12x12 boards (islands, friendly and enemy stacks, carriers with parked
+  aircraft, amphibious ships with marines aboard, SWCCs and subs carrying SEALs, submerged subs, flag carriers,
+  aircraft with actions spent, 3-fleet team games) and compares the client's `findReachableTiles` (offline) with the
+  server's `shared/movement.js` (online): 3,003 movers on 200 boards, and 6,120 on 400 more with another seed.
+- Rule fix (offline only): a SEAL Team aboard a submerged submarine could swim off in a vs-computer or pass & play
+  game; online the server keeps it aboard until the sub surfaces, and both engines already refuse its actions
+  (`getSealActionUnit`). The client's pathfinding now stops it too (`16-pathfinding.js`).
+- Layout: new `tests/e2e/text-fit.mjs` scans every visible box with text for clipped or off-screen text at 393x852,
+  393x660 (isMobile), 852x393 and 1440x900: the turn view, each of 13 unit types selected, the attack card, the More
+  keys and the end report. Clean. Seen in the shots: on a sideways phone (and at 393x660) the orders panel holds more
+  than it shows (a battleship's runs ~65 px over), so its Weapons row sat under the keys with no sign it was there.
+  It scrolls fine on touch (checked with a touch drag); now its foot fades and an amber "More orders" tag shows until
+  it's scrolled to the end (`updateCommandConsoleScrollCue`, `18b-command-console.js`; `07b-command-console.css`).
+  New UI smoke check at 852x393 and 393x660.
+- Verified: build, client syntax, typecheck, server tests (236 pass), UI smoke, full game, engine, targeting and
+  movement parity, text fit.
+
 ## 2026-12-17 06:17 UTC: rules audit (who may attack whom, client vs server); online team games' friendly fire
 - Run note: hourly run, Naval Warfare only. The two mains had the same tree (0760409 / 86b4aa0, the 04:41 commits, no
   run trailer, 98 minutes old). Nothing new from ChatGPT on mj-games main.

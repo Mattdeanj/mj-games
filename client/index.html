@@ -9583,6 +9583,43 @@
       .cmd-console .cmd-member.cmd-member-slowest .cmd-status { color: #ffc48a; }
       .cmd-console .cmd-member .cmd-status { top: 50%; transform: translateY(-50%); }
       .cmd-console.cmd-convoy .cmd-tiles { grid-template-columns: 1fr; }
+
+      /* More orders below the fold (short and sideways phones): the panel's foot fades and reads "More"
+         until it's scrolled to the end (`updateCommandConsoleScrollCue`, 18b-command-console.js). */
+      .actions-grid .cmd-console .cmd-scroll-cue {
+        display: none;
+        position: sticky;
+        bottom: 0;
+        height: 0;
+        margin-top: -6px;
+        pointer-events: none;
+        z-index: 2;
+      }
+      .actions-grid .cmd-console.cmd-more-below .cmd-scroll-cue { display: block; }
+      .actions-grid .cmd-console .cmd-scroll-cue::before {
+        content: "";
+        position: absolute;
+        left: -9px;
+        right: -9px;
+        bottom: -9px;
+        height: 34px;
+        background: linear-gradient(180deg, rgba(12, 21, 19, 0), rgba(12, 21, 19, 0.92) 62%, #0c1513);
+        border-radius: 0 0 12px 12px;
+      }
+      .actions-grid .cmd-console .cmd-scroll-cue::after {
+        content: "More orders \25BE";
+        position: absolute;
+        right: 2px;
+        bottom: -6px;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: #0c1513;
+        border: 1px solid rgba(243, 181, 74, 0.45);
+        color: var(--cmd-amber);
+        font: 700 10px/1.3 var(--cmd-mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
       /* ---------- CIC: radar scope, kill markers, weapon status, fire control ---------- */
 
       /* Radar scope on the selected ship's card */
@@ -39252,6 +39289,8 @@
         if (
           !currentConfig ||
           units.length === 0 ||
+          // A SEAL Team aboard a submerged submarine stays put until the sub surfaces (as online).
+          units.some((unit) => isUnitEmbarkedOnSubmergedSubmarine(state, unit)) ||
           !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
           (!units.every((unit) => unit.row === units[0].row && unit.col === units[0].col) && !WorldMap.isTerritoryGroup(units, state))
         ) {
@@ -42506,7 +42545,7 @@
         if (!unit) {
           // A selected convoy or flight gets its own panel: pace, reach, and each member.
           const convoy = state ? getSelectedConvoyUnits(state) : null;
-          if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) return;
+          if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) { queueCommandConsoleScrollCue(); return; }
         }
         if (!unit || !actionOptions.length) {
           host.replaceChildren();
@@ -42596,8 +42635,40 @@
           </header>
           ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
           ${renderWeaponStatus(unit)}
-          <div class="cmd-body">${sections.join('')}</div>`;
+          <div class="cmd-body">${sections.join('')}</div>
+          <i class="cmd-scroll-cue" aria-hidden="true"></i>`;
         host._cmdCommands = commands;
+        queueCommandConsoleScrollCue();
+      }
+
+      /**
+       * When the orders panel holds more than its box shows (short phones, sideways phones), its foot
+       * fades and reads "More orders" until it's scrolled to the end, so orders under the keys aren't missed.
+       */
+      function updateCommandConsoleScrollCue() {
+        const host = captureActionList;
+        if (!host) return;
+        if (!host.querySelector('.cmd-scroll-cue') && host.classList.contains('cmd-console')) {
+          host.insertAdjacentHTML('beforeend', '<i class="cmd-scroll-cue" aria-hidden="true"></i>');
+        }
+        const hidden = host.scrollHeight - host.scrollTop - host.clientHeight;
+        host.classList.toggle('cmd-more-below', host.classList.contains('cmd-console') && hidden > 6);
+      }
+
+      let commandConsoleCueFrame = 0;
+      function queueCommandConsoleScrollCue() {
+        if (commandConsoleCueFrame) return;
+        commandConsoleCueFrame = requestAnimationFrame(() => {
+          commandConsoleCueFrame = 0;
+          updateCommandConsoleScrollCue();
+        });
+      }
+
+      captureActionList?.addEventListener('scroll', queueCommandConsoleScrollCue, { passive: true });
+      window.addEventListener('resize', queueCommandConsoleScrollCue);
+      // The panel's box also changes when the board fit or the unit card settles after a render.
+      if (captureActionList && typeof ResizeObserver === 'function') {
+        new ResizeObserver(queueCommandConsoleScrollCue).observe(captureActionList);
       }
 
       captureActionList?.addEventListener('click', (event) => {

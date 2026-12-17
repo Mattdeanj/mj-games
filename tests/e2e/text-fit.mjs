@@ -1,0 +1,135 @@
+// Layout audit: no text runs out of its box during a turn. Scans every visible element that holds
+// text (unit cards, the orders panel, action keys, the attack card, the More keys, the rules sheet,
+// banners, the log, the end report) on a phone (393x852, 393x660), a sideways phone (852x393)
+// and a desktop, with each of my unit types selected in turn.
+// A box fails when its text is wider or taller than the box and the box clips it (overflow not
+// visible, no ellipsis on purpose), or when it pokes out past the screen's sides.
+// Run: node tests/e2e/text-fit.mjs   ("Text fit check passed.")   SHOTS=dir saves a screenshot per view.
+import { mkdirSync } from 'node:fs';
+import { startTestServer, launchBrowser } from './harness.mjs';
+
+const VIEWS = [
+  { name: 'phone 393x852', width: 393, height: 852, touch: true },
+  { name: 'phone 393x660', width: 393, height: 660, touch: true },
+  { name: 'landscape 852x393', width: 852, height: 393, touch: true },
+  { name: 'desktop 1440x900', width: 1440, height: 900, touch: false },
+];
+const MINE = ['carrier', 'battleship', 'destroyer', 'cruiser', 'frigate', 'submarine', 'amphibious', 'swcc', 'plane', 'helicopter', 'drone', 'stealth_bomber', 'marine'];
+
+const { server, url } = await startTestServer(Number(process.env.PORT || 3217));
+const browser = await launchBrowser();
+if (process.env.SHOTS) mkdirSync(process.env.SHOTS, { recursive: true });
+
+const SCAN = `(() => {
+  const out = [];
+  const vw = innerWidth;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 2 || r.height <= 2) continue; // visually hidden text
+    if (el.closest('[hidden], [aria-hidden="true"], .tile, .board-grid, svg')) continue;
+    const clips = (v) => v !== 'visible';
+    const ellipsis = cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none' && cs.webkitLineClamp;
+    const scrolls = (v) => v === 'auto' || v === 'scroll';
+    const wide = el.scrollWidth - el.clientWidth;
+    const tall = el.scrollHeight - el.clientHeight;
+    const label = (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : ''))
+      + ' "' + el.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40) + '"';
+    if (clips(cs.overflowX) && !scrolls(cs.overflowX) && !ellipsis && wide > 1) out.push(label + ' wide by ' + wide);
+    if (clips(cs.overflowY) && !scrolls(cs.overflowY) && !ellipsis && tall > 2) out.push(label + ' tall by ' + tall);
+    if (r.right > vw + 1 || r.left < -1) {
+      // Off the screen is fine only inside something that scrolls sideways.
+      let p = el.parentElement; let scroller = false;
+      while (p) { const s = getComputedStyle(p); if (scrolls(s.overflowX)) { scroller = true; break; } p = p.parentElement; }
+      if (!scroller) out.push(label + ' off screen (' + Math.round(r.left) + '..' + Math.round(r.right) + ')');
+    }
+  }
+  return [...new Set(out)];
+})()`;
+
+const failures = [];
+async function scan(page, view, step) {
+  await page.waitForTimeout(350);
+  const found = await page.evaluate((code) => window.__nw.run(code), SCAN);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${view.width}x${view.height}-${step.replace(/\W+/g, '-')}.png` });
+  found.forEach((f) => failures.push(`${view.name}, ${step}: ${f}`));
+}
+
+for (const view of VIEWS) {
+  const context = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, hasTouch: view.touch, isMobile: view.touch });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => failures.push(`${view.name}: page error ${error.message}`));
+  await page.goto(`${url}/?hook=1`);
+  await page.waitForFunction(() => window.__nw);
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'open_ocean', weatherMode: 'clear', playerCount: 3, localPlayerCount: 3, seatModes: { 1: 'host', 2: 'host', 3: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const ids = await page.evaluate((mine) => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.units = s.units.filter((u) => getUnitRule(u).isStructure);
+    const mid = Math.floor(s.grid.length / 2);
+    for (let r = mid - 3; r <= mid + 3; r += 1) for (let c = 0; c < s.grid[0].length; c += 1) s.grid[r][c] = 0;
+    const mineIds = {};
+    ${JSON.stringify(mine)}.forEach((type, i) => {
+      const u = createUnitFromRules(s, 1, type, mid - 2 + (i % 3), 1 + Math.floor(i / 3), false);
+      u.kills = i % 4 === 0 ? 3 : 0; u.hp = Math.max(1, u.hp - (i % 2));
+      s.units.push(u); mineIds[type] = u.id;
+    });
+    const foes = ['carrier', 'battleship', 'destroyer', 'submarine', 'cruiser'].map((type, i) => {
+      const u = createUnitFromRules(s, 2 + (i % 2), type, mid - 2 + (i % 3), 6 + i, false);
+      s.units.push(u); return u.id;
+    });
+    s.turn = 6; s.activePlayer = 1; s.phase = 'action';
+    for (let i = 0; i < 12; i += 1) s.log.push('Player 1 destroyer attacked Player 2 battleship at (' + i + ', 4) and rolled a 0.73 for a hit.');
+    renderGame(s);
+    return { mine: mineIds, foes };
+  })()`), MINE);
+
+  await scan(page, view, 'turn view');
+  for (const type of MINE) {
+    const id = ids.mine[type];
+    if (!id) continue;
+    await page.evaluate((unitId) => window.__nw.run(`(() => { clearSelectionState(); renderGame(currentGameState); const u = currentGameState.units.find((x) => x.id === ${JSON.stringify(unitId)}); if (u) handleUnitClick(u); })()`), id);
+    await scan(page, view, `${type} selected`);
+  }
+  // The attack card: a destroyer lines up on the nearest enemy it can hit.
+  const armed = await page.evaluate((args) => window.__nw.run(`(() => {
+    clearSelectionState(); renderGame(currentGameState);
+    const s = currentGameState;
+    const me = s.units.find((x) => x.id === ${JSON.stringify(args.d)});
+    handleUnitClick(me);
+    const foe = s.units.find((x) => x.owner !== 1 && canAttackTarget(me, x, s));
+    if (!foe) return false;
+    handleUnitClick(foe);
+    return true;
+  })()`), { d: ids.mine.battleship });
+  if (armed) await scan(page, view, 'attack card');
+  if (view.touch) {
+    await page.evaluate(() => window.__nw.run(`(() => { clearSelectionState(); renderGame(currentGameState); handleUnitClick(currentGameState.units.find((x) => x.owner === 1 && x.type === 'destroyer')); })()`));
+    const more = page.locator('#more-actions-button');
+    if (await more.isVisible()) { await more.click(); await scan(page, view, 'More keys'); }
+  }
+  // The end report.
+  await page.evaluate(() => window.__nw.run(`(() => {
+    clearSelectionState();
+    const s = currentGameState;
+    s.units = s.units.filter((u) => u.owner === 1 || getUnitRule(u).isStructure);
+    s.winner = 1; s.phase = 'action';
+    renderGame(s);
+  })()`));
+  await page.waitForTimeout(1200);
+  await scan(page, view, 'end report');
+  await context.close();
+}
+
+await browser.close();
+server.close();
+if (failures.length) {
+  console.log(failures.join('\n'));
+  console.log(`Text fit check FAILED (${failures.length} boxes).`);
+  process.exit(1);
+}
+console.log(`Text fit check passed. (${VIEWS.length} screens, ${MINE.length + 4} views each)`);
