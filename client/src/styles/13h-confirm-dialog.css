@@ -1,0 +1,52 @@
+/* ---------- In-page confirm dialog (22s-confirm-dialog.js) ----------
+   Replaces window.confirm, which the claude.ai offline copy can't show. Sits above
+   every other dialog, including the pass & play cover. */
+html body .modal-shell.confirm-dialog-shell {
+  z-index: 9600;
+  background: rgba(4, 10, 16, 0.72);
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+html body .modal-shell.confirm-dialog-shell .confirm-dialog-card {
+  width: min(360px, 100%);
+  max-height: none;
+  padding: 20px 20px 18px;
+  display: grid;
+  gap: 12px;
+  overflow: visible;
+}
+.confirm-dialog-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+}
+html body .confirm-dialog-card .confirm-dialog-message {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming in when the box takes focus */
+}
+.confirm-dialog-keys {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.confirm-dialog-keys button {
+  flex: 1 1 0;
+  min-height: 48px;
+}
+.confirm-dialog-keys button[hidden] { display: none; }
+html body button.confirm-dialog-ok.confirm-dialog-danger,
+html body button.confirm-dialog-ok.confirm-dialog-danger:hover:not(:disabled) {
+  color: #ffd9d4;
+  background: linear-gradient(180deg, #8a2a24, #6a1c18);
+  border-color: #b4463d;
+  text-shadow: none;
+}
