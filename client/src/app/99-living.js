@@ -27,9 +27,11 @@
   const period = 4.8;
   const swell = (x, y) => y / 86 + x / 296;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const resolution = matchMedia('(max-width: 720px)').matches ? 512 : size;
+  canvas.width = canvas.height = resolution;
   canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
   const ctx = canvas.getContext('2d');
+  ctx?.scale(resolution/size,resolution/size);
   const isles = {ocean:[], foam:[], trees:[]};
   let field = isles;
   const {ocean, foam, trees} = isles;
@@ -60,7 +62,7 @@
             (x<300 && y<220 && r>130 && g>65 && r>b*2) ||
             (x>480 && y>520 && b>68 && r>g*1.4 && b>g*1.4)) {
           if (random()<.31) trees.push({x,y,phase,
-            color:'rgb('+[r*1.27,g*1.24,b*1.15].map(Math.round).join(',')+')'});
+            tint:b>g?3:r>g?2:g>138?1:0});
         }
       }
       prepared = true;
@@ -98,49 +100,63 @@
     return {ocean,foam,trees:[],water,world,arctic};
   }
 
-  // Wave crests travel along the same phase field as the ships' heave.
-  function paint(time) {
+  // Bucket paths by brightness. The number of canvas submissions stays
+  // bounded even on a densely forested map. Use the same clock as the hulls.
+  const greens = ['#82af46','#bbe879','#f4a85a','#b885ce'];
+  function paint(time, stride) {
     const {ocean, foam, trees, water, world, arctic} = field;
     ctx.clearRect(0,0,size,size);
     ctx.save();
     if (water) ctx.clip(water);
     ctx.lineCap = 'round';
+    const waves = [new Path2D(),new Path2D(),new Path2D()];
+    const phaseTime = turn*time/period;
+    for (let i=0;i<ocean.length;i+=stride) {
+      const {x,y,phase,span} = ocean[i];
+      const theta = turn*swell(x,y)-phaseTime;
+      const crest = Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26);
+      if (crest<.22) continue;
+      const d = span*(.65+.5*crest);
+      const h = y-5*Math.sin(theta)+1.8*Math.sin(time*1.6+phase);
+      const light = crest*crest*(.17+.12*Math.sin(phase+time*2));
+      const path = waves[light>.18?2:light>.075?1:0];
+      path.moveTo(x-d,h+d*.24);
+      path.quadraticCurveTo(x,h-3,x+d,h-d*.24);
+    }
     ctx.strokeStyle = world ? '#faffff' : arctic ? '#cfedff' : '#88e4fe';
-    for (const {x,y,phase,span} of ocean) {
-      const theta = turn*(swell(x,y)-time/period);
-      const crest = Math.max(0,Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26));
-      if (!crest) continue;
-      const d = span*(.56+.44*crest);
-      const h = y - 5*Math.sin(theta) + 1.8*Math.sin(time*1.6+phase);
-      ctx.globalAlpha = (world ? 1.75 : 1)*crest*crest*(.16+.12*Math.sin(phase+time*2));
-      ctx.lineWidth = .8 + crest*.78;
-      ctx.beginPath();
-      ctx.moveTo(x-d,h+d*.24);
-      ctx.bezierCurveTo(x-d*.32,h-3.5,x+d*.38,h+1.5*Math.sin(phase+time),x+d,h-d*.24);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#e4ffff';
-    for (const {x,y,phase} of foam) {
+    waves.forEach((path,i)=>{
+      ctx.globalAlpha = (world?1.4:1)*[.065,.16,.32][i];
+      ctx.lineWidth = 1.2+i*.4;
+      ctx.stroke(path);
+    });
+    ctx.strokeStyle = '#e4ffff';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = .54;
+    ctx.beginPath();
+    for (let i=0;i<foam.length;i+=stride) {
+      const {x,y,phase} = foam[i];
       const a = Math.sin(time*2.25+x*.06+y*.04+phase*.55);
-      ctx.globalAlpha = .28+.26*a;
-      ctx.beginPath();
-      ctx.ellipse(x+1.7*a,y+2.6*a,2.65+a,1.15,phase,0,turn);
-      ctx.fill();
+      if (a<-.2) continue;
+      ctx.moveTo(x-1,y+2.6*a);
+      ctx.lineTo(x+3+3*a,y+2.6*a-1);
     }
-    // Each crown bends about a fixed base. A shared gust travels west to east.
-    for (const {x,y,phase,color} of trees) {
-      const gust = Math.sin(2.05*time-x*.036+y*.019);
-      const lean = gust*2.4+.8*Math.sin(phase+time*4);
-      ctx.globalAlpha = .38;
-      ctx.fillStyle = '#06150e';
+    ctx.stroke();
+    if (trees.length) {
+      const crowns = greens.map(()=>new Path2D());
       ctx.beginPath();
-      ctx.ellipse(x+lean*.4,y+1,2.6,3.6,lean*.16,0,turn);
-      ctx.fill();
-      ctx.globalAlpha = .58+.17*gust;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.ellipse(x+lean,y-2+Math.abs(lean)*.26,2.2,3.2,lean*.22,0,turn);
-      ctx.fill();
+      for (let i=0;i<trees.length;i+=stride) {
+        const {x,y,phase,tint} = trees[i];
+        const lean = Math.sin(2.05*time-x*.036+y*.019)*3+.8*Math.sin(phase+time*4);
+        ctx.moveTo(x,y+2);
+        ctx.lineTo(x+lean*.5,y);
+        crowns[tint].moveTo(x+lean*.4,y-1);
+        crowns[tint].lineTo(x+lean,y-4);
+      }
+      ctx.strokeStyle = '#06150e';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.lineWidth = 4;
+      crowns.forEach((path,i)=>{ctx.strokeStyle=greens[i];ctx.stroke(path);});
     }
     ctx.restore();
   }
@@ -201,9 +217,22 @@
     for (const a of moving.values()) a.cancel();
     moving.clear();
   }
+  // Count missed display frames, not elapsed game time. Recover gradually
+  // after a slow spell. Do not compete with a salvo or a foreground gesture.
+  let previous = 0, pressure = 0, quietUntil = 0;
+  const defer = () => { quietUntil = performance.now()+320; };
+  boardGrid.addEventListener('pointerdown',defer,{passive:true});
+  boardGrid.addEventListener('pointermove',event=>{ if (event.buttons) defer(); },{passive:true});
   function draw(now) {
     if (!active?.isConnected || document.hidden) { frame = 0; sync(); return; }
-    if (now-last>=40) { paint(now/1000); last=now; }
+    const gap = now-previous;
+    previous = now;
+    pressure = Math.min(24,Math.max(0,pressure+(gap>39?4:-.18)));
+    const limited = pressure>8;
+    if (now>=quietUntil && now-last >= (limited?125:60) && !boardGrid.querySelector('.cic-action,.fc-bracket')) {
+      paint(now/1000,limited?6:2);
+      last=now;
+    }
     frame = requestAnimationFrame(draw);
   }
   function sync() {
@@ -212,7 +241,9 @@
     const svg = boardGrid.querySelector('.world-map-terrain');
     const relief = svg?.classList.contains('cic-isles');
     const anchor = svg || boardGrid.querySelector('.water-shimmer:not(.hidden)');
-    if (!ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
+    const shopping = buildUnitsPanel && !buildUnitsPanel.classList.contains('hidden') &&
+      !buildUnitsPanel.classList.contains('build-collapsed') && isPortraitPhoneGame();
+    if (shopping || !ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
         document.body.dataset.screen !== 'game' || document.body.classList.contains('nw-busy-board') ||
         currentGameState.winner || (relief && !svg.classList.contains('cic-relief'))) {
       stop();
@@ -244,7 +275,22 @@
     animatePieces(grid.length);
     if (!frame) frame = requestAnimationFrame(draw);
   }
-  const observer = new MutationObserver(sync);
+  // Coalesce board mutations. Overlay and counter changes do not require
+  // rebuilding a roster of animated units.
+  let pending = 0;
+  const schedule = () => {
+    if (!pending) pending = requestAnimationFrame(()=>{pending=0;sync();});
+  };
+  const observer = new MutationObserver(records=>{
+    for (const r of records) {
+      if (r.type==='attributes' || r.target===boardGrid || r.target.closest?.('.tile,.board-row,.world-map-terrain')) {
+        schedule();
+        break;
+      }
+    }
+  });
+  observer.observe(buildUnitsPanel,{attributes:true,attributeFilter:['class']});
+  window.addEventListener('resize',schedule);
   observer.observe(boardGrid,{childList:true,subtree:true});
   observer.observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
   document.addEventListener('visibilitychange',sync);
