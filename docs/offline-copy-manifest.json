@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T09:33:37.116Z",
+ "published": "2026-12-17T10:38:56.661Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -336,7 +336,7 @@
   "nw/css/06c-connection-status.css": "20cd53f0b810a65ee2f14624fc15a95912583c5ec9138312d027a3bfd2a38f4c",
   "nw/css/07-tactical.css": "155b8daf3a4f4682fce11f2d71792a176773e45dc61be5d3179cf8f02779ca19",
   "nw/css/07b-command-console.css": "423d044bc82989b0e32078a677c022a3cf64394ba0484e73ef45f93d0014d9c3",
-  "nw/css/07c-cic.css": "7aa47b38a6097fcb3cf8e08755eb3a0e80439ffec47fe203d0c2c90cf2cda5ca",
+  "nw/css/07c-cic.css": "b6664a2e68865ac40adc566887ccfcc0c0e8c2ee14c94453c87d6b24dcf3def7",
   "nw/css/08-landscape.css": "702413bdad9cb578e6a6a5beec29426c6868190ce0933d98a23b7ba680809546",
   "nw/css/09-premium.css": "f5dc6f8bd6b4aaded2c4b04afd156365e5219cfdf0cde33995f8c565465e7e75",
   "nw/css/10-lobby.css": "6f68d4d01874e68fb2c629feb7636ef38d57875f9fcc429e4ba4914cb0fde936",
@@ -393,7 +393,7 @@
   "nw/js/17b-picker-sheet.js": "ac69a6d528f9cc12850a582e1347db93af2adad92a17dbb703ecee54d0830b7a",
   "nw/js/17c-build-keys.js": "4eb29774850ba060cbefcea2fe1101988a4c17c98fa22abc52e70f1182a121e9",
   "nw/js/18-hud.js": "bc7376532175d521952124d0d00f06f36334931d62e9ba4432c40f34ff614a46",
-  "nw/js/18a-unit-sheet.js": "cf47836f1d15df945efd235bf589005c9c1eab820658445f20bd2d050bf3c192",
+  "nw/js/18a-unit-sheet.js": "ae739c2272c5ba2450c298a114c7ccbd0b2e73f475933fcde534e12b302e4a35",
   "nw/js/18b-command-console.js": "88c1b2248ad0893c4973ca79931b553e11a8fde83de03c4224494c9420143dd5",
   "nw/js/18c-cic.js": "ab9e01fa06eb610209a7ed2b5f18fe992261a764bc24ab72deb4de334fdb4312",
   "nw/js/18d-battle-dock.js": "a2236e1c81b45ab169e19a6a29301194e85a8d890a76484e2ec007f30f8da49f",
