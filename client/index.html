@@ -14639,18 +14639,13 @@
       html body[data-screen="game"] .build-panel-title {color:#fff1d5!important;font:700 16px var(--cic-type)!important;letter-spacing:.05em!important}
       html body[data-screen="game"] #build-panel-bank {font:700 13px var(--cic-type)!important;letter-spacing:.02em}
       html body[data-screen="game"] .build-panel-head button {padding-inline:8px!important;color:#ffcf71!important}
-      html body[data-screen="game"] .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
-       background:var(--cic-infantry) var(--helmet-x,0%) center /300% auto no-repeat!important;
-       width:clamp(38px,11vw,52px);height:42px;box-shadow:none!important;border:0!important
-      }
-      .build-key-icon:has(.unit-type-marine_raider){--helmet-x:50%}
-      .build-key-icon:has(.unit-type-seal){--helmet-x:100%}
-      .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {opacity:0}
       html body[data-screen="game"] .board-grid.world-map-board:has(.cic-isles) {background:#051927!important;border-color:#526d7e!important;box-shadow:0 0 0 1px #c2d5dd,0 0 0 3px #243b46,0 4px 8px #000!important}
       .cic-isles .wm-name,.cic-isles .wm-continent,.cic-isles .wm-compass-n {font-family:var(--cic-type)!important;fill:#fff9ef!important;stroke:#04131c!important;paint-order:stroke;stroke-width:.075px!important;stroke-linejoin:round}
       .cic-isles .wm-name {font-size:.34px!important;letter-spacing:.01em!important}
       .cic-isles .wm-continent {letter-spacing:.22em!important}
-      .cic-isles .wm-shore {filter:drop-shadow(0 .02px .035px #08dcec88)}
+      .cic-relief .wm-ownership + path {display:none}
+      .cic-relief .wm-name {font-size:.36px!important;stroke-width:.09px!important}
+      .cic-relief .wm-name.cic-fort-name {font-size:.301px!important;stroke-width:.072px!important}
       html body[data-screen="game"] .board-grid:has(.cic-isles) .tile.world-map-water:not(.selected,.focused,.move-target,.attack-target) {box-shadow:inset 1px 1px #72dfff3d}
       html body[data-screen="game"]:not(.battle-dock) #board-grid[data-cic-seat="1"] .shipyard:has(.unit-chip-mini.team-black),
       html body[data-screen="game"]:not(.battle-dock) #board-grid[data-cic-seat="2"] .shipyard:has(.unit-chip-mini.team-grey) {outline:2px solid #ffce67;outline-offset:1px;box-shadow:0 0 8px #ffb430!important}
@@ -14721,12 +14716,269 @@
       @media(prefers-reduced-motion:no-preference){
        body:not(.nw-busy-board) .cic-fleet:before {animation:scope-sweep 4s linear infinite}
        body:not(.nw-busy-board) .cic-beacon circle:last-child {animation:cic-glint 3.5s ease-in-out infinite}
-       body[data-screen="game"]:not(.nw-busy-board,.battle-dock) .cic-isles .wm-shore {animation:cic-tide 6s ease-in-out infinite alternate}
+       body[data-screen="game"]:not(.nw-busy-board,.battle-dock) .cic-relief .cic-beacon {animation:cic-tide 6s ease-in-out infinite alternate}
        body[data-screen="game"] #build-units-panel:not(.hidden),body.battle-dock .cmd-console {animation:cic-entry .18s ease-out}
       }
       @keyframes cic-glint {0%,75%,100% {opacity:.05} 85% {opacity:.85}}
       @keyframes cic-tide {from{opacity:.82}to{opacity:1}}
       @keyframes cic-entry {from{opacity:.3;translate:0 6px}}
+
+      /* Pilot miniatures. All four owners retain their original chip, name and HP. */
+      .unit-icon.unit-type-carrier {content:var(--pilot-carrier,normal)}
+      .unit-icon.unit-type-destroyer {content:var(--pilot-destroyer,normal)}
+      .unit-icon.unit-type-plane {content:var(--pilot-plane,normal)}
+      .unit-icon.unit-type-marine {content:var(--pilot-marine,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-destroyer),[data-portrait="destroyer"] {--scene-y:0%}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-carrier),[data-portrait="carrier"] {--scene-y:33.33%}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-plane),[data-portrait="plane"] {--scene-y:66.67%}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-marine),[data-portrait="marine"] {--scene-y:100%}
+      .unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider,.unit-type-cruiser,.unit-type-frigate,.unit-type-f35,.unit-type-seal,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-pirate,.unit-type-tower,.unit-type-dock))::before {
+        content:"";display:block;aspect-ratio:4/1;width:100%;background:var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat;
+        border-radius:5px;box-shadow:inset 0 0 0 1px #9fb6c64a,inset 0 -10px 20px #03132170
+      }
+      html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
+        background:radial-gradient(#43535d,#102333)!important;width:clamp(40px,12vw,54px);height:46px
+      }
+      html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal,.unit-type-plane,.unit-type-helicopter,.unit-type-f35,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {width:100%;height:100%;object-fit:contain}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:32px;height:32px}
+      .board-grid .team-black {--pilot-trim:#14191e;--pilot-light:1.18}
+      .board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
+      .board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
+      .board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
+      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
+        filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
+      }
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-plane {width:91%;height:91%}
+      @media (max-width:600px) and (orientation:portrait) {
+       html body[data-screen="game"] #unit-sheet .unit-sheet-peek:has([data-portrait]) {
+        background:linear-gradient(90deg,#04121df0,#061723ba 29%,transparent 78%)!important;isolation:isolate
+       }
+       html body[data-screen="game"] #unit-sheet .unit-sheet-summary[data-portrait]::before {
+        position:absolute;inset:0;z-index:-1;content:"";pointer-events:none;
+        background:linear-gradient(90deg,#041522e8,#061522ad 36%,transparent 76%),var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat
+       }
+       #unit-sheet [data-portrait] .sheet-icon {display:none}
+       #unit-sheet [data-portrait] .sheet-name {text-shadow:0 1px 2px black,0 0 4px black}
+      }
+      /* The squad is painted directly on the land. Only the count carries its team colour.
+         Keep the full tap area, selection ring, readiness, veteran and targeting cues. */
+      #board-grid .cic-squad {
+        background:transparent; border-color:transparent; padding:0;
+        border-radius:22%; width:var(--tile-size); min-width:var(--tile-size); height:var(--tile-size);
+      }
+      #board-grid .cic-squad:not(.selected,.attackable) {box-shadow:none}
+      #board-grid .cic-squad.selected {border-color:#ffda6a}
+      #board-grid .cic-squad.attackable {border-color:#ff7465}
+      #board-grid .cic-squad::before {
+        content:""; position:absolute; inset:-2px; pointer-events:none;
+        background:var(--pilot-marine,none) center/contain no-repeat;
+        filter:drop-shadow(0 1px 1px #10100fe6) drop-shadow(0 0 .5px #fff8d8);
+      }
+      #board-grid .cic-squad span {
+        position:absolute;right:-2px;bottom:-2px; min-width:1.18em; padding:0 2px;
+        background:#0a1119; color:#fff; border:1px solid #f4f5ec; border-radius:3px;
+        font:700 max(10px,calc(var(--tile-size) * .36))/1.12 var(--cic-type);
+        box-shadow:0 1px 2px #030a10;pointer-events:none;text-shadow:none;
+      }
+      #board-grid .cic-squad.team-grey span {background:#c3cbd4;color:#0b1822}
+      #board-grid .cic-squad.team-green span {background:#087343}
+      #board-grid .cic-squad.team-red span {background:#b42132}
+      /* Give co-located pieces room, without changing which units are visible. */
+      #board-grid .cic-squad.cic-shared {
+        width:calc(var(--tile-size) * .66); min-width:calc(var(--tile-size) * .66);
+        height:calc(var(--tile-size) * .66);left:32%;top:65%;
+      }
+      #board-grid .cic-squad.cic-shared.army-token-second {left:70%;top:32%}
+      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
+        filter:drop-shadow(0 1px 1px #10100fe6) drop-shadow(0 0 .5px #fff8d8);
+      }
+      .unit-icon.unit-type-amphibious {content:var(--pilot-amphibious,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-amphibious),[data-portrait="amphibious"] {
+        --scene-art:var(--pilot-second,none);--scene-y:0%;
+      }
+
+      .unit-icon.unit-type-submarine {content:var(--pilot-submarine,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-submarine),[data-portrait="submarine"] {
+        --scene-art:var(--pilot-second,none);--scene-y:33.33%;
+      }
+
+      .unit-icon.unit-type-helicopter {content:var(--pilot-helicopter,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-helicopter),[data-portrait="helicopter"] {
+        --scene-art:var(--pilot-second,none);--scene-y:66.67%;
+      }
+
+      .unit-icon.unit-type-marine_raider {content:var(--pilot-marine_raider,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-marine_raider),[data-portrait="marine_raider"] {
+        --scene-art:var(--pilot-second,none);--scene-y:100%;
+      }
+      #board-grid .cic-squad.cic-raiders::before {background-image:var(--pilot-marine_raider,none)}
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine_raider {width:97%;height:97%}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:34px;height:34px}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-submarine {width:31px;height:31px}
+      html body[data-screen="game"] #build-unit-list .build-key-stats {
+        display:flex;flex-wrap:wrap;gap:2px 7px;align-items:baseline;
+        font:700 12px/1.16 var(--cic-type);letter-spacing:.025em
+      }
+      html body[data-screen="game"] #build-unit-list .build-key-stats strong {color:#ffdb89;letter-spacing:.025em}
+      html body[data-screen="game"] #build-unit-list .build-key-reason {color:#ffd2a0!important;font-size:11px}
+      html body[data-screen="game"] #build-unit-list .build-key-icon {max-width:40px}
+      html body[data-screen="game"] #unit-sheet .sheet-hp .sheet-cost {font:700 11px/1.05 var(--cic-type);color:#ffda8f;white-space:nowrap;text-transform:uppercase}
+      html body[data-screen="game"] #unit-sheet .sheet-hp:has(.sheet-cost) {height:auto;min-height:37px;gap:2px}
+      html body[data-screen="game"] #unit-sheet .sheet-stats:has(.sheet-stat:nth-child(3)) {grid-template-columns:1fr .9fr 1.24fr 1fr}
+      html body[data-screen="game"] #unit-sheet .sheet-stat {gap:3px}
+      html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+      html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stat:nth-child(4) {grid-column:span 2}
+
+      .unit-icon.unit-type-cruiser {content:var(--pilot-cruiser,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-cruiser),[data-portrait="cruiser"] {
+        --scene-art:var(--pilot-third,none);--scene-y:0%;
+      }
+
+      .unit-icon.unit-type-frigate {content:var(--pilot-frigate,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-frigate),[data-portrait="frigate"] {
+        --scene-art:var(--pilot-third,none);--scene-y:33.33%;
+      }
+
+      .unit-icon.unit-type-f35 {content:var(--pilot-f35,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-f35),[data-portrait="f35"] {
+        --scene-art:var(--pilot-third,none);--scene-y:66.67%;
+      }
+
+      .unit-icon.unit-type-seal {content:var(--pilot-seal,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-seal),[data-portrait="seal"] {
+        --scene-art:var(--pilot-third,none);--scene-y:100%;
+      }
+
+      #board-grid .cic-squad.cic-seals::before {background-image:var(--pilot-seal,none)}
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-seal {width:97%;height:97%}
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-f35 {width:91%;height:91%}
+
+      /* Compressed silhouette lengths. Scale only the artwork inside each slot,
+         leaving orientation, selection, badges and the hit area to the board. */
+      #board-grid .unit-icon.unit-type-carrier {--hull-size:105%}
+      #board-grid .unit-icon.unit-type-battleship {--hull-size:98%}
+      #board-grid .unit-icon.unit-type-amphibious {--hull-size:93%}
+      #board-grid .unit-icon.unit-type-cruiser {--hull-size:85%}
+      #board-grid .unit-icon.unit-type-destroyer {--hull-size:74%}
+      #board-grid .unit-icon.unit-type-frigate {--hull-size:61%}
+      #board-grid .unit-icon.unit-type-submarine {--hull-size:56%}
+      #board-grid .unit-icon.unit-type-swcc {--hull-size:46%}
+      #board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon:is(
+        .unit-type-carrier,.unit-type-battleship,.unit-type-amphibious,.unit-type-cruiser,
+        .unit-type-destroyer,.unit-type-frigate,.unit-type-submarine,.unit-type-swcc) {
+        width:var(--hull-size);height:var(--hull-size);
+        max-width:var(--hull-size);max-height:var(--hull-size);
+        object-fit:contain;flex-shrink:0
+      }
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-cruiser {width:38px;height:38px}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-frigate {width:27px;height:27px}
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-cruiser {width:47px;height:47px}
+      html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-frigate {width:34px;height:34px}
+
+      .unit-icon.unit-type-battleship {content:var(--pilot-battleship,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-battleship),[data-portrait="battleship"] {
+        --scene-art:var(--pilot-fourth,none);--scene-y:0%;
+      }
+
+      .unit-icon.unit-type-swcc {content:var(--pilot-swcc,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-swcc),[data-portrait="swcc"] {
+        --scene-art:var(--pilot-fourth,none);--scene-y:33.33%;
+      }
+
+      .unit-icon.unit-type-f22 {content:var(--pilot-f22,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-f22),[data-portrait="f22"] {
+        --scene-art:var(--pilot-fourth,none);--scene-y:66.67%;
+      }
+
+      .unit-icon.unit-type-drone {content:var(--pilot-drone,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-drone),[data-portrait="drone"] {
+        --scene-art:var(--pilot-fourth,none);--scene-y:100%;
+      }
+
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-f22 {width:91%;height:91%}
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-drone {width:84%;height:84%}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-battleship {width:42px;height:42px}
+      html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-swcc {width:26px;height:26px}
+
+      .unit-icon.unit-type-stealth_bomber {content:var(--pilot-stealth_bomber,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-stealth_bomber),[data-portrait="stealth_bomber"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:0%;
+      }
+
+      .unit-icon.unit-type-pirate {content:var(--pilot-pirate,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-pirate),[data-portrait="pirate"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:33.33%;
+      }
+
+      .unit-icon.unit-type-tower {content:var(--pilot-tower,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-tower),[data-portrait="tower"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:66.67%;
+      }
+
+      .unit-icon.unit-type-dock {content:var(--pilot-dock,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-dock),[data-portrait="dock"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:100%;
+      }
+
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-stealth_bomber {width:97%;height:97%}
+      #board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon.unit-type-pirate {
+        width:73%;height:73%;max-width:73%;max-height:73%;object-fit:contain;
+        filter:brightness(1.18) drop-shadow(0 0 1px #b38aff) drop-shadow(0 1px 1px #000c)
+      }
+
+      /* Command and hazards */
+      .unit-icon.unit-type-admiral, .cic-admiral img, .weapon-markers img[alt="Admiral aboard"] {content:var(--pilot-admiral,normal)}
+      .unit-icon.unit-type-flag_bridge {content:var(--pilot-flag_bridge,normal)}
+      .unit-icon.unit-type-iceberg {content:var(--pilot-iceberg,normal)}
+      .unit-icon.unit-type-mine, .cic-mine img, .weapon-markers img[alt="Mine loaded"] {content:var(--pilot-mine,normal)}
+      .cic-mine img,.cic-admiral img, .weapon-markers img[alt="Mine loaded"] {filter:drop-shadow(0 1px 1px #0008)!important;object-fit:contain}
+      .unit-reference-card:has(.cic-admiral),[data-portrait="admiral"] {--scene-y:0%;--scene-art:var(--pilot-sixth,none)}
+      [data-portrait="flag_bridge"] {--scene-y:33.33%;--scene-art:var(--pilot-sixth,none)}
+      [data-portrait="iceberg"] {--scene-y:66.67%;--scene-art:var(--pilot-sixth,none)}
+      .unit-reference-card:has(.cic-mine),[data-portrait="mine"] {--scene-y:100%;--scene-art:var(--pilot-sixth,none)}
+      .unit-reference-card:has(.cic-admiral,.cic-mine),.cic-specials .unit-reference-card {overflow:hidden}
+      .unit-reference-card:has(.cic-admiral,.cic-mine)::before,.cic-specials .unit-reference-card::before {
+        content:"";display:block;aspect-ratio:4/1;width:100%;border-radius:5px;
+        background:var(--scene-art,none) center var(--scene-y)/100% 406% no-repeat
+      }
+      /* The living layer replaces the older idle loops. */
+      #board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon {animation:none}
+      body.cic-still #board-grid .cic-relief :is(.cic-beacon,.cic-beacon circle) {animation:none}
+      #board-grid .tile-mine-chip:has(.unit-type-mine) {
+        background:transparent;backdrop-filter:none;filter:drop-shadow(0 2px 1px #000b)
+      }
+
+      /* Keep the swell below the transparent water tiles, fog, pieces and labels. */
+      #board-grid > div.cic-weather {position:absolute;z-index:-1;pointer-events:none;overflow:hidden}
+      #board-grid .water-shimmer > div {animation:none;display:none}
+      @media (prefers-reduced-motion:no-preference) {
+        body[data-screen="game"]:not(.cic-still,.nw-busy-board) #board-grid:has(>div.cic-weather)
+        .tile.island:not(.rocky-island,.frozen-island,.harbor-town-island,.harbor-fort-island,.weather-fog-hidden)::after {
+          content:"";pointer-events:none;position:absolute;inset:16%;transform-origin:50% 80%;
+          background:
+            radial-gradient(ellipse 13% 19% at 26% 44%,#9bbc52 8%,#366738 51%,#183c28 78%,transparent),
+            radial-gradient(ellipse 14% 16% at 36% 31%,#bdd663 4%,#457337 57%,transparent),
+            radial-gradient(ellipse 17% 20% at 73% 59%,#9dbd52 7%,#396d33 60%,#23452d 77%,transparent),
+            radial-gradient(ellipse 14% 16% at 62% 70%,#b2c661 5%,#49743b 57%,transparent);
+          opacity:.87;animation:cic-wind 3.1s ease-in-out infinite alternate;
+          animation-delay:var(--cic-wind-delay,0s)
+        }
+        #board-grid .island-v1 {--cic-wind-delay:-1.1s}
+        #board-grid .island-v2 {--cic-wind-delay:-2.3s}
+        #board-grid .island-v3 {--cic-wind-delay:-3.4s}
+      }
+      @keyframes cic-wind {
+        0% {transform:skewX(7deg)}
+        40% {transform:skewX(-4deg)}
+        65% {transform:skewX(-1deg)}
+        100% {transform:skewX(-9deg)}
+      }
+
+      /* A single temporary layer, registered to the board even during camera moves. */
+      #board-grid > .cic-action {
+        position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -40960,8 +41212,18 @@
        * The keys used to be a dim, small icon beside an uppercase name and "COST: 4", with no
        * stats (you had to open the unit guide to compare a Frigate with a Destroyer) and, when
        * greyed out, no reason. Each key now shows a brightly backed icon, the name in mixed case,
-       * the cost as an amber figure, the unit's move / range / HP from the rules, and when it
+       * the cost as an amber figure, the unit's move / range / HP / attack dice from the rules, and when it
        * can't be bought, why ("Need 2 more", "Yard full"). */
+
+      // Shop values come from the base rules. The selected unit uses its live bonuses.
+      function buildAttackText(rule, spoken = false) {
+        const dice = n => spoken ? n + (n === 1 ? ' die' : ' dice') : n + 'd';
+        if (Number.isFinite(rule.waterAttackDice)) {
+          return 'Water ' + dice(rule.waterAttackDice) + ' / Land ' + dice(rule.landAttackDice ?? 0);
+        }
+        const base = dice(rule.attackDice ?? 0);
+        return rule.antiAirDice ? base + ' / Air ' + dice(rule.antiAirDice) : base;
+      }
 
       function describeBuildKeyStats(rule) {
         if (!rule) return '';
@@ -40969,6 +41231,7 @@
         if (Number.isFinite(rule.move)) parts.push(`Move ${rule.move}`);
         if (Number.isFinite(rule.range) && rule.range > 0) parts.push(`Range ${rule.range}`);
         if (Number.isFinite(rule.hp)) parts.push(`HP ${rule.hp}`);
+        parts.push('Attack ' + buildAttackText(rule,true));
         return parts.join(' · ');
       }
 
@@ -40995,11 +41258,31 @@
         let reason = '';
         if (yardFull) reason = 'Yard full';
         else if (short > 0) reason = `Need ${short} more`;
-        const detail = document.createElement('span');
-        detail.className = reason ? 'build-key-reason' : 'build-key-stats';
-        detail.textContent = reason || describeBuildKeyStats(rule);
-        meta.append(detail);
-        text.append(name, meta);
+        const numbers = document.createElement('span');
+        numbers.className = 'build-key-stats';
+        if (rule) {
+          const core = document.createElement('span');
+          core.textContent = 'HP ' + rule.hp + ' · Move ' + (rule.move ?? 0);
+          const attack = document.createElement('strong');
+          attack.textContent = 'ATK ' + buildAttackText(rule);
+          numbers.append(core,attack);
+          if (rule.range > 0) {
+            const range = document.createElement('span');
+            range.textContent = 'Range ' + rule.range;
+            numbers.append(range);
+          }
+        }
+        text.append(name);
+        if (reason) {
+          const message = document.createElement('span');
+          message.className = 'build-key-reason';
+          message.textContent = reason;
+          meta.append(message);
+          text.append(numbers);
+        } else {
+          meta.append(numbers);
+        }
+        text.append(meta);
 
         // The cost sits on the icon's corner, so name and stats get the key's full width.
         iconBox.append(costChip);
@@ -41683,7 +41966,7 @@
         const dice = getUnitAttackDice(unit, null, state);
         // Units with extra dice against aircraft (cruiser, F-22) show both.
         const airRule = getUnitRule(unit).antiAirDice;
-        const airDice = airRule && airRule !== dice ? airRule + NavalExtras.getVeteranDiceBonus(unit) : 0;
+        const airDice = airRule ? airRule + (dice - (rule.attackDice ?? 0)) : 0;
         // The reach right now, with this ship's own radar as it is set (on: +1, silent: -1).
         const rangeText = range || '—';
         const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
@@ -41695,6 +41978,14 @@
         const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
         const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
         const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
+        const bonusDice = NavalExtras.getVeteranDiceBonus(unit);
+        const liveDice = n => n > 0 ? n + bonusDice : 0;
+        const split = unit.type === 'amphibious';
+        const attackText = split
+          ? 'W' + liveDice(rule.waterAttackDice) + ' / L' + liveDice(rule.landAttackDice)
+          : (dice ? dice + 'd' + (airDice ? '/' + airDice + 'd✈' : '') : '—');
+        const costText = kind === 'selected' && Number.isFinite(rule.cost)
+          ? '<small class="sheet-cost">Cost ' + rule.cost + '</small>' : '';
         const scope = kind === 'selected' ? renderRadarScope(unit, state) : '';
         unitSheetSummary.innerHTML = `<div class="sheet-row">
           ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
@@ -41704,12 +41995,12 @@
             ${renderKillMarks(unit)}
           </div>
           ${scope}
-          <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
+          <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div>${costText}</div>
         </div>
         <div class="sheet-stats">
           ${renderUnitSheetStat('Move', kind === 'selected' ? `${moveLeft}/${allowance}` : allowance)}
           ${renderUnitSheetStat('Range', rangeText)}
-          ${renderUnitSheetStat('Atk', dice ? `${dice}d${airDice ? `/${airDice}d✈` : ''}${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
+          ${renderUnitSheetStat('Atk', attackText + (bonusDice ? ` <small class="vet-bonus">+${bonusDice} veteran</small>` : ''))}
           ${renderUnitSheetStat('Ret fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}
         </div>`;
       }
@@ -44404,9 +44695,11 @@
             stats.className = 'unit-reference-stats';
 
             const statEntries = [
+              ['HP', String(rule.hp ?? 0)],
               ['Move', `${rule.move ?? 0}`],
               ['Range', formatUnitRange(unitType, rule)],
               ['Attack', formatUnitAttack(unitType, rule)],
+              ['Cost', String(rule.cost ?? 0)],
             ];
 
             statEntries.forEach(([label, value]) => {
@@ -53014,14 +53307,92 @@
       (() => {
         const atlas = withBasePath('/client/assets/cic/atlas.webp');
         const font = withBasePath('/client/assets/cic/titles.woff2');
-        const badges = withBasePath('/client/assets/cic/infantry.webp');
         document.documentElement.style.setProperty('--cic-art', 'url("' + atlas + '")');
-        document.documentElement.style.setProperty('--cic-infantry', 'url("' + badges + '")');
         if (window.FontFace) {
           const face = new FontFace('Fleet', 'url("' + font + '")', { weight: '700', display: 'swap' });
           document.fonts.add(face);
           face.load().catch(() => {});
         }
+
+        // Render each pilot from its own transparent layer. Keep the existing fleet SVGs
+        // as fallback until decoding succeeds. The game owns orientation and visibility.
+        const pilotArt = {
+          destroyer: withBasePath('/client/assets/cic/pilot/destroyer.webp'),
+          carrier: withBasePath('/client/assets/cic/pilot/carrier.webp'),
+          amphibious: withBasePath('/client/assets/cic/series02/amphibious.webp'),
+          submarine: withBasePath('/client/assets/cic/series02/submarine.webp'),
+          helicopter: withBasePath('/client/assets/cic/series02/helicopter.webp'),
+          marine_raider: withBasePath('/client/assets/cic/series02/marine_raider.webp'),
+          second: withBasePath('/client/assets/cic/series02/cards.webp'),
+          cruiser: withBasePath('/client/assets/cic/series03/cruiser.webp'),
+          frigate: withBasePath('/client/assets/cic/series03/frigate.webp'),
+          f35: withBasePath('/client/assets/cic/series03/f35.webp'),
+          seal: withBasePath('/client/assets/cic/series03/seal.webp'),
+          third: withBasePath('/client/assets/cic/series03/cards.webp'),
+          battleship: withBasePath('/client/assets/cic/series04/battleship.webp'),
+          swcc: withBasePath('/client/assets/cic/series04/swcc.webp'),
+          f22: withBasePath('/client/assets/cic/series04/f22.webp'),
+          drone: withBasePath('/client/assets/cic/series04/drone.webp'),
+          fourth: withBasePath('/client/assets/cic/series04/cards.webp'),
+          stealth_bomber: withBasePath('/client/assets/cic/series05/stealth_bomber.webp'),
+          pirate: withBasePath('/client/assets/cic/series05/pirate.webp'),
+          tower: withBasePath('/client/assets/cic/series05/tower.webp'),
+          dock: withBasePath('/client/assets/cic/series05/dock.webp'),
+          fifth: withBasePath('/client/assets/cic/series05/cards.webp'),
+          admiral: withBasePath('/client/assets/cic/series06/admiral.webp'),
+          flag_bridge: withBasePath('/client/assets/cic/series06/flag_bridge.webp'),
+          iceberg: withBasePath('/client/assets/cic/series06/iceberg.webp'),
+          mine: withBasePath('/client/assets/cic/series06/mine.webp'),
+          sixth: withBasePath('/client/assets/cic/series06/cards.webp'),
+          plane: withBasePath('/client/assets/cic/pilot/plane.webp'),
+          marine: withBasePath('/client/assets/cic/pilot/marine.webp'),
+          cards: withBasePath('/client/assets/cic/pilot/cards.webp'),
+        };
+        installCombatArt(pilotArt);
+        for (const [key,path] of Object.entries(pilotArt)) {
+          const image = new Image();
+          image.onload = () => document.documentElement.style.setProperty('--pilot-' + key, 'url("' + path + '")');
+          image.src = path;
+        }
+
+        // The guide, store and status badges use different icon builders.
+        function markUpgrade(element, path) {
+          if (path === ADMIRAL_ICON_PATH) element.classList.add('cic-admiral');
+          if (path === SPECIAL_WEAPON_ICON_PATHS.mine) element.classList.add('cic-mine');
+          return element;
+        }
+        const referenceIcon = createWeaponReferenceIcon;
+        createWeaponReferenceIcon = (path, ...args) => markUpgrade(referenceIcon(path, ...args), path);
+        const upgradeIcon = createSpecialWeaponButtonIcon;
+        createSpecialWeaponButtonIcon = (path, ...args) => markUpgrade(upgradeIcon(path, ...args), path);
+
+        // These two pieces have no shop key of their own.
+        const baseReference = renderUnitReference;
+        renderUnitReference = function () {
+          baseReference();
+          if (!currentUnitRules || !unitReferenceList || unitReferenceList.querySelector('.cic-specials')) return;
+          const group = document.createElement('section');
+          group.className = 'unit-reference-group cic-specials';
+          group.innerHTML = '<h3 class="unit-reference-group-title">Flagships &amp; terrain</h3>';
+          for (const [type, subtitle, description] of [
+            ['flag_bridge', 'Included with the Admiral', '1 HP · Moves with the flagship. Losing the bridge also removes the Admiral.'],
+            ['iceberg', 'Arctic Pass', 'Drifts one square when there is room. Blocks movement and lines of fire.'],
+          ]) {
+            if (!currentUnitRules[type]) continue;
+            const card = document.createElement('div');
+            card.className = 'unit-reference-card';
+            card.dataset.portrait = type;
+            card.innerHTML = '<div class="unit-reference-top"><div class="unit-reference-title"><strong role="heading" aria-level="4"></strong><span></span></div></div><div class="unit-reference-special"><span></span></div>';
+            card.querySelector('strong').textContent = UNIT_LABELS[type];
+            card.querySelector('.unit-reference-title span').textContent = subtitle;
+            card.querySelector('.unit-reference-special span').textContent = description;
+            const icon = createCardUnitIcon(type, 1, '');
+            icon.classList.add('unit-reference-icon');
+            card.firstChild.prepend(icon);
+            group.append(card);
+          }
+          unitReferenceList.append(group);
+        };
 
         // Use the existing territory paths, hit targets, ownership marks and overlay cache.
         const baseMap = buildWorldMapOverlay;
@@ -53030,41 +53401,71 @@
           const map = WorldMap.getAtlasForState(state);
           if (map.id !== 'isles') return svg;
           svg.classList.add('cic-isles');
-          const defs = svg.querySelector('defs');
-          const n = state.grid.length;
-          const make = createSvgElement;
-          for (const [id, strip] of [['sea', 2], ['hills', 3]]) {
-            const pattern = make('pattern', { id: 'cic-' + id, width: n, height: n/2, patternUnits: 'userSpaceOnUse' });
-            // Mirror adjoining strips to keep water continuous at tile boundaries.
-            const height = n/4;
-            const cut = make('svg', {width:n, height, overflow:'hidden'});
-            cut.append(make('image', { href: atlas, width: n, height: height*4.1, y: -(strip*1.025+.012)*height, preserveAspectRatio: 'none' }));
-            const mirror = make('g',{transform:'translate(0 '+(2*height)+') scale(1 -1)'});
-            mirror.append(cut.cloneNode(true));
-            pattern.append(cut, mirror);
-            defs.append(pattern);
+          // Bake the high-poly scene once, keeping pieces, zones, names and hit tests live.
+          // The original map stays visible if the artwork isn't in the offline cache yet.
+          const ownership = svg.querySelector('.wm-ownership');
+          const relief = createSvgElement('image', {
+            width: map.gridSize, height: map.gridSize, preserveAspectRatio: 'none',
+            'pointer-events': 'none', 'aria-hidden': 'true',
+          });
+          const details = createSvgElement('g', { 'pointer-events':'none' });
+          const cells = new Map();
+          for (const island of state.islands) {
+            if (!island.territoryId) continue;
+            const area = WorldMap.getTerritoryArt(island.territoryId);
+            for (const {row,col} of area?.cells || []) cells.set(row * map.gridSize + col, island.territoryId);
           }
-          const water = svg.querySelector('rect[fill="url(#wm-ocean)"]');
-          water.setAttribute('fill', '#062035');
-          water.after(make('rect', {width:n,height:n,fill:'url(#cic-sea)',opacity:.68}));
-          const shore = svg.querySelector('.wm-shore');
-          shore.replaceChildren();
-          for (const [width,color,opacity] of [[.92,'#007692',.23],[.55,'#08a7b2',.31],[.3,'#14ccd1',.55],[.16,'#91f4ea',.94],[.095,'#fff',1]]) {
-            shore.append(make('path',{d:map.coastPath,stroke:color,'stroke-width':width,opacity}));
+          // Only draw shared borders. A line around every tile would flatten the cliff edges.
+          let seams = '';
+          for (const [index,id] of cells) {
+            const x = index % map.gridSize;
+            const y = Math.floor(index / map.gridSize);
+            const right = cells.get(index+1), below = cells.get(index+map.gridSize);
+            if (right && right !== id) seams += 'M'+(x+1)+' '+y+'v1';
+            if (below && below !== id) seams += 'M'+x+' '+(y+1)+'h1';
           }
-          const land = svg.querySelector('.wm-land');
-          land.removeAttribute('filter');
-          for (const path of Array.from(land.children)) {
-            const shade = path.cloneNode(false);
-            shade.setAttribute('fill','url(#cic-hills)');
-            shade.style.mixBlendMode = 'luminosity';
-            shade.style.opacity = '.77';
-            path.after(shade);
-          }
-          const beacon = make('g', {transform:'translate(5.5 3.4)',class:'cic-beacon'});
-          beacon.innerHTML = '<path d="M-.11 .24 L-.06 -.08 H.06 L.11 .24Z" fill="#fff" stroke="#152531" stroke-width=".04"/><path d="M-.08 .04h.16M-.09 -.07h.18" stroke="#c73825" stroke-width=".06"/><circle cy="-.14" r=".08" fill="#ffdf86"/><circle cy="-.14" r=".18" fill="#ffcf52" opacity=".35"/>';
-          land.after(beacon);
+          details.append(createSvgElement('path', {d:seams, stroke:'#121e1d', 'stroke-width':.042, opacity:.9}));
+          const beacon = createSvgElement('g', {class:'cic-beacon',transform:'translate(5.50 3.11)'});
+          beacon.append(createSvgElement('circle', {r:.095,fill:'#ffb740',opacity:.65}));
+          details.append(beacon);
+          relief.addEventListener('load', () => {
+            svg.classList.add('cic-relief');
+            ownership.before(details);
+            for (const label of svg.querySelectorAll('.wm-name')) {
+              if (label.textContent === 'EASTREACH') label.setAttribute('transform', 'translate(-.33 -.18)');
+              if (label.textContent === 'WESTREACH') label.setAttribute('transform', 'translate(.33 .18)');
+              if (label.textContent !== 'THECITADEL') continue;
+              label.classList.add('cic-fort-name');
+              label.setAttribute('y','5.074');
+              label.lastElementChild.setAttribute('dy','.3');
+            }
+          }, {once:true});
+          ownership.before(relief);
+          relief.setAttribute('href',withBasePath('/client/assets/cic/three-isles.webp'));
           return svg;
+        };
+
+        // A land counter may represent several troop types. Decorate only visible,
+        // single-type infantry groups on the pilot board. Keep the original button and count.
+        const baseArmies = renderArmyTokens;
+        renderArmyTokens = function (state, tile, row, col, units, viewers, model) {
+          baseArmies(state, tile, row, col, units, viewers, model);
+          if (!units.length || !tile.querySelector('.army-token') || WorldMap.getAtlasForState(state).id !== 'isles') return;
+          const tokens = tile.querySelectorAll('.army-token');
+          const shared = tokens.length > 1 || Boolean(tile.querySelector('.unit-chip, .unit-chip-mini, .tile-structure-chip'));
+          for (const button of tokens) {
+            const troops = units.filter(u => WorldMap.isTroopOnLand(u,state) &&
+              isUnitVisibleToPlayers(state,u,viewers) && button.classList.contains(getTeamClass(u.owner)));
+            const kind = troops[0]?.type;
+            if (!['marine', 'marine_raider', 'seal'].includes(kind) || !troops.every(u => u.type === kind)) continue;
+            if (kind === 'marine_raider') button.classList.add('cic-raiders');
+            if (kind === 'seal') button.classList.add('cic-seals');
+            const count = document.createElement('span');
+            count.textContent = button.textContent;
+            button.replaceChildren(count);
+            button.classList.add('cic-squad');
+            if (shared) button.classList.add('cic-shared');
+          }
         };
 
         const baseSheet = renderUnitSheet;
@@ -53073,6 +53474,9 @@
           if (!state || !unitSheetSummary) return;
           const subject = getUnitSheetSubject(state);
           unitSheetSummary.classList.toggle('cic-destroyer',subject?.kind === 'selected' && subject.unit.type === 'destroyer');
+          const portrait = subject?.kind === 'selected' ? subject.unit.type : null;
+          if (portrait && Object.hasOwn(pilotArt,portrait)) unitSheetSummary.dataset.portrait = portrait;
+          else delete unitSheetSummary.dataset.portrait;
           const empty = unitSheetSummary.querySelector('.sheet-empty');
           if (!empty || !state.islands?.some(island => island.continent === 'isles-crown') || state.winner || state.phase !== 'action' || !canInteract(state)) return;
           const count = getReadyUnits(state).length;
@@ -53110,6 +53514,580 @@
           if (boardGrid.dataset.cicSeat !== seat) boardGrid.dataset.cicSeat = seat;
         };
       })();
+      // Ambient map layer. No changes to the model, facing, hit areas or fog.
+      (() => {
+        const motion = matchMedia('(prefers-reduced-motion: reduce)');
+        const enabled = () => !motion.matches && premiumPrefs.livingMap !== false;
+        const baseFeel = renderFeelPanel;
+        renderFeelPanel = function () {
+          baseFeel();
+          const label = document.createElement('label');
+          label.className = 'pm-pref-row';
+          label.innerHTML = '<span><strong>Living map</strong><small></small></span><input type="checkbox" role="switch" data-living-map>';
+          label.querySelector('small').textContent = motion.matches
+            ? 'Off while your device requests reduced motion.'
+            : 'Waves, wind and moving pieces on every map.';
+          const input = label.querySelector('input');
+          input.checked = enabled();
+          input.disabled = motion.matches;
+          input.onchange = () => {
+            setPremiumPref('livingMap', input.checked);
+            sync();
+          };
+          feelPanel.append(label);
+        };
+        renderFeelPanel();
+
+        const size = 768;
+        const turn = 2 * Math.PI;
+        const period = 4.8;
+        const swell = (x, y) => y / 86 + x / 296;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
+        const ctx = canvas.getContext('2d');
+        const isles = {ocean:[], foam:[], trees:[]};
+        let field = isles;
+        const {ocean, foam, trees} = isles;
+        let seed = 87;
+        const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
+        let prepared = false, source;
+        // Sample the baked terrain once. Blue water, turquoise surf and each forest
+        // palette occupy different regions of the texture, independently of ownership.
+        function prepare() {
+          if (!ctx || source) return;
+          source = new Image();
+          source.onload = () => {
+            const sample = document.createElement('canvas');
+            sample.width = sample.height = size;
+            const c = sample.getContext('2d');
+            c.drawImage(source,0,0,size,size);
+            let pixels;
+            try { pixels = c.getImageData(0,0,size,size).data; } catch { return; }
+            for (let y=2;y<size-2;y+=3) for (let x=2;x<size-2;x+=3) {
+              const i = (y*size+x)*4;
+              const r=pixels[i], g=pixels[i+1], b=pixels[i+2];
+              const phase = random()*turn;
+              if (b>g && g>r+13 && b<146) {
+                if (random()<.065) ocean.push({x,y,phase,span:3+random()*12});
+              } else if (b>163 && g>155 && b>r+48 && g>r+47) {
+                if (random()<.23) foam.push({x,y,phase});
+              } else if ((g>r*1.1 && g>b*1.8 && g>70) ||
+                  (x<300 && y<220 && r>130 && g>65 && r>b*2) ||
+                  (x>480 && y>520 && b>68 && r>g*1.4 && b>g*1.4)) {
+                if (random()<.31) trees.push({x,y,phase,
+                  color:'rgb('+[r*1.27,g*1.24,b*1.15].map(Math.round).join(',')+')'});
+              }
+            }
+            prepared = true;
+            sync();
+          };
+          source.src = withBasePath('/client/assets/cic/three-isles.webp');
+        }
+
+        // The world atlas paints opaque land over the sea. On tiled maps build
+        // a water-only clip once per layout, including custom boards and pack ice.
+        function makeField(grid, world, arctic) {
+          const cell = size/grid.length;
+          const water = world ? null : new Path2D();
+          const ocean = [], foam = [];
+          if (water) {
+            grid.forEach((row,r)=>row.forEach((v,c)=>{
+              if (v === 1) return;
+              water.rect(c*cell+1,r*cell+1,cell-2,cell-2);
+              for (const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+                if (grid[r+dr]?.[c+dc] !== 1) continue;
+                for (let k=0;k<9;k++) {
+                  const edge = cell*.5 - 3 - random()*4;
+                  const along = (random()-.5)*cell*.8;
+                  foam.push({x:(c+.5)*cell+dc*edge+dr*along,
+                    y:(r+.5)*cell+dr*edge+dc*along, phase:random()*turn});
+                }
+              }
+            }));
+          }
+          for (let i=0;i<3200;i++) {
+            const x = random()*size, y = random()*size;
+            if (!world && grid[Math.floor(y/cell)][Math.floor(x/cell)]===1) continue;
+            ocean.push({x,y,phase:random()*turn,span:3+random()*(world?8:12)});
+          }
+          return {ocean,foam,trees:[],water,world,arctic};
+        }
+
+        // Wave crests travel along the same phase field as the ships' heave.
+        function paint(time) {
+          const {ocean, foam, trees, water, world, arctic} = field;
+          ctx.clearRect(0,0,size,size);
+          ctx.save();
+          if (water) ctx.clip(water);
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = world ? '#faffff' : arctic ? '#cfedff' : '#88e4fe';
+          for (const {x,y,phase,span} of ocean) {
+            const theta = turn*(swell(x,y)-time/period);
+            const crest = Math.max(0,Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26));
+            if (!crest) continue;
+            const d = span*(.56+.44*crest);
+            const h = y - 5*Math.sin(theta) + 1.8*Math.sin(time*1.6+phase);
+            ctx.globalAlpha = (world ? 1.75 : 1)*crest*crest*(.16+.12*Math.sin(phase+time*2));
+            ctx.lineWidth = .8 + crest*.78;
+            ctx.beginPath();
+            ctx.moveTo(x-d,h+d*.24);
+            ctx.bezierCurveTo(x-d*.32,h-3.5,x+d*.38,h+1.5*Math.sin(phase+time),x+d,h-d*.24);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e4ffff';
+          for (const {x,y,phase} of foam) {
+            const a = Math.sin(time*2.25+x*.06+y*.04+phase*.55);
+            ctx.globalAlpha = .28+.26*a;
+            ctx.beginPath();
+            ctx.ellipse(x+1.7*a,y+2.6*a,2.65+a,1.15,phase,0,turn);
+            ctx.fill();
+          }
+          // Each crown bends about a fixed base. A shared gust travels west to east.
+          for (const {x,y,phase,color} of trees) {
+            const gust = Math.sin(2.05*time-x*.036+y*.019);
+            const lean = gust*2.4+.8*Math.sin(phase+time*4);
+            ctx.globalAlpha = .38;
+            ctx.fillStyle = '#06150e';
+            ctx.beginPath();
+            ctx.ellipse(x+lean*.4,y+1,2.6,3.6,lean*.16,0,turn);
+            ctx.fill();
+            ctx.globalAlpha = .58+.17*gust;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(x+lean,y-2+Math.abs(lean)*.26,2.2,3.2,lean*.22,0,turn);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        const boats = ['carrier','amphibious','battleship','cruiser','destroyer','frigate','submarine','swcc','pirate'];
+        const selectors = boats.map(t=>'.unit-type-'+t).join(',');
+        const moving = new Map();
+        function animatePieces(gridSize) {
+          const visible = new Set(boardGrid.querySelectorAll('.tile:not(.shipyard) .unit-chip:not(.in-transit) .unit-icon'));
+          for (const [icon,animation] of moving) {
+            if (!visible.has(icon)) { animation.cancel(); moving.delete(icon); }
+          }
+          for (const icon of visible) {
+            if (moving.has(icon)) continue;
+            const tile = icon.closest('.tile');
+            const x = (+tile.dataset.tileCol+.5)*size/gridSize;
+            const y = (+tile.dataset.tileRow+.5)*size/gridSize;
+            let animation;
+            if (icon.matches(selectors)) {
+              const angle = parseFloat(icon.parentElement.style.getPropertyValue('--unit-facing-angle'))||0;
+              const a = angle*Math.PI/180;
+              const heavy = icon.matches('.unit-type-carrier,.unit-type-amphibious,.unit-type-battleship');
+              const roll = heavy ? 2.3 : 3.6;
+              const frames = Array.from({length:25},(_,i)=>{
+                const phase = turn*i/24;
+                const h = -3.8*Math.cos(phase);
+                return {translate:(h*Math.sin(a))+'% '+(h*Math.cos(a))+'%',
+                  rotate:roll*Math.sin(phase)+'deg',scale:(1+.035*Math.sin(phase))+' 1'};
+              });
+              animation = icon.animate(frames,{duration:period*1000,iterations:Infinity});
+              animation.startTime = (swell(x,y)%1)*period*1000 - period*1000;
+            } else if (icon.matches('[class*="unit-icon-aircraft-"]')) {
+              // The nose follows the tangent. Keep even the broad flying wing in its slot.
+              const speed = icon.matches('.unit-type-helicopter,.unit-type-drone') ? 16400 : 12400;
+              const wide = icon.matches('.unit-type-stealth_bomber');
+              const radius = wide ? 15 : 18;
+              const frames = Array.from({length:49},(_,i)=>{
+                const a = turn*i/48;
+                return {translate:radius*Math.cos(a)+'% '+radius*Math.sin(a)+'%',
+                  rotate:(180+i*7.5)+'deg',scale:String((wide ? .57 : .602)+.021*Math.cos(a*2))};
+              });
+              animation = icon.animate(frames,{duration:speed,iterations:Infinity});
+              animation.startTime = -((x*19+y*43)%speed);
+            }
+            if (animation) moving.set(icon,animation);
+          }
+        }
+
+        let frame = 0, last = -Infinity, layer, active, layout;
+        function stop() {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          last = -Infinity;
+          active = null;
+          layout = null;
+          layer?.remove();
+          layer = null;
+          for (const a of moving.values()) a.cancel();
+          moving.clear();
+        }
+        function draw(now) {
+          if (!active?.isConnected || document.hidden) { frame = 0; sync(); return; }
+          if (now-last>=40) { paint(now/1000); last=now; }
+          frame = requestAnimationFrame(draw);
+        }
+        function sync() {
+          document.body.classList.toggle('cic-still', !enabled());
+          const grid = currentGameState?.grid;
+          const svg = boardGrid.querySelector('.world-map-terrain');
+          const relief = svg?.classList.contains('cic-isles');
+          const anchor = svg || boardGrid.querySelector('.water-shimmer:not(.hidden)');
+          if (!ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
+              document.body.dataset.screen !== 'game' || document.body.classList.contains('nw-busy-board') ||
+              currentGameState.winner || (relief && !svg.classList.contains('cic-relief'))) {
+            stop();
+            return;
+          }
+          if (relief && !prepared) { stop(); prepare(); return; }
+          const arctic = currentGameState.islands.some(island => island.isFrozen);
+          const key = svg ? 'atlas' : (arctic ? 'ice' : 'sea') + grid.map(row=>row.join('')).join('/');
+          if (active !== anchor || layout !== key || !layer?.isConnected) {
+            stop();
+            active = anchor;
+            layout = key;
+            field = relief ? isles : makeField(grid, Boolean(svg), arctic);
+            if (svg) {
+              layer = createSvgElement('foreignObject',{width:size,height:size,
+                transform:'scale('+(svg.viewBox.baseVal.width/size)+')',
+                'aria-hidden':'true','pointer-events':'none',class:'cic-weather'});
+              if (relief) svg.querySelector('image').after(layer);
+              else svg.querySelector('.wm-routes').before(layer);
+            } else {
+              layer = document.createElement('div');
+              layer.className = 'board-overlay cic-weather';
+              layer.setAttribute('aria-hidden','true');
+              boardGrid.append(layer);
+            }
+            layer.append(canvas);
+          }
+          if (!svg) layer.style.inset = boardGrid.style.padding;
+          animatePieces(grid.length);
+          if (!frame) frame = requestAnimationFrame(draw);
+        }
+        const observer = new MutationObserver(sync);
+        observer.observe(boardGrid,{childList:true,subtree:true});
+        observer.observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
+        document.addEventListener('visibilitychange',sync);
+        motion.addEventListener('change',()=>{renderFeelPanel();sync();});
+        sync();
+      })();
+      // Presentation only. Called after the game has picked the visible shots and
+      // wrecks. The existing animation timers still own resolution and input.
+      function installCombatArt(art) {
+        const layer = document.createElement('canvas');
+        layer.className = 'board-overlay cic-action';
+        layer.setAttribute('aria-hidden','true');
+        const c = layer.getContext('2d');
+        if (!c) return;
+        const images = new Map();
+        const passages = new Map();
+        const tau = Math.PI * 2;
+        const clamp = n => Math.max(0,Math.min(1,n));
+        let effects = [], frame = 0, width, height, ratio, badges = [];
+        const allowed = () => !prefersReducedMotion() && !document.hidden &&
+          document.body.dataset.screen === 'game' && boardGrid?.isConnected;
+        const small = () => document.body.classList.contains('nw-busy-board');
+        function picture(type) {
+          if (!art[type]) return null;
+          if (!images.has(type)) {
+            const img = new Image();
+            img.src = art[type];
+            images.set(type,img);
+          }
+          return images.get(type);
+        }
+
+        function reset() {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          effects = [];
+          passages.clear();
+          layer.remove();
+          layer.width = layer.height = 1;
+        }
+        const leave = resetGameSessionState;
+        resetGameSessionState = function (...args) { reset(); return leave(...args); };
+        document.addEventListener('visibilitychange',()=>{ if (document.hidden) reset(); });
+        matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',reset);
+
+        // Badge rectangles use board coordinates, including during a camera push.
+        function measure() {
+          const rect = boardGrid.getBoundingClientRect();
+          const zoom = rect.width / boardGrid.offsetWidth || 1;
+          badges = Array.from(boardGrid.querySelectorAll('.unit-chip-meta,.unit-chip-meta-mini,.stack-count-badge,.cic-squad span'), el=>{
+            const box = el.getBoundingClientRect();
+            return [(box.left-rect.left)/zoom-1,(box.top-rect.top)/zoom-1,box.width/zoom+2,box.height/zoom+2];
+          });
+        }
+        const render = renderBoard;
+        renderBoard = function (...args) {
+          const result = render(...args);
+          if (layer.isConnected) {
+            if (boardGrid.clientWidth !== width || boardGrid.clientHeight !== height) reset();
+            else measure();
+          }
+          return result;
+        };
+        // Replace only the generic flash for a square already being animated.
+        const syncLayers = syncBoardEffectLayers;
+        syncBoardEffectLayers = function (...args) {
+          syncLayers(...args);
+          if (!effects.length) return;
+          for (const el of boardGrid.querySelectorAll('.tile-destroy-effect,.tile-hit-effect,.tile-miss-water-effect')) {
+            const {tileRow,tileCol} = el.parentElement.dataset;
+            const key = tileRow + ',' + tileCol;
+            if (effects.some(f => f.key === key && f.start <= performance.now()+40)) el.hidden = true;
+          }
+        };
+        function queue(kind, point, delay, life, paint, key) {
+          if (!allowed() || !point || effects.length >= (small()?6:14)) return false;
+          if (!layer.isConnected) {
+            width = boardGrid.clientWidth;
+            height = boardGrid.clientHeight;
+            if (!width || !height) return false;
+            ratio = Math.min(2,devicePixelRatio||1,1440/Math.max(width,height));
+            layer.width = Math.round(width*ratio);
+            layer.height = Math.round(height*ratio);
+            boardGrid.append(layer);
+            measure();
+          }
+          const start = performance.now()+delay;
+          const scale = Math.max(18,currentBoardTileSize||48);
+          effects.push({kind,point,start,life,paint,scale,key});
+          if (!frame) frame = requestAnimationFrame(drawCombat);
+          return true;
+        }
+        function drawCombat(now) {
+          if (!allowed() || !layer.isConnected) return reset();
+          c.setTransform(ratio,0,0,ratio,0,0);
+          c.clearRect(0,0,width,height);
+          effects = effects.filter(fx=>now<fx.start+fx.life);
+          for (const fx of effects) {
+            if (now<fx.start) continue;
+            c.save();
+            c.translate(fx.point.left,fx.point.top);
+            c.scale(fx.scale,fx.scale);
+            fx.paint((now-fx.start)/fx.life);
+            c.restore();
+          }
+          c.save();
+          c.globalCompositeOperation='destination-out';
+          c.fillStyle='rgba(0,0,0,.9)';
+          for (const [x,y,w,h] of badges) {
+            c.beginPath();
+            if (c.roundRect) c.roundRect(x,y,w,h,3);
+            else c.rect(x,y,w,h);
+            c.fill();
+          }
+          c.restore();
+          if (effects.length) frame=requestAnimationFrame(drawCombat);
+          else reset();
+        }
+
+        // Prepaint soft particles once. Depth comes from a dark outer edge,
+        // an offset lit core and overlapping plumes rising at different rates.
+        function puff(colors) {
+          const sheet = document.createElement('canvas');
+          sheet.width=sheet.height=80;
+          const ink=sheet.getContext('2d');
+          const gradient=ink.createRadialGradient(34,33,0,40,40,40);
+          colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color));
+          ink.fillStyle=gradient;
+          ink.fillRect(0,0,80,80);
+          return sheet;
+        }
+        const flame=puff(['#ffffef','#fff594','#ffad20','#fb440e','#bb1c0080','#73120000']);
+        const soot=puff(['#aaa49b','#716962','#434043','#20222bc0','#16182700']);
+        const mist=puff(['#ffffff','#e1fdffdc','#8bdcfba4','#55a4c900']);
+        const light=puff(['#fffeda','#ffb43fa0','#ff610039','#ff480000']);
+        function stamp(img,x,y,r,opacity) {
+          c.globalAlpha=clamp(opacity);
+          c.drawImage(img,x-r,y-r,2*r,2*r);
+        }
+        function ring(x,y,r,alpha,color='#b1f6ff') {
+          c.globalAlpha=clamp(alpha);
+          c.lineWidth=.018;
+          c.strokeStyle=color;
+          c.beginPath();
+          c.ellipse(x,y,r,r*.56,0,0,tau);
+          c.stroke();
+        }
+        function particles(n) {
+          // Local deterministic distribution, independent of the game's dice.
+          return Array.from({length:n},(_,i)=>({
+            a:i*2.39996, k:(i*.75487766+.19)%1, s:(i*.438579+.26)%1,
+          }));
+        }
+        const spray=particles(56), clouds=particles(23);
+        function water(t,power) {
+          const fade=1-t;
+          ring(0,0,.12+t*.87,fade*.9);
+          ring(0,0,.08+t*.66,fade*.64);
+          for (const {a,k,s} of spray) {
+            const u=clamp((t-s*.09)/(.47+.42*k));
+            const lift=u*(1-u)*4;
+            const x=Math.cos(a)*u*(.3+.72*s);
+            const y=Math.sin(a)*u*.4-lift*(.24+.91*k)*power;
+            if (u<=0 || u>=1) continue;
+            if (s<.48) stamp(mist,x*.62,y*.86,.055+u*.22,(1-u)*.68);
+            c.globalAlpha=1-u*u;
+            c.strokeStyle=k>.4?'#f4ffff':'#8fdbff';
+            c.lineWidth=.012+.022*s;
+            c.beginPath(); c.moveTo(x,y); c.lineTo(x*.94,y+.13*(1-2*u)); c.stroke();
+          }
+          for(const {a,k} of clouds) {
+            const r=.08+t*.63;
+            stamp(mist,r*Math.cos(a),r*.52*Math.sin(a),.045+.09*k,fade*fade);
+          }
+        }
+        function blast(t,scale,drift=0) {
+          c.save();
+          c.scale(scale,scale);
+          const heat=clamp(1-t*2.4);
+          for (const {a,k,s} of clouds) {
+            const u=clamp((t-s*.13)*1.15);
+            if (!u) continue;
+            const r=(.08+Math.sqrt(u)*.37)*k;
+            stamp(soot,Math.cos(a)*r+u*u*.36+drift*Math.sqrt(u),Math.sin(a)*r*.65-u*(.36+.7*s),
+              .085+Math.sqrt(u)*(.15+.23*s),Math.sin(Math.PI*Math.sqrt(u))*(drift ? .48 : .83));
+          }
+          c.globalCompositeOperation='lighter';
+          if (heat) {
+            stamp(light,0,0,.38+1.14*heat,heat*.7);
+            for(const {a,k,s} of clouds) {
+              const r=(1-heat)*(.26+.33*k);
+              stamp(flame,r*Math.cos(a),r*Math.sin(a)*.85-t*s,.05+.19*s,heat*(.55+k));
+            }
+            stamp(flame,0,0,.45*heat,heat);
+            ring(0,0,.22+(1-heat)*.84,heat*.62,'#ffe191');
+          }
+          for (const {a,k,s} of spray) {
+            const u=t*(1.45+s);
+            if (u>=1) continue;
+            const r=(.42+k*.83)*Math.sqrt(u);
+            const x=r*Math.cos(a), y=r*Math.sin(a)-u*.56+u*u*.96;
+            c.globalAlpha=1-u;
+            c.strokeStyle=k>.56?'#fff1a8':'#ff811b';
+            c.lineWidth=.014+.019*s;
+            c.beginPath();c.moveTo(x,y);c.lineTo(x*.9,y-.09*Math.sin(a));c.stroke();
+          }
+          c.restore();
+        }
+
+        function flyover(shot, delay) {
+          if (!['agm','aam','glidebomb','bomb','hellfire'].includes(shot.type) || small()) return;
+          const state=currentGameState, viewers=getVisibilityPerspectivePlayers(state);
+          const planes=getTileUnits(state,shot.attackerRow,shot.attackerCol).filter(u=>
+            u.owner===shot.attackerOwner && u.isAircraft && !u.dockedOnCarrierId &&
+            !u.transportedByUnitId && isUnitVisibleToPlayers(state,u,viewers));
+          // A mixed stack doesn't say which aircraft fired. Avoid guessing.
+          if (planes.length!==1) return;
+          const unit=planes[0], img=picture(unit.type);
+          if (!img || performance.now() < (passages.get(unit.id)||0)) return;
+          const from=getBoardTileCenter(unit.row,unit.col);
+          const to=getBoardTileCenter(shot.targetRow,shot.targetCol);
+          if (!from || !to) return;
+          const heading=Math.atan2(to.top-from.top,to.left-from.left);
+          const speed=Math.max(2.5,Math.min(5,Math.hypot(to.left-from.left,to.top-from.top)/currentBoardTileSize+2));
+          const lead=Math.min(delay,820), length=lead+710;
+          passages.set(unit.id,performance.now()+delay+710);
+          const flying=queue('pass',to,delay-lead,length,t=>{
+            if (!img.naturalWidth) return;
+            const p=(t*length-lead)/1000;
+            const offset=p*speed;
+            const bank=Math.sin(p*3.1);
+            const zoom=1.08+.44*Math.cos(p*2.4);
+            const alpha=clamp(Math.min(t*6,(1-t)*5));
+            c.rotate(heading);
+            c.translate(offset,-p*p*1.25);
+            c.rotate(Math.PI/2+Math.atan2(-2.5*p,speed));
+            c.scale(zoom*(1-.29*Math.abs(bank)),zoom);
+            c.save();
+            c.globalAlpha=.42*alpha;
+            c.filter='brightness(0) blur(1px)';
+            c.drawImage(img,-.31,-.26,1,1);
+            c.restore();
+            c.globalAlpha=alpha;
+            c.drawImage(img,-.5,-.5,1,1);
+          });
+          if (flying) {
+            const icon=boardGrid.querySelector('.unit-chip[data-unit-id="'+CSS.escape(String(unit.id))+'"] .unit-icon');
+            icon?.animate([{opacity:1},{opacity:.15,offset:.16},{opacity:.15,offset:.78},{opacity:1}],
+              {duration:length,delay:delay-lead});
+          }
+        }
+
+        function impact(shot,point,delay) {
+          if (!allowed() || shot.intercepted) return false;
+          if (!canViewerSeeProjectileAnimation(currentGameState,shot)) return false;
+          flyover(shot,delay);
+          if (shot.targetIsAircraft) return false;
+          const key = shot.targetRow + ',' + shot.targetCol;
+          const land=currentGameState.grid[shot.targetRow]?.[shot.targetCol]===1;
+          if (shot.missed && land) return false;
+          if (getProjectilesPerDie(shot.type)>1) return false;
+          if (shot.missed) return queue('splash',point,delay,1270,t=>water(t,1),key);
+          if (!['shell','rocket','bomb','glidebomb','agm','hellfire','harpoon','jassm'].includes(shot.type)) return false;
+          return queue('blast',point,delay,1760,t=>blast(t,shot.type==='shell' ? .94 : 1.15),key);
+        }
+        const profile=spawnProfileImpact, special=spawnSpecialWeaponImpact;
+        spawnProfileImpact=function(type,shot,point,delay) {
+          if (impact(shot,point,delay)) return true;
+          return profile(...arguments);
+        };
+        spawnSpecialWeaponImpact=function(shot,point,delay) {
+          if (!impact(shot,point,delay)) return special(...arguments);
+        };
+
+        // Only the game's confirmed, visible destruction path can sink a hull.
+        const wreck=spawnWreck;
+        spawnWreck=function(unit,point) {
+          if (!allowed() || !['ship','sub'].includes(getTravelKind(unit.type)) ||
+              ['dock','tower','mine','flag_bridge','iceberg'].includes(unit.type)) return wreck(...arguments);
+          const img=picture(unit.type);
+          if (!img) return wreck(...arguments);
+          const heading=getUnitFacingDegrees(unit)*Math.PI/180;
+          const length=({carrier:1.05,battleship:.98,amphibious:.93,cruiser:.85,destroyer:.74,frigate:.61,submarine:.56,swcc:.46})[unit.type]||.73;
+          // One burst at the bow. Clear the overlapping impact plume so the
+          // waterline visibly travels down the hull before only bubbles remain.
+          const key=unit.row+','+unit.col;
+          effects=effects.filter(fx=>fx.kind!=='blast' || fx.key!==key);
+          const added=queue('sink',point,0,3210,t=>{
+            const submerge=clamp((t-.23)/.59);
+            const line=(submerge-.5)*length;
+            c.save();
+            c.rotate(heading+t*.51);
+            c.scale(1-submerge*.41,1-submerge*.16);
+            if (img.naturalWidth && submerge<1) {
+              c.save();
+              c.beginPath();c.rect(-.6,line,1.2,length);c.clip();
+              c.globalAlpha=1-submerge*.26;
+              c.filter='brightness(1.45) saturate(.75)';
+              c.drawImage(img,-length/2,-length/2,length,length);
+              c.restore();
+            }
+            if (t>.19 && t<.83) {
+              for (const {a,k,s} of clouds) {
+                const u=(t*3+k)%1;
+                stamp(mist,Math.cos(a)*(.08+.23*u),line+u*.11*Math.sin(a),.03+s*.055,(1-u)*.94);
+              }
+            }
+            c.restore();
+            if (t<.55) {
+              c.save();
+              c.translate(Math.sin(heading)*length*.24,-Math.cos(heading)*length*.24);
+              blast(t/.55,1.08,Math.sin(heading)>0 ? .86 : -.86);
+              c.restore();
+            }
+            if (t>.46) {
+              const u=(t-.46)/.54;
+              ring(0,0,.13+.69*u,1-u);
+              ring(0,0,.06+.45*u,.74*(1-u));
+              for(const {a,k,s} of clouds) {
+                const v=(u*2+k)%1;
+                ring(Math.cos(a)*.3*s,Math.sin(a)*.18-v*.24,.013+v*.026,(1-u)*(1-v));
+              }
+            }
+          },key);
+          if (!added) return wreck(...arguments);
+        };
+      }
     </script>
   </body>
 </html>

@@ -102,7 +102,7 @@ function renderUnitSheet(state) {
   const dice = getUnitAttackDice(unit, null, state);
   // Units with extra dice against aircraft (cruiser, F-22) show both.
   const airRule = getUnitRule(unit).antiAirDice;
-  const airDice = airRule && airRule !== dice ? airRule + NavalExtras.getVeteranDiceBonus(unit) : 0;
+  const airDice = airRule ? airRule + (dice - (rule.attackDice ?? 0)) : 0;
   // The reach right now, with this ship's own radar as it is set (on: +1, silent: -1).
   const rangeText = range || '—';
   const weapons = getWeaponStatusText(unit).replace(/^ carrying /, '');
@@ -114,6 +114,14 @@ function renderUnitSheet(state) {
   const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
   const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
   const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
+  const bonusDice = NavalExtras.getVeteranDiceBonus(unit);
+  const liveDice = n => n > 0 ? n + bonusDice : 0;
+  const split = unit.type === 'amphibious';
+  const attackText = split
+    ? 'W' + liveDice(rule.waterAttackDice) + ' / L' + liveDice(rule.landAttackDice)
+    : (dice ? dice + 'd' + (airDice ? '/' + airDice + 'd✈' : '') : '—');
+  const costText = kind === 'selected' && Number.isFinite(rule.cost)
+    ? '<small class="sheet-cost">Cost ' + rule.cost + '</small>' : '';
   const scope = kind === 'selected' ? renderRadarScope(unit, state) : '';
   unitSheetSummary.innerHTML = `<div class="sheet-row">
     ${src ? `<img class="sheet-icon${getVeteranIconClass(unit)}" src="${src}" alt="" />` : ''}
@@ -123,12 +131,12 @@ function renderUnitSheet(state) {
       ${renderKillMarks(unit)}
     </div>
     ${scope}
-    <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div></div>
+    <div class="sheet-hp"><small>HP ${unit.hp}/${maxHp}</small><div class="sheet-pips">${pips}</div>${costText}</div>
   </div>
   <div class="sheet-stats">
     ${renderUnitSheetStat('Move', kind === 'selected' ? `${moveLeft}/${allowance}` : allowance)}
     ${renderUnitSheetStat('Range', rangeText)}
-    ${renderUnitSheetStat('Atk', dice ? `${dice}d${airDice ? `/${airDice}d✈` : ''}${NavalExtras.getVeteranDiceBonus(unit) ? ` <small class="vet-bonus">+${NavalExtras.getVeteranDiceBonus(unit)} veteran</small>` : ''}` : '—')}
+    ${renderUnitSheetStat('Atk', attackText + (bonusDice ? ` <small class="vet-bonus">+${bonusDice} veteran</small>` : ''))}
     ${renderUnitSheetStat('Ret fire', getCounterattackDice(unit) > 0 ? `${getCounterattackDice(unit)}d${getUnitRule(unit).counterattackAircraftOnly ? ' vs air' : ''}` : '—')}
   </div>`;
 }

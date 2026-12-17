@@ -581,9 +581,11 @@ function renderUnitReference() {
       stats.className = 'unit-reference-stats';
 
       const statEntries = [
+        ['HP', String(rule.hp ?? 0)],
         ['Move', `${rule.move ?? 0}`],
         ['Range', formatUnitRange(unitType, rule)],
         ['Attack', formatUnitAttack(unitType, rule)],
+        ['Cost', String(rule.cost ?? 0)],
       ];
 
       statEntries.forEach(([label, value]) => {

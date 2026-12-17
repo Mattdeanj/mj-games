@@ -47,18 +47,13 @@ html body[data-screen="game"] #build-panel-body::before {content:"";display:bloc
 html body[data-screen="game"] .build-panel-title {color:#fff1d5!important;font:700 16px var(--cic-type)!important;letter-spacing:.05em!important}
 html body[data-screen="game"] #build-panel-bank {font:700 13px var(--cic-type)!important;letter-spacing:.02em}
 html body[data-screen="game"] .build-panel-head button {padding-inline:8px!important;color:#ffcf71!important}
-html body[data-screen="game"] .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
- background:var(--cic-infantry) var(--helmet-x,0%) center /300% auto no-repeat!important;
- width:clamp(38px,11vw,52px);height:42px;box-shadow:none!important;border:0!important
-}
-.build-key-icon:has(.unit-type-marine_raider){--helmet-x:50%}
-.build-key-icon:has(.unit-type-seal){--helmet-x:100%}
-.build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {opacity:0}
 html body[data-screen="game"] .board-grid.world-map-board:has(.cic-isles) {background:#051927!important;border-color:#526d7e!important;box-shadow:0 0 0 1px #c2d5dd,0 0 0 3px #243b46,0 4px 8px #000!important}
 .cic-isles .wm-name,.cic-isles .wm-continent,.cic-isles .wm-compass-n {font-family:var(--cic-type)!important;fill:#fff9ef!important;stroke:#04131c!important;paint-order:stroke;stroke-width:.075px!important;stroke-linejoin:round}
 .cic-isles .wm-name {font-size:.34px!important;letter-spacing:.01em!important}
 .cic-isles .wm-continent {letter-spacing:.22em!important}
-.cic-isles .wm-shore {filter:drop-shadow(0 .02px .035px #08dcec88)}
+.cic-relief .wm-ownership + path {display:none}
+.cic-relief .wm-name {font-size:.36px!important;stroke-width:.09px!important}
+.cic-relief .wm-name.cic-fort-name {font-size:.301px!important;stroke-width:.072px!important}
 html body[data-screen="game"] .board-grid:has(.cic-isles) .tile.world-map-water:not(.selected,.focused,.move-target,.attack-target) {box-shadow:inset 1px 1px #72dfff3d}
 html body[data-screen="game"]:not(.battle-dock) #board-grid[data-cic-seat="1"] .shipyard:has(.unit-chip-mini.team-black),
 html body[data-screen="game"]:not(.battle-dock) #board-grid[data-cic-seat="2"] .shipyard:has(.unit-chip-mini.team-grey) {outline:2px solid #ffce67;outline-offset:1px;box-shadow:0 0 8px #ffb430!important}
@@ -129,9 +124,266 @@ html body[data-screen="game"] .sheet-hp {background:#05141cde;padding:4px;border
 @media(prefers-reduced-motion:no-preference){
  body:not(.nw-busy-board) .cic-fleet:before {animation:scope-sweep 4s linear infinite}
  body:not(.nw-busy-board) .cic-beacon circle:last-child {animation:cic-glint 3.5s ease-in-out infinite}
- body[data-screen="game"]:not(.nw-busy-board,.battle-dock) .cic-isles .wm-shore {animation:cic-tide 6s ease-in-out infinite alternate}
+ body[data-screen="game"]:not(.nw-busy-board,.battle-dock) .cic-relief .cic-beacon {animation:cic-tide 6s ease-in-out infinite alternate}
  body[data-screen="game"] #build-units-panel:not(.hidden),body.battle-dock .cmd-console {animation:cic-entry .18s ease-out}
 }
 @keyframes cic-glint {0%,75%,100% {opacity:.05} 85% {opacity:.85}}
 @keyframes cic-tide {from{opacity:.82}to{opacity:1}}
 @keyframes cic-entry {from{opacity:.3;translate:0 6px}}
+
+/* Pilot miniatures. All four owners retain their original chip, name and HP. */
+.unit-icon.unit-type-carrier {content:var(--pilot-carrier,normal)}
+.unit-icon.unit-type-destroyer {content:var(--pilot-destroyer,normal)}
+.unit-icon.unit-type-plane {content:var(--pilot-plane,normal)}
+.unit-icon.unit-type-marine {content:var(--pilot-marine,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-destroyer),[data-portrait="destroyer"] {--scene-y:0%}
+.unit-reference-card:has(.unit-reference-icon .unit-type-carrier),[data-portrait="carrier"] {--scene-y:33.33%}
+.unit-reference-card:has(.unit-reference-icon .unit-type-plane),[data-portrait="plane"] {--scene-y:66.67%}
+.unit-reference-card:has(.unit-reference-icon .unit-type-marine),[data-portrait="marine"] {--scene-y:100%}
+.unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider,.unit-type-cruiser,.unit-type-frigate,.unit-type-f35,.unit-type-seal,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-pirate,.unit-type-tower,.unit-type-dock))::before {
+  content:"";display:block;aspect-ratio:4/1;width:100%;background:var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat;
+  border-radius:5px;box-shadow:inset 0 0 0 1px #9fb6c64a,inset 0 -10px 20px #03132170
+}
+html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
+  background:radial-gradient(#43535d,#102333)!important;width:clamp(40px,12vw,54px);height:46px
+}
+html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal,.unit-type-plane,.unit-type-helicopter,.unit-type-f35,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {width:100%;height:100%;object-fit:contain}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:32px;height:32px}
+.board-grid .team-black {--pilot-trim:#14191e;--pilot-light:1.18}
+.board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
+.board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
+.board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
+html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
+  filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
+}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-plane {width:91%;height:91%}
+@media (max-width:600px) and (orientation:portrait) {
+ html body[data-screen="game"] #unit-sheet .unit-sheet-peek:has([data-portrait]) {
+  background:linear-gradient(90deg,#04121df0,#061723ba 29%,transparent 78%)!important;isolation:isolate
+ }
+ html body[data-screen="game"] #unit-sheet .unit-sheet-summary[data-portrait]::before {
+  position:absolute;inset:0;z-index:-1;content:"";pointer-events:none;
+  background:linear-gradient(90deg,#041522e8,#061522ad 36%,transparent 76%),var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat
+ }
+ #unit-sheet [data-portrait] .sheet-icon {display:none}
+ #unit-sheet [data-portrait] .sheet-name {text-shadow:0 1px 2px black,0 0 4px black}
+}
+/* The squad is painted directly on the land. Only the count carries its team colour.
+   Keep the full tap area, selection ring, readiness, veteran and targeting cues. */
+#board-grid .cic-squad {
+  background:transparent; border-color:transparent; padding:0;
+  border-radius:22%; width:var(--tile-size); min-width:var(--tile-size); height:var(--tile-size);
+}
+#board-grid .cic-squad:not(.selected,.attackable) {box-shadow:none}
+#board-grid .cic-squad.selected {border-color:#ffda6a}
+#board-grid .cic-squad.attackable {border-color:#ff7465}
+#board-grid .cic-squad::before {
+  content:""; position:absolute; inset:-2px; pointer-events:none;
+  background:var(--pilot-marine,none) center/contain no-repeat;
+  filter:drop-shadow(0 1px 1px #10100fe6) drop-shadow(0 0 .5px #fff8d8);
+}
+#board-grid .cic-squad span {
+  position:absolute;right:-2px;bottom:-2px; min-width:1.18em; padding:0 2px;
+  background:#0a1119; color:#fff; border:1px solid #f4f5ec; border-radius:3px;
+  font:700 max(10px,calc(var(--tile-size) * .36))/1.12 var(--cic-type);
+  box-shadow:0 1px 2px #030a10;pointer-events:none;text-shadow:none;
+}
+#board-grid .cic-squad.team-grey span {background:#c3cbd4;color:#0b1822}
+#board-grid .cic-squad.team-green span {background:#087343}
+#board-grid .cic-squad.team-red span {background:#b42132}
+/* Give co-located pieces room, without changing which units are visible. */
+#board-grid .cic-squad.cic-shared {
+  width:calc(var(--tile-size) * .66); min-width:calc(var(--tile-size) * .66);
+  height:calc(var(--tile-size) * .66);left:32%;top:65%;
+}
+#board-grid .cic-squad.cic-shared.army-token-second {left:70%;top:32%}
+html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
+  filter:drop-shadow(0 1px 1px #10100fe6) drop-shadow(0 0 .5px #fff8d8);
+}
+.unit-icon.unit-type-amphibious {content:var(--pilot-amphibious,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-amphibious),[data-portrait="amphibious"] {
+  --scene-art:var(--pilot-second,none);--scene-y:0%;
+}
+
+.unit-icon.unit-type-submarine {content:var(--pilot-submarine,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-submarine),[data-portrait="submarine"] {
+  --scene-art:var(--pilot-second,none);--scene-y:33.33%;
+}
+
+.unit-icon.unit-type-helicopter {content:var(--pilot-helicopter,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-helicopter),[data-portrait="helicopter"] {
+  --scene-art:var(--pilot-second,none);--scene-y:66.67%;
+}
+
+.unit-icon.unit-type-marine_raider {content:var(--pilot-marine_raider,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-marine_raider),[data-portrait="marine_raider"] {
+  --scene-art:var(--pilot-second,none);--scene-y:100%;
+}
+#board-grid .cic-squad.cic-raiders::before {background-image:var(--pilot-marine_raider,none)}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine_raider {width:97%;height:97%}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:34px;height:34px}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-submarine {width:31px;height:31px}
+html body[data-screen="game"] #build-unit-list .build-key-stats {
+  display:flex;flex-wrap:wrap;gap:2px 7px;align-items:baseline;
+  font:700 12px/1.16 var(--cic-type);letter-spacing:.025em
+}
+html body[data-screen="game"] #build-unit-list .build-key-stats strong {color:#ffdb89;letter-spacing:.025em}
+html body[data-screen="game"] #build-unit-list .build-key-reason {color:#ffd2a0!important;font-size:11px}
+html body[data-screen="game"] #build-unit-list .build-key-icon {max-width:40px}
+html body[data-screen="game"] #unit-sheet .sheet-hp .sheet-cost {font:700 11px/1.05 var(--cic-type);color:#ffda8f;white-space:nowrap;text-transform:uppercase}
+html body[data-screen="game"] #unit-sheet .sheet-hp:has(.sheet-cost) {height:auto;min-height:37px;gap:2px}
+html body[data-screen="game"] #unit-sheet .sheet-stats:has(.sheet-stat:nth-child(3)) {grid-template-columns:1fr .9fr 1.24fr 1fr}
+html body[data-screen="game"] #unit-sheet .sheet-stat {gap:3px}
+html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+html body[data-screen="game"] #unit-sheet .unit-reference-card:has(.unit-reference-icon) .unit-reference-stat:nth-child(4) {grid-column:span 2}
+
+.unit-icon.unit-type-cruiser {content:var(--pilot-cruiser,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-cruiser),[data-portrait="cruiser"] {
+  --scene-art:var(--pilot-third,none);--scene-y:0%;
+}
+
+.unit-icon.unit-type-frigate {content:var(--pilot-frigate,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-frigate),[data-portrait="frigate"] {
+  --scene-art:var(--pilot-third,none);--scene-y:33.33%;
+}
+
+.unit-icon.unit-type-f35 {content:var(--pilot-f35,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-f35),[data-portrait="f35"] {
+  --scene-art:var(--pilot-third,none);--scene-y:66.67%;
+}
+
+.unit-icon.unit-type-seal {content:var(--pilot-seal,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-seal),[data-portrait="seal"] {
+  --scene-art:var(--pilot-third,none);--scene-y:100%;
+}
+
+#board-grid .cic-squad.cic-seals::before {background-image:var(--pilot-seal,none)}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-seal {width:97%;height:97%}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-f35 {width:91%;height:91%}
+
+/* Compressed silhouette lengths. Scale only the artwork inside each slot,
+   leaving orientation, selection, badges and the hit area to the board. */
+#board-grid .unit-icon.unit-type-carrier {--hull-size:105%}
+#board-grid .unit-icon.unit-type-battleship {--hull-size:98%}
+#board-grid .unit-icon.unit-type-amphibious {--hull-size:93%}
+#board-grid .unit-icon.unit-type-cruiser {--hull-size:85%}
+#board-grid .unit-icon.unit-type-destroyer {--hull-size:74%}
+#board-grid .unit-icon.unit-type-frigate {--hull-size:61%}
+#board-grid .unit-icon.unit-type-submarine {--hull-size:56%}
+#board-grid .unit-icon.unit-type-swcc {--hull-size:46%}
+#board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon:is(
+  .unit-type-carrier,.unit-type-battleship,.unit-type-amphibious,.unit-type-cruiser,
+  .unit-type-destroyer,.unit-type-frigate,.unit-type-submarine,.unit-type-swcc) {
+  width:var(--hull-size);height:var(--hull-size);
+  max-width:var(--hull-size);max-height:var(--hull-size);
+  object-fit:contain;flex-shrink:0
+}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-cruiser {width:38px;height:38px}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-frigate {width:27px;height:27px}
+html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-cruiser {width:47px;height:47px}
+html body .unit-reference-icon.unit-card-icon-hull > .unit-icon.unit-icon-small.unit-type-frigate {width:34px;height:34px}
+
+.unit-icon.unit-type-battleship {content:var(--pilot-battleship,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-battleship),[data-portrait="battleship"] {
+  --scene-art:var(--pilot-fourth,none);--scene-y:0%;
+}
+
+.unit-icon.unit-type-swcc {content:var(--pilot-swcc,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-swcc),[data-portrait="swcc"] {
+  --scene-art:var(--pilot-fourth,none);--scene-y:33.33%;
+}
+
+.unit-icon.unit-type-f22 {content:var(--pilot-f22,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-f22),[data-portrait="f22"] {
+  --scene-art:var(--pilot-fourth,none);--scene-y:66.67%;
+}
+
+.unit-icon.unit-type-drone {content:var(--pilot-drone,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-drone),[data-portrait="drone"] {
+  --scene-art:var(--pilot-fourth,none);--scene-y:100%;
+}
+
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-f22 {width:91%;height:91%}
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-drone {width:84%;height:84%}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-battleship {width:42px;height:42px}
+html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-swcc {width:26px;height:26px}
+
+.unit-icon.unit-type-stealth_bomber {content:var(--pilot-stealth_bomber,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-stealth_bomber),[data-portrait="stealth_bomber"] {
+  --scene-art:var(--pilot-fifth,none);--scene-y:0%;
+}
+
+.unit-icon.unit-type-pirate {content:var(--pilot-pirate,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-pirate),[data-portrait="pirate"] {
+  --scene-art:var(--pilot-fifth,none);--scene-y:33.33%;
+}
+
+.unit-icon.unit-type-tower {content:var(--pilot-tower,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-tower),[data-portrait="tower"] {
+  --scene-art:var(--pilot-fifth,none);--scene-y:66.67%;
+}
+
+.unit-icon.unit-type-dock {content:var(--pilot-dock,normal)}
+.unit-reference-card:has(.unit-reference-icon .unit-type-dock),[data-portrait="dock"] {
+  --scene-art:var(--pilot-fifth,none);--scene-y:100%;
+}
+
+html body[data-screen="game"] #board-grid .unit-chip .unit-type-stealth_bomber {width:97%;height:97%}
+#board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon.unit-type-pirate {
+  width:73%;height:73%;max-width:73%;max-height:73%;object-fit:contain;
+  filter:brightness(1.18) drop-shadow(0 0 1px #b38aff) drop-shadow(0 1px 1px #000c)
+}
+
+/* Command and hazards */
+.unit-icon.unit-type-admiral, .cic-admiral img, .weapon-markers img[alt="Admiral aboard"] {content:var(--pilot-admiral,normal)}
+.unit-icon.unit-type-flag_bridge {content:var(--pilot-flag_bridge,normal)}
+.unit-icon.unit-type-iceberg {content:var(--pilot-iceberg,normal)}
+.unit-icon.unit-type-mine, .cic-mine img, .weapon-markers img[alt="Mine loaded"] {content:var(--pilot-mine,normal)}
+.cic-mine img,.cic-admiral img, .weapon-markers img[alt="Mine loaded"] {filter:drop-shadow(0 1px 1px #0008)!important;object-fit:contain}
+.unit-reference-card:has(.cic-admiral),[data-portrait="admiral"] {--scene-y:0%;--scene-art:var(--pilot-sixth,none)}
+[data-portrait="flag_bridge"] {--scene-y:33.33%;--scene-art:var(--pilot-sixth,none)}
+[data-portrait="iceberg"] {--scene-y:66.67%;--scene-art:var(--pilot-sixth,none)}
+.unit-reference-card:has(.cic-mine),[data-portrait="mine"] {--scene-y:100%;--scene-art:var(--pilot-sixth,none)}
+.unit-reference-card:has(.cic-admiral,.cic-mine),.cic-specials .unit-reference-card {overflow:hidden}
+.unit-reference-card:has(.cic-admiral,.cic-mine)::before,.cic-specials .unit-reference-card::before {
+  content:"";display:block;aspect-ratio:4/1;width:100%;border-radius:5px;
+  background:var(--scene-art,none) center var(--scene-y)/100% 406% no-repeat
+}
+/* The living layer replaces the older idle loops. */
+#board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon {animation:none}
+body.cic-still #board-grid .cic-relief :is(.cic-beacon,.cic-beacon circle) {animation:none}
+#board-grid .tile-mine-chip:has(.unit-type-mine) {
+  background:transparent;backdrop-filter:none;filter:drop-shadow(0 2px 1px #000b)
+}
+
+/* Keep the swell below the transparent water tiles, fog, pieces and labels. */
+#board-grid > div.cic-weather {position:absolute;z-index:-1;pointer-events:none;overflow:hidden}
+#board-grid .water-shimmer > div {animation:none;display:none}
+@media (prefers-reduced-motion:no-preference) {
+  body[data-screen="game"]:not(.cic-still,.nw-busy-board) #board-grid:has(>div.cic-weather)
+  .tile.island:not(.rocky-island,.frozen-island,.harbor-town-island,.harbor-fort-island,.weather-fog-hidden)::after {
+    content:"";pointer-events:none;position:absolute;inset:16%;transform-origin:50% 80%;
+    background:
+      radial-gradient(ellipse 13% 19% at 26% 44%,#9bbc52 8%,#366738 51%,#183c28 78%,transparent),
+      radial-gradient(ellipse 14% 16% at 36% 31%,#bdd663 4%,#457337 57%,transparent),
+      radial-gradient(ellipse 17% 20% at 73% 59%,#9dbd52 7%,#396d33 60%,#23452d 77%,transparent),
+      radial-gradient(ellipse 14% 16% at 62% 70%,#b2c661 5%,#49743b 57%,transparent);
+    opacity:.87;animation:cic-wind 3.1s ease-in-out infinite alternate;
+    animation-delay:var(--cic-wind-delay,0s)
+  }
+  #board-grid .island-v1 {--cic-wind-delay:-1.1s}
+  #board-grid .island-v2 {--cic-wind-delay:-2.3s}
+  #board-grid .island-v3 {--cic-wind-delay:-3.4s}
+}
+@keyframes cic-wind {
+  0% {transform:skewX(7deg)}
+  40% {transform:skewX(-4deg)}
+  65% {transform:skewX(-1deg)}
+  100% {transform:skewX(-9deg)}
+}
+
+/* A single temporary layer, registered to the board even during camera moves. */
+#board-grid > .cic-action {
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9
+}
