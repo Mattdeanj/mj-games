@@ -1,5 +1,5 @@
-// Owner, 2026-12-17: shifting into 2H switches the lockers (and the sway disconnect) off, and each one
-// costs the action it would cost by hand. Without enough actions for all of it, the shift is refused.
+// Owner, 2026-12-17: shifting into 2H switches the lockers off, and each one costs the action it would
+// cost by hand. The sway disconnect comes off too, for free. Without enough actions for all of it, the shift is refused.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -36,12 +36,14 @@ test("2H with both lockers on and 1 action left is refused: disengage them first
   assert.ok(E.apply(g, { type: "locker", which: "front" }).ok, "the action goes on a locker instead");
 });
 
-test("the sway disconnect counts too; with nothing engaged the shift is one action", () => {
+test("the sway disconnect comes off free; with nothing engaged the shift is one action", () => {
   const { g, p } = driver();
-  p.sway = true;
-  assert.equal(E.shiftCost(p, "2H"), 2);
+  p.sway = true; g.t.used = 3;                       // 4H: 1 left, still enough
+  assert.equal(E.shiftCost(p, "2H"), 1);
   assert.ok(E.apply(g, { type: "shift", to: "2H" }).ok);
-  assert.equal(p.sway, false); assert.equal(g.t.used, 2);
+  assert.equal(p.sway, false); assert.equal(g.t.used, 4);
+  assert.ok(E.apply(g, { type: "shift", to: "4H" }).ok);
+  assert.equal(p.sway, false, "back in 4H it stays off until re-engaged");
   const b = driver();
   assert.equal(E.shiftCost(b.p, "2H"), 1);
   assert.equal(E.shiftCost(Object.assign({}, b.p, { front: true }), "4L"), 1, "4H to 4L keeps the lockers, one action");

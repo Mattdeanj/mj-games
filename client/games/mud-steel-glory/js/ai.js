@@ -331,7 +331,6 @@
       if (sc > E.left(g)) { // 2H can't take the lockers along for free: switch one off by hand first
         if (p.front) return { type: "locker", which: "front" };
         if (p.rear) return { type: "locker", which: "rear" };
-        if (p.sway) return { type: "sway" };
       }
       if (g.t.used + sc < lim + (keepOneForRun ? 0 : 1) || g.t.used + sc <= lim - (keepOneForRun ? 1 : 0)) return { type: "shift", to: want.tc };
       if (!keepOneForRun) return { type: "shift", to: want.tc }; // ends the turn, but next turn starts set up

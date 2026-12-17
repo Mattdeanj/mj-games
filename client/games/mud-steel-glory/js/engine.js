@@ -390,16 +390,14 @@
     return "Your " + (p.front ? "front" : "rear") + " locker is still on: switch it off to drive.";
     return null;
   }
-  // What a shift costs in actions: one, plus one for each locker or sway disconnect that 2H switches off.
+  // What a shift costs in actions: one, plus one for each locker that 2H switches off.
+  // The sway bar disconnect also comes off in 2H, but free (owner, 2026-12-17).
   function shiftCost(p, to) {
     if (to !== "2H" || p.tc === "2H") return 1;
-    return 1 + (p.front ? 1 : 0) + (p.rear ? 1 : 0) + (p.sway ? 1 : 0);
+    return 1 + (p.front ? 1 : 0) + (p.rear ? 1 : 0);
   }
   function engagedNames(p) {
-    var on = [];
-    if (p.front && p.rear) on.push("both lockers"); else if (p.front) on.push("the front locker"); else if (p.rear) on.push("the rear locker");
-    if (p.sway) on.push("the sway bar disconnect");
-    return on.join(" and ");
+    return p.front && p.rear ? "both lockers" : p.front ? "the front locker" : "the rear locker";
   }
   function disengageText(p, l) {
     var n = shiftCost(p, "2H") - 1;
@@ -465,8 +463,9 @@
         var to = act.to;
         if (!D.TC[to] || to === p.tc) return "Already there.";
         if (left(g) <= 0) return "No actions left.";
-        // Owner, 2026-12-17: 2H can't keep the lockers (or the sway disconnect), and switching each one
-        // off costs its action as it would by hand. Not enough actions for all of it: switch them off first.
+        // Owner, 2026-12-17: 2H can't keep the lockers, and switching each one off costs its action as it
+        // would by hand. Not enough actions for all of it: switch them off first. The sway bar disconnect
+        // comes off too, free; re-engaging it after shifting back to 4H/4L costs the usual action.
         var cost = shiftCost(p, to);
         if (cost > left(g)) return disengageText(p, left(g));
         p.tc = to;
