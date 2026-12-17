@@ -60,8 +60,14 @@ Done:
   screen-reader label); the chips now clear the dock. One rule in css/app.css. tests/phone.mjs gear check passes again.
   Before/after: /mnt/project-files/msg-fixes/short-phone-gear-chips-before-after.png. (At 360x640 they still sit 5 px
   under the drawer's edge; the drawer scrolls.)
+- 2026-12-17 20:30 UTC: 360x640-class phones mid-run: those last 3-5 px. At 650 px tall or less the trail strip above
+  the dice is 28 px instead of 36, so the gear chips clear the dock (chip bottom 577, dock 582). One rule in css/app.css.
+  Before/after: /mnt/project-files/msg-fixes/360-phone-gear-chips-before-after.png.
 
 Checked, not a problem:
+- 2026-12-17 20:30 UTC: full games at 360x640, 393x660 and 667x375 scanned for text out of its box: clean (the CPU
+  bar's "Computer 1 is drivin…" ellipsis on 667-wide landscape and the finish sheet's badge row are meant to cut/scroll;
+  a toast mid-slide). No unnamed controls or images without alt text on home, setup, play and the dock tabs.
 - 2026-12-17 19:30 UTC: 1,350 random taps (home, garage, menus, map, dashboard, tray) at 393x852, 393x660, 852x393,
   740x360 and 1440x900 with reloads: no console errors, nothing stuck. Home sheets and in-game menu sheets at 393x660
   and 740x360: no text out of its box. tests/phone.mjs's other failures are older checks that predate the redesign

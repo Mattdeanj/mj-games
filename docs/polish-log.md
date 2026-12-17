@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 20:17 UTC: rules audit (refits at the yard, client vs server); the computer planned refits the rules refuse; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (2361917 / 8641d2a); nothing new from ChatGPT
+  (codex/nw-cic-13 is unmerged and touches no MSG file). Busy check: every commit in the last 90 minutes carries
+  `Hourly-Plan: run`, so both games were free. The offline copy was current (published 20:07).
+- Rules audit, this run's area: refits at the yard (torpedo, Tomahawk, mine, flares, special-weapon reloads, Admiral).
+  New check `tests/e2e/refit-parity.mjs`: random boards, 2 or 3 fleets (teams, harbor town, yards listed in either
+  order), ships and aircraft on and off the yards with random loadouts and banks 0-11; every refit on every unit,
+  offline (`applyLocalBuy*`) against the online room's `buy_*` handlers (driven in-process through a stand-in socket),
+  plus every refit key the shipyard menu shows and every refit the computer plans. The two engines agreed everywhere
+  (costs, battleship's two Tomahawks, flag bridge on an Admiral) and every menu key went through.
+- Bug fix (computer, offline and vs computer): in team games the computer took the first ALLIED yard in the list as
+  its own (`getCpuBuildAnchor`, `15-cpu-ai.js`), so when a teammate's yard came first it planned refits for ships at
+  that yard, which both engines refuse (refits and builds happen at your own yard; harbor town keeps the shared
+  yard), and steered "home" to the teammate's yard. It now uses the same yard as the engines. Also, it offered a
+  Tomahawk to destroyers that already carry their starting one (`tomahawkCharges` 1, `tomahawkLoaded` unset); it now
+  reads the charges, as the engines do. 20 refused refit plans on 200 boards before, none on 500 after (seeds 1, 7).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. On 360x640-class phones mid-run the gear chips still sat 3 px under the dock (the 680 px rule from
+  the last run wasn't quite enough); at 650 px tall or less the trail strip is 28 px instead of 36, so the chips clear
+  the dock (one rule in css/app.css). Before/after: /mnt/project-files/msg-fixes/360-phone-gear-chips-before-after.png.
+  Also played full games (two seats, one computer) at 360x640, 393x660 and 667x375 scanning for text out of its box
+  (clean apart from intended ellipses and a toast caught mid-slide), and scanned home, setup and play for unnamed
+  controls or images without alt text (none).
+- Verified: build, client syntax, typecheck, server tests (253 pass), UI smoke (one flaky failure, passed on re-run),
+  full game, text fit, refit, repair and shipyard parity; MSG unit tests (46), smoke, offline, layout. `tests/phone.mjs`
+  fails the same older checks as on main (pill turn line, landscape Here card scroll, seats, empty hand); its gear
+  check passes.
+
 ## 2026-12-17 19:17 UTC: rules audit (pirates' own turn, then carrier repairs, client vs server); the computer and the Repair key offered repairs the rules refuse; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (46fa4ca / 6a8f12a); nothing new from ChatGPT
   (codex/nw-cic-13 is unmerged and touches only the menu files, left alone). Busy check: every commit in the last 90
