@@ -36,6 +36,13 @@ type MovementApi = {
     state: GameState,
     options: { unitRules: Record<string, UnitRule>; config: GameConfig },
   ) => [number, number][];
+  getMoveDistance: (
+    unitOrGroup: Unit | Unit[],
+    state: GameState,
+    options: { unitRules: Record<string, UnitRule>; config: GameConfig },
+    row: number,
+    col: number,
+  ) => number | undefined;
   applyPostMoveEffects: (
     state: GameState,
     unitOrGroup: Unit | Unit[],
@@ -1712,7 +1719,8 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
       looseFlag &&
       getTileUnits(state, unit.row, unit.col).length === 1 &&
       !(
-        looseFlag.owner === unit.owner &&
+        looseFlag.owner !== 'engineer' &&
+        areOwnersAllied(state, looseFlag.owner, unit.owner) &&
         looseFlag.homeRow === looseFlag.row &&
         looseFlag.homeCol === looseFlag.col
       )
@@ -1737,19 +1745,21 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
     return;
   }
 
+  // Team games: any shipyard of your side is home, and a teammate's flag goes back to base
+  // (it never wins the game), as offline.
   const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
-  const ownShipyard =
-    state.shipyards?.find((shipyard) => shipyard.player === unit.owner) ||
-    mapData.shipyards.find((shipyard) => shipyard.player === unit.owner);
-  if (!carriedFlag || !ownShipyard) {
+  const shipyards = state.shipyards?.length ? state.shipyards : mapData.shipyards;
+  const alliedShipyard = shipyards.find(
+    (shipyard) =>
+      shipyard.row === unit.row &&
+      shipyard.col === unit.col &&
+      areOwnersAllied(state, shipyard.player, unit.owner),
+  );
+  if (!carriedFlag || !alliedShipyard) {
     return;
   }
 
-  if (unit.row !== ownShipyard.row || unit.col !== ownShipyard.col) {
-    return;
-  }
-
-  if (carriedFlag.owner !== unit.owner && isPlayerNumber(unit.owner)) {
+  if ((carriedFlag.owner === 'engineer' || !areOwnersAllied(state, carriedFlag.owner, unit.owner)) && isPlayerNumber(unit.owner)) {
     state.winner = unit.owner;
     state.log.push(`Player ${unit.owner} returned Player ${carriedFlag.owner}'s flag to their shipyard and wins.`);
     return;
@@ -2994,7 +3004,11 @@ export function applyMove(
     units.length === 1
       ? movement.getUnitMovementAllowance(units[0], unitRules)
       : movement.getGroupMovementAllowance(units, unitRules);
-  const distance = manhattanDistance(units[0].row, units[0].col, row, col);
+  // The path's real cost (a detour round an island or another fleet costs more than the
+  // straight line), as offline: what's left for a second leg comes from it.
+  const distance =
+    movement.getMoveDistance(units, nextState, { unitRules, config }, row, col) ??
+    manhattanDistance(units[0].row, units[0].col, row, col);
   const movedCarrierIds = new Set<string>();
   const grantsAdmiralConvoyBonus =
     units.length > 1 && units.some((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded);
@@ -3354,6 +3368,28 @@ function updateWinner(state: GameState): void {
     return;
   }
 
+  // Points modes, as in the client engine: when more than one fleet has reached the target (several
+  // can score in the same round), the highest score wins; a tie at the top is a win only for allies.
+  // Before, the server named no winner whenever two fleets were over the line, so the game never ended.
+  const getSinglePointWinner = (
+    scoreRecord: Partial<Record<PlayerNumber, number>> | undefined,
+    pointsToWin: number,
+  ): PlayerNumber | null => {
+    const contenders = playerNumbers
+      .map((playerNumber) => ({ playerNumber, points: scoreRecord?.[playerNumber] ?? 0 }))
+      .filter(({ points }) => points >= pointsToWin)
+      .sort((a, b) => b.points - a.points);
+    if (contenders.length === 1) return contenders[0].playerNumber;
+    if (contenders.length > 1 && contenders[0].points > contenders[1].points) return contenders[0].playerNumber;
+    if (contenders.length > 1) {
+      const topContenders = contenders.filter(({ points }) => points === contenders[0].points);
+      if (topContenders.every(({ playerNumber }) => areOwnersAllied(state, playerNumber, topContenders[0].playerNumber))) {
+        return topContenders[0].playerNumber;
+      }
+    }
+    return null;
+  };
+
   if (isGauntletMode(state)) {
     const friendlyPlayers = state.gauntletFriendlyPlayers ?? [1];
     const enemyPlayers = state.gauntletEnemyPlayers ?? playerNumbers.filter((player) => !friendlyPlayers.includes(player));
@@ -3393,22 +3429,19 @@ function updateWinner(state: GameState): void {
 
   if (isPirateKillerMode(state)) {
     const pointsToWin = 10;
-    const contenders = playerNumbers.filter((playerNumber) => (state.piratePoints?.[playerNumber] ?? 0) >= pointsToWin);
-    state.winner = contenders.length === 1 ? contenders[0] : null;
+    state.winner = getSinglePointWinner(state.piratePoints, pointsToWin);
     return;
   }
 
   if (isKingOfTheHillMode(state)) {
     const hillPointsToWin = state.hill?.pointsToWin ?? 5;
-    const contenders = playerNumbers.filter((playerNumber) => (state.hillPoints?.[playerNumber] ?? 0) >= hillPointsToWin);
-    state.winner = contenders.length === 1 ? contenders[0] : null;
+    state.winner = getSinglePointWinner(state.hillPoints, hillPointsToWin);
     return;
   }
 
   if (isSmearEngineerMode(state)) {
     const pointsToWin = 5;
-    const contenders = playerNumbers.filter((playerNumber) => (state.flagPoints?.[playerNumber] ?? 0) >= pointsToWin);
-    state.winner = contenders.length === 1 ? contenders[0] : null;
+    state.winner = getSinglePointWinner(state.flagPoints, pointsToWin);
     return;
   }
 
@@ -3439,10 +3472,15 @@ function updateWinner(state: GameState): void {
     return;
   }
 
-  const survivingPlayers = playerNumbers.filter((playerNumber) =>
+  // Carrier elimination: the last side (team) with a carrier wins, as in the client engine. Without
+  // the team check an online team game never ended while two allies both kept a carrier.
+  const aliveCarrierOwners = playerNumbers.filter((playerNumber) =>
     state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
   );
-  state.winner = survivingPlayers.length === 1 ? survivingPlayers[0] : null;
+  const survivingTeamIds = [...new Set(aliveCarrierOwners.map((playerNumber) => getTeamIdForOwner(state, playerNumber)))];
+  state.winner = survivingTeamIds.length === 1
+    ? aliveCarrierOwners.find((playerNumber) => getTeamIdForOwner(state, playerNumber) === survivingTeamIds[0]) ?? null
+    : null;
 }
 
 export { updateWinner, getAttackDice, canUnitCounterattackAgainst, isValidTorpedoTarget, isValidTomahawkTarget };

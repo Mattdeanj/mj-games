@@ -9583,6 +9583,43 @@
       .cmd-console .cmd-member.cmd-member-slowest .cmd-status { color: #ffc48a; }
       .cmd-console .cmd-member .cmd-status { top: 50%; transform: translateY(-50%); }
       .cmd-console.cmd-convoy .cmd-tiles { grid-template-columns: 1fr; }
+
+      /* More orders below the fold (short and sideways phones): the panel's foot fades and reads "More"
+         until it's scrolled to the end (`updateCommandConsoleScrollCue`, 18b-command-console.js). */
+      .actions-grid .cmd-console .cmd-scroll-cue {
+        display: none;
+        position: sticky;
+        bottom: 0;
+        height: 0;
+        margin-top: -6px;
+        pointer-events: none;
+        z-index: 2;
+      }
+      .actions-grid .cmd-console.cmd-more-below .cmd-scroll-cue { display: block; }
+      .actions-grid .cmd-console .cmd-scroll-cue::before {
+        content: "";
+        position: absolute;
+        left: -9px;
+        right: -9px;
+        bottom: -9px;
+        height: 34px;
+        background: linear-gradient(180deg, rgba(12, 21, 19, 0), rgba(12, 21, 19, 0.92) 62%, #0c1513);
+        border-radius: 0 0 12px 12px;
+      }
+      .actions-grid .cmd-console .cmd-scroll-cue::after {
+        content: "More orders \25BE";
+        position: absolute;
+        right: 2px;
+        bottom: -6px;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: #0c1513;
+        border: 1px solid rgba(243, 181, 74, 0.45);
+        color: var(--cmd-amber);
+        font: 700 10px/1.3 var(--cmd-mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
       /* ---------- CIC: radar scope, kill markers, weapon status, fire control ---------- */
 
       /* Radar scope on the selected ship's card */
@@ -9794,6 +9831,8 @@
         .unit-sheet-summary .sheet-stat .sheet-stat-more { display: none; }
       }
       .unit-sheet-summary .sheet-stat b .vet-bonus { display: none; }
+      /* Capture the flag: the carried flag leads the unit card's status line, in amber. */
+      .unit-sheet-summary .sheet-name > span .sheet-flag-note { font-weight: 700; color: var(--cmd-amber, #f3b54a); }
       /* ---------- Phone held sideways ----------
          The phone rules above also apply here; this rearranges them. The board is
          fitted to the screen height on the left, and the player cards, unit card
@@ -28940,10 +28979,29 @@
         // " ready" drops on 320 px phones (CSS) so the key's count stays visible.
         const short = isPhoneLandscape() || document.body.classList.contains("battle-dock");
         nextReadyButton.innerHTML = `Next${short ? '' : '<span class="next-ready-long"> ready</span>'} · ${Number(count)}`;
+        fitNextReadyLabel();
         nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
       }
 
       nextReadyButton?.addEventListener('click', selectNextReadyUnit);
+
+      /* The key's width comes from the dock, not its text. When "Next ready · N" is wider than the key
+         (a two-digit count, or iPhones before the title font loads: the fallback is much wider),
+         drop " ready" so the label stays inside its box. */
+      function fitNextReadyLabel() {
+        if (!nextReadyButton || nextReadyButton.classList.contains('hidden')) return;
+        const long = nextReadyButton.querySelector('.next-ready-long');
+        if (!long || !nextReadyButton.clientWidth) return;
+        long.hidden = false;
+        // Leave room for the gold key's inner ring (about 3 px a side) as well as the padding.
+        const cs = getComputedStyle(nextReadyButton);
+        const room = nextReadyButton.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6;
+        const range = document.createRange();
+        range.selectNodeContents(nextReadyButton);
+        if (range.getBoundingClientRect().width > room) long.hidden = true;
+      }
+      window.addEventListener('resize', fitNextReadyLabel);
+      document.fonts?.addEventListener?.('loadingdone', fitNextReadyLabel);
 
       /* ---------- Team pings ---------- */
       const PING_KINDS = {
@@ -39474,6 +39532,8 @@
         if (
           !currentConfig ||
           units.length === 0 ||
+          // A SEAL Team aboard a submerged submarine stays put until the sub surfaces (as online).
+          units.some((unit) => isUnitEmbarkedOnSubmergedSubmarine(state, unit)) ||
           !units.every((unit) => ((unit.isAircraft || canUnitSplitMove(unit)) ? !unit.hasActed : !unit.movedThisTurn)) ||
           (!units.every((unit) => unit.row === units[0].row && unit.col === units[0].col) && !WorldMap.isTerritoryGroup(units, state))
         ) {
@@ -42266,7 +42326,9 @@
         // Enemies read as a CIC track: number, bearing and range from your ship.
         const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
         const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
-        const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
+        // Capture the flag: who has which flag leads the line (it's what the match turns on).
+        const flagNote = unit.carryingFlagOwner && kind !== 'final' ? getUnitSheetFlagNote(unit, state, kind) : '';
+        const status = flagNote + (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
         const bonusDice = NavalExtras.getVeteranDiceBonus(unit);
         const liveDice = n => n > 0 ? n + bonusDice : 0;
         const split = unit.type === 'amphibious';
@@ -42506,6 +42568,16 @@
         const overflow = rect.bottom + room - dockTop;
         if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: 'smooth' });
       }
+
+      function getUnitSheetFlagNote(unit, state, kind) {
+        const flagOwner = unit.carryingFlagOwner;
+        const flagName = flagOwner === 'engineer' ? 'Engineer flag' : `${escapeHtml(getTeamName(flagOwner))} flag`;
+        let where = '';
+        if (kind !== 'enemy' && flagOwner !== 'engineer' && !isSmearEngineerMode(state)) {
+          where = areOwnersAllied(state, flagOwner, unit.owner) ? ' · take it home' : ' · to a friendly Yard';
+        }
+        return `<b class="sheet-flag-note">${kind === 'enemy' ? 'Has ' : 'Carrying '}${flagName}</b>${where} · `;
+      }
       /* ================================================================
        * Command console: every special order for the selected unit in one
        * tactical panel above the action bar. Battleship fire patterns, torpedoes,
@@ -42728,7 +42800,7 @@
         if (!unit) {
           // A selected convoy or flight gets its own panel: pace, reach, and each member.
           const convoy = state ? getSelectedConvoyUnits(state) : null;
-          if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) return;
+          if (convoy && convoy.length > 1 && renderConvoyConsole(convoy, state)) { queueCommandConsoleScrollCue(); return; }
         }
         if (!unit || !actionOptions.length) {
           host.replaceChildren();
@@ -42818,8 +42890,40 @@
           </header>
           ${armed ? `<div class="cmd-armed-bar" role="status"><b>${armed.label}</b><span>${armed.hint}</span></div>` : ''}
           ${renderWeaponStatus(unit)}
-          <div class="cmd-body">${sections.join('')}</div>`;
+          <div class="cmd-body">${sections.join('')}</div>
+          <i class="cmd-scroll-cue" aria-hidden="true"></i>`;
         host._cmdCommands = commands;
+        queueCommandConsoleScrollCue();
+      }
+
+      /**
+       * When the orders panel holds more than its box shows (short phones, sideways phones), its foot
+       * fades and reads "More orders" until it's scrolled to the end, so orders under the keys aren't missed.
+       */
+      function updateCommandConsoleScrollCue() {
+        const host = captureActionList;
+        if (!host) return;
+        if (!host.querySelector('.cmd-scroll-cue') && host.classList.contains('cmd-console')) {
+          host.insertAdjacentHTML('beforeend', '<i class="cmd-scroll-cue" aria-hidden="true"></i>');
+        }
+        const hidden = host.scrollHeight - host.scrollTop - host.clientHeight;
+        host.classList.toggle('cmd-more-below', host.classList.contains('cmd-console') && hidden > 6);
+      }
+
+      let commandConsoleCueFrame = 0;
+      function queueCommandConsoleScrollCue() {
+        if (commandConsoleCueFrame) return;
+        commandConsoleCueFrame = requestAnimationFrame(() => {
+          commandConsoleCueFrame = 0;
+          updateCommandConsoleScrollCue();
+        });
+      }
+
+      captureActionList?.addEventListener('scroll', queueCommandConsoleScrollCue, { passive: true });
+      window.addEventListener('resize', queueCommandConsoleScrollCue);
+      // The panel's box also changes when the board fit or the unit card settles after a render.
+      if (captureActionList && typeof ResizeObserver === 'function') {
+        new ResizeObserver(queueCommandConsoleScrollCue).observe(captureActionList);
       }
 
       captureActionList?.addEventListener('click', (event) => {
