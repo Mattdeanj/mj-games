@@ -311,12 +311,24 @@ function syncZoomControls() {
   // over the board's right edge, instead of on its top-right squares.
   const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
   zoomControls.classList.toggle('pm-zoom-above', above);
+  if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside');
   if (above) {
     // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
     // and measure 0 wide) used to place them a key's width past the board, off the screen.
     zoomControls.style.top = `${Math.round(area.top - size - 4)}px`;
     zoomControls.style.left = 'auto';
     zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+    return;
+  }
+  // Upright phone whose board fills its height: a row in the empty band under the board
+  // (the room kept for the unit guide's taller strip), right-aligned with the board.
+  const below = compact && boardZoomLevel <= 1 && getZoomKeysGapBelow() >= size + 8;
+  zoomControls.classList.toggle('pm-zoom-below', below);
+  if (below) {
+    zoomControls.style.top = `${Math.round(area.bottom + 4)}px`;
+    zoomControls.style.left = 'auto';
+    zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+    zoomControls.classList.remove('pm-zoom-beside');
     return;
   }
   zoomControls.style.right = 'auto';
@@ -350,6 +362,17 @@ function getZoomKeysGapBeside() {
   const grid = getBoardLayoutRect();
   if (grid.top < 0 || grid.width <= 0) return 0;
   return Math.max(0, window.innerWidth - 4 - grid.right);
+}
+
+/** Portrait phones: the empty band between the board's bottom and the dock as it shows now
+ * (unit guide strip, folded build bar or orders), 0 elsewhere or while the build menu is open
+ * (it rises over that band). */
+function getZoomKeysGapBelow() {
+  if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
+  if (typeof isBuildPanelOpen === 'function' && isBuildPanelOpen()) return 0;
+  const grid = getBoardLayoutRect();
+  if (grid.width <= 0 || grid.bottom > window.innerHeight) return 0;
+  return Math.max(0, Math.floor(getPhoneDockTop({ worstCase: false }) - grid.bottom));
 }
 
 /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */

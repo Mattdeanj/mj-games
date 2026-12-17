@@ -111,29 +111,23 @@ function getPhoneBoardHeightBudget() {
   return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
 }
 
-/* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above the
- * board, or in a column in the margin beside it; with room for neither they fell back to the
- * board's top-right squares and covered them (393x700-780 mid-game, 393x660 once the battle
- * ended). The board now gives up just enough size for one of the two. */
+/* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above or
+ * below the board, or in a column in the margin beside it. The board used to give up about
+ * 34 px of width to make room for them beside it (Matt, 2026-12-17: "use all the horizontal
+ * room"), so it now takes its full size: when the height is what limits it, the unit guide's
+ * taller-strip allowance leaves an empty band under the board, and the keys sit there. */
 const ZOOM_KEYS_ROOM = 34; // a compact key (28 px) and its 6 px of breathing room
 
 /** Portrait phones: the board's size (px) given the screen width it may use and its height budget. */
 function fitBoardForZoomKeys(width, budget) {
-  const size = Math.min(width, budget);
-  const screen = document.documentElement.clientWidth || window.innerWidth;
-  // Centred, the board leaves (screen - size) / 2 each side; the keys sit 4 px off its edge
-  // and 4 px inside the screen's.
-  const besideCap = screen - 2 * (ZOOM_KEYS_ROOM + 4);
-  if (size <= besideCap) return size;
-  // Room left above it (syncBoardFit puts that slack above the board, not split in two).
-  if (budget - size >= ZOOM_KEYS_ROOM) return size;
-  return Math.max(besideCap, Math.min(width, budget - ZOOM_KEYS_ROOM));
+  return Math.min(width, budget);
 }
 
-/** Whether the zoom keys need the gap above the board: no room for them beside it. */
+/** Whether the zoom keys need the gap above the board: no room for them beside or below it. */
 function zoomKeysNeedGapAbove() {
   const grid = getBoardLayoutRect();
-  return grid.width > 0 && window.innerWidth - 4 - grid.right < ZOOM_KEYS_ROOM;
+  if (grid.width <= 0 || window.innerWidth - 4 - grid.right >= ZOOM_KEYS_ROOM) return false;
+  return typeof getZoomKeysGapBelow !== 'function' || getZoomKeysGapBelow() < ZOOM_KEYS_ROOM + 4;
 }
 
 /** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */

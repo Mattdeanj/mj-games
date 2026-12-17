@@ -10424,7 +10424,8 @@
       .pm-zoom-controls.compact button { width: 28px; height: 28px; border-radius: 8px; font-size: 17px; opacity: 0.85; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
       .pm-zoom-controls button.hidden { display: none; }
       /* Upright phones with room above the board: one row in that gap (22a-premium-map.js). */
-      .pm-zoom-controls.pm-zoom-above { flex-direction: row; }
+      .pm-zoom-controls.pm-zoom-above,
+      .pm-zoom-controls.pm-zoom-below { flex-direction: row; }
       /* Phones: the unit guide, pulled up, slides over the board; the keys used to float on its header. */
       body.unit-sheet-open .pm-zoom-controls.compact { visibility: hidden; pointer-events: none; }
 
@@ -46475,12 +46476,24 @@
         // over the board's right edge, instead of on its top-right squares.
         const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
         zoomControls.classList.toggle('pm-zoom-above', above);
+        if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside');
         if (above) {
           // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
           // and measure 0 wide) used to place them a key's width past the board, off the screen.
           zoomControls.style.top = `${Math.round(area.top - size - 4)}px`;
           zoomControls.style.left = 'auto';
           zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+          return;
+        }
+        // Upright phone whose board fills its height: a row in the empty band under the board
+        // (the room kept for the unit guide's taller strip), right-aligned with the board.
+        const below = compact && boardZoomLevel <= 1 && getZoomKeysGapBelow() >= size + 8;
+        zoomControls.classList.toggle('pm-zoom-below', below);
+        if (below) {
+          zoomControls.style.top = `${Math.round(area.bottom + 4)}px`;
+          zoomControls.style.left = 'auto';
+          zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+          zoomControls.classList.remove('pm-zoom-beside');
           return;
         }
         zoomControls.style.right = 'auto';
@@ -46514,6 +46527,17 @@
         const grid = getBoardLayoutRect();
         if (grid.top < 0 || grid.width <= 0) return 0;
         return Math.max(0, window.innerWidth - 4 - grid.right);
+      }
+
+      /** Portrait phones: the empty band between the board's bottom and the dock as it shows now
+       * (unit guide strip, folded build bar or orders), 0 elsewhere or while the build menu is open
+       * (it rises over that band). */
+      function getZoomKeysGapBelow() {
+        if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame() || !boardFitOffsetApplied) return 0;
+        if (typeof isBuildPanelOpen === 'function' && isBuildPanelOpen()) return 0;
+        const grid = getBoardLayoutRect();
+        if (grid.width <= 0 || grid.bottom > window.innerHeight) return 0;
+        return Math.max(0, Math.floor(getPhoneDockTop({ worstCase: false }) - grid.bottom));
       }
 
       /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */
@@ -50909,29 +50933,23 @@
         return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
       }
 
-      /* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above the
-       * board, or in a column in the margin beside it; with room for neither they fell back to the
-       * board's top-right squares and covered them (393x700-780 mid-game, 393x660 once the battle
-       * ended). The board now gives up just enough size for one of the two. */
+      /* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above or
+       * below the board, or in a column in the margin beside it. The board used to give up about
+       * 34 px of width to make room for them beside it (Matt, 2026-12-17: "use all the horizontal
+       * room"), so it now takes its full size: when the height is what limits it, the unit guide's
+       * taller-strip allowance leaves an empty band under the board, and the keys sit there. */
       const ZOOM_KEYS_ROOM = 34; // a compact key (28 px) and its 6 px of breathing room
 
       /** Portrait phones: the board's size (px) given the screen width it may use and its height budget. */
       function fitBoardForZoomKeys(width, budget) {
-        const size = Math.min(width, budget);
-        const screen = document.documentElement.clientWidth || window.innerWidth;
-        // Centred, the board leaves (screen - size) / 2 each side; the keys sit 4 px off its edge
-        // and 4 px inside the screen's.
-        const besideCap = screen - 2 * (ZOOM_KEYS_ROOM + 4);
-        if (size <= besideCap) return size;
-        // Room left above it (syncBoardFit puts that slack above the board, not split in two).
-        if (budget - size >= ZOOM_KEYS_ROOM) return size;
-        return Math.max(besideCap, Math.min(width, budget - ZOOM_KEYS_ROOM));
+        return Math.min(width, budget);
       }
 
-      /** Whether the zoom keys need the gap above the board: no room for them beside it. */
+      /** Whether the zoom keys need the gap above the board: no room for them beside or below it. */
       function zoomKeysNeedGapAbove() {
         const grid = getBoardLayoutRect();
-        return grid.width > 0 && window.innerWidth - 4 - grid.right < ZOOM_KEYS_ROOM;
+        if (grid.width <= 0 || window.innerWidth - 4 - grid.right >= ZOOM_KEYS_ROOM) return false;
+        return typeof getZoomKeysGapBelow !== 'function' || getZoomKeysGapBelow() < ZOOM_KEYS_ROOM + 4;
       }
 
       /** After a render: centre the board in its space, and re-fit it if the space changed since it was drawn. */

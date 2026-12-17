@@ -1256,6 +1256,9 @@ await check('phone: board labels stay readable, four fleets share one row of car
       cardHeights: slots.map((slot) => Math.round(slot.querySelector('.bank-card').getBoundingClientRect().height)),
       above: document.querySelector('.pm-zoom-controls').classList.contains('pm-zoom-above'),
       beside: document.querySelector('.pm-zoom-controls').classList.contains('pm-zoom-beside'),
+      below: document.querySelector('.pm-zoom-controls').classList.contains('pm-zoom-below'),
+      dockTop: window.__nw.run('getPhoneDockTop({ worstCase: false })'),
+      budget: window.__nw.run('getPhoneBoardHeightBudget()'),
       width: window.innerWidth,
       keys: keys.map(rect),
     };
@@ -1282,9 +1285,14 @@ await check('phone: board labels stay readable, four fleets share one row of car
       if (view.beside) {
         assert(view.keys.every((key) => key.left >= view.board.right && key.right <= view.width), `${label}: zoom keys not beside the board: ${JSON.stringify(view.keys)} / ${view.board.right}`);
       }
+      if (view.below) {
+        assert(view.keys.every((key) => key.top >= view.board.bottom && key.bottom <= view.dockTop), `${label}: zoom keys not in the gap below the board: ${JSON.stringify(view.keys)} / ${view.board.bottom}-${view.dockTop}`);
+      }
       if (height === 852 && view.slotTops.length === 2) assert(view.above, `${label}: zoom keys should sit in the gap above the board`);
-      // Short phone, two fleets: no gap above, but a margin beside the narrower board.
-      if (height === 660 && view.slotTops.length === 2) assert(view.beside, `${label}: zoom keys should stand beside the board`);
+      // Short phone, two fleets: the board fills its height, and the keys sit in the band under it.
+      if (height === 660 && view.slotTops.length === 2) assert(view.below, `${label}: zoom keys should sit below the board`);
+      // The keys no longer cost the board width: it is as wide as the screen or as tall as its room.
+      if (view.slotTops.length === 2) assert(view.board.height >= Math.min(view.width - 20, view.budget) - 12, `${label}: board smaller than its room: ${view.board.height}`);
     });
   }
   // Two rows of cards left 20 px squares at 393x660.
