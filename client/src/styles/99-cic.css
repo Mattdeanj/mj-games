@@ -478,3 +478,98 @@ html body[data-screen="game"] #unit-sheet :is(.deck-stamp,.deck-hp,.deck-cost) {
   & > #auto-attack-button:enabled {background:repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) left/6px 100% no-repeat,repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) right/6px 100% no-repeat,linear-gradient(#b83a24,#781d11)!important;box-shadow:inset 0 0 0 1px #f77e55,0 2px 4px #000b!important}
  }
 }
+
+.yard-tabs,.yard-order,.yard-status {display:none}
+@media (max-width:720px) and (orientation:portrait) {
+ html body[data-screen="game"] #build-units-panel:not(.build-collapsed,.hidden) {
+  height:calc(100dvh - var(--action-bar-height,70px) - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+  max-height:none!important;padding:0!important;background:#071623!important;gap:0!important;
+  & .build-panel-head {margin:0;padding:10px 12px;min-height:clamp(70px,12dvh,116px);
+    background:linear-gradient(90deg,#03131ff5,#05172650),var(--cic-art) center 33.38%/100% 410% no-repeat}
+  & .build-panel-title {display:block!important;font:700 clamp(21px,6vw,32px)/1.1 var(--cic-type)!important}
+  & .yard-status {display:block;font:700 9px/16px Arial,sans-serif;color:#ffcf75;letter-spacing:.6px;white-space:pre}
+  & #build-panel-bank {color:#ffca5e;white-space:nowrap}
+  & .build-panel-keys {flex-wrap:wrap;justify-content:flex-end;gap:4px}
+  & .build-panel-toggle {font-size:12px!important;padding:6px!important;min-height:34px!important}
+  & .yard-tabs {display:grid;grid-template-columns:repeat(3,1fr);flex:none;border-bottom:1px solid #304756}
+  & .yard-tabs button {font:700 15px var(--cic-type);text-transform:uppercase;color:#b8ccd9;min-height:44px;background:#0d2231;border:0;border-radius:0;box-shadow:none}
+  & .yard-tabs [aria-pressed=true] {color:#ffd16c;border-bottom:3px solid #ffbc38;background:#132b39}
+  & #build-panel-body {padding:10px;scroll-padding-block:8px}
+  & #build-panel-body::before,& #build-unit-list :is(.build-group-heading,.yard-away) {display:none!important}
+  & #build-unit-list {display:flex!important;flex-direction:column;gap:8px}
+  & #build-unit-list button:not(.yard-away) {
+   display:flex!important;flex:none;position:relative;align-items:center;padding:12px!important;min-height:clamp(81px,11dvh,110px);text-align:left;
+   background:linear-gradient(90deg,#02111dec 2%,#051625c2 39%,#04131c13 87%),var(--scene-art,var(--pilot-cards)) center var(--scene-y)/100% 406% no-repeat!important;
+   border:1px solid #425563!important;border-radius:7px!important;box-shadow:none!important;opacity:1!important;filter:none!important;
+   &.build-unit-key[aria-pressed=true] {border-color:#ffc251!important;box-shadow:inset 0 0 0 1px #ffc251!important}
+   & .build-key-icon {position:absolute!important;inset:7px 7px auto auto!important;background:none!important;overflow:visible}
+   & .build-key-icon img {display:none}
+   & .unit-card-icon-hull img {position:absolute;display:block;right:0;top:31px;filter:drop-shadow(0 1px 1px #000);transform:rotate(90deg)!important}
+   & .build-key-cost {position:absolute!important;inset:0 0 auto auto!important;font:700 18px var(--cic-type)!important;border:0!important;background:#03101ee8!important;padding:4px 8px!important}
+   & .build-key-cost::before {content:'⬡ ';font-size:14px}
+   & .build-key-text {width:calc(100% - 42px);text-shadow:0 1px 3px black}
+   & .build-key-name {font:700 19px/1.12 var(--cic-type)!important;color:#fffdf0!important;text-transform:uppercase!important;white-space:normal!important}
+   & .build-key-stats {display:flex!important;gap:7px;flex-wrap:wrap;font:700 13px/16px var(--cic-type)!important;color:#e6f6ff!important}
+   & .build-key-stats strong {color:#ffc350!important}
+   & .build-key-reason {color:#ffb39d!important;font-size:11px!important}
+   &:disabled {border-color:#344854!important}
+  }
+  & .yard-order {display:flex;flex:none;gap:10px;align-items:center;border-top:1px solid #486071;padding:10px;background:var(--cic-panel)}
+  & .yard-order img {width:36px;height:43px;object-fit:contain}
+  & .yard-order div {flex:1;font:700 16px/1.1 var(--cic-type);text-transform:uppercase}
+  & .yard-order small {display:block;color:#bed0dc;font:11px/16px Arial,sans-serif;text-transform:none}
+  & .yard-order button {min-height:46px;min-width:32%;font:700 17px var(--cic-type);text-transform:uppercase;background:var(--cic-gold);color:#181a1b;border-radius:5px;border:1px solid #ffc551}
+  & .yard-order button:disabled {background:#203445;color:#a6bbc9;border-color:#354d60}
+ }
+ html body[data-screen="game"]:has(#build-units-panel:not(.hidden,.build-collapsed)) .actions-grid:has(#end-turn-button) #end-turn-button:not(.confirming) {background:var(--cic-key)!important;color:#f7f9fb!important;box-shadow:var(--cic-edge)!important;border-color:#546b7b!important}
+ html body:has(#build-units-panel:not(.hidden,.build-collapsed)) .pm-zoom-controls {visibility:hidden!important}
+}
+
+/* Fire control uses the track and odds calculated by the combat engine. */
+@media (orientation:landscape) and (max-height:500px) {
+ .combat-preview .track-break {display:none}
+}
+@media (orientation:portrait), (min-height:501px) {
+html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
+ background:var(--cic-panel)!important;border:1px solid #667e8b!important;border-radius:7px!important;box-shadow:var(--cic-edge)!important;
+ & .cp-head[data-portrait] {
+  padding:6px 9px;border-radius:4px;border-bottom:1px solid #546877;
+  background:linear-gradient(90deg,#00111cf7,#051724d9 47%,#06162315),var(--scene-art,var(--pilot-cards)) center var(--scene-y)/100% 406% no-repeat;
+  text-shadow:0 1px 2px #000
+ }
+ & .cp-weapon {color:#ffd478;font:700 11px/14px var(--cic-type)}
+ & .cp-weapon::before {content:'TARGET  /  ';color:#ff906c}
+ & .cp-head strong {font:700 17px/1.06 var(--cic-type);text-transform:uppercase;color:#fffaec;max-width:74%}
+ & .cp-track {color:#7ff0cb!important}
+ & .cp-stats>div {background:#06131c;border:1px solid #354e60;border-radius:3px}
+ & .cp-stats b {font:700 18px/20px var(--cic-type)}
+ & .cp-actions button {font:700 17px var(--cic-type)!important;letter-spacing:1px;border-radius:5px!important;box-shadow:var(--cic-edge)!important}
+ & .cp-cancel,& .cp-pattern-opt:not(.on) {background:var(--cic-key)!important;color:#e5f1f9!important}
+ & .cp-fire:not([data-stage]) {background:repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) left/7px 100% no-repeat,repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) right/7px 100% no-repeat,linear-gradient(#c44229,#761a10)!important;color:#fff!important}
+}
+}
+html body[data-screen="game"] .dice-tray:has(.die) {
+ background:var(--cic-panel);border:1px solid #778c99;box-shadow:var(--cic-edge);border-radius:6px;padding:7px 10px;
+ & .dice-line {gap:9px}
+ & .dice-who {flex-wrap:wrap;width:65px;justify-content:center}
+ & .dice-who::before {content:'SALVO';width:100%;text-align:center;font:700 11px/12px var(--cic-type);letter-spacing:.15em;color:#aed6ee}
+ & .dice-counter .dice-who::before {content:'RETURN';color:#ffbe82}
+ & .dice-counter {border-top:1px solid #344e5c;padding-top:4px}
+ & .dice-row {max-width:min(210px,45vw)}
+ & .dice-count {font:700 18px/1 var(--cic-type);color:#c1d2db;text-align:center}
+ & .dice-count::after {content:'HITS';display:block;font:700 10px/12px var(--cic-type);color:#ffcd72;letter-spacing:.1em}
+ & .die {width:27px;height:27px;border:1px solid #eee7cc;box-shadow:inset 0 -3px #0004,0 2px 3px #000a}
+ & .die-miss {background:linear-gradient(#ddeaf5,#8aacc2);animation-name:nw-die-roll}
+ & .die-hit {background:linear-gradient(#fff0bf,#ffbf65);animation-name:nw-die-roll}
+ & .die-miss b {border-color:#23465e}
+ & .die-hit b {background:radial-gradient(circle,#81240b 0 20%,transparent 22% 40%,#992809 44% 66%,transparent 70%)}
+}
+#board-grid .board-floater:is(.floater-damage,.floater-sunk,.floater-heal):not(.pm-pop) {
+ font:700 16px/1 var(--cic-type);border-radius:3px;padding:3px 5px;background:#2b0d07f2;color:#ffd0b5;
+ border:1px solid #ff7950;white-space:nowrap;text-shadow:0 1px #000
+}
+#board-grid .board-floater.floater-heal:not(.pm-pop) {color:#baffda;background:#04392f;border-color:#4cd19d}
+#board-grid .board-floater:is(.floater-damage,.floater-heal):not(.pm-pop)::after {content:' HP';font-size:11px}
+@media (prefers-reduced-motion:reduce) {
+ html body .dice-tray :is(.die,.die b) {animation:none!important;opacity:1!important}
+}
