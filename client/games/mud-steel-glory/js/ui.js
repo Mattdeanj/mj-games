@@ -182,9 +182,10 @@
   function savesSheet() {
     var list = readSaves();
     var kids = list.map(function (s) {
-      var x = s.g, lead = x.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
+      // the trail list ranks by trails on the list, not points (goalN)
+      var x = s.g, lead = x.players.slice().sort(function (a, b) { return goalN(b, x) - goalN(a, x) || b.score - a.score; })[0];
       var row = el("div", { class: "save-row card" }, [
-        el("div", { class: "save-who" }, x.players.map(function (p) { return el("span", {}, [el("i", { style: "background:" + p.color }), document.createTextNode(p.name + " " + p.score)]); })),
+        el("div", { class: "save-who" }, x.players.map(function (p) { return el("span", {}, [el("i", { style: "background:" + p.color }), document.createTextNode(p.name + " " + (expo(x) ? goalN(p, x) + "/" + listNeed(x) : p.score))]); })),
         el("p", { class: "save-meta", text: (x.phase === "over" ? "Finished" : x.phase === "setup" ? "Picking starts" : "Round " + x.round + " · " + lead.name + " leads") + " · " + (x.mode === "expedition" ? "trail list" : "first to " + x.targetScore) + " · " + ago(s.at) }),
         el("div", { class: "save-keys" }, [
           el("button", { class: "key key-amber key-small", text: x.phase === "over" ? "See the finish" : "Continue", onclick: function () { resume(s.g); } }),
@@ -3619,9 +3620,9 @@
   // Chunk 164: Abandon deleted the saved game in one tap, right under Game code. It now asks first,
   // with Keep playing as the lit key.
   function abandonSheet() {
-    var who = g.players.map(function (p) { return p.name; }).join(", "), lead = g.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
+    var who = g.players.map(function (p) { return p.name; }).join(", "), lead = g.players.slice().sort(function (a, b) { return goalN(b) - goalN(a) || b.score - a.score; })[0];
     var round = g.phase === "play" && g.round ? "round " + g.round : "starting picks";
-    openSheet("Abandon this game?", who + " · " + round + (lead && lead.score ? " · " + lead.name + " leads with " + lead.score : ""), [
+    openSheet("Abandon this game?", who + " · " + round + (lead && goalN(lead) ? " · " + lead.name + " leads with " + (expo() ? goalWords(lead) : lead.score) : ""), [
       el("p", { text: "The saved game is deleted. This can't be undone." }),
       el("div", { class: "confirm-keys" }, [
         el("button", { class: "key key-amber", text: "Keep playing", onclick: closeSheet }),
