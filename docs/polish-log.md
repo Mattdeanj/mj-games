@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 17:17 UTC: rules audit (fog, storms and icebergs, client vs server); fog moves cut short could stop on an illegal square; two MSG fixes
+- Run note: hourly run, both games. The two mains had the same files (af42d73 / 60103c1); nothing new from ChatGPT.
+  Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free. The offline
+  copy was current (published 17:16).
+- Rules audit, this run's area: fog, storms and icebergs. New check `tests/e2e/fog-parity.mjs`: random 12x12 boards
+  in fog or storm, 2 or 3 fleets (sometimes teams), carriers, drones, air-defence cruisers, submerged subs, stealthy
+  units, ships gone radar-silent, 3-6 icebergs; client vs server on what every fleet sees of every unit, every shot
+  within 6 squares (can target, can attack, torpedo past icebergs, Tomahawk, return fire), where each of four movers
+  may go, and where the icebergs drift (same dice in both). 200 boards, 400 more with seed 7 and 300 with seed 11:
+  sight, shots and drift agreed everywhere (`isUnitVisibleToOwner` and `resolveArcticIcebergDrift` are now exported
+  from `server/gameEngine.ts` for the check; no behaviour change).
+- Bug fix (client, so offline and online): when a move is cut short in fog (a drone stops on spotting a contact, or a
+  hidden stealthy enemy sits on the route), the client picked the stop square without asking whether the mover may
+  end there: a plane stopped on an iceberg or on a hidden enemy ship it was flying over, or on a square it could only
+  reach through the hidden enemy. The move then failed ("Destination is not a valid move.", and a drone still said
+  it stopped). 19 of about 600 cut-short moves on the first 200 boards. The stop now walks back along the route to
+  the last square the mover may end on (`getLegalMoveStop`, `16-pathfinding.js`); if there is none it stays put and
+  says the way is blocked (`17-selection-and-input.js`).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: two fixes. Landscape phones: the dice tray's gear chips were capped at 132 px with room to spare, so names were
+  cut ("Traction Bo…"); the chips now share the row (one rule in css/app.css; before/after in
+  /mnt/project-files/msg-fixes/). A console error on loading into a game: vibration fired before the first tap; it now
+  waits for it (js/dashboard.js, js/ui.js). Also checked: 450 all-computer games (no illegal or stuck computer move),
+  reload mid-roll at three sizes, the online rooms code.
+- Verified: build, client syntax, typecheck, server tests (252 pass), UI smoke, full game, text fit, fog, movement and
+  post-move parity; MSG unit tests (46), smoke, offline, layout, dashboard, a11y, dice.
+
 ## 2026-12-17 16:17 UTC: rules audit (world map turn economy and turn order, client vs server); online carrier games gave turns to a fleet with no carrier; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (78af5ed / 32ee758); nothing new from ChatGPT.
   Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free.

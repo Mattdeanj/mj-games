@@ -196,10 +196,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2026-12-17 10:17, `tests/e2e/postmove-parity.mjs`), win conditions (2026-12-17 11:17,
   `tests/e2e/winner-parity.mjs`), zombie mode (2026-12-17 14:17, `tests/e2e/zombie-parity.mjs`), world map Risk
   battles (2026-12-17 15:17, `tests/e2e/world-parity.mjs`), world map turn economy and end-of-turn rotation
-  (2026-12-17 16:17, `tests/e2e/economy-parity.mjs`)): next, fog and icebergs (drift, what fog hides from each
-  engine), then the shipyard/build phase (costs, where units appear, build limits) in both engines. Each wants a
-  parity script like `targeting-parity.mjs`. Movement left out so far: fog (the client lets a mover try a square with
-  a hidden enemy on purpose, `canMaskFogEnemyTileForMover`), the world map's troop steps, pirates and icebergs.
+  (2026-12-17 16:17, `tests/e2e/economy-parity.mjs`), fog and icebergs (2026-12-17 17:17, `tests/e2e/fog-parity.mjs`)):
+  next, the shipyard/build phase (costs, where units appear, build limits) in both engines, then pirates' own turn
+  (spawn, chase, raids). Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
+  map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
@@ -213,6 +213,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 17:17: fog, storms and icebergs rules audit: what each fleet sees, shots at hidden targets (guns,
+  torpedoes past icebergs, Tomahawks, return fire) and iceberg drift all matched. Bug (both, client side): a move cut
+  short in fog (a drone spotting a contact, a hidden stealthy enemy in the way) could stop on a square the mover may
+  only pass through (an iceberg or enemy ship under a plane, a square reached only through the hidden enemy), so the
+  move failed with "Destination is not a valid move." offline and online. It now stops on the last legal square
+  (`getLegalMoveStop`, `16-pathfinding.js`). `tests/e2e/fog-parity.mjs`. Next audit: shipyard/build phase.
 - 2026-12-17 16:17: world map turn economy and turn order rules audit: economy matched (shared code); online carrier
   games still gave turns to a fleet whose carrier was sunk (offline skips it); fixed (`getNextPlayerInRotation`).
   `tests/e2e/economy-parity.mjs`, `server/tests/turn-rotation.test.ts`. Next audit: fog and icebergs.

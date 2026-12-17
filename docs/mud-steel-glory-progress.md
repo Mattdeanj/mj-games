@@ -44,8 +44,19 @@ Done:
   error); it now says "Couldn't copy the link. Share the code ABCD instead." Check in tests/online.mjs.
 - 2026-12-17 16:30 UTC: laptop side panel gear cards: the 3-line text cut showed the top of a 4th line under the "…"
   (bottom padding inside the clamp); now a margin, so the cut is clean. One rule in css/app.css.
+- 2026-12-17 17:30 UTC: landscape phones: the dice tray's gear chips were capped at 132 px while the row had room to
+  spare, so names read "Traction Bo…", "Limited Slip …". The chips now share the row (120 to 220 px each; more than
+  fit still scroll): at 852x393 "Traction Boards" and "Air Lockers" read in full with three cards, every name with
+  two. One rule in css/app.css. Before/after: /mnt/project-files/msg-fixes/landscape-gear-chips-before-after.png.
+- 2026-12-17 17:30 UTC: a console error on every load into a game ("Blocked call to navigator.vibrate because user
+  hasn't tapped…"): the dashboard and online reactions buzzed before the first tap (a reload, a computer's turn).
+  They now wait for the page's first tap (`navigator.userActivation`), in js/dashboard.js and js/ui.js.
 
 Checked, not a problem:
+- 2026-12-17 17:30 UTC: 450 all-computer games (2-4 drivers, quick and trail list, Weekend, Boss and mixed) stepped
+  through the engine: no refused computer action, no stall, no throw. Reload in the middle of a roll at 393x852,
+  852x393 and 1440x900 brings the dice tray back with the same dice. Online rooms code (server/msgRooms.ts) read
+  through: nothing to fix. No unlabeled buttons on the roll screen.
 - 2026-12-17 14:30 UTC: full games at 393x660 and 852x393 (two seats, one computer) scanned every few moves for text
   out of its box: clean. A failed run's flash card briefly covers the dock labels (about 2 s), then clears.
 - 2026-12-17 15:30 UTC: 2-4 driver games (pass and play + computers, quick and trail list) at 393x852, 393x660,
