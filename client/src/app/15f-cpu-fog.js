@@ -93,11 +93,43 @@ function isCpuActionPlayableOnState(state, action) {
   return ids.every((id) => state.units.some((unit) => unit.id === id));
 }
 
+/* A move planned from the fog view meets the real board the way a person's tap does
+ * (17-selection-and-input.js): the path can run into a hidden enemy, so the destination is
+ * resolved first (getResolvedMoveDestination: stop where the hidden ship blocks, or where a drone
+ * spots a contact, on a square the mover may end on). Unresolved, the server refused the move
+ * online ("Destination is not a valid move."), and a plane sent onto a hidden carrier's square was
+ * refused offline too; either way the computer's whole phase ended early. Returns null when the
+ * way is blocked with nowhere to stop (a person gets a toast and picks another square). */
+function resolveCpuFogMove(state, action) {
+  if (!action || (action.type !== 'move' && action.type !== 'move_convoy')) return action;
+  const movers = action.type === 'move_convoy'
+    ? (action.unitIds || []).map((id) => state.units.find((unit) => unit.id === id))
+    : [state.units.find((unit) => unit.id === action.unitId)];
+  if (!movers.length || movers.some((unit) => !unit)) return action;
+  const mover = action.type === 'move_convoy' ? movers : movers[0];
+  const stop = getResolvedMoveDestination(mover, state, action.toRow, action.toCol);
+  if (stop.row === movers[0].row && stop.col === movers[0].col) return null;
+  if (stop.row === action.toRow && stop.col === action.toCol) return action;
+  return { ...action, toRow: stop.row, toCol: stop.col };
+}
+
 const chooseCpuActionBeforeFog = chooseCpuAction;
 chooseCpuAction = function chooseCpuActionInFog(state, difficulty = localCpuDifficulty) {
   const view = getCpuFogView(state, state?.activePlayer);
   if (view === state) return chooseCpuActionBeforeFog(state, difficulty);
+  const terminal = state.phase === 'build' ? { type: 'end_turn' } : { type: 'end_phase' };
   const action = chooseCpuActionBeforeFog(view, difficulty);
-  if (isCpuActionPlayableOnState(state, action)) return action;
-  return state.phase === 'build' ? { type: 'end_turn' } : { type: 'end_phase' };
+  if (!isCpuActionPlayableOnState(state, action)) return terminal;
+  const resolved = resolveCpuFogMove(state, action);
+  if (resolved) return resolved;
+  // Blocked with nowhere to stop: plan again without that mover's move this time, as a person
+  // would pick another square, rather than ending the phase on a refused move.
+  const blockedIds = new Set(action.type === 'move_convoy' ? action.unitIds : [action.unitId]);
+  const retryView = {
+    ...view,
+    units: view.units.map((unit) => (blockedIds.has(unit.id) ? { ...unit, remainingMove: 0, movedThisTurn: true } : unit)),
+  };
+  const retry = chooseCpuActionBeforeFog(retryView, difficulty);
+  const retryResolved = isCpuActionPlayableOnState(state, retry) ? resolveCpuFogMove(state, retry) : null;
+  return retryResolved || terminal;
 };
