@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T02:16:03.569Z",
+ "published": "2026-12-17T02:45:17.642Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -349,7 +349,7 @@
   "nw/css/13e-game-over.css": "9474acbdc87ece6f2d47760582f762a7f945c044e7106b1dc87bd86063e3de1e",
   "nw/css/13f-card-icons.css": "ac8078fab459028ca27ccf29eaa60a722685a6464e8a61f4de40affe7e58c3f8",
   "nw/css/13g-handoff.css": "3258bfcc472c22e28e0246c73645a3c7cc1c42da88d018e030bcbe9f5bebb522",
-  "nw/css/99-cic.css": "76963c30d446b8701f4a6528d530b360584fed0547833d014381b611819f6fe3",
+  "nw/css/99-cic.css": "e6f35e03e77db9b50dca049c4068d94511ae2c24c6415e0ab1858b53c6cf8a32",
   "nw/css/zz-offline-copy.css": "23fa0726e2064e833b3feac3b6476fac278e49d4f38735c3b80fb26f32e2d493",
   "nw/js/00-core.js": "83ffb78ab16ac46997e1f99c0388ec5e7b87c5f33302761f80fd74a132f93034",
   "nw/js/01-reference-and-setup.js": "1fbe916a9bf68fe1e81e1aa51fcf44c5c131264676f1551d48c1c3ab412608cf",
@@ -369,7 +369,7 @@
   "nw/js/10-npc-factions.js": "6418bff9130cb180e03c030aa545a828155db4bbd61e4d866866450bf23b8dbe",
   "nw/js/11-board-effects.js": "f453d276de271708487a81b1a4c56a74e7062bc23110bf56f8022ab43866edc0",
   "nw/js/12-tactical-overlays.js": "d367d0173614d6fbe83b477ff20e3109a0bf71751b195410276ffdd66987845a",
-  "nw/js/12a-combat-preview.js": "7d0892b2c332c0e4384fa35b416b5e983f53514b4e9dbdef3e2004bb32f8c9cf",
+  "nw/js/12a-combat-preview.js": "5b7cad65a94e776aa25a106d8a97e8c5ea51251e8fd9b3047a880ff6d2493a0e",
   "nw/js/12b-battle-feel.js": "eb6f4cbae921af5364e93857b262d35c3452b96a5c226b71786bfa0077bbd605",
   "nw/js/12c-ram-fx.js": "baabd986cef04a90561a38d82672570e4a7c9728efc6ff7f6bd964fc9d3cc0aa",
   "nw/js/12d-engagement.js": "1c092f971d3ff3ac1cbc6e19c1e709256df2ff7a56d3634ab8440a9120b8d057",
@@ -379,12 +379,12 @@
   "nw/js/13a-weapon-cam.js": "db61820d2e48e56690f13569bfc93afadff7bbbc20a1c4c4db71b41ef0c996f1",
   "nw/js/13b-projectile-profiles.js": "c00056800a720dd3fe8d972ee20a999fef718162d0aa914f2c1a1e280c13b83a",
   "nw/js/14-local-engine.js": "38763ad313fc187dcc0c791cef0734065b65c717f66c479951de7cea69be8126",
-  "nw/js/15-cpu-ai.js": "8e0f88807eb8d84c236c2d03463ba4a013cbcc4913bce44837c71961dd829622",
+  "nw/js/15-cpu-ai.js": "35ffb6738fff405ae91b41dee3237825ab8238c1f8e0c53e6c0554b3f8c52623",
   "nw/js/15a-cpu-tactics.js": "4c0418e9c6cb1e4d573bd07d7a701a3044ec01430a1a5b5f3e9bbf9907219045",
   "nw/js/15b-cpu-world.js": "7c3d24c91366cccbb44a44f2b7b06e5bd6ba9af209ac17469ca8c3ea083ad36e",
   "nw/js/15c-cpu-brain.js": "b34988dab224414a19423740d1dbc74e419da5ba1cf75ffb6da671d6bd998cf9",
   "nw/js/15d-cpu-doctrine.js": "8bae29706e34fb981d7d7153e2416e910ed4b2f3c0aa1efd6431939352f49d00",
-  "nw/js/15e-cpu-elite.js": "a90e90da2b2a23b823c4e0ca387d218f8ccb429467f0732c6f3367efa02b5ddc",
+  "nw/js/15e-cpu-elite.js": "a32523924ab749beb25418ca1bdba77eb1289d959d054cbab02bf7fb958595c9",
   "nw/js/15f-cpu-fog.js": "7cd34d702ebc06a5831b749568f730a27cc538d1e1ba82aa0eac169fb93c652a",
   "nw/js/16-pathfinding.js": "32a06f087f717012f4854d93db1d06a0510083606e5ff74e8aef1bae53dfb38b",
   "nw/js/17-selection-and-input.js": "38776249ed65469b0d24c3ab5d19ca93c53e1815510145006cc440c5f13de738",
@@ -407,7 +407,7 @@
   "nw/js/22e-lobby-art.js": "b2b52b1a327f5713f62b7ccab631821029b7ac228286a6a3dcfd563d95153f22",
   "nw/js/22f-lobby.js": "2c90f96d8f32f89c160315b4f062b5444a66fb85051c604815e5738977b24801",
   "nw/js/22g-performance.js": "dafcff15960cb6604cb6bee3f87efed715ebed11829145ff9da59834ef51952d",
-  "nw/js/22h-board-fit.js": "a94b2a6a08c9a7ac2673ada8c283b4efee91f648e96ec2fcf7a56ce9f22d4807",
+  "nw/js/22h-board-fit.js": "33b45ad7620d4964b9a1e3cad58e4a97cd1058b551b1fb8720e775d064f566f8",
   "nw/js/22i-modal-focus.js": "6324b744d047074faca8c34bdd96b6e8e12e7a6e2a5578fcd754158a652127cc",
   "nw/js/22j-turn-callout.js": "c7a89f9573445be19c1284a69966be84982eb3d629c0d7119c9c61fbd21348f4",
   "nw/js/22k-threat-overlay.js": "17bb5eb0b4f7634164ae0907db02b17193fadc0c8cd41d218d2f842e8e3177d0",
@@ -424,7 +424,7 @@
   "rules/config.json": "57e39fd7105f5de32a097b1135d9d4c62159d8007c84db5ff165820f4f03dd69",
   "rules/map.json": "2bc5f066ec5df82a351f8a0528c5b41a03f730b1ab0144228e489974e7cd4db1",
   "rules/units.json": "73a26a39bd8c37c0409b977e5d511efb12c0a286fbb12bf6eedb27683283fab2",
-  "shared/naval-extras.js": "38c64bc83e47888bcb6cb7a32836b62cddd055bbbb2becf1877a04ddac9b61f3",
+  "shared/naval-extras.js": "d384eb9db19a68fb09a35aee27a42891835d88e6355916aaea957002d7805f73",
   "shared/world-map.js": "8f20e99e6e1cd288894c7f2ab0261dab7bb0bb1ad02e23ce5f7bf644cb84b292"
  }
 }
