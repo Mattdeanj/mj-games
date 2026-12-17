@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 21:17 UTC: rules audit (the computer's own turn, offline and online); nothing to fix; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (3f6bf26 / 2571d09); nothing new from ChatGPT
+  (codex/nw-cic-13 is unmerged and touches only the Naval menu files). Busy check: every commit in the last 90 minutes
+  carries `Hourly-Plan: run`, so both games were free. The offline copy was current (published 21:03).
+- Rules audit, this run's area: the computer's own turn in the action phase. New check `tests/e2e/cpu-turn-parity.mjs`:
+  random 12x12 boards (2 or 3 fleets, sometimes teams, capture the flag, islands owned and open, crippled and damaged
+  ships, torpedoes, Tomahawks and mines loaded, submerged subs, loose SEALs and Marines, mines on the water, units that
+  already moved or fired); every action `getLegalActionPhaseActions` lists for the computer is run through
+  `executeCpuAction` offline (local engine) and, as the message it sends online, through the server room (driven
+  in-process through a stand-in socket). 120 boards (seed 1) and 150 (seed 7): about 200,000 actions (moves, convoys,
+  ~8,700 attacks, ~2,500 special weapons, ~1,240 Tomahawks, torpedoes, mines, harbors, SEALs, rams, prize crews), none
+  refused by either engine. A planted illegal move and attack are caught, so the check bites. Nothing to fix.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. Mid-run, the gear sheet's key for V8 Swap and Gas Cans read "Use it on this roll", though those cards
+  give actions and free moves for the turn, not anything on the roll; it now reads "Use it this turn" (dice, terrain
+  and damage cards keep "on this roll"). js/ui.js, one line. Before/after:
+  /mnt/project-files/msg-fixes/v8-swap-key-before-after.png. Also tapped every one of the 23 gear cards mid-run at
+  393x660, 852x393 and 1440x900: every sheet opens, no console errors, no text out of its box.
+- Verified: build, client syntax, typecheck, server tests (253 pass), UI smoke (one flaky fog-log check, passed on
+  re-run), full game, text fit, CPU turn parity; MSG unit tests (46), smoke, offline, online, layout, a11y, fullgame,
+  guided, trail list, passport, journey, dashboard, dice, h2h, atlas, trail art. `tests/phone.mjs` fails the same older
+  checks as on main (pill turn line, landscape Here card aim, 36 px chips, seats, empty hand, a timing-dependent Stuck
+  stamp).
+
 ## 2026-12-17 20:17 UTC: rules audit (refits at the yard, client vs server); the computer planned refits the rules refuse; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (2361917 / 8641d2a); nothing new from ChatGPT
   (codex/nw-cic-13 is unmerged and touches no MSG file). Busy check: every commit in the last 90 minutes carries

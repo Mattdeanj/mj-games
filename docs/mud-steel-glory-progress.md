@@ -63,8 +63,13 @@ Done:
 - 2026-12-17 20:30 UTC: 360x640-class phones mid-run: those last 3-5 px. At 650 px tall or less the trail strip above
   the dice is 28 px instead of 36, so the gear chips clear the dock (chip bottom 577, dock 582). One rule in css/app.css.
   Before/after: /mnt/project-files/msg-fixes/360-phone-gear-chips-before-after.png.
+- 2026-12-17 21:30 UTC: mid-run, the gear sheet's key for V8 Swap and Gas Cans said "Use it on this roll", though they
+  give actions and free moves for the turn; now "Use it this turn" (dice, terrain and damage cards unchanged). js/ui.js.
+  Before/after: /mnt/project-files/msg-fixes/v8-swap-key-before-after.png.
 
 Checked, not a problem:
+- 2026-12-17 21:30 UTC: every one of the 23 gear cards tapped mid-run at 393x660, 852x393 and 1440x900: each sheet
+  opens with the right key or note, no console errors, no text out of its box.
 - 2026-12-17 20:30 UTC: full games at 360x640, 393x660 and 667x375 scanned for text out of its box: clean (the CPU
   bar's "Computer 1 is drivin…" ellipsis on 667-wide landscape and the finish sheet's badge row are meant to cut/scroll;
   a toast mid-slide). No unnamed controls or images without alt text on home, setup, play and the dock tabs.
