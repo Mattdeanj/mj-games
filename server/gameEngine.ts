@@ -2163,6 +2163,12 @@ export function canTargetUnit(attacker: Unit, target: Unit, state?: GameState): 
     }
   }
 
+  // Never an ally (team games, zombie mode), as in the client engine. Without this, an online
+  // battleship's line salvo or a B-2's spread hit a teammate's ships that the same shot offline spares.
+  if (state && areOwnersAllied(state, attacker.owner, target.owner)) {
+    return false;
+  }
+
   if (state && !isUnitVisibleToOwner(state, attacker.owner, target)) {
     return false;
   }
@@ -2456,8 +2462,9 @@ function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): b
     return false;
   }
 
+  // Allies are off limits, as for guns (team games, zombie mode): same as the client engine.
   if (
-    target.owner === attacker.owner ||
+    areOwnersAllied(state, target.owner, attacker.owner) ||
     target.isAircraft ||
     target.type === 'marine' ||
     target.type === 'marine_raider' ||
@@ -2495,7 +2502,7 @@ function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): 
 
   if (
     !target ||
-    target.owner === attacker.owner ||
+    areOwnersAllied(state, target.owner, attacker.owner) ||
     target.isAircraft ||
     target.type === 'submarine' ||
     target.type === 'marine' ||
@@ -3438,7 +3445,7 @@ function updateWinner(state: GameState): void {
   state.winner = survivingPlayers.length === 1 ? survivingPlayers[0] : null;
 }
 
-export { updateWinner, getAttackDice, canUnitCounterattackAgainst };
+export { updateWinner, getAttackDice, canUnitCounterattackAgainst, isValidTorpedoTarget, isValidTomahawkTarget };
 
 export function resolveAttack(
   attackerIds: string[],

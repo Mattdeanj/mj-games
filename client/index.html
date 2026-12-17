@@ -16652,6 +16652,10 @@
       let cachedActiveOnlineGames = [];
 
       function showScreen(screenName) {
+        // Leaving a local game: save it now, while the settings are still its own. A save queued
+        // a moment earlier (05-units.js) used to fire on the lobby after its setup had replaced
+        // them, so a pass & play game could reopen with the other seat played by the computer.
+        if (screenName !== 'game' && document.body.dataset.screen === 'game') flushLocalGameSave();
         document.body.dataset.screen = screenName;
         loginScreen.classList.toggle('visible', screenName === 'login');
         lobbyScreen.classList.toggle('visible', screenName === 'lobby');

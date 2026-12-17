@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 06:17 UTC: rules audit (who may attack whom, client vs server); online team games' friendly fire
+- Run note: hourly run, Naval Warfare only. The two mains had the same tree (0760409 / 86b4aa0, the 04:41 commits, no
+  run trailer, 98 minutes old). Nothing new from ChatGPT on mj-games main.
+- Rules audit, this run's area: target legality, range, dice, return fire, torpedo and Tomahawk targets for every pair
+  of unit types at distances 1 to 6, with each modifier (submerged sub, spotting drone, frigate range aura, enemy
+  cruiser radar, radar-silent attacker or target, veteran, allied target, target on an island). New check
+  `tests/e2e/targeting-parity.mjs` compares the client engine (offline, vs computer) with the server (online):
+  17,604 cases.
+- Rule fix (online only): the server's `canTargetUnit` and its torpedo / Tomahawk target checks never asked whether
+  the target was an ally (only "not your own"). In an online team game a battleship's line salvo (vertical or
+  horizontal) or a B-2's spread hit a teammate's ships in the line that the same shot offline spares, and a request
+  could torpedo or Tomahawk a teammate. Now `areOwnersAllied` is checked as in the client. Server test
+  `server/tests/ally-missiles.test.ts` (fails before). Ram, boarding and special weapons already used the ally check.
+- Save fix: a local game's save is queued for 2 seconds; leaving the game screen straight for the lobby let that save
+  fire after the lobby's setup had replaced the game's settings, so a pass & play game could reopen with seat 2 run by
+  the computer. `showScreen` now saves the game as it leaves the game screen. Found because UI smoke's "picking a
+  battle up again" check failed on main at 0630ebd too (timing: it now lands inside the 2 seconds every time here).
+- Layout: overflow scan of a 4-fleet team game at turn 5+ (the turn view, each of my unit types selected, the More
+  keys, the end view) at 393x852, 393x660, 852x393 and 1440x900: nothing out of its box (only visually hidden text).
+- Verified: build, client syntax, typecheck, server tests (236 pass), UI smoke, full game, engine parity, targeting parity.
+
 ## 2026-12-17 04:20 UTC: rules audit (pirates and the escort rule, client vs server parity); landscape toasts
 - Run note: hourly run, Naval Warfare only. The two mains matched at 5750b71; the last commits (02:45, no run trailer)
   were just over 90 minutes old. The 03:17 run left no trace (likely stopped by the busy check).
