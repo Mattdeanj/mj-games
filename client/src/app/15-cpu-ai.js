@@ -1102,12 +1102,15 @@ function getLegalBuildActions(state, player) {
         actions.push({ type: 'buy_admiral', unitId: unit.id });
       });
 
-    const repairableCarrier = state.units.find(
+    // Repairs happen only at the fleet's own yard (applyLocalRepairCarrier and the server), not at
+    // a teammate's yard or an ally-held harbor-town yard that the build anchor may point to.
+    const repairYard = getCarrierRepairShipyard(state, player);
+    const repairableCarrier = repairYard && state.units.find(
       (unit) =>
         unit.owner === player &&
         unit.type === 'carrier' &&
-        unit.row === shipyard.row &&
-        unit.col === shipyard.col &&
+        unit.row === repairYard.row &&
+        unit.col === repairYard.col &&
         unit.hp < unit.maxHp &&
         !unit.repairedThisTurn &&
         bank >= repairCost,
@@ -1312,7 +1315,7 @@ function evaluateBuildOption(state, action, difficulty) {
   const docklessPriorityIslands = ownedIslands.filter((island) => !island.hasDock && island.value >= 2).length;
 
   if (action.type === 'repair_carrier') {
-    const shipyard = getCpuBuildAnchor(state, player);
+    const shipyard = getCarrierRepairShipyard(state, player);
     const threat = shipyard ? getCpuEnemyThreatCountAtTile(state, player, shipyard.row, shipyard.col) : 0;
     return 40 + threat * 20;
   }

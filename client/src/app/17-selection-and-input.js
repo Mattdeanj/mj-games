@@ -937,13 +937,14 @@ function renderBuildButtons(state) {
   const shipyard = getBuildAnchorForPlayer(localPlayerNumber);
   const bank = localPlayerNumber ? state.players[localPlayerNumber].bank : 0;
   const repairCost = currentConfig?.repairCostPerHp ?? 2;
-  const repairableCarrier = shipyard
+  const repairYard = getCarrierRepairShipyard(state, localPlayerNumber);
+  const repairableCarrier = repairYard
     ? state.units.find(
         (unit) =>
           unit.owner === localPlayerNumber &&
           unit.type === 'carrier' &&
-          unit.row === shipyard.row &&
-          unit.col === shipyard.col &&
+          unit.row === repairYard.row &&
+          unit.col === repairYard.col &&
           unit.hp < unit.maxHp,
       )
     : null;

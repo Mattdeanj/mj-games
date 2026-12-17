@@ -1298,6 +1298,12 @@ function getShipyardForPlayer(playerNumber) {
   return currentGameState?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
 }
 
+// The yard where a fleet may repair its carrier: its own shipyard only (the rule in both engines:
+// applyLocalRepairCarrier and the server's repairCarrierAtShipyard).
+function getCarrierRepairShipyard(state, playerNumber) {
+  return state?.shipyards?.find((shipyard) => shipyard.player === playerNumber) || null;
+}
+
 function getBuildAnchorForPlayer(playerNumber) {
   if (currentGameState?.objectiveMode === 'harbor_town') {
     return currentGameState.shipyards?.find((shipyard) =>
