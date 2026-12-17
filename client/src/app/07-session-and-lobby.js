@@ -685,7 +685,7 @@ async function endSavedGame(roomId) {
     return;
   }
 
-  if (!roomId || !window.confirm(`End game ${roomId} and remove it from Your Games?`)) {
+  if (!roomId || !(await askEndGame(roomId))) {
     return;
   }
 
@@ -947,9 +947,9 @@ async function loadOpenRooms() {
         endButton.className = 'secondary-button pm-end-game';
         endButton.textContent = 'End';
         endButton.title = `End ${game.id}`;
-        endButton.addEventListener('click', () => {
+        endButton.addEventListener('click', async () => {
           if (game.source === 'local') {
-            if (!window.confirm(`End game ${game.id} and remove it from Your Games?`)) {
+            if (!(await askEndGame(game.id))) {
               return;
             }
             removeSavedLocalGame(game.id);
