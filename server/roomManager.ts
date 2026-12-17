@@ -164,6 +164,8 @@ const worldMap = require('../shared/world-map.js') as {
   getTerritories: (atlasId?: string) => MapIslandLayout[];
   ATLASES: Record<string, { gridSize: number; shipyards: Record<number, { row: number; col: number }> }>;
   getTerritoryAttackRange: (unit: Unit, target: Unit | undefined, state: GameState | undefined) => number | null;
+  isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
+  canRiskAttack: (state: GameState, attacker: Unit, target: Unit, isAllied: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => boolean;
 };
 const worldMapRules = worldMap;
 const WORLD_MAP_TERRITORIES: MapIslandLayout[] = worldMap.getTerritories();
@@ -2607,6 +2609,22 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const [origin] = attackers;
+      // World map troop battles are army against army (Risk): as offline, the lead troop needs
+      // only to be yours; the battle checks the armies itself (one stays home, enemies to fight).
+      // The per-unit checks below wrongly refused a battle whose lead had shot at a ship this
+      // turn, or whose tapped defender was a SEAL more than a square away.
+      if (attackerIds.length === 1 && origin.owner === player && worldMapRules.isRiskBattle(origin, target, room.state)) {
+        if (!worldMapRules.canRiskAttack(room.state, origin, target, areOwnersAllied)) {
+          emitGameError(socket, 'You need at least two troops in a territory to attack from it (one stays).');
+          return;
+        }
+        clearUndoMoveState(room);
+        const riskState = resolveAttack(attackerIds, target.id, room.state, payload.attackMode);
+        persistRoomState(roomId, riskState);
+        room.state = riskState;
+        broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
+        return;
+      }
       const sameTile = attackers.every((unit) => unit.row === origin.row && unit.col === origin.col);
       const allValidAttackers = attackers.every((unit) => {
         const distance = Math.abs(unit.row - target.row) + Math.abs(unit.col - target.col);

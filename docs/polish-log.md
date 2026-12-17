@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 15:17 UTC: rules audit (world map Risk battles, client vs server); online refused troop battles offline allows; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (f54f935 / d189c84); nothing new from ChatGPT.
+  Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free.
+- Rules audit, this run's area: world map troop battles (Risk). New check `tests/e2e/world-parity.mjs`: random
+  battles on the world map (across a border, inside one territory, from a ship onto a shore, and between territories
+  that don't touch), 1 to 4 attacking troops of mixed kinds (some having moved or fired already), 0 to 3 defenders,
+  round or blitz, the same seeded dice fed to both engines; client `resolveAttackOnState` (offline) vs the online
+  attack handler's checks plus server `resolveAttack`, compared troop by troop (owner, square, aboard or ashore),
+  territory owners, winner and the battle record. 300 battles, and 600 more with seed 7.
+- Rule fix (online only): the online attack handler (`server/roomManager.ts`) ran the per-unit gun checks on troop
+  battles too, so it refused battles that offline (and the game's own Risk rules) allow: when the troop chosen to lead
+  had already fired at a ship this turn (any troop of the army can lead; the battle itself doesn't use up a troop's
+  attack), and when the defender tapped was a SEAL more than a square away (stealth limits aiming at a unit, but a
+  troop battle is army against army). 20% of the sampled battles disagreed before. A troop battle now needs only
+  your lead troop and armies able to fight (one troop stays home across a border), as offline; a refusal says why.
+  Server tests `server/tests/world-risk-online.test.ts` (3; 2 fail before). When the battle is fought, both engines
+  roll and resolve it identically (shared code).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: played 2-, 3- and 4-driver games (pass and play with computers, quick and trail list) at 393x852, 393x660,
+  852x393 and 1440x900, scanning each new screen for text out of its box and console errors, plus the home screens,
+  menu sheets, game code, abandon and reload: clean. One fix: in an online room's lobby, "Copy link" did nothing when
+  there was no share sheet and copying was refused (and left an error behind); it now says "Couldn't copy the link.
+  Share the code ABCD instead." Check added to tests/online.mjs (fails before).
+- Verified: build, client syntax, typecheck, server tests (249 pass), UI smoke, full game, world parity, text fit;
+  MSG unit tests (46), smoke, offline, online, a11y.
+
 ## 2026-12-17 14:17 UTC: rules audit (zombie mode, client vs server); zombie missiles fired from range and sank instead of infecting; two MSG fixes
 - Run note: hourly run, both games. The two mains had the same files (ceb788b / 59b07c3); nothing new from ChatGPT.
   Busy check: last outside commits 12:43 (more than 90 minutes), so both games were free.

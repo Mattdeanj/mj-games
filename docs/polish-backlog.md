@@ -194,8 +194,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - [2] Rules audit queue (one area per hourly run; done so far: special weapons, pirates/mines/battleship modes,
   targeting and return fire, movement (2026-12-17 09:17, `tests/e2e/movement-parity.mjs`), what happens after a move
   (2026-12-17 10:17, `tests/e2e/postmove-parity.mjs`), win conditions (2026-12-17 11:17,
-  `tests/e2e/winner-parity.mjs`)): next, world map Risk battles (`shared/world-map.js` callers in both engines) and
-  zombie mode infection. Each wants a
+  `tests/e2e/winner-parity.mjs`), zombie mode (2026-12-17 14:17, `tests/e2e/zombie-parity.mjs`), world map Risk
+  battles (2026-12-17 15:17, `tests/e2e/world-parity.mjs`)): next, the world map's turn economy (reinforcements,
+  continent bonus, regroup/fortify, `shared/world-map.js` via `applyResourcePhase` / end turn in both engines), then
+  fog and icebergs. Each wants a
   parity script like `targeting-parity.mjs`. Movement left out so far: fog (the client lets a mover try a square with
   a hidden enemy on purpose, `canMaskFogEnemyTileForMover`), the world map's troop steps, pirates and icebergs.
 ## Needs the owner's decision (do not build without asking)
@@ -211,6 +213,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 15:17: world map Risk battles rules audit: online, the attack handler refused troop battles that offline
+  allows (lead troop had already fired this turn; tapped defender a SEAL more than a square away); fixed.
+  `tests/e2e/world-parity.mjs`, `server/tests/world-risk-online.test.ts`. Next audit: world map turn economy.
 - 2026-12-17 14:17: zombie-mode rules audit (zombie special weapons fired from range and their kills sank instead of
   infecting, fixed in both engines); `tests/e2e/zombie-parity.mjs`. Next audit: world map Risk battles.
 - 2026-12-17 11:17: win-conditions rules audit (online team games and points races that could never end, fixed);
