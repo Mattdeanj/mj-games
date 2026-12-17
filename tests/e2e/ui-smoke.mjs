@@ -254,6 +254,20 @@ await check('phone: selecting a ship clears an old toast, and a new one leaves t
   assert(cover.stackBottom < cover.peekBottom - 20, `the toast covers the whole unit card: ${JSON.stringify(cover)}`);
 }));
 
+await check('phone: enemies in reach keep a red outline, with and without a ship selected', () => withPage({ width: 393, height: 852, touch: true }, async (page) => {
+  const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 3], [2, 'frigate', 0, 5], [2, 'destroyer', -1, 4]]);
+  // setupSkirmish edits the state in place; hand the board a fresh copy as a real turn would.
+  await page.evaluate(() => window.__nw.run('currentGameState = structuredClone(currentGameState); renderGame(currentGameState)'));
+  await page.waitForTimeout(600);
+  const ring = () => page.evaluate(() => [...document.querySelectorAll('.tile.enemy-in-range')].map((tile) => getComputedStyle(tile).boxShadow));
+  const idle = await ring();
+  assert(idle.length === 2 && idle.every((shadow) => /255, 107, 91/.test(shadow)), `no red outline before selecting: ${JSON.stringify(idle)}`);
+  await page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true });
+  await page.waitForTimeout(700);
+  const picked = await ring();
+  assert(picked.length === 2 && picked.every((shadow) => /255, 74, 58\) 0px 0px 0px 3px inset/.test(shadow)), `no bold red outline with a ship selected: ${JSON.stringify(picked)}`);
+}));
+
 await check('phone: with a ship selected the glowing squares and radar scope don\'t restyle the page every frame', () => withPage({ width: 393, height: 852, touch: true }, async (page, context) => {
   const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 3], [2, 'frigate', 0, 5], [2, 'destroyer', -2, 6], [1, 'frigate', 2, 2]]);
   // The optional living map (swell, wind, circling aircraft) animates on its own; switch it off to measure selection alone.
