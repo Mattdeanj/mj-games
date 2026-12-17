@@ -133,7 +133,7 @@
     tick: function () { var a = ctx(); if (!a) return; var t = a.currentTime; var o = a.createOscillator(); o.frequency.value = 1400; env(a, o, t, 0.08, 0.03); o.start(t); o.stop(t + 0.04); }
   };
   function noBuzz() { try { return localStorage.getItem("msg-nobuzz") === "1"; } catch (e) { return false; } }
-  function buzz(ms) { if (navigator.vibrate && !noBuzz()) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
+  function buzz(ms) { if (navigator.vibrate && !noBuzz() && !(navigator.userActivation && !navigator.userActivation.hasBeenActive)) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
 
   // ---------- helpers ----------
   function s(tag, attrs, parent) {

@@ -1452,7 +1452,7 @@ body.deskfill .tray-reach { font-size: var(--size-micro); line-height: 1.25; }
   body.deskfill .tray .tray-gear { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 3px 3px; margin: 0 -3px; }
   body.deskfill .tray .tray-gear::-webkit-scrollbar { display: none; }
   body.deskfill .tray .tray-gear > small { flex: 0 0 auto; }
-  body.deskfill .tray .tg-chip { flex: 0 0 auto; max-width: 132px; gap: 5px; padding: 2px 7px 2px 3px; }
+  body.deskfill .tray .tg-chip { flex: 1 1 0; min-width: 120px; max-width: 220px; gap: 5px; padding: 2px 7px 2px 3px; }
   body.deskfill .tray .tg-chip img { width: 26px; height: 26px; }
   body.deskfill .tray .tg-text b { font-size: var(--size-micro); }
   body.deskfill .tray .tg-text i { font-size: var(--size-micro); }

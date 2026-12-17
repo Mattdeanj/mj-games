@@ -983,7 +983,7 @@
     var w = bub.offsetWidth || 80;
     if (box && box.width) { bub.style.left = Math.max(8, Math.min(innerWidth - w - 8, box.left + box.width / 2 - w / 2)) + "px"; bub.style.top = (box.bottom + 6) + "px"; }
     else { bub.style.left = Math.max(8, innerWidth / 2 - w / 2) + "px"; bub.style.top = "30%"; }
-    if (!pref("nobuzz") && navigator.vibrate && r.seat !== ui.online.you) try { navigator.vibrate(12); } catch (e) { /* ignore */ }
+    if (!pref("nobuzz") && navigator.vibrate && r.seat !== ui.online.you && !(navigator.userActivation && !navigator.userActivation.hasBeenActive)) try { navigator.vibrate(12); } catch (e) { /* ignore */ }
     setTimeout(function () { bub.remove(); }, 2200);
   }
   function reactRow(sent) {
