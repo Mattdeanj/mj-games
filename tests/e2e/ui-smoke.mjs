@@ -2722,6 +2722,25 @@ await check('fog: the log hides other fleets\' moves; pass & play keeps the last
   assert(during.active === 3 && during.sight.length === 1 && during.sight[0] === 2, `during the computer's turn the board shows ${JSON.stringify(during)}`);
 }));
 
+await check('lobby covers: map order, live layouts and saved map choice', () => withPage({width:393,height:852,touch:true}, async (page) => {
+  await page.locator('#play-local-login-button').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#lobby-screen .fleet-cover').length===16,null,{timeout:5000});
+  const maps = await page.locator('input[name="board-layout-mode"]').evaluateAll(nodes=>nodes.map(n=>n.value));
+  assert(maps.join(',')==='open_ocean,arctic,random,three_isles,world_map,strait,custom','map order '+maps);
+  assert(await page.locator('#board-layout-open-ocean').isChecked(),'new menu should start with Open Ocean');
+  const toggle=page.locator('.fleet-layout-toggle');
+  await toggle.click();
+  const preview=page.locator('canvas[data-preview-layout="arctic"]');
+  assert(await preview.isVisible(),'missing board layout');
+  await toggle.click();
+  assert(!await preview.isVisible(),'layout toggle did not return to artwork');
+  await page.locator('label[for="board-layout-arctic"]').click();
+  await page.locator('#arctic-density-controls').waitFor({state:'visible'});
+  await page.reload();
+  await page.locator('#play-local-login-button').click();
+  assert(await page.locator('#board-layout-arctic').isChecked(),'lost saved Arctic selection');
+}));
+
 await check('lobby seats: every seat reads its player beside its starting materials on a phone', () => withPage({ width: 393, height: 660, touch: true }, async (page) => {
   await page.evaluate(() => window.__nw.run(`showScreen('lobby')`));
   await page.waitForTimeout(300);

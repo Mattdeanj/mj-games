@@ -15306,6 +15306,77 @@
        & .wm-name,& .wm-continent {font-family:var(--cic-type);fill:#fff9e9;paint-order:stroke;stroke:#101d25;stroke-width:.085px}
        & .wm-continent {font-style:normal;letter-spacing:.15em}
       }
+      /* Cover sheets are three columns by three rows. Crop a few source pixels
+         inside each frame to keep adjoining art out at fractional card widths. */
+      #lobby-screen .pm-carousel:not(.fleet-layouts) .fleet-cover {
+        position:relative;
+        background:#0c1a25!important;
+        border-radius:9px!important;
+        border:1px solid #496070!important;
+        box-shadow:0 3px 6px #0006!important;
+        & > .pm-mode-art {display:none}
+        &::before {
+          content:"";display:block;position:relative;flex:none;width:100%;aspect-ratio:1.56;
+          background:linear-gradient(to bottom,#020f1b33,transparent 34%,transparent 55%,#04101dcc 89%,#0c1a25),
+            var(--cover-sheet) var(--frame-x) var(--frame-y)/302% 302% no-repeat;
+          pointer-events:none;
+        }
+        & .layout-option-copy {display:flex;flex-direction:column;align-items:stretch;margin-top:-34px;position:static;padding:0 11px 11px;gap:5px}
+        & .layout-option-copy strong {position:relative;color:#fffbed!important;font:700 20px/1.15 Fleet,"Arial Narrow",sans-serif!important;text-shadow:0 2px 5px #000;text-transform:uppercase;letter-spacing:.025em}
+        & .layout-option-copy small {position:relative;color:#c3d4de!important;font:500 13px/1.34 system-ui!important;display:block;min-height:2.68em;overflow:visible}
+        & .pm-mode-tag {border-radius:3px;top:8px;left:8px;background:#04101be6;border-left:2px solid #97b4c6;color:#f3f7f8;letter-spacing:.1em;padding:4px 7px;font:700 10px/1.1 system-ui}
+        & .pm-check {top:7px;right:7px;width:24px;height:24px;font-size:15px;box-shadow:0 1px 6px #0009}
+        &:has(input:checked) {border-color:#ffc054!important;box-shadow:0 0 0 1px #ffc054,0 3px 8px #0009!important}
+        &:has(input:checked) .pm-mode-tag {border-color:#ffc054;color:#ffda85}
+        &:has(input:focus-visible) {outline:3px solid #b9ecff;outline-offset:2px}
+      }
+      #lobby-screen #map-choice-section > .settings-choice-divider {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px}
+      #lobby-screen #map-choice-helper {grid-column:1}
+      html body #lobby-screen .fleet-layout-toggle {
+        grid-area:1/2/3/3;min-height:40px;width:auto;min-width:110px;margin:0;padding:0 10px!important;
+        background:linear-gradient(#294455,#132834)!important;border:1px solid #627d8c!important;
+        border-radius:5px!important;color:#e5f5ff!important;font:700 14px Fleet,"Arial Narrow",sans-serif!important;letter-spacing:.04em
+      }
+      @media (min-width:900px) {
+       #lobby-screen .pm-mode-grid.pm-carousel {grid-template-columns:repeat(3,minmax(0,1fr))}
+      }
+      @media (max-width:720px) and (orientation:portrait) {
+       #lobby-screen .lobby-panel .stack:has(.lobby-settings-card)>div:first-child p {display:none}
+       html body[data-screen="lobby"] .brand h1 {font:700 clamp(18px,5.8vw,26px)/1.2 Fleet,"Arial Narrow",sans-serif!important;letter-spacing:.04em!important;margin:7px 0!important}
+       #lobby-screen .pm-lobby-actions .pm-tile {min-height:48px!important;gap:1px}
+       #lobby-screen .pm-lobby-actions .pm-tile-state {font-size:10px!important}
+       #lobby-screen .pm-lobby-actions .pm-tile-icon {display:none}
+       #lobby-screen .lobby-settings-card .settings-choice-divider:first-child {display:flex;flex-direction:row;align-items:baseline;gap:10px}
+       #lobby-screen #map-choice-section > .settings-choice-divider:first-child {display:grid;align-items:center;row-gap:0}
+       #lobby-screen .settings-choice-divider span {font-size:12px}
+       #lobby-screen .pm-lobby-actions .pm-profile-button {padding:6px 9px!important;min-height:44px}
+       #lobby-screen .pm-mode-grid.pm-carousel {padding-bottom:4px}
+       #lobby-screen .pm-lobby-actions:not(:has([data-turn-reminders]:not([hidden]))) {
+        display:grid!important;grid-template-columns:1.35fr 1fr 1fr;gap:5px
+       }
+       #lobby-screen .pm-lobby-actions .pm-profile-button {min-width:0}
+       #lobby-screen .pm-lobby-actions .pm-profile-button span:last-child {min-width:0;text-align:left}
+       #lobby-screen .pm-lobby-actions .pm-profile-button strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+       #lobby-screen .pm-lobby-actions .pm-profile-button small {font-size:9px;white-space:normal}
+       #lobby-screen .pm-lobby-actions .pm-rank-badge {width:23px;height:23px;min-width:23px}
+       #lobby-screen .pm-lobby-actions .pm-profile-button {gap:5px}
+       #lobby-screen .pm-carousel:not(.fleet-layouts) .fleet-cover .layout-option-copy small {font-size:12px!important}
+       #lobby-screen .pm-carousel:not(.fleet-layouts) .fleet-cover .layout-option-copy strong {font-size:19px!important}
+       #lobby-screen .pm-lobby-actions .pm-tile-label {font-size:13px!important;font-family:Fleet,"Arial Narrow",sans-serif!important}
+       #lobby-screen .pm-carousel > .fleet-cover {flex-basis:78%}
+      }
+      #lobby-screen .pm-dots button {background:#586f7b!important;border:none!important;box-shadow:none!important}
+      #lobby-screen .pm-dots button.active {background:#cce1e6!important}
+      #lobby-screen .pm-dots button.chosen {background:#ffbf4d!important}
+      @media (max-width:359px) {
+       html body #lobby-screen .pm-lobby-actions:not(:has([data-turn-reminders]:not([hidden]))) {grid-template-columns:1fr 1fr}
+       #lobby-screen .pm-lobby-actions .pm-profile-button {grid-column:1/-1}
+      }
+      @media (orientation:landscape) and (max-height:500px) {
+       html body #lobby-screen .pm-carousel:not(.fleet-layouts) > .fleet-cover {flex-basis:40%}
+       #lobby-screen .pm-carousel:not(.fleet-layouts) .fleet-cover .layout-option-copy strong {font-size:16px!important}
+       #lobby-screen .pm-carousel:not(.fleet-layouts) .fleet-cover .layout-option-copy small {font-size:12px!important}
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -15496,36 +15567,13 @@
                       <span id="map-choice-helper">Where the battle is fought.</span>
                     </div>
                     <div class="layout-option-list">
-                    <label class="layout-option" for="board-layout-random">
-                      <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
+                    <label class="layout-option" for="board-layout-open-ocean">
+                      <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
                       <span class="layout-option-copy">
-                        <strong>Island Chain</strong>
-                        <small>Islands shuffled every game, with the same values on each side.</small>
+                        <strong>Open Ocean Combat</strong>
+                        <small>No islands, just fleets: pure sea combat.</small>
                       </span>
                     </label>
-                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
-                      <label class="layout-option" for="island-density-scarce">
-                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
-                        <span class="layout-option-copy">
-                          <strong>Scarce</strong>
-                          <small>Fewer islands, with one big island on each half.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="island-density-normal">
-                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
-                        <span class="layout-option-copy">
-                          <strong>Normal</strong>
-                          <small>A balanced spread of islands on each side.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="island-density-dense">
-                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
-                        <span class="layout-option-copy">
-                          <strong>Dense</strong>
-                          <small>Crowded waters with tight channels, still fair to both sides.</small>
-                        </span>
-                      </label>
-                    </div>
                     <label class="layout-option" for="board-layout-arctic">
                       <input id="board-layout-arctic" type="radio" name="board-layout-mode" value="arctic" />
                       <span class="layout-option-copy">
@@ -15556,11 +15604,41 @@
                         </span>
                       </label>
                     </div>
-                    <label class="layout-option" for="board-layout-strait">
-                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
+                    <label class="layout-option" for="board-layout-random">
+                      <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
                       <span class="layout-option-copy">
-                        <strong>The Strait</strong>
-                        <small>Two harbors joined by one narrow sea lane through the land.</small>
+                        <strong>Island Chain</strong>
+                        <small>Islands shuffled every game, with the same values on each side.</small>
+                      </span>
+                    </label>
+                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="island-density-scarce">
+                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce</strong>
+                          <small>Fewer islands, with one big island on each half.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-normal">
+                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal</strong>
+                          <small>A balanced spread of islands on each side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-dense">
+                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense</strong>
+                          <small>Crowded waters with tight channels, still fair to both sides.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <label class="layout-option" for="board-layout-three-isles">
+                      <input id="board-layout-three-isles" type="radio" name="board-layout-mode" value="three_isles" />
+                      <span class="layout-option-copy">
+                        <strong>Three Isles</strong>
+                        <small>9 territories on the normal-size sea, Risk rules. Hold them all to win, in any mode.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-world-map">
@@ -15570,18 +15648,11 @@
                         <small>42 territories, Risk rules. Holding them all wins, in any mode.</small>
                       </span>
                     </label>
-                    <label class="layout-option" for="board-layout-three-isles">
-                      <input id="board-layout-three-isles" type="radio" name="board-layout-mode" value="three_isles" />
+                    <label class="layout-option" for="board-layout-strait">
+                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
                       <span class="layout-option-copy">
-                        <strong>Three Isles</strong>
-                        <small>9 territories on the normal-size sea, Risk rules. Hold them all to win, in any mode.</small>
-                      </span>
-                    </label>
-                    <label class="layout-option" for="board-layout-open-ocean">
-                      <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
-                      <span class="layout-option-copy">
-                        <strong>Open Ocean Combat</strong>
-                        <small>No islands, just fleets: pure sea combat.</small>
+                        <strong>The Strait</strong>
+                        <small>Two harbors joined by one narrow sea lane through the land.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-custom">
@@ -54818,6 +54889,55 @@
         document.addEventListener('visibilitychange',sync);
         motion.addEventListener('change',()=>{renderFeelPanel();sync();});
         sync();
+      })();
+      // The original inputs still own keyboard selection, map restrictions and
+      // carousel navigation. If an image fails, leave the generated preview in place.
+      (() => {
+        const lobby = document.getElementById('lobby-screen');
+        const section = document.getElementById('map-choice-section');
+        if (!lobby || !section) return;
+
+        // A new local setup starts on the first map. Never replace a saved choice.
+        if (!localStorage.getItem(LOBBY_SETTINGS_STORAGE_KEY) && !currentGameState) {
+          gameSetupSettings = normalizeGameSetupSettings({...gameSetupSettings,boardLayoutMode:'open_ocean'});
+          syncLobbySettingsForm();
+        }
+
+        function covers(path, name, frames) {
+          const sheet = new Image();
+          sheet.onload = () => {
+            const list = lobby.querySelector('input[name="'+name+'"]')?.closest('.pm-carousel');
+            if (!list) return;
+            list.style.setProperty('--cover-sheet','url("'+sheet.src+'")');
+            for (const input of list.querySelectorAll('input[name="'+name+'"]')) {
+              const index = frames.indexOf(input.value);
+              const card = input.closest('.pm-mode-card');
+              if (!card || index < 0) continue;
+              card.style.setProperty('--frame-x',(index%3)*50+'%');
+              card.style.setProperty('--frame-y',Math.floor(index/3)*50+'%');
+              card.classList.add('fleet-cover');
+            }
+            if (name !== 'board-layout-mode') return;
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'fleet-layout-toggle';
+            toggle.textContent = 'Show layouts';
+            toggle.addEventListener('click',()=>{
+              const live = list.classList.toggle('fleet-layouts');
+              toggle.textContent = live ? 'Show artwork' : 'Show layouts';
+            });
+            section.querySelector('.settings-choice-divider').append(toggle);
+          };
+          sheet.src = withBasePath(path);
+        }
+        covers('/client/assets/cic/missions.webp','objective-mode',[
+          'carrier_elimination','domination','capture_flag',
+          'king_of_hill','smear_engineer','pirate_killer',
+          'zombie','gauntlet','harbor_town',
+        ]);
+        covers('/client/assets/cic/waters.webp','board-layout-mode',[
+          'open_ocean','arctic','random','three_isles','world_map','strait','custom',
+        ]);
       })();
       // Presentation only. Called after the game has picked the visible shots and
       // wrecks. The existing animation timers still own resolution and input.
