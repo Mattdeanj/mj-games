@@ -96,3 +96,26 @@ test("computer drivers finish a trail list game", () => {
     g.players.forEach((p) => p.badges.forEach((id) => { const o = E.reservedFor(g, id); assert.ok(o == null || o === p.id, "nobody claimed another driver's dealt trail"); }));
   });
 });
+
+test("the deal is random, and every list crosses the country in four different states", () => {
+  [2, 3, 4].forEach((n) => {
+    const count = {}, lists = new Set(), N = 300;
+    for (let seed = 1; seed <= N; seed++) {
+      const g = game(n, seed * 7919);
+      g.players.forEach((p) => {
+        const st = p.tickets.map((id) => E.trailById(id).state);
+        let far = 0;
+        st.forEach((a) => st.forEach((b) => { far = Math.max(far, E.hops(a, b)); }));
+        assert.ok(far >= 6, "two dealt trails at least 6 states apart");
+        assert.equal(new Set(st).size, st.length, "four different states");
+      });
+      lists.add(g.players[0].tickets.join());
+      g.players[0].tickets.forEach((id) => { count[id] = (count[id] || 0) + 1; });
+    }
+    assert.ok(lists.size > N * 0.8, "the first driver's list rarely repeats (" + lists.size + " of " + N + ")");
+    assert.equal(Object.keys(count).length, D.trails.length, "every trail gets dealt");
+    // The hardest band has the fewest trails, so its trails come up most: about N / that band's size.
+    const top = D.trails.filter((t) => E.bandOf(t.difficulty) === E.BANDS.length - 1).length;
+    Object.keys(count).forEach((id) => assert.ok(count[id] < (N / top) * 1.5, id + " is not dealt far more often than chance"));
+  });
+});

@@ -91,18 +91,26 @@
     if (!hopMemo[a]) { var d = {}, q = [a]; d[a] = 0; while (q.length) { var c = q.shift(); D.states[c].adj.forEach(function (n) { if (d[n] == null) { d[n] = d[c] + 1; q.push(n); } }); } hopMemo[a] = d; }
     return hopMemo[a][b] == null ? 99 : hopMemo[a][b];
   }
-  // One trail per band to each driver. Of 60 random deals the one kept spreads each driver's four
-  // across the map best (the largest "smallest spread" among the drivers), so nobody's list sits in one corner.
+  // One trail per band to each driver, dealt at random. A deal is kept only when every driver's list
+  // crosses the country (two of its trails at least 6 states apart) and sits in four different
+  // states; otherwise it is dealt again. (The old "best spread of 60 deals" kept handing out the same
+  // far-corner trails game after game.) After 200 tries the widest deal seen is used.
   function dealTickets(g) {
     var byBand = BANDS.map(function () { return []; });
     D.trails.forEach(function (t) { byBand[bandOf(t.difficulty)].push(t); });
     var best = null, bestScore = -1;
-    for (var k = 0; k < 60; k++) {
+    for (var k = 0; k < 200; k++) {
       var deal = g.players.map(function () { return []; });
       byBand.forEach(function (list) { var pick = shuffle(g, list.slice()); g.players.forEach(function (p, i) { if (pick[i]) deal[i].push(pick[i]); }); });
-      var spreads = deal.map(function (ts) { var sum = 0; for (var i = 0; i < ts.length; i++) for (var j = i + 1; j < ts.length; j++) sum += hops(ts[i].state, ts[j].state); return sum; });
-      var lo = Math.min.apply(null, spreads), hi = Math.max.apply(null, spreads), score = lo * 100 - (hi - lo);
+      var ok = true, score = 99;
+      deal.forEach(function (ts) {
+        var far = 0, apart = true;
+        for (var i = 0; i < ts.length; i++) for (var j = i + 1; j < ts.length; j++) { var h = hops(ts[i].state, ts[j].state); if (h > far) far = h; if (!h) apart = false; }
+        if (far < 6 || !apart) ok = false;
+        score = Math.min(score, far + (apart ? 0.5 : 0));
+      });
       if (score > bestScore) { bestScore = score; best = deal; }
+      if (ok) { best = deal; break; }
     }
     g.tickets = {};
     g.players.forEach(function (p, i) { p.tickets = best[i].map(function (t) { return t.id; }); p.tickets.forEach(function (id) { g.tickets[id] = p.id; }); });
