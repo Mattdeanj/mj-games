@@ -1254,6 +1254,22 @@ await check('phone: a new battle\'s toast waits out the "Now acting" card and st
   }
 });
 
+await check('phone 393x739 (the offline copy on an iPhone): the board fills the width at rest, the zoom keys stay off it', () => withPage({ width: 393, height: 739, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ seatModes: { 1: 'host', 2: 'cpu' } }));
+  await page.waitForTimeout(1200);
+  const view = await page.evaluate(() => {
+    const board = document.querySelector('.board-grid').getBoundingClientRect();
+    const keys = [...document.querySelectorAll('.pm-zoom-controls button')].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect());
+    const guide = document.querySelector('.unit-reference-panel').getBoundingClientRect();
+    return { width: board.width, top: board.top, bottom: board.bottom, left: board.left, right: board.right, guideTop: guide.top,
+      keys: keys.map((k) => ({ top: k.top, bottom: k.bottom, left: k.left, right: k.right })) };
+  });
+  assert(view.width >= 393 - 20, `board ${Math.round(view.width)} px wide, not the screen's width`);
+  assert(view.bottom <= view.guideTop, `board runs under the unit guide: ${view.bottom} / ${view.guideTop}`);
+  assert(view.keys.length && view.keys.every((k) => k.bottom <= view.top || k.top >= view.bottom || k.left >= view.right || k.right <= view.left),
+    `zoom keys over the board: ${JSON.stringify(view)}`);
+}));
+
 await check('phone: board labels stay readable, four fleets share one row of cards, zoom keys clear the board', async () => {
   const readBoardPhone = (page) => page.evaluate(() => {
     const rect = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; };

@@ -114,6 +114,8 @@ function syncBattleDock() {
   // console's cap now sits on the console itself, and the dock's top is kept here.
   consoleList?.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
   battleDockTopPx = Math.round(boardBottom + 6);
+  // The dock just took its height: the zoom keys find their gap again once it lays out.
+  window.requestAnimationFrame(() => { if (typeof syncZoomControls === 'function') syncZoomControls(); });
 }
 
 /** Viewport y where the battle dock starts under the board (0 before it first opens). */

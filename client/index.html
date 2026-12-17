@@ -10425,7 +10425,8 @@
       .pm-zoom-controls button.hidden { display: none; }
       /* Upright phones with room above the board: one row in that gap (22a-premium-map.js). */
       .pm-zoom-controls.pm-zoom-above,
-      .pm-zoom-controls.pm-zoom-below { flex-direction: row; }
+      .pm-zoom-controls.pm-zoom-below,
+      .pm-zoom-controls.pm-zoom-in-dock { flex-direction: row; }
       /* Phones: the unit guide, pulled up, slides over the board; the keys used to float on its header. */
       body.unit-sheet-open .pm-zoom-controls.compact { visibility: hidden; pointer-events: none; }
 
@@ -42932,6 +42933,8 @@
         // console's cap now sits on the console itself, and the dock's top is kept here.
         consoleList?.style.setProperty('--battle-console-max', `${Math.max(64, Math.floor(room))}px`);
         battleDockTopPx = Math.round(boardBottom + 6);
+        // The dock just took its height: the zoom keys find their gap again once it lays out.
+        window.requestAnimationFrame(() => { if (typeof syncZoomControls === 'function') syncZoomControls(); });
       }
 
       /** Viewport y where the battle dock starts under the board (0 before it first opens). */
@@ -46485,7 +46488,7 @@
         // over the board's right edge, instead of on its top-right squares.
         const above = compact && boardZoomLevel <= 1 && getZoomKeysGapAbove() >= size + 6;
         zoomControls.classList.toggle('pm-zoom-above', above);
-        if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside');
+        if (above) zoomControls.classList.remove('pm-zoom-below', 'pm-zoom-beside', 'pm-zoom-in-dock');
         if (above) {
           // Anchored by its right edge: a redraw under an open sheet (where the keys are display:none
           // and measure 0 wide) used to place them a key's width past the board, off the screen.
@@ -46502,7 +46505,18 @@
           zoomControls.style.top = `${Math.round(area.bottom + 4)}px`;
           zoomControls.style.left = 'auto';
           zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - area.right)}px`;
+          zoomControls.classList.remove('pm-zoom-beside', 'pm-zoom-in-dock');
+          return;
+        }
+        // Full-width board with no gap left above or below: the keys sit in the empty top-right
+        // corner of the folded unit guide strip, just under the board.
+        const strip = compact && boardZoomLevel <= 1 && getZoomKeysGapBeside() < size + 6 ? getEmptyGuideStripRect() : null;
+        zoomControls.classList.toggle('pm-zoom-in-dock', Boolean(strip));
+        if (strip) {
           zoomControls.classList.remove('pm-zoom-beside');
+          zoomControls.style.top = `${Math.round(strip.top + 6)}px`;
+          zoomControls.style.left = 'auto';
+          zoomControls.style.right = `${Math.round(document.documentElement.clientWidth - strip.right + 6)}px`;
           return;
         }
         zoomControls.style.right = 'auto';
@@ -46546,7 +46560,30 @@
         if (typeof isBuildPanelOpen === 'function' && isBuildPanelOpen()) return 0;
         const grid = getBoardLayoutRect();
         if (grid.width <= 0 || grid.bottom > window.innerHeight) return 0;
-        return Math.max(0, Math.floor(getPhoneDockTop({ worstCase: false }) - grid.bottom));
+        return Math.max(0, Math.floor(getShownDockTop() - grid.bottom));
+      }
+
+      /** Viewport y of the top of whatever the dock shows now (guide strip or unit card, folded
+       * build bar, orders and keys), as laid out, not as budgeted. */
+      function getShownDockTop() {
+        let top = window.innerHeight;
+        document.querySelectorAll('body[data-screen="game"] .actions-grid, body[data-screen="game"] .unit-reference-panel:not(.sheet-expanded), #build-units-panel:not(.hidden)')
+          .forEach((element) => {
+            const rect = element.getBoundingClientRect();
+            if (rect.height > 0 && rect.top > 0) top = Math.min(top, rect.top);
+          });
+        return top;
+      }
+
+      /** The folded unit guide strip with nothing picked: its top-right corner is empty, so a
+       * full-width board that leaves no gap puts the keys there (null when it isn't showing). */
+      function getEmptyGuideStripRect() {
+        if (typeof isPortraitPhoneGame !== 'function' || !isPortraitPhoneGame()) return null;
+        const guide = document.querySelector('body[data-screen="game"] .unit-reference-panel');
+        if (!guide || guide.classList.contains('sheet-has-subject') || guide.classList.contains('sheet-expanded')) return null;
+        if (getComputedStyle(guide).display === 'none') return null;
+        const rect = guide.getBoundingClientRect();
+        return rect.height >= 60 && rect.top > 0 ? rect : null;
       }
 
       /** Portrait phones: the empty space the board's centring leaves above it (0 elsewhere). */
@@ -50856,7 +50893,7 @@
       }
 
       /** Viewport y where the bottom dock begins. */
-      function getPhoneDockTop({ worstCase = true } = {}) {
+      function getPhoneDockTop({ worstCase = true, resting = false } = {}) {
         let top = window.innerHeight;
         const bar = document.querySelector('body[data-screen="game"] .actions-grid');
         // The unit guide strip sits 6 px above the keys (06-phone.css), but follows them a frame
@@ -50894,7 +50931,10 @@
             // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
             // height it's heading for, not one frame of the transition.
             const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
-            const shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+            let shown = guide.classList.contains('sheet-expanded') ? cap : settled;
+            // Resting: the folded strip as it looks with nothing picked (a ship card only shows in
+            // the battle dock, which keeps the board's resting size).
+            if (resting) shown = Math.min(68, shown);
             top = Math.min(top, (dockGuideBottom ?? rect.bottom) - (worstCase ? Math.max(112, shown) : shown));
           }
         }
@@ -50941,10 +50981,21 @@
         return Math.max(getBoardBaseTop(), getPhoneBoardTopFloor());
       }
 
-      /** Height the board may use, or null when it should just fit the width. Measured live. */
+      /** Shorter screens than this keep room under the board for a selected ship's card. */
+      const ROOMY_PHONE_HEIGHT = 700;
+
+      /** Height the board may use, or null when it should just fit the width. Measured live.
+       * Phones at least 700 px tall: with nothing selected the board takes all the room between
+       * the top of the game and the dock (Matt, 2026-12-17: "display the map as big as possible"),
+       * no longer keeping room for the unit guide's taller strip. With a ship selected the battle
+       * dock sizes it, as before. Shorter phones keep that room, so the board doesn't move when a
+       * ship is picked there. A finished battle lets you look any ship over without the battle
+       * dock, so its card can grow under the board: it keeps the room too. */
       function getPhoneBoardHeightBudget() {
         if (!isPortraitPhoneGame() || boardZoomLevel > 1 || !boardGrid?.isConnected) return null;
-        return Math.max(160, Math.floor(getPhoneDockTop() - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
+        const resting = window.innerHeight >= ROOMY_PHONE_HEIGHT && !document.body.classList.contains('battle-dock')
+          && !currentGameState?.winner;
+        return Math.max(160, Math.floor(getPhoneDockTop({ worstCase: !resting, resting }) - getBoardSpaceTop() - BOARD_FIT_MARGIN * 2));
       }
 
       /* The zoom keys (22a-premium-map.js syncZoomControls) stand in a row in the gap above or
@@ -51023,9 +51074,10 @@
         if (boardGrid.style.marginTop !== `${offset}px`) {
           boardGrid.style.marginTop = `${offset}px`;
           // The zoom keys sit in the board's corner: follow it.
-          if (typeof syncZoomControls === 'function') syncZoomControls();
         }
         fitBuildPanelToShipyard();
+        // The keys follow the board's corner and the dock's top (a strip that grew under them).
+        if (typeof syncZoomControls === 'function') syncZoomControls();
       }
 
       /* Build phase, phone portrait: the shipyard menu rises from the dock and used to
