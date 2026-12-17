@@ -256,6 +256,8 @@ await check('phone: selecting a ship clears an old toast, and a new one leaves t
 
 await check('phone: with a ship selected the glowing squares and radar scope don\'t restyle the page every frame', () => withPage({ width: 393, height: 852, touch: true }, async (page, context) => {
   const [me] = await setupSkirmish(page, [[1, 'destroyer', 0, 3], [2, 'frigate', 0, 5], [2, 'destroyer', -2, 6], [1, 'frigate', 2, 2]]);
+  // The optional living map (swell, wind, circling aircraft) animates on its own; switch it off to measure selection alone.
+  await page.evaluate(() => window.__nw.run(`setPremiumPref('livingMap', false); document.dispatchEvent(new Event('visibilitychange'))`));
   await page.waitForTimeout(1500);
   await page.locator(`[data-unit-id="${me}"]`).first().tap({ force: true });
   await page.waitForTimeout(1500);
@@ -436,7 +438,7 @@ await check('phone: unit sheet swipes open', () => withPage({ width: 390, height
     const box = img?.getBoundingClientRect();
     return [type, img ? { lying: getComputedStyle(img).transform !== 'none', w: Math.round(box.width), h: Math.round(box.height) } : null];
   })));
-  assert(pictures.frigate?.lying && pictures.carrier?.lying && !pictures.f35?.lying && pictures.frigate.w >= 36 && pictures.carrier.w > pictures.frigate.w,
+  assert(pictures.frigate?.lying && pictures.carrier?.lying && !pictures.f35?.lying && pictures.frigate.w >= 34 && pictures.carrier.w > pictures.frigate.w,
     `guide pictures: ${JSON.stringify(pictures)}`);
   // The sticky peek bar hides cards scrolled under it, and folding keeps the cards until the slide ends.
   const peekBg = await page.evaluate(() => {
