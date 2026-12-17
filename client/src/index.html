@@ -197,36 +197,13 @@
                       <span id="map-choice-helper">Where the battle is fought.</span>
                     </div>
                     <div class="layout-option-list">
-                    <label class="layout-option" for="board-layout-random">
-                      <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
+                    <label class="layout-option" for="board-layout-open-ocean">
+                      <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
                       <span class="layout-option-copy">
-                        <strong>Island Chain</strong>
-                        <small>Islands shuffled every game, with the same values on each side.</small>
+                        <strong>Open Ocean Combat</strong>
+                        <small>No islands, just fleets: pure sea combat.</small>
                       </span>
                     </label>
-                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
-                      <label class="layout-option" for="island-density-scarce">
-                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
-                        <span class="layout-option-copy">
-                          <strong>Scarce</strong>
-                          <small>Fewer islands, with one big island on each half.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="island-density-normal">
-                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
-                        <span class="layout-option-copy">
-                          <strong>Normal</strong>
-                          <small>A balanced spread of islands on each side.</small>
-                        </span>
-                      </label>
-                      <label class="layout-option" for="island-density-dense">
-                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
-                        <span class="layout-option-copy">
-                          <strong>Dense</strong>
-                          <small>Crowded waters with tight channels, still fair to both sides.</small>
-                        </span>
-                      </label>
-                    </div>
                     <label class="layout-option" for="board-layout-arctic">
                       <input id="board-layout-arctic" type="radio" name="board-layout-mode" value="arctic" />
                       <span class="layout-option-copy">
@@ -257,11 +234,41 @@
                         </span>
                       </label>
                     </div>
-                    <label class="layout-option" for="board-layout-strait">
-                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
+                    <label class="layout-option" for="board-layout-random">
+                      <input id="board-layout-random" type="radio" name="board-layout-mode" value="random" />
                       <span class="layout-option-copy">
-                        <strong>The Strait</strong>
-                        <small>Two harbors joined by one narrow sea lane through the land.</small>
+                        <strong>Island Chain</strong>
+                        <small>Islands shuffled every game, with the same values on each side.</small>
+                      </span>
+                    </label>
+                    <div id="random-density-controls" class="layout-option-list" style="margin: 6px 0 0 28px;">
+                      <label class="layout-option" for="island-density-scarce">
+                        <input id="island-density-scarce" type="radio" name="island-density" value="scarce" />
+                        <span class="layout-option-copy">
+                          <strong>Scarce</strong>
+                          <small>Fewer islands, with one big island on each half.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-normal">
+                        <input id="island-density-normal" type="radio" name="island-density" value="normal" />
+                        <span class="layout-option-copy">
+                          <strong>Normal</strong>
+                          <small>A balanced spread of islands on each side.</small>
+                        </span>
+                      </label>
+                      <label class="layout-option" for="island-density-dense">
+                        <input id="island-density-dense" type="radio" name="island-density" value="dense" />
+                        <span class="layout-option-copy">
+                          <strong>Dense</strong>
+                          <small>Crowded waters with tight channels, still fair to both sides.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <label class="layout-option" for="board-layout-three-isles">
+                      <input id="board-layout-three-isles" type="radio" name="board-layout-mode" value="three_isles" />
+                      <span class="layout-option-copy">
+                        <strong>Three Isles</strong>
+                        <small>9 territories on the normal-size sea, Risk rules. Hold them all to win, in any mode.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-world-map">
@@ -271,18 +278,11 @@
                         <small>42 territories, Risk rules. Holding them all wins, in any mode.</small>
                       </span>
                     </label>
-                    <label class="layout-option" for="board-layout-three-isles">
-                      <input id="board-layout-three-isles" type="radio" name="board-layout-mode" value="three_isles" />
+                    <label class="layout-option" for="board-layout-strait">
+                      <input id="board-layout-strait" type="radio" name="board-layout-mode" value="strait" />
                       <span class="layout-option-copy">
-                        <strong>Three Isles</strong>
-                        <small>9 territories on the normal-size sea, Risk rules. Hold them all to win, in any mode.</small>
-                      </span>
-                    </label>
-                    <label class="layout-option" for="board-layout-open-ocean">
-                      <input id="board-layout-open-ocean" type="radio" name="board-layout-mode" value="open_ocean" />
-                      <span class="layout-option-copy">
-                        <strong>Open Ocean Combat</strong>
-                        <small>No islands, just fleets: pure sea combat.</small>
+                        <strong>The Strait</strong>
+                        <small>Two harbors joined by one narrow sea lane through the land.</small>
                       </span>
                     </label>
                     <label class="layout-option" for="board-layout-custom">
