@@ -1156,6 +1156,20 @@ await check('landscape phone: the whole board fits the screen height',() => with
   assert(fit.scroll <= 1, `the page scrolls ${fit.scroll}px`);
 }));
 
+await check('landscape phone: a toast after the battle sits in the side rail, not on the board', () => withPage({ width: 852, height: 393, touch: true }, async (page) => {
+  await page.evaluate(() => window.__nw.start({ weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__nw.run(`(() => { currentGameState.winner = 1; renderGame(currentGameState); showToast('New battle: Seal Team Six.'); })()`));
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const st = document.querySelector('.banner-stack').getBoundingClientRect();
+    const bo = document.getElementById('board-grid').getBoundingClientRect();
+    return { overlap: !(st.right <= bo.left || st.left >= bo.right || st.bottom <= bo.top || st.top >= bo.bottom), onScreen: st.top >= 0 && st.bottom <= innerHeight && st.right <= innerWidth };
+  });
+  assert(!r.overlap, 'the toast covers the board');
+  assert(r.onScreen, 'the toast runs off the screen');
+}));
+
 await check('landscape phone: a selected ship\'s card, orders and attack card stay on screen, keys clear the board', async () => {
   const readRail = (page) => page.evaluate(() => {
     const rect = (el) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };

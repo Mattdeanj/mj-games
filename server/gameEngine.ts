@@ -1027,7 +1027,7 @@ function movePirateDirectly(state: GameState, pirateId: string, row: number, col
   return nextState;
 }
 
-function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetId: string): GameState {
+export function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetId: string): GameState {
   const nextState = cloneGameState(state);
   const pirate = nextState.units.find((unit) => unit.id === pirateId);
   const target = nextState.units.find((unit) => unit.id === targetId);
@@ -1056,23 +1056,12 @@ function resolvePirateAttackDirectly(state: GameState, pirateId: string, targetI
 
   const targetHpBeforeAttack = target.hp;
 
-  let damageForTarget = totalDamage;
-  const escortDestroyers = getTileUnits(nextState, target.row, target.col).filter(
-    (unit) => unit.owner === target.owner && unit.type === 'destroyer',
-  );
-
-  if (escortDestroyers.length > 0 && totalDamage > 0) {
-    let remainingDamage = totalDamage;
-    escortDestroyers.forEach((destroyer, index) => {
-      const remainingDestroyers = escortDestroyers.length - index;
-      const assignedDamage = Math.ceil(remainingDamage / remainingDestroyers);
-      const appliedDamage = Math.min(assignedDamage, destroyer.hp);
-      destroyer.hp -= appliedDamage;
-      remainingDamage -= assignedDamage;
-      nextState.log.push(`Escort rule: destroyer ${destroyer.id} absorbed ${appliedDamage} damage.`);
-    });
-    damageForTarget = 0;
-  }
+  // The escort rule, as for every other attack: destroyers on the target's tile soak the
+  // hits one at a time while afloat; whatever they can't take goes on to the target.
+  const damageForTarget = navalExtras.soakHitsWithEscorts(nextState, target, totalDamage, {
+    includeTarget: true,
+    onAbsorb: (escort: Unit, count: number) => nextState.log.push(`Escort rule: destroyer ${escort.id} absorbed ${count} damage.`),
+  });
 
   if (target.hp > 0 && damageForTarget > 0 && !consumeAircraftFlareIfNeeded(nextState, target, damageForTarget)) {
     target.hp -= damageForTarget;

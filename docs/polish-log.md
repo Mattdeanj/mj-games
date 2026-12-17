@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 04:20 UTC: rules audit (pirates and the escort rule, client vs server parity); landscape toasts
+- Run note: hourly run, Naval Warfare only. The two mains matched at 5750b71; the last commits (02:45, no run trailer)
+  were just over 90 minutes old. The 03:17 run left no trace (likely stopped by the busy check).
+- Rules audit, this run's area: every damage path outside normal attacks and specials (pirate raids, mines,
+  battleship modes, counterattacks, towers), and client vs server agreement for every attack kind.
+- Rule fix: pirate raids (`resolvePirateAttackDirectly`, `10-npc-factions.js` and `server/gameEngine.ts`) used an
+  old escort rule: escorts took every hit, even past sinking, and the carrier was never touched. Now they use the
+  shared `soakHitsWithEscorts` like every other attack: escorts soak one hit at a time while afloat; the rest goes on
+  to the target. Server test `server/tests/pirate-escorts.test.ts` (fails before).
+- New check `tests/e2e/engine-parity.mjs`: 13 attacks (destroyer, battleship, F-18, B-2, submarine guns; Harpoon,
+  JASSM, SM-6; torpedo; Tomahawk; pirate raids) on an escorted carrier, each with all hits, mixed and all misses, run
+  through the client engine in the browser and the server engine in node; every unit's hit points must match, and
+  the carrier must take nothing while its escort is afloat. 39 of 39 agree.
+- Checked and fine: mines pick a destroyer first in both engines; battleship single-die modes soak escorts.
+  For the owner (backlog "Needs the owner's decision"): return fire on an escorted attacker skips the escort;
+  island towers have attack stats but never fire (`processTowerAttacks` is unused).
+- Layout: overflow scan of the opening board, a selected ship, the More keys, the rules sheet and the end report at
+  393x852, 393x660, 852x393 and desktop: no text out of its box. Found: on a landscape phone, once the battle ended
+  (phase banner gone) a toast fell back to the top centre over the board's top rows and the first player card. It
+  now sits on the unit guide strip in the side rail when the board reaches the top of the screen
+  (`placeLiveStatusStack`, `06b-connection-status.js`); portrait and desktop unchanged. New UI smoke check.
+- Verified: build, client syntax, typecheck, server tests, UI smoke, full game, engine parity.
+
 ## 2026-12-17 02:50 UTC: rules audit (escorts vs special weapons) and the squeezed bottom keys
 - Asked by Matt (not an hourly run): his carrier took Harpoon and JASSM hits while a destroyer on its tile was untouched.
 - Rule fix: `fireSpecial` (`shared/naval-extras.js`, used by both the client engine and the server) put SM-6, Harpoon

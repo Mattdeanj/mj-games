@@ -195,8 +195,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
+- Escorts and return fire (found 2026-12-17 04:20, rules audit): the escort rule covers every attack on a carrier or
+  other non-destroyer, but a counterattack (return fire) on an attacker still hits the attacker itself even with a
+  destroyer on its tile (`resolveAttackOnState` in `14-local-engine.js`, `resolveAttack` in `server/gameEngine.ts`,
+  both engines alike). Should return fire also go to the escort first? Unchanged until the owner says.
+- Island towers never fire (found 2026-12-17 04:20): `rules/units.json` gives the tower 1 attack die and range 4,
+  but neither engine fires them; the server's `processTowerAttacks` is never called (and skips the escort rule). Today
+  a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 04:20: pirate raids follow the escort rule (a destroyer escort soaks the hits one at a time; what it
+  can't take reaches the carrier; before, every hit vanished into the escort). New engine parity check
+  (`tests/e2e/engine-parity.mjs`). Landscape phones: a toast after the battle sits in the side rail, not on the board.
 - 2026-12-16 04:20: in fog the computer remembers where it last saw an enemy carrier and heads there (until it can
   see the square again or the sighting is 4 rounds old), instead of forgetting it the moment it slips out of sight.
 - 2026-12-16 03:17: the computer decides from what it can see in fog (all levels); free-for-all ships out of reach drift to the middle.
