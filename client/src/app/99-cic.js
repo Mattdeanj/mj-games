@@ -236,3 +236,124 @@
     if (boardGrid.dataset.cicSeat !== seat) boardGrid.dataset.cicSeat = seat;
   };
 })();
+
+// The catalog is a view of the live build keys. The original build handler
+// remains the only path to a purchase, including placement and capacity checks.
+(() => {
+  const portrait = matchMedia('(max-width:720px) and (orientation:portrait)');
+  const panel = buildUnitsPanel;
+  const body = document.getElementById('build-panel-body');
+  const tabs = document.createElement('div');
+  tabs.className = 'yard-tabs';
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','Unit category');
+  const status = document.createElement('small');
+  status.className = 'yard-status';
+  panel.querySelector('.build-panel-title').prepend(status);
+  const order = document.createElement('div');
+  order.className = 'yard-order';
+  order.innerHTML = '<div aria-live="polite"><strong></strong><small></small></div><button type="button">Build</button>';
+  body.before(tabs);
+  body.after(order);
+  const confirm = order.querySelector('button');
+  const fill = fillBuildUnitKey;
+  fillBuildUnitKey = function (button,type,options) {
+    fill(...arguments);
+    button.dataset.portrait = type;
+    button.dataset.category = getBuildMenuGroup(type).label;
+  };
+  let category, selection, phase;
+  const keys = () => Array.from(buildUnitList.querySelectorAll('.build-unit-key'));
+  function choose(button) {
+    selection = button?.dataset.portrait;
+    for (const key of keys()) key.setAttribute('aria-pressed',String(key === button));
+    const cost = Number(button?.dataset.sortCost);
+    const bank = currentGameState.players[localPlayerNumber].bank;
+    order.querySelector('strong').textContent = button?.dataset.sortLabel || 'Select a unit';
+    order.querySelector('small').textContent = button?.disabled
+      ? button.querySelector('.build-key-reason')?.textContent || 'Unavailable'
+      : button ? (bank-cost) + ' materials after purchase' : '';
+    order.querySelector('img')?.remove();
+    const icon = button?.querySelector('img')?.cloneNode();
+    if (icon) {
+      icon.alt = '';
+      order.prepend(icon);
+    }
+    confirm.disabled = !button || button.disabled;
+    confirm.textContent = button ? 'Build  ⬡ ' + cost : 'Build';
+  }
+  function filter(reset) {
+    const shown = [];
+    for (const key of keys()) {
+      const match = key.dataset.category === category;
+      key.classList.toggle('yard-away',!match);
+      if (match) shown.push(key);
+    }
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.textContent === category));
+    choose(shown.find(key=>key.dataset.portrait===selection) || shown.find(key=>!key.disabled) || shown[0]);
+    if (reset) body.scrollTop = 0;
+    syncBuildPanelJump();
+  }
+  for (const name of ['Ships','Aircraft','Infantry']) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.textContent = name;
+    tab.onclick = () => { category = name; filter(true); };
+    tabs.append(tab);
+  }
+  buildUnitList.addEventListener('click',event=>{
+    const key = event.target.closest('.build-unit-key');
+    if (!key || !portrait.matches || key.disabled) return;
+    event.stopPropagation();
+    choose(key);
+  },true);
+  confirm.onclick = () => {
+    const key = keys().find(el=>el.dataset.portrait===selection && el.dataset.category===category);
+    if (!key || key.disabled || !portrait.matches || !isBuildPanelOpen()) return;
+    buildUnit(selection);
+  };
+  const render = renderBuildButtons;
+  renderBuildButtons = function (state) {
+    render(state);
+    if (state.phase !== 'build') phase = null;
+    if (!portrait.matches || panel.classList.contains('hidden')) return;
+    const anchor = getBuildAnchorForPlayer(localPlayerNumber);
+    const count = anchor ? countFriendlyShipsAtShipyard(state,localPlayerNumber,anchor.row,anchor.col) : 0;
+    status.textContent = getTeamName(localPlayerNumber) + ' fleet   /   ' + count + ' of 3 berths filled';
+    const fresh = phase !== buildPanelPhaseKey;
+    if (fresh || !category) {
+      phase = buildPanelPhaseKey;
+      category = 'Ships';
+      selection = null;
+    }
+    filter(fresh);
+  };
+
+  portrait.addEventListener('change',()=>{
+    if (currentGameState?.phase === 'build') renderBuildButtons(currentGameState);
+  });
+
+  // The game resolves the track and validates visibility before populating
+  // this card. The backdrop only appears on the standard targeting header.
+  const preview = showCombatPreview;
+  showCombatPreview = function (target,options) {
+    const result = preview(...arguments);
+    const head = combatPreviewCard.querySelector('.cp-head:has(.cp-track)');
+    if (head && target?.type) {
+      head.dataset.portrait = target.type;
+      const arrow = head.querySelector('.cp-arrow');
+      if (arrow && !head.querySelector('br')) {
+        const line = document.createElement('br');
+        line.className = 'track-break';
+        arrow.before(line);
+      }
+    }
+    return result;
+  };
+  const rolls = renderDiceRow;
+  renderDiceRow = function (results,offset) {
+    const hits = results.filter(Boolean).length;
+    return '<span class="visually-hidden">' + hits + (hits === 1 ? ' hit from ' : ' hits from ') +
+      results.length + (results.length === 1 ? ' die' : ' dice') + '</span>' + rolls(results,offset);
+  };
+})();
