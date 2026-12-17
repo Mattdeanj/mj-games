@@ -36,6 +36,13 @@ type MovementApi = {
     state: GameState,
     options: { unitRules: Record<string, UnitRule>; config: GameConfig },
   ) => [number, number][];
+  getMoveDistance: (
+    unitOrGroup: Unit | Unit[],
+    state: GameState,
+    options: { unitRules: Record<string, UnitRule>; config: GameConfig },
+    row: number,
+    col: number,
+  ) => number | undefined;
   applyPostMoveEffects: (
     state: GameState,
     unitOrGroup: Unit | Unit[],
@@ -1712,7 +1719,8 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
       looseFlag &&
       getTileUnits(state, unit.row, unit.col).length === 1 &&
       !(
-        looseFlag.owner === unit.owner &&
+        looseFlag.owner !== 'engineer' &&
+        areOwnersAllied(state, looseFlag.owner, unit.owner) &&
         looseFlag.homeRow === looseFlag.row &&
         looseFlag.homeCol === looseFlag.col
       )
@@ -1737,19 +1745,21 @@ function resolveFlagInteractions(state: GameState, movedUnits: Unit[]): void {
     return;
   }
 
+  // Team games: any shipyard of your side is home, and a teammate's flag goes back to base
+  // (it never wins the game), as offline.
   const carriedFlag = getFlagForOwner(state, unit.carryingFlagOwner);
-  const ownShipyard =
-    state.shipyards?.find((shipyard) => shipyard.player === unit.owner) ||
-    mapData.shipyards.find((shipyard) => shipyard.player === unit.owner);
-  if (!carriedFlag || !ownShipyard) {
+  const shipyards = state.shipyards?.length ? state.shipyards : mapData.shipyards;
+  const alliedShipyard = shipyards.find(
+    (shipyard) =>
+      shipyard.row === unit.row &&
+      shipyard.col === unit.col &&
+      areOwnersAllied(state, shipyard.player, unit.owner),
+  );
+  if (!carriedFlag || !alliedShipyard) {
     return;
   }
 
-  if (unit.row !== ownShipyard.row || unit.col !== ownShipyard.col) {
-    return;
-  }
-
-  if (carriedFlag.owner !== unit.owner && isPlayerNumber(unit.owner)) {
+  if ((carriedFlag.owner === 'engineer' || !areOwnersAllied(state, carriedFlag.owner, unit.owner)) && isPlayerNumber(unit.owner)) {
     state.winner = unit.owner;
     state.log.push(`Player ${unit.owner} returned Player ${carriedFlag.owner}'s flag to their shipyard and wins.`);
     return;
@@ -2994,7 +3004,11 @@ export function applyMove(
     units.length === 1
       ? movement.getUnitMovementAllowance(units[0], unitRules)
       : movement.getGroupMovementAllowance(units, unitRules);
-  const distance = manhattanDistance(units[0].row, units[0].col, row, col);
+  // The path's real cost (a detour round an island or another fleet costs more than the
+  // straight line), as offline: what's left for a second leg comes from it.
+  const distance =
+    movement.getMoveDistance(units, nextState, { unitRules, config }, row, col) ??
+    manhattanDistance(units[0].row, units[0].col, row, col);
   const movedCarrierIds = new Set<string>();
   const grantsAdmiralConvoyBonus =
     units.length > 1 && units.some((unit) => (unit.type === 'carrier' || unit.type === 'battleship') && unit.admiralLoaded);
