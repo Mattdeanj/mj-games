@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T20:06:53.942Z",
+ "published": "2026-12-17T21:03:00.569Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -305,7 +305,7 @@
   "client/games/mud-steel-glory/assets/trails/t7.webp": "c29cbb13b45536079d2d847447723b1e190112f0047138a5e46aaf18d8dafd64",
   "client/games/mud-steel-glory/assets/trails/t8.webp": "e0adc7a848e551ec8b387399b59f2c25720ac876d3a2c1cf790f87a8ca5b4170",
   "client/games/mud-steel-glory/assets/trails/t9.webp": "c22919492e772c0f96d5cf185541294f4762b6940a27e30cc16f0e81f090c7b2",
-  "client/games/mud-steel-glory/css/app.css": "1ec2ca6b37e740202538f6ff2e995f1c016877159a36f27ee2cfb9289a57aeac",
+  "client/games/mud-steel-glory/css/app.css": "3f4069b1f2358a17cb94cd5f5ca51ccc7c6ff9dec1bc585a18328893b4130359",
   "client/games/mud-steel-glory/css/atlas.css": "10d60a3a0ec34bb2c9241335b7528a3ace59b6e8e31000786d3c494720448df5",
   "client/games/mud-steel-glory/css/passport.css": "eb5a9a9e61a2720619ca3b82305b49239a48bc12a34462f14b8e56c6812a3615",
   "client/games/mud-steel-glory/css/stage4.css": "bc61c1a8de3242350a75282ae6f5d6bc46885a6421368f48a1d69b310f2763ab",
@@ -381,7 +381,7 @@
   "nw/js/13a-weapon-cam.js": "db61820d2e48e56690f13569bfc93afadff7bbbc20a1c4c4db71b41ef0c996f1",
   "nw/js/13b-projectile-profiles.js": "c00056800a720dd3fe8d972ee20a999fef718162d0aa914f2c1a1e280c13b83a",
   "nw/js/14-local-engine.js": "a932471fbb24c60e9d2dfe9e00d6f931ae30e9a4fdae5ce15e8d656cc539681e",
-  "nw/js/15-cpu-ai.js": "a458522622d592d3b682fabc6017191ee75ff4521934eef809c579557ed0cc06",
+  "nw/js/15-cpu-ai.js": "ec22cacde710b014e823735c99752912f9f33c20e5ce08350f51f3142bdffd6b",
   "nw/js/15a-cpu-tactics.js": "4c0418e9c6cb1e4d573bd07d7a701a3044ec01430a1a5b5f3e9bbf9907219045",
   "nw/js/15b-cpu-world.js": "7c3d24c91366cccbb44a44f2b7b06e5bd6ba9af209ac17469ca8c3ea083ad36e",
   "nw/js/15c-cpu-brain.js": "b34988dab224414a19423740d1dbc74e419da5ba1cf75ffb6da671d6bd998cf9",
