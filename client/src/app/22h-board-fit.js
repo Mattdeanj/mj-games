@@ -59,7 +59,12 @@ function getPhoneDockTop({ worstCase = true, resting = false } = {}) {
     // Always budget for the taller strip it shows once a unit is tapped, so the
     // board doesn't change size every time you look at something.
     if (rect.height > 0) {
-      const cap = guide.classList.contains('sheet-has-subject') ? 112 : 68;
+      // Portrait cards include an extra stats strip. Measure the peek only,
+      // so expanding the unit guide never budgets the full reference list.
+      const peek = guide.querySelector('.unit-sheet-peek:has([data-portrait])');
+      const cap = peek && document.body.classList.contains('battle-dock')
+        ? Math.max(112, peek.offsetHeight + 2)
+        : guide.classList.contains('sheet-has-subject') ? 112 : 68;
       // Folded, the strip eases between 68 and 112 px (06-phone.css): centre against the
       // height it's heading for, not one frame of the transition.
       const settled = Math.min(cap, guide.scrollHeight + (guide.offsetHeight - guide.clientHeight));
