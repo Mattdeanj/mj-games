@@ -36,17 +36,19 @@ Done:
   driver is named "You"): shown text and screen-reader labels now read "You start", "Your turn", "You win", etc.
   (display only; the log in the save is unchanged). Check added to tests/guided.mjs.
 - 2026-12-17 12:30 UTC: the turn recap said "Computer drove Alabama."; now "drove to Alabama".
+- 2026-12-17 14:30 UTC: guided step "Gear cards" said gear comes from "exploring new states and finishing trails"; now
+  "You start with two gear cards and draw one for being first into an obstacle state or beating a red (30+) obstacle."
+- 2026-12-17 14:30 UTC: on phones a toast (e.g. "You took 3 damage (failed)") sat on the guided coach card's heading;
+  it now drops just below the card (`--guide-bottom` set in guideRender, one rule at the end of css/app.css).
 
 Checked, not a problem:
+- 2026-12-17 14:30 UTC: full games at 393x660 and 852x393 (two seats, one computer) scanned every few moves for text
+  out of its box: clean. A failed run's flash card briefly covers the dock labels (about 2 s), then clears.
 - "Trail #26" is the trail's real name (owner, 2026-12-06). Leave it.
 - Toasts over the dock: at 393x852, 393x660 and 852x393 toasts sit at the top of the map (portrait) or mid-screen
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
 
 Open:
-- Guided step "Gear cards" says gear comes from "exploring new states and finishing trails"; really it's two to
-  start, plus being first into an obstacle state and beating a red (30+) obstacle. Waiting: the unmerged branch
-  claude/project-thread-ay9e7a (PR 30 / PR 4) edits the line next to it in js/ui.js, so changing it now would
-  conflict. Fix after that PR is merged or closed.
 - Every MSG change regenerates sw.js, which conflicts with any open branch's sw.js: whoever merges re-runs
   `node tools/msg-offline.mjs`.
 

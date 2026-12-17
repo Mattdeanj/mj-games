@@ -3520,7 +3520,7 @@
     { k: "Lock it and air down", t: "Flip the front and rear lockers (+d20 each) and drag the tire needle toward LOW for extra d4s. Every switch costs an action, so stop when you feel ready.", next: true },
     { k: "Run the trail", t: "Open Here and tap Run this trail. It costs one action.", done: function () { return !!g.attempt; } },
     { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like (4H or 4L), set terrain response to Rock, or Bump for a d8. Clear it and you move on to the mud stage.", done: function () { return !g.attempt; } },
-    { k: "Gear cards", t: "You find gear by exploring new states and finishing trails. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
+    { k: "Gear cards", t: "You start with two gear cards and draw one for being first into an obstacle state or beating a red (30+) obstacle. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
     { k: "Drive", t: "Lockers have to come off before you drive: flip both switches off on the dashboard (or shift to 2H, which switches them off for an action each plus the shift). Then tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
     { k: "End your turn", t: "Tap End turn (tap again if it asks: you still have actions). The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
     { k: "You've got it", t: "That's the whole loop: set up, run, roll, drive. Keep playing this game, or head home and start your own.", end: true }
@@ -3568,6 +3568,8 @@
     // phones mid-run: the drawer fills the screen, so the coach rides inside the tray instead of over it
     var tray = document.body.classList.contains("phone") && g.attempt && document.querySelector("#side .tray .run");
     if (tray) { box.classList.add("inline"); tray.after(box); } else document.body.append(box);
+    // fix list 2026-12-17: phone toasts drop below the coach card instead of covering its heading
+    if (!tray) document.body.style.setProperty("--guide-bottom", Math.round(box.getBoundingClientRect().bottom) + "px");
   }
   function guideCheck() {
     if (!ui.guide || !g) return;

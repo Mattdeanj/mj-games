@@ -1764,3 +1764,5 @@ button.tb-cell { cursor: pointer; }
 .dash-svg.has-rig-art :is(.tc-base, .tc-plate, .tc-grain) { opacity: .74; }
 .dash-card .rig-repair { margin: 8px 0 4px; }
 .deskfill .dash-card .rig-repair { margin: 4px 0; padding-block: 3px; }
+/* fix list 2026-12-17: on phones a toast drops below the guided game's coach card instead of covering its heading */
+body.phone:has(#guide:not(.inline)):not(:has(#side.open)) .toast { top: calc(var(--guide-bottom, 280px) + 8px); }
