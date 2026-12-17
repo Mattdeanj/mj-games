@@ -148,7 +148,14 @@ await step('End Phase opens the build phase with the shipyard menu', async () =>
 
 await step('shipyard: buying a unit spends money and adds it to the fleet', async () => {
   const before = await gameInfo();
-  await page.locator('#build-unit-list button:not([disabled])').first().tap();
+  const available = page.locator('#build-unit-list button:visible:not([disabled])');
+  if (!await available.count()) await page.locator('.yard-tabs button', { hasText:'Infantry' }).tap();
+  await available.first().tap();
+  const confirm = page.locator('.yard-order button');
+  if (await confirm.isVisible()) {
+    assert((await gameInfo()).bank === before.bank, 'selecting a unit charged the bank before confirmation');
+    await confirm.tap();
+  }
   await page.waitForFunction((bank) => window.__nw.state.players[1].bank < bank, before.bank, { timeout: 5000 });
   const after = await gameInfo();
   assert(after.mine > before.mine, `fleet ${before.mine} -> ${after.mine}`);
