@@ -25,6 +25,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   now sits on the unit guide strip in the side rail when the board reaches the top of the screen
   (`placeLiveStatusStack`, `06b-connection-status.js`); portrait and desktop unchanged. New UI smoke check.
 - Verified: build, client syntax, typecheck, server tests, UI smoke, full game, engine parity.
+- Offline copy not republished: the last publish was 02:45 (under 2 hours at push time, 04:29); the next run
+  must publish this run's changes.
 
 ## 2026-12-17 02:50 UTC: rules audit (escorts vs special weapons) and the squeezed bottom keys
 - Asked by Matt (not an hourly run): his carrier took Harpoon and JASSM hits while a destroyer on its tile was untouched.
