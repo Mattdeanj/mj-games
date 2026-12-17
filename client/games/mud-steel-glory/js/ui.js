@@ -1064,8 +1064,11 @@
       el("p", { class: "sub", text: "Share this code, or the link, with the other drivers." }),
       el("div", { class: "row" }, [
         el("button", { class: "key key-small", text: "Copy link", onclick: function () {
+          // No share sheet and no clipboard (or copying refused): say so and point at the code.
+          var noCopy = function () { toast("Couldn't copy the link. Share the code " + room.code + " instead."); };
           if (navigator.share) navigator.share({ title: "Mud, Steel & Glory", text: "Join my game: " + room.code, url: link }).catch(function () {});
-          else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { toast("Link copied."); });
+          else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function () { toast("Link copied."); }, noCopy);
+          else noCopy();
         } })
       ]),
       seats

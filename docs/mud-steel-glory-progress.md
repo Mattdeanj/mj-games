@@ -40,15 +40,23 @@ Done:
   "You start with two gear cards and draw one for being first into an obstacle state or beating a red (30+) obstacle."
 - 2026-12-17 14:30 UTC: on phones a toast (e.g. "You took 3 damage (failed)") sat on the guided coach card's heading;
   it now drops just below the card (`--guide-bottom` set in guideRender, one rule at the end of css/app.css).
+- 2026-12-17 15:30 UTC: online lobby "Copy link" did nothing with no share sheet and copying refused (unhandled
+  error); it now says "Couldn't copy the link. Share the code ABCD instead." Check in tests/online.mjs.
 
 Checked, not a problem:
 - 2026-12-17 14:30 UTC: full games at 393x660 and 852x393 (two seats, one computer) scanned every few moves for text
   out of its box: clean. A failed run's flash card briefly covers the dock labels (about 2 s), then clears.
+- 2026-12-17 15:30 UTC: 2-4 driver games (pass and play + computers, quick and trail list) at 393x852, 393x660,
+  852x393 and 1440x900; home, garage, how-to, settings, menu sheets, game code, abandon, reload: no text out of its
+  box, no console errors. Hand-off recap text measured after its fade-in: contrast 5.7 to 15.
 - "Trail #26" is the trail's real name (owner, 2026-12-06). Leave it.
 - Toasts over the dock: at 393x852, 393x660 and 852x393 toasts sit at the top of the map (portrait) or mid-screen
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
 
 Open:
+- Proposal for the owner (balance, not changed): with identical Trail Boss drivers the first seat wins far more than
+  its share: 2 drivers 178 of 200 games, 3 drivers 161/36/3 (tests/table.mjs, 2026-12-17). Already flagged with the
+  2H locker change; a finish-the-round rule or a later start for seat 1 would even it out.
 - Every MSG change regenerates sw.js, which conflicts with any open branch's sw.js: whoever merges re-runs
   `node tools/msg-offline.mjs`.
 

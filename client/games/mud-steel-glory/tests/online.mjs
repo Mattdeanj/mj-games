@@ -64,6 +64,16 @@ await ann.waitForSelector(".room-code");
 const code = (await ann.textContent(".room-code")).trim();
 check(/^[A-Z]{4}$/.test(code), "room created: " + code);
 await ann.screenshot({ path: "/tmp/msg-shots/online-lobby.png" });
+// "Copy link" with no share sheet and copying refused (iOS outside a tap, a sandboxed frame):
+// it used to do nothing and leave an unhandled rejection; now it says so and names the code.
+const copyToast = await ann.evaluate(async () => {
+  Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) }, configurable: true });
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Copy link").click();
+  await new Promise((r) => setTimeout(r, 300));
+  return document.querySelector("#toast")?.textContent || "";
+});
+check(copyToast.includes(code), "refused Copy link says so and names the code: " + copyToast);
 await bob.click("#btn-online");
 await bob.fill(".code-input", code);
 await bob.click(".join-row .key");
