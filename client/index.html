@@ -39917,13 +39917,49 @@
         return { row, col, interrupted: false };
       }
 
+      /* A move cut short (a drone spotting a contact, a hidden stealthy enemy in the way) must still
+       * end on a square the mover may stop on. The path can cross squares it may only pass through
+       * (an iceberg under a plane, an enemy ship under it, a full stack), and stopping there made the
+       * move fail ("Destination is not a valid move.") offline and online: walk back along the path
+       * to the last square it may stop on, or stay put. */
+      function getLegalMoveStop(selectedMover, state, row, col, stop) {
+        const units = Array.isArray(selectedMover) ? selectedMover : [selectedMover];
+        const origin = { row: units[0].row, col: units[0].col };
+        const validKeys = new Set(findReachableTiles(selectedMover, state).validMoves.map(([r, c]) => getTileKey(r, c)));
+        const pathTo = (r, c) => (Array.isArray(selectedMover)
+          ? getShortestMovePathForGroup(selectedMover, state, r, c)
+          : getShortestMovePathForUnit(selectedMover, state, r, c));
+        // A square the mover can only reach through the hidden enemy isn't a stop either.
+        const canStop = (r, c) => validKeys.has(getTileKey(r, c)) &&
+          pathTo(r, c).every(([pr, pc], index) => index === 0 || !canMaskFogEnemyTileForMover(selectedMover, state, pr, pc));
+        if ((stop.row === origin.row && stop.col === origin.col) || canStop(stop.row, stop.col)) {
+          return stop;
+        }
+        const path = pathTo(row, col);
+        let limit = path.findIndex(([r, c]) => r === stop.row && c === stop.col);
+        if (limit < 0) limit = path.findIndex(([r, c], index) => index > 0 && canMaskFogEnemyTileForMover(selectedMover, state, r, c));
+        if (limit < 0) limit = path.length;
+        for (let index = limit - 1; index >= 1; index -= 1) {
+          const [r, c] = path[index];
+          if (canStop(r, c)) return { row: r, col: c };
+        }
+        return origin;
+      }
+
       function getResolvedMoveDestination(selectedMover, state, row, col) {
         const droneDestination = getDroneDiscoveryMoveDestination(selectedMover, state, row, col);
         if (droneDestination.interrupted) {
-          return droneDestination;
+          const stop = getLegalMoveStop(selectedMover, state, row, col, droneDestination);
+          return { row: stop.row, col: stop.col, interrupted: true };
         }
 
-        const fogDestination = getResolvedFogMoveDestination(selectedMover, state, row, col);
+        const fogDestination = getLegalMoveStop(
+          selectedMover,
+          state,
+          row,
+          col,
+          getResolvedFogMoveDestination(selectedMover, state, row, col),
+        );
         return {
           row: fogDestination.row,
           col: fogDestination.col,
@@ -40586,6 +40622,12 @@
 
         focusedTile = null;
         const resolvedDestination = getResolvedMoveDestination(selectedMover, currentGameState, row, col);
+        const moverOrigin = Array.isArray(selectedMover) ? selectedMover[0] : selectedMover;
+        if (resolvedDestination.row === moverOrigin.row && resolvedDestination.col === moverOrigin.col) {
+          // Cut short before the first square it could stop on: it stays put and can still move.
+          showToast('That way is blocked, with nowhere on it to stop. Pick another square.');
+          return;
+        }
         const payload = Array.isArray(selectedMover)
           ? { unitIds: selectedMover.map((unit) => unit.id), toRow: resolvedDestination.row, toCol: resolvedDestination.col }
           : { unitId: selectedMover.id, toRow: resolvedDestination.row, toCol: resolvedDestination.col };

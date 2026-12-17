@@ -631,6 +631,12 @@ function handleTileClick(row, col) {
 
   focusedTile = null;
   const resolvedDestination = getResolvedMoveDestination(selectedMover, currentGameState, row, col);
+  const moverOrigin = Array.isArray(selectedMover) ? selectedMover[0] : selectedMover;
+  if (resolvedDestination.row === moverOrigin.row && resolvedDestination.col === moverOrigin.col) {
+    // Cut short before the first square it could stop on: it stays put and can still move.
+    showToast('That way is blocked, with nowhere on it to stop. Pick another square.');
+    return;
+  }
   const payload = Array.isArray(selectedMover)
     ? { unitIds: selectedMover.map((unit) => unit.id), toRow: resolvedDestination.row, toCol: resolvedDestination.col }
     : { unitId: selectedMover.id, toRow: resolvedDestination.row, toCol: resolvedDestination.col };

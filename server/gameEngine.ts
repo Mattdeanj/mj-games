@@ -893,7 +893,7 @@ function getDriftableIcebergs(state: GameState): Unit[] {
   );
 }
 
-function resolveArcticIcebergDrift(state: GameState): GameState {
+export function resolveArcticIcebergDrift(state: GameState): GameState {
   const nextState = cloneGameState(state);
   const icebergs = getDriftableIcebergs(nextState);
 
@@ -1966,7 +1966,7 @@ function getFogRevealTileKeysForOwner(state: GameState, owner: UnitOwner): Set<s
   return revealed;
 }
 
-function isUnitVisibleToOwner(state: GameState, owner: UnitOwner, unit: Unit): boolean {
+export function isUnitVisibleToOwner(state: GameState, owner: UnitOwner, unit: Unit): boolean {
   if (!isFogWeather(state)) {
     return true;
   }
