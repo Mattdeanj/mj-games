@@ -2943,7 +2943,8 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (!shipyard || !unitType || !unitRules[unitType] || unitType === 'pirate' || unitType === 'iceberg' || unitType === 'mine') {
+      // Only what the build menu offers: not pirates, icebergs, mines, island structures or the flag bridge.
+      if (!shipyard || !unitType || !unitRules[unitType] || ['pirate', 'iceberg', 'mine', 'tower', 'dock', 'flag_bridge'].includes(unitType)) {
         emitGameError(socket, 'Unable to build that unit.');
         return;
       }

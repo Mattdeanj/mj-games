@@ -333,9 +333,10 @@ function getMarineRaiderDeploymentTiles(state, owner) {
         continue;
       }
 
+      // Not within 2 of an ENEMY yard: a teammate's yard is fine (as online and as the prompt says).
       if (
         (state.shipyards || []).some(
-          (shipyard) => shipyard.player !== owner && getDistance(row, col, shipyard.row, shipyard.col) <= 2,
+          (shipyard) => !areOwnersAllied(state, shipyard.player, owner) && getDistance(row, col, shipyard.row, shipyard.col) <= 2,
         )
       ) {
         continue;
