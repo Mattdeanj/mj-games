@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T04:41:32.261Z",
+ "published": "2026-12-17T06:52:52.662Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -352,7 +352,7 @@
   "nw/css/99-cic.css": "e6f35e03e77db9b50dca049c4068d94511ae2c24c6415e0ab1858b53c6cf8a32",
   "nw/css/zz-offline-copy.css": "23fa0726e2064e833b3feac3b6476fac278e49d4f38735c3b80fb26f32e2d493",
   "nw/js/00-core.js": "83ffb78ab16ac46997e1f99c0388ec5e7b87c5f33302761f80fd74a132f93034",
-  "nw/js/01-reference-and-setup.js": "1fbe916a9bf68fe1e81e1aa51fcf44c5c131264676f1551d48c1c3ab412608cf",
+  "nw/js/01-reference-and-setup.js": "254f83a3ade468d4a97c7b0b85475b2bc446fedc107ebb2bbb72c34da82464b1",
   "nw/js/02-game-settings.js": "b5b04e9b87fa70d11c57fbab3e32f4aa7e74c1d41fea91f30201abd6d8d22ba3",
   "nw/js/03-maps.js": "077bcb8410e8a14504bbecdbc87ee5100e4929a94a50face175c237e293f27bc",
   "nw/js/04-modes-and-storage.js": "508f63a502c05e76993c57e89529a29f23013c46b3e2c51d607441d12a515be4",
