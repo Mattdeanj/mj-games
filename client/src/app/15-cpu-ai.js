@@ -66,16 +66,16 @@ function getCpuBuildAnchor(state, player) {
     return null;
   }
 
-  const visibleShipyard = state.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player));
-  if (visibleShipyard) {
-    return visibleShipyard;
-  }
-
+  // The same yard both engines build and refit at (getBuildAnchorForPlayer, the server's
+  // build_unit / buy_* handlers): in harbor town the one yard while an ally holds it, otherwise the
+  // fleet's OWN yard, never a teammate's (refits planned there were refused).
   if (state.objectiveMode === 'harbor_town') {
-    return null;
+    return state.shipyards?.find((shipyard) => areOwnersAllied(state, shipyard.player, player)) || null;
   }
 
-  return currentMapData?.shipyards?.find((shipyard) => shipyard.player === player) || null;
+  return state.shipyards?.find((shipyard) => shipyard.player === player)
+    || currentMapData?.shipyards?.find((shipyard) => shipyard.player === player)
+    || null;
 }
 
 function getCpuHomeShipyard(state, player) {
@@ -1054,7 +1054,8 @@ function getLegalBuildActions(state, player) {
         if (!unit.torpedoLoaded && bank >= 2) {
           actions.push({ type: 'buy_torpedo', unitId: unit.id });
         }
-        if (!unit.tomahawkLoaded && bank >= 5) {
+        // Destroyers start with their one Tomahawk aboard (tomahawkCharges 1, tomahawkLoaded unset).
+        if ((unit.tomahawkCharges || 0) < 1 && bank >= 5) {
           actions.push({ type: 'buy_tomahawk', unitId: unit.id });
         }
         if (!unit.mineLoaded && bank >= 3) {
