@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 18:17 UTC: rules audit (shipyard and build phase, client vs server); Raider drops near a teammate's yard refused offline; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (8630a35 / 868433b); nothing new from ChatGPT.
+  Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free. The offline
+  copy was current (published 17:45).
+- Rules audit, this run's area: the shipyard and build phase. New check `tests/e2e/shipyard-parity.mjs`: random
+  12x12 boards, 2 or 3 fleets (sometimes teams, sometimes harbor town with one shared yard), 0-3 ships already at each
+  yard (some foreign, some docked planes), banks 0-29, build or action phase; every unit type built at the yard and 10
+  Raider/Marine drops on random squares, offline (`applyLocalBuildUnit`) against the online room's `build_unit` handler
+  (driven in-process through a stand-in socket): allowed or refused, the bank after, and every unit that appears
+  (type, square, carrier wing and assault-ship troops aboard, Tomahawks, Raider build-ready). 200 boards (5,200
+  builds), 200 more with seed 7: costs, ship capacity (3, SWCC as three boats), harbor-town yards and loadouts agreed.
+- Bug fix (client, so offline and vs computer): a Marine Raider drop within 2 squares of a TEAMMATE's shipyard was
+  refused offline ("not a valid Raider drop tile"), while online allowed it and the prompt itself says "not within 2
+  tiles of an enemy shipyard". The client now uses the alliance check (`getMarineRaiderDeploymentTiles`,
+  `09-movement-and-attack-rules.js`); the computer's Raider drops use the same list. 4 of 2,600 cases before the fix.
+- Online hardening: the server's build handler refused pirates, icebergs and mines but would build a tower, a dock or
+  a flag bridge as a unit if a client sent one; it now refuses everything the build menu doesn't offer
+  (`server/roomManager.ts`). Server test `server/tests/build-unit-online.test.ts`.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. In trail list games the Saved games list and the Abandon sheet named the points leader ("Driver 1
+  leads with 24") when another driver had more of their list done; both now rank by trails on the list and say so
+  ("Computer 1 leads with 2 of 8 trails", "Driver 1 0/8 · Computer 1 2/8"); points games unchanged (js/ui.js).
+  Before/after: /mnt/project-files/msg-fixes/trail-list-leader-*-before-after.png. Also played pass & play and solo
+  games (quick and trail list) at 393x660 and 852x393 reloading every 5 to 17 actions (76 reloads): every reload came
+  back to the same game, turn and actions used; no console errors.
+- Verified: build, client syntax, typecheck, server tests (253 pass), UI smoke, full game, shipyard and movement
+  parity, text fit; MSG unit tests (46), smoke, offline, layout, a11y, trail list, guided.
+
 ## 2026-12-17 17:17 UTC: rules audit (fog, storms and icebergs, client vs server); fog moves cut short could stop on an illegal square; two MSG fixes
 - Run note: hourly run, both games. The two mains had the same files (af42d73 / 60103c1); nothing new from ChatGPT.
   Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free. The offline

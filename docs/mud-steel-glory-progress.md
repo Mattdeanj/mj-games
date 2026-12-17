@@ -51,8 +51,16 @@ Done:
 - 2026-12-17 17:30 UTC: a console error on every load into a game ("Blocked call to navigator.vibrate because user
   hasn't tapped…"): the dashboard and online reactions buzzed before the first tap (a reload, a computer's turn).
   They now wait for the page's first tap (`navigator.userActivation`), in js/dashboard.js and js/ui.js.
+- 2026-12-17 18:30 UTC: trail list games: the Saved games list ("Driver 1 leads", each driver's points) and the
+  Abandon sheet ("Driver 1 leads with 24") ranked by points, so they named the wrong leader when another driver had
+  more of their list done. Both now rank by trails on the list ("Computer 1 leads with 2 of 8 trails", "2/8" by each
+  name); points games unchanged. js/ui.js. Before/after: /mnt/project-files/msg-fixes/trail-list-leader-*.png.
 
 Checked, not a problem:
+- 2026-12-17 18:30 UTC: pass & play and solo games (quick and trail list) at 393x660 and 852x393, reloading every
+  5 to 17 actions (76 reloads, including right after a shift, a locker switch and an end of turn): each reload came
+  back to the same game, turn and actions used. No console errors. tests/living-trails.mjs fails on a timing
+  assertion (badge opacity 0.995 vs 1, mid-fade) on main too; tests/reload.mjs needs a standalone build dir argument.
 - 2026-12-17 17:30 UTC: 450 all-computer games (2-4 drivers, quick and trail list, Weekend, Boss and mixed) stepped
   through the engine: no refused computer action, no stall, no throw. Reload in the middle of a roll at 393x852,
   852x393 and 1440x900 brings the dice tray back with the same dice. Online rooms code (server/msgRooms.ts) read
