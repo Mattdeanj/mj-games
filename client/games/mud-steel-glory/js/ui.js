@@ -311,7 +311,7 @@
       sec("The goal", "Drive around the US and run real off-road trails. Finish a trail first and you claim it: its difficulty (2-10) is your score. Each trail can only be claimed once."),
       sec("The trail list game", "Pick Trail list on the New game screen for the long game. Each driver is dealt 4 trails, one of each difficulty (2 to 4 points, 5 to 6, 7 to 8, 9 to 10), spread across the country, and nobody else can claim them. You also need 4 of your own pick, one of each difficulty. First to all 8 wins. There is some leeway on your picks: a spare harder trail fills an easier pick, and two spare trails from the difficulty just below fill a harder one. In this game you can start in any state. Tap your name above the map to see your list."),
       sec("Starting out", "Everyone starts east of the Mississippi. Starting states are picked in reverse turn order. Whoever picks a start first moves last. Every driver starts with two gear cards."),
-      sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Gear cards are free."),
+      sec("Your turn", "You get actions from your transfer case: 2H = 6, 4H = 4, 4L = 2. Moving one state, changing a rig control, running a trail or repairing (−4 damage) costs one action. Shifting into 2H switches the lockers off, one action each on top of the shift. The sway bar disconnect comes off free, and you re-engage it (one action) after shifting back to 4H or 4L. Gear cards are free."),
       sec("Your dice", "Rig d10 · tire pressure 1-3 d4 (High/Med/Low) · each locker d20 (needs 4WD) · terrain response: Auto d6, or d12 when it matches the stage (Slippery = snow and water). Sway bar: odd dice count +1."),
       sec("Rolling", "Beat each stage's number in order. 4H gives 1 reroll on every stage, 4L gives 2 (fresh each stage). Short? Change the rig mid-roll, play gear, or bump it for a d8 (that much damage if it gets you through). Passing by exactly 1 costs 1 damage; dead on costs 2."),
       sec("Failing", "Your turn ends and you take damage: one d4 per tire-pressure level. A failed trail starts over from stage 1 next time. Damage comes off every roll until you repair."),
@@ -1920,7 +1920,7 @@
         if (ui.online) { closeSheet(); return; }
         tapState(k, true); // reopen with Drive lit
       } }));
-      if (me.tc !== "2H" && n > 1) box.append(el("p", { class: "sub", text: "Or shift to 2H on the dashboard: that drops both lockers for one action." }));
+      if (me.tc !== "2H" && L - n >= 2) box.append(el("p", { class: "sub", text: "Or shift to 2H on the dashboard: it switches " + (n > 1 ? "them" : "it") + " off (one action each) and shifts for one more." }));
     } else box.append(el("p", { class: "sub", text: "Not enough actions left to switch " + (n > 1 ? "them" : "it") + " off and still drive this turn." }));
     return box;
   }
@@ -2350,8 +2350,23 @@
     if (!dash) dash = window.MSGDash.create(function (a) { return act(a); });
     if (ui.dashGoal && (ui.dashGoal.k !== goalKey() || g.attempt)) { ui.dashGoal = null; dash.setGoal(null); }
     dash.update(g, p);
-    var kids = [dash.el, fxChips()];
+    var kids = [dash.el, rigRepair(p), fxChips()];
     return el("div", { class: "dash-card" }, kids);
+  }
+  // Owner, 2026-12-17: repair also lives on the rig card, under the dashboard (the Here card keeps its own).
+  function rigRepair(p) {
+    if (p.cpu || p.id !== g.turn || (ui.online && !myTurn())) return null;
+    var fix = Math.min(D.REPAIR, p.damage), after = p.damage - fix, run = !!g.attempt, can = p.damage > 0 && !run && E.left(g) > 0;
+    var why = !p.damage ? "no damage" : run ? "after the run" : E.left(g) <= 0 ? "no actions" : "1 action" + (after ? " · leaves " + after : "");
+    return el("div", { class: "here-dmg rig-repair" }, [
+      el("p", { class: "here-dmg-line" }, p.damage
+        ? [el("b", { text: "\u2212" + p.damage + " damage" }), document.createTextNode(" comes off every roll.")]
+        : [document.createTextNode("No damage. A repair fixes up to " + D.REPAIR + " for one action.")]),
+      el("button", { class: "key key-2l rig-repair-key", type: "button", disabled: can ? null : "",
+        "aria-label": can ? "Repair: fix " + fix + " damage for 1 action" + (after ? ", " + after + " left" : "") : "Repair: " + why,
+        onclick: function () { act({ type: "repair" }); } },
+        keyLines(p.damage ? "Repair \u2212" + fix : "Repair", why))
+    ]);
   }
 
   // Shows the dashboard: the Rig tab on phones, else scrolls it into view and flashes it.
@@ -3506,7 +3521,7 @@
     { k: "Run the trail", t: "Open Here and tap Run this trail. It costs one action.", done: function () { return !!g.attempt; } },
     { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like (4H or 4L), set terrain response to Rock, or Bump for a d8. Clear it and you move on to the mud stage.", done: function () { return !g.attempt; } },
     { k: "Gear cards", t: "You find gear by exploring new states and finishing trails. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
-    { k: "Drive", t: "Lockers have to come off before you drive: flip both switches off on the dashboard (or shift to 2H). Then tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
+    { k: "Drive", t: "Lockers have to come off before you drive: flip both switches off on the dashboard (or shift to 2H, which switches them off for an action each plus the shift). Then tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
     { k: "End your turn", t: "Tap End turn (tap again if it asks: you still have actions). The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
     { k: "You've got it", t: "That's the whole loop: set up, run, roll, drive. Keep playing this game, or head home and start your own.", end: true }
   ];

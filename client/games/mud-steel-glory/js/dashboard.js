@@ -458,7 +458,7 @@
     }
     function previewShift(to) {
       var lim = { "2H": 6, "4H": 4, "4L": 2 }[to] + (st.g.t ? st.g.t.bonus : 0);
-      var used = st.g.t ? st.g.t.used + (to !== st.p.tc ? 1 : 0) : 0;
+      var used = st.g.t ? st.g.t.used + (to !== st.p.tc ? window.MSGEngine.shiftCost(st.p, to) : 0) : 0;
       wrap.classList.toggle("warn-end", to !== st.p.tc && used >= lim && !st.g.attempt);
       lamps.forEach(function (l, i) { l.g.classList.toggle("preview-off", i >= lim); });
       capTc.textContent = tcNote(to, st.p);
@@ -534,6 +534,14 @@
       var n = window.MSGData.TIRE_D4[p.tire]; d4s.textContent = n + " × d4";
       gauge.setAttribute("aria-valuenow", String(["L","M","H"].indexOf(p.tire) + 1)); gauge.setAttribute("aria-valuetext", { H: "High", M: "Medium", L: "Low" }[p.tire]);
       wrap.dataset.tire = p.tire;
+      // Owner, 2026-12-17: the driver's rig print sits behind the controls, as the first dashboards had it.
+      // Set inline so the url resolves against the page (the offline copy keeps its CSS in another folder).
+      if (svg.dataset.rig !== p.rig) {
+        var rigInfo = (window.MSGData.rigs || []).filter(function (r) { return r.id === p.rig; })[0];
+        svg.dataset.rig = p.rig;
+        svg.classList.toggle("has-rig-art", !!(rigInfo && rigInfo.art));
+        svg.style.backgroundImage = rigInfo && rigInfo.art ? "linear-gradient(var(--rig-scrim), var(--rig-scrim)), url(\"" + rigInfo.art + "\")" : "";
+      }
       if (!game.attempt && root.MSGTray && panorama.dataset.rig !== p.at+"-"+p.rig) {
         panorama.dataset.rig=p.at+"-"+p.rig;
         panorama.replaceChildren(root.MSGTray.scenery(p.at,p.rig));

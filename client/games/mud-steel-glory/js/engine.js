@@ -91,18 +91,26 @@
     if (!hopMemo[a]) { var d = {}, q = [a]; d[a] = 0; while (q.length) { var c = q.shift(); D.states[c].adj.forEach(function (n) { if (d[n] == null) { d[n] = d[c] + 1; q.push(n); } }); } hopMemo[a] = d; }
     return hopMemo[a][b] == null ? 99 : hopMemo[a][b];
   }
-  // One trail per band to each driver. Of 60 random deals the one kept spreads each driver's four
-  // across the map best (the largest "smallest spread" among the drivers), so nobody's list sits in one corner.
+  // One trail per band to each driver, dealt at random. A deal is kept only when every driver's list
+  // crosses the country (two of its trails at least 6 states apart) and sits in four different
+  // states; otherwise it is dealt again. (The old "best spread of 60 deals" kept handing out the same
+  // far-corner trails game after game.) After 200 tries the widest deal seen is used.
   function dealTickets(g) {
     var byBand = BANDS.map(function () { return []; });
     D.trails.forEach(function (t) { byBand[bandOf(t.difficulty)].push(t); });
     var best = null, bestScore = -1;
-    for (var k = 0; k < 60; k++) {
+    for (var k = 0; k < 200; k++) {
       var deal = g.players.map(function () { return []; });
       byBand.forEach(function (list) { var pick = shuffle(g, list.slice()); g.players.forEach(function (p, i) { if (pick[i]) deal[i].push(pick[i]); }); });
-      var spreads = deal.map(function (ts) { var sum = 0; for (var i = 0; i < ts.length; i++) for (var j = i + 1; j < ts.length; j++) sum += hops(ts[i].state, ts[j].state); return sum; });
-      var lo = Math.min.apply(null, spreads), hi = Math.max.apply(null, spreads), score = lo * 100 - (hi - lo);
+      var ok = true, score = 99;
+      deal.forEach(function (ts) {
+        var far = 0, apart = true;
+        for (var i = 0; i < ts.length; i++) for (var j = i + 1; j < ts.length; j++) { var h = hops(ts[i].state, ts[j].state); if (h > far) far = h; if (!h) apart = false; }
+        if (far < 6 || !apart) ok = false;
+        score = Math.min(score, far + (apart ? 0.5 : 0));
+      });
       if (score > bestScore) { bestScore = score; best = deal; }
+      if (ok) { best = deal; break; }
     }
     g.tickets = {};
     g.players.forEach(function (p, i) { p.tickets = best[i].map(function (t) { return t.id; }); p.tickets.forEach(function (id) { g.tickets[id] = p.id; }); });
@@ -382,6 +390,19 @@
     return "Your " + (p.front ? "front" : "rear") + " locker is still on: switch it off to drive.";
     return null;
   }
+  // What a shift costs in actions: one, plus one for each locker that 2H switches off.
+  // The sway bar disconnect also comes off in 2H, but free (owner, 2026-12-17).
+  function shiftCost(p, to) {
+    if (to !== "2H" || p.tc === "2H") return 1;
+    return 1 + (p.front ? 1 : 0) + (p.rear ? 1 : 0);
+  }
+  function engagedNames(p) {
+    return p.front && p.rear ? "both lockers" : p.front ? "the front locker" : "the rear locker";
+  }
+  function disengageText(p, l) {
+    var n = shiftCost(p, "2H") - 1;
+    return "Disengage " + engagedNames(p) + " first. 2H needs " + (n + 1) + " actions (one per switch, one to shift); you have " + l + ".";
+  }
   // Probability that the current setup clears a target (Monte Carlo, no rerolls).
   function odds(g, pid, target, terrain, samples) {
     var p = g.players[pid], spec = poolSpec(g, p, terrain), wins = 0, n = samples || 1500;
@@ -442,9 +463,18 @@
         var to = act.to;
         if (!D.TC[to] || to === p.tc) return "Already there.";
         if (left(g) <= 0) return "No actions left.";
+        // Owner, 2026-12-17: 2H can't keep the lockers, and switching each one off costs its action as it
+        // would by hand. Not enough actions for all of it: switch them off first. The sway bar disconnect
+        // comes off too, free; re-engaging it after shifting back to 4H/4L costs the usual action.
+        var cost = shiftCost(p, to);
+        if (cost > left(g)) return disengageText(p, left(g));
         p.tc = to;
-        if (to === "2H") { var dropped = p.front || p.rear || p.sway; p.front = p.rear = p.sway = false; if (dropped) ev.push({ type: "disengage" }); }
-        g.t.used++;
+        if (to === "2H") {
+          ["front", "rear"].forEach(function (w) { if (p[w]) { p[w] = false; ev.push({ type: "locker", which: w, on: false }); } });
+          if (p.sway) { p.sway = false; ev.push({ type: "sway", on: false }); }
+          if (cost > 1) ev.push({ type: "disengage", count: cost - 1 });
+        }
+        g.t.used += cost;
         ev.push({ type: "shift", to: to });
         if (a) sync(g, p, a);
         if (left(g) <= 0 && !a && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions"); // (trapped: the free attempt is still owed, as in spend())
@@ -614,7 +644,7 @@
     create: create, apply: apply, poolSpec: poolSpec, total: total, odds: odds, moveOptions: moveOptions, canMove: canMove,
     left: function (g) { return g.t ? left(g) : 0; }, limit: function (g) { return g.t ? limit(g, cur(g)) : 0; },
     rerollsLeft: function (g) { return g.attempt ? rerollAllowance(g, cur(g)) - g.attempt.rerolls : 0; },
-    dieValue: dieValue, trailById: trailById, current: cur, data: D, _roll: roll,
+    shiftCost: shiftCost, dieValue: dieValue, trailById: trailById, current: cur, data: D, _roll: roll,
     BANDS: BANDS, SLOTS: SLOTS, bandOf: bandOf, progress: progress, reservedFor: reservedFor, canGain: canGain, startStates: startStates, hops: hops
   };
 });

@@ -1572,7 +1572,7 @@ body.deskfill .tray-reach { font-size: var(--size-micro); line-height: 1.25; }
 .here-dmg { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 6px 6px 6px 10px; border: 1px solid var(--canvas-low); border-radius: var(--radius-md); background: var(--panel); }
 .here-dmg-line { flex: 1 1 auto; margin: 0; font-size: var(--size-label); line-height: 1.3; color: var(--mud-dark); }
 .here-dmg-line b { display: inline-block; margin-right: 2px; padding: 0 6px; border-radius: var(--radius-sm); background: var(--red); color: var(--ivory); font: 800 var(--size-micro)/1.5 var(--ui); font-variant-numeric: var(--numeric); letter-spacing: 0; }
-.here-dmg .here-repair { flex: 0 0 auto; min-height: 44px; min-width: 112px; margin: 0; }
+.here-dmg :is(.here-repair, .rig-repair-key) { flex: 0 0 auto; min-height: 44px; min-width: 112px; margin: 0; }
 /* 156: on portrait phones the tray's gear cards (two-up, about 170 px) show the short reason, so none is cut off */
 @media (max-width: 480px) {
   body.phone .tray .tg-text .tg-why { display: none; }
@@ -1757,3 +1757,10 @@ button.tb-cell { cursor: pointer; }
 .tb-legend .open::before { border: 2px dashed var(--edge-hi); }
 .trail .held { margin: 4px 0 0; font-size: var(--size-label); font-weight: 700; color: var(--text-soft); }
 .trail.is-held .trail-head { opacity: .72; }
+/* Owner, 2026-12-17: the rig's own print is the dashboard's backdrop. A light veil and a halo on the
+   labels keep the green text readable over the painting; the plates and keys stay solid. */
+.dash-svg.has-rig-art { --rig-scrim: rgba(255, 250, 240, .26); background-size: cover; background-position: center 58%; background-repeat: no-repeat; border-radius: var(--radius-md); }
+.dash-svg.has-rig-art :is(.cap, .sw-needs, .terr-note) { paint-order: stroke; stroke: var(--ivory); stroke-width: 7px; stroke-linejoin: round; }
+.dash-svg.has-rig-art :is(.tc-base, .tc-plate, .tc-grain) { opacity: .74; }
+.dash-card .rig-repair { margin: 8px 0 4px; }
+.deskfill .dash-card .rig-repair { margin: 4px 0; padding-block: 3px; }
