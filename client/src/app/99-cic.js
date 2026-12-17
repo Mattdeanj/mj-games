@@ -172,6 +172,18 @@
     const portrait = subject?.kind === 'selected' ? subject.unit.type : null;
     if (portrait && Object.hasOwn(pilotArt,portrait)) unitSheetSummary.dataset.portrait = portrait;
     else delete unitSheetSummary.dataset.portrait;
+    const stats = unitSheetSummary.querySelector('.sheet-stats');
+    if (unitSheetSummary.dataset.portrait && stats && !stats.querySelector('.deck-hp')) {
+      const unit = subject.unit;
+      const stamp = document.createElement('div');
+      stamp.className = 'deck-stamp';
+      stamp.textContent = ['Turn ' + state.turn, getTeamName(unit.owner), formatBoardCoordinateLabel(unit.row,unit.col)].join('   /   ');
+      unitSheetSummary.querySelector('.sheet-name').prepend(stamp);
+      const hp = unit.hp + '/' + (unit.maxHp || unit.hp);
+      stats.insertAdjacentHTML('afterbegin',renderUnitSheetStat('HP',hp,'deck-hp'));
+      const cost = getUnitRule(unit).cost;
+      stats.insertAdjacentHTML('beforeend',renderUnitSheetStat('Cost',Number.isFinite(cost) ? cost : '—','deck-cost'));
+    }
     const empty = unitSheetSummary.querySelector('.sheet-empty');
     if (!empty || !state.islands?.some(island => island.continent === 'isles-crown') || state.winner || state.phase !== 'action' || !canInteract(state)) return;
     const count = getReadyUnits(state).length;
@@ -191,7 +203,22 @@
   const baseConsole = renderCommandConsole;
   renderCommandConsole = function (unit, options, state) {
     baseConsole(unit, options, state);
-    if (unit?.type !== 'destroyer' || !state || !captureActionList) return;
+    if (!unit || !state || !captureActionList) return;
+    const radar = captureActionList.querySelector('.cmd-group-radar h4');
+    const pattern = captureActionList.querySelector('.cmd-group-pattern h4');
+    if (radar) {
+      radar.firstChild.nodeValue = 'Radar ';
+      const lock = radar.querySelector('.cmd-lock');
+      if (lock && pattern) {
+        lock.title = lock.textContent;
+        lock.setAttribute('aria-label',lock.title);
+        lock.textContent = 'Locked';
+      }
+      if (pattern) pattern.firstChild.nodeValue = 'Fire pattern ';
+      const indicator = captureActionList.querySelector('.wpn-row:last-child');
+      if (indicator?.querySelector('b')?.textContent === 'Radar') indicator.classList.add('deck-radar');
+    }
+    if (unit.type !== 'destroyer') return;
     const header = captureActionList.querySelector('.cmd-head');
     if (!header) return;
     const phase = document.createElement('span');
