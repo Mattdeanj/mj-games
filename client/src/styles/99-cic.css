@@ -153,7 +153,7 @@ html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destro
 .board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
 .board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
 .board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
-html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
+html body[data-screen="game"] #board-grid :is(.tile,.travel-body,.wreck-body) .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
   filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
 }
 html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
@@ -572,4 +572,31 @@ html body[data-screen="game"] .dice-tray:has(.die) {
 #board-grid .board-floater:is(.floater-damage,.floater-heal):not(.pm-pop)::after {content:' HP';font-size:11px}
 @media (prefers-reduced-motion:reduce) {
  html body .dice-tray :is(.die,.die b) {animation:none!important;opacity:1!important}
+}
+
+/* A continuous sea and relief beneath the original playable grid. */
+#board-grid > .cic-seabed {position:absolute;pointer-events:none;z-index:-2}
+#board-grid[data-board-kind="naval"]:has(> .cic-seabed) {
+ background:#071e30!important;
+ & .tile.water:not(.shipyard) {--tile-base-background:linear-gradient(transparent,transparent)}
+ & .tile.island:not(.harbor-fort-island,.harbor-town-island,.rocky-island) {
+  --tile-base-background:var(--nw-owner-tint);
+  background:var(--tile-base-background);
+  --nw-ice-gap-e:0 0 transparent;--nw-ice-gap-s:0 0 transparent;
+ }
+ & .tile.island::after {display:none}
+ & .tile:not(.shipyard,.selected,.move-target,.attack-target,.focused) {border:0;box-shadow:inset 0 0 0 .6px #a2d2e24d}
+ & .tile.water.shipyard {background-color:#0a2235bb;border-radius:4px}
+ & .marker-island {color:#fff5cd;background:#071623de;border:1px solid #9bb5b9a1;padding:1px 2px;box-shadow:0 1px 2px #0008}
+}
+#board-grid .marker-island[hidden] {display:none!important}
+#board-grid .tile .marker-island.cic-bank {font:700 clamp(9px,2.7vw,14px)/1.1 var(--cic-type);padding:2px 3px;white-space:nowrap}
+#board-grid[data-board-kind="naval"] .tile .marker-island.team-red {background:#8d2027;color:white}
+#board-grid[data-board-kind="naval"] .tile .marker-island.team-grey {background:#ecf4fe;color:#182434}
+#board-grid[data-board-kind="naval"] .tile .marker-island.team-green {background:#066443;color:white}
+#board-grid .world-map-terrain:has(.cic-hydrography) .wm-routes line {stroke:#d4f6ff}
+#board-grid .world-map-terrain:has(.cic-hydrography) {
+ & .wm-shore {opacity:.48}
+ & .wm-name,& .wm-continent {font-family:var(--cic-type);fill:#fff9e9;paint-order:stroke;stroke:#101d25;stroke-width:.085px}
+ & .wm-continent {font-style:normal;letter-spacing:.15em}
 }
