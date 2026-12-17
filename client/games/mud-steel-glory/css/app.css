@@ -1161,6 +1161,8 @@ body.phone:has(.turn-pill):not(:has(#side.open)) .toast { top: calc(102px + env(
   body.phone #screen-game.rolling #side:has(.tray .tg-chip) { max-height: calc(100dvh - 114px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   body.phone .run-scene { height: 36px; }
   body.phone .rs-rig { height: 83%; }
+  /* the painted gear chips are taller than the old ones: drop the "Gear · 3" caption (the group keeps it as its label) so the chips clear the dock */
+  body.phone .tray .tray-gear > small { display: none; }
 }
 /* Here / obstacle card on phones: the keys come straight after the stage chips, the advice under them */
 body.phone .trail:has(.advise-go) { display: flex; flex-wrap: wrap; gap: 0 8px; }
