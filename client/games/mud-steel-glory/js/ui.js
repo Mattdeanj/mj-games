@@ -23,7 +23,7 @@
     var n = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
       if (k === "text") n.textContent = you(attrs[k]);
-      else if (k === "aria-label") n.setAttribute(k, you(attrs[k]));
+      else if (k === "aria-label") { if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, you(attrs[k])); } // null: no label (not the word "null")
       else if (k === "html") n.innerHTML = attrs[k];
       else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), attrs[k]);
       else if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k]);
@@ -2295,7 +2295,7 @@
   }
   function phoneDrawer(side, p) {
     var d = $("#dock");
-    if (!isPhone() || g.phase !== "play") side.removeAttribute("aria-hidden");
+    if (!isPhone() || g.phase !== "play") { side.removeAttribute("aria-hidden"); side.inert = false; }
     if (!isPhone() || $("#screen-game").hidden || g.phase !== "play") { if (d) d.remove(); side.classList.remove("open"); return; }
     if (g.attempt) { if (!ui.wasRun || !ui.tab) ui.tab = "rig"; } // a run opens on the tray; Gear and Log stay reachable mid-run
     else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
@@ -2303,6 +2303,7 @@
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
     side.classList.toggle("open", !!ui.tab);
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
+    side.inert = !ui.tab; // closed: its grip can't take keyboard focus off screen
     if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { if (side._msgDragged) return; ui.tab = null; renderSide(); } }));
     drawerDrag(side);
     dock(p);
