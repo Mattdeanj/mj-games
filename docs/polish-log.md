@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 16:17 UTC: rules audit (world map turn economy and turn order, client vs server); online carrier games gave turns to a fleet with no carrier; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (78af5ed / 32ee758); nothing new from ChatGPT.
+  Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free.
+- Rules audit, this run's area: the world map's turn economy and who plays next. New check
+  `tests/e2e/economy-parity.mjs`: random 3-fleet world maps (territories split among the fleets, sometimes a whole
+  continent, troops, carriers, banked Marines, regroup already used or not, action or build phase, carrier or
+  domination game), client vs server on: the start-of-turn resource phase (continent bonus, income, gather-up),
+  auto-placing leftover Marines (border and the computer's "mass for an attack"), placing Marines by hand (any land
+  square, 1 to 4 at once), regroup (fortify) to offered and random squares, and the next seat at the end of a turn.
+  300 cases, and 600 more with seed 7: the economy agreed everywhere (shared `shared/world-map.js` code).
+- Rule fix (online only): the server's end of turn handed play to any seat with a ship left, so in a carrier game
+  with 3 or 4 fleets a fleet whose carrier was sunk kept taking turns online, while offline skips it (it is out).
+  The server now picks the next seat with `getNextPlayerInRotation` (`server/gameEngine.ts`), the client's rule
+  (carrier games: a carrier; other games: anything on the board; gauntlet waves keep their enemy seats). The parity
+  check fails 3 of 20 end-of-turn cases with the old rule. Server tests `server/tests/turn-rotation.test.ts` (3).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: played 3-driver trail list games (one driver, two computers) at 393x660, 852x393, 393x852 and 1440x900,
+  opening every menu item and side key each few turns and scanning for text out of its box and console errors, and
+  again with reduced motion on (no running animations): clean but for one fix. On laptops the gear cards in the side
+  panel cut their text at three lines, but the card's bottom padding let the top of a fourth line show under the
+  "…" (Drone Survey: a sliver of "them"); the padding is now a margin (one rule in css/app.css), so the cut is clean
+  (text box 60.6 -> 54.6 px, exactly three lines). Before/after: /mnt/project-files/msg-fixes/.
+- Verified: build, client syntax, typecheck, server tests (252 pass), UI smoke, full game, economy parity, text fit;
+  MSG unit tests (46), smoke, layout, a11y, dashboard, full game, offline.
+
 ## 2026-12-17 15:17 UTC: rules audit (world map Risk battles, client vs server); online refused troop battles offline allows; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (f54f935 / d189c84); nothing new from ChatGPT.
   Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free.
