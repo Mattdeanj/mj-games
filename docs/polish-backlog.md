@@ -193,8 +193,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 - [2] Rules audit queue (one area per hourly run; done so far: special weapons, pirates/mines/battleship modes,
   targeting and return fire, movement (2026-12-17 09:17, `tests/e2e/movement-parity.mjs`), what happens after a move
-  (2026-12-17 10:17, `tests/e2e/postmove-parity.mjs`)): next, world map Risk
-  battles (`shared/world-map.js` callers in both engines), zombie mode infection, and the win conditions. Each wants a
+  (2026-12-17 10:17, `tests/e2e/postmove-parity.mjs`), win conditions (2026-12-17 11:17,
+  `tests/e2e/winner-parity.mjs`)): next, world map Risk battles (`shared/world-map.js` callers in both engines) and
+  zombie mode infection. Each wants a
   parity script like `targeting-parity.mjs`. Movement left out so far: fog (the client lets a mover try a square with
   a hidden enemy on purpose, `canMaskFogEnemyTileForMover`), the world map's troop steps, pirates and icebergs.
 ## Needs the owner's decision (do not build without asking)
@@ -210,6 +211,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 11:17: win-conditions rules audit (online team games and points races that could never end, fixed);
+  text-fit covers the goal line in points and zombie modes and a team game's end report.
 - 2026-12-17 10:17: post-move rules audit (team capture the flag and split-move detours fixed online); flag named on
   the unit card; text-fit covers the shipyard, match log, rules sheet and capture the flag.
 - 2026-12-17 09:17: sideways and short phones: the orders panel cut by the keys now fades at its foot and reads

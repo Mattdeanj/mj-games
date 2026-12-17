@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 11:17 UTC: rules audit (who has won, client vs server); online team games and points races could never end
+- Run note: hourly run, Naval Warfare only. The two mains matched at be49de1 (the 10:17 run); nothing new from ChatGPT.
+- Rules audit, this run's area: the win conditions. New check `tests/e2e/winner-parity.mjs`: random boards with 2 to 4
+  fleets, with and without teams, in every mode (carrier elimination, king of the hill, pirate killer, engineer flags,
+  zombies, domination, gauntlet, harbor town, capture the flag), client `updateWinner` (offline) vs server
+  `updateWinner` (online): 2,000 states, and 4,000 more with seed 7. Before the fix 160 of 2,000 disagreed.
+- Rule fix (online only), team games: the server ended a carrier game only when a single fleet had a carrier left, so
+  an online team game never ended while two allies both kept theirs. Now, as offline, the last team with a carrier
+  wins.
+- Rule fix (online only), points modes: when two fleets were over the target at once (king of the hill can score
+  several fleets in a round), the server named no winner, and since points never fall, the game could never end. Now,
+  as offline: the higher score wins; a tie at the top wins only for allies. Server tests
+  `server/tests/team-and-points-winner.test.ts` (4; 3 fail before).
+- Not covered: world map wins (both engines call the same `shared/world-map.js`), capture the flag (scored on the
+  move, checked by post-move parity last run).
+- Layout: `tests/e2e/text-fit.mjs` now also scans the phase banner's goal line, opened, in king of the hill, pirate
+  killer and zombie games with long fleet names, and the end report of a team game, at 393x852, 393x660, 852x393 and
+  1440x900. Clean.
+- Verified: build, client syntax, typecheck, server tests (244 pass), UI smoke, full game, engine and post-move parity,
+  winner parity, text fit.
+
 ## 2026-12-17 10:17 UTC: rules audit (what happens after a move, client vs server); team capture the flag online; flag on the unit card
 - Run note: hourly run, Naval Warfare only. The two mains matched at ae5a61f (the 09:33 run); nothing new from ChatGPT.
 - Rules audit, this run's area: everything that happens when a move ends (resources picked up and delivered, mines,

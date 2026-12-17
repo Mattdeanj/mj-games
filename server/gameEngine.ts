@@ -3368,6 +3368,28 @@ function updateWinner(state: GameState): void {
     return;
   }
 
+  // Points modes, as in the client engine: when more than one fleet has reached the target (several
+  // can score in the same round), the highest score wins; a tie at the top is a win only for allies.
+  // Before, the server named no winner whenever two fleets were over the line, so the game never ended.
+  const getSinglePointWinner = (
+    scoreRecord: Partial<Record<PlayerNumber, number>> | undefined,
+    pointsToWin: number,
+  ): PlayerNumber | null => {
+    const contenders = playerNumbers
+      .map((playerNumber) => ({ playerNumber, points: scoreRecord?.[playerNumber] ?? 0 }))
+      .filter(({ points }) => points >= pointsToWin)
+      .sort((a, b) => b.points - a.points);
+    if (contenders.length === 1) return contenders[0].playerNumber;
+    if (contenders.length > 1 && contenders[0].points > contenders[1].points) return contenders[0].playerNumber;
+    if (contenders.length > 1) {
+      const topContenders = contenders.filter(({ points }) => points === contenders[0].points);
+      if (topContenders.every(({ playerNumber }) => areOwnersAllied(state, playerNumber, topContenders[0].playerNumber))) {
+        return topContenders[0].playerNumber;
+      }
+    }
+    return null;
+  };
+
   if (isGauntletMode(state)) {
     const friendlyPlayers = state.gauntletFriendlyPlayers ?? [1];
     const enemyPlayers = state.gauntletEnemyPlayers ?? playerNumbers.filter((player) => !friendlyPlayers.includes(player));
@@ -3407,22 +3429,19 @@ function updateWinner(state: GameState): void {
 
   if (isPirateKillerMode(state)) {
     const pointsToWin = 10;
-    const contenders = playerNumbers.filter((playerNumber) => (state.piratePoints?.[playerNumber] ?? 0) >= pointsToWin);
-    state.winner = contenders.length === 1 ? contenders[0] : null;
+    state.winner = getSinglePointWinner(state.piratePoints, pointsToWin);
     return;
   }
 
   if (isKingOfTheHillMode(state)) {
     const hillPointsToWin = state.hill?.pointsToWin ?? 5;
-    const contenders = playerNumbers.filter((playerNumber) => (state.hillPoints?.[playerNumber] ?? 0) >= hillPointsToWin);
-    state.winner = contenders.length === 1 ? contenders[0] : null;
+    state.winner = getSinglePointWinner(state.hillPoints, hillPointsToWin);
     return;
   }
 
   if (isSmearEngineerMode(state)) {
     const pointsToWin = 5;
-    const contenders = playerNumbers.filter((playerNumber) => (state.flagPoints?.[playerNumber] ?? 0) >= pointsToWin);
-    state.winner = contenders.length === 1 ? contenders[0] : null;
+    state.winner = getSinglePointWinner(state.flagPoints, pointsToWin);
     return;
   }
 
@@ -3453,10 +3472,15 @@ function updateWinner(state: GameState): void {
     return;
   }
 
-  const survivingPlayers = playerNumbers.filter((playerNumber) =>
+  // Carrier elimination: the last side (team) with a carrier wins, as in the client engine. Without
+  // the team check an online team game never ended while two allies both kept a carrier.
+  const aliveCarrierOwners = playerNumbers.filter((playerNumber) =>
     state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
   );
-  state.winner = survivingPlayers.length === 1 ? survivingPlayers[0] : null;
+  const survivingTeamIds = [...new Set(aliveCarrierOwners.map((playerNumber) => getTeamIdForOwner(state, playerNumber)))];
+  state.winner = survivingTeamIds.length === 1
+    ? aliveCarrierOwners.find((playerNumber) => getTeamIdForOwner(state, playerNumber) === survivingTeamIds[0]) ?? null
+    : null;
 }
 
 export { updateWinner, getAttackDice, canUnitCounterattackAgainst, isValidTorpedoTarget, isValidTomahawkTarget };

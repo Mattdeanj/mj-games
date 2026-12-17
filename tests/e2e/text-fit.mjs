@@ -141,7 +141,25 @@ for (const view of VIEWS) {
   await scan(page, view, 'capture the flag, flag carrier selected');
   const flagNote = await page.evaluate(() => document.querySelector('#unit-sheet .sheet-flag-note')?.textContent || '');
   if (!/^Carrying \S+ flag$/.test(flagNote)) failures.push(`${view.name}: the flag carrier's card doesn't name the flag ("${flagNote}")`);
-  // The end report.
+  // The goal line in the phase banner, opened, with long fleet names: king of the hill held by a fleet, pirate killer, zombies.
+  for (const mode of ['king_of_hill', 'pirate_killer', 'zombie']) {
+    await page.evaluate((m) => window.__nw.run(`(() => {
+      clearSelectionState();
+      const s = currentGameState;
+      const m = ${JSON.stringify(m)}; s.objectiveMode = m; s.flags = []; s.units.forEach((u) => { delete u.carryingFlagOwner; });
+      s.teams = m === 'zombie' ? undefined : s.teams;
+      const mine = s.units.find((u) => u.owner === 1 && u.type === 'destroyer') || s.units.find((u) => u.owner === 1);
+      s.hill = { row: mine.row, col: mine.col, pointsToWin: 5 };
+      s.hillPoints = { 1: 4, 2: 3, 3: 2 }; s.piratePoints = { 1: 9, 2: 8, 3: 7 };
+      s.zombiePlayers = m === 'zombie' ? [2, 3] : undefined;
+      renderGame(s);
+      phaseGoalOpen = true; phaseBannerKey = ''; renderGame(s);
+    })()`), mode);
+    await page.waitForTimeout(1800);
+    await scan(page, view, `${mode} status`);
+  }
+  await page.evaluate(() => window.__nw.run(`(() => { phaseGoalOpen = false; const s = currentGameState; s.objectiveMode = 'capture_flag'; s.zombiePlayers = undefined; s.teams = { 1: 'A', 3: 'A', 2: 'B' }; s.hill = null; })()`));
+  // The end report (a team game, long fleet names).
   await page.evaluate(() => window.__nw.run(`(() => {
     clearSelectionState();
     const s = currentGameState;
