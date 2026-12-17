@@ -197,10 +197,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/winner-parity.mjs`), zombie mode (2026-12-17 14:17, `tests/e2e/zombie-parity.mjs`), world map Risk
   battles (2026-12-17 15:17, `tests/e2e/world-parity.mjs`), world map turn economy and end-of-turn rotation
   (2026-12-17 16:17, `tests/e2e/economy-parity.mjs`), fog and icebergs (2026-12-17 17:17, `tests/e2e/fog-parity.mjs`), the shipyard/build phase (2026-12-17 18:17,
-  `tests/e2e/shipyard-parity.mjs`)): next, pirates' own turn (spawn, chase, raids), then carrier repairs and special
-  weapon reloads at the yard (`repairCarrierAtShipyard`, `reload_special`). Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
+  `tests/e2e/shipyard-parity.mjs`), pirates' own turn and carrier repairs (2026-12-17 19:17,
+  `tests/e2e/pirate-parity.mjs`, `tests/e2e/repair-parity.mjs`)): next, refits at the yard (buy torpedo, Tomahawk,
+  mine, flare, special reload, admiral: client vs server, and the computer's offers), then the CPU's own turn paths. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
+- Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
+  harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
+  building is allowed at a teammate's yard. Should repairs follow building (any allied yard)? (2026-12-17 19:17)
 - Gameplay ideas from the modern-naval-warfare review: explosive drone boats, limited
   interceptor magazines with a laser point-defence, coastal missile batteries, jamming /
   decoys, at-sea reload ships, partial damage (radar or weapons knocked out).
@@ -213,6 +217,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 19:17: pirates' own turn rules audit: client and server agree dice for dice; rules held.
+  `tests/e2e/pirate-parity.mjs`. Carrier repairs: engines agree, but the computer (team games) and the harbor-town
+  Repair key offered repairs the rule refuses; both now use the fleet's own yard. `tests/e2e/repair-parity.mjs`.
+  Next audit: refits at the yard.
 - 2026-12-17 17:17: fog, storms and icebergs rules audit: what each fleet sees, shots at hidden targets (guns,
   torpedoes past icebergs, Tomahawks, return fire) and iceberg drift all matched. Bug (both, client side): a move cut
   short in fog (a drone spotting a contact, a hidden stealthy enemy in the way) could stop on a square the mover may

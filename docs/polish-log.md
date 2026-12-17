@@ -3,6 +3,38 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 19:17 UTC: rules audit (pirates' own turn, then carrier repairs, client vs server); the computer and the Repair key offered repairs the rules refuse; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (46fa4ca / 6a8f12a); nothing new from ChatGPT
+  (codex/nw-cic-13 is unmerged and touches only the menu files, left alone). Busy check: every commit in the last 90
+  minutes carries `Hourly-Plan: run`, so both games were free. The offline copy was current (published 18:38).
+- Rules audit, this run's area: the pirates' own turn (Pirate Killer). New check `tests/e2e/pirate-parity.mjs`:
+  random 12x12 boards, 2 or 3 fleets (sometimes teams), escorted carriers, 0-6 pirates already out, mines, damaged
+  ships; 4 pirate phases chained (spawn and the cap of six, chase moves, mines, attacks, return fire, winner) with the
+  same dice in both engines, then every fleet ship next to a pirate fires on it (Pirate Points). Plus rule checks:
+  pirates stay on open water, never share a square with a fleet's ship, and an escorted carrier takes nothing while
+  its destroyer is afloat. 200 boards, 300 more with seed 7 (8 phases) and 200 with seed 11: everything agreed, rules
+  held (346 escort soaks on the first 200). Nothing to fix.
+- Second area, carrier repairs at the yard. New check `tests/e2e/repair-parity.mjs` (plain, team and harbor-town
+  games; damaged carriers on their own yard, a teammate's, the harbor yard or open sea; bank 0-4; already repaired):
+  the two engines agreed, but the computer's build list and the shipyard menu did not follow the rule. The computer
+  looked for a damaged carrier at the first ALLIED yard (often a teammate's), so in team games it offered repairs
+  that were then refused and skipped its own carrier sitting on its own yard; in harbor town the menu showed a Repair
+  key on a yard an ally holds, and tapping it said "No damaged carrier is at your shipyard". Both now use the fleet's
+  own yard, as both engines do (`getCarrierRepairShipyard`, `07-session-and-lobby.js`; `15-cpu-ai.js`,
+  `17-selection-and-input.js`). 6 of 300 boards before, 0 of 600 after. Whether a carrier may repair at a teammate's
+  yard is a question for the owner (backlog).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. On short phones (393x660, 375x667) mid-run, the painted gear chips sat half under the dock (the
+  "Gear · 3" caption pushed them down; `tests/phone.mjs` "the gear sits right under the roll keys" failed). At 680 px
+  tall or less the caption is dropped (the group keeps it as its screen-reader label), so the chips clear the dock
+  (one rule in css/app.css). Before/after: /mnt/project-files/msg-fixes/short-phone-gear-chips-before-after.png.
+  Also: 1,350 random taps at 393x852, 393x660, 852x393, 740x360 and 1440x900 with reloads (no console errors, no
+  stuck screens), every home and menu sheet scanned for text out of its box at 393x660 and 740x360 (clean).
+- Verified: build, client syntax, typecheck, server tests (253 pass), UI smoke, full game, text fit, pirate and repair
+  parity; MSG unit tests (46), smoke, offline, layout, a11y, fullgame, guided, dice, online. `tests/phone.mjs` still
+  fails on older checks that predate ChatGPT's redesign (pill turn line, chip height 36, Here card scroll) and stops
+  on a missing element at 740x360, as on main; the gear check now passes.
+
 ## 2026-12-17 18:17 UTC: rules audit (shipyard and build phase, client vs server); Raider drops near a teammate's yard refused offline; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (8630a35 / 868433b); nothing new from ChatGPT.
   Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free. The offline

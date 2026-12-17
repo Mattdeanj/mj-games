@@ -55,8 +55,17 @@ Done:
   Abandon sheet ("Driver 1 leads with 24") ranked by points, so they named the wrong leader when another driver had
   more of their list done. Both now rank by trails on the list ("Computer 1 leads with 2 of 8 trails", "2/8" by each
   name); points games unchanged. js/ui.js. Before/after: /mnt/project-files/msg-fixes/trail-list-leader-*.png.
+- 2026-12-17 19:30 UTC: short phones (393x660, 375x667) mid-run: the painted gear chips sat half under the dock,
+  pushed down by the "Gear · 3" caption. At 680 px tall or less the caption is dropped (the group keeps it as its
+  screen-reader label); the chips now clear the dock. One rule in css/app.css. tests/phone.mjs gear check passes again.
+  Before/after: /mnt/project-files/msg-fixes/short-phone-gear-chips-before-after.png. (At 360x640 they still sit 5 px
+  under the drawer's edge; the drawer scrolls.)
 
 Checked, not a problem:
+- 2026-12-17 19:30 UTC: 1,350 random taps (home, garage, menus, map, dashboard, tray) at 393x852, 393x660, 852x393,
+  740x360 and 1440x900 with reloads: no console errors, nothing stuck. Home sheets and in-game menu sheets at 393x660
+  and 740x360: no text out of its box. tests/phone.mjs's other failures are older checks that predate the redesign
+  (pill turn line, 36 px chips, Here card scroll) plus a timing-dependent Stuck stamp check.
 - 2026-12-17 18:30 UTC: pass & play and solo games (quick and trail list) at 393x660 and 852x393, reloading every
   5 to 17 actions (76 reloads, including right after a shift, a locker switch and an end of turn): each reload came
   back to the same game, turn and actions used. No console errors. tests/living-trails.mjs fails on a timing
