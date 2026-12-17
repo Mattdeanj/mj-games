@@ -6,6 +6,7 @@ import {
   captureWithDroppedTroops,
   consolidateWorldTroops,
   fortifyTroops,
+  getNextPlayerInRotation,
   isWorldMarineDropTile,
   placeReinforcement,
   autoLoadLooseMarinesForPlayer,
@@ -3814,7 +3815,6 @@ export function attachRoomManager(io: SocketIOServer): void {
       // Unplaced continent Marines don't go to waste: they take up border positions.
       autoPlaceReinforcements(nextState, player);
       const playerOrder = getConfiguredPlayersFromState(nextState);
-      const currentIndex = playerOrder.indexOf(player);
       let pendingGauntletRound =
         (nextState.objectiveMode === 'gauntlet' || nextState.objectiveMode === 'harbor_town') && typeof nextState.gauntletPendingRound === 'number'
           ? nextState.gauntletPendingRound
@@ -3843,23 +3843,7 @@ export function attachRoomManager(io: SocketIOServer): void {
           }
         }
       }
-      const nextPlayer = (() => {
-        for (let offset = 1; offset <= playerOrder.length; offset += 1) {
-          const candidate = playerOrder[(currentIndex + offset) % playerOrder.length] ?? 1;
-          if (pendingGauntletRound && nextState.gauntletEnemyPlayers?.includes(candidate)) {
-            return candidate;
-          }
-          if (nextState.units.some((unit) =>
-            unit.owner === candidate &&
-            unit.type !== 'flag_bridge' &&
-            !unit.dockedOnCarrierId &&
-            !unit.transportedByUnitId
-          )) {
-            return candidate;
-          }
-        }
-        return player;
-      })();
+      const nextPlayer = getNextPlayerInRotation(nextState, player, playerOrder, pendingGauntletRound);
 
       nextState.units = nextState.units.map((unit) =>
         unit.owner === player

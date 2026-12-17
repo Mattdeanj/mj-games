@@ -3173,6 +3173,31 @@ export function placeReinforcement(state: GameState, player: PlayerNumber, row: 
   return { state: nextState };
 }
 
+/**
+ * Whose turn comes next, as the client engine's applyLocalEndTurn: the next seat still in
+ * the game. A carrier game skips a side whose carrier is gone; other games skip a side with
+ * nothing left on the board. A gauntlet wave about to arrive keeps its enemy seats in.
+ */
+export function getNextPlayerInRotation(state: GameState, player: PlayerNumber, playerOrder: PlayerNumber[], pendingGauntletRound: number | null = null): PlayerNumber {
+  const currentIndex = Math.max(0, playerOrder.indexOf(player));
+  const stillIn = (candidate: PlayerNumber) => {
+    if (pendingGauntletRound && state.gauntletEnemyPlayers?.includes(candidate)) return true;
+    if (state.objectiveMode === 'carrier_elimination') {
+      return state.units.some((unit) => unit.owner === candidate && unit.type === 'carrier');
+    }
+    return state.units.some((unit) =>
+      unit.owner === candidate &&
+      unit.type !== 'flag_bridge' &&
+      !unit.dockedOnCarrierId &&
+      !unit.transportedByUnitId);
+  };
+  for (let offset = 1; offset <= playerOrder.length; offset += 1) {
+    const candidate = playerOrder[(currentIndex + offset) % playerOrder.length] ?? 1;
+    if (stillIn(candidate)) return candidate;
+  }
+  return player;
+}
+
 /** Puts down any reinforcements a player hasn't placed, on their border territories. */
 export function autoPlaceReinforcements(state: GameState, player: PlayerNumber, focus = false): GameState {
   const record = state.players[player];
