@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T17:45:37.997Z",
+ "published": "2026-12-17T18:38:33.369Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -325,7 +325,7 @@
   "client/games/mud-steel-glory/js/rigs.js": "f001c18704f96762c39c5b193ead8bbf70b16875a593c58560a41a852de9fe93",
   "client/games/mud-steel-glory/js/trail-motion.js": "419878e2d6b98a99313553d745c142c29133b6634b47221781a46b24930bcc38",
   "client/games/mud-steel-glory/js/tray.js": "86d5734f6905a128150742a485e11fc0adaeb3395f3b608212d3194f09fdca20",
-  "client/games/mud-steel-glory/js/ui.js": "3ad98fcdfd4a3d88eab63697bc37c49b9189ab3bde534526ad5d77c72ee5f539",
+  "client/games/mud-steel-glory/js/ui.js": "77dfa55125a676ced8384ec90b8c3d9cfa879fd8e2518dce3e0f09ffec7bf9ff",
   "index.html": "d1c73c1b099091f51e7b3962775b5479e53bd5df1e6f087e1979601c2f758c2f",
   "nw/css/01-screens.css": "56e7e82ecbf3699063f72c982019b9539a2c3c4a81a06fd6f42b4d16bd4f1c31",
   "nw/css/02-game-layout.css": "0730b31f540008ceca3e9d686f77dc22a43d170b67aaa699851eb67b7561066e",
@@ -367,7 +367,7 @@
   "nw/js/07c-invites.js": "075eda94c197d848e3ba130a89475031683b0278759574f455f07124c0d0a97a",
   "nw/js/07d-room-join-status.js": "19ec7fe04295bcb02826bd1587f5c92e81815fde91e6cc0f74bc2fb3f626d6df",
   "nw/js/08-unit-rules.js": "aec630268995ffd0c27c60c246f2a10ae287c99feb6a91047d444ddb4706e5e9",
-  "nw/js/09-movement-and-attack-rules.js": "c4e6b7517ddc0b7b1228873e8e45cafe8a4c626711709d06709057cef5738357",
+  "nw/js/09-movement-and-attack-rules.js": "0283e61afe72ea78e85f74fefd63787cf80c01aa0056456b7193e02cf839ae73",
   "nw/js/10-npc-factions.js": "316ea02647c54f48dc9fdbf1cb7f9b18a8b9135a64e6dc36f0b811ace5301315",
   "nw/js/11-board-effects.js": "f453d276de271708487a81b1a4c56a74e7062bc23110bf56f8022ab43866edc0",
   "nw/js/12-tactical-overlays.js": "d367d0173614d6fbe83b477ff20e3109a0bf71751b195410276ffdd66987845a",
