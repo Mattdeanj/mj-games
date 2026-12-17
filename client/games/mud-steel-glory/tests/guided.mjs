@@ -41,6 +41,10 @@ await page.click("#guide .key-amber");
 await page.evaluate(() => window.__msg.act({ type: "attemptTrail", trail: window.__msg.D.states.TN.trails[0] })); await page.waitForTimeout(500);
 check((await step()).includes("5 of"), name + ": running the trail advances (" + await step() + ")");
 await page.screenshot({ path: out + "/guide-" + name + "-5.png" });
+// fix list: a reload (the offline copy reloads on every publish) keeps the tour's step
+await page.reload(); await page.waitForTimeout(1500);
+check((await step()).includes("5 of"), name + ": the tour step survives a reload (" + await step() + ")");
+check(!/You's|You starts/.test(await page.evaluate(() => document.body.textContent)), name + ": no \"You's turn\" / \"You starts\" wording");
 console.log(name, errors);
 await ctx.close(); }
 await browser.close(); server.close();

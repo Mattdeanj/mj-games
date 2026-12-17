@@ -3,6 +3,18 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 12:17 UTC: Mud, Steel & Glory fixes only (Naval busy); guided tour survives a reload, "You starts" wording
+- Run note: first run of the combined hourly task (Naval + MSG fixes). The two mains matched at 04010a5. Busy check:
+  51cee91 (11:47, client/src, another session, no `Hourly-Plan: run` trailer) means someone else is on Naval, so no
+  Naval work this run (no rules audit, no Naval layout pass). MSG had no outside commits in 90 minutes.
+- MSG fixes (see "Fixes" in docs/mud-steel-glory-progress.md): the guided tour's step is saved per game and comes
+  back after a reload; "You starts in" / "You's turn" / "You wins!" read as plain English in the guided game; the
+  turn recap's "drove Alabama" now "drove to Alabama". Re-checked and closed: free obstacle try, finish sheet reopen,
+  solo recap after a CPU failure (all fixed earlier), toasts over the dock (clear of it), "Trail #26" (real name).
+  The guided "Gear cards" text is still wrong but waits for PR 30's branch, which edits the line next to it.
+- Verified: MSG unit tests (42 pass), smoke, offline, guided (new reload and wording checks), layout, fullgame, a11y;
+  a trial merge of the open MSG branches conflicts only on the generated sw.js and the manifest, as before.
+
 ## 2026-12-17 11:17 UTC: rules audit (who has won, client vs server); online team games and points races could never end
 - Run note: hourly run, Naval Warfare only. The two mains matched at be49de1 (the 10:17 run); nothing new from ChatGPT.
 - Rules audit, this run's area: the win conditions. New check `tests/e2e/winner-parity.mjs`: random boards with 2 to 4
