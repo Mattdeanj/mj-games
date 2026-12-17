@@ -14732,20 +14732,20 @@
       .unit-reference-card:has(.unit-reference-icon .unit-type-carrier),[data-portrait="carrier"] {--scene-y:33.33%}
       .unit-reference-card:has(.unit-reference-icon .unit-type-plane),[data-portrait="plane"] {--scene-y:66.67%}
       .unit-reference-card:has(.unit-reference-icon .unit-type-marine),[data-portrait="marine"] {--scene-y:100%}
-      .unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider,.unit-type-cruiser,.unit-type-frigate,.unit-type-f35,.unit-type-seal,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone))::before {
+      .unit-reference-card:has(.unit-reference-icon :is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-marine,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-marine_raider,.unit-type-cruiser,.unit-type-frigate,.unit-type-f35,.unit-type-seal,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-pirate,.unit-type-tower,.unit-type-dock))::before {
         content:"";display:block;aspect-ratio:4/1;width:100%;background:var(--scene-art,var(--pilot-cards,none)) center var(--scene-y)/100% 406% no-repeat;
         border-radius:5px;box-shadow:inset 0 0 0 1px #9fb6c64a,inset 0 -10px 20px #03132170
       }
       html body[data-screen="game"] #build-unit-list .build-key-icon:has(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal) {
         background:radial-gradient(#43535d,#102333)!important;width:clamp(40px,12vw,54px);height:46px
       }
-      html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal,.unit-type-plane,.unit-type-helicopter,.unit-type-f35,.unit-type-f22,.unit-type-drone) {width:100%;height:100%;object-fit:contain}
+      html body[data-screen="game"] #build-unit-list .build-key-icon :is(.unit-type-marine,.unit-type-marine_raider,.unit-type-seal,.unit-type-plane,.unit-type-helicopter,.unit-type-f35,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {width:100%;height:100%;object-fit:contain}
       html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-destroyer {width:32px;height:32px}
       .board-grid .team-black {--pilot-trim:#14191e;--pilot-light:1.18}
       .board-grid .team-grey {--pilot-trim:#edf5fc;--pilot-light:1.6}
       .board-grid .team-green {--pilot-trim:#47ed99;--pilot-tone:sepia(.75) hue-rotate(87deg) saturate(1.65)}
       .board-grid .team-red {--pilot-trim:#ff594a;--pilot-tone:sepia(.85) hue-rotate(306deg) saturate(2.3)}
-      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone) {
+      html body[data-screen="game"] #board-grid .tile .unit-icon:is(.unit-type-destroyer,.unit-type-carrier,.unit-type-plane,.unit-type-amphibious,.unit-type-submarine,.unit-type-helicopter,.unit-type-f35,.unit-type-cruiser,.unit-type-frigate,.unit-type-battleship,.unit-type-swcc,.unit-type-f22,.unit-type-drone,.unit-type-stealth_bomber,.unit-type-tower,.unit-type-dock) {
         filter:var(--pilot-tone,brightness(1)) brightness(var(--pilot-light,1)) drop-shadow(0 0 1px var(--pilot-trim,#111)) drop-shadow(0 1px 1px #000b)
       }
       html body[data-screen="game"] #board-grid .unit-chip .unit-type-marine {width:97%;height:97%}
@@ -14900,6 +14900,32 @@
       html body[data-screen="game"] #board-grid .unit-chip .unit-type-drone {width:84%;height:84%}
       html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-battleship {width:42px;height:42px}
       html body[data-screen="game"] #build-unit-list .build-key-icon .unit-type-swcc {width:26px;height:26px}
+
+      .unit-icon.unit-type-stealth_bomber {content:var(--pilot-stealth_bomber,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-stealth_bomber),[data-portrait="stealth_bomber"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:0%;
+      }
+
+      .unit-icon.unit-type-pirate {content:var(--pilot-pirate,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-pirate),[data-portrait="pirate"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:33.33%;
+      }
+
+      .unit-icon.unit-type-tower {content:var(--pilot-tower,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-tower),[data-portrait="tower"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:66.67%;
+      }
+
+      .unit-icon.unit-type-dock {content:var(--pilot-dock,normal)}
+      .unit-reference-card:has(.unit-reference-icon .unit-type-dock),[data-portrait="dock"] {
+        --scene-art:var(--pilot-fifth,none);--scene-y:100%;
+      }
+
+      html body[data-screen="game"] #board-grid .unit-chip .unit-type-stealth_bomber {width:97%;height:97%}
+      #board-grid .tile :is(.unit-chip,.unit-chip-mini) .unit-icon.unit-type-pirate {
+        width:73%;height:73%;max-width:73%;max-height:73%;object-fit:contain;
+        filter:brightness(1.18) drop-shadow(0 0 1px #b38aff) drop-shadow(0 1px 1px #000c)
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -53255,6 +53281,11 @@
           f22: withBasePath('/client/assets/cic/series04/f22.webp'),
           drone: withBasePath('/client/assets/cic/series04/drone.webp'),
           fourth: withBasePath('/client/assets/cic/series04/cards.webp'),
+          stealth_bomber: withBasePath('/client/assets/cic/series05/stealth_bomber.webp'),
+          pirate: withBasePath('/client/assets/cic/series05/pirate.webp'),
+          tower: withBasePath('/client/assets/cic/series05/tower.webp'),
+          dock: withBasePath('/client/assets/cic/series05/dock.webp'),
+          fifth: withBasePath('/client/assets/cic/series05/cards.webp'),
           plane: withBasePath('/client/assets/cic/pilot/plane.webp'),
           marine: withBasePath('/client/assets/cic/pilot/marine.webp'),
           cards: withBasePath('/client/assets/cic/pilot/cards.webp'),
