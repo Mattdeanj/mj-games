@@ -74,7 +74,7 @@ describe('Split moves pay for detours', () => {
     const swcc = makeUnit({ id: 's', type: 'swcc', owner: 3, row: 7, col: 5 });
     const blocker2 = makeUnit({ id: 'e2', type: 'destroyer', owner: 2, row: 7, col: 6 });
     const state = makeState([swcc, blocker2]);
-    const allowance = unitRules.swcc.move;
+    const allowance = unitRules.swcc.move ?? 0;
     const next = applyMove(swcc, 7, 7, state);
     const moved = find(next, 's');
     assert.deepEqual([moved.row, moved.col], [7, 7]);

@@ -39,6 +39,7 @@ node tests/e2e/board-patch.mjs         # after changing the board or its decorat
 node tests/e2e/engine-parity.mjs       # after a combat rule change: client and server engines agree ("Engine parity check passed.")
 node tests/e2e/targeting-parity.mjs    # after a targeting/range/dice change: both engines agree ("Targeting parity check passed.")
 node tests/e2e/movement-parity.mjs     # after a movement/stacking/transport change: both engines agree ("Movement parity check passed.")
+node tests/e2e/postmove-parity.mjs     # after a change to what a move sets off (mines, boarding, flags, resources): both engines agree ("Post-move parity check passed.")
 node tests/e2e/text-fit.mjs            # after a visual change: no text out of its box on phones, landscape, desktop ("Text fit check passed.")
 ```
 - The shim stubs `bcrypt` / `better-sqlite3` (native modules) for the server tests.

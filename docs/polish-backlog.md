@@ -192,8 +192,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   games vs 52 (wins 53 vs 41), a gain about the size of the noise.
 
 - [2] Rules audit queue (one area per hourly run; done so far: special weapons, pirates/mines/battleship modes,
-  targeting and return fire, movement (2026-12-17 09:17, `tests/e2e/movement-parity.mjs`)): next, what happens after a
-  move (`applyPostMoveEffects`: mines, island capture, flag pickup, SEAL pickup, client vs server), world map Risk
+  targeting and return fire, movement (2026-12-17 09:17, `tests/e2e/movement-parity.mjs`), what happens after a move
+  (2026-12-17 10:17, `tests/e2e/postmove-parity.mjs`)): next, world map Risk
   battles (`shared/world-map.js` callers in both engines), zombie mode infection, and the win conditions. Each wants a
   parity script like `targeting-parity.mjs`. Movement left out so far: fog (the client lets a mover try a square with
   a hidden enemy on purpose, `canMaskFogEnemyTileForMover`), the world map's troop steps, pirates and icebergs.
@@ -210,6 +210,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 10:17: post-move rules audit (team capture the flag and split-move detours fixed online); flag named on
+  the unit card; text-fit covers the shipyard, match log, rules sheet and capture the flag.
 - 2026-12-17 09:17: sideways and short phones: the orders panel cut by the keys now fades at its foot and reads
   "More orders" until it's scrolled to the end (it does scroll on touch; checked with a real touch drag). It can't
   simply fit: a battleship's orders run ~65 px over at 852x393 and 393x660. Rules audit: movement parity, client vs

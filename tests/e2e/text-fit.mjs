@@ -112,6 +112,35 @@ for (const view of VIEWS) {
     const more = page.locator('#more-actions-button');
     if (await more.isVisible()) { await more.click(); await scan(page, view, 'More keys'); }
   }
+  // The shipyard in the build phase, with money for everything.
+  await page.evaluate(() => window.__nw.run(`(() => {
+    clearSelectionState();
+    const s = currentGameState;
+    s.phase = 'build'; s.players[1].bank = 240;
+    renderGame(s);
+  })()`));
+  await scan(page, view, 'shipyard');
+  // The match log (settings sheet) and the rules sheet.
+  await page.evaluate(() => window.__nw.run(`(() => { currentGameState.phase = 'action'; renderGame(currentGameState); openSettingsModal(); })()`));
+  await scan(page, view, 'match log');
+  await page.evaluate(() => window.__nw.run(`(() => { closeSettingsModal?.(); openRulesModal(); })()`));
+  await scan(page, view, 'rules sheet');
+  await page.evaluate(() => window.__nw.run(`(() => { closeRulesModal?.(); })()`));
+  // Capture the flag in a team game: a ship carrying the enemy flag, long fleet names.
+  await page.evaluate(() => window.__nw.run(`(() => {
+    const s = currentGameState;
+    s.objectiveMode = 'capture_flag'; s.teams = { 1: 'A', 3: 'A', 2: 'B' };
+    const yard = (p) => s.shipyards.find((y) => y.player === p) || { row: 1, col: 1 };
+    s.flags = [1, 2].map((owner) => ({ owner, homeRow: yard(owner).row, homeCol: yard(owner).col, row: yard(owner).row, col: yard(owner).col }));
+    const runner = s.units.find((u) => u.owner === 1 && u.type === 'frigate');
+    runner.carryingFlagOwner = 2; Object.assign(s.flags[1], { carriedByUnitId: runner.id, row: runner.row, col: runner.col });
+    Object.values(s.players).forEach((p, i) => { if (p) p.name = ['Admiral Longname-Fairweather', 'Commodore Bartholomew', 'Captain Wilhelmina'][i] || p.name; });
+    renderGame(s);
+    handleUnitClick(runner);
+  })()`));
+  await scan(page, view, 'capture the flag, flag carrier selected');
+  const flagNote = await page.evaluate(() => document.querySelector('#unit-sheet .sheet-flag-note')?.textContent || '');
+  if (!/^Carrying \S+ flag$/.test(flagNote)) failures.push(`${view.name}: the flag carrier's card doesn't name the flag ("${flagNote}")`);
   // The end report.
   await page.evaluate(() => window.__nw.run(`(() => {
     clearSelectionState();

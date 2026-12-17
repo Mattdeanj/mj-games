@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 10:17 UTC: rules audit (what happens after a move, client vs server); team capture the flag online; flag on the unit card
+- Run note: hourly run, Naval Warfare only. The two mains matched at ae5a61f (the 09:33 run); nothing new from ChatGPT.
+- Rules audit, this run's area: everything that happens when a move ends (resources picked up and delivered, mines,
+  SEAL / Marine / aircraft boarding, flags picked up, carried, returned and scored, move left for a second leg). New
+  check `tests/e2e/postmove-parity.mjs`: random boards in carrier, capture-the-flag and engineer-flag games, 2 and 3
+  fleets with and without teams, a random legal move for every player-1 unit and stack, client `resolveMoveOnState`
+  (offline) vs server `applyMove` (online) compared unit by unit plus flags, islands, banks and winner: 3,447 moves on
+  250 boards and 5,523 on 400 more (seed 7).
+- Rule fix (online only), capture the flag with teams: the server let a ship lift a teammate's flag from its home
+  square, then "won" by bringing it to its own shipyard, and only counted the ship's own shipyard as home. Now, as
+  offline: a teammate's flag at home stays put, a carried teammate's flag goes back to base, and the enemy flag scores
+  at any shipyard of your side (`resolveFlagInteractions`, `server/gameEngine.ts`).
+- Rule fix (online only), split moves: the server charged the straight-line distance, so a helicopter, aircraft or
+  SWCC that went round a blocking fleet kept move points it had spent for its second leg. It now pays the path's real
+  cost (`getMoveDistance`, `shared/movement.js`), as offline. Server tests `server/tests/flag-teams-and-detours.test.ts`
+  (4, all fail before).
+- Layout: `tests/e2e/text-fit.mjs` now also scans the shipyard in the build phase, the match log, the rules sheet and a
+  capture-the-flag team game with a flag carrier selected and long fleet names, at 393x852, 393x660, 852x393 and
+  1440x900. Clean.
+- Polish: a flag carrier's unit card said nothing about the flag (only a tiny "F" on the board). Its status line now
+  leads with "Carrying Gray flag · to a friendly Yard" in amber ("take it home" for your own side's flag; enemies read
+  "Has Black flag") (`getUnitSheetFlagNote`, `18a-unit-sheet.js`); text-fit checks it.
+- Verified: build, client syntax, typecheck, server tests (240 pass), UI smoke, full game, engine, movement and
+  post-move parity, text fit.
+
 ## 2026-12-17 09:17 UTC: rules audit (movement, client vs server); "More orders" cue; reusable text-fit scan
 - Run note: hourly run, Naval Warfare only. The two mains matched at 2010ef1 (06:59, over 2 hours old); nothing new
   from ChatGPT on mj-games main.

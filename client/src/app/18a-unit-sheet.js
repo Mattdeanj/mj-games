@@ -113,7 +113,9 @@ function renderUnitSheet(state) {
   // Enemies read as a CIC track: number, bearing and range from your ship.
   const reference = kind === 'enemy' ? getReferenceUnit(state, unit) : null;
   const track = kind === 'enemy' ? `Track ${getTrackNumber(unit)} · hostile${reference ? ` · ${formatBearingRange(reference, unit)}` : ''}` : '';
-  const status = (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
+  // Capture the flag: who has which flag leads the line (it's what the match turns on).
+  const flagNote = unit.carryingFlagOwner && kind !== 'final' ? getUnitSheetFlagNote(unit, state, kind) : '';
+  const status = flagNote + (kind === 'enemy' ? `${getTeamName(unit.owner)} · ${track}` : kind === 'final' ? `${getTeamName(unit.owner)} · ${unit.hp > 0 ? 'afloat' : 'sunk'}` : getUnitStatusLabel(unit)) + radarText;
   const bonusDice = NavalExtras.getVeteranDiceBonus(unit);
   const liveDice = n => n > 0 ? n + bonusDice : 0;
   const split = unit.type === 'amphibious';
@@ -352,4 +354,14 @@ function revealSelectedUnitAboveDock(state) {
   const room = rect.height * 1.6;
   const overflow = rect.bottom + room - dockTop;
   if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: 'smooth' });
+}
+
+function getUnitSheetFlagNote(unit, state, kind) {
+  const flagOwner = unit.carryingFlagOwner;
+  const flagName = flagOwner === 'engineer' ? 'Engineer flag' : `${escapeHtml(getTeamName(flagOwner))} flag`;
+  let where = '';
+  if (kind !== 'enemy' && flagOwner !== 'engineer' && !isSmearEngineerMode(state)) {
+    where = areOwnersAllied(state, flagOwner, unit.owner) ? ' · take it home' : ' · to a friendly Yard';
+  }
+  return `<b class="sheet-flag-note">${kind === 'enemy' ? 'Has ' : 'Carrying '}${flagName}</b>${where} · `;
 }
