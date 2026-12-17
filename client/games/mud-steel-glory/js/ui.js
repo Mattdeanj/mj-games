@@ -2606,7 +2606,7 @@
     } else if (g.t && g.t.fx[id]) {
       kids.push(el("p", { class: "sub", text: "Already active this turn." }));
     } else {
-      kids.push(el("button", { class: "key key-amber", text: g.attempt ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); if (g.attempt) ui.tab = "rig"; act({ type: "play", card: id }); } }));
+      kids.push(el("button", { class: "key key-amber", text: g.attempt && c.group !== "move" ? "Use it on this roll" : "Use it this turn", onclick: function () { closeSheet(); if (g.attempt) ui.tab = "rig"; act({ type: "play", card: id }); } }));
     }
     openSheet(c.name, null, kids);
     $("#sheet").classList.add("gear-sheet"); // chunk 183: short and landscape phones keep the card's key and choices in view
