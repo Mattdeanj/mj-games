@@ -42,6 +42,8 @@ Done:
   it now drops just below the card (`--guide-bottom` set in guideRender, one rule at the end of css/app.css).
 - 2026-12-17 15:30 UTC: online lobby "Copy link" did nothing with no share sheet and copying refused (unhandled
   error); it now says "Couldn't copy the link. Share the code ABCD instead." Check in tests/online.mjs.
+- 2026-12-17 16:30 UTC: laptop side panel gear cards: the 3-line text cut showed the top of a 4th line under the "…"
+  (bottom padding inside the clamp); now a margin, so the cut is clean. One rule in css/app.css.
 
 Checked, not a problem:
 - 2026-12-17 14:30 UTC: full games at 393x660 and 852x393 (two seats, one computer) scanned every few moves for text
@@ -49,6 +51,9 @@ Checked, not a problem:
 - 2026-12-17 15:30 UTC: 2-4 driver games (pass and play + computers, quick and trail list) at 393x852, 393x660,
   852x393 and 1440x900; home, garage, how-to, settings, menu sheets, game code, abandon, reload: no text out of its
   box, no console errors. Hand-off recap text measured after its fade-in: contrast 5.7 to 15.
+- 2026-12-17 16:30 UTC: 3-driver trail list games at 393x660, 852x393, 393x852 and 1440x900 with every menu item and
+  side key opened, and with reduced motion on: no text out of its box (the two flags were a screen-reader-only line and
+  the clamp above), no console errors, no running animations under reduced motion.
 - "Trail #26" is the trail's real name (owner, 2026-12-06). Leave it.
 - Toasts over the dock: at 393x852, 393x660 and 852x393 toasts sit at the top of the map (portrait) or mid-screen
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
