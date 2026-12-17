@@ -28757,10 +28757,29 @@
         // " ready" drops on 320 px phones (CSS) so the key's count stays visible.
         const short = isPhoneLandscape() || document.body.classList.contains("battle-dock");
         nextReadyButton.innerHTML = `Next${short ? '' : '<span class="next-ready-long"> ready</span>'} · ${Number(count)}`;
+        fitNextReadyLabel();
         nextReadyButton.setAttribute('aria-label', `Select the next unit that can still act (${count} left)`);
       }
 
       nextReadyButton?.addEventListener('click', selectNextReadyUnit);
+
+      /* The key's width comes from the dock, not its text. When "Next ready · N" is wider than the key
+         (a two-digit count, or iPhones before the title font loads: the fallback is much wider),
+         drop " ready" so the label stays inside its box. */
+      function fitNextReadyLabel() {
+        if (!nextReadyButton || nextReadyButton.classList.contains('hidden')) return;
+        const long = nextReadyButton.querySelector('.next-ready-long');
+        if (!long || !nextReadyButton.clientWidth) return;
+        long.hidden = false;
+        // Leave room for the gold key's inner ring (about 3 px a side) as well as the padding.
+        const cs = getComputedStyle(nextReadyButton);
+        const room = nextReadyButton.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6;
+        const range = document.createRange();
+        range.selectNodeContents(nextReadyButton);
+        if (range.getBoundingClientRect().width > room) long.hidden = true;
+      }
+      window.addEventListener('resize', fitNextReadyLabel);
+      document.fonts?.addEventListener?.('loadingdone', fitNextReadyLabel);
 
       /* ---------- Team pings ---------- */
       const PING_KINDS = {
