@@ -587,6 +587,8 @@
       if (ctx.isVisible && !ctx.isVisible(unit.owner, target)) return false;
       // Stealthy targets: next door only, unless a drone or (aircraft) cruiser radar strips them.
       if (ctx.isStealthBlocked && ctx.isStealthBlocked(unit, target)) return false;
+      // Zombie fleets only strike next door, missiles included (as their guns, torpedoes, Tomahawks).
+      if (ctx.isZombie && ctx.isZombie(unit.owner) && Math.abs(target.row - unit.row) + Math.abs(target.col - unit.col) > 1) return false;
       return Math.abs(target.row - unit.row) + Math.abs(target.col - unit.col) <= weapon.range;
     });
   }
@@ -594,7 +596,8 @@
   /**
    * Fires a unit's special weapon on a cloned state. ctx: isEnemy(a, b), isVisible,
    * canAttackNow(unit), hitChance(attacker, target), consumeFlare(state, unit, damage),
-   * removeDestroyed(state), markAttacked(state, unit), random(). Returns an error string
+   * removeDestroyed(state), markAttacked(state, unit), random(); optional isZombie(owner) and
+   * infect(state, actor, target) for zombie mode. Returns an error string
    * or null.
    */
   function fireSpecial(state, actorId, targetId, ctx) {
@@ -666,7 +669,13 @@
     } else if (reaching > 0) {
       state.log.push(`Player ${target.owner} ${target.type} burned flares and escaped the ${weapon.name}.`);
     }
-    if (target.hp <= 0) {
+    // A zombie's kill rises as a zombie, as with its guns (ctx.infect returns true when it did).
+    const originalOwner = target.owner;
+    if (target.hp <= 0 && ctx.infect && ctx.infect(state, actor, target)) {
+      state.log.push(`Player ${actor.owner} ${actor.type} infected Player ${originalOwner} ${target.type}.`);
+      actor.kills = (actor.kills || 0) + 1;
+      actor.killMarks = [...(actor.killMarks || []), target.type].slice(-12);
+    } else if (target.hp <= 0) {
       state.log.push(`Player ${target.owner} ${target.type} was destroyed.`);
       actor.kills = (actor.kills || 0) + 1;
       actor.killMarks = [...(actor.killMarks || []), target.type].slice(-12);

@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-17 14:17 UTC: rules audit (zombie mode, client vs server); zombie missiles fired from range and sank instead of infecting; two MSG fixes
+- Run note: hourly run, both games. The two mains had the same files (ceb788b / 59b07c3); nothing new from ChatGPT.
+  Busy check: last outside commits 12:43 (more than 90 minutes), so both games were free.
+- Rules audit, this run's area: zombie mode. New check `tests/e2e/zombie-parity.mjs`: random duels on open ocean
+  (zombie on human and human on zombie; guns, special weapons, torpedoes, Tomahawks; 1 to 3 squares; carriers with a
+  docked F-18, some with a destroyer escort), the online attack handler's own checks applied on the server side,
+  client vs server compared unit by unit (owner and hit points), plus the zombie rules themselves: zombies only strike
+  next door, and whatever a zombie sinks rises as a zombie. 900 attacks, and 1,800 more with seed 7.
+- Rule fix (both engines, shared code): special weapons broke both zombie rules. A zombie cruiser's SM-6 (or B-2
+  JASSM, F-18 Harpoon) could hit from up to 5 squares away, though its guns, torpedoes and Tomahawks stop at 1; and a
+  zombie missile kill sank the ship instead of infecting it. `fireSpecial` / `getSpecialTargets`
+  (`shared/naval-extras.js`) now take `isZombie` and `infect` from each engine; the targeting highlights and the
+  computer use the same list, so a zombie CPU no longer picks those shots. Server tests
+  `server/tests/zombie-specials.test.ts` (2; both fail before).
+- Agreed between the engines, not changed: an escort sunk while shielding a carrier from a zombie sinks rather than
+  infects (guns do the same: only the target is infected).
+- Layout: text-fit (4 screens, 17 views each) clean.
+- MSG fixes (see "Fixes" in docs/mud-steel-glory-progress.md): the guided tour's "Gear cards" step now says how gear
+  really comes (two to start, one for being first into an obstacle state or beating a red 30+ obstacle); on phones a
+  toast no longer covers the guided coach card's heading, it drops just below the card. Played full games at 393x660
+  and 852x393 scanning for text out of its box: clean.
+- Verified: build, client syntax, typecheck, server tests (246 pass), UI smoke, full game, engine and targeting parity,
+  zombie parity, text fit; MSG unit tests (46), smoke, offline, guided, layout, a11y, fullgame.
+
 ## 2026-12-17 12:17 UTC: Mud, Steel & Glory fixes only (Naval busy); guided tour survives a reload, "You starts" wording
 - Run note: first run of the combined hourly task (Naval + MSG fixes). The two mains matched at 04010a5. Busy check:
   51cee91 (11:47, client/src, another session, no `Hourly-Plan: run` trailer) means someone else is on Naval, so no

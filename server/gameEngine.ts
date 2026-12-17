@@ -155,6 +155,8 @@ interface SpecialWeaponContext {
   removeDestroyed: (state: GameState) => void;
   markAttacked: (state: GameState, unit: Unit) => void;
   random: () => number;
+  isZombie?: (owner: UnitOwner) => boolean;
+  infect?: (state: GameState, actor: Unit, target: Unit) => boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -3849,6 +3851,8 @@ export function fireSpecialWeapon(state: GameState, player: UnitOwner, actorId: 
     removeDestroyed: (s) => removeDestroyedUnits(s),
     markAttacked: (_s, unit) => markUnitAttacked(unit),
     random: () => Math.random(),
+    isZombie: (owner) => isZombieOwner(nextState, owner),
+    infect: (s, attacker, target) => infectTargetIfZombieKill(s, attacker, target),
   });
   if (error) return { state, error };
   updateWinner(nextState);

@@ -211,6 +211,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-17 14:17: zombie-mode rules audit (zombie special weapons fired from range and their kills sank instead of
+  infecting, fixed in both engines); `tests/e2e/zombie-parity.mjs`. Next audit: world map Risk battles.
 - 2026-12-17 11:17: win-conditions rules audit (online team games and points races that could never end, fixed);
   text-fit covers the goal line in points and zombie modes and a team game's end report.
 - 2026-12-17 10:17: post-move rules audit (team capture the flag and split-move detours fixed online); flag named on

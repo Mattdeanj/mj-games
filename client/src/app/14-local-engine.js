@@ -1033,6 +1033,8 @@ function getSpecialWeaponContext(state) {
     removeDestroyed: (s) => removeDestroyedUnits(s),
     markAttacked: (_s, unit) => markLocalUnitAttacked(unit),
     random: () => Math.random(),
+    isZombie: (owner) => isZombieOwner(state, owner),
+    infect: (s, actor, target) => infectTargetIfZombieKill(s, actor, target),
   };
 }
 
