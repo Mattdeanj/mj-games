@@ -15072,6 +15072,101 @@
         & > #auto-attack-button:enabled {background:repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) left/6px 100% no-repeat,repeating-linear-gradient(-55deg,#ffbf54 0 5px,#271810 5px 10px) right/6px 100% no-repeat,linear-gradient(#b83a24,#781d11)!important;box-shadow:inset 0 0 0 1px #f77e55,0 2px 4px #000b!important}
        }
       }
+
+      .yard-tabs,.yard-order,.yard-status {display:none}
+      @media (max-width:720px) and (orientation:portrait) {
+       html body[data-screen="game"] #build-units-panel:not(.build-collapsed,.hidden) {
+        height:calc(100dvh - var(--action-bar-height,70px) - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+        max-height:none!important;padding:0!important;background:#071623!important;gap:0!important;
+        & .build-panel-head {margin:0;padding:10px 12px;min-height:clamp(70px,12dvh,116px);
+          background:linear-gradient(90deg,#03131ff5,#05172650),var(--cic-art) center 33.38%/100% 410% no-repeat}
+        & .build-panel-title {display:block!important;font:700 clamp(21px,6vw,32px)/1.1 var(--cic-type)!important}
+        & .yard-status {display:block;font:700 9px/16px Arial,sans-serif;color:#ffcf75;letter-spacing:.6px;white-space:pre}
+        & #build-panel-bank {color:#ffca5e;white-space:nowrap}
+        & .build-panel-keys {flex-wrap:wrap;justify-content:flex-end;gap:4px}
+        & .build-panel-toggle {font-size:12px!important;padding:6px!important;min-height:34px!important}
+        & .yard-tabs {display:grid;grid-template-columns:repeat(3,1fr);flex:none;border-bottom:1px solid #304756}
+        & .yard-tabs button {font:700 15px var(--cic-type);text-transform:uppercase;color:#b8ccd9;min-height:44px;background:#0d2231;border:0;border-radius:0;box-shadow:none}
+        & .yard-tabs [aria-pressed=true] {color:#ffd16c;border-bottom:3px solid #ffbc38;background:#132b39}
+        & #build-panel-body {padding:10px;scroll-padding-block:8px}
+        & #build-panel-body::before,& #build-unit-list :is(.build-group-heading,.yard-away) {display:none!important}
+        & #build-unit-list {display:flex!important;flex-direction:column;gap:8px}
+        & #build-unit-list button:not(.yard-away) {
+         display:flex!important;flex:none;position:relative;align-items:center;padding:12px!important;min-height:clamp(81px,11dvh,110px);text-align:left;
+         background:linear-gradient(90deg,#02111dec 2%,#051625c2 39%,#04131c13 87%),var(--scene-art,var(--pilot-cards)) center var(--scene-y)/100% 406% no-repeat!important;
+         border:1px solid #425563!important;border-radius:7px!important;box-shadow:none!important;opacity:1!important;filter:none!important;
+         &.build-unit-key[aria-pressed=true] {border-color:#ffc251!important;box-shadow:inset 0 0 0 1px #ffc251!important}
+         & .build-key-icon {position:absolute!important;inset:7px 7px auto auto!important;background:none!important;overflow:visible}
+         & .build-key-icon img {display:none}
+         & .unit-card-icon-hull img {position:absolute;display:block;right:0;top:31px;filter:drop-shadow(0 1px 1px #000);transform:rotate(90deg)!important}
+         & .build-key-cost {position:absolute!important;inset:0 0 auto auto!important;font:700 18px var(--cic-type)!important;border:0!important;background:#03101ee8!important;padding:4px 8px!important}
+         & .build-key-cost::before {content:'⬡ ';font-size:14px}
+         & .build-key-text {width:calc(100% - 42px);text-shadow:0 1px 3px black}
+         & .build-key-name {font:700 19px/1.12 var(--cic-type)!important;color:#fffdf0!important;text-transform:uppercase!important;white-space:normal!important}
+         & .build-key-stats {display:flex!important;gap:7px;flex-wrap:wrap;font:700 13px/16px var(--cic-type)!important;color:#e6f6ff!important}
+         & .build-key-stats strong {color:#ffc350!important}
+         & .build-key-reason {color:#ffb39d!important;font-size:11px!important}
+         &:disabled {border-color:#344854!important}
+        }
+        & .yard-order {display:flex;flex:none;gap:10px;align-items:center;border-top:1px solid #486071;padding:10px;background:var(--cic-panel)}
+        & .yard-order img {width:36px;height:43px;object-fit:contain}
+        & .yard-order div {flex:1;font:700 16px/1.1 var(--cic-type);text-transform:uppercase}
+        & .yard-order small {display:block;color:#bed0dc;font:11px/16px Arial,sans-serif;text-transform:none}
+        & .yard-order button {min-height:46px;min-width:32%;font:700 17px var(--cic-type);text-transform:uppercase;background:var(--cic-gold);color:#181a1b;border-radius:5px;border:1px solid #ffc551}
+        & .yard-order button:disabled {background:#203445;color:#a6bbc9;border-color:#354d60}
+       }
+       html body[data-screen="game"]:has(#build-units-panel:not(.hidden,.build-collapsed)) .actions-grid:has(#end-turn-button) #end-turn-button:not(.confirming) {background:var(--cic-key)!important;color:#f7f9fb!important;box-shadow:var(--cic-edge)!important;border-color:#546b7b!important}
+       html body:has(#build-units-panel:not(.hidden,.build-collapsed)) .pm-zoom-controls {visibility:hidden!important}
+      }
+
+      /* Fire control uses the track and odds calculated by the combat engine. */
+      @media (orientation:landscape) and (max-height:500px) {
+       .combat-preview .track-break {display:none}
+      }
+      @media (orientation:portrait), (min-height:501px) {
+      html body[data-screen="game"] .combat-preview.cp-armed:has(.cp-track) {
+       background:var(--cic-panel)!important;border:1px solid #667e8b!important;border-radius:7px!important;box-shadow:var(--cic-edge)!important;
+       & .cp-head[data-portrait] {
+        padding:6px 9px;border-radius:4px;border-bottom:1px solid #546877;
+        background:linear-gradient(90deg,#00111cf7,#051724d9 47%,#06162315),var(--scene-art,var(--pilot-cards)) center var(--scene-y)/100% 406% no-repeat;
+        text-shadow:0 1px 2px #000
+       }
+       & .cp-weapon {color:#ffd478;font:700 11px/14px var(--cic-type)}
+       & .cp-weapon::before {content:'TARGET  /  ';color:#ff906c}
+       & .cp-head strong {font:700 17px/1.06 var(--cic-type);text-transform:uppercase;color:#fffaec;max-width:74%}
+       & .cp-track {color:#7ff0cb!important}
+       & .cp-stats>div {background:#06131c;border:1px solid #354e60;border-radius:3px}
+       & .cp-stats b {font:700 18px/20px var(--cic-type)}
+       & .cp-actions button {font:700 17px var(--cic-type)!important;letter-spacing:1px;border-radius:5px!important;box-shadow:var(--cic-edge)!important}
+       & .cp-cancel,& .cp-pattern-opt:not(.on) {background:var(--cic-key)!important;color:#e5f1f9!important}
+       & .cp-fire:not([data-stage]) {background:repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) left/7px 100% no-repeat,repeating-linear-gradient(-55deg,#ffc857 0 5px,#281910 5px 10px) right/7px 100% no-repeat,linear-gradient(#c44229,#761a10)!important;color:#fff!important}
+      }
+      }
+      html body[data-screen="game"] .dice-tray:has(.die) {
+       background:var(--cic-panel);border:1px solid #778c99;box-shadow:var(--cic-edge);border-radius:6px;padding:7px 10px;
+       & .dice-line {gap:9px}
+       & .dice-who {flex-wrap:wrap;width:65px;justify-content:center}
+       & .dice-who::before {content:'SALVO';width:100%;text-align:center;font:700 11px/12px var(--cic-type);letter-spacing:.15em;color:#aed6ee}
+       & .dice-counter .dice-who::before {content:'RETURN';color:#ffbe82}
+       & .dice-counter {border-top:1px solid #344e5c;padding-top:4px}
+       & .dice-row {max-width:min(210px,45vw)}
+       & .dice-count {font:700 18px/1 var(--cic-type);color:#c1d2db;text-align:center}
+       & .dice-count::after {content:'HITS';display:block;font:700 10px/12px var(--cic-type);color:#ffcd72;letter-spacing:.1em}
+       & .die {width:27px;height:27px;border:1px solid #eee7cc;box-shadow:inset 0 -3px #0004,0 2px 3px #000a}
+       & .die-miss {background:linear-gradient(#ddeaf5,#8aacc2);animation-name:nw-die-roll}
+       & .die-hit {background:linear-gradient(#fff0bf,#ffbf65);animation-name:nw-die-roll}
+       & .die-miss b {border-color:#23465e}
+       & .die-hit b {background:radial-gradient(circle,#81240b 0 20%,transparent 22% 40%,#992809 44% 66%,transparent 70%)}
+      }
+      #board-grid .board-floater:is(.floater-damage,.floater-sunk,.floater-heal):not(.pm-pop) {
+       font:700 16px/1 var(--cic-type);border-radius:3px;padding:3px 5px;background:#2b0d07f2;color:#ffd0b5;
+       border:1px solid #ff7950;white-space:nowrap;text-shadow:0 1px #000
+      }
+      #board-grid .board-floater.floater-heal:not(.pm-pop) {color:#baffda;background:#04392f;border-color:#4cd19d}
+      #board-grid .board-floater:is(.floater-damage,.floater-heal):not(.pm-pop)::after {content:' HP';font-size:11px}
+      @media (prefers-reduced-motion:reduce) {
+       html body .dice-tray :is(.die,.die b) {animation:none!important;opacity:1!important}
+      }
     </style>
     <link rel="icon" type="image/svg+xml" href="__APP_BASE_PATH__/client/assets/app-icon/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="__APP_BASE_PATH__/client/assets/app-icon/favicon-32.png" />
@@ -53721,6 +53816,127 @@
           if (boardGrid.dataset.cicSeat !== seat) boardGrid.dataset.cicSeat = seat;
         };
       })();
+
+      // The catalog is a view of the live build keys. The original build handler
+      // remains the only path to a purchase, including placement and capacity checks.
+      (() => {
+        const portrait = matchMedia('(max-width:720px) and (orientation:portrait)');
+        const panel = buildUnitsPanel;
+        const body = document.getElementById('build-panel-body');
+        const tabs = document.createElement('div');
+        tabs.className = 'yard-tabs';
+        tabs.setAttribute('role','group');
+        tabs.setAttribute('aria-label','Unit category');
+        const status = document.createElement('small');
+        status.className = 'yard-status';
+        panel.querySelector('.build-panel-title').prepend(status);
+        const order = document.createElement('div');
+        order.className = 'yard-order';
+        order.innerHTML = '<div aria-live="polite"><strong></strong><small></small></div><button type="button">Build</button>';
+        body.before(tabs);
+        body.after(order);
+        const confirm = order.querySelector('button');
+        const fill = fillBuildUnitKey;
+        fillBuildUnitKey = function (button,type,options) {
+          fill(...arguments);
+          button.dataset.portrait = type;
+          button.dataset.category = getBuildMenuGroup(type).label;
+        };
+        let category, selection, phase;
+        const keys = () => Array.from(buildUnitList.querySelectorAll('.build-unit-key'));
+        function choose(button) {
+          selection = button?.dataset.portrait;
+          for (const key of keys()) key.setAttribute('aria-pressed',String(key === button));
+          const cost = Number(button?.dataset.sortCost);
+          const bank = currentGameState.players[localPlayerNumber].bank;
+          order.querySelector('strong').textContent = button?.dataset.sortLabel || 'Select a unit';
+          order.querySelector('small').textContent = button?.disabled
+            ? button.querySelector('.build-key-reason')?.textContent || 'Unavailable'
+            : button ? (bank-cost) + ' materials after purchase' : '';
+          order.querySelector('img')?.remove();
+          const icon = button?.querySelector('img')?.cloneNode();
+          if (icon) {
+            icon.alt = '';
+            order.prepend(icon);
+          }
+          confirm.disabled = !button || button.disabled;
+          confirm.textContent = button ? 'Build  ⬡ ' + cost : 'Build';
+        }
+        function filter(reset) {
+          const shown = [];
+          for (const key of keys()) {
+            const match = key.dataset.category === category;
+            key.classList.toggle('yard-away',!match);
+            if (match) shown.push(key);
+          }
+          for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.textContent === category));
+          choose(shown.find(key=>key.dataset.portrait===selection) || shown.find(key=>!key.disabled) || shown[0]);
+          if (reset) body.scrollTop = 0;
+          syncBuildPanelJump();
+        }
+        for (const name of ['Ships','Aircraft','Infantry']) {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.textContent = name;
+          tab.onclick = () => { category = name; filter(true); };
+          tabs.append(tab);
+        }
+        buildUnitList.addEventListener('click',event=>{
+          const key = event.target.closest('.build-unit-key');
+          if (!key || !portrait.matches || key.disabled) return;
+          event.stopPropagation();
+          choose(key);
+        },true);
+        confirm.onclick = () => {
+          const key = keys().find(el=>el.dataset.portrait===selection && el.dataset.category===category);
+          if (!key || key.disabled || !portrait.matches || !isBuildPanelOpen()) return;
+          buildUnit(selection);
+        };
+        const render = renderBuildButtons;
+        renderBuildButtons = function (state) {
+          render(state);
+          if (state.phase !== 'build') phase = null;
+          if (!portrait.matches || panel.classList.contains('hidden')) return;
+          const anchor = getBuildAnchorForPlayer(localPlayerNumber);
+          const count = anchor ? countFriendlyShipsAtShipyard(state,localPlayerNumber,anchor.row,anchor.col) : 0;
+          status.textContent = getTeamName(localPlayerNumber) + ' fleet   /   ' + count + ' of 3 berths filled';
+          const fresh = phase !== buildPanelPhaseKey;
+          if (fresh || !category) {
+            phase = buildPanelPhaseKey;
+            category = 'Ships';
+            selection = null;
+          }
+          filter(fresh);
+        };
+
+        portrait.addEventListener('change',()=>{
+          if (currentGameState?.phase === 'build') renderBuildButtons(currentGameState);
+        });
+
+        // The game resolves the track and validates visibility before populating
+        // this card. The backdrop only appears on the standard targeting header.
+        const preview = showCombatPreview;
+        showCombatPreview = function (target,options) {
+          const result = preview(...arguments);
+          const head = combatPreviewCard.querySelector('.cp-head:has(.cp-track)');
+          if (head && target?.type) {
+            head.dataset.portrait = target.type;
+            const arrow = head.querySelector('.cp-arrow');
+            if (arrow && !head.querySelector('br')) {
+              const line = document.createElement('br');
+              line.className = 'track-break';
+              arrow.before(line);
+            }
+          }
+          return result;
+        };
+        const rolls = renderDiceRow;
+        renderDiceRow = function (results,offset) {
+          const hits = results.filter(Boolean).length;
+          return '<span class="visually-hidden">' + hits + (hits === 1 ? ' hit from ' : ' hits from ') +
+            results.length + (results.length === 1 ? ' die' : ' dice') + '</span>' + rolls(results,offset);
+        };
+      })();
       // Ambient map layer. No changes to the model, facing, hit areas or fog.
       (() => {
         const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -53750,9 +53966,11 @@
         const period = 4.8;
         const swell = (x, y) => y / 86 + x / 296;
         const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = size;
+        const resolution = matchMedia('(max-width: 720px)').matches ? 512 : size;
+        canvas.width = canvas.height = resolution;
         canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
         const ctx = canvas.getContext('2d');
+        ctx?.scale(resolution/size,resolution/size);
         const isles = {ocean:[], foam:[], trees:[]};
         let field = isles;
         const {ocean, foam, trees} = isles;
@@ -53783,7 +54001,7 @@
                   (x<300 && y<220 && r>130 && g>65 && r>b*2) ||
                   (x>480 && y>520 && b>68 && r>g*1.4 && b>g*1.4)) {
                 if (random()<.31) trees.push({x,y,phase,
-                  color:'rgb('+[r*1.27,g*1.24,b*1.15].map(Math.round).join(',')+')'});
+                  tint:b>g?3:r>g?2:g>138?1:0});
               }
             }
             prepared = true;
@@ -53821,49 +54039,63 @@
           return {ocean,foam,trees:[],water,world,arctic};
         }
 
-        // Wave crests travel along the same phase field as the ships' heave.
-        function paint(time) {
+        // Bucket paths by brightness. The number of canvas submissions stays
+        // bounded even on a densely forested map. Use the same clock as the hulls.
+        const greens = ['#82af46','#bbe879','#f4a85a','#b885ce'];
+        function paint(time, stride) {
           const {ocean, foam, trees, water, world, arctic} = field;
           ctx.clearRect(0,0,size,size);
           ctx.save();
           if (water) ctx.clip(water);
           ctx.lineCap = 'round';
+          const waves = [new Path2D(),new Path2D(),new Path2D()];
+          const phaseTime = turn*time/period;
+          for (let i=0;i<ocean.length;i+=stride) {
+            const {x,y,phase,span} = ocean[i];
+            const theta = turn*swell(x,y)-phaseTime;
+            const crest = Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26);
+            if (crest<.22) continue;
+            const d = span*(.65+.5*crest);
+            const h = y-5*Math.sin(theta)+1.8*Math.sin(time*1.6+phase);
+            const light = crest*crest*(.17+.12*Math.sin(phase+time*2));
+            const path = waves[light>.18?2:light>.075?1:0];
+            path.moveTo(x-d,h+d*.24);
+            path.quadraticCurveTo(x,h-3,x+d,h-d*.24);
+          }
           ctx.strokeStyle = world ? '#faffff' : arctic ? '#cfedff' : '#88e4fe';
-          for (const {x,y,phase,span} of ocean) {
-            const theta = turn*(swell(x,y)-time/period);
-            const crest = Math.max(0,Math.cos(theta + .65*Math.sin(x*.04+y*.07) + phase*.26));
-            if (!crest) continue;
-            const d = span*(.56+.44*crest);
-            const h = y - 5*Math.sin(theta) + 1.8*Math.sin(time*1.6+phase);
-            ctx.globalAlpha = (world ? 1.75 : 1)*crest*crest*(.16+.12*Math.sin(phase+time*2));
-            ctx.lineWidth = .8 + crest*.78;
-            ctx.beginPath();
-            ctx.moveTo(x-d,h+d*.24);
-            ctx.bezierCurveTo(x-d*.32,h-3.5,x+d*.38,h+1.5*Math.sin(phase+time),x+d,h-d*.24);
-            ctx.stroke();
-          }
-          ctx.fillStyle = '#e4ffff';
-          for (const {x,y,phase} of foam) {
+          waves.forEach((path,i)=>{
+            ctx.globalAlpha = (world?1.4:1)*[.065,.16,.32][i];
+            ctx.lineWidth = 1.2+i*.4;
+            ctx.stroke(path);
+          });
+          ctx.strokeStyle = '#e4ffff';
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = .54;
+          ctx.beginPath();
+          for (let i=0;i<foam.length;i+=stride) {
+            const {x,y,phase} = foam[i];
             const a = Math.sin(time*2.25+x*.06+y*.04+phase*.55);
-            ctx.globalAlpha = .28+.26*a;
-            ctx.beginPath();
-            ctx.ellipse(x+1.7*a,y+2.6*a,2.65+a,1.15,phase,0,turn);
-            ctx.fill();
+            if (a<-.2) continue;
+            ctx.moveTo(x-1,y+2.6*a);
+            ctx.lineTo(x+3+3*a,y+2.6*a-1);
           }
-          // Each crown bends about a fixed base. A shared gust travels west to east.
-          for (const {x,y,phase,color} of trees) {
-            const gust = Math.sin(2.05*time-x*.036+y*.019);
-            const lean = gust*2.4+.8*Math.sin(phase+time*4);
-            ctx.globalAlpha = .38;
-            ctx.fillStyle = '#06150e';
+          ctx.stroke();
+          if (trees.length) {
+            const crowns = greens.map(()=>new Path2D());
             ctx.beginPath();
-            ctx.ellipse(x+lean*.4,y+1,2.6,3.6,lean*.16,0,turn);
-            ctx.fill();
-            ctx.globalAlpha = .58+.17*gust;
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.ellipse(x+lean,y-2+Math.abs(lean)*.26,2.2,3.2,lean*.22,0,turn);
-            ctx.fill();
+            for (let i=0;i<trees.length;i+=stride) {
+              const {x,y,phase,tint} = trees[i];
+              const lean = Math.sin(2.05*time-x*.036+y*.019)*3+.8*Math.sin(phase+time*4);
+              ctx.moveTo(x,y+2);
+              ctx.lineTo(x+lean*.5,y);
+              crowns[tint].moveTo(x+lean*.4,y-1);
+              crowns[tint].lineTo(x+lean,y-4);
+            }
+            ctx.strokeStyle = '#06150e';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.lineWidth = 4;
+            crowns.forEach((path,i)=>{ctx.strokeStyle=greens[i];ctx.stroke(path);});
           }
           ctx.restore();
         }
@@ -53924,9 +54156,22 @@
           for (const a of moving.values()) a.cancel();
           moving.clear();
         }
+        // Count missed display frames, not elapsed game time. Recover gradually
+        // after a slow spell. Do not compete with a salvo or a foreground gesture.
+        let previous = 0, pressure = 0, quietUntil = 0;
+        const defer = () => { quietUntil = performance.now()+320; };
+        boardGrid.addEventListener('pointerdown',defer,{passive:true});
+        boardGrid.addEventListener('pointermove',event=>{ if (event.buttons) defer(); },{passive:true});
         function draw(now) {
           if (!active?.isConnected || document.hidden) { frame = 0; sync(); return; }
-          if (now-last>=40) { paint(now/1000); last=now; }
+          const gap = now-previous;
+          previous = now;
+          pressure = Math.min(24,Math.max(0,pressure+(gap>39?4:-.18)));
+          const limited = pressure>8;
+          if (now>=quietUntil && now-last >= (limited?125:60) && !boardGrid.querySelector('.cic-action,.fc-bracket')) {
+            paint(now/1000,limited?6:2);
+            last=now;
+          }
           frame = requestAnimationFrame(draw);
         }
         function sync() {
@@ -53935,7 +54180,9 @@
           const svg = boardGrid.querySelector('.world-map-terrain');
           const relief = svg?.classList.contains('cic-isles');
           const anchor = svg || boardGrid.querySelector('.water-shimmer:not(.hidden)');
-          if (!ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
+          const shopping = buildUnitsPanel && !buildUnitsPanel.classList.contains('hidden') &&
+            !buildUnitsPanel.classList.contains('build-collapsed') && isPortraitPhoneGame();
+          if (shopping || !ctx || !anchor || !grid?.length || !enabled() || document.hidden ||
               document.body.dataset.screen !== 'game' || document.body.classList.contains('nw-busy-board') ||
               currentGameState.winner || (relief && !svg.classList.contains('cic-relief'))) {
             stop();
@@ -53967,7 +54214,22 @@
           animatePieces(grid.length);
           if (!frame) frame = requestAnimationFrame(draw);
         }
-        const observer = new MutationObserver(sync);
+        // Coalesce board mutations. Overlay and counter changes do not require
+        // rebuilding a roster of animated units.
+        let pending = 0;
+        const schedule = () => {
+          if (!pending) pending = requestAnimationFrame(()=>{pending=0;sync();});
+        };
+        const observer = new MutationObserver(records=>{
+          for (const r of records) {
+            if (r.type==='attributes' || r.target===boardGrid || r.target.closest?.('.tile,.board-row,.world-map-terrain')) {
+              schedule();
+              break;
+            }
+          }
+        });
+        observer.observe(buildUnitsPanel,{attributes:true,attributeFilter:['class']});
+        window.addEventListener('resize',schedule);
         observer.observe(boardGrid,{childList:true,subtree:true});
         observer.observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
         document.addEventListener('visibilitychange',sync);
@@ -54048,7 +54310,7 @@
             width = boardGrid.clientWidth;
             height = boardGrid.clientHeight;
             if (!width || !height) return false;
-            ratio = Math.min(2,devicePixelRatio||1,1440/Math.max(width,height));
+            ratio = Math.min(1.5,devicePixelRatio||1,1080/Math.max(width,height));
             layer.width = Math.round(width*ratio);
             layer.height = Math.round(height*ratio);
             boardGrid.append(layer);
@@ -54060,8 +54322,16 @@
           if (!frame) frame = requestAnimationFrame(drawCombat);
           return true;
         }
+        let lastDraw = -Infinity;
         function drawCombat(now) {
           if (!allowed() || !layer.isConnected) return reset();
+          // Preserve the game clock. Skip redundant high-refresh frames and
+          // avoid clearing the entire board while waiting for an impact.
+          if (now-lastDraw<30 || effects.every(f=>now<f.start)) {
+            frame=requestAnimationFrame(drawCombat);
+            return;
+          }
+          lastDraw=now;
           c.setTransform(ratio,0,0,ratio,0,0);
           c.clearRect(0,0,width,height);
           effects = effects.filter(fx=>now<fx.start+fx.life);
@@ -54121,7 +54391,7 @@
             a:i*2.39996, k:(i*.75487766+.19)%1, s:(i*.438579+.26)%1,
           }));
         }
-        const spray=particles(56), clouds=particles(23);
+        const spray=particles(36), clouds=particles(16);
         function water(t,power) {
           const fade=1-t;
           ring(0,0,.12+t*.87,fade*.9);
