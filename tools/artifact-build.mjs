@@ -71,6 +71,9 @@ for (const p of parts) p.text = p.text.replaceAll("__APP_BASE_PATH__", p.kind ==
 // The page's stylesheets now sit in nw/css/, so a url() set from script must be absolute.
 swap("url(\"${withBasePath('/client/assets/backgrounds/login-lobby-bg.jpg')}\")",
   "url(\"${new URL('client/assets/backgrounds/login-lobby-bg.jpg', document.baseURI).href}\")", "lobby background");
+// The CIC art (ChatGPT's 99-cic.js) is also set from script as url() custom properties.
+swap("'--cic-art', 'url(\"' + atlas + '\")'", "'--cic-art', 'url(\"' + new URL(atlas, document.baseURI).href + '\")'", "CIC atlas art");
+swap("'--pilot-' + key, 'url(\"' + path + '\")'", "'--pilot-' + key, 'url(\"' + new URL(path, document.baseURI).href + '\")'", "CIC unit art");
 // Open straight into the local lobby with the computer as the opponent (no online seats).
 swap(/showScreen\('login'\);(\s*)rememberPendingInvite\(\);/,
   "playLocalLoginButton.click();$1if (!['cpu', 'host'].includes(getOpponentChoice())) setOpponentChoice('cpu');", "boot login step");

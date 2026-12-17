@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-17T01:44:02.925Z",
+ "published": "2026-12-17T01:51:25.545Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -418,7 +418,7 @@
   "nw/js/22p-turn-replay.js": "be3166464926018ec95e538f9a6c50c75d39c3d3fbbf3efd9cfe0842c5a0f8ea",
   "nw/js/22q-key-press.js": "0847627ab8b5e44d113bd310224384209ffcd30c47929c2d9d4aeced0fd33223",
   "nw/js/22r-pass-and-play.js": "1f04408fb4d5f98cfa25bb72f26ba902640e5e16085ca0c627f2135253589319",
-  "nw/js/99-cic.js": "481e4d987ccfc2f294d8f5948cbb77dbea8fe5959129a6ddb9507bd5bfbb623b",
+  "nw/js/99-cic.js": "73d25c3cc8c84c801d037de598116c4f0da940b3f779588d33974222dedc88a8",
   "nw/js/99-living.js": "c2c82ba7c1db2a8049c228fd073c170b35003d51ec6c5202753b16980e49ae64",
   "nw/js/99-spectacle.js": "3944801308a154722f5c03d89c2f7afd06196e586144cb34b43eef9a7a2064e7",
   "rules/config.json": "57e39fd7105f5de32a097b1135d9d4c62159d8007c84db5ff165820f4f03dd69",
