@@ -33,6 +33,11 @@ async function tabTo(sel, max = 400) {
   for (let i = 0; i < max; i++) { await page.keyboard.press("Tab"); if (await page.evaluate((s) => document.activeElement && document.activeElement.matches(s), sel)) return true; }
   return false;
 }
+for (const id of ["btn-howto", "btn-settings", "btn-online"]) {
+  await page.focus("#" + id); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+  check(await page.evaluate((i) => document.activeElement && document.activeElement.id === i, id), `Closing the sheet from #${id} puts focus back on it`);
+}
 check(await tabTo("#btn-new"), "Tab reaches New game");
 await page.keyboard.press("Enter");
 check(await tabTo("#btn-start"), "Tab reaches Start");

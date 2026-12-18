@@ -3329,9 +3329,9 @@
   }
 
   // ---------- sheets ----------
-  var onSheetClose = null;
+  var onSheetClose = null, sheetOpener = null; // focus goes back to what opened the sheet when it closes
   function openSheet(title, sub, kids, onClose, kind) {
-    var sh = $("#sheet"); sh.textContent = ""; sh.classList.remove("finish", "save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
+    var sh = $("#sheet"), was = document.activeElement; if (sh.hidden) sheetOpener = was && was !== document.body && !sh.contains(was) ? was : null; sh.textContent = ""; sh.classList.remove("finish", "save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
     if (kind) sh.classList.add("read-sheet", kind);
     // Shared heading and close control.
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));
@@ -3345,6 +3345,8 @@
   function closeSheet() {
     $("#sheet").hidden = true; $("#scrim").hidden = true;
     var f = onSheetClose; onSheetClose = null; if (f) f();
+    var o = sheetOpener, a = document.activeElement; sheetOpener = null;
+    if (o && o.isConnected && o.offsetParent !== null && (!a || a === document.body || $("#sheet").contains(a))) o.focus({ preventScroll: true });
   }
 
   // Pinch-zoom and drag-pan on the map (viewBox based), wheel zoom on desktop, double-tap zoom.
