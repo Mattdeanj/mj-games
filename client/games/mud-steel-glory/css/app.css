@@ -1770,3 +1770,5 @@ button.tb-cell { cursor: pointer; }
 .deskfill .dash-card .rig-repair { margin: 4px 0; padding-block: 3px; }
 /* fix list 2026-12-17: on phones a toast drops below the guided game's coach card instead of covering its heading */
 body.phone:has(#guide:not(.inline)):not(:has(#side.open)) .toast { top: calc(var(--guide-bottom, 280px) + 8px); }
+/* fix list 2026-12-18: landscape phones under 700 px wide (568x320, 667x375) keep the two-column page; the guided coach card sat centred over the trail panel it talks about, so it now sits over the map column */
+@media (orientation: landscape) and (max-height: 520px) { body:not(.phone):not(.deskfill) .coach.guide:not(.inline) { left: calc(12px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; width: calc(53% - 18px); max-height: calc(100% - 64px); overflow-y: auto; padding: 10px 12px; } body:not(.phone):not(.deskfill) .coach.guide:not(.inline) p:not(.coach-k) { margin-bottom: 8px; } }
