@@ -24,7 +24,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   End turn is now placed first and the tabs keep their order (js/ui.js `dock()`, the CSS rule removed).
   Before/after: /mnt/project-files/msg-fixes/lefty-dock-before-after.png. Also checked with Shape markers on at
   393x852, 393x660, 852x393 and 1280x800: markers show, no text out of its box, no console errors.
-- Offline copy: updated after the push (app.css, ui.js, sw.js).
+- Offline copy: updated to version 1797637098-43e7 (ui.js and app.css edited in place; sw.js is not in the copy).
 - Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, text fit, undo parity;
   MSG unit tests (46), smoke, offline, a11y, layout, guided, full game.
 
