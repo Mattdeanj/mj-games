@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-18 20:17 UTC: rules audit (aircraft sorties step by step, offline and online); a B-2 stayed "ready" offline after its one strike; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (4c6e2ac / 5660222, histories differ); nothing
+  new from ChatGPT (the unmerged branches changed in the last 3 days are already in main). Busy check: every commit in
+  the last 90 minutes carries `Hourly-Plan: run`, so both games were free. The offline copy was current.
+- Rules audit, this run's area: aircraft sorties. New check `tests/e2e/aircraft-parity.mjs`: random boards with
+  player 1's carriers (some nearly full) and helicopter hosts with aircraft aboard, airborne planes, drones, F-35s,
+  F-22s, B-2s and helicopters (some part-flown, some carrying a SEAL or marines), against cruisers, F-22s, ships and
+  aircraft. Each board flies one chain of up to 6 links (take off, fly, strike, special weapon, land), picked from
+  what the computer lists for player 1's aircraft, at a hit roll and a miss roll; after every link every unit's
+  position, hit points, aboard/landed state, actions used, move left and spent flag must match offline and online.
+- Bug fix (offline / vs computer): the B-2 strikes once a turn (`getAircraftAttackLimit`), but after its strike with
+  no move left the offline engine only marked an aircraft spent after 2 actions, so the B-2 stayed "ready" with
+  nothing it could do (online marked it spent). `markLocalUnitAttacked` and the attack path in 14-local-engine.js now
+  use the attack limit, as the server does; the level 4-5 look-ahead (`markCpuEliteAttacker`, 15e-cpu-elite.js) too.
+  After: 240 boards (seeds 1 and 7), about 2,870 links (moves 1,740, attacks 657, special weapons 476): all match.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. On phones a toast showing as the drawer closed (or opened) slid across from its old spot to the new
+  one for 0.2 s, off centre meanwhile; it now moves at once (js/ui.js, `phoneDrawer`). Before/after:
+  /mnt/project-files/msg-fixes/toast-drawer-close-before-after.png. Also scanned 2-driver points games at 320x568,
+  375x667, 568x320 and 393x660 and 3-driver trail list games at 320x568, 568x320 and 852x393 to the finish, every dock
+  tab opened along the way, for text out of its box, odd text and console errors: clean.
+- Verified: build, client syntax, typecheck, server tests (254 pass), UI smoke, full game, engine parity, text fit,
+  aircraft parity; MSG unit tests (46), smoke, offline, a11y, layout, fullgame, guided, dashboard.
+
 ## 2026-12-18 19:17 UTC: rules audit (the computer in zombie, King of the Hill, domination and battleship-heavy games, offline and online); nothing to fix; two MSG wording fixes
 - Run note: hourly run, both games. The two mains had the same files (c23a58d / 4943b60, histories differ); nothing
   new from ChatGPT (no unmerged branch changes MSG; codex/nw-cic-13 touches only the Naval menu). Busy check: every

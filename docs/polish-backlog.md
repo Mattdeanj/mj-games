@@ -221,6 +221,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-18 20:17: aircraft sorties rules audit (take off, fly, strike, special weapons, land; offline and online,
+  `tests/e2e/aircraft-parity.mjs`): offline a B-2 stayed "ready" after its one strike with no move left (it was only
+  marked spent after 2 actions); now uses the attack limit, as online. 14-local-engine.js, 15e-cpu-elite.js.
 - 2026-12-18 18:17: world map computer turns rules audit (troop steps, army marches, landings, Risk battles, Marines
   raised, fortify, ship builds; offline and online): online refused any army march of more than 3 troops with the
   ships' convoy cap, though armies on land have no stacking limit (offline); the computer's big marches stalled its
