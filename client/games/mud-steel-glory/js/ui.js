@@ -2301,7 +2301,11 @@
     else if (ui.wasRun) ui.tab = null; // the run is over: back to the map
     ui.wasRun = !!g.attempt;
     Array.prototype.forEach.call(side.children, function (n) { n.dataset.tab = tabFor(n); n.classList.toggle("tab-on", n.dataset.tab === ui.tab); });
+    var wasOpen = side.classList.contains("open");
     side.classList.toggle("open", !!ui.tab);
+    // a toast showing as the drawer opens or closes moves to its new spot at once, not by sliding across from the old one
+    var tst = $("#toast");
+    if (wasOpen !== !!ui.tab && tst && tst.classList.contains("show")) { tst.style.transition = "none"; void tst.offsetWidth; requestAnimationFrame(function () { tst.style.transition = ""; }); }
     side.setAttribute("aria-hidden", ui.tab ? "false" : "true");
     side.inert = !ui.tab; // closed: its grip can't take keyboard focus off screen
     if (!side.querySelector(".drawer-grip")) side.prepend(el("button", { class: "drawer-grip", "aria-label": "Close panel", onclick: function () { if (side._msgDragged) return; ui.tab = null; renderSide(); } }));
