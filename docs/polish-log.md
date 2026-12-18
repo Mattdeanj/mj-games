@@ -28,7 +28,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   /mnt/project-files/msg-fixes/landscape-guide-card-before-after.png. Also checked: reduced motion through 2-driver
   games at 393x852, 393x660 and 1280x800 (no looping or long animation at any step); home sheets (How to play,
   Settings, Play online, Passport, Game code) and setup at 568x320, 667x375 and 320x568: clean.
-- Offline copy: updated (see the manifest).
+- Offline copy: updated to version 1797633911-7a6f (app.css edited in place, 14-local-engine.js sent).
 - Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, engine parity, text fit,
   credit parity; MSG unit tests (46), smoke, offline, guided, layout, a11y. (MSG tests/phone.mjs still fails on main
   before this change: its "turn line in a pill" and landscape Here-card checks predate ChatGPT's restyle.)
