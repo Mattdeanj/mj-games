@@ -206,6 +206,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the Gauntlet and Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
+- Undo after a move that set something off (found 2026-12-18 23:17, rules audit): both engines let a player take back
+  a move that ran onto a hidden mine (3 damage, the mine gone), or that ran into a ship hidden in fog, and the board
+  goes back exactly as it was, so the player keeps what the move showed (where the mine or the ship is) and loses
+  nothing. Should a move that sets off a mine or reveals a hidden enemy lose its undo, like an attack does?
+  (`applyLocalMove` in `14-local-engine.js`, `move_unit` in `server/roomManager.ts`.) Unchanged until the owner says.
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
   building is allowed at a teammate's yard. Should repairs follow building (any allied yard)? (2026-12-17 19:17)
@@ -221,6 +226,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-18 23:17: taking back a move (the Undo key) rules audit, offline and online: after a move both engines
+  offer an undo that puts the board back exactly; after a second move the undo goes back to before it; any other
+  action (attacks, torpedoes, Tomahawks, special weapons, mines, SEALs, harbors, boarding, radar, dives, helicopter
+  landings, Auto Attack, end of phase) takes the undo away in both. Online-only fix: the server still took
+  `undo_last_move` once the game had a winner (offline hides the key); now refused (`server/roomManager.ts`).
+  `tests/e2e/undo-parity.mjs`. Open question for the owner: undo after setting off a mine or meeting a hidden ship
+  (above). Next audit: world map troop steps and pirate movement.
 - 2026-12-18 22:17: combat credit and veteran dice rules audit (kills and damage credited after gun attacks with return
   fire, torpedoes, Tomahawks, special weapons, ramming and Auto Attack; offline and online, units one kill short of a
   pennant so the extra die shows up later): Auto Attack credited no kills or damage in either engine, and its

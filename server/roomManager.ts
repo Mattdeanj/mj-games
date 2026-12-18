@@ -3904,7 +3904,8 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
-      if (!room.undoMoveState || room.undoMovePlayer !== player) {
+      // A game that is over stays over (offline hides the Undo key once there is a winner).
+      if (!room.undoMoveState || room.undoMovePlayer !== player || room.state.winner) {
         emitGameError(socket, 'No move is available to undo.');
         return;
       }
