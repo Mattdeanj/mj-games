@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-18 22:17 UTC: rules audit (combat credit and veteran dice, offline and online); Auto Attack credited no kills; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (deb5b21 / 81fd213, histories differ); nothing
+  new from ChatGPT (no unmerged branch changes MSG). Busy check: every commit in the last 90 minutes carries
+  `Hourly-Plan: run`, so both games were free. The offline copy was current.
+- Rules audit, this run's area: combat credit. A unit's kills earn it extra attack dice (+1 at 3 kills, +2 at 6), so
+  every path that sinks something must credit the same unit in both engines. New check `tests/e2e/credit-parity.mjs`:
+  random boards where player 1's ships and aircraft (many one kill short of a pennant, some with torpedoes or
+  Tomahawks) face enemy groups (carriers with escorts, crippled ships); each board plays a chain of up to 6 links of
+  gun attacks, torpedoes, Tomahawks, special weapons, rams and Auto Attack at a miss, middle and hit roll. After every
+  link each unit's kills, damage dealt, kill marks, hit points and position must match offline and online, and every
+  unit sunk must be somebody's kill.
+- Bug fix (offline and online): Auto Attack credited no kills or damage in either engine, so a fleet that used it
+  never earned veteran dice from those sinkings; worse, its per-shooter volley records stayed in the game and were
+  paid out at the next gun attack (to whoever had fired), or made the next torpedo/missile kill go uncredited. Each
+  Auto Attack volley now credits its kills like a single attack (`resolveAutoAttack` in server/gameEngine.ts,
+  `resolveAutoAttackOnState` in 14-local-engine.js); server test server/tests/auto-attack-credit.test.ts.
+  After: 200 boards (seeds 1 and 7), 1,875 links (Auto Attack 348, attacks 962, specials 351, Tomahawks 159,
+  torpedoes 48, rams 7): all match.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. Landscape phones under 700 px wide (568x320, 667x375) keep the two-column page, and the guided game's
+  coach card sat centred at the bottom, over the trail panel it was describing (Here card, the run). It now sits over
+  the map column on the left, as on wider landscape phones. One rule at the end of css/app.css. Before/after:
+  /mnt/project-files/msg-fixes/landscape-guide-card-before-after.png. Also checked: reduced motion through 2-driver
+  games at 393x852, 393x660 and 1280x800 (no looping or long animation at any step); home sheets (How to play,
+  Settings, Play online, Passport, Game code) and setup at 568x320, 667x375 and 320x568: clean.
+- Offline copy: updated (see the manifest).
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, engine parity, text fit,
+  credit parity; MSG unit tests (46), smoke, offline, guided, layout, a11y. (MSG tests/phone.mjs still fails on main
+  before this change: its "turn line in a pill" and landscape Here-card checks predate ChatGPT's restyle.)
+
 ## 2026-12-18 21:17 UTC: rules audit (battleship fire patterns, submarine dives, radar switches, offline and online); nothing to fix; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (b133b24 / a00d54f, histories differ); nothing
   new from ChatGPT (no unmerged branch changed MSG in the last 3 days). Busy check: every commit in the last 90 minutes

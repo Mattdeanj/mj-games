@@ -221,6 +221,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-18 22:17: combat credit and veteran dice rules audit (kills and damage credited after gun attacks with return
+  fire, torpedoes, Tomahawks, special weapons, ramming and Auto Attack; offline and online, units one kill short of a
+  pennant so the extra die shows up later): Auto Attack credited no kills or damage in either engine, and its
+  leftover volley records were paid out at the next gun attack (or swallowed a torpedo/missile kill). Each Auto
+  Attack volley now credits its own kills, as a single attack does. 14-local-engine.js, gameEngine.ts;
+  `tests/e2e/credit-parity.mjs`, server/tests/auto-attack-credit.test.ts. Next audit: world map troop steps and
+  pirate movement.
 - 2026-12-18 21:17: battleship fire patterns, submarine dives and radar switches rules audit (what the action panel
   offers but the computer's list doesn't; offline and online, step by step, with the escort rule checked after every
   link): 400 boards, 7,200 links, all matched and the escort rule held. Nothing to fix.

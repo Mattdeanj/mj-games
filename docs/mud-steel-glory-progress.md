@@ -84,8 +84,15 @@ Done:
   Trophy case were squeezed into ~350 px (the stats took an implicit second column), so medal text broke a word per
   line. The sheet now has two real columns there, as from 650 px. One rule in css/passport.css. Before/after:
   /mnt/project-files/msg-fixes/landscape-passport-before-after.png.
+- 2026-12-18 22:30 UTC: landscape phones under 700 px wide (568x320, 667x375; the two-column page, not the laptop
+  fill): the guided game's coach card sat centred at the bottom over the right-hand column, hiding the Here card and
+  the trail run it was describing. It now sits over the map column, as on wider landscape phones. One rule at the end
+  of css/app.css. Before/after: /mnt/project-files/msg-fixes/landscape-guide-card-before-after.png.
 
 Checked, not a problem:
+- 2026-12-18 22:30 UTC: reduced motion (Playwright `reducedMotion: reduce`) sampled at every step of 2-driver games
+  at 393x852, 393x660 and 1280x800: no looping or long (over 0.4 s) animation. Home sheets and setup at 568x320,
+  667x375 and 320x568: no text out of its box, no console errors.
 - 2026-12-18 20:30 UTC: 2-driver points games at 320x568, 375x667, 568x320, 393x660 and 3-driver trail list games
   at 320x568, 568x320, 852x393, played to the finish with every dock tab opened every 60 actions: no text out of its
   box, no odd text, no console errors.
