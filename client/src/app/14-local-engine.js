@@ -667,7 +667,7 @@ function resolveAttackOnState(state, payload, options = {}) {
       attacker.hasActed = false;
       attacker.remainingMove = remainingMove;
       attacker.aircraftActionStage = 'attacked';
-      if (attacker.aircraftActionsUsed >= 2 && remainingMove <= 0) {
+      if (attacker.aircraftActionsUsed >= getAircraftAttackLimit(attacker) && remainingMove <= 0) {
         attacker.hasActed = true;
       }
     } else if (canUnitSplitMove(attacker)) {
@@ -1011,7 +1011,7 @@ function markLocalUnitAttacked(attacker) {
     attacker.hasActed = false;
     attacker.remainingMove = remainingMove;
     attacker.aircraftActionStage = 'attacked';
-    if (attacker.aircraftActionsUsed >= 2 && remainingMove <= 0) attacker.hasActed = true;
+    if (attacker.aircraftActionsUsed >= getAircraftAttackLimit(attacker) && remainingMove <= 0) attacker.hasActed = true;
   } else if (canUnitSplitMove(attacker)) {
     attacker.hasActed = false;
     attacker.remainingMove = typeof attacker.remainingMove === 'number' ? attacker.remainingMove : getMovementAllowance(attacker);

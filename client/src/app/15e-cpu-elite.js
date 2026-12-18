@@ -322,7 +322,7 @@ function markCpuEliteAttacker(attacker) {
     attacker.aircraftActionsUsed = getAircraftActionsUsed(attacker) + 1;
     attacker.remainingMove = remainingMove;
     attacker.aircraftActionStage = 'attacked';
-    attacker.hasActed = attacker.aircraftActionsUsed >= 2 && remainingMove <= 0;
+    attacker.hasActed = attacker.aircraftActionsUsed >= getAircraftAttackLimit(attacker) && remainingMove <= 0;
   } else if (canUnitSplitMove(attacker)) {
     attacker.aircraftActionStage = 'attacked';
   } else {
