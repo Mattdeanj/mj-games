@@ -68,7 +68,7 @@
   .sheet.garage-sheet { height:96dvh; }
   .sheet.garage-sheet .sheet-head { padding-block:10px; }
   .sheet.garage-sheet .sheet-head h2 { font-size:24px; }
-  .sheet.garage-sheet > div:last-child { padding-block:6px; }
+  .sheet.garage-sheet > div:last-child { padding-block:6px; grid-template-columns:1fr 1fr; } /* stats sit in column 2 here: make it a real column so the tabs span the sheet */
 }
 
 /* Each page retains the complete badge, even on a short landscape screen. */

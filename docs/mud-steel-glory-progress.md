@@ -80,6 +80,10 @@ Done:
 - 2026-12-18 20:30 UTC: phones: a toast showing when the drawer closed slid for 0.2 s from the drawer's full-width
   spot to the centred one, off centre meanwhile; it now moves at once (js/ui.js, `phoneDrawer`). Before/after:
   /mnt/project-files/msg-fixes/toast-drawer-close-before-after.png.
+- 2026-12-18 21:30 UTC: landscape phones under 650 px wide (e.g. 568x320): the Expedition Passport's tabs and
+  Trophy case were squeezed into ~350 px (the stats took an implicit second column), so medal text broke a word per
+  line. The sheet now has two real columns there, as from 650 px. One rule in css/passport.css. Before/after:
+  /mnt/project-files/msg-fixes/landscape-passport-before-after.png.
 
 Checked, not a problem:
 - 2026-12-18 20:30 UTC: 2-driver points games at 320x568, 375x667, 568x320, 393x660 and 3-driver trail list games
