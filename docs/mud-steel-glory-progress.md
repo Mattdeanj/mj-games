@@ -70,8 +70,14 @@ Done:
   `aria-label="null"` when given no label (since the 12:30 "You starts" fix). It now leaves the label off. js/ui.js.
 - 2026-12-17 22:30 UTC: with the phone drawer closed (off screen and `aria-hidden`), its "Close panel" grip still took
   keyboard focus. The closed drawer is now `inert`. js/ui.js.
+- 2026-12-18 18:30 UTC: closing a sheet (How to play, Settings, Play online, the in-game Menu...) left keyboard focus
+  on the page itself, so keyboard and screen-reader users lost their place. Focus now returns to the key that opened
+  it. js/ui.js (`openSheet`/`closeSheet`). Check in tests/a11y.mjs.
 
 Checked, not a problem:
+- 2026-12-18 18:30 UTC: 2-driver games (one computer) at 393x660, 852x393, 1440x900 and 393x852, about 240 actions
+  each, scanned for text out of its box and console errors: clean. Moving between screens (Home to New game, Start)
+  leaves focus at the top of the page (left as is).
 - 2026-12-17 22:30 UTC: keyboard Tab through home, setup, a turn and each dock tab at 393x852 and 1280x800: every
   stop has a name and a focus mark (map states use a dashed outline); the desktop map's off-screen states take focus
   without panning to them (left as is).

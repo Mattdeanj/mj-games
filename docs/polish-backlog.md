@@ -200,8 +200,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/shipyard-parity.mjs`), pirates' own turn and carrier repairs (2026-12-17 19:17,
   `tests/e2e/pirate-parity.mjs`, `tests/e2e/repair-parity.mjs`), refits at the yard (2026-12-17 20:17,
   `tests/e2e/refit-parity.mjs`), the computer's own action-phase turn (2026-12-17 21:17, `tests/e2e/cpu-turn-parity.mjs`), the computer in fog
-  and storms (2026-12-17 22:17, `tests/e2e/cpu-fog-parity.mjs`)): next, world map computer
-  turns (troop steps, drops, fortify) online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
+  and storms (2026-12-17 22:17, `tests/e2e/cpu-fog-parity.mjs`), world map computer turns (2026-12-18 18:17,
+  `tests/e2e/world-cpu-parity.mjs`)): next, the computer's turns in zombie and battleship modes online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
@@ -219,6 +219,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-18 18:17: world map computer turns rules audit (troop steps, army marches, landings, Risk battles, Marines
+  raised, fortify, ship builds; offline and online): online refused any army march of more than 3 troops with the
+  ships' convoy cap, though armies on land have no stacking limit (offline); the computer's big marches stalled its
+  turn online. Fixed in the server's move handler (`server/roomManager.ts`). `tests/e2e/world-cpu-parity.mjs`,
+  `server/tests/world-army-march-online.test.ts`. Next audit: the computer in zombie and battleship modes.
 - 2026-12-17 19:17: pirates' own turn rules audit: client and server agree dice for dice; rules held.
   `tests/e2e/pirate-parity.mjs`. Carrier repairs: engines agree, but the computer (team games) and the harbor-town
   Repair key offered repairs the rule refuses; both now use the fleet's own yard. `tests/e2e/repair-parity.mjs`.

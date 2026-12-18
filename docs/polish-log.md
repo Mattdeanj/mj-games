@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-18 18:17 UTC: rules audit (world map computer turns, offline and online); online refused big army marches; one MSG fix
+- Run note: hourly run, both games, the first since the builds resumed. The two mains had the same files (b418a0d /
+  71fb138, histories differ); nothing new from ChatGPT (no unmerged branch changed in the last day). Busy check: no
+  commits in the last 90 minutes, so both games were free. The offline copy was current (published 2026-12-17 22:46).
+- Rules audit, this run's area: the computer's turns on the world map. New check `tests/e2e/world-cpu-parity.mjs`:
+  the real world map with its territories dealt out to 2 or 3 fleets (sometimes teams), armies of 1 to 6 troops
+  gathered on one square per territory as in a game, ships along the coasts carrying troops, action and build phases;
+  every action the computer lists (`getLegalActions` with the world layer) is run offline and, as the message it sends,
+  online through the server room.
+- Bug fix (online, world map): the server's move handler refused any group of more than 3 with the ships' convoy cap
+  ("Convoys can include at most 3 ships or infantry"), but troops marching onto land have no stacking limit (offline
+  and the shared movement rules skip it, `troopsIgnoreStackLimit`). The computer marches its armies as one move, so
+  online every march of 4+ troops was refused and ended its phase ("stalled on an action"); people march by single
+  moves and weren't hit. The handler now skips the cap for an all-troop group moving onto a territory; ships keep it.
+  Before: 64 refusals on 20 boards; after: none on 160 boards (seeds 1 and 7, about 50,000 actions).
+  `server/tests/world-army-march-online.test.ts` (fails without the fix).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. Closing a sheet (How to play, Settings, Play online, the in-game Menu and others) dropped keyboard
+  focus to the top of the page, so a keyboard or screen-reader user lost their place. Focus now goes back to the key
+  that opened the sheet (js/ui.js, `openSheet`/`closeSheet`; the Passport already did this). Check added to
+  tests/a11y.mjs (fails without the fix). Not visual, so no screenshots. Also scanned 2-driver games at 393x660,
+  852x393, 1440x900 and 393x852 (about 240 actions each) for text out of its box and console errors: clean.
+- Verified: build, client syntax, typecheck, server tests (254 pass), UI smoke (the flaky fog-log check passed on re-run), full game, text fit, world CPU parity;
+  MSG unit tests (46), smoke, offline, guided, a11y, layout, fullgame, dashboard.
+
 ## 2026-12-17 22:17 UTC: rules audit (the computer in fog and storms, fair view, offline and online); its moves into a hidden ship were refused and ended its phase; two MSG fixes
 - Run note: hourly run, both games. The two mains had the same files (50de493 / 7807fb2); nothing new from ChatGPT
   (codex/nw-cic-13 is unmerged and touches only the Naval menu files). Busy check: every commit in the last 90 minutes
