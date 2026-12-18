@@ -701,7 +701,7 @@
       kids.push(el("p", { class: "tl-head" }, [el("i", { style: "background:" + p.color }), el("b", { text: p.name }), document.createTextNode(" · " + p.score + " of " + g.targetScore + " points")]));
       var sh = el("div", { class: "tb-shelf" });
       p.badges.forEach(function (id) { sh.append(cell(id, false, "claimed", " · " + E.trailById(id).difficulty)); });
-      if (g.phase !== "over" && left > 0) sh.append(ring(left + " points still to go: any open trail counts", left + " to go"));
+      if (g.phase !== "over" && left > 0) sh.append(ring(left + (left === 1 ? " point" : " points") + " still to go: any open trail counts", left + " to go"));
       kids.push(sh);
       if (!p.badges.length) note.textContent = "No trails claimed yet. Any open trail counts toward " + g.targetScore + " points.";
     }
@@ -2521,7 +2521,7 @@
     if (!g.attempt || p.id !== g.turn || !p.gear.length) return null;
     var ids = p.gear.filter(function (id, i) { return p.gear.indexOf(id) === i; });
     ids.sort(function (a, b) { return (gearStatus(p, b).ready ? 1 : 0) - (gearStatus(p, a).ready ? 1 : 0); });
-    return el("div", { class: "tray-gear", role: "group", "aria-label": "Your gear (" + p.gear.length + " cards)" }, [el("small", { text: "Gear · " + p.gear.length })].concat(ids.map(function (id) {
+    return el("div", { class: "tray-gear", role: "group", "aria-label": "Your gear (" + p.gear.length + (p.gear.length === 1 ? " card)" : " cards)") }, [el("small", { text: "Gear · " + p.gear.length })].concat(ids.map(function (id) {
       var c = D.gear[id], st = gearStatus(p, id), n = p.gear.filter(function (x) { return x === id; }).length;
       return el("button", { class: "tg-chip" + (st.ready ? " ready" : ""), type: "button", title: st.why, "aria-label": c.name + (n > 1 ? " (" + n + ")" : "") + ": " + st.why + ". " + c.text, onclick: function () {
         if (cpuActive()) return;
