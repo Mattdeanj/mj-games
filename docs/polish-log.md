@@ -24,6 +24,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   there, as it does from 650 px, so the tabs and medals use the full width. One rule in css/passport.css. Before/after:
   /mnt/project-files/msg-fixes/landscape-passport-before-after.png. Also scanned the Passport's three tabs and a trail
   page at 320x568, 360x640, 393x660, 568x320, 740x360 and 1440x900 for text out of its box: clean.
+- Offline copy: updated to version 1797630051-f6f1 (passport.css).
 - Verified: build, client syntax, typecheck, server tests (254 pass), UI smoke, full game, text fit, battleship parity;
   MSG unit tests (46), smoke, offline, passport, layout, a11y.
 
