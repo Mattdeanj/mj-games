@@ -167,6 +167,7 @@ const worldMap = require('../shared/world-map.js') as {
   getTerritoryAttackRange: (unit: Unit, target: Unit | undefined, state: GameState | undefined) => number | null;
   isRiskBattle: (attacker: Unit, target: Unit, state: GameState) => boolean;
   canRiskAttack: (state: GameState, attacker: Unit, target: Unit, isAllied: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => boolean;
+  troopsIgnoreStackLimit: (group: Unit[], toRow: number, toCol: number, state: GameState) => boolean;
 };
 const worldMapRules = worldMap;
 const WORLD_MAP_TERRITORIES: MapIslandLayout[] = worldMap.getTerritories();
@@ -2494,7 +2495,10 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       const movingSurfaceCount = movingUnits.filter((unit) => !unit.isAircraft).length;
-      if (movingSurfaceCount > config.maxUnitsPerTile) {
+      // World map: an army of troops marching onto land has no stacking limit (as offline).
+      const troopsMarchingOnLand = typeof payload.toRow === 'number' && typeof payload.toCol === 'number'
+        && worldMapRules.troopsIgnoreStackLimit(movingUnits, payload.toRow, payload.toCol, room.state);
+      if (movingSurfaceCount > config.maxUnitsPerTile && !troopsMarchingOnLand) {
         emitGameError(
           socket,
           `Convoys can include at most ${config.maxUnitsPerTile} ships or infantry. Aircraft do not count toward this limit.`,
