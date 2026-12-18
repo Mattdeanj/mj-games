@@ -870,6 +870,8 @@ function resolveAutoAttackOnState(state, player) {
       { activePlayer: player, showToastOnError: false },
     );
     if (resolvedState) {
+      // Each volley credits its kills and damage, as a single attack does (veteran dice).
+      NavalExtras.creditCombat(nextState, resolvedState, { actorIds: [attacker.id], defenderId: target.id });
       nextState = resolvedState;
       attackCount += 1;
     }

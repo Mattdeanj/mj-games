@@ -3995,7 +3995,10 @@ export function resolveAutoAttack(
     }
     targetAssignmentCounts.set(target.id, (targetAssignmentCounts.get(target.id) ?? 0) + 1);
 
+    const beforeAttack = nextState;
     nextState = resolveAttack([attacker.id], target.id, nextState, 'unit');
+    // Each volley credits its kills and damage, as a single attack does (veteran dice).
+    navalExtras.creditCombat(beforeAttack, nextState, { actorIds: [attacker.id], defenderId: target.id });
   });
 
   return nextState;
