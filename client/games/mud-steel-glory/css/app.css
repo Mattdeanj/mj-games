@@ -1056,7 +1056,6 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 body.shapes .score .shape { display: inline; margin-right: 4px; font-size: var(--size-micro); }
 body.shapes .tok-shape { display: inline; }
 .tok-shape text { font-size: var(--size-micro); font-weight: 800; fill: var(--white); text-anchor: middle; dominant-baseline: central; }
-body.lefty .dock { flex-direction: row-reverse; }
 .set-vol input[type=range] { flex: 1; min-width: 90px; accent-color: var(--amber); height: 44px; }
 .set-vol output { flex: none; min-width: 42px; text-align: right; font: 800 var(--size-label) var(--ui); color: var(--mud); }
 /* ---------- home-screen app: install hint, offline badge ---------- */

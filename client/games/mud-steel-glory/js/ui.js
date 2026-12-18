@@ -474,7 +474,9 @@
       ]));
     });
     var mine = !ui.online || myTurn();
-    d.append(el("button", { class: "key key-amber dock-end" + (endLabel() !== "End turn" ? " armed" : ""), disabled: (!mine || g.attempt || cpuActive()) ? "" : null, text: endLabel(), onclick: endTurnTap }));
+    var end = el("button", { class: "key key-amber dock-end" + (endLabel() !== "End turn" ? " armed" : ""), disabled: (!mine || g.attempt || cpuActive()) ? "" : null, text: endLabel(), onclick: endTurnTap });
+    // Left-handed dock: End turn moves to the left; the panel tabs keep their order (and the focus order matches).
+    if (pref("lefty")) d.prepend(end); else d.append(end);
     if (!d.isConnected) document.body.append(d);
     return d;
   }
