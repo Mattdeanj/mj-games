@@ -24,6 +24,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   /mnt/project-files/msg-fixes/toast-drawer-close-before-after.png. Also scanned 2-driver points games at 320x568,
   375x667, 568x320 and 393x660 and 3-driver trail list games at 320x568, 568x320 and 852x393 to the finish, every dock
   tab opened along the way, for text out of its box, odd text and console errors: clean.
+- Offline copy: updated to version 1797626952-2c03 (the three changed files edited in place).
 - Verified: build, client syntax, typecheck, server tests (254 pass), UI smoke, full game, engine parity, text fit,
   aircraft parity; MSG unit tests (46), smoke, offline, a11y, layout, fullgame, guided, dashboard.
 
