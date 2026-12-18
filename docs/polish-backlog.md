@@ -201,7 +201,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/pirate-parity.mjs`, `tests/e2e/repair-parity.mjs`), refits at the yard (2026-12-17 20:17,
   `tests/e2e/refit-parity.mjs`), the computer's own action-phase turn (2026-12-17 21:17, `tests/e2e/cpu-turn-parity.mjs`), the computer in fog
   and storms (2026-12-17 22:17, `tests/e2e/cpu-fog-parity.mjs`), world map computer turns (2026-12-18 18:17,
-  `tests/e2e/world-cpu-parity.mjs`)): next, the computer's turns in zombie and battleship modes online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
+  `tests/e2e/world-cpu-parity.mjs`), the computer in zombie, King of the Hill, domination and battleship-heavy games
+  (2026-12-18 19:17, `tests/e2e/cpu-mode-parity.mjs`)): next, the world map's troop steps and pirates' movement, then
+  the Gauntlet and Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
@@ -224,6 +226,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   ships' convoy cap, though armies on land have no stacking limit (offline); the computer's big marches stalled its
   turn online. Fixed in the server's move handler (`server/roomManager.ts`). `tests/e2e/world-cpu-parity.mjs`,
   `server/tests/world-army-march-online.test.ts`. Next audit: the computer in zombie and battleship modes.
+- 2026-12-18 19:17: the computer in zombie, King of the Hill, domination and battleship-heavy games rules audit: every
+  action it lists, and what it picks at levels 1 to 5, went through offline and online (320 boards, ~90,000
+  actions), and it never aimed at its own side (teammates, fellow zombie fleets). Nothing to fix.
+  `tests/e2e/cpu-mode-parity.mjs`. Next audit: world map troop steps and pirate movement.
 - 2026-12-17 19:17: pirates' own turn rules audit: client and server agree dice for dice; rules held.
   `tests/e2e/pirate-parity.mjs`. Carrier repairs: engines agree, but the computer (team games) and the harbor-town
   Repair key offered repairs the rule refuses; both now use the fleet's own yard. `tests/e2e/repair-parity.mjs`.

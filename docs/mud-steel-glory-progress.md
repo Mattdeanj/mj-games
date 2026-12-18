@@ -73,8 +73,15 @@ Done:
 - 2026-12-18 18:30 UTC: closing a sheet (How to play, Settings, Play online, the in-game Menu...) left keyboard focus
   on the page itself, so keyboard and screen-reader users lost their place. Focus now returns to the key that opened
   it. js/ui.js (`openSheet`/`closeSheet`). Check in tests/a11y.mjs.
+- 2026-12-18 19:30 UTC: with one gear card the dice tray's gear group read "Your gear (1 cards)" to screen readers;
+  now "1 card". js/ui.js.
+- 2026-12-18 19:30 UTC: the quick game's Trails sheet said "1 points still to go" one point from the target; now
+  "1 point still to go". js/ui.js.
 
 Checked, not a problem:
+- 2026-12-18 19:30 UTC: 4-driver trail list games (2 people, Weekend, Boss) and 3-driver points games at 393x660,
+  393x852, 740x360 and 1440x900, about 400 to 700 actions each, every dock tab opened along the way, scanned for
+  text out of its box, odd text ("undefined", "1 cards") and console errors: only the two wording fixes above.
 - 2026-12-18 18:30 UTC: 2-driver games (one computer) at 393x660, 852x393, 1440x900 and 393x852, about 240 actions
   each, scanned for text out of its box and console errors: clean. Moving between screens (Home to New game, Start)
   leaves focus at the top of the page (left as is).
@@ -111,6 +118,9 @@ Checked, not a problem:
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
 
 Open:
+- Phones: when the drawer closes while a toast is showing, the toast jumps from the drawer's full-width spot to the
+  centred one and slides for 0.2 s, half off the right edge meanwhile (css/app.css, `body.phone:has(#side.open) .toast`
+  sets left/right and transform; closing drops them at once). Seen in scripted play; brief. Low priority.
 - Proposal for the owner (balance, not changed): with identical Trail Boss drivers the first seat wins far more than
   its share: 2 drivers 178 of 200 games, 3 drivers 161/36/3 (tests/table.mjs, 2026-12-17). Already flagged with the
   2H locker change; a finish-the-round rule or a later start for seat 1 would even it out.

@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-18 19:17 UTC: rules audit (the computer in zombie, King of the Hill, domination and battleship-heavy games, offline and online); nothing to fix; two MSG wording fixes
+- Run note: hourly run, both games. The two mains had the same files (c23a58d / 4943b60, histories differ); nothing
+  new from ChatGPT (no unmerged branch changes MSG; codex/nw-cic-13 touches only the Naval menu). Busy check: every
+  commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were free. The offline copy was current.
+- Rules audit, this run's area: the computer's turns in the other game modes. New check `tests/e2e/cpu-mode-parity.mjs`:
+  random 12x12 boards in zombie mode (one or two zombie fleets), King of the Hill, domination and carrier games with
+  battleship-heavy fleets; half the boards play the zombie fleet's (or another computer's) turn. Every action the
+  computer lists is run offline and, as the message it sends, online through the server room (the host drives the
+  computer seats); what it actually picks at its seat's level (1 to 5) runs too; and no listed attack, special,
+  torpedo, Tomahawk or ram may target its own side (a teammate, or a fellow zombie fleet). 320 boards (seeds 1 and 7,
+  about 90,000 actions, 120 picks): none refused, none aimed at its own side. Nothing to fix.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each, all objective modes) clean.
+- MSG: two wording fixes found by playing 4-driver trail list and 3-driver points games at 393x660, 393x852, 740x360
+  and 1440x900 (scanning text, labels and boxes every few moves, each dock tab opened). (1) With one gear card the
+  dice tray's gear group read "Your gear (1 cards)" to screen readers; now "1 card". (2) The quick game's Trails sheet
+  said "1 points still to go" one point from the target; now "1 point". Both js/ui.js, one line each; display only.
+  Seen, not fixed: a toast can sit half off the right edge for a moment when the phone drawer closes while it shows
+  (it switches from the drawer's full-width placement to the centred one mid-slide); couldn't make it stick on demand.
+- Verified: build, client syntax, typecheck, server tests (254 pass), UI smoke, full game, text fit, CPU mode parity;
+  MSG unit tests (46), smoke, offline, a11y, layout, fullgame, guided, passport, atlas, journey, trail list, dice, trail art.
+
 ## 2026-12-18 18:17 UTC: rules audit (world map computer turns, offline and online); online refused big army marches; one MSG fix
 - Run note: hourly run, both games, the first since the builds resumed. The two mains had the same files (b418a0d /
   71fb138, histories differ); nothing new from ChatGPT (no unmerged branch changed in the last day). Busy check: no
