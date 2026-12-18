@@ -71,6 +71,11 @@ At the end of a run that pushed to `main`:
    `base_version`, that `files` list (and `remove` if any) and a short `label`. Leave `title` and
    `icon` out. If the list is unusually long (over ~400 KB, e.g. after a big refactor), send it in
    a few calls, `nw/` and other new files first and `index.html` last, so each version still works.
+   Shortcut for a one-line change to a big file (MSG's ui.js is ~160 KB): build the old source too
+   (check its sha256 against `list_files`), and if each change sits on one line of the old minified
+   file, apply it with `edit_version` (`path` = the file, old/new minified text) instead of reading
+   and sending the whole file (done 2026-12-18 19:17). The next full publish of that file evens out
+   the byte differences.
 4. `node tools/artifact-build.mjs --record` and commit `docs/offline-copy-manifest.json` with
    the run's log entry.
 If the build throws ("couldn't find ..."), a page change moved a string the build swaps: fix
