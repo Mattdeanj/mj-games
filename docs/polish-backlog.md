@@ -221,6 +221,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-18 21:17: battleship fire patterns, submarine dives and radar switches rules audit (what the action panel
+  offers but the computer's list doesn't; offline and online, step by step, with the escort rule checked after every
+  link): 400 boards, 7,200 links, all matched and the escort rule held. Nothing to fix.
+  `tests/e2e/battleship-parity.mjs`. Next audit: world map troop steps and pirate movement.
 - 2026-12-18 20:17: aircraft sorties rules audit (take off, fly, strike, special weapons, land; offline and online,
   `tests/e2e/aircraft-parity.mjs`): offline a B-2 stayed "ready" after its one strike with no move left (it was only
   marked spent after 2 actions); now uses the attack limit, as online. 14-local-engine.js, 15e-cpu-elite.js.
