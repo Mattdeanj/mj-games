@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-18 23:17 UTC: rules audit (taking back a move, offline and online); online accepted an undo after the game was won; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (42b5d77 / 332b935, histories differ); nothing
+  new from ChatGPT (no unmerged branch changes MSG). Busy check: every commit in the last 90 minutes carries
+  `Hourly-Plan: run`, so both games were free. The offline copy was current.
+- Rules audit, this run's area: the Undo key. A player may take back only their last move, and only until they do
+  anything else, or they could roll dice, dislike them and undo the move to roll again. New check
+  `tests/e2e/undo-parity.mjs`: random boards (as in cpu-turn-parity) where player 1 makes a legal move, then a
+  second legal action of any kind, in the local engine and a server room; plus radar switches, dives, helicopter
+  landings, Auto Attack and End Phase after the move. Checks: an undo is offered after the move and restores the
+  board exactly in both; after a second move it goes back to before that move; after anything else neither offers
+  one and the server refuses `undo_last_move`. 400 boards (seeds 1 and 7): all held.
+- Bug fix (online only): once a move had won the game, the server still accepted `undo_last_move` from the player
+  who made it (the client hides the key once there is a winner). It now refuses. `server/roomManager.ts`.
+- For the owner (backlog "Needs the owner's decision"): both engines let a player undo a move that ran onto a mine
+  or into a ship hidden in fog, so they keep what the move showed and lose nothing. Not changed.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. With Settings > Left-handed dock on, the phone dock was mirrored (`flex-direction: row-reverse`), so
+  besides End turn moving left, the panel tabs read Log, Gear, Here, Rig, and keyboard focus ran right to left.
+  End turn is now placed first and the tabs keep their order (js/ui.js `dock()`, the CSS rule removed).
+  Before/after: /mnt/project-files/msg-fixes/lefty-dock-before-after.png. Also checked with Shape markers on at
+  393x852, 393x660, 852x393 and 1280x800: markers show, no text out of its box, no console errors.
+- Offline copy: updated after the push (app.css, ui.js, sw.js).
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, text fit, undo parity;
+  MSG unit tests (46), smoke, offline, a11y, layout, guided, full game.
+
 ## 2026-12-18 22:17 UTC: rules audit (combat credit and veteran dice, offline and online); Auto Attack credited no kills; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (deb5b21 / 81fd213, histories differ); nothing
   new from ChatGPT (no unmerged branch changes MSG). Busy check: every commit in the last 90 minutes carries

@@ -88,8 +88,14 @@ Done:
   fill): the guided game's coach card sat centred at the bottom over the right-hand column, hiding the Here card and
   the trail run it was describing. It now sits over the map column, as on wider landscape phones. One rule at the end
   of css/app.css. Before/after: /mnt/project-files/msg-fixes/landscape-guide-card-before-after.png.
+- 2026-12-18 23:30 UTC: Settings > Left-handed dock mirrored the whole phone dock, so the panel tabs read Log, Gear,
+  Here, Rig and keyboard focus ran right to left. Now only End turn moves to the left (placed first in `dock()`,
+  js/ui.js; the row-reverse rule in css/app.css removed). Before/after:
+  /mnt/project-files/msg-fixes/lefty-dock-before-after.png.
 
 Checked, not a problem:
+- 2026-12-18 23:30 UTC: Shape markers on: markers on the score bar and map tokens at 393x852, 393x660, 852x393 and
+  1280x800; no text out of its box, no console errors. Haptics off is honoured by both buzz paths.
 - 2026-12-18 22:30 UTC: reduced motion (Playwright `reducedMotion: reduce`) sampled at every step of 2-driver games
   at 393x852, 393x660 and 1280x800: no looping or long (over 0.4 s) animation. Home sheets and setup at 568x320,
   667x375 and 320x568: no text out of its box, no console errors.
