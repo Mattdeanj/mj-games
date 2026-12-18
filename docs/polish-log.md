@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-18 21:17 UTC: rules audit (battleship fire patterns, submarine dives, radar switches, offline and online); nothing to fix; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (b133b24 / a00d54f, histories differ); nothing
+  new from ChatGPT (no unmerged branch changed MSG in the last 3 days). Busy check: every commit in the last 90 minutes
+  carries `Hourly-Plan: run`, so both games were free. The offline copy was current.
+- Rules audit, this run's area: the moves the action panel offers that the computer's action list doesn't, so no
+  earlier audit played them: the battleship's four fire patterns (Unit, Vertical, Horizontal, Convoy, sent as an
+  `attackMode`), a submarine diving or surfacing, and a surface ship switching its radar. New check
+  `tests/e2e/battleship-parity.mjs`: random boards with player 1's battleships (some hurt, some moved, some dark),
+  submarines (some down) and radar ships against enemy stacks, lines of neighbours, carriers with destroyer escorts and
+  aircraft; each board plays a chain of up to 6 links mixing those with the same ships' moves, attacks, torpedoes,
+  Tomahawks and mines, at a miss, a middle and a hit roll. After every link every unit's position, hit points, actions,
+  dive and radar state must match offline and online, and the escort rule must hold in both (a non-destroyer with its
+  own side's destroyers on its tile loses nothing while one is afloat; return fire on the attacker is left out, the
+  open question in "Needs the owner's decision"). 400 boards (seeds 1 and 7), 7,200 links: all match. Nothing to fix.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: one fix. Landscape phones narrower than 650 px (e.g. 568x320): the Expedition Passport (Garage) put its
+  stats in a second grid column that only existed implicitly, so the tabs and the Trophy case were squeezed into the
+  first ~350 px and each medal's text broke a word per line ("Ten-/pointer"). The sheet now has two real columns
+  there, as it does from 650 px, so the tabs and medals use the full width. One rule in css/passport.css. Before/after:
+  /mnt/project-files/msg-fixes/landscape-passport-before-after.png. Also scanned the Passport's three tabs and a trail
+  page at 320x568, 360x640, 393x660, 568x320, 740x360 and 1440x900 for text out of its box: clean.
+- Verified: build, client syntax, typecheck, server tests (254 pass), UI smoke, full game, text fit, battleship parity;
+  MSG unit tests (46), smoke, offline, passport, layout, a11y.
+
 ## 2026-12-18 20:17 UTC: rules audit (aircraft sorties step by step, offline and online); a B-2 stayed "ready" offline after its one strike; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (4c6e2ac / 5660222, histories differ); nothing
   new from ChatGPT (the unmerged branches changed in the last 3 days are already in main). Busy check: every commit in
