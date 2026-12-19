@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 18:17 UTC: rules audit (the Arctic map's icebergs over whole games, offline and online): rules held; MSG checked, nothing to fix, one card question for the owner
+- Run note: hourly run, both games. The two mains had the same files (32833ec / 74c3829, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy was current (1797698363-29ea); no game file changed, so no republish.
+- Rules audit, this run's area: the Arctic map's icebergs over whole games, the queue's next item. New check
+  `tests/e2e/arctic-parity.mjs` (built on `strait-density-parity.mjs`): 60 opening Arctic boards (every density,
+  2-4 fleets, five goals) offline vs online, then 16 whole Arctic games a seed (clear, fog, storm; carriers, King of
+  the Hill, domination, Pirate Killer; people and computers mixed), every pick replayed online from the seat's own
+  device with the same dice (so each turn's iceberg drift is compared) and refused from anyone else's. After every
+  step, offline: icebergs never change in number, drift only when a turn starts, one square up, down or sideways,
+  never onto land, a yard, a loose flag or another unit; no ship stands on an iceberg; no move picked ends on one;
+  nobody shoots at one. Results, seeds 1 and 2: 120 opening boards, 32 games, 10,940 picks replayed online (people
+  5,716, computers 5,224), 12,702 sent from the wrong device (all refused), 3,880 iceberg drifts: all agree, every
+  check held. Nothing to fix.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): no game file changed. Read through js/engine.js's actions (shifts, switches, repair, moves,
+  attempts, rerolls, bump, commit and the gear plays) and server/msgRooms.ts (create, join, watch, start, act,
+  computer turns, reminders): nothing broken. Played Boss-driven games through the real page at 320x568, 393x660,
+  852x393 and 1024x768 with reduced motion, scanning keys for missing or odd names and HTML text out of its box: clean,
+  no console errors. Unit tests (46), smoke, layout, dice, dashboard and online pass. Question for the owner logged
+  in the Fixes list (Tow Strap: a second strap ends the first early). `css/app.css`, `js/ui.js` and `sw.js` left alone
+  (unmerged branch claude/project-thread-ik0bhd changes them).
+- Verified: Arctic parity runs above, text fit. Test script and docs only.
+
 ## 2026-12-19 17:17 UTC: rules audit (the Three Isles map played by people and computers, offline and online): rules held; computer games there can stall in a Marine arms race (logged); MSG checked, nothing to fix
 - Run note: hourly run, both games. The two mains had the same files (ccb4c20 / 43dbebc, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

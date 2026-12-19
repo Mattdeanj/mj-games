@@ -216,8 +216,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   may be played, the opening board and whole games (2026-12-19 15:17, `tests/e2e/custom-board-parity.mjs`), the
   Strait map and the island density setting, opening boards and whole games (2026-12-19 16:17,
   `tests/e2e/strait-density-parity.mjs`), the Three Isles map played through by people and computers (2026-12-19
-  17:17, `LAYOUT=three_isles` on `world-move-parity.mjs` and `cpu-world-game-parity.mjs`)): next, the Arctic map's
-  icebergs over a whole game (drift, blocking, what they do to moves). Each wants a parity script like `targeting-parity.mjs`.
+  17:17, `LAYOUT=three_isles` on `world-move-parity.mjs` and `cpu-world-game-parity.mjs`), the Arctic map's icebergs over
+  whole games (2026-12-19 18:17, `tests/e2e/arctic-parity.mjs`)): next, mines over whole games (laying, hitting,
+  sweeping, people and computers). Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -252,6 +253,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   win. Is ferrying a flag aboard meant to be allowed, or should a squad with a flag stay on its own feet?
 
 ## Done
+- 2026-12-19 18:17: Arctic icebergs rules audit (tests/e2e/arctic-parity.mjs, new): 120 opening boards and 32 whole
+  Arctic games agree offline and online pick for pick, 3,880 drifts; icebergs keep their count, drift one square at a
+  turn's start onto open sea only, never under a ship. Nothing to fix.
 - 2026-12-19 17:17: Three Isles rules audit (`LAYOUT=three_isles` on world-move-parity.mjs and
   cpu-world-game-parity.mjs): a person's moves (140 boards) and 24 computer games agree offline and online; nothing to
   fix. Computer games there can stall in a Marine arms race (logged under World map stand-offs).
