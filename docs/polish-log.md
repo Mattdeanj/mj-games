@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 05:17 UTC: rules audit (world map moves for a person, offline and online); rules held, nothing to fix; one MSG wording fix, one MSG rule question
+- Run note: hourly run, both games. The two mains had the same files (2ab22fe / f892ba5, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797651815-f976; the last run changed only docs and a test).
+- Rules audit, this run's area: moving on the world map as a person, step by step (the backlog's next audit; the
+  computer's own picks were checked 2026-12-18 18:17, pirates' moves dice for dice in `pirate-parity.mjs`). New check
+  `tests/e2e/world-move-parity.mjs`: random world boards (2-3 fleets, territories dealt out, troops at home and in
+  enemy and open land, troops and one SEAL Team aboard coastal ships, some units already moved). For every player-1
+  troop, ship and stack, the squares the client offers (`getValidMovesForUnit` / `getValidMovesForGroup`) must be the
+  squares the server allows (`getValidMoves`); then up to four of them are moved to in both engines (offline
+  `resolveMoveOnState` after `getResolvedMoveDestination`, as a tap; online the `move_unit` message in a server room)
+  with the same dice, and every unit's square, owner, hit points and ship, and every island's holder, must agree.
+  Seed 1: 60 boards, 3,879 movers, 35,698 squares, 9,775 moves (228 set off a battle, 631 took land); seed 7: 40
+  boards, 7,124 moves. All agreed. (A first version put SEALs aboard without the ship's SEAL marker, which neither
+  engine ever does; the two engines then disagreed about stacking with it. Fixed in the test, not a game bug.)
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): Settings > Turn reminders toasted "Turn reminders on." / "Turn reminders off.", which reads as an
+  instruction; now "Turn reminders are on. ..." / "Turn reminders are off." (js/online.js). Found and written up for
+  the owner, not changed (a rule): Gas Cans' three free moves are lost when the last action is spent before them,
+  since the turn ends at once (progress doc, Fixes > Open). css/app.css and js/ui.js still left alone (unmerged branch
+  `claude/project-thread-ik0bhd`).
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke (one flaky failure, passed on re-run),
+  full game, text fit, world move parity; MSG unit tests, smoke, offline (sw.js regenerated), online rooms.
+
 ## 2026-12-19 04:17 UTC: rules audit (saving and reopening a game offline); rules held, nothing to fix; MSG checks, nothing new to fix
 - Run note: hourly run, both games. The two mains had the same files (bd9253e / 06b55a6, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

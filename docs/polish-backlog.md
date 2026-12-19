@@ -202,9 +202,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/refit-parity.mjs`), the computer's own action-phase turn (2026-12-17 21:17, `tests/e2e/cpu-turn-parity.mjs`), the computer in fog
   and storms (2026-12-17 22:17, `tests/e2e/cpu-fog-parity.mjs`), world map computer turns (2026-12-18 18:17,
   `tests/e2e/world-cpu-parity.mjs`), the computer in zombie, King of the Hill, domination and battleship-heavy games
-  (2026-12-18 19:17, `tests/e2e/cpu-mode-parity.mjs`)): next, the world map's troop steps and pirates' movement, then
-  the Gauntlet and Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
-  map's troop steps and pirates.
+  (2026-12-18 19:17, `tests/e2e/cpu-mode-parity.mjs`), the world map's moves for a person, step by step (2026-12-19
+  05:17, `tests/e2e/world-move-parity.mjs`; pirates' movement is in `pirate-parity.mjs`)): next, the Gauntlet and
+  Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
@@ -221,6 +221,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 05:17: world map moves rules audit (tests/e2e/world-move-parity.mjs): every square offered to a person's
+  troops, ships and stacks matched the server on 100 boards (two seeds), and ~16,000 moves made in both engines left the
+  same board. Nothing to fix.
 - 2026-12-19 04:17: saving and reopening an offline game rules audit (tests/e2e/resume-parity.mjs): 182 reopens after
   a reload, state, moves on offer and computer seats unchanged, computer turns carry on. Nothing to fix.
 - 2026-12-19 03:17: Gauntlet and Harbor Town wave rounds rules audit, offline and online (tests/e2e/waves-parity.mjs):
