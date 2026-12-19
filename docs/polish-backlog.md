@@ -208,10 +208,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   Engineer played through by the computer (2026-12-19 07:17, `tests/e2e/cpu-ctf-parity.mjs`), King of the Hill and
   Pirate Killer played through by the computer (2026-12-19 08:17, `tests/e2e/cpu-points-parity.mjs`), the world map
   played through by the computer from the lobby (2026-12-19 09:17, `tests/e2e/cpu-world-game-parity.mjs`), fog and
-  storm games played through by the computer (2026-12-19 11:17, `tests/e2e/cpu-fog-game-parity.mjs`)): next,
-  pass & play and team games with people and computers mixed (the computer's seats and the person's seats taking
-  turns in one game; fog views handed over), offline and online. Each wants a parity script like
-  `targeting-parity.mjs`.
+  storm games played through by the computer (2026-12-19 11:17, `tests/e2e/cpu-fog-game-parity.mjs`), pass & play
+  and team games with people and computers mixed, fog handed over (2026-12-19 12:17,
+  `tests/e2e/mixed-seat-parity.mjs`)): next, the training missions and scenarios (`07a-scenarios.js`) played through
+  by a person and the computer, offline and online (mission goals, deploy squares, scripted enemies). Each wants a
+  parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -234,6 +235,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 12:17: mixed people and computer games rules audit (tests/e2e/mixed-seat-parity.mjs): 32 games (pass &
+  play offline, a room of up to three people online), 10,634 picks (5,028 people's, 5,606 computers') replayed online
+  from the seat's own device with the same dice, 11,147 sent from someone else's device (all refused, nothing
+  changed), 487 hand-overs between people, 823 fog boards drawn. Rules held; nothing to fix.
 - 2026-12-19 11:17: fog and storm games played by the computer rules audit (tests/e2e/cpu-fog-game-parity.mjs): 32
   games, ~99,500 listed actions and 12,301 computer picks replayed online with the same dice; the fair view held.
   Fixed offline: pirates in fog sailed onto a hidden submarine's square (the fog masking for people applied to them).

@@ -3,6 +3,39 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 12:17 UTC: rules audit (pass & play and online games with people and computers mixed, fog handed over); rules held, nothing to fix; MSG test flake fixed
+- Run note: hourly run, both games. The two mains had the same files (291bca9 / 5c70cf3, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. No other run was working. The offline copy was current (1797680717-3189).
+- Rules audit, this run's area: games with people and computers mixed (the queue's next item). New check
+  `tests/e2e/mixed-seat-parity.mjs`: games from the lobby settings (2-4 fleets, free-for-all and team games, clear,
+  fog and storm, four maps, carrier, King of the Hill, domination and Pirate Killer, levels 1-5 per computer seat),
+  seat 1 always a person, at least one computer, and with 3+ fleets at least two people so turns hand over between
+  people with a computer in between. A person's seat plays a random action from what its side can see (moves
+  resolved as a tap is); a computer seat plays its own pick. Checked: whose view the board shows (the person to
+  play; during a computer's turn the last person to play), and that the board drawn for that view (real
+  `renderGame` at 393x852) shows no enemy unit hidden from that side; the fair view for people and computers; no
+  attack on your own side; the escort rule; a used-up move never comes back; every pick sent online from the seat's
+  own device (seat 1 the host, other people as guests who joined the room, computer seats from the host) leaves the
+  same units, islands, points, turn and winner with the same dice; and the same message from anyone else in the room
+  is refused and changes nothing.
+- Results (two seeds): 32 games, 10,634 picks replayed online (5,028 people's, 5,606 computers'), 11,147 sent from
+  the wrong device (all refused), 487 hand-overs between people, 823 fog boards drawn and checked (13,559 units drawn,
+  18,966 hidden enemy units correctly left off). All agree; nothing to fix.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): `tests/living-trails.mjs` failed on main now and then (it read the claim badge's opacity as
+  0.98-0.9999 while it was still fading in: the test waited for the scene to hide, not for the badge's own
+  animation). It now waits for the badge's animations to finish; three runs in a row pass. `tests/phone.mjs` isn't
+  stuck, it takes about 7 minutes (earlier runs cut it off); run to the end on main it fails 11 older layout checks
+  (turn pill, Here card scroll, landscape tray with two gear chips, stacked seats) written before later redesigns,
+  then times out on the Rooftop Tent card; not from this run (no game file changed). A tablet-size scan (768x1024, 1024x768, 820x1180,
+  1180x820, 1366x1024: home, setup, map, a trail run, each panel) found one gear card name ("Limited Slip
+  Differential") 13 px wider than its box in the Gear panel at 1024x768, seen once with a random hand and not
+  reproduced; left for later because `css/app.css` and `js/ui.js` are changed by the unmerged branch
+  claude/project-thread-ik0bhd. No game file changed, so the offline copy has nothing new.
+- Verified: build, client syntax, typecheck, server tests, UI smoke, full game, text fit, mixed seat parity (two
+  seeds); MSG unit tests (46), smoke, layout, a11y, dashboard, dice, living trails (x3). `tests/phone.mjs`: see above, already failing on main.
+
 ## 2026-12-19 11:17 UTC: rules audit (fog and storm games played through by the computer, offline and online); pirates no longer sail onto a hidden submarine's square offline; MSG online sign-in fix
 - Run note: hourly run, both games. The two mains had the same files (21cdad6 / ecb0a98, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
