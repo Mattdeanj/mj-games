@@ -597,11 +597,12 @@
         if (p.gear.indexOf(id) < 0) return "You don't have that card.";
         var card = D.gear[id];
         if (card.when === "fail") return "That card is played when you would fail.";
+        if (g.t && g.t.fx[id]) return "That card is already working this turn.";
         if (id === "spare-tire") { if (!p.damage) return "Your rig isn't damaged."; var r = Math.min(10, p.damage); p.damage -= r; ev.push({ type: "repair", amount: r }); }
         else if (id === "v8-swap") { g.t.bonus += 2; }
         else if (id === "gas-cans") { g.t.fx[id] = true; }
         else if (id === "drone-survey") {
-          var picks = (act.states || []).filter(function (s) { return g.obstacles[s] && !g.obstacles[s].revealed; }).slice(0, 3);
+          var picks = (act.states || []).filter(function (s) { return g.obstacles[s] && !g.obstacles[s].revealed; }).filter(function (s, i, l) { return l.indexOf(s) === i; }).slice(0, 3);
           if (!picks.length) return "Pick up to 3 hidden obstacles to scout.";
           picks.forEach(function (s) { p.peeked[s] = { terrain: g.obstacles[s].terrain, target: g.obstacles[s].target }; });
           ev.push({ type: "peek", states: picks });

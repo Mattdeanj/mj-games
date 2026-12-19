@@ -232,6 +232,12 @@ Checked, not a problem:
   text for overflow: clean, no console errors. Unit tests (46), smoke, layout, dice, dashboard, online pass. No game
   file changed.
 - DECIDED (owner, 2026-12-19 19:19 UTC): a second Tow Strap may replace one that holds ("Replacing it is fine"); no change.
+- 2026-12-19 19:30 UTC: a second copy of a gear card that was already working this turn (two Coilovers, two Mud
+  Tires, two Gas Cans...) could still be played: the engine took it and threw it away for nothing (the effects don't
+  stack). The card sheet already said "Already active this turn" and the computer never did it, but online the engine
+  is the only guard. It now refuses ("That card is already working this turn.") and the card stays in the hand; V8
+  Swap still stacks. Drone Survey given the same state twice spent the card on fewer than 3 states; it now takes 3
+  different ones. js/engine.js; tests/card-guards.test.mjs (fails before, passes after). No visual change.
 Open:
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
